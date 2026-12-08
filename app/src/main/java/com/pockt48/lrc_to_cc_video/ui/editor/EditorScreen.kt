@@ -8,16 +8,6 @@ import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -25,16 +15,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import com.pockt48.lrc_to_cc_video.R
-import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceScaffold
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
@@ -99,6 +86,7 @@ internal fun EditorScreen(
         }
     }
 
+    val previewPosition = rememberSaveable(state.document) { mutableFloatStateOf(Float.NaN) }
     var page by rememberSaveable { mutableStateOf(WorkspacePage.Home) }
     val back = {
         page = if (page == WorkspacePage.Preview && state.document != null) WorkspacePage.Style else WorkspacePage.Home
@@ -118,8 +106,10 @@ internal fun EditorScreen(
     if (page == WorkspacePage.Style && state.document != null) {
         DraftStyleScreen(state.styleFields, state.canExport, model::onEvent, back) { page = WorkspacePage.Preview }
     } else if (page == WorkspacePage.Preview) {
-        WorkspaceScaffold(stringResource(R.string.workspace_project), onBack = back) { padding ->
-            EditorContent(state, model::onEvent, generate, createPreview, modifier.padding(padding))
+        var shareError by remember { mutableStateOf<String?>(null) }
+        PreviewScreen(state, createPreview, previewPosition, back, generate) {
+            ExportSection(state.export, state.exportError, shareError, { shareError = it },
+                { model.onEvent(EditorUiEvent.CancelExport(it)) })
         }
     } else {
         ImportScreen(
@@ -133,45 +123,3 @@ internal fun EditorScreen(
     }
 }
 
-@Composable
-private fun EditorContent(
-    state: EditorUiState,
-    onEvent: (EditorUiEvent) -> Unit,
-    onGenerate: () -> Unit,
-    createPreview: (List<Comment>, VideoStyle) -> PreviewPainter,
-    modifier: Modifier = Modifier,
-) {
-    var shareError by remember { mutableStateOf<String?>(null) }
-
-    Column(
-        modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        if (state.timeline.isNotEmpty()) {
-            Section {
-                Text(stringResource(R.string.editor_preview), style = MaterialTheme.typography.titleMedium)
-                VideoPreview(state.timeline, state.style, state.durationMs, createPreview)
-                Text(stringResource(R.string.editor_output, timestamp(state.durationMs), VideoStyle.FPS))
-                if (state.hasCommentsBeyondDuration) Text(stringResource(R.string.editor_beyond_duration))
-                if (!state.formValid) ErrorText(stringResource(R.string.editor_invalid_fields))
-                if (state.export !is ExportState.Working) {
-                    Button(
-                        enabled = state.canExport,
-                        onClick = {
-                            shareError = null
-                            onGenerate()
-                        },
-                    ) { Text(stringResource(R.string.editor_generate)) }
-                }
-            }
-        }
-
-        ExportSection(
-            export = state.export,
-            exportError = state.exportError,
-            actionError = shareError,
-            onShareError = { shareError = it },
-            onCancel = { onEvent(EditorUiEvent.CancelExport(it)) },
-        )
-    }
-}
