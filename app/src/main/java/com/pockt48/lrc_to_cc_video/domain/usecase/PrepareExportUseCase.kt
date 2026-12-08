@@ -10,7 +10,8 @@ internal class PrepareExportUseCase @Inject constructor() {
         val durationMs = style.duration(timeline)
         require(timeline.isNotEmpty()) { "请先导入可用的留言" }
         require(timeline.first().timeMs < durationMs) { "所选时长内没有留言" }
-        require(durationMs <= MAX_DURATION_MS) { "单段视频最多 4 小时，请缩短总时长" }
+        val maxDurationMs = if (style.durationMs == 0) MAX_DURATION_MS + VideoStyle.DEFAULT_TAIL_MS else MAX_DURATION_MS
+        require(durationMs <= maxDurationMs) { "单段视频最多 4 小时，请缩短总时长" }
         require(style.font in 18..40 && style.row in 34..100 && style.visible in 3..8) {
             "字号、行高或显示条数超出允许范围"
         }

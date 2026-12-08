@@ -30,10 +30,11 @@ internal data class VideoStyle(
     }
 
     fun duration(timeline: List<Comment>): Long =
-        if (durationMs > 0) durationMs.toLong() else (timeline.lastOrNull()?.timeMs ?: 0L) + 3000
+        if (durationMs > 0) durationMs.toLong() else (timeline.lastOrNull()?.timeMs ?: 0L) + DEFAULT_TAIL_MS
 
     companion object {
         const val FPS = 30
+        const val DEFAULT_TAIL_MS = 3_000L
         const val DEFAULT_NICKNAME = 0xffc8df78.toInt()
         const val GREEN = 0xff00ff00.toInt()
         const val BLUE = 0xff0000ff.toInt()

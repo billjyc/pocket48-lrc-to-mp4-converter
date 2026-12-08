@@ -71,4 +71,26 @@ class LrcTest {
         }
         assertEquals(2, checkpoints)
     }
+
+    @Test
+    fun ordersEquivalentTimestampsAtTheFourHourBoundaryBySourceOrder() {
+        val document = Lrc.parse(
+            "[240:00.000]甲\t你好🍋\n" +
+                "[03:59:59.999][04:00:00]乙\t下一条\n" +
+                "[240:00.001]丙\t结束",
+        )
+        assertTrue(document.errors.isEmpty())
+        assertEquals(listOf(14_399_999L, 14_400_000L, 14_400_000L, 14_400_001L), document.comments.map { it.timeMs })
+        assertEquals(listOf("乙", "甲", "乙", "丙"), document.comments.map { it.nickname })
+        assertEquals("你好🍋", document.comments[1].message)
+    }
+
+    @Test
+    fun rejectsAnOversizedExpansionEvenWhenTheRawFileFits() {
+        val manyTags = "[0:00]".repeat(Lrc.MAX_RECORDS + 1) + "x"
+        assertTrue(manyTags.length < Lrc.MAX_BYTES)
+        val failure = assertThrows(IllegalArgumentException::class.java) { Lrc.parse(manyTags) }
+        assertTrue(failure.message.orEmpty().contains("25 万"))
+    }
+
 }

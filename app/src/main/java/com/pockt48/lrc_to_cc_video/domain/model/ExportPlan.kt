@@ -7,4 +7,7 @@ internal class ExportPlan(
 ) {
     val frameRateFps = VideoStyle.FPS
     val frameCount = (durationMs * frameRateFps + 999) / 1000
+    val presentationEndUs get() = presentationTimeUs(frameCount)
+
+    fun presentationTimeUs(frameIndex: Long): Long = frameIndex * 1_000_000L / frameRateFps
 }

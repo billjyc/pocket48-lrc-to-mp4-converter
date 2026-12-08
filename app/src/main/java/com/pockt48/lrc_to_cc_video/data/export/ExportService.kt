@@ -90,6 +90,9 @@ internal class ExportService : Service() {
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
+            } catch (error: OutOfMemoryError) {
+                Log.e(TAG, "Export $id exhausted memory", error)
+                result = ExportState.Failed(id, "渲染内存不足，请降低分辨率后重试")
             } catch (error: Exception) {
                 Log.e(TAG, "Export $id failed", error)
                 result = ExportState.Failed(id, error.localizedMessage ?: "生成视频失败")

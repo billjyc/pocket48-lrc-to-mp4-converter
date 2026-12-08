@@ -8,70 +8,169 @@ import android.media.MediaCodecList
 import android.media.MediaFormat
 import android.media.MediaMuxer
 import android.os.Build
-import android.os.SystemClock
+import android.util.Log
 import android.view.Surface
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
 import java.io.File
 import java.nio.ByteBuffer
+import java.util.concurrent.locks.LockSupport
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.job
+import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.withContext
 
 internal object Mp4Exporter {
-    fun encode(
-        file: File,
+    suspend fun encode(file: File, plan: ExportPlan, onProgress: (Int) -> Unit) =
+        withContext(Dispatchers.IO) { encodeOnWorker(file, plan, onProgress) }
+
+    private suspend fun encodeOnWorker(file: File, plan: ExportPlan, onProgress: (Int) -> Unit) {
+        checkWorkingSpace(file)
+        val (codec, input) = createEncoder(plan)
+        withCleanup(codec::release) {
+            withCleanup(input::release) {
+                supervisorScope {
+                    val progress = EncoderProgress(plan.frameCount)
+                    // Surface input and synchronous codec output are independent. The writer
+                    // exclusively owns output buffers and the muxer until it returns.
+                    val output = async(Dispatchers.IO) {
+                        try {
+                            val muxer = MediaMuxer(file.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+                            withCleanup(muxer::release) {
+                                drain(codec, muxer, plan, progress, coroutineContext.job, onProgress)
+                            }
+                        } catch (error: Throwable) {
+                            progress.failed(error)
+                            if (error is Exception && error !is CancellationException) {
+                                tryCleanup(error) { discardWhileProducerStops(codec, coroutineContext.job) }
+                            }
+                            throw error
+                        }
+                    }
+                    try {
+                        render(file, input, plan, progress, coroutineContext.job)
+                        progress.checkHealthy()
+                        codec.signalEndOfInputStream()
+                        output.await()
+                    } finally {
+                        // Leave the codec alive until all acquired output buffers have returned.
+                        withContext(NonCancellable) { output.cancelAndJoin() }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun render(file: File, input: Surface, plan: ExportPlan, progress: EncoderProgress, job: Job) {
+        val style = plan.style
+        val width = style.size.width
+        val height = style.size.height
+        EncoderSurface(input, width, height).use { surface ->
+            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            withCleanup(bitmap::recycle) {
+                val canvas = Canvas(bitmap)
+                val renderer = CommentRenderer(plan.timeline, style)
+                var previousUs = -1L
+                for (frame in 0 until plan.frameCount) {
+                    do {
+                        job.ensureActive()
+                        progress.checkHealthy()
+                        if (progress.hasInputCapacity(frame)) break
+                        LockSupport.parkNanos(2_000_000)
+                    } while (true)
+                    if (frame % 120 == 0L) checkWorkingSpace(file)
+                    val timeUs = plan.presentationTimeUs(frame)
+                    val redraw = renderer.needsRedraw(previousUs, timeUs)
+                    if (redraw) renderer.draw(canvas, timeUs)
+                    surface.submit(if (redraw) bitmap else null, timeUs)
+                    previousUs = timeUs
+                }
+            }
+        }
+    }
+
+    @Suppress("DEPRECATION") // Older codecs can still report a buffer-table change.
+    private fun drain(
+        codec: MediaCodec,
+        muxer: MediaMuxer,
         plan: ExportPlan,
+        progress: EncoderProgress,
         job: Job,
         onProgress: (Int) -> Unit,
     ) {
-        val style = plan.style
-        val (width, height) = style.size.let { it.width to it.height }
-        val fps = plan.frameRateFps
-        val frames = plan.frameCount
-        val (codec, input) = createEncoder(plan)
-        try {
-            EncoderSurface(input, width, height).use { surface ->
-                val muxer = MediaMuxer(file.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
-                var bitmapToRelease: Bitmap? = null
-                try {
-                    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-                    bitmapToRelease = bitmap
-                    val canvas = Canvas(bitmap)
-                    val renderer = CommentRenderer(plan.timeline, style)
-                    val output = EncoderOutput(codec, muxer)
-                    var previousUs = -1L
-                    var progress = -1
-                    for (frame in 0 until frames) {
+        val info = MediaCodec.BufferInfo()
+        var track = -1
+        var lastProgress = -1
+        while (true) {
+            job.ensureActive()
+            progress.checkHealthy()
+            when (val index = codec.dequeueOutputBuffer(info, 10_000)) {
+                MediaCodec.INFO_TRY_AGAIN_LATER, MediaCodec.INFO_OUTPUT_BUFFERS_CHANGED -> Unit
+                MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                    check(track == -1) { "编码器重复切换输出格式" }
+                    track = muxer.addTrack(codec.outputFormat)
+                    muxer.start()
+                }
+                else -> {
+                    check(index >= 0) { "编码器返回无效缓冲区：$index" }
+                    val ended = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
+                    withCleanup({ codec.releaseOutputBuffer(index, false) }) {
                         job.ensureActive()
-                        output.drain(0)
-                        val timestamp = frame * 1_000_000 / fps
-                        val redraw = renderer.needsRedraw(previousUs, timestamp)
-                        if (redraw) renderer.draw(canvas, timestamp)
-                        surface.submit(if (redraw) bitmap else null, timestamp)
-                        previousUs = timestamp
-                        val next = ((frame + 1) * 99 / frames).toInt()
-                        if (next != progress) {
-                            progress = next
-                            onProgress(progress)
+                        if (info.size > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
+                            check(track >= 0) { "编码器在输出视频格式前返回了样本" }
+                            check(info.flags and MediaCodec.BUFFER_FLAG_PARTIAL_FRAME == 0) {
+                                "编码器返回了无法封装的半帧数据"
+                            }
+                            check(info.presentationTimeUs in 0 until plan.presentationEndUs) { "编码器返回了超出时长的时间戳" }
+                            val data = checkNotNull(codec.getOutputBuffer(index)) { "编码器未返回样本数据" }
+                            check(info.offset >= 0 && info.offset.toLong() + info.size <= data.capacity()) {
+                                "编码器返回的样本超出缓冲区"
+                            }
+                            data.limit(info.offset + info.size)
+                            data.position(info.offset)
+                            info.flags = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM.inv()
+                            muxer.writeSampleData(track, data, info)
+                            val percent = progress.sampleWritten()
+                            if (percent != lastProgress) {
+                                lastProgress = percent
+                                onProgress(percent)
+                            }
                         }
                     }
-
-                    codec.signalEndOfInputStream()
-                    var lastOutput = SystemClock.elapsedRealtime()
-                    while (!output.ended) {
-                        job.ensureActive()
-                        if (output.drain(10_000)) lastOutput = SystemClock.elapsedRealtime()
-                        check(SystemClock.elapsedRealtime() - lastOutput < 15_000) { "编码器响应超时" }
-                    }
-                    output.finish(frames * 1_000_000 / fps)
-                } finally {
-                    bitmapToRelease?.recycle()
-                    muxer.release()
+                    if (ended) break
                 }
             }
-        } finally {
-            input.release()
-            codec.release()
         }
+        job.ensureActive()
+        check(progress.writtenFrames == plan.frameCount) {
+            "编码帧数不匹配：预计 ${plan.frameCount}，实际 ${progress.writtenFrames}"
+        }
+        info.set(0, 0, plan.presentationEndUs, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+        muxer.writeSampleData(track, ByteBuffer.allocateDirect(0), info)
+        muxer.stop()
+    }
+
+    private fun discardWhileProducerStops(codec: MediaCodec, job: Job) {
+        // Free output slots when the muxer fails while EGL is still submitting a frame.
+        val info = MediaCodec.BufferInfo()
+        val start = System.nanoTime()
+        while (job.isActive && System.nanoTime() - start < 2_000_000_000L) {
+            val index = codec.dequeueOutputBuffer(info, 10_000)
+            if (index >= 0) {
+                codec.releaseOutputBuffer(index, false)
+                if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) return
+            }
+        }
+    }
+
+    private fun checkWorkingSpace(file: File) {
+        val directory = checkNotNull(file.parentFile) { "找不到编码缓存目录" }
+        check(directory.usableSpace >= 16L * 1024 * 1024) { "编码缓存空间不足，请释放存储空间后重试" }
     }
 
     private fun createEncoder(plan: ExportPlan): Pair<MediaCodec, Surface> {
@@ -90,14 +189,19 @@ internal object Mp4Exporter {
             setInteger(MediaFormat.KEY_COLOR_TRANSFER, MediaFormat.COLOR_TRANSFER_SDR_VIDEO)
             if (Build.VERSION.SDK_INT >= 29) setInteger(MediaFormat.KEY_MAX_B_FRAMES, 0)
         }
-        val candidates = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filter {
-            it.isEncoder && mime in it.supportedTypes && runCatching {
-                val caps = it.getCapabilitiesForType(mime)
+        val failure = IllegalStateException("设备无法编码 ${style.size} / ${fps} FPS 的 H.264 视频")
+        val candidates = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filter { candidate ->
+            if (!candidate.isEncoder || mime !in candidate.supportedTypes) return@filter false
+            try {
+                val caps = candidate.getCapabilitiesForType(mime)
                 MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface in caps.colorFormats &&
-                    (caps.videoCapabilities?.areSizeAndRateSupported(width, height, fps.toDouble()) == true)
-            }.getOrDefault(false)
-        }.sortedBy { if (Build.VERSION.SDK_INT >= 29) !it.isHardwareAccelerated else false }
-        var failure: Exception? = null
+                    caps.videoCapabilities?.areSizeAndRateSupported(width, height, fps.toDouble()) == true
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not query ${candidate.name}", error)
+                failure.addSuppressed(error)
+                false
+            }
+        }.sortedBy { Build.VERSION.SDK_INT >= 29 && !it.isHardwareAccelerated }
         for (candidate in candidates) {
             var codec: MediaCodec? = null
             var surface: Surface? = null
@@ -107,59 +211,36 @@ internal object Mp4Exporter {
                 surface = codec.createInputSurface()
                 codec.start()
                 return codec to surface
-            } catch (error: Exception) {
-                failure = error
-                surface?.release()
-                codec?.release()
+            } catch (error: Throwable) {
+                tryCleanup(error) { surface?.release() }
+                tryCleanup(error) { codec?.release() }
+                if (error is CancellationException || error is Error) throw error
+                Log.w(TAG, "Could not start ${candidate.name}", error)
+                failure.addSuppressed(error)
             }
         }
-        throw IllegalStateException("设备无法编码 ${style.size} / ${fps} FPS 的 H.264 视频", failure)
+        throw failure
     }
 
-    private class EncoderOutput(private val codec: MediaCodec, private val muxer: MediaMuxer) {
-        private val info = MediaCodec.BufferInfo()
-        private var track = -1
-        private var samples = 0L
-        var ended = false
-            private set
-
-        @Suppress("DEPRECATION") // Older codecs can still report a buffer-table change.
-        fun drain(timeoutUs: Long): Boolean {
-            var received = false
-            while (!ended) {
-                when (val index = codec.dequeueOutputBuffer(info, if (received) 0 else timeoutUs)) {
-                    MediaCodec.INFO_TRY_AGAIN_LATER -> return received
-                    MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
-                        check(track == -1) { "编码器重复切换输出格式" }
-                        track = muxer.addTrack(codec.outputFormat)
-                        muxer.start()
-                    }
-                    MediaCodec.INFO_OUTPUT_BUFFERS_CHANGED -> Unit
-                    else -> {
-                        check(index >= 0) { "编码器返回无效缓冲区" }
-                        try {
-                            ended = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
-                            if (info.size > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
-                                val data = checkNotNull(codec.getOutputBuffer(index))
-                                info.flags = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM.inv()
-                                muxer.writeSampleData(track, data, info)
-                                samples++
-                            }
-                        } finally {
-                            codec.releaseOutputBuffer(index, false)
-                        }
-                    }
-                }
-                received = true
-            }
-            return received
+    private inline fun <T> withCleanup(close: () -> Unit, block: () -> T): T {
+        val result = try {
+            block()
+        } catch (error: Throwable) {
+            tryCleanup(error, close)
+            throw error
         }
+        close()
+        return result
+    }
 
-        fun finish(durationUs: Long) {
-            check(samples > 0) { "编码器没有生成视频帧" }
-            info.set(0, 0, durationUs, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-            muxer.writeSampleData(track, ByteBuffer.allocateDirect(0), info)
-            muxer.stop()
+    private inline fun tryCleanup(failure: Throwable, close: () -> Unit) {
+        try {
+            close()
+        } catch (cleanup: Throwable) {
+            if (cleanup !== failure) failure.addSuppressed(cleanup)
+            Log.w(TAG, "Could not release an encoding resource", cleanup)
         }
     }
+
+    private const val TAG = "Mp4Exporter"
 }

@@ -14,6 +14,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.ui.editor.EditorScreen
 import com.pockt48.lrc_to_cc_video.ui.editor.EditorViewModel
+import com.pockt48.lrc_to_cc_video.ui.editor.PreviewFrame
 import com.pockt48.lrc_to_cc_video.ui.editor.PreviewPainter
 import com.pockt48.lrc_to_cc_video.ui.theme.LrcToCcVideoTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -36,9 +37,21 @@ class MainActivity : ComponentActivity() {
 
     private fun createPreview(timeline: List<Comment>, style: VideoStyle): PreviewPainter {
         val renderer = CommentRenderer(timeline, style)
-        return PreviewPainter { canvas, timeUs, mock ->
-            if (mock) CommentRenderer.drawMockBackground(canvas, style.size.width, style.size.height)
-            renderer.draw(canvas, timeUs, if (mock) CommentRenderer.TRANSPARENT else style.background)
+        var previousUs = -1L
+        var cached: PreviewFrame? = null
+        return PreviewPainter { timeUs ->
+            val lastPreview = cached
+            val frame = if (lastPreview != null && !renderer.needsRedraw(previousUs, timeUs)) {
+                lastPreview
+            } else {
+                val rows = renderer.prepare(timeUs)
+                PreviewFrame { canvas, mock ->
+                    if (mock) CommentRenderer.drawMockBackground(canvas, style.size.width, style.size.height)
+                    renderer.drawPrepared(canvas, rows, if (mock) CommentRenderer.TRANSPARENT else style.background)
+                }.also { cached = it }
+            }
+            previousUs = timeUs
+            frame
         }
     }
 }

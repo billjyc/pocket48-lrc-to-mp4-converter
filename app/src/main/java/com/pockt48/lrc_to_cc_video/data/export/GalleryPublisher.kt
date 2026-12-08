@@ -38,6 +38,8 @@ internal class GalleryPublisher @Inject constructor(
         }
 
         job.ensureActive()
+        val freeBytes = Environment.getExternalStorageDirectory().usableSpace
+        check(freeBytes == 0L || freeBytes >= record.bytes) { "相册空间不足，无法保存视频" }
         val uri = checkNotNull(resolver.insert(collection, values)) { "无法创建相册文件" }
         try {
             onInserted(uri)

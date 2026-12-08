@@ -75,6 +75,7 @@ import android.opengl.GLES20.glUseProgram
 import android.opengl.GLES20.glVertexAttribPointer
 import android.opengl.GLES20.glViewport
 import android.opengl.GLUtils
+import android.util.Log
 import android.view.Surface
 import java.io.Closeable
 import java.nio.ByteBuffer
@@ -90,6 +91,8 @@ internal class EncoderSurface(
     private var window = EGL_NO_SURFACE
     private var program = 0
     private var texture = 0
+    private var initialized = false
+    private var closed = false
     private var position = 0
     private var uv = 0
     private val vertices = ByteBuffer.allocateDirect(16 * 4).order(ByteOrder.nativeOrder())
@@ -101,6 +104,7 @@ internal class EncoderSurface(
     init {
         try {
             eglCheck(display != EGL_NO_DISPLAY && eglInitialize(display, null, 0, null, 0), "初始化")
+            initialized = true
             val configs = arrayOfNulls<EGLConfig>(1)
             val count = IntArray(1)
             val attributes = intArrayOf(
@@ -157,7 +161,11 @@ internal class EncoderSurface(
             glVertexAttribPointer(uv, 2, GL_FLOAT, false, 16, vertices.position(2))
             glCheck()
         } catch (failure: Throwable) {
-            close()
+            try {
+                close()
+            } catch (cleanup: Throwable) {
+                if (cleanup !== failure) failure.addSuppressed(cleanup)
+            }
             throw failure
         }
     }
@@ -190,15 +198,20 @@ internal class EncoderSurface(
     }
 
     override fun close() {
-        if (display == EGL_NO_DISPLAY) return
+        if (closed || !initialized) return
+        closed = true
         if (eglGetCurrentContext() == context && context != EGL_NO_CONTEXT) {
             if (program != 0) glDeleteProgram(program)
             if (texture != 0) glDeleteTextures(1, intArrayOf(texture), 0)
-            eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT)
+            logCleanup(eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT), "detach context")
         }
-        if (window != EGL_NO_SURFACE) eglDestroySurface(display, window)
-        if (context != EGL_NO_CONTEXT) eglDestroyContext(display, context)
-        eglReleaseThread()
-        eglTerminate(display)
+        if (window != EGL_NO_SURFACE) logCleanup(eglDestroySurface(display, window), "destroy surface")
+        if (context != EGL_NO_CONTEXT) logCleanup(eglDestroyContext(display, context), "destroy context")
+        logCleanup(eglReleaseThread(), "release thread")
+        logCleanup(eglTerminate(display), "terminate display")
+    }
+
+    private fun logCleanup(success: Boolean, operation: String) {
+        if (!success) Log.w("EncoderSurface", "Could not $operation (0x${eglGetError().toString(16)})")
     }
 }

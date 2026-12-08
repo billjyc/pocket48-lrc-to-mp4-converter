@@ -42,9 +42,9 @@ internal class ExportCoordinator @Inject constructor(
         if (restored) return@withLock
         val previous = withContext(Dispatchers.IO) {
             val record = journal.read() ?: return@withContext ExportState.Idle
+            deleteTemporaryFile(record.id)
             if (record.status != "active") return@withContext record.terminalState()
             val recovered = if (record.bytes > 0) gallery.recover(record) else ExportState.Interrupted(record.id)
-            deleteTemporaryFile(record.id)
             saveTerminal(record.id, recovered)
             recovered
         }
@@ -80,12 +80,12 @@ internal class ExportCoordinator @Inject constructor(
         }
     }
 
-    fun encodeAndPublish(id: String, job: Job, onProgress: (Int) -> Unit): ExportState.Saved {
+    suspend fun encodeAndPublish(id: String, job: Job, onProgress: (Int) -> Unit): ExportState.Saved {
         val active = checkNotNull(work?.takeIf { it.id == id }) { "找不到导出任务" }
         val file = temporaryFile(id)
         try {
             job.ensureActive()
-            Mp4Exporter.encode(file, active.plan, job) { progress ->
+            Mp4Exporter.encode(file, active.plan) { progress ->
                 updateProgress(id, progress)
                 onProgress(progress)
             }

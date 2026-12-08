@@ -21,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -35,9 +36,16 @@ import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import kotlin.math.roundToLong
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.withContext
 
 internal fun interface PreviewPainter {
-    fun draw(canvas: AndroidCanvas, timeUs: Long, mock: Boolean)
+    fun prepare(timeUs: Long): PreviewFrame
+}
+
+internal fun interface PreviewFrame {
+    fun draw(canvas: AndroidCanvas, mock: Boolean)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -57,6 +65,16 @@ internal fun VideoPreview(
     var simulateKey by rememberSaveable { mutableStateOf(false) }
     val duration = durationMs.toFloat()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val preview = remember(renderer) { mutableStateOf<PreviewFrame?>(null) }
+    LaunchedEffect(lifecycle, renderer, position) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            snapshotFlow { (position.floatValue * 1_000).roundToLong() }
+                .conflate()
+                .collect { timeUs ->
+                    preview.value = withContext(Dispatchers.Default) { renderer.prepare(timeUs) }
+                }
+        }
+    }
 
     LaunchedEffect(lifecycle, position, playing) {
         if (!playing) return@LaunchedEffect
@@ -81,7 +99,7 @@ internal fun VideoPreview(
         Canvas(Modifier.fillMaxWidth().aspectRatio(width.toFloat() / height).clipToBounds()) {
             drawContext.canvas.nativeCanvas.withSave {
                 scale(size.width / width, size.height / height)
-                renderer.draw(this, (position.floatValue * 1_000).roundToLong(), simulateKey)
+                preview.value?.draw(this, simulateKey)
             }
         }
         PreviewPosition(position, duration, onSeek = { value ->
