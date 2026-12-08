@@ -32,8 +32,8 @@ internal abstract class EditorModule {
 
     companion object {
         @Provides
-        @Named("timeline")
-        fun timelineDispatcher(): CoroutineDispatcher = Dispatchers.Default
+        @Named("cpu")
+        fun cpuDispatcher(): CoroutineDispatcher = Dispatchers.Default
 
         @Provides
         @Singleton

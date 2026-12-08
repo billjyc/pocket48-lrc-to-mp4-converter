@@ -1,9 +1,79 @@
 package com.pockt48.lrc_to_cc_video.data.export
 
 import android.graphics.Bitmap
-import android.opengl.EGL14.*
+import android.opengl.EGL14.EGL_BLUE_SIZE
+import android.opengl.EGL14.EGL_CONTEXT_CLIENT_VERSION
+import android.opengl.EGL14.EGL_DEFAULT_DISPLAY
+import android.opengl.EGL14.EGL_GREEN_SIZE
+import android.opengl.EGL14.EGL_NONE
+import android.opengl.EGL14.EGL_NO_CONTEXT
+import android.opengl.EGL14.EGL_NO_DISPLAY
+import android.opengl.EGL14.EGL_NO_SURFACE
+import android.opengl.EGL14.EGL_OPENGL_ES2_BIT
+import android.opengl.EGL14.EGL_RED_SIZE
+import android.opengl.EGL14.EGL_RENDERABLE_TYPE
+import android.opengl.EGL14.EGL_SURFACE_TYPE
+import android.opengl.EGL14.EGL_WINDOW_BIT
+import android.opengl.EGL14.eglChooseConfig
+import android.opengl.EGL14.eglCreateContext
+import android.opengl.EGL14.eglCreateWindowSurface
+import android.opengl.EGL14.eglDestroyContext
+import android.opengl.EGL14.eglDestroySurface
+import android.opengl.EGL14.eglGetCurrentContext
+import android.opengl.EGL14.eglGetDisplay
+import android.opengl.EGL14.eglGetError
+import android.opengl.EGL14.eglInitialize
+import android.opengl.EGL14.eglMakeCurrent
+import android.opengl.EGL14.eglReleaseThread
+import android.opengl.EGL14.eglSwapBuffers
+import android.opengl.EGL14.eglTerminate
+import android.opengl.EGLConfig
 import android.opengl.EGLExt
-import android.opengl.GLES20.*
+import android.opengl.GLES20.GL_CLAMP_TO_EDGE
+import android.opengl.GLES20.GL_COMPILE_STATUS
+import android.opengl.GLES20.GL_FLOAT
+import android.opengl.GLES20.GL_FRAGMENT_SHADER
+import android.opengl.GLES20.GL_LINK_STATUS
+import android.opengl.GLES20.GL_NEAREST
+import android.opengl.GLES20.GL_NO_ERROR
+import android.opengl.GLES20.GL_RGBA
+import android.opengl.GLES20.GL_TEXTURE0
+import android.opengl.GLES20.GL_TEXTURE_2D
+import android.opengl.GLES20.GL_TEXTURE_MAG_FILTER
+import android.opengl.GLES20.GL_TEXTURE_MIN_FILTER
+import android.opengl.GLES20.GL_TEXTURE_WRAP_S
+import android.opengl.GLES20.GL_TEXTURE_WRAP_T
+import android.opengl.GLES20.GL_TRIANGLE_STRIP
+import android.opengl.GLES20.GL_TRUE
+import android.opengl.GLES20.GL_UNSIGNED_BYTE
+import android.opengl.GLES20.GL_VERTEX_SHADER
+import android.opengl.GLES20.glActiveTexture
+import android.opengl.GLES20.glAttachShader
+import android.opengl.GLES20.glBindTexture
+import android.opengl.GLES20.glCompileShader
+import android.opengl.GLES20.glCreateProgram
+import android.opengl.GLES20.glCreateShader
+import android.opengl.GLES20.glDeleteProgram
+import android.opengl.GLES20.glDeleteShader
+import android.opengl.GLES20.glDeleteTextures
+import android.opengl.GLES20.glDrawArrays
+import android.opengl.GLES20.glEnableVertexAttribArray
+import android.opengl.GLES20.glGenTextures
+import android.opengl.GLES20.glGetAttribLocation
+import android.opengl.GLES20.glGetError
+import android.opengl.GLES20.glGetProgramInfoLog
+import android.opengl.GLES20.glGetProgramiv
+import android.opengl.GLES20.glGetShaderInfoLog
+import android.opengl.GLES20.glGetShaderiv
+import android.opengl.GLES20.glGetUniformLocation
+import android.opengl.GLES20.glLinkProgram
+import android.opengl.GLES20.glShaderSource
+import android.opengl.GLES20.glTexImage2D
+import android.opengl.GLES20.glTexParameteri
+import android.opengl.GLES20.glUniform1i
+import android.opengl.GLES20.glUseProgram
+import android.opengl.GLES20.glVertexAttribPointer
+import android.opengl.GLES20.glViewport
 import android.opengl.GLUtils
 import android.view.Surface
 import java.io.Closeable
@@ -31,7 +101,7 @@ internal class EncoderSurface(
     init {
         try {
             eglCheck(display != EGL_NO_DISPLAY && eglInitialize(display, null, 0, null, 0), "初始化")
-            val configs = arrayOfNulls<android.opengl.EGLConfig>(1)
+            val configs = arrayOfNulls<EGLConfig>(1)
             val count = IntArray(1)
             val attributes = intArrayOf(
                 EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8,

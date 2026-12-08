@@ -1,9 +1,9 @@
 package com.pockt48.lrc_to_cc_video.data.lrc
 
-import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
 import okhttp3.Callback
@@ -17,7 +17,7 @@ import kotlin.coroutines.resumeWithException
 @Singleton
 internal class LrcSource @Inject constructor(private val client: OkHttpClient) {
 
-    suspend fun fetch(address: String): LrcDocument = suspendCancellableCoroutine { continuation ->
+    suspend fun fetch(address: String): String = suspendCancellableCoroutine { continuation ->
         val url = address.trim().toHttpUrlOrNull()
         if (url == null) {
             continuation.resumeWithException(IllegalArgumentException("请输入完整的 HTTP 或 HTTPS 文件链接"))
@@ -31,15 +31,21 @@ internal class LrcSource @Inject constructor(private val client: OkHttpClient) {
             }
 
             override fun onResponse(call: Call, response: Response) {
-                val result = runCatching {
-                    response.use {
+                try {
+                    val text = response.use {
                         if (!it.isSuccessful) throw IOException("下载失败（HTTP ${it.code}）")
                         val body = it.body ?: throw IOException("服务器没有返回文件")
                         require(body.contentLength() <= Lrc.MAX_BYTES) { "LRC 文件超过 8 MB" }
-                        Lrc.read(body.byteStream())
+                        Lrc.readText(body.byteStream()) {
+                            if (!continuation.isActive) throw CancellationException("LRC download cancelled")
+                        }
                     }
+                    continuation.resume(text)
+                } catch (cancelled: CancellationException) {
+                    continuation.cancel(cancelled)
+                } catch (error: Exception) {
+                    continuation.resumeWithException(error)
                 }
-                continuation.resumeWith(result)
             }
         })
     }

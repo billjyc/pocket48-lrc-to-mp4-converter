@@ -123,6 +123,7 @@ internal object Mp4Exporter {
         var ended = false
             private set
 
+        @Suppress("DEPRECATION") // Older codecs can still report a buffer-table change.
         fun drain(timeoutUs: Long): Boolean {
             var received = false
             while (!ended) {

@@ -1,0 +1,55 @@
+<resources>
+    <string name="editor_import">导入留言</string>
+    <string name="editor_url">LRC 文件链接</string>
+    <string name="editor_url_example" translatable="false">https://…/comments.lrc</string>
+    <string name="editor_read_url">读取链接</string>
+    <string name="editor_pick_file">选择本地 LRC</string>
+    <string name="editor_imported">%1$s · %2$d 条留言</string>
+    <string name="editor_last_comment">末条留言 %1$s</string>
+    <string name="editor_error_count">查看 %1$d 行解析错误</string>
+    <string name="editor_parse_errors">解析错误</string>
+    <string name="editor_parse_error_row">第 %1$d 行 · %2$s</string>
+    <string name="editor_close">关闭</string>
+
+    <string name="editor_style_hide">收起视频样式</string>
+    <string name="editor_style_show">设置视频样式</string>
+    <string name="editor_background">背景</string>
+    <string name="editor_green">绿幕</string>
+    <string name="editor_blue">蓝幕</string>
+    <string name="editor_green_hint">黄绿色昵称可能被剪映的绿幕抠图去掉。可调整昵称颜色，或使用蓝幕。</string>
+    <string name="editor_resolution">分辨率</string>
+    <string name="editor_animation">滚动时长</string>
+    <string name="editor_seconds">%1$s 秒</string>
+    <string name="editor_visible">显示条数</string>
+    <string name="editor_font">字号</string>
+    <string name="editor_row">最小行高</string>
+    <string name="editor_value_rows">%1$s · %2$d 条</string>
+    <string name="editor_value_px">%1$s · %2$d px</string>
+    <string name="editor_wrap_hint">长留言会自动换行；超出单条可用高度时以省略号结束。</string>
+    <string name="editor_crop_hint">留言区高度有限，超出画布的旧留言会从顶部裁剪。</string>
+    <string name="editor_nickname">昵称颜色（#RRGGBB）</string>
+    <string name="editor_offset">时间偏移（秒）</string>
+    <string name="editor_offset_hint">负数提前，移到起点之前的留言从 0 秒开始</string>
+    <string name="editor_duration">总时长（秒，可留空）</string>
+    <string name="editor_duration_hint">留空时在最后一条留言后再保留 3 秒</string>
+
+    <string name="editor_preview">预览</string>
+    <string name="editor_output">预计输出 %1$s · %2$d FPS · 无音频</string>
+    <string name="editor_beyond_duration">超出总时长的留言不会出现在视频里。</string>
+    <string name="editor_invalid_fields">请修正颜色或时间字段后再生成。</string>
+    <string name="editor_generate">生成 MP4 并保存相册</string>
+    <string name="editor_play">播放</string>
+    <string name="editor_pause">暂停</string>
+    <string name="editor_simulate_key">模拟抠图</string>
+
+    <string name="editor_cancelling">正在取消…</string>
+    <string name="editor_saving">正在保存到相册…</string>
+    <string name="editor_encoding">正在生成视频 · %1$d%%</string>
+    <string name="editor_cancel">取消生成</string>
+    <string name="editor_saved">已保存到相册</string>
+    <string name="editor_share">系统分享</string>
+    <string name="editor_share_title">分享弹幕视频</string>
+    <string name="editor_share_failed">无法打开系统分享</string>
+    <string name="editor_cancelled">已取消生成</string>
+    <string name="editor_interrupted">上一次导出已中断，请重新导入并生成。</string>
+</resources>

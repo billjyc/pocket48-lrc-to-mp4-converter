@@ -30,9 +30,10 @@ internal class GalleryPublisher @Inject constructor(
                 put(MediaStore.Video.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/直播弹幕")
                 put(MediaStore.Video.Media.IS_PENDING, 1)
             } else {
-                val folder = legacyOutput(record).parentFile!!
+                val output = legacyOutput(record)
+                val folder = checkNotNull(output.parentFile) { "找不到相册目录" }
                 check(folder.isDirectory || folder.mkdirs()) { "无法创建相册目录" }
-                put(MediaStore.Video.Media.DATA, legacyOutput(record).absolutePath)
+                put(MediaStore.Video.Media.DATA, output.absolutePath)
             }
         }
 

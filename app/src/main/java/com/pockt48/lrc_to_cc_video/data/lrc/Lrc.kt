@@ -3,8 +3,10 @@ package com.pockt48.lrc_to_cc_video.data.lrc
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.LineError
 import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
+import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
 
 internal object Lrc {
     private val stamp = Regex("""\[([0-9]{1,4}):(?:(\d{2}):)?(\d{2})(?:\.(\d{1,3}))?]""")
@@ -12,32 +14,35 @@ internal object Lrc {
     private val metadata = Regex("""\[[a-zA-Z]+:[^\]]*]""")
     const val MAX_BYTES = 8 * 1024 * 1024
 
-    fun read(input: InputStream): LrcDocument = input.use {
-        val bytes = java.io.ByteArrayOutputStream()
+    fun readText(input: InputStream, checkActive: () -> Unit = {}): String = input.use {
+        val bytes = ByteArrayOutputStream()
         val buffer = ByteArray(8192)
         while (true) {
+            checkActive()
             val count = it.read(buffer)
             if (count < 0) break
             require(bytes.size() + count <= MAX_BYTES) { "LRC 文件超过 8 MB" }
             bytes.write(buffer, 0, count)
         }
-        val text = try {
+        checkActive()
+        try {
             Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes.toByteArray())).toString()
-        } catch (_: java.nio.charset.CharacterCodingException) {
-            throw IllegalArgumentException("文件不是有效的 UTF-8 文本")
+        } catch (error: CharacterCodingException) {
+            throw IllegalArgumentException("文件不是有效的 UTF-8 文本", error)
         }
-        parse(text)
     }
 
-    fun parse(text: String): LrcDocument {
+    fun parse(text: String, checkActive: () -> Unit = {}): LrcDocument {
         val comments = mutableListOf<Comment>()
         val errors = mutableListOf<LineError>()
         text.removePrefix("\uFEFF").lineSequence().forEachIndexed { index, raw ->
+            if (index % 256 == 0) checkActive()
             val line = raw.trimStart()
             if (line.isBlank() || metadata.matches(line.trimEnd())) return@forEachIndexed
             var start = 0
             val times = mutableListOf<Long>()
             while (true) {
+                if (times.isNotEmpty() && times.size % 256 == 0) checkActive()
                 val match = stamp.matchAt(line, start) ?: break
                 val (first, middle, last, fraction) = match.destructured
                 val minutes = middle.ifEmpty { first }.toLong()
@@ -62,6 +67,9 @@ internal object Lrc {
             }
             times.forEach { comments += Comment(it, nickname, message) }
         }
-        return LrcDocument(comments.sortedBy { it.timeMs }, errors)
+        checkActive()
+        val sorted = comments.sortedBy { it.timeMs }
+        checkActive()
+        return LrcDocument(sorted, errors)
     }
 }

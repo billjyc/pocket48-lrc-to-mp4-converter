@@ -8,23 +8,32 @@ import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportedComments
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
+import javax.inject.Named
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 internal class LrcRepository @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val network: LrcSource,
+    @param:Named("cpu") private val cpuDispatcher: CoroutineDispatcher,
 ) : CommentRepository {
-    override suspend fun load(source: CommentSource): ImportedComments = when (source) {
-        is CommentSource.Link -> ImportedComments("网络链接", network.fetch(source.address))
-        is CommentSource.File -> withContext(Dispatchers.IO) {
-            val resolver = context.contentResolver
-            val uri = Uri.parse(source.uri)
-            val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
-                if (it.moveToFirst()) it.getString(0) else null
-            } ?: "本地文件"
-            val input = requireNotNull(resolver.openInputStream(uri)) { "无法打开所选文件" }
-            ImportedComments(name, Lrc.read(input))
+    override suspend fun load(source: CommentSource): ImportedComments {
+        val (name, text) = when (source) {
+            is CommentSource.Link -> "网络链接" to network.fetch(source.address)
+            is CommentSource.File -> readFile(Uri.parse(source.uri))
         }
+        val document = withContext(cpuDispatcher) { Lrc.parse(text) { ensureActive() } }
+        return ImportedComments(name, document)
+    }
+
+    private suspend fun readFile(uri: Uri): Pair<String, String> = withContext(Dispatchers.IO) {
+        val resolver = context.contentResolver
+        val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+            if (it.moveToFirst()) it.getString(0) else null
+        } ?: "本地文件"
+        val input = requireNotNull(resolver.openInputStream(uri)) { "无法打开所选文件" }
+        name to Lrc.readText(input) { ensureActive() }
     }
 }

@@ -19,9 +19,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -33,15 +34,15 @@ internal class EditorViewModel @Inject constructor(
     private val settings: StyleRepository,
     private val exports: ExportRepository,
     private val prepareExport: PrepareExportUseCase,
-    @param:Named("timeline") private val timelineDispatcher: CoroutineDispatcher,
+    @param:Named("cpu") private val cpuDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
     private val state = MutableStateFlow(EditorUiState())
     val uiState = state.asStateFlow()
-    private val permissionRequests = Channel<ExportPermission>(Channel.BUFFERED)
-    val permissions = permissionRequests.receiveAsFlow()
     private val edits = Channel<VideoStyle>(Channel.CONFLATED)
-    private var approval: Pair<ExportPermission, ExportPlan>? = null
+    private var approval: PendingApproval? = null
     private var timelineWork: Job? = null
+
+    private data class PendingApproval(val permission: ExportPermission, val plan: ExportPlan)
 
     init {
         viewModelScope.launch { exports.state.collect { task -> state.update { it.copy(export = task) } } }
@@ -86,21 +87,32 @@ internal class EditorViewModel @Inject constructor(
             is EditorUiEvent.StyleChanged -> changeStyle(event.value)
             is EditorUiEvent.NicknameChanged -> {
                 val color = parseColor(event.input)
-                state.update { it.copy(nicknameInput = event.input, nicknameError = color == null) }
-                if (color != null) changeStyle(state.value.style.copy(nickname = color))
+                changeStyle(state.value.style.let { if (color != null) it.copy(nickname = color) else it }) {
+                    it.copy(nicknameInput = event.input, nicknameError = color == null)
+                }
             }
             is EditorUiEvent.OffsetChanged -> {
                 val ms = parseSeconds(event.input, allowNegative = true)
-                state.update { it.copy(offsetInput = event.input, offsetError = ms == null) }
-                if (ms != null) changeStyle(state.value.style.copy(offsetMs = ms))
+                changeStyle(state.value.style.let { if (ms != null) it.copy(offsetMs = ms) else it }) {
+                    it.copy(offsetInput = event.input, offsetError = ms == null)
+                }
             }
             is EditorUiEvent.DurationChanged -> {
                 val ms = if (event.input.isBlank()) 0 else parseSeconds(event.input)?.takeIf { it > 0 }
-                state.update { it.copy(durationInput = event.input, durationError = ms == null) }
-                if (ms != null) changeStyle(state.value.style.copy(durationMs = ms))
+                changeStyle(state.value.style.let { if (ms != null) it.copy(durationMs = ms) else it }) {
+                    it.copy(durationInput = event.input, durationError = ms == null)
+                }
             }
             is EditorUiEvent.Generate -> requestExport(event.permission)
             is EditorUiEvent.PermissionReturned -> onPermissionReturned(event)
+            is EditorUiEvent.PermissionLaunchFailed -> {
+                if (approval?.permission == event.permission) {
+                    approval = null
+                    state.update {
+                        it.copy(awaitingPermission = false, permissionToLaunch = null, exportError = "无法打开权限请求，请重试")
+                    }
+                }
+            }
             is EditorUiEvent.CancelExport -> exports.cancel(event.id)
         }
     }
@@ -111,34 +123,46 @@ internal class EditorViewModel @Inject constructor(
         state.update { it.copy(submitting = true, exportError = null) }
         viewModelScope.launch {
             val plan = try {
-                withContext(timelineDispatcher) { prepareExport(current.timeline, current.style) }
-            } catch (error: IllegalArgumentException) {
-                state.update { it.copy(submitting = false, exportError = error.message ?: "导出参数无效") }
+                withContext(cpuDispatcher) { prepareExport(current.timeline, current.style) }
+            } catch (cancelled: CancellationException) {
+                state.update { it.copy(submitting = false) }
+                throw cancelled
+            } catch (invalid: IllegalArgumentException) {
+                state.update { it.copy(submitting = false, exportError = invalid.message ?: "导出参数无效") }
+                return@launch
+            } catch (error: Exception) {
+                Log.e(TAG, "Could not prepare export", error)
+                state.update { it.copy(submitting = false, exportError = "无法准备导出，请重试") }
                 return@launch
             }
             if (permission == null) {
                 submit(plan)
             } else {
-                approval = permission to plan
-                state.update { it.copy(submitting = false, awaitingPermission = true) }
-                permissionRequests.send(permission)
+                approval = PendingApproval(permission, plan)
+                state.update {
+                    it.copy(submitting = false, awaitingPermission = true, permissionToLaunch = permission)
+                }
             }
         }
     }
 
+    fun takePermissionRequest(permission: ExportPermission): Boolean =
+        state.getAndUpdate { current ->
+            if (current.permissionToLaunch == permission) current.copy(permissionToLaunch = null) else current
+        }.permissionToLaunch == permission
+
     private fun onPermissionReturned(event: EditorUiEvent.PermissionReturned) {
-        val pending = approval?.takeIf { it.first == event.permission } ?: return
+        val pending = approval?.takeIf { it.permission == event.permission && state.value.permissionToLaunch == null } ?: return
         approval = null
-        state.update { it.copy(awaitingPermission = false) }
         if (event.permission == ExportPermission.Storage && !event.granted) {
-            state.update { it.copy(exportError = "Android 9 需要存储权限才能保存到相册") }
+            state.update { it.copy(awaitingPermission = false, exportError = "Android 9 需要存储权限才能保存到相册") }
         } else {
-            submit(pending.second)
+            submit(pending.plan)
         }
     }
 
     private fun submit(plan: ExportPlan) {
-        state.update { it.copy(submitting = true, exportError = null) }
+        state.update { it.copy(submitting = true, awaitingPermission = false, exportError = null) }
         viewModelScope.launch {
             try {
                 exports.submit(plan)
@@ -186,17 +210,42 @@ internal class EditorViewModel @Inject constructor(
         val style = state.value.style
         state.update { it.copy(preparingTimeline = true) }
         timelineWork = viewModelScope.launch {
-            val timeline = withContext(timelineDispatcher) { style.timeline(document?.comments.orEmpty()) }
-            state.update { it.copy(timeline = timeline, preparingTimeline = false) }
+            try {
+                val timeline = withContext(cpuDispatcher) {
+                    style.timeline(document?.comments.orEmpty()) { ensureActive() }
+                }
+                state.update { it.copy(timeline = timeline, preparingTimeline = false) }
+            } catch (cancelled: CancellationException) {
+                // The replacement job owns the loading state.
+                throw cancelled
+            } catch (error: Exception) {
+                Log.e(TAG, "Could not build timeline", error)
+                state.update {
+                    it.copy(timeline = emptyList(), preparingTimeline = false, importError = "无法计算留言时间线")
+                }
+            }
         }
     }
 
-    private fun changeStyle(style: VideoStyle) {
+    private fun changeStyle(style: VideoStyle, editDraft: (EditorUiState) -> EditorUiState = { it }) {
         val current = state.value
-        if (!current.ready || current.style == style) return
-        state.update { it.copy(style = style, exportError = null) }
-        edits.trySend(style)
-        if (current.style.offsetMs != style.offsetMs) computeTimeline()
+        if (!current.ready) return
+        val rebuilding = current.style.offsetMs != style.offsetMs
+        state.update {
+            val updated = editDraft(it)
+            if (style == current.style) {
+                updated
+            } else {
+                updated.copy(
+                    style = style,
+                    exportError = null,
+                    preparingTimeline = it.preparingTimeline || rebuilding,
+                )
+            }
+        }
+        if (style == current.style) return
+        if (edits.trySend(style).isFailure) Log.w(TAG, "Could not queue settings update")
+        if (rebuilding) computeTimeline()
     }
 
     private suspend fun save(style: VideoStyle) {
@@ -213,10 +262,11 @@ internal class EditorViewModel @Inject constructor(
 
     private companion object {
         const val TAG = "EditorViewModel"
+        val RGB_HEX = Regex("[0-9A-Fa-f]{6}")
 
         fun parseColor(value: String): Int? {
             val rgb = value.trim().removePrefix("#")
-            if (!rgb.matches(Regex("[0-9A-Fa-f]{6}"))) return null
+            if (!rgb.matches(RGB_HEX)) return null
             return rgb.toInt(16) or 0xff000000.toInt()
         }
 

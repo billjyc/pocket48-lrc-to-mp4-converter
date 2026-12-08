@@ -46,6 +46,8 @@ class EditorViewModelTest {
         model.onEvent(EditorUiEvent.Generate(ExportPermission.Notifications))
         advanceUntilIdle()
         assertTrue(model.uiState.value.awaitingPermission)
+        assertTrue(model.takePermissionRequest(ExportPermission.Notifications))
+        assertFalse(model.takePermissionRequest(ExportPermission.Notifications))
 
         model.onEvent(EditorUiEvent.DurationChanged("1"))
         model.onEvent(EditorUiEvent.PermissionReturned(ExportPermission.Notifications, false))
@@ -63,6 +65,7 @@ class EditorViewModelTest {
         advanceUntilIdle()
         model.onEvent(EditorUiEvent.Generate(ExportPermission.Storage))
         advanceUntilIdle()
+        assertTrue(model.takePermissionRequest(ExportPermission.Storage))
         model.onEvent(EditorUiEvent.PermissionReturned(ExportPermission.Storage, false))
         assertEquals("Android 9 需要存储权限才能保存到相册", model.uiState.value.exportError)
         model.onEvent(EditorUiEvent.DurationChanged("1"))
@@ -81,6 +84,36 @@ class EditorViewModelTest {
         model.onEvent(EditorUiEvent.CancelExport("test-id"))
         advanceUntilIdle()
         assertEquals(ExportState.Cancelled("test-id"), model.uiState.value.export)
+    }
+
+    @Test
+    fun launcherFailureClearsThePendingRequestAndAllowsRetry() = exercise { model, exports ->
+        model.onEvent(EditorUiEvent.ImportFile("content://sample"))
+        advanceUntilIdle()
+        model.onEvent(EditorUiEvent.Generate(ExportPermission.Storage))
+        advanceUntilIdle()
+        assertEquals(ExportPermission.Storage, model.uiState.value.permissionToLaunch)
+        assertTrue(model.takePermissionRequest(ExportPermission.Storage))
+
+        model.onEvent(EditorUiEvent.PermissionLaunchFailed(ExportPermission.Storage))
+        assertTrue(model.uiState.value.canExport)
+        assertTrue(exports.plans.isEmpty())
+        model.onEvent(EditorUiEvent.Generate(null))
+        advanceUntilIdle()
+        assertEquals(1, exports.plans.size)
+    }
+
+    @Test
+    fun rapidOffsetEditsPublishOnlyTheLatestTimeline() = exercise { model, _ ->
+        model.onEvent(EditorUiEvent.ImportFile("content://sample"))
+        advanceUntilIdle()
+        model.onEvent(EditorUiEvent.OffsetChanged("+1"))
+        model.onEvent(EditorUiEvent.OffsetChanged("-2"))
+        assertFalse(model.uiState.value.canExport)
+        advanceUntilIdle()
+
+        assertEquals(3_000L, model.uiState.value.timeline.single().timeMs)
+        assertTrue(model.uiState.value.canExport)
     }
 
     private fun exercise(test: suspend TestScope.(EditorViewModel, FakeExports) -> Unit) = runTest {

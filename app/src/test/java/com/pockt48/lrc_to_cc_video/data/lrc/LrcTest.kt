@@ -4,6 +4,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import java.io.ByteArrayInputStream
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -13,7 +14,7 @@ class LrcTest {
     @Test
     fun readsProvidedSample() {
         val sample = listOf(File("sample.lrc"), File("../sample.lrc")).first { it.isFile }
-        val document = Lrc.read(sample.inputStream())
+        val document = Lrc.parse(Lrc.readText(sample.inputStream()))
         assertEquals(332, document.comments.size)
         assertTrue(document.errors.isEmpty())
         assertEquals(Comment(12528, "小朱同学🍋", "看看吃蛋糕"), document.comments.first())
@@ -46,7 +47,7 @@ class LrcTest {
         assertEquals(listOf(1, 2, 3), document.errors.map { it.line })
         assertEquals(listOf(Comment(3000, "", "ok")), document.comments)
         assertThrows(IllegalArgumentException::class.java) {
-            Lrc.read(ByteArrayInputStream(byteArrayOf(0xff.toByte())))
+            Lrc.readText(ByteArrayInputStream(byteArrayOf(0xff.toByte())))
         }
     }
 
@@ -57,5 +58,17 @@ class LrcTest {
         assertEquals(listOf(0L, 0L), timeline.map { it.timeMs })
         assertEquals(listOf("甲", "乙"), timeline.map { it.nickname })
         assertEquals(750L, style.duration(timeline))
+    }
+
+    @Test
+    fun parsingStopsWhenItsCallerIsCancelled() {
+        val manyLines = "[00:01]留言\n".repeat(1024)
+        var checkpoints = 0
+        assertThrows(CancellationException::class.java) {
+            Lrc.parse(manyLines) {
+                if (++checkpoints == 2) throw CancellationException()
+            }
+        }
+        assertEquals(2, checkpoints)
     }
 }
