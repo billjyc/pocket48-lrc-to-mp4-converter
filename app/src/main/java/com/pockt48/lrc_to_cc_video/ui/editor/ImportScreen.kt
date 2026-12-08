@@ -50,6 +50,7 @@ internal fun ImportScreen(
     onPick: () -> Unit,
     onContinue: () -> Unit,
     onTask: () -> Unit,
+    navigation: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val clipboard = LocalClipboard.current
@@ -68,17 +69,20 @@ internal fun ImportScreen(
     WorkspaceScaffold(
         title = stringResource(R.string.app_name),
         bottomBar = {
-            if (hasComments) {
-                Surface {
-                    WorkspaceWidth { inset ->
-                        WorkspacePrimaryButton(
-                            stringResource(R.string.workspace_continue),
-                            onClick = onContinue,
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = inset, vertical = WorkspaceSpacing.small),
-                            enabled = !state.loading,
-                        )
+            Column {
+                if (hasComments) {
+                    Surface {
+                        WorkspaceWidth { inset ->
+                            WorkspacePrimaryButton(
+                                stringResource(R.string.workspace_continue),
+                                onClick = onContinue,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = inset, vertical = WorkspaceSpacing.small),
+                                enabled = !state.loading,
+                            )
+                        }
                     }
                 }
+                navigation()
             }
         },
     ) { padding ->

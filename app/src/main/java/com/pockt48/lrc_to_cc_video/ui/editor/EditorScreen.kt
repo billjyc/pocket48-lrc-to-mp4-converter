@@ -24,13 +24,17 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import com.pockt48.lrc_to_cc_video.R
+import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceDestination
+import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceNavigation
+import com.pockt48.lrc_to_cc_video.ui.gallery.ExportHistoryScreen
 import com.pockt48.lrc_to_cc_video.ui.gallery.ExportResultScreen
 import com.pockt48.lrc_to_cc_video.ui.gallery.GalleryViewModel
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 
-private enum class WorkspacePage { Home, Style, Preview, Render }
+private enum class WorkspacePage { Home, Style, Preview, Render, History, HistoryResult }
 
 @Composable
 internal fun EditorScreen(
@@ -90,8 +94,13 @@ internal fun EditorScreen(
 
     val previewPosition = rememberSaveable(state.document) { mutableFloatStateOf(Float.NaN) }
     var page by rememberSaveable { mutableStateOf(WorkspacePage.Home) }
+    var historyUri by rememberSaveable { mutableStateOf<String?>(null) }
     val back = {
-        page = if (page == WorkspacePage.Preview && state.document != null) WorkspacePage.Style else WorkspacePage.Home
+        page = when (page) {
+            WorkspacePage.Preview -> if (state.document != null) WorkspacePage.Style else WorkspacePage.Home
+            WorkspacePage.HistoryResult -> WorkspacePage.History
+            else -> WorkspacePage.Home
+        }
     }
     BackHandler(enabled = page != WorkspacePage.Home, onBack = back)
     val generate = {
@@ -119,15 +128,31 @@ internal fun EditorScreen(
         } else {
             RenderTaskScreen(state, back, generate, { model.onEvent(EditorUiEvent.CancelExport(it)) })
         }
+    } else if (page == WorkspacePage.HistoryResult && historyUri != null) {
+        ExportResultScreen(checkNotNull(historyUri), gallery, back, R.string.workspace_back_history)
     } else {
-        ImportScreen(
-            state = state,
-            onEvent = model::onEvent,
-            onPick = { picker.launch(arrayOf("*/*")) },
-            onContinue = { page = WorkspacePage.Style },
-            onTask = { page = WorkspacePage.Render },
-            modifier = modifier,
-        )
+        val destination = if (page == WorkspacePage.History) WorkspaceDestination.History else WorkspaceDestination.Home
+        WorkspaceNavigation(destination, onSelect = {
+            page = when (it) {
+                WorkspaceDestination.Home -> WorkspacePage.Home
+                WorkspaceDestination.History -> WorkspacePage.History
+            }
+        }, modifier = modifier) { navigation ->
+            if (page == WorkspacePage.History) {
+                ExportHistoryScreen(gallery, onOpen = { video ->
+                    historyUri = video.uri
+                    page = WorkspacePage.HistoryResult
+                }, navigation = navigation, onStart = { page = WorkspacePage.Home })
+            } else {
+                ImportScreen(
+                    state = state,
+                    onEvent = model::onEvent,
+                    onPick = { picker.launch(arrayOf("*/*")) },
+                    onContinue = { page = WorkspacePage.Style },
+                    onTask = { page = WorkspacePage.Render },
+                    navigation = navigation,
+                )
+            }
+        }
     }
 }
-

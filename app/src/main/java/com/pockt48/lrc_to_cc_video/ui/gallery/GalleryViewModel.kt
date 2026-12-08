@@ -11,6 +11,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 internal sealed interface VideoDetails {
@@ -21,6 +22,15 @@ internal sealed interface VideoDetails {
 }
 
 internal data class ResultUiState(val uri: String = "", val details: VideoDetails = VideoDetails.Loading)
+
+internal enum class HistoryError { Refresh, Missing, Delete }
+
+internal data class HistoryUiState(
+    val loading: Boolean = true,
+    val videos: List<GalleryVideo> = emptyList(),
+    val deletingUri: String? = null,
+    val error: HistoryError? = null,
+)
 
 @HiltViewModel
 internal class GalleryViewModel @Inject constructor(private val gallery: GalleryVideos) : ViewModel() {
@@ -42,5 +52,70 @@ internal class GalleryViewModel @Inject constructor(private val gallery: Gallery
             }
             resultState.value = ResultUiState(uri, details)
         }
+    }
+
+    private val historyState = MutableStateFlow(HistoryUiState())
+    val history = historyState.asStateFlow()
+    private var historyLoad: Job? = null
+
+    suspend fun observeHistory() {
+        try {
+            gallery.changes.collect { refreshHistory() }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w("GalleryViewModel", "Could not subscribe to gallery changes", error)
+            historyState.update { it.copy(loading = false, error = HistoryError.Refresh) }
+        }
+    }
+
+    fun refreshHistory() {
+        historyLoad?.cancel()
+        historyLoad = viewModelScope.launch {
+            try {
+                val videos = gallery.list()
+                historyState.update { it.copy(loading = false, videos = videos,
+                    error = it.error.takeUnless { error -> error == HistoryError.Refresh }) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w("GalleryViewModel", "Could not read export history", error)
+                historyState.update { it.copy(loading = false, error = HistoryError.Refresh) }
+            }
+        }
+    }
+
+    fun removeVideo(uri: String, deleteFile: Boolean) {
+        if (historyState.value.deletingUri != null) return
+        historyState.update { it.copy(deletingUri = uri, error = null) }
+        viewModelScope.launch {
+            try {
+                val removed = if (deleteFile) gallery.delete(uri) else {
+                    gallery.hide(uri)
+                    true
+                }
+                historyState.update { current ->
+                    current.copy(videos = current.videos.filterNot { it.uri == uri },
+                        error = if (removed) null else HistoryError.Missing)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w("GalleryViewModel", "Could not delete exported video", error)
+                historyState.update { it.copy(error = HistoryError.Delete) }
+            } finally {
+                historyState.update { it.copy(deletingUri = null) }
+                refreshHistory()
+            }
+        }
+    }
+
+    suspend fun thumbnail(uri: String): ByteArray? = try {
+        gallery.thumbnail(uri)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        Log.w("GalleryViewModel", "Could not load exported video thumbnail", error)
+        null
     }
 }

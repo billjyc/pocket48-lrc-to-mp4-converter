@@ -4,6 +4,7 @@ import android.net.Uri
 import android.text.format.Formatter
 import android.widget.MediaController
 import android.widget.VideoView
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -51,6 +52,7 @@ internal fun ExportResultScreen(
     uri: String,
     model: GalleryViewModel,
     onBack: () -> Unit,
+    @StringRes returnLabel: Int = R.string.workspace_home,
 ) {
     val uiState by model.result.collectAsStateWithLifecycle()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -63,7 +65,7 @@ internal fun ExportResultScreen(
         onBack = onBack,
         bottomBar = {
             WorkspaceFooter {
-                WorkspacePrimaryButton(stringResource(R.string.workspace_home), onBack, Modifier.fillMaxWidth())
+                WorkspacePrimaryButton(stringResource(returnLabel), onBack, Modifier.fillMaxWidth())
             }
         },
     ) { padding ->
@@ -83,7 +85,7 @@ internal fun ExportResultScreen(
                         WorkspaceMessage(stringResource(R.string.workspace_video_unavailable), error = true)
                         OutlinedButton(onClick = { model.load(uri) }) { Text(stringResource(R.string.workspace_check_again)) }
                     }
-                    is VideoDetails.Ready -> ResultDetails(details.video)
+                    is VideoDetails.Ready -> ResultDetails(details.video, model)
                 }
             }
         }
@@ -92,7 +94,7 @@ internal fun ExportResultScreen(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ResultDetails(video: GalleryVideo) {
+private fun ResultDetails(video: GalleryVideo, model: GalleryViewModel) {
     val context = LocalContext.current
     var preview by remember(video.uri) { mutableStateOf(false) }
     var actionError by remember(video.uri) { mutableStateOf(false) }
@@ -106,6 +108,8 @@ private fun ResultDetails(video: GalleryVideo) {
     }
     if (preview) {
         GalleryPlayback(video, onError = { preview = false; actionError = true })
+    } else {
+        VideoThumbnail(video.uri, model)
     }
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(WorkspaceSpacing.small),

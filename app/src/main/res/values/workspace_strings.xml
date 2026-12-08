@@ -53,4 +53,19 @@
     <string name="workspace_edit_guide">在剪映中使用</string>
     <string name="workspace_video_action_failed">无法打开或分享此视频。请确认文件仍在相册，并检查设备上的播放器或分享应用。</string>
     <string name="workspace_edit_steps">打开剪映并进入要编辑的项目。选择「画中画」和「新增画中画」，从相册添加刚保存的弹幕视频。使用「色度抠图」选择绿幕或蓝幕，再调整位置并对齐时间轴。</string>
+    <string name="workspace_nav_home">首页</string>
+    <string name="workspace_nav_history">历史</string>
+    <string name="workspace_back_history">返回历史</string>
+    <string name="workspace_history_empty">还没有生成记录</string>
+    <string name="workspace_history_empty_hint">保存到相册的弹幕视频会出现在这里。</string>
+    <string name="workspace_history_error">暂时无法读取导出历史。</string>
+    <string name="workspace_delete_error">无法更新这条记录，请重试。</string>
+    <string name="workspace_delete_video">删除视频</string>
+    <string name="workspace_history_manage">移除或删除</string>
+    <string name="workspace_hide_video">仅移出历史</string>
+    <string name="workspace_delete_confirm">处理这条记录</string>
+    <string name="workspace_delete_prompt">%1$s
+
+可仅移出历史，也可同时删除相册视频。删除视频后无法撤销。</string>
+    <string name="workspace_video_format">MP4 视频</string>
 </resources>
