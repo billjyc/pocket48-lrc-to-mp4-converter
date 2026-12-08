@@ -1,0 +1,121 @@
+package com.pockt48.lrc_to_cc_video.data.export
+
+import android.content.ContentUris
+import android.content.ContentValues
+import android.content.Context
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import android.util.Log
+import com.pockt48.lrc_to_cc_video.domain.model.ExportState
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
+import javax.inject.Inject
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
+
+internal class GalleryPublisher @Inject constructor(
+    @param:ApplicationContext private val context: Context,
+) {
+    private val resolver get() = context.contentResolver
+    private val collection = MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+
+    @Suppress("DEPRECATION")
+    fun publish(file: File, record: ExportJournal.Record, job: Job, onInserted: (Uri) -> Unit): ExportState.Saved {
+        val values = ContentValues().apply {
+            put(MediaStore.Video.Media.DISPLAY_NAME, record.filename)
+            put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+            if (Build.VERSION.SDK_INT >= 29) {
+                put(MediaStore.Video.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/直播弹幕")
+                put(MediaStore.Video.Media.IS_PENDING, 1)
+            } else {
+                val folder = legacyOutput(record).parentFile!!
+                check(folder.isDirectory || folder.mkdirs()) { "无法创建相册目录" }
+                put(MediaStore.Video.Media.DATA, legacyOutput(record).absolutePath)
+            }
+        }
+
+        job.ensureActive()
+        val uri = checkNotNull(resolver.insert(collection, values)) { "无法创建相册文件" }
+        try {
+            onInserted(uri)
+            val output = checkNotNull(resolver.openOutputStream(uri)) { "无法写入相册文件" }
+            output.use { stream ->
+                file.inputStream().use { input ->
+                    val buffer = ByteArray(128 * 1024)
+                    while (true) {
+                        job.ensureActive()
+                        val size = input.read(buffer)
+                        if (size < 0) break
+                        stream.write(buffer, 0, size)
+                    }
+                }
+            }
+            job.ensureActive()
+            if (Build.VERSION.SDK_INT >= 29) {
+                val published = resolver.update(uri, ContentValues().apply {
+                    put(MediaStore.Video.Media.IS_PENDING, 0)
+                }, null, null)
+                check(published == 1) { "无法发布相册文件" }
+            }
+            return ExportState.Saved(record.id, uri.toString(), record.filename)
+        } catch (error: Exception) {
+            try {
+                deleteIncomplete(uri)
+            } catch (cleanup: Exception) {
+                error.addSuppressed(cleanup)
+                Log.w(TAG, "Could not roll back incomplete gallery output", cleanup)
+                throw IllegalStateException("无法清理未完成的相册文件", error)
+            }
+            throw error
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    fun recover(record: ExportJournal.Record): ExportState {
+        val uri = record.uri.takeIf(String::isNotBlank)?.let(Uri::parse) ?: findByName(record.filename)
+            ?: return ExportState.Interrupted(record.id)
+        val columns = if (Build.VERSION.SDK_INT >= 29) {
+            arrayOf(MediaStore.Video.Media.DISPLAY_NAME, MediaStore.Video.Media.IS_PENDING)
+        } else {
+            arrayOf(MediaStore.Video.Media.DISPLAY_NAME)
+        }
+        val complete = resolver.query(uri, columns, null, null, null)?.use { cursor ->
+            if (!cursor.moveToFirst() || cursor.getString(0) != record.filename) {
+                null
+            } else if (Build.VERSION.SDK_INT >= 29) {
+                cursor.getInt(1) == 0
+            } else {
+                record.bytes > 0 && legacyOutput(record).length() == record.bytes
+            }
+        } ?: return ExportState.Interrupted(record.id)
+        if (complete) return ExportState.Saved(record.id, uri.toString(), record.filename)
+        deleteIncomplete(uri)
+        return ExportState.Interrupted(record.id)
+    }
+
+    private fun deleteIncomplete(uri: Uri) {
+        check(resolver.delete(uri, null, null) == 1) { "无法删除未完成的相册记录" }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun findByName(filename: String): Uri? {
+        val source = if (Build.VERSION.SDK_INT >= 29) MediaStore.setIncludePending(collection) else collection
+        return resolver.query(
+            source,
+            arrayOf(MediaStore.Video.Media._ID),
+            "${MediaStore.Video.Media.DISPLAY_NAME} = ?",
+            arrayOf(filename),
+            null,
+        )?.use { if (it.moveToFirst()) ContentUris.withAppendedId(collection, it.getLong(0)) else null }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun legacyOutput(record: ExportJournal.Record): File =
+        File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "直播弹幕/${record.filename}")
+
+    private companion object {
+        const val TAG = "GalleryPublisher"
+    }
+}

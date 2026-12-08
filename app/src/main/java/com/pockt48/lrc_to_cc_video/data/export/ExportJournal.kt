@@ -1,0 +1,66 @@
+package com.pockt48.lrc_to_cc_video.data.export
+
+import android.content.Context
+import android.util.AtomicFile
+import com.pockt48.lrc_to_cc_video.domain.model.ExportState
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
+import java.io.FileNotFoundException
+import javax.inject.Inject
+import javax.inject.Singleton
+import org.json.JSONObject
+
+@Singleton
+internal class ExportJournal @Inject constructor(@ApplicationContext context: Context) {
+    private val file = AtomicFile(File(context.noBackupFilesDir, "last_export.json"))
+
+    data class Record(
+        val id: String,
+        val status: String = "active",
+        val uri: String = "",
+        val bytes: Long = 0,
+        val message: String = "",
+    ) {
+        val filename get() = "直播弹幕-$id.mp4"
+
+        fun terminalState(): ExportState = when (status) {
+            "saved" -> ExportState.Saved(id, uri, filename)
+            "failed" -> ExportState.Failed(id, message)
+            "cancelled" -> ExportState.Cancelled(id)
+            else -> ExportState.Interrupted(id)
+        }
+    }
+
+    fun read(): Record? {
+        val data = try {
+            JSONObject(file.readFully().toString(Charsets.UTF_8))
+        } catch (_: FileNotFoundException) {
+            if (file.baseFile.exists()) throw IllegalStateException("无法读取上次导出记录")
+            return null
+        }
+        return Record(
+            id = data.getString("id"),
+            status = data.getString("status"),
+            uri = data.optString("uri"),
+            bytes = data.optLong("bytes"),
+            message = data.optString("message"),
+        )
+    }
+
+    fun write(record: Record) {
+        val data = JSONObject()
+            .put("id", record.id)
+            .put("status", record.status)
+            .put("uri", record.uri)
+            .put("bytes", record.bytes)
+            .put("message", record.message)
+        val stream = file.startWrite()
+        try {
+            stream.write(data.toString().toByteArray(Charsets.UTF_8))
+            file.finishWrite(stream)
+        } catch (error: Exception) {
+            file.failWrite(stream)
+            throw error
+        }
+    }
+}

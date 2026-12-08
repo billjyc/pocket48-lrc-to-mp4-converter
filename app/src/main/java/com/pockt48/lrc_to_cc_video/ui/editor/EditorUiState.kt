@@ -1,0 +1,50 @@
+package com.pockt48.lrc_to_cc_video.ui.editor
+
+import com.pockt48.lrc_to_cc_video.domain.model.Comment
+import com.pockt48.lrc_to_cc_video.domain.model.ExportState
+import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
+import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+
+internal data class EditorUiState(
+    val address: String = "",
+    val document: LrcDocument? = null,
+    val sourceName: String = "",
+    val loading: Boolean = false,
+    val importError: String? = null,
+    val settingsError: String? = null,
+    val exportError: String? = null,
+    val ready: Boolean = false,
+    val style: VideoStyle = VideoStyle(),
+    val nicknameInput: String = "#C8DF78",
+    val offsetInput: String = "0",
+    val durationInput: String = "",
+    val nicknameError: Boolean = false,
+    val offsetError: Boolean = false,
+    val durationError: Boolean = false,
+    val timeline: List<Comment> = emptyList(),
+    val preparingTimeline: Boolean = false,
+    val awaitingPermission: Boolean = false,
+    val submitting: Boolean = false,
+    val export: ExportState = ExportState.Idle,
+) {
+    val durationMs get() = style.duration(timeline)
+    val formValid get() = !nicknameError && !offsetError && !durationError
+    val exportInProgress get() = export is ExportState.Working || awaitingPermission || submitting
+    val canImport get() = !loading && !exportInProgress
+    val canExport get() = ready && !preparingTimeline && timeline.isNotEmpty() && formValid && canImport
+}
+
+internal enum class ExportPermission { Notifications, Storage }
+
+internal sealed interface EditorUiEvent {
+    data class AddressChanged(val value: String) : EditorUiEvent
+    data object ImportLink : EditorUiEvent
+    data class ImportFile(val uri: String) : EditorUiEvent
+    data class StyleChanged(val value: VideoStyle) : EditorUiEvent
+    data class NicknameChanged(val input: String) : EditorUiEvent
+    data class OffsetChanged(val input: String) : EditorUiEvent
+    data class DurationChanged(val input: String) : EditorUiEvent
+    data class Generate(val permission: ExportPermission?) : EditorUiEvent
+    data class PermissionReturned(val permission: ExportPermission, val granted: Boolean) : EditorUiEvent
+    data class CancelExport(val id: String) : EditorUiEvent
+}

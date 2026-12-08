@@ -1,0 +1,232 @@
+package com.pockt48.lrc_to_cc_video.ui.editor
+
+import android.util.Log
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
+import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
+import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import com.pockt48.lrc_to_cc_video.domain.repository.CommentRepository
+import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
+import com.pockt48.lrc_to_cc_video.domain.repository.ExportRepository
+import com.pockt48.lrc_to_cc_video.domain.repository.StyleRepository
+import com.pockt48.lrc_to_cc_video.domain.usecase.PrepareExportUseCase
+import dagger.hilt.android.lifecycle.HiltViewModel
+import java.util.Locale
+import javax.inject.Inject
+import javax.inject.Named
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
+
+@HiltViewModel
+internal class EditorViewModel @Inject constructor(
+    private val comments: CommentRepository,
+    private val settings: StyleRepository,
+    private val exports: ExportRepository,
+    private val prepareExport: PrepareExportUseCase,
+    @param:Named("timeline") private val timelineDispatcher: CoroutineDispatcher,
+) : ViewModel() {
+    private val state = MutableStateFlow(EditorUiState())
+    val uiState = state.asStateFlow()
+    private val permissionRequests = Channel<ExportPermission>(Channel.BUFFERED)
+    val permissions = permissionRequests.receiveAsFlow()
+    private val edits = Channel<VideoStyle>(Channel.CONFLATED)
+    private var approval: Pair<ExportPermission, ExportPlan>? = null
+    private var timelineWork: Job? = null
+
+    init {
+        viewModelScope.launch { exports.state.collect { task -> state.update { it.copy(export = task) } } }
+        viewModelScope.launch {
+            try {
+                exports.restore()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not restore the previous export", error)
+                state.update { it.copy(exportError = "无法恢复上次的导出状态") }
+            }
+        }
+        viewModelScope.launch {
+            try {
+                val style = settings.read()
+                state.update {
+                    it.copy(
+                        style = style,
+                        nicknameInput = String.format(Locale.ROOT, "#%06X", style.nickname and 0xffffff),
+                        offsetInput = secondsInput(style.offsetMs),
+                        durationInput = if (style.durationMs == 0) "" else secondsInput(style.durationMs),
+                    )
+                }
+                computeTimeline()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not read settings", error)
+                state.update { it.copy(settingsError = "上次的样式设置无法读取，已使用默认值") }
+            }
+            state.update { it.copy(ready = true) }
+            for (edit in edits) save(edit)
+        }
+    }
+
+    fun onEvent(event: EditorUiEvent) {
+        when (event) {
+            is EditorUiEvent.AddressChanged -> state.update { it.copy(address = event.value) }
+            EditorUiEvent.ImportLink -> load(CommentSource.Link(state.value.address.trim()))
+            is EditorUiEvent.ImportFile -> load(CommentSource.File(event.uri))
+            is EditorUiEvent.StyleChanged -> changeStyle(event.value)
+            is EditorUiEvent.NicknameChanged -> {
+                val color = parseColor(event.input)
+                state.update { it.copy(nicknameInput = event.input, nicknameError = color == null) }
+                if (color != null) changeStyle(state.value.style.copy(nickname = color))
+            }
+            is EditorUiEvent.OffsetChanged -> {
+                val ms = parseSeconds(event.input, allowNegative = true)
+                state.update { it.copy(offsetInput = event.input, offsetError = ms == null) }
+                if (ms != null) changeStyle(state.value.style.copy(offsetMs = ms))
+            }
+            is EditorUiEvent.DurationChanged -> {
+                val ms = if (event.input.isBlank()) 0 else parseSeconds(event.input)?.takeIf { it > 0 }
+                state.update { it.copy(durationInput = event.input, durationError = ms == null) }
+                if (ms != null) changeStyle(state.value.style.copy(durationMs = ms))
+            }
+            is EditorUiEvent.Generate -> requestExport(event.permission)
+            is EditorUiEvent.PermissionReturned -> onPermissionReturned(event)
+            is EditorUiEvent.CancelExport -> exports.cancel(event.id)
+        }
+    }
+
+    private fun requestExport(permission: ExportPermission?) {
+        val current = state.value
+        if (!current.canExport) return
+        state.update { it.copy(submitting = true, exportError = null) }
+        viewModelScope.launch {
+            val plan = try {
+                withContext(timelineDispatcher) { prepareExport(current.timeline, current.style) }
+            } catch (error: IllegalArgumentException) {
+                state.update { it.copy(submitting = false, exportError = error.message ?: "导出参数无效") }
+                return@launch
+            }
+            if (permission == null) {
+                submit(plan)
+            } else {
+                approval = permission to plan
+                state.update { it.copy(submitting = false, awaitingPermission = true) }
+                permissionRequests.send(permission)
+            }
+        }
+    }
+
+    private fun onPermissionReturned(event: EditorUiEvent.PermissionReturned) {
+        val pending = approval?.takeIf { it.first == event.permission } ?: return
+        approval = null
+        state.update { it.copy(awaitingPermission = false) }
+        if (event.permission == ExportPermission.Storage && !event.granted) {
+            state.update { it.copy(exportError = "Android 9 需要存储权限才能保存到相册") }
+        } else {
+            submit(pending.second)
+        }
+    }
+
+    private fun submit(plan: ExportPlan) {
+        state.update { it.copy(submitting = true, exportError = null) }
+        viewModelScope.launch {
+            try {
+                exports.submit(plan)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.e(TAG, "Could not submit export", error)
+                state.update { it.copy(exportError = error.localizedMessage ?: "无法启动导出") }
+            } finally {
+                state.update { it.copy(submitting = false, export = exports.state.value) }
+            }
+        }
+    }
+
+    private fun load(source: CommentSource) {
+        if (!state.value.canImport) return
+        timelineWork?.cancel()
+        state.update {
+            it.copy(loading = true, importError = null, exportError = null, document = null, timeline = emptyList(), preparingTimeline = false)
+        }
+        viewModelScope.launch {
+            try {
+                val imported = comments.load(source)
+                state.update {
+                    it.copy(
+                        sourceName = imported.name,
+                        document = imported.document,
+                        importError = if (imported.document.comments.isEmpty()) "文件里没有可用的留言" else null,
+                    )
+                }
+                computeTimeline(imported.document)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not import LRC", error)
+                state.update { it.copy(importError = error.localizedMessage ?: "无法读取 LRC", preparingTimeline = false) }
+            } finally {
+                state.update { it.copy(loading = false) }
+            }
+        }
+    }
+
+    private fun computeTimeline(document: LrcDocument? = state.value.document) {
+        timelineWork?.cancel()
+        val style = state.value.style
+        state.update { it.copy(preparingTimeline = true) }
+        timelineWork = viewModelScope.launch {
+            val timeline = withContext(timelineDispatcher) { style.timeline(document?.comments.orEmpty()) }
+            state.update { it.copy(timeline = timeline, preparingTimeline = false) }
+        }
+    }
+
+    private fun changeStyle(style: VideoStyle) {
+        val current = state.value
+        if (!current.ready || current.style == style) return
+        state.update { it.copy(style = style, exportError = null) }
+        edits.trySend(style)
+        if (current.style.offsetMs != style.offsetMs) computeTimeline()
+    }
+
+    private suspend fun save(style: VideoStyle) {
+        try {
+            settings.save(style)
+            state.update { it.copy(settingsError = null) }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w(TAG, "Could not save settings", error)
+            state.update { it.copy(settingsError = "无法保存样式设置") }
+        }
+    }
+
+    private companion object {
+        const val TAG = "EditorViewModel"
+
+        fun parseColor(value: String): Int? {
+            val rgb = value.trim().removePrefix("#")
+            if (!rgb.matches(Regex("[0-9A-Fa-f]{6}"))) return null
+            return rgb.toInt(16) or 0xff000000.toInt()
+        }
+
+        fun parseSeconds(value: String, allowNegative: Boolean = false): Int? {
+            val ms = (value.trim().replace(',', '.').toDoubleOrNull() ?: return null) * 1000
+            val min = if (allowNegative) -Int.MAX_VALUE.toDouble() else 0.0
+            return ms.takeIf { it in min..Int.MAX_VALUE.toDouble() }?.roundToInt()
+        }
+
+        fun secondsInput(ms: Int): String =
+            if (ms % 1000 == 0) (ms / 1000).toString() else (ms / 1000.0).toString()
+    }
+}

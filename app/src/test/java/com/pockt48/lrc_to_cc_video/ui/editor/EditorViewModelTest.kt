@@ -1,0 +1,126 @@
+package com.pockt48.lrc_to_cc_video.ui.editor
+
+import androidx.lifecycle.viewModelScope
+import com.pockt48.lrc_to_cc_video.domain.model.Comment
+import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
+import com.pockt48.lrc_to_cc_video.domain.model.ExportState
+import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
+import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import com.pockt48.lrc_to_cc_video.domain.repository.CommentRepository
+import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
+import com.pockt48.lrc_to_cc_video.domain.repository.ExportRepository
+import com.pockt48.lrc_to_cc_video.domain.repository.ImportedComments
+import com.pockt48.lrc_to_cc_video.domain.repository.StyleRepository
+import com.pockt48.lrc_to_cc_video.domain.usecase.PrepareExportUseCase
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class EditorViewModelTest {
+    @Test
+    fun restoredPermissionResultWithoutOriginalRequestDoesNotSubmit() = exercise { model, exports ->
+        model.onEvent(EditorUiEvent.ImportFile("content://sample"))
+        advanceUntilIdle()
+        model.onEvent(EditorUiEvent.PermissionReturned(ExportPermission.Notifications, true))
+        advanceUntilIdle()
+
+        assertTrue(exports.plans.isEmpty())
+    }
+
+    @Test
+    fun permissionCallbackSubmitsTheOriginallyValidatedSnapshotOnlyOnce() = exercise { model, exports ->
+        model.onEvent(EditorUiEvent.ImportFile("content://sample"))
+        advanceUntilIdle()
+        model.onEvent(EditorUiEvent.Generate(ExportPermission.Notifications))
+        advanceUntilIdle()
+        assertTrue(model.uiState.value.awaitingPermission)
+
+        model.onEvent(EditorUiEvent.DurationChanged("1"))
+        model.onEvent(EditorUiEvent.PermissionReturned(ExportPermission.Notifications, false))
+        model.onEvent(EditorUiEvent.PermissionReturned(ExportPermission.Notifications, true))
+        model.onEvent(EditorUiEvent.Generate(null))
+        advanceUntilIdle()
+
+        assertEquals(listOf(8_000L), exports.plans.map { it.durationMs })
+        assertFalse(model.uiState.value.canExport)
+    }
+
+    @Test
+    fun rejectsPermissionDenialAndExportWithNoVisibleComments() = exercise { model, exports ->
+        model.onEvent(EditorUiEvent.ImportFile("content://sample"))
+        advanceUntilIdle()
+        model.onEvent(EditorUiEvent.Generate(ExportPermission.Storage))
+        advanceUntilIdle()
+        model.onEvent(EditorUiEvent.PermissionReturned(ExportPermission.Storage, false))
+        assertEquals("Android 9 需要存储权限才能保存到相册", model.uiState.value.exportError)
+        model.onEvent(EditorUiEvent.DurationChanged("1"))
+        model.onEvent(EditorUiEvent.Generate(null))
+        advanceUntilIdle()
+
+        assertEquals("所选时长内没有留言", model.uiState.value.exportError)
+        assertTrue(exports.plans.isEmpty())
+    }
+
+    @Test
+    fun observesTaskProgressAndCancelsById() = exercise { model, exports ->
+        exports.state.value = ExportState.Working("test-id", 42)
+        advanceUntilIdle()
+        assertEquals(ExportState.Working("test-id", 42), model.uiState.value.export)
+        model.onEvent(EditorUiEvent.CancelExport("test-id"))
+        advanceUntilIdle()
+        assertEquals(ExportState.Cancelled("test-id"), model.uiState.value.export)
+    }
+
+    private fun exercise(test: suspend TestScope.(EditorViewModel, FakeExports) -> Unit) = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        val exports = FakeExports()
+        val model = EditorViewModel(FakeComments, FakeSettings, exports, PrepareExportUseCase(), dispatcher)
+        try {
+            advanceUntilIdle()
+            test(model, exports)
+        } finally {
+            model.viewModelScope.cancel()
+            advanceUntilIdle()
+            Dispatchers.resetMain()
+        }
+    }
+
+    private object FakeComments : CommentRepository {
+        override suspend fun load(source: CommentSource) =
+            ImportedComments("样例", LrcDocument(listOf(Comment(5_000, "观众", "你好")), emptyList()))
+    }
+
+    private object FakeSettings : StyleRepository {
+        override suspend fun read() = VideoStyle()
+        override suspend fun save(style: VideoStyle) = Unit
+    }
+
+    private class FakeExports : ExportRepository {
+        override val state = MutableStateFlow<ExportState>(ExportState.Idle)
+        val plans = mutableListOf<ExportPlan>()
+
+        override suspend fun restore() = Unit
+
+        override suspend fun submit(plan: ExportPlan) {
+            plans += plan
+            state.value = ExportState.Working("test-id")
+        }
+
+        override fun cancel(id: String) {
+            state.value = ExportState.Cancelled(id)
+        }
+    }
+}
