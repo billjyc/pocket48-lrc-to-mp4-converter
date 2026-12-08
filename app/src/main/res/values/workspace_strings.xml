@@ -41,4 +41,16 @@
     <string name="workspace_background_task">返回首页后，任务会继续在后台运行。</string>
     <string name="workspace_home">返回首页</string>
     <string name="workspace_reimport">重新导入</string>
+    <string name="workspace_result_title">导出完成</string>
+    <string name="workspace_checking_video">正在确认相册中的视频…</string>
+    <string name="workspace_video_missing">相册中的视频已移除或文件不存在。</string>
+    <string name="workspace_video_unavailable">暂时无法读取相册中的视频。</string>
+    <string name="workspace_check_again">重新检查</string>
+    <string name="workspace_video_location">保存位置 · %1$s</string>
+    <string name="workspace_close_video">收起预览</string>
+    <string name="workspace_watch_video">预览视频</string>
+    <string name="workspace_external_video">用播放器打开</string>
+    <string name="workspace_edit_guide">在剪映中使用</string>
+    <string name="workspace_video_action_failed">无法打开或分享此视频。请确认文件仍在相册，并检查设备上的播放器或分享应用。</string>
+    <string name="workspace_edit_steps">打开剪映并进入要编辑的项目。选择「画中画」和「新增画中画」，从相册添加刚保存的弹幕视频。使用「色度抠图」选择绿幕或蓝幕，再调整位置并对齐时间轴。</string>
 </resources>

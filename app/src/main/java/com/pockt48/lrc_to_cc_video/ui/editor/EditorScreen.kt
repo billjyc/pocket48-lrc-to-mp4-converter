@@ -12,7 +12,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableFloatStateOf
@@ -25,6 +24,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import com.pockt48.lrc_to_cc_video.ui.gallery.ExportResultScreen
+import com.pockt48.lrc_to_cc_video.ui.gallery.GalleryViewModel
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
@@ -34,6 +35,7 @@ private enum class WorkspacePage { Home, Style, Preview, Render }
 @Composable
 internal fun EditorScreen(
     model: EditorViewModel,
+    gallery: GalleryViewModel,
     createPreview: (List<Comment>, VideoStyle) -> PreviewPainter,
     modifier: Modifier = Modifier,
 ) {
@@ -111,9 +113,11 @@ internal fun EditorScreen(
             generate()
         })
     } else if (page == WorkspacePage.Render) {
-        var shareError by remember { mutableStateOf<String?>(null) }
-        RenderTaskScreen(state, back, generate, { model.onEvent(EditorUiEvent.CancelExport(it)) }) {
-            ExportSection(state.export, null, shareError, { shareError = it }, {})
+        val task = state.export
+        if (task is ExportState.Saved && !state.submitting && !state.awaitingPermission && state.exportError == null) {
+            ExportResultScreen(task.uri, gallery, back)
+        } else {
+            RenderTaskScreen(state, back, generate, { model.onEvent(EditorUiEvent.CancelExport(it)) })
         }
     } else {
         ImportScreen(

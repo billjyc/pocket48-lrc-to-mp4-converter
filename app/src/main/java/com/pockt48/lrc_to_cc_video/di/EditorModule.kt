@@ -1,11 +1,13 @@
 package com.pockt48.lrc_to_cc_video.di
 
 import com.pockt48.lrc_to_cc_video.data.export.AndroidExportRepository
+import com.pockt48.lrc_to_cc_video.data.export.MediaStoreVideos
 import com.pockt48.lrc_to_cc_video.data.lrc.LrcRepository
 import com.pockt48.lrc_to_cc_video.data.settings.RecentImportStore
 import com.pockt48.lrc_to_cc_video.data.settings.StyleStore
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.ExportRepository
+import com.pockt48.lrc_to_cc_video.domain.repository.GalleryVideos
 import com.pockt48.lrc_to_cc_video.domain.repository.RecentImports
 import com.pockt48.lrc_to_cc_video.domain.repository.StyleRepository
 import dagger.Binds
@@ -34,6 +36,9 @@ internal abstract class EditorModule {
 
     @Binds
     abstract fun recentImports(implementation: RecentImportStore): RecentImports
+
+    @Binds
+    abstract fun gallery(implementation: MediaStoreVideos): GalleryVideos
 
     companion object {
         @Provides

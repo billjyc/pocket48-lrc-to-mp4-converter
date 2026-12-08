@@ -12,19 +12,21 @@ import com.pockt48.lrc_to_cc_video.ui.editor.EditorScreen
 import com.pockt48.lrc_to_cc_video.ui.editor.EditorViewModel
 import com.pockt48.lrc_to_cc_video.ui.editor.PreviewFrame
 import com.pockt48.lrc_to_cc_video.ui.editor.PreviewPainter
+import com.pockt48.lrc_to_cc_video.ui.gallery.GalleryViewModel
 import com.pockt48.lrc_to_cc_video.ui.theme.LrcToCcVideoTheme
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     private val model by viewModels<EditorViewModel>()
+    private val gallery by viewModels<GalleryViewModel>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
             LrcToCcVideoTheme {
-                EditorScreen(model, ::createPreview)
+                EditorScreen(model, gallery, ::createPreview)
             }
         }
     }

@@ -36,7 +36,6 @@ internal fun RenderTaskScreen(
     onHome: () -> Unit,
     onRetry: () -> Unit,
     onCancel: (String) -> Unit,
-    result: @Composable () -> Unit,
 ) {
     val task = state.export
     WorkspaceScaffold(
@@ -50,7 +49,7 @@ internal fun RenderTaskScreen(
                         onClick = { onCancel(task.id) },
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text(stringResource(R.string.editor_cancel)) }
-                    state.canExport && task !is ExportState.Saved -> WorkspacePrimaryButton(
+                    state.canExport -> WorkspacePrimaryButton(
                         stringResource(R.string.workspace_retry), onRetry, Modifier.fillMaxWidth(),
                     )
                 }
@@ -76,7 +75,6 @@ internal fun RenderTaskScreen(
                         }
                         is ExportState.Cancelled -> Text(stringResource(R.string.editor_cancelled), style = MaterialTheme.typography.headlineSmall)
                         is ExportState.Interrupted -> WorkspaceMessage(stringResource(R.string.editor_interrupted), error = true)
-                        is ExportState.Saved -> result()
                         else -> Unit
                     }
                 }
