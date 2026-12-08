@@ -30,16 +30,20 @@ import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceNavigation
 import com.pockt48.lrc_to_cc_video.ui.gallery.ExportHistoryScreen
 import com.pockt48.lrc_to_cc_video.ui.gallery.ExportResultScreen
 import com.pockt48.lrc_to_cc_video.ui.gallery.GalleryViewModel
+import com.pockt48.lrc_to_cc_video.ui.settings.AppSettingsScreen
+import com.pockt48.lrc_to_cc_video.ui.settings.AppSettingsViewModel
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 
-private enum class WorkspacePage { Home, Style, Preview, Render, History, HistoryResult }
+private enum class WorkspacePage { Home, Style, Preview, Render, History, HistoryResult, Settings }
 
 @Composable
 internal fun EditorScreen(
     model: EditorViewModel,
     gallery: GalleryViewModel,
+    appSettings: AppSettingsViewModel,
+    versionName: String,
     createPreview: (List<Comment>, VideoStyle) -> PreviewPainter,
     modifier: Modifier = Modifier,
 ) {
@@ -131,11 +135,16 @@ internal fun EditorScreen(
     } else if (page == WorkspacePage.HistoryResult && historyUri != null) {
         ExportResultScreen(checkNotNull(historyUri), gallery, back, R.string.workspace_back_history)
     } else {
-        val destination = if (page == WorkspacePage.History) WorkspaceDestination.History else WorkspaceDestination.Home
+        val destination = when (page) {
+            WorkspacePage.History -> WorkspaceDestination.History
+            WorkspacePage.Settings -> WorkspaceDestination.Settings
+            else -> WorkspaceDestination.Home
+        }
         WorkspaceNavigation(destination, onSelect = {
             page = when (it) {
                 WorkspaceDestination.Home -> WorkspacePage.Home
                 WorkspaceDestination.History -> WorkspacePage.History
+                WorkspaceDestination.Settings -> WorkspacePage.Settings
             }
         }, modifier = modifier) { navigation ->
             if (page == WorkspacePage.History) {
@@ -143,6 +152,8 @@ internal fun EditorScreen(
                     historyUri = video.uri
                     page = WorkspacePage.HistoryResult
                 }, navigation = navigation, onStart = { page = WorkspacePage.Home })
+            } else if (page == WorkspacePage.Settings) {
+                AppSettingsScreen(appSettings, versionName, navigation)
             } else {
                 ImportScreen(
                     state = state,

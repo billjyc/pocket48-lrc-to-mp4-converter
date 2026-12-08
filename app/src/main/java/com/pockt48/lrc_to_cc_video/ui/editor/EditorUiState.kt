@@ -37,7 +37,7 @@ internal data class EditorUiState(
     val durationMs get() = style.duration(timeline)
     val formValid get() = !nicknameError && !offsetError && !durationError
     val exportInProgress get() = export is ExportState.Working || awaitingPermission || submitting
-    val canImport get() = !loading && !exportInProgress
+    val canImport get() = ready && !loading && !exportInProgress
     val canExport get() = ready && !preparingTimeline && timeline.isNotEmpty() && formValid && canImport
     val hasCommentsBeyondDuration get() = timeline.lastOrNull()?.let { it.timeMs >= durationMs } == true
     val styleFields get() = EditorStyleFields(

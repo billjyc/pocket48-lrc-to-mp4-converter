@@ -23,6 +23,7 @@ import com.pockt48.lrc_to_cc_video.R
 internal enum class WorkspaceDestination(@param:StringRes val label: Int, @param:DrawableRes val icon: Int) {
     Home(R.string.workspace_nav_home, R.drawable.ic_workspace_home),
     History(R.string.workspace_nav_history, R.drawable.ic_workspace_history),
+    Settings(R.string.workspace_nav_settings, R.drawable.ic_workspace_settings),
 }
 
 @Composable

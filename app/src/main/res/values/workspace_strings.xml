@@ -68,4 +68,23 @@
 
 可仅移出历史，也可同时删除相册视频。删除视频后无法撤销。</string>
     <string name="workspace_video_format">MP4 视频</string>
+    <string name="workspace_nav_settings">设置</string>
+    <string name="workspace_appearance">外观</string>
+    <string name="workspace_theme">主题模式</string>
+    <string name="workspace_follow_system">跟随系统</string>
+    <string name="workspace_light">浅色</string>
+    <string name="workspace_dark">深色</string>
+    <string name="workspace_new_defaults">新项目默认样式</string>
+    <string name="workspace_defaults_hint">保存后用于下次导入新素材，当前草稿和正在生成的视频保留自己的样式。</string>
+    <string name="workspace_save_defaults">保存新项目默认样式</string>
+    <string name="workspace_preferences_saved">设置已保存。</string>
+    <string name="workspace_preferences_read_failed">无法读取偏好设置。</string>
+    <string name="workspace_preferences_save_failed">无法保存设置，请重试。</string>
+    <string name="workspace_storage">输出与存储</string>
+    <string name="workspace_default_fps">输出帧率</string>
+    <string name="workspace_fps_value">%1$d fps</string>
+    <string name="workspace_default_folder">保存位置</string>
+    <string name="workspace_folder_value">相册 · Movies/直播弹幕</string>
+    <string name="workspace_about">关于</string>
+    <string name="workspace_app_version">版本 %1$s</string>
 </resources>

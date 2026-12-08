@@ -1,45 +1,36 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import com.pockt48.lrc_to_cc_video.ui.components.Choices
+import com.pockt48.lrc_to_cc_video.ui.components.GroupTitle
+import com.pockt48.lrc_to_cc_video.ui.components.NicknameColorField
+import com.pockt48.lrc_to_cc_video.ui.components.NumberSlider
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceFooter
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceMessage
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspacePrimaryButton
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceScaffold
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceWidth
 import com.pockt48.lrc_to_cc_video.ui.theme.WorkspaceSpacing
-import kotlin.math.roundToInt
 
 private val animationOptions = listOf(150, 250, 500)
-private val nicknameColors = listOf("#C8DF78", "#F7D470", "#74D9FF", "#F8A9DB")
 
 @Composable
 internal fun DraftStyleScreen(
@@ -114,29 +105,6 @@ internal fun DraftStyleScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun NicknameColorField(input: String, color: Int, error: Boolean, onChange: (String) -> Unit) {
-    OutlinedTextField(
-        value = input,
-        onValueChange = onChange,
-        modifier = Modifier.fillMaxWidth(),
-        label = { Text(stringResource(R.string.editor_nickname)) },
-        leadingIcon = {
-            Spacer(Modifier.size(20.dp).background(Color(color), MaterialTheme.shapes.small))
-        },
-        supportingText = { Text(stringResource(if (error) R.string.workspace_invalid_color else R.string.workspace_color_hint)) },
-        isError = error,
-        singleLine = true,
-    )
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(WorkspaceSpacing.small)) {
-        nicknameColors.forEach { value ->
-            FilterChip(selected = input.equals(value, ignoreCase = true), onClick = { onChange(value) },
-                label = { Text(value) })
-        }
-    }
-}
-
 @Composable
 private fun TimingField(value: String, @StringRes label: Int, @StringRes hint: Int, error: Boolean, onChange: (String) -> Unit) {
     OutlinedTextField(
@@ -148,43 +116,3 @@ private fun TimingField(value: String, @StringRes label: Int, @StringRes hint: I
         singleLine = true,
     )
 }
-
-@Composable
-internal fun GroupTitle(@StringRes label: Int, separate: Boolean = false) {
-    if (separate) HorizontalDivider(Modifier.padding(vertical = WorkspaceSpacing.small))
-    Text(stringResource(label), style = MaterialTheme.typography.titleMedium)
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun <T> Choices(
-    @StringRes label: Int,
-    choices: List<T>,
-    selected: T,
-    title: @Composable (T) -> String,
-    onSelect: (T) -> Unit,
-) {
-    Text(stringResource(label))
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (value in choices) {
-            FilterChip(selected = selected == value, onClick = { onSelect(value) }, label = { Text(title(value)) })
-        }
-    }
-}
-
-@Composable
-internal fun NumberSlider(
-    @StringRes label: Int,
-    value: Int,
-    range: IntRange,
-    @StringRes format: Int,
-    onChange: (Int) -> Unit,
-) {
-    Text(stringResource(format, stringResource(label), value))
-    Slider(
-        value = value.toFloat(),
-        onValueChange = { onChange(it.roundToInt()) },
-        valueRange = range.first.toFloat()..range.last.toFloat(),
-    )
-}
-

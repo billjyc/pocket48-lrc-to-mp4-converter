@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
 import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import com.pockt48.lrc_to_cc_video.domain.repository.AppPreferencesRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
 import com.pockt48.lrc_to_cc_video.domain.repository.ExportRepository
@@ -15,7 +16,8 @@ import com.pockt48.lrc_to_cc_video.domain.repository.RecentImports
 import com.pockt48.lrc_to_cc_video.domain.repository.StyleRepository
 import com.pockt48.lrc_to_cc_video.domain.usecase.PrepareExportUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
-import java.util.Locale
+import com.pockt48.lrc_to_cc_video.ui.components.formatRgbColor
+import com.pockt48.lrc_to_cc_video.ui.components.parseRgbColor
 import javax.inject.Inject
 import javax.inject.Named
 import kotlinx.coroutines.CancellationException
@@ -25,6 +27,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -39,12 +42,15 @@ internal class EditorViewModel @Inject constructor(
     private val prepareExport: PrepareExportUseCase,
     @param:Named("cpu") private val cpuDispatcher: CoroutineDispatcher,
     private val recent: RecentImports,
+    private val preferences: AppPreferencesRepository,
 ) : ViewModel() {
     private val state = MutableStateFlow(EditorUiState())
     val uiState = state.asStateFlow()
     private val edits = Channel<VideoStyle>(Channel.CONFLATED)
     private var approval: PendingApproval? = null
     private var timelineWork: Job? = null
+    private var activeSource: CommentSource? = null
+    private var projectBaseline = VideoStyle()
 
     private data class PendingApproval(val permission: ExportPermission, val plan: ExportPlan)
 
@@ -73,14 +79,7 @@ internal class EditorViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val style = settings.read()
-                state.update {
-                    it.copy(
-                        style = style,
-                        nicknameInput = String.format(Locale.ROOT, "#%06X", style.nickname and 0xffffff),
-                        offsetInput = secondsInput(style.offsetMs),
-                        durationInput = if (style.durationMs == 0) "" else secondsInput(style.durationMs),
-                    )
-                }
+                state.update { it.withStyleFields(style) }
                 computeTimeline()
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -105,13 +104,10 @@ internal class EditorViewModel @Inject constructor(
                     load(source)
                 }
             }
-            EditorUiEvent.ResetStyle -> changeStyle(VideoStyle()) {
-                it.copy(nicknameInput = "#C8DF78", offsetInput = "0", durationInput = "",
-                    nicknameError = false, offsetError = false, durationError = false)
-            }
+            EditorUiEvent.ResetStyle -> changeStyle(projectBaseline) { it.withStyleFields(projectBaseline) }
             is EditorUiEvent.StyleChanged -> changeStyle(event.value)
             is EditorUiEvent.NicknameChanged -> {
-                val color = parseColor(event.input)
+                val color = parseRgbColor(event.input)
                 changeStyle(state.value.style.let { if (color != null) it.copy(nickname = color) else it }) {
                     it.copy(nicknameInput = event.input, nicknameError = color == null)
                 }
@@ -217,12 +213,21 @@ internal class EditorViewModel @Inject constructor(
                     state.update { it.copy(importError = "新文件里没有可用的留言，已保留当前素材") }
                     return@launch
                 }
-                state.update {
-                    it.copy(
+                val freshStyle = if (source != activeSource && imported.document.comments.isNotEmpty()) {
+                    activeSource = source
+                    readProjectDefaults().also { projectBaseline = it ?: VideoStyle() }
+                } else null
+                state.update { current ->
+                    val draft = if (freshStyle == null) current else current.withStyleFields(freshStyle)
+                    draft.copy(
                         sourceName = imported.name,
                         document = imported.document,
+                        preparingTimeline = true,
                         importError = if (imported.document.comments.isEmpty()) "文件里没有可用的留言" else null,
                     )
+                }
+                if (freshStyle != null && edits.trySend(freshStyle).isFailure) {
+                    Log.w(TAG, "Could not queue a new project's style")
                 }
                 computeTimeline(imported.document)
                 if (imported.document.comments.isNotEmpty()) {
@@ -305,16 +310,28 @@ internal class EditorViewModel @Inject constructor(
         }
     }
 
+    private suspend fun readProjectDefaults(): VideoStyle? = try {
+        preferences.preferences.first().projectDefaults?.newStyle()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        Log.w(TAG, "Could not read new project defaults", error)
+        state.update { it.copy(settingsError = "无法读取新项目默认值，已保留当前样式") }
+        null
+    }
+
+    private fun EditorUiState.withStyleFields(style: VideoStyle) = copy(
+        style = style,
+        nicknameInput = formatRgbColor(style.nickname),
+        offsetInput = secondsInput(style.offsetMs),
+        durationInput = if (style.durationMs == 0) "" else secondsInput(style.durationMs),
+        nicknameError = false,
+        offsetError = false,
+        durationError = false,
+    )
+
     private companion object {
         const val TAG = "EditorViewModel"
-        val RGB_HEX = Regex("[0-9A-Fa-f]{6}")
-
-        fun parseColor(value: String): Int? {
-            val rgb = value.trim().removePrefix("#")
-            if (!rgb.matches(RGB_HEX)) return null
-            return rgb.toInt(16) or 0xff000000.toInt()
-        }
-
         fun parseSeconds(value: String, allowNegative: Boolean = false): Int? {
             val ms = (value.trim().replace(',', '.').toDoubleOrNull() ?: return null) * 1000
             val min = if (allowNegative) -Int.MAX_VALUE.toDouble() else 0.0

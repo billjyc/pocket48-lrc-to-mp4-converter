@@ -1,11 +1,16 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
 import androidx.lifecycle.viewModelScope
+import com.pockt48.lrc_to_cc_video.domain.model.AppPreferences
+import com.pockt48.lrc_to_cc_video.domain.model.Appearance
+import com.pockt48.lrc_to_cc_video.domain.model.ProjectDefaults
+import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import com.pockt48.lrc_to_cc_video.domain.repository.AppPreferencesRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
 import com.pockt48.lrc_to_cc_video.domain.repository.ExportRepository
@@ -119,11 +124,36 @@ class EditorViewModelTest {
         assertTrue(model.uiState.value.canExport)
     }
 
-    private fun exercise(test: suspend TestScope.(EditorViewModel, FakeExports) -> Unit) = runTest {
+    @Test
+    fun globalDefaultsApplyOnlyOnNewSourceAndBecomeTheProjectResetValue() {
+        val prefs = FakePreferences()
+        exercise(prefs) { model, _ ->
+            model.onEvent(EditorUiEvent.ImportFile("content://first"))
+            advanceUntilIdle()
+            val updated = ProjectDefaults(size = VideoSize.SMALL, background = VideoStyle.BLUE)
+            prefs.saveDefaults(updated)
+            model.onEvent(EditorUiEvent.ImportFile("content://first"))
+            advanceUntilIdle()
+            assertEquals(VideoSize.MEDIUM, model.uiState.value.style.size)
+
+            model.onEvent(EditorUiEvent.ImportFile("content://next"))
+            advanceUntilIdle()
+            assertEquals(updated.newStyle(), model.uiState.value.style)
+            model.onEvent(EditorUiEvent.NicknameChanged("bad"))
+            assertFalse(model.uiState.value.formValid)
+            model.onEvent(EditorUiEvent.ResetStyle)
+            assertTrue(model.uiState.value.formValid)
+            assertEquals(updated.newStyle(), model.uiState.value.style)
+        }
+    }
+
+    private fun exercise(
+        prefs: FakePreferences = FakePreferences(),
+        test: suspend TestScope.(EditorViewModel, FakeExports) -> Unit) = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
         val exports = FakeExports()
-        val model = EditorViewModel(FakeComments, FakeSettings, exports, PrepareExportUseCase(), dispatcher, FakeRecent)
+        val model = EditorViewModel(FakeComments, FakeSettings, exports, PrepareExportUseCase(), dispatcher, FakeRecent, prefs)
         try {
             advanceUntilIdle()
             test(model, exports)
@@ -147,6 +177,16 @@ class EditorViewModelTest {
     private object FakeSettings : StyleRepository {
         override suspend fun read() = VideoStyle()
         override suspend fun save(style: VideoStyle) = Unit
+    }
+
+    private class FakePreferences : AppPreferencesRepository {
+        override val preferences = MutableStateFlow(AppPreferences())
+        override suspend fun saveAppearance(appearance: Appearance) {
+            preferences.value = preferences.value.copy(appearance = appearance)
+        }
+        override suspend fun saveDefaults(defaults: ProjectDefaults) {
+            preferences.value = preferences.value.copy(projectDefaults = defaults)
+        }
     }
 
     private class FakeExports : ExportRepository {

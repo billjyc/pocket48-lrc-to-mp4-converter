@@ -3,8 +3,10 @@ package com.pockt48.lrc_to_cc_video.di
 import com.pockt48.lrc_to_cc_video.data.export.AndroidExportRepository
 import com.pockt48.lrc_to_cc_video.data.export.MediaStoreVideos
 import com.pockt48.lrc_to_cc_video.data.lrc.LrcRepository
+import com.pockt48.lrc_to_cc_video.data.settings.AppPreferencesStore
 import com.pockt48.lrc_to_cc_video.data.settings.RecentImportStore
 import com.pockt48.lrc_to_cc_video.data.settings.StyleStore
+import com.pockt48.lrc_to_cc_video.domain.repository.AppPreferencesRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.ExportRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.GalleryVideos
@@ -39,6 +41,9 @@ internal abstract class EditorModule {
 
     @Binds
     abstract fun gallery(implementation: MediaStoreVideos): GalleryVideos
+
+    @Binds
+    abstract fun appPreferences(implementation: AppPreferencesStore): AppPreferencesRepository
 
     companion object {
         @Provides
