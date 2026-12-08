@@ -9,6 +9,9 @@ import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
 import com.pockt48.lrc_to_cc_video.domain.repository.ExportRepository
+import com.pockt48.lrc_to_cc_video.domain.repository.ImportProgress
+import com.pockt48.lrc_to_cc_video.domain.repository.RecentImport
+import com.pockt48.lrc_to_cc_video.domain.repository.RecentImports
 import com.pockt48.lrc_to_cc_video.domain.repository.StyleRepository
 import com.pockt48.lrc_to_cc_video.domain.usecase.PrepareExportUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -35,6 +38,7 @@ internal class EditorViewModel @Inject constructor(
     private val exports: ExportRepository,
     private val prepareExport: PrepareExportUseCase,
     @param:Named("cpu") private val cpuDispatcher: CoroutineDispatcher,
+    private val recent: RecentImports,
 ) : ViewModel() {
     private val state = MutableStateFlow(EditorUiState())
     val uiState = state.asStateFlow()
@@ -45,6 +49,16 @@ internal class EditorViewModel @Inject constructor(
     private data class PendingApproval(val permission: ExportPermission, val plan: ExportPlan)
 
     init {
+        viewModelScope.launch {
+            try {
+                val entries = recent.list()
+                state.update { it.copy(recentImports = entries) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not restore recent imports", error)
+            }
+        }
         viewModelScope.launch { exports.state.collect { task -> state.update { it.copy(export = task) } } }
         viewModelScope.launch {
             try {
@@ -81,9 +95,16 @@ internal class EditorViewModel @Inject constructor(
 
     fun onEvent(event: EditorUiEvent) {
         when (event) {
-            is EditorUiEvent.AddressChanged -> state.update { it.copy(address = event.value) }
+            is EditorUiEvent.AddressChanged -> state.update { it.copy(address = event.value, linkError = false, importError = if (it.linkError) null else it.importError) }
             EditorUiEvent.ImportLink -> load(CommentSource.Link(state.value.address.trim()))
             is EditorUiEvent.ImportFile -> load(CommentSource.File(event.uri))
+            is EditorUiEvent.ImportRecent -> {
+                if (state.value.canImport) {
+                    val source = event.entry.source
+                    if (source is CommentSource.Link) state.update { it.copy(address = source.address) }
+                    load(source)
+                }
+            }
             is EditorUiEvent.StyleChanged -> changeStyle(event.value)
             is EditorUiEvent.NicknameChanged -> {
                 val color = parseColor(event.input)
@@ -179,13 +200,19 @@ internal class EditorViewModel @Inject constructor(
 
     private fun load(source: CommentSource) {
         if (!state.value.canImport) return
-        timelineWork?.cancel()
         state.update {
-            it.copy(loading = true, importError = null, exportError = null, document = null, timeline = emptyList(), preparingTimeline = false)
+            it.copy(loading = true, importError = null, linkError = false, exportError = null,
+                importProgress = ImportProgress.Reading())
         }
         viewModelScope.launch {
             try {
-                val imported = comments.load(source)
+                val imported = comments.load(source) { progress ->
+                    state.update { it.copy(importProgress = progress) }
+                }
+                if (imported.document.comments.isEmpty() && state.value.document != null) {
+                    state.update { it.copy(importError = "新文件里没有可用的留言，已保留当前素材") }
+                    return@launch
+                }
                 state.update {
                     it.copy(
                         sourceName = imported.name,
@@ -194,13 +221,27 @@ internal class EditorViewModel @Inject constructor(
                     )
                 }
                 computeTimeline(imported.document)
+                if (imported.document.comments.isNotEmpty()) {
+                    try {
+                        val recentName = if (source is CommentSource.Link) java.net.URI(source.address).host.orEmpty()
+                        else imported.name
+                        val entries = recent.remember(RecentImport(recentName.ifBlank { imported.name }, source))
+                        state.update { it.copy(recentImports = entries) }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        Log.w(TAG, "Could not save recent import", error)
+                    }
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
                 Log.w(TAG, "Could not import LRC", error)
-                state.update { it.copy(importError = error.localizedMessage ?: "无法读取 LRC", preparingTimeline = false) }
+                state.update {
+                    it.copy(importError = error.localizedMessage ?: "无法读取 LRC", linkError = source is CommentSource.Link)
+                }
             } finally {
-                state.update { it.copy(loading = false) }
+                state.update { it.copy(loading = false, importProgress = null) }
             }
         }
     }

@@ -13,8 +13,13 @@ internal sealed interface CommentSource {
 
 internal data class ImportedComments(val name: String, val document: LrcDocument)
 
+internal sealed interface ImportProgress {
+    data class Reading(val percent: Int? = null) : ImportProgress
+    data object Parsing : ImportProgress
+}
+
 internal interface CommentRepository {
-    suspend fun load(source: CommentSource): ImportedComments
+    suspend fun load(source: CommentSource, onProgress: (ImportProgress) -> Unit = {}): ImportedComments
 }
 
 internal interface StyleRepository {

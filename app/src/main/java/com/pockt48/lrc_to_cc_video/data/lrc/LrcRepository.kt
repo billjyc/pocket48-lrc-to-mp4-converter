@@ -5,6 +5,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
+import com.pockt48.lrc_to_cc_video.domain.repository.ImportProgress
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportedComments
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -19,11 +20,12 @@ internal class LrcRepository @Inject constructor(
     private val network: LrcSource,
     @param:Named("cpu") private val cpuDispatcher: CoroutineDispatcher,
 ) : CommentRepository {
-    override suspend fun load(source: CommentSource): ImportedComments {
+    override suspend fun load(source: CommentSource, onProgress: (ImportProgress) -> Unit): ImportedComments {
         val (name, text) = when (source) {
-            is CommentSource.Link -> "网络链接" to network.fetch(source.address)
+            is CommentSource.Link -> "网络链接" to network.fetch(source.address) { onProgress(ImportProgress.Reading(it)) }
             is CommentSource.File -> readFile(Uri.parse(source.uri))
         }
+        onProgress(ImportProgress.Parsing)
         val document = withContext(cpuDispatcher) { Lrc.parse(text) { ensureActive() } }
         return ImportedComments(name, document)
     }

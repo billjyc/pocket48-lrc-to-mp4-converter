@@ -46,57 +46,6 @@ import kotlin.math.roundToInt
 private val backgroundOptions = listOf(VideoStyle.GREEN, VideoStyle.BLUE)
 private val animationOptions = listOf(150, 250, 500)
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun ImportSection(
-    address: String,
-    enabled: Boolean,
-    loading: Boolean,
-    document: LrcDocument?,
-    sourceName: String,
-    error: String?,
-    onAddress: (String) -> Unit,
-    onImportLink: () -> Unit,
-    onPick: () -> Unit,
-    onShowErrors: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Section(modifier) {
-        Text(stringResource(R.string.editor_import), style = MaterialTheme.typography.titleMedium)
-        OutlinedTextField(
-            value = address,
-            onValueChange = onAddress,
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.editor_url)) },
-            placeholder = { Text(stringResource(R.string.editor_url_example)) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-            enabled = enabled,
-        )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(
-                onClick = onImportLink,
-                enabled = enabled && address.isNotBlank(),
-            ) { Text(stringResource(R.string.editor_read_url)) }
-            OutlinedButton(
-                onClick = onPick,
-                enabled = enabled,
-            ) { Text(stringResource(R.string.editor_pick_file)) }
-        }
-        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-        error?.let { ErrorText(it) }
-        if (document != null) {
-            Text(stringResource(R.string.editor_imported, sourceName, document.comments.size))
-            document.comments.lastOrNull()?.let { Text(stringResource(R.string.editor_last_comment, timestamp(it.timeMs))) }
-            if (document.errors.isNotEmpty()) {
-                TextButton(onClick = onShowErrors) {
-                    Text(stringResource(R.string.editor_error_count, document.errors.size))
-                }
-            }
-        }
-    }
-}
-
 @Composable
 internal fun StyleSection(
     state: EditorStyleFields,

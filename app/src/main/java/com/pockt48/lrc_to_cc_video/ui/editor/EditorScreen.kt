@@ -1,9 +1,11 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -32,6 +34,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.pockt48.lrc_to_cc_video.R
+import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceScaffold
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
@@ -50,7 +53,14 @@ internal fun EditorScreen(
     var askedNotifications by rememberSaveable { mutableStateOf(false) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) model.onEvent(EditorUiEvent.ImportFile(uri.toString()))
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (error: SecurityException) {
+                Log.i("EditorScreen", "Document provider offers temporary access only", error)
+            }
+            model.onEvent(EditorUiEvent.ImportFile(uri.toString()))
+        }
     }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         model.onEvent(EditorUiEvent.PermissionReturned(ExportPermission.Notifications, it))
@@ -87,56 +97,50 @@ internal fun EditorScreen(
         }
     }
 
-    EditorContent(
-        state = state,
-        onEvent = model::onEvent,
-        onPick = { picker.launch(arrayOf("*/*")) },
-        onGenerate = {
-            val permission = when {
-                Build.VERSION.SDK_INT == 28 && context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED ->
-                    ExportPermission.Storage
-                Build.VERSION.SDK_INT >= 33 && !askedNotifications &&
-                    context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED ->
-                    ExportPermission.Notifications
-                else -> null
-            }
-            model.onEvent(EditorUiEvent.Generate(permission))
-        },
-        createPreview = createPreview,
-        modifier = modifier,
-    )
+    var editing by rememberSaveable { mutableStateOf(false) }
+    val back = { editing = false }
+    BackHandler(enabled = editing, onBack = back)
+    val generate = {
+        val permission = when {
+            Build.VERSION.SDK_INT == 28 && context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED ->
+                ExportPermission.Storage
+            Build.VERSION.SDK_INT >= 33 && !askedNotifications &&
+                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED ->
+                ExportPermission.Notifications
+            else -> null
+        }
+        model.onEvent(EditorUiEvent.Generate(permission))
+    }
+    if (editing) {
+        WorkspaceScaffold(stringResource(R.string.workspace_project), onBack = back) { padding ->
+            EditorContent(state, model::onEvent, generate, createPreview, modifier.padding(padding))
+        }
+    } else {
+        ImportScreen(
+            state = state,
+            onEvent = model::onEvent,
+            onPick = { picker.launch(arrayOf("*/*")) },
+            onContinue = { editing = true },
+            onTask = { editing = true },
+            modifier = modifier,
+        )
+    }
 }
 
 @Composable
 private fun EditorContent(
     state: EditorUiState,
     onEvent: (EditorUiEvent) -> Unit,
-    onPick: () -> Unit,
     onGenerate: () -> Unit,
     createPreview: (List<Comment>, VideoStyle) -> PreviewPainter,
     modifier: Modifier = Modifier,
 ) {
-    val document = state.document
-    var showErrors by remember(document) { mutableStateOf(false) }
     var shareError by remember { mutableStateOf<String?>(null) }
 
     Column(
         modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
-        ImportSection(
-            address = state.address,
-            enabled = state.canImport,
-            loading = state.loading,
-            document = document,
-            sourceName = state.sourceName,
-            error = state.importError,
-            onAddress = { onEvent(EditorUiEvent.AddressChanged(it)) },
-            onImportLink = { onEvent(EditorUiEvent.ImportLink) },
-            onPick = onPick,
-            onShowErrors = { showErrors = true },
-        )
         if (state.ready) StyleSection(state.styleFields, onEvent)
 
         if (state.timeline.isNotEmpty()) {
@@ -166,5 +170,4 @@ private fun EditorContent(
             onCancel = { onEvent(EditorUiEvent.CancelExport(it)) },
         )
     }
-    if (showErrors && document != null) ParseErrorsDialog(document.errors, onClose = { showErrors = false })
 }

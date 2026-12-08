@@ -9,7 +9,10 @@ import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
 import com.pockt48.lrc_to_cc_video.domain.repository.ExportRepository
+import com.pockt48.lrc_to_cc_video.domain.repository.ImportProgress
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportedComments
+import com.pockt48.lrc_to_cc_video.domain.repository.RecentImport
+import com.pockt48.lrc_to_cc_video.domain.repository.RecentImports
 import com.pockt48.lrc_to_cc_video.domain.repository.StyleRepository
 import com.pockt48.lrc_to_cc_video.domain.usecase.PrepareExportUseCase
 import kotlinx.coroutines.Dispatchers
@@ -120,7 +123,7 @@ class EditorViewModelTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
         val exports = FakeExports()
-        val model = EditorViewModel(FakeComments, FakeSettings, exports, PrepareExportUseCase(), dispatcher)
+        val model = EditorViewModel(FakeComments, FakeSettings, exports, PrepareExportUseCase(), dispatcher, FakeRecent)
         try {
             advanceUntilIdle()
             test(model, exports)
@@ -132,8 +135,13 @@ class EditorViewModelTest {
     }
 
     private object FakeComments : CommentRepository {
-        override suspend fun load(source: CommentSource) =
+        override suspend fun load(source: CommentSource, onProgress: (ImportProgress) -> Unit) =
             ImportedComments("样例", LrcDocument(listOf(Comment(5_000, "观众", "你好")), emptyList()))
+    }
+
+    private object FakeRecent : RecentImports {
+        override suspend fun list() = emptyList<RecentImport>()
+        override suspend fun remember(entry: RecentImport) = listOf(entry)
     }
 
     private object FakeSettings : StyleRepository {

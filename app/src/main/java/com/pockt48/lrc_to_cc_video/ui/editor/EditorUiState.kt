@@ -5,12 +5,17 @@ import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import com.pockt48.lrc_to_cc_video.domain.repository.ImportProgress
+import com.pockt48.lrc_to_cc_video.domain.repository.RecentImport
 
 internal data class EditorUiState(
     val address: String = "",
     val document: LrcDocument? = null,
     val sourceName: String = "",
     val loading: Boolean = false,
+    val importProgress: ImportProgress? = null,
+    val recentImports: List<RecentImport> = emptyList(),
+    val linkError: Boolean = false,
     val importError: String? = null,
     val settingsError: String? = null,
     val exportError: String? = null,
@@ -67,6 +72,7 @@ internal sealed interface EditorUiEvent {
     data class AddressChanged(val value: String) : EditorUiEvent
     data object ImportLink : EditorUiEvent
     data class ImportFile(val uri: String) : EditorUiEvent
+    data class ImportRecent(val entry: RecentImport) : EditorUiEvent
     data class StyleChanged(val value: VideoStyle) : EditorUiEvent
     data class NicknameChanged(val input: String) : EditorUiEvent
     data class OffsetChanged(val input: String) : EditorUiEvent
