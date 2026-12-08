@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Button
@@ -13,6 +15,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -82,5 +85,16 @@ internal fun WorkspaceMessage(
     Column(modifier) {
         Text(message, style = MaterialTheme.typography.bodyMedium,
             color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+internal fun WorkspaceFooter(content: @Composable () -> Unit) {
+    Surface(tonalElevation = 2.dp) {
+        WorkspaceWidth(Modifier.navigationBarsPadding()) { inset ->
+            Column(Modifier.fillMaxWidth().padding(horizontal = inset, vertical = WorkspaceSpacing.small)) {
+                content()
+            }
+        }
     }
 }

@@ -4,116 +4,27 @@ import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import com.pockt48.lrc_to_cc_video.domain.model.LineError
-import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
-import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
-import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
-import kotlin.math.roundToInt
-
-private val backgroundOptions = listOf(VideoStyle.GREEN, VideoStyle.BLUE)
-private val animationOptions = listOf(150, 250, 500)
-
-@Composable
-internal fun StyleSection(
-    state: EditorStyleFields,
-    onEvent: (EditorUiEvent) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    var showStyle by rememberSaveable { mutableStateOf(false) }
-    Section(modifier) {
-        val style = state.style
-        val change = { value: VideoStyle -> onEvent(EditorUiEvent.StyleChanged(value)) }
-        TextButton(onClick = { showStyle = !showStyle }) {
-            Text(stringResource(if (showStyle) R.string.editor_style_hide else R.string.editor_style_show))
-        }
-        if (showStyle) {
-            Choices(R.string.editor_background, backgroundOptions, style.background, {
-                stringResource(if (it == VideoStyle.GREEN) R.string.editor_green else R.string.editor_blue)
-            }) {
-                change(style.copy(background = it))
-            }
-            if (style.background == VideoStyle.GREEN && style.nickname == VideoStyle.DEFAULT_NICKNAME) {
-                Text(stringResource(R.string.editor_green_hint))
-            }
-            Choices(R.string.editor_resolution, VideoSize.entries, style.size, { it.toString() }) {
-                change(style.copy(size = it))
-            }
-            Choices(R.string.editor_animation, animationOptions, style.animationMs, {
-                stringResource(R.string.editor_seconds, (it / 1000.0).toString())
-            }) {
-                change(style.copy(animationMs = it))
-            }
-            NumberSlider(R.string.editor_visible, style.visible, 3..8, R.string.editor_value_rows) { change(style.copy(visible = it)) }
-            NumberSlider(R.string.editor_font, style.font, 18..40, R.string.editor_value_px) { change(style.copy(font = it)) }
-            NumberSlider(R.string.editor_row, style.row, 34..100, R.string.editor_value_px) { change(style.copy(row = it)) }
-            Text(stringResource(R.string.editor_wrap_hint))
-            if (state.mayCropOldComments) {
-                Text(stringResource(R.string.editor_crop_hint))
-            }
-            OutlinedTextField(
-                state.nicknameInput,
-                { onEvent(EditorUiEvent.NicknameChanged(it)) },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.editor_nickname)) },
-                isError = state.nicknameError,
-                singleLine = true,
-            )
-            OutlinedTextField(
-                state.offsetInput,
-                { onEvent(EditorUiEvent.OffsetChanged(it)) },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.editor_offset)) },
-                supportingText = { Text(stringResource(R.string.editor_offset_hint)) },
-                isError = state.offsetError,
-                singleLine = true,
-            )
-            OutlinedTextField(
-                state.durationInput,
-                { onEvent(EditorUiEvent.DurationChanged(it)) },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.editor_duration)) },
-                supportingText = { Text(stringResource(R.string.editor_duration_hint)) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                isError = state.durationError,
-                singleLine = true,
-            )
-        }
-        state.settingsError?.let { ErrorText(it) }
-    }
-}
 
 @Composable
 internal fun ExportSection(
@@ -197,39 +108,6 @@ internal fun Section(modifier: Modifier = Modifier, content: @Composable () -> U
     Card(modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
     }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun <T> Choices(
-    @StringRes label: Int,
-    choices: List<T>,
-    selected: T,
-    title: @Composable (T) -> String,
-    onSelect: (T) -> Unit,
-) {
-    Text(stringResource(label))
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (value in choices) {
-            FilterChip(selected = selected == value, onClick = { onSelect(value) }, label = { Text(title(value)) })
-        }
-    }
-}
-
-@Composable
-private fun NumberSlider(
-    @StringRes label: Int,
-    value: Int,
-    range: IntRange,
-    @StringRes format: Int,
-    onChange: (Int) -> Unit,
-) {
-    Text(stringResource(format, stringResource(label), value))
-    Slider(
-        value = value.toFloat(),
-        onValueChange = { onChange(it.roundToInt()) },
-        valueRange = range.first.toFloat()..range.last.toFloat(),
-    )
 }
 
 @Composable

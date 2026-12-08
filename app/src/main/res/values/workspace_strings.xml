@@ -14,4 +14,14 @@
     <string name="workspace_recent">最近使用</string>
     <string name="workspace_local_source">本地 LRC 文件</string>
     <string name="workspace_link_source">网络 LRC 链接</string>
+    <string name="workspace_style">弹幕设置</string>
+    <string name="workspace_to_preview">查看实时预览</string>
+    <string name="workspace_picture">画面</string>
+    <string name="workspace_text">文字</string>
+    <string name="workspace_scroll">滚动</string>
+    <string name="workspace_timing">时间</string>
+    <string name="workspace_reset_style">恢复默认样式</string>
+    <string name="workspace_invalid_color">请输入 6 位十六进制颜色，例如 #C8DF78</string>
+    <string name="workspace_color_hint">选择常用色或输入 HEX 色值</string>
+    <string name="workspace_invalid_time">请输入有效的秒数</string>
 </resources>

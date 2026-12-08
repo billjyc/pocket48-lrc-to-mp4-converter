@@ -42,6 +42,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 
+private enum class WorkspacePage { Home, Style, Preview }
+
 @Composable
 internal fun EditorScreen(
     model: EditorViewModel,
@@ -97,9 +99,11 @@ internal fun EditorScreen(
         }
     }
 
-    var editing by rememberSaveable { mutableStateOf(false) }
-    val back = { editing = false }
-    BackHandler(enabled = editing, onBack = back)
+    var page by rememberSaveable { mutableStateOf(WorkspacePage.Home) }
+    val back = {
+        page = if (page == WorkspacePage.Preview && state.document != null) WorkspacePage.Style else WorkspacePage.Home
+    }
+    BackHandler(enabled = page != WorkspacePage.Home, onBack = back)
     val generate = {
         val permission = when {
             Build.VERSION.SDK_INT == 28 && context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED ->
@@ -111,7 +115,9 @@ internal fun EditorScreen(
         }
         model.onEvent(EditorUiEvent.Generate(permission))
     }
-    if (editing) {
+    if (page == WorkspacePage.Style && state.document != null) {
+        DraftStyleScreen(state.styleFields, state.canExport, model::onEvent, back) { page = WorkspacePage.Preview }
+    } else if (page == WorkspacePage.Preview) {
         WorkspaceScaffold(stringResource(R.string.workspace_project), onBack = back) { padding ->
             EditorContent(state, model::onEvent, generate, createPreview, modifier.padding(padding))
         }
@@ -120,8 +126,8 @@ internal fun EditorScreen(
             state = state,
             onEvent = model::onEvent,
             onPick = { picker.launch(arrayOf("*/*")) },
-            onContinue = { editing = true },
-            onTask = { editing = true },
+            onContinue = { page = WorkspacePage.Style },
+            onTask = { page = WorkspacePage.Preview },
             modifier = modifier,
         )
     }
@@ -141,8 +147,6 @@ private fun EditorContent(
         modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        if (state.ready) StyleSection(state.styleFields, onEvent)
-
         if (state.timeline.isNotEmpty()) {
             Section {
                 Text(stringResource(R.string.editor_preview), style = MaterialTheme.typography.titleMedium)

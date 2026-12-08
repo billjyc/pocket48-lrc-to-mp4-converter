@@ -73,6 +73,7 @@ internal sealed interface EditorUiEvent {
     data object ImportLink : EditorUiEvent
     data class ImportFile(val uri: String) : EditorUiEvent
     data class ImportRecent(val entry: RecentImport) : EditorUiEvent
+    data object ResetStyle : EditorUiEvent
     data class StyleChanged(val value: VideoStyle) : EditorUiEvent
     data class NicknameChanged(val input: String) : EditorUiEvent
     data class OffsetChanged(val input: String) : EditorUiEvent

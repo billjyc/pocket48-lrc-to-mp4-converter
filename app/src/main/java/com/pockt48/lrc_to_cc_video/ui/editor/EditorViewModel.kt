@@ -105,6 +105,10 @@ internal class EditorViewModel @Inject constructor(
                     load(source)
                 }
             }
+            EditorUiEvent.ResetStyle -> changeStyle(VideoStyle()) {
+                it.copy(nicknameInput = "#C8DF78", offsetInput = "0", durationInput = "",
+                    nicknameError = false, offsetError = false, durationError = false)
+            }
             is EditorUiEvent.StyleChanged -> changeStyle(event.value)
             is EditorUiEvent.NicknameChanged -> {
                 val color = parseColor(event.input)
