@@ -1,7 +1,6 @@
 <resources>
     <string name="workspace_back">返回</string>
     <string name="workspace_continue">继续设置</string>
-    <string name="workspace_project">弹幕项目</string>
     <string name="workspace_open_task">生成中 · 查看进度</string>
     <string name="workspace_last_export">查看上次导出</string>
     <string name="workspace_import_hint">粘贴直播留言文件的链接，或从手机选择 LRC。</string>
@@ -33,7 +32,8 @@
     <string name="workspace_waiting">等待开始</string>
     <string name="workspace_render_failed">生成失败</string>
     <string name="workspace_preparing_encoder">准备编码并等待首批画面</string>
-    <string name="workspace_encoding_muxing">正在渲染并封装 MP4</string>
+    <string name="workspace_encoding_muxing">正在渲染并写入 MP4</string>
+    <string name="workspace_finalizing_mp4">正在完成 MP4 封装</string>
     <string name="workspace_progress_value">%1$d%%</string>
     <string name="workspace_retry">重新生成并保存</string>
     <string name="workspace_video_duration">视频时长 · %1$s</string>

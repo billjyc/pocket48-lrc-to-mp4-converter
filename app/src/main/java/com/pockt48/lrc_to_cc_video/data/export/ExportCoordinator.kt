@@ -7,6 +7,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
+import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -100,8 +101,14 @@ internal class ExportCoordinator @Inject constructor(
             updateProgress(id, 99, saving = true)
             val record = ExportJournal.Record(id, bytes = file.length())
             journal.write(record)
-            return gallery.publish(file, record, job) { uri ->
-                journal.write(record.copy(uri = uri.toString()))
+            return try {
+                gallery.publish(file, record, job) { uri ->
+                    journal.write(record.copy(uri = uri.toString()))
+                }
+            } catch (error: IOException) {
+                throw IllegalStateException("无法写入相册，请检查保存目录是否可用后重试", error)
+            } catch (error: SecurityException) {
+                throw IllegalStateException("没有权限保存到相册，请检查系统权限后重试", error)
             }
         } finally {
             deleteTemporaryFile(id)
@@ -136,7 +143,7 @@ internal class ExportCoordinator @Inject constructor(
     private fun updateProgress(id: String, progress: Int, saving: Boolean = false) {
         status.update { state ->
             if (state is ExportState.Working && state.id == id && !state.cancelling) {
-                state.copy(progress = maxOf(state.progress, progress), saving = saving)
+                state.copy(progress = maxOf(state.progress, progress), saving = saving, hasWrittenFrames = true)
             } else {
                 state
             }

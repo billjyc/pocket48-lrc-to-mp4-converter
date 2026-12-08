@@ -51,7 +51,7 @@ internal class MediaStoreVideos @Inject constructor(
             if (cursor.moveToFirst()) cursor.video(item) else null
         } ?: return@withContext null
         try {
-            resolver.openFileDescriptor(item, "r")?.use { video }
+            resolver.openFileDescriptor(item, "r")?.use { video.takeUnless { _ -> it.statSize == 0L } }
         } catch (_: FileNotFoundException) {
             null
         }

@@ -65,7 +65,7 @@ internal class AppSettingsViewModel @Inject constructor(
 
     fun changeAppearance(appearance: Appearance) {
         if (appearance == state.value.appearance) return
-        save { 
+        save {
             repository.saveAppearance(appearance)
             state.update { it.copy(appearance = appearance) }
         }

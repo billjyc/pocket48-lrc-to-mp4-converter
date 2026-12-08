@@ -95,7 +95,8 @@ private fun ActiveTask(task: ExportState.Working, onHome: () -> Unit) {
         task.cancelling -> R.string.editor_cancelling
         task.saving -> R.string.editor_saving
         task.startedAtMs == null -> R.string.workspace_waiting
-        task.progress == 0 -> R.string.workspace_preparing_encoder
+        !task.hasWrittenFrames -> R.string.workspace_preparing_encoder
+        task.progress == 99 -> R.string.workspace_finalizing_mp4
         else -> R.string.workspace_encoding_muxing
     }
     Text(stringResource(status), style = MaterialTheme.typography.headlineSmall)

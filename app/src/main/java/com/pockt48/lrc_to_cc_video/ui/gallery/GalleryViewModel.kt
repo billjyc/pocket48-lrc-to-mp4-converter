@@ -38,6 +38,17 @@ internal class GalleryViewModel @Inject constructor(private val gallery: Gallery
     val result = resultState.asStateFlow()
     private var detailLoad: Job? = null
 
+    suspend fun observeResult(uri: String) {
+        try {
+            gallery.changes.collect { load(uri) }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w("GalleryViewModel", "Could not observe changes to the exported video", error)
+            load(uri)
+        }
+    }
+
     fun load(uri: String) {
         detailLoad?.cancel()
         if (resultState.value.uri != uri) resultState.value = ResultUiState(uri)

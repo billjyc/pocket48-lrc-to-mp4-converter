@@ -133,7 +133,7 @@ internal fun EditorScreen(
             RenderTaskScreen(state, back, generate, { model.onEvent(EditorUiEvent.CancelExport(it)) })
         }
     } else if (page == WorkspacePage.HistoryResult && historyUri != null) {
-        ExportResultScreen(checkNotNull(historyUri), gallery, back, R.string.workspace_back_history)
+        ExportResultScreen(checkNotNull(historyUri), gallery, back, R.string.workspace_back_history, startPlayback = true)
     } else {
         val destination = when (page) {
             WorkspacePage.History -> WorkspaceDestination.History

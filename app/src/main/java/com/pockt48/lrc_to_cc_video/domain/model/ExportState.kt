@@ -11,6 +11,7 @@ internal sealed interface ExportState {
         val durationMs: Long = 0,
         val frameRateFps: Int = VideoStyle.FPS,
         val startedAtMs: Long? = null,
+        val hasWrittenFrames: Boolean = false,
     ) : ExportState
     data class Saved(val id: String, val uri: String, val filename: String) : ExportState
     data class Failed(val id: String, val message: String) : ExportState

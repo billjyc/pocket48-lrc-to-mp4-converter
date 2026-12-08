@@ -53,12 +53,14 @@ internal fun ExportResultScreen(
     model: GalleryViewModel,
     onBack: () -> Unit,
     @StringRes returnLabel: Int = R.string.workspace_home,
+    startPlayback: Boolean = false,
 ) {
     val uiState by model.result.collectAsStateWithLifecycle()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle, uri, model) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { model.load(uri) }
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { model.observeResult(uri) }
     }
+    var preview by rememberSaveable(uri) { mutableStateOf(startPlayback) }
     val details = if (uiState.uri == uri) uiState.details else VideoDetails.Loading
     WorkspaceScaffold(
         title = stringResource(R.string.workspace_result_title),
@@ -85,7 +87,7 @@ internal fun ExportResultScreen(
                         WorkspaceMessage(stringResource(R.string.workspace_video_unavailable), error = true)
                         OutlinedButton(onClick = { model.load(uri) }) { Text(stringResource(R.string.workspace_check_again)) }
                     }
-                    is VideoDetails.Ready -> ResultDetails(details.video, model)
+                    is VideoDetails.Ready -> ResultDetails(details.video, model, preview) { preview = it }
                 }
             }
         }
@@ -94,9 +96,8 @@ internal fun ExportResultScreen(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ResultDetails(video: GalleryVideo, model: GalleryViewModel) {
+private fun ResultDetails(video: GalleryVideo, model: GalleryViewModel, preview: Boolean, onPreview: (Boolean) -> Unit) {
     val context = LocalContext.current
-    var preview by remember(video.uri) { mutableStateOf(false) }
     var actionError by remember(video.uri) { mutableStateOf(false) }
     var showGuide by rememberSaveable(video.uri) { mutableStateOf(false) }
 
@@ -107,7 +108,7 @@ private fun ResultDetails(video: GalleryVideo, model: GalleryViewModel) {
         WorkspaceMessage(stringResource(R.string.workspace_video_location, video.folder))
     }
     if (preview) {
-        GalleryPlayback(video, onError = { preview = false; actionError = true })
+        GalleryPlayback(video, onError = { onPreview(false); actionError = true })
     } else {
         VideoThumbnail(video.uri, model)
     }
@@ -115,7 +116,7 @@ private fun ResultDetails(video: GalleryVideo, model: GalleryViewModel) {
         horizontalArrangement = Arrangement.spacedBy(WorkspaceSpacing.small),
         verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.small),
     ) {
-        OutlinedButton(onClick = { preview = !preview; actionError = false }) {
+        OutlinedButton(onClick = { onPreview(!preview); actionError = false }) {
             Text(stringResource(if (preview) R.string.workspace_close_video else R.string.workspace_watch_video))
         }
         OutlinedButton(onClick = { actionError = !openVideo(context, video, share = false) }) {

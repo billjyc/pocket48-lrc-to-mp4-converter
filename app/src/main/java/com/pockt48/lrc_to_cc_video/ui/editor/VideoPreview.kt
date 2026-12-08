@@ -78,7 +78,7 @@ internal fun VideoPreview(
     val preview = remember(renderer) { mutableStateOf<PreviewFrame?>(null) }
     LaunchedEffect(lifecycle, renderer, position) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            snapshotFlow { (position.floatValue.toDouble() * 1_000).roundToLong() }
+            snapshotFlow { ((position.floatValue.takeUnless(Float::isNaN) ?: firstVisible).toDouble() * 1_000).roundToLong() }
                 .conflate()
                 .collect { timeUs ->
                     preview.value = withContext(Dispatchers.Default) { renderer.prepare(timeUs) }
