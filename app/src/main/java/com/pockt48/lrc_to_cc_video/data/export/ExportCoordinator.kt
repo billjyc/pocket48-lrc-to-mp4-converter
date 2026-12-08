@@ -1,6 +1,7 @@
 package com.pockt48.lrc_to_cc_video.data.export
 
 import android.content.Context
+import android.os.SystemClock
 import android.util.Log
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
@@ -61,7 +62,10 @@ internal class ExportCoordinator @Inject constructor(
             withContext(NonCancellable + Dispatchers.Main.immediate) {
                 withContext(Dispatchers.IO) { journal.write(ExportJournal.Record(id)) }
                 work = Work(id, plan)
-                status.update { ExportState.Working(id) }
+                status.update {
+                    ExportState.Working(id, size = plan.style.size, durationMs = plan.durationMs,
+                        frameRateFps = plan.frameRateFps)
+                }
                 try {
                     startService(id)
                 } catch (error: Exception) {
@@ -85,6 +89,9 @@ internal class ExportCoordinator @Inject constructor(
         val file = temporaryFile(id)
         try {
             job.ensureActive()
+            status.update {
+                if (it is ExportState.Working && it.id == id) it.copy(startedAtMs = SystemClock.elapsedRealtime()) else it
+            }
             Mp4Exporter.encode(file, active.plan) { progress ->
                 updateProgress(id, progress)
                 onProgress(progress)

@@ -29,7 +29,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 
-private enum class WorkspacePage { Home, Style, Preview }
+private enum class WorkspacePage { Home, Style, Preview, Render }
 
 @Composable
 internal fun EditorScreen(
@@ -105,11 +105,15 @@ internal fun EditorScreen(
     }
     if (page == WorkspacePage.Style && state.document != null) {
         DraftStyleScreen(state.styleFields, state.canExport, model::onEvent, back) { page = WorkspacePage.Preview }
-    } else if (page == WorkspacePage.Preview) {
+    } else if (page == WorkspacePage.Preview && state.document != null) {
+        PreviewScreen(state, createPreview, previewPosition, back, onGenerate = {
+            page = WorkspacePage.Render
+            generate()
+        })
+    } else if (page == WorkspacePage.Render) {
         var shareError by remember { mutableStateOf<String?>(null) }
-        PreviewScreen(state, createPreview, previewPosition, back, generate) {
-            ExportSection(state.export, state.exportError, shareError, { shareError = it },
-                { model.onEvent(EditorUiEvent.CancelExport(it)) })
+        RenderTaskScreen(state, back, generate, { model.onEvent(EditorUiEvent.CancelExport(it)) }) {
+            ExportSection(state.export, null, shareError, { shareError = it }, {})
         }
     } else {
         ImportScreen(
@@ -117,7 +121,7 @@ internal fun EditorScreen(
             onEvent = model::onEvent,
             onPick = { picker.launch(arrayOf("*/*")) },
             onContinue = { page = WorkspacePage.Style },
-            onTask = { page = WorkspacePage.Preview },
+            onTask = { page = WorkspacePage.Render },
             modifier = modifier,
         )
     }

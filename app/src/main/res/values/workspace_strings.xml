@@ -29,4 +29,16 @@
     <string name="workspace_seek">预览播放位置</string>
     <string name="workspace_replay">从头播放</string>
     <string name="workspace_edit_style">修改样式</string>
+    <string name="workspace_render_title">视频生成</string>
+    <string name="workspace_waiting">等待开始</string>
+    <string name="workspace_render_failed">生成失败</string>
+    <string name="workspace_preparing_encoder">准备编码并等待首批画面</string>
+    <string name="workspace_encoding_muxing">正在渲染并封装 MP4</string>
+    <string name="workspace_progress_value">%1$d%%</string>
+    <string name="workspace_retry">重新生成并保存</string>
+    <string name="workspace_video_duration">视频时长 · %1$s</string>
+    <string name="workspace_elapsed">已用时间 · %1$s</string>
+    <string name="workspace_background_task">返回首页后，任务会继续在后台运行。</string>
+    <string name="workspace_home">返回首页</string>
+    <string name="workspace_reimport">重新导入</string>
 </resources>

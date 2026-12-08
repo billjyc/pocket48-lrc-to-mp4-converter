@@ -30,7 +30,6 @@ internal fun PreviewScreen(
     position: MutableFloatState,
     onBack: () -> Unit,
     onGenerate: () -> Unit,
-    taskContent: @Composable () -> Unit,
 ) {
     WorkspaceScaffold(
         title = stringResource(R.string.editor_preview),
@@ -62,7 +61,6 @@ internal fun PreviewScreen(
                     if (!state.formValid) WorkspaceMessage(stringResource(R.string.editor_invalid_fields), error = true)
                     TextButton(onClick = onBack) { Text(stringResource(R.string.workspace_edit_style)) }
                 }
-                taskContent()
             }
         }
     }

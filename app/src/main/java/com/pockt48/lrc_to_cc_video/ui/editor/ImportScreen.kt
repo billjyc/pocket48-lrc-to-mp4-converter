@@ -90,7 +90,7 @@ internal fun ImportScreen(
             ) {
                 val task = state.export
                 if (task is ExportState.Working || task is ExportState.Saved ||
-                    task is ExportState.Failed || task is ExportState.Interrupted
+                    task is ExportState.Failed || task is ExportState.Interrupted || task is ExportState.Cancelled
                 ) {
                     TextButton(onClick = onTask) {
                         Text(stringResource(if (task is ExportState.Working) R.string.workspace_open_task else R.string.workspace_last_export))
@@ -177,7 +177,7 @@ internal fun ImportScreen(
                                     TextButton(
                                         enabled = state.canImport,
                                         onClick = { onEvent(EditorUiEvent.ImportRecent(entry)) },
-                                    ) { Text(stringResource(R.string.editor_read_url)) }
+                                    ) { Text(stringResource(R.string.workspace_reimport)) }
                                 },
                                 colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
                             )
