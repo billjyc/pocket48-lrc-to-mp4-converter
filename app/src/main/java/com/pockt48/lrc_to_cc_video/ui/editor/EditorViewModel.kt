@@ -13,6 +13,8 @@ import com.pockt48.lrc_to_cc_video.domain.repository.CommentRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
 import com.pockt48.lrc_to_cc_video.domain.repository.ExportRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportProgress
+import com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft
+import com.pockt48.lrc_to_cc_video.domain.repository.ProjectDrafts
 import com.pockt48.lrc_to_cc_video.domain.repository.RecentImport
 import com.pockt48.lrc_to_cc_video.domain.repository.RecentImports
 import com.pockt48.lrc_to_cc_video.domain.repository.StyleRepository
@@ -20,11 +22,13 @@ import com.pockt48.lrc_to_cc_video.domain.usecase.PrepareExportUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import com.pockt48.lrc_to_cc_video.ui.components.formatRgbColor
 import com.pockt48.lrc_to_cc_video.ui.components.parseRgbColor
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Named
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,15 +49,20 @@ internal class EditorViewModel @Inject constructor(
     @param:Named("cpu") private val cpuDispatcher: CoroutineDispatcher,
     private val recent: RecentImports,
     private val preferences: AppPreferencesRepository,
+    private val drafts: ProjectDrafts,
 ) : ViewModel() {
     private val state = MutableStateFlow(EditorUiState())
     val uiState = state.asStateFlow()
-    private val edits = Channel<VideoStyle>(Channel.CONFLATED)
+    private val edits = Channel<StyleEdit>(Channel.CONFLATED)
+    private var importWork: Job? = null
+    private var draftId: String? = null
     private var approval: PendingApproval? = null
     private var timelineWork: Job? = null
     private var activeSource: CommentSource? = null
     private var projectBaseline = VideoStyle()
     private var solidSize: VideoFrameSize = VideoSize.MEDIUM
+
+    private data class StyleEdit(val draftId: String?, val projectStyle: VideoStyle, val fallback: VideoStyle)
 
     private data class PendingApproval(val permission: ExportPermission, val plan: ExportPlan)
 
@@ -84,12 +93,19 @@ internal class EditorViewModel @Inject constructor(
                 val style = settings.read()
                 solidSize = style.size
                 state.update { it.withStyleFields(style) }
+                drafts.restore()?.let { draft ->
+                    draftId = draft.id
+                    projectBaseline = readProjectDefaults() ?: VideoStyle()
+                    state.update { it.withStyleFields(draft.style).copy(
+                        document = draft.imported.document, sourceName = draft.imported.name,
+                    ) }
+                }
                 computeTimeline()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
                 Log.w(TAG, "Could not read settings", error)
-                state.update { it.copy(settingsError = "上次的样式设置无法读取，已使用默认值") }
+                state.update { it.copy(settingsError = "无法恢复草稿或上次的样式，请重新导入素材") }
             }
             state.update { it.copy(ready = true) }
             for (edit in edits) save(edit)
@@ -101,6 +117,7 @@ internal class EditorViewModel @Inject constructor(
             is EditorUiEvent.AddressChanged -> state.update { it.copy(address = event.value, linkError = false, importError = if (it.linkError) null else it.importError) }
             EditorUiEvent.ImportLink -> load(CommentSource.Link(state.value.address.trim()))
             is EditorUiEvent.ImportFile -> load(CommentSource.File(event.uri))
+            EditorUiEvent.CancelImport -> if (!state.value.committingImport) importWork?.cancel()
             is EditorUiEvent.ImportRecent -> {
                 if (state.value.canImport) {
                     val source = event.entry.source
@@ -109,7 +126,13 @@ internal class EditorViewModel @Inject constructor(
                 }
             }
             EditorUiEvent.ResetStyle -> changeStyle(projectBaseline) { it.withStyleFields(projectBaseline) }
-            is EditorUiEvent.ApplyTemplate -> changeStyle(event.style) { it.withStyleFields(event.style) }
+            is EditorUiEvent.ApplyTemplate -> {
+                val current = state.value.style
+                val applied = if (!event.keepProjectTiming || state.value.document == null) event.style else event.style.copy(
+                    offsetMs = current.offsetMs, durationMs = current.durationMs,
+                )
+                changeStyle(applied) { it.withStyleFields(applied) }
+            }
             is EditorUiEvent.SolidBackgroundChanged -> {
                 val style = state.value.style
                 val size = if (style.customBackground == null) style.size else solidSize
@@ -217,7 +240,7 @@ internal class EditorViewModel @Inject constructor(
             it.copy(loading = true, importError = null, linkError = false, exportError = null,
                 importProgress = ImportProgress.Reading())
         }
-        viewModelScope.launch {
+        importWork = viewModelScope.launch {
             try {
                 val imported = comments.load(source) { progress ->
                     state.update { it.copy(importProgress = progress) }
@@ -226,26 +249,33 @@ internal class EditorViewModel @Inject constructor(
                     state.update { it.copy(importError = "新文件里没有可用的留言，已保留当前素材") }
                     return@launch
                 }
-                val freshStyle = if (source != activeSource && imported.document.comments.isNotEmpty()) {
-                    activeSource = source
-                    val applied = state.value.style.takeIf { state.value.document == null && it.customBackground != null }
-                    val defaults = readProjectDefaults()
-                    projectBaseline = defaults ?: VideoStyle()
-                    applied ?: defaults
-                } else null
-                state.update { current ->
-                    val draft = if (freshStyle == null) current else current.withStyleFields(freshStyle)
-                    draft.copy(
-                        sourceName = imported.name,
-                        currentSource = source,
-                        importRevision = if (imported.document.comments.isEmpty()) current.importRevision else current.importRevision + 1,
-                        document = imported.document,
-                        preparingTimeline = true,
-                        importError = if (imported.document.comments.isEmpty()) "文件里没有可用的留言" else null,
-                    )
+                val current = state.value
+                val defaults = if (source != activeSource && imported.document.comments.isNotEmpty()) readProjectDefaults() else null
+                val templateChosenBeforeImport = current.document == null && current.style.customBackground != null
+                val projectStyle = if (templateChosenBeforeImport) current.style else defaults ?: current.style
+                ensureActive()
+                state.update { it.copy(committingImport = true) }
+                withContext(NonCancellable) {
+                    if (imported.document.comments.isNotEmpty()) {
+                        val id = UUID.randomUUID().toString()
+                        drafts.replace(ProjectDraft(id, imported, projectStyle))
+                        if (source != activeSource) projectBaseline = defaults ?: VideoStyle()
+                        activeSource = source
+                        draftId = id
+                    }
+                    state.update {
+                        it.withStyleFields(projectStyle).copy(
+                            sourceName = imported.name,
+                            currentSource = source,
+                            importRevision = if (imported.document.comments.isEmpty()) it.importRevision else it.importRevision + 1,
+                            document = imported.document,
+                            preparingTimeline = true,
+                            committingImport = false,
+                            importError = if (imported.document.comments.isEmpty()) "文件里没有可用的留言" else null,
+                        )
+                    }
+                    computeTimeline(imported.document)
                 }
-                if (freshStyle != null) queueStyle(freshStyle)
-                computeTimeline(imported.document)
                 if (imported.document.comments.isNotEmpty()) {
                     try {
                         val recentName = if (source is CommentSource.Link) java.net.URI(source.address).host.orEmpty()
@@ -266,7 +296,7 @@ internal class EditorViewModel @Inject constructor(
                     it.copy(importError = error.localizedMessage ?: "无法读取 LRC", linkError = source is CommentSource.Link)
                 }
             } finally {
-                state.update { it.copy(loading = false, importProgress = null) }
+                state.update { it.copy(loading = false, committingImport = false, importProgress = null) }
             }
         }
     }
@@ -316,14 +346,15 @@ internal class EditorViewModel @Inject constructor(
 
     private fun queueStyle(style: VideoStyle) {
         if (style.customBackground == null) solidSize = style.size
-        if (edits.trySend(style.copy(size = solidSize, customBackground = null)).isFailure) {
+        if (edits.trySend(StyleEdit(draftId, style, style.copy(size = solidSize, customBackground = null))).isFailure) {
             Log.w(TAG, "Could not queue settings update")
         }
     }
 
-    private suspend fun save(style: VideoStyle) {
+    private suspend fun save(edit: StyleEdit) {
         try {
-            settings.save(style)
+            edit.draftId?.let { drafts.updateStyle(it, edit.projectStyle) }
+            settings.save(edit.fallback)
             state.update { it.copy(settingsError = null) }
         } catch (cancelled: CancellationException) {
             throw cancelled

@@ -11,7 +11,7 @@ internal sealed interface CommentSource {
     data class File(val uri: String) : CommentSource
 }
 
-internal data class ImportedComments(val name: String, val document: LrcDocument)
+internal data class ImportedComments(val name: String, val document: LrcDocument, val sourceText: String? = null)
 
 internal sealed interface ImportProgress {
     data class Reading(val percent: Int? = null) : ImportProgress

@@ -27,7 +27,7 @@ internal class LrcRepository @Inject constructor(
         }
         onProgress(ImportProgress.Parsing)
         val document = withContext(cpuDispatcher) { Lrc.parse(text) { ensureActive() } }
-        return ImportedComments(name, document)
+        return ImportedComments(name, document, text)
     }
 
     private suspend fun readFile(uri: Uri): Pair<String, String> = withContext(Dispatchers.IO) {

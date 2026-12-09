@@ -208,7 +208,7 @@ class EditorViewModelTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
         val exports = FakeExports()
-        val model = EditorViewModel(FakeComments, FakeSettings, exports, PrepareExportUseCase(), dispatcher, FakeRecent, prefs)
+        val model = EditorViewModel(FakeComments, FakeSettings, exports, PrepareExportUseCase(), dispatcher, FakeRecent, prefs, FakeDrafts)
         try {
             advanceUntilIdle()
             test(model, exports)
@@ -217,6 +217,12 @@ class EditorViewModelTest {
             advanceUntilIdle()
             Dispatchers.resetMain()
         }
+    }
+
+    private object FakeDrafts : com.pockt48.lrc_to_cc_video.domain.repository.ProjectDrafts {
+        override suspend fun restore(): com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft? = null
+        override suspend fun replace(draft: com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft) = Unit
+        override suspend fun updateStyle(id: String, style: VideoStyle) = Unit
     }
 
     private object FakeComments : CommentRepository {

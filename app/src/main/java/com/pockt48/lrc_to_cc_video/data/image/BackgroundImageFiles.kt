@@ -124,7 +124,7 @@ internal class BackgroundImageFiles @Inject constructor(
     }
 
     private fun file(id: String): File {
-        require(id.matches(Regex("(draft|template|task)-[a-f0-9-]+")))
+        require(id.matches(Regex("(draft|template|task|project)-[a-f0-9-]+")))
         return File(directory, id)
     }
 

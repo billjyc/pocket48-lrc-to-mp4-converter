@@ -1,0 +1,160 @@
+package com.pockt48.lrc_to_cc_video.data.settings
+
+import android.content.Context
+import android.util.AtomicFile
+import android.util.Log
+import com.pockt48.lrc_to_cc_video.data.image.BackgroundImageFiles
+import com.pockt48.lrc_to_cc_video.data.lrc.Lrc
+import com.pockt48.lrc_to_cc_video.domain.model.BackgroundImage
+import com.pockt48.lrc_to_cc_video.domain.model.CommentFont
+import com.pockt48.lrc_to_cc_video.domain.model.CustomBackground
+import com.pockt48.lrc_to_cc_video.domain.model.NormalizedRect
+import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
+import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import com.pockt48.lrc_to_cc_video.domain.repository.ImportedComments
+import com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft
+import com.pockt48.lrc_to_cc_video.domain.repository.ProjectDrafts
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
+import java.io.FileNotFoundException
+import java.io.FileOutputStream
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Named
+import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+
+@Singleton
+internal class ProjectDraftStore @Inject constructor(
+    @param:ApplicationContext context: Context,
+    private val images: BackgroundImageFiles,
+    @param:Named("cpu") private val cpu: CoroutineDispatcher,
+) : ProjectDrafts {
+    private val directory = File(context.noBackupFilesDir, "active-project")
+    private val manifest = AtomicFile(File(directory, "project.json"))
+    private val mutex = Mutex()
+
+    override suspend fun restore(): ProjectDraft? = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val record = read()
+            val id = record?.getString("id")
+            val style = record?.getJSONObject("style")?.let(::decode)
+            images.sweep("project-", setOfNotNull(style?.customBackground?.image?.id))
+            directory.listFiles()?.filter { it.extension == "lrc" && it.nameWithoutExtension != id }?.forEach(::remove)
+            if (record == null || id == null || style == null) return@withLock null
+            check(style.customBackground?.image?.let(images::exists) != false) { "草稿背景已丢失" }
+            val source = source(id).inputStream().use { Lrc.readText(it) { ensureActive() } }
+            val document = withContext(cpu) { Lrc.parse(source) { ensureActive() } }
+            ProjectDraft(id, ImportedComments(record.getString("name"), document), style)
+        }
+    }
+
+    override suspend fun replace(draft: ProjectDraft): Unit = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val previous = read()
+            val text = checkNotNull(draft.imported.sourceText) { "无法保存导入素材" }
+            check(directory.isDirectory || directory.mkdirs() || directory.isDirectory)
+            val target = source(draft.id)
+            try {
+                FileOutputStream(target).use { output ->
+                    output.write(text.toByteArray(Charsets.UTF_8))
+                    output.fd.sync()
+                }
+                persist(JSONObject().put("version", 1).put("id", draft.id).put("name", draft.imported.name),
+                    previous, draft.style)
+            } catch (error: Throwable) {
+                remove(target)
+                throw error
+            }
+            previous?.getString("id")?.takeUnless { it == draft.id }?.let { remove(source(it)) }
+        }
+    }
+
+    override suspend fun updateStyle(id: String, style: VideoStyle): Unit = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val previous = read()?.takeIf { it.getString("id") == id } ?: return@withLock
+            persist(previous, previous, style)
+        }
+    }
+
+    private suspend fun persist(record: JSONObject, previous: JSONObject?, style: VideoStyle) {
+        val old = previous?.optJSONObject("style")?.optJSONObject("picture")
+        val oldImageId = old?.getString("image")
+        val picture = style.customBackground
+        val image = picture?.image
+        val retained = when {
+            image == null -> null
+            image.id == oldImageId -> image
+            oldImageId != null && old.optString("source") == image.id -> image.copy(id = oldImageId)
+            else -> images.copy(image, "project-${UUID.randomUUID()}")
+        }
+        try {
+            val stored = style.copy(customBackground = retained?.let { checkNotNull(picture).copy(image = it) })
+            record.put("style", encode(stored, image?.id))
+            val stream = manifest.startWrite()
+            try {
+                stream.write(record.toString().toByteArray(Charsets.UTF_8))
+                manifest.finishWrite(stream)
+            } catch (error: Throwable) {
+                manifest.failWrite(stream)
+                throw error
+            }
+        } catch (error: Throwable) {
+            retained?.id?.takeUnless { it == oldImageId }?.let(images::delete)
+            throw error
+        }
+        oldImageId?.takeUnless { it == retained?.id }?.let(images::delete)
+    }
+
+    private fun read(): JSONObject? = try {
+        manifest.openRead().bufferedReader().use { JSONObject(it.readText()) }.also {
+            check(it.getInt("version") == 1) { "不支持此版本的草稿" }
+        }
+    } catch (error: FileNotFoundException) {
+        if (manifest.baseFile.exists()) throw error else null
+    }
+
+    private fun source(id: String): File {
+        UUID.fromString(id)
+        return File(directory, "$id.lrc")
+    }
+
+    private fun remove(file: File) {
+        if (!file.delete() && file.exists()) Log.w("ProjectDraftStore", "Could not discard an unused draft source")
+    }
+
+    private fun encode(style: VideoStyle, imageSource: String?): JSONObject {
+        val raw = JSONObject().put("size", style.size.storageKey).put("background", style.background)
+            .put("nickname", style.nickname).put("body", style.bodyColor).put("face", style.typeface.name)
+            .put("font", style.font).put("row", style.row).put("visible", style.visible)
+            .put("animation", style.animationMs).put("offset", style.offsetMs).put("duration", style.durationMs)
+        style.customBackground?.let { picture ->
+            raw.put("picture", JSONObject().put("image", picture.image.id).put("source", imageSource)
+                .put("width", picture.image.width).put("height", picture.image.height).put("name", picture.name)
+                .put("left", picture.region.left.toDouble()).put("top", picture.region.top.toDouble())
+                .put("right", picture.region.right.toDouble()).put("bottom", picture.region.bottom.toDouble()))
+        }
+        return raw
+    }
+
+    private fun decode(raw: JSONObject): VideoStyle = VideoStyle(
+        size = checkNotNull(VideoFrameSize.restore(raw.getString("size"), null)),
+        background = raw.getInt("background"), nickname = raw.getInt("nickname"),
+        font = raw.getInt("font"), row = raw.getInt("row"), visible = raw.getInt("visible"),
+        animationMs = raw.getInt("animation"), offsetMs = raw.getInt("offset"), durationMs = raw.getInt("duration"),
+        bodyColor = raw.getInt("body"),
+        typeface = CommentFont.entries.firstOrNull { it.name == raw.optString("face") } ?: CommentFont.SansSerif,
+        customBackground = raw.optJSONObject("picture")?.let {
+            CustomBackground(BackgroundImage(it.getString("image"), it.getInt("width"), it.getInt("height")),
+                NormalizedRect(it.getDouble("left").toFloat(), it.getDouble("top").toFloat(),
+                    it.getDouble("right").toFloat(), it.getDouble("bottom").toFloat()),
+                it.optString("name").ifBlank { null })
+        },
+    )
+}

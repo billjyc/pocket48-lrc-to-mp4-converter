@@ -11,6 +11,9 @@ import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -20,6 +23,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -110,6 +114,16 @@ internal fun EditorScreen(
     val previewPosition = rememberSaveable(state.document) { mutableFloatStateOf(Float.NaN) }
     val playback = androidx.compose.runtime.remember(previewPosition) { EditorPlayback(previewPosition) }
     var page by rememberSaveable { mutableStateOf(WorkspacePage.Home) }
+    var handledImportRevision by rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+    LaunchedEffect(state.importRevision) {
+        if (state.importRevision > handledImportRevision) {
+            handledImportRevision = state.importRevision
+            if (page == WorkspacePage.Home) page = WorkspacePage.Style
+        }
+    }
+    LaunchedEffect(page) {
+        if (page == WorkspacePage.Home) templates.onEvent(CustomTemplateEvent.Refresh)
+    }
     val previewActive = page == WorkspacePage.Style || page == WorkspacePage.Preview
     RunEditorPlayback(playback, previewActive,
         ((state.timeline.firstOrNull()?.timeMs ?: 0) + state.style.animationMs).toFloat(), state.durationMs.toFloat())
@@ -134,7 +148,7 @@ internal fun EditorScreen(
     LaunchedEffect(templateState.appliedStyle, state.ready) {
         val applied = templateState.appliedStyle
         if (applied != null && state.ready) {
-            model.onEvent(EditorUiEvent.ApplyTemplate(applied))
+            model.onEvent(EditorUiEvent.ApplyTemplate(applied, keepProjectTiming = page != WorkspacePage.TemplateEditor))
             templates.onEvent(CustomTemplateEvent.ConsumeApplied)
             page = if (state.document != null) WorkspacePage.Style else WorkspacePage.Home
         }
@@ -172,6 +186,23 @@ internal fun EditorScreen(
         playback.pause()
         page = WorkspacePage.Render
         generate()
+    }
+    var confirmExport by rememberSaveable { mutableStateOf(false) }
+    if (confirmExport) {
+        val output = state.style
+        val background = output.customBackground?.name
+            ?: if (output.customBackground != null) stringResource(R.string.template_background)
+            else com.pockt48.lrc_to_cc_video.ui.components.backgroundLabel(output.background)
+        AlertDialog(
+            onDismissRequest = { confirmExport = false },
+            title = { Text(stringResource(R.string.phase8_confirm_export)) },
+            text = { Text(stringResource(R.string.phase8_confirm_export_message, state.sourceName,
+                output.size.toString(), timestamp(state.durationMs), background)) },
+            confirmButton = { TextButton(onClick = { confirmExport = false; openExport() }, enabled = state.canExport) {
+                Text(stringResource(R.string.phase8_start_export))
+            } },
+            dismissButton = { TextButton(onClick = { confirmExport = false }) { Text(stringResource(android.R.string.cancel)) } },
+        )
     }
     if (page == WorkspacePage.Style && state.document != null) {
         routeState.SaveableStateProvider(WorkspacePage.Style.name) {
@@ -236,10 +267,14 @@ internal fun EditorScreen(
                             previewFromStyle = false
                             page = WorkspacePage.Preview
                         },
-                        onGenerate = openExport,
+                        onGenerate = { confirmExport = true },
                         createPreview = createPreview,
                         onTask = { page = WorkspacePage.Render },
                         onTemplates = openLibrary,
+                        onNewTemplate = { openTemplate(true, TemplateEditorAction.Pick) },
+                        featuredTemplate = templateState.templates.firstOrNull { !it.missingImage },
+                        onApplyTemplate = { templates.onEvent(CustomTemplateEvent.Open(it, use = true)) },
+                        loadImage = loadImage,
                         navigation = navigation,
                     )
                 }
