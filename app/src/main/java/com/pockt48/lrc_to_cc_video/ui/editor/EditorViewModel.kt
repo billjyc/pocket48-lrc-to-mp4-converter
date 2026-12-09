@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
 import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
+import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.repository.AppPreferencesRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
@@ -51,6 +53,7 @@ internal class EditorViewModel @Inject constructor(
     private var timelineWork: Job? = null
     private var activeSource: CommentSource? = null
     private var projectBaseline = VideoStyle()
+    private var solidSize: VideoFrameSize = VideoSize.MEDIUM
 
     private data class PendingApproval(val permission: ExportPermission, val plan: ExportPlan)
 
@@ -79,6 +82,7 @@ internal class EditorViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val style = settings.read()
+                solidSize = style.size
                 state.update { it.withStyleFields(style) }
                 computeTimeline()
             } catch (cancelled: CancellationException) {
@@ -105,6 +109,12 @@ internal class EditorViewModel @Inject constructor(
                 }
             }
             EditorUiEvent.ResetStyle -> changeStyle(projectBaseline) { it.withStyleFields(projectBaseline) }
+            is EditorUiEvent.ApplyTemplate -> changeStyle(event.style) { it.withStyleFields(event.style) }
+            is EditorUiEvent.SolidBackgroundChanged -> {
+                val style = state.value.style
+                val size = if (style.customBackground == null) style.size else solidSize
+                changeStyle(style.copy(size = size, background = event.color, customBackground = null))
+            }
             is EditorUiEvent.StyleChanged -> changeStyle(event.value)
             is EditorUiEvent.NicknameChanged -> {
                 val color = parseRgbColor(event.input)
@@ -215,7 +225,10 @@ internal class EditorViewModel @Inject constructor(
                 }
                 val freshStyle = if (source != activeSource && imported.document.comments.isNotEmpty()) {
                     activeSource = source
-                    readProjectDefaults().also { projectBaseline = it ?: VideoStyle() }
+                    val applied = state.value.style.takeIf { state.value.document == null && it.customBackground != null }
+                    val defaults = readProjectDefaults()
+                    projectBaseline = defaults ?: VideoStyle()
+                    applied ?: defaults
                 } else null
                 state.update { current ->
                     val draft = if (freshStyle == null) current else current.withStyleFields(freshStyle)
@@ -228,9 +241,7 @@ internal class EditorViewModel @Inject constructor(
                         importError = if (imported.document.comments.isEmpty()) "文件里没有可用的留言" else null,
                     )
                 }
-                if (freshStyle != null && edits.trySend(freshStyle).isFailure) {
-                    Log.w(TAG, "Could not queue a new project's style")
-                }
+                if (freshStyle != null) queueStyle(freshStyle)
                 computeTimeline(imported.document)
                 if (imported.document.comments.isNotEmpty()) {
                     try {
@@ -296,8 +307,15 @@ internal class EditorViewModel @Inject constructor(
             }
         }
         if (style == current.style) return
-        if (edits.trySend(style).isFailure) Log.w(TAG, "Could not queue settings update")
+        queueStyle(style)
         if (rebuilding) computeTimeline()
+    }
+
+    private fun queueStyle(style: VideoStyle) {
+        if (style.customBackground == null) solidSize = style.size
+        if (edits.trySend(style.copy(size = solidSize, customBackground = null)).isFailure) {
+            Log.w(TAG, "Could not queue settings update")
+        }
     }
 
     private suspend fun save(style: VideoStyle) {
@@ -334,13 +352,14 @@ internal class EditorViewModel @Inject constructor(
 
     private companion object {
         const val TAG = "EditorViewModel"
-        fun parseSeconds(value: String, allowNegative: Boolean = false): Int? {
-            val ms = (value.trim().replace(',', '.').toDoubleOrNull() ?: return null) * 1000
-            val min = if (allowNegative) -Int.MAX_VALUE.toDouble() else 0.0
-            return ms.takeIf { it in min..Int.MAX_VALUE.toDouble() }?.roundToInt()
-        }
-
-        fun secondsInput(ms: Int): String =
-            if (ms % 1000 == 0) (ms / 1000).toString() else (ms / 1000.0).toString()
     }
 }
+
+internal fun parseSeconds(value: String, allowNegative: Boolean = false): Int? {
+    val ms = (value.trim().replace(',', '.').toDoubleOrNull() ?: return null) * 1000
+    val min = if (allowNegative) -Int.MAX_VALUE.toDouble() else 0.0
+    return ms.takeIf { it in min..Int.MAX_VALUE.toDouble() }?.roundToInt()
+}
+
+internal fun secondsInput(ms: Int): String =
+    if (ms % 1000 == 0) (ms / 1000).toString() else (ms / 1000.0).toString()

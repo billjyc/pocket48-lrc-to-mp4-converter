@@ -75,6 +75,7 @@ internal fun ImportScreen(
     onTask: () -> Unit,
     navigation: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    onTemplates: (() -> Unit)? = null,
 ) {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
@@ -122,6 +123,9 @@ internal fun ImportScreen(
                 verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.medium),
             ) {
                 Text(stringResource(R.string.studio_workspace), style = MaterialTheme.typography.headlineMedium)
+                if (onTemplates != null) TextButton(onClick = onTemplates, enabled = state.ready && !state.submitting && !state.awaitingPermission) {
+                    Text(stringResource(R.string.template_library))
+                }
                 val task = state.export
                 if (task is ExportState.Working) {
                     TextButton(onClick = onTask) {
@@ -172,7 +176,10 @@ internal fun ImportScreen(
                         StudioStat(stringResource(R.string.studio_output_canvas),
                             state.style.size.toString(), Modifier.weight(1.2f))
                         StudioStat(stringResource(R.string.studio_aspect), state.style.size.aspectLabel, Modifier.weight(.8f))
-                        StudioStat(stringResource(R.string.editor_background), backgroundLabel(state.style.background), Modifier.weight(1f))
+                        val solidOrTemplate = state.style.customBackground?.let {
+                            it.name ?: stringResource(R.string.template_background)
+                        } ?: backgroundLabel(state.style.background)
+                        StudioStat(stringResource(R.string.editor_background), solidOrTemplate, Modifier.weight(1f))
                     }
                 } else {
                     WorkspaceMessage(stringResource(R.string.studio_import_hint))

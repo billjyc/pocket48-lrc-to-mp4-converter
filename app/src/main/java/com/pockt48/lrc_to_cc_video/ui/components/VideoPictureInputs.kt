@@ -86,24 +86,24 @@ private fun CustomSizeDialog(size: VideoFrameSize, onDismiss: () -> Unit, onSele
 }
 
 @Composable
-internal fun BackgroundControl(color: Int, enabled: Boolean = true, onSelect: (Int) -> Unit) {
+internal fun BackgroundControl(color: Int, enabled: Boolean = true, customSelected: Boolean = false, onSelect: (Int) -> Unit) {
     Text(stringResource(R.string.editor_background))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(color == VideoStyle.GREEN, { onSelect(VideoStyle.GREEN) },
+        FilterChip(!customSelected && color == VideoStyle.GREEN, { onSelect(VideoStyle.GREEN) },
             label = { Text(stringResource(R.string.editor_green)) }, leadingIcon = { ColorSample(VideoStyle.GREEN) }, enabled = enabled)
-        FilterChip(color == VideoStyle.BLUE, { onSelect(VideoStyle.BLUE) },
+        FilterChip(!customSelected && color == VideoStyle.BLUE, { onSelect(VideoStyle.BLUE) },
             label = { Text(stringResource(R.string.editor_blue)) }, leadingIcon = { ColorSample(VideoStyle.BLUE) }, enabled = enabled)
     }
-    CustomColorButton(color, enabled, onSelect)
+    CustomColorButton(color, enabled, onSelect = onSelect)
 }
 
 @Composable
-internal fun CustomColorButton(color: Int, enabled: Boolean, onSelect: (Int) -> Unit) {
+internal fun CustomColorButton(color: Int, enabled: Boolean, label: Int = R.string.studio_custom_color, onSelect: (Int) -> Unit) {
     var editing by rememberSaveable { mutableStateOf(false) }
     TextButton(onClick = { editing = true }, enabled = enabled) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ColorSample(color)
-            Text(stringResource(R.string.studio_custom_color))
+            Text(stringResource(label))
         }
     }
     if (editing) {
@@ -113,7 +113,7 @@ internal fun CustomColorButton(color: Int, enabled: Boolean, onSelect: (Int) -> 
         val active = parsed ?: color
         AlertDialog(
             onDismissRequest = { editing = false },
-            title = { Text(stringResource(R.string.studio_custom_color)) },
+            title = { Text(stringResource(label)) },
             text = {
                 Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {

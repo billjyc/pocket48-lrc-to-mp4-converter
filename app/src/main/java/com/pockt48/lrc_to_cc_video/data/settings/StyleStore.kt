@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.pockt48.lrc_to_cc_video.domain.model.CommentFont
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
@@ -38,6 +39,8 @@ internal class StyleStore @Inject constructor(
             row = prefs[key("row")]?.takeIf { it in 34..100 } ?: defaults.row,
             visible = prefs[key("visible")]?.takeIf { it in 3..8 } ?: defaults.visible,
             animationMs = prefs[key("animation")]?.takeIf { it in listOf(150, 250, 500) } ?: defaults.animationMs,
+            bodyColor = prefs[key("body_color")] ?: defaults.bodyColor,
+            typeface = CommentFont.entries.firstOrNull { it.name == prefs[fontFamilyKey] } ?: defaults.typeface,
             offsetMs = prefs[key("offset")] ?: defaults.offsetMs,
             durationMs = prefs[key("duration")]?.coerceAtLeast(0) ?: defaults.durationMs,
         )
@@ -52,6 +55,8 @@ internal class StyleStore @Inject constructor(
             it[key("row")] = style.row
             it[key("visible")] = style.visible
             it[key("animation")] = style.animationMs
+            it[key("body_color")] = style.bodyColor
+            it[fontFamilyKey] = style.typeface.name
             it[key("offset")] = style.offsetMs
             it[key("duration")] = style.durationMs
         }
@@ -60,6 +65,7 @@ internal class StyleStore @Inject constructor(
     private fun key(name: String) = intPreferencesKey(name)
 
     private companion object {
+        val fontFamilyKey = stringPreferencesKey("font_family")
         val sizeNameKey = stringPreferencesKey("video_size")
         val sizeKey = intPreferencesKey("size_width")
     }

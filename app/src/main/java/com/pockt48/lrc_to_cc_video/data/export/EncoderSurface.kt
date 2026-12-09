@@ -29,6 +29,9 @@ import android.opengl.EGL14.eglSwapBuffers
 import android.opengl.EGL14.eglTerminate
 import android.opengl.EGLConfig
 import android.opengl.EGLExt
+import android.opengl.GLES20.GL_BLEND
+import android.opengl.GLES20.GL_ONE
+import android.opengl.GLES20.GL_ONE_MINUS_SRC_ALPHA
 import android.opengl.GLES20.GL_CLAMP_TO_EDGE
 import android.opengl.GLES20.GL_COMPILE_STATUS
 import android.opengl.GLES20.GL_FLOAT
@@ -50,6 +53,9 @@ import android.opengl.GLES20.GL_VERTEX_SHADER
 import android.opengl.GLES20.glActiveTexture
 import android.opengl.GLES20.glAttachShader
 import android.opengl.GLES20.glBindTexture
+import android.opengl.GLES20.glBlendFunc
+import android.opengl.GLES20.glDisable
+import android.opengl.GLES20.glEnable
 import android.opengl.GLES20.glCompileShader
 import android.opengl.GLES20.glCreateProgram
 import android.opengl.GLES20.glCreateShader
@@ -77,6 +83,7 @@ import android.opengl.GLES20.glViewport
 import android.opengl.GLUtils
 import android.util.Log
 import android.view.Surface
+import com.pockt48.lrc_to_cc_video.domain.model.PixelBounds
 import java.io.Closeable
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -85,21 +92,28 @@ internal class EncoderSurface(
     surface: Surface,
     private val width: Int,
     private val height: Int,
+    private val region: PixelBounds? = null,
 ) : Closeable {
     private val display = eglGetDisplay(EGL_DEFAULT_DISPLAY)
     private var context = EGL_NO_CONTEXT
     private var window = EGL_NO_SURFACE
     private var program = 0
     private var texture = 0
+    private var backgroundTexture = 0
+    private var hasLayer = false
     private var initialized = false
     private var closed = false
     private var position = 0
     private var uv = 0
-    private val vertices = ByteBuffer.allocateDirect(16 * 4).order(ByteOrder.nativeOrder())
-        .asFloatBuffer().apply {
-            put(floatArrayOf(-1f, -1f, 0f, 1f, 1f, -1f, 1f, 1f, -1f, 1f, 0f, 0f, 1f, 1f, 1f, 0f))
-            rewind()
-        }
+    private val vertices = quad(-1f, -1f, 1f, 1f)
+    private val regionVertices = region?.takeIf { it.width > 0 && it.height > 0 }?.let {
+        quad(
+            2f * it.left / width - 1,
+            1 - 2f * it.bottom / height,
+            2f * it.right / width - 1,
+            1 - 2f * it.top / height,
+        )
+    }
 
     init {
         try {
@@ -142,23 +156,16 @@ internal class EncoderSurface(
             check(linked[0] == GL_TRUE) { "着色器链接失败：${glGetProgramInfoLog(program)}" }
             position = glGetAttribLocation(program, "p")
             uv = glGetAttribLocation(program, "t")
-            val textures = IntArray(1)
-            glGenTextures(1, textures, 0)
-            texture = textures[0]
             glActiveTexture(GL_TEXTURE0)
-            glBindTexture(GL_TEXTURE_2D, texture)
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST)
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST)
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE)
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
-            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, null)
+            if (region != null) backgroundTexture = allocateTexture(width, height)
+            if (region == null || regionVertices != null) {
+                texture = allocateTexture(region?.width ?: width, region?.height ?: height)
+            }
             glUseProgram(program)
             glUniform1i(glGetUniformLocation(program, "tex"), 0)
             glViewport(0, 0, width, height)
             glEnableVertexAttribArray(position)
             glEnableVertexAttribArray(uv)
-            glVertexAttribPointer(position, 2, GL_FLOAT, false, 16, vertices.position(0))
-            glVertexAttribPointer(uv, 2, GL_FLOAT, false, 16, vertices.position(2))
             glCheck()
         } catch (failure: Throwable) {
             try {
@@ -170,12 +177,61 @@ internal class EncoderSurface(
         }
     }
 
+    fun setBackground(bitmap: Bitmap) {
+        check(backgroundTexture != 0)
+        glBindTexture(GL_TEXTURE_2D, backgroundTexture)
+        GLUtils.texSubImage2D(GL_TEXTURE_2D, 0, 0, 0, bitmap)
+        glCheck()
+    }
+
     fun submit(bitmap: Bitmap?, timeUs: Long) {
-        if (bitmap != null) GLUtils.texSubImage2D(GL_TEXTURE_2D, 0, 0, 0, bitmap)
-        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4)
+        if (backgroundTexture != 0) {
+            glBindTexture(GL_TEXTURE_2D, backgroundTexture)
+            draw(vertices)
+        }
+        if (texture != 0) {
+            glBindTexture(GL_TEXTURE_2D, texture)
+            if (bitmap != null) {
+                GLUtils.texSubImage2D(GL_TEXTURE_2D, 0, 0, 0, bitmap)
+                hasLayer = true
+            }
+            if (region == null) {
+                draw(vertices)
+            } else if (hasLayer && regionVertices != null) {
+                glEnable(GL_BLEND)
+                glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA)
+                draw(regionVertices)
+                glDisable(GL_BLEND)
+            }
+        }
         glCheck()
         eglCheck(EGLExt.eglPresentationTimeANDROID(display, window, timeUs * 1000), "设置帧时间")
         eglCheck(eglSwapBuffers(display, window), "提交编码帧")
+    }
+
+    private fun quad(left: Float, bottom: Float, right: Float, top: Float) =
+        ByteBuffer.allocateDirect(16 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().apply {
+            put(floatArrayOf(left, bottom, 0f, 1f, right, bottom, 1f, 1f,
+                left, top, 0f, 0f, right, top, 1f, 0f))
+            rewind()
+        }
+
+    private fun draw(buffer: java.nio.FloatBuffer) {
+        glVertexAttribPointer(position, 2, GL_FLOAT, false, 16, buffer.position(0))
+        glVertexAttribPointer(uv, 2, GL_FLOAT, false, 16, buffer.position(2))
+        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4)
+    }
+
+    private fun allocateTexture(width: Int, height: Int): Int {
+        val textures = IntArray(1)
+        glGenTextures(1, textures, 0)
+        glBindTexture(GL_TEXTURE_2D, textures[0])
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, null)
+        return textures[0]
     }
 
     private fun shader(type: Int, source: String): Int {
@@ -203,6 +259,7 @@ internal class EncoderSurface(
         if (eglGetCurrentContext() == context && context != EGL_NO_CONTEXT) {
             if (program != 0) glDeleteProgram(program)
             if (texture != 0) glDeleteTextures(1, intArrayOf(texture), 0)
+            if (backgroundTexture != 0) glDeleteTextures(1, intArrayOf(backgroundTexture), 0)
             logCleanup(eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT), "detach context")
         }
         if (window != EGL_NO_SURFACE) logCleanup(eglDestroySurface(display, window), "destroy surface")

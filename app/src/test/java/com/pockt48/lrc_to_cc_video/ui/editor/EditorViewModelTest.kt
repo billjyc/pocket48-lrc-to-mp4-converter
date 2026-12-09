@@ -2,6 +2,8 @@ package com.pockt48.lrc_to_cc_video.ui.editor
 
 import androidx.lifecycle.viewModelScope
 import com.pockt48.lrc_to_cc_video.domain.model.AppPreferences
+import com.pockt48.lrc_to_cc_video.domain.model.BackgroundImage
+import com.pockt48.lrc_to_cc_video.domain.model.CustomBackground
 import com.pockt48.lrc_to_cc_video.domain.model.Appearance
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectDefaults
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
@@ -145,6 +147,24 @@ class EditorViewModelTest {
             assertTrue(model.uiState.value.formValid)
             assertEquals(updated.newStyle(), model.uiState.value.style)
         }
+    }
+
+    @Test
+    fun templateAppliesItsTimelineAndReturningToBlueRestoresThePreviousSolidSize() = exercise { model, _ ->
+        model.onEvent(EditorUiEvent.ImportFile("content://sample"))
+        advanceUntilIdle()
+        model.onEvent(EditorUiEvent.StyleChanged(VideoStyle(size = VideoSize.LARGE)))
+        val background = CustomBackground(BackgroundImage("draft", 1920, 1080))
+        model.onEvent(EditorUiEvent.ApplyTemplate(VideoStyle(
+            size = VideoSize.LANDSCAPE_LARGE, offsetMs = -750, customBackground = background,
+        )))
+        advanceUntilIdle()
+        assertEquals(background, model.uiState.value.style.customBackground)
+        assertEquals(4_250L, model.uiState.value.timeline.single().timeMs)
+        model.onEvent(EditorUiEvent.SolidBackgroundChanged(VideoStyle.BLUE))
+        assertEquals(VideoSize.LARGE, model.uiState.value.style.size)
+        assertEquals(VideoStyle.BLUE, model.uiState.value.style.background)
+        assertEquals(null, model.uiState.value.style.customBackground)
     }
 
     private fun exercise(

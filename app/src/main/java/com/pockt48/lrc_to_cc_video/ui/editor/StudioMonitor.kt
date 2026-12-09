@@ -112,6 +112,8 @@ internal fun DraftMonitor(
     val frame = rememberMonitorFrame(state.timeline, style, createPreview) {
         (positionMs().takeUnless(Float::isNaN)?.toLong() ?: firstVisible).coerceIn(0, state.durationMs) * 1_000
     }
-    val mode = if (simulate) stringResource(R.string.editor_simulate_key) else backgroundLabel(style.background)
-    StudioMonitor(title, mode, style.size, frame, simulate, 170.dp, modifier)
+    val actualSimulation = simulate && style.customBackground == null
+    val mode = style.customBackground?.let { it.name ?: stringResource(R.string.template_background) }
+        ?: if (actualSimulation) stringResource(R.string.editor_simulate_key) else backgroundLabel(style.background)
+    StudioMonitor(title, mode, style.size, frame, actualSimulation, 170.dp, modifier)
 }

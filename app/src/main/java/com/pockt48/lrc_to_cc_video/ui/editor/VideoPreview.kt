@@ -43,7 +43,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import kotlin.math.roundToLong
 
 internal fun interface PreviewPainter {
-    fun prepare(timeUs: Long): PreviewFrame
+    suspend fun prepare(timeUs: Long): PreviewFrame
 }
 
 internal fun interface PreviewFrame {
@@ -60,7 +60,7 @@ internal fun VideoPreview(
     position: MutableFloatState,
     modifier: Modifier = Modifier,
 ) {
-    val firstVisible = (timeline.first().timeMs + style.animationMs).coerceIn(0L, durationMs).toFloat()
+    val firstVisible = ((timeline.firstOrNull()?.timeMs ?: 0L) + style.animationMs).coerceIn(0L, durationMs).toFloat()
     LaunchedEffect(durationMs, firstVisible) {
         val current = position.floatValue
         position.floatValue = if (current.isNaN()) firstVisible else current.coerceAtMost(durationMs.toFloat())
@@ -95,7 +95,8 @@ internal fun VideoPreview(
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         StudioMonitor(
             stringResource(R.string.studio_output_canvas),
-            if (simulateKey) stringResource(R.string.editor_simulate_key) else backgroundLabel(style.background),
+            style.customBackground?.let { it.name ?: stringResource(R.string.template_background) }
+                ?: if (simulateKey) stringResource(R.string.editor_simulate_key) else backgroundLabel(style.background),
             style.size, preview, simulateKey, if (style.size.ratio < 1f) 245.dp else 330.dp,
             specs = stringResource(R.string.studio_monitor_specs, style.size.toString(), VideoStyle.FPS),
         )
@@ -115,7 +116,7 @@ internal fun VideoPreview(
             }) { Text(stringResource(R.string.workspace_replay)) }
 
         }
-        Choices(R.string.studio_output_canvas, listOf(false, true), simulateKey, {
+        if (style.customBackground == null) Choices(R.string.studio_output_canvas, listOf(false, true), simulateKey, {
             stringResource(if (it) R.string.editor_simulate_key else R.string.studio_actual)
         }) { simulateKey = it }
 

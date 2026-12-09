@@ -16,6 +16,7 @@ import android.util.LruCache
 import androidx.core.graphics.withClip
 import java.util.Locale
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
+import com.pockt48.lrc_to_cc_video.domain.model.CommentFont
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -23,18 +24,27 @@ import kotlin.math.roundToInt
 internal class CommentRenderer(
     private val comments: List<Comment>,
     private val style: VideoStyle,
+    private val width: Int = style.size.width,
+    private val height: Int = style.size.height,
 ) {
-    private val width = style.size.width
-    private val height = style.size.height
-    private val inset = (18 * style.scale).roundToInt()
+    private val inset = (18 * style.scale).roundToInt().coerceAtMost((width - 1) / 2)
     private val verticalPadding = (6 * style.scale).roundToInt()
     private val paint = TextPaint(TextPaint.ANTI_ALIAS_FLAG).apply {
-        color = 0xffe4e9e1.toInt()
+        color = this@CommentRenderer.style.bodyColor
+        typeface = when (this@CommentRenderer.style.typeface) {
+            CommentFont.SansSerif -> Typeface.DEFAULT
+            CommentFont.Serif -> Typeface.SERIF
+            CommentFont.Monospace -> Typeface.MONOSPACE
+        }
         textSize = this@CommentRenderer.style.font * this@CommentRenderer.style.scale
     }
     private val maxTextHeight = height - inset - 2 * verticalPadding
     private val maxLines = (maxTextHeight / paint.fontSpacing).toInt().coerceAtLeast(1)
-    private val timeline = RenderTimeline(comments, style.visible, style.animationMs * 1_000L)
+    private val visibleRows = if (style.customBackground == null) style.visible else {
+        val minimumRow = max(style.row * style.scale, paint.fontSpacing + 2 * verticalPadding)
+        ((height - inset) / minimumRow).toInt().coerceIn(0, style.visible)
+    }
+    private val timeline = RenderTimeline(comments, visibleRows.coerceAtLeast(1), style.animationMs * 1_000L)
     private val clusters by lazy(LazyThreadSafetyMode.NONE) { BreakIterator.getCharacterInstance(Locale.ROOT) }
     private val layouts = LruCache<Int, StaticLayout>(64)
 
@@ -49,14 +59,14 @@ internal class CommentRenderer(
     }
 
     fun drawPrepared(canvas: Canvas, rows: List<PlacedRow>, background: Int) {
-        canvas.drawColor(background)
+        if (background != TRANSPARENT) canvas.drawColor(background)
         canvas.withClip(inset.toFloat(), 0f, (width - inset).toFloat(), (height - inset).toFloat()) {
             for (row in rows) drawRow(this, row.layout, row.top, row.bottom, row.departure)
         }
     }
 
     fun draw(canvas: Canvas, timeUs: Long, background: Int = style.background) {
-        canvas.drawColor(background)
+        if (background != TRANSPARENT) canvas.drawColor(background)
         canvas.withClip(inset.toFloat(), 0f, (width - inset).toFloat(), (height - inset).toFloat()) {
             forEachPlacement(timeUs) { layout, top, bottom, departure ->
                 drawRow(this, layout, top, bottom, departure)
@@ -65,20 +75,24 @@ internal class CommentRenderer(
     }
 
     private inline fun forEachPlacement(timeUs: Long, place: (StaticLayout, Float, Float, Float) -> Unit) {
+        if (visibleRows == 0 || width - 2 * inset <= 0) return
         val window = timeline.window(timeUs) ?: return
         val bottom = (height - inset).toFloat()
         var rowBottom = bottom
         for (index in window.enteringFrom..window.latestRow) {
             rowBottom += rowHeight(layout(index)) * (1 - timeline.progress(index, timeUs))
         }
+        var placed = 0
         window.forEachRow { index ->
+            if (style.customBackground != null && placed >= visibleRows) return@forEachRow
             if (rowBottom <= 0) return@forEachRow
             val layout = layout(index)
             val top = rowBottom - rowHeight(layout)
             if (top < bottom) {
-                val replacement = index + style.visible
+                val replacement = index + visibleRows
                 val departure = if (replacement <= window.latestRow) timeline.progress(replacement, timeUs) else 0f
                 place(layout, top, rowBottom, departure)
+                placed++
             }
             rowBottom = top
         }

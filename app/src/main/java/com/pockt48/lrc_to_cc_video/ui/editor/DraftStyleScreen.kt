@@ -1,6 +1,13 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
+import android.graphics.Bitmap
 import androidx.annotation.StringRes
+import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.layout.size
+import com.pockt48.lrc_to_cc_video.domain.model.BackgroundImage
+import com.pockt48.lrc_to_cc_video.domain.model.CommentFont
+import com.pockt48.lrc_to_cc_video.ui.components.CustomColorButton
+import com.pockt48.lrc_to_cc_video.ui.components.parseRgbColor
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -62,6 +69,9 @@ internal fun DraftStyleScreen(
     canPreview: Boolean,
     onEvent: (EditorUiEvent) -> Unit,
     onBack: () -> Unit,
+    onTemplate: (TemplateEditorAction) -> Unit,
+    onLibrary: () -> Unit,
+    loadImage: suspend (BackgroundImage, Int) -> Bitmap,
     onPreview: () -> Unit,
 ) {
     val fields = state.styleFields
@@ -97,13 +107,13 @@ internal fun DraftStyleScreen(
                             DraftMonitor(state, createPreview, stringResource(R.string.studio_current_preview),
                                 modifier = Modifier.weight(1f), simulate = tab != StyleTab.Picture, positionMs = positionMs)
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.medium)) {
-                                StyleInspector(fields, tab, { tab = it }, onEvent, { showPlacement = true })
+                                StyleInspector(fields, tab, { tab = it }, onEvent, { showPlacement = true }, onTemplate, onLibrary, loadImage)
                             }
                         }
                     } else {
                         DraftMonitor(state, createPreview, stringResource(R.string.studio_current_preview),
                             simulate = tab != StyleTab.Picture, positionMs = positionMs)
-                        StyleInspector(fields, tab, { tab = it }, onEvent, { showPlacement = true })
+                        StyleInspector(fields, tab, { tab = it }, onEvent, { showPlacement = true }, onTemplate, onLibrary, loadImage)
                     }
                 }
             }
@@ -119,6 +129,9 @@ private fun StyleInspector(
     onTab: (StyleTab) -> Unit,
     onEvent: (EditorUiEvent) -> Unit,
     onPlacement: () -> Unit,
+    onTemplate: (TemplateEditorAction) -> Unit,
+    onLibrary: () -> Unit,
+    loadImage: suspend (BackgroundImage, Int) -> Bitmap,
 ) {
     val style = fields.style
     val change = { value: VideoStyle -> onEvent(EditorUiEvent.StyleChanged(value)) }
@@ -130,31 +143,37 @@ private fun StyleInspector(
     }
     when (tab) {
         StyleTab.Text -> {
-            NumberSlider(R.string.editor_font, style.font, 18..40, R.string.editor_value_px) {
-                change(style.copy(font = it))
-            }
-            NicknameColorField(style.nickname) {
+            CommentTextControls(style, fields.mayCropOldComments, change) {
                 onEvent(EditorUiEvent.NicknameChanged(it))
             }
-            WorkspaceMessage(stringResource(R.string.editor_wrap_hint))
-            NumberSlider(R.string.editor_visible, style.visible, 3..8, R.string.editor_value_rows) {
-                change(style.copy(visible = it))
-            }
-            NumberSlider(R.string.editor_row, style.row, 34..100, R.string.editor_value_px) {
-                change(style.copy(row = it))
-            }
-            if (fields.mayCropOldComments) WorkspaceMessage(stringResource(R.string.editor_crop_hint))
-            Choices(R.string.editor_animation, animationOptions, style.animationMs, {
-                stringResource(R.string.editor_seconds, (it / 1000.0).toString())
-            }) { change(style.copy(animationMs = it)) }
         }
         StyleTab.Picture -> {
-            BackgroundControl(style.background) { change(style.copy(background = it)) }
-            if (style.background == VideoStyle.GREEN && style.nickname == VideoStyle.DEFAULT_NICKNAME) {
+            val picture = style.customBackground
+            BackgroundControl(style.background, customSelected = picture != null) {
+                onEvent(EditorUiEvent.SolidBackgroundChanged(it))
+            }
+            FilterChip(picture != null, { onTemplate(TemplateEditorAction.Region) }, label = { Text(stringResource(R.string.template_background)) })
+            if (picture != null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TemplateThumbnail(picture.image, loadImage, Modifier.size(width = 72.dp, height = 48.dp))
+                    Text(picture.name ?: stringResource(R.string.template_background))
+                }
+                TextButton(onClick = { onTemplate(TemplateEditorAction.Region) }) { Text(stringResource(R.string.template_edit_region)) }
+                TextButton(onClick = { onTemplate(TemplateEditorAction.Save) }) { Text(stringResource(R.string.template_save)) }
+                TextButton(onClick = { onTemplate(TemplateEditorAction.Region) }) {
+                    Text(stringResource(R.string.template_output_summary, style.size.toString()))
+                }
+                WorkspaceMessage(stringResource(R.string.template_fit_hint))
+            }
+            TextButton(onClick = { onTemplate(TemplateEditorAction.Pick) }) {
+                Text(stringResource(if (picture == null) R.string.template_choose_image else R.string.template_replace_image))
+            }
+            TextButton(onClick = onLibrary) { Text(stringResource(R.string.template_library)) }
+            if (picture == null && style.background == VideoStyle.GREEN && style.nickname == VideoStyle.DEFAULT_NICKNAME) {
                 WorkspaceMessage(stringResource(R.string.editor_green_hint))
             }
-            VideoDimensions(style.size) { change(style.copy(size = it)) }
-            TextButton(onClick = onPlacement) {
+            if (picture == null) VideoDimensions(style.size) { change(style.copy(size = it)) }
+            if (picture == null) TextButton(onClick = onPlacement) {
                 Text(stringResource(R.string.studio_placement))
             }
         }
@@ -171,7 +190,33 @@ private fun StyleInspector(
 }
 
 @Composable
-private fun TimingField(value: String, @StringRes label: Int, @StringRes hint: Int, error: Boolean, onChange: (String) -> Unit) {
+internal fun CommentTextControls(
+    style: VideoStyle,
+    mayCrop: Boolean,
+    change: (VideoStyle) -> Unit,
+    onNickname: (String) -> Unit = { input -> parseRgbColor(input)?.let { change(style.copy(nickname = it)) } },
+) {
+    NumberSlider(R.string.editor_font, style.font, 18..40, R.string.editor_value_px) { change(style.copy(font = it)) }
+    NicknameColorField(style.nickname, onChange = onNickname)
+    CustomColorButton(style.bodyColor, enabled = true, label = R.string.template_body_color) { change(style.copy(bodyColor = it)) }
+    Choices(R.string.template_font_family, CommentFont.entries, style.typeface, {
+        stringResource(when (it) {
+            CommentFont.SansSerif -> R.string.template_font_sans
+            CommentFont.Serif -> R.string.template_font_serif
+            CommentFont.Monospace -> R.string.template_font_mono
+        })
+    }) { change(style.copy(typeface = it)) }
+    WorkspaceMessage(stringResource(R.string.editor_wrap_hint))
+    NumberSlider(R.string.editor_visible, style.visible, 3..8, R.string.editor_value_rows) { change(style.copy(visible = it)) }
+    NumberSlider(R.string.editor_row, style.row, 34..100, R.string.editor_value_px) { change(style.copy(row = it)) }
+    if (mayCrop) WorkspaceMessage(stringResource(R.string.editor_crop_hint))
+    Choices(R.string.editor_animation, animationOptions, style.animationMs, {
+        stringResource(R.string.editor_seconds, (it / 1000.0).toString())
+    }) { change(style.copy(animationMs = it)) }
+}
+
+@Composable
+internal fun TimingField(value: String, @StringRes label: Int, @StringRes hint: Int, error: Boolean, onChange: (String) -> Unit) {
     OutlinedTextField(
         value, onChange, Modifier.fillMaxWidth(),
         label = { Text(stringResource(label)) },

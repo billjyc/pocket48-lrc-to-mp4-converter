@@ -2,9 +2,10 @@ package com.pockt48.lrc_to_cc_video.data.export
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
+import com.pockt48.lrc_to_cc_video.data.image.BackgroundImageFiles
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
-import android.media.MediaCodecList
 import android.media.MediaFormat
 import android.media.MediaMuxer
 import android.os.Build
@@ -27,9 +28,14 @@ import kotlinx.coroutines.withContext
 
 internal object Mp4Exporter {
     suspend fun encode(file: File, plan: ExportPlan, onProgress: (Int) -> Unit) =
-        withContext(Dispatchers.IO) { encodeOnWorker(file, plan, onProgress) }
+        encode(file, plan, null, onProgress)
 
-    private suspend fun encodeOnWorker(file: File, plan: ExportPlan, onProgress: (Int) -> Unit) {
+    suspend fun encode(file: File, plan: ExportPlan, images: BackgroundImageFiles?, onProgress: (Int) -> Unit) =
+        withContext(Dispatchers.IO) { encodeOnWorker(file, plan, images, onProgress) }
+
+    private suspend fun encodeOnWorker(
+        file: File, plan: ExportPlan, images: BackgroundImageFiles?, onProgress: (Int) -> Unit,
+    ) {
         checkWorkingSpace(file)
         val (codec, input) = createEncoder(plan)
         withCleanup(codec::release) {
@@ -53,7 +59,7 @@ internal object Mp4Exporter {
                         }
                     }
                     try {
-                        render(file, input, plan, progress, coroutineContext.job)
+                        render(file, input, plan, images, progress, coroutineContext.job)
                         progress.checkHealthy()
                         codec.signalEndOfInputStream()
                         output.await()
@@ -66,15 +72,37 @@ internal object Mp4Exporter {
         }
     }
 
-    private fun render(file: File, input: Surface, plan: ExportPlan, progress: EncoderProgress, job: Job) {
+    private fun render(
+        file: File, input: Surface, plan: ExportPlan, images: BackgroundImageFiles?,
+        progress: EncoderProgress, job: Job,
+    ) {
         val style = plan.style
         val width = style.size.width
         val height = style.size.height
-        EncoderSurface(input, width, height).use { surface ->
-            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-            withCleanup(bitmap::recycle) {
-                val canvas = Canvas(bitmap)
-                val renderer = CommentRenderer(plan.timeline, style)
+        val custom = style.customBackground
+        val composition = custom?.let { BackgroundComposition(it, style.size) }
+        val region = composition?.region
+        val layerWidth = region?.width ?: width
+        val layerHeight = region?.height ?: height
+        EncoderSurface(input, width, height, region).use { surface ->
+            if (custom != null && composition != null) {
+                job.ensureActive()
+                val image = checkNotNull(images).decode(custom.image, maxOf(width, height))
+                withCleanup(image::recycle) {
+                    val background = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                    withCleanup(background::recycle) {
+                        composition.drawBackground(Canvas(background), image)
+                        job.ensureActive()
+                        surface.setBackground(background)
+                    }
+                }
+            }
+            val layer = if (layerWidth > 0 && layerHeight > 0) {
+                Bitmap.createBitmap(layerWidth, layerHeight, Bitmap.Config.ARGB_8888)
+            } else null
+            withCleanup({ layer?.recycle() }) {
+                val canvas = layer?.let(::Canvas)
+                val renderer = canvas?.let { CommentRenderer(plan.timeline, style, layerWidth, layerHeight) }
                 var previousUs = -1L
                 for (frame in 0 until plan.frameCount) {
                     do {
@@ -85,9 +113,12 @@ internal object Mp4Exporter {
                     } while (true)
                     if (frame % 120 == 0L) checkWorkingSpace(file)
                     val timeUs = plan.presentationTimeUs(frame)
-                    val redraw = renderer.needsRedraw(previousUs, timeUs)
-                    if (redraw) renderer.draw(canvas, timeUs)
-                    surface.submit(if (redraw) bitmap else null, timeUs)
+                    val redraw = renderer?.needsRedraw(previousUs, timeUs) == true
+                    if (redraw) {
+                        if (custom != null) checkNotNull(layer).eraseColor(Color.TRANSPARENT)
+                        renderer.draw(canvas, timeUs, if (custom == null) style.background else Color.TRANSPARENT)
+                    }
+                    surface.submit(if (redraw) layer else null, timeUs)
                     previousUs = timeUs
                 }
             }
@@ -190,18 +221,9 @@ internal object Mp4Exporter {
             if (Build.VERSION.SDK_INT >= 29) setInteger(MediaFormat.KEY_MAX_B_FRAMES, 0)
         }
         val failure = IllegalStateException("设备无法编码 ${style.size} / ${fps} FPS 的 H.264 视频")
-        val candidates = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filter { candidate ->
-            if (!candidate.isEncoder || mime !in candidate.supportedTypes) return@filter false
-            try {
-                val caps = candidate.getCapabilitiesForType(mime)
-                MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface in caps.colorFormats &&
-                    caps.videoCapabilities?.areSizeAndRateSupported(width, height, fps.toDouble()) == true
-            } catch (error: Exception) {
-                Log.w(TAG, "Could not query ${candidate.name}", error)
-                failure.addSuppressed(error)
-                false
-            }
-        }.sortedBy { Build.VERSION.SDK_INT >= 29 && !it.isHardwareAccelerated }
+        val candidates = avcSurfaceEncoders().filter { it.supports(width, height, fps) }
+            .map { it.info }
+            .sortedBy { Build.VERSION.SDK_INT >= 29 && !it.isHardwareAccelerated }
         for (candidate in candidates) {
             var codec: MediaCodec? = null
             var surface: Surface? = null
@@ -210,6 +232,7 @@ internal object Mp4Exporter {
                 codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
                 surface = codec.createInputSurface()
                 codec.start()
+                Log.i(TAG, "Encoding with ${candidate.name}: ${width}x${height} at $fps FPS")
                 return codec to surface
             } catch (error: Throwable) {
                 tryCleanup(error) { surface?.release() }

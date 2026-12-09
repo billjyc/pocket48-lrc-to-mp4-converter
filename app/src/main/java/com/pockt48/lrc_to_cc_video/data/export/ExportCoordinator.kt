@@ -3,6 +3,7 @@ package com.pockt48.lrc_to_cc_video.data.export
 import android.content.Context
 import android.os.SystemClock
 import android.util.Log
+import com.pockt48.lrc_to_cc_video.data.image.BackgroundImageFiles
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -31,6 +32,7 @@ internal class ExportCoordinator @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val journal: ExportJournal,
     private val gallery: GalleryPublisher,
+    private val images: BackgroundImageFiles,
 ) {
     private val mutex = Mutex()
     private val status = MutableStateFlow<ExportState>(ExportState.Idle)
@@ -43,6 +45,8 @@ internal class ExportCoordinator @Inject constructor(
     suspend fun restore() = mutex.withLock {
         if (restored) return@withLock
         val previous = withContext(Dispatchers.IO) {
+            images.prepareDrafts()
+            if (work == null) images.sweep("task-", emptySet())
             val record = journal.read() ?: return@withContext ExportState.Idle
             deleteTemporaryFile(record.id)
             if (record.status != "active") return@withContext record.terminalState()
@@ -60,19 +64,31 @@ internal class ExportCoordinator @Inject constructor(
             if (work != null) return@withLock
             val timestamp = SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.ROOT).format(Date())
             val id = "$timestamp-${UUID.randomUUID()}"
-            withContext(NonCancellable + Dispatchers.Main.immediate) {
-                withContext(Dispatchers.IO) { journal.write(ExportJournal.Record(id)) }
-                work = Work(id, plan)
-                status.update {
-                    ExportState.Working(id, size = plan.style.size, durationMs = plan.durationMs,
-                        frameRateFps = plan.frameRateFps)
+            val picture = plan.style.customBackground
+            val imageId = "task-$id"
+            var accepted = false
+            try {
+                val snapshot = if (picture == null) plan else {
+                    val image = images.copy(picture.image, imageId)
+                    ExportPlan(plan.timeline, plan.style.copy(customBackground = picture.copy(image = image)), plan.durationMs)
                 }
-                try {
-                    startService(id)
-                } catch (error: Exception) {
-                    Log.e(TAG, "Could not start export $id", error)
-                    finishLocked(id, ExportState.Failed(id, "无法启动后台生成：${error.localizedMessage.orEmpty()}"))
+                withContext(NonCancellable + Dispatchers.Main.immediate) {
+                    withContext(Dispatchers.IO) { journal.write(ExportJournal.Record(id)) }
+                    work = Work(id, snapshot)
+                    accepted = true
+                    status.update {
+                        ExportState.Working(id, size = plan.style.size, durationMs = plan.durationMs,
+                            frameRateFps = plan.frameRateFps, templateName = picture?.let { it.name ?: "自定义背景" })
+                    }
+                    try {
+                        startService(id)
+                    } catch (error: Exception) {
+                        Log.e(TAG, "Could not start export $id", error)
+                        finishLocked(id, ExportState.Failed(id, "无法启动后台生成：${error.localizedMessage.orEmpty()}"))
+                    }
                 }
+            } finally {
+                if (!accepted && picture != null) withContext(NonCancellable + Dispatchers.IO) { images.delete(imageId) }
             }
         }
     }
@@ -93,7 +109,7 @@ internal class ExportCoordinator @Inject constructor(
             status.update {
                 if (it is ExportState.Working && it.id == id) it.copy(startedAtMs = SystemClock.elapsedRealtime()) else it
             }
-            Mp4Exporter.encode(file, active.plan) { progress ->
+            Mp4Exporter.encode(file, active.plan, images) { progress ->
                 updateProgress(id, progress)
                 onProgress(progress)
             }
@@ -123,6 +139,7 @@ internal class ExportCoordinator @Inject constructor(
         var terminal = result
         try {
             withContext(Dispatchers.IO) {
+                work?.plan?.style?.customBackground?.image?.id?.let(images::delete)
                 val record = journal.read()?.takeIf { it.id == id && it.bytes > 0 }
                 if (result !is ExportState.Saved && record != null) {
                     val recovered = gallery.recover(record)

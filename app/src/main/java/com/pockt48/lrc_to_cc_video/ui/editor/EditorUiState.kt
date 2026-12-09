@@ -66,7 +66,11 @@ internal data class EditorStyleFields(
     val durationError: Boolean,
     val settingsError: String?,
 ) {
-    val mayCropOldComments get() = (style.visible * style.row + 18) * style.scale > style.size.height
+    val mayCropOldComments: Boolean get() {
+        val picture = style.customBackground
+        val height = picture?.image?.fit(style.size)?.project(picture.region)?.height ?: style.size.height
+        return (style.visible * style.row + 18) * style.scale > height
+    }
 }
 
 internal enum class ExportPermission { Notifications, Storage }
@@ -77,6 +81,8 @@ internal sealed interface EditorUiEvent {
     data class ImportFile(val uri: String) : EditorUiEvent
     data class ImportRecent(val entry: RecentImport) : EditorUiEvent
     data object ResetStyle : EditorUiEvent
+    data class SolidBackgroundChanged(val color: Int) : EditorUiEvent
+    data class ApplyTemplate(val style: VideoStyle) : EditorUiEvent
     data class StyleChanged(val value: VideoStyle) : EditorUiEvent
     data class NicknameChanged(val input: String) : EditorUiEvent
     data class OffsetChanged(val input: String) : EditorUiEvent

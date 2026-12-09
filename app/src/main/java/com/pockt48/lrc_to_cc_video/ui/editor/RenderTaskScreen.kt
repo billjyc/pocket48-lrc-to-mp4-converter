@@ -118,6 +118,7 @@ private fun ActiveTask(task: ExportState.Working, onHome: () -> Unit) {
     HorizontalDivider()
     task.size?.let {
         WorkspaceMessage(stringResource(R.string.workspace_preview_format, it.toString(), task.frameRateFps))
+        task.templateName?.let { name -> WorkspaceMessage(name) }
     }
     if (task.durationMs > 0) {
         WorkspaceMessage(stringResource(R.string.workspace_video_duration, timestamp(task.durationMs).substringBefore('.')))

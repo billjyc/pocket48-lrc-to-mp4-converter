@@ -1,6 +1,11 @@
 package com.pockt48.lrc_to_cc_video
 
 import android.graphics.Color
+import androidx.core.graphics.withSave
+import com.pockt48.lrc_to_cc_video.data.export.BackgroundComposition
+import com.pockt48.lrc_to_cc_video.data.image.BackgroundImageFiles
+import com.pockt48.lrc_to_cc_video.ui.editor.CustomTemplateViewModel
+import javax.inject.Inject
 import android.os.Bundle
 import androidx.activity.SystemBarStyle
 import androidx.activity.ComponentActivity
@@ -27,6 +32,8 @@ import dagger.hilt.android.AndroidEntryPoint
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     private val model by viewModels<EditorViewModel>()
+    private val templates by viewModels<CustomTemplateViewModel>()
+    @Inject internal lateinit var images: BackgroundImageFiles
     private val gallery by viewModels<GalleryViewModel>()
     private val appSettings by viewModels<AppSettingsViewModel>()
 
@@ -47,24 +54,52 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBar, navigationBar)
             }
             LrcToCcVideoTheme(darkTheme = dark) {
-                EditorScreen(model, gallery, appSettings, versionName, ::createPreview)
+                EditorScreen(model, gallery, appSettings, versionName, ::createPreview, templates, images::preview)
             }
         }
     }
 
+    private val unavailableBackground = PreviewFrame { canvas, _ -> canvas.drawColor(Color.BLACK) }
+
     private fun createPreview(timeline: List<Comment>, style: VideoStyle): PreviewPainter {
-        val renderer = CommentRenderer(timeline, style)
+        val picture = style.customBackground
+        val composition = picture?.let { BackgroundComposition(it, style.size) }
+        val region = composition?.region
+        val renderer = if (region == null) CommentRenderer(timeline, style)
+            else if (region.width > 0 && region.height > 0) CommentRenderer(timeline, style, region.width, region.height)
+            else null
+        var image: android.graphics.Bitmap? = null
         var previousUs = -1L
         var cached: PreviewFrame? = null
         return PreviewPainter { timeUs ->
+            if (cached === unavailableBackground) return@PreviewPainter unavailableBackground
+            if (picture != null && image == null) {
+                image = try {
+                    images.preview(picture.image, maxOf(style.size.width, style.size.height))
+                } catch (error: kotlinx.coroutines.CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    android.util.Log.w("MainActivity", "Could not load preview background", error)
+                    return@PreviewPainter unavailableBackground.also { cached = it }
+                }
+            }
+            val backgroundImage = image
             val lastPreview = cached
-            val frame = if (lastPreview != null && !renderer.needsRedraw(previousUs, timeUs)) {
+            val frame = if (lastPreview != null && renderer?.needsRedraw(previousUs, timeUs) != true) {
                 lastPreview
             } else {
-                val rows = renderer.prepare(timeUs)
+                val rows = renderer?.prepare(timeUs).orEmpty()
                 PreviewFrame { canvas, mock ->
-                    if (mock) CommentRenderer.drawMockBackground(canvas, style.size.width, style.size.height)
-                    renderer.drawPrepared(canvas, rows, if (mock) CommentRenderer.TRANSPARENT else style.background)
+                    if (composition != null && backgroundImage != null && region != null) {
+                        composition.drawBackground(canvas, backgroundImage)
+                        canvas.withSave {
+                            translate(region.left.toFloat(), region.top.toFloat())
+                            renderer?.drawPrepared(this, rows, CommentRenderer.TRANSPARENT)
+                        }
+                    } else {
+                        if (mock) CommentRenderer.drawMockBackground(canvas, style.size.width, style.size.height)
+                        renderer?.drawPrepared(canvas, rows, if (mock) CommentRenderer.TRANSPARENT else style.background)
+                    }
                 }.also { cached = it }
             }
             previousUs = timeUs

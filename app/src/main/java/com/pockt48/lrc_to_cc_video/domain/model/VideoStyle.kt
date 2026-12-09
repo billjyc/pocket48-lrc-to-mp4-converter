@@ -100,6 +100,8 @@ internal enum class VideoSize(
     }
 }
 
+internal enum class CommentFont { SansSerif, Serif, Monospace }
+
 internal data class VideoStyle(
     val size: VideoFrameSize = VideoSize.MEDIUM,
     val background: Int = 0xff00ff00.toInt(),
@@ -110,8 +112,11 @@ internal data class VideoStyle(
     val animationMs: Int = 250,
     val offsetMs: Int = 0,
     val durationMs: Int = 0,
+    val bodyColor: Int = DEFAULT_BODY_COLOR,
+    val typeface: CommentFont = CommentFont.SansSerif,
+    val customBackground: CustomBackground? = null,
 ) {
-    val scale get() = size.width / 1280f
+    val scale get() = if (customBackground == null) size.width / 1280f else maxOf(size.width, size.height) / 1280f
 
     fun timeline(comments: List<Comment>, checkActive: () -> Unit = {}): List<Comment> {
         if (offsetMs == 0) return comments
@@ -127,6 +132,7 @@ internal data class VideoStyle(
     companion object {
         const val FPS = 30
         const val DEFAULT_TAIL_MS = 3_000L
+        const val DEFAULT_BODY_COLOR = 0xffe4e9e1.toInt()
         const val DEFAULT_NICKNAME = 0xffc8df78.toInt()
         const val GREEN = 0xff00ff00.toInt()
         const val BLUE = 0xff0000ff.toInt()
