@@ -11,6 +11,7 @@ import android.content.pm.ServiceInfo
 import android.net.Uri
 import android.os.Build
 import android.util.Log
+import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -44,7 +45,11 @@ internal class ExportService : Service() {
         super.onCreate()
         notifications = getSystemService(NotificationManager::class.java)
         notifications.createNotificationChannel(
-            NotificationChannel(CHANNEL, "视频生成", NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(
+                CHANNEL,
+                getString(R.string.export_notification_channel, getString(R.string.app_name)),
+                NotificationManager.IMPORTANCE_LOW,
+            ),
         )
     }
 
@@ -154,8 +159,8 @@ internal class ExportService : Service() {
             this, 1, cancelIntent(this, id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         return Notification.Builder(this, CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_menu_camera)
-            .setContentTitle("正在生成弹幕视频")
+            .setSmallIcon(R.drawable.ic_muke_notification)
+            .setContentTitle(getString(R.string.export_notification_title, getString(R.string.app_name)))
             .setContentIntent(open)
             .setOngoing(true)
             .setOnlyAlertOnce(true)

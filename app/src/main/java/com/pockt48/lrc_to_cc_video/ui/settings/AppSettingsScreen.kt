@@ -2,6 +2,7 @@ package com.pockt48.lrc_to_cc_video.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -13,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -25,6 +27,7 @@ import com.pockt48.lrc_to_cc_video.ui.components.Choices
 import com.pockt48.lrc_to_cc_video.ui.components.GroupTitle
 import com.pockt48.lrc_to_cc_video.ui.components.NicknameColorField
 import com.pockt48.lrc_to_cc_video.ui.components.NumberSlider
+import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceBrandIdentity
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceMessage
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspacePrimaryButton
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceScaffold
@@ -89,7 +92,12 @@ internal fun AppSettingsScreen(
                 PreferenceValue(stringResource(R.string.workspace_default_fps), stringResource(R.string.workspace_fps_value, VideoStyle.FPS))
                 PreferenceValue(stringResource(R.string.workspace_default_folder), stringResource(R.string.workspace_folder_value))
                 GroupTitle(R.string.workspace_about, separate = true)
-                PreferenceValue(stringResource(R.string.app_name), stringResource(R.string.workspace_app_version, versionName))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    WorkspaceBrandIdentity(stringResource(R.string.app_name), Modifier.weight(1f))
+                    WorkspaceMessage(stringResource(R.string.workspace_app_version, versionName))
+                }
+                Text(stringResource(R.string.muke_tagline), style = MaterialTheme.typography.bodyMedium)
+                WorkspaceMessage(stringResource(R.string.muke_description))
             }
         }
     }

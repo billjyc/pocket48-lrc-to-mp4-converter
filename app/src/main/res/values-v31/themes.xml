@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.LrcToCcVideo.Launch" parent="Theme.LrcToCcVideo">
+        <item name="android:windowBackground">@color/muke_graphite</item>
+        <item name="android:windowSplashScreenBackground">@color/muke_graphite</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_muke_splash</item>
+    </style>
+</resources>

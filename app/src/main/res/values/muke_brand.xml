@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="muke_graphite">#15171B</color>
+    <color name="muke_lime">#C9F66C</color>
+    <string name="muke_mark_path" translatable="false">M28 73V38Q28 34 32 34H36L54 52 72 34H76Q80 34 80 38V60H69V50L54 65 39 50V73Q39 75 37 75H30Q28 75 28 73Z M65 66H80V73Q80 75 78 75H61Z</string>
+    <string name="muke_brand_english" translatable="false">Danmu Studio</string>
+    <string name="muke_tagline">让每一条留言，成为画面的一部分。</string>
+    <string name="muke_description">幕刻是一款专注于直播留言整理与弹幕视频创作的移动端工具，支持 LRC 导入、弹幕样式编辑、自定义背景模板、可视化区域调整及 MP4 视频导出。</string>
+</resources>

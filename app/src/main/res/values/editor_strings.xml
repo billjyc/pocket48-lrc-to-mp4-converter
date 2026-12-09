@@ -48,7 +48,7 @@
     <string name="editor_cancel">取消生成</string>
     <string name="editor_saved">已保存到相册</string>
     <string name="editor_share">系统分享</string>
-    <string name="editor_share_title">分享弹幕视频</string>
+    <string name="editor_share_title">分享 %1$s 生成的视频</string>
     <string name="editor_share_failed">无法打开系统分享</string>
     <string name="editor_cancelled">已取消生成</string>
     <string name="editor_interrupted">上一次导出已中断，请重新导入并生成。</string>

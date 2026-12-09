@@ -2,4 +2,7 @@
 <resources>
 
     <style name="Theme.LrcToCcVideo" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.LrcToCcVideo.Launch" parent="Theme.LrcToCcVideo">
+        <item name="android:windowBackground">@drawable/muke_launch_window</item>
+    </style>
 </resources>

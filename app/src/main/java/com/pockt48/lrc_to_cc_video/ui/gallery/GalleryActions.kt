@@ -18,8 +18,12 @@ internal fun openVideo(context: Context, video: GalleryVideo, share: Boolean): B
     action.clipData = ClipData.newUri(context.contentResolver, video.name, uri)
     action.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     return try {
-        if (share) context.startActivity(Intent.createChooser(action, context.getString(R.string.editor_share_title)))
-        else context.startActivity(action)
+        if (share) {
+            val title = context.getString(R.string.editor_share_title, context.getString(R.string.app_name))
+            context.startActivity(Intent.createChooser(action, title))
+        } else {
+            context.startActivity(action)
+        }
         true
     } catch (error: ActivityNotFoundException) {
         Log.w("GalleryActions", "No app can handle the exported video", error)

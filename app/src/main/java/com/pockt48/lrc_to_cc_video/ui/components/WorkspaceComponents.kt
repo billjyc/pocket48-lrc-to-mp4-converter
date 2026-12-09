@@ -4,20 +4,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.size
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -29,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.ui.theme.WorkspaceSpacing
@@ -48,10 +46,11 @@ internal fun WorkspaceScaffold(
             Column {
                 TopAppBar(
                     title = {
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            if (branded) StudioMark()
+                        if (branded) {
+                            WorkspaceBrandIdentity(title)
+                        } else {
                             Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                overflow = TextOverflow.Ellipsis)
                         }
                     },
                     navigationIcon = {
@@ -119,12 +118,23 @@ internal fun WorkspaceFooter(includeNavigationInset: Boolean = true, content: @C
 }
 
 @Composable
-private fun StudioMark() {
-    val tint = MaterialTheme.colorScheme.primary
-    Canvas(Modifier.size(24.dp)) {
-        val unit = size.width / 24
-        drawLine(tint, Offset(1 * unit, 5 * unit), Offset(15 * unit, 5 * unit), 2 * unit)
-        drawLine(tint, Offset(1 * unit, 11 * unit), Offset(23 * unit, 11 * unit), 2 * unit)
-        drawLine(tint, Offset(7 * unit, 17 * unit), Offset(23 * unit, 17 * unit), 2 * unit)
+internal fun WorkspaceBrandIdentity(title: String, modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            painterResource(R.drawable.ic_launcher_foreground),
+            contentDescription = null,
+            modifier = Modifier.size(48.dp),
+            tint = MaterialTheme.colorScheme.primary,
+        )
+        Column {
+            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                stringResource(R.string.muke_brand_english),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }

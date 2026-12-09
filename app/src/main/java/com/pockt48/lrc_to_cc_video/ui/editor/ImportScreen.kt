@@ -95,7 +95,7 @@ internal fun ImportScreen(
     val showImport = openedRevision == state.importRevision
 
     WorkspaceScaffold(
-        title = stringResource(R.string.studio_brand),
+        title = stringResource(R.string.app_name),
         branded = true,
         actions = {
             if (hasComments) TextButton(onClick = { openedRevision = state.importRevision }, enabled = state.canImport) {

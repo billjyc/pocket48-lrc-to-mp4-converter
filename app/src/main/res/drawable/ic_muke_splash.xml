@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="180dp"
+    android:height="180dp"
+    android:viewportWidth="180"
+    android:viewportHeight="180">
+    <group android:translateX="36" android:translateY="36">
+        <path
+            android:fillColor="@color/muke_lime"
+            android:pathData="@string/muke_mark_path" />
+    </group>
+</vector>

@@ -39,6 +39,7 @@ class MainActivity : ComponentActivity() {
     private val appSettings by viewModels<AppSettingsViewModel>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        setTheme(R.style.Theme_LrcToCcVideo)
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val versionName = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
