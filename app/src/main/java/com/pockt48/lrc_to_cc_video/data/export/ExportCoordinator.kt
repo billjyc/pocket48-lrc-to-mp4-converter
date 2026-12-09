@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.SystemClock
 import android.util.Log
 import com.pockt48.lrc_to_cc_video.data.image.BackgroundImageFiles
+import com.pockt48.lrc_to_cc_video.domain.model.ExportBackground
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -63,22 +64,26 @@ internal class ExportCoordinator @Inject constructor(
         mutex.withLock {
             if (work != null) return@withLock
             val timestamp = SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.ROOT).format(Date())
-            val id = "$timestamp-${UUID.randomUUID()}"
+            val token = UUID.randomUUID().toString()
+            val id = "$timestamp-$token"
             val picture = plan.style.customBackground
+            val filename = "幕刻_${timestamp.replace('-', '_')}_${token.take(8)}.mp4"
+            val record = ExportJournal.Record(id, outputName = filename, background = ExportBackground.from(plan.style))
             val imageId = "task-$id"
             var accepted = false
             try {
                 val snapshot = if (picture == null) plan else {
                     val image = images.copy(picture.image, imageId)
-                    ExportPlan(plan.timeline, plan.style.copy(customBackground = picture.copy(image = image)), plan.durationMs)
+                    ExportPlan(plan.timeline, plan.style.copy(customBackground = picture.copy(image = image)), plan.durationMs, plan.projectName)
                 }
                 withContext(NonCancellable + Dispatchers.Main.immediate) {
-                    withContext(Dispatchers.IO) { journal.write(ExportJournal.Record(id)) }
+                    withContext(Dispatchers.IO) { journal.write(record) }
                     work = Work(id, snapshot)
                     accepted = true
                     status.update {
                         ExportState.Working(id, size = plan.style.size, durationMs = plan.durationMs,
-                            frameRateFps = plan.frameRateFps, templateName = picture?.let { it.name ?: "自定义背景" })
+                            frameRateFps = plan.frameRateFps, templateName = picture?.let { it.name ?: "自定义背景" },
+                            projectName = plan.projectName)
                     }
                     try {
                         startService(id)
@@ -115,7 +120,7 @@ internal class ExportCoordinator @Inject constructor(
             }
             job.ensureActive()
             updateProgress(id, 99, saving = true)
-            val record = ExportJournal.Record(id, bytes = file.length())
+            val record = checkNotNull(journal.read()?.takeIf { it.id == id }).copy(bytes = file.length())
             journal.write(record)
             return try {
                 gallery.publish(file, record, job) { uri ->
@@ -169,7 +174,7 @@ internal class ExportCoordinator @Inject constructor(
 
     private fun saveTerminal(id: String, result: ExportState) {
         val record = when (result) {
-            is ExportState.Saved -> ExportJournal.Record(id, "saved", uri = result.uri)
+            is ExportState.Saved -> ExportJournal.Record(id, "saved", uri = result.uri, outputName = result.filename, background = result.background)
             is ExportState.Failed -> ExportJournal.Record(id, "failed", message = result.message)
             is ExportState.Cancelled -> ExportJournal.Record(id, "cancelled")
             is ExportState.Interrupted -> ExportJournal.Record(id, "interrupted")

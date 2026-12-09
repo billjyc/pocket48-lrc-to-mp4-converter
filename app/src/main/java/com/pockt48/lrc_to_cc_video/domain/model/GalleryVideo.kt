@@ -14,6 +14,10 @@ internal data class GalleryVideo(
     val modifiedAtMs: Long = 0,
     val frameRate: Float? = null,
 ) {
-    val title get() = displayName ?: if (name.startsWith("直播弹幕-") && createdAtMs > 0) "直播弹幕" else name
+    val title get() = displayName ?: when {
+        name.startsWith("直播弹幕-") && createdAtMs > 0 -> "直播弹幕"
+        name.startsWith("幕刻_") -> "幕刻作品"
+        else -> name
+    }
     val aspectRatio get() = if (width > 0 && height > 0) width.toFloat() / height else 8f / 3f
 }

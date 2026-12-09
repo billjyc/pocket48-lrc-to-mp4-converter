@@ -68,4 +68,11 @@
     <string name="phase8_guide_solid">将视频导入剪映作为素材，按需调整布局、裁剪并对齐时间轴。</string>
     <string name="phase8_guide_picture">导入背景弹幕视频，再叠加直播画面并对齐时间轴。需要语音字幕时，可在剪映使用智能字幕。</string>
     <string name="phase8_guide_unknown">将视频导入剪映并对齐时间轴。选择原视频的背景模式可查看对应操作。</string>
+    <string name="phase8_background_task">可返回创作或切到其他应用。系统允许运行时，任务会继续生成，可从作品页查看进度。</string>
+    <string name="phase8_retry_current">用当前草稿重新生成</string>
+    <string name="phase8_confirm_cancel_task">取消正在生成的视频？</string>
+    <string name="phase8_confirm_cancel_task_message">未完成的输出会清理，当前草稿仍可编辑。</string>
+    <string name="phase8_original_filename">原始文件名</string>
+    <string name="phase8_work_details">作品详情</string>
+    <string name="phase8_actual_fps">帧率 · %1$s FPS</string>
 </resources>

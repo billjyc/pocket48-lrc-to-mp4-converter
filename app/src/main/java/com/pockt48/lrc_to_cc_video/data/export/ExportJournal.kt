@@ -3,6 +3,7 @@ package com.pockt48.lrc_to_cc_video.data.export
 import android.content.Context
 import android.util.AtomicFile
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
+import com.pockt48.lrc_to_cc_video.domain.model.ExportBackground
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.FileNotFoundException
@@ -20,11 +21,13 @@ internal class ExportJournal @Inject constructor(@ApplicationContext context: Co
         val uri: String = "",
         val bytes: Long = 0,
         val message: String = "",
+        val outputName: String? = null,
+        val background: ExportBackground? = null,
     ) {
-        val filename get() = "直播弹幕-$id.mp4"
+        val filename get() = outputName ?: "直播弹幕-$id.mp4"
 
         fun terminalState(): ExportState = when (status) {
-            "saved" -> ExportState.Saved(id, uri, filename)
+            "saved" -> ExportState.Saved(id, uri, filename, background)
             "failed" -> ExportState.Failed(id, message)
             "cancelled" -> ExportState.Cancelled(id)
             else -> ExportState.Interrupted(id)
@@ -44,6 +47,8 @@ internal class ExportJournal @Inject constructor(@ApplicationContext context: Co
             uri = data.optString("uri"),
             bytes = data.optLong("bytes"),
             message = data.optString("message"),
+            outputName = data.optString("outputName").takeUnless(String::isEmpty),
+            background = ExportBackground.entries.firstOrNull { it.name == data.optString("background") },
         )
     }
 
@@ -54,6 +59,8 @@ internal class ExportJournal @Inject constructor(@ApplicationContext context: Co
             .put("uri", record.uri)
             .put("bytes", record.bytes)
             .put("message", record.message)
+            .put("outputName", record.outputName)
+            .put("background", record.background?.name)
         val stream = file.startWrite()
         try {
             stream.write(data.toString().toByteArray(Charsets.UTF_8))

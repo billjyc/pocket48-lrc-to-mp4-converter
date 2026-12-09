@@ -180,7 +180,11 @@ internal class EditorViewModel @Inject constructor(
         state.update { it.copy(submitting = true, exportError = null) }
         viewModelScope.launch {
             val plan = try {
-                withContext(cpuDispatcher) { prepareExport(current.timeline, current.style) }
+                withContext(cpuDispatcher) {
+                    val prepared = prepareExport(current.timeline, current.style)
+                    ExportPlan(prepared.timeline, prepared.style, prepared.durationMs,
+                        current.sourceName.takeUnless(String::isBlank))
+                }
             } catch (cancelled: CancellationException) {
                 state.update { it.copy(submitting = false) }
                 throw cancelled

@@ -117,9 +117,9 @@ internal fun EditorScreen(
     var page by rememberSaveable { mutableStateOf(WorkspacePage.Home) }
     var handledImportRevision by rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
     LaunchedEffect(state.importRevision) {
-        if (state.importRevision > handledImportRevision) {
+        if (state.importRevision != handledImportRevision) {
             handledImportRevision = state.importRevision
-            if (page == WorkspacePage.Home) page = WorkspacePage.Style
+            if (state.importRevision > 0 && page == WorkspacePage.Home) page = WorkspacePage.Style
         }
     }
     LaunchedEffect(page) {
@@ -262,12 +262,15 @@ internal fun EditorScreen(
     } else if (page == WorkspacePage.Render) {
         val task = state.export
         if (task is ExportState.Saved && !state.submitting && !state.awaitingPermission && state.exportError == null) {
-            ExportResultScreen(task.uri, gallery, back)
+            ExportResultScreen(task.uri, gallery, back, background = task.background,
+                onContinue = { page = WorkspacePage.Home })
         } else {
-            RenderTaskScreen(state, back, generate, { model.onEvent(EditorUiEvent.CancelExport(it)) })
+            RenderTaskScreen(state, back, { confirmExport = true }, { model.onEvent(EditorUiEvent.CancelExport(it)) })
         }
     } else if (page == WorkspacePage.HistoryResult && historyUri != null) {
-        ExportResultScreen(checkNotNull(historyUri), gallery, back, R.string.workspace_back_history, startPlayback = true)
+        val uri = checkNotNull(historyUri)
+        val saved = (state.export as? ExportState.Saved)?.takeIf { it.uri == uri }
+        ExportResultScreen(uri, gallery, back, R.string.workspace_back_history, startPlayback = true, background = saved?.background)
     } else {
         val destination = when (page) {
             WorkspacePage.History -> WorkspaceDestination.History

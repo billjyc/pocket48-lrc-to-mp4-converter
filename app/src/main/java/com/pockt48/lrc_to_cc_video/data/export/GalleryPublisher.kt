@@ -62,7 +62,7 @@ internal class GalleryPublisher @Inject constructor(
                 }, null, null)
                 check(published == 1) { "无法发布相册文件" }
             }
-            return ExportState.Saved(record.id, uri.toString(), record.filename)
+            return ExportState.Saved(record.id, uri.toString(), record.filename, record.background)
         } catch (error: Exception) {
             try {
                 deleteIncomplete(uri)
@@ -93,7 +93,7 @@ internal class GalleryPublisher @Inject constructor(
                 record.bytes > 0 && legacyOutput(record).length() == record.bytes
             }
         } ?: return ExportState.Interrupted(record.id)
-        if (complete) return ExportState.Saved(record.id, uri.toString(), record.filename)
+        if (complete) return ExportState.Saved(record.id, uri.toString(), record.filename, record.background)
         deleteIncomplete(uri)
         return ExportState.Interrupted(record.id)
     }
@@ -108,8 +108,12 @@ internal class GalleryPublisher @Inject constructor(
         return resolver.query(
             source,
             arrayOf(MediaStore.Video.Media._ID),
-            "${MediaStore.Video.Media.DISPLAY_NAME} = ?",
-            arrayOf(filename),
+            if (Build.VERSION.SDK_INT >= 29)
+                "${MediaStore.Video.Media.DISPLAY_NAME} = ? AND ${MediaStore.Video.Media.RELATIVE_PATH} = ? AND ${MediaStore.Video.Media.OWNER_PACKAGE_NAME} = ?"
+            else "${MediaStore.Video.Media.DATA} = ?",
+            if (Build.VERSION.SDK_INT >= 29) arrayOf(filename, "${Environment.DIRECTORY_MOVIES}/直播弹幕/", context.packageName)
+            else arrayOf(File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES),
+                "直播弹幕/$filename").absolutePath),
             null,
         )?.use { if (it.moveToFirst()) ContentUris.withAppendedId(collection, it.getLong(0)) else null }
     }

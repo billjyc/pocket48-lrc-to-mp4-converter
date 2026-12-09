@@ -4,6 +4,7 @@ internal class ExportPlan(
     val timeline: List<Comment>,
     val style: VideoStyle,
     val durationMs: Long,
+    val projectName: String? = null,
 ) {
     val frameRateFps = VideoStyle.FPS
     val frameCount = (durationMs * frameRateFps + 999) / 1000

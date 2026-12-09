@@ -346,13 +346,7 @@ private fun ProjectSummary(
 internal fun TaskSummary(task: ExportState, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     if (task == ExportState.Idle) return
     val title = when (task) {
-        is ExportState.Working -> when {
-            task.cancelling -> R.string.editor_cancelling
-            task.saving -> R.string.phase8_saving
-            task.progress == 99 -> R.string.workspace_finalizing_mp4
-            task.hasWrittenFrames -> R.string.workspace_encoding_muxing
-            else -> R.string.workspace_preparing_encoder
-        }
+        is ExportState.Working -> taskStageLabel(task)
         is ExportState.Failed -> R.string.workspace_render_failed
         is ExportState.Cancelled -> R.string.editor_cancelled
         is ExportState.Interrupted -> R.string.phase8_interrupted
@@ -371,7 +365,11 @@ internal fun TaskSummary(task: ExportState, onOpen: () -> Unit, modifier: Modifi
                 Icon(painterResource(R.drawable.ic_workspace_back), null, Modifier.scale(scaleX = -1f, scaleY = 1f))
             }
             when (task) {
-                is ExportState.Working -> LinearProgressIndicator(progress = { task.progress / 100f }, modifier = Modifier.fillMaxWidth())
+                is ExportState.Working -> {
+                    task.projectName?.let { WorkspaceMessage(it) }
+                    TaskElapsed(task)
+                    LinearProgressIndicator(progress = { task.progress / 100f }, modifier = Modifier.fillMaxWidth())
+                }
                 is ExportState.Failed -> WorkspaceMessage(task.message, error = true)
                 else -> Unit
             }

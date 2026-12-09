@@ -168,6 +168,38 @@ class EditorViewModelTest {
     }
 
     @Test
+    fun quickTemplateKeepsProjectOffsetAndDuration() = exercise { model, _ ->
+        model.onEvent(EditorUiEvent.ImportFile("content://sample"))
+        advanceUntilIdle()
+        model.onEvent(EditorUiEvent.OffsetChanged("-1"))
+        model.onEvent(EditorUiEvent.DurationChanged("12"))
+        val picture = CustomBackground(BackgroundImage("draft", 1920, 1080))
+        model.onEvent(EditorUiEvent.ApplyTemplate(
+            VideoStyle(size = VideoSize.LANDSCAPE_LARGE, offsetMs = 300, durationMs = 9_000,
+                customBackground = picture), keepProjectTiming = true,
+        ))
+        advanceUntilIdle()
+        assertEquals(picture, model.uiState.value.style.customBackground)
+        assertEquals(4_000L, model.uiState.value.timeline.single().timeMs)
+        assertEquals(12_000L, model.uiState.value.durationMs)
+    }
+
+    @Test
+    fun cancellingReplacementKeepsThePreviousProject() = exercise { model, _ ->
+        model.onEvent(EditorUiEvent.ImportFile("content://sample"))
+        advanceUntilIdle()
+        val project = model.uiState.value.document
+        model.onEvent(EditorUiEvent.ImportFile("content://blocked"))
+        testScheduler.runCurrent()
+        assertTrue(model.uiState.value.loading)
+        model.onEvent(EditorUiEvent.CancelImport)
+        advanceUntilIdle()
+        assertFalse(model.uiState.value.loading)
+        assertEquals(project, model.uiState.value.document)
+        assertEquals(CommentSource.File("content://sample"), model.uiState.value.currentSource)
+    }
+
+    @Test
     fun paletteCorrectsBothColorsAndDoesNotChangeAnAlreadySubmittedExport() = exercise { model, exports ->
         model.onEvent(EditorUiEvent.ImportFile("content://sample"))
         advanceUntilIdle()
@@ -226,8 +258,10 @@ class EditorViewModelTest {
     }
 
     private object FakeComments : CommentRepository {
-        override suspend fun load(source: CommentSource, onProgress: (ImportProgress) -> Unit) =
-            ImportedComments("样例", LrcDocument(listOf(Comment(5_000, "观众", "你好")), emptyList()))
+        override suspend fun load(source: CommentSource, onProgress: (ImportProgress) -> Unit): ImportedComments {
+            if (source == CommentSource.File("content://blocked")) kotlinx.coroutines.awaitCancellation()
+            return ImportedComments("样例", LrcDocument(listOf(Comment(5_000, "观众", "你好")), emptyList()))
+        }
     }
 
     private object FakeRecent : RecentImports {

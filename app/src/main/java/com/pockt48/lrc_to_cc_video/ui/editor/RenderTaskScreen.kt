@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -16,6 +17,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalView
@@ -50,6 +54,7 @@ internal fun RenderTaskScreen(
         onDispose { view.keepScreenOn = previous }
     }
     val task = state.export
+    var confirmCancel by rememberSaveable((task as? ExportState.Working)?.id) { mutableStateOf(false) }
     WorkspaceScaffold(
         title = stringResource(R.string.workspace_render_title),
         onBack = onHome,
@@ -58,11 +63,11 @@ internal fun RenderTaskScreen(
                 when {
                     task is ExportState.Working -> OutlinedButton(
                         enabled = !task.cancelling,
-                        onClick = { onCancel(task.id) },
+                        onClick = { confirmCancel = true },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                     ) { Text(stringResource(R.string.editor_cancel), color = if (task.cancelling) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error) }
                     state.canExport -> WorkspacePrimaryButton(
-                        stringResource(R.string.workspace_retry), onRetry, Modifier.fillMaxWidth(),
+                        stringResource(R.string.phase8_retry_current), onRetry, Modifier.fillMaxWidth(),
                     )
                 }
             }
@@ -99,20 +104,23 @@ internal fun RenderTaskScreen(
             }
         }
     }
+    if (task is ExportState.Working && confirmCancel && !task.cancelling) AlertDialog(
+        onDismissRequest = { confirmCancel = false },
+        title = { Text(stringResource(R.string.phase8_confirm_cancel_task)) },
+        text = { Text(stringResource(R.string.phase8_confirm_cancel_task_message)) },
+        confirmButton = { TextButton(onClick = { confirmCancel = false; onCancel(task.id) }) {
+            Text(stringResource(R.string.editor_cancel), color = MaterialTheme.colorScheme.error)
+        } },
+        dismissButton = { TextButton(onClick = { confirmCancel = false }) { Text(stringResource(android.R.string.cancel)) } },
+    )
+
 }
 
 @Composable
 private fun ActiveTask(task: ExportState.Working, onHome: () -> Unit) {
-    val status = when {
-        task.cancelling -> R.string.editor_cancelling
-        task.saving -> R.string.editor_saving
-        task.startedAtMs == null -> R.string.workspace_waiting
-        !task.hasWrittenFrames -> R.string.workspace_preparing_encoder
-        task.progress == 99 -> R.string.workspace_finalizing_mp4
-        else -> R.string.workspace_encoding_muxing
-    }
-    Text(stringResource(status), style = MaterialTheme.typography.headlineMedium)
-    WorkspaceMessage(stringResource(R.string.workspace_background_task))
+    Text(stringResource(taskStageLabel(task)), style = MaterialTheme.typography.headlineMedium)
+    task.projectName?.let { WorkspaceMessage(it) }
+    WorkspaceMessage(stringResource(R.string.phase8_background_task))
     Text(stringResource(R.string.workspace_progress_value, task.progress), style = MaterialTheme.typography.displayLarge, fontFamily = FontFamily.Monospace)
     LinearProgressIndicator(progress = { task.progress / 100f }, modifier = Modifier.fillMaxWidth())
     HorizontalDivider()
@@ -123,19 +131,31 @@ private fun ActiveTask(task: ExportState.Working, onHome: () -> Unit) {
     if (task.durationMs > 0) {
         WorkspaceMessage(stringResource(R.string.workspace_video_duration, timestamp(task.durationMs).substringBefore('.')))
     }
-    val startedAt = task.startedAtMs
-    if (startedAt != null) {
-        val lifecycle = LocalLifecycleOwner.current.lifecycle
-        val elapsed by produceState(SystemClock.elapsedRealtime() - startedAt, task.id, lifecycle) {
-            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                while (true) {
-                    value = SystemClock.elapsedRealtime() - startedAt
-                    delay(1_000)
-                }
+    TaskElapsed(task)
+    WorkspaceMessage(stringResource(R.string.studio_progress_size_hint))
+    TextButton(onClick = onHome) { Text(stringResource(R.string.phase8_resume_creation)) }
+}
+
+internal fun taskStageLabel(task: ExportState.Working): Int = when {
+    task.cancelling -> R.string.editor_cancelling
+    task.saving -> R.string.editor_saving
+    task.startedAtMs == null -> R.string.workspace_waiting
+    !task.hasWrittenFrames -> R.string.workspace_preparing_encoder
+    task.progress == 99 -> R.string.workspace_finalizing_mp4
+    else -> R.string.workspace_encoding_muxing
+}
+
+@Composable
+internal fun TaskElapsed(task: ExportState.Working) {
+    val startedAt = task.startedAtMs ?: return
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val elapsed by produceState(SystemClock.elapsedRealtime() - startedAt, task.id, startedAt, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                value = SystemClock.elapsedRealtime() - startedAt
+                delay(1_000)
             }
         }
-        WorkspaceMessage(stringResource(R.string.workspace_elapsed, timestamp(elapsed).substringBefore('.')))
     }
-    WorkspaceMessage(stringResource(R.string.studio_progress_size_hint))
-    TextButton(onClick = onHome) { Text(stringResource(R.string.workspace_home)) }
+    WorkspaceMessage(stringResource(R.string.workspace_elapsed, timestamp(elapsed.coerceAtLeast(0)).substringBefore('.')))
 }
