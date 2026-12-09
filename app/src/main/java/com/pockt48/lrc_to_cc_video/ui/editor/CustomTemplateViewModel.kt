@@ -10,6 +10,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.CustomVideoTemplate
 import com.pockt48.lrc_to_cc_video.domain.model.NormalizedRect
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.repository.CustomTemplates
 import com.pockt48.lrc_to_cc_video.domain.usecase.PrepareExportUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -25,6 +26,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+internal data class WorkspaceOutput(
+    val image: BackgroundImage?,
+    val selected: VideoFrameSize,
+    val recommended: List<VideoFrameSize>,
+    val supported: Set<VideoFrameSize>,
+    val failed: Boolean = false,
+)
 
 internal data class CustomTemplateUiState(
     val style: VideoStyle = VideoStyle(),
@@ -45,6 +54,7 @@ internal data class CustomTemplateUiState(
     val durationError: Boolean = false,
     val appliedStyle: VideoStyle? = null,
     val savedName: String? = null,
+    val workspaceOutput: WorkspaceOutput? = null,
 ) {
     val background get() = style.customBackground
     val timingError get() = offsetError || durationError
@@ -52,6 +62,7 @@ internal data class CustomTemplateUiState(
 }
 
 internal sealed interface CustomTemplateEvent {
+    data class QueryWorkspaceOutput(val style: VideoStyle) : CustomTemplateEvent
     data class Begin(val style: VideoStyle, val fresh: Boolean) : CustomTemplateEvent
     data class PreparePreview(val comments: List<Comment>) : CustomTemplateEvent
     data class PickImage(val uri: String) : CustomTemplateEvent
@@ -81,10 +92,14 @@ internal class CustomTemplateViewModel @Inject constructor(
     val uiState = state.asStateFlow()
     private var projectImage: BackgroundImage? = null
     private var initialStyle = VideoStyle()
+    private var outputWork: Job? = null
+    private var supportedPresets: Set<VideoFrameSize>? = null
+    private var recommendedOutput: Pair<BackgroundImage, List<VideoFrameSize>>? = null
     private var previewWork: Job? = null
 
     fun onEvent(event: CustomTemplateEvent) {
         when (event) {
+            is CustomTemplateEvent.QueryWorkspaceOutput -> queryWorkspaceOutput(event.style)
             is CustomTemplateEvent.Begin -> runOperation {
                 val style = if (event.fresh) event.style.copy(customBackground = null) else event.style
                 val supported = style.customBackground?.image?.let { repository.outputSizes(it) }.orEmpty()
@@ -162,6 +177,32 @@ internal class CustomTemplateViewModel @Inject constructor(
             CustomTemplateEvent.ClearAdjustmentError -> state.update { it.copy(adjustmentError = null, adjusted = false) }
             CustomTemplateEvent.Discard -> runOperation { replaceDraft(VideoStyle()); refresh() }
             CustomTemplateEvent.ConsumeEdit -> state.update { it.copy(editReady = false) }
+        }
+    }
+
+    private fun queryWorkspaceOutput(style: VideoStyle) {
+        val image = style.customBackground?.image
+        val current = state.value.workspaceOutput
+        outputWork?.cancel()
+        if (current?.selected == style.size && current.image == image && !current.failed) return
+        outputWork = viewModelScope.launch {
+            try {
+                val recommended = image?.let {
+                    recommendedOutput?.takeIf { cached -> cached.first == it }?.second
+                        ?: repository.outputSizes(it).also { sizes -> recommendedOutput = it to sizes }
+                }.orEmpty()
+                val presets = supportedPresets ?: repository.supportedOutputs(VideoSize.entries).also { supportedPresets = it }
+                val custom = style.size.takeUnless { it is VideoSize || it in recommended }
+                val supported = presets + recommended + if (custom != null && repository.supportsOutput(custom)) {
+                    setOf(custom)
+                } else emptySet()
+                state.update { it.copy(workspaceOutput = WorkspaceOutput(image, style.size, recommended, supported)) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w("CustomTemplateViewModel", "Could not query output sizes", error)
+                state.update { it.copy(workspaceOutput = WorkspaceOutput(image, style.size, emptyList(), emptySet(), failed = true)) }
+            }
         }
     }
 

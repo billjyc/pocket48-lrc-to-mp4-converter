@@ -10,7 +10,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableFloatState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.pockt48.lrc_to_cc_video.R
@@ -27,7 +26,7 @@ import com.pockt48.lrc_to_cc_video.ui.theme.WorkspaceSpacing
 internal fun PreviewScreen(
     state: EditorUiState,
     createPreview: (List<Comment>, VideoStyle) -> PreviewPainter,
-    position: MutableFloatState,
+    playback: EditorPlayback,
     onBack: () -> Unit,
     onGenerate: () -> Unit,
     onEdit: () -> Unit,
@@ -57,7 +56,7 @@ internal fun PreviewScreen(
             ) {
                 if (state.timeline.isNotEmpty()) {
                     Text(stringResource(R.string.studio_preview_title), style = MaterialTheme.typography.headlineMedium)
-                    VideoPreview(state.timeline, state.style, state.durationMs, createPreview, position, Modifier.fillMaxWidth())
+                    PreviewContent(state.timeline, state.style, state.durationMs, createPreview, playback, Modifier.fillMaxWidth())
                     if (state.hasCommentsBeyondDuration) WorkspaceMessage(stringResource(R.string.editor_beyond_duration))
                     if (!state.formValid) WorkspaceMessage(stringResource(R.string.editor_invalid_fields), error = true)
                 }

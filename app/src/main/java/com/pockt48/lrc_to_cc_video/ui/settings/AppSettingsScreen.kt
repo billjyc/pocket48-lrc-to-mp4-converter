@@ -55,7 +55,7 @@ internal fun AppSettingsScreen(
                         Appearance.Light -> R.string.workspace_light
                         Appearance.Dark -> R.string.workspace_dark
                     })
-                }, state.canEdit, model::changeAppearance)
+                }, state.canEdit, onSelect = model::changeAppearance)
 
                 GroupTitle(R.string.workspace_new_defaults, separate = true)
                 WorkspaceMessage(stringResource(R.string.workspace_defaults_hint))
@@ -69,7 +69,7 @@ internal fun AppSettingsScreen(
                 NumberSlider(R.string.editor_font, defaults.font, 18..40, R.string.editor_value_px, state.canEdit) {
                     model.changeDefaults(defaults.copy(font = it))
                 }
-                NicknameColorField(defaults.nickname, state.canEdit, model::changeNickname)
+                NicknameColorField(defaults.nickname, state.canEdit, onChange = model::changeNickname)
                 WorkspacePrimaryButton(
                     stringResource(R.string.workspace_save_defaults), model::saveDefaults,
                     Modifier.fillMaxWidth(), state.canSave,

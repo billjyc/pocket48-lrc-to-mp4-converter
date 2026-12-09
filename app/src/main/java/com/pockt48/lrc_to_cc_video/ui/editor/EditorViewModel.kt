@@ -116,6 +116,9 @@ internal class EditorViewModel @Inject constructor(
                 changeStyle(style.copy(size = size, background = event.color, customBackground = null))
             }
             is EditorUiEvent.StyleChanged -> changeStyle(event.value)
+            is EditorUiEvent.PaletteChanged -> changeStyle(
+                state.value.style.copy(nickname = event.nickname, bodyColor = event.body),
+            ) { it.copy(nicknameInput = formatRgbColor(event.nickname), nicknameError = false) }
             is EditorUiEvent.NicknameChanged -> {
                 val color = parseRgbColor(event.input)
                 changeStyle(state.value.style.let { if (color != null) it.copy(nickname = color) else it }) {
@@ -129,7 +132,7 @@ internal class EditorViewModel @Inject constructor(
                 }
             }
             is EditorUiEvent.DurationChanged -> {
-                val ms = if (event.input.isBlank()) 0 else parseSeconds(event.input)?.takeIf { it > 0 }
+                val ms = if (event.input.isBlank()) 0 else parseSeconds(event.input)?.takeIf { it in 1..PrepareExportUseCase.MAX_DURATION_MS }
                 changeStyle(state.value.style.let { if (ms != null) it.copy(durationMs = ms) else it }) {
                     it.copy(durationInput = event.input, durationError = ms == null)
                 }

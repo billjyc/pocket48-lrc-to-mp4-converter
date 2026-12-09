@@ -7,8 +7,9 @@
 | [现状审查](01-ux-audit.md) | 源码、实际运行证据、参数范围和旧入口完整映射 |
 | [信息架构与实施设计](02-information-architecture.md) | 布局、手势、导航、状态、缓存与预计文件 |
 | [高保真原型](03-editor-prototype.md) | 七个必需状态、宽屏状态及可交互原型 |
-| [验收和性能计划](05-test-and-performance-report.md) | 阶段 A 实测和阶段 B 的应用验证策略 |
+| [实施记录](04-implementation-changelog.md) | Android 工作台、参数迁移与预览状态改动 |
+| [验收与性能报告](05-test-and-performance-report.md) | 实际运行截图、自动化测试、成片核对及性能对照 |
 
 [打开交互原型](prototype/index.html) · [查看 Phase 6 需求](Phase6_Editor_UX_Redesign.md)
 
-本轮交付设计评审。Phase 6 需求的第 12、15 节要求项目负责人批准后进入阶段 B，再填写实施记录。
+阶段 A 设计经确认后进入阶段 B，Android 实现的验证记录见验收与性能报告。

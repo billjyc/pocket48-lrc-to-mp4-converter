@@ -84,6 +84,7 @@ internal sealed interface EditorUiEvent {
     data class SolidBackgroundChanged(val color: Int) : EditorUiEvent
     data class ApplyTemplate(val style: VideoStyle) : EditorUiEvent
     data class StyleChanged(val value: VideoStyle) : EditorUiEvent
+    data class PaletteChanged(val nickname: Int, val body: Int) : EditorUiEvent
     data class NicknameChanged(val input: String) : EditorUiEvent
     data class OffsetChanged(val input: String) : EditorUiEvent
     data class DurationChanged(val input: String) : EditorUiEvent

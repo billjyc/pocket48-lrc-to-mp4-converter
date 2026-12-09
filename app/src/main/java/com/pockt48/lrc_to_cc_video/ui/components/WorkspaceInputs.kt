@@ -14,7 +14,6 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -34,8 +33,17 @@ private val nicknameColors = listOf(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun NicknameColorField(color: Int, enabled: Boolean = true, onChange: (String) -> Unit) {
-    Text(stringResource(R.string.editor_nickname))
+internal fun NicknameColorField(
+    color: Int,
+    enabled: Boolean = true,
+    showValue: Boolean = false,
+    onChange: (String) -> Unit,
+) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(stringResource(R.string.editor_nickname))
+        if (showValue) Text(formatRgbColor(color), style = MaterialTheme.typography.labelMedium,
+            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+    }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(WorkspaceSpacing.small)) {
         nicknameColors.forEach { (label, value) ->
             FilterChip(
@@ -61,9 +69,10 @@ internal fun <T> Choices(
     selected: T?,
     title: @Composable (T) -> String,
     enabled: Boolean = true,
+    showLabel: Boolean = true,
     onSelect: (T) -> Unit,
 ) {
-    Text(stringResource(label))
+    if (showLabel) Text(stringResource(label))
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         if (choices.size in 2..3 && maxWidth >= 280.dp && LocalDensity.current.fontScale <= 1.2f) {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -103,7 +112,7 @@ internal fun NumberSlider(
         Text(stringResource(format, value), style = MaterialTheme.typography.labelLarge,
             fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
     }
-    Slider(
+    WorkspaceSlider(
         value = value.toFloat(),
         enabled = enabled,
         onValueChange = { onChange(it.roundToInt()) },

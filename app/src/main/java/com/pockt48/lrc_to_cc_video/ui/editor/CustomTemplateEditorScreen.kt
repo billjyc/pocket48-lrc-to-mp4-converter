@@ -65,6 +65,7 @@ internal fun CustomTemplateEditorScreen(
     onClose: () -> Unit,
     initialAction: TemplateEditorAction = TemplateEditorAction.Region,
     onActionHandled: () -> Unit = {},
+    showOutputSettings: Boolean = true,
 ) {
     val background = state.background
     var mode by rememberSaveable(background?.image?.id) { mutableStateOf(TemplateCanvasMode.Region) }
@@ -187,20 +188,22 @@ internal fun CustomTemplateEditorScreen(
                         if (background != null && !state.imageMissing && !state.working && mode != TemplateCanvasMode.Preview) {
                             WorkspaceMessage(stringResource(if (mode == TemplateCanvasMode.Browse) R.string.template_pan_hint
                                 else R.string.template_selection_hint))
-                            if (state.sizes.isNotEmpty()) {
-                                Choices(R.string.template_output_size, state.sizes, state.style.size, { it.toString() }) {
-                                    onEvent(CustomTemplateEvent.StyleChanged(state.style.copy(size = it)))
+                            if (showOutputSettings) {
+                                if (state.sizes.isNotEmpty()) {
+                                    Choices(R.string.template_output_size, state.sizes, state.style.size, { it.toString() }) {
+                                        onEvent(CustomTemplateEvent.StyleChanged(state.style.copy(size = it)))
+                                    }
+                                } else {
+                                    WorkspaceMessage(stringResource(R.string.template_no_size))
                                 }
-                            } else {
-                                WorkspaceMessage(stringResource(R.string.template_no_size))
-                            }
-                            if (state.sizes.isNotEmpty()) {
-                                FilterChip(otherSizes, { otherSizes = !otherSizes },
-                                    label = { Text(stringResource(R.string.template_other_sizes)) })
-                            }
-                            if (otherSizes || state.sizes.isEmpty()) {
-                                VideoDimensions(state.style.size) {
-                                    onEvent(CustomTemplateEvent.StyleChanged(state.style.copy(size = it)))
+                                if (state.sizes.isNotEmpty()) {
+                                    FilterChip(otherSizes, { otherSizes = !otherSizes },
+                                        label = { Text(stringResource(R.string.template_other_sizes)) })
+                                }
+                                if (otherSizes || state.sizes.isEmpty()) {
+                                    VideoDimensions(state.style.size) {
+                                        onEvent(CustomTemplateEvent.StyleChanged(state.style.copy(size = it)))
+                                    }
                                 }
                             }
                             WorkspaceMessage(stringResource(R.string.template_fit_hint))

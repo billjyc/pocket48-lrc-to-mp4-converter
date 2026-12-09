@@ -52,7 +52,7 @@ internal fun rememberMonitorFrame(
 ): State<PreviewFrame?> {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val renderer = remember(timeline, style, createPreview) { createPreview(timeline, style) }
-    val frame = remember(renderer) { mutableStateOf<PreviewFrame?>(null) }
+    val frame = remember(createPreview, style.size, style.customBackground?.image) { mutableStateOf<PreviewFrame?>(null) }
     val readTime = androidx.compose.runtime.rememberUpdatedState(timeUs)
     LaunchedEffect(lifecycle, renderer) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -83,18 +83,31 @@ internal fun StudioMonitor(
             Text(specs, style = MaterialTheme.typography.labelMedium, fontFamily = FontFamily.Monospace,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        BoxWithConstraints(Modifier.fillMaxWidth().background(ViewerMatte), contentAlignment = Alignment.Center) {
-            val width = minOf(maxWidth, heightLimit * outputSize.ratio)
-            val canvasDescription = stringResource(R.string.workspace_preview_canvas)
-            Canvas(Modifier.size(width, width / outputSize.ratio).clipToBounds().semantics { contentDescription = canvasDescription }) {
+        MonitorCanvas(outputSize, frame, simulate, heightLimit)
+        Text(status, Modifier.padding(horizontal = 4.dp, vertical = 6.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+@Composable
+internal fun MonitorCanvas(
+    outputSize: VideoFrameSize,
+    frame: State<PreviewFrame?>,
+    simulate: Boolean,
+    heightLimit: Dp,
+    modifier: Modifier = Modifier,
+) {
+    BoxWithConstraints(modifier.fillMaxWidth().background(ViewerMatte), contentAlignment = Alignment.Center) {
+        val width = minOf(maxWidth, heightLimit * outputSize.ratio)
+        val description = stringResource(R.string.workspace_preview_canvas)
+        Canvas(Modifier.size(width, width / outputSize.ratio).clipToBounds().semantics { contentDescription = description }) {
+            if (size.width > 0 && size.height > 0) {
                 drawContext.canvas.nativeCanvas.withSave {
                     scale(this@Canvas.size.width / outputSize.width, this@Canvas.size.height / outputSize.height)
                     frame.value?.draw(this, simulate)
                 }
             }
         }
-        Text(status, Modifier.padding(horizontal = 4.dp, vertical = 6.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.labelMedium)
     }
 }
 

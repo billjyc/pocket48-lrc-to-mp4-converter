@@ -167,6 +167,41 @@ class EditorViewModelTest {
         assertEquals(null, model.uiState.value.style.customBackground)
     }
 
+    @Test
+    fun paletteCorrectsBothColorsAndDoesNotChangeAnAlreadySubmittedExport() = exercise { model, exports ->
+        model.onEvent(EditorUiEvent.ImportFile("content://sample"))
+        advanceUntilIdle()
+        model.onEvent(EditorUiEvent.Generate(ExportPermission.Notifications))
+        advanceUntilIdle()
+        assertTrue(model.takePermissionRequest(ExportPermission.Notifications))
+
+        model.onEvent(EditorUiEvent.NicknameChanged("bad"))
+        model.onEvent(EditorUiEvent.PaletteChanged(0xffa8e6cf.toInt(), 0xffffffff.toInt()))
+        assertTrue(model.uiState.value.formValid)
+        assertEquals("#A8E6CF", model.uiState.value.nicknameInput)
+        assertEquals(0xffa8e6cf.toInt(), model.uiState.value.style.nickname)
+        assertEquals(0xffffffff.toInt(), model.uiState.value.style.bodyColor)
+
+        model.onEvent(EditorUiEvent.PermissionReturned(ExportPermission.Notifications, true))
+        advanceUntilIdle()
+        assertEquals(VideoStyle.DEFAULT_NICKNAME, exports.plans.single().style.nickname)
+        assertEquals(VideoStyle.DEFAULT_BODY_COLOR, exports.plans.single().style.bodyColor)
+    }
+
+    @Test
+    fun customDurationBeyondFourHoursCannotBeSubmitted() = exercise { model, exports ->
+        model.onEvent(EditorUiEvent.ImportFile("content://sample"))
+        advanceUntilIdle()
+        model.onEvent(EditorUiEvent.DurationChanged("14400.001"))
+        assertTrue(model.uiState.value.durationError)
+        model.onEvent(EditorUiEvent.Generate(null))
+        advanceUntilIdle()
+        assertTrue(exports.plans.isEmpty())
+        model.onEvent(EditorUiEvent.DurationChanged(""))
+        assertEquals(8_000L, model.uiState.value.durationMs)
+        assertTrue(model.uiState.value.canExport)
+    }
+
     private fun exercise(
         prefs: FakePreferences = FakePreferences(),
         test: suspend TestScope.(EditorViewModel, FakeExports) -> Unit) = runTest {

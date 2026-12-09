@@ -1,0 +1,328 @@
+package com.pockt48.lrc_to_cc_video.ui.editor
+
+import android.graphics.Bitmap
+import androidx.annotation.StringRes
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.pockt48.lrc_to_cc_video.R
+import com.pockt48.lrc_to_cc_video.domain.model.BackgroundImage
+import com.pockt48.lrc_to_cc_video.domain.model.Comment
+import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceMessage
+import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceScaffold
+import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceSlider
+import com.pockt48.lrc_to_cc_video.ui.theme.ViewerMatte
+import com.pockt48.lrc_to_cc_video.ui.theme.ViewerForeground
+import com.pockt48.lrc_to_cc_video.ui.theme.ViewerSecondary
+import kotlin.math.roundToLong
+
+private enum class EditorTool(@param:StringRes val title: Int, val glyph: Glyph) {
+    Style(R.string.workbench_style, Glyph.Type), Layout(R.string.workbench_layout, Glyph.Layout),
+    Background(R.string.workbench_background, Glyph.Picture), Time(R.string.workbench_time, Glyph.Time),
+    Output(R.string.workbench_export, Glyph.Export),
+}
+
+private enum class PanelHeight(@param:StringRes val label: Int) {
+    Collapsed(R.string.workbench_collapsed), Normal(R.string.workbench_regular), Expanded(R.string.workbench_expanded),
+}
+
+@Composable
+internal fun EditorWorkspaceScreen(
+    state: EditorUiState,
+    createPreview: (List<Comment>, VideoStyle) -> PreviewPainter,
+    playback: EditorPlayback,
+    onEvent: (EditorUiEvent) -> Unit,
+    onBack: () -> Unit,
+    onTemplate: (TemplateEditorAction) -> Unit,
+    onLibrary: () -> Unit,
+    loadImage: suspend (BackgroundImage, Int) -> Bitmap,
+    outputChoices: WorkspaceOutput?,
+    onOutputRequest: (VideoStyle) -> Unit,
+    onGenerate: () -> Unit,
+    onFullscreen: () -> Unit,
+) {
+    var tool by rememberSaveable { mutableStateOf(EditorTool.Style) }
+    var height by rememberSaveable { mutableStateOf(PanelHeight.Normal) }
+    var pendingImage by rememberSaveable(state.importRevision) { mutableStateOf(false) }
+    var showMenu by rememberSaveable { mutableStateOf(false) }
+    var confirmReset by rememberSaveable { mutableStateOf(false) }
+    val panelStates = rememberSaveableStateHolder()
+    val style = state.style
+    val picture = style.customBackground
+    val awaitingPicture = pendingImage && picture == null
+    LaunchedEffect(picture?.image, style.size) { onOutputRequest(style) }
+    LaunchedEffect(picture) { if (picture != null) pendingImage = false }
+
+    val supportedSelection = outputChoices?.let {
+        it.image != picture?.image || it.selected != style.size || it.failed || style.size in it.supported
+    } ?: true
+    val startExportLabel = stringResource(R.string.workbench_start_export)
+    WorkspaceScaffold(
+        title = state.sourceName.ifBlank { stringResource(R.string.studio_edit_title) },
+        onBack = onBack,
+        actions = {
+            Box {
+                IconButton(onClick = { showMenu = true }) {
+                    WorkspaceGlyph(Glyph.More, stringResource(R.string.workbench_project_actions))
+                }
+                DropdownMenu(showMenu, onDismissRequest = { showMenu = false }) {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.workspace_reset_style)) }, onClick = {
+                        showMenu = false
+                        confirmReset = true
+                    })
+                }
+            }
+            Button(onClick = onGenerate, enabled = state.canExport && !awaitingPicture && supportedSelection,
+                modifier = Modifier.padding(end = 8.dp).heightIn(min = 48.dp).semantics { contentDescription = startExportLabel },
+                shape = MaterialTheme.shapes.medium) { Text(stringResource(R.string.workbench_export)) }
+        },
+        bottomBar = {
+            Surface(color = MaterialTheme.colorScheme.surface) {
+                Column(Modifier.navigationBarsPadding()) {
+                    HorizontalDivider()
+                    EditorTools(tool) {
+                        tool = it
+                        if (height == PanelHeight.Collapsed) height = PanelHeight.Normal
+                    }
+                }
+            }
+        },
+    ) { insets ->
+        BoxWithConstraints(Modifier.fillMaxSize().padding(insets).imePadding()) {
+            val wide = maxWidth >= 700.dp
+            val viewport = maxHeight
+            val monitorLimit = when {
+                wide -> (viewport - 72.dp).coerceIn(0.dp, 540.dp)
+                height == PanelHeight.Collapsed -> (viewport - 118.dp).coerceIn(0.dp, 440.dp)
+                height == PanelHeight.Expanded -> (viewport * .25f - 48.dp).coerceIn(24.dp, 160.dp)
+                else -> (viewport * .43f - 48.dp).coerceIn(32.dp, 234.dp)
+            }
+            val monitor: @Composable (Modifier) -> Unit = { modifier ->
+                WorkspaceMonitor(state, createPreview, playback, monitorLimit, awaitingPicture, onFullscreen, modifier)
+            }
+            val inspector: @Composable (Modifier) -> Unit = { modifier ->
+                Surface(modifier, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
+                    Column {
+                        PanelHandle(height) { height = it }
+                        if (height != PanelHeight.Collapsed) panelStates.SaveableStateProvider(tool.name) {
+                            Column(Modifier.fillMaxWidth().weight(1f).testTag("editor-parameters")
+                                .verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 20.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text(stringResource(if (tool == EditorTool.Output) R.string.workbench_export_settings else tool.title),
+                                    style = MaterialTheme.typography.titleLarge)
+                                when (tool) {
+                                    EditorTool.Style -> StyleTool(style, onEvent)
+                                    EditorTool.Layout -> LayoutTool(state.styleFields, onEvent, onTemplate, awaitingPicture,
+                                        onChoose = { onTemplate(TemplateEditorAction.Pick) })
+                                    EditorTool.Background -> BackgroundTool(style, awaitingPicture,
+                                        onPicture = { if (picture == null) pendingImage = true },
+                                        onSolid = { pendingImage = false; onEvent(EditorUiEvent.SolidBackgroundChanged(it)) },
+                                        onTemplate = onTemplate, onLibrary = onLibrary, loadImage = loadImage)
+                                    EditorTool.Time -> TimeTool(state, onEvent, playback::replay)
+                                    EditorTool.Output -> OutputTool(style, outputChoices) {
+                                        onEvent(EditorUiEvent.StyleChanged(style.copy(size = it)))
+                                    }
+                                }
+                                if (!supportedSelection && tool != EditorTool.Output) {
+                                    WorkspaceMessage(stringResource(R.string.workbench_unsupported_size), error = true)
+                                }
+                                state.settingsError?.let { WorkspaceMessage(it, error = true) }
+                                if (!state.formValid && tool != EditorTool.Time) {
+                                    WorkspaceMessage(stringResource(R.string.editor_invalid_fields), error = true)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (wide) {
+                Row(Modifier.fillMaxSize()) {
+                    Box(Modifier.weight(1.12f).fillMaxHeight(), contentAlignment = Alignment.Center) { monitor(Modifier) }
+                    inspector(when (height) {
+                        PanelHeight.Collapsed -> Modifier.width(48.dp).fillMaxHeight()
+                        PanelHeight.Normal -> Modifier.weight(1f).fillMaxHeight()
+                        PanelHeight.Expanded -> Modifier.weight(1.4f).fillMaxHeight()
+                    })
+                }
+            } else {
+                Column(Modifier.fillMaxSize()) {
+                    if (height == PanelHeight.Collapsed) {
+                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { monitor(Modifier) }
+                        inspector(Modifier.fillMaxWidth())
+                    } else {
+                        monitor(Modifier.fillMaxWidth())
+                        inspector(Modifier.fillMaxWidth().weight(1f))
+                    }
+                }
+            }
+        }
+    }
+    if (confirmReset) AlertDialog(
+        onDismissRequest = { confirmReset = false },
+        title = { Text(stringResource(R.string.workspace_reset_style)) },
+        text = { Text(stringResource(R.string.workbench_reset_prompt)) },
+        confirmButton = { TextButton(onClick = {
+            confirmReset = false
+            pendingImage = false
+            onEvent(EditorUiEvent.ResetStyle)
+        }) { Text(stringResource(R.string.workspace_reset_style)) } },
+        dismissButton = { TextButton(onClick = { confirmReset = false }) { Text(stringResource(android.R.string.cancel)) } },
+    )
+}
+
+@Composable
+private fun WorkspaceMonitor(
+    state: EditorUiState,
+    createPreview: (List<Comment>, VideoStyle) -> PreviewPainter,
+    playback: EditorPlayback,
+    heightLimit: Dp,
+    empty: Boolean,
+    onFullscreen: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.fillMaxWidth().background(ViewerMatte).padding(horizontal = 8.dp, vertical = 4.dp)
+        .testTag("editor-fixed-monitor")) {
+        if (empty) {
+            Box(Modifier.fillMaxWidth().heightIn(min = heightLimit), contentAlignment = Alignment.Center) {
+                Text(stringResource(R.string.workbench_picture_empty), color = ViewerForeground)
+            }
+        } else {
+            val frame = rememberMonitorFrame(state.timeline, state.style, createPreview) {
+                (playback.timeMs().toDouble() * 1000).roundToLong()
+            }
+            MonitorCanvas(state.style.size, frame, playback.simulate && state.style.customBackground == null, heightLimit)
+        }
+        WorkspaceTransport(playback, state.durationMs.toFloat(), !empty, onFullscreen)
+    }
+}
+
+@Composable
+internal fun WorkspaceTransport(playback: EditorPlayback, durationMs: Float, enabled: Boolean, onFullscreen: (() -> Unit)? = null) {
+    val timestamp = timestamp(playback.timeMs().coerceIn(0f, durationMs).roundToLong()).substringBefore('.')
+    val end = timestamp(durationMs.roundToLong()).substringBefore('.')
+    val seekLabel = stringResource(R.string.workspace_seek)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = { playback.toggle(durationMs) }, enabled = enabled) {
+            WorkspaceGlyph(if (playback.playing) Glyph.Pause else Glyph.Play,
+                stringResource(if (playback.playing) R.string.editor_pause else R.string.editor_play), tint = ViewerForeground)
+        }
+        Text(timestamp, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelMedium,
+            color = ViewerForeground)
+        WorkspaceSlider(playback.timeMs().coerceIn(0f, durationMs), playback::seek, 0f..durationMs.coerceAtLeast(1f),
+            Modifier.weight(1f).padding(horizontal = 6.dp).semantics { contentDescription = seekLabel }, enabled)
+        Text(end, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelMedium,
+            color = ViewerSecondary)
+        if (onFullscreen != null) IconButton(onClick = onFullscreen, enabled = enabled) {
+            WorkspaceGlyph(Glyph.Fullscreen, stringResource(R.string.workbench_fullscreen), tint = ViewerForeground)
+        }
+    }
+}
+
+@Composable
+private fun EditorTools(selected: EditorTool, onSelect: (EditorTool) -> Unit) {
+    Row(Modifier.fillMaxWidth().selectableGroup().padding(horizontal = 4.dp)) {
+        EditorTool.entries.forEach { tool ->
+            val active = tool == selected
+            val tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+            val outputLabel = stringResource(R.string.workbench_export_settings)
+            Column(Modifier.weight(1f).heightIn(min = 60.dp)
+                .then(if (tool == EditorTool.Output) Modifier.semantics { contentDescription = outputLabel } else Modifier)
+                .selectable(active, role = Role.Tab, onClick = { onSelect(tool) })
+                .padding(horizontal = 1.dp, vertical = 5.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Box(Modifier.size(width = 40.dp, height = 25.dp)
+                    .background(if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                        MaterialTheme.shapes.small), contentAlignment = Alignment.Center) {
+                    if (tool == EditorTool.Style) Text("Aa", style = MaterialTheme.typography.labelMedium, color = tint)
+                    else WorkspaceGlyph(tool.glyph, null, Modifier.size(19.dp), tint)
+                }
+                Text(stringResource(tool.title), style = MaterialTheme.typography.labelMedium, color = tint, textAlign = TextAlign.Center)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PanelHandle(height: PanelHeight, onChange: (PanelHeight) -> Unit) {
+    val current by rememberUpdatedState(height)
+    val change by rememberUpdatedState(onChange)
+    val labels = PanelHeight.entries.map { stringResource(it.label) }
+    val description = stringResource(R.string.workbench_resize)
+    Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics {
+        contentDescription = description
+        stateDescription = labels[height.ordinal]
+        customActions = PanelHeight.entries.map { target ->
+            CustomAccessibilityAction(labels[target.ordinal]) { onChange(target); true }
+        }
+    }.clickable(role = Role.Button) { onChange(PanelHeight.entries[(height.ordinal + 1) % PanelHeight.entries.size]) }
+        .pointerInput(Unit) {
+            var travel = 0f
+            detectVerticalDragGestures(onDragStart = { travel = 0f }, onDragEnd = {
+                if (kotlin.math.abs(travel) >= 18.dp.toPx()) {
+                    val next = (current.ordinal + if (travel < 0) 1 else -1).coerceIn(0, PanelHeight.entries.lastIndex)
+                    change(PanelHeight.entries[next])
+                }
+            }) { input, distance ->
+                input.consume()
+                travel += distance
+            }
+        }, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(34.dp, 4.dp)) {
+            drawRoundRect(color = Color(0xFF818A95), cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2))
+        }
+    }
+}

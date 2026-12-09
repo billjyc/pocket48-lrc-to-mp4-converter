@@ -16,5 +16,6 @@ internal interface CustomTemplates {
     suspend fun delete(id: String)
     suspend fun discardDraft(image: BackgroundImage)
     suspend fun supportsOutput(size: VideoFrameSize): Boolean
+    suspend fun supportedOutputs(sizes: List<VideoFrameSize>): Set<VideoFrameSize>
     suspend fun outputSizes(image: BackgroundImage): List<VideoFrameSize>
 }

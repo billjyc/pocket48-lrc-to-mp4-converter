@@ -6,6 +6,7 @@ import com.pockt48.lrc_to_cc_video.data.export.BackgroundComposition
 import com.pockt48.lrc_to_cc_video.data.image.BackgroundImageFiles
 import com.pockt48.lrc_to_cc_video.ui.editor.CustomTemplateViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.sync.withLock
 import android.os.Bundle
 import androidx.activity.SystemBarStyle
 import androidx.activity.ComponentActivity
@@ -59,6 +60,25 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val previewImages = PreviewImageCache()
+
+    private inner class PreviewImageCache {
+        private val mutex = kotlinx.coroutines.sync.Mutex()
+        private var key: Pair<String, Int>? = null
+        private var bitmap: android.graphics.Bitmap? = null
+
+        suspend fun load(image: com.pockt48.lrc_to_cc_video.domain.model.BackgroundImage, maxSide: Int): android.graphics.Bitmap =
+            mutex.withLock {
+                val limit = if (maxSide <= 1280) 1280 else 1920
+                val requested = image.id to limit
+                val existing = bitmap
+                if (key == requested && existing != null) existing else images.preview(image, limit).also {
+                    key = requested
+                    bitmap = it
+                }
+            }
+    }
+
     private val unavailableBackground = PreviewFrame { canvas, _ -> canvas.drawColor(Color.BLACK) }
 
     private fun createPreview(timeline: List<Comment>, style: VideoStyle): PreviewPainter {
@@ -75,7 +95,7 @@ class MainActivity : ComponentActivity() {
             if (cached === unavailableBackground) return@PreviewPainter unavailableBackground
             if (picture != null && image == null) {
                 image = try {
-                    images.preview(picture.image, maxOf(style.size.width, style.size.height))
+                    previewImages.load(picture.image, maxOf(style.size.width, style.size.height))
                 } catch (error: kotlinx.coroutines.CancellationException) {
                     throw error
                 } catch (error: Exception) {

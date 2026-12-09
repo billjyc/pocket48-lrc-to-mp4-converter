@@ -104,6 +104,13 @@ internal class CustomTemplateStore @Inject constructor(
         avcSurfaceEncoders().any { it.supports(size.width, size.height, VideoStyle.FPS) }
     }
 
+    override suspend fun supportedOutputs(sizes: List<VideoFrameSize>): Set<VideoFrameSize> = withContext(Dispatchers.IO) {
+        val encoders = avcSurfaceEncoders()
+        sizes.filterTo(mutableSetOf()) { size ->
+            encoders.any { it.supports(size.width, size.height, VideoStyle.FPS) }
+        }
+    }
+
     override suspend fun outputSizes(image: BackgroundImage): List<VideoFrameSize> = withContext(Dispatchers.IO) {
         val encoders = avcSurfaceEncoders()
         val ratio = image.width.toDouble() / image.height

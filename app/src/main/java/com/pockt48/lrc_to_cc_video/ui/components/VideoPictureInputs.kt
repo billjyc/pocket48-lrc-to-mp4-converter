@@ -35,14 +35,24 @@ import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 
 @Composable
-internal fun VideoDimensions(size: VideoFrameSize, enabled: Boolean = true, onSelect: (VideoFrameSize) -> Unit) {
+internal fun VideoDimensions(
+    size: VideoFrameSize,
+    enabled: Boolean = true,
+    supported: Set<VideoFrameSize>? = null,
+    onSelect: (VideoFrameSize) -> Unit,
+) {
     var editing by rememberSaveable { mutableStateOf(false) }
     val preset = size as? VideoSize
-    Choices(R.string.studio_aspect, VideoAspect.entries, preset?.aspect, { it.label }, enabled) {
-        onSelect((preset ?: VideoSize.MEDIUM).withAspect(it))
+    val aspects = VideoAspect.entries.filter { aspect -> supported == null || aspect.sizes.any { it in supported } }
+    if (aspects.isNotEmpty()) Choices(R.string.studio_aspect, aspects, preset?.aspect, { it.label }, enabled) { aspect ->
+        val preferred = (preset ?: VideoSize.MEDIUM).withAspect(aspect)
+        val candidate = if (supported == null || preferred in supported) preferred
+            else aspect.sizes.first { it in supported }
+        onSelect(candidate)
     }
-    if (preset != null) {
-        Choices(R.string.editor_resolution, preset.aspect.sizes, preset, { it.toString() }, enabled, onSelect)
+    val sizes = preset?.aspect?.sizes?.filter { supported == null || it in supported }.orEmpty()
+    if (sizes.isNotEmpty()) {
+        Choices(R.string.editor_resolution, sizes, preset, { it.toString() }, enabled, onSelect = onSelect)
     }
     TextButton(onClick = { editing = true }, enabled = enabled) {
         Text(stringResource(R.string.studio_custom_size, size.toString()))
@@ -106,44 +116,47 @@ internal fun CustomColorButton(color: Int, enabled: Boolean, label: Int = R.stri
             Text(stringResource(label))
         }
     }
-    if (editing) {
-        var input by rememberSaveable { mutableStateOf(formatRgbColor(color)) }
-        var showHex by rememberSaveable { mutableStateOf(false) }
-        val parsed = parseRgbColor(input)
-        val active = parsed ?: color
-        AlertDialog(
-            onDismissRequest = { editing = false },
-            title = { Text(stringResource(label)) },
-            text = {
-                Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ColorSample(active)
-                    RgbSliders(active) { input = formatRgbColor(it) }
-                    TextButton(onClick = {
-                        if (showHex && parsed == null) input = formatRgbColor(active)
-                        showHex = !showHex
-                    }) {
-                        Text(stringResource(if (showHex) R.string.studio_hide_hex else R.string.studio_show_hex))
-                    }
-                    if (showHex) {
-                        OutlinedTextField(input, { input = it }, Modifier.fillMaxWidth(), singleLine = true,
-                            label = { Text(stringResource(R.string.studio_hex)) }, isError = parsed == null,
-                            supportingText = {
-                                if (parsed == null) Text(stringResource(R.string.workspace_invalid_color))
-                            })
-                    }
+    if (editing) WorkspaceColorDialog(color, label, onDismiss = { editing = false }, onSelect = onSelect)
+}
+
+@Composable
+internal fun WorkspaceColorDialog(color: Int, label: Int, onDismiss: () -> Unit, onSelect: (Int) -> Unit) {
+    var input by rememberSaveable { mutableStateOf(formatRgbColor(color)) }
+    var showHex by rememberSaveable { mutableStateOf(false) }
+    val parsed = parseRgbColor(input)
+    val active = parsed ?: color
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(label)) },
+        text = {
+            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ColorSample(active)
+                RgbSliders(active) { input = formatRgbColor(it) }
+                TextButton(onClick = {
+                    if (showHex && parsed == null) input = formatRgbColor(active)
+                    showHex = !showHex
+                }) {
+                    Text(stringResource(if (showHex) R.string.studio_hide_hex else R.string.studio_show_hex))
                 }
-            },
-            confirmButton = {
-                TextButton(enabled = parsed != null, onClick = { parsed?.let(onSelect); editing = false }) {
-                    Text(stringResource(R.string.studio_apply))
+                if (showHex) {
+                    OutlinedTextField(input, { input = it }, Modifier.fillMaxWidth(), singleLine = true,
+                        label = { Text(stringResource(R.string.studio_hex)) }, isError = parsed == null,
+                        supportingText = {
+                            if (parsed == null) Text(stringResource(R.string.workspace_invalid_color))
+                        })
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { editing = false }) { Text(stringResource(android.R.string.cancel)) }
-            },
-        )
-    }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = parsed != null, onClick = { parsed?.let(onSelect); onDismiss() }) {
+                Text(stringResource(R.string.studio_apply))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
+        },
+    )
 }
 
 @Composable

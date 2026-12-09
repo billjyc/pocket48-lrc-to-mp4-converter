@@ -108,7 +108,11 @@ internal fun EditorScreen(
 
     val routeState = rememberSaveableStateHolder()
     val previewPosition = rememberSaveable(state.document) { mutableFloatStateOf(Float.NaN) }
+    val playback = androidx.compose.runtime.remember(previewPosition) { EditorPlayback(previewPosition) }
     var page by rememberSaveable { mutableStateOf(WorkspacePage.Home) }
+    val previewActive = page == WorkspacePage.Style || page == WorkspacePage.Preview
+    RunEditorPlayback(playback, previewActive,
+        ((state.timeline.firstOrNull()?.timeMs ?: 0) + state.style.animationMs).toFloat(), state.durationMs.toFloat())
     var previewFromStyle by rememberSaveable { mutableStateOf(false) }
     var historyUri by rememberSaveable { mutableStateOf<String?>(null) }
     var libraryFrom by rememberSaveable { mutableStateOf(WorkspacePage.Home) }
@@ -165,17 +169,20 @@ internal fun EditorScreen(
         model.onEvent(EditorUiEvent.Generate(permission))
     }
     val openExport = {
+        playback.pause()
         page = WorkspacePage.Render
         generate()
     }
     if (page == WorkspacePage.Style && state.document != null) {
         routeState.SaveableStateProvider(WorkspacePage.Style.name) {
-            DraftStyleScreen(state, createPreview, { previewPosition.floatValue },
-                state.formValid && !state.preparingTimeline && state.timeline.isNotEmpty(), model::onEvent, back,
-                onTemplate = { openTemplate(false, it) }, onLibrary = openLibrary, loadImage = loadImage) {
-                previewFromStyle = true
-                page = WorkspacePage.Preview
-            }
+            EditorWorkspaceScreen(state, createPreview, playback, model::onEvent, back,
+                onTemplate = { openTemplate(false, it) }, onLibrary = openLibrary, loadImage = loadImage,
+                outputChoices = templateState.workspaceOutput,
+                onOutputRequest = { templates.onEvent(CustomTemplateEvent.QueryWorkspaceOutput(it)) },
+                onGenerate = openExport, onFullscreen = {
+                    previewFromStyle = true
+                    page = WorkspacePage.Preview
+                })
         }
     } else if (page == WorkspacePage.Templates) {
         MyTemplatesScreen(templateState, loadImage, templates::onEvent, onNew = { openTemplate(true, TemplateEditorAction.Region) }, onBack = back)
@@ -183,9 +190,11 @@ internal fun EditorScreen(
         CustomTemplateEditorScreen(templateState, state, createPreview, loadImage, templates::onEvent,
             onPick = { imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
             onClose = back, initialAction = initialTemplateAction,
-            onActionHandled = { initialTemplateAction = TemplateEditorAction.Region })
+            onActionHandled = { initialTemplateAction = TemplateEditorAction.Region },
+            showOutputSettings = templateFrom != WorkspacePage.Style)
     } else if (page == WorkspacePage.Preview && state.document != null) {
-        PreviewScreen(state, createPreview, previewPosition, back, onGenerate = openExport,
+        if (previewFromStyle) FullscreenEditorPreview(state, createPreview, playback, back)
+        else PreviewScreen(state, createPreview, playback, back, onGenerate = openExport,
             onEdit = { page = WorkspacePage.Style })
     } else if (page == WorkspacePage.Render) {
         val task = state.export
