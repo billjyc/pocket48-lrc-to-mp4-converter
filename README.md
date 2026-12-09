@@ -13,7 +13,7 @@ Android App 将带时间戳的直播留言渲染成独立的绿幕或蓝幕 MP4�
   ```
 
 - APK 位于 `app/build/outputs/apk/debug/app-debug.apk`。可以把 APK 传到手机后打开，按手机提示允许安装。也可以在 GitHub 的 **Actions → Android Debug APK** 中下载 `live-comments-debug` 构建产物，解压后安装。
-- 若 Gradle 无法从 Google Maven 下载依赖，检查网络和 Gradle 的 HTTPS 代理设置。构建需要可访问 Google Maven 和 Maven Central。
+- Gradle Wrapper 从华为云镜像下载，插件和依赖从阿里云镜像解析。同步失败时，检查网络和 Gradle 的 HTTPS 代理设置。
 
 ## 手机操作
 
