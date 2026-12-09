@@ -2,8 +2,6 @@
     <string name="studio_brand">弹幕工坊</string>
     <string name="studio_workspace">创作台</string>
     <string name="studio_aspect">画面比例</string>
-    <string name="studio_custom_background">自定义颜色 · %1$s</string>
-    <string name="studio_background_dialog">自定义背景颜色</string>
     <string name="studio_hex">HEX 色值</string>
     <string name="studio_apply">应用</string>
     <string name="studio_import">导入 LRC</string>
@@ -34,4 +32,16 @@
     <string name="studio_hide_recents">收起</string>
 
     <string name="studio_monitor_specs">%1$s · %2$d FPS</string>
+    <string name="studio_custom_size">自定义宽高 · %1$s</string>
+    <string name="studio_custom_size_title">自定义导出宽高</string>
+    <string name="studio_output_width">宽度（像素）</string>
+    <string name="studio_output_height">高度（像素）</string>
+    <string name="studio_size_limits">宽高须为 %1$d～%2$d 之间的偶数，总像素数不超过 %3$,d。实际支持的尺寸由设备编码器决定。</string>
+    <string name="studio_custom_color">自定义颜色</string>
+    <string name="studio_show_hex">输入颜色代码</string>
+    <string name="studio_hide_hex">收起颜色代码</string>
+    <string name="studio_color_lime">黄绿</string>
+    <string name="studio_color_gold">金黄</string>
+    <string name="studio_color_sky">天蓝</string>
+    <string name="studio_color_pink">浅粉</string>
 </resources>

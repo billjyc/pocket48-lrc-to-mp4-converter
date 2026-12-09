@@ -13,10 +13,12 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.unit.dp
@@ -41,6 +43,12 @@ internal fun RenderTaskScreen(
     onRetry: () -> Unit,
     onCancel: (String) -> Unit,
 ) {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val previous = view.keepScreenOn
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = previous }
+    }
     val task = state.export
     WorkspaceScaffold(
         title = stringResource(R.string.workspace_render_title),
@@ -104,6 +112,7 @@ private fun ActiveTask(task: ExportState.Working, onHome: () -> Unit) {
         else -> R.string.workspace_encoding_muxing
     }
     Text(stringResource(status), style = MaterialTheme.typography.headlineMedium)
+    WorkspaceMessage(stringResource(R.string.workspace_background_task))
     Text(stringResource(R.string.workspace_progress_value, task.progress), style = MaterialTheme.typography.displayLarge, fontFamily = FontFamily.Monospace)
     LinearProgressIndicator(progress = { task.progress / 100f }, modifier = Modifier.fillMaxWidth())
     HorizontalDivider()
@@ -127,6 +136,5 @@ private fun ActiveTask(task: ExportState.Working, onHome: () -> Unit) {
         WorkspaceMessage(stringResource(R.string.workspace_elapsed, timestamp(elapsed).substringBefore('.')))
     }
     WorkspaceMessage(stringResource(R.string.studio_progress_size_hint))
-    WorkspaceMessage(stringResource(R.string.workspace_background_task))
     TextButton(onClick = onHome) { Text(stringResource(R.string.workspace_home)) }
 }

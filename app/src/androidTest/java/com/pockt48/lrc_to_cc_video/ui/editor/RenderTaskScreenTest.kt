@@ -1,0 +1,46 @@
+package com.pockt48.lrc_to_cc_video.ui.editor
+
+import android.view.View
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import com.pockt48.lrc_to_cc_video.domain.model.ExportState
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class RenderTaskScreenTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    @Test
+    fun renderPageKeepsScreenOnAndRestoresItWhenLeaving() {
+        val showing = mutableStateOf(false)
+        lateinit var view: View
+        compose.setContent {
+            val currentView = LocalView.current
+            SideEffect { view = currentView }
+            if (showing.value) {
+                RenderTaskScreen(
+                    state = EditorUiState(export = ExportState.Working("test")),
+                    onHome = {},
+                    onRetry = {},
+                    onCancel = {},
+                )
+            }
+        }
+        compose.runOnIdle {
+            assertFalse(view.keepScreenOn)
+            showing.value = true
+        }
+        compose.onNodeWithText("请留在此页", substring = true).assertExists()
+        compose.runOnIdle {
+            assertTrue(view.keepScreenOn)
+            showing.value = false
+        }
+        compose.runOnIdle { assertFalse(view.keepScreenOn) }
+    }
+}

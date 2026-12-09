@@ -10,6 +10,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
+import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import java.io.File
@@ -104,6 +105,29 @@ class VideoEngineTest {
                 }
             } finally {
                 retriever.release()
+            }
+        } finally {
+            file.delete()
+        }
+    }
+    @Test
+    fun exportsExactCustomDimensions() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val file = File.createTempFile("custom-size-test-", ".mp4", context.cacheDir)
+        val size = VideoFrameSize.Custom(800, 608)
+        val plan = ExportPlan(listOf(Comment(150, "观众", "测试")), VideoStyle(size = size), 500)
+        try {
+            Mp4Exporter.encode(file, plan) {}
+            val extractor = MediaExtractor()
+            try {
+                extractor.setDataSource(file.path)
+                assertEquals(1, extractor.trackCount)
+                val track = extractor.getTrackFormat(0)
+                assertEquals(MediaFormat.MIMETYPE_VIDEO_AVC, track.getString(MediaFormat.KEY_MIME))
+                assertEquals(size.width, track.getInteger(MediaFormat.KEY_WIDTH))
+                assertEquals(size.height, track.getInteger(MediaFormat.KEY_HEIGHT))
+            } finally {
+                extractor.release()
             }
         } finally {
             file.delete()

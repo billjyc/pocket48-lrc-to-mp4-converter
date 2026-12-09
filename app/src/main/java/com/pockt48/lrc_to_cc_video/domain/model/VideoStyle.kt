@@ -11,7 +11,62 @@ internal enum class VideoAspect(val label: String) {
     val sizes get() = VideoSize.entries.filter { it.aspect == this }
 }
 
-internal enum class VideoSize(val width: Int, val height: Int, val aspect: VideoAspect = VideoAspect.WideComments) {
+internal sealed interface VideoFrameSize {
+    val width: Int
+    val height: Int
+    val ratio get() = width.toFloat() / height
+    val aspectLabel: String
+    val storageKey: String
+
+    data class Custom(override val width: Int, override val height: Int) : VideoFrameSize {
+        init {
+            require(isValid(width, height))
+        }
+
+        override val storageKey get() = "${width}x${height}"
+        override val aspectLabel: String
+            get() {
+                var a = width
+                var b = height
+                while (b != 0) {
+                    val remainder = a % b
+                    a = b
+                    b = remainder
+                }
+                return "${width / a}:${height / a}"
+            }
+
+        override fun toString() = "$width×$height"
+    }
+
+    companion object {
+        const val MIN_SIDE = 16
+        const val MAX_SIDE = 4096
+        const val MAX_PIXELS = 4096 * 2160
+
+        fun isValid(width: Int, height: Int): Boolean =
+            width in MIN_SIDE..MAX_SIDE && height in MIN_SIDE..MAX_SIDE &&
+                width % 2 == 0 && height % 2 == 0 && width * height <= MAX_PIXELS
+
+        fun parseCustom(width: String, height: String): Custom? {
+            val widthPx = width.trim().toIntOrNull() ?: return null
+            val heightPx = height.trim().toIntOrNull() ?: return null
+            return if (isValid(widthPx, heightPx)) Custom(widthPx, heightPx) else null
+        }
+
+        fun restore(key: String?, legacyWidth: Int?): VideoFrameSize? {
+            val sides = key?.split('x', limit = 2)
+            if (sides?.size == 2) parseCustom(sides[0], sides[1])?.let { return it }
+            return VideoSize.restore(key, legacyWidth)
+        }
+    }
+}
+
+internal enum class VideoSize(
+    override val width: Int,
+    override val height: Int,
+    val aspect: VideoAspect = VideoAspect.WideComments,
+) : VideoFrameSize {
     SMALL(960, 360),
     MEDIUM(1280, 480),
     LARGE(1920, 720),
@@ -31,7 +86,8 @@ internal enum class VideoSize(val width: Int, val height: Int, val aspect: Video
     SQUARE_MEDIUM(1080, 1080, VideoAspect.Square),
     SQUARE_LARGE(1440, 1440, VideoAspect.Square);
 
-    val ratio get() = width.toFloat() / height
+    override val aspectLabel get() = aspect.label
+    override val storageKey get() = name
 
     fun withAspect(target: VideoAspect): VideoSize = target.sizes[aspect.sizes.indexOf(this)]
 
@@ -45,7 +101,7 @@ internal enum class VideoSize(val width: Int, val height: Int, val aspect: Video
 }
 
 internal data class VideoStyle(
-    val size: VideoSize = VideoSize.MEDIUM,
+    val size: VideoFrameSize = VideoSize.MEDIUM,
     val background: Int = 0xff00ff00.toInt(),
     val nickname: Int = DEFAULT_NICKNAME,
     val font: Int = 26,

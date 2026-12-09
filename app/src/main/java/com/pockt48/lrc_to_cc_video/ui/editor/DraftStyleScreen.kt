@@ -133,7 +133,7 @@ private fun StyleInspector(
             NumberSlider(R.string.editor_font, style.font, 18..40, R.string.editor_value_px) {
                 change(style.copy(font = it))
             }
-            NicknameColorField(fields.nicknameInput, style.nickname, fields.nicknameError) {
+            NicknameColorField(style.nickname) {
                 onEvent(EditorUiEvent.NicknameChanged(it))
             }
             WorkspaceMessage(stringResource(R.string.editor_wrap_hint))

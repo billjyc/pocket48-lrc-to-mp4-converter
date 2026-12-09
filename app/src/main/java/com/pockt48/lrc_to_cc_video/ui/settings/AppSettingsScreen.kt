@@ -69,7 +69,7 @@ internal fun AppSettingsScreen(
                 NumberSlider(R.string.editor_font, defaults.font, 18..40, R.string.editor_value_px, state.canEdit) {
                     model.changeDefaults(defaults.copy(font = it))
                 }
-                NicknameColorField(state.colorInput, defaults.nickname, !state.colorValid, state.canEdit, model::changeNickname)
+                NicknameColorField(defaults.nickname, state.canEdit, model::changeNickname)
                 WorkspacePrimaryButton(
                     stringResource(R.string.workspace_save_defaults), model::saveDefaults,
                     Modifier.fillMaxWidth(), state.canSave,

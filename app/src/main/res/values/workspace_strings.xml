@@ -38,7 +38,7 @@
     <string name="workspace_retry">重新生成并保存</string>
     <string name="workspace_video_duration">视频时长 · %1$s</string>
     <string name="workspace_elapsed">已用时间 · %1$s</string>
-    <string name="workspace_background_task">返回首页后，任务会继续在后台运行。</string>
+    <string name="workspace_background_task">生成期间屏幕将保持常亮。请留在此页，避免切到后台或锁屏。</string>
     <string name="workspace_home">返回首页</string>
     <string name="workspace_reimport">重新导入</string>
     <string name="workspace_result_title">导出完成</string>

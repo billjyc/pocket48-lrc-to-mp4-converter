@@ -7,7 +7,7 @@ internal sealed interface ExportState {
         val progress: Int = 0,
         val saving: Boolean = false,
         val cancelling: Boolean = false,
-        val size: VideoSize? = null,
+        val size: VideoFrameSize? = null,
         val durationMs: Long = 0,
         val frameRateFps: Int = VideoStyle.FPS,
         val startedAtMs: Long? = null,

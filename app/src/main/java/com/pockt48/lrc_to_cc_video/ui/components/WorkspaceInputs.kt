@@ -1,28 +1,23 @@
 package com.pockt48.lrc_to_cc_video.ui.components
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -30,30 +25,26 @@ import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.ui.theme.WorkspaceSpacing
 import kotlin.math.roundToInt
 
-private val nicknameColors = listOf("#C8DF78", "#F7D470", "#74D9FF", "#F8A9DB")
+private val nicknameColors = listOf(
+    R.string.studio_color_lime to 0xFFC8DF78.toInt(),
+    R.string.studio_color_gold to 0xFFF7D470.toInt(),
+    R.string.studio_color_sky to 0xFF74D9FF.toInt(),
+    R.string.studio_color_pink to 0xFFF8A9DB.toInt(),
+)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun NicknameColorField(input: String, color: Int, error: Boolean, enabled: Boolean = true, onChange: (String) -> Unit) {
-    OutlinedTextField(
-        value = input,
-        onValueChange = onChange,
-        modifier = Modifier.fillMaxWidth(),
-        label = { Text(stringResource(R.string.editor_nickname)) },
-        leadingIcon = {
-            Spacer(Modifier.size(20.dp).background(Color(color), MaterialTheme.shapes.small))
-        },
-        supportingText = { Text(stringResource(if (error) R.string.workspace_invalid_color else R.string.workspace_color_hint)) },
-        isError = error,
-        enabled = enabled,
-        singleLine = true,
-    )
+internal fun NicknameColorField(color: Int, enabled: Boolean = true, onChange: (String) -> Unit) {
+    Text(stringResource(R.string.editor_nickname))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(WorkspaceSpacing.small)) {
-        nicknameColors.forEach { value ->
-            FilterChip(enabled = enabled, selected = input.equals(value, ignoreCase = true), onClick = { onChange(value) },
-                label = { Text(value) })
+        nicknameColors.forEach { (label, value) ->
+            FilterChip(
+                enabled = enabled, selected = color == value, onClick = { onChange(formatRgbColor(value)) },
+                label = { Text(stringResource(label)) }, leadingIcon = { ColorSample(value) },
+            )
         }
     }
+    CustomColorButton(color, enabled) { onChange(formatRgbColor(it)) }
 }
 
 @Composable
@@ -67,7 +58,7 @@ internal fun GroupTitle(@StringRes label: Int, separate: Boolean = false) {
 internal fun <T> Choices(
     @StringRes label: Int,
     choices: List<T>,
-    selected: T,
+    selected: T?,
     title: @Composable (T) -> String,
     enabled: Boolean = true,
     onSelect: (T) -> Unit,

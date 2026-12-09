@@ -27,7 +27,7 @@
     <string name="editor_value_px">%1$d px</string>
     <string name="editor_wrap_hint">长留言会自动换行；超出单条可用高度时以省略号结束。</string>
     <string name="editor_crop_hint">留言区高度有限，超出画布的旧留言会从顶部裁剪。</string>
-    <string name="editor_nickname">昵称颜色（#RRGGBB）</string>
+    <string name="editor_nickname">昵称颜色</string>
     <string name="editor_offset">时间偏移（秒）</string>
     <string name="editor_offset_hint">负数提前，移到起点之前的留言从 0 秒开始</string>
     <string name="editor_duration">总时长（秒，可留空）</string>

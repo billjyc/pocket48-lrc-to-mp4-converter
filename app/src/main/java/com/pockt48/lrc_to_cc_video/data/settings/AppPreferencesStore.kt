@@ -7,7 +7,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import com.pockt48.lrc_to_cc_video.domain.model.AppPreferences
 import com.pockt48.lrc_to_cc_video.domain.model.Appearance
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectDefaults
-import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
+import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.repository.AppPreferencesRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -22,7 +22,7 @@ internal class AppPreferencesStore @Inject constructor(
         val appearance = Appearance.entries.find { it.name == prefs[appearanceKey] } ?: Appearance.Dark
         val defaults = prefs[fontKey]?.let { font ->
             ProjectDefaults(
-                size = VideoSize.restore(prefs[resolutionNameKey], prefs[resolutionKey]) ?: factory.size,
+                size = VideoFrameSize.restore(prefs[resolutionNameKey], prefs[resolutionKey]) ?: factory.size,
                 background = prefs[backgroundKey] ?: factory.background,
                 nickname = prefs[nicknameKey] ?: factory.nickname,
                 font = font.takeIf { it in 18..40 } ?: factory.font,
@@ -38,7 +38,7 @@ internal class AppPreferencesStore @Inject constructor(
     override suspend fun saveDefaults(defaults: ProjectDefaults) {
         context.workspacePreferences.edit {
             it[fontKey] = defaults.font
-            it[resolutionNameKey] = defaults.size.name
+            it[resolutionNameKey] = defaults.size.storageKey
             it[backgroundKey] = defaults.background
             it[nicknameKey] = defaults.nickname
         }

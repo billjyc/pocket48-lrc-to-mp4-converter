@@ -35,7 +35,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
-import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
+import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.ui.theme.ViewerMatte
 import com.pockt48.lrc_to_cc_video.ui.components.backgroundLabel
@@ -68,7 +68,7 @@ internal fun rememberMonitorFrame(
 internal fun StudioMonitor(
     title: String,
     status: String,
-    outputSize: VideoSize,
+    outputSize: VideoFrameSize,
     frame: State<PreviewFrame?>,
     simulate: Boolean,
     heightLimit: Dp,

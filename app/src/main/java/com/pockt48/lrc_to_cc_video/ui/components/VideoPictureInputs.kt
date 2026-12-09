@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -28,55 +30,117 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAspect
+import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 
 @Composable
-internal fun VideoDimensions(size: VideoSize, enabled: Boolean = true, onSelect: (VideoSize) -> Unit) {
-    Choices(R.string.studio_aspect, VideoAspect.entries, size.aspect, { it.label }, enabled) { onSelect(size.withAspect(it)) }
-    Choices(R.string.editor_resolution, size.aspect.sizes, size, { it.toString() }, enabled, onSelect)
+internal fun VideoDimensions(size: VideoFrameSize, enabled: Boolean = true, onSelect: (VideoFrameSize) -> Unit) {
+    var editing by rememberSaveable { mutableStateOf(false) }
+    val preset = size as? VideoSize
+    Choices(R.string.studio_aspect, VideoAspect.entries, preset?.aspect, { it.label }, enabled) {
+        onSelect((preset ?: VideoSize.MEDIUM).withAspect(it))
+    }
+    if (preset != null) {
+        Choices(R.string.editor_resolution, preset.aspect.sizes, preset, { it.toString() }, enabled, onSelect)
+    }
+    TextButton(onClick = { editing = true }, enabled = enabled) {
+        Text(stringResource(R.string.studio_custom_size, size.toString()))
+    }
+    if (editing) {
+        CustomSizeDialog(size, { editing = false }) { selection ->
+            onSelect(selection)
+            editing = false
+        }
+    }
+}
+
+@Composable
+private fun CustomSizeDialog(size: VideoFrameSize, onDismiss: () -> Unit, onSelect: (VideoFrameSize) -> Unit) {
+    var width by rememberSaveable { mutableStateOf(size.width.toString()) }
+    var height by rememberSaveable { mutableStateOf(size.height.toString()) }
+    val selection = VideoFrameSize.parseCustom(width, height)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.studio_custom_size_title)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(width, { width = it }, Modifier.fillMaxWidth(), singleLine = true,
+                    label = { Text(stringResource(R.string.studio_output_width)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                OutlinedTextField(height, { height = it }, Modifier.fillMaxWidth(), singleLine = true,
+                    label = { Text(stringResource(R.string.studio_output_height)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                Text(stringResource(R.string.studio_size_limits,
+                    VideoFrameSize.MIN_SIDE, VideoFrameSize.MAX_SIDE, VideoFrameSize.MAX_PIXELS),
+                    color = if (selection == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = selection != null, onClick = { selection?.let(onSelect) }) {
+                Text(stringResource(R.string.studio_apply))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },
+    )
 }
 
 @Composable
 internal fun BackgroundControl(color: Int, enabled: Boolean = true, onSelect: (Int) -> Unit) {
-    var custom by rememberSaveable { mutableStateOf(false) }
     Text(stringResource(R.string.editor_background))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterChip(color == VideoStyle.GREEN, { onSelect(VideoStyle.GREEN) },
-            label = { Text(stringResource(R.string.editor_green)) }, enabled = enabled)
+            label = { Text(stringResource(R.string.editor_green)) }, leadingIcon = { ColorSample(VideoStyle.GREEN) }, enabled = enabled)
         FilterChip(color == VideoStyle.BLUE, { onSelect(VideoStyle.BLUE) },
-            label = { Text(stringResource(R.string.editor_blue)) }, enabled = enabled)
+            label = { Text(stringResource(R.string.editor_blue)) }, leadingIcon = { ColorSample(VideoStyle.BLUE) }, enabled = enabled)
     }
-    TextButton(onClick = { custom = true }, enabled = enabled) {
+    CustomColorButton(color, enabled, onSelect)
+}
+
+@Composable
+internal fun CustomColorButton(color: Int, enabled: Boolean, onSelect: (Int) -> Unit) {
+    var editing by rememberSaveable { mutableStateOf(false) }
+    TextButton(onClick = { editing = true }, enabled = enabled) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ColorSample(color)
-            Text(stringResource(R.string.studio_custom_background, formatRgbColor(color)))
+            Text(stringResource(R.string.studio_custom_color))
         }
     }
-    if (custom) {
+    if (editing) {
         var input by rememberSaveable { mutableStateOf(formatRgbColor(color)) }
+        var showHex by rememberSaveable { mutableStateOf(false) }
         val parsed = parseRgbColor(input)
         val active = parsed ?: color
         AlertDialog(
-            onDismissRequest = { custom = false },
-            title = { Text(stringResource(R.string.studio_background_dialog)) },
+            onDismissRequest = { editing = false },
+            title = { Text(stringResource(R.string.studio_custom_color)) },
             text = {
                 Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(input, { input = it }, Modifier.fillMaxWidth(), singleLine = true,
-                        label = { Text(stringResource(R.string.studio_hex)) }, isError = parsed == null,
-                        supportingText = { Text(stringResource(R.string.workspace_invalid_color)) },
-                        leadingIcon = { ColorSample(active) })
+                    ColorSample(active)
                     RgbSliders(active) { input = formatRgbColor(it) }
+                    TextButton(onClick = {
+                        if (showHex && parsed == null) input = formatRgbColor(active)
+                        showHex = !showHex
+                    }) {
+                        Text(stringResource(if (showHex) R.string.studio_hide_hex else R.string.studio_show_hex))
+                    }
+                    if (showHex) {
+                        OutlinedTextField(input, { input = it }, Modifier.fillMaxWidth(), singleLine = true,
+                            label = { Text(stringResource(R.string.studio_hex)) }, isError = parsed == null,
+                            supportingText = {
+                                if (parsed == null) Text(stringResource(R.string.workspace_invalid_color))
+                            })
+                    }
                 }
             },
             confirmButton = {
-                TextButton(enabled = parsed != null, onClick = { parsed?.let(onSelect); custom = false }) {
+                TextButton(enabled = parsed != null, onClick = { parsed?.let(onSelect); editing = false }) {
                     Text(stringResource(R.string.studio_apply))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { custom = false }) { Text(stringResource(android.R.string.cancel)) }
+                TextButton(onClick = { editing = false }) { Text(stringResource(android.R.string.cancel)) }
             },
         )
     }
@@ -86,11 +150,11 @@ internal fun BackgroundControl(color: Int, enabled: Boolean = true, onSelect: (I
 internal fun backgroundLabel(color: Int): String = when (color) {
     VideoStyle.GREEN -> stringResource(R.string.editor_green)
     VideoStyle.BLUE -> stringResource(R.string.editor_blue)
-    else -> formatRgbColor(color)
+    else -> stringResource(R.string.studio_custom_color)
 }
 
 @Composable
-private fun ColorSample(color: Int) {
+internal fun ColorSample(color: Int) {
     Spacer(Modifier.size(20.dp).background(Color(color), MaterialTheme.shapes.small)
         .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.small))
 }

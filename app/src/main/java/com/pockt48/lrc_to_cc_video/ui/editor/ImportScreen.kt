@@ -171,7 +171,7 @@ internal fun ImportScreen(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         StudioStat(stringResource(R.string.studio_output_canvas),
                             state.style.size.toString(), Modifier.weight(1.2f))
-                        StudioStat(stringResource(R.string.studio_aspect), state.style.size.aspect.label, Modifier.weight(.8f))
+                        StudioStat(stringResource(R.string.studio_aspect), state.style.size.aspectLabel, Modifier.weight(.8f))
                         StudioStat(stringResource(R.string.editor_background), backgroundLabel(state.style.background), Modifier.weight(1f))
                     }
                 } else {
