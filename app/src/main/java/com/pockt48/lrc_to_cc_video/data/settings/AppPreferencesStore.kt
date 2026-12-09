@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.pockt48.lrc_to_cc_video.domain.model.AppPreferences
 import com.pockt48.lrc_to_cc_video.domain.model.Appearance
+import com.pockt48.lrc_to_cc_video.domain.model.CommentFont
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectDefaults
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.repository.AppPreferencesRepository
@@ -26,6 +27,11 @@ internal class AppPreferencesStore @Inject constructor(
                 background = prefs[backgroundKey] ?: factory.background,
                 nickname = prefs[nicknameKey] ?: factory.nickname,
                 font = font.takeIf { it in 18..40 } ?: factory.font,
+                bodyColor = prefs[bodyKey] ?: factory.bodyColor,
+                typeface = CommentFont.entries.firstOrNull { it.name == prefs[typefaceKey] } ?: factory.typeface,
+                row = prefs[rowKey]?.takeIf { it in 34..100 } ?: factory.row,
+                visible = prefs[visibleKey]?.takeIf { it in 3..8 } ?: factory.visible,
+                animationMs = prefs[animationKey]?.takeIf { it in 150..500 } ?: factory.animationMs,
             )
         }
         AppPreferences(appearance, defaults)
@@ -41,6 +47,11 @@ internal class AppPreferencesStore @Inject constructor(
             it[resolutionNameKey] = defaults.size.storageKey
             it[backgroundKey] = defaults.background
             it[nicknameKey] = defaults.nickname
+            it[bodyKey] = defaults.bodyColor
+            it[typefaceKey] = defaults.typeface.name
+            it[rowKey] = defaults.row
+            it[visibleKey] = defaults.visible
+            it[animationKey] = defaults.animationMs
         }
     }
 
@@ -50,6 +61,11 @@ internal class AppPreferencesStore @Inject constructor(
         val resolutionNameKey = stringPreferencesKey("default_video_size")
         val resolutionKey = intPreferencesKey("default_video_width_px")
         val backgroundKey = intPreferencesKey("default_background")
+        val bodyKey = intPreferencesKey("default_body_color")
+        val typefaceKey = stringPreferencesKey("default_typeface")
+        val rowKey = intPreferencesKey("default_row_px")
+        val visibleKey = intPreferencesKey("default_visible")
+        val animationKey = intPreferencesKey("default_animation_ms")
         val nicknameKey = intPreferencesKey("default_nickname_color")
     }
 }

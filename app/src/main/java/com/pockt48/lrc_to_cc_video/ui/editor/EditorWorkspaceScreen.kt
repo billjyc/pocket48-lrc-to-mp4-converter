@@ -94,6 +94,7 @@ internal fun EditorWorkspaceScreen(
     onOutputRequest: (VideoStyle) -> Unit,
     onGenerate: () -> Unit,
     onFullscreen: () -> Unit,
+    onSaveDefaults: (() -> Unit)? = null,
 ) {
     var tool by rememberSaveable { mutableStateOf(EditorTool.Style) }
     var height by rememberSaveable { mutableStateOf(PanelHeight.Normal) }
@@ -120,6 +121,10 @@ internal fun EditorWorkspaceScreen(
                     WorkspaceGlyph(Glyph.More, stringResource(R.string.workbench_project_actions))
                 }
                 DropdownMenu(showMenu, onDismissRequest = { showMenu = false }) {
+                    if (onSaveDefaults != null) DropdownMenuItem(
+                        text = { Text(stringResource(R.string.phase8_save_project_defaults)) },
+                        onClick = { showMenu = false; onSaveDefaults() },
+                    )
                     DropdownMenuItem(text = { Text(stringResource(R.string.workspace_reset_style)) }, onClick = {
                         showMenu = false
                         confirmReset = true

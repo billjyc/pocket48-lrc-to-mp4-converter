@@ -77,6 +77,7 @@ internal fun ImportScreen(
     onGenerate: () -> Unit,
     createPreview: (List<Comment>, VideoStyle) -> PreviewPainter,
     onTask: () -> Unit,
+    onHelp: () -> Unit,
     navigation: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     onTemplates: () -> Unit,
@@ -110,6 +111,7 @@ internal fun ImportScreen(
     WorkspaceScaffold(
         title = stringResource(R.string.app_name),
         branded = true,
+        actions = { TextButton(onClick = onHelp) { Text(stringResource(R.string.phase8_help)) } },
         bottomBar = navigation,
     ) { padding ->
         WorkspaceWidth(modifier.fillMaxSize().padding(padding)) { inset ->

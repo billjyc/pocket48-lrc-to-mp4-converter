@@ -50,7 +50,7 @@ import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceMessage
 import com.pockt48.lrc_to_cc_video.ui.components.formatRgbColor
 import com.pockt48.lrc_to_cc_video.ui.theme.ViewerMatte
 
-private enum class Palette(@param:StringRes val title: Int, val nickname: Int, val body: Int) {
+internal enum class Palette(@param:StringRes val title: Int, val nickname: Int, val body: Int) {
     Gold(R.string.workbench_gold, 0xFFFFD477.toInt(), 0xFFFFF3DE.toInt()),
     Peach(R.string.workbench_peach, 0xFFFFB78A.toInt(), 0xFFFFF5E6.toInt()),
     Champagne(R.string.workbench_champagne, 0xFFEBD39B.toInt(), 0xFFF5E9D6.toInt()),

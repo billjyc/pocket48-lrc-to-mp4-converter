@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.pockt48.lrc_to_cc_video.domain.model.AppPreferences
 import com.pockt48.lrc_to_cc_video.domain.model.Appearance
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectDefaults
+import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import com.pockt48.lrc_to_cc_video.domain.repository.GalleryVideos
 import com.pockt48.lrc_to_cc_video.domain.repository.AppPreferencesRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.StyleRepository
 import com.pockt48.lrc_to_cc_video.ui.components.formatRgbColor
@@ -30,13 +32,15 @@ internal data class AppSettingsUiState(
 ) {
     val colorValid get() = parseRgbColor(colorInput) != null
     val canEdit get() = status != PreferencesStatus.Loading && status != PreferencesStatus.Saving
-    val canSave get() = canEdit && colorValid && defaults != savedDefaults
+    val dirty get() = defaults != savedDefaults || !colorValid
+    val canSave get() = canEdit && colorValid && dirty
 }
 
 @HiltViewModel
 internal class AppSettingsViewModel @Inject constructor(
     private val repository: AppPreferencesRepository,
     private val style: StyleRepository,
+    private val gallery: GalleryVideos,
 ) : ViewModel() {
     private val state = MutableStateFlow(AppSettingsUiState())
     val uiState = state.asStateFlow()
@@ -50,10 +54,9 @@ internal class AppSettingsViewModel @Inject constructor(
             try {
                 prefs = repository.preferences.first()
                 val defaults = prefs.projectDefaults ?: style.read().let {
-                    ProjectDefaults(it.size, it.background, it.nickname, it.font)
+                    ProjectDefaults(size = it.size, background = it.background).withTextStyle(it)
                 }
-                state.value = AppSettingsUiState(prefs.appearance, defaults, prefs.projectDefaults,
-                    status = PreferencesStatus.Ready)
+                state.update { AppSettingsUiState(prefs.appearance, defaults, defaults, status = PreferencesStatus.Ready) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -73,7 +76,10 @@ internal class AppSettingsViewModel @Inject constructor(
 
     fun changeDefaults(defaults: ProjectDefaults) {
         if (!state.value.canEdit) return
-        state.update { it.copy(defaults = defaults, status = PreferencesStatus.Ready) }
+        state.update {
+            it.copy(defaults = defaults, colorInput = if (defaults.nickname == it.defaults.nickname) it.colorInput
+                else formatRgbColor(defaults.nickname), status = PreferencesStatus.Ready)
+        }
     }
 
     fun changeNickname(value: String) {
@@ -87,6 +93,25 @@ internal class AppSettingsViewModel @Inject constructor(
             )
         }
     }
+
+    fun discardDefaults() {
+        state.update { current ->
+            val saved = current.savedDefaults ?: current.defaults
+            current.copy(defaults = saved, colorInput = formatRgbColor(saved.nickname), status = PreferencesStatus.Ready)
+        }
+    }
+
+    fun saveProjectStyle(style: VideoStyle) {
+        val current = state.value
+        if (!current.canEdit) return
+        val saved = (current.savedDefaults ?: current.defaults).withTextStyle(style)
+        save {
+            repository.saveDefaults(saved)
+            state.update { it.copy(defaults = saved, savedDefaults = saved, colorInput = formatRgbColor(saved.nickname)) }
+        }
+    }
+
+    fun clearCovers() = save { gallery.clearThumbnails() }
 
     fun saveDefaults() {
         val current = state.value

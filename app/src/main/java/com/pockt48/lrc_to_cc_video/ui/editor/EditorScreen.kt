@@ -40,11 +40,12 @@ import com.pockt48.lrc_to_cc_video.ui.gallery.ExportResultScreen
 import com.pockt48.lrc_to_cc_video.ui.gallery.GalleryViewModel
 import com.pockt48.lrc_to_cc_video.ui.settings.AppSettingsScreen
 import com.pockt48.lrc_to_cc_video.ui.settings.AppSettingsViewModel
+import com.pockt48.lrc_to_cc_video.ui.settings.SettingsPage
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 
-private enum class WorkspacePage { Home, Style, Preview, Render, History, HistoryResult, Settings, Templates, TemplateEditor }
+private enum class WorkspacePage { Home, Style, Preview, Render, History, HistoryResult, Settings, SettingsSection, Templates, TemplateEditor }
 
 @Composable
 internal fun EditorScreen(
@@ -134,6 +135,13 @@ internal fun EditorScreen(
         renderFrom = page
         page = WorkspacePage.Render
     }
+    var settingsSection by rememberSaveable { mutableStateOf(SettingsPage.Theme) }
+    var settingsFrom by rememberSaveable { mutableStateOf(WorkspacePage.Settings) }
+    val openSettings: (SettingsPage) -> Unit = {
+        settingsFrom = page
+        settingsSection = it
+        page = WorkspacePage.SettingsSection
+    }
     var libraryFrom by rememberSaveable { mutableStateOf(WorkspacePage.Home) }
     var initialTemplateAction by rememberSaveable { mutableStateOf(TemplateEditorAction.Region) }
     var templateFrom by rememberSaveable { mutableStateOf(WorkspacePage.Home) }
@@ -171,6 +179,7 @@ internal fun EditorScreen(
             WorkspacePage.Preview -> if (previewFromStyle && state.document != null) WorkspacePage.Style else WorkspacePage.Home
             WorkspacePage.HistoryResult -> WorkspacePage.History
             WorkspacePage.Render -> renderFrom
+            WorkspacePage.SettingsSection -> settingsFrom
             WorkspacePage.Templates -> libraryFrom
             WorkspacePage.TemplateEditor -> templateFrom
             else -> WorkspacePage.Home
@@ -192,6 +201,18 @@ internal fun EditorScreen(
         playback.pause()
         showTask()
         generate()
+    }
+    var confirmDefaults by rememberSaveable { mutableStateOf(false) }
+    if (confirmDefaults) {
+        AlertDialog(
+            onDismissRequest = { confirmDefaults = false },
+            title = { Text(stringResource(R.string.phase8_save_project_defaults)) },
+            text = { Text(stringResource(R.string.phase8_save_project_defaults_message)) },
+            confirmButton = { TextButton(onClick = { confirmDefaults = false; appSettings.saveProjectStyle(state.style) }) {
+                Text(stringResource(R.string.phase8_save_defaults_action))
+            } },
+            dismissButton = { TextButton(onClick = { confirmDefaults = false }) { Text(stringResource(android.R.string.cancel)) } },
+        )
     }
     var confirmExport by rememberSaveable { mutableStateOf(false) }
     if (confirmExport) {
@@ -216,7 +237,7 @@ internal fun EditorScreen(
                 onTemplate = { openTemplate(false, it) }, onLibrary = openLibrary, loadImage = loadImage,
                 outputChoices = templateState.workspaceOutput,
                 onOutputRequest = { templates.onEvent(CustomTemplateEvent.QueryWorkspaceOutput(it)) },
-                onGenerate = openExport, onFullscreen = {
+                onGenerate = openExport, onSaveDefaults = { confirmDefaults = true }, onFullscreen = {
                     previewFromStyle = true
                     page = WorkspacePage.Preview
                 })
@@ -233,6 +254,11 @@ internal fun EditorScreen(
         if (previewFromStyle) FullscreenEditorPreview(state, createPreview, playback, back)
         else PreviewScreen(state, createPreview, playback, back, onGenerate = openExport,
             onEdit = { page = WorkspacePage.Style })
+    } else if (page == WorkspacePage.SettingsSection) {
+        routeState.SaveableStateProvider("settings-${settingsSection.name}") {
+            AppSettingsScreen(appSettings, versionName, navigation = {}, onSection = openSettings,
+                onTemplates = openLibrary, section = settingsSection, onBack = back)
+        }
     } else if (page == WorkspacePage.Render) {
         val task = state.export
         if (task is ExportState.Saved && !state.submitting && !state.awaitingPermission && state.exportError == null) {
@@ -263,7 +289,7 @@ internal fun EditorScreen(
                     }, navigation = navigation, onStart = { page = WorkspacePage.Home },
                         task = state.export, onTask = showTask)
                 } else if (page == WorkspacePage.Settings) {
-                    AppSettingsScreen(appSettings, versionName, navigation)
+                    AppSettingsScreen(appSettings, versionName, navigation, onSection = openSettings, onTemplates = openLibrary)
                 } else {
                     ImportScreen(
                         state = state,
@@ -277,6 +303,7 @@ internal fun EditorScreen(
                         onGenerate = { confirmExport = true },
                         createPreview = createPreview,
                         onTask = showTask,
+                        onHelp = { openSettings(SettingsPage.Guide) },
                         onTemplates = openLibrary,
                         onNewTemplate = { openTemplate(true, TemplateEditorAction.Pick) },
                         featuredTemplate = templateState.templates.firstOrNull { !it.missingImage },
