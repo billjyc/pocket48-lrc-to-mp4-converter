@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>弹幕工坊 · 编辑工作台原型</title>
+  <link rel="stylesheet" href="workspace.css">
+</head>
+<body>
+<main class="workspace" id="workspace" data-height="normal">
+  <header class="top">
+    <button type="button" class="icon" title="返回" aria-label="返回" id="back"><i class="arrow"></i></button>
+    <div class="project"><strong>周末直播回顾</strong><span>demo.lrc</span></div>
+    <button type="button" class="icon quiet" title="项目操作" aria-label="项目操作" id="more">···</button>
+    <button type="button" class="primary" id="export">导出</button>
+  </header>
+  <section class="monitor" aria-label="实时预览">
+    <div class="video-window">
+      <div class="picture" id="picture">
+        <div class="comments" id="comments">
+          <div><b>云野z：</b><span>直播太好看啦！</span></div>
+          <div><b>山仔：</b><span>喜欢今天的分享</span></div>
+          <div><b>小满：</b><span>下次直播见</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="transport">
+      <button type="button" class="icon play" id="play" aria-label="播放"><i></i></button>
+      <time class="mono" id="current">00:08</time>
+      <input id="seek" type="range" min="0" max="24.6" step=".1" value="8.4" aria-label="播放位置">
+      <time class="mono secondary" id="total">00:24</time>
+      <button type="button" class="icon" id="fullscreen" aria-label="全屏预览" title="全屏预览"><i class="corners"></i></button>
+    </div>
+  </section>
+  <section class="inspector">
+    <button class="grab" id="grab" type="button" aria-label="面板高度，点击调整或上下拖动"><span></span></button>
+    <div class="scroll" id="panel" role="tabpanel" tabindex="0"></div>
+  </section>
+  <nav class="toolbar" aria-label="编辑工具" role="tablist">
+    <button type="button" data-tool="style" role="tab"><i class="tool-type">Aa</i><span>样式</span></button>
+    <button type="button" data-tool="layout" role="tab"><i class="tool-layout"></i><span>布局</span></button>
+    <button type="button" data-tool="background" role="tab"><i class="tool-picture"></i><span>背景</span></button>
+    <button type="button" data-tool="time" role="tab"><i class="tool-time"></i><span>时间</span></button>
+    <button type="button" data-tool="output" role="tab"><i class="tool-export"></i><span>导出</span></button>
+  </nav>
+  <div class="system-bar" aria-hidden="true"><span></span></div>
+</main>
+<dialog id="dialog"><form method="dialog"><h2 id="dialog-title"></h2><div id="dialog-content"></div><footer id="dialog-actions"></footer></form></dialog>
+<script src="workspace.js"></script>
+</body>
+</html>
