@@ -218,29 +218,31 @@ internal fun EditorScreen(
                 WorkspaceDestination.Settings -> WorkspacePage.Settings
             }
         }, modifier = modifier) { navigation ->
-            if (page == WorkspacePage.History) {
-                ExportHistoryScreen(gallery, onOpen = { video ->
-                    historyUri = video.uri
-                    page = WorkspacePage.HistoryResult
-                }, navigation = navigation, onStart = { page = WorkspacePage.Home })
-            } else if (page == WorkspacePage.Settings) {
-                AppSettingsScreen(appSettings, versionName, navigation)
-            } else {
-                ImportScreen(
-                    state = state,
-                    onEvent = model::onEvent,
-                    onPick = { picker.launch(arrayOf("*/*")) },
-                    onEdit = { page = WorkspacePage.Style },
-                    onPreview = {
-                        previewFromStyle = false
-                        page = WorkspacePage.Preview
-                    },
-                    onGenerate = openExport,
-                    createPreview = createPreview,
-                    onTask = { page = WorkspacePage.Render },
-                    onTemplates = openLibrary,
-                    navigation = navigation,
-                )
+            routeState.SaveableStateProvider(destination.name) {
+                if (page == WorkspacePage.History) {
+                    ExportHistoryScreen(gallery, onOpen = { video ->
+                        historyUri = video.uri
+                        page = WorkspacePage.HistoryResult
+                    }, navigation = navigation, onStart = { page = WorkspacePage.Home })
+                } else if (page == WorkspacePage.Settings) {
+                    AppSettingsScreen(appSettings, versionName, navigation)
+                } else {
+                    ImportScreen(
+                        state = state,
+                        onEvent = model::onEvent,
+                        onPick = { picker.launch(arrayOf("*/*")) },
+                        onEdit = { page = WorkspacePage.Style },
+                        onPreview = {
+                            previewFromStyle = false
+                            page = WorkspacePage.Preview
+                        },
+                        onGenerate = openExport,
+                        createPreview = createPreview,
+                        onTask = { page = WorkspacePage.Render },
+                        onTemplates = openLibrary,
+                        navigation = navigation,
+                    )
+                }
             }
         }
     }
