@@ -129,6 +129,11 @@ internal fun EditorScreen(
         ((state.timeline.firstOrNull()?.timeMs ?: 0) + state.style.animationMs).toFloat(), state.durationMs.toFloat())
     var previewFromStyle by rememberSaveable { mutableStateOf(false) }
     var historyUri by rememberSaveable { mutableStateOf<String?>(null) }
+    var renderFrom by rememberSaveable { mutableStateOf(WorkspacePage.Home) }
+    val showTask = {
+        renderFrom = page
+        page = WorkspacePage.Render
+    }
     var libraryFrom by rememberSaveable { mutableStateOf(WorkspacePage.Home) }
     var initialTemplateAction by rememberSaveable { mutableStateOf(TemplateEditorAction.Region) }
     var templateFrom by rememberSaveable { mutableStateOf(WorkspacePage.Home) }
@@ -165,6 +170,7 @@ internal fun EditorScreen(
         page = when (page) {
             WorkspacePage.Preview -> if (previewFromStyle && state.document != null) WorkspacePage.Style else WorkspacePage.Home
             WorkspacePage.HistoryResult -> WorkspacePage.History
+            WorkspacePage.Render -> renderFrom
             WorkspacePage.Templates -> libraryFrom
             WorkspacePage.TemplateEditor -> templateFrom
             else -> WorkspacePage.Home
@@ -184,7 +190,7 @@ internal fun EditorScreen(
     }
     val openExport = {
         playback.pause()
-        page = WorkspacePage.Render
+        showTask()
         generate()
     }
     var confirmExport by rememberSaveable { mutableStateOf(false) }
@@ -254,7 +260,8 @@ internal fun EditorScreen(
                     ExportHistoryScreen(gallery, onOpen = { video ->
                         historyUri = video.uri
                         page = WorkspacePage.HistoryResult
-                    }, navigation = navigation, onStart = { page = WorkspacePage.Home })
+                    }, navigation = navigation, onStart = { page = WorkspacePage.Home },
+                        task = state.export, onTask = showTask)
                 } else if (page == WorkspacePage.Settings) {
                     AppSettingsScreen(appSettings, versionName, navigation)
                 } else {
@@ -269,7 +276,7 @@ internal fun EditorScreen(
                         },
                         onGenerate = { confirmExport = true },
                         createPreview = createPreview,
-                        onTask = { page = WorkspacePage.Render },
+                        onTask = showTask,
                         onTemplates = openLibrary,
                         onNewTemplate = { openTemplate(true, TemplateEditorAction.Pick) },
                         featuredTemplate = templateState.templates.firstOrNull { !it.missingImage },

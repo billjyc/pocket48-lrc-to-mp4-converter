@@ -3,22 +3,30 @@ package com.pockt48.lrc_to_cc_video.ui.gallery
 import android.graphics.BitmapFactory
 import android.text.format.DateUtils
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,19 +45,29 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.pockt48.lrc_to_cc_video.R
+import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import com.pockt48.lrc_to_cc_video.domain.model.GalleryVideo
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceMessage
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceScaffold
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceWidth
+import com.pockt48.lrc_to_cc_video.ui.editor.TaskSummary
 import com.pockt48.lrc_to_cc_video.ui.theme.WorkspaceSpacing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+private enum class WorkFilter(val title: Int) {
+    All(R.string.phase8_all_works), Active(R.string.phase8_active_works), Completed(R.string.phase8_completed_works)
+}
+private enum class WorkAction { Rename, Hide, Delete }
 
 @Composable
 internal fun ExportHistoryScreen(
@@ -56,6 +75,8 @@ internal fun ExportHistoryScreen(
     onOpen: (GalleryVideo) -> Unit,
     navigation: @Composable () -> Unit,
     onStart: () -> Unit,
+    task: ExportState,
+    onTask: () -> Unit,
 ) {
     val state by model.history.collectAsStateWithLifecycle()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -63,122 +84,167 @@ internal fun ExportHistoryScreen(
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { model.observeHistory() }
     }
     val context = LocalContext.current
-    var pendingDelete by remember { mutableStateOf<GalleryVideo?>(null) }
+    var filter by rememberSaveable { mutableStateOf(WorkFilter.All) }
+    var search by rememberSaveable { mutableStateOf("") }
+    var pending by remember { mutableStateOf<Pair<GalleryVideo, WorkAction>?>(null) }
     var shareError by remember { mutableStateOf(false) }
-    WorkspaceScaffold(
-        title = stringResource(R.string.workspace_nav_history),
-        bottomBar = navigation,
-    ) { padding ->
+    val visible = remember(state.videos, search, filter) {
+        if (filter == WorkFilter.Active) emptyList()
+        else state.videos.filter {
+            (filter == WorkFilter.All || it.available) &&
+                (it.title.contains(search.trim(), ignoreCase = true) || it.name.contains(search.trim(), ignoreCase = true))
+        }
+    }
+    WorkspaceScaffold(title = stringResource(R.string.phase8_works), bottomBar = navigation) { padding ->
         WorkspaceWidth(Modifier.padding(padding)) { inset ->
             LazyColumn(
                 contentPadding = PaddingValues(horizontal = inset, vertical = WorkspaceSpacing.large),
-                verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.medium),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                if (state.loading && state.videos.isEmpty()) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-                if (state.error != null) item {
-                    val message = when (state.error) {
+                item {
+                    OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), singleLine = true,
+                        label = { Text(stringResource(R.string.phase8_search_works)) })
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        WorkFilter.entries.forEach {
+                            FilterChip(selected = filter == it, onClick = { filter = it },
+                                label = { Text(stringResource(it.title)) },
+                                leadingIcon = if (filter == it) ({ Text("✓") }) else null)
+                        }
+                    }
+                }
+                if ((filter == WorkFilter.All && task != ExportState.Idle && task !is ExportState.Saved) ||
+                    (filter == WorkFilter.Active && task is ExportState.Working)) {
+                    item(key = "task") { TaskSummary(task, onTask) }
+                }
+                if (state.loading && visible.isEmpty() && filter != WorkFilter.Active) {
+                    item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                }
+                state.error?.let { error -> item {
+                    val message = when (error) {
                         HistoryError.Refresh -> R.string.workspace_history_error
                         HistoryError.Missing -> R.string.workspace_video_missing
-                        else -> R.string.workspace_delete_error
+                        HistoryError.Delete -> R.string.workspace_delete_error
+                        HistoryError.Rename -> R.string.phase8_rename_failed
                     }
                     WorkspaceMessage(stringResource(message), error = true)
-                    TextButton(onClick = model::refreshHistory) {
+                    if (error == HistoryError.Refresh) TextButton(onClick = model::refreshHistory) {
                         Text(stringResource(R.string.workspace_check_again))
                     }
-                }
-                if (shareError) item {
-                    WorkspaceMessage(stringResource(R.string.workspace_video_action_failed), error = true)
-                }
-                if (!state.loading && state.error == null && state.videos.isEmpty()) item {
-                    Column(verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.small)) {
-                        Text(stringResource(R.string.workspace_history_empty), style = MaterialTheme.typography.headlineSmall)
-                        WorkspaceMessage(stringResource(R.string.workspace_history_empty_hint))
-                        TextButton(onClick = onStart) { Text(stringResource(R.string.workspace_nav_home)) }
+                } }
+                if (shareError) item { WorkspaceMessage(stringResource(R.string.workspace_video_action_failed), error = true) }
+                if (filter == WorkFilter.Active && task !is ExportState.Working) {
+                    item { WorkspaceMessage(stringResource(R.string.phase8_no_running_task)) }
+                } else if (filter != WorkFilter.Active && !state.loading && visible.isEmpty()) {
+                    item {
+                        Column(Modifier.fillMaxWidth().padding(top = 20.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(stringResource(if (search.isNotBlank()) R.string.phase8_no_matching_works
+                                else R.string.workspace_history_empty), style = MaterialTheme.typography.titleMedium)
+                            if (search.isBlank()) {
+                                WorkspaceMessage(stringResource(R.string.workspace_history_empty_hint))
+                                TextButton(onClick = onStart) { Text(stringResource(R.string.phase8_start_creation)) }
+                            }
+                        }
                     }
                 }
-                items(state.videos, key = GalleryVideo::uri) { video ->
-                    HistoryVideo(
-                        video,
-                        model,
-                        deleting = state.deletingUri == video.uri,
+                items(visible, key = GalleryVideo::uri) { video ->
+                    HistoryVideo(video, model, state.deletingUri == video.uri,
                         onOpen = { onOpen(video) },
-                        onShare = {
-                            shareError = !openVideo(context, video, share = true)
-                            if (shareError) model.refreshHistory()
-                        },
-                        onDelete = { pendingDelete = video },
-                    )
-                    HorizontalDivider(Modifier.padding(top = WorkspaceSpacing.medium))
+                        onShare = { shareError = !openVideo(context, video, share = true) },
+                        onAction = { pending = video to it })
+                    HorizontalDivider()
                 }
             }
         }
     }
-    pendingDelete?.let { video ->
+    pending?.let { (video, action) ->
+        var alias by rememberSaveable(video.uri) { mutableStateOf(video.title) }
+        val confirm = when (action) {
+            WorkAction.Rename -> R.string.phase8_rename_work
+            WorkAction.Hide -> R.string.workspace_hide_video
+            WorkAction.Delete -> R.string.workspace_delete_video
+        }
         AlertDialog(
-            onDismissRequest = { pendingDelete = null },
-            title = { Text(stringResource(R.string.workspace_delete_confirm)) },
+            onDismissRequest = { pending = null },
+            title = { Text(stringResource(confirm)) },
             text = {
-                Column {
-                    Text(stringResource(R.string.workspace_delete_prompt, video.name))
-                    TextButton(onClick = {
-                        pendingDelete = null
-                        model.removeVideo(video.uri, deleteFile = false)
-                    }) { Text(stringResource(R.string.workspace_hide_video)) }
+                when (action) {
+                    WorkAction.Rename -> OutlinedTextField(alias, { if (it.length <= 80) alias = it },
+                        label = { Text(stringResource(R.string.phase8_display_name)) })
+                    WorkAction.Hide -> Text(stringResource(R.string.phase8_hide_work_message, video.title))
+                    WorkAction.Delete -> Text(stringResource(R.string.phase8_delete_work_message, video.title))
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) { Text(stringResource(android.R.string.cancel)) }
-            },
+            dismissButton = { TextButton(onClick = { pending = null }) { Text(stringResource(android.R.string.cancel)) } },
             confirmButton = {
-                TextButton(onClick = {
-                    pendingDelete = null
-                    model.removeVideo(video.uri, deleteFile = true)
-                }) { Text(stringResource(R.string.workspace_delete_video)) }
+                TextButton(enabled = action != WorkAction.Rename || alias.isNotBlank(), onClick = {
+                    pending = null
+                    if (action == WorkAction.Rename) model.rename(video, alias)
+                    else model.removeVideo(video.uri, deleteFile = action == WorkAction.Delete)
+                }) { Text(stringResource(confirm)) }
             },
         )
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HistoryVideo(
     video: GalleryVideo, model: GalleryViewModel, deleting: Boolean,
-    onOpen: () -> Unit, onShare: () -> Unit, onDelete: () -> Unit,
+    onOpen: () -> Unit, onShare: () -> Unit, onAction: (WorkAction) -> Unit,
 ) {
     val context = LocalContext.current
-    Column(verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.small)) {
-        VideoThumbnail(video, model)
-        Text(video.name, style = MaterialTheme.typography.titleMedium)
-        WorkspaceMessage(DateUtils.formatDateTime(context, video.createdAtMs,
-            DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_SHOW_TIME))
-        WorkspaceMessage(videoSpecs(video))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(WorkspaceSpacing.small)) {
-            TextButton(onClick = onOpen, enabled = !deleting) { Text(stringResource(R.string.editor_play)) }
-            TextButton(onClick = onShare, enabled = !deleting) { Text(stringResource(R.string.editor_share)) }
-            TextButton(onClick = onDelete, enabled = !deleting) { Text(stringResource(R.string.workspace_history_manage)) }
+    var expanded by remember { mutableStateOf(false) }
+    val openLabel = stringResource(R.string.phase8_play_work, video.title)
+    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        VideoThumbnail(video, model, Modifier.width(98.dp).heightIn(min = 52.dp)
+            .then(if (video.available) Modifier.clickable(enabled = !deleting, onClick = onOpen)
+                .semantics { contentDescription = openLabel } else Modifier), compact = true)
+        Column(Modifier.weight(1f)) {
+            Text(video.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            WorkspaceMessage(DateUtils.formatDateTime(context, video.createdAtMs,
+                DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME))
+            WorkspaceMessage(if (video.available) videoSpecs(video) else stringResource(R.string.workspace_video_missing))
+        }
+        Box {
+            val menuLabel = stringResource(R.string.template_more)
+            IconButton(onClick = { expanded = true }, enabled = !deleting,
+                modifier = Modifier.semantics { contentDescription = menuLabel }) { Text("⋯") }
+            DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
+                if (video.available) {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.editor_share)) },
+                        onClick = { expanded = false; onShare() })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.phase8_rename_work)) },
+                        onClick = { expanded = false; onAction(WorkAction.Rename) })
+                }
+                DropdownMenuItem(text = { Text(stringResource(R.string.workspace_hide_video)) },
+                    onClick = { expanded = false; onAction(WorkAction.Hide) })
+                if (video.available) DropdownMenuItem(text = { Text(stringResource(R.string.workspace_delete_video)) },
+                    onClick = { expanded = false; onAction(WorkAction.Delete) })
+            }
         }
     }
 }
 
 @Composable
-internal fun VideoThumbnail(video: GalleryVideo, model: GalleryViewModel) {
-    val uri = video.uri
-    val thumbnail by produceState<ImageBitmap?>(initialValue = null, uri, model) {
-        value = model.thumbnail(uri)?.let { bytes ->
+internal fun VideoThumbnail(video: GalleryVideo, model: GalleryViewModel, modifier: Modifier = Modifier, compact: Boolean = false) {
+    val thumbnail by produceState<ImageBitmap?>(initialValue = null, video.uri, video.modifiedAtMs,
+        video.sizeBytes, video.available, model) {
+        value = model.thumbnail(video)?.let { bytes ->
             withContext(Dispatchers.Default) { BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap() }
         }
     }
-    Surface(
-        modifier = Modifier.widthIn(max = minOf(360.dp, 270.dp * video.aspectRatio)).fillMaxWidth().aspectRatio(video.aspectRatio),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant,
-    ) {
+    val sizing = if (compact) Modifier.aspectRatio(16f / 9f)
+        else Modifier.widthIn(max = minOf(440.dp, 270.dp * video.aspectRatio)).fillMaxWidth().aspectRatio(video.aspectRatio)
+    Surface(modifier.then(sizing), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceVariant) {
         val image = thumbnail
         if (image == null) {
-            Box(contentAlignment = Alignment.Center) { Text(stringResource(R.string.workspace_video_format)) }
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(stringResource(R.string.phase8_cover_unavailable), style = MaterialTheme.typography.labelSmall)
+            }
         } else {
-            Image(image, null, contentScale = ContentScale.Fit)
+            Image(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
         }
     }
 }

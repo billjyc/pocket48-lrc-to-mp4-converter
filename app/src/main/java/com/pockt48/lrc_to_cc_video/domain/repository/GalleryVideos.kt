@@ -8,6 +8,8 @@ internal interface GalleryVideos {
     suspend fun list(): List<GalleryVideo>
     suspend fun delete(uri: String): Boolean
     suspend fun hide(uri: String)
-    suspend fun thumbnail(uri: String): ByteArray?
+    suspend fun thumbnail(video: GalleryVideo): ByteArray?
+    suspend fun rename(video: GalleryVideo, displayName: String)
+    suspend fun clearThumbnails()
     suspend fun find(uri: String): GalleryVideo?
 }

@@ -10,9 +10,11 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore.Video.Media
+import android.util.LruCache
 import android.util.Size
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import com.pockt48.lrc_to_cc_video.data.settings.workspacePreferences
 import com.pockt48.lrc_to_cc_video.domain.model.GalleryVideo
 import com.pockt48.lrc_to_cc_video.domain.repository.GalleryVideos
@@ -21,18 +23,29 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileNotFoundException
 import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.json.JSONArray
+import org.json.JSONObject
 
+@Singleton
 internal class MediaStoreVideos @Inject constructor(
     @param:ApplicationContext private val context: Context,
 ) : GalleryVideos {
     private val resolver get() = context.contentResolver
     private val collection = Media.EXTERNAL_CONTENT_URI
+    private val thumbnails = object : LruCache<GalleryVideo, ByteArray>(4 * 1024 * 1024) {
+        override fun sizeOf(key: GalleryVideo, value: ByteArray) = value.size
+    }
+    private val thumbnailWork = Mutex()
 
     override val changes = callbackFlow {
         val observer = object : ContentObserver(null) {
@@ -51,26 +64,69 @@ internal class MediaStoreVideos @Inject constructor(
             if (cursor.moveToFirst()) cursor.video(item) else null
         } ?: return@withContext null
         try {
-            resolver.openFileDescriptor(item, "r")?.use { video.takeUnless { _ -> it.statSize == 0L } }
+            val accessible = resolver.openFileDescriptor(item, "r")?.use { it.statSize != 0L } == true
+            if (!accessible) return@withContext null
+            val savedName = readCatalog(context.workspacePreferences.data.first()[catalog])
+                .find { it.uri == uri && it.sameFile(video) }?.displayName
+            video.copy(displayName = savedName, frameRate = runCatching {
+                val retriever = MediaMetadataRetriever()
+                try {
+                    retriever.setDataSource(context, item)
+                    retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CAPTURE_FRAMERATE)
+                        ?.toFloatOrNull()?.takeIf { it.isFinite() && it > 0 } ?: run {
+                        val count = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT)?.toIntOrNull()
+                        if (count != null && count > 0 && video.durationMs > 0) count * 1000f / video.durationMs else null
+                    }
+                } finally {
+                    retriever.release()
+                }
+            }.getOrNull())
         } catch (_: FileNotFoundException) {
             null
         }
     }
 
     override suspend fun list(): List<GalleryVideo> = withContext(Dispatchers.IO) {
-        val hidden = context.workspacePreferences.data.first()[hiddenVideos].orEmpty()
         val (where, arguments) = exportSelection()
-        checkNotNull(resolver.query(collection, columns() + Media._ID, where, arguments, "${Media.DATE_ADDED} DESC, ${Media._ID} DESC")) {
-            "无法读取相册记录"
-        }.use { cursor ->
+        val current = checkNotNull(resolver.query(collection, columns() + Media._ID, where, arguments,
+            "${Media.DATE_ADDED} DESC, ${Media._ID} DESC")) { "无法读取相册记录" }.use { cursor ->
             val idColumn = cursor.getColumnIndexOrThrow(Media._ID)
             buildList {
                 while (cursor.moveToNext()) {
                     cursor.video(ContentUris.withAppendedId(collection, cursor.getLong(idColumn)))
-                        .takeIf { it.uri !in hidden && filenamePattern.matches(it.name) }?.let(::add)
+                        .takeIf { filenamePattern.matches(it.name) }?.let(::add)
                 }
             }
         }
+        var visible = emptyList<GalleryVideo>()
+        context.workspacePreferences.edit { prefs ->
+            val hidden = prefs[hiddenVideos].orEmpty()
+            val previous = readCatalog(prefs[catalog]).associateBy(GalleryVideo::uri)
+            val fresh = current.associateBy(GalleryVideo::uri)
+            val now = current.map { item ->
+                item.copy(displayName = previous[item.uri]?.takeIf { it.sameFile(item) }?.displayName)
+            }
+            visible = (now + previous.values.filter { it.uri !in fresh }.map { it.copy(available = false) })
+                .filterNot { it.uri in hidden }.sortedByDescending(GalleryVideo::createdAtMs)
+            writeCatalog(prefs, visible)
+        }
+        visible
+    }
+
+    override suspend fun rename(video: GalleryVideo, displayName: String) {
+        val title = displayName.trim()
+        require(title.length in 1..80) { "请输入 1–80 个字符的作品名称" }
+        context.workspacePreferences.edit { prefs ->
+            val records = readCatalog(prefs[catalog])
+            check(records.any { it.uri == video.uri && it.sameFile(video) && it.available }) { "视频已不可用" }
+            writeCatalog(prefs, records.map {
+                if (it.uri == video.uri && it.sameFile(video)) it.copy(displayName = title) else it
+            })
+        }
+    }
+
+    override suspend fun clearThumbnails() {
+        thumbnailWork.withLock { thumbnails.evictAll() }
     }
 
     override suspend fun hide(uri: String) {
@@ -85,36 +141,76 @@ internal class MediaStoreVideos @Inject constructor(
         val signature = checkNotNull(resolver.query(item, arrayOf(Media.DISPLAY_NAME), where, arguments, null)) {
             "无法读取待删除的视频"
         }.use { it.moveToFirst() && filenamePattern.matches(it.getString(0)) }
-        signature && resolver.delete(item, where, arguments) == 1
+        if (!signature || resolver.delete(item, where, arguments) != 1) return@withContext false
+        hide(uri)
+        true
     }
 
-    override suspend fun thumbnail(uri: String): ByteArray? = withContext(Dispatchers.IO) {
-        val item = Uri.parse(uri)
-        val thumbnail = if (Build.VERSION.SDK_INT >= 29) {
-            resolver.loadThumbnail(item, Size(360, 360), null)
-        } else {
-            val retriever = MediaMetadataRetriever()
-            try {
-                retriever.setDataSource(context, item)
-                retriever.getScaledFrameAtTime(-1L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 360, 360)
-            } finally {
-                retriever.release()
-            }
-        }
-        thumbnail?.let { bitmap ->
-            try {
-                ByteArrayOutputStream().use { output ->
-                    if (bitmap.compress(Bitmap.CompressFormat.JPEG, 85, output)) output.toByteArray() else null
+    override suspend fun thumbnail(video: GalleryVideo): ByteArray? = withContext(Dispatchers.IO) {
+        if (!video.available) return@withContext null
+        val key = video.copy(displayName = null, frameRate = null)
+        thumbnailWork.withLock {
+            thumbnails.get(key)?.let { return@withLock it }
+            val uri = Uri.parse(video.uri)
+            val scale = 360f / maxOf(video.width, video.height, 360)
+            val bitmap = try {
+                val retriever = MediaMetadataRetriever()
+                try {
+                    retriever.setDataSource(context, uri)
+                    val width = (video.width * scale).toInt().coerceAtLeast(1)
+                    val height = (video.height * scale).toInt().coerceAtLeast(1)
+                    retriever.getScaledFrameAtTime(video.durationMs * 400L, MediaMetadataRetriever.OPTION_CLOSEST, width, height)
+                } finally {
+                    retriever.release()
                 }
-            } finally {
-                bitmap.recycle()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                android.util.Log.w("MediaStoreVideos", "Could not read a representative frame", error)
+                null
+            } ?: if (Build.VERSION.SDK_INT >= 29) resolver.loadThumbnail(uri, Size(360, 360), null) else null
+            bitmap?.let {
+                try {
+                    ByteArrayOutputStream().use { output ->
+                        if (!it.compress(Bitmap.CompressFormat.JPEG, 85, output)) return@withLock null
+                        output.toByteArray().also { bytes -> thumbnails.put(key, bytes) }
+                    }
+                } finally {
+                    it.recycle()
+                }
             }
         }
+    }
+
+    private fun GalleryVideo.sameFile(other: GalleryVideo) = name == other.name && createdAtMs == other.createdAtMs
+
+    private fun readCatalog(raw: String?): List<GalleryVideo> {
+        val records = JSONArray(raw ?: "[]")
+        return List(records.length()) { index ->
+            val item = records.getJSONObject(index)
+            GalleryVideo(item.getString("uri"), item.getString("name"), item.optLong("duration"),
+                item.optLong("size"), item.optInt("width"), item.optInt("height"), item.optString("folder"),
+                item.optLong("created"), item.optString("title").ifBlank { null },
+                item.optBoolean("available", true), item.optLong("modified"))
+        }
+    }
+
+    private fun writeCatalog(prefs: androidx.datastore.preferences.core.MutablePreferences, videos: List<GalleryVideo>) {
+        val entries = JSONArray()
+        videos.forEach { item ->
+            entries.put(JSONObject().put("uri", item.uri).put("name", item.name)
+                .put("duration", item.durationMs).put("size", item.sizeBytes).put("width", item.width)
+                .put("height", item.height).put("folder", item.folder).put("created", item.createdAtMs)
+                .put("title", item.displayName).put("available", item.available).put("modified", item.modifiedAtMs))
+        }
+        val raw = entries.toString()
+        if (prefs[catalog] != raw) prefs[catalog] = raw
     }
 
     private fun columns() = arrayOf(
         Media.DISPLAY_NAME, Media.DURATION, Media.SIZE, Media.WIDTH, Media.HEIGHT, Media.DATE_ADDED,
         if (Build.VERSION.SDK_INT >= 29) Media.RELATIVE_PATH else Media.DATA,
+        Media.DATE_MODIFIED,
     )
 
     private fun Cursor.video(uri: Uri): GalleryVideo = GalleryVideo(
@@ -125,6 +221,7 @@ internal class MediaStoreVideos @Inject constructor(
         width = getInt(3),
         height = getInt(4),
         createdAtMs = getLong(5) * 1_000,
+        modifiedAtMs = getLong(7) * 1_000,
         folder = getString(6).orEmpty().let { if (Build.VERSION.SDK_INT >= 29) it.trimEnd('/') else it.substringBeforeLast('/') },
     )
 
@@ -138,6 +235,7 @@ internal class MediaStoreVideos @Inject constructor(
     }
 
     private companion object {
+        val catalog = stringPreferencesKey("work_catalog_v1")
         val hiddenVideos = stringSetPreferencesKey("hidden_video_uris")
         val filenamePattern = Regex("直播弹幕-\\d{8}-\\d{6}-\\d{3}-[0-9a-fA-F-]{36}\\.mp4")
     }

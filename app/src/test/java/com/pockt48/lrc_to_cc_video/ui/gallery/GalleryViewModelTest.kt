@@ -65,7 +65,9 @@ class GalleryViewModelTest {
         private var hidden = false
         override suspend fun list() = if (published && !hidden) listOf(video) else emptyList()
         override suspend fun find(uri: String) = video.takeIf { published && it.uri == uri }
-        override suspend fun thumbnail(uri: String): ByteArray? = null
+        override suspend fun rename(video: GalleryVideo, displayName: String) = Unit
+        override suspend fun clearThumbnails() = Unit
+        override suspend fun thumbnail(video: GalleryVideo): ByteArray? = null
         override suspend fun delete(uri: String): Boolean = published.also { published = false }
         override suspend fun hide(uri: String) { hidden = true }
     }

@@ -23,7 +23,7 @@ internal sealed interface VideoDetails {
 
 internal data class ResultUiState(val uri: String = "", val details: VideoDetails = VideoDetails.Loading)
 
-internal enum class HistoryError { Refresh, Missing, Delete }
+internal enum class HistoryError { Refresh, Missing, Delete, Rename }
 
 internal data class HistoryUiState(
     val loading: Boolean = true,
@@ -121,8 +121,25 @@ internal class GalleryViewModel @Inject constructor(private val gallery: Gallery
         }
     }
 
-    suspend fun thumbnail(uri: String): ByteArray? = try {
-        gallery.thumbnail(uri)
+    fun rename(video: GalleryVideo, displayName: String) {
+        viewModelScope.launch {
+            try {
+                gallery.rename(video, displayName)
+                refreshHistory()
+                if (resultState.value.uri == video.uri) load(video.uri)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w("GalleryViewModel", "Could not rename the work", error)
+                historyState.update { it.copy(error = HistoryError.Rename) }
+            }
+        }
+    }
+
+    suspend fun clearThumbnails() = gallery.clearThumbnails()
+
+    suspend fun thumbnail(video: GalleryVideo): ByteArray? = try {
+        gallery.thumbnail(video)
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (error: Exception) {
