@@ -6,11 +6,15 @@ import android.widget.MediaController
 import android.widget.VideoView
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -62,12 +66,19 @@ internal fun ExportResultScreen(
     }
     var preview by rememberSaveable(uri) { mutableStateOf(startPlayback) }
     val details = if (uiState.uri == uri) uiState.details else VideoDetails.Loading
+    val context = LocalContext.current
+    var shareError by remember(uri) { mutableStateOf(false) }
     WorkspaceScaffold(
         title = stringResource(R.string.workspace_result_title),
         onBack = onBack,
         bottomBar = {
             WorkspaceFooter {
-                WorkspacePrimaryButton(stringResource(returnLabel), onBack, Modifier.fillMaxWidth())
+                if (details is VideoDetails.Ready) {
+                    WorkspacePrimaryButton(stringResource(R.string.studio_share_video),
+                        { shareError = !openVideo(context, details.video, share = true) }, Modifier.fillMaxWidth())
+                } else {
+                    WorkspacePrimaryButton(stringResource(returnLabel), onBack, Modifier.fillMaxWidth())
+                }
             }
         },
     ) { padding ->
@@ -77,6 +88,7 @@ internal fun ExportResultScreen(
                     .padding(vertical = WorkspaceSpacing.large),
                 verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.medium),
             ) {
+                if (shareError) WorkspaceMessage(stringResource(R.string.workspace_video_action_failed), error = true)
                 when (details) {
                     VideoDetails.Loading -> {
                         WorkspaceMessage(stringResource(R.string.workspace_checking_video))
@@ -101,16 +113,18 @@ private fun ResultDetails(video: GalleryVideo, model: GalleryViewModel, preview:
     var actionError by remember(video.uri) { mutableStateOf(false) }
     var showGuide by rememberSaveable(video.uri) { mutableStateOf(false) }
 
-    Text(stringResource(R.string.editor_saved), style = MaterialTheme.typography.headlineSmall)
+    Text(stringResource(R.string.editor_saved), style = MaterialTheme.typography.headlineMedium)
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        if (preview) {
+            GalleryPlayback(video, onError = { onPreview(false); actionError = true })
+        } else {
+            VideoThumbnail(video, model)
+        }
+    }
     Text(video.name, style = MaterialTheme.typography.titleMedium)
     WorkspaceMessage(videoSpecs(video))
     if (video.folder.isNotBlank()) {
         WorkspaceMessage(stringResource(R.string.workspace_video_location, video.folder))
-    }
-    if (preview) {
-        GalleryPlayback(video, onError = { onPreview(false); actionError = true })
-    } else {
-        VideoThumbnail(video.uri, model)
     }
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(WorkspaceSpacing.small),
@@ -121,9 +135,6 @@ private fun ResultDetails(video: GalleryVideo, model: GalleryViewModel, preview:
         }
         OutlinedButton(onClick = { actionError = !openVideo(context, video, share = false) }) {
             Text(stringResource(R.string.workspace_external_video))
-        }
-        OutlinedButton(onClick = { actionError = !openVideo(context, video, share = true) }) {
-            Text(stringResource(R.string.editor_share))
         }
     }
     TextButton(onClick = { showGuide = true }) { Text(stringResource(R.string.workspace_edit_guide)) }
@@ -161,9 +172,9 @@ private fun GalleryPlayback(video: GalleryVideo, onError: () -> Unit) {
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
-    val ratio = if (video.width > 0 && video.height > 0) video.width.toFloat() / video.height else 8f / 3f
+    val ratio = video.aspectRatio
     AndroidView(
-        modifier = Modifier.fillMaxWidth().aspectRatio(ratio),
+        modifier = Modifier.widthIn(max = 300.dp * ratio).fillMaxWidth().aspectRatio(ratio),
         factory = { context ->
             VideoView(context).apply {
                 setMediaController(MediaController(context))

@@ -6,12 +6,15 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportProgress
+import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
 import com.pockt48.lrc_to_cc_video.domain.repository.RecentImport
 
 internal data class EditorUiState(
     val address: String = "",
     val document: LrcDocument? = null,
     val sourceName: String = "",
+    val currentSource: CommentSource? = null,
+    val importRevision: Int = 0,
     val loading: Boolean = false,
     val importProgress: ImportProgress? = null,
     val recentImports: List<RecentImport> = emptyList(),
@@ -63,7 +66,7 @@ internal data class EditorStyleFields(
     val durationError: Boolean,
     val settingsError: String?,
 ) {
-    val mayCropOldComments get() = style.visible * style.row + 18 > 480
+    val mayCropOldComments get() = (style.visible * style.row + 18) * style.scale > style.size.height
 }
 
 internal enum class ExportPermission { Notifications, Storage }

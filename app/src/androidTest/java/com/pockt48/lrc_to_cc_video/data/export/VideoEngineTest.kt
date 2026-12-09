@@ -2,8 +2,10 @@ package com.pockt48.lrc_to_cc_video.data.export
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.media.MediaExtractor
 import android.media.MediaFormat
+import android.media.MediaMetadataRetriever
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
@@ -73,6 +75,35 @@ class VideoEngineTest {
                 assertEquals(plan.frameCount, frame)
             } finally {
                 extractor.release()
+            }
+        } finally {
+            file.delete()
+        }
+    }
+    @Test
+    fun exportsPortraitH264WithTheSelectedOpaqueBackground() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val file = File.createTempFile("portrait-test-", ".mp4", context.cacheDir)
+        val style = VideoStyle(size = VideoSize.PORTRAIT_SMALL, background = Color.rgb(36, 64, 105))
+        val plan = ExportPlan(listOf(Comment(150, "观众", "测试")), style, 500)
+        try {
+            Mp4Exporter.encode(file, plan) {}
+            val retriever = MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(file.path)
+                val frame = checkNotNull(retriever.getFrameAtTime(0L))
+                try {
+                    assertEquals(540, frame.width)
+                    assertEquals(960, frame.height)
+                    val sampled = frame.getPixel(frame.width / 2, frame.height / 2)
+                    assertTrue("Decoded background: ${Color.red(sampled)},${Color.green(sampled)},${Color.blue(sampled)}", abs(Color.red(sampled) - 36) <= 6)
+                    assertTrue(abs(Color.green(sampled) - 64) <= 6)
+                    assertTrue(abs(Color.blue(sampled) - 105) <= 6)
+                } finally {
+                    frame.recycle()
+                }
+            } finally {
+                retriever.release()
             }
         } finally {
             file.delete()

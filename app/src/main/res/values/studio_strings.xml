@@ -1,0 +1,37 @@
+<resources>
+    <string name="studio_brand">弹幕工坊</string>
+    <string name="studio_workspace">创作台</string>
+    <string name="studio_aspect">画面比例</string>
+    <string name="studio_custom_background">自定义颜色 · %1$s</string>
+    <string name="studio_background_dialog">自定义背景颜色</string>
+    <string name="studio_hex">HEX 色值</string>
+    <string name="studio_apply">应用</string>
+    <string name="studio_import">导入 LRC</string>
+    <string name="studio_import_hint">导入直播留言后，预览并生成弹幕视频。</string>
+    <string name="studio_canvas_empty">导入 LRC 后查看预览</string>
+    <string name="studio_project_parameters">项目参数</string>
+    <string name="studio_current_preview">当前预览</string>
+    <string name="studio_edit">编辑</string>
+    <string name="studio_generate">生成 MP4</string>
+    <string name="studio_edit_title">弹幕编辑</string>
+    <string name="studio_text_motion">文字与滚动</string>
+    <string name="studio_preview_title">实时预览</string>
+    <string name="studio_output_canvas">输出画布</string>
+    <string name="studio_actual">实际输出</string>
+    <string name="studio_placement">剪映版位示意</string>
+    <string name="studio_placement_hint">将视频作为画中画添加到剪映，再调整弹幕位置。</string>
+    <string name="studio_placement_host">主播</string>
+    <string name="studio_placement_caption">主题与字幕</string>
+    <string name="studio_placement_comments">弹幕</string>
+    <string name="studio_progress_size_hint">文件大小在封装后可查看</string>
+    <string name="studio_red">红色</string>
+    <string name="studio_green">绿色</string>
+    <string name="studio_blue">蓝色</string>
+    <string name="studio_channel">%1$d</string>
+    <string name="studio_share_video">分享视频</string>
+
+    <string name="studio_more_recents">更多</string>
+    <string name="studio_hide_recents">收起</string>
+
+    <string name="studio_monitor_specs">%1$s · %2$d FPS</string>
+</resources>

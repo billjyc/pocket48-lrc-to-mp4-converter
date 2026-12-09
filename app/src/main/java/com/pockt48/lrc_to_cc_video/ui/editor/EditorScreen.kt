@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -96,12 +97,14 @@ internal fun EditorScreen(
         }
     }
 
+    val routeState = rememberSaveableStateHolder()
     val previewPosition = rememberSaveable(state.document) { mutableFloatStateOf(Float.NaN) }
     var page by rememberSaveable { mutableStateOf(WorkspacePage.Home) }
+    var previewFromStyle by rememberSaveable { mutableStateOf(false) }
     var historyUri by rememberSaveable { mutableStateOf<String?>(null) }
     val back = {
         page = when (page) {
-            WorkspacePage.Preview -> if (state.document != null) WorkspacePage.Style else WorkspacePage.Home
+            WorkspacePage.Preview -> if (previewFromStyle && state.document != null) WorkspacePage.Style else WorkspacePage.Home
             WorkspacePage.HistoryResult -> WorkspacePage.History
             else -> WorkspacePage.Home
         }
@@ -118,13 +121,21 @@ internal fun EditorScreen(
         }
         model.onEvent(EditorUiEvent.Generate(permission))
     }
+    val openExport = {
+        page = WorkspacePage.Render
+        generate()
+    }
     if (page == WorkspacePage.Style && state.document != null) {
-        DraftStyleScreen(state.styleFields, state.canExport, model::onEvent, back) { page = WorkspacePage.Preview }
+        routeState.SaveableStateProvider(WorkspacePage.Style.name) {
+            DraftStyleScreen(state, createPreview, { previewPosition.floatValue },
+                state.formValid && !state.preparingTimeline && state.timeline.isNotEmpty(), model::onEvent, back) {
+                previewFromStyle = true
+                page = WorkspacePage.Preview
+            }
+        }
     } else if (page == WorkspacePage.Preview && state.document != null) {
-        PreviewScreen(state, createPreview, previewPosition, back, onGenerate = {
-            page = WorkspacePage.Render
-            generate()
-        })
+        PreviewScreen(state, createPreview, previewPosition, back, onGenerate = openExport,
+            onEdit = { page = WorkspacePage.Style })
     } else if (page == WorkspacePage.Render) {
         val task = state.export
         if (task is ExportState.Saved && !state.submitting && !state.awaitingPermission && state.exportError == null) {
@@ -159,7 +170,13 @@ internal fun EditorScreen(
                     state = state,
                     onEvent = model::onEvent,
                     onPick = { picker.launch(arrayOf("*/*")) },
-                    onContinue = { page = WorkspacePage.Style },
+                    onEdit = { page = WorkspacePage.Style },
+                    onPreview = {
+                        previewFromStyle = false
+                        page = WorkspacePage.Preview
+                    },
+                    onGenerate = openExport,
+                    createPreview = createPreview,
                     onTask = { page = WorkspacePage.Render },
                     navigation = navigation,
                 )

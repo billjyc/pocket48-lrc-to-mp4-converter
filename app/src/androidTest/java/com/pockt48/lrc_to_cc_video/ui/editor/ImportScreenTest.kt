@@ -21,6 +21,7 @@ class ImportScreenTest {
         val previous = compose.runOnIdle { clipboard.primaryClip }
         compose.runOnIdle { clipboard.setPrimaryClip(ClipData.newPlainText("LRC test", invalidLink)) }
         try {
+            compose.onNodeWithText("导入 LRC").performClick()
             compose.onNodeWithText("粘贴").performClick()
             compose.onNodeWithText(invalidLink).assertExists()
             compose.onNodeWithText("读取链接").assertIsEnabled().performClick()

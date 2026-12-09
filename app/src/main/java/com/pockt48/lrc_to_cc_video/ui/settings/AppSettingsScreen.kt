@@ -18,8 +18,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.model.Appearance
-import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import com.pockt48.lrc_to_cc_video.ui.components.BackgroundControl
+import com.pockt48.lrc_to_cc_video.ui.components.VideoDimensions
 import com.pockt48.lrc_to_cc_video.ui.components.Choices
 import com.pockt48.lrc_to_cc_video.ui.components.GroupTitle
 import com.pockt48.lrc_to_cc_video.ui.components.NicknameColorField
@@ -59,10 +60,10 @@ internal fun AppSettingsScreen(
                 GroupTitle(R.string.workspace_new_defaults, separate = true)
                 WorkspaceMessage(stringResource(R.string.workspace_defaults_hint))
                 val defaults = state.defaults
-                Choices(R.string.editor_background, listOf(VideoStyle.GREEN, VideoStyle.BLUE), defaults.background, {
-                    stringResource(if (it == VideoStyle.GREEN) R.string.editor_green else R.string.editor_blue)
-                }, state.canEdit) { model.changeDefaults(defaults.copy(background = it)) }
-                Choices(R.string.editor_resolution, VideoSize.entries, defaults.size, { it.toString() }, state.canEdit) {
+                BackgroundControl(defaults.background, state.canEdit) {
+                    model.changeDefaults(defaults.copy(background = it))
+                }
+                VideoDimensions(defaults.size, state.canEdit) {
                     model.changeDefaults(defaults.copy(size = it))
                 }
                 NumberSlider(R.string.editor_font, defaults.font, 18..40, R.string.editor_value_px, state.canEdit) {

@@ -22,7 +22,7 @@ import kotlinx.coroutines.launch
 internal enum class PreferencesStatus { Ready, Loading, Saving, Saved, ReadFailed, SaveFailed }
 
 internal data class AppSettingsUiState(
-    val appearance: Appearance = Appearance.System,
+    val appearance: Appearance = Appearance.Dark,
     val defaults: ProjectDefaults = ProjectDefaults(),
     val savedDefaults: ProjectDefaults? = null,
     val colorInput: String = formatRgbColor(defaults.nickname),

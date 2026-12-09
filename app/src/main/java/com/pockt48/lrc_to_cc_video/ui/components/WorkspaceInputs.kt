@@ -3,6 +3,8 @@ package com.pockt48.lrc_to_cc_video.ui.components
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Spacer
@@ -10,6 +12,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -19,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.ui.theme.WorkspaceSpacing
@@ -67,9 +73,26 @@ internal fun <T> Choices(
     onSelect: (T) -> Unit,
 ) {
     Text(stringResource(label))
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (value in choices) {
-            FilterChip(enabled = enabled, selected = selected == value, onClick = { onSelect(value) }, label = { Text(title(value)) })
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (choices.size in 2..3 && maxWidth >= 280.dp && LocalDensity.current.fontScale <= 1.2f) {
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                choices.forEachIndexed { index, value ->
+                    SegmentedButton(
+                        shape = SegmentedButtonDefaults.itemShape(index, choices.size, MaterialTheme.shapes.small),
+                        onClick = { onSelect(value) },
+                        selected = selected == value,
+                        enabled = enabled,
+                        label = { Text(title(value)) },
+                    )
+                }
+            }
+        } else {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (value in choices) {
+                    FilterChip(enabled = enabled, selected = selected == value, onClick = { onSelect(value) },
+                        label = { Text(title(value)) })
+                }
+            }
         }
     }
 }
@@ -83,7 +106,12 @@ internal fun NumberSlider(
     enabled: Boolean = true,
     onChange: (Int) -> Unit,
 ) {
-    Text(stringResource(format, stringResource(label), value))
+    val labelText = stringResource(label)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(labelText, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(format, value), style = MaterialTheme.typography.labelLarge,
+            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+    }
     Slider(
         value = value.toFloat(),
         enabled = enabled,

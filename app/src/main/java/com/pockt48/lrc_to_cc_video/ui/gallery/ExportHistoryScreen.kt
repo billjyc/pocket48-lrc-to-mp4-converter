@@ -148,7 +148,7 @@ private fun HistoryVideo(
 ) {
     val context = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.small)) {
-        VideoThumbnail(video.uri, model)
+        VideoThumbnail(video, model)
         Text(video.name, style = MaterialTheme.typography.titleMedium)
         WorkspaceMessage(DateUtils.formatDateTime(context, video.createdAtMs,
             DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_SHOW_TIME))
@@ -162,14 +162,15 @@ private fun HistoryVideo(
 }
 
 @Composable
-internal fun VideoThumbnail(uri: String, model: GalleryViewModel) {
+internal fun VideoThumbnail(video: GalleryVideo, model: GalleryViewModel) {
+    val uri = video.uri
     val thumbnail by produceState<ImageBitmap?>(initialValue = null, uri, model) {
         value = model.thumbnail(uri)?.let { bytes ->
             withContext(Dispatchers.Default) { BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap() }
         }
     }
     Surface(
-        modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth().aspectRatio(8f / 3f),
+        modifier = Modifier.widthIn(max = minOf(360.dp, 270.dp * video.aspectRatio)).fillMaxWidth().aspectRatio(video.aspectRatio),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceVariant,
     ) {

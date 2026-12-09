@@ -11,7 +11,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -34,21 +40,31 @@ internal fun WorkspaceScaffold(
     onBack: (() -> Unit)? = null,
     bottomBar: @Composable () -> Unit = {},
     actions: @Composable () -> Unit = {},
+    branded: Boolean = false,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(title, style = MaterialTheme.typography.titleLarge) },
-                navigationIcon = {
-                    if (onBack != null) {
-                        IconButton(onClick = onBack) {
-                            Icon(painterResource(R.drawable.ic_workspace_back), stringResource(R.string.workspace_back))
+            Column {
+                TopAppBar(
+                    title = {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (branded) StudioMark()
+                            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         }
-                    }
-                },
-                actions = { actions() },
-            )
+                    },
+                    navigationIcon = {
+                        if (onBack != null) {
+                            IconButton(onClick = onBack) {
+                                Icon(painterResource(R.drawable.ic_workspace_back), stringResource(R.string.workspace_back))
+                            }
+                        }
+                    },
+                    actions = { actions() },
+                )
+                HorizontalDivider()
+            }
         },
         bottomBar = bottomBar,
         content = content,
@@ -89,12 +105,26 @@ internal fun WorkspaceMessage(
 }
 
 @Composable
-internal fun WorkspaceFooter(content: @Composable () -> Unit) {
-    Surface(tonalElevation = 2.dp) {
-        WorkspaceWidth(Modifier.navigationBarsPadding()) { inset ->
-            Column(Modifier.fillMaxWidth().padding(horizontal = inset, vertical = WorkspaceSpacing.small)) {
-                content()
+internal fun WorkspaceFooter(includeNavigationInset: Boolean = true, content: @Composable () -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+        Column {
+            HorizontalDivider()
+            WorkspaceWidth(if (includeNavigationInset) Modifier.navigationBarsPadding() else Modifier) { inset ->
+                Column(Modifier.fillMaxWidth().padding(horizontal = inset, vertical = WorkspaceSpacing.small)) {
+                    content()
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun StudioMark() {
+    val tint = MaterialTheme.colorScheme.primary
+    Canvas(Modifier.size(24.dp)) {
+        val unit = size.width / 24
+        drawLine(tint, Offset(1 * unit, 5 * unit), Offset(15 * unit, 5 * unit), 2 * unit)
+        drawLine(tint, Offset(1 * unit, 11 * unit), Offset(23 * unit, 11 * unit), 2 * unit)
+        drawLine(tint, Offset(7 * unit, 17 * unit), Offset(23 * unit, 17 * unit), 2 * unit)
     }
 }

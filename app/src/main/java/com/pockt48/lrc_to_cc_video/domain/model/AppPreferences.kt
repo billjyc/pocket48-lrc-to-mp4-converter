@@ -12,6 +12,6 @@ internal data class ProjectDefaults(
 }
 
 internal data class AppPreferences(
-    val appearance: Appearance = Appearance.System,
+    val appearance: Appearance = Appearance.Dark,
     val projectDefaults: ProjectDefaults? = null,
 )

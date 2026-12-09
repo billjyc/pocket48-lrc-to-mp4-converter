@@ -91,12 +91,12 @@ internal class MediaStoreVideos @Inject constructor(
     override suspend fun thumbnail(uri: String): ByteArray? = withContext(Dispatchers.IO) {
         val item = Uri.parse(uri)
         val thumbnail = if (Build.VERSION.SDK_INT >= 29) {
-            resolver.loadThumbnail(item, Size(360, 135), null)
+            resolver.loadThumbnail(item, Size(360, 360), null)
         } else {
             val retriever = MediaMetadataRetriever()
             try {
                 retriever.setDataSource(context, item)
-                retriever.getScaledFrameAtTime(-1L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 360, 135)
+                retriever.getScaledFrameAtTime(-1L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 360, 360)
             } finally {
                 retriever.release()
             }

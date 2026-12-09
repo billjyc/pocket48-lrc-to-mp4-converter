@@ -221,6 +221,8 @@ internal class EditorViewModel @Inject constructor(
                     val draft = if (freshStyle == null) current else current.withStyleFields(freshStyle)
                     draft.copy(
                         sourceName = imported.name,
+                        currentSource = source,
+                        importRevision = if (imported.document.comments.isEmpty()) current.importRevision else current.importRevision + 1,
                         document = imported.document,
                         preparingTimeline = true,
                         importError = if (imported.document.comments.isEmpty()) "文件里没有可用的留言" else null,

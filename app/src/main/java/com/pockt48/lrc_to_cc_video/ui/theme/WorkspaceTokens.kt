@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.sp
 internal object WorkspaceSpacing {
     val small = 8.dp
     val medium = 12.dp
-    val large = 16.dp
+    val large = 20.dp
     val extraLarge = 24.dp
     val section = 32.dp
     val action = 52.dp
@@ -22,12 +22,14 @@ internal object WorkspaceSpacing {
 }
 
 internal val WorkspaceShapes = Shapes(
-    small = RoundedCornerShape(8.dp),
-    medium = RoundedCornerShape(12.dp),
-    large = RoundedCornerShape(16.dp),
+    small = RoundedCornerShape(6.dp),
+    medium = RoundedCornerShape(8.dp),
+    large = RoundedCornerShape(20.dp),
 )
 
 internal val WorkspaceTypography = Typography(
+    headlineMedium = TextStyle(fontSize = 32.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold),
+    displayLarge = TextStyle(fontSize = 64.sp, lineHeight = 72.sp, fontWeight = FontWeight.SemiBold),
     headlineSmall = TextStyle(fontSize = 24.sp, lineHeight = 32.sp, fontWeight = FontWeight.SemiBold),
     titleLarge = TextStyle(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold),
     titleMedium = TextStyle(fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold),
@@ -37,29 +39,30 @@ internal val WorkspaceTypography = Typography(
     labelMedium = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium),
 )
 
-private val LightSurface = Color(0xFFF7F9FC)
-private val DarkSurface = Color(0xFF111820)
+internal val ViewerMatte = Color(0xFF0E1013)
 
 internal val WorkspaceLight = lightColorScheme(
-    primary = Color(0xFF005B76), onPrimary = Color.White,
-    primaryContainer = Color(0xFFCDEAF4), onPrimaryContainer = Color(0xFF073848),
-    secondary = Color(0xFF435667), onSecondary = Color.White,
-    secondaryContainer = Color(0xFFDAE7F0), onSecondaryContainer = Color(0xFF14212D),
-    surface = LightSurface, background = LightSurface, onSurface = Color(0xFF14212D),
-    onBackground = Color(0xFF14212D), surfaceContainer = Color(0xFFE9EFF4),
-    surfaceVariant = Color(0xFFE9EFF4), onSurfaceVariant = Color(0xFF435667),
-    outline = Color(0xFF617585), outlineVariant = Color(0xFFCBD6DF),
-    error = Color(0xFFA9212B), errorContainer = Color(0xFFFBE5E6), onErrorContainer = Color(0xFF690D16),
+    primary = Color(0xFF314719), onPrimary = Color(0xFFF0FFD4),
+    primaryContainer = Color(0xFFD8E9B9), onPrimaryContainer = Color(0xFF19210D),
+    secondary = Color(0xFF004F73), onSecondary = Color.White,
+    secondaryContainer = Color(0xFFD1E8F4), onSecondaryContainer = Color(0xFF123446),
+    surface = Color(0xFFF4F5F1), background = Color(0xFFF4F5F1), onSurface = Color(0xFF191C20),
+    onBackground = Color(0xFF191C20), surfaceContainer = Color(0xFFECEEE8),
+    surfaceVariant = Color(0xFFE2E6DD), surfaceContainerHigh = Color(0xFFE2E6DD),
+    onSurfaceVariant = Color(0xFF48515A),
+    outline = Color(0xFF66725E), outlineVariant = Color(0xFFD1D6CA),
+    error = Color(0xFFA43139), errorContainer = Color(0xFFFBE5E6), onErrorContainer = Color(0xFF690D16),
 )
 
 internal val WorkspaceDark = darkColorScheme(
-    primary = Color(0xFF8DD3EB), onPrimary = Color(0xFF082F40),
-    primaryContainer = Color(0xFF154B5F), onPrimaryContainer = Color(0xFFCBEEFA),
-    secondary = Color(0xFFB3C4D1), onSecondary = Color(0xFF182832),
-    secondaryContainer = Color(0xFF304350), onSecondaryContainer = Color(0xFFEEF4FA),
-    surface = DarkSurface, background = DarkSurface, onSurface = Color(0xFFEEF4FA),
-    onBackground = Color(0xFFEEF4FA), surfaceContainer = Color(0xFF1C2832),
-    surfaceVariant = Color(0xFF1C2832), onSurfaceVariant = Color(0xFFB3C4D1),
-    outline = Color(0xFF8195A5), outlineVariant = Color(0xFF405161),
-    error = Color(0xFFFFB3B7), errorContainer = Color(0xFF56202A), onErrorContainer = Color(0xFFFFDADD),
+    primary = Color(0xFFC9F66C), onPrimary = Color(0xFF19210D),
+    primaryContainer = Color(0xFF344521), onPrimaryContainer = Color(0xFFF0FFD4),
+    secondary = Color(0xFF82CFFF), onSecondary = Color(0xFF0E2636),
+    secondaryContainer = Color(0xFF253846), onSecondaryContainer = Color(0xFFD1E8F4),
+    surface = Color(0xFF15171B), background = Color(0xFF15171B), onSurface = Color(0xFFF5F6F7),
+    onBackground = Color(0xFFF5F6F7), surfaceContainer = Color(0xFF1D2025),
+    surfaceVariant = Color(0xFF252A30), surfaceContainerHigh = Color(0xFF252A30),
+    onSurfaceVariant = Color(0xFF9BA3AD),
+    outline = Color(0xFF6C7682), outlineVariant = Color(0xFF353B43),
+    error = Color(0xFFFF9B9B), errorContainer = Color(0xFF56202A), onErrorContainer = Color(0xFFFFDADD),
 )

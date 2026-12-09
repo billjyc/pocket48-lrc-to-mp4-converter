@@ -30,15 +30,17 @@ internal fun PreviewScreen(
     position: MutableFloatState,
     onBack: () -> Unit,
     onGenerate: () -> Unit,
+    onEdit: () -> Unit,
 ) {
     WorkspaceScaffold(
-        title = stringResource(R.string.editor_preview),
+        title = state.sourceName.ifBlank { stringResource(R.string.studio_preview_title) },
+        actions = { TextButton(onClick = onEdit) { Text(stringResource(R.string.workspace_edit_style)) } },
         onBack = onBack,
         bottomBar = {
             if (state.timeline.isNotEmpty()) {
                 WorkspaceFooter {
                     WorkspacePrimaryButton(
-                        stringResource(R.string.editor_generate),
+                        stringResource(R.string.studio_generate),
                         onGenerate,
                         Modifier.fillMaxWidth(),
                         enabled = state.canExport,
@@ -54,12 +56,10 @@ internal fun PreviewScreen(
                 verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.medium),
             ) {
                 if (state.timeline.isNotEmpty()) {
-                    Text(stringResource(R.string.workspace_preview_format, state.style.size.toString(), VideoStyle.FPS),
-                        style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(R.string.studio_preview_title), style = MaterialTheme.typography.headlineMedium)
                     VideoPreview(state.timeline, state.style, state.durationMs, createPreview, position, Modifier.fillMaxWidth())
                     if (state.hasCommentsBeyondDuration) WorkspaceMessage(stringResource(R.string.editor_beyond_duration))
                     if (!state.formValid) WorkspaceMessage(stringResource(R.string.editor_invalid_fields), error = true)
-                    TextButton(onClick = onBack) { Text(stringResource(R.string.workspace_edit_style)) }
                 }
             }
         }

@@ -1,11 +1,47 @@
 package com.pockt48.lrc_to_cc_video.domain.model
 
-internal enum class VideoSize(val width: Int, val height: Int) {
+internal enum class VideoAspect(val label: String) {
+    WideComments("8:3"),
+    Landscape("16:9"),
+    Portrait("9:16"),
+    PortraitClassic("3:4"),
+    LandscapeClassic("4:3"),
+    Square("1:1");
+
+    val sizes get() = VideoSize.entries.filter { it.aspect == this }
+}
+
+internal enum class VideoSize(val width: Int, val height: Int, val aspect: VideoAspect = VideoAspect.WideComments) {
     SMALL(960, 360),
     MEDIUM(1280, 480),
-    LARGE(1920, 720);
+    LARGE(1920, 720),
+    LANDSCAPE_SMALL(960, 540, VideoAspect.Landscape),
+    LANDSCAPE_MEDIUM(1280, 720, VideoAspect.Landscape),
+    LANDSCAPE_LARGE(1920, 1080, VideoAspect.Landscape),
+    PORTRAIT_SMALL(540, 960, VideoAspect.Portrait),
+    PORTRAIT_MEDIUM(720, 1280, VideoAspect.Portrait),
+    PORTRAIT_LARGE(1080, 1920, VideoAspect.Portrait),
+    PORTRAIT_CLASSIC_SMALL(720, 960, VideoAspect.PortraitClassic),
+    PORTRAIT_CLASSIC_MEDIUM(960, 1280, VideoAspect.PortraitClassic),
+    PORTRAIT_CLASSIC_LARGE(1440, 1920, VideoAspect.PortraitClassic),
+    LANDSCAPE_CLASSIC_SMALL(960, 720, VideoAspect.LandscapeClassic),
+    LANDSCAPE_CLASSIC_MEDIUM(1280, 960, VideoAspect.LandscapeClassic),
+    LANDSCAPE_CLASSIC_LARGE(1920, 1440, VideoAspect.LandscapeClassic),
+    SQUARE_SMALL(720, 720, VideoAspect.Square),
+    SQUARE_MEDIUM(1080, 1080, VideoAspect.Square),
+    SQUARE_LARGE(1440, 1440, VideoAspect.Square);
+
+    val ratio get() = width.toFloat() / height
+
+    fun withAspect(target: VideoAspect): VideoSize = target.sizes[aspect.sizes.indexOf(this)]
 
     override fun toString() = "$width×$height"
+
+    companion object {
+        fun restore(name: String?, legacyWidth: Int?): VideoSize? =
+            entries.firstOrNull { it.name == name }
+                ?: VideoAspect.WideComments.sizes.firstOrNull { it.width == legacyWidth }
+    }
 }
 
 internal data class VideoStyle(

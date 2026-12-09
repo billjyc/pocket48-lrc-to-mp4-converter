@@ -3,6 +3,7 @@ package com.pockt48.lrc_to_cc_video.data.settings
 import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
@@ -21,7 +22,7 @@ internal class StyleStore @Inject constructor(
     override suspend fun read(): VideoStyle {
         val prefs = store.data.first()
         val defaults = VideoStyle()
-        val size = VideoSize.entries.firstOrNull { it.width == prefs[sizeKey] }
+        val size = VideoSize.restore(prefs[sizeNameKey], prefs[sizeKey])
             ?: when (prefs[key("size")]) {
                 0 -> VideoSize.SMALL
                 1 -> VideoSize.MEDIUM
@@ -43,7 +44,7 @@ internal class StyleStore @Inject constructor(
 
     override suspend fun save(style: VideoStyle) {
         store.edit {
-            it[sizeKey] = style.size.width
+            it[sizeNameKey] = style.size.name
             it[key("background")] = style.background
             it[key("nickname")] = style.nickname
             it[key("font")] = style.font
@@ -58,6 +59,7 @@ internal class StyleStore @Inject constructor(
     private fun key(name: String) = intPreferencesKey(name)
 
     private companion object {
+        val sizeNameKey = stringPreferencesKey("video_size")
         val sizeKey = intPreferencesKey("size_width")
     }
 }

@@ -17,6 +17,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.unit.dp
+import androidx.compose.material3.HorizontalDivider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -47,8 +51,8 @@ internal fun RenderTaskScreen(
                     task is ExportState.Working -> OutlinedButton(
                         enabled = !task.cancelling,
                         onClick = { onCancel(task.id) },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text(stringResource(R.string.editor_cancel)) }
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    ) { Text(stringResource(R.string.editor_cancel), color = if (task.cancelling) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error) }
                     state.canExport -> WorkspacePrimaryButton(
                         stringResource(R.string.workspace_retry), onRetry, Modifier.fillMaxWidth(),
                     )
@@ -99,9 +103,10 @@ private fun ActiveTask(task: ExportState.Working, onHome: () -> Unit) {
         task.progress == 99 -> R.string.workspace_finalizing_mp4
         else -> R.string.workspace_encoding_muxing
     }
-    Text(stringResource(status), style = MaterialTheme.typography.headlineSmall)
-    Text(stringResource(R.string.workspace_progress_value, task.progress), style = MaterialTheme.typography.displaySmall)
+    Text(stringResource(status), style = MaterialTheme.typography.headlineMedium)
+    Text(stringResource(R.string.workspace_progress_value, task.progress), style = MaterialTheme.typography.displayLarge, fontFamily = FontFamily.Monospace)
     LinearProgressIndicator(progress = { task.progress / 100f }, modifier = Modifier.fillMaxWidth())
+    HorizontalDivider()
     task.size?.let {
         WorkspaceMessage(stringResource(R.string.workspace_preview_format, it.toString(), task.frameRateFps))
     }
@@ -121,6 +126,7 @@ private fun ActiveTask(task: ExportState.Working, onHome: () -> Unit) {
         }
         WorkspaceMessage(stringResource(R.string.workspace_elapsed, timestamp(elapsed).substringBefore('.')))
     }
+    WorkspaceMessage(stringResource(R.string.studio_progress_size_hint))
     WorkspaceMessage(stringResource(R.string.workspace_background_task))
     TextButton(onClick = onHome) { Text(stringResource(R.string.workspace_home)) }
 }

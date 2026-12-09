@@ -23,8 +23,8 @@
     <string name="editor_visible">显示条数</string>
     <string name="editor_font">字号</string>
     <string name="editor_row">最小行高</string>
-    <string name="editor_value_rows">%1$s · %2$d 条</string>
-    <string name="editor_value_px">%1$s · %2$d px</string>
+    <string name="editor_value_rows">%1$d 条</string>
+    <string name="editor_value_px">%1$d px</string>
     <string name="editor_wrap_hint">长留言会自动换行；超出单条可用高度时以省略号结束。</string>
     <string name="editor_crop_hint">留言区高度有限，超出画布的旧留言会从顶部裁剪。</string>
     <string name="editor_nickname">昵称颜色（#RRGGBB）</string>

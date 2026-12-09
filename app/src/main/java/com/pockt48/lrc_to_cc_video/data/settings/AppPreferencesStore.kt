@@ -8,7 +8,6 @@ import com.pockt48.lrc_to_cc_video.domain.model.AppPreferences
 import com.pockt48.lrc_to_cc_video.domain.model.Appearance
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectDefaults
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
-import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.repository.AppPreferencesRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -20,11 +19,11 @@ internal class AppPreferencesStore @Inject constructor(
 ) : AppPreferencesRepository {
     override val preferences = context.workspacePreferences.data.map { prefs ->
         val factory = ProjectDefaults()
-        val appearance = Appearance.entries.find { it.name == prefs[appearanceKey] } ?: Appearance.System
+        val appearance = Appearance.entries.find { it.name == prefs[appearanceKey] } ?: Appearance.Dark
         val defaults = prefs[fontKey]?.let { font ->
             ProjectDefaults(
-                size = VideoSize.entries.find { it.width == prefs[resolutionKey] } ?: factory.size,
-                background = prefs[backgroundKey]?.takeIf { it == VideoStyle.GREEN || it == VideoStyle.BLUE } ?: factory.background,
+                size = VideoSize.restore(prefs[resolutionNameKey], prefs[resolutionKey]) ?: factory.size,
+                background = prefs[backgroundKey] ?: factory.background,
                 nickname = prefs[nicknameKey] ?: factory.nickname,
                 font = font.takeIf { it in 18..40 } ?: factory.font,
             )
@@ -39,7 +38,7 @@ internal class AppPreferencesStore @Inject constructor(
     override suspend fun saveDefaults(defaults: ProjectDefaults) {
         context.workspacePreferences.edit {
             it[fontKey] = defaults.font
-            it[resolutionKey] = defaults.size.width
+            it[resolutionNameKey] = defaults.size.name
             it[backgroundKey] = defaults.background
             it[nicknameKey] = defaults.nickname
         }
@@ -48,6 +47,7 @@ internal class AppPreferencesStore @Inject constructor(
     private companion object {
         val appearanceKey = stringPreferencesKey("appearance")
         val fontKey = intPreferencesKey("default_font_px")
+        val resolutionNameKey = stringPreferencesKey("default_video_size")
         val resolutionKey = intPreferencesKey("default_video_width_px")
         val backgroundKey = intPreferencesKey("default_background")
         val nicknameKey = intPreferencesKey("default_nickname_color")
