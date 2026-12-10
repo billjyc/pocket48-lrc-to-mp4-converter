@@ -8,5 +8,6 @@ import kotlinx.coroutines.flow.Flow
 internal interface AppPreferencesRepository {
     val preferences: Flow<AppPreferences>
     suspend fun saveAppearance(appearance: Appearance)
-    suspend fun saveDefaults(defaults: ProjectDefaults)
+    suspend fun loadDefaults(): ProjectDefaults
+    suspend fun updateDefaults(update: (ProjectDefaults) -> ProjectDefaults): ProjectDefaults
 }

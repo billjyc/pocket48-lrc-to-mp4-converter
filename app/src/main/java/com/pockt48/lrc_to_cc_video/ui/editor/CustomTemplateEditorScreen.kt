@@ -74,6 +74,7 @@ internal fun CustomTemplateEditorScreen(
     var otherSizes by rememberSaveable { mutableStateOf(false) }
     var styleExpanded by rememberSaveable { mutableStateOf(false) }
     var nameDialog by rememberSaveable { mutableStateOf(false) }
+    var confirmApply by rememberSaveable { mutableStateOf(false) }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(initialAction, state.working) {
         if (!state.working) when (initialAction) {
@@ -109,7 +110,7 @@ internal fun CustomTemplateEditorScreen(
         title = stringResource(R.string.template_title),
         onBack = back,
         actions = {
-            TextButton(onClick = { onEvent(CustomTemplateEvent.Apply) }, enabled = state.canApply) {
+            TextButton(onClick = { confirmApply = true }, enabled = state.canApply) {
                 Text(stringResource(R.string.template_complete))
             }
         },
@@ -239,6 +240,16 @@ internal fun CustomTemplateEditorScreen(
             nameDialog = false
         }
     }
+    if (confirmApply) AlertDialog(
+        onDismissRequest = { confirmApply = false },
+        title = { Text(stringResource(R.string.template_apply)) },
+        text = { Text(stringResource(R.string.style_template_apply_scope)) },
+        confirmButton = { TextButton(onClick = {
+            confirmApply = false
+            onEvent(CustomTemplateEvent.Apply)
+        }) { Text(stringResource(R.string.template_apply)) } },
+        dismissButton = { TextButton(onClick = { confirmApply = false }) { Text(stringResource(android.R.string.cancel)) } },
+    )
     if (confirmDiscard) {
         AlertDialog(onDismissRequest = { confirmDiscard = false },
             title = { Text(stringResource(R.string.template_discard_title)) },

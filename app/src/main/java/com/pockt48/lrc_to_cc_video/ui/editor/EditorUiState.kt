@@ -2,6 +2,7 @@ package com.pockt48.lrc_to_cc_video.ui.editor
 
 import androidx.compose.runtime.Immutable
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
+import com.pockt48.lrc_to_cc_video.domain.model.DanmuTextStyle
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
@@ -26,10 +27,8 @@ internal data class EditorUiState(
     val exportError: String? = null,
     val ready: Boolean = false,
     val style: VideoStyle = VideoStyle(),
-    val nicknameInput: String = "#C8DF78",
     val offsetInput: String = "0",
     val durationInput: String = "",
-    val nicknameError: Boolean = false,
     val offsetError: Boolean = false,
     val durationError: Boolean = false,
     val timeline: List<Comment> = emptyList(),
@@ -40,17 +39,15 @@ internal data class EditorUiState(
     val export: ExportState = ExportState.Idle,
 ) {
     val durationMs get() = style.duration(timeline)
-    val formValid get() = !nicknameError && !offsetError && !durationError
+    val formValid get() = !offsetError && !durationError
     val exportInProgress get() = export is ExportState.Working || awaitingPermission || submitting
     val canImport get() = ready && !loading && !exportInProgress
     val canExport get() = ready && !preparingTimeline && timeline.isNotEmpty() && formValid && canImport
     val hasCommentsBeyondDuration get() = timeline.lastOrNull()?.let { it.timeMs >= durationMs } == true
     val styleFields get() = EditorStyleFields(
         style = style,
-        nicknameInput = nicknameInput,
         offsetInput = offsetInput,
         durationInput = durationInput,
-        nicknameError = nicknameError,
         offsetError = offsetError,
         durationError = durationError,
         settingsError = settingsError,
@@ -60,10 +57,8 @@ internal data class EditorUiState(
 @Immutable
 internal data class EditorStyleFields(
     val style: VideoStyle,
-    val nicknameInput: String,
     val offsetInput: String,
     val durationInput: String,
-    val nicknameError: Boolean,
     val offsetError: Boolean,
     val durationError: Boolean,
     val settingsError: String?,
@@ -87,8 +82,8 @@ internal sealed interface EditorUiEvent {
     data class SolidBackgroundChanged(val color: Int) : EditorUiEvent
     data class ApplyTemplate(val style: VideoStyle, val keepProjectTiming: Boolean = false) : EditorUiEvent
     data class StyleChanged(val value: VideoStyle) : EditorUiEvent
-    data class PaletteChanged(val nickname: Int, val body: Int) : EditorUiEvent
-    data class NicknameChanged(val input: String) : EditorUiEvent
+    data class TextStyleChanged(val value: DanmuTextStyle) : EditorUiEvent
+    data object ApplyDefaultTextStyle : EditorUiEvent
     data class OffsetChanged(val input: String) : EditorUiEvent
     data class DurationChanged(val input: String) : EditorUiEvent
     data class Generate(val permission: ExportPermission?) : EditorUiEvent

@@ -22,6 +22,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -35,6 +36,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
+import com.pockt48.lrc_to_cc_video.domain.model.DanmuTextStyle
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.ui.theme.ViewerMatte
@@ -51,13 +53,15 @@ internal fun rememberMonitorFrame(
     timeUs: () -> Long,
 ): State<PreviewFrame?> {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val renderer = remember(timeline, style, createPreview) { createPreview(timeline, style) }
+    val geometry = remember(style) { style.copy(text = DanmuTextStyle()) }
+    val renderer = remember(timeline, geometry, createPreview) { createPreview(timeline, style) }
     val frame = remember(createPreview, style.size, style.customBackground?.image) { mutableStateOf<PreviewFrame?>(null) }
     val readTime = androidx.compose.runtime.rememberUpdatedState(timeUs)
+    val readText = androidx.compose.runtime.rememberUpdatedState(style.text)
     LaunchedEffect(lifecycle, renderer) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            snapshotFlow { readTime.value() }.conflate().collect { timestamp ->
-                frame.value = withContext(Dispatchers.Default) { renderer.prepare(timestamp) }
+            snapshotFlow { readTime.value() to readText.value }.conflate().collect { (timestamp, text) ->
+                frame.value = withContext(Dispatchers.Default) { renderer.prepare(timestamp, text) }
             }
         }
     }
@@ -96,8 +100,9 @@ internal fun MonitorCanvas(
     simulate: Boolean,
     heightLimit: Dp,
     modifier: Modifier = Modifier,
+    matte: Color = ViewerMatte,
 ) {
-    BoxWithConstraints(modifier.fillMaxWidth().background(ViewerMatte), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(modifier.fillMaxWidth().background(matte), contentAlignment = Alignment.Center) {
         val width = minOf(maxWidth, heightLimit * outputSize.ratio)
         val description = stringResource(R.string.workspace_preview_canvas)
         Canvas(Modifier.size(width, width / outputSize.ratio).clipToBounds().semantics { contentDescription = description }) {

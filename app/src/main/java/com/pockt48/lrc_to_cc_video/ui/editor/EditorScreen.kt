@@ -43,6 +43,7 @@ import com.pockt48.lrc_to_cc_video.ui.gallery.ExportResultScreen
 import com.pockt48.lrc_to_cc_video.ui.gallery.GalleryViewModel
 import com.pockt48.lrc_to_cc_video.ui.settings.AppSettingsScreen
 import com.pockt48.lrc_to_cc_video.ui.settings.AppSettingsViewModel
+import com.pockt48.lrc_to_cc_video.ui.settings.PreferencesStatus
 import com.pockt48.lrc_to_cc_video.ui.settings.SettingsPage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -61,6 +62,7 @@ internal fun EditorScreen(
     createPreview: (List<Comment>, VideoStyle) -> PreviewPainter,
     templates: CustomTemplateViewModel,
     loadImage: suspend (BackgroundImage, Int) -> Bitmap,
+    createStyleSample: (List<Comment>, VideoStyle) -> PreviewPainter,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -226,15 +228,34 @@ internal fun EditorScreen(
         showTask()
         generate()
     }
+    val settingsStatus by appSettings.uiState.collectAsStateWithLifecycle()
     var confirmDefaults by rememberSaveable { mutableStateOf(false) }
+    var awaitingDefaultSave by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(settingsStatus.status, awaitingDefaultSave) {
+        if (awaitingDefaultSave) when (settingsStatus.status) {
+            PreferencesStatus.Saved -> {
+                awaitingDefaultSave = false
+                android.widget.Toast.makeText(context, R.string.workspace_preferences_saved, android.widget.Toast.LENGTH_SHORT).show()
+            }
+            PreferencesStatus.SaveFailed -> {
+                awaitingDefaultSave = false
+                android.widget.Toast.makeText(context, R.string.workspace_preferences_save_failed, android.widget.Toast.LENGTH_SHORT).show()
+            }
+            else -> Unit
+        }
+    }
     if (confirmDefaults) {
         AlertDialog(
             onDismissRequest = { confirmDefaults = false },
-            title = { Text(stringResource(R.string.phase8_save_project_defaults)) },
-            text = { Text(stringResource(R.string.phase8_save_project_defaults_message)) },
-            confirmButton = { TextButton(onClick = { confirmDefaults = false; appSettings.saveProjectStyle(state.style) }) {
-                Text(stringResource(R.string.phase8_save_defaults_action))
-            } },
+            title = { Text(stringResource(R.string.style_make_default)) },
+            text = { Text(stringResource(R.string.style_make_default_confirmation)) },
+            confirmButton = {
+                TextButton(enabled = settingsStatus.canEdit, onClick = {
+                    confirmDefaults = false
+                    awaitingDefaultSave = true
+                    appSettings.saveProjectStyle(state.style.text)
+                }) { Text(stringResource(R.string.phase8_save_defaults_action)) }
+            },
             dismissButton = { TextButton(onClick = { confirmDefaults = false }) { Text(stringResource(android.R.string.cancel)) } },
         )
     }
@@ -281,7 +302,7 @@ internal fun EditorScreen(
     } else if (page == WorkspacePage.SettingsSection) {
         routeState.SaveableStateProvider("settings-${settingsSection.name}") {
             AppSettingsScreen(appSettings, versionName, navigation = {}, onSection = openSettings,
-                onTemplates = openLibrary, section = settingsSection, onBack = back)
+                onTemplates = openLibrary, section = settingsSection, onBack = back, createStyleSample = createStyleSample)
         }
     } else if (page == WorkspacePage.Render) {
         val task = state.export

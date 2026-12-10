@@ -20,6 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pockt48.lrc_to_cc_video.data.export.CommentRenderer
 import com.pockt48.lrc_to_cc_video.domain.model.Appearance
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
+import com.pockt48.lrc_to_cc_video.domain.model.DanmuTextStyle
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.ui.editor.EditorScreen
 import com.pockt48.lrc_to_cc_video.ui.editor.EditorViewModel
@@ -27,6 +28,7 @@ import com.pockt48.lrc_to_cc_video.ui.editor.PreviewFrame
 import com.pockt48.lrc_to_cc_video.ui.editor.PreviewPainter
 import com.pockt48.lrc_to_cc_video.ui.gallery.GalleryViewModel
 import com.pockt48.lrc_to_cc_video.ui.settings.AppSettingsViewModel
+import com.pockt48.lrc_to_cc_video.ui.settings.STYLE_SAMPLE_SIZE
 import com.pockt48.lrc_to_cc_video.ui.theme.LrcToCcVideoTheme
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -56,7 +58,7 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBar, navigationBar)
             }
             LrcToCcVideoTheme(darkTheme = dark) {
-                EditorScreen(model, gallery, appSettings, versionName, ::createPreview, templates, images::preview)
+                EditorScreen(model, gallery, appSettings, versionName, ::createPreview, templates, images::preview, ::createStyleSample)
             }
         }
     }
@@ -92,39 +94,57 @@ class MainActivity : ComponentActivity() {
         var image: android.graphics.Bitmap? = null
         var previousUs = -1L
         var cached: PreviewFrame? = null
-        return PreviewPainter { timeUs ->
-            if (cached === unavailableBackground) return@PreviewPainter unavailableBackground
-            if (picture != null && image == null) {
-                image = try {
-                    previewImages.load(picture.image, maxOf(style.size.width, style.size.height))
-                } catch (error: kotlinx.coroutines.CancellationException) {
-                    throw error
-                } catch (error: Exception) {
-                    android.util.Log.w("MainActivity", "Could not load preview background", error)
-                    return@PreviewPainter unavailableBackground.also { cached = it }
-                }
-            }
-            val backgroundImage = image
-            val lastPreview = cached
-            val frame = if (lastPreview != null && renderer?.needsRedraw(previousUs, timeUs) != true) {
-                lastPreview
-            } else {
-                val rows = renderer?.prepare(timeUs).orEmpty()
-                PreviewFrame { canvas, mock ->
-                    if (composition != null && backgroundImage != null && region != null) {
-                        composition.drawBackground(canvas, backgroundImage)
-                        canvas.withSave {
-                            translate(region.left.toFloat(), region.top.toFloat())
-                            renderer?.drawPrepared(this, rows, CommentRenderer.TRANSPARENT)
-                        }
-                    } else {
-                        if (mock) CommentRenderer.drawMockBackground(canvas, style.size.width, style.size.height)
-                        renderer?.drawPrepared(canvas, rows, if (mock) CommentRenderer.TRANSPARENT else style.background)
+        return object : PreviewPainter {
+            override suspend fun prepare(timeUs: Long): PreviewFrame = prepare(timeUs, style.text)
+
+            override suspend fun prepare(timeUs: Long, text: DanmuTextStyle): PreviewFrame {
+                if (cached === unavailableBackground) return unavailableBackground
+                val textChanged = renderer?.updateText(text) == true
+                if (picture != null && image == null) {
+                    image = try {
+                        previewImages.load(picture.image, maxOf(style.size.width, style.size.height))
+                    } catch (error: kotlinx.coroutines.CancellationException) {
+                        throw error
+                    } catch (error: Exception) {
+                        android.util.Log.w("MainActivity", "Could not load preview background", error)
+                        return unavailableBackground.also { cached = it }
                     }
-                }.also { cached = it }
+                }
+                val backgroundImage = image
+                val lastPreview = cached
+                val frame = if (!textChanged && lastPreview != null && renderer?.needsRedraw(previousUs, timeUs) != true) {
+                    lastPreview
+                } else {
+                    val rows = renderer?.prepare(timeUs).orEmpty()
+                    PreviewFrame { canvas, mock ->
+                        if (composition != null && backgroundImage != null && region != null) {
+                            composition.drawBackground(canvas, backgroundImage)
+                            canvas.withSave {
+                                translate(region.left.toFloat(), region.top.toFloat())
+                                renderer?.drawPrepared(this, rows, CommentRenderer.TRANSPARENT)
+                            }
+                        } else {
+                            if (mock) CommentRenderer.drawMockBackground(canvas, style.size.width, style.size.height)
+                            renderer?.drawPrepared(canvas, rows, if (mock) CommentRenderer.TRANSPARENT else style.background)
+                        }
+                    }.also { cached = it }
+                }
+                previousUs = timeUs
+                return frame
             }
-            previousUs = timeUs
-            frame
+        }
+    }
+
+    private fun createStyleSample(timeline: List<Comment>, style: VideoStyle): PreviewPainter {
+        val renderer = CommentRenderer(timeline, style, STYLE_SAMPLE_SIZE.width, STYLE_SAMPLE_SIZE.height)
+        return object : PreviewPainter {
+            override suspend fun prepare(timeUs: Long): PreviewFrame = prepare(timeUs, style.text)
+
+            override suspend fun prepare(timeUs: Long, text: DanmuTextStyle): PreviewFrame {
+                renderer.updateText(text)
+                val rows = renderer.prepare(timeUs)
+                return PreviewFrame { canvas, _ -> renderer.drawPrepared(canvas, rows, CommentRenderer.TRANSPARENT) }
+            }
         }
     }
 }

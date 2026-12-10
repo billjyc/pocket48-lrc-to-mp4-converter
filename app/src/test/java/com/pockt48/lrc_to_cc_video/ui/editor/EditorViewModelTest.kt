@@ -6,6 +6,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.BackgroundImage
 import com.pockt48.lrc_to_cc_video.domain.model.CustomBackground
 import com.pockt48.lrc_to_cc_video.domain.model.Appearance
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectDefaults
+import com.pockt48.lrc_to_cc_video.domain.model.TextFormat
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
@@ -20,7 +21,6 @@ import com.pockt48.lrc_to_cc_video.domain.repository.ImportProgress
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportedComments
 import com.pockt48.lrc_to_cc_video.domain.repository.RecentImport
 import com.pockt48.lrc_to_cc_video.domain.repository.RecentImports
-import com.pockt48.lrc_to_cc_video.domain.repository.StyleRepository
 import com.pockt48.lrc_to_cc_video.domain.usecase.PrepareExportUseCase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -133,7 +133,7 @@ class EditorViewModelTest {
             model.onEvent(EditorUiEvent.ImportFile("content://first"))
             advanceUntilIdle()
             val updated = ProjectDefaults(size = VideoSize.SMALL, background = VideoStyle.BLUE)
-            prefs.saveDefaults(updated)
+            prefs.updateDefaults { updated }
             model.onEvent(EditorUiEvent.ImportFile("content://first"))
             advanceUntilIdle()
             assertEquals(VideoSize.MEDIUM, model.uiState.value.style.size)
@@ -141,7 +141,7 @@ class EditorViewModelTest {
             model.onEvent(EditorUiEvent.ImportFile("content://next"))
             advanceUntilIdle()
             assertEquals(updated.newStyle(), model.uiState.value.style)
-            model.onEvent(EditorUiEvent.NicknameChanged("bad"))
+            model.onEvent(EditorUiEvent.OffsetChanged("bad"))
             assertFalse(model.uiState.value.formValid)
             model.onEvent(EditorUiEvent.ResetStyle)
             assertTrue(model.uiState.value.formValid)
@@ -200,6 +200,26 @@ class EditorViewModelTest {
     }
 
     @Test
+    fun applyingGlobalDefaultsCopiesOnlyTextIntoCurrentProject() {
+        val prefs = FakePreferences()
+        exercise(prefs) { model, _ ->
+            model.onEvent(EditorUiEvent.ImportFile("content://sample"))
+            advanceUntilIdle()
+            val project = model.uiState.value.style.copy(
+                size = VideoSize.SMALL, background = VideoStyle.BLUE, offsetMs = -150,
+                row = 80, visible = 4, animationMs = 500,
+            )
+            model.onEvent(EditorUiEvent.StyleChanged(project))
+            val updated = ProjectDefaults(text = project.text.copy(nicknameFormat = TextFormat(underline = true)))
+            prefs.updateDefaults { updated }
+            model.onEvent(EditorUiEvent.ApplyDefaultTextStyle)
+            advanceUntilIdle()
+            assertEquals(project.copy(text = updated.text), model.uiState.value.style)
+            assertEquals(updated, prefs.loadDefaults())
+        }
+    }
+
+    @Test
     fun paletteCorrectsBothColorsAndDoesNotChangeAnAlreadySubmittedExport() = exercise { model, exports ->
         model.onEvent(EditorUiEvent.ImportFile("content://sample"))
         advanceUntilIdle()
@@ -207,10 +227,13 @@ class EditorViewModelTest {
         advanceUntilIdle()
         assertTrue(model.takePermissionRequest(ExportPermission.Notifications))
 
-        model.onEvent(EditorUiEvent.NicknameChanged("bad"))
-        model.onEvent(EditorUiEvent.PaletteChanged(0xffa8e6cf.toInt(), 0xffffffff.toInt()))
+        val text = model.uiState.value.style.text.copy(
+            nicknameColor = 0xffa8e6cf.toInt(), messageColor = 0xffffffff.toInt(),
+            messageFormat = TextFormat(italic = true, underline = true),
+        )
+        model.onEvent(EditorUiEvent.TextStyleChanged(text))
         assertTrue(model.uiState.value.formValid)
-        assertEquals("#A8E6CF", model.uiState.value.nicknameInput)
+        assertEquals(text, model.uiState.value.style.text)
         assertEquals(0xffa8e6cf.toInt(), model.uiState.value.style.nickname)
         assertEquals(0xffffffff.toInt(), model.uiState.value.style.bodyColor)
 
@@ -240,7 +263,7 @@ class EditorViewModelTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
         val exports = FakeExports()
-        val model = EditorViewModel(FakeComments, FakeSettings, exports, PrepareExportUseCase(), dispatcher, FakeRecent, prefs, FakeDrafts)
+        val model = EditorViewModel(FakeComments, exports, PrepareExportUseCase(), dispatcher, FakeRecent, prefs, FakeDrafts)
         try {
             advanceUntilIdle()
             test(model, exports)
@@ -270,18 +293,16 @@ class EditorViewModelTest {
         override suspend fun remember(entry: RecentImport) = listOf(entry)
     }
 
-    private object FakeSettings : StyleRepository {
-        override suspend fun read() = VideoStyle()
-        override suspend fun save(style: VideoStyle) = Unit
-    }
-
     private class FakePreferences : AppPreferencesRepository {
         override val preferences = MutableStateFlow(AppPreferences())
         override suspend fun saveAppearance(appearance: Appearance) {
             preferences.value = preferences.value.copy(appearance = appearance)
         }
-        override suspend fun saveDefaults(defaults: ProjectDefaults) {
-            preferences.value = preferences.value.copy(projectDefaults = defaults)
+        override suspend fun loadDefaults() = preferences.value.projectDefaults ?: ProjectDefaults()
+        override suspend fun updateDefaults(update: (ProjectDefaults) -> ProjectDefaults): ProjectDefaults {
+            val updated = update(loadDefaults())
+            preferences.value = preferences.value.copy(projectDefaults = updated)
+            return updated
         }
     }
 

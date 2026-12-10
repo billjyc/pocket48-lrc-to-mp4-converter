@@ -1,9 +1,6 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
 import androidx.annotation.StringRes
-import com.pockt48.lrc_to_cc_video.domain.model.CommentFont
-import com.pockt48.lrc_to_cc_video.ui.components.CustomColorButton
-import com.pockt48.lrc_to_cc_video.ui.components.parseRgbColor
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,7 +26,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.ui.components.Choices
-import com.pockt48.lrc_to_cc_video.ui.components.NicknameColorField
+import com.pockt48.lrc_to_cc_video.ui.components.DanmuStyleEditor
 import com.pockt48.lrc_to_cc_video.ui.components.NumberSlider
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceMessage
 
@@ -40,18 +37,8 @@ internal fun CommentTextControls(
     style: VideoStyle,
     mayCrop: Boolean,
     change: (VideoStyle) -> Unit,
-    onNickname: (String) -> Unit = { input -> parseRgbColor(input)?.let { change(style.copy(nickname = it)) } },
 ) {
-    NumberSlider(R.string.editor_font, style.font, 18..40, R.string.editor_value_px) { change(style.copy(font = it)) }
-    NicknameColorField(style.nickname, onChange = onNickname)
-    CustomColorButton(style.bodyColor, enabled = true, label = R.string.template_body_color) { change(style.copy(bodyColor = it)) }
-    Choices(R.string.template_font_family, CommentFont.entries, style.typeface, {
-        stringResource(when (it) {
-            CommentFont.SansSerif -> R.string.template_font_sans
-            CommentFont.Serif -> R.string.template_font_serif
-            CommentFont.Monospace -> R.string.template_font_mono
-        })
-    }) { change(style.copy(typeface = it)) }
+    DanmuStyleEditor(style.text, { change(style.copy(text = it)) })
     WorkspaceMessage(stringResource(R.string.editor_wrap_hint))
     NumberSlider(R.string.editor_visible, style.visible, 3..8, R.string.editor_value_rows) { change(style.copy(visible = it)) }
     NumberSlider(R.string.editor_row, style.row, 34..100, R.string.editor_value_px) { change(style.copy(row = it)) }

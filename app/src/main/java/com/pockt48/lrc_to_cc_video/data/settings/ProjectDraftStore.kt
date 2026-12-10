@@ -7,6 +7,8 @@ import com.pockt48.lrc_to_cc_video.data.image.BackgroundImageFiles
 import com.pockt48.lrc_to_cc_video.data.lrc.Lrc
 import com.pockt48.lrc_to_cc_video.domain.model.BackgroundImage
 import com.pockt48.lrc_to_cc_video.domain.model.CommentFont
+import com.pockt48.lrc_to_cc_video.domain.model.DanmuTextStyle
+import com.pockt48.lrc_to_cc_video.domain.model.TextFormat
 import com.pockt48.lrc_to_cc_video.domain.model.CustomBackground
 import com.pockt48.lrc_to_cc_video.domain.model.NormalizedRect
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
@@ -157,7 +159,8 @@ internal class ProjectDraftStore @Inject constructor(
 
     private fun encode(style: VideoStyle, imageSource: String?): JSONObject {
         val raw = JSONObject().put("size", style.size.storageKey).put("background", style.background)
-            .put("nickname", style.nickname).put("body", style.bodyColor).put("face", style.typeface.name)
+            .put("nickname", style.nickname).put("body", style.bodyColor).put("nicknameFormat", style.text.nicknameFormat.toFlags())
+            .put("messageFormat", style.text.messageFormat.toFlags()).put("face", style.typeface.name)
             .put("font", style.font).put("row", style.row).put("visible", style.visible)
             .put("animation", style.animationMs).put("offset", style.offsetMs).put("duration", style.durationMs)
         style.customBackground?.let { picture ->
@@ -171,11 +174,14 @@ internal class ProjectDraftStore @Inject constructor(
 
     private fun decode(raw: JSONObject): VideoStyle = VideoStyle(
         size = checkNotNull(VideoFrameSize.restore(raw.getString("size"), null)),
-        background = raw.getInt("background"), nickname = raw.getInt("nickname"),
-        font = raw.getInt("font"), row = raw.getInt("row"), visible = raw.getInt("visible"),
+        background = raw.getInt("background"), row = raw.getInt("row"), visible = raw.getInt("visible"),
+        text = DanmuTextStyle(
+            fontSizePx = raw.getInt("font"), nicknameColor = raw.getInt("nickname"), messageColor = raw.getInt("body"),
+            family = CommentFont.entries.firstOrNull { it.name == raw.optString("face") } ?: CommentFont.SansSerif,
+            nicknameFormat = raw.optInt("nicknameFormat", -1).toTextFormat(TextFormat.NicknameDefault),
+            messageFormat = raw.optInt("messageFormat", -1).toTextFormat(TextFormat()),
+        ),
         animationMs = raw.getInt("animation"), offsetMs = raw.getInt("offset"), durationMs = raw.getInt("duration"),
-        bodyColor = raw.getInt("body"),
-        typeface = CommentFont.entries.firstOrNull { it.name == raw.optString("face") } ?: CommentFont.SansSerif,
         customBackground = raw.optJSONObject("picture")?.let {
             CustomBackground(BackgroundImage(it.getString("image"), it.getInt("width"), it.getInt("height")),
                 NormalizedRect(it.getDouble("left").toFloat(), it.getDouble("top").toFloat(),

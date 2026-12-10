@@ -1,62 +1,93 @@
 package com.pockt48.lrc_to_cc_video.data.settings
 
 import android.content.Context
+import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.pockt48.lrc_to_cc_video.domain.model.AppPreferences
 import com.pockt48.lrc_to_cc_video.domain.model.Appearance
 import com.pockt48.lrc_to_cc_video.domain.model.CommentFont
+import com.pockt48.lrc_to_cc_video.domain.model.DanmuTextStyle
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectDefaults
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.repository.AppPreferencesRepository
+import com.pockt48.lrc_to_cc_video.domain.repository.StyleRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 internal class AppPreferencesStore @Inject constructor(
-    @param:ApplicationContext private val context: Context,
+    @param:ApplicationContext context: Context,
+    private val legacy: StyleRepository,
 ) : AppPreferencesRepository {
-    override val preferences = context.workspacePreferences.data.map { prefs ->
-        val factory = ProjectDefaults()
+    private val store = context.workspacePreferences
+
+    override val preferences = store.data.map { prefs ->
         val appearance = Appearance.entries.find { it.name == prefs[appearanceKey] } ?: Appearance.Dark
-        val defaults = prefs[fontKey]?.let { font ->
-            ProjectDefaults(
-                size = VideoFrameSize.restore(prefs[resolutionNameKey], prefs[resolutionKey]) ?: factory.size,
-                background = prefs[backgroundKey] ?: factory.background,
-                nickname = prefs[nicknameKey] ?: factory.nickname,
-                font = font.takeIf { it in 18..40 } ?: factory.font,
-                bodyColor = prefs[bodyKey] ?: factory.bodyColor,
-                typeface = CommentFont.entries.firstOrNull { it.name == prefs[typefaceKey] } ?: factory.typeface,
-                row = prefs[rowKey]?.takeIf { it in 34..100 } ?: factory.row,
-                visible = prefs[visibleKey]?.takeIf { it in 3..8 } ?: factory.visible,
-                animationMs = prefs[animationKey]?.takeIf { it in 150..500 } ?: factory.animationMs,
-            )
-        }
-        AppPreferences(appearance, defaults)
+        AppPreferences(appearance, readDefaults(prefs))
     }.distinctUntilChanged()
 
     override suspend fun saveAppearance(appearance: Appearance) {
-        context.workspacePreferences.edit { it[appearanceKey] = appearance.name }
+        store.edit { it[appearanceKey] = appearance.name }
     }
 
-    override suspend fun saveDefaults(defaults: ProjectDefaults) {
-        context.workspacePreferences.edit {
-            it[fontKey] = defaults.font
-            it[resolutionNameKey] = defaults.size.storageKey
-            it[backgroundKey] = defaults.background
-            it[nicknameKey] = defaults.nickname
-            it[bodyKey] = defaults.bodyColor
-            it[typefaceKey] = defaults.typeface.name
-            it[rowKey] = defaults.row
-            it[visibleKey] = defaults.visible
-            it[animationKey] = defaults.animationMs
+    override suspend fun loadDefaults(): ProjectDefaults {
+        readDefaults(store.data.first())?.let { return it }
+        val fallback = ProjectDefaults.fromLegacy(legacy.read())
+        val stored = store.edit { prefs ->
+            if (prefs[fontKey] == null) writeDefaults(prefs, fallback)
         }
+        return checkNotNull(readDefaults(stored))
+    }
+
+    override suspend fun updateDefaults(update: (ProjectDefaults) -> ProjectDefaults): ProjectDefaults {
+        val fallback = loadDefaults()
+        val stored = store.edit { prefs -> writeDefaults(prefs, update(readDefaults(prefs) ?: fallback)) }
+        return checkNotNull(readDefaults(stored))
+    }
+
+    private fun readDefaults(prefs: Preferences): ProjectDefaults? {
+        val font = prefs[fontKey] ?: return null
+        val factory = ProjectDefaults()
+        return ProjectDefaults(
+            size = VideoFrameSize.restore(prefs[resolutionNameKey], prefs[resolutionKey]) ?: factory.size,
+            background = prefs[backgroundKey] ?: factory.background,
+            text = factory.text.copy(
+                nicknameColor = prefs[nicknameKey] ?: factory.nickname,
+                messageColor = prefs[bodyKey] ?: factory.bodyColor,
+                fontSizePx = font.takeIf { it in DanmuTextStyle.FontSizeRange } ?: factory.font,
+                family = CommentFont.entries.firstOrNull { it.name == prefs[typefaceKey] } ?: factory.typeface,
+                nicknameFormat = prefs[nicknameFormatKey].toTextFormat(factory.text.nicknameFormat),
+                messageFormat = prefs[messageFormatKey].toTextFormat(factory.text.messageFormat),
+            ),
+            row = prefs[rowKey]?.takeIf { it in 34..100 } ?: factory.row,
+            visible = prefs[visibleKey]?.takeIf { it in 3..8 } ?: factory.visible,
+            animationMs = prefs[animationKey]?.takeIf { it in 150..500 } ?: factory.animationMs,
+        )
+    }
+
+    private fun writeDefaults(prefs: MutablePreferences, defaults: ProjectDefaults) {
+        prefs[fontKey] = defaults.font
+        prefs[resolutionNameKey] = defaults.size.storageKey
+        prefs[backgroundKey] = defaults.background
+        prefs[nicknameKey] = defaults.nickname
+        prefs[bodyKey] = defaults.bodyColor
+        prefs[typefaceKey] = defaults.typeface.name
+        prefs[nicknameFormatKey] = defaults.text.nicknameFormat.toFlags()
+        prefs[messageFormatKey] = defaults.text.messageFormat.toFlags()
+        prefs[rowKey] = defaults.row
+        prefs[visibleKey] = defaults.visible
+        prefs[animationKey] = defaults.animationMs
     }
 
     private companion object {
         val appearanceKey = stringPreferencesKey("appearance")
+        val nicknameFormatKey = intPreferencesKey("default_nickname_format")
+        val messageFormatKey = intPreferencesKey("default_message_format")
         val fontKey = intPreferencesKey("default_font_px")
         val resolutionNameKey = stringPreferencesKey("default_video_size")
         val resolutionKey = intPreferencesKey("default_video_width_px")

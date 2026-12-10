@@ -47,6 +47,7 @@ internal fun MyTemplatesScreen(
     onNew: () -> Unit,
     onBack: () -> Unit,
 ) {
+    var applyId by rememberSaveable { mutableStateOf<String?>(null) }
     var targetId by rememberSaveable { mutableStateOf<String?>(null) }
     var action by rememberSaveable { mutableStateOf(LibraryAction.Rename) }
     val closeDialog = { targetId = null }
@@ -66,12 +67,23 @@ internal fun MyTemplatesScreen(
                 }
                 items(state.templates, key = { it.id }, contentType = { "template" }) { template ->
                     TemplateListItem(template, loadImage, !state.working,
-                        onUse = { onEvent(CustomTemplateEvent.Open(template.id, use = true)) },
+                        onUse = { applyId = template.id },
                         onEdit = { onEvent(CustomTemplateEvent.Open(template.id, use = false)) },
                         onAction = { action = it; targetId = template.id })
                 }
             }
         }
+    }
+    state.templates.firstOrNull { it.id == applyId }?.let { template ->
+        AlertDialog(onDismissRequest = { applyId = null },
+            title = { Text(template.name) },
+            text = { Text(stringResource(R.string.style_template_apply_quick_scope)) },
+            confirmButton = { TextButton(onClick = {
+                applyId = null
+                onEvent(CustomTemplateEvent.Open(template.id, use = true))
+            }) { Text(stringResource(R.string.template_apply)) } },
+            dismissButton = { TextButton(onClick = { applyId = null }) { Text(stringResource(android.R.string.cancel)) } },
+        )
     }
     val entry = state.templates.firstOrNull { it.id == targetId }
     if (entry != null) when (action) {

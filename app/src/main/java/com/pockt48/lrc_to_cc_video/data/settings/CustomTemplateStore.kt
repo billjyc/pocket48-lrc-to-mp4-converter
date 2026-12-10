@@ -8,6 +8,8 @@ import com.pockt48.lrc_to_cc_video.data.export.avcSurfaceEncoders
 import com.pockt48.lrc_to_cc_video.data.image.BackgroundImageFiles
 import com.pockt48.lrc_to_cc_video.domain.model.BackgroundImage
 import com.pockt48.lrc_to_cc_video.domain.model.CommentFont
+import com.pockt48.lrc_to_cc_video.domain.model.DanmuTextStyle
+import com.pockt48.lrc_to_cc_video.domain.model.TextFormat
 import com.pockt48.lrc_to_cc_video.domain.model.CustomBackground
 import com.pockt48.lrc_to_cc_video.domain.model.CustomVideoTemplate
 import com.pockt48.lrc_to_cc_video.domain.model.NormalizedRect
@@ -214,7 +216,8 @@ internal class CustomTemplateStore @Inject constructor(
             .put("left", picture.region.left.toDouble()).put("top", picture.region.top.toDouble())
             .put("right", picture.region.right.toDouble()).put("bottom", picture.region.bottom.toDouble())
             .put("size", style.size.storageKey).put("background", style.background).put("nickname", style.nickname)
-            .put("body", style.bodyColor).put("face", style.typeface.name).put("font", style.font)
+            .put("body", style.bodyColor).put("nicknameFormat", style.text.nicknameFormat.toFlags())
+            .put("messageFormat", style.text.messageFormat.toFlags()).put("face", style.typeface.name).put("font", style.font)
             .put("row", style.row).put("visible", style.visible).put("animation", style.animationMs)
             .put("offset", style.offsetMs).put("duration", style.durationMs)
     }
@@ -228,10 +231,15 @@ internal class CustomTemplateStore @Inject constructor(
         val style = VideoStyle(
             size = requireNotNull(VideoFrameSize.restore(record.getString("size"), null)),
             background = record.optInt("background", VideoStyle.GREEN),
-            nickname = record.getInt("nickname"), font = record.getInt("font"), row = record.getInt("row"),
+            row = record.getInt("row"),
             visible = record.getInt("visible"), animationMs = record.getInt("animation"),
             offsetMs = record.getInt("offset"), durationMs = record.getInt("duration"),
-            bodyColor = record.optInt("body", VideoStyle.DEFAULT_BODY_COLOR), typeface = font,
+            text = DanmuTextStyle(
+                fontSizePx = record.getInt("font"), nicknameColor = record.getInt("nickname"),
+                messageColor = record.optInt("body", VideoStyle.DEFAULT_BODY_COLOR), family = font,
+                nicknameFormat = record.optInt("nicknameFormat", -1).toTextFormat(TextFormat.NicknameDefault),
+                messageFormat = record.optInt("messageFormat", -1).toTextFormat(TextFormat()),
+            ),
             customBackground = CustomBackground(image, region, name),
         )
         return CustomVideoTemplate(record.getString("id"), name, style, record.getLong("created"),

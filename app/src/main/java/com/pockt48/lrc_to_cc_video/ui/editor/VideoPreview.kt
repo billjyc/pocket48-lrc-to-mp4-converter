@@ -28,11 +28,13 @@ import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.ui.components.backgroundLabel
 import com.pockt48.lrc_to_cc_video.ui.components.Choices
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
+import com.pockt48.lrc_to_cc_video.domain.model.DanmuTextStyle
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import kotlin.math.roundToLong
 
 internal fun interface PreviewPainter {
     suspend fun prepare(timeUs: Long): PreviewFrame
+    suspend fun prepare(timeUs: Long, text: DanmuTextStyle): PreviewFrame = prepare(timeUs)
 }
 
 internal fun interface PreviewFrame {

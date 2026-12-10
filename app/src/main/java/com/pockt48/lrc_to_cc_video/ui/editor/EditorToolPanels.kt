@@ -3,7 +3,6 @@ package com.pockt48.lrc_to_cc_video.ui.editor
 import android.graphics.Bitmap
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -24,128 +23,22 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.model.BackgroundImage
-import com.pockt48.lrc_to_cc_video.domain.model.CommentFont
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.ui.components.Choices
 import com.pockt48.lrc_to_cc_video.ui.components.ColorSample
-import com.pockt48.lrc_to_cc_video.ui.components.NicknameColorField
 import com.pockt48.lrc_to_cc_video.ui.components.NumberSlider
 import com.pockt48.lrc_to_cc_video.ui.components.VideoDimensions
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceColorDialog
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceMessage
 import com.pockt48.lrc_to_cc_video.ui.components.formatRgbColor
-import com.pockt48.lrc_to_cc_video.ui.theme.ViewerMatte
-
-internal enum class Palette(@param:StringRes val title: Int, val nickname: Int, val body: Int) {
-    Gold(R.string.workbench_gold, 0xFFFFD477.toInt(), 0xFFFFF3DE.toInt()),
-    Peach(R.string.workbench_peach, 0xFFFFB78A.toInt(), 0xFFFFF5E6.toInt()),
-    Champagne(R.string.workbench_champagne, 0xFFEBD39B.toInt(), 0xFFF5E9D6.toInt()),
-    Pink(R.string.workbench_pink, 0xFFFFB8CF.toInt(), 0xFFFFF4E8.toInt()),
-    Mint(R.string.workbench_mint, 0xFFA8E6CF.toInt(), 0xFFFFFFFF.toInt()),
-    Forest(R.string.workbench_forest, VideoStyle.DEFAULT_NICKNAME, VideoStyle.DEFAULT_BODY_COLOR),
-}
-
-@Composable
-internal fun StyleTool(style: VideoStyle, onEvent: (EditorUiEvent) -> Unit) {
-    var precise by rememberSaveable { mutableStateOf(false) }
-    var advanced by rememberSaveable { mutableStateOf(false) }
-    var bodyPicker by rememberSaveable { mutableStateOf(false) }
-    val selected = Palette.entries.firstOrNull { it.nickname == style.nickname && it.body == style.bodyColor }
-    ToolLabel(R.string.workbench_palettes, stringResource(selected?.title ?: R.string.workbench_custom_palette))
-    val sampleBackground = Color(style.background).takeIf {
-        style.customBackground == null && it.luminance() < .15f
-    } ?: ViewerMatte
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val pairs = if (maxWidth < 300.dp) Palette.entries.chunked(1) else Palette.entries.chunked(2)
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            pairs.forEach { pair ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    pair.forEach { palette ->
-                        PaletteCard(palette, selected == palette, sampleBackground,
-                            onSelect = { onEvent(EditorUiEvent.PaletteChanged(palette.nickname, palette.body)) },
-                            modifier = Modifier.weight(1f))
-                    }
-                }
-            }
-        }
-    }
-    ToolLabel(R.string.editor_font, stringResource(R.string.editor_value_px, style.font))
-    val fontSizes = listOf(22, 26, 34)
-    Choices(R.string.workbench_exact_font, fontSizes + 0, style.font.takeIf { it in fontSizes } ?: 0, {
-        stringResource(when (it) {
-            22 -> R.string.workbench_small
-            26 -> R.string.workbench_standard
-            34 -> R.string.workbench_large
-            else -> R.string.workbench_exact_font
-        })
-    }, showLabel = false) {
-        if (it == 0) precise = !precise
-        else onEvent(EditorUiEvent.StyleChanged(style.copy(font = it)))
-    }
-    if (precise || style.font !in fontSizes) {
-        NumberSlider(R.string.editor_font, style.font, 18..40, R.string.editor_value_px) {
-            onEvent(EditorUiEvent.StyleChanged(style.copy(font = it)))
-        }
-        WorkspaceMessage(stringResource(R.string.workbench_reference_size))
-    }
-    ToolRow(stringResource(R.string.workbench_custom_style), expanded = advanced) { advanced = !advanced }
-    if (advanced) {
-        NicknameColorField(style.nickname, showValue = true) { onEvent(EditorUiEvent.NicknameChanged(it)) }
-        ToolRow(stringResource(R.string.template_body_color), formatRgbColor(style.bodyColor)) { bodyPicker = true }
-        Choices(R.string.template_font_family, CommentFont.entries, style.typeface, {
-            stringResource(when (it) {
-                CommentFont.SansSerif -> R.string.template_font_sans
-                CommentFont.Serif -> R.string.template_font_serif
-                CommentFont.Monospace -> R.string.template_font_mono
-            })
-        }) { onEvent(EditorUiEvent.StyleChanged(style.copy(typeface = it))) }
-    }
-    if (bodyPicker) WorkspaceColorDialog(style.bodyColor, R.string.template_body_color, { bodyPicker = false }) {
-        onEvent(EditorUiEvent.StyleChanged(style.copy(bodyColor = it)))
-    }
-}
-
-@Composable
-private fun PaletteCard(
-    palette: Palette,
-    selected: Boolean,
-    background: Color,
-    onSelect: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val name = stringResource(R.string.workbench_palette_example_name)
-    val body = stringResource(R.string.workbench_palette_example_body)
-    Surface(modifier.selectable(selected, role = Role.RadioButton, onClick = onSelect),
-        shape = MaterialTheme.shapes.medium, color = scheme.surfaceContainerHigh,
-        border = BorderStroke(1.dp, if (selected) scheme.primary else scheme.outlineVariant)) {
-        Column(Modifier.heightIn(min = 58.dp).padding(8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(stringResource(palette.title), style = MaterialTheme.typography.labelLarge)
-                if (selected) ChoiceCheck()
-            }
-            Text(buildAnnotatedString {
-                withStyle(SpanStyle(color = Color(palette.nickname), fontWeight = FontWeight.Bold)) { append(name) }
-                withStyle(SpanStyle(color = Color(palette.body))) { append(body) }
-            }, Modifier.fillMaxWidth().background(background, MaterialTheme.shapes.small).padding(horizontal = 4.dp, vertical = 2.dp),
-                style = MaterialTheme.typography.labelMedium)
-        }
-    }
-}
 
 @Composable
 internal fun LayoutTool(
@@ -293,7 +186,7 @@ internal fun BackgroundTool(
         }
         BackgroundMode.Blue -> Unit
     }
-    if (colorPicker) WorkspaceColorDialog(solidColor, R.string.workbench_solid_color, { colorPicker = false }, onSolid)
+    if (colorPicker) WorkspaceColorDialog(solidColor, R.string.workbench_solid_color, { colorPicker = false }, onSelect = onSolid)
 }
 
 private fun pictureAspect(ratio: Float): String = when {

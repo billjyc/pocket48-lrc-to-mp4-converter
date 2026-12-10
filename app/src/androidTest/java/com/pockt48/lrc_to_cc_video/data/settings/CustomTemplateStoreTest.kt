@@ -10,6 +10,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.pockt48.lrc_to_cc_video.data.image.BackgroundImageFiles
 import com.pockt48.lrc_to_cc_video.domain.model.CustomBackground
+import com.pockt48.lrc_to_cc_video.domain.model.DanmuTextStyle
+import com.pockt48.lrc_to_cc_video.domain.model.TextFormat
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import java.io.ByteArrayOutputStream
@@ -77,7 +79,8 @@ class CustomTemplateStoreTest {
                 mirroredPreview.recycle()
                 store.discardDraft(mirrored)
             }
-            val style = VideoStyle(size = VideoSize.PORTRAIT_MEDIUM, offsetMs = 125,
+            val text = DanmuTextStyle(messageFormat = TextFormat(bold = true, italic = true, underline = true))
+            val style = VideoStyle(size = VideoSize.PORTRAIT_MEDIUM, offsetMs = 125, text = text,
                 customBackground = CustomBackground(image))
             val saved = store.save(null, "样例", style)
             assertFalse(image.id == saved.background.image.id)
@@ -87,6 +90,7 @@ class CustomTemplateStoreTest {
             val loaded = store.open(saved.id, true)
             assertEquals(125, loaded.offsetMs)
             assertEquals(style.size, loaded.size)
+            assertEquals(text, loaded.text)
             assertTrue(store.list().single().lastUsedAt != null)
             val updated = store.save(saved.id, "更新", loaded.copy(row = 72))
             assertEquals(saved.createdAt, updated.createdAt)
@@ -100,6 +104,7 @@ class CustomTemplateStoreTest {
             assertTrue(files.exists(checkNotNull(loaded.customBackground).image))
             val copy = store.list().single()
             assertEquals("副本", copy.name)
+            assertEquals(text, copy.style.text)
             assertTrue(files.exists(copy.background.image))
             files.delete(copy.background.image.id)
             assertTrue(store.list().single().missingImage)

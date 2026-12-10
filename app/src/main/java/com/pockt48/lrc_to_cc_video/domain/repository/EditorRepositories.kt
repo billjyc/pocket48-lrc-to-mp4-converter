@@ -24,7 +24,6 @@ internal interface CommentRepository {
 
 internal interface StyleRepository {
     suspend fun read(): VideoStyle
-    suspend fun save(style: VideoStyle)
 }
 
 internal interface ExportRepository {

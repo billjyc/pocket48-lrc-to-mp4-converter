@@ -3,15 +3,11 @@ package com.pockt48.lrc_to_cc_video.ui.settings
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.pockt48.lrc_to_cc_video.domain.model.AppPreferences
 import com.pockt48.lrc_to_cc_video.domain.model.Appearance
+import com.pockt48.lrc_to_cc_video.domain.model.DanmuTextStyle
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectDefaults
-import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
-import com.pockt48.lrc_to_cc_video.domain.repository.GalleryVideos
 import com.pockt48.lrc_to_cc_video.domain.repository.AppPreferencesRepository
-import com.pockt48.lrc_to_cc_video.domain.repository.StyleRepository
-import com.pockt48.lrc_to_cc_video.ui.components.formatRgbColor
-import com.pockt48.lrc_to_cc_video.ui.components.parseRgbColor
+import com.pockt48.lrc_to_cc_video.domain.repository.GalleryVideos
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -23,23 +19,28 @@ import kotlinx.coroutines.launch
 
 internal enum class PreferencesStatus { Ready, Loading, Saving, Saved, ReadFailed, SaveFailed }
 
+internal enum class DefaultsScope { Text, Picture }
+
 internal data class AppSettingsUiState(
     val appearance: Appearance = Appearance.Dark,
     val defaults: ProjectDefaults = ProjectDefaults(),
     val savedDefaults: ProjectDefaults? = null,
-    val colorInput: String = formatRgbColor(defaults.nickname),
     val status: PreferencesStatus = PreferencesStatus.Loading,
 ) {
-    val colorValid get() = parseRgbColor(colorInput) != null
     val canEdit get() = status != PreferencesStatus.Loading && status != PreferencesStatus.Saving
-    val dirty get() = defaults != savedDefaults || !colorValid
-    val canSave get() = canEdit && colorValid && dirty
+
+    fun isDirty(scope: DefaultsScope): Boolean {
+        val saved = savedDefaults ?: return false
+        return when (scope) {
+            DefaultsScope.Text -> defaults.text != saved.text
+            DefaultsScope.Picture -> defaults.background != saved.background || defaults.size != saved.size
+        }
+    }
 }
 
 @HiltViewModel
 internal class AppSettingsViewModel @Inject constructor(
     private val repository: AppPreferencesRepository,
-    private val style: StyleRepository,
     private val gallery: GalleryVideos,
 ) : ViewModel() {
     private val state = MutableStateFlow(AppSettingsUiState())
@@ -50,18 +51,15 @@ internal class AppSettingsViewModel @Inject constructor(
     fun reload() {
         state.update { it.copy(status = PreferencesStatus.Loading) }
         viewModelScope.launch {
-            var prefs = AppPreferences()
             try {
-                prefs = repository.preferences.first()
-                val defaults = prefs.projectDefaults ?: style.read().let {
-                    ProjectDefaults(size = it.size, background = it.background).withTextStyle(it)
-                }
+                val prefs = repository.preferences.first()
+                val defaults = repository.loadDefaults()
                 state.update { AppSettingsUiState(prefs.appearance, defaults, defaults, status = PreferencesStatus.Ready) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                Log.w("AppSettingsViewModel", "Could not load app preferences", error)
-                state.update { it.copy(appearance = prefs.appearance, status = PreferencesStatus.ReadFailed) }
+                Log.w(TAG, "Could not load app preferences", error)
+                state.update { it.copy(status = PreferencesStatus.ReadFailed) }
             }
         }
     }
@@ -74,52 +72,39 @@ internal class AppSettingsViewModel @Inject constructor(
         }
     }
 
-    fun changeDefaults(defaults: ProjectDefaults) {
-        if (!state.value.canEdit) return
-        state.update {
-            it.copy(defaults = defaults, colorInput = if (defaults.nickname == it.defaults.nickname) it.colorInput
-                else formatRgbColor(defaults.nickname), status = PreferencesStatus.Ready)
-        }
-    }
+    fun changeText(text: DanmuTextStyle) = changeDefaults { it.copy(text = text) }
 
-    fun changeNickname(value: String) {
-        if (!state.value.canEdit) return
-        val color = parseRgbColor(value)
-        state.update { current ->
-            current.copy(
-                defaults = if (color == null) current.defaults else current.defaults.copy(nickname = color),
-                colorInput = value,
-                status = PreferencesStatus.Ready,
-            )
+    fun changeDefaults(change: (ProjectDefaults) -> ProjectDefaults) {
+        state.update {
+            if (!it.canEdit || it.savedDefaults == null) it
+            else it.copy(defaults = change(it.defaults), status = PreferencesStatus.Ready)
         }
     }
 
     fun discardDefaults() {
-        state.update { current ->
-            val saved = current.savedDefaults ?: current.defaults
-            current.copy(defaults = saved, colorInput = formatRgbColor(saved.nickname), status = PreferencesStatus.Ready)
-        }
+        state.update { it.copy(defaults = it.savedDefaults ?: it.defaults, status = PreferencesStatus.Ready) }
     }
 
-    fun saveProjectStyle(style: VideoStyle) {
-        val current = state.value
-        if (!current.canEdit) return
-        val saved = (current.savedDefaults ?: current.defaults).withTextStyle(style)
-        save {
-            repository.saveDefaults(saved)
-            state.update { it.copy(defaults = saved, savedDefaults = saved, colorInput = formatRgbColor(saved.nickname)) }
-        }
-    }
+    fun saveProjectStyle(text: DanmuTextStyle) = save { saveFields { it.copy(text = text) } }
 
     fun clearCovers() = save { gallery.clearThumbnails() }
 
-    fun saveDefaults() {
+    fun saveDefaults(scope: DefaultsScope) {
         val current = state.value
-        if (!current.canSave) return
+        if (!current.isDirty(scope)) return
         save {
-            repository.saveDefaults(current.defaults)
-            state.update { it.copy(savedDefaults = current.defaults) }
+            saveFields { saved ->
+                when (scope) {
+                    DefaultsScope.Text -> saved.copy(text = current.defaults.text)
+                    DefaultsScope.Picture -> saved.copy(background = current.defaults.background, size = current.defaults.size)
+                }
+            }
         }
+    }
+
+    private suspend fun saveFields(change: (ProjectDefaults) -> ProjectDefaults) {
+        val saved = repository.updateDefaults(change)
+        state.update { it.copy(defaults = saved, savedDefaults = saved) }
     }
 
     private fun save(update: suspend () -> Unit) {
@@ -132,9 +117,13 @@ internal class AppSettingsViewModel @Inject constructor(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                Log.w("AppSettingsViewModel", "Could not save app preferences", error)
+                Log.w(TAG, "Could not save app preferences", error)
                 state.update { it.copy(status = PreferencesStatus.SaveFailed) }
             }
         }
+    }
+
+    private companion object {
+        const val TAG = "AppSettingsViewModel"
     }
 }

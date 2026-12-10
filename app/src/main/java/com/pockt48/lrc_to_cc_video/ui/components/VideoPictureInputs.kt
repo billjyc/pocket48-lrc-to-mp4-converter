@@ -1,5 +1,7 @@
 package com.pockt48.lrc_to_cc_video.ui.components
 
+import androidx.annotation.StringRes
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.rememberScrollState
@@ -120,9 +122,16 @@ internal fun CustomColorButton(color: Int, enabled: Boolean, label: Int = R.stri
 }
 
 @Composable
-internal fun WorkspaceColorDialog(color: Int, label: Int, onDismiss: () -> Unit, onSelect: (Int) -> Unit) {
+internal fun WorkspaceColorDialog(
+    color: Int,
+    @StringRes label: Int,
+    onDismiss: () -> Unit,
+    recentColors: List<Int> = emptyList(),
+    showHexInitially: Boolean = false,
+    onSelect: (Int) -> Unit,
+) {
     var input by rememberSaveable { mutableStateOf(formatRgbColor(color)) }
-    var showHex by rememberSaveable { mutableStateOf(false) }
+    var showHex by rememberSaveable { mutableStateOf(showHexInitially) }
     val parsed = parseRgbColor(input)
     val active = parsed ?: color
     AlertDialog(
@@ -145,6 +154,10 @@ internal fun WorkspaceColorDialog(color: Int, label: Int, onDismiss: () -> Unit,
                         supportingText = {
                             if (parsed == null) Text(stringResource(R.string.workspace_invalid_color))
                         })
+                }
+                if (recentColors.isNotEmpty()) {
+                    Text(stringResource(R.string.style_recent_colors))
+                    StyleSwatches(recentColors, active, true, onPick = { input = formatRgbColor(it) })
                 }
             }
         },

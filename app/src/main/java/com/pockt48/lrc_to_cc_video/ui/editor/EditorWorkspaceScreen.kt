@@ -37,6 +37,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -59,6 +60,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.pockt48.lrc_to_cc_video.R
+import com.pockt48.lrc_to_cc_video.ui.components.DanmuStyleEditor
 import com.pockt48.lrc_to_cc_video.domain.model.BackgroundImage
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
@@ -101,6 +103,8 @@ internal fun EditorWorkspaceScreen(
     var pendingImage by rememberSaveable(state.importRevision) { mutableStateOf(false) }
     var showMenu by rememberSaveable { mutableStateOf(false) }
     var confirmReset by rememberSaveable { mutableStateOf(false) }
+    var confirmApplyDefaults by rememberSaveable { mutableStateOf(false) }
+    var chooseTemplatePicture by rememberSaveable { mutableStateOf(false) }
     val panelStates = rememberSaveableStateHolder()
     val style = state.style
     val picture = style.customBackground
@@ -121,11 +125,19 @@ internal fun EditorWorkspaceScreen(
                     WorkspaceGlyph(Glyph.More, stringResource(R.string.workbench_project_actions))
                 }
                 DropdownMenu(showMenu, onDismissRequest = { showMenu = false }) {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.style_apply_defaults)) }, onClick = {
+                        showMenu = false
+                        confirmApplyDefaults = true
+                    })
                     if (onSaveDefaults != null) DropdownMenuItem(
-                        text = { Text(stringResource(R.string.phase8_save_project_defaults)) },
+                        text = { Text(stringResource(R.string.style_make_default)) },
                         onClick = { showMenu = false; onSaveDefaults() },
                     )
-                    DropdownMenuItem(text = { Text(stringResource(R.string.workspace_reset_style)) }, onClick = {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.workbench_save_template)) }, onClick = {
+                        showMenu = false
+                        if (picture == null) chooseTemplatePicture = true else onTemplate(TemplateEditorAction.Save)
+                    })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.style_restore_project)) }, onClick = {
                         showMenu = false
                         confirmReset = true
                     })
@@ -170,7 +182,9 @@ internal fun EditorWorkspaceScreen(
                                 Text(stringResource(if (tool == EditorTool.Output) R.string.workbench_export_settings else tool.title),
                                     style = MaterialTheme.typography.titleLarge)
                                 when (tool) {
-                                    EditorTool.Style -> StyleTool(style, onEvent)
+                                    EditorTool.Style -> key(state.importRevision) {
+                                        DanmuStyleEditor(style.text, { onEvent(EditorUiEvent.TextStyleChanged(it)) }, enabled = state.ready)
+                                    }
                                     EditorTool.Layout -> LayoutTool(state.styleFields, onEvent, onTemplate, awaitingPicture,
                                         onChoose = { onTemplate(TemplateEditorAction.Pick) })
                                     EditorTool.Background -> BackgroundTool(style, awaitingPicture,
@@ -216,15 +230,35 @@ internal fun EditorWorkspaceScreen(
             }
         }
     }
+    if (confirmApplyDefaults) AlertDialog(
+        onDismissRequest = { confirmApplyDefaults = false },
+        title = { Text(stringResource(R.string.style_apply_defaults)) },
+        text = { Text(stringResource(R.string.style_apply_defaults_confirmation)) },
+        confirmButton = { TextButton(onClick = {
+            confirmApplyDefaults = false
+            onEvent(EditorUiEvent.ApplyDefaultTextStyle)
+        }) { Text(stringResource(R.string.studio_apply)) } },
+        dismissButton = { TextButton(onClick = { confirmApplyDefaults = false }) { Text(stringResource(android.R.string.cancel)) } },
+    )
+    if (chooseTemplatePicture) AlertDialog(
+        onDismissRequest = { chooseTemplatePicture = false },
+        title = { Text(stringResource(R.string.workbench_save_template)) },
+        text = { Text(stringResource(R.string.style_template_needs_picture)) },
+        confirmButton = { TextButton(onClick = {
+            chooseTemplatePicture = false
+            onTemplate(TemplateEditorAction.Pick)
+        }) { Text(stringResource(R.string.template_choose_image)) } },
+        dismissButton = { TextButton(onClick = { chooseTemplatePicture = false }) { Text(stringResource(android.R.string.cancel)) } },
+    )
     if (confirmReset) AlertDialog(
         onDismissRequest = { confirmReset = false },
-        title = { Text(stringResource(R.string.workspace_reset_style)) },
+        title = { Text(stringResource(R.string.style_restore_project)) },
         text = { Text(stringResource(R.string.workbench_reset_prompt)) },
         confirmButton = { TextButton(onClick = {
             confirmReset = false
             pendingImage = false
             onEvent(EditorUiEvent.ResetStyle)
-        }) { Text(stringResource(R.string.workspace_reset_style)) } },
+        }) { Text(stringResource(R.string.style_restore_project)) } },
         dismissButton = { TextButton(onClick = { confirmReset = false }) { Text(stringResource(android.R.string.cancel)) } },
     )
 }

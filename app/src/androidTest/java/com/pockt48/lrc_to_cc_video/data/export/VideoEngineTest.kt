@@ -9,6 +9,8 @@ import android.media.MediaMetadataRetriever
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
+import com.pockt48.lrc_to_cc_video.domain.model.DanmuTextStyle
+import com.pockt48.lrc_to_cc_video.domain.model.TextFormat
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
@@ -44,6 +46,86 @@ class VideoEngineTest {
             bitmap.recycle()
         }
     }
+
+    @Test
+    fun decodedMp4PreservesTheFormattedNicknameAndMessageFromPreview() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val file = File.createTempFile("text-format-test-", ".mp4", context.cacheDir)
+        val comments = listOf(Comment(0, "Nick", "MUKE 文字 👩🏽‍💻 和混排"))
+        val text = DanmuTextStyle(
+            fontSizePx = 40,
+            nicknameColor = Color.rgb(240, 63, 74),
+            messageColor = Color.WHITE,
+            nicknameFormat = TextFormat(italic = true),
+            messageFormat = TextFormat(bold = true, underline = true),
+        )
+        val style = VideoStyle(size = VideoSize.SMALL, background = Color.rgb(22, 23, 24), text = text)
+        val plan = ExportPlan(comments, style, 800)
+        val timeUs = plan.presentationTimeUs(15)
+        val preview = Bitmap.createBitmap(style.size.width, style.size.height, Bitmap.Config.ARGB_8888)
+        val withoutFormats = Bitmap.createBitmap(preview.width, preview.height, Bitmap.Config.ARGB_8888)
+        val retriever = MediaMetadataRetriever()
+        try {
+            val renderer = CommentRenderer(comments, style.copy(text = text.copy(
+                nicknameFormat = TextFormat.NicknameDefault, messageFormat = TextFormat(),
+            )))
+            val previousRows = renderer.prepare(timeUs)
+            assertTrue(renderer.updateText(text))
+            renderer.drawPrepared(Canvas(preview), renderer.prepare(timeUs), style.background)
+            renderer.drawPrepared(Canvas(withoutFormats), previousRows, style.background)
+            assertTrue("Expected changed pixels when formatting the same text", !preview.sameAs(withoutFormats))
+
+            Mp4Exporter.encode(file, plan) {}
+            retriever.setDataSource(file.path)
+            val decoded = checkNotNull(retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST))
+            try {
+                assertVisibleMaskMatches(preview, decoded) { color ->
+                    Color.red(color) >= 150 && Color.red(color) > Color.green(color) + 60
+                }
+                assertVisibleMaskMatches(preview, decoded) { color ->
+                    Color.red(color) >= 160 && Color.green(color) >= 160 && Color.blue(color) >= 160
+                }
+            } finally {
+                decoded.recycle()
+            }
+        } finally {
+            retriever.release()
+            preview.recycle()
+            withoutFormats.recycle()
+            file.delete()
+        }
+    }
+
+    private fun assertVisibleMaskMatches(expected: Bitmap, actual: Bitmap, visible: (Int) -> Boolean) {
+        assertEquals(expected.width, actual.width)
+        assertEquals(expected.height, actual.height)
+        val previewPixels = IntArray(expected.width * expected.height)
+        val decodedPixels = IntArray(previewPixels.size)
+        expected.getPixels(previewPixels, 0, expected.width, 0, 0, expected.width, expected.height)
+        actual.getPixels(decodedPixels, 0, actual.width, 0, 0, actual.width, actual.height)
+        val previewMask = BooleanArray(previewPixels.size) { visible(previewPixels[it]) }
+        val decodedMask = BooleanArray(decodedPixels.size) { visible(decodedPixels[it]) }
+        val previewCount = previewMask.count { it }
+        val decodedCount = decodedMask.count { it }
+        assertTrue("Expected two substantial masks, preview=$previewCount decoded=$decodedCount",
+            previewCount > 60 && decodedCount > 60 && decodedCount.toFloat() / previewCount in .72f..1.28f)
+        val recall = matchingPixels(previewMask, decodedMask, expected.width, expected.height).toFloat() / previewCount
+        val precision = matchingPixels(decodedMask, previewMask, expected.width, expected.height).toFloat() / decodedCount
+        assertTrue("Expected the decoded glyphs within one pixel of the preview, recall=$recall precision=$precision",
+            recall >= .90f && precision >= .90f)
+    }
+
+    private fun matchingPixels(source: BooleanArray, other: BooleanArray, width: Int, height: Int): Int =
+        source.indices.count { index ->
+            if (!source[index]) return@count false
+            val x = index % width
+            val y = index / width
+            ((y - 1).coerceAtLeast(0)..(y + 1).coerceAtMost(height - 1)).any { nearY ->
+                ((x - 1).coerceAtLeast(0)..(x + 1).coerceAtMost(width - 1)).any { nearX ->
+                    other[nearY * width + nearX]
+                }
+            }
+        }
 
     @Test
     fun encodesAndMuxesOneH264TrackAtThePlannedTimestamps() = runBlocking {

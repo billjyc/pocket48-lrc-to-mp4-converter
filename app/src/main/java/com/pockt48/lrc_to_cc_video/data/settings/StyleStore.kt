@@ -1,11 +1,11 @@
 package com.pockt48.lrc_to_cc_video.data.settings
 
 import android.content.Context
-import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.pockt48.lrc_to_cc_video.domain.model.CommentFont
+import com.pockt48.lrc_to_cc_video.domain.model.DanmuTextStyle
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
@@ -34,32 +34,18 @@ internal class StyleStore @Inject constructor(
         return VideoStyle(
             size = size,
             background = prefs[key("background")] ?: defaults.background,
-            nickname = prefs[key("nickname")] ?: defaults.nickname,
-            font = prefs[key("font")]?.takeIf { it in 18..40 } ?: defaults.font,
+            text = defaults.text.copy(
+                nicknameColor = prefs[key("nickname")] ?: defaults.nickname,
+                messageColor = prefs[key("body_color")] ?: defaults.bodyColor,
+                fontSizePx = prefs[key("font")]?.takeIf { it in DanmuTextStyle.FontSizeRange } ?: defaults.font,
+                family = CommentFont.entries.firstOrNull { it.name == prefs[fontFamilyKey] } ?: defaults.typeface,
+            ),
             row = prefs[key("row")]?.takeIf { it in 34..100 } ?: defaults.row,
             visible = prefs[key("visible")]?.takeIf { it in 3..8 } ?: defaults.visible,
             animationMs = prefs[key("animation")]?.takeIf { it in listOf(150, 250, 500) } ?: defaults.animationMs,
-            bodyColor = prefs[key("body_color")] ?: defaults.bodyColor,
-            typeface = CommentFont.entries.firstOrNull { it.name == prefs[fontFamilyKey] } ?: defaults.typeface,
             offsetMs = prefs[key("offset")] ?: defaults.offsetMs,
             durationMs = prefs[key("duration")]?.coerceAtLeast(0) ?: defaults.durationMs,
         )
-    }
-
-    override suspend fun save(style: VideoStyle) {
-        store.edit {
-            it[sizeNameKey] = style.size.storageKey
-            it[key("background")] = style.background
-            it[key("nickname")] = style.nickname
-            it[key("font")] = style.font
-            it[key("row")] = style.row
-            it[key("visible")] = style.visible
-            it[key("animation")] = style.animationMs
-            it[key("body_color")] = style.bodyColor
-            it[fontFamilyKey] = style.typeface.name
-            it[key("offset")] = style.offsetMs
-            it[key("duration")] = style.durationMs
-        }
     }
 
     private fun key(name: String) = intPreferencesKey(name)

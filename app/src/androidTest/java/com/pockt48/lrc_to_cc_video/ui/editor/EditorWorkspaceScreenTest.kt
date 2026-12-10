@@ -36,9 +36,9 @@ class EditorWorkspaceScreenTest {
                 createPreview = { _, _ -> PreviewPainter { PreviewFrame { _, _ -> } } },
                 playback = playback,
                 onEvent = { event ->
-                    if (event is EditorUiEvent.PaletteChanged) {
+                    if (event is EditorUiEvent.TextStyleChanged) {
                         val old = editor.value
-                        editor.value = old.copy(style = old.style.copy(nickname = event.nickname, bodyColor = event.body))
+                        editor.value = old.copy(style = old.style.copy(text = event.value))
                     }
                 },
                 onBack = {},
@@ -52,13 +52,12 @@ class EditorWorkspaceScreenTest {
             )
         }
 
-        compose.onNodeWithText("暖金奶油").performClick()
+        compose.onNodeWithText("暖金奶油").performScrollTo().performClick()
         compose.runOnIdle {
             assertEquals(0xffffd477.toInt(), editor.value.style.nickname)
             assertEquals(0xfffff3de.toInt(), editor.value.style.bodyColor)
             assertEquals(1700f, playback.timeMs(), 0f)
         }
-        compose.onNodeWithText("自定义样式").performScrollTo().performClick()
         compose.onNodeWithText("字体").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("editor-fixed-monitor").assertIsDisplayed()
 

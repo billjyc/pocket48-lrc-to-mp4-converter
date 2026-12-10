@@ -100,22 +100,22 @@ internal enum class VideoSize(
     }
 }
 
-internal enum class CommentFont { SansSerif, Serif, Monospace }
-
 internal data class VideoStyle(
     val size: VideoFrameSize = VideoSize.MEDIUM,
     val background: Int = 0xff00ff00.toInt(),
-    val nickname: Int = DEFAULT_NICKNAME,
-    val font: Int = 26,
+    val text: DanmuTextStyle = DanmuTextStyle(),
     val row: Int = 68,
     val visible: Int = 6,
     val animationMs: Int = 250,
     val offsetMs: Int = 0,
     val durationMs: Int = 0,
-    val bodyColor: Int = DEFAULT_BODY_COLOR,
-    val typeface: CommentFont = CommentFont.SansSerif,
     val customBackground: CustomBackground? = null,
 ) {
+    val nickname get() = text.nicknameColor
+    val bodyColor get() = text.messageColor
+    val font get() = text.fontSizePx
+    val typeface get() = text.family
+
     val scale get() = if (customBackground == null) size.width / 1280f else maxOf(size.width, size.height) / 1280f
 
     fun timeline(comments: List<Comment>, checkActive: () -> Unit = {}): List<Comment> {

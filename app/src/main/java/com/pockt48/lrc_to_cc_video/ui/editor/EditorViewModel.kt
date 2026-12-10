@@ -17,11 +17,8 @@ import com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft
 import com.pockt48.lrc_to_cc_video.domain.repository.ProjectDrafts
 import com.pockt48.lrc_to_cc_video.domain.repository.RecentImport
 import com.pockt48.lrc_to_cc_video.domain.repository.RecentImports
-import com.pockt48.lrc_to_cc_video.domain.repository.StyleRepository
 import com.pockt48.lrc_to_cc_video.domain.usecase.PrepareExportUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
-import com.pockt48.lrc_to_cc_video.ui.components.formatRgbColor
-import com.pockt48.lrc_to_cc_video.ui.components.parseRgbColor
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Named
@@ -34,7 +31,6 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -44,7 +40,6 @@ import kotlin.math.roundToInt
 @HiltViewModel
 internal class EditorViewModel @Inject constructor(
     private val comments: CommentRepository,
-    private val settings: StyleRepository,
     private val exports: ExportRepository,
     private val prepareExport: PrepareExportUseCase,
     @param:Named("cpu") private val cpuDispatcher: CoroutineDispatcher,
@@ -62,9 +57,10 @@ internal class EditorViewModel @Inject constructor(
     private var timelineWork: Job? = null
     private var activeSource: CommentSource? = null
     private var projectBaseline = VideoStyle()
+    private var pendingTemplate: VideoStyle? = null
     private var solidSize: VideoFrameSize = VideoSize.MEDIUM
 
-    private data class StyleEdit(val draftId: String?, val projectStyle: VideoStyle, val fallback: VideoStyle)
+    private data class StyleEdit(val draftId: String, val style: VideoStyle)
 
     private data class PendingApproval(val permission: ExportPermission, val plan: ExportPlan)
 
@@ -92,7 +88,7 @@ internal class EditorViewModel @Inject constructor(
         }
         viewModelScope.launch {
             try {
-                val style = settings.read()
+                val style = readProjectDefaults() ?: VideoStyle()
                 solidSize = style.size
                 state.update { it.withStyleFields(style) }
                 drafts.restore()?.let { draft ->
@@ -130,9 +126,13 @@ internal class EditorViewModel @Inject constructor(
                     load(source)
                 }
             }
-            EditorUiEvent.ResetStyle -> changeStyle(projectBaseline) { it.withStyleFields(projectBaseline) }
+            EditorUiEvent.ResetStyle -> {
+                pendingTemplate = null
+                changeStyle(projectBaseline) { it.withStyleFields(projectBaseline) }
+            }
             is EditorUiEvent.ApplyTemplate -> {
                 val current = state.value.style
+                if (state.value.document == null) pendingTemplate = event.style
                 val applied = if (!event.keepProjectTiming || state.value.document == null) event.style else event.style.copy(
                     size = current.size, offsetMs = current.offsetMs, durationMs = current.durationMs,
                 )
@@ -144,13 +144,14 @@ internal class EditorViewModel @Inject constructor(
                 changeStyle(style.copy(size = size, background = event.color, customBackground = null))
             }
             is EditorUiEvent.StyleChanged -> changeStyle(event.value)
-            is EditorUiEvent.PaletteChanged -> changeStyle(
-                state.value.style.copy(nickname = event.nickname, bodyColor = event.body),
-            ) { it.copy(nicknameInput = formatRgbColor(event.nickname), nicknameError = false) }
-            is EditorUiEvent.NicknameChanged -> {
-                val color = parseRgbColor(event.input)
-                changeStyle(state.value.style.let { if (color != null) it.copy(nickname = color) else it }) {
-                    it.copy(nicknameInput = event.input, nicknameError = color == null)
+            is EditorUiEvent.TextStyleChanged -> changeStyle(state.value.style.copy(text = event.value))
+            EditorUiEvent.ApplyDefaultTextStyle -> {
+                val project = draftId
+                viewModelScope.launch {
+                    val defaults = readProjectDefaults()
+                    if (defaults != null && draftId == project) {
+                        changeStyle(state.value.style.copy(text = defaults.text))
+                    }
                 }
             }
             is EditorUiEvent.OffsetChanged -> {
@@ -259,15 +260,16 @@ internal class EditorViewModel @Inject constructor(
                     return@launch
                 }
                 val current = state.value
-                val defaults = if (source != activeSource && imported.document.comments.isNotEmpty()) readProjectDefaults() else null
-                val templateChosenBeforeImport = current.document == null && current.style.customBackground != null
-                val projectStyle = if (templateChosenBeforeImport) current.style else defaults ?: current.style
+                val newProject = draftId == null || source != activeSource
+                val defaults = if (newProject && imported.document.comments.isNotEmpty()) readProjectDefaults() else null
+                val projectStyle = if (newProject) pendingTemplate ?: defaults ?: current.style else current.style
                 ensureActive()
                 state.update { it.copy(committingImport = true) }
                 withContext(NonCancellable) {
                     if (imported.document.comments.isNotEmpty()) {
                         val id = UUID.randomUUID().toString()
-                        val baseline = if (source != activeSource) defaults ?: VideoStyle() else projectBaseline
+                        val baseline = if (newProject) defaults ?: VideoStyle() else projectBaseline
+                        pendingTemplate = null
                         drafts.replace(ProjectDraft(id, imported, projectStyle, source, baseline))
                         projectBaseline = baseline
                         activeSource = source
@@ -374,15 +376,15 @@ internal class EditorViewModel @Inject constructor(
 
     private fun queueStyle(style: VideoStyle) {
         if (style.customBackground == null) solidSize = style.size
-        if (edits.trySend(StyleEdit(draftId, style, style.copy(size = solidSize, customBackground = null))).isFailure) {
+        val id = draftId ?: return
+        if (edits.trySend(StyleEdit(id, style)).isFailure) {
             Log.w(TAG, "Could not queue settings update")
         }
     }
 
     private suspend fun save(edit: StyleEdit) {
         try {
-            edit.draftId?.let { drafts.updateStyle(it, edit.projectStyle) }
-            settings.save(edit.fallback)
+            drafts.updateStyle(edit.draftId, edit.style)
             state.update { it.copy(settingsError = null) }
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -393,7 +395,7 @@ internal class EditorViewModel @Inject constructor(
     }
 
     private suspend fun readProjectDefaults(): VideoStyle? = try {
-        preferences.preferences.first().projectDefaults?.newStyle()
+        preferences.loadDefaults().newStyle()
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (error: Exception) {
@@ -404,10 +406,8 @@ internal class EditorViewModel @Inject constructor(
 
     private fun EditorUiState.withStyleFields(style: VideoStyle) = copy(
         style = style,
-        nicknameInput = formatRgbColor(style.nickname),
         offsetInput = secondsInput(style.offsetMs),
         durationInput = if (style.durationMs == 0) "" else secondsInput(style.durationMs),
-        nicknameError = false,
         offsetError = false,
         durationError = false,
     )

@@ -7,6 +7,8 @@ import com.pockt48.lrc_to_cc_video.data.image.BackgroundImageFiles
 import com.pockt48.lrc_to_cc_video.data.lrc.Lrc
 import com.pockt48.lrc_to_cc_video.domain.model.BackgroundImage
 import com.pockt48.lrc_to_cc_video.domain.model.CustomBackground
+import com.pockt48.lrc_to_cc_video.domain.model.DanmuTextStyle
+import com.pockt48.lrc_to_cc_video.domain.model.TextFormat
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportedComments
 import com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft
@@ -14,6 +16,7 @@ import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -40,10 +43,13 @@ class ProjectDraftStoreTest {
             val firstId = UUID.randomUUID().toString()
             val secondId = UUID.randomUUID().toString()
             val baseline = VideoStyle(offsetMs = -100)
+            val text = DanmuTextStyle(
+                nicknameFormat = TextFormat(italic = true), messageFormat = TextFormat(bold = true, underline = true),
+            )
             val store = ProjectDraftStore(context, images, Dispatchers.Default)
             store.replace(ProjectDraft(firstId, imported, VideoStyle()))
             store.replace(ProjectDraft(
-                secondId, imported, VideoStyle(offsetMs = -250, customBackground = CustomBackground(image)),
+                secondId, imported, VideoStyle(text = text, offsetMs = -250, customBackground = CustomBackground(image)),
                 baseline = baseline,
             ))
             store.updateStyle(firstId, VideoStyle(offsetMs = 11))
@@ -55,8 +61,18 @@ class ProjectDraftStoreTest {
             assertEquals(imported.document, restored.imported.document)
             assertEquals(-250, restored.style.offsetMs)
             assertEquals(baseline, restored.baseline)
+            assertEquals(text, restored.style.text)
             assertEquals(600L, restored.previewPositionMs)
             assertTrue(images.exists(checkNotNull(restored.style.customBackground).image))
+
+            val manifest = File(directory, "active-project/project.json")
+            val legacy = JSONObject(manifest.readText())
+            legacy.getJSONObject("style").apply { remove("nicknameFormat"); remove("messageFormat") }
+            legacy.getJSONObject("baseline").apply { remove("nicknameFormat"); remove("messageFormat") }
+            manifest.writeText(legacy.toString())
+            val migrated = checkNotNull(ProjectDraftStore(context, images, Dispatchers.Default).restore())
+            assertEquals(TextFormat.NicknameDefault, migrated.style.text.nicknameFormat)
+            assertEquals(TextFormat(), migrated.style.text.messageFormat)
         } finally {
             directory.deleteRecursively()
         }

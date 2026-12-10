@@ -33,12 +33,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.model.Appearance
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.ui.components.BackgroundControl
 import com.pockt48.lrc_to_cc_video.ui.components.Choices
-import com.pockt48.lrc_to_cc_video.ui.components.CustomColorButton
 import com.pockt48.lrc_to_cc_video.ui.components.GroupTitle
-import com.pockt48.lrc_to_cc_video.ui.components.NicknameColorField
-import com.pockt48.lrc_to_cc_video.ui.components.NumberSlider
 import com.pockt48.lrc_to_cc_video.ui.components.VideoDimensions
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceBrandIdentity
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceFooter
@@ -47,7 +45,8 @@ import com.pockt48.lrc_to_cc_video.ui.components.WorkspacePrimaryButton
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceScaffold
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceWidth
 import com.pockt48.lrc_to_cc_video.ui.components.backgroundLabel
-import com.pockt48.lrc_to_cc_video.ui.editor.Palette
+import com.pockt48.lrc_to_cc_video.ui.components.DanmuPalette
+import com.pockt48.lrc_to_cc_video.ui.editor.PreviewPainter
 import com.pockt48.lrc_to_cc_video.ui.theme.WorkspaceSpacing
 
 internal enum class SettingsPage(val label: Int) {
@@ -76,14 +75,19 @@ internal fun AppSettingsScreen(
     onTemplates: () -> Unit,
     section: SettingsPage? = null,
     onBack: () -> Unit = {},
+    createStyleSample: ((List<Comment>, VideoStyle) -> PreviewPainter)? = null,
 ) {
     val state by model.uiState.collectAsStateWithLifecycle()
+    if (section == SettingsPage.TextStyle) {
+        DefaultStyleScreen(model, state, checkNotNull(createStyleSample), onBack)
+        return
+    }
     var confirmDiscard by rememberSaveable(section) { mutableStateOf(false) }
     var confirmClear by rememberSaveable { mutableStateOf(false) }
-    val configurable = section == SettingsPage.TextStyle || section == SettingsPage.Picture
+    val configurable = section == SettingsPage.Picture
     val requestBack = {
         if (!configurable || state.status != PreferencesStatus.Saving) {
-            if (configurable && state.savedDefaults != null && state.dirty) confirmDiscard = true else onBack()
+            if (configurable && state.savedDefaults != null && state.isDirty(DefaultsScope.Picture)) confirmDiscard = true else onBack()
         }
     }
     BackHandler(enabled = section != null, onBack = requestBack)
@@ -98,8 +102,8 @@ internal fun AppSettingsScreen(
                     TextButton(onClick = requestBack, enabled = state.status != PreferencesStatus.Saving) {
                         Text(stringResource(android.R.string.cancel))
                     }
-                    WorkspacePrimaryButton(stringResource(R.string.workspace_save_defaults), model::saveDefaults,
-                        Modifier.weight(1f), state.canSave)
+                    WorkspacePrimaryButton(stringResource(R.string.workspace_save_defaults), { model.saveDefaults(DefaultsScope.Picture) },
+                        Modifier.weight(1f), state.canEdit && state.isDirty(DefaultsScope.Picture))
                 }
             }
         },
@@ -115,7 +119,7 @@ internal fun AppSettingsScreen(
                         GroupTitle(R.string.workspace_appearance)
                         SettingsRow(R.string.workspace_theme, stringResource(appearanceLabel(state.appearance))) { onSection(SettingsPage.Theme) }
                         GroupTitle(R.string.phase8_creation_preferences, separate = true)
-                        val palette = Palette.entries.firstOrNull { it.nickname == saved.nickname && it.body == saved.bodyColor }
+                        val palette = DanmuPalette.matching(saved.text)
                         SettingsRow(R.string.phase8_default_style, stringResource(R.string.phase8_default_style_summary,
                             saved.font, stringResource(palette?.title ?: R.string.workbench_custom_palette))) { onSection(SettingsPage.TextStyle) }
                         SettingsRow(R.string.phase8_default_picture, "${backgroundLabel(saved.background)} · ${saved.size}") {
@@ -131,25 +135,11 @@ internal fun AppSettingsScreen(
                     }
                     SettingsPage.Theme -> Choices(R.string.workspace_theme, Appearance.entries, state.appearance,
                         { stringResource(appearanceLabel(it)) }, state.canEdit, onSelect = model::changeAppearance)
-                    SettingsPage.TextStyle -> {
-                        val chosen = Palette.entries.firstOrNull { it.nickname == defaults.nickname && it.body == defaults.bodyColor }
-                        Choices(R.string.workbench_palettes, Palette.entries, chosen, { stringResource(it.title) }, state.canEdit) {
-                            model.changeDefaults(defaults.copy(nickname = it.nickname, bodyColor = it.body))
-                        }
-                        NumberSlider(R.string.editor_font, defaults.font, 18..40, R.string.editor_value_px, state.canEdit) {
-                            model.changeDefaults(defaults.copy(font = it))
-                        }
-                        NicknameColorField(defaults.nickname, state.canEdit, onChange = model::changeNickname)
-                        CustomColorButton(defaults.bodyColor, state.canEdit, R.string.template_body_color) {
-                            model.changeDefaults(defaults.copy(bodyColor = it))
-                        }
-                        if (!state.dirty && state.status == PreferencesStatus.Ready)
-                            WorkspaceMessage(stringResource(R.string.phase8_settings_unchanged))
-                    }
+                    SettingsPage.TextStyle -> Unit
                     SettingsPage.Picture -> {
-                        BackgroundControl(defaults.background, state.canEdit) { model.changeDefaults(defaults.copy(background = it)) }
-                        VideoDimensions(defaults.size, state.canEdit) { model.changeDefaults(defaults.copy(size = it)) }
-                        if (!state.dirty && state.status == PreferencesStatus.Ready)
+                        BackgroundControl(defaults.background, state.canEdit) { model.changeDefaults { current -> current.copy(background = it) } }
+                        VideoDimensions(defaults.size, state.canEdit) { model.changeDefaults { current -> current.copy(size = it) } }
+                        if (!state.isDirty(DefaultsScope.Picture) && state.status == PreferencesStatus.Ready)
                             WorkspaceMessage(stringResource(R.string.phase8_settings_unchanged))
                     }
                     SettingsPage.Export -> {

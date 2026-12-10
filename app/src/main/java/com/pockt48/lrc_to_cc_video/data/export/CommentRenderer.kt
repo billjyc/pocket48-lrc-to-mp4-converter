@@ -12,11 +12,14 @@ import android.text.TextPaint
 import android.text.TextUtils
 import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
+import android.text.style.UnderlineSpan
 import android.util.LruCache
 import androidx.core.graphics.withClip
 import java.util.Locale
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.CommentFont
+import com.pockt48.lrc_to_cc_video.domain.model.DanmuTextStyle
+import com.pockt48.lrc_to_cc_video.domain.model.TextFormat
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -29,22 +32,46 @@ internal class CommentRenderer(
 ) {
     private val inset = (18 * style.scale).roundToInt().coerceAtMost((width - 1) / 2)
     private val verticalPadding = (6 * style.scale).roundToInt()
-    private val paint = TextPaint(TextPaint.ANTI_ALIAS_FLAG).apply {
-        color = this@CommentRenderer.style.bodyColor
-        typeface = when (this@CommentRenderer.style.typeface) {
+    private var textStyle = style.text
+    private var paint = textPaint(textStyle)
+    private val maxTextHeight = height - inset - 2 * verticalPadding
+    private var maxLines = lineLimit()
+    private var visibleRows = rowLimit()
+    private var timeline = RenderTimeline(comments, visibleRows.coerceAtLeast(1), style.animationMs * 1_000L)
+
+    // Changes and measure operations run on the preview preparation coroutine.
+    // Already emitted frames retain the paint and layouts from their own style.
+    fun updateText(newText: DanmuTextStyle): Boolean {
+        if (newText == textStyle) return false
+        textStyle = newText
+        paint = textPaint(newText)
+        maxLines = lineLimit()
+        val rows = rowLimit()
+        if (rows != visibleRows) {
+            visibleRows = rows
+            timeline = RenderTimeline(comments, rows.coerceAtLeast(1), style.animationMs * 1_000L)
+        }
+        layouts.evictAll()
+        return true
+    }
+
+    private fun textPaint(text: DanmuTextStyle) = TextPaint(TextPaint.ANTI_ALIAS_FLAG).apply {
+        color = text.messageColor
+        typeface = when (text.family) {
             CommentFont.SansSerif -> Typeface.DEFAULT
             CommentFont.Serif -> Typeface.SERIF
             CommentFont.Monospace -> Typeface.MONOSPACE
         }
-        textSize = this@CommentRenderer.style.font * this@CommentRenderer.style.scale
+        textSize = text.fontSizePx * this@CommentRenderer.style.scale
     }
-    private val maxTextHeight = height - inset - 2 * verticalPadding
-    private val maxLines = (maxTextHeight / paint.fontSpacing).toInt().coerceAtLeast(1)
-    private val visibleRows = if (style.customBackground == null) style.visible else {
+
+    private fun lineLimit() = (maxTextHeight / paint.fontSpacing).toInt().coerceAtLeast(1)
+
+    private fun rowLimit(): Int {
+        if (style.customBackground == null) return style.visible
         val minimumRow = max(style.row * style.scale, paint.fontSpacing + 2 * verticalPadding)
-        ((height - inset) / minimumRow).toInt().coerceIn(0, style.visible)
+        return ((height - inset) / minimumRow).toInt().coerceIn(0, style.visible)
     }
-    private val timeline = RenderTimeline(comments, visibleRows.coerceAtLeast(1), style.animationMs * 1_000L)
     private val clusters by lazy(LazyThreadSafetyMode.NONE) { BreakIterator.getCharacterInstance(Locale.ROOT) }
     private val layouts = LruCache<Int, StaticLayout>(64)
 
@@ -126,13 +153,23 @@ internal class CommentRenderer(
         })
         if (name.isNotEmpty()) {
             val nameSpanEnd = name.length + if (name.length < nickname.length) 2 else 1
-            text.setSpan(ForegroundColorSpan(style.nickname), 0, nameSpanEnd, 0)
-            text.setSpan(StyleSpan(Typeface.BOLD), 0, nameSpanEnd, 0)
+            text.setSpan(ForegroundColorSpan(textStyle.nicknameColor), 0, nameSpanEnd, 0)
+            text.applyFormat(textStyle.nicknameFormat, 0, nameSpanEnd)
         }
+        val bodyStart = if (name.isEmpty()) 0 else name.length + (if (name.length < nickname.length) 4 else 3)
+        text.applyFormat(textStyle.messageFormat, bodyStart, text.length)
         val layout = measure(text, maxLines)
         if (layout.height <= maxTextHeight || layout.lineCount == 1) return layout
         val fitting = (0 until layout.lineCount).count { layout.getLineBottom(it) <= maxTextHeight }
         return measure(text, fitting.coerceAtLeast(1))
+    }
+
+    private fun SpannableString.applyFormat(format: TextFormat, start: Int, end: Int) {
+        if (start >= end) return
+        val typefaceStyle = (if (format.bold) Typeface.BOLD else Typeface.NORMAL) or
+            (if (format.italic) Typeface.ITALIC else Typeface.NORMAL)
+        if (typefaceStyle != Typeface.NORMAL) setSpan(StyleSpan(typefaceStyle), start, end, 0)
+        if (format.underline) setSpan(UnderlineSpan(), start, end, 0)
     }
 
     private fun measure(text: CharSequence, lines: Int): StaticLayout =
