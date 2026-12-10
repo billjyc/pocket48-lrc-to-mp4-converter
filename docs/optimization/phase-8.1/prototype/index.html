@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>幕刻 · 弹幕样式评审</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="style-editor.js" defer></script>
+</head>
+<body>
+  <nav class="review" aria-label="评审页面">
+    <strong>幕刻 <span>Danmu Studio</span></strong>
+    <a id="defaults-link" href="?screen=defaults">默认弹幕样式</a>
+    <a id="project-link" href="?screen=project">编辑工作台</a>
+    <button type="button" data-action="theme">切换深浅色</button>
+  </nav>
+  <main class="phone" aria-label="Android 设计稿">
+    <div class="system"><span>9:41</span><span aria-hidden="true">5G <i></i></span></div>
+    <header id="toolbar"></header>
+    <section id="preview" aria-label="弹幕预览"></section>
+    <section class="scroll" id="scroll" tabindex="0" aria-label="样式参数">
+      <div id="style-editor"></div>
+    </section>
+    <footer id="footer"></footer>
+    <div class="gesture" aria-hidden="true"></div>
+    <dialog id="dialog"></dialog>
+    <div id="feedback" role="status"></div>
+  </main>
+</body>
+</html>
