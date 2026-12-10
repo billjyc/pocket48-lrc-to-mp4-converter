@@ -1,6 +1,6 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -28,7 +28,7 @@ class EditorWorkspaceScreenTest {
             timeline = timeline,
             document = LrcDocument(timeline, emptyList()),
         ))
-        val playback = EditorPlayback(mutableFloatStateOf(1700f))
+        val playback = EditorPlayback(mutableLongStateOf(1_700_000L))
         var starts = 0
         compose.setContent {
             EditorWorkspaceScreen(
@@ -56,7 +56,7 @@ class EditorWorkspaceScreenTest {
         compose.runOnIdle {
             assertEquals(0xffffd477.toInt(), editor.value.style.nickname)
             assertEquals(0xfffff3de.toInt(), editor.value.style.bodyColor)
-            assertEquals(1700f, playback.timeMs(), 0f)
+            assertEquals(1_700_000L, playback.timeUs())
         }
         compose.onNodeWithText("字体").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("editor-fixed-monitor").assertIsDisplayed()
@@ -74,6 +74,6 @@ class EditorWorkspaceScreenTest {
         compose.onNodeWithTag("editor-fixed-monitor").assertIsDisplayed()
         compose.onNodeWithText("样式").performClick()
         compose.onNodeWithText("字体").performScrollTo().assertIsDisplayed()
-        compose.runOnIdle { assertEquals(1700f, playback.timeMs(), 0f) }
+        compose.runOnIdle { assertEquals(1_700_000L, playback.timeUs()) }
     }
 }

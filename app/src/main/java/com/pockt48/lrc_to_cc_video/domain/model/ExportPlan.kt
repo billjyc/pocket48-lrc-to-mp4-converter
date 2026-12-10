@@ -1,14 +1,19 @@
 package com.pockt48.lrc_to_cc_video.domain.model
 
-internal class ExportPlan(
+internal data class ExportPlan(
     val timeline: List<Comment>,
     val style: VideoStyle,
-    val durationMs: Long,
+    val clip: ExportClip,
     val projectName: String? = null,
+    val fullProject: Boolean = true,
 ) {
-    val frameRateFps = VideoStyle.FPS
-    val frameCount = (durationMs * frameRateFps + 999) / 1000
-    val presentationEndUs get() = presentationTimeUs(frameCount)
+    constructor(timeline: List<Comment>, style: VideoStyle, durationMs: Long, projectName: String? = null) :
+        this(timeline, style, ExportClip(0, durationMs * 1_000, true), projectName)
 
-    fun presentationTimeUs(frameIndex: Long): Long = frameIndex * 1_000_000L / frameRateFps
+    val durationMs get() = (clip.durationUs + 999) / 1_000
+    val frameRateFps = VideoStyle.FPS
+    val frameCount get() = clip.frameCount
+    val presentationEndUs get() = clip.presentationEndUs
+
+    fun presentationTimeUs(frameIndex: Long): Long = clip.outputPtsUs(frameIndex)
 }

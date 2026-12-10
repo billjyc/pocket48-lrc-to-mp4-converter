@@ -27,7 +27,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -89,7 +89,9 @@ internal fun CustomTemplateEditorScreen(
             }
         }
     }
-    val position = rememberSaveable(background?.image?.id) { mutableFloatStateOf(Float.NaN) }
+    val position = androidx.compose.runtime.key("templatePositionUs") {
+        rememberSaveable(background?.image?.id) { mutableLongStateOf(-1) }
+    }
     val back = {
         if (mode == TemplateCanvasMode.Preview) mode = TemplateCanvasMode.Region
         else if (!state.working) {

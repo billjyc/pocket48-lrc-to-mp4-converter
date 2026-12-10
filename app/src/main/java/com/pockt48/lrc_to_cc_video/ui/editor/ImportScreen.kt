@@ -142,6 +142,9 @@ internal fun ImportScreen(
                 if (hasComments && document != null) {
                     Text(stringResource(R.string.phase8_resume_creation), style = MaterialTheme.typography.titleMedium)
                     ProjectSummary(state, createPreview, onPreview, onEdit, onGenerate)
+                    if (state.clip == null) {
+                        WorkspaceMessage(stringResource(R.string.range_needs_repair), error = true)
+                    }
                     if (document.errors.isNotEmpty()) TextButton(onClick = { showErrors = true }) {
                         Text(stringResource(R.string.editor_error_count, document.errors.size))
                     }

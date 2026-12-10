@@ -196,7 +196,18 @@ private fun pictureAspect(ratio: Float): String = when {
 }
 
 @Composable
-internal fun TimeTool(state: EditorUiState, onEvent: (EditorUiEvent) -> Unit, onReplay: () -> Unit) {
+internal fun TimeTool(state: EditorUiState, onEvent: (EditorUiEvent) -> Unit, playback: EditorPlayback) {
+    var showSync by rememberSaveable { mutableStateOf(state.offsetError || state.durationError) }
+    ExportRangeControls(state, playback) { onEvent(EditorUiEvent.ExportRangeChanged(it)) }
+    ToolRow(stringResource(R.string.range_previous_controls), expanded = showSync) { showSync = !showSync }
+    if (showSync) SyncTool(state, onEvent) {
+        playback.updateClip(null)
+        playback.replay()
+    }
+}
+
+@Composable
+private fun SyncTool(state: EditorUiState, onEvent: (EditorUiEvent) -> Unit, onReplay: () -> Unit) {
     var custom by rememberSaveable { mutableStateOf(false) }
     val editing = custom || state.durationInput.isNotBlank()
     ToolLabel(R.string.workbench_duration, timestamp(state.durationMs))

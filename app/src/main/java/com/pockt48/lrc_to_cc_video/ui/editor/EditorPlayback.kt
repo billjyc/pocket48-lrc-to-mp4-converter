@@ -2,7 +2,7 @@ package com.pockt48.lrc_to_cc_video.ui.editor
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableFloatState
+import androidx.compose.runtime.MutableLongState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -12,33 +12,55 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import com.pockt48.lrc_to_cc_video.domain.model.ExportClip
+import kotlin.math.roundToLong
 
 @Stable
-internal class EditorPlayback(private val position: MutableFloatState) {
+internal class EditorPlayback(private val position: MutableLongState) {
     var playing by mutableStateOf(false)
         private set
     var simulate by mutableStateOf(false)
     var run by mutableIntStateOf(0)
         private set
+    var clip by mutableStateOf<ExportClip?>(null)
+        private set
 
-    fun timeMs(initialMs: Float = 0f) = position.floatValue.takeUnless(Float::isNaN) ?: initialMs
+    val startUs get() = clip?.startUs ?: 0L
+    fun endUs(projectDurationUs: Long) = clip?.endUs ?: projectDurationUs
+    fun timeUs(initialUs: Long = 0L) = position.longValue.takeIf { it >= 0 } ?: initialUs
+    fun previewTimeUs() = clip?.previewTimeUs(timeUs()) ?: timeUs()
 
-    fun initialize(initialMs: Float, durationMs: Float) {
-        position.floatValue = timeMs(initialMs).coerceIn(0f, durationMs)
+    fun initialize(initialUs: Long, projectDurationUs: Long) {
+        position.longValue = timeUs(initialUs).coerceIn(startUs, endUs(projectDurationUs))
     }
 
-    fun seek(timeMs: Float) {
+    fun seek(timeUs: Long) {
         playing = false
-        position.floatValue = timeMs
+        position.longValue = timeUs
     }
 
-    fun toggle(durationMs: Float) {
-        if (!playing && timeMs() >= durationMs) position.floatValue = 0f
+    fun seekFraction(fraction: Float, projectDurationUs: Long) {
+        seek(startUs + (fraction.toDouble() * (endUs(projectDurationUs) - startUs)).roundToLong())
+    }
+
+    fun startClip(value: ExportClip) {
+        clip = value
+        replay()
+    }
+
+    fun updateClip(value: ExportClip?) {
+        if (clip == null || clip == value) return
+        clip = value
+        if (value != null) seek(timeUs().coerceIn(value.startUs, value.endUs)) else pause()
+    }
+
+    fun toggle(projectDurationUs: Long) {
+        if (!playing && timeUs() >= endUs(projectDurationUs)) position.longValue = startUs
         playing = !playing
     }
 
     fun replay() {
-        position.floatValue = 0f
+        position.longValue = startUs
         run++
         playing = true
     }
@@ -47,29 +69,31 @@ internal class EditorPlayback(private val position: MutableFloatState) {
         playing = false
     }
 
-    fun advance(targetMs: Float, durationMs: Float) {
-        position.floatValue = targetMs.coerceAtMost(durationMs)
-        if (targetMs >= durationMs) pause()
+    fun advance(targetUs: Long, projectDurationUs: Long) {
+        val end = endUs(projectDurationUs)
+        position.longValue = targetUs.coerceAtMost(end)
+        if (targetUs >= end) pause()
     }
 }
 
 @Composable
-internal fun RunEditorPlayback(playback: EditorPlayback, active: Boolean, initialMs: Float, durationMs: Float) {
+internal fun RunEditorPlayback(playback: EditorPlayback, active: Boolean, initialUs: Long, durationUs: Long) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(playback, active, initialMs, durationMs) {
-        if (active) playback.initialize(initialMs, durationMs)
+    val clip = playback.clip
+    LaunchedEffect(playback, active, initialUs, durationUs, clip) {
+        if (active) playback.initialize(initialUs, durationUs)
     }
     val playing = playback.playing
     val run = playback.run
-    LaunchedEffect(playback, lifecycle, active, playing, run, durationMs) {
-        if (!active || !playing || durationMs <= 0f) return@LaunchedEffect
+    LaunchedEffect(playback, lifecycle, active, playing, run, durationUs, clip) {
+        if (!active || !playing || durationUs <= 0L) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            val fromMs = playback.timeMs(initialMs)
+            val fromUs = playback.timeUs(initialUs)
             val fromNs = withFrameNanos { it }
             while (playback.playing && playback.run == run) {
                 withFrameNanos { nowNs ->
                     if (playback.playing && playback.run == run) {
-                        playback.advance(fromMs + (nowNs - fromNs) / 1_000_000f, durationMs)
+                        playback.advance(fromUs + (nowNs - fromNs) / 1_000, durationUs)
                     }
                 }
             }

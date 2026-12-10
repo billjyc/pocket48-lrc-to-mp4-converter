@@ -112,14 +112,14 @@ internal object Mp4Exporter {
                         LockSupport.parkNanos(2_000_000)
                     } while (true)
                     if (frame % 120 == 0L) checkWorkingSpace(file)
-                    val timeUs = plan.presentationTimeUs(frame)
-                    val redraw = renderer?.needsRedraw(previousUs, timeUs) == true
+                    val projectTimeUs = plan.clip.projectTimeUs(frame)
+                    val redraw = renderer?.needsRedraw(previousUs, projectTimeUs) == true
                     if (redraw) {
                         if (custom != null) checkNotNull(layer).eraseColor(Color.TRANSPARENT)
-                        renderer.draw(canvas, timeUs, if (custom == null) style.background else Color.TRANSPARENT)
+                        renderer.draw(canvas, projectTimeUs, if (custom == null) style.background else Color.TRANSPARENT)
                     }
-                    surface.submit(if (redraw) layer else null, timeUs)
-                    previousUs = timeUs
+                    surface.submit(if (redraw) layer else null, plan.presentationTimeUs(frame))
+                    previousUs = projectTimeUs
                 }
             }
         }

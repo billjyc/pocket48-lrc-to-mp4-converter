@@ -69,6 +69,18 @@ internal fun rememberMonitorFrame(
 }
 
 @Composable
+internal fun rememberProjectMonitorFrame(
+    timeline: List<Comment>,
+    style: VideoStyle,
+    createPreview: (List<Comment>, VideoStyle) -> PreviewPainter,
+    playback: EditorPlayback,
+): State<PreviewFrame?> {
+    val clip = playback.clip
+    val renderTimeline = remember(clip, timeline) { clip?.comments(timeline) ?: timeline }
+    return rememberMonitorFrame(renderTimeline, style, createPreview, playback::previewTimeUs)
+}
+
+@Composable
 internal fun StudioMonitor(
     title: String,
     status: String,

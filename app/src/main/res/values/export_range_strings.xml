@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="range_title">导出区间</string>
+    <string name="range_all">选择全部</string>
+    <string name="range_project_duration">项目时长 · %1$s</string>
+    <string name="export_range_start">起点</string>
+    <string name="export_range_end">终点</string>
+    <string name="range_playhead">当前播放位置 · %1$s</string>
+    <string name="range_set_start">将当前位置设为起点</string>
+    <string name="range_set_end">将当前位置设为终点</string>
+    <string name="range_output_duration">输出时长</string>
+    <string name="range_preview">预览所选片段</string>
+    <string name="range_exit_preview">返回项目预览</string>
+    <string name="range_preview_mode">片段预览 · 输出时间</string>
+    <string name="range_keep_context">保留起点前仍可见的留言</string>
+    <string name="range_context_hint">保留这些留言的滚动位置和动画进度</string>
+    <string name="range_density">留言密度</string>
+    <string name="range_slider">导出区间手柄</string>
+    <string name="range_track_hint">拖动手柄，或点起点和终点精确输入</string>
+    <string name="range_needs_repair">当前项目时长无法容纳已选区间，请调整起止时间。</string>
+    <string name="range_project_end">使用项目结束</string>
+    <string name="range_edit_start">精确输入起点</string>
+    <string name="range_edit_end">精确输入终点</string>
+    <string name="range_time_format">项目时间（HH:mm:ss.SSS）</string>
+    <string name="range_format_error">请输入完整时间，例如 00:11:45.250。</string>
+    <string name="range_boundary_error">起止时间须在项目时长内，且至少相隔 34 毫秒。</string>
+    <string name="range_previous_controls">同步偏移与项目时长</string>
+    <string name="range_summary">项目区间 · %1$s 至 %2$s</string>
+    <string name="range_context_on">保留起点前仍可见的留言</string>
+    <string name="range_context_off">从起点开始接收留言</string>
+    <string name="range_no_comments">所选区间没有可见留言，将生成仅含背景的视频。</string>
+</resources>

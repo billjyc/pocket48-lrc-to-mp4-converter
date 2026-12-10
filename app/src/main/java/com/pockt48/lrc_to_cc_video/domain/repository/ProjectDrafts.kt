@@ -1,5 +1,6 @@
 package com.pockt48.lrc_to_cc_video.domain.repository
 
+import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 
 internal data class ProjectDraft(
@@ -8,12 +9,13 @@ internal data class ProjectDraft(
     val style: VideoStyle,
     val source: CommentSource? = null,
     val baseline: VideoStyle = VideoStyle(),
-    val previewPositionMs: Long? = null,
+    val previewPositionUs: Long? = null,
+    val exportRange: ExportRange = ExportRange(),
 )
 
 internal interface ProjectDrafts {
     suspend fun restore(): ProjectDraft?
     suspend fun replace(draft: ProjectDraft)
-    suspend fun updateStyle(id: String, style: VideoStyle)
-    suspend fun updatePosition(id: String, positionMs: Long)
+    suspend fun updateStyle(id: String, style: VideoStyle, range: ExportRange? = null)
+    suspend fun updatePosition(id: String, positionUs: Long)
 }

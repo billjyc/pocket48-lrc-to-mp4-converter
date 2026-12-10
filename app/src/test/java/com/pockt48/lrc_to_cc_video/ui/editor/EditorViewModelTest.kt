@@ -10,6 +10,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.TextFormat
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
+import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
@@ -200,6 +201,25 @@ class EditorViewModelTest {
     }
 
     @Test
+    fun retainsTheRangeOnSameSourceAndFreezesItBeforePermissionIsGranted() = exercise { model, exports ->
+        val range = ExportRange(1_500_000, 3_400_000, keepContext = false)
+        model.onEvent(EditorUiEvent.ImportFile("content://sample"))
+        advanceUntilIdle()
+        model.onEvent(EditorUiEvent.ExportRangeChanged(range))
+        model.onEvent(EditorUiEvent.ImportFile("content://sample"))
+        advanceUntilIdle()
+        assertEquals(range, model.uiState.value.exportRange)
+        model.onEvent(EditorUiEvent.Generate(ExportPermission.Notifications))
+        advanceUntilIdle()
+        assertTrue(model.takePermissionRequest(ExportPermission.Notifications))
+        model.onEvent(EditorUiEvent.ExportRangeChanged(ExportRange()))
+        model.onEvent(EditorUiEvent.PermissionReturned(ExportPermission.Notifications, true))
+        advanceUntilIdle()
+        assertEquals(range.resolve(model.uiState.value.durationUs), exports.plans.single().clip)
+        assertEquals(ExportRange(), model.uiState.value.exportRange)
+    }
+
+    @Test
     fun applyingGlobalDefaultsCopiesOnlyTextIntoCurrentProject() {
         val prefs = FakePreferences()
         exercise(prefs) { model, _ ->
@@ -277,8 +297,8 @@ class EditorViewModelTest {
     private object FakeDrafts : com.pockt48.lrc_to_cc_video.domain.repository.ProjectDrafts {
         override suspend fun restore(): com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft? = null
         override suspend fun replace(draft: com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft) = Unit
-        override suspend fun updateStyle(id: String, style: VideoStyle) = Unit
-        override suspend fun updatePosition(id: String, positionMs: Long) = Unit
+        override suspend fun updateStyle(id: String, style: VideoStyle, range: ExportRange?) = Unit
+        override suspend fun updatePosition(id: String, positionUs: Long) = Unit
     }
 
     private object FakeComments : CommentRepository {

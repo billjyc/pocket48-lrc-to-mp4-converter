@@ -8,6 +8,7 @@ import com.pockt48.lrc_to_cc_video.data.lrc.Lrc
 import com.pockt48.lrc_to_cc_video.domain.model.BackgroundImage
 import com.pockt48.lrc_to_cc_video.domain.model.CustomBackground
 import com.pockt48.lrc_to_cc_video.domain.model.DanmuTextStyle
+import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.TextFormat
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportedComments
@@ -53,7 +54,9 @@ class ProjectDraftStoreTest {
                 baseline = baseline,
             ))
             store.updateStyle(firstId, VideoStyle(offsetMs = 11))
-            store.updatePosition(secondId, 600)
+            val range = ExportRange(750_000, 1_700_000, keepContext = false)
+            store.updateStyle(secondId, VideoStyle(text = text, offsetMs = -250, customBackground = CustomBackground(image)), range)
+            store.updatePosition(secondId, 600_321)
             images.delete(image.id)
 
             val restored = checkNotNull(ProjectDraftStore(context, BackgroundImageFiles(context), Dispatchers.Default).restore())
@@ -62,15 +65,21 @@ class ProjectDraftStoreTest {
             assertEquals(-250, restored.style.offsetMs)
             assertEquals(baseline, restored.baseline)
             assertEquals(text, restored.style.text)
-            assertEquals(600L, restored.previewPositionMs)
+            assertEquals(600_321L, restored.previewPositionUs)
+            assertEquals(range, restored.exportRange)
             assertTrue(images.exists(checkNotNull(restored.style.customBackground).image))
 
             val manifest = File(directory, "active-project/project.json")
-            val legacy = JSONObject(manifest.readText())
+            val legacy = JSONObject(manifest.readText()).apply {
+                remove("exportRange")
+                remove("positionUs")
+            }
             legacy.getJSONObject("style").apply { remove("nicknameFormat"); remove("messageFormat") }
             legacy.getJSONObject("baseline").apply { remove("nicknameFormat"); remove("messageFormat") }
             manifest.writeText(legacy.toString())
             val migrated = checkNotNull(ProjectDraftStore(context, images, Dispatchers.Default).restore())
+            assertEquals(ExportRange(), migrated.exportRange)
+            assertEquals(600_000L, migrated.previewPositionUs)
             assertEquals(TextFormat.NicknameDefault, migrated.style.text.nicknameFormat)
             assertEquals(TextFormat(), migrated.style.text.messageFormat)
         } finally {

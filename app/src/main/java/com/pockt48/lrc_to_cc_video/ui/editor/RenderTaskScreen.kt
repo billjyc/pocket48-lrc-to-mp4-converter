@@ -129,8 +129,11 @@ private fun ActiveTask(task: ExportState.Working, onHome: () -> Unit) {
         WorkspaceMessage(stringResource(R.string.workspace_preview_format, it.toString(), task.frameRateFps))
         task.templateName?.let { name -> WorkspaceMessage(name) }
     }
+    task.clip?.let { clip ->
+        WorkspaceMessage(stringResource(R.string.range_summary, timestamp(clip.startUs / 1_000), timestamp(clip.endUs / 1_000)))
+    }
     if (task.durationMs > 0) {
-        WorkspaceMessage(stringResource(R.string.workspace_video_duration, timestamp(task.durationMs).substringBefore('.')))
+        WorkspaceMessage(stringResource(R.string.workspace_video_duration, if (task.clip == null) timestamp(task.durationMs).substringBefore('.') else timestamp(task.durationMs)))
     }
     TaskElapsed(task)
     WorkspaceMessage(stringResource(R.string.studio_progress_size_hint))

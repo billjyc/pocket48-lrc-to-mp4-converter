@@ -75,7 +75,7 @@ internal class ExportCoordinator @Inject constructor(
             try {
                 val snapshot = if (picture == null) plan else {
                     val image = images.copy(picture.image, imageId)
-                    ExportPlan(plan.timeline, plan.style.copy(customBackground = picture.copy(image = image)), plan.durationMs, plan.projectName)
+                    plan.copy(style = plan.style.copy(customBackground = picture.copy(image = image)))
                 }
                 withContext(NonCancellable + Dispatchers.Main.immediate) {
                     withContext(Dispatchers.IO) { journal.write(record) }
@@ -84,7 +84,7 @@ internal class ExportCoordinator @Inject constructor(
                     status.update {
                         ExportState.Working(id, size = plan.style.size, durationMs = plan.durationMs,
                             frameRateFps = plan.frameRateFps, templateName = picture?.let { it.name ?: "自定义背景" },
-                            projectName = plan.projectName)
+                            projectName = plan.projectName, clip = plan.clip.takeUnless { plan.fullProject })
                     }
                     try {
                         startService(id)

@@ -1,5 +1,8 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.unit.dp
 import android.Manifest
 import android.graphics.Bitmap
 import androidx.activity.result.PickVisualMediaRequest
@@ -23,7 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
@@ -119,7 +122,9 @@ internal fun EditorScreen(
     }
 
     val routeState = rememberSaveableStateHolder()
-    val previewPosition = rememberSaveable(state.document) { mutableFloatStateOf(Float.NaN) }
+    val previewPosition = androidx.compose.runtime.key("projectPositionUs") {
+        rememberSaveable(state.document) { mutableLongStateOf(-1) }
+    }
     val playback = androidx.compose.runtime.remember(previewPosition) { EditorPlayback(previewPosition) }
     var page by rememberSaveable { mutableStateOf(WorkspacePage.Home) }
     var handledImportRevision by rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
@@ -134,21 +139,24 @@ internal fun EditorScreen(
     }
     val previewActive = (page == WorkspacePage.Style || page == WorkspacePage.Preview) &&
         state.document != null && !state.preparingTimeline
+    LaunchedEffect(state.clip, state.preparingTimeline, playback) {
+        if (!state.preparingTimeline) playback.updateClip(state.clip)
+    }
     RunEditorPlayback(playback, previewActive,
-        (state.restoredPositionMs ?: ((state.timeline.firstOrNull()?.timeMs ?: 0) + state.style.animationMs)).toFloat(),
-        state.durationMs.toFloat())
+        state.restoredPositionUs ?: ((state.timeline.firstOrNull()?.timeMs ?: 0) + state.style.animationMs) * 1_000,
+        state.durationUs)
     LaunchedEffect(previewActive, playback) {
-        if (previewActive) snapshotFlow { if (playback.playing || previewPosition.floatValue.isNaN()) null else playback.timeMs().toLong() }
+        if (previewActive) snapshotFlow { if (playback.playing || previewPosition.longValue < 0) null else playback.timeUs() }
             .filterNotNull().collectLatest { position ->
                 delay(350)
                 model.savePreviewPosition(position)
             }
-        else if (!previewPosition.floatValue.isNaN()) model.savePreviewPosition(playback.timeMs().toLong())
+        else if (previewPosition.longValue >= 0) model.savePreviewPosition(playback.timeUs())
     }
     DisposableEffect(lifecycle, playback) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP && !previewPosition.floatValue.isNaN()) {
-                model.savePreviewPosition(playback.timeMs().toLong())
+            if (event == Lifecycle.Event.ON_STOP && previewPosition.longValue >= 0) {
+                model.savePreviewPosition(playback.timeUs())
             }
         }
         lifecycle.addObserver(observer)
@@ -228,6 +236,8 @@ internal fun EditorScreen(
         showTask()
         generate()
     }
+    var confirmExport by rememberSaveable { mutableStateOf(false) }
+    val requestExport = { if (state.exportRange.isFull) openExport() else confirmExport = true }
     val settingsStatus by appSettings.uiState.collectAsStateWithLifecycle()
     var confirmDefaults by rememberSaveable { mutableStateOf(false) }
     var awaitingDefaultSave by rememberSaveable { mutableStateOf(false) }
@@ -259,7 +269,6 @@ internal fun EditorScreen(
             dismissButton = { TextButton(onClick = { confirmDefaults = false }) { Text(stringResource(android.R.string.cancel)) } },
         )
     }
-    var confirmExport by rememberSaveable { mutableStateOf(false) }
     if (confirmExport) {
         val output = state.style
         val background = output.customBackground?.name
@@ -268,8 +277,20 @@ internal fun EditorScreen(
         AlertDialog(
             onDismissRequest = { confirmExport = false },
             title = { Text(stringResource(R.string.phase8_confirm_export)) },
-            text = { Text(stringResource(R.string.phase8_confirm_export_message, state.sourceName,
-                output.size.toString(), timestamp(state.durationMs), background)) },
+            text = {
+                val clip = state.clip
+                val durationMs = clip?.durationUs?.div(1_000) ?: state.durationMs
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.phase8_confirm_export_message, state.sourceName,
+                        output.size.toString(), timestamp(durationMs), background))
+                    if (!state.exportRange.isFull && clip != null) {
+                        Text(stringResource(R.string.range_summary, timestamp(clip.startUs / 1_000),
+                            timestamp(clip.endUs / 1_000)))
+                        Text(stringResource(if (clip.keepContext) R.string.range_context_on else R.string.range_context_off))
+                        if (clip.comments(state.timeline).isEmpty()) Text(stringResource(R.string.range_no_comments))
+                    }
+                }
+            },
             confirmButton = { TextButton(onClick = { confirmExport = false; openExport() }, enabled = state.canExport) {
                 Text(stringResource(R.string.phase8_start_export))
             } },
@@ -282,7 +303,7 @@ internal fun EditorScreen(
                 onTemplate = { openTemplate(false, it) }, onLibrary = openLibrary, loadImage = loadImage,
                 outputChoices = templateState.workspaceOutput,
                 onOutputRequest = { templates.onEvent(CustomTemplateEvent.QueryWorkspaceOutput(it)) },
-                onGenerate = openExport, onSaveDefaults = { confirmDefaults = true }, onFullscreen = {
+                onGenerate = requestExport, onSaveDefaults = { confirmDefaults = true }, onFullscreen = {
                     previewFromStyle = true
                     page = WorkspacePage.Preview
                 })
@@ -297,7 +318,7 @@ internal fun EditorScreen(
             showOutputSettings = templateFrom != WorkspacePage.Style)
     } else if (page == WorkspacePage.Preview && state.document != null) {
         if (previewFromStyle) FullscreenEditorPreview(state, createPreview, playback, back)
-        else PreviewScreen(state, createPreview, playback, back, onGenerate = openExport,
+        else PreviewScreen(state, createPreview, playback, back, onGenerate = requestExport,
             onEdit = { page = WorkspacePage.Style })
     } else if (page == WorkspacePage.SettingsSection) {
         routeState.SaveableStateProvider("settings-${settingsSection.name}") {

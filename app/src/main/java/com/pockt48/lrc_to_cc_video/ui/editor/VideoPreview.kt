@@ -16,7 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceSlider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableFloatState
+import androidx.compose.runtime.MutableLongState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -30,7 +30,6 @@ import com.pockt48.lrc_to_cc_video.ui.components.Choices
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.DanmuTextStyle
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
-import kotlin.math.roundToLong
 
 internal fun interface PreviewPainter {
     suspend fun prepare(timeUs: Long): PreviewFrame
@@ -48,12 +47,12 @@ internal fun VideoPreview(
     style: VideoStyle,
     durationMs: Long,
     createPreview: (List<Comment>, VideoStyle) -> PreviewPainter,
-    position: MutableFloatState,
+    position: MutableLongState,
     modifier: Modifier = Modifier,
 ) {
     val playback = remember(position) { EditorPlayback(position) }
-    val firstVisible = ((timeline.firstOrNull()?.timeMs ?: 0L) + style.animationMs).coerceIn(0L, durationMs).toFloat()
-    RunEditorPlayback(playback, true, firstVisible, durationMs.toFloat())
+    val firstVisible = ((timeline.firstOrNull()?.timeMs ?: 0L) + style.animationMs).coerceIn(0L, durationMs) * 1_000
+    RunEditorPlayback(playback, true, firstVisible, durationMs * 1_000)
     PreviewContent(timeline, style, durationMs, createPreview, playback, modifier)
 }
 
@@ -67,11 +66,9 @@ internal fun PreviewContent(
     playback: EditorPlayback,
     modifier: Modifier = Modifier,
 ) {
-    val duration = durationMs.toFloat()
+    val duration = durationMs * 1_000
     val simulateKey = playback.simulate && style.customBackground == null
-    val preview = rememberMonitorFrame(timeline, style, createPreview) {
-        (playback.timeMs().coerceAtMost(duration).toDouble() * 1_000).roundToLong()
-    }
+    val preview = rememberProjectMonitorFrame(timeline, style, createPreview, playback)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         StudioMonitor(
             stringResource(R.string.studio_output_canvas),
@@ -97,15 +94,17 @@ internal fun PreviewContent(
 @Composable
 private fun PreviewPosition(
     playback: EditorPlayback,
-    durationMs: Float,
+    durationUs: Long,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        val now = playback.timeMs().coerceAtMost(durationMs)
+        val start = playback.startUs
+        val length = playback.endUs(durationUs) - start
+        val elapsed = (playback.timeUs() - start).coerceIn(0L, length)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(previewTimestamp(now.roundToLong()), fontFamily = FontFamily.Monospace,
+            Text(previewTimestamp(elapsed / 1_000), fontFamily = FontFamily.Monospace,
                 style = MaterialTheme.typography.titleMedium)
-            Text(previewTimestamp(durationMs.roundToLong()), fontFamily = FontFamily.Monospace,
+            Text(previewTimestamp(length / 1_000), fontFamily = FontFamily.Monospace,
                 style = MaterialTheme.typography.labelMedium)
         }
         val marks = MaterialTheme.colorScheme.outline
@@ -116,7 +115,8 @@ private fun PreviewPosition(
             }
         }
         val seekLabel = stringResource(R.string.workspace_seek)
-        WorkspaceSlider(value = now, onValueChange = playback::seek, valueRange = 0f..durationMs.coerceAtLeast(1f),
+        WorkspaceSlider(value = (elapsed.toDouble() / length.coerceAtLeast(1)).toFloat(),
+            onValueChange = { playback.seekFraction(it, durationUs) }, valueRange = 0f..1f,
             modifier = Modifier.semantics { contentDescription = seekLabel })
     }
 }

@@ -20,7 +20,6 @@ import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceFooter
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceScaffold
 import com.pockt48.lrc_to_cc_video.ui.theme.ViewerMatte
-import kotlin.math.roundToLong
 
 @Composable
 internal fun FullscreenEditorPreview(
@@ -30,9 +29,7 @@ internal fun FullscreenEditorPreview(
     onBack: () -> Unit,
 ) {
     val style = state.style
-    val frame = rememberMonitorFrame(state.timeline, style, createPreview) {
-        (playback.timeMs().toDouble() * 1000).roundToLong()
-    }
+    val frame = rememberProjectMonitorFrame(state.timeline, style, createPreview, playback)
     WorkspaceScaffold(
         stringResource(R.string.workbench_fullscreen),
         onBack = onBack,
@@ -47,7 +44,7 @@ internal fun FullscreenEditorPreview(
         bottomBar = {
             WorkspaceFooter {
                 Column(Modifier.fillMaxWidth().background(ViewerMatte)) {
-                    WorkspaceTransport(playback, state.durationMs.toFloat(), enabled = true)
+                    WorkspaceTransport(playback, state.durationUs, enabled = true)
                 }
             }
         },

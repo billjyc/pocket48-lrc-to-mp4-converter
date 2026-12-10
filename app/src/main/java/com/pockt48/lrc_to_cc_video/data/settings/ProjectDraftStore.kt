@@ -8,6 +8,7 @@ import com.pockt48.lrc_to_cc_video.data.lrc.Lrc
 import com.pockt48.lrc_to_cc_video.domain.model.BackgroundImage
 import com.pockt48.lrc_to_cc_video.domain.model.CommentFont
 import com.pockt48.lrc_to_cc_video.domain.model.DanmuTextStyle
+import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.TextFormat
 import com.pockt48.lrc_to_cc_video.domain.model.CustomBackground
 import com.pockt48.lrc_to_cc_video.domain.model.NormalizedRect
@@ -63,7 +64,12 @@ internal class ProjectDraftStore @Inject constructor(
             }
             ProjectDraft(id, ImportedComments(record.getString("name"), document), style, originalSource,
                 record.optJSONObject("baseline")?.let(::decode) ?: VideoStyle(),
-                record.optLong("position", -1).takeIf { it >= 0 })
+                record.optLong("positionUs", -1).takeIf { it >= 0 }
+                    ?: record.optLong("position", -1).takeIf { it >= 0 }?.times(1_000),
+                record.optJSONObject("exportRange")?.let {
+                    ExportRange(it.optLong("startUs"), it.optLong("endUs", -1).takeIf { end -> end >= 0 },
+                        it.optBoolean("keepContext", true))
+                } ?: ExportRange())
         }
     }
 
@@ -80,6 +86,7 @@ internal class ProjectDraftStore @Inject constructor(
                 }
                 val record = JSONObject().put("version", 1).put("id", draft.id).put("name", draft.imported.name)
                     .put("baseline", encode(draft.baseline.copy(customBackground = null), null))
+                    .put("exportRange", encodeRange(draft.exportRange))
                 when (val original = draft.source) {
                     is CommentSource.File -> record.put("sourceType", "file").put("source", original.uri)
                     is CommentSource.Link -> record.put("sourceType", "link").put("source", original.address)
@@ -94,19 +101,27 @@ internal class ProjectDraftStore @Inject constructor(
         }
     }
 
-    override suspend fun updateStyle(id: String, style: VideoStyle): Unit = withContext(Dispatchers.IO) {
+    override suspend fun updateStyle(id: String, style: VideoStyle, range: ExportRange?): Unit = withContext(Dispatchers.IO) {
         mutex.withLock {
             val previous = read()?.takeIf { it.getString("id") == id } ?: return@withLock
+            if (range != null) previous.put("exportRange", encodeRange(range))
             persist(previous, previous, style)
         }
     }
 
-    override suspend fun updatePosition(id: String, positionMs: Long): Unit = withContext(Dispatchers.IO) {
+    override suspend fun updatePosition(id: String, positionUs: Long): Unit = withContext(Dispatchers.IO) {
         mutex.withLock {
             val record = read()?.takeIf { it.getString("id") == id } ?: return@withLock
-            if (record.optLong("position", -1) != positionMs) write(record.put("position", positionMs))
+            if (record.optLong("positionUs", -1) != positionUs) {
+                write(record.put("positionUs", positionUs).put("position", positionUs / 1_000))
+            }
         }
     }
+
+    private fun encodeRange(range: ExportRange) = JSONObject()
+        .put("startUs", range.startUs)
+        .put("endUs", range.endUs)
+        .put("keepContext", range.keepContext)
 
     private suspend fun persist(record: JSONObject, previous: JSONObject?, style: VideoStyle) {
         val old = previous?.optJSONObject("style")?.optJSONObject("picture")

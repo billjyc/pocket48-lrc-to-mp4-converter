@@ -70,7 +70,6 @@ import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceSlider
 import com.pockt48.lrc_to_cc_video.ui.theme.ViewerMatte
 import com.pockt48.lrc_to_cc_video.ui.theme.ViewerForeground
 import com.pockt48.lrc_to_cc_video.ui.theme.ViewerSecondary
-import kotlin.math.roundToLong
 
 private enum class EditorTool(@param:StringRes val title: Int, val glyph: Glyph) {
     Style(R.string.workbench_style, Glyph.Type), Layout(R.string.workbench_layout, Glyph.Layout),
@@ -191,7 +190,7 @@ internal fun EditorWorkspaceScreen(
                                         onPicture = { if (picture == null) pendingImage = true },
                                         onSolid = { pendingImage = false; onEvent(EditorUiEvent.SolidBackgroundChanged(it)) },
                                         onTemplate = onTemplate, onLibrary = onLibrary, loadImage = loadImage)
-                                    EditorTool.Time -> TimeTool(state, onEvent, playback::replay)
+                                    EditorTool.Time -> TimeTool(state, onEvent, playback)
                                     EditorTool.Output -> OutputTool(style, outputChoices) {
                                         onEvent(EditorUiEvent.StyleChanged(style.copy(size = it)))
                                     }
@@ -200,6 +199,9 @@ internal fun EditorWorkspaceScreen(
                                     WorkspaceMessage(stringResource(R.string.workbench_unsupported_size), error = true)
                                 }
                                 state.settingsError?.let { WorkspaceMessage(it, error = true) }
+                                if (tool != EditorTool.Time && state.clip == null && !state.preparingTimeline) {
+                                    WorkspaceMessage(stringResource(R.string.range_needs_repair), error = true)
+                                }
                                 if (!state.formValid && tool != EditorTool.Time) {
                                     WorkspaceMessage(stringResource(R.string.editor_invalid_fields), error = true)
                                 }
@@ -280,28 +282,30 @@ private fun WorkspaceMonitor(
                 Text(stringResource(R.string.workbench_picture_empty), color = ViewerForeground)
             }
         } else {
-            val frame = rememberMonitorFrame(state.timeline, state.style, createPreview) {
-                (playback.timeMs().toDouble() * 1000).roundToLong()
-            }
+            val frame = rememberProjectMonitorFrame(state.timeline, state.style, createPreview, playback)
             MonitorCanvas(state.style.size, frame, playback.simulate && state.style.customBackground == null, heightLimit)
         }
-        WorkspaceTransport(playback, state.durationMs.toFloat(), !empty, onFullscreen)
+        if (playback.clip != null) Text(stringResource(R.string.range_preview_mode),
+            style = MaterialTheme.typography.labelSmall, color = ViewerSecondary)
+        WorkspaceTransport(playback, state.durationUs, !empty, onFullscreen)
     }
 }
 
 @Composable
-internal fun WorkspaceTransport(playback: EditorPlayback, durationMs: Float, enabled: Boolean, onFullscreen: (() -> Unit)? = null) {
-    val timestamp = timestamp(playback.timeMs().coerceIn(0f, durationMs).roundToLong()).substringBefore('.')
-    val end = timestamp(durationMs.roundToLong()).substringBefore('.')
+internal fun WorkspaceTransport(playback: EditorPlayback, durationUs: Long, enabled: Boolean, onFullscreen: (() -> Unit)? = null) {
+    val length = playback.endUs(durationUs) - playback.startUs
+    val elapsed = (playback.timeUs() - playback.startUs).coerceIn(0L, length)
+    val timestamp = timestamp(elapsed / 1_000).substringBefore('.')
+    val end = timestamp(length / 1_000).substringBefore('.')
     val seekLabel = stringResource(R.string.workspace_seek)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { playback.toggle(durationMs) }, enabled = enabled) {
+        IconButton(onClick = { playback.toggle(durationUs) }, enabled = enabled) {
             WorkspaceGlyph(if (playback.playing) Glyph.Pause else Glyph.Play,
                 stringResource(if (playback.playing) R.string.editor_pause else R.string.editor_play), tint = ViewerForeground)
         }
         Text(timestamp, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelMedium,
             color = ViewerForeground)
-        WorkspaceSlider(playback.timeMs().coerceIn(0f, durationMs), playback::seek, 0f..durationMs.coerceAtLeast(1f),
+        WorkspaceSlider((elapsed.toDouble() / length.coerceAtLeast(1)).toFloat(), { playback.seekFraction(it, durationUs) }, 0f..1f,
             Modifier.weight(1f).padding(horizontal = 6.dp).semantics { contentDescription = seekLabel }, enabled)
         Text(end, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelMedium,
             color = ViewerSecondary)
