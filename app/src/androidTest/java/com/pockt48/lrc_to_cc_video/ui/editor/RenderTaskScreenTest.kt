@@ -6,6 +6,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.test.platform.app.InstrumentationRegistry
+import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -26,6 +28,7 @@ class RenderTaskScreenTest {
             if (showing.value) {
                 RenderTaskScreen(
                     state = EditorUiState(export = ExportState.Working("test")),
+                    onBack = {},
                     onHome = {},
                     onRetry = {},
                     onCancel = {},
@@ -36,7 +39,9 @@ class RenderTaskScreenTest {
             assertFalse(view.keepScreenOn)
             showing.value = true
         }
-        compose.onNodeWithText("请留在此页", substring = true).assertExists()
+        val backgroundMessage = InstrumentationRegistry.getInstrumentation().targetContext
+            .getString(R.string.phase8_background_task)
+        compose.onNodeWithText(backgroundMessage).assertExists()
         compose.runOnIdle {
             assertTrue(view.keepScreenOn)
             showing.value = false

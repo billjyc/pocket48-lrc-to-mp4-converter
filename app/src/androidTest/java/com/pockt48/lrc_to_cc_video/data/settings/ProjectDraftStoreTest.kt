@@ -1,5 +1,6 @@
 package com.pockt48.lrc_to_cc_video.data.settings
 
+import android.content.ContextWrapper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.pockt48.lrc_to_cc_video.data.image.BackgroundImageFiles
@@ -22,27 +23,42 @@ import org.junit.runner.RunWith
 class ProjectDraftStoreTest {
     @Test
     fun restoresAnOwnedBackgroundAndRejectsAStyleUpdateFromAnOlderDraft() = runBlocking {
-        val context = InstrumentationRegistry.getInstrumentation().context
+        val target = InstrumentationRegistry.getInstrumentation().targetContext
+        val directory = File(target.cacheDir, "draft-store-test-${UUID.randomUUID()}")
+        val context = object : ContextWrapper(target) {
+            override fun getNoBackupFilesDir() = directory
+        }
         val images = BackgroundImageFiles(context)
-        images.prepareDrafts()
-        val image = BackgroundImage("draft-${UUID.randomUUID()}", 100, 80)
-        val photo = File(context.noBackupFilesDir, "background-images/${image.id}")
-        photo.parentFile?.mkdirs()
-        photo.writeBytes(byteArrayOf(1, 2, 3))
-        val raw = "[00:01.250]观众\t你好"
-        val imported = ImportedComments("本地稿", Lrc.parse(raw), raw)
-        val firstId = UUID.randomUUID().toString()
-        val secondId = UUID.randomUUID().toString()
-        val store = ProjectDraftStore(context, images, Dispatchers.Default)
-        store.replace(ProjectDraft(firstId, imported, VideoStyle()))
-        store.replace(ProjectDraft(secondId, imported, VideoStyle(offsetMs = -250, customBackground = CustomBackground(image))))
-        store.updateStyle(firstId, VideoStyle(offsetMs = 11))
-        images.delete(image.id)
+        try {
+            images.prepareDrafts()
+            val image = BackgroundImage("draft-${UUID.randomUUID()}", 100, 80)
+            val photo = File(directory, "background-images/${image.id}")
+            checkNotNull(photo.parentFile).mkdirs()
+            photo.writeBytes(byteArrayOf(1, 2, 3))
+            val raw = "[00:01.250]观众\t你好"
+            val imported = ImportedComments("本地稿", Lrc.parse(raw), raw)
+            val firstId = UUID.randomUUID().toString()
+            val secondId = UUID.randomUUID().toString()
+            val baseline = VideoStyle(offsetMs = -100)
+            val store = ProjectDraftStore(context, images, Dispatchers.Default)
+            store.replace(ProjectDraft(firstId, imported, VideoStyle()))
+            store.replace(ProjectDraft(
+                secondId, imported, VideoStyle(offsetMs = -250, customBackground = CustomBackground(image)),
+                baseline = baseline,
+            ))
+            store.updateStyle(firstId, VideoStyle(offsetMs = 11))
+            store.updatePosition(secondId, 600)
+            images.delete(image.id)
 
-        val restored = checkNotNull(ProjectDraftStore(context, BackgroundImageFiles(context), Dispatchers.Default).restore())
-        assertEquals(secondId, restored.id)
-        assertEquals(imported.document, restored.imported.document)
-        assertEquals(-250, restored.style.offsetMs)
-        assertTrue(images.exists(checkNotNull(restored.style.customBackground).image))
+            val restored = checkNotNull(ProjectDraftStore(context, BackgroundImageFiles(context), Dispatchers.Default).restore())
+            assertEquals(secondId, restored.id)
+            assertEquals(imported.document, restored.imported.document)
+            assertEquals(-250, restored.style.offsetMs)
+            assertEquals(baseline, restored.baseline)
+            assertEquals(600L, restored.previewPositionMs)
+            assertTrue(images.exists(checkNotNull(restored.style.customBackground).image))
+        } finally {
+            directory.deleteRecursively()
+        }
     }
 }

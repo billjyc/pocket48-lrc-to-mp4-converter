@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.pockt48.lrc_to_cc_video.MainActivity
@@ -25,7 +26,11 @@ class ImportScreenTest {
             compose.onNodeWithText("粘贴").performClick()
             compose.onNodeWithText(invalidLink).assertExists()
             compose.onNodeWithText("读取链接").assertIsEnabled().performClick()
-            compose.onNodeWithText("请输入完整的 HTTP 或 HTTPS 文件链接").assertExists()
+            val replace = compose.onAllNodesWithText("继续导入")
+            if (replace.fetchSemanticsNodes().isNotEmpty()) compose.onNodeWithText("继续导入").performClick()
+            val message = "请输入完整的 HTTP 或 HTTPS 文件链接"
+            compose.waitUntil(5_000) { compose.onAllNodesWithText(message).fetchSemanticsNodes().size == 1 }
+            compose.onNodeWithText(message).assertExists()
         } finally {
             compose.runOnIdle {
                 if (previous == null) clipboard.clearPrimaryClip() else clipboard.setPrimaryClip(previous)

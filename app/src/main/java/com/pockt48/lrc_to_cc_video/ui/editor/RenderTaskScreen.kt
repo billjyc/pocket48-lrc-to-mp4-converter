@@ -43,6 +43,7 @@ import kotlinx.coroutines.delay
 @Composable
 internal fun RenderTaskScreen(
     state: EditorUiState,
+    onBack: () -> Unit,
     onHome: () -> Unit,
     onRetry: () -> Unit,
     onCancel: (String) -> Unit,
@@ -57,7 +58,7 @@ internal fun RenderTaskScreen(
     var confirmCancel by rememberSaveable((task as? ExportState.Working)?.id) { mutableStateOf(false) }
     WorkspaceScaffold(
         title = stringResource(R.string.workspace_render_title),
-        onBack = onHome,
+        onBack = onBack,
         bottomBar = {
             WorkspaceFooter {
                 when {

@@ -289,7 +289,13 @@ internal fun EditorScreen(
             ExportResultScreen(task.uri, gallery, back, background = task.background,
                 onContinue = { page = WorkspacePage.Home })
         } else {
-            RenderTaskScreen(state, back, { confirmExport = true }, { model.onEvent(EditorUiEvent.CancelExport(it)) })
+            RenderTaskScreen(
+                state = state,
+                onBack = back,
+                onHome = { page = WorkspacePage.Home },
+                onRetry = { confirmExport = true },
+                onCancel = { model.onEvent(EditorUiEvent.CancelExport(it)) },
+            )
         }
     } else if (page == WorkspacePage.HistoryResult && historyUri != null) {
         val uri = checkNotNull(historyUri)
