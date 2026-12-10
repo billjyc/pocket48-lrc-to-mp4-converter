@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>幕刻 · 片段导出评审</title>
+<link rel="stylesheet" href="style.css">
+<script src="timeline.js" defer></script>
+</head>
+<body>
+<nav class="review" aria-label="评审视图">
+  <strong>幕刻 <small>Danmu Studio</small></strong>
+  <a href="?state=range">选择片段</a><a href="?state=precision">精确输入</a><a href="?state=confirm">导出确认</a>
+  <button data-action="theme">切换深浅色</button>
+</nav>
+<main class="phone" aria-label="时间面板设计稿">
+  <div class="system"><span>9:41</span><span>5G <i></i></span></div>
+  <header class="top">
+    <button class="icon" aria-label="返回" data-action="back" data-icon="back"></button>
+    <h1>直播片段.lrc</h1>
+    <button class="primary" data-action="export">导出</button>
+  </header>
+  <section class="monitor" aria-label="项目监看">
+    <div class="canvas">
+      <div id="comments"></div>
+    </div>
+    <div class="viewport-meta"><span id="mode">项目预览</span><span>绿幕 · 1280×480</span></div>
+    <div class="transport">
+      <button id="play" class="icon" aria-label="播放" data-action="play" data-icon="play"></button>
+      <time id="transport-time">06:58</time>
+      <input id="transport" type="range" min="0" step="1" aria-label="播放位置">
+      <time id="transport-end">20:30</time>
+      <button class="icon" aria-label="全屏预览" data-action="fullscreen" data-icon="fullscreen"></button>
+    </div>
+  </section>
+  <section class="panel" aria-label="时间工具">
+    <div class="handle" aria-hidden="true"></div>
+    <div class="scroll" id="scroll" tabindex="0">
+      <section class="range-card">
+        <div class="section-title"><h2>导出区间</h2><button class="text-action" data-action="all">选择全部</button></div>
+        <div class="detail"><span>项目时长 <time>00:20:30.980</time></span><span id="mode-chip">自定义</span></div>
+        <div class="endpoints">
+          <button data-action="start-edit"><span><i></i>起点</span><time id="start-value"></time></button>
+          <button data-action="end-edit"><span><i></i>终点</span><time id="end-value"></time></button>
+        </div>
+        <div class="range-label"><span>留言密度</span><span>拖动手柄，或点时间精确输入</span></div>
+        <div class="range" id="range">
+          <div class="graph" id="graph" aria-hidden="true"></div>
+          <div class="shade left"></div><div class="shade right"></div><div class="band"></div><div class="playhead"></div>
+          <input id="start-range" class="thumb start" type="range" min="0" step="1" aria-label="导出起点">
+          <input id="end-range" class="thumb end" type="range" min="0" step="1" aria-label="导出终点">
+        </div>
+        <div class="ticks" id="ticks"></div>
+        <div class="timing"><span>当前播放位置</span><time id="cursor-value"></time></div>
+        <div class="mark-actions">
+          <button class="secondary" data-action="start-here">将当前位置设为起点</button>
+          <button class="secondary" data-action="end-here">将当前位置设为终点</button>
+        </div>
+        <p id="range-error" class="error" role="status" hidden></p>
+        <div class="output"><span>输出时长 <time id="duration"></time></span><button class="secondary preview-button" id="range-preview" data-action="preview">预览所选片段</button></div>
+      </section>
+      <section class="options">
+        <label class="switch-line"><span><b>保留起点前仍可见的留言</b><small>保留这些留言的滚动位置和动画进度</small></span><input id="context" type="checkbox" role="switch" checked></label>
+        <details>
+          <summary>同步偏移与项目时长</summary>
+          <div class="advanced"><span>同步偏移</span><time>+0.000 秒</time><span>项目时长</span><span>自动 · 末条后 3 秒</span></div>
+        </details>
+      </section>
+    </div>
+  </section>
+  <footer class="tools" aria-label="编辑工具">
+    <button data-icon="type" data-tool="样式">样式</button><button data-icon="layout" data-tool="布局">布局</button><button data-icon="image" data-tool="背景">背景</button>
+    <button data-icon="clock" aria-pressed="true" data-tool="时间">时间</button><button data-icon="save" data-tool="导出">导出</button>
+  </footer>
+  <div class="gesture"></div>
+  <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+  <div id="notice" role="status"></div>
+</main>
+</body>
+</html>
