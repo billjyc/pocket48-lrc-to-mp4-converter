@@ -41,6 +41,30 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class EditorViewModelTest {
     @Test
+    fun deletingTheCurrentProjectClearsTheDraftAndKeepsOtherRecentProjects() = exercise { model, _ ->
+        val first = CommentSource.File("content://first")
+        val second = CommentSource.File("content://second")
+        model.onEvent(EditorUiEvent.ImportFile(first.uri))
+        advanceUntilIdle()
+        model.onEvent(EditorUiEvent.ImportFile(second.uri))
+        advanceUntilIdle()
+        model.onEvent(EditorUiEvent.OffsetChanged("2"))
+        advanceUntilIdle()
+
+        model.onEvent(EditorUiEvent.DeleteCurrentProject)
+        advanceUntilIdle()
+
+        val state = model.uiState.value
+        assertEquals(null, state.currentSource)
+        assertEquals(null, state.document)
+        assertTrue(state.timeline.isEmpty())
+        assertEquals("0", state.offsetInput)
+        assertEquals(listOf(first), state.recentImports.map { it.source })
+        assertTrue(state.canImport)
+        assertFalse(state.canExport)
+    }
+
+    @Test
     fun deletingARecentProjectKeepsTheActiveDraftAndOtherRecentEntries() = exercise { model, _ ->
         val first = CommentSource.File("content://first")
         val second = CommentSource.File("content://second")
@@ -345,6 +369,7 @@ class EditorViewModelTest {
         override suspend fun restore(): com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft? = null
         override suspend fun replace(draft: com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft) = Unit
         override suspend fun rename(id: String, name: String) = Unit
+        override suspend fun delete(id: String) = Unit
         override suspend fun updateStyle(id: String, style: VideoStyle, range: ExportRange?) = Unit
         override suspend fun updatePosition(id: String, positionUs: Long) = Unit
     }

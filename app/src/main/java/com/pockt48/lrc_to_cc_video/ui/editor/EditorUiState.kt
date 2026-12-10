@@ -86,6 +86,7 @@ internal sealed interface EditorUiEvent {
     data class ImportFile(val uri: String) : EditorUiEvent
     data class ImportRecent(val entry: RecentImport) : EditorUiEvent
     data class RenameProject(val name: String, val recentSource: CommentSource? = null) : EditorUiEvent
+    data object DeleteCurrentProject : EditorUiEvent
     data class DeleteRecentProject(val source: CommentSource) : EditorUiEvent
     data object ResetStyle : EditorUiEvent
     data class SolidBackgroundChanged(val color: Int) : EditorUiEvent

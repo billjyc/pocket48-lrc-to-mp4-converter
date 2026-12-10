@@ -108,6 +108,19 @@ internal class ProjectDraftStore @Inject constructor(
         }
     }
 
+    override suspend fun delete(id: String): Unit = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val record = read() ?: return@withLock
+            check(record.getString("id") == id) { "当前草稿已变更" }
+            val localSource = source(id)
+            val imageId = record.optJSONObject("style")?.optJSONObject("picture")?.optString("image")
+            manifest.delete()
+            check(read() == null) { "无法删除当前草稿" }
+            remove(localSource)
+            imageId?.takeIf { it.startsWith("project-") }?.let(images::delete)
+        }
+    }
+
     override suspend fun updateStyle(id: String, style: VideoStyle, range: ExportRange?): Unit = withContext(Dispatchers.IO) {
         mutex.withLock {
             val previous = read()?.takeIf { it.getString("id") == id } ?: return@withLock

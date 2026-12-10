@@ -129,6 +129,7 @@ internal class EditorViewModel @Inject constructor(
                 }
             }
             is EditorUiEvent.RenameProject -> renameProject(event)
+            EditorUiEvent.DeleteCurrentProject -> deleteCurrentProject()
             is EditorUiEvent.DeleteRecentProject -> deleteRecentProject(event.source)
             EditorUiEvent.ResetStyle -> {
                 pendingTemplate = null
@@ -274,6 +275,46 @@ internal class EditorViewModel @Inject constructor(
             if (source != null && current.recentImports.any { it.source == source }) {
                 val entries = recent.rename(source, name)
                 state.update { it.copy(recentImports = entries) }
+            }
+        }
+    }
+
+    private fun deleteCurrentProject() {
+        val current = state.value
+        val id = draftId ?: return
+        if (!current.canImport) return
+
+        updateProject("无法删除当前项目，请重试") {
+            val style = readProjectDefaults() ?: VideoStyle()
+            val source = current.currentSource
+            if (source != null) {
+                val entries = recent.remove(source)
+                state.update { it.copy(recentImports = entries) }
+            }
+            drafts.delete(id)
+            timelineWork?.cancel()
+            draftId = null
+            activeSource = null
+            savedPositionUs = null
+            pendingTemplate = null
+            projectBaseline = style
+            solidSize = style.size
+            val previousAddress = (source as? CommentSource.Link)?.address
+            state.update {
+                it.withStyleFields(style).copy(
+                    address = it.address.takeUnless { address -> address.trim() == previousAddress }.orEmpty(),
+                    document = null,
+                    sourceName = "",
+                    currentSource = null,
+                    restoredPositionUs = null,
+                    exportRange = ExportRange(),
+                    timeline = emptyList(),
+                    timelineDensity = emptyList(),
+                    preparingTimeline = false,
+                    linkError = false,
+                    importError = null,
+                    exportError = null,
+                )
             }
         }
     }

@@ -95,6 +95,7 @@ internal fun ImportScreen(
     val readEnabled = state.canImport && state.address.isNotBlank()
     var pendingTemplate by rememberSaveable { mutableStateOf<String?>(null) }
     var renameCurrent by rememberSaveable { mutableStateOf(false) }
+    var deleteCurrent by rememberSaveable(state.importRevision) { mutableStateOf(false) }
     var renameRecent by remember { mutableStateOf<RecentImport?>(null) }
     val readLink = {
         focus.clearFocus()
@@ -177,6 +178,7 @@ internal fun ImportScreen(
                             onOpen = onEdit,
                             actionsEnabled = state.canImport,
                             onRename = { renameCurrent = true },
+                            onDelete = { deleteCurrent = true },
                             parseErrorCount = document?.errors?.size ?: 0,
                             onViewErrors = { showErrors = true },
                         )
@@ -203,6 +205,22 @@ internal fun ImportScreen(
             renameCurrent = false
             onEvent(EditorUiEvent.RenameProject(it))
         }
+    }
+    if (deleteCurrent && hasProject) {
+        AlertDialog(
+            onDismissRequest = { deleteCurrent = false },
+            title = { Text(stringResource(R.string.studio_delete_current_title)) },
+            text = { Text(stringResource(R.string.studio_delete_current_message, state.sourceName)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    deleteCurrent = false
+                    onEvent(EditorUiEvent.DeleteCurrentProject)
+                }) { Text(stringResource(R.string.studio_delete_project)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteCurrent = false }) { Text(stringResource(android.R.string.cancel)) }
+            },
+        )
     }
     renameRecent?.let { entry ->
         TemplateNameDialog(R.string.studio_rename_project, entry.displayName, { renameRecent = null },

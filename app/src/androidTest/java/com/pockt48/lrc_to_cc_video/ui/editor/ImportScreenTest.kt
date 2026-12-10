@@ -16,14 +16,18 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import com.pockt48.lrc_to_cc_video.MainActivity
+import com.pockt48.lrc_to_cc_video.data.image.BackgroundImageFiles
+import com.pockt48.lrc_to_cc_video.data.settings.ProjectDraftStore
 import com.pockt48.lrc_to_cc_video.data.settings.RecentImportStore
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
 import java.net.ServerSocket
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -70,6 +74,25 @@ class ImportScreenTest {
             val entries = runBlocking { RecentImportStore(compose.activity.applicationContext).list() }
             assertFalse(entries.any { it.source == CommentSource.Link("$address/first.lrc") })
             assertTrue(entries.any { it.source == CommentSource.Link("$address/second.lrc") })
+
+            val currentMenu = compose.onNodeWithContentDescription("「网络链接」的项目操作")
+            currentMenu.performScrollTo().performClick()
+            compose.onNodeWithText("删除").performClick()
+            compose.onNodeWithText("删除当前项目？").assertExists()
+            compose.onNodeWithText("取消").performClick()
+            compose.onNodeWithText("当前项目").assertExists()
+
+            currentMenu.performClick()
+            compose.onNodeWithText("删除").performClick()
+            compose.onNodeWithText("删除").performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("当前项目").fetchSemanticsNodes().isEmpty() }
+            val context = compose.activity.applicationContext
+            runBlocking {
+                assertFalse(RecentImportStore(context).list().any {
+                    it.source == CommentSource.Link("$address/second.lrc")
+                })
+                assertNull(ProjectDraftStore(context, BackgroundImageFiles(context), Dispatchers.Default).restore())
+            }
             requests.get(1, TimeUnit.SECONDS)
         }
     }

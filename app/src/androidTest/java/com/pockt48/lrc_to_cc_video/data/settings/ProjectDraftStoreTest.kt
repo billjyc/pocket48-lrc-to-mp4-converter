@@ -19,6 +19,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -84,6 +86,14 @@ class ProjectDraftStoreTest {
             assertEquals(600_000L, migrated.previewPositionUs)
             assertEquals(TextFormat.NicknameDefault, migrated.style.text.nicknameFormat)
             assertEquals(TextFormat(), migrated.style.text.messageFormat)
+
+            assertTrue(runCatching { store.delete(firstId) }.isFailure)
+            val projectImage = checkNotNull(migrated.style.customBackground).image
+            store.delete(secondId)
+            assertFalse(manifest.exists())
+            assertFalse(File(directory, "active-project/$secondId.lrc").exists())
+            assertFalse(images.exists(projectImage))
+            assertNull(ProjectDraftStore(context, images, Dispatchers.Default).restore())
         } finally {
             directory.deleteRecursively()
         }
