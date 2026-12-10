@@ -16,3 +16,19 @@
 ## 回滚顺序
 
 单独提交可按依赖逆序回滚。默认配置继续兼容旧字段，草稿和别名使用独立增量存储。作品发布启用新文件名前先单独合入双格式识别。回滚新命名时保留双格式读取和删除，避免新作品在旧列表消失。回滚保留用户的媒体和模板。
+
+## 阶段 B 实际提交
+
+| 提交 | 主要文件 | 已实施行为 |
+| --- | --- | --- |
+| `03786e1` | `WorkspaceNavigation.kt`、`EditorScreen.kt` | 创作、作品、设置统一选中反馈与状态保存，共用现有紧凑底栏和宽屏导航轨。 |
+| `cb3e6c8` | `ImportScreen.kt`、`EditorViewModel.kt`、`ProjectDraftStore.kt`、`ProjectDrafts.kt` | 双导入口、替换确认、取消保护、继续创作、草稿恢复与共享模板库。 |
+| `c20151d` | `ExportHistoryScreen.kt`、`GalleryViewModel.kt`、`GalleryActions.kt`、`MediaStoreVideos.kt` | 紧凑作品列表、分类与搜索、真实视频代表帧、别名、移除记录及删除。 |
+| `fd303a7` | `AppSettingsScreen.kt`、`AppSettingsViewModel.kt`、`AppPreferences.kt`、`AppPreferencesStore.kt` | 分组设置首页、二级设置、即时主题、复杂默认值保存和丢弃确认、工作台菜单保存当前文字样式为默认。 |
+| `6db7682` | `RenderTaskScreen.kt`、`ExportResultScreen.kt`、`ExportState.kt`、`ExportJournal.kt`、`GalleryPublisher.kt` | 共享后台任务、取消确认、真实文件信息和按背景变化的指引。新文件名包含毫秒时间戳和任务 ID 短后缀，作品列表兼容旧格式。 |
+| `0ed62b5` | `ProjectDraftStore.kt`、`EditorViewModel.kt`、`MediaStoreVideos.kt`、`ExportCoordinator.kt` | 恢复草稿的来源、初始样式和暂停位置。快速套用模板保留现有项目尺寸和时间同步。归档成功作品的背景模式，分享和播放共用作品边界。 |
+| `1369b9f` | `EditorScreen.kt`、`RenderTaskScreen.kt` 及对应仪器化测试 | 继续创作直达首页。系统返回沿用任务来源，草稿存储及导入错误用例覆盖真实 Android 运行环境。 |
+
+当前草稿保存在应用私有存储，后台任务日志继续恢复最新一条任务。历史 MP4 的源资料不全时可查看作品，并由详情说明重新生成所需素材。作品继续使用已有应用目录和 MediaStore 所有权边界。网格、批量管理和首次使用引导属于文档中的可选项。
+
+完整文件范围可用 `git diff --stat 0274798..HEAD` 查看。设备结果、构建命令和验证范围见 [回归与验收](07-regression-and-acceptance.md)。

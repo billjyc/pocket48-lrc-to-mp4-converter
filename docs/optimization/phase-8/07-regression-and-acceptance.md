@@ -11,7 +11,7 @@
 
 原型复查可从首页点击「粘贴链接」，输入无效链接确认错误提示。输入任意 HTTPS 示例地址读取后可取消。回到首页生成视频，在作品的「生成中」看同一进度。评审栏「演示任务完成」可打开结果并播放短片。设置中修改配色后按返回可看到保存作用域提示及丢弃确认。
 
-## 获批后执行
+## 阶段 B 验收矩阵
 
 | 回归范围 | 重点通过条件 |
 | --- | --- |
@@ -29,4 +29,75 @@
 - UI/UX Pro Max 做了信息层级、Compose 导航、可达状态检索。Mobile Android Design 用于紧凑底栏、宽屏轨、安全区和触控。沿用既有品牌色，保留浅色模式。
 - Impeccable 用于操作型页面规范、实际 Chrome 截图及静态扫描。其自动扫描未找到根目录 DESIGN.md，本轮使用仓库的 [Phase 3 Design System](../phase-3/DESIGN.md)、Phase 6／7 规范与可见实现。
 - Compose Kotlin Agent Skills、Android Kotlin Compose、Android Kotlin Architecture 及 Android Architecture Review 用于检查现有路由、组件复用、单数据源、协程生命周期及草稿持久化边界。
-- Android Kotlin Testing 与 Android Testing Quality 用于设计回归矩阵、真实设备优先项和测试范围。已安装目录未找到与 design-system 同名的独立 Skill，设计系统工作依据仓库 Token 和上述视觉 Skills。
+- Android Kotlin Testing 与 Android Testing Quality 用于设计回归矩阵、真实设备优先项和测试范围。阶段 B 安装并使用独立的 Design System Skill，沿用仓库的品牌色、语义 Token 和组件边界。
+
+## 阶段 B 实装和设备证据
+
+在 Pixel 9 Pro XL 模拟器（Android 16、API 36）覆盖安装 Debug APK。iQOO Neo10 当前未连接，以下为模拟器实测。
+
+| 路径 | 实测结果 |
+| --- | --- |
+| 创作与草稿 | 从系统文件选择器导入 5 条留言，强制停止应用再启动后恢复源文件名、条数和导出参数。点击继续编辑可回到工作台。 |
+| 作品 | 同屏显示 Phase 7 旧作品和 Phase 8 新作品。缩略图取自真实画面。使用作品菜单修改显示名后立即反映在列表，实际相册文件名保留。 |
+| 设置 | 设置首页按组组织入口。进入默认弹幕样式，没有修改时保存操作的语义状态为禁用。 |
+| 小屏与大字 | 360 dp／1.3 倍字体及 393 dp／2 倍字体下，创作导入口、作品筛选、设置入口和二级设置的保存区可达。 |
+| 导出结果 | 首页确认配置后生成，相册发布成功后显示 30 FPS。使用 ffprobe 核对相册文件为无音频 H.264、1280×480、30 FPS、6.200 秒、186 帧，共 355,531 字节，ffmpeg 完整解码通过。 |
+| 后台任务 | 导入仓库 332 条留言的样例，开始生成后离开任务页。作品的「生成中」筛选显示同一任务。「继续创作」打开首页，从作品重新进入详情后按系统返回回到作品筛选，再进入任务并经确认取消。相册未新增已取消任务的文件。 |
+
+[实装创作首页](screenshots/implemented-home.jpg) · [作品](screenshots/implemented-works.jpg) · [设置](screenshots/implemented-settings.jpg) · [默认样式](screenshots/implemented-settings-style.jpg) · [导出结果](screenshots/implemented-result.jpg) · [生成任务详情](screenshots/implemented-task.jpg) · [作品中的生成任务](screenshots/implemented-works-active.jpg)
+
+设备 MP4 核对命令如下。文件从相册目录复制到本地后检查。
+
+```sh
+ffprobe -v error -show_entries stream=codec_name,codec_type,width,height,avg_frame_rate,nb_frames,duration -of csv=p=0 phase8-output.mp4
+ffmpeg -v error -i phase8-output.mp4 -f null -
+```
+
+## 同设备短片性能对照
+
+在同一 Android 16 模拟器顺序运行 Phase 7 基线 `0274798` 和 Phase 8 Debug APK，每档各重复 3 次。两边使用同一份 `CustomBackgroundExportTest`，输入相同的两条留言、640×480 图片、相同选区，分别生成 720p 和 1080p 的 0.8 秒视频。用例检验 H.264 轨道、尺寸、时长、选区和解码像素。
+
+| 输出 | Phase 7 用例耗时中位数（范围） | Phase 8 用例耗时中位数（范围） | 峰值 PSS 中位数，Phase 7 → Phase 8 |
+| --- | --- | --- | --- |
+| 1280×720 | 0.979 秒（0.956–1.002） | 0.866 秒（0.835–1.033） | 72,956 → 73,416 KiB |
+| 1920×1080 | 1.702 秒（1.520–2.195） | 1.310 秒（1.301–1.350） | 78,253 → 78,423 KiB |
+
+在这组短片用例里，未观察到明显时间回退。耗时包含编码和测试内的解码断言。用 `dumpsys meminfo` 采集应用总 PSS，每次只有 3 至 4 个有效采样点，表中的峰值为已采样峰值。模拟器运行使用 SwiftShader，未控制设备热状态。这组结果只覆盖短片编码和解码，长任务及同时取作品封面的压力需单独测量。
+
+复测时分别安装对应提交构建的主 APK 和测试 APK，在同一设备上各重复三次以下用例，并采样应用进程。
+
+```sh
+adb -s emulator-5586 shell am instrument -w \
+  -e class 'com.pockt48.lrc_to_cc_video.data.export.CustomBackgroundExportTest#exports720pWithFitAndRegionClipping' \
+  com.pockt48.lrc_to_cc_video.test/androidx.test.runner.AndroidJUnitRunner
+adb -s emulator-5586 shell am instrument -w \
+  -e class 'com.pockt48.lrc_to_cc_video.data.export.CustomBackgroundExportTest#exports1080pWithFitAndRegionClipping' \
+  com.pockt48.lrc_to_cc_video.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+## 构建和自动化结果
+
+| 验证 | 结果 |
+| --- | --- |
+| `:app:testDebugUnitTest` | 40 项通过。覆盖样例解析、时间线、取消替换时保留草稿、模板快速应用和既有引擎规则。 |
+| `:app:assembleDebug` | 构建成功。APK 位于 `app/build/outputs/apk/debug/app-debug.apk`。 |
+| `:app:lintDebug` | 通过，0 个错误，76 个警告。 |
+| `:app:connectedDebugAndroidTest` | Android 16 模拟器 15 项通过。覆盖图片背景 720p／1080p 实际编码、H.264 对时、模板选区、编辑工作台、草稿和播放位置恢复、链接错误、任务页与品牌资源。 |
+
+本机以 JDK 25 运行 Gradle。使用以下组合命令可复测，`ANDROID_SERIAL` 指向目标模拟器。
+
+```sh
+export JAVA_HOME=/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home
+export ANDROID_SERIAL=emulator-5586
+./gradlew --no-daemon -Dorg.gradle.java.home="$JAVA_HOME" \
+  -Porg.gradle.java.installations.auto-detect=false -Porg.gradle.java.installations.paths="$JAVA_HOME" \
+  :app:testDebugUnitTest :app:assembleDebug :app:lintDebug :app:connectedDebugAndroidTest
+```
+
+首次设备运行暴露两个测试设置问题。草稿测试改用被测应用的独立临时目录，链接用例支持设备上有已恢复草稿的确认步骤，并等待实际校验错误。完整套件重跑后通过。
+
+## 待验证
+
+- iQOO Neo10、Android 9 及真机长任务。完整剪映导入、色度抠图和时间轴验证。
+- TalkBack、横屏、通知权限拒绝后的后台限制，以及系统额外授权的相册场景。分享接收端和外部删除后刷新需要独立设备回归。
+- 同时在作品页加载封面时的长片吞吐量、保存耗时、热状态和内存压力。
