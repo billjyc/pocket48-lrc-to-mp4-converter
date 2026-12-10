@@ -138,7 +138,7 @@ internal fun ImportScreen(
                 }
                 if (!showImport) state.importError?.let { WorkspaceMessage(it, error = true) }
                 state.settingsError?.let { WorkspaceMessage(it, error = true) }
-                TaskSummary(state.export, onTask)
+                if (state.export !is ExportState.Saved) TaskSummary(state.export, onTask)
                 if (hasComments && document != null) {
                     Text(stringResource(R.string.phase8_resume_creation), style = MaterialTheme.typography.titleMedium)
                     ProjectSummary(state, createPreview, onPreview, onEdit, onGenerate)

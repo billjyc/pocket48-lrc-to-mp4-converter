@@ -17,7 +17,6 @@
     <string name="phase8_apply_template">应用到当前项目</string>
     <string name="phase8_apply_template_message">复制模板背景、选区和样式到项目，保留当前同步偏移与时长。</string>
     <string name="phase8_interrupted">上次生成中断</string>
-    <string name="phase8_saving">正在保存到相册</string>
     <string name="phase8_confirm_export">核对导出配置</string>
     <string name="phase8_confirm_export_message">%1$s
 %2$s · %3$s
@@ -75,4 +74,5 @@
     <string name="phase8_original_filename">原始文件名</string>
     <string name="phase8_work_details">作品详情</string>
     <string name="phase8_actual_fps">帧率 · %1$s FPS</string>
+    <string name="phase8_work_actions">作品操作</string>
 </resources>

@@ -16,6 +16,8 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.pockt48.lrc_to_cc_video.data.settings.workspacePreferences
+import com.pockt48.lrc_to_cc_video.domain.model.ExportBackground
+import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import com.pockt48.lrc_to_cc_video.domain.model.GalleryVideo
 import com.pockt48.lrc_to_cc_video.domain.repository.GalleryVideos
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -66,9 +68,9 @@ internal class MediaStoreVideos @Inject constructor(
         try {
             val accessible = resolver.openFileDescriptor(item, "r")?.use { it.statSize != 0L } == true
             if (!accessible) return@withContext null
-            val savedName = readCatalog(context.workspacePreferences.data.first()[catalog])
-                .find { it.uri == uri && it.sameFile(video) }?.displayName
-            video.copy(displayName = savedName, frameRate = runCatching {
+            val indexed = readCatalog(context.workspacePreferences.data.first()[catalog])
+                .find { it.uri == uri && it.sameFile(video) }
+            video.copy(displayName = indexed?.displayName, background = indexed?.background, frameRate = runCatching {
                 val retriever = MediaMetadataRetriever()
                 try {
                     retriever.setDataSource(context, item)
@@ -104,13 +106,32 @@ internal class MediaStoreVideos @Inject constructor(
             val previous = readCatalog(prefs[catalog]).associateBy(GalleryVideo::uri)
             val fresh = current.associateBy(GalleryVideo::uri)
             val now = current.map { item ->
-                item.copy(displayName = previous[item.uri]?.takeIf { it.sameFile(item) }?.displayName)
+                val known = previous[item.uri]?.takeIf { it.sameFile(item) }
+                item.copy(displayName = known?.displayName, background = known?.background)
             }
             visible = (now + previous.values.filter { it.uri !in fresh }.map { it.copy(available = false) })
                 .filterNot { it.uri in hidden }.sortedByDescending(GalleryVideo::createdAtMs)
             writeCatalog(prefs, visible)
         }
         visible
+    }
+
+    suspend fun rememberPublished(saved: ExportState.Saved) {
+        val mode = saved.background ?: return
+        val video = withContext(Dispatchers.IO) {
+            val uri = Uri.parse(saved.uri)
+            val (where, arguments) = exportSelection()
+            resolver.query(uri, columns(), where, arguments, null)?.use {
+                if (it.moveToFirst()) it.video(uri).takeIf { current -> current.name == saved.filename } else null
+            }
+        } ?: return
+        context.workspacePreferences.edit { prefs ->
+            if (video.uri in prefs[hiddenVideos].orEmpty()) return@edit
+            val recorded = readCatalog(prefs[catalog])
+            val current = recorded.find { it.uri == video.uri && it.sameFile(video) } ?: video
+            writeCatalog(prefs, recorded.filterNot { it.uri == video.uri } +
+                current.copy(background = mode, available = true))
+        }
     }
 
     override suspend fun rename(video: GalleryVideo, displayName: String) {
@@ -148,7 +169,7 @@ internal class MediaStoreVideos @Inject constructor(
 
     override suspend fun thumbnail(video: GalleryVideo): ByteArray? = withContext(Dispatchers.IO) {
         if (!video.available) return@withContext null
-        val key = video.copy(displayName = null, frameRate = null)
+        val key = video.copy(displayName = null, frameRate = null, background = null)
         thumbnailWork.withLock {
             thumbnails.get(key)?.let { return@withLock it }
             val uri = Uri.parse(video.uri)
@@ -191,7 +212,8 @@ internal class MediaStoreVideos @Inject constructor(
             GalleryVideo(item.getString("uri"), item.getString("name"), item.optLong("duration"),
                 item.optLong("size"), item.optInt("width"), item.optInt("height"), item.optString("folder"),
                 item.optLong("created"), item.optString("title").ifBlank { null },
-                item.optBoolean("available", true), item.optLong("modified"))
+                item.optBoolean("available", true), item.optLong("modified"),
+                background = ExportBackground.entries.firstOrNull { it.name == item.optString("background") })
         }
     }
 
@@ -201,7 +223,7 @@ internal class MediaStoreVideos @Inject constructor(
             entries.put(JSONObject().put("uri", item.uri).put("name", item.name)
                 .put("duration", item.durationMs).put("size", item.sizeBytes).put("width", item.width)
                 .put("height", item.height).put("folder", item.folder).put("created", item.createdAtMs)
-                .put("title", item.displayName).put("available", item.available).put("modified", item.modifiedAtMs))
+                .put("title", item.displayName).put("available", item.available).put("modified", item.modifiedAtMs).put("background", item.background?.name))
         }
         val raw = entries.toString()
         if (prefs[catalog] != raw) prefs[catalog] = raw

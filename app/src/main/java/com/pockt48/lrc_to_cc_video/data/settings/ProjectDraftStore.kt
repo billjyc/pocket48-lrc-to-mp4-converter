@@ -11,6 +11,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.CustomBackground
 import com.pockt48.lrc_to_cc_video.domain.model.NormalizedRect
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportedComments
 import com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft
 import com.pockt48.lrc_to_cc_video.domain.repository.ProjectDrafts
@@ -51,7 +52,16 @@ internal class ProjectDraftStore @Inject constructor(
             check(style.customBackground?.image?.let(images::exists) != false) { "草稿背景已丢失" }
             val source = source(id).inputStream().use { Lrc.readText(it) { ensureActive() } }
             val document = withContext(cpu) { Lrc.parse(source) { ensureActive() } }
-            ProjectDraft(id, ImportedComments(record.getString("name"), document), style)
+            val originalSource = record.optString("source").takeUnless(String::isBlank)?.let { value ->
+                when (record.optString("sourceType")) {
+                    "file" -> CommentSource.File(value)
+                    "link" -> CommentSource.Link(value)
+                    else -> null
+                }
+            }
+            ProjectDraft(id, ImportedComments(record.getString("name"), document), style, originalSource,
+                record.optJSONObject("baseline")?.let(::decode) ?: VideoStyle(),
+                record.optLong("position", -1).takeIf { it >= 0 })
         }
     }
 
@@ -66,8 +76,14 @@ internal class ProjectDraftStore @Inject constructor(
                     output.write(text.toByteArray(Charsets.UTF_8))
                     output.fd.sync()
                 }
-                persist(JSONObject().put("version", 1).put("id", draft.id).put("name", draft.imported.name),
-                    previous, draft.style)
+                val record = JSONObject().put("version", 1).put("id", draft.id).put("name", draft.imported.name)
+                    .put("baseline", encode(draft.baseline.copy(customBackground = null), null))
+                when (val original = draft.source) {
+                    is CommentSource.File -> record.put("sourceType", "file").put("source", original.uri)
+                    is CommentSource.Link -> record.put("sourceType", "link").put("source", original.address)
+                    null -> Unit
+                }
+                persist(record, previous, draft.style)
             } catch (error: Throwable) {
                 remove(target)
                 throw error
@@ -80,6 +96,13 @@ internal class ProjectDraftStore @Inject constructor(
         mutex.withLock {
             val previous = read()?.takeIf { it.getString("id") == id } ?: return@withLock
             persist(previous, previous, style)
+        }
+    }
+
+    override suspend fun updatePosition(id: String, positionMs: Long): Unit = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val record = read()?.takeIf { it.getString("id") == id } ?: return@withLock
+            if (record.optLong("position", -1) != positionMs) write(record.put("position", positionMs))
         }
     }
 
@@ -96,20 +119,23 @@ internal class ProjectDraftStore @Inject constructor(
         }
         try {
             val stored = style.copy(customBackground = retained?.let { checkNotNull(picture).copy(image = it) })
-            record.put("style", encode(stored, image?.id))
-            val stream = manifest.startWrite()
-            try {
-                stream.write(record.toString().toByteArray(Charsets.UTF_8))
-                manifest.finishWrite(stream)
-            } catch (error: Throwable) {
-                manifest.failWrite(stream)
-                throw error
-            }
+            write(record.put("style", encode(stored, image?.id)))
         } catch (error: Throwable) {
             retained?.id?.takeUnless { it == oldImageId }?.let(images::delete)
             throw error
         }
         oldImageId?.takeUnless { it == retained?.id }?.let(images::delete)
+    }
+
+    private fun write(record: JSONObject) {
+        val stream = manifest.startWrite()
+        try {
+            stream.write(record.toString().toByteArray(Charsets.UTF_8))
+            manifest.finishWrite(stream)
+        } catch (error: Throwable) {
+            manifest.failWrite(stream)
+            throw error
+        }
     }
 
     private fun read(): JSONObject? = try {

@@ -15,6 +15,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +27,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -41,6 +44,8 @@ import com.pockt48.lrc_to_cc_video.ui.gallery.GalleryViewModel
 import com.pockt48.lrc_to_cc_video.ui.settings.AppSettingsScreen
 import com.pockt48.lrc_to_cc_video.ui.settings.AppSettingsViewModel
 import com.pockt48.lrc_to_cc_video.ui.settings.SettingsPage
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
@@ -125,9 +130,28 @@ internal fun EditorScreen(
     LaunchedEffect(page) {
         if (page == WorkspacePage.Home) templates.onEvent(CustomTemplateEvent.Refresh)
     }
-    val previewActive = page == WorkspacePage.Style || page == WorkspacePage.Preview
+    val previewActive = (page == WorkspacePage.Style || page == WorkspacePage.Preview) &&
+        state.document != null && !state.preparingTimeline
     RunEditorPlayback(playback, previewActive,
-        ((state.timeline.firstOrNull()?.timeMs ?: 0) + state.style.animationMs).toFloat(), state.durationMs.toFloat())
+        (state.restoredPositionMs ?: ((state.timeline.firstOrNull()?.timeMs ?: 0) + state.style.animationMs)).toFloat(),
+        state.durationMs.toFloat())
+    LaunchedEffect(previewActive, playback) {
+        if (previewActive) snapshotFlow { if (playback.playing || previewPosition.floatValue.isNaN()) null else playback.timeMs().toLong() }
+            .filterNotNull().collectLatest { position ->
+                delay(350)
+                model.savePreviewPosition(position)
+            }
+        else if (!previewPosition.floatValue.isNaN()) model.savePreviewPosition(playback.timeMs().toLong())
+    }
+    DisposableEffect(lifecycle, playback) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP && !previewPosition.floatValue.isNaN()) {
+                model.savePreviewPosition(playback.timeMs().toLong())
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
     var previewFromStyle by rememberSaveable { mutableStateOf(false) }
     var historyUri by rememberSaveable { mutableStateOf<String?>(null) }
     var renderFrom by rememberSaveable { mutableStateOf(WorkspacePage.Home) }

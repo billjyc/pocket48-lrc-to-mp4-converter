@@ -33,6 +33,7 @@ internal class ExportCoordinator @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val journal: ExportJournal,
     private val gallery: GalleryPublisher,
+    private val works: MediaStoreVideos,
     private val images: BackgroundImageFiles,
 ) {
     private val mutex = Mutex()
@@ -151,6 +152,15 @@ internal class ExportCoordinator @Inject constructor(
                     if (recovered is ExportState.Saved) terminal = recovered
                 }
                 saveTerminal(id, terminal)
+                (terminal as? ExportState.Saved)?.let { saved ->
+                    try {
+                        works.rememberPublished(saved)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        Log.w(TAG, "Could not index background mode for the published work", error)
+                    }
+                }
             }
         } catch (cancelled: CancellationException) {
             throw cancelled

@@ -15,6 +15,7 @@ internal data class EditorUiState(
     val sourceName: String = "",
     val currentSource: CommentSource? = null,
     val importRevision: Int = 0,
+    val restoredPositionMs: Long? = null,
     val loading: Boolean = false,
     val committingImport: Boolean = false,
     val importProgress: ImportProgress? = null,

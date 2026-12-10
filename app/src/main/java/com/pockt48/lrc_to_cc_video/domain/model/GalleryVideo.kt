@@ -13,6 +13,7 @@ internal data class GalleryVideo(
     val available: Boolean = true,
     val modifiedAtMs: Long = 0,
     val frameRate: Float? = null,
+    val background: ExportBackground? = null,
 ) {
     val title get() = displayName ?: when {
         name.startsWith("直播弹幕-") && createdAtMs > 0 -> "直播弹幕"

@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
@@ -60,6 +62,10 @@ import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceMessage
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceScaffold
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceWidth
 import com.pockt48.lrc_to_cc_video.ui.editor.TaskSummary
+import com.pockt48.lrc_to_cc_video.ui.editor.Glyph
+import com.pockt48.lrc_to_cc_video.ui.editor.WorkspaceGlyph
+import com.pockt48.lrc_to_cc_video.ui.theme.ViewerForeground
+import com.pockt48.lrc_to_cc_video.ui.theme.ViewerMatte
 import com.pockt48.lrc_to_cc_video.ui.theme.WorkspaceSpacing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -109,7 +115,7 @@ internal fun ExportHistoryScreen(
                         WorkFilter.entries.forEach {
                             FilterChip(selected = filter == it, onClick = { filter = it },
                                 label = { Text(stringResource(it.title)) },
-                                leadingIcon = if (filter == it) ({ Text("✓") }) else null)
+                                leadingIcon = if (filter == it) ({ WorkspaceGlyph(Glyph.Check, null, Modifier.size(16.dp)) }) else null)
                         }
                     }
                 }
@@ -198,9 +204,8 @@ private fun HistoryVideo(
     val openLabel = stringResource(R.string.phase8_play_work, video.title)
     Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        VideoThumbnail(video, model, Modifier.width(98.dp).heightIn(min = 52.dp)
-            .then(if (video.available) Modifier.clickable(enabled = !deleting, onClick = onOpen)
-                .semantics { contentDescription = openLabel } else Modifier), compact = true)
+        VideoThumbnail(video, model, Modifier.width(98.dp).heightIn(min = 52.dp), compact = true,
+            onPlay = onOpen.takeIf { video.available && !deleting }, playLabel = openLabel)
         Column(Modifier.weight(1f)) {
             Text(video.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             WorkspaceMessage(DateUtils.formatDateTime(context, video.createdAtMs,
@@ -208,9 +213,9 @@ private fun HistoryVideo(
             WorkspaceMessage(if (video.available) videoSpecs(video) else stringResource(R.string.workspace_video_missing))
         }
         Box {
-            val menuLabel = stringResource(R.string.template_more)
+            val menuLabel = stringResource(R.string.phase8_work_actions)
             IconButton(onClick = { expanded = true }, enabled = !deleting,
-                modifier = Modifier.semantics { contentDescription = menuLabel }) { Text("⋯") }
+                modifier = Modifier.semantics { contentDescription = menuLabel }) { WorkspaceGlyph(Glyph.More, null) }
             DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
                 if (video.available) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.editor_share)) },
@@ -228,7 +233,14 @@ private fun HistoryVideo(
 }
 
 @Composable
-internal fun VideoThumbnail(video: GalleryVideo, model: GalleryViewModel, modifier: Modifier = Modifier, compact: Boolean = false) {
+internal fun VideoThumbnail(
+    video: GalleryVideo,
+    model: GalleryViewModel,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    onPlay: (() -> Unit)? = null,
+    playLabel: String? = null,
+) {
     val thumbnail by produceState<ImageBitmap?>(initialValue = null, video.uri, video.modifiedAtMs,
         video.sizeBytes, video.available, model) {
         value = model.thumbnail(video)?.let { bytes ->
@@ -237,14 +249,19 @@ internal fun VideoThumbnail(video: GalleryVideo, model: GalleryViewModel, modifi
     }
     val sizing = if (compact) Modifier.aspectRatio(16f / 9f)
         else Modifier.widthIn(max = minOf(440.dp, 270.dp * video.aspectRatio)).fillMaxWidth().aspectRatio(video.aspectRatio)
-    Surface(modifier.then(sizing), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceVariant) {
-        val image = thumbnail
-        if (image == null) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.phase8_cover_unavailable), style = MaterialTheme.typography.labelSmall)
+    val click = if (onPlay == null) Modifier else Modifier.clickable(onClick = onPlay)
+        .semantics { playLabel?.let { contentDescription = it } }
+    Surface(modifier.then(sizing).then(click), shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceVariant) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            val image = thumbnail
+            if (image == null) Text(stringResource(R.string.phase8_cover_unavailable), style = MaterialTheme.typography.labelSmall)
+            else Image(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+            if (onPlay != null) Surface(shape = CircleShape, color = ViewerMatte, modifier = Modifier.size(if (compact) 25.dp else 44.dp)) {
+                Box(contentAlignment = Alignment.Center) {
+                    WorkspaceGlyph(Glyph.Play, null, Modifier.size(if (compact) 14.dp else 22.dp), tint = ViewerForeground)
+                }
             }
-        } else {
-            Image(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
         }
     }
 }

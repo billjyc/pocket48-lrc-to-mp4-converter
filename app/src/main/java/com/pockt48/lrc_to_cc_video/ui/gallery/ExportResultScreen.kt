@@ -5,7 +5,6 @@ import android.text.format.Formatter
 import android.widget.MediaController
 import android.widget.VideoView
 import androidx.annotation.StringRes
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
@@ -79,7 +78,7 @@ internal fun ExportResultScreen(
     val details = if (uiState.uri == uri) uiState.details else VideoDetails.Loading
     val context = LocalContext.current
     var shareError by remember(uri) { mutableStateOf(false) }
-    val menuLabel = stringResource(R.string.template_more)
+    val menuLabel = stringResource(R.string.phase8_work_actions)
     var menu by remember(uri) { mutableStateOf(false) }
     var showFilename by rememberSaveable(uri) { mutableStateOf(false) }
     WorkspaceScaffold(
@@ -136,7 +135,7 @@ internal fun ExportResultScreen(
                         WorkspaceMessage(stringResource(R.string.workspace_video_unavailable), error = true)
                         OutlinedButton(onClick = { model.load(uri) }) { Text(stringResource(R.string.workspace_check_again)) }
                     }
-                    is VideoDetails.Ready -> ResultDetails(details.video, model, preview, !startPlayback, background) { preview = it }
+                    is VideoDetails.Ready -> ResultDetails(details.video, model, preview, !startPlayback, background ?: details.video.background) { preview = it }
                 }
             }
         }
@@ -165,10 +164,8 @@ private fun ResultDetails(
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         if (preview) GalleryPlayback(video, onError = { onPreview(false); actionError = true })
         else {
-            VideoThumbnail(video, model, Modifier.clickable { onPreview(true); actionError = false })
-            TextButton(onClick = { onPreview(true); actionError = false }) {
-                Text(stringResource(R.string.workspace_watch_video))
-            }
+            val playLabel = stringResource(R.string.workspace_watch_video)
+            VideoThumbnail(video, model, onPlay = { onPreview(true); actionError = false }, playLabel = playLabel)
         }
     }
     if (preview) TextButton(onClick = { onPreview(false) }) { Text(stringResource(R.string.workspace_close_video)) }

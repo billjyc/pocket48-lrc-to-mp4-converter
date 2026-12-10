@@ -27,6 +27,7 @@ import javax.inject.Inject
 import javax.inject.Named
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
@@ -56,6 +57,7 @@ internal class EditorViewModel @Inject constructor(
     private val edits = Channel<StyleEdit>(Channel.CONFLATED)
     private var importWork: Job? = null
     private var draftId: String? = null
+    private var savedPositionMs: Long? = null
     private var approval: PendingApproval? = null
     private var timelineWork: Job? = null
     private var activeSource: CommentSource? = null
@@ -95,9 +97,12 @@ internal class EditorViewModel @Inject constructor(
                 state.update { it.withStyleFields(style) }
                 drafts.restore()?.let { draft ->
                     draftId = draft.id
-                    projectBaseline = readProjectDefaults() ?: VideoStyle()
+                    projectBaseline = draft.baseline
+                    activeSource = draft.source
+                    savedPositionMs = draft.previewPositionMs
                     state.update { it.withStyleFields(draft.style).copy(
                         document = draft.imported.document, sourceName = draft.imported.name,
+                        currentSource = draft.source, restoredPositionMs = draft.previewPositionMs,
                     ) }
                 }
                 computeTimeline()
@@ -129,7 +134,7 @@ internal class EditorViewModel @Inject constructor(
             is EditorUiEvent.ApplyTemplate -> {
                 val current = state.value.style
                 val applied = if (!event.keepProjectTiming || state.value.document == null) event.style else event.style.copy(
-                    offsetMs = current.offsetMs, durationMs = current.durationMs,
+                    size = current.size, offsetMs = current.offsetMs, durationMs = current.durationMs,
                 )
                 changeStyle(applied) { it.withStyleFields(applied) }
             }
@@ -244,7 +249,7 @@ internal class EditorViewModel @Inject constructor(
             it.copy(loading = true, importError = null, linkError = false, exportError = null,
                 importProgress = ImportProgress.Reading())
         }
-        importWork = viewModelScope.launch {
+        importWork = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 val imported = comments.load(source) { progress ->
                     state.update { it.copy(importProgress = progress) }
@@ -262,10 +267,12 @@ internal class EditorViewModel @Inject constructor(
                 withContext(NonCancellable) {
                     if (imported.document.comments.isNotEmpty()) {
                         val id = UUID.randomUUID().toString()
-                        drafts.replace(ProjectDraft(id, imported, projectStyle))
-                        if (source != activeSource) projectBaseline = defaults ?: VideoStyle()
+                        val baseline = if (source != activeSource) defaults ?: VideoStyle() else projectBaseline
+                        drafts.replace(ProjectDraft(id, imported, projectStyle, source, baseline))
+                        projectBaseline = baseline
                         activeSource = source
                         draftId = id
+                        savedPositionMs = null
                     }
                     state.update {
                         it.withStyleFields(projectStyle).copy(
@@ -273,6 +280,7 @@ internal class EditorViewModel @Inject constructor(
                             currentSource = source,
                             importRevision = if (imported.document.comments.isEmpty()) it.importRevision else it.importRevision + 1,
                             document = imported.document,
+                            restoredPositionMs = null,
                             preparingTimeline = true,
                             committingImport = false,
                             importError = if (imported.document.comments.isEmpty()) "文件里没有可用的留言" else null,
@@ -301,6 +309,22 @@ internal class EditorViewModel @Inject constructor(
                 }
             } finally {
                 state.update { it.copy(loading = false, committingImport = false, importProgress = null) }
+            }
+        }
+    }
+
+    fun savePreviewPosition(positionMs: Long) {
+        val id = draftId ?: return
+        if (positionMs == savedPositionMs) return
+        savedPositionMs = positionMs
+        viewModelScope.launch {
+            try {
+                drafts.updatePosition(id, positionMs)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not save draft preview position", error)
+                if (draftId == id && savedPositionMs == positionMs) savedPositionMs = null
             }
         }
     }

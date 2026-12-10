@@ -255,6 +255,7 @@ class EditorViewModelTest {
         override suspend fun restore(): com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft? = null
         override suspend fun replace(draft: com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft) = Unit
         override suspend fun updateStyle(id: String, style: VideoStyle) = Unit
+        override suspend fun updatePosition(id: String, positionMs: Long) = Unit
     }
 
     private object FakeComments : CommentRepository {
