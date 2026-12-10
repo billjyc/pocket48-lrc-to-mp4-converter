@@ -371,12 +371,6 @@ internal fun EditorScreen(
                         onEvent = model::onEvent,
                         onPick = { picker.launch(arrayOf("*/*")) },
                         onEdit = { page = WorkspacePage.Style },
-                        onPreview = {
-                            previewFromStyle = false
-                            page = WorkspacePage.Preview
-                        },
-                        onGenerate = { confirmExport = true },
-                        createPreview = createPreview,
                         onTask = showTask,
                         onHelp = { openSettings(SettingsPage.Guide) },
                         onTemplates = openLibrary,

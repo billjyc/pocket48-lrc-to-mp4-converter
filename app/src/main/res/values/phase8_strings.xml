@@ -5,14 +5,7 @@
     <string name="phase8_start_creation">开始新创作</string>
     <string name="phase8_import_link">粘贴链接</string>
     <string name="phase8_import_file">本地文件</string>
-    <string name="phase8_resume_creation">继续创作</string>
-    <string name="phase8_edit_project">继续编辑</string>
-    <string name="phase8_project_data">%1$d 条留言 · %2$s</string>
-    <string name="phase8_output_data">%1$s · %2$s</string>
     <string name="phase8_view_all">查看全部</string>
-    <string name="phase8_replace_draft">替换当前项目？</string>
-    <string name="phase8_replace_draft_message">新素材成功读入后才替换当前草稿。</string>
-    <string name="phase8_continue_import">继续导入</string>
     <string name="phase8_cancel_import">取消导入</string>
     <string name="phase8_apply_template">应用到当前项目</string>
     <string name="phase8_apply_template_message">复制模板背景、选区和样式到项目，保留当前同步偏移与时长。</string>

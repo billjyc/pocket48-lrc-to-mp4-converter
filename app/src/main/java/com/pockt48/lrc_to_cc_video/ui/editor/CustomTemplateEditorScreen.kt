@@ -323,11 +323,17 @@ private fun RegionPrecisionDialog(
 }
 
 @Composable
-internal fun TemplateNameDialog(title: Int, initial: String, onClose: () -> Unit, onConfirm: (String) -> Unit) {
+internal fun TemplateNameDialog(
+    title: Int,
+    initial: String,
+    onClose: () -> Unit,
+    nameLabel: Int = R.string.template_name,
+    onConfirm: (String) -> Unit,
+) {
     var name by rememberSaveable(initial) { mutableStateOf(initial) }
     AlertDialog(onDismissRequest = onClose, title = { Text(stringResource(title)) },
         text = {
-            OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.template_name)) },
+            OutlinedTextField(name, { name = it }, label = { Text(stringResource(nameLabel)) },
                 singleLine = true, modifier = Modifier.fillMaxWidth())
         },
         confirmButton = {

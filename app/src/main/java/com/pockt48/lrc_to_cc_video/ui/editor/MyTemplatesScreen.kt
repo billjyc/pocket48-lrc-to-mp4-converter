@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,7 +16,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -23,10 +24,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.model.BackgroundImage
@@ -36,6 +39,7 @@ import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceMessage
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceScaffold
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceWidth
 import com.pockt48.lrc_to_cc_video.ui.theme.ViewerMatte
+import com.pockt48.lrc_to_cc_video.ui.theme.WorkspaceSpacing
 import java.text.DateFormat
 import java.util.Date
 
@@ -132,27 +136,53 @@ private fun TemplateListItem(
         }
         "${image.width / width}:${image.height / width}"
     }
-    ListItem(
-        headlineContent = { Text(template.name) },
-        supportingContent = {
-            Column {
-                Text(ratio)
-                val used = template.lastUsedAt?.let { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it)) }
-                Text(if (used != null) stringResource(R.string.template_last_used, used)
-                    else stringResource(R.string.template_not_used))
-                if (template.missingImage) WorkspaceMessage(stringResource(R.string.template_missing), error = true)
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = onUse, enabled = enabled && !template.missingImage) { Text(stringResource(R.string.template_use)) }
-                    TextButton(onClick = onEdit, enabled = enabled) { Text(stringResource(R.string.template_edit)) }
-                }
+    val used = template.lastUsedAt?.let {
+        DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it))
+    }
+    val metadataColor = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(vertical = WorkspaceSpacing.medium),
+        verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.small),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(WorkspaceSpacing.medium),
+            verticalAlignment = Alignment.Top,
+        ) {
+            if (!template.missingImage) {
+                TemplateThumbnail(image, loadImage, Modifier.size(width = 64.dp, height = 48.dp))
             }
-        },
-        leadingContent = {
-            if (!template.missingImage) TemplateThumbnail(image, loadImage, Modifier.size(width = 64.dp, height = 48.dp))
-        },
-        trailingContent = {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    template.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(ratio, style = MaterialTheme.typography.bodyMedium, color = metadataColor)
+                Text(
+                    if (used != null) stringResource(R.string.template_last_used, used)
+                    else stringResource(R.string.template_not_used),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = metadataColor,
+                )
+                if (template.missingImage) WorkspaceMessage(stringResource(R.string.template_missing), error = true)
+            }
+        }
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(WorkspaceSpacing.small, Alignment.End),
+        ) {
+            TextButton(onClick = onUse, enabled = enabled && !template.missingImage) {
+                Text(stringResource(R.string.template_use), maxLines = 1, softWrap = false)
+            }
+            TextButton(onClick = onEdit, enabled = enabled) {
+                Text(stringResource(R.string.template_edit), maxLines = 1, softWrap = false)
+            }
             Box {
-                TextButton(onClick = { menu = true }, enabled = enabled) { Text(stringResource(R.string.template_more)) }
+                TextButton(onClick = { menu = true }, enabled = enabled) {
+                    Text(stringResource(R.string.template_more), maxLines = 1, softWrap = false)
+                }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     LibraryAction.entries.forEach {
                         DropdownMenuItem(text = { Text(stringResource(it.label)) }, enabled = enabled,
@@ -160,8 +190,8 @@ private fun TemplateListItem(
                     }
                 }
             }
-        },
-    )
+        }
+    }
 }
 
 private enum class LibraryAction(val label: Int) {

@@ -137,7 +137,7 @@ private fun ActiveTask(task: ExportState.Working, onHome: () -> Unit) {
     }
     TaskElapsed(task)
     WorkspaceMessage(stringResource(R.string.studio_progress_size_hint))
-    TextButton(onClick = onHome) { Text(stringResource(R.string.phase8_resume_creation)) }
+    TextButton(onClick = onHome) { Text(stringResource(R.string.workspace_home)) }
 }
 
 internal fun taskStageLabel(task: ExportState.Working): Int = when {

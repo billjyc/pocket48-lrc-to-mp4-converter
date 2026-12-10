@@ -101,6 +101,13 @@ internal class ProjectDraftStore @Inject constructor(
         }
     }
 
+    override suspend fun rename(id: String, name: String): Unit = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val record = checkNotNull(read()?.takeIf { it.getString("id") == id }) { "当前草稿已变更" }
+            if (record.getString("name") != name) write(record.put("name", name))
+        }
+    }
+
     override suspend fun updateStyle(id: String, style: VideoStyle, range: ExportRange?): Unit = withContext(Dispatchers.IO) {
         mutex.withLock {
             val previous = read()?.takeIf { it.getString("id") == id } ?: return@withLock

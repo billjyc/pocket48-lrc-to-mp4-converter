@@ -16,6 +16,7 @@ internal data class ProjectDraft(
 internal interface ProjectDrafts {
     suspend fun restore(): ProjectDraft?
     suspend fun replace(draft: ProjectDraft)
+    suspend fun rename(id: String, name: String)
     suspend fun updateStyle(id: String, style: VideoStyle, range: ExportRange? = null)
     suspend fun updatePosition(id: String, positionUs: Long)
 }

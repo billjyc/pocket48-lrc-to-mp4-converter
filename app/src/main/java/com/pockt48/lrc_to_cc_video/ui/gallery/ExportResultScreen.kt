@@ -107,7 +107,7 @@ internal fun ExportResultScreen(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         OutlinedButton(onClick = onContinue, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                            Text(stringResource(if (startPlayback) returnLabel else R.string.phase8_resume_creation))
+                            Text(stringResource(if (startPlayback) returnLabel else R.string.workspace_home))
                         }
                         WorkspacePrimaryButton(stringResource(R.string.studio_share_video),
                             { shareError = !openVideo(context, details.video, share = true) }, Modifier.weight(1f))

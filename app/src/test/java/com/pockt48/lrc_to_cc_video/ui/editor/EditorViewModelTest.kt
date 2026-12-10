@@ -41,6 +41,53 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class EditorViewModelTest {
     @Test
+    fun deletingARecentProjectKeepsTheActiveDraftAndOtherRecentEntries() = exercise { model, _ ->
+        val first = CommentSource.File("content://first")
+        val second = CommentSource.File("content://second")
+        model.onEvent(EditorUiEvent.ImportFile(first.uri))
+        advanceUntilIdle()
+        model.onEvent(EditorUiEvent.ImportFile(second.uri))
+        advanceUntilIdle()
+
+        model.onEvent(EditorUiEvent.DeleteRecentProject(second))
+        advanceUntilIdle()
+        model.onEvent(EditorUiEvent.DeleteRecentProject(first))
+        advanceUntilIdle()
+
+        assertEquals(second, model.uiState.value.currentSource)
+        assertEquals(listOf(second), model.uiState.value.recentImports.map { it.source })
+        assertEquals(1, model.uiState.value.document?.comments?.size)
+    }
+
+    @Test
+    fun renamedCurrentAndRecentProjectsKeepTheirNamesWhenReopened() = exercise { model, exports ->
+        val first = CommentSource.File("content://first")
+        model.onEvent(EditorUiEvent.ImportFile(first.uri))
+        advanceUntilIdle()
+        model.onEvent(EditorUiEvent.RenameProject(" 第一场 "))
+        advanceUntilIdle()
+        assertEquals("第一场", model.uiState.value.sourceName)
+
+        model.onEvent(EditorUiEvent.ImportFile("content://second"))
+        advanceUntilIdle()
+        assertEquals("样例", model.uiState.value.sourceName)
+        assertEquals("第一场", model.uiState.value.recentImports.first { it.source == first }.displayName)
+        model.onEvent(EditorUiEvent.RenameProject("第一场回放", first))
+        advanceUntilIdle()
+        assertEquals("样例", model.uiState.value.sourceName)
+
+        model.onEvent(EditorUiEvent.ImportRecent(model.uiState.value.recentImports.first { it.source == first }))
+        advanceUntilIdle()
+        assertEquals("第一场回放", model.uiState.value.sourceName)
+        model.onEvent(EditorUiEvent.ImportFile(first.uri))
+        advanceUntilIdle()
+        assertEquals("第一场回放", model.uiState.value.sourceName)
+        model.onEvent(EditorUiEvent.Generate(null))
+        advanceUntilIdle()
+        assertEquals("第一场回放", exports.plans.single().projectName)
+    }
+
+    @Test
     fun restoredPermissionResultWithoutOriginalRequestDoesNotSubmit() = exercise { model, exports ->
         model.onEvent(EditorUiEvent.ImportFile("content://sample"))
         advanceUntilIdle()
@@ -283,7 +330,7 @@ class EditorViewModelTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
         val exports = FakeExports()
-        val model = EditorViewModel(FakeComments, exports, PrepareExportUseCase(), dispatcher, FakeRecent, prefs, FakeDrafts)
+        val model = EditorViewModel(FakeComments, exports, PrepareExportUseCase(), dispatcher, FakeRecent(), prefs, FakeDrafts)
         try {
             advanceUntilIdle()
             test(model, exports)
@@ -297,6 +344,7 @@ class EditorViewModelTest {
     private object FakeDrafts : com.pockt48.lrc_to_cc_video.domain.repository.ProjectDrafts {
         override suspend fun restore(): com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft? = null
         override suspend fun replace(draft: com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft) = Unit
+        override suspend fun rename(id: String, name: String) = Unit
         override suspend fun updateStyle(id: String, style: VideoStyle, range: ExportRange?) = Unit
         override suspend fun updatePosition(id: String, positionUs: Long) = Unit
     }
@@ -308,9 +356,22 @@ class EditorViewModelTest {
         }
     }
 
-    private object FakeRecent : RecentImports {
-        override suspend fun list() = emptyList<RecentImport>()
-        override suspend fun remember(entry: RecentImport) = listOf(entry)
+    private class FakeRecent : RecentImports {
+        private var entries = emptyList<RecentImport>()
+        override suspend fun list() = entries
+        override suspend fun remember(entry: RecentImport): List<RecentImport> {
+            val name = entries.firstOrNull { it.source == entry.source }?.customName
+            entries = listOf(entry.copy(customName = name)) + entries.filter { it.source != entry.source }
+            return entries
+        }
+        override suspend fun rename(source: CommentSource, name: String): List<RecentImport> {
+            entries = entries.map { if (it.source == source) it.copy(customName = name) else it }
+            return entries
+        }
+        override suspend fun remove(source: CommentSource): List<RecentImport> {
+            entries = entries.filterNot { it.source == source }
+            return entries
+        }
     }
 
     private class FakePreferences : AppPreferencesRepository {

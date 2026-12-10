@@ -24,6 +24,8 @@ internal data class EditorUiState(
     val committingImport: Boolean = false,
     val importProgress: ImportProgress? = null,
     val recentImports: List<RecentImport> = emptyList(),
+    val updatingProject: Boolean = false,
+    val projectActionError: String? = null,
     val linkError: Boolean = false,
     val importError: String? = null,
     val settingsError: String? = null,
@@ -46,7 +48,7 @@ internal data class EditorUiState(
     val clip get() = exportRange.resolve(durationUs)
     val formValid get() = !offsetError && !durationError
     val exportInProgress get() = export is ExportState.Working || awaitingPermission || submitting
-    val canImport get() = ready && !loading && !exportInProgress
+    val canImport get() = ready && !loading && !updatingProject && !exportInProgress
     val canExport get() = ready && !preparingTimeline && timeline.isNotEmpty() && formValid && canImport && clip != null
     val hasCommentsBeyondDuration get() = timeline.lastOrNull()?.let { it.timeMs >= durationMs } == true
     val styleFields get() = EditorStyleFields(
@@ -83,6 +85,8 @@ internal sealed interface EditorUiEvent {
     data object CancelImport : EditorUiEvent
     data class ImportFile(val uri: String) : EditorUiEvent
     data class ImportRecent(val entry: RecentImport) : EditorUiEvent
+    data class RenameProject(val name: String, val recentSource: CommentSource? = null) : EditorUiEvent
+    data class DeleteRecentProject(val source: CommentSource) : EditorUiEvent
     data object ResetStyle : EditorUiEvent
     data class SolidBackgroundChanged(val color: Int) : EditorUiEvent
     data class ApplyTemplate(val style: VideoStyle, val keepProjectTiming: Boolean = false) : EditorUiEvent

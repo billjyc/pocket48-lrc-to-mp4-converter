@@ -128,6 +128,8 @@ internal class EditorViewModel @Inject constructor(
                     load(source)
                 }
             }
+            is EditorUiEvent.RenameProject -> renameProject(event)
+            is EditorUiEvent.DeleteRecentProject -> deleteRecentProject(event.source)
             EditorUiEvent.ResetStyle -> {
                 pendingTemplate = null
                 changeStyle(projectBaseline) { it.withStyleFields(projectBaseline) }
@@ -254,10 +256,57 @@ internal class EditorViewModel @Inject constructor(
         }
     }
 
+    private fun renameProject(event: EditorUiEvent.RenameProject) {
+        val current = state.value
+        val name = event.name.trim()
+        if (!current.canImport || name.length !in 1..80) return
+        val recentSource = event.recentSource
+        val id = draftId
+        if (recentSource == null && id == null) return
+        if (recentSource != null && current.recentImports.none { it.source == recentSource }) return
+
+        updateProject("无法保存名称，请重试") {
+            if (recentSource == null && id != null) {
+                drafts.rename(id, name)
+                state.update { it.copy(sourceName = name) }
+            }
+            val source = recentSource ?: current.currentSource
+            if (source != null && current.recentImports.any { it.source == source }) {
+                val entries = recent.rename(source, name)
+                state.update { it.copy(recentImports = entries) }
+            }
+        }
+    }
+
+    private fun deleteRecentProject(source: CommentSource) {
+        val current = state.value
+        if (!current.canImport || current.currentSource == source || current.recentImports.none { it.source == source }) return
+        updateProject("无法删除项目记录，请重试") {
+            val entries = recent.remove(source)
+            state.update { it.copy(recentImports = entries) }
+        }
+    }
+
+    private fun updateProject(errorMessage: String, action: suspend () -> Unit) {
+        state.update { it.copy(updatingProject = true, projectActionError = null) }
+        viewModelScope.launch {
+            try {
+                action()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not update project", error)
+                state.update { it.copy(projectActionError = errorMessage) }
+            } finally {
+                state.update { it.copy(updatingProject = false) }
+            }
+        }
+    }
+
     private fun load(source: CommentSource) {
         if (!state.value.canImport) return
         state.update {
-            it.copy(loading = true, importError = null, linkError = false, exportError = null,
+            it.copy(loading = true, importError = null, linkError = false, exportError = null, projectActionError = null,
                 importProgress = ImportProgress.Reading())
         }
         importWork = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -271,6 +320,8 @@ internal class EditorViewModel @Inject constructor(
                 }
                 val current = state.value
                 val newProject = draftId == null || source != activeSource
+                val customName = current.recentImports.firstOrNull { it.source == source }?.customName
+                val projectName = if (newProject) customName ?: imported.name else current.sourceName
                 val defaults = if (newProject && imported.document.comments.isNotEmpty()) readProjectDefaults() else null
                 val projectStyle = if (newProject) pendingTemplate ?: defaults ?: current.style else current.style
                 val projectRange = if (newProject) ExportRange() else current.exportRange
@@ -281,7 +332,8 @@ internal class EditorViewModel @Inject constructor(
                         val id = UUID.randomUUID().toString()
                         val baseline = if (newProject) defaults ?: VideoStyle() else projectBaseline
                         pendingTemplate = null
-                        drafts.replace(ProjectDraft(id, imported, projectStyle, source, baseline, exportRange = projectRange))
+                        drafts.replace(ProjectDraft(id, imported.copy(name = projectName), projectStyle, source,
+                            baseline, exportRange = projectRange))
                         projectBaseline = baseline
                         activeSource = source
                         draftId = id
@@ -289,7 +341,7 @@ internal class EditorViewModel @Inject constructor(
                     }
                     state.update {
                         it.withStyleFields(projectStyle).copy(
-                            sourceName = imported.name,
+                            sourceName = projectName,
                             currentSource = source,
                             importRevision = if (imported.document.comments.isEmpty()) it.importRevision else it.importRevision + 1,
                             document = imported.document,

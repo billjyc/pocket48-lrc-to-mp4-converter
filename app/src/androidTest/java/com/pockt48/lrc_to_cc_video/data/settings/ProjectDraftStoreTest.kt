@@ -57,10 +57,12 @@ class ProjectDraftStoreTest {
             val range = ExportRange(750_000, 1_700_000, keepContext = false)
             store.updateStyle(secondId, VideoStyle(text = text, offsetMs = -250, customBackground = CustomBackground(image)), range)
             store.updatePosition(secondId, 600_321)
+            store.rename(secondId, "周末直播")
             images.delete(image.id)
 
             val restored = checkNotNull(ProjectDraftStore(context, BackgroundImageFiles(context), Dispatchers.Default).restore())
             assertEquals(secondId, restored.id)
+            assertEquals("周末直播", restored.imported.name)
             assertEquals(imported.document, restored.imported.document)
             assertEquals(-250, restored.style.offsetMs)
             assertEquals(baseline, restored.baseline)
