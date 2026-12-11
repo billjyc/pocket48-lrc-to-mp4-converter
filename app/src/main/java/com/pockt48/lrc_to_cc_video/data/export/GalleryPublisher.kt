@@ -27,7 +27,7 @@ internal class GalleryPublisher @Inject constructor(
             put(MediaStore.Video.Media.DISPLAY_NAME, record.filename)
             put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
             if (Build.VERSION.SDK_INT >= 29) {
-                put(MediaStore.Video.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/直播弹幕")
+                put(MediaStore.Video.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/${record.folder}")
                 put(MediaStore.Video.Media.IS_PENDING, 1)
             } else {
                 val output = legacyOutput(record)
@@ -77,7 +77,7 @@ internal class GalleryPublisher @Inject constructor(
 
     @Suppress("DEPRECATION")
     fun recover(record: ExportJournal.Record): ExportState {
-        val uri = record.uri.takeIf(String::isNotBlank)?.let(Uri::parse) ?: findByName(record.filename)
+        val uri = record.uri.takeIf(String::isNotBlank)?.let(Uri::parse) ?: findByName(record)
             ?: return ExportState.Interrupted(record.id)
         val columns = if (Build.VERSION.SDK_INT >= 29) {
             arrayOf(MediaStore.Video.Media.DISPLAY_NAME, MediaStore.Video.Media.IS_PENDING)
@@ -103,7 +103,7 @@ internal class GalleryPublisher @Inject constructor(
     }
 
     @Suppress("DEPRECATION")
-    private fun findByName(filename: String): Uri? {
+    private fun findByName(record: ExportJournal.Record): Uri? {
         val source = if (Build.VERSION.SDK_INT >= 29) MediaStore.setIncludePending(collection) else collection
         return resolver.query(
             source,
@@ -111,16 +111,16 @@ internal class GalleryPublisher @Inject constructor(
             if (Build.VERSION.SDK_INT >= 29)
                 "${MediaStore.Video.Media.DISPLAY_NAME} = ? AND ${MediaStore.Video.Media.RELATIVE_PATH} = ? AND ${MediaStore.Video.Media.OWNER_PACKAGE_NAME} = ?"
             else "${MediaStore.Video.Media.DATA} = ?",
-            if (Build.VERSION.SDK_INT >= 29) arrayOf(filename, "${Environment.DIRECTORY_MOVIES}/直播弹幕/", context.packageName)
-            else arrayOf(File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES),
-                "直播弹幕/$filename").absolutePath),
+            if (Build.VERSION.SDK_INT >= 29)
+                arrayOf(record.filename, "${Environment.DIRECTORY_MOVIES}/${record.folder}/", context.packageName)
+            else arrayOf(legacyOutput(record).absolutePath),
             null,
         )?.use { if (it.moveToFirst()) ContentUris.withAppendedId(collection, it.getLong(0)) else null }
     }
 
     @Suppress("DEPRECATION")
     private fun legacyOutput(record: ExportJournal.Record): File =
-        File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "直播弹幕/${record.filename}")
+        File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "${record.folder}/${record.filename}")
 
     private companion object {
         const val TAG = "GalleryPublisher"

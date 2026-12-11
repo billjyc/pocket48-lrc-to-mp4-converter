@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.AtomicFile
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import com.pockt48.lrc_to_cc_video.domain.model.ExportBackground
+import com.pockt48.lrc_to_cc_video.domain.model.OutputPreferences
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.FileNotFoundException
@@ -23,6 +24,7 @@ internal class ExportJournal @Inject constructor(@ApplicationContext context: Co
         val message: String = "",
         val outputName: String? = null,
         val background: ExportBackground? = null,
+        val folder: String = OutputPreferences.DefaultFolder,
     ) {
         val filename get() = outputName ?: "直播弹幕-$id.mp4"
 
@@ -49,6 +51,8 @@ internal class ExportJournal @Inject constructor(@ApplicationContext context: Co
             message = data.optString("message"),
             outputName = data.optString("outputName").takeUnless(String::isEmpty),
             background = ExportBackground.entries.firstOrNull { it.name == data.optString("background") },
+            folder = data.optString("folder").takeIf { OutputPreferences.isValidFolder(it) }
+                ?: OutputPreferences.DefaultFolder,
         )
     }
 
@@ -61,6 +65,7 @@ internal class ExportJournal @Inject constructor(@ApplicationContext context: Co
             .put("message", record.message)
             .put("outputName", record.outputName)
             .put("background", record.background?.name)
+            .put("folder", record.folder)
         val stream = file.startWrite()
         try {
             stream.write(data.toString().toByteArray(Charsets.UTF_8))

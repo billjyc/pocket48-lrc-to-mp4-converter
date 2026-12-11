@@ -22,7 +22,6 @@ import com.pockt48.lrc_to_cc_video.domain.model.GalleryVideo
 import com.pockt48.lrc_to_cc_video.domain.repository.GalleryVideos
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.ByteArrayOutputStream
-import java.io.File
 import java.io.FileNotFoundException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -249,12 +248,12 @@ internal class MediaStoreVideos @Inject constructor(
 
     @Suppress("DEPRECATION")
     private fun exportSelection(): Pair<String, Array<String>> = if (Build.VERSION.SDK_INT >= 29) {
-        "${Media.RELATIVE_PATH} = ? AND ${Media.OWNER_PACKAGE_NAME} = ? AND ${Media.IS_PENDING} = 0 AND ${Media.SIZE} > 0" to
-            arrayOf("${Environment.DIRECTORY_MOVIES}/直播弹幕/", context.packageName)
+        "${Media.RELATIVE_PATH} LIKE ? AND ${Media.OWNER_PACKAGE_NAME} = ? AND ${Media.IS_PENDING} = 0 AND ${Media.SIZE} > 0" to
+            arrayOf("${Environment.DIRECTORY_MOVIES}/%/", context.packageName)
     } else {
-        val folder = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "直播弹幕")
+        val folder = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES)
         "(${Media.DATA} LIKE ? OR ${Media.DATA} LIKE ?) AND ${Media.SIZE} > 0" to
-            arrayOf("${folder.absolutePath}/直播弹幕-%.mp4", "${folder.absolutePath}/幕刻_%.mp4")
+            arrayOf("${folder.absolutePath}/%/直播弹幕-%.mp4", "${folder.absolutePath}/%/幕刻_%.mp4")
     }
 
     private companion object {

@@ -34,6 +34,9 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -67,6 +70,11 @@ internal class EditorViewModel @Inject constructor(
     private data class PendingApproval(val permission: ExportPermission, val plan: ExportPlan)
 
     init {
+        viewModelScope.launch {
+            preferences.preferences.map { it.output }.distinctUntilChanged()
+                .catch { Log.w(TAG, "Could not read export preferences", it) }
+                .collect { output -> state.update { it.copy(output = output) } }
+        }
         viewModelScope.launch {
             try {
                 val entries = recent.list()
@@ -119,7 +127,6 @@ internal class EditorViewModel @Inject constructor(
         when (event) {
             is EditorUiEvent.AddressChanged -> state.update { it.copy(address = event.value, linkError = false, importError = if (it.linkError) null else it.importError) }
             EditorUiEvent.ImportLink -> load(CommentSource.Link(state.value.address.trim()))
-            is EditorUiEvent.ImportFile -> load(CommentSource.File(event.uri))
             EditorUiEvent.CancelImport -> if (!state.value.committingImport) importWork?.cancel()
             is EditorUiEvent.ImportRecent -> {
                 if (state.value.canImport) {
@@ -162,7 +169,7 @@ internal class EditorViewModel @Inject constructor(
             is EditorUiEvent.ExportRangeChanged -> {
                 val current = state.value
                 if (current.ready && !current.loading && event.value != current.exportRange &&
-                    event.value.resolve(current.durationUs) != null
+                    event.value.resolve(current.durationUs, current.output.frameRateFps) != null
                 ) {
                     state.update { it.copy(exportRange = event.value, exportError = null) }
                     queueStyle(current.style)
@@ -201,7 +208,7 @@ internal class EditorViewModel @Inject constructor(
         viewModelScope.launch {
             val plan = try {
                 withContext(cpuDispatcher) {
-                    prepareExport(current.timeline, current.style, current.exportRange)
+                    prepareExport(current.timeline, current.style, current.exportRange, current.output)
                         .copy(projectName = current.sourceName.takeUnless(String::isBlank))
                 }
             } catch (cancelled: CancellationException) {
@@ -284,7 +291,7 @@ internal class EditorViewModel @Inject constructor(
         val id = draftId ?: return
         if (!current.canImport) return
 
-        updateProject("无法删除当前项目，请重试") {
+        updateProject("无法删除项目，请重试") {
             val style = readProjectDefaults() ?: VideoStyle()
             val source = current.currentSource
             if (source != null) {

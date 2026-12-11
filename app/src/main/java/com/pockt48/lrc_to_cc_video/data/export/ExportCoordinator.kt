@@ -69,7 +69,8 @@ internal class ExportCoordinator @Inject constructor(
             val id = "$timestamp-$token"
             val picture = plan.style.customBackground
             val filename = "幕刻_${timestamp.replace('-', '_')}_${token.take(8)}.mp4"
-            val record = ExportJournal.Record(id, outputName = filename, background = ExportBackground.from(plan.style))
+            val record = ExportJournal.Record(id, outputName = filename, background = ExportBackground.from(plan.style),
+                folder = plan.outputFolder)
             val imageId = "task-$id"
             var accepted = false
             try {

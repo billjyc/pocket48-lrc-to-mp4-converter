@@ -11,6 +11,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.Appearance
 import com.pockt48.lrc_to_cc_video.domain.model.CommentFont
 import com.pockt48.lrc_to_cc_video.domain.model.DanmuTextStyle
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectDefaults
+import com.pockt48.lrc_to_cc_video.domain.model.OutputPreferences
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.repository.AppPreferencesRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.StyleRepository
@@ -28,11 +29,26 @@ internal class AppPreferencesStore @Inject constructor(
 
     override val preferences = store.data.map { prefs ->
         val appearance = Appearance.entries.find { it.name == prefs[appearanceKey] } ?: Appearance.Dark
-        AppPreferences(appearance, readDefaults(prefs))
+        val output = OutputPreferences(
+            frameRateFps = prefs[frameRateKey]?.takeIf { it in OutputPreferences.FrameRates }
+                ?: OutputPreferences().frameRateFps,
+            folder = prefs[folderKey]?.takeIf { OutputPreferences.isValidFolder(it) } ?: OutputPreferences.DefaultFolder,
+        )
+        AppPreferences(appearance, readDefaults(prefs), output)
     }.distinctUntilChanged()
 
     override suspend fun saveAppearance(appearance: Appearance) {
         store.edit { it[appearanceKey] = appearance.name }
+    }
+
+    override suspend fun saveFrameRate(frameRateFps: Int) {
+        require(frameRateFps in OutputPreferences.FrameRates)
+        store.edit { it[frameRateKey] = frameRateFps }
+    }
+
+    override suspend fun saveExportFolder(folder: String) {
+        require(OutputPreferences.isValidFolder(folder))
+        store.edit { it[folderKey] = folder }
     }
 
     override suspend fun loadDefaults(): ProjectDefaults {
@@ -86,6 +102,8 @@ internal class AppPreferencesStore @Inject constructor(
 
     private companion object {
         val appearanceKey = stringPreferencesKey("appearance")
+        val frameRateKey = intPreferencesKey("export_frame_rate")
+        val folderKey = stringPreferencesKey("export_folder")
         val nicknameFormatKey = intPreferencesKey("default_nickname_format")
         val messageFormatKey = intPreferencesKey("default_message_format")
         val fontKey = intPreferencesKey("default_font_px")

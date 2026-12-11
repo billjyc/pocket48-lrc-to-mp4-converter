@@ -31,4 +31,24 @@ internal data class ProjectDefaults(
 internal data class AppPreferences(
     val appearance: Appearance = Appearance.Dark,
     val projectDefaults: ProjectDefaults? = null,
+    val output: OutputPreferences = OutputPreferences(),
 )
+
+internal data class OutputPreferences(
+    val frameRateFps: Int = VideoStyle.FPS,
+    val folder: String = DefaultFolder,
+) {
+    init {
+        require(frameRateFps in FrameRates)
+        require(isValidFolder(folder))
+    }
+
+    companion object {
+        val FrameRates = listOf(24, 25, VideoStyle.FPS)
+        const val DefaultFolder = "直播弹幕"
+
+        fun isValidFolder(name: String): Boolean =
+            name.length in 1..40 && name == name.trim() && !name.startsWith('.') && !name.endsWith('.') &&
+                name.none { it.isISOControl() || it in "/\\:*?\"<>|" }
+    }
+}

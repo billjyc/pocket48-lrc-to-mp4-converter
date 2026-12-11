@@ -7,7 +7,6 @@ import android.Manifest
 import android.graphics.Bitmap
 import androidx.activity.result.PickVisualMediaRequest
 import com.pockt48.lrc_to_cc_video.domain.model.BackgroundImage
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
@@ -73,16 +72,6 @@ internal fun EditorScreen(
     val templateState by templates.uiState.collectAsStateWithLifecycle()
     var askedNotifications by rememberSaveable { mutableStateOf(false) }
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            try {
-                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            } catch (error: SecurityException) {
-                Log.i("EditorScreen", "Document provider offers temporary access only", error)
-            }
-            model.onEvent(EditorUiEvent.ImportFile(uri.toString()))
-        }
-    }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         uri?.let { templates.onEvent(CustomTemplateEvent.PickImage(it.toString())) }
     }
@@ -282,7 +271,7 @@ internal fun EditorScreen(
                 val durationMs = clip?.durationUs?.div(1_000) ?: state.durationMs
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.phase8_confirm_export_message, state.sourceName,
-                        output.size.toString(), timestamp(durationMs), background))
+                        output.size.toString(), timestamp(durationMs), background, state.output.frameRateFps, state.output.folder))
                     if (!state.exportRange.isFull && clip != null) {
                         Text(stringResource(R.string.range_summary, timestamp(clip.startUs / 1_000),
                             timestamp(clip.endUs / 1_000)))
@@ -323,7 +312,7 @@ internal fun EditorScreen(
     } else if (page == WorkspacePage.SettingsSection) {
         routeState.SaveableStateProvider("settings-${settingsSection.name}") {
             AppSettingsScreen(appSettings, versionName, navigation = {}, onSection = openSettings,
-                onTemplates = openLibrary, section = settingsSection, onBack = back, createStyleSample = createStyleSample)
+                section = settingsSection, onBack = back, createStyleSample = createStyleSample)
         }
     } else if (page == WorkspacePage.Render) {
         val task = state.export
@@ -364,12 +353,11 @@ internal fun EditorScreen(
                     }, navigation = navigation, onStart = { page = WorkspacePage.Home },
                         task = state.export, onTask = showTask)
                 } else if (page == WorkspacePage.Settings) {
-                    AppSettingsScreen(appSettings, versionName, navigation, onSection = openSettings, onTemplates = openLibrary)
+                    AppSettingsScreen(appSettings, versionName, navigation, onSection = openSettings)
                 } else {
                     ImportScreen(
                         state = state,
                         onEvent = model::onEvent,
-                        onPick = { picker.launch(arrayOf("*/*")) },
                         onEdit = { page = WorkspacePage.Style },
                         onTask = showTask,
                         onHelp = { openSettings(SettingsPage.Guide) },

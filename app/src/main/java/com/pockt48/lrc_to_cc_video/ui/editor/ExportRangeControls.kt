@@ -62,12 +62,13 @@ internal fun ExportRangeControls(
 ) {
     val range = state.exportRange
     val durationUs = state.durationUs
+    val frameRateFps = state.output.frameRateFps
     val clip = state.clip
     val editable = state.ready && !state.preparingTimeline && !state.loading
     var edge by rememberSaveable(state.importRevision) { mutableStateOf<RangeEdge?>(null) }
     var invalidPosition by rememberSaveable(range.startUs, range.endUs, durationUs) { mutableStateOf(false) }
     val replace: (ExportRange) -> Unit = {
-        invalidPosition = it.resolve(durationUs) == null
+        invalidPosition = it.resolve(durationUs, frameRateFps) == null
         if (!invalidPosition) onChange(it)
     }
 
@@ -101,7 +102,7 @@ internal fun ExportRangeControls(
     RangeTrack(state, playback, editable, replace)
     if (clip == null) {
         WorkspaceMessage(stringResource(R.string.range_needs_repair), error = true)
-        if (range.copy(endUs = null).resolve(durationUs) != null) {
+        if (range.copy(endUs = null).resolve(durationUs, frameRateFps) != null) {
             TextButton(onClick = { replace(range.copy(endUs = null)) }, enabled = editable) {
                 Text(stringResource(R.string.range_project_end))
             }
@@ -143,7 +144,7 @@ internal fun ExportRangeControls(
 
     edge?.let { selected ->
         val current = if (selected == RangeEdge.Start) range.startUs else range.endUs ?: durationUs
-        EndpointDialog(selected, current, range, durationUs, { edge = null }) {
+        EndpointDialog(selected, current, range, durationUs, frameRateFps, { edge = null }) {
             replace(it)
             edge = null
         }
@@ -186,7 +187,7 @@ private fun RangeTrack(
     val shown = pending ?: range
     val start = (shown.startUs.toDouble() / totalUs).coerceIn(0.0, 1.0).toFloat()
     val end = ((shown.endUs ?: totalUs).toDouble() / totalUs).coerceIn(start.toDouble(), 1.0).toFloat()
-    val minimumUs = (ExportRange.minimumDurationUs + 999) / 1_000 * 1_000
+    val minimumUs = (ExportRange.minimumDurationUs(state.output.frameRateFps) + 999) / 1_000 * 1_000
     val tint = MaterialTheme.colorScheme.primary
     val outside = MaterialTheme.colorScheme.surface
     val pointer = MaterialTheme.colorScheme.onSurface
@@ -239,6 +240,7 @@ private fun EndpointDialog(
     currentUs: Long,
     range: ExportRange,
     durationUs: Long,
+    frameRateFps: Int,
     onClose: () -> Unit,
     onApply: (ExportRange) -> Unit,
 ) {
@@ -247,7 +249,7 @@ private fun EndpointDialog(
     val candidate = parsed?.let { if (edge == RangeEdge.Start) range.copy(startUs = it) else range.copy(endUs = it) }
     val error = when {
         parsed == null -> R.string.range_format_error
-        candidate?.resolve(durationUs) == null -> R.string.range_boundary_error
+        candidate?.resolve(durationUs, frameRateFps) == null -> R.string.range_boundary_error
         else -> null
     }
     val title = if (edge == RangeEdge.Start) R.string.range_edit_start else R.string.range_edit_end
@@ -262,7 +264,7 @@ private fun EndpointDialog(
                     supportingText = { if (error != null) Text(stringResource(error)) })
                 if (edge == RangeEdge.End) {
                     val followEnd = range.copy(endUs = null)
-                    TextButton(enabled = followEnd.resolve(durationUs) != null, onClick = { onApply(followEnd) }) {
+                    TextButton(enabled = followEnd.resolve(durationUs, frameRateFps) != null, onClick = { onApply(followEnd) }) {
                         Text(stringResource(R.string.range_project_end))
                     }
                 }

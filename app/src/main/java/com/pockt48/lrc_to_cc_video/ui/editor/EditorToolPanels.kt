@@ -229,7 +229,7 @@ private fun SyncTool(state: EditorUiState, onEvent: (EditorUiEvent) -> Unit, onR
 }
 
 @Composable
-internal fun OutputTool(style: VideoStyle, result: WorkspaceOutput?, onSelect: (VideoFrameSize) -> Unit) {
+internal fun OutputTool(style: VideoStyle, result: WorkspaceOutput?, frameRateFps: Int, onSelect: (VideoFrameSize) -> Unit) {
     var advanced by rememberSaveable { mutableStateOf(false) }
     val current = result?.takeIf { it.selected == style.size && it.image == style.customBackground?.image }
     ToolLabel(R.string.editor_resolution, style.size.toString())
@@ -255,7 +255,7 @@ internal fun OutputTool(style: VideoStyle, result: WorkspaceOutput?, onSelect: (
     }
     ToolRow(stringResource(R.string.workbench_other_sizes), expanded = advanced) { advanced = !advanced }
     if (advanced) VideoDimensions(style.size, supported = current?.takeUnless { it.failed }?.supported, onSelect = onSelect)
-    ToolRow(stringResource(R.string.workbench_frame_rate), "${VideoStyle.FPS} FPS", onClick = null)
+    ToolRow(stringResource(R.string.workbench_frame_rate), "${frameRateFps} FPS", onClick = null)
     ToolRow(stringResource(R.string.workbench_format), "MP4 · H.264", onClick = null)
     ToolRow(stringResource(R.string.workbench_audio), stringResource(R.string.workbench_no_audio), onClick = null)
 }

@@ -44,9 +44,9 @@ class EditorViewModelTest {
     fun deletingTheCurrentProjectClearsTheDraftAndKeepsOtherRecentProjects() = exercise { model, _ ->
         val first = CommentSource.File("content://first")
         val second = CommentSource.File("content://second")
-        model.onEvent(EditorUiEvent.ImportFile(first.uri))
+        model.openFileFixture(first.uri)
         advanceUntilIdle()
-        model.onEvent(EditorUiEvent.ImportFile(second.uri))
+        model.openFileFixture(second.uri)
         advanceUntilIdle()
         model.onEvent(EditorUiEvent.OffsetChanged("2"))
         advanceUntilIdle()
@@ -68,9 +68,9 @@ class EditorViewModelTest {
     fun deletingARecentProjectKeepsTheActiveDraftAndOtherRecentEntries() = exercise { model, _ ->
         val first = CommentSource.File("content://first")
         val second = CommentSource.File("content://second")
-        model.onEvent(EditorUiEvent.ImportFile(first.uri))
+        model.openFileFixture(first.uri)
         advanceUntilIdle()
-        model.onEvent(EditorUiEvent.ImportFile(second.uri))
+        model.openFileFixture(second.uri)
         advanceUntilIdle()
 
         model.onEvent(EditorUiEvent.DeleteRecentProject(second))
@@ -86,13 +86,13 @@ class EditorViewModelTest {
     @Test
     fun renamedCurrentAndRecentProjectsKeepTheirNamesWhenReopened() = exercise { model, exports ->
         val first = CommentSource.File("content://first")
-        model.onEvent(EditorUiEvent.ImportFile(first.uri))
+        model.openFileFixture(first.uri)
         advanceUntilIdle()
         model.onEvent(EditorUiEvent.RenameProject(" 第一场 "))
         advanceUntilIdle()
         assertEquals("第一场", model.uiState.value.sourceName)
 
-        model.onEvent(EditorUiEvent.ImportFile("content://second"))
+        model.openFileFixture("content://second")
         advanceUntilIdle()
         assertEquals("样例", model.uiState.value.sourceName)
         assertEquals("第一场", model.uiState.value.recentImports.first { it.source == first }.displayName)
@@ -103,7 +103,7 @@ class EditorViewModelTest {
         model.onEvent(EditorUiEvent.ImportRecent(model.uiState.value.recentImports.first { it.source == first }))
         advanceUntilIdle()
         assertEquals("第一场回放", model.uiState.value.sourceName)
-        model.onEvent(EditorUiEvent.ImportFile(first.uri))
+        model.openFileFixture(first.uri)
         advanceUntilIdle()
         assertEquals("第一场回放", model.uiState.value.sourceName)
         model.onEvent(EditorUiEvent.Generate(null))
@@ -113,7 +113,7 @@ class EditorViewModelTest {
 
     @Test
     fun restoredPermissionResultWithoutOriginalRequestDoesNotSubmit() = exercise { model, exports ->
-        model.onEvent(EditorUiEvent.ImportFile("content://sample"))
+        model.openFileFixture("content://sample")
         advanceUntilIdle()
         model.onEvent(EditorUiEvent.PermissionReturned(ExportPermission.Notifications, true))
         advanceUntilIdle()
@@ -123,7 +123,7 @@ class EditorViewModelTest {
 
     @Test
     fun permissionCallbackSubmitsTheOriginallyValidatedSnapshotOnlyOnce() = exercise { model, exports ->
-        model.onEvent(EditorUiEvent.ImportFile("content://sample"))
+        model.openFileFixture("content://sample")
         advanceUntilIdle()
         model.onEvent(EditorUiEvent.Generate(ExportPermission.Notifications))
         advanceUntilIdle()
@@ -142,8 +142,31 @@ class EditorViewModelTest {
     }
 
     @Test
+    fun appliesTheSavedFrameRateAndFolderToTheExportSnapshot() {
+        val prefs = FakePreferences()
+        exercise(prefs) { model, exports ->
+            model.openFileFixture("content://sample")
+            prefs.saveFrameRate(24)
+            prefs.saveExportFolder("回放切片")
+            advanceUntilIdle()
+            model.onEvent(EditorUiEvent.Generate(ExportPermission.Notifications))
+            advanceUntilIdle()
+            assertTrue(model.takePermissionRequest(ExportPermission.Notifications))
+            prefs.saveFrameRate(25)
+            prefs.saveExportFolder("其他作品")
+            advanceUntilIdle()
+            model.onEvent(EditorUiEvent.PermissionReturned(ExportPermission.Notifications, true))
+            advanceUntilIdle()
+            val plan = exports.plans.single()
+            assertEquals(24, plan.frameRateFps)
+            assertEquals(192L, plan.frameCount)
+            assertEquals("回放切片", plan.outputFolder)
+        }
+    }
+
+    @Test
     fun rejectsPermissionDenialAndExportWithNoVisibleComments() = exercise { model, exports ->
-        model.onEvent(EditorUiEvent.ImportFile("content://sample"))
+        model.openFileFixture("content://sample")
         advanceUntilIdle()
         model.onEvent(EditorUiEvent.Generate(ExportPermission.Storage))
         advanceUntilIdle()
@@ -170,7 +193,7 @@ class EditorViewModelTest {
 
     @Test
     fun launcherFailureClearsThePendingRequestAndAllowsRetry() = exercise { model, exports ->
-        model.onEvent(EditorUiEvent.ImportFile("content://sample"))
+        model.openFileFixture("content://sample")
         advanceUntilIdle()
         model.onEvent(EditorUiEvent.Generate(ExportPermission.Storage))
         advanceUntilIdle()
@@ -187,7 +210,7 @@ class EditorViewModelTest {
 
     @Test
     fun rapidOffsetEditsPublishOnlyTheLatestTimeline() = exercise { model, _ ->
-        model.onEvent(EditorUiEvent.ImportFile("content://sample"))
+        model.openFileFixture("content://sample")
         advanceUntilIdle()
         model.onEvent(EditorUiEvent.OffsetChanged("+1"))
         model.onEvent(EditorUiEvent.OffsetChanged("-2"))
@@ -202,15 +225,15 @@ class EditorViewModelTest {
     fun globalDefaultsApplyOnlyOnNewSourceAndBecomeTheProjectResetValue() {
         val prefs = FakePreferences()
         exercise(prefs) { model, _ ->
-            model.onEvent(EditorUiEvent.ImportFile("content://first"))
+            model.openFileFixture("content://first")
             advanceUntilIdle()
             val updated = ProjectDefaults(size = VideoSize.SMALL, background = VideoStyle.BLUE)
             prefs.updateDefaults { updated }
-            model.onEvent(EditorUiEvent.ImportFile("content://first"))
+            model.openFileFixture("content://first")
             advanceUntilIdle()
             assertEquals(VideoSize.MEDIUM, model.uiState.value.style.size)
 
-            model.onEvent(EditorUiEvent.ImportFile("content://next"))
+            model.openFileFixture("content://next")
             advanceUntilIdle()
             assertEquals(updated.newStyle(), model.uiState.value.style)
             model.onEvent(EditorUiEvent.OffsetChanged("bad"))
@@ -223,7 +246,7 @@ class EditorViewModelTest {
 
     @Test
     fun templateAppliesItsTimelineAndReturningToBlueRestoresThePreviousSolidSize() = exercise { model, _ ->
-        model.onEvent(EditorUiEvent.ImportFile("content://sample"))
+        model.openFileFixture("content://sample")
         advanceUntilIdle()
         model.onEvent(EditorUiEvent.StyleChanged(VideoStyle(size = VideoSize.LARGE)))
         val background = CustomBackground(BackgroundImage("draft", 1920, 1080))
@@ -241,7 +264,7 @@ class EditorViewModelTest {
 
     @Test
     fun quickTemplateKeepsProjectOffsetAndDuration() = exercise { model, _ ->
-        model.onEvent(EditorUiEvent.ImportFile("content://sample"))
+        model.openFileFixture("content://sample")
         advanceUntilIdle()
         model.onEvent(EditorUiEvent.OffsetChanged("-1"))
         model.onEvent(EditorUiEvent.DurationChanged("12"))
@@ -258,10 +281,10 @@ class EditorViewModelTest {
 
     @Test
     fun cancellingReplacementKeepsThePreviousProject() = exercise { model, _ ->
-        model.onEvent(EditorUiEvent.ImportFile("content://sample"))
+        model.openFileFixture("content://sample")
         advanceUntilIdle()
         val project = model.uiState.value.document
-        model.onEvent(EditorUiEvent.ImportFile("content://blocked"))
+        model.openFileFixture("content://blocked")
         testScheduler.runCurrent()
         assertTrue(model.uiState.value.loading)
         model.onEvent(EditorUiEvent.CancelImport)
@@ -274,10 +297,10 @@ class EditorViewModelTest {
     @Test
     fun retainsTheRangeOnSameSourceAndFreezesItBeforePermissionIsGranted() = exercise { model, exports ->
         val range = ExportRange(1_500_000, 3_400_000, keepContext = false)
-        model.onEvent(EditorUiEvent.ImportFile("content://sample"))
+        model.openFileFixture("content://sample")
         advanceUntilIdle()
         model.onEvent(EditorUiEvent.ExportRangeChanged(range))
-        model.onEvent(EditorUiEvent.ImportFile("content://sample"))
+        model.openFileFixture("content://sample")
         advanceUntilIdle()
         assertEquals(range, model.uiState.value.exportRange)
         model.onEvent(EditorUiEvent.Generate(ExportPermission.Notifications))
@@ -294,7 +317,7 @@ class EditorViewModelTest {
     fun applyingGlobalDefaultsCopiesOnlyTextIntoCurrentProject() {
         val prefs = FakePreferences()
         exercise(prefs) { model, _ ->
-            model.onEvent(EditorUiEvent.ImportFile("content://sample"))
+            model.openFileFixture("content://sample")
             advanceUntilIdle()
             val project = model.uiState.value.style.copy(
                 size = VideoSize.SMALL, background = VideoStyle.BLUE, offsetMs = -150,
@@ -312,7 +335,7 @@ class EditorViewModelTest {
 
     @Test
     fun paletteCorrectsBothColorsAndDoesNotChangeAnAlreadySubmittedExport() = exercise { model, exports ->
-        model.onEvent(EditorUiEvent.ImportFile("content://sample"))
+        model.openFileFixture("content://sample")
         advanceUntilIdle()
         model.onEvent(EditorUiEvent.Generate(ExportPermission.Notifications))
         advanceUntilIdle()
@@ -336,7 +359,7 @@ class EditorViewModelTest {
 
     @Test
     fun customDurationBeyondFourHoursCannotBeSubmitted() = exercise { model, exports ->
-        model.onEvent(EditorUiEvent.ImportFile("content://sample"))
+        model.openFileFixture("content://sample")
         advanceUntilIdle()
         model.onEvent(EditorUiEvent.DurationChanged("14400.001"))
         assertTrue(model.uiState.value.durationError)
@@ -346,6 +369,10 @@ class EditorViewModelTest {
         model.onEvent(EditorUiEvent.DurationChanged(""))
         assertEquals(8_000L, model.uiState.value.durationMs)
         assertTrue(model.uiState.value.canExport)
+    }
+
+    private fun EditorViewModel.openFileFixture(uri: String) {
+        onEvent(EditorUiEvent.ImportRecent(RecentImport("样例", CommentSource.File(uri))))
     }
 
     private fun exercise(
@@ -403,6 +430,12 @@ class EditorViewModelTest {
         override val preferences = MutableStateFlow(AppPreferences())
         override suspend fun saveAppearance(appearance: Appearance) {
             preferences.value = preferences.value.copy(appearance = appearance)
+        }
+        override suspend fun saveFrameRate(frameRateFps: Int) {
+            preferences.value = preferences.value.copy(output = preferences.value.output.copy(frameRateFps = frameRateFps))
+        }
+        override suspend fun saveExportFolder(folder: String) {
+            preferences.value = preferences.value.copy(output = preferences.value.output.copy(folder = folder))
         }
         override suspend fun loadDefaults() = preferences.value.projectDefaults ?: ProjectDefaults()
         override suspend fun updateDefaults(update: (ProjectDefaults) -> ProjectDefaults): ProjectDefaults {

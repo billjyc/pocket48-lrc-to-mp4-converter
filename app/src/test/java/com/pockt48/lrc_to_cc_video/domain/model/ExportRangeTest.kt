@@ -2,10 +2,30 @@ package com.pockt48.lrc_to_cc_video.domain.model
 
 import com.pockt48.lrc_to_cc_video.domain.usecase.PrepareExportUseCase
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ExportRangeTest {
+    @Test
+    fun galleryFolderAcceptsASingleVisibleFolderName() {
+        assertTrue(OutputPreferences.isValidFolder("直播片段 2026"))
+        for (name in listOf("", "..", "../回放", "A/B", "A\\B", ".hidden", "尾点.", "A:B")) {
+            assertFalse(name, OutputPreferences.isValidFolder(name))
+        }
+    }
+
+    @Test
+    fun configurableFrameRateControlsRangeValidationEncodingAndPreview() {
+        assertNull(ExportRange(0L, 40_000L).resolve(1_000_000L, 24))
+        val clip = checkNotNull(ExportRange(0L, 200_000L).resolve(1_000_000L, 25))
+        assertEquals(5L, clip.frameCount)
+        assertEquals(40_000L, clip.outputPtsUs(1))
+        assertEquals(160_000L, clip.previewTimeUs(clip.endUs))
+        assertEquals(200_000L, clip.presentationEndUs)
+    }
+
     @Test
     fun mapsNonAlignedOriginAndExclusiveEndWithOutputPtsStartingAtZero() {
         val clip = checkNotNull(ExportRange(750_001, 1_751_001).resolve(2_000_000))

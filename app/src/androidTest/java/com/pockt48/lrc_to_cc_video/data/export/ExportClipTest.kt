@@ -3,19 +3,25 @@ package com.pockt48.lrc_to_cc_video.data.export
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.net.Uri
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
+import com.pockt48.lrc_to_cc_video.domain.model.ExportState
+import com.pockt48.lrc_to_cc_video.domain.model.OutputPreferences
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.usecase.PrepareExportUseCase
 import java.io.File
+import java.util.UUID
 import kotlin.math.abs
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.job
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -23,6 +29,55 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ExportClipTest {
+    @Test
+    @SdkSuppress(minSdkVersion = 29)
+    fun configuredFrameRateAndFolderReachThePublishedVideo() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val token = UUID.randomUUID().toString().take(8)
+        val output = OutputPreferences(frameRateFps = 24, folder = "幕刻测试-$token")
+        val plan = PrepareExportUseCase()(
+            listOf(Comment(100, "观众", "测试")),
+            VideoStyle(size = VideoSize.SMALL, durationMs = 1_000),
+            output = output,
+        )
+        val file = File.createTempFile("output-preferences-", ".mp4", context.cacheDir)
+        val gallery = MediaStoreVideos(context)
+        var inserted: Uri? = null
+        try {
+            Mp4Exporter.encode(file, plan) {}
+            val publisher = GalleryPublisher(context)
+            val record = ExportJournal.Record(
+                id = token, bytes = file.length(), outputName = "幕刻_20261211_100000_000_$token.mp4",
+                folder = plan.outputFolder,
+            )
+            val saved = publisher.publish(file, record, coroutineContext.job) { inserted = it }
+            assertEquals(saved, publisher.recover(record) as ExportState.Saved)
+            val work = gallery.list().single { it.uri == saved.uri }
+            assertTrue(work.folder.endsWith("Movies/${output.folder}"))
+            val extractor = MediaExtractor()
+            try {
+                extractor.setDataSource(context, checkNotNull(inserted), null)
+                assertEquals(1, extractor.trackCount)
+                extractor.selectTrack(0)
+                var frames = 0L
+                while (extractor.sampleTime >= 0L) {
+                    assertTrue(abs(extractor.sampleTime - plan.presentationTimeUs(frames++)) <= 12L)
+                    extractor.advance()
+                }
+                assertEquals(24L, frames)
+            } finally {
+                extractor.release()
+            }
+        } finally {
+            inserted?.let { uri ->
+                if (!gallery.delete(uri.toString())) {
+                    context.contentResolver.delete(uri, null, null)
+                }
+            }
+            file.delete()
+        }
+    }
+
     @Test
     fun clipRestoresTheProjectFrameAndKeepsMuxedTimestampsRelative() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext

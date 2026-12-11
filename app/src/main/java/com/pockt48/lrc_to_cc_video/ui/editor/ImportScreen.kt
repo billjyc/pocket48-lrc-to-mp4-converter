@@ -7,9 +7,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
@@ -18,6 +17,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Surface
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
@@ -73,7 +75,6 @@ import kotlinx.coroutines.launch
 internal fun ImportScreen(
     state: EditorUiState,
     onEvent: (EditorUiEvent) -> Unit,
-    onPick: () -> Unit,
     onEdit: () -> Unit,
     onTask: () -> Unit,
     onHelp: () -> Unit,
@@ -118,16 +119,7 @@ internal fun ImportScreen(
                     .padding(horizontal = inset, vertical = WorkspaceSpacing.large),
                 verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.medium),
             ) {
-                Text(stringResource(R.string.phase8_start_creation), style = MaterialTheme.typography.headlineSmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    WorkspacePrimaryButton(stringResource(R.string.phase8_import_link),
-                        { openedRevision = state.importRevision }, Modifier.weight(1f), state.canImport)
-                    OutlinedButton(
-                        onClick = onPick,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                        enabled = state.canImport,
-                    ) { Text(stringResource(R.string.phase8_import_file)) }
-                }
+                StartCreationButton(enabled = state.canImport, onClick = { openedRevision = state.importRevision })
                 if (state.loading && !showImport) {
                     ImportIndicator(state.importProgress)
                     TextButton(onClick = { onEvent(EditorUiEvent.CancelImport) }, enabled = !state.committingImport) {
@@ -138,8 +130,39 @@ internal fun ImportScreen(
                 state.projectActionError?.let { WorkspaceMessage(it, error = true) }
                 state.settingsError?.let { WorkspaceMessage(it, error = true) }
                 if (state.export !is ExportState.Saved) TaskSummary(state.export, onTask)
-                if (!hasProject && !state.loading) {
-                    WorkspaceMessage(stringResource(R.string.studio_import_hint))
+                val recent = state.recentImports.filterNot { hasProject && it.source == state.currentSource }
+                if (hasProject || recent.isNotEmpty()) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(stringResource(R.string.workspace_recent), style = MaterialTheme.typography.titleMedium)
+                        if (recent.size > 2) TextButton(onClick = { showAllRecent = !showAllRecent }) {
+                            Text(stringResource(if (showAllRecent) R.string.studio_hide_recents else R.string.studio_more_recents))
+                        }
+                    }
+                    if (hasProject) {
+                        StudioProjectRow(
+                            name = state.sourceName,
+                            source = state.currentSource,
+                            onOpen = onEdit,
+                            actionsEnabled = state.canImport,
+                            onRename = { renameCurrent = true },
+                            onDelete = { deleteCurrent = true },
+                            parseErrorCount = document?.errors?.size ?: 0,
+                            onViewErrors = { showErrors = true },
+                        )
+                    }
+                    for (entry in if (showAllRecent) recent else recent.take(2)) {
+                        key(entry.source) {
+                            StudioProjectRow(
+                                name = entry.displayName,
+                                source = entry.source,
+                                onOpen = if (state.canImport) ({ onEvent(EditorUiEvent.ImportRecent(entry)) }) else null,
+                                actionsEnabled = state.canImport,
+                                onRename = { renameRecent = entry },
+                                onDelete = { onEvent(EditorUiEvent.DeleteRecentProject(entry.source)) },
+                            )
+                        }
+                    }
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween) {
@@ -162,40 +185,6 @@ internal fun ImportScreen(
                         Text(stringResource(R.string.template_new))
                     }
                 }
-                val recent = state.recentImports.filterNot { hasProject && it.source == state.currentSource }
-                if (hasProject || recent.isNotEmpty()) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(stringResource(R.string.workspace_recent), style = MaterialTheme.typography.titleMedium)
-                        if (recent.size > 2) TextButton(onClick = { showAllRecent = !showAllRecent }) {
-                            Text(stringResource(if (showAllRecent) R.string.studio_hide_recents else R.string.studio_more_recents))
-                        }
-                    }
-                    if (hasProject) {
-                        StudioProjectRow(
-                            name = state.sourceName,
-                            subtitle = stringResource(R.string.studio_current_project),
-                            onOpen = onEdit,
-                            actionsEnabled = state.canImport,
-                            onRename = { renameCurrent = true },
-                            onDelete = { deleteCurrent = true },
-                            parseErrorCount = document?.errors?.size ?: 0,
-                            onViewErrors = { showErrors = true },
-                        )
-                    }
-                    for (entry in if (showAllRecent) recent else recent.take(2)) {
-                        key(entry.source) {
-                            StudioProjectRow(
-                                entry.displayName, stringResource(if (entry.source is CommentSource.File)
-                                    R.string.workspace_local_source else R.string.workspace_link_source),
-                                onOpen = if (state.canImport) ({ onEvent(EditorUiEvent.ImportRecent(entry)) }) else null,
-                                actionsEnabled = state.canImport,
-                                onRename = { renameRecent = entry },
-                                onDelete = { onEvent(EditorUiEvent.DeleteRecentProject(entry.source)) },
-                            )
-                        }
-                    }
-                }
             }
         }
     }
@@ -209,8 +198,8 @@ internal fun ImportScreen(
     if (deleteCurrent && hasProject) {
         AlertDialog(
             onDismissRequest = { deleteCurrent = false },
-            title = { Text(stringResource(R.string.studio_delete_current_title)) },
-            text = { Text(stringResource(R.string.studio_delete_current_message, state.sourceName)) },
+            title = { Text(stringResource(R.string.studio_delete_draft_title, state.sourceName)) },
+            text = { Text(stringResource(R.string.studio_delete_draft_message)) },
             confirmButton = {
                 TextButton(onClick = {
                     deleteCurrent = false
@@ -276,11 +265,6 @@ internal fun ImportScreen(
                     WorkspacePrimaryButton(
                         stringResource(R.string.editor_read_url), readLink, Modifier.fillMaxWidth(), readEnabled,
                     )
-                    OutlinedButton(
-                        enabled = state.canImport,
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = { focus.clearFocus(); onPick() },
-                    ) { Text(stringResource(R.string.editor_pick_file)) }
                     if (state.loading) {
                         ImportIndicator(state.importProgress)
                         TextButton(onClick = { onEvent(EditorUiEvent.CancelImport) }, enabled = !state.committingImport) {
@@ -293,6 +277,35 @@ internal fun ImportScreen(
         }
     }
     if (showErrors && document != null) ParseErrorsDialog(document.errors) { showErrors = false }
+}
+
+@Composable
+private fun StartCreationButton(enabled: Boolean, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 116.dp),
+        shape = MaterialTheme.shapes.large,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        ),
+    ) {
+        Column(
+            modifier = Modifier.padding(vertical = WorkspaceSpacing.small),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.small),
+        ) {
+            val contentColor = LocalContentColor.current
+            Box(
+                Modifier.size(36.dp).background(contentColor.copy(alpha = .12f), MaterialTheme.shapes.small),
+                contentAlignment = Alignment.Center,
+            ) {
+                WorkspaceGlyph(Glyph.Add, description = null, tint = contentColor)
+            }
+            Text(stringResource(R.string.phase8_start_creation), style = MaterialTheme.typography.titleMedium)
+        }
+    }
 }
 
 @Composable
@@ -311,7 +324,7 @@ private fun ImportIndicator(progress: ImportProgress?) {
 @Composable
 private fun StudioProjectRow(
     name: String,
-    subtitle: String,
+    source: CommentSource?,
     onOpen: (() -> Unit)?,
     actionsEnabled: Boolean,
     onRename: () -> Unit,
@@ -321,6 +334,11 @@ private fun StudioProjectRow(
 ) {
     var showMenu by remember { mutableStateOf(false) }
     val tint = MaterialTheme.colorScheme.onSurfaceVariant
+    val subtitle = when (source) {
+        is CommentSource.File -> stringResource(R.string.workspace_local_source)
+        is CommentSource.Link -> stringResource(R.string.workspace_link_source)
+        null -> null
+    }
     Row(
         Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -332,13 +350,19 @@ private fun StudioProjectRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.width(27.dp).height(30.dp).border(1.dp, tint, MaterialTheme.shapes.small),
-                contentAlignment = Alignment.Center) {
-                Text("LRC", color = tint, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall)
+            Box(
+                Modifier.widthIn(min = 27.dp).heightIn(min = 30.dp)
+                    .border(1.dp, tint, MaterialTheme.shapes.small).padding(horizontal = 4.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("LRC", color = tint, fontFamily = FontFamily.Monospace,
+                    style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
             }
             Column {
                 Text(name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-                Text(subtitle, style = MaterialTheme.typography.labelMedium, color = tint)
+                if (subtitle != null && subtitle != name) {
+                    Text(subtitle, style = MaterialTheme.typography.labelMedium, color = tint)
+                }
             }
         }
         Box {

@@ -6,6 +6,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.DanmuTextStyle
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
+import com.pockt48.lrc_to_cc_video.domain.model.OutputPreferences
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportProgress
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
@@ -19,6 +20,7 @@ internal data class EditorUiState(
     val importRevision: Int = 0,
     val restoredPositionUs: Long? = null,
     val exportRange: ExportRange = ExportRange(),
+    val output: OutputPreferences = OutputPreferences(),
     val timelineDensity: List<Int> = emptyList(),
     val loading: Boolean = false,
     val committingImport: Boolean = false,
@@ -45,7 +47,7 @@ internal data class EditorUiState(
 ) {
     val durationMs get() = style.duration(timeline)
     val durationUs get() = durationMs * 1_000
-    val clip get() = exportRange.resolve(durationUs)
+    val clip get() = exportRange.resolve(durationUs, output.frameRateFps)
     val formValid get() = !offsetError && !durationError
     val exportInProgress get() = export is ExportState.Working || awaitingPermission || submitting
     val canImport get() = ready && !loading && !updatingProject && !exportInProgress
@@ -83,7 +85,6 @@ internal sealed interface EditorUiEvent {
     data class AddressChanged(val value: String) : EditorUiEvent
     data object ImportLink : EditorUiEvent
     data object CancelImport : EditorUiEvent
-    data class ImportFile(val uri: String) : EditorUiEvent
     data class ImportRecent(val entry: RecentImport) : EditorUiEvent
     data class RenameProject(val name: String, val recentSource: CommentSource? = null) : EditorUiEvent
     data object DeleteCurrentProject : EditorUiEvent

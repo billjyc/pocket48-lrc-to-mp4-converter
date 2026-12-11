@@ -7,34 +7,39 @@ internal data class ExportRange(
 ) {
     val isFull get() = startUs == 0L && endUs == null
 
-    fun resolve(projectDurationUs: Long): ExportClip? {
+    fun resolve(projectDurationUs: Long, frameRateFps: Int = VideoStyle.FPS): ExportClip? {
         val end = endUs ?: projectDurationUs
         if (startUs < 0 || end > projectDurationUs || end <= startUs) return null
-        if (!isFull && end - startUs < minimumDurationUs) return null
-        return ExportClip(startUs, end, keepContext)
+        if (!isFull && end - startUs < minimumDurationUs(frameRateFps)) return null
+        return ExportClip(startUs, end, keepContext, frameRateFps)
     }
 
     companion object {
-        val minimumDurationUs = (1_000_000L + VideoStyle.FPS - 1) / VideoStyle.FPS
+        fun minimumDurationUs(frameRateFps: Int) = (1_000_000L + frameRateFps - 1) / frameRateFps
     }
 }
 
-internal data class ExportClip(val startUs: Long, val endUs: Long, val keepContext: Boolean) {
+internal data class ExportClip(
+    val startUs: Long,
+    val endUs: Long,
+    val keepContext: Boolean,
+    val frameRateFps: Int = VideoStyle.FPS,
+) {
     init {
-        require(startUs >= 0 && endUs > startUs)
+        require(startUs >= 0 && endUs > startUs && frameRateFps > 0)
     }
 
     val durationUs get() = endUs - startUs
-    val frameCount get() = (durationUs * VideoStyle.FPS + 999_999) / 1_000_000
+    val frameCount get() = (durationUs * frameRateFps + 999_999) / 1_000_000
     val presentationEndUs get() = outputPtsUs(frameCount)
 
-    fun outputPtsUs(frameIndex: Long): Long = frameIndex * 1_000_000 / VideoStyle.FPS
+    fun outputPtsUs(frameIndex: Long): Long = frameIndex * 1_000_000 / frameRateFps
 
     fun projectTimeUs(frameIndex: Long): Long = startUs + outputPtsUs(frameIndex)
 
     fun previewTimeUs(positionUs: Long): Long {
         val outputUs = (positionUs - startUs).coerceIn(0L, durationUs - 1)
-        val frameIndex = ((outputUs + 1) * VideoStyle.FPS - 1) / 1_000_000
+        val frameIndex = ((outputUs + 1) * frameRateFps - 1) / 1_000_000
         return projectTimeUs(frameIndex)
     }
 

@@ -191,7 +191,7 @@ internal fun EditorWorkspaceScreen(
                                         onSolid = { pendingImage = false; onEvent(EditorUiEvent.SolidBackgroundChanged(it)) },
                                         onTemplate = onTemplate, onLibrary = onLibrary, loadImage = loadImage)
                                     EditorTool.Time -> TimeTool(state, onEvent, playback)
-                                    EditorTool.Output -> OutputTool(style, outputChoices) {
+                                    EditorTool.Output -> OutputTool(style, outputChoices, state.output.frameRateFps) {
                                         onEvent(EditorUiEvent.StyleChanged(style.copy(size = it)))
                                     }
                                 }

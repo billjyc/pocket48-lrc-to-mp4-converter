@@ -2,9 +2,7 @@
 <resources>
     <string name="phase8_creation">创作</string>
     <string name="phase8_works">作品</string>
-    <string name="phase8_start_creation">开始新创作</string>
-    <string name="phase8_import_link">粘贴链接</string>
-    <string name="phase8_import_file">本地文件</string>
+    <string name="phase8_start_creation">开始创作</string>
     <string name="phase8_view_all">查看全部</string>
     <string name="phase8_cancel_import">取消导入</string>
     <string name="phase8_apply_template">应用到当前项目</string>
@@ -13,7 +11,7 @@
     <string name="phase8_confirm_export">核对导出配置</string>
     <string name="phase8_confirm_export_message">%1$s
 %2$s · %3$s
-%4$s · H.264 MP4 · 30 FPS</string>
+%4$s · H.264 MP4 · %5$d FPS\nMovies/%6$s</string>
     <string name="phase8_start_export">开始生成</string>
     <string name="phase8_all_works">全部</string>
     <string name="phase8_active_works">生成中</string>
@@ -38,13 +36,13 @@
     <string name="phase8_about">关于幕刻</string>
     <string name="phase8_support">支持与关于</string>
     <string name="phase8_fixed_format">MP4 · H.264</string>
-    <string name="phase8_fixed_export_summary">H.264 · 30 FPS</string>
+    <string name="phase8_fixed_export_summary">%1$s · %2$d FPS</string>
+    <string name="phase8_export_defaults_hint">分辨率用于新项目，帧率用于下一次导出。</string>
     <string name="phase8_default_style_summary">%1$d px · %2$s</string>
     <string name="phase8_settings_unchanged">调整后即可保存默认值。</string>
     <string name="phase8_format">格式</string>
     <string name="phase8_audio">音轨</string>
     <string name="phase8_no_audio">无音频</string>
-    <string name="phase8_resolution">分辨率</string>
     <string name="phase8_cache_info">只清理可重新生成的封面缓存。作品、模板、草稿和运行任务仍保留。</string>
     <string name="phase8_clear_covers">清理封面缓存</string>
     <string name="phase8_covers_cleared">封面缓存已清理。</string>

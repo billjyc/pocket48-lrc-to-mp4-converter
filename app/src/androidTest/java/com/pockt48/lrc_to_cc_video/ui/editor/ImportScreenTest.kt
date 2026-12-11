@@ -37,6 +37,19 @@ class ImportScreenTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
+    fun creationUsesOnlyLinksAndTemplatesAreReachedFromHome() {
+        compose.onNodeWithText("本地文件").assertDoesNotExist()
+        compose.onNodeWithText("我的模板").assertExists()
+        compose.onNodeWithText("设置").performClick()
+        compose.onNodeWithText("创作偏好").assertExists()
+        compose.onNodeWithText("我的模板").assertDoesNotExist()
+        compose.onNodeWithText("创作").performClick()
+        compose.onNodeWithText("开始创作").performScrollTo().performClick()
+        compose.onNodeWithText("读取链接").assertExists()
+        compose.onNodeWithText("选择本地 LRC").assertDoesNotExist()
+    }
+
+    @Test
     fun recentProjectMenuRenamesAndDeletesTheSelectedRow() {
         ServerSocket(0).use { server ->
             val requests = FutureTask {
@@ -54,8 +67,12 @@ class ImportScreenTest {
             thread(isDaemon = true) { requests.run() }
             val address = "http://127.0.0.1:${server.localPort}"
             importLink("$address/first.lrc")
+            val recentHeading = compose.onNodeWithText("最近项目").fetchSemanticsNode().boundsInRoot
+            val templatesHeading = compose.onNodeWithText("我的模板").fetchSemanticsNode().boundsInRoot
+            assertTrue(recentHeading.top < templatesHeading.top)
             compose.onNodeWithText("继续创作").assertDoesNotExist()
-            compose.onNodeWithText("当前项目").performScrollTo().performClick()
+            compose.onNodeWithText("当前项目").assertDoesNotExist()
+            compose.onAllNodesWithText("网络链接")[0].performScrollTo().performClick()
             compose.onNodeWithContentDescription("返回").performClick()
 
             compose.onNodeWithContentDescription("「网络链接」的项目操作").performScrollTo().performClick()
@@ -78,14 +95,16 @@ class ImportScreenTest {
             val currentMenu = compose.onNodeWithContentDescription("「网络链接」的项目操作")
             currentMenu.performScrollTo().performClick()
             compose.onNodeWithText("删除").performClick()
-            compose.onNodeWithText("删除当前项目？").assertExists()
+            compose.onNodeWithText("删除「网络链接」？").assertExists()
             compose.onNodeWithText("取消").performClick()
-            compose.onNodeWithText("当前项目").assertExists()
+            currentMenu.assertExists()
 
             currentMenu.performClick()
             compose.onNodeWithText("删除").performClick()
             compose.onNodeWithText("删除").performClick()
-            compose.waitUntil(10_000) { compose.onAllNodesWithText("当前项目").fetchSemanticsNodes().isEmpty() }
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithContentDescription("「网络链接」的项目操作").fetchSemanticsNodes().isEmpty()
+            }
             val context = compose.activity.applicationContext
             runBlocking {
                 assertFalse(RecentImportStore(context).list().any {
@@ -98,7 +117,7 @@ class ImportScreenTest {
     }
 
     private fun importLink(address: String) {
-        compose.onNodeWithText("粘贴链接").performScrollTo().performClick()
+        compose.onNodeWithText("开始创作").performScrollTo().performClick()
         compose.onNode(hasSetTextAction()).performTextReplacement(address)
         compose.onNodeWithText("读取链接").performClick()
         compose.onNodeWithText("替换当前项目？").assertDoesNotExist()
@@ -120,7 +139,7 @@ class ImportScreenTest {
         val previous = compose.runOnIdle { clipboard.primaryClip }
         compose.runOnIdle { clipboard.setPrimaryClip(ClipData.newPlainText("LRC test", invalidLink)) }
         try {
-            compose.onNodeWithText("粘贴链接").performClick()
+            compose.onNodeWithText("开始创作").performClick()
             compose.onNodeWithText("粘贴").performClick()
             compose.onNodeWithText(invalidLink).assertExists()
             compose.onNodeWithText("读取链接").assertIsEnabled().performClick()

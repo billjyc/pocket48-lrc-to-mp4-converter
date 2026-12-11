@@ -16,6 +16,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,6 +34,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.model.Appearance
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import com.pockt48.lrc_to_cc_video.domain.model.OutputPreferences
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.ui.components.BackgroundControl
 import com.pockt48.lrc_to_cc_video.ui.components.Choices
@@ -72,7 +74,6 @@ internal fun AppSettingsScreen(
     versionName: String,
     navigation: @Composable () -> Unit,
     onSection: (SettingsPage) -> Unit,
-    onTemplates: () -> Unit,
     section: SettingsPage? = null,
     onBack: () -> Unit = {},
     createStyleSample: ((List<Comment>, VideoStyle) -> PreviewPainter)? = null,
@@ -84,6 +85,7 @@ internal fun AppSettingsScreen(
     }
     var confirmDiscard by rememberSaveable(section) { mutableStateOf(false) }
     var confirmClear by rememberSaveable { mutableStateOf(false) }
+    var folderName by rememberSaveable(state.output.folder, section) { mutableStateOf(state.output.folder) }
     val configurable = section == SettingsPage.Picture
     val requestBack = {
         if (!configurable || state.status != PreferencesStatus.Saving) {
@@ -125,10 +127,11 @@ internal fun AppSettingsScreen(
                         SettingsRow(R.string.phase8_default_picture, "${backgroundLabel(saved.background)} · ${saved.size}") {
                             onSection(SettingsPage.Picture)
                         }
-                        SettingsRow(R.string.template_library, null, onTemplates)
                         GroupTitle(R.string.workspace_storage, separate = true)
-                        SettingsRow(R.string.phase8_default_export, stringResource(R.string.phase8_fixed_export_summary)) { onSection(SettingsPage.Export) }
-                        SettingsRow(R.string.phase8_storage_management, stringResource(R.string.workspace_folder_value)) { onSection(SettingsPage.Storage) }
+                        SettingsRow(R.string.phase8_default_export, stringResource(R.string.phase8_fixed_export_summary,
+                            saved.size.toString(), state.output.frameRateFps)) { onSection(SettingsPage.Export) }
+                        SettingsRow(R.string.phase8_storage_management, stringResource(R.string.workspace_folder_value,
+                            state.output.folder)) { onSection(SettingsPage.Storage) }
                         GroupTitle(R.string.phase8_support, separate = true)
                         SettingsRow(R.string.phase8_guide, null) { onSection(SettingsPage.Guide) }
                         SettingsRow(R.string.phase8_about, stringResource(R.string.workspace_app_version, versionName)) { onSection(SettingsPage.About) }
@@ -143,13 +146,38 @@ internal fun AppSettingsScreen(
                             WorkspaceMessage(stringResource(R.string.phase8_settings_unchanged))
                     }
                     SettingsPage.Export -> {
+                        VideoDimensions((state.savedDefaults ?: defaults).size,
+                            state.canEdit && state.savedDefaults != null, onSelect = model::changeOutputSize)
+                        Choices(
+                            R.string.workspace_default_fps, OutputPreferences.FrameRates, state.output.frameRateFps,
+                            { stringResource(R.string.workspace_fps_value, it) },
+                            enabled = state.canEdit,
+                            onSelect = model::changeFrameRate,
+                        )
+                        WorkspaceMessage(stringResource(R.string.phase8_export_defaults_hint))
                         PreferenceValue(R.string.phase8_format, stringResource(R.string.phase8_fixed_format))
-                        PreferenceValue(R.string.workspace_default_fps, stringResource(R.string.workspace_fps_value, VideoStyle.FPS))
                         PreferenceValue(R.string.phase8_audio, stringResource(R.string.phase8_no_audio))
-                        PreferenceValue(R.string.phase8_resolution, (state.savedDefaults ?: defaults).size.toString())
                     }
                     SettingsPage.Storage -> {
-                        PreferenceValue(R.string.workspace_default_folder, stringResource(R.string.workspace_folder_value))
+                        val validName = OutputPreferences.isValidFolder(folderName.trim())
+                        OutlinedTextField(
+                            value = folderName,
+                            onValueChange = { folderName = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = state.canEdit,
+                            singleLine = true,
+                            isError = !validName,
+                            label = { Text(stringResource(R.string.workspace_default_folder)) },
+                            prefix = { Text("Movies/") },
+                            supportingText = {
+                                Text(stringResource(if (validName) R.string.workspace_folder_hint else R.string.workspace_folder_error))
+                            },
+                        )
+                        WorkspacePrimaryButton(
+                            stringResource(R.string.workspace_save_export_folder),
+                            { model.changeExportFolder(folderName) },
+                            enabled = state.canEdit && validName && folderName.trim() != state.output.folder,
+                        )
                         WorkspaceMessage(stringResource(R.string.phase8_cache_info))
                         TextButton(onClick = { confirmClear = true }, enabled = state.canEdit) { Text(stringResource(R.string.phase8_clear_covers)) }
                     }
@@ -165,8 +193,8 @@ internal fun AppSettingsScreen(
                 }
                 when (state.status) {
                     PreferencesStatus.Loading, PreferencesStatus.Saving -> LinearProgressIndicator(Modifier.fillMaxWidth())
-                    PreferencesStatus.Saved -> if (configurable || section == SettingsPage.Theme || section == SettingsPage.Storage) {
-                        WorkspaceMessage(stringResource(if (section == SettingsPage.Storage) R.string.phase8_covers_cleared
+                    PreferencesStatus.Saved -> if (configurable || section in setOf(SettingsPage.Theme, SettingsPage.Storage, SettingsPage.Export)) {
+                        WorkspaceMessage(stringResource(if (section == SettingsPage.Storage && state.coversCleared) R.string.phase8_covers_cleared
                             else R.string.workspace_preferences_saved))
                     }
                     PreferencesStatus.ReadFailed -> {

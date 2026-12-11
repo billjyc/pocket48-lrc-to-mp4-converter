@@ -49,11 +49,12 @@ internal fun VideoPreview(
     createPreview: (List<Comment>, VideoStyle) -> PreviewPainter,
     position: MutableLongState,
     modifier: Modifier = Modifier,
+    frameRateFps: Int = VideoStyle.FPS,
 ) {
     val playback = remember(position) { EditorPlayback(position) }
     val firstVisible = ((timeline.firstOrNull()?.timeMs ?: 0L) + style.animationMs).coerceIn(0L, durationMs) * 1_000
     RunEditorPlayback(playback, true, firstVisible, durationMs * 1_000)
-    PreviewContent(timeline, style, durationMs, createPreview, playback, modifier)
+    PreviewContent(timeline, style, durationMs, createPreview, playback, modifier, frameRateFps)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -65,6 +66,7 @@ internal fun PreviewContent(
     createPreview: (List<Comment>, VideoStyle) -> PreviewPainter,
     playback: EditorPlayback,
     modifier: Modifier = Modifier,
+    frameRateFps: Int = VideoStyle.FPS,
 ) {
     val duration = durationMs * 1_000
     val simulateKey = playback.simulate && style.customBackground == null
@@ -75,7 +77,7 @@ internal fun PreviewContent(
             style.customBackground?.let { it.name ?: stringResource(R.string.template_background) }
                 ?: if (simulateKey) stringResource(R.string.editor_simulate_key) else backgroundLabel(style.background),
             style.size, preview, simulateKey, if (style.size.ratio < 1f) 245.dp else 330.dp,
-            specs = stringResource(R.string.studio_monitor_specs, style.size.toString(), VideoStyle.FPS),
+            specs = stringResource(R.string.studio_monitor_specs, style.size.toString(), frameRateFps),
         )
         PreviewPosition(playback, duration)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

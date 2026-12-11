@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.pockt48.lrc_to_cc_video.domain.model.Appearance
 import com.pockt48.lrc_to_cc_video.domain.model.DanmuTextStyle
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectDefaults
+import com.pockt48.lrc_to_cc_video.domain.model.OutputPreferences
+import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.repository.AppPreferencesRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.GalleryVideos
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -25,6 +27,8 @@ internal data class AppSettingsUiState(
     val appearance: Appearance = Appearance.Dark,
     val defaults: ProjectDefaults = ProjectDefaults(),
     val savedDefaults: ProjectDefaults? = null,
+    val output: OutputPreferences = OutputPreferences(),
+    val coversCleared: Boolean = false,
     val status: PreferencesStatus = PreferencesStatus.Loading,
 ) {
     val canEdit get() = status != PreferencesStatus.Loading && status != PreferencesStatus.Saving
@@ -54,7 +58,8 @@ internal class AppSettingsViewModel @Inject constructor(
             try {
                 val prefs = repository.preferences.first()
                 val defaults = repository.loadDefaults()
-                state.update { AppSettingsUiState(prefs.appearance, defaults, defaults, status = PreferencesStatus.Ready) }
+                state.update { AppSettingsUiState(prefs.appearance, defaults, defaults, prefs.output,
+                    status = PreferencesStatus.Ready) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -87,7 +92,32 @@ internal class AppSettingsViewModel @Inject constructor(
 
     fun saveProjectStyle(text: DanmuTextStyle) = save { saveFields { it.copy(text = text) } }
 
-    fun clearCovers() = save { gallery.clearThumbnails() }
+    fun changeOutputSize(size: VideoFrameSize) {
+        if (size == state.value.savedDefaults?.size) return
+        save { saveFields { it.copy(size = size) } }
+    }
+
+    fun changeFrameRate(frameRateFps: Int) {
+        if (frameRateFps !in OutputPreferences.FrameRates || frameRateFps == state.value.output.frameRateFps) return
+        save {
+            repository.saveFrameRate(frameRateFps)
+            state.update { it.copy(output = it.output.copy(frameRateFps = frameRateFps)) }
+        }
+    }
+
+    fun changeExportFolder(input: String) {
+        val folder = input.trim()
+        if (!OutputPreferences.isValidFolder(folder) || folder == state.value.output.folder) return
+        save {
+            repository.saveExportFolder(folder)
+            state.update { it.copy(output = it.output.copy(folder = folder)) }
+        }
+    }
+
+    fun clearCovers() = save {
+        gallery.clearThumbnails()
+        state.update { it.copy(coversCleared = true) }
+    }
 
     fun saveDefaults(scope: DefaultsScope) {
         val current = state.value
@@ -109,7 +139,7 @@ internal class AppSettingsViewModel @Inject constructor(
 
     private fun save(update: suspend () -> Unit) {
         if (!state.value.canEdit) return
-        state.update { it.copy(status = PreferencesStatus.Saving) }
+        state.update { it.copy(status = PreferencesStatus.Saving, coversCleared = false) }
         viewModelScope.launch {
             try {
                 update()

@@ -127,7 +127,7 @@ internal fun CustomTemplateEditorScreen(
                     if (background != null && !state.imageMissing) {
                         if (mode == TemplateCanvasMode.Preview) {
                             VideoPreview(previewTimeline, state.style, state.style.duration(previewTimeline),
-                                createPreview, position, modifier.fillMaxWidth())
+                                createPreview, position, modifier.fillMaxWidth(), editor.output.frameRateFps)
                         } else {
                             val loaded by rememberTemplateBitmap(background.image, 1920, loadImage)
                             Box(modifier.fillMaxWidth().height(if (wide) 410.dp else 300.dp)
