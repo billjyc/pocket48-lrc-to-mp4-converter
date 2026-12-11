@@ -6,7 +6,7 @@
 
 ## 构建与安装
 
-- 手机需要 Android 9 或更新版本。构建需要 Android SDK Platform 37.0、Gradle Wrapper 和 JDK 25（Gradle 守护进程配置）。
+- 手机需要 Android 9 或更新版本。构建需要 Android SDK Platform 37.0、Gradle Wrapper 和包含 `bin/jlink` 的完整 JDK 25。在 Android Studio 中将 **Gradle JDK** 设为该 JDK，终端构建时将 `JAVA_HOME` 指向同一目录。
 - 在 Android Studio 打开项目，完成 Gradle 同步后连接开启 USB 调试的手机，点击 **Run**。也可在终端执行以下命令。
 
   ```sh
