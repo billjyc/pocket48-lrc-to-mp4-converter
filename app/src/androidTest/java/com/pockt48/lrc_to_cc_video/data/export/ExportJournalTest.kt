@@ -1,0 +1,58 @@
+package com.pockt48.lrc_to_cc_video.data.export
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.pockt48.lrc_to_cc_video.domain.model.ExportEngineKind
+import java.io.File
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * Phase 9.2 导出日志引擎快照持久化回归。
+ *
+ * 覆盖 `ExportJournal.Record.engine` 的写入/读回，以及旧记录缺字段时回落 `Legacy`。
+ */
+@RunWith(AndroidJUnit4::class)
+class ExportJournalTest {
+
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val journal = ExportJournal(context)
+    private val file = File(context.noBackupFilesDir, "last_export.json")
+    private var backup: ByteArray? = null
+
+    @Before
+    fun keepExistingRecord() {
+        backup = if (file.exists()) file.readBytes() else null
+    }
+
+    @After
+    fun restoreExistingRecord() {
+        val saved = backup
+        if (saved != null) file.writeBytes(saved) else file.delete()
+    }
+
+    @Test
+    fun writtenEngineSurvivesRoundTrip() {
+        journal.write(ExportJournal.Record("round-trip", "saved", engine = ExportEngineKind.Media3))
+        val record = checkNotNull(journal.read())
+        assertEquals("round-trip", record.id)
+        assertEquals(ExportEngineKind.Media3, record.engine)
+    }
+
+    @Test
+    fun legacyRecordWithoutEngineFallsBackToLegacy() {
+        file.writeText("""{"id":"old","status":"cancelled","uri":"","bytes":0,"message":""}""")
+        val record = checkNotNull(journal.read())
+        assertEquals(ExportEngineKind.Legacy, record.engine)
+    }
+
+    @Test
+    fun unknownEngineFallsBackToLegacy() {
+        file.writeText("""{"id":"odd","status":"failed","message":"x","engine":"Unreal"}""")
+        val record = checkNotNull(journal.read())
+        assertEquals(ExportEngineKind.Legacy, record.engine)
+    }
+}

@@ -1,0 +1,23 @@
+{
+  "package": "MuKe Custom Skills Pack",
+  "version": "1.0",
+  "skills": [
+    {
+      "name": "muke-video-rendering",
+      "path": "skills/muke-video-rendering/SKILL.md"
+    },
+    {
+      "name": "muke-ai-workflow",
+      "path": "skills/muke-ai-workflow/SKILL.md"
+    },
+    {
+      "name": "muke-android-ui",
+      "path": "skills/muke-android-ui/SKILL.md"
+    },
+    {
+      "name": "muke-quality-assurance",
+      "path": "skills/muke-quality-assurance/SKILL.md"
+    }
+  ],
+  "format": "Portable SKILL.md with YAML frontmatter; verify TRAE CN import support in the installed version."
+}

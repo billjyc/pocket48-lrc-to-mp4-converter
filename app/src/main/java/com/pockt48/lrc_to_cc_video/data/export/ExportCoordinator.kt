@@ -3,8 +3,13 @@ package com.pockt48.lrc_to_cc_video.data.export
 import android.content.Context
 import android.os.SystemClock
 import android.util.Log
+import com.pockt48.lrc_to_cc_video.data.export.engine.ExportEngine
+import com.pockt48.lrc_to_cc_video.data.export.engine.LegacyExportEngine
+import com.pockt48.lrc_to_cc_video.data.export.engine.Media3ExportEngine
 import com.pockt48.lrc_to_cc_video.data.image.BackgroundImageFiles
+import com.pockt48.lrc_to_cc_video.data.settings.ExportEngineSwitch
 import com.pockt48.lrc_to_cc_video.domain.model.ExportBackground
+import com.pockt48.lrc_to_cc_video.domain.model.ExportEngineKind
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -35,6 +40,9 @@ internal class ExportCoordinator @Inject constructor(
     private val gallery: GalleryPublisher,
     private val works: MediaStoreVideos,
     private val images: BackgroundImageFiles,
+    private val engines: ExportEngineSwitch,
+    private val legacyEngine: LegacyExportEngine,
+    private val media3Engine: Media3ExportEngine,
 ) {
     private val mutex = Mutex()
     private val status = MutableStateFlow<ExportState>(ExportState.Idle)
@@ -42,7 +50,7 @@ internal class ExportCoordinator @Inject constructor(
     private var restored = false
     @Volatile private var work: Work? = null
 
-    private data class Work(val id: String, val plan: ExportPlan)
+    private data class Work(val id: String, val plan: ExportPlan, val engine: ExportEngine)
 
     suspend fun restore() = mutex.withLock {
         if (restored) return@withLock
@@ -69,8 +77,9 @@ internal class ExportCoordinator @Inject constructor(
             val id = "$timestamp-$token"
             val picture = plan.style.customBackground
             val filename = "幕刻_${timestamp.replace('-', '_')}_${token.take(8)}.mp4"
+            val kind = engines.read()
             val record = ExportJournal.Record(id, outputName = filename, background = ExportBackground.from(plan.style),
-                folder = plan.outputFolder)
+                folder = plan.outputFolder, engine = kind)
             val imageId = "task-$id"
             var accepted = false
             try {
@@ -80,7 +89,7 @@ internal class ExportCoordinator @Inject constructor(
                 }
                 withContext(NonCancellable + Dispatchers.Main.immediate) {
                     withContext(Dispatchers.IO) { journal.write(record) }
-                    work = Work(id, snapshot)
+                    work = Work(id, snapshot, engineFor(kind))
                     accepted = true
                     status.update {
                         ExportState.Working(id, size = plan.style.size, durationMs = plan.durationMs,
@@ -116,7 +125,7 @@ internal class ExportCoordinator @Inject constructor(
             status.update {
                 if (it is ExportState.Working && it.id == id) it.copy(startedAtMs = SystemClock.elapsedRealtime()) else it
             }
-            Mp4Exporter.encode(file, active.plan, images) { progress ->
+            active.engine.encode(file, active.plan, images) { progress ->
                 updateProgress(id, progress)
                 onProgress(progress)
             }
@@ -184,14 +193,21 @@ internal class ExportCoordinator @Inject constructor(
     }
 
     private fun saveTerminal(id: String, result: ExportState) {
+        val engine = journal.read()?.takeIf { it.id == id }?.engine ?: ExportEngineKind.Legacy
         val record = when (result) {
-            is ExportState.Saved -> ExportJournal.Record(id, "saved", uri = result.uri, outputName = result.filename, background = result.background)
-            is ExportState.Failed -> ExportJournal.Record(id, "failed", message = result.message)
-            is ExportState.Cancelled -> ExportJournal.Record(id, "cancelled")
-            is ExportState.Interrupted -> ExportJournal.Record(id, "interrupted")
+            is ExportState.Saved -> ExportJournal.Record(id, "saved", uri = result.uri, outputName = result.filename,
+                background = result.background, engine = engine)
+            is ExportState.Failed -> ExportJournal.Record(id, "failed", message = result.message, engine = engine)
+            is ExportState.Cancelled -> ExportJournal.Record(id, "cancelled", engine = engine)
+            is ExportState.Interrupted -> ExportJournal.Record(id, "interrupted", engine = engine)
             else -> error("Export $id has not reached a terminal state")
         }
         journal.write(record)
+    }
+
+    private fun engineFor(kind: ExportEngineKind): ExportEngine = when (kind) {
+        ExportEngineKind.Legacy -> legacyEngine
+        ExportEngineKind.Media3 -> media3Engine
     }
 
     private fun temporaryFile(id: String) = File(context.cacheDir, "comments-$id.mp4")

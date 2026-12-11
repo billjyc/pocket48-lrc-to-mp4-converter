@@ -74,6 +74,9 @@ internal class BackgroundImageFiles @Inject constructor(
 
     fun exists(image: BackgroundImage) = file(image.id).isFile
 
+    /** 供渲染引擎以文件方式读取背景图。 */
+    fun path(image: BackgroundImage): File = file(image.id)
+
     fun delete(id: String) = remove(file(id))
 
     fun sweep(prefix: String, keep: Set<String>) {
