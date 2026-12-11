@@ -1,7 +1,7 @@
 # Phase 9.2 · Media3 生产渲染引擎迁移设计
 
 > 依据 `requirements/Phase9.2_Engine_Migration.md` 与 Phase 9.1 实测结论。
-> **状态：负责人已批准三项变更（依赖转 `implementation`、`ExportJournal.Record.engine`、体积方案 B），接缝与候选引擎已落地，默认仍走旧引擎。真机回归进行中。**
+> **状态：负责人已批准三项变更（依赖转 `implementation`、`ExportJournal.Record.engine`、体积方案 B），接缝与候选引擎已落地。负责人已决定切换默认引擎为 Media3（保留旧引擎与内部回退开关）。**
 
 ## 1. 门禁状态
 
@@ -33,7 +33,7 @@ data/export/engine/ExportEngine.kt         （新增接口，落在 data 而非 
 
 data/export/engine/LegacyExportEngine.kt   → 委托现有 Mp4Exporter（原样保留）
 data/export/engine/Media3ExportEngine.kt   → 新实现（Media3 只出现在此文件）
-data/settings/ExportEngineSwitch.kt        → DataStore 内部开关，默认 Legacy
+data/settings/ExportEngineSwitch.kt        → DataStore 内部开关，默认 Media3
 ```
 
 差异说明：接口签名需要 `File` 与 `BackgroundImageFiles`（Android 类型），放进 Domain 会违反"Domain 禁止依赖 Android"，故落在 `data/export/engine/`。`ExportCoordinator` 构造器直接注入两个实现并按快照选择，未新增 `@Binds`——两个实现同时存在、运行期按任务选择，`@Binds` 单绑定无法表达，避免空转抽象。
@@ -97,12 +97,12 @@ Phase 9.1 实测：`Transformer.cancel()` 不回调 `onCompleted`/`onError`，�
 | 方案 | 做法 | 预期体积 | 风险 | 结论 |
 |---|---|---|---|---|
 | A | 自实现 `Codec.EncoderFactory` 接管码率 | 与基线接近 | 需自行处理编码器选择与能力校验 | **否决**（自定义编码器工厂复杂度高） |
-| **B（采纳）** | 接受 Media3 默认码率 | +22%~49%（30 分钟样例多 41.6 MB） | 用户存储与相册观感变差，需写入产品说明 | **已由负责人采纳** |
+| **B（采纳）** | 接受 Media3 默认码率 | +22%~49%（30 分钟样例多 41.6 MB） | 用户存储占用上升，但切换引擎对用户不可见 | **已由负责人采纳** |
 | C | 不迁移，保留旧引擎 | 1.0× | 放弃 9.1 性能收益与 Phase 10 复用 | 否决 |
 
 Phase 9.1 已实证 `VideoEncoderSettings.setBitrate()` 无效（300 kbps → 685,627 B，6 Mbps → 703,641 B，仅差 2.6%；`CodecDbLite` 开关无影响），故方案 A 是唯一能真正对齐体积的路径。负责人评估后选择方案 B，接受体积回退。
 
-待办：按方案 B 把体积差异写入产品说明或用户可见提示（范围待与负责人确认，本阶段未做 UI 改动）。
+**已决策（最终）**：不做用户可见的体积提示。引擎切换是内部实现细节，用户应无感知；导出结果页、历史页与设置页均不新增说明文案。
 
 ## 6. 实施步骤与进度
 
@@ -113,7 +113,7 @@ Phase 9.1 已实证 `VideoEncoderSettings.setBitrate()` 无效（300 kbps → 68
 | 3 | `ExportEngineKind` + `ExportJournal.Record.engine` + `ExportEngineSwitch` + 快照固定 | ✅ 已落地 |
 | 4 | 体积策略 spike（方案 A） | ⛔ 按决策取消，改为方案 B |
 | 5 | 全量回归（JVM 单测 / Lint / Debug+Release / 真机双引擎矩阵） | 🔄 静态部分已完成，真机待跑 |
-| 6 | 小范围启用（开关默认 `Legacy`） | ✅ 开关默认 Legacy，待真机验证切换 |
+| 6 | 切换默认引擎（开关默认 `Media3`，保留 `Legacy` 回退） | ✅ 已切换并验证默认提交走 Media3 |
 
 ## 7. 验收标准
 

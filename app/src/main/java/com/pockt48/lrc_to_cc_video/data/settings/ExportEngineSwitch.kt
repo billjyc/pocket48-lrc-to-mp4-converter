@@ -10,7 +10,7 @@ import javax.inject.Singleton
 import kotlinx.coroutines.flow.first
 
 /**
- * 导出引擎开关。默认 [ExportEngineKind.Legacy]，仅内部可见，不暴露到设置页。
+ * 导出引擎开关。未设置时默认 [DEFAULT]，仅内部可见，不暴露到设置页。
  * 任务提交时读取一次并写入导出日志快照，运行中不再变化。
  */
 @Singleton
@@ -19,8 +19,10 @@ internal class ExportEngineSwitch @Inject constructor(
 ) {
     private val store = context.workspacePreferences
 
-    suspend fun read(): ExportEngineKind =
-        ExportEngineKind.restore(store.data.first()[key])
+    suspend fun read(): ExportEngineKind {
+        val name = store.data.first()[key].orEmpty()
+        return ExportEngineKind.entries.firstOrNull { it.name.equals(name, ignoreCase = true) } ?: DEFAULT
+    }
 
     suspend fun write(kind: ExportEngineKind) {
         store.edit { it[key] = kind.name }
@@ -28,5 +30,6 @@ internal class ExportEngineSwitch @Inject constructor(
 
     private companion object {
         val key = stringPreferencesKey("export_engine")
+        val DEFAULT = ExportEngineKind.Media3
     }
 }

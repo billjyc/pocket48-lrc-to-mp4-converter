@@ -96,7 +96,7 @@ internal class Media3ExportEngine @Inject constructor(
                     ),
                 )
                 .build()
-            run(file, edited, onProgress)
+            run(file, edited, overlay, plan.durationMs.coerceAtLeast(1) * 1_000L, onProgress)
         } finally {
             withContext(NonCancellable + Dispatchers.IO) {
                 if (source.exists()) source.delete()
@@ -104,7 +104,13 @@ internal class Media3ExportEngine @Inject constructor(
         }
     }
 
-    private suspend fun run(file: File, edited: EditedMediaItem, onProgress: (Int) -> Unit) {
+    private suspend fun run(
+        file: File,
+        edited: EditedMediaItem,
+        overlay: DanmuOverlay,
+        totalUs: Long,
+        onProgress: (Int) -> Unit,
+    ) {
         val main = Dispatchers.Main.immediate
         val transformer = withContext(main) {
             Transformer.Builder(context).setVideoMimeType(MimeTypes.VIDEO_H264).build()
@@ -116,7 +122,15 @@ internal class Media3ExportEngine @Inject constructor(
                     while (isActive) {
                         delay(PROGRESS_INTERVAL_MS)
                         val state = withContext(main) { transformer.getProgress(holder) }
-                        if (state == Transformer.PROGRESS_STATE_AVAILABLE) onProgress(holder.progress)
+                        // 静态图片输入时 Transformer 从第一帧起就返回 100，不能当作进度；
+                        // 此时改用弹幕层已渲染到的输出时间轴位置，反映真实处理进度且不伪造百分比。
+                        val percent = if (state == Transformer.PROGRESS_STATE_AVAILABLE && holder.progress in 1..99) {
+                            holder.progress
+                        } else {
+                            val renderedUs = overlay.renderedUs
+                            if (renderedUs <= 0L) 0 else ((renderedUs * 100) / totalUs).toInt().coerceIn(0, 99)
+                        }
+                        onProgress(percent)
                     }
                 }
                 try {
@@ -229,12 +243,17 @@ internal class Media3ExportEngine @Inject constructor(
         private val region: PixelBounds,
         private val exportStartUs: Long,
     ) : CanvasOverlay(false) {
+        /** 最近一次绘制的输出时间轴位置，供进度估算使用；-1 表示尚未绘制任何帧。 */
+        @Volatile var renderedUs: Long = -1L
+            private set
+
         override fun onDraw(canvas: Canvas, presentationTimeUs: Long) {
             canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
             canvas.save()
             canvas.translate(region.left.toFloat(), region.top.toFloat())
             renderer.draw(canvas, exportStartUs + presentationTimeUs, CommentRenderer.TRANSPARENT)
             canvas.restore()
+            renderedUs = presentationTimeUs
         }
     }
 

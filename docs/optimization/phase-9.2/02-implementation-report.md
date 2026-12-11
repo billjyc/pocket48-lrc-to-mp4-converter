@@ -6,7 +6,7 @@
 
 ## 1. 实现摘要
 
-在 Phase 9 稳定管线之后引入可切换的导出引擎接缝，`ExportCoordinator` 在**任务提交时**读取内部开关并固定引擎快照，运行中不再变化。旧引擎（`Mp4Exporter` + `EncoderSurface`）行为与代码路径完全不变并保持为默认；Media3 引擎复用同一份 `ExportPlan`、`CommentRenderer`、`RenderTimeline` 与时间映射，只替换「渲染 + 编码 + 封装」这一段。
+在 Phase 9 稳定管线之后引入可切换的导出引擎接缝，`ExportCoordinator` 在**任务提交时**读取内部开关并固定引擎快照，运行中不再变化。旧引擎（`Mp4Exporter` + `EncoderSurface`）代码路径完全保留，可通过调试入口回退；**默认引擎已切换为 Media3**。Media3 引擎复用同一份 `ExportPlan`、`CommentRenderer`、`RenderTimeline` 与时间映射，只替换「渲染 + 编码 + 封装」这一段。
 
 未改动：LRC 解析、`VideoStyle`/`ExportClip` 时间轴、草稿与模板、相册发布、前台服务契约、`applicationId` 与签名配置。
 
@@ -18,6 +18,7 @@
 - `app/src/main/java/com/pockt48/lrc_to_cc_video/data/export/engine/ExportEngine.kt`
 - `app/src/main/java/com/pockt48/lrc_to_cc_video/data/export/engine/LegacyExportEngine.kt`
 - `app/src/main/java/com/pockt48/lrc_to_cc_video/data/export/engine/Media3ExportEngine.kt`
+  （后续修复：静态图片输入下 `Transformer.getProgress()` 恒报 100，改用弹幕层已渲染时间轴估算真实进度）
 - `app/src/main/java/com/pockt48/lrc_to_cc_video/data/settings/ExportEngineSwitch.kt`
 
 修改（生产）：
@@ -79,6 +80,13 @@
 | 调试引擎切换入口 | `app/src/debug` 广播 `DEBUG_EXPORT_ENGINE` | 真机验证：回读 `Legacy` → 写 `media3` → 回读 `Media3` → 恢复 `Legacy` |
 | 模板草稿 + 自定义背景 + 非零起点 | `ExportEngineParityTest#bothEnginesAgreeOnCustomBackgroundWithOffset` | 通过：1920×1080、起点 30 s、自定义背景与区域裁剪，双引擎平均像素差 0.65 |
 | 真实进程杀死后恢复 | `adb`：写入 `active` 记录 → `am force-stop` → `am start` | 通过：重启后日志变为 `interrupted`，`engine=Media3` 保留 |
+| 编码中途被杀死 | `ExportKillProbeTest` + 外部 `am force-stop`（见 §4.5） | 通过：残余 5,798,352 B 中间文件在重启后被清除，状态 `active` → `interrupted`，相册无残留记录 |
+| 通知栏进度 | `ExportCoordinatorEngineTest#notificationReportsRealProgressDuringExport` | 修复后通过：采样 `[5, 10, 20, 25]`，单调且落在 1..99 |
+| 取消按钮（通知同名路径） | `#cancelsRunningExportAndLeavesNoResidue` | 通过：状态 `Cancelled`、无中间文件、相册无记录 |
+| 通知点击跳转 | 真机下拉通知栏 + `uiautomator` + `input tap` | 通过：前台落回 `MainActivity`，导出任务未被打断 |
+| 通知内「取消」按钮 | 真机点击通知按钮 | 通过：`status=cancelled`、无中间文件、无相册记录、`engine=Media3` |
+| 前台服务抗误杀 | `adb shell am kill` | 进程未被杀（PID 不变），前台服务保护生效 |
+| 发布阶段被杀的相册残留 | `#restoreDeletesPendingGalleryRecordLeftByKilledProcess` | 通过：`IS_PENDING=1` 残留记录在 `restore()` 后计数为 0，状态 `Interrupted` |
 
 ### 4.2 双引擎画面对比（8 s，同一 `ExportPlan`）
 
@@ -93,8 +101,43 @@
 ### 4.3 未执行
 
 - `./gradlew :app:connectedDebugAndroidTest`：本机不可用，改为手动 `adb install` + `am instrument`，等价用例已按上表执行。
-- 导出过程中被系统低内存杀死（当前只验证了「任务记录存在但进程已死」的恢复路径，未验证编码中途被杀）。
-- 通知栏进度与取消按钮的交互（服务链路已跑通，通知点击未人工核对）。
+- 真实低内存回收（LMK）：`am kill` 被前台服务保护拦截（PID 不变），无法在不影响设备的前提下制造内核级内存压力；已用「编码完成但写入相册途中被杀」的等价场景覆盖最有价值的风险——`IS_PENDING=1` 残留记录的清理。
+- 通知栏在真机上的「取消」操作只在 ColorOS 上点过一次，其他厂商 ROM 的按钮布局未核对。
+
+## 4.6 通知进度缺陷与修复
+
+真机采样发现：静态图片输入下 `Transformer.getProgress()` 从第一帧起就返回 `PROGRESS_STATE_AVAILABLE` + `100`，导致通知与界面进度条一启动即显示 100%，属于伪造百分比。
+
+修复（[Media3ExportEngine.kt](file:///Users/xli62/AndroidStudioProjects/Lrctoccvideo/app/src/main/java/com/pockt48/lrc_to_cc_video/data/export/engine/Media3ExportEngine.kt)）：
+
+- `DanmuOverlay` 记录最近一次绘制的输出时间轴位置 `renderedUs`；
+- 仅当 `getProgress()` 落在 1..99 时才采用其值；
+- 否则用「已渲染时长 / 总时长」估算，上限 99，由协调器在发布阶段补到 99 并进入终态。
+
+修复后通知进度实测为 5 → 10 → 20 → 25，单调递增，不再是恒定 100%。
+
+## 4.5 编码中途被杀验证步骤
+
+`ExportKillProbeTest#submitLongExportForKillProbe` 带 `@Ignore`，仅手动执行：
+
+```sh
+# 1. 提交 60 秒导出并保持进程存活（后台运行）
+adb shell am instrument -w -r \
+  -e class com.pockt48.lrc_to_cc_video.data.export.ExportKillProbeTest#submitLongExportForKillProbe \
+  com.pockt48.lrc_to_cc_video.test/androidx.test.runner.AndroidJUnitRunner
+
+# 2. 约 6~8 秒后确认处于编码中：status=active、cache 有 comments-*.mp4、ExportService 运行
+adb shell "run-as com.pockt48.lrc_to_cc_video cat no_backup/last_export.json"
+adb shell "run-as com.pockt48.lrc_to_cc_video ls -l cache" | grep comments-
+
+# 3. 模拟系统回收
+adb shell am force-stop com.pockt48.lrc_to_cc_video
+
+# 4. 重启应用，确认恢复
+adb shell am start -n com.pockt48.lrc_to_cc_video/.MainActivity
+```
+
+实测结果：中途记录 `status=active, engine=Media3`，残留中间文件 5,798,352 B；重启后 `status=interrupted`、中间文件被清除、相册无未完成记录。
 
 ## 4.4 调试引擎切换入口
 
@@ -123,7 +166,7 @@ adb shell am broadcast -a com.pockt48.lrc_to_cc_video.DEBUG_EXPORT_ENGINE \
 | 安装包增量 | **+3,174,436 B（+3.03 MiB，+51.7%）** |
 | 30 分钟成片 | 205.8 MB（旧引擎同条件约 164 MB，+41.6 MB） |
 
-尚未在 UI 或产品说明中体现体积差异（用户已批准方案 B，提示范围待确认）。
+**产品决策（最终）**：不做任何用户可见的体积提示。引擎切换属于实现细节，用户应无感知；结果页与历史页均不新增说明文案，也不展示体积差异对比。
 
 ## 6. 实施中修复的缺陷
 
@@ -144,7 +187,9 @@ adb shell am broadcast -a com.pockt48.lrc_to_cc_video.DEBUG_EXPORT_ENGINE \
 ## 8. 验收清单
 
 - [x] 旧引擎可独立工作（`legacyEngineStillProducesValidVideo`）
-- [x] 开关回退路径存在，默认 `Legacy`
+- [x] 开关回退路径存在，默认 `Media3`（可用调试入口切回 `Legacy`）
+- [x] 未设置时默认 `Media3`；无法识别的值回落到默认值
+- [x] 默认提交实测走 Media3 并成功保存
 - [x] 任务提交时固定引擎快照，运行中不切换
 - [x] 旧导出记录缺 `engine` 时回落 `Legacy`，不迁移草稿/历史作品
 - [x] 三分辨率（1280×480 / 1280×720 / 1920×1080）画面与时间契约一致
@@ -158,12 +203,17 @@ adb shell am broadcast -a com.pockt48.lrc_to_cc_video.DEBUG_EXPORT_ENGINE \
 - [x] 字体族 / B/I/U 逐项真机核对
 - [x] 模板草稿 + 自定义背景 + 非零起点组合核对
 - [x] 真实进程杀死后的恢复验证（`active` → `interrupted`，引擎快照保留）
+- [x] 编码中途被杀死：中间文件清理与状态恢复
+- [x] 通知栏进度真实递增（修复了恒为 100% 的缺陷）
+- [x] 取消路径（与通知按钮同一 `cancelIntent`）无残留
+- [x] 通知点击跳转与通知内「取消」按钮真机验证
+- [x] 前台服务抗 `am kill` 误杀
 - [x] 仅 debug 可见的引擎切换入口，release 不含该组件
-- [ ] 真实后台服务被杀与重启恢复
-- [ ] 体积差异的用户可见说明
+- [x] 体积提示：经产品决策不做用户可见提示（引擎切换对用户无感知）
+- [x] 发布阶段被杀的相册残留（`IS_PENDING=1`）清理
+- [ ] 真实低内存回收（LMK）场景
 
 ## 9. 后续建议
 
 1. 用调试入口在真机上做一段时间的 Media3 小范围启用，重点观察长片体积与发热，再评估默认值切换。
-2. 补齐编码中途被系统杀死、通知栏交互的用例。
-3. 按方案 B 决定体积提示的落地位置（导出前提示、产品说明或设置页）。
+2. 补齐真实 LMK 场景与更多厂商 ROM 的通知栏交互核对。
