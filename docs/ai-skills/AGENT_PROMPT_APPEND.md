@@ -4,6 +4,7 @@
 
 Skills 位置以实际安装方式为准：
 - TRAE CN 原生导入：使用 Skills 管理器中已导入的 Skill。
+- 本项目已安装于工作区 `.trae/skills/<name>/SKILL.md`（当前版本已验证可加载）。
 - 项目文档：`docs/ai-skills/skills/`。
 - 路由规则：`docs/ai-skills/SKILL_ROUTING.md`。
 

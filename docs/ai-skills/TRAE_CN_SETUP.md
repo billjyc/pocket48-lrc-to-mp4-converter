@@ -18,6 +18,24 @@
 ### 不支持项目 Skills 时
 将整个资源包放入项目 `docs/ai-skills/`，在 MuKe Developer 提示词中加入 `AGENT_PROMPT_APPEND.md` 的内容。任务开始时按 `SKILL_ROUTING.md` 读取对应 `SKILL.md`。此时它们是项目级 Agent 指令文档，不应称为已原生安装。
 
+## 本机已验证情况（2026-12-11）
+
+当前 TRAE CN 支持项目级 Skills，安装目录为工作区根目录下的 `.trae/skills/<name>/SKILL.md`。
+
+已安装并验证四个 Skill：
+
+| Skill | 安装路径 |
+|---|---|
+| `muke-video-rendering` | `.trae/skills/muke-video-rendering/SKILL.md` |
+| `muke-ai-workflow` | `.trae/skills/muke-ai-workflow/SKILL.md` |
+| `muke-android-ui` | `.trae/skills/muke-android-ui/SKILL.md` |
+| `muke-quality-assurance` | `.trae/skills/muke-quality-assurance/SKILL.md` |
+
+- 已验证：四个 Skill 均可被 Skill 工具按名称加载，`SKILL.md` frontmatter（`name` + `description`）解析正常。
+- 已新增 `.trae/rules/06-skills.md` 承载按需路由规则，使智能体根据任务选择 1～3 个 Skill。
+- `docs/ai-skills/skills/` 保留为源文档包；修改 Skill 内容时需同步 `.trae/skills/`。
+- 若需全局可用，也可复制到用户级 `~/.trae-cn/skills/<name>/`，但本项目不要求。
+
 ## 主智能体工具建议
 - 工作区文件读取、搜索和编辑
 - 终端命令执行
