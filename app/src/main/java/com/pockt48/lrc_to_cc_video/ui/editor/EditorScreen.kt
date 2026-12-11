@@ -64,6 +64,7 @@ internal fun EditorScreen(
     createPreview: (List<Comment>, VideoStyle) -> PreviewPainter,
     templates: CustomTemplateViewModel,
     loadImage: suspend (BackgroundImage, Int) -> Bitmap,
+    loadVideoThumbnail: suspend (String, Int) -> ByteArray?,
     createStyleSample: (List<Comment>, VideoStyle) -> PreviewPainter,
     modifier: Modifier = Modifier,
 ) {
@@ -75,6 +76,9 @@ internal fun EditorScreen(
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         uri?.let { templates.onEvent(CustomTemplateEvent.PickImage(it.toString())) }
     }
+    val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        uri?.let { model.onEvent(EditorUiEvent.VideoPicked(it.toString())) }
+    }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         model.onEvent(EditorUiEvent.PermissionReturned(ExportPermission.Notifications, it))
     }
@@ -82,6 +86,25 @@ internal fun EditorScreen(
         model.onEvent(EditorUiEvent.PermissionReturned(ExportPermission.Storage, it))
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(model, lifecycle, videoPicker) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            model.uiState
+                .map { it.videoPick }
+                .distinctUntilChanged()
+                .filterNotNull()
+                .collect { pick ->
+                    if (model.takeVideoPick(pick)) {
+                        try {
+                            videoPicker.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly),
+                            )
+                        } catch (error: IllegalStateException) {
+                            Log.w("EditorScreen", "Could not launch the video picker", error)
+                        }
+                    }
+                }
+        }
+    }
     LaunchedEffect(model, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             model.uiState
@@ -290,6 +313,7 @@ internal fun EditorScreen(
         routeState.SaveableStateProvider(WorkspacePage.Style.name) {
             EditorWorkspaceScreen(state, createPreview, playback, model::onEvent, back,
                 onTemplate = { openTemplate(false, it) }, onLibrary = openLibrary, loadImage = loadImage,
+                loadVideoThumbnail = loadVideoThumbnail,
                 outputChoices = templateState.workspaceOutput,
                 onOutputRequest = { templates.onEvent(CustomTemplateEvent.QueryWorkspaceOutput(it)) },
                 onGenerate = requestExport, onSaveDefaults = { confirmDefaults = true }, onFullscreen = {

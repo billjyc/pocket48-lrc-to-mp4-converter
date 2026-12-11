@@ -7,8 +7,10 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
 import com.pockt48.lrc_to_cc_video.domain.model.OutputPreferences
+import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportProgress
+import com.pockt48.lrc_to_cc_video.domain.repository.ImportVideoProgress
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
 import com.pockt48.lrc_to_cc_video.domain.repository.RecentImport
 
@@ -22,6 +24,12 @@ internal data class EditorUiState(
     val exportRange: ExportRange = ExportRange(),
     val output: OutputPreferences = OutputPreferences(),
     val timelineDensity: List<Int> = emptyList(),
+    val video: VideoAsset? = null,
+    val videoLoading: Boolean = false,
+    val videoProgress: ImportVideoProgress? = null,
+    val videoError: String? = null,
+    val videoRangeConflict: Boolean = false,
+    val videoPick: VideoPick? = null,
     val loading: Boolean = false,
     val committingImport: Boolean = false,
     val importProgress: ImportProgress? = null,
@@ -80,6 +88,9 @@ internal data class EditorStyleFields(
 
 internal enum class ExportPermission { Notifications, Storage }
 
+/** 视频选择意图：导入新素材、更换，或用新 URI 重新授权。 */
+internal enum class VideoPick { Import, Replace, Reauthorize }
+
 internal sealed interface EditorUiEvent {
     data class AddressChanged(val value: String) : EditorUiEvent
     data object ImportLink : EditorUiEvent
@@ -101,4 +112,10 @@ internal sealed interface EditorUiEvent {
     data class PermissionReturned(val permission: ExportPermission, val granted: Boolean) : EditorUiEvent
     data class PermissionLaunchFailed(val permission: ExportPermission) : EditorUiEvent
     data class CancelExport(val id: String) : EditorUiEvent
+    data object PickVideo : EditorUiEvent
+    data class VideoPicked(val uri: String) : EditorUiEvent
+    data object ReplaceVideo : EditorUiEvent
+    data object RemoveVideo : EditorUiEvent
+    data object ReauthorizeVideo : EditorUiEvent
+    data object CancelVideoImport : EditorUiEvent
 }

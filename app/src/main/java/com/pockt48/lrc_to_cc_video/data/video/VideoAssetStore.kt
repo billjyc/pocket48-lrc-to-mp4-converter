@@ -1,0 +1,307 @@
+package com.pockt48.lrc_to_cc_video.data.video
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.os.Build
+import android.util.AtomicFile
+import android.util.Log
+import android.util.Size
+import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
+import com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess
+import com.pockt48.lrc_to_cc_video.domain.model.VideoFingerprint
+import com.pockt48.lrc_to_cc_video.domain.model.VideoMetadata
+import com.pockt48.lrc_to_cc_video.domain.repository.ImportVideoProgress
+import com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
+import java.io.FileNotFoundException
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * 素材登记表：AtomicFile JSON 持久化 + 缩略图/副本目录。
+ * 草稿只保存 [VideoAsset.id] 引用，相册原文件不做任何修改。
+ */
+@Singleton
+internal class VideoAssetStore @Inject constructor(
+    @param:ApplicationContext private val context: Context,
+    private val reader: VideoMetadataReader,
+    private val files: VideoAssetFiles,
+) : VideoAssets {
+    private val registry = AtomicFile(File(context.noBackupFilesDir, "video-assets/assets.json"))
+    private val mutex = Mutex()
+
+    init {
+        registry.baseFile.parentFile?.mkdirs()
+    }
+
+    override suspend fun import(uri: String, onProgress: (ImportVideoProgress) -> Unit): VideoAsset =
+        withContext(Dispatchers.IO) {
+            onProgress(ImportVideoProgress.Inspecting)
+            val id = UUID.randomUUID().toString()
+            val (metadata, access) = inspect(id, uri, onProgress)
+            val asset = VideoAsset(id, fingerprint(metadata), access, metadata)
+            register(asset)
+            writeThumbnail(asset)
+            asset
+        }
+
+    override suspend fun reauthorize(
+        id: String,
+        uri: String,
+        onProgress: (ImportVideoProgress) -> Unit,
+    ): VideoAsset = withContext(Dispatchers.IO) {
+        onProgress(ImportVideoProgress.Inspecting)
+        val existing = mutex.withLock { read().firstOrNull { it.id == id } }
+        val (metadata, access) = inspect(id, uri, onProgress)
+        val asset = VideoAsset(
+            id = id,
+            fingerprint = fingerprint(metadata),
+            access = access,
+            metadata = metadata,
+            version = (existing?.version ?: 0) + 1,
+        )
+        register(asset)
+        // 从私有副本切换回 URI 引用时清理旧副本。
+        if (existing?.access is VideoAssetAccess.File && access is VideoAssetAccess.Uri) files.deleteCopy(id)
+        writeThumbnail(asset)
+        asset
+    }
+
+    override suspend fun verify(id: String): VideoAsset? = withContext(Dispatchers.IO) {
+        val asset = mutex.withLock { read().firstOrNull { it.id == id } } ?: return@withContext null
+        val accessible = when (val access = asset.access) {
+            is VideoAssetAccess.Uri -> canRead(Uri.parse(access.uri))
+            is VideoAssetAccess.File -> File(access.path).isFile
+            VideoAssetAccess.Unavailable -> false
+        }
+        if (accessible) asset else asset.copy(access = VideoAssetAccess.Unavailable)
+    }
+
+    override suspend fun remove(id: String) = withContext(Dispatchers.IO) {
+        val removed = mutex.withLock {
+            val records = read()
+            val target = records.firstOrNull { it.id == id } ?: return@withLock null
+            write(records.filterNot { it.id == id })
+            target
+        }
+        if (removed?.access is VideoAssetAccess.File) files.deleteCopy(id)
+        if (removed != null) files.deleteThumbnail(id)
+    }
+
+    override suspend fun thumbnail(id: String, maxSidePx: Int): ByteArray? = withContext(Dispatchers.IO) {
+        files.readThumbnail(id, maxSidePx) ?: run {
+            val asset = mutex.withLock { read().firstOrNull { it.id == id } } ?: return@withContext null
+            if (!asset.available) return@withContext null
+            writeThumbnail(asset)
+            files.readThumbnail(id, maxSidePx)
+        }
+    }
+
+    private suspend fun inspect(
+        id: String,
+        uri: String,
+        onProgress: (ImportVideoProgress) -> Unit,
+    ): Pair<VideoMetadata, VideoAssetAccess> {
+        val parsed = Uri.parse(uri)
+        val metadata = reader.read(parsed)
+        val persistent = requestPersistentAccess(parsed)
+        val access = if (metadata.seekable && persistent) {
+            VideoAssetAccess.Uri(uri)
+        } else {
+            onProgress(ImportVideoProgress.Copying(0, metadata.sizeBytes))
+            val copy = files.copy(parsed, id, metadata.sizeBytes) { copied, total ->
+                onProgress(ImportVideoProgress.Copying(copied, total))
+            }
+            VideoAssetAccess.File(copy.absolutePath)
+        }
+        return metadata to access
+    }
+
+    /** 优先 URI 引用；仅当无法持久授权时考虑复制，判定顺序见设计文档 §3.2。 */
+    private fun requestPersistentAccess(uri: Uri): Boolean {
+        val resolver = context.contentResolver
+        if (resolver.persistedUriPermissions.any { it.isReadPermission && it.uri == uri }) return true
+        val persisted = try {
+            resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            true
+        } catch (error: SecurityException) {
+            false
+        }
+        if (persisted) return true
+        // Photo Picker 与 MediaStore 授予长期 URI，无需额外持久授权即可跨重启访问。
+        return uri.authority?.contains("media") == true
+    }
+
+    private fun canRead(uri: Uri): Boolean = try {
+        context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { true } ?: false
+    } catch (error: Exception) {
+        false
+    }
+
+    private fun fingerprint(metadata: VideoMetadata) = VideoFingerprint.of(
+        displayName = metadata.displayName,
+        sizeBytes = metadata.sizeBytes,
+        modifiedMs = metadata.modifiedMs,
+        durationUs = metadata.durationUs,
+        displayWidth = metadata.displayWidth,
+        displayHeight = metadata.displayHeight,
+    )
+
+    private fun writeThumbnail(asset: VideoAsset) {
+        val source = when (val access = asset.access) {
+            is VideoAssetAccess.Uri -> Uri.parse(access.uri)
+            is VideoAssetAccess.File -> Uri.fromFile(File(access.path))
+            VideoAssetAccess.Unavailable -> return
+        }
+        val bitmap = extractThumbnail(source, asset.metadata) ?: return
+        try {
+            files.writeThumbnail(asset.id, bitmap)
+        } catch (error: Exception) {
+            Log.w(TAG, "Could not persist the video thumbnail", error)
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    /** 有界缩略图：最长边 ≤ 320px，不读整片到内存。 */
+    private fun extractThumbnail(uri: Uri, metadata: VideoMetadata): Bitmap? {
+        val (width, height) = thumbnailSize(metadata.displayWidth, metadata.displayHeight)
+        val frame = try {
+            val retriever = MediaMetadataRetriever()
+            try {
+                if (uri.scheme == "file") retriever.setDataSource(uri.path)
+                else retriever.setDataSource(context, uri)
+                val timeUs = minOf(metadata.durationUs / 3, 1_000_000L)
+                retriever.getScaledFrameAtTime(
+                    timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, width, height,
+                )
+            } finally {
+                runCatching { retriever.release() }
+            }
+        } catch (error: Exception) {
+            Log.w(TAG, "Could not extract the video thumbnail", error)
+            null
+        }
+        if (frame != null) return frame
+        if (Build.VERSION.SDK_INT < 29 || uri.scheme == "file") return null
+        return runCatching {
+            context.contentResolver.loadThumbnail(uri, Size(width, height), null)
+        }.getOrNull()
+    }
+
+    private fun thumbnailSize(width: Int, height: Int): Pair<Int, Int> {
+        val longest = maxOf(width, height, 1)
+        val scale = MAX_THUMBNAIL_SIDE.toFloat() / longest
+        return (width * scale).toInt().coerceAtLeast(1) to (height * scale).toInt().coerceAtLeast(1)
+    }
+
+    private suspend fun register(asset: VideoAsset) {
+        mutex.withLock {
+            val records = read().filterNot { it.id == asset.id }
+            write(records + asset)
+        }
+    }
+
+    private fun read(): List<VideoAsset> = try {
+        val root = JSONObject(registry.openRead().bufferedReader().use { it.readText() })
+        check(root.optInt("version", 1) == 1) { "不支持的视频素材登记版本" }
+        val array = root.optJSONArray("assets") ?: JSONArray()
+        List(array.length()) { index -> decode(array.getJSONObject(index)) }
+    } catch (error: FileNotFoundException) {
+        if (registry.baseFile.exists()) throw error else emptyList()
+    } catch (error: org.json.JSONException) {
+        Log.w(TAG, "Could not parse the video registry", error)
+        emptyList()
+    }
+
+    private fun write(assets: List<VideoAsset>) {
+        val root = JSONObject().put("version", 1).put("assets", JSONArray().apply {
+            assets.forEach { put(encode(it)) }
+        })
+        val stream = registry.startWrite()
+        try {
+            stream.write(root.toString().toByteArray(Charsets.UTF_8))
+            registry.finishWrite(stream)
+        } catch (error: Throwable) {
+            registry.failWrite(stream)
+            throw error
+        }
+    }
+
+    private fun encode(asset: VideoAsset) = JSONObject()
+        .put("id", asset.id)
+        .put("fingerprint", asset.fingerprint)
+        .put("version", asset.version)
+        .put("access", JSONObject().apply {
+            when (val access = asset.access) {
+                is VideoAssetAccess.Uri -> put("type", "uri").put("uri", access.uri)
+                is VideoAssetAccess.File -> put("type", "file").put("path", access.path)
+                VideoAssetAccess.Unavailable -> put("type", "unavailable")
+            }
+        })
+        .put("metadata", JSONObject().apply {
+            val metadata = asset.metadata
+            put("displayName", metadata.displayName)
+            put("durationUs", metadata.durationUs)
+            put("rotation", metadata.rotationDegrees)
+            put("displayWidth", metadata.displayWidth)
+            put("displayHeight", metadata.displayHeight)
+            put("frameRate", metadata.frameRate?.toDouble() ?: -1.0)
+            put("containerMime", metadata.containerMime)
+            put("videoMime", metadata.videoMime)
+            put("audioMime", metadata.audioMime)
+            put("hasAudio", metadata.hasAudio)
+            put("sizeBytes", metadata.sizeBytes)
+            put("hdr", metadata.hdr)
+            put("seekable", metadata.seekable)
+            put("modifiedMs", metadata.modifiedMs)
+        })
+
+    private fun decode(value: JSONObject): VideoAsset {
+        val accessValue = value.optJSONObject("access")
+        val access = when (accessValue?.optString("type")) {
+            "uri" -> VideoAssetAccess.Uri(accessValue.optString("uri"))
+            "file" -> VideoAssetAccess.File(accessValue.optString("path"))
+            else -> VideoAssetAccess.Unavailable
+        }
+        val metadata = value.getJSONObject("metadata")
+        return VideoAsset(
+            id = value.getString("id"),
+            fingerprint = value.optString("fingerprint"),
+            access = access,
+            metadata = VideoMetadata(
+                displayName = metadata.optString("displayName"),
+                durationUs = metadata.optLong("durationUs"),
+                rotationDegrees = metadata.optInt("rotation"),
+                displayWidth = metadata.optInt("displayWidth"),
+                displayHeight = metadata.optInt("displayHeight"),
+                frameRate = metadata.optDouble("frameRate", -1.0).takeIf { it > 0 }?.toFloat(),
+                containerMime = metadata.optString("containerMime").ifBlank { null },
+                videoMime = metadata.optString("videoMime").ifBlank { null },
+                audioMime = metadata.optString("audioMime").ifBlank { null },
+                hasAudio = metadata.optBoolean("hasAudio"),
+                sizeBytes = metadata.optLong("sizeBytes"),
+                hdr = metadata.optBoolean("hdr"),
+                seekable = metadata.optBoolean("seekable", true),
+                modifiedMs = metadata.optLong("modifiedMs"),
+            ),
+            version = value.optInt("version", 1),
+        )
+    }
+
+    private companion object {
+        const val TAG = "VideoAssetStore"
+        const val MAX_THUMBNAIL_SIDE = 320
+    }
+}

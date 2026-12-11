@@ -7,6 +7,8 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.exportTimelineDensity
 import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
+import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
+import com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
@@ -15,10 +17,12 @@ import com.pockt48.lrc_to_cc_video.domain.repository.CommentRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
 import com.pockt48.lrc_to_cc_video.domain.repository.ExportRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportProgress
+import com.pockt48.lrc_to_cc_video.domain.repository.ImportVideoProgress
 import com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft
 import com.pockt48.lrc_to_cc_video.domain.repository.ProjectDrafts
 import com.pockt48.lrc_to_cc_video.domain.repository.RecentImport
 import com.pockt48.lrc_to_cc_video.domain.repository.RecentImports
+import com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets
 import com.pockt48.lrc_to_cc_video.domain.usecase.PrepareExportUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.UUID
@@ -51,11 +55,13 @@ internal class EditorViewModel @Inject constructor(
     private val recent: RecentImports,
     private val preferences: AppPreferencesRepository,
     private val drafts: ProjectDrafts,
+    private val videos: VideoAssets,
 ) : ViewModel() {
     private val state = MutableStateFlow(EditorUiState())
     val uiState = state.asStateFlow()
     private val edits = Channel<StyleEdit>(Channel.CONFLATED)
     private var importWork: Job? = null
+    private var videoWork: Job? = null
     private var draftId: String? = null
     private var savedPositionUs: Long? = null
     private var approval: PendingApproval? = null
@@ -110,6 +116,7 @@ internal class EditorViewModel @Inject constructor(
                         document = draft.imported.document, sourceName = draft.imported.name,
                         currentSource = draft.source, restoredPositionUs = draft.previewPositionUs, exportRange = draft.exportRange,
                     ) }
+                    draft.videoSourceId?.let(::restoreVideo)
                 }
                 computeTimeline()
             } catch (cancelled: CancellationException) {
@@ -172,7 +179,13 @@ internal class EditorViewModel @Inject constructor(
                 if (current.ready && !current.loading && event.value != current.exportRange &&
                     event.value.resolve(current.durationUs, current.output.frameRateFps) != null
                 ) {
-                    state.update { it.copy(exportRange = event.value, exportError = null) }
+                    state.update {
+                        it.copy(
+                            exportRange = event.value,
+                            exportError = null,
+                            videoRangeConflict = it.videoConflict(event.value, it.video),
+                        )
+                    }
                     queueStyle(current.style)
                 }
             }
@@ -199,8 +212,119 @@ internal class EditorViewModel @Inject constructor(
                 }
             }
             is EditorUiEvent.CancelExport -> exports.cancel(event.id)
+            EditorUiEvent.PickVideo -> if (!state.value.videoLoading) {
+                state.update { it.copy(videoPick = VideoPick.Import, videoError = null) }
+            }
+            EditorUiEvent.ReplaceVideo -> if (!state.value.videoLoading) {
+                state.update { it.copy(videoPick = VideoPick.Replace, videoError = null) }
+            }
+            EditorUiEvent.ReauthorizeVideo -> if (!state.value.videoLoading) {
+                state.update { it.copy(videoPick = VideoPick.Reauthorize, videoError = null) }
+            }
+            is EditorUiEvent.VideoPicked -> importVideo(event.uri)
+            EditorUiEvent.RemoveVideo -> removeVideo()
+            EditorUiEvent.CancelVideoImport -> videoWork?.cancel()
         }
     }
+
+    /** 界面消费一次视频选择请求，避免旋转重建后重复启动系统选择器。 */
+    fun takeVideoPick(expected: VideoPick): Boolean =
+        state.getAndUpdate { current ->
+            if (current.videoPick == expected) current.copy(videoPick = null) else current
+        }.videoPick == expected
+
+    private fun restoreVideo(id: String) {
+        viewModelScope.launch {
+            try {
+                val asset = videos.verify(id)
+                state.update { it.copy(video = asset, videoRangeConflict = it.videoConflict(it.exportRange, asset)) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not refresh the video asset", error)
+                state.update { it.copy(videoError = "无法验证视频素材，请重新授权") }
+            }
+        }
+    }
+
+    private fun importVideo(uri: String) {
+        val current = state.value
+        if (current.videoLoading) return
+        val existing = current.video
+        val mode = when {
+            existing == null -> VideoPick.Import
+            existing.access is VideoAssetAccess.Unavailable -> VideoPick.Reauthorize
+            else -> VideoPick.Replace
+        }
+        state.update { it.copy(videoLoading = true, videoProgress = ImportVideoProgress.Inspecting, videoError = null) }
+        videoWork = viewModelScope.launch {
+            val progress: (ImportVideoProgress) -> Unit = { value -> state.update { it.copy(videoProgress = value) } }
+            try {
+                val asset = when (mode) {
+                    VideoPick.Import, VideoPick.Replace -> videos.import(uri, progress)
+                    VideoPick.Reauthorize -> videos.reauthorize(checkNotNull(existing).id, uri, progress)
+                }
+                if (mode == VideoPick.Replace) existing?.let { discardVideo(it.id) }
+                saveVideoReference(asset.id)
+                state.update {
+                    it.copy(
+                        video = asset,
+                        videoLoading = false,
+                        videoProgress = null,
+                        videoRangeConflict = it.videoConflict(it.exportRange, asset),
+                    )
+                }
+            } catch (cancelled: CancellationException) {
+                state.update { it.copy(videoLoading = false, videoProgress = null) }
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not import the selected video", error)
+                state.update {
+                    it.copy(
+                        videoLoading = false,
+                        videoProgress = null,
+                        videoError = error.localizedMessage ?: "无法导入该视频，请重新选择",
+                    )
+                }
+            }
+        }
+    }
+
+    private fun removeVideo() {
+        val asset = state.value.video ?: return
+        state.update { it.copy(video = null, videoProgress = null, videoError = null, videoRangeConflict = false) }
+        saveVideoReference(null)
+        discardVideo(asset.id)
+    }
+
+    private fun discardVideo(id: String) {
+        viewModelScope.launch {
+            try {
+                videos.remove(id)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not discard the video asset", error)
+            }
+        }
+    }
+
+    private fun saveVideoReference(videoSourceId: String?) {
+        val id = draftId ?: return
+        viewModelScope.launch {
+            try {
+                drafts.updateVideo(id, videoSourceId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not save the video reference", error)
+                state.update { it.copy(settingsError = "无法保存视频引用") }
+            }
+        }
+    }
+
+    private fun EditorUiState.videoConflict(range: ExportRange, asset: VideoAsset?): Boolean =
+        videoRangeConflict(range, asset?.metadata?.durationUs)
 
     private fun requestExport(permission: ExportPermission?) {
         val current = state.value
@@ -322,8 +446,13 @@ internal class EditorViewModel @Inject constructor(
                     linkError = false,
                     importError = null,
                     exportError = null,
+                    video = null,
+                    videoProgress = null,
+                    videoError = null,
+                    videoRangeConflict = false,
                 )
             }
+            current.video?.let { discardVideo(it.id) }
         }
     }
 
@@ -534,6 +663,10 @@ internal class EditorViewModel @Inject constructor(
         const val TAG = "EditorViewModel"
     }
 }
+
+/** 导出区间终点晚于视频时长时需要提示；本阶段只提示，不改变区间与时长语义。 */
+internal fun videoRangeConflict(range: ExportRange, videoDurationUs: Long?): Boolean =
+    videoDurationUs != null && range.endUs?.let { it > videoDurationUs } == true
 
 internal fun parseSeconds(value: String, allowNegative: Boolean = false): Int? {
     val ms = (value.trim().replace(',', '.').toDoubleOrNull() ?: return null) * 1000

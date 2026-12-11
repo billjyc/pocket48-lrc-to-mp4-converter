@@ -27,7 +27,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 
-internal enum class Glyph { Type, Layout, Picture, Time, Export, Play, Pause, Fullscreen, More, Add, Check, Chevron, Up, Down }
+internal enum class Glyph { Type, Layout, Picture, Video, Time, Export, Play, Pause, Fullscreen, More, Add, Check, Chevron, Up, Down }
 
 @Composable
 internal fun WorkspaceGlyph(
@@ -53,6 +53,13 @@ internal fun WorkspaceGlyph(
             Glyph.Picture -> {
                 rectangle(3f, 4f, 18f, 16f); line(6f, 15f, 10f, 10f); line(10f, 10f, 17f, 16f)
                 drawCircle(tint, unit, point(16f, 8f))
+            }
+            Glyph.Video -> {
+                rectangle(3f, 5f, 18f, 14f); line(7f, 5f, 7f, 19f); line(17f, 5f, 17f, 19f)
+                drawPath(Path().apply {
+                    moveTo(10f * unit, 9.5f * unit); lineTo(10f * unit, 14.5f * unit)
+                    lineTo(14.5f * unit, 12f * unit); close()
+                }, tint)
             }
             Glyph.Time -> {
                 drawCircle(tint, 8.5f * unit, point(12f, 12f), style = Stroke(stroke))

@@ -72,7 +72,8 @@ import com.pockt48.lrc_to_cc_video.ui.theme.ViewerForeground
 import com.pockt48.lrc_to_cc_video.ui.theme.ViewerSecondary
 
 private enum class EditorTool(@param:StringRes val title: Int, val glyph: Glyph) {
-    Style(R.string.workbench_style, Glyph.Type), Canvas(R.string.workbench_canvas, Glyph.Layout),
+    Style(R.string.workbench_style, Glyph.Type), Video(R.string.workbench_video, Glyph.Video),
+    Canvas(R.string.workbench_canvas, Glyph.Layout),
     Time(R.string.workbench_time, Glyph.Time),
     Output(R.string.workbench_export, Glyph.Export),
 }
@@ -91,6 +92,7 @@ internal fun EditorWorkspaceScreen(
     onTemplate: (TemplateEditorAction) -> Unit,
     onLibrary: () -> Unit,
     loadImage: suspend (BackgroundImage, Int) -> Bitmap,
+    loadVideoThumbnail: suspend (String, Int) -> ByteArray?,
     outputChoices: WorkspaceOutput?,
     onOutputRequest: (VideoStyle) -> Unit,
     onGenerate: () -> Unit,
@@ -190,6 +192,12 @@ internal fun EditorWorkspaceScreen(
                                     EditorTool.Style -> key(state.importRevision) {
                                         DanmuStyleEditor(style.text, { onEvent(EditorUiEvent.TextStyleChanged(it)) }, enabled = state.ready)
                                     }
+                                    EditorTool.Video -> VideoAssetPanel(
+                                        state = state,
+                                        onEvent = onEvent,
+                                        loadThumbnail = loadVideoThumbnail,
+                                        onAdjustRange = { tool = EditorTool.Time },
+                                    )
                                     EditorTool.Canvas -> {
                                         Text(stringResource(R.string.workbench_background), style = MaterialTheme.typography.titleMedium)
                                         BackgroundControls(style,

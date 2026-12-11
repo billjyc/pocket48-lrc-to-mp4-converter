@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="1180" height="470" viewBox="0 0 1180 470">
+<title>10.1 导入失败错误态集合</title>
+<desc>云端未下载 / 磁盘不足 / 文件损坏三类导入失败。</desc>
+<g inkscape:groupmode="layer" inkscape:label="01-背景" id="layer-bg">
+<rect x="0" y="0" width="1180" height="470" rx="0" fill="#101216"/>
+<text x="20" y="34" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="14" fill="#F5F6F7" font-weight="600">10.1 导入失败错误态 · 视频面板局部（328 内容宽）</text>
+<text x="20" y="54" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">失败不登记半成品；错误横幅 errorContainer #56202A，圆角 8，内边距 12/20</text>
+</g>
+<g inkscape:groupmode="layer" inkscape:label="02-错误面板×3" id="layer-panels">
+<rect x="20" y="76" width="360" height="356" rx="20" fill="#1D2025" stroke="#353B43" stroke-width="1"/>
+<text x="36" y="120" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="22" fill="#F5F6F7" font-weight="600">视频</text>
+<rect x="36" y="140" width="328" height="128" rx="8" fill="#56202A"/>
+<path d="M56 158 L64 172 L48 172 Z" fill="none" stroke="#FF9B9B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="56" y1="163" x2="56" y2="167" stroke="#FF9B9B" stroke-width="1.8"/>
+<circle cx="56" cy="169.8" r="0.9" fill="#FF9B9B"/>
+<text x="76" y="170" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="14" fill="#FFDADD" font-weight="600">视频尚未下载到本地</text>
+<text x="76" y="194" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#FFDADD">云相册视频未下载或为流式 URI，</text>
+<text x="76" y="211" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#FFDADD">无法读取。请先在相册中将该视频</text>
+<text x="76" y="228" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#FFDADD">下载到本地后再导入。</text>
+<rect x="36" y="284" width="328" height="48" rx="8" fill="none" stroke="#6C7682" stroke-width="1"/><text x="200.0" y="313.0" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="14" fill="#F5F6F7" font-weight="500" text-anchor="middle">重新选择视频</text>
+<text x="36" y="364" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">触发：openAssetFileDescriptor 失败</text>
+<text x="36" y="379" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">或 getLength() &lt; 0（不可 seek）</text>
+<text x="36" y="394" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">不静默复制失败</text>
+<rect x="410" y="76" width="360" height="356" rx="20" fill="#1D2025" stroke="#353B43" stroke-width="1"/>
+<text x="426" y="120" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="22" fill="#F5F6F7" font-weight="600">视频</text>
+<rect x="426" y="140" width="328" height="128" rx="8" fill="#56202A"/>
+<path d="M446 158 L454 172 L438 172 Z" fill="none" stroke="#FF9B9B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="446" y1="163" x2="446" y2="167" stroke="#FF9B9B" stroke-width="1.8"/>
+<circle cx="446" cy="169.8" r="0.9" fill="#FF9B9B"/>
+<text x="466" y="170" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="14" fill="#FFDADD" font-weight="600">存储空间不足</text>
+<text x="466" y="194" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#FFDADD">创建本地副本需要 3.6 GB，</text>
+<text x="466" y="211" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#FFDADD">当前可用 1.1 GB。</text>
+<text x="466" y="228" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#FFDADD">请清理空间后重试。</text>
+<rect x="426" y="284" width="328" height="48" rx="8" fill="#C9F66C"/><text x="590.0" y="313.0" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="14" fill="#19210D" font-weight="500" text-anchor="middle">重试</text>
+<text x="426" y="364" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">触发：复制前磁盘预检拦截</text>
+<text x="426" y="379" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">不产生半成品文件</text>
+<text x="426" y="394" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">重试重新预检</text>
+<rect x="800" y="76" width="360" height="356" rx="20" fill="#1D2025" stroke="#353B43" stroke-width="1"/>
+<text x="816" y="120" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="22" fill="#F5F6F7" font-weight="600">视频</text>
+<rect x="816" y="140" width="328" height="128" rx="8" fill="#56202A"/>
+<path d="M836 158 L844 172 L828 172 Z" fill="none" stroke="#FF9B9B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="836" y1="163" x2="836" y2="167" stroke="#FF9B9B" stroke-width="1.8"/>
+<circle cx="836" cy="169.8" r="0.9" fill="#FF9B9B"/>
+<text x="856" y="170" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="14" fill="#FFDADD" font-weight="600">无法读取该视频</text>
+<text x="856" y="194" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#FFDADD">文件可能已损坏，</text>
+<text x="856" y="211" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#FFDADD">或格式不受支持。</text>
+<text x="856" y="228" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#FFDADD">请重新选择其他视频。</text>
+<rect x="816" y="284" width="328" height="48" rx="8" fill="none" stroke="#6C7682" stroke-width="1"/><text x="980.0" y="313.0" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="14" fill="#F5F6F7" font-weight="500" text-anchor="middle">重新选择视频</text>
+<text x="816" y="364" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">触发：元数据读取失败 / 损坏文件</text>
+<text x="816" y="379" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">明确错误文案，不登记半成品</text>
+<text x="816" y="394" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">CancellationException 须继续传播</text>
+</g>
+<g inkscape:groupmode="layer" inkscape:label="03-标注（可隐藏）" id="layer-annotations">
+<text x="20" y="452" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">错误文案 bodyMedium 12–14 · #FFDADD（横幅内）/ 标题 14 SemiBold · 图标描边 #FF9B9B · 按钮 h48 圆角 8 · 三态均回到可重新选择的安全状态</text>
+</g>
+</svg>

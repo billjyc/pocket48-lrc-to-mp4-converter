@@ -37,6 +37,7 @@ class MainActivity : ComponentActivity() {
     private val model by viewModels<EditorViewModel>()
     private val templates by viewModels<CustomTemplateViewModel>()
     @Inject internal lateinit var images: BackgroundImageFiles
+    @Inject internal lateinit var videos: com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets
     private val gallery by viewModels<GalleryViewModel>()
     private val appSettings by viewModels<AppSettingsViewModel>()
 
@@ -58,7 +59,8 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBar, navigationBar)
             }
             LrcToCcVideoTheme(darkTheme = dark) {
-                EditorScreen(model, gallery, appSettings, versionName, ::createPreview, templates, images::preview, ::createStyleSample)
+                EditorScreen(model, gallery, appSettings, versionName, ::createPreview, templates, images::preview,
+                    videos::thumbnail, ::createStyleSample)
             }
         }
     }

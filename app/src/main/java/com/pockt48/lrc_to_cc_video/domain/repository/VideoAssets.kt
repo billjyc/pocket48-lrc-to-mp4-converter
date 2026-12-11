@@ -1,0 +1,33 @@
+package com.pockt48.lrc_to_cc_video.domain.repository
+
+import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
+
+/** 本地视频素材仓库。草稿仅保存 [VideoAsset.id] 引用，素材登记独立于模板。 */
+internal interface VideoAssets {
+    /** 导入并登记相册视频。uri 为 Photo Picker/SAF 返回的字符串。 */
+    suspend fun import(uri: String, onProgress: (ImportVideoProgress) -> Unit = {}): VideoAsset
+
+    /** 重新授权：用新 uri 更新同一 sourceId 的访问方式，指纹/版本重算。 */
+    suspend fun reauthorize(id: String, uri: String, onProgress: (ImportVideoProgress) -> Unit = {}): VideoAsset
+
+    /**
+     * 校验并返回最新访问有效性。
+     * 返回 null 表示登记表里没有该素材；素材存在但已失效时返回 [VideoAsset] 且
+     * access 为 [com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess.Unavailable]。
+     */
+    suspend fun verify(id: String): VideoAsset?
+
+    /** 移除素材：删除私有副本与缩略图，相册原文件不动。 */
+    suspend fun remove(id: String)
+
+    /** 载入有界缩略图 JPEG 字节，最长边不超过 maxSidePx；不存在时返回 null。 */
+    suspend fun thumbnail(id: String, maxSidePx: Int): ByteArray?
+}
+
+internal sealed interface ImportVideoProgress {
+    /** 读取元数据、探测访问方式与生成缩略图。 */
+    data object Inspecting : ImportVideoProgress
+
+    /** 降级复制本地副本。 */
+    data class Copying(val copiedBytes: Long, val totalBytes: Long) : ImportVideoProgress
+}

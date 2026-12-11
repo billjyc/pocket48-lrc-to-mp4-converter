@@ -52,6 +52,7 @@ class EditorWorkspaceScreenTest {
                 onTemplate = {},
                 onLibrary = {},
                 loadImage = { _, _ -> error("Unexpected image request") },
+                loadVideoThumbnail = { _, _ -> null },
                 outputChoices = WorkspaceOutput(null, VideoSize.MEDIUM, emptyList(), setOf(VideoSize.MEDIUM)),
                 onOutputRequest = {},
                 onGenerate = { starts++ },

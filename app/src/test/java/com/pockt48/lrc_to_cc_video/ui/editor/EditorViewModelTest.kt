@@ -381,7 +381,7 @@ class EditorViewModelTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
         val exports = FakeExports()
-        val model = EditorViewModel(FakeComments, exports, PrepareExportUseCase(), dispatcher, FakeRecent(), prefs, FakeDrafts)
+        val model = EditorViewModel(FakeComments, exports, PrepareExportUseCase(), dispatcher, FakeRecent(), prefs, FakeDrafts, FakeVideos)
         try {
             advanceUntilIdle()
             test(model, exports)
@@ -398,7 +398,23 @@ class EditorViewModelTest {
         override suspend fun rename(id: String, name: String) = Unit
         override suspend fun delete(id: String) = Unit
         override suspend fun updateStyle(id: String, style: VideoStyle, range: ExportRange?) = Unit
+        override suspend fun updateVideo(id: String, videoSourceId: String?) = Unit
         override suspend fun updatePosition(id: String, positionUs: Long) = Unit
+    }
+
+    private object FakeVideos : com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets {
+        override suspend fun import(
+            uri: String,
+            onProgress: (com.pockt48.lrc_to_cc_video.domain.repository.ImportVideoProgress) -> Unit,
+        ) = error("单元测试未启用视频导入")
+        override suspend fun reauthorize(
+            id: String,
+            uri: String,
+            onProgress: (com.pockt48.lrc_to_cc_video.domain.repository.ImportVideoProgress) -> Unit,
+        ) = error("单元测试未启用视频导入")
+        override suspend fun verify(id: String) = null
+        override suspend fun remove(id: String) = Unit
+        override suspend fun thumbnail(id: String, maxSidePx: Int): ByteArray? = null
     }
 
     private object FakeComments : CommentRepository {

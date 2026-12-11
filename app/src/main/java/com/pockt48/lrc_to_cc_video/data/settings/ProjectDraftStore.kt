@@ -34,6 +34,9 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
+/** 读取草稿的视频素材引用；旧草稿没有该字段时返回 null，兼容纯弹幕模式。 */
+internal fun JSONObject.videoSourceId(): String? = optString("video").takeUnless(String::isBlank)
+
 @Singleton
 internal class ProjectDraftStore @Inject constructor(
     @param:ApplicationContext context: Context,
@@ -69,7 +72,8 @@ internal class ProjectDraftStore @Inject constructor(
                 record.optJSONObject("exportRange")?.let {
                     ExportRange(it.optLong("startUs"), it.optLong("endUs", -1).takeIf { end -> end >= 0 },
                         it.optBoolean("keepContext", true))
-                } ?: ExportRange())
+                } ?: ExportRange(),
+                record.videoSourceId())
         }
     }
 
@@ -87,6 +91,7 @@ internal class ProjectDraftStore @Inject constructor(
                 val record = JSONObject().put("version", 1).put("id", draft.id).put("name", draft.imported.name)
                     .put("baseline", encode(draft.baseline.copy(customBackground = null), null))
                     .put("exportRange", encodeRange(draft.exportRange))
+                draft.videoSourceId?.let { record.put("video", it) }
                 when (val original = draft.source) {
                     is CommentSource.File -> record.put("sourceType", "file").put("source", original.uri)
                     is CommentSource.Link -> record.put("sourceType", "link").put("source", original.address)
@@ -126,6 +131,15 @@ internal class ProjectDraftStore @Inject constructor(
             val previous = read()?.takeIf { it.getString("id") == id } ?: return@withLock
             if (range != null) previous.put("exportRange", encodeRange(range))
             persist(previous, previous, style)
+        }
+    }
+
+    override suspend fun updateVideo(id: String, videoSourceId: String?): Unit = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val record = read()?.takeIf { it.getString("id") == id } ?: return@withLock
+            if (record.videoSourceId() == videoSourceId) return@withLock
+            if (videoSourceId == null) record.remove("video") else record.put("video", videoSourceId)
+            write(record)
         }
     }
 
