@@ -14,11 +14,13 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.pockt48.lrc_to_cc_video.data.image.BackgroundImageFiles
 import com.pockt48.lrc_to_cc_video.domain.model.BackgroundImage
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
+import com.pockt48.lrc_to_cc_video.domain.model.CommentFont
 import com.pockt48.lrc_to_cc_video.domain.model.CustomBackground
 import com.pockt48.lrc_to_cc_video.domain.model.DanmuTextStyle
 import com.pockt48.lrc_to_cc_video.domain.model.ExportClip
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
 import com.pockt48.lrc_to_cc_video.domain.model.NormalizedRect
+import com.pockt48.lrc_to_cc_video.domain.model.TextFormat
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import java.io.File
@@ -209,6 +211,125 @@ class ExportEngineParityTest {
     }
 
     /** 30 分钟长片稳定性；只在显式执行本方法时运行。 */
+    @Test
+    fun bothEnginesAgreeOnFontFamilyAndTextFormats() {
+        for (font in CommentFont.entries) {
+            for (format in listOf(TextFormat(), TextFormat(bold = true, italic = true, underline = true))) {
+                val style = VideoStyle(
+                    size = VideoSize.MEDIUM,
+                    background = 0xff00ff00.toInt(),
+                    text = DanmuTextStyle(
+                        fontSizePx = 34,
+                        family = font,
+                        nicknameColor = 0xffffffff.toInt(),
+                        messageColor = 0xff000000.toInt(),
+                        nicknameFormat = format,
+                        messageFormat = format,
+                    ),
+                    solidRegion = NormalizedRect(0.05f, 0.1f, 0.95f, 0.9f),
+                )
+                val plan = ExportPlan(timeline(6_000), style, ExportClip(0, 6_000_000, true, VideoStyle.FPS))
+                val baseline = cacheFile("font")
+                val candidate = cacheFile("font")
+                try {
+                    runBlocking { legacy.encode(baseline, plan, null) {} }
+                    runBlocking { media3.encode(candidate, plan, null) {} }
+                    val frameA = frameAt(baseline, 2_000_000)
+                    val frameB = frameAt(candidate, 2_000_000)
+                    try {
+                        val boxA = textBox(frameA, style.background)
+                        val boxB = textBox(frameB, style.background)
+                        assertNotNull("$font/$format 旧引擎未绘制弹幕", boxA)
+                        assertNotNull("$font/$format Media3 未绘制弹幕", boxB)
+                        val drift = maxOf(
+                            abs(boxA!!.left - boxB!!.left), abs(boxA.top - boxB.top),
+                            abs(boxA.right - boxB.right), abs(boxA.bottom - boxB.bottom),
+                        )
+                        assertTrue("$font/$format 文字区域偏移 ${drift}px 超过 4px：$boxA vs $boxB", drift <= 4)
+                        val diff = meanAbsDiff(frameA, frameB)
+                        assertTrue("$font/$format 平均像素差 $diff 过高", diff < 12.0)
+                        println("font parity family=$font format=$format drift=${drift}px meanDiff=$diff")
+                    } finally {
+                        frameA.recycle()
+                        frameB.recycle()
+                    }
+                } finally {
+                    baseline.delete()
+                    candidate.delete()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun bothEnginesAgreeOnCustomBackgroundWithOffset() {
+        val size = VideoSize.LANDSCAPE_LARGE
+        val imageColor = 0xFF3355AA.toInt()
+        val image = backgroundImage(size, imageColor)
+        val region = NormalizedRect(0.12f, 0.18f, 0.88f, 0.82f)
+        val style = VideoStyle(
+            size = size,
+            text = DanmuTextStyle(nicknameColor = 0xffffffff.toInt(), messageColor = 0xffffffff.toInt()),
+            customBackground = CustomBackground(image, region, "模板草稿"),
+        )
+        val plan = ExportPlan(
+            timeline(38_000),
+            style,
+            ExportClip(30_000_000, 38_000_000, true, VideoStyle.FPS),
+        )
+        val baseline = cacheFile("tpl")
+        val candidate = cacheFile("tpl")
+        try {
+            runBlocking { legacy.encode(baseline, plan, images) {} }
+            runBlocking { media3.encode(candidate, plan, images) {} }
+            assertVideoContract(baseline, plan, "旧引擎模板草稿")
+            assertVideoContract(candidate, plan, "Media3 模板草稿")
+            val frameA = frameAt(baseline, 2_000_000)
+            val frameB = frameAt(candidate, 2_000_000)
+            try {
+                assertTrue(
+                    "旧引擎区域外背景被改动",
+                    colorDistance(frameA.getPixel(4, 4), imageColor) <= 24,
+                )
+                assertTrue(
+                    "Media3 区域外背景被改动",
+                    colorDistance(frameB.getPixel(4, 4), imageColor) <= 24,
+                )
+                assertNotNull("旧引擎区域内未绘制弹幕", textBox(frameA, imageColor))
+                assertNotNull("Media3 区域内未绘制弹幕", textBox(frameB, imageColor))
+                val diff = meanAbsDiff(frameA, frameB)
+                assertTrue("模板草稿平均像素差 $diff 过高", diff < 12.0)
+                println("template parity size=$size offset=30s meanDiff=$diff")
+            } finally {
+                frameA.recycle()
+                frameB.recycle()
+            }
+        } finally {
+            baseline.delete()
+            candidate.delete()
+            images.delete(image.id)
+        }
+    }
+
+    @Test
+    fun media3EngineHandlesOneAndFiveMinuteRanges() {
+        for (minutes in listOf(1, 5)) {
+            val plan = plan(durationMs = minutes * 60_000)
+            val output = cacheFile("range")
+            val startedAt = System.currentTimeMillis()
+            try {
+                runBlocking { media3.encode(output, plan, null) {} }
+                assertVideoContract(output, plan, "Media3 ${minutes}min")
+                println(
+                    "media3 range minutes=$minutes elapsedMs=${System.currentTimeMillis() - startedAt} " +
+                        "bytes=${output.length()}",
+                )
+            } finally {
+                output.delete()
+            }
+        }
+    }
+
     @Test
     fun media3EngineSurvivesThirtyMinutes() {
         val plan = plan(durationMs = 30 * 60_000)

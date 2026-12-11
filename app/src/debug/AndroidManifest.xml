@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 仅 debug 构建使用：提供通过 adb 切换导出引擎的调试入口，不进入 release 包。 -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <receiver
+            android:name=".debug.DebugExportEngineReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.pockt48.lrc_to_cc_video.DEBUG_EXPORT_ENGINE" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

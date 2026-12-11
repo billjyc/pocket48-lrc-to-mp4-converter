@@ -31,8 +31,15 @@
 新增（测试）：
 
 - `app/src/test/java/.../domain/model/ExportEngineKindTest.kt`（JVM，2 例）
-- `app/src/androidTest/java/.../data/export/engine/ExportEngineParityTest.kt`（仪器化，7 例）
+- `app/src/androidTest/java/.../data/export/engine/ExportEngineParityTest.kt`（仪器化，9 例）
 - `app/src/androidTest/java/.../data/export/ExportJournalTest.kt`（仪器化，3 例）
+- `app/src/androidTest/java/.../data/export/ExportCoordinatorEngineTest.kt`（仪器化，3 例）
+
+新增（仅 debug）：
+
+- `app/src/debug/AndroidManifest.xml`
+- `app/src/debug/java/.../debug/DebugExportEngineReceiver.kt`
+- `app/src/debug/java/.../debug/DebugExportEntryPoint.kt`
 
 修改（测试）：
 
@@ -64,6 +71,14 @@
 | 取消清理 | `#media3EngineCancelLeavesNoOutput` | 通过（`job.join()` 后 5 s 内输出文件不存在，无残留缓存） |
 | 30 分钟长片 | `#media3EngineSurvivesThirtyMinutes` | 通过，**351.0 s / 205,854,814 B / 堆峰值 11,465 KB** |
 | 导出日志引擎快照 | `ExportJournalTest` | 3 例全部通过（写读回、缺字段回落、未知值回落） |
+| 字体族 × 文本格式 | `ExportEngineParityTest#bothEnginesAgreeOnFontFamilyAndTextFormats` | 6 组合（3 字体 × 普通/粗斜下划线）全部通过，偏移 ≤ 1px，平均像素差 ≤ 0.14 |
+| 1 / 5 分钟档位 | `#media3EngineHandlesOneAndFiveMinuteRanges` | 通过（尺寸、帧率、时长、无音轨均符合契约） |
+| 生产路径端到端（Media3） | `ExportCoordinatorEngineTest#media3EngineCompletesFullExportWithSnapshot` | 通过：`ExportRepository.submit` → `startForegroundService` → `ExportService` → 编码 → 相册 → `Saved`；**提交后切换开关为 Legacy，本任务仍记录 `Media3`（快照生效）** |
+| 生产路径端到端（旧引擎） | `#legacyEngineCompletesFullExport` | 通过：真实前台服务链路，`Saved`，日志记录 `Legacy` |
+| 进程重建恢复等价 | `#restoreMarksActiveRecordAsInterrupted` | 通过：`active` 记录在 `restore()` 后标记为 `Interrupted` |
+| 调试引擎切换入口 | `app/src/debug` 广播 `DEBUG_EXPORT_ENGINE` | 真机验证：回读 `Legacy` → 写 `media3` → 回读 `Media3` → 恢复 `Legacy` |
+| 模板草稿 + 自定义背景 + 非零起点 | `ExportEngineParityTest#bothEnginesAgreeOnCustomBackgroundWithOffset` | 通过：1920×1080、起点 30 s、自定义背景与区域裁剪，双引擎平均像素差 0.65 |
+| 真实进程杀死后恢复 | `adb`：写入 `active` 记录 → `am force-stop` → `am start` | 通过：重启后日志变为 `interrupted`，`engine=Media3` 保留 |
 
 ### 4.2 双引擎画面对比（8 s，同一 `ExportPlan`）
 
@@ -78,10 +93,26 @@
 ### 4.3 未执行
 
 - `./gradlew :app:connectedDebugAndroidTest`：本机不可用，改为手动 `adb install` + `am instrument`，等价用例已按上表执行。
-- 通过 `ExportCoordinator` → `ExportService` → 相册发布的**完整生产路径**双引擎端到端回归（开关默认 Legacy 且不暴露 UI，需人工改 DataStore 值或另加调试入口）。
-- 字体族切换（SansSerif/Serif/Monospace）、B/I/U 组合、模板草稿的逐项真机核对（本次覆盖默认字体与昵称加粗）。
-- 进程被杀后的恢复验证（`restore()` 已有既有逻辑，本次未改动其分支）。
-- 1 分钟 / 5 分钟时长的独立用例（已由 8 秒矩阵与 30 分钟长片覆盖两端，中间档未单独跑）。
+- 导出过程中被系统低内存杀死（当前只验证了「任务记录存在但进程已死」的恢复路径，未验证编码中途被杀）。
+- 通知栏进度与取消按钮的交互（服务链路已跑通，通知点击未人工核对）。
+
+## 4.4 调试引擎切换入口
+
+仅 debug 构建可用，位于 `app/src/debug/`（`DebugExportEngineReceiver` + `DebugExportEntryPoint`），已确认 release 合并清单与 dex 均不包含它们。
+
+```sh
+# 回读当前引擎
+adb shell am broadcast -a com.pockt48.lrc_to_cc_video.DEBUG_EXPORT_ENGINE \
+  -n com.pockt48.lrc_to_cc_video/.debug.DebugExportEngineReceiver
+
+# 切换为 Media3（或 legacy）
+adb shell am broadcast -a com.pockt48.lrc_to_cc_video.DEBUG_EXPORT_ENGINE \
+  -n com.pockt48.lrc_to_cc_video/.debug.DebugExportEngineReceiver --es engine media3
+```
+
+开关只影响**新提交**的任务；结果通过 logcat 标签 `DebugExportEngine` 回显。未新增任何用户可见 UI。
+
+`DebugExportEntryPoint` 同时供端到端测试使用：androidTest 源集不参与 Hilt 聚合处理，`@EntryPoint` 声明在测试源集不会被生成实现，因此统一放在 debug 源集。
 
 ## 5. 体积影响（方案 B，已批准）
 
@@ -123,14 +154,16 @@
 - [x] 进度单调且不越界
 - [x] 30 分钟长片可完成
 - [x] 单元测试、Lint、Debug/Release 构建通过
-- [ ] 全生产路径（含前台服务与相册发布）双引擎端到端回归
-- [ ] 字体族 / B/I/U / 模板草稿逐项真机核对
-- [ ] 进程被杀后的恢复验证
+- [x] 全生产路径（`ExportRepository` → `startForegroundService` → `ExportService` → 相册 → 终态）双引擎端到端回归
+- [x] 字体族 / B/I/U 逐项真机核对
+- [x] 模板草稿 + 自定义背景 + 非零起点组合核对
+- [x] 真实进程杀死后的恢复验证（`active` → `interrupted`，引擎快照保留）
+- [x] 仅 debug 可见的引擎切换入口，release 不含该组件
+- [ ] 真实后台服务被杀与重启恢复
 - [ ] 体积差异的用户可见说明
 
 ## 9. 后续建议
 
-1. 增加一个仅调试可见的引擎切换入口（或 BuildConfig 开关），完成全生产路径双引擎回归后再评估默认值。
-2. 补齐字体族、B/I/U、模板草稿、进程重启恢复的仪器化用例。
+1. 用调试入口在真机上做一段时间的 Media3 小范围启用，重点观察长片体积与发热，再评估默认值切换。
+2. 补齐编码中途被系统杀死、通知栏交互的用例。
 3. 按方案 B 决定体积提示的落地位置（导出前提示、产品说明或设置页）。
-4. 清理设备 `Movies/MuKe/` 下 Phase 9.1 的剪映验证样片。
