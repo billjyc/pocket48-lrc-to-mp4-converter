@@ -1,5 +1,7 @@
 # Phase 9.1：幕刻 — Media3 纯弹幕视频渲染技术验证
 
+> 最新进度：Phase 9 已完成；Phase 9.1 尚未开始。本文件保留原 PoC 需求，执行时同时遵守 [公共工程约束](../shared/ENGINEERING.md) 与 [总路线图](../README.md)。
+
 ## 1. 目标与边界
 评估 AndroidX Media3 Transformer 能否替代现有纯弹幕媒体处理管线，并为 Phase 10 单直播视频模板合成建立统一基础。本轮只做源码审计、独立 PoC、真机测试和选型报告，不替换正式生产引擎，不开发直播视频导入，不重做 UI。Phase 9.2 正式迁移及 Phase 10 均需另行确认。
 
