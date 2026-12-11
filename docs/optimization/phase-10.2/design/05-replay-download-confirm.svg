@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="760" height="840" viewBox="0 0 760 840">
+<title>10.2 视频面板 · 下载前确认</title>
+<desc>预估大小（估算）/ 磁盘预检 / Wi-Fi 优先开关 / 移动网络警示 + 开始下载。示例数据为示意。</desc>
+<g inkscape:groupmode="layer" inkscape:label="01-背景与框架" id="layer-bg">
+<rect x="0" y="0" width="760" height="840" rx="0" fill="#101216"/>
+<rect x="20" y="20" width="360" height="800" rx="20" fill="#15171B" stroke="#353B43" stroke-width="1"/>
+</g>
+<g inkscape:groupmode="layer" inkscape:label="02-顶栏与状态栏" id="layer-topbar">
+<g transform="translate(20,20)"><rect x="0" y="0" width="360" height="24" rx="0" fill="#15171B"/>
+<text x="16" y="17" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#F5F6F7" font-weight="500">21:36</text>
+<path d="M300 16 l5 -6 l5 6 z" fill="#F5F6F7"/>
+<rect x="316" y="9" width="18" height="9" rx="2" fill="none" stroke="#F5F6F7" stroke-width="1.2"/>
+<rect x="318" y="11" width="11" height="5" rx="0" fill="#F5F6F7"/>
+<rect x="335" y="11.5" width="2" height="4" rx="0" fill="#F5F6F7"/>
+<rect x="0" y="24" width="360" height="64" rx="0" fill="#15171B"/>
+<path d="M34 48 L24 56 L34 64 M24 56 H42" fill="none" stroke="#F5F6F7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="64" y="61" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="16" fill="#F5F6F7" font-weight="600">直播回放 0312</text>
+<circle cx="264" cy="50" r="2" fill="#F5F6F7"/>
+<circle cx="264" cy="56" r="2" fill="#F5F6F7"/>
+<circle cx="264" cy="62" r="2" fill="#F5F6F7"/>
+<rect x="288" y="32" width="64" height="48" rx="8" fill="#C9F66C"/>
+<text x="320" y="61" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="14" fill="#19210D" font-weight="500" text-anchor="middle">导出</text>
+<line x1="0" y1="88.5" x2="360" y2="88.5" stroke="#353B43" stroke-width="1"/></g>
+</g>
+<g inkscape:groupmode="layer" inkscape:label="03-预览监视器" id="layer-monitor">
+<g transform="translate(20,20)"><rect x="0" y="89" width="360" height="290" rx="0" fill="#0E1013"/>
+<rect x="114" y="93" width="132" height="234" rx="0" fill="#00FF00"/>
+<text x="120" y="130" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="8" fill="#FFFFFF" font-weight="500">主播今天状态好好！</text>
+<text x="150" y="162" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="8" fill="#FFE066" font-weight="500">这波操作太秀了</text>
+<text x="126" y="194" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="8" fill="#7FD4FF" font-weight="500">666666</text>
+<text x="168" y="226" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="8" fill="#FFFFFF" font-weight="500">前排围观</text>
+<path d="M22 347 L22 363 L36 355 Z" fill="#F5F6F7"/>
+<text x="48" y="359" font-family="'Roboto Mono', 'SF Mono', Menlo, monospace" font-size="12" fill="#F5F6F7">00:12</text>
+<rect x="96" y="353" width="150" height="4" rx="2" fill="#353B43"/>
+<rect x="96" y="353" width="48" height="4" rx="2" fill="#C9F66C"/>
+<circle cx="144" cy="355" r="7" fill="#C9F66C"/>
+<text x="254" y="359" font-family="'Roboto Mono', 'SF Mono', Menlo, monospace" font-size="12" fill="#ADB4BE">03:25</text>
+<path d="M316 349 h-6 v6 M328 349 h6 v6 M316 361 h-6 v-6 M328 361 h6 v-6" fill="none" stroke="#F5F6F7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>
+</g>
+<g inkscape:groupmode="layer" inkscape:label="04-视频面板" id="layer-panel">
+<g transform="translate(20,20)"><path d="M0 399 Q0 379 20 379 H340 Q360 379 360 399 V716 H0 Z" fill="#1D2025"/>
+<rect x="163" y="401" width="34" height="4" rx="2" fill="#818A95"/>
+<text x="16" y="459" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="22" fill="#F5F6F7" font-weight="600">视频</text>
+<rect x="16" y="467" width="328" height="120" rx="8" fill="#252A30"/>
+<text x="28" y="489" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#9BA3AD">预估大小</text>
+<text x="332" y="489" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#F5F6F7" font-weight="500" text-anchor="end">1.8 GB（估算）</text>
+<text x="28" y="513" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#9BA3AD">磁盘空间</text>
+<text x="332" y="513" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#F5F6F7" font-weight="500" text-anchor="end">可用 24 GB · 需约 3.9 GB</text>
+<text x="28" y="535" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#9BA3AD">分片 + 封装需双份空间，另留 256 MB 余量</text>
+<line x1="28" y1="547" x2="332" y2="547" stroke="#353B43" stroke-width="1"/>
+<text x="28" y="575" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="14" fill="#F5F6F7" font-weight="500">Wi-Fi 优先</text>
+<rect x="280" y="555" width="52" height="32" rx="16" fill="#C9F66C"/>
+<circle cx="316" cy="571" r="12" fill="#19210D"/>
+<rect x="16" y="599" width="328" height="36" rx="8" fill="#253846"/>
+<circle cx="34" cy="617" r="7" fill="none" stroke="#82CFFF" stroke-width="1.5"/>
+<line x1="34" y1="615" x2="34" y2="620" stroke="#82CFFF" stroke-width="1.5"/>
+<circle cx="34" cy="612.4" r="0.9" fill="#82CFFF"/>
+<text x="52" y="621" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#D1E8F4">当前为移动网络，继续下载约消耗 1.8 GB 流量</text>
+<rect x="16" y="647" width="328" height="52" rx="8" fill="#C9F66C"/><text x="180.0" y="678.0" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="14" fill="#19210D" font-weight="500" text-anchor="middle">开始下载</text></g>
+</g>
+<g inkscape:groupmode="layer" inkscape:label="05-底部工具栏" id="layer-toolbar">
+<g transform="translate(20,20)"><line x1="0" y1="716.5" x2="360" y2="716.5" stroke="#353B43" stroke-width="1"/>
+<rect x="0" y="717" width="360" height="83" rx="0" fill="#15171B"/>
+<g id="tab-0" inkscape:label="工具Tab-样式">
+<rect x="16" y="727" width="40" height="25" rx="6" fill="none"/>
+<text x="36" y="744" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#9BA3AD" font-weight="500" text-anchor="middle">Aa</text>
+<text x="36" y="765" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#9BA3AD" font-weight="500" text-anchor="middle">样式</text>
+</g>
+<g id="tab-1" inkscape:label="工具Tab-视频">
+<rect x="88" y="727" width="40" height="25" rx="6" fill="#344521"/>
+<rect x="99" y="733.0" width="18" height="13" rx="2.5" fill="none" stroke="#C9F66C" stroke-width="1.5"/><path d="M106 736.5 L106 742.5 L111.5 739.5 Z" fill="#C9F66C"/>
+<text x="108" y="765" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#C9F66C" font-weight="500" text-anchor="middle">视频</text>
+</g>
+<g id="tab-2" inkscape:label="工具Tab-画面">
+<rect x="160" y="727" width="40" height="25" rx="6" fill="none"/>
+<rect x="172" y="733.5" width="16" height="12" rx="2" fill="none" stroke="#9BA3AD" stroke-width="1.5"/><line x1="177.5" y1="733.5" x2="177.5" y2="745.5" stroke="#9BA3AD" stroke-width="1.5"/>
+<text x="180" y="765" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#9BA3AD" font-weight="500" text-anchor="middle">画面</text>
+</g>
+<g id="tab-3" inkscape:label="工具Tab-时间">
+<rect x="232" y="727" width="40" height="25" rx="6" fill="none"/>
+<circle cx="252" cy="739.5" r="7" fill="none" stroke="#9BA3AD" stroke-width="1.5"/><path d="M252 735.5 V739.5 L255.5 741.5" fill="none" stroke="#9BA3AD" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="252" y="765" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#9BA3AD" font-weight="500" text-anchor="middle">时间</text>
+</g>
+<g id="tab-4" inkscape:label="工具Tab-导出">
+<rect x="304" y="727" width="40" height="25" rx="6" fill="none"/>
+<path d="M324 741.5 V733.5 M320 737.5 L324 733.5 L328 737.5 M317 745.5 H331" fill="none" stroke="#9BA3AD" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="324" y="765" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#9BA3AD" font-weight="500" text-anchor="middle">导出</text>
+</g>
+<rect x="126" y="790" width="108" height="4" rx="2" fill="#6C7682"/></g>
+</g>
+<g inkscape:groupmode="layer" inkscape:label="06-标注（可隐藏）" id="layer-annot">
+<text x="412" y="44" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#9BA3AD" font-weight="600">标注 · 单位 dp / sp（1×，360×800 基准）</text>
+<rect x="412" y="53" width="3" height="12" rx="0" fill="#C9F66C"/>
+<text x="421" y="64" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#F5F6F7" font-weight="600">确认行</text>
+<text x="421" y="80" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">预估大小：HLS 按 Σ EXTINF×BANDWIDTH/8 估算</text>
+<text x="421" y="95" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">标注「估算」；无 BANDWIDTH / 无长度 → 显示「未知」</text>
+<text x="421" y="110" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">磁盘需求 = 预估×2 + 256 MB 余量（U7 待验证）</text>
+<text x="421" y="125" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">触发来源：视频 Tab 信息卡「下载视频」（04，v2）</text>
+<line x1="408" y1="60" x2="200" y2="500" stroke="#6C7682" stroke-width="1" stroke-dasharray="2 3"/>
+<circle cx="200" cy="500" r="2.5" fill="#6C7682"/>
+<rect x="412" y="139" width="3" height="12" rx="0" fill="#C9F66C"/>
+<text x="421" y="150" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#F5F6F7" font-weight="600">Wi-Fi 优先开关</text>
+<text x="421" y="166" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">52×32，开：轨道 #C9F66C / 滑块 #19210D</text>
+<text x="421" y="181" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">非 Wi-Fi 时显示流量警示横幅（#253846）</text>
+<text x="421" y="196" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">用户可坚持继续：ConfirmReplayDownload(</text>
+<line x1="408" y1="146" x2="320" y2="591" stroke="#6C7682" stroke-width="1" stroke-dasharray="2 3"/>
+<circle cx="320" cy="591" r="2.5" fill="#6C7682"/>
+<text x="430" y="225" font-family="'Roboto Mono', 'SF Mono', Menlo, monospace" font-size="11" fill="#9BA3AD">allowMobileNetwork = true)</text>
+<rect x="412" y="250" width="3" height="12" rx="0" fill="#C9F66C"/>
+<text x="421" y="261" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#F5F6F7" font-weight="600">空间不足禁用态</text>
+<text x="421" y="277" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">usableSpace &lt; 预估×2 + 256 MB 时主按钮禁用</text>
+<text x="421" y="292" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">文案「空间不足」，引导清理后重试</text>
+<rect x="421" y="321" width="158" height="40" rx="8" fill="#252A30"/><text x="500.0" y="346.0" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="14" fill="#9BA3AD" font-weight="500" text-anchor="middle">空间不足</text>
+<rect x="412" y="375" width="3" height="12" rx="0" fill="#C9F66C"/>
+<text x="421" y="386" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#F5F6F7" font-weight="600">重复任务</text>
+<text x="421" y="402" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">同任务运行中 → 拒绝提交并提示</text>
+<text x="421" y="417" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">同 liveId 已登记 → 提示「重新下载将新增版本」</text>
+<line x1="408" y1="382" x2="200" y2="693" stroke="#6C7682" stroke-width="1" stroke-dasharray="2 3"/>
+<circle cx="200" cy="693" r="2.5" fill="#6C7682"/>
+</g>
+</svg>

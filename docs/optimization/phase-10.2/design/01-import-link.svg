@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="760" height="840" viewBox="0 0 760 840">
+<title>10.2 创作首页 · 导入弹层（空态，v2）</title>
+<desc>创作首页「开始创作」打开导入弹层：粘贴口袋48录播分享链接 → 解析并导入。首页内容与底部导航在 scrim（黑 60%）下呈现。示例数据为示意。</desc>
+<g inkscape:groupmode="layer" inkscape:label="01-背景与框架" id="layer-bg">
+<rect x="0" y="0" width="760" height="840" rx="0" fill="#101216"/>
+<rect x="20" y="20" width="360" height="800" rx="20" fill="#15171B" stroke="#353B43" stroke-width="1"/>
+</g>
+<g inkscape:groupmode="layer" inkscape:label="02-顶栏与状态栏" id="layer-topbar">
+<g transform="translate(20,20)"><rect x="0" y="0" width="360" height="24" rx="0" fill="#15171B"/>
+<text x="16" y="17" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#F5F6F7" font-weight="500">21:36</text>
+<path d="M300 16 l5 -6 l5 6 z" fill="#F5F6F7"/>
+<rect x="316" y="9" width="18" height="9" rx="2" fill="none" stroke="#F5F6F7" stroke-width="1.2"/>
+<rect x="318" y="11" width="11" height="5" rx="0" fill="#F5F6F7"/>
+<rect x="335" y="11.5" width="2" height="4" rx="0" fill="#F5F6F7"/>
+<rect x="0" y="24" width="360" height="64" rx="0" fill="#15171B"/>
+<text x="16" y="61" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="16" fill="#F5F6F7" font-weight="600">幕刻</text>
+<text x="344" y="61" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="14" fill="#C9F66C" font-weight="500" text-anchor="end">帮助</text>
+<line x1="0" y1="88.5" x2="360" y2="88.5" stroke="#353B43" stroke-width="1"/></g>
+</g>
+<g inkscape:groupmode="layer" inkscape:label="03-首页内容" id="layer-home">
+<g transform="translate(20,20)">
+<rect x="16" y="108" width="328" height="116" rx="20" fill="#344521"/>
+<circle cx="180" cy="150" r="18" fill="none" stroke="#F0FFD4" stroke-width="1.5"/>
+<path d="M180 142 V158 M172 150 H188" fill="none" stroke="#F0FFD4" stroke-width="1.8" stroke-linecap="round"/>
+<text x="180" y="196" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="16" fill="#F0FFD4" font-weight="600" text-anchor="middle">开始创作</text>
+<text x="16" y="262" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="16" fill="#F5F6F7" font-weight="600">最近项目</text>
+<text x="344" y="262" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="14" fill="#C9F66C" font-weight="500" text-anchor="end">更多</text>
+<rect x="16" y="287" width="27" height="30" rx="6" fill="none" stroke="#9BA3AD" stroke-width="1"/>
+<text x="29.5" y="306" font-family="'Roboto Mono', 'SF Mono', Menlo, monospace" font-size="10" fill="#9BA3AD" text-anchor="middle">LRC</text>
+<text x="55" y="297" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="16" fill="#F5F6F7" font-weight="600">周末歌回点歌场_林小满</text>
+<text x="55" y="317" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#9BA3AD">网络链接</text>
+<circle cx="338" cy="295" r="1.5" fill="#9BA3AD"/><circle cx="338" cy="301" r="1.5" fill="#9BA3AD"/><circle cx="338" cy="307" r="1.5" fill="#9BA3AD"/>
+<rect x="16" y="345" width="27" height="30" rx="6" fill="none" stroke="#9BA3AD" stroke-width="1"/>
+<text x="29.5" y="364" font-family="'Roboto Mono', 'SF Mono', Menlo, monospace" font-size="10" fill="#9BA3AD" text-anchor="middle">LRC</text>
+<text x="55" y="355" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="16" fill="#F5F6F7" font-weight="600">深夜电台闲聊场_林小满</text>
+<text x="55" y="375" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#9BA3AD">本地 LRC 文件</text>
+<circle cx="338" cy="353" r="1.5" fill="#9BA3AD"/><circle cx="338" cy="359" r="1.5" fill="#9BA3AD"/><circle cx="338" cy="365" r="1.5" fill="#9BA3AD"/>
+<text x="16" y="420" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="16" fill="#F5F6F7" font-weight="600">我的模板</text>
+<text x="344" y="420" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="14" fill="#C9F66C" font-weight="500" text-anchor="end">查看全部</text>
+<rect x="16" y="434" width="158" height="48" rx="8" fill="none" stroke="#6C7682" stroke-width="1"/>
+<rect x="24" y="442" width="32" height="32" rx="6" fill="#252A30"/>
+<rect x="32" y="448" width="16" height="20" rx="0" fill="#C9F66C" opacity="0.55"/>
+<text x="64" y="463" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="14" fill="#F5F6F7" font-weight="500">绿幕经典</text>
+<rect x="186" y="434" width="158" height="48" rx="8" fill="none" stroke="#6C7682" stroke-width="1"/>
+<text x="265" y="463" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="14" fill="#F5F6F7" font-weight="500" text-anchor="middle">+ 新建模板</text>
+</g>
+</g>
+<g inkscape:groupmode="layer" inkscape:label="04-底部导航" id="layer-nav">
+<g transform="translate(20,20)">
+<rect x="0" y="720" width="360" height="80" rx="0" fill="#1D2025"/>
+<rect x="28" y="730" width="64" height="32" rx="16" fill="#344521"/>
+<path d="M52 747 L60 740 L68 747 M54 745 V753 H66 V745" fill="none" stroke="#F0FFD4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="60" y="778" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#F5F6F7" font-weight="500" text-anchor="middle">创作</text>
+<rect x="172" y="738" width="16" height="13" rx="2" fill="none" stroke="#9BA3AD" stroke-width="1.5"/>
+<line x1="176" y1="738" x2="176" y2="751" stroke="#9BA3AD" stroke-width="1.5"/>
+<text x="180" y="778" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#9BA3AD" font-weight="500" text-anchor="middle">作品</text>
+<circle cx="300" cy="745" r="6" fill="none" stroke="#9BA3AD" stroke-width="1.5"/>
+<path d="M300 736 V739 M300 751 V754 M291 745 H294 M306 745 H309" fill="none" stroke="#9BA3AD" stroke-width="1.5" stroke-linecap="round"/>
+<text x="300" y="778" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#9BA3AD" font-weight="500" text-anchor="middle">设置</text>
+<rect x="126" y="790" width="108" height="4" rx="2" fill="#6C7682"/>
+</g>
+</g>
+<g inkscape:groupmode="layer" inkscape:label="05-导入弹层" id="layer-sheet">
+<g transform="translate(20,20)">
+<rect x="0" y="0" width="360" height="800" rx="0" fill="#000000" opacity="0.6"/>
+<path d="M0 440 Q0 420 20 420 H340 Q360 420 360 440 V800 H0 Z" fill="#1D2025"/>
+<rect x="163" y="432" width="34" height="4" rx="2" fill="#818A95"/>
+<text x="16" y="486" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="24" fill="#F5F6F7" font-weight="600">导入录播</text>
+<rect x="16" y="502" width="328" height="48" rx="8" fill="#252A30"/>
+<text x="28" y="522" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#9BA3AD">粘贴口袋48录播分享链接，解析并一起下载弹幕</text>
+<text x="28" y="538" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#9BA3AD">解析成功后进入编辑页，视频 Tab 自动加载录播信息</text>
+<rect x="16" y="562" width="328" height="72" rx="6" fill="#1D2025" stroke="#353B43" stroke-width="1"/>
+<text x="28" y="582" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#9BA3AD">录播分享链接</text>
+<text x="332" y="582" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="14" fill="#C9F66C" font-weight="500" text-anchor="end">粘贴</text>
+<text x="28" y="600" font-family="'Roboto Mono', 'SF Mono', Menlo, monospace" font-size="10" fill="#F5F6F7">https://h5.48.cn/2019appshare/memberLiveShare/</text>
+<text x="28" y="616" font-family="'Roboto Mono', 'SF Mono', Menlo, monospace" font-size="10" fill="#F5F6F7">?id=1336456087340912640</text>
+<rect x="16" y="650" width="328" height="52" rx="8" fill="#C9F66C"/>
+<text x="180" y="681" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="14" fill="#19210D" font-weight="500" text-anchor="middle">解析并导入</text>
+<text x="16" y="782" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#9BA3AD">仅下载平台允许访问的回放 · 视频不经过服务器</text>
+<rect x="126" y="790" width="108" height="4" rx="2" fill="#6C7682"/>
+</g>
+</g>
+<g inkscape:groupmode="layer" inkscape:label="06-标注（可隐藏）" id="layer-annot">
+<text x="412" y="44" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#9BA3AD" font-weight="600">标注 · 单位 dp / sp（1×，360×800 基准）</text>
+<rect x="412" y="53" width="3" height="12" rx="0" fill="#C9F66C"/>
+<text x="421" y="64" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#F5F6F7" font-weight="600">入口变更（v2）</text>
+<text x="421" y="80" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">创作首页「开始创作」→ 导入弹层粘贴录播分享链接</text>
+<text x="421" y="95" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">不再直接粘贴 LRC 链接；编辑页内无链接输入控件</text>
+<text x="421" y="110" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">弹层标题「导入录播」为规划文案（strings 增量）</text>
+<line x1="408" y1="60" x2="200" y2="506" stroke="#6C7682" stroke-width="1" stroke-dasharray="2 3"/>
+<circle cx="200" cy="506" r="2.5" fill="#6C7682"/>
+<rect x="412" y="139" width="3" height="12" rx="0" fill="#C9F66C"/>
+<text x="421" y="150" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#F5F6F7" font-weight="600">两种链接形态均支持</text>
+<text x="421" y="168" font-family="'Roboto Mono', 'SF Mono', Menlo, monospace" font-size="10" fill="#9BA3AD">h5.48.cn/2019appshare/memberLiveShare/?id=&lt;liveId&gt;</text>
+<text x="421" y="184" font-family="'Roboto Mono', 'SF Mono', Menlo, monospace" font-size="10" fill="#9BA3AD">…/memberLiveShare/index.html?id=&lt;liveId&gt;</text>
+<text x="421" y="202" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">liveId 校验在解析层（Pocket48Replay），UI 不做网络请求</text>
+<line x1="408" y1="146" x2="200" y2="618" stroke="#6C7682" stroke-width="1" stroke-dasharray="2 3"/>
+<circle cx="200" cy="618" r="2.5" fill="#6C7682"/>
+<rect x="412" y="231" width="3" height="12" rx="0" fill="#C9F66C"/>
+<text x="421" y="242" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#F5F6F7" font-weight="600">成功路径（01-design §5.3）</text>
+<text x="421" y="258" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">ResolveReplay → resolve → 下载弹幕 LRC → 建立项目</text>
+<text x="421" y="273" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">（携带 ReplayInfo 与 replay 引用）→ onEdit 落视频 Tab</text>
+<text x="421" y="288" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">视频 Tab 自动加载录播信息卡（见 04）</text>
+<line x1="408" y1="238" x2="200" y2="696" stroke="#6C7682" stroke-width="1" stroke-dasharray="2 3"/>
+<circle cx="200" cy="696" r="2.5" fill="#6C7682"/>
+<rect x="412" y="317" width="3" height="12" rx="0" fill="#C9F66C"/>
+<text x="421" y="328" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#F5F6F7" font-weight="600">弹层规格（v2.1）</text>
+<text x="421" y="344" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">新建任务仅录播链接：「从文件导入」已移除，</text>
+<text x="421" y="359" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">最近项目/模板库不受影响，旧草稿仍可打开</text>
+<text x="421" y="374" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">ModalBottomSheet 顶角 20，scrim 黑 60%；首页内容</text>
+<text x="421" y="389" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">与底部导航在 scrim 下半透明呈现（nav 层先于弹层绘制）</text>
+<text x="421" y="404" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">输入框高 72（示意链接折两行）；主按钮高 52</text>
+<line x1="408" y1="324" x2="200" y2="758" stroke="#6C7682" stroke-width="1" stroke-dasharray="2 3"/>
+<circle cx="200" cy="758" r="2.5" fill="#6C7682"/>
+<rect x="412" y="433" width="3" height="12" rx="0" fill="#C9F66C"/>
+<text x="421" y="444" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#F5F6F7" font-weight="600">示意数据</text>
+<text x="421" y="460" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">输入链接、liveId、最近项目名称均为示意，非真实业务数据</text>
+</g>
+</svg>

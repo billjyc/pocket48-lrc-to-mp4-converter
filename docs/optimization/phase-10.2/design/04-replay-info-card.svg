@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="760" height="840" viewBox="0 0 760 840">
+<title>10.2 视频 Tab · 录播信息卡（自动加载，v2）</title>
+<desc>弹层建项进入视频 Tab 后录播信息卡自动加载（replayInfo != null）：封面/标题/主播/直播时间/回放 ID/LRC 就绪/清晰度选择；无链接输入控件。示例数据为示意。</desc>
+<g inkscape:groupmode="layer" inkscape:label="01-背景与框架" id="layer-bg">
+<rect x="0" y="0" width="760" height="840" rx="0" fill="#101216"/>
+<rect x="20" y="20" width="360" height="800" rx="20" fill="#15171B" stroke="#353B43" stroke-width="1"/>
+</g>
+<g inkscape:groupmode="layer" inkscape:label="02-顶栏与状态栏" id="layer-topbar">
+<g transform="translate(20,20)"><rect x="0" y="0" width="360" height="24" rx="0" fill="#15171B"/>
+<text x="16" y="17" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#F5F6F7" font-weight="500">21:36</text>
+<path d="M300 16 l5 -6 l5 6 z" fill="#F5F6F7"/>
+<rect x="316" y="9" width="18" height="9" rx="2" fill="none" stroke="#F5F6F7" stroke-width="1.2"/>
+<rect x="318" y="11" width="11" height="5" rx="0" fill="#F5F6F7"/>
+<rect x="335" y="11.5" width="2" height="4" rx="0" fill="#F5F6F7"/>
+<rect x="0" y="24" width="360" height="64" rx="0" fill="#15171B"/>
+<path d="M34 48 L24 56 L34 64 M24 56 H42" fill="none" stroke="#F5F6F7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="64" y="61" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="16" fill="#F5F6F7" font-weight="600">直播回放 0312</text>
+<circle cx="264" cy="50" r="2" fill="#F5F6F7"/>
+<circle cx="264" cy="56" r="2" fill="#F5F6F7"/>
+<circle cx="264" cy="62" r="2" fill="#F5F6F7"/>
+<rect x="288" y="32" width="64" height="48" rx="8" fill="#C9F66C"/>
+<text x="320" y="61" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="14" fill="#19210D" font-weight="500" text-anchor="middle">导出</text>
+<line x1="0" y1="88.5" x2="360" y2="88.5" stroke="#353B43" stroke-width="1"/></g>
+</g>
+<g inkscape:groupmode="layer" inkscape:label="03-预览监视器" id="layer-monitor">
+<g transform="translate(20,20)"><rect x="0" y="89" width="360" height="290" rx="0" fill="#0E1013"/>
+<rect x="114" y="93" width="132" height="234" rx="0" fill="#00FF00"/>
+<text x="120" y="130" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="8" fill="#FFFFFF" font-weight="500">主播今天状态好好！</text>
+<text x="150" y="162" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="8" fill="#FFE066" font-weight="500">这波操作太秀了</text>
+<text x="126" y="194" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="8" fill="#7FD4FF" font-weight="500">666666</text>
+<text x="168" y="226" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="8" fill="#FFFFFF" font-weight="500">前排围观</text>
+<path d="M22 347 L22 363 L36 355 Z" fill="#F5F6F7"/>
+<text x="48" y="359" font-family="'Roboto Mono', 'SF Mono', Menlo, monospace" font-size="12" fill="#F5F6F7">00:12</text>
+<rect x="96" y="353" width="150" height="4" rx="2" fill="#353B43"/>
+<rect x="96" y="353" width="48" height="4" rx="2" fill="#C9F66C"/>
+<circle cx="144" cy="355" r="7" fill="#C9F66C"/>
+<text x="254" y="359" font-family="'Roboto Mono', 'SF Mono', Menlo, monospace" font-size="12" fill="#ADB4BE">03:25</text>
+<path d="M316 349 h-6 v6 M328 349 h6 v6 M316 361 h-6 v-6 M328 361 h6 v-6" fill="none" stroke="#F5F6F7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>
+</g>
+<g inkscape:groupmode="layer" inkscape:label="04-视频面板" id="layer-panel">
+<g transform="translate(20,20)"><path d="M0 399 Q0 379 20 379 H340 Q360 379 360 399 V716 H0 Z" fill="#1D2025"/>
+<rect x="163" y="401" width="34" height="4" rx="2" fill="#818A95"/>
+<text x="16" y="459" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="22" fill="#F5F6F7" font-weight="600">视频</text>
+<rect x="16" y="467" width="328" height="146" rx="8" fill="#252A30"/>
+<rect x="28" y="479" width="96" height="54" rx="6" fill="#353B43"/>
+<path d="M68 498 L68 514 L82 506 Z" fill="#9BA3AD"/>
+<text x="136" y="495" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="16" fill="#F5F6F7" font-weight="600">周末歌回点歌场</text>
+<text x="136" y="517" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#9BA3AD">林小满 · 2026-12-04 20:00</text>
+<text x="136" y="535" font-family="'Roboto Mono', 'SF Mono', Menlo, monospace" font-size="12" fill="#9BA3AD">回放 ID 1336456087340912640</text>
+<rect x="28" y="545" width="132" height="24" rx="6" fill="#344521"/>
+<text x="94" y="561" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#F0FFD4" font-weight="500" text-anchor="middle">LRC 已就绪 · 429 条</text>
+<text x="28" y="595" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#9BA3AD">清晰度</text>
+<rect x="80" y="579" width="72" height="24" rx="6" fill="#344521" stroke="#C9F66C" stroke-width="1"/>
+<text x="116" y="595" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#C9F66C" font-weight="500" text-anchor="middle">1080P</text>
+<rect x="160" y="579" width="64" height="24" rx="6" fill="none" stroke="#6C7682" stroke-width="1"/>
+<text x="192" y="595" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#9BA3AD" font-weight="500" text-anchor="middle">720P</text>
+<rect x="16" y="625" width="158" height="52" rx="8" fill="#C9F66C"/>
+<text x="95" y="656" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="14" fill="#19210D" font-weight="500" text-anchor="middle">下载视频</text>
+<rect x="186" y="625" width="158" height="52" rx="8" fill="#344521"/>
+<text x="265" y="656" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="14" fill="#F0FFD4" font-weight="500" text-anchor="middle">从相册导入</text>
+<text x="16" y="697" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#9BA3AD">直播时间仅作展示 · 恢复项目时自动刷新录播信息</text></g>
+</g>
+<g inkscape:groupmode="layer" inkscape:label="05-底部工具栏" id="layer-toolbar">
+<g transform="translate(20,20)"><line x1="0" y1="716.5" x2="360" y2="716.5" stroke="#353B43" stroke-width="1"/>
+<rect x="0" y="717" width="360" height="83" rx="0" fill="#15171B"/>
+<g id="tab-0" inkscape:label="工具Tab-样式">
+<rect x="16" y="727" width="40" height="25" rx="6" fill="none"/>
+<text x="36" y="744" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#9BA3AD" font-weight="500" text-anchor="middle">Aa</text>
+<text x="36" y="765" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#9BA3AD" font-weight="500" text-anchor="middle">样式</text>
+</g>
+<g id="tab-1" inkscape:label="工具Tab-视频">
+<rect x="88" y="727" width="40" height="25" rx="6" fill="#344521"/>
+<rect x="99" y="733.0" width="18" height="13" rx="2.5" fill="none" stroke="#C9F66C" stroke-width="1.5"/><path d="M106 736.5 L106 742.5 L111.5 739.5 Z" fill="#C9F66C"/>
+<text x="108" y="765" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#C9F66C" font-weight="500" text-anchor="middle">视频</text>
+</g>
+<g id="tab-2" inkscape:label="工具Tab-画面">
+<rect x="160" y="727" width="40" height="25" rx="6" fill="none"/>
+<rect x="172" y="733.5" width="16" height="12" rx="2" fill="none" stroke="#9BA3AD" stroke-width="1.5"/><line x1="177.5" y1="733.5" x2="177.5" y2="745.5" stroke="#9BA3AD" stroke-width="1.5"/>
+<text x="180" y="765" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#9BA3AD" font-weight="500" text-anchor="middle">画面</text>
+</g>
+<g id="tab-3" inkscape:label="工具Tab-时间">
+<rect x="232" y="727" width="40" height="25" rx="6" fill="none"/>
+<circle cx="252" cy="739.5" r="7" fill="none" stroke="#9BA3AD" stroke-width="1.5"/><path d="M252 735.5 V739.5 L255.5 741.5" fill="none" stroke="#9BA3AD" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="252" y="765" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#9BA3AD" font-weight="500" text-anchor="middle">时间</text>
+</g>
+<g id="tab-4" inkscape:label="工具Tab-导出">
+<rect x="304" y="727" width="40" height="25" rx="6" fill="none"/>
+<path d="M324 741.5 V733.5 M320 737.5 L324 733.5 L328 737.5 M317 745.5 H331" fill="none" stroke="#9BA3AD" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="324" y="765" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#9BA3AD" font-weight="500" text-anchor="middle">导出</text>
+</g>
+<rect x="126" y="790" width="108" height="4" rx="2" fill="#6C7682"/></g>
+</g>
+<g inkscape:groupmode="layer" inkscape:label="06-标注（可隐藏）" id="layer-annot">
+<text x="412" y="44" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#9BA3AD" font-weight="600">标注 · 单位 dp / sp（1×，360×800 基准）</text>
+<rect x="412" y="53" width="3" height="12" rx="0" fill="#C9F66C"/>
+<text x="421" y="64" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#F5F6F7" font-weight="600">自动加载（v2，无链接输入控件）</text>
+<text x="421" y="80" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">replayInfo != null → 进入视频 Tab 即呈现信息卡</text>
+<text x="421" y="95" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">数据由创作首页弹层 ResolveReplay 建项时携带</text>
+<text x="421" y="110" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">信息卡 328×146 @(16,467)；封面 96×54 示意占位</text>
+<text x="421" y="125" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">标题 16 / 主播·时间 12 / 回放 ID Mono 12 / Chip 高 24</text>
+<line x1="408" y1="60" x2="360" y2="540" stroke="#6C7682" stroke-width="1" stroke-dasharray="2 3"/>
+<circle cx="360" cy="540" r="2.5" fill="#6C7682"/>
+<rect x="412" y="154" width="3" height="12" rx="0" fill="#C9F66C"/>
+<text x="421" y="165" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#F5F6F7" font-weight="600">恢复项目刷新（RefreshReplayInfo）</text>
+<text x="421" y="181" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">恢复最近项目且 replay != null、无已登记素材 →</text>
+<text x="421" y="196" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">按需 RefreshReplayInfo（U2 签名可能过期）；</text>
+<text x="421" y="211" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">replayRefreshing 时信息卡内显示刷新指示</text>
+<text x="421" y="226" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">刷新失败子态：「刷新失败，重试」，不阻断编辑与相册导入</text>
+<rect x="421" y="238" width="200" height="36" rx="8" fill="#56202A"/>
+<text x="433" y="261" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#FFDADD" font-weight="500">刷新失败，重试</text>
+<text x="633" y="261" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">← replayError 子态示意</text>
+<rect x="412" y="303" width="3" height="12" rx="0" fill="#C9F66C"/>
+<text x="421" y="314" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#F5F6F7" font-weight="600">replayInfo == null（历史纯 LRC 项目）</text>
+<text x="421" y="330" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">维持 10.1 空态：「导入视频」相册入口，不显示信息卡</text>
+<rect x="412" y="359" width="3" height="12" rx="0" fill="#C9F66C"/>
+<text x="421" y="370" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#F5F6F7" font-weight="600">清晰度（U3 两形态）</text>
+<text x="421" y="386" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">列表形态（本屏）：Chip 单选，ReplayVariantSelected(index)</text>
+<text x="421" y="401" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">单值形态：仅一个只读 Chip「默认」，无选择交互</text>
+<rect x="421" y="413" width="64" height="24" rx="6" fill="none" stroke="#6C7682" stroke-width="1"/>
+<text x="453" y="429" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#9BA3AD" font-weight="500" text-anchor="middle">默认</text>
+<text x="497" y="429" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">← 单值形态 specimen</text>
+<line x1="408" y1="366" x2="360" y2="619" stroke="#6C7682" stroke-width="1" stroke-dasharray="2 3"/>
+<circle cx="360" cy="619" r="2.5" fill="#6C7682"/>
+<rect x="412" y="458" width="3" height="12" rx="0" fill="#C9F66C"/>
+<text x="421" y="469" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#F5F6F7" font-weight="600">操作（并列双按钮 158×52，间距 12）</text>
+<text x="421" y="485" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">「下载视频」→ 05 下载前确认；确认后 ConfirmReplayDownload</text>
+<text x="421" y="500" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">「从相册导入」→ 10.1 PickVideo（Tonal，并列保留）</text>
+<text x="421" y="515" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">直播时间仅作展示，不参与弹幕偏移计算</text>
+<line x1="408" y1="465" x2="360" y2="671" stroke="#6C7682" stroke-width="1" stroke-dasharray="2 3"/>
+<circle cx="360" cy="671" r="2.5" fill="#6C7682"/>
+<rect x="412" y="544" width="3" height="12" rx="0" fill="#C9F66C"/>
+<text x="421" y="555" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#F5F6F7" font-weight="600">示意数据</text>
+<text x="421" y="571" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">标题/主播/直播时间/封面/回放 ID/LRC 条数均为示意</text>
+</g>
+</svg>

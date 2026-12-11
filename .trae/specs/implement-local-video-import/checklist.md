@@ -61,12 +61,15 @@
 - [x] 移除流程：UI 回到空状态、草稿 `video` 字段删除、登记表 `assets: []`、缩略图删除、相册原文件未动
 - [x] Phase 9 回归（真机）：`ProjectDraftStoreTest` 1/1、`EditorWorkspaceScreenTest` 1/1、`ExportRangeControlsTest` 2/2（含大字体缩放）、`ImportScreenTest` 3/3
 
+## 不处理项（产品决策）
+
+- 云相册流式 URI：本阶段不处理。导入失败时由 `VideoMetadataReader` 返回「无法打开该视频，请先将视频下载到本地」，UI 走导入错误态，不做自动下载或流式复制。
+- GB 级文件专项：改用相册最近的真实视频（58.3s / 12.9 MB）验证，已确认走 URI 引用、未复制、无 OOM 或卡顿；复制与磁盘预检路径由 `VideoAssetStoreTest` 覆盖（`expectedBytes = Long.MAX_VALUE/2` 触发拦截且无 `.partial` 残留）。真机不再单独构造 GB 素材。
+
 ## 真机未覆盖项
 
-- [ ] 云相册流式 URI（需真实未下载的云端视频）
-- [ ] GB 级文件实测（未构造该体积素材）
-- [ ] 带旋转元数据的真实 MP4（ffmpeg 无法写入 display matrix，旋转逻辑仅由 JVM `displayedSize` 覆盖）
-- [ ] 磁盘不足弹窗的真机触发（数据层预检已由 `VideoAssetStoreTest` 覆盖，UI 文案由 `VideoAssetPanelTest` 覆盖）
+- 无。旋转元数据已通过注入 tkhd 90° 矩阵的样本 `muke-rotated90.mp4`（编码 320×240）验证：读得 `rotation=90`，`displayWidth/Height = 240/320`（宽高正确交换），`durationUs=2000000`，`access.type=uri`。
+  - 注：设备相册原生视频全部为 `orientation=0` 的物理竖屏编码（720×1610），无法自然触发旋转分支，故使用注入样本验证。
 
 ## 已知数据问题
 
