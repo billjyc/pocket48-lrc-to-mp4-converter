@@ -1,6 +1,7 @@
 <resources>
     <string name="workbench_style">样式</string>
-    <string name="workbench_layout">布局</string>
+    <string name="workbench_canvas">画面</string>
+    <string name="workbench_comment_layout">弹幕布局</string>
     <string name="workbench_background">背景</string>
     <string name="workbench_export">导出</string>
     <string name="workbench_start_export">开始导出</string>
@@ -40,14 +41,13 @@
     <string name="workbench_fast">快速</string>
     <string name="workbench_exact_layout">精确布局设置</string>
     <string name="workbench_region">弹幕展示区域</string>
-    <string name="workbench_region_applied">已划定</string>
+    <string name="workbench_region_canvas">纯色画面与弹幕选区</string>
+    <string name="workbench_region_full">恢复全画面</string>
+    <string name="workbench_region_hint">拖出弹幕区域，再拖动选区或边缘把手调整位置和大小。</string>
     <string name="workbench_picture">图片</string>
     <string name="workbench_solid">纯色</string>
     <string name="workbench_solid_color">背景色</string>
-    <string name="workbench_picture_empty">添加背景图片</string>
-    <string name="workbench_pick_help">从相册选图，随后划定弹幕展示区域。</string>
     <string name="workbench_replace_help">更换图片后请检查新的弹幕区域。</string>
-    <string name="workbench_picture_ratio">图片比例 %1$s</string>
     <string name="workbench_save_template">保存当前配置为模板</string>
     <string name="workbench_time_auto">自动时长</string>
     <string name="workbench_time_custom">自定义时长</string>

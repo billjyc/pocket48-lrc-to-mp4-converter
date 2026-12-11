@@ -8,6 +8,16 @@ import org.junit.Test
 
 class NormalizedRectTest {
     @Test
+    fun solidProjectsUseOutputCoordinatesAndDefaultToTheWholeFrame() {
+        val style = VideoStyle(size = VideoSize.MEDIUM)
+        assertEquals(PixelBounds(0, 0, 1280, 480), style.commentBounds)
+        val solid = style.copy(solidRegion = NormalizedRect(.5f, .25f, .75f, .75f))
+        assertEquals(PixelBounds(640, 120, 960, 360), solid.commentBounds)
+        val picture = CustomBackground(BackgroundImage("fixture", 480, 480), NormalizedRect.Full)
+        assertEquals(PixelBounds(400, 0, 880, 480), solid.copy(customBackground = picture).commentBounds)
+    }
+
+    @Test
     fun mapsAStandardAndNonStandardImageThroughLetterboxing() {
         val area = NormalizedRect(.25f, .25f, .75f, .75f)
         val landscape = PictureBounds.fit(1920, 1080, 1280f, 720f)

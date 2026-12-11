@@ -147,6 +147,7 @@ internal class EditorViewModel @Inject constructor(
                 if (state.value.document == null) pendingTemplate = event.style
                 val applied = if (!event.keepProjectTiming || state.value.document == null) event.style else event.style.copy(
                     size = current.size, offsetMs = current.offsetMs, durationMs = current.durationMs,
+                    solidRegion = current.solidRegion,
                 )
                 changeStyle(applied) { it.withStyleFields(applied) }
             }

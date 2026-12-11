@@ -56,20 +56,36 @@ internal fun TemplateRegionCanvas(
     onRegion: (NormalizedRect) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var view by remember(image.id, resetZoom) { mutableStateOf(PictureView()) }
+    RegionCanvas(image.width, image.height, bitmap, Color.Black, region,
+        stringResource(R.string.template_region_canvas), onRegion, modifier, browse, resetZoom)
+}
+
+@Composable
+internal fun RegionCanvas(
+    sourceWidth: Int,
+    sourceHeight: Int,
+    bitmap: Bitmap?,
+    background: Color,
+    region: NormalizedRect,
+    description: String,
+    onRegion: (NormalizedRect) -> Unit,
+    modifier: Modifier = Modifier,
+    browse: Boolean = false,
+    resetZoom: Int = 0,
+) {
+    var view by remember(bitmap, sourceWidth, sourceHeight, resetZoom) { mutableStateOf(PictureView()) }
     val currentRegion by rememberUpdatedState(region)
     val changeRegion by rememberUpdatedState(onRegion)
-    val imageBitmap = remember(bitmap) { bitmap.asImageBitmap() }
-    val description = stringResource(R.string.template_region_canvas)
+    val imageBitmap = remember(bitmap) { bitmap?.asImageBitmap() }
     val sizeText = stringResource(R.string.template_region_size,
         (region.width * 100).roundToInt().toString(), (region.height * 100).roundToInt().toString())
     Canvas(modifier.clipToBounds().semantics { contentDescription = "$description，$sizeText" }
-        .pointerInput(image.id, browse, resetZoom) {
+        .pointerInput(bitmap, sourceWidth, sourceHeight, browse, resetZoom) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
                 if (size.width <= 0 || size.height <= 0) return@awaitEachGesture
                 val viewport = Size(size.width.toFloat(), size.height.toFloat())
-                val fit = PictureBounds.fit(image.width, image.height, viewport.width, viewport.height)
+                val fit = PictureBounds.fit(sourceWidth, sourceHeight, viewport.width, viewport.height)
                 val start = down.position
                 view = view.move(fit, viewport, start, Offset.Zero, 1f)
                 val shown = fit.transform(view.zoom, view.pan.x, view.pan.y)
@@ -111,7 +127,7 @@ internal fun TemplateRegionCanvas(
                                         val edgeY = if (handle.y == 0) original.top else original.bottom
                                         original.resize(handle, edgeX + dx, edgeY + dy)
                                     }
-                                    inside -> original.move(x - startX, y - startY)
+                                    inside && original != NormalizedRect.Full -> original.move(x - startX, y - startY)
                                     else -> NormalizedRect.fromEdges(minOf(x, startX), minOf(y, startY),
                                         maxOf(x, startX), maxOf(y, startY))
                                 }
@@ -129,13 +145,15 @@ internal fun TemplateRegionCanvas(
             }
         }) {
         if (size.width <= 0 || size.height <= 0) return@Canvas
-        val fit = PictureBounds.fit(image.width, image.height, size.width, size.height)
+        val fit = PictureBounds.fit(sourceWidth, sourceHeight, size.width, size.height)
         val maxX = ((fit.width * view.zoom - size.width) / 2).coerceAtLeast(0f)
         val maxY = ((fit.height * view.zoom - size.height) / 2).coerceAtLeast(0f)
         val shown = fit.transform(view.zoom, view.pan.x.coerceIn(-maxX, maxX), view.pan.y.coerceIn(-maxY, maxY))
-        drawRect(Color.Black, Offset(shown.left, shown.top), Size(shown.width, shown.height))
-        drawImage(imageBitmap, dstOffset = IntOffset(shown.left.roundToInt(), shown.top.roundToInt()),
-            dstSize = IntSize(shown.width.roundToInt().coerceAtLeast(1), shown.height.roundToInt().coerceAtLeast(1)))
+        drawRect(background, Offset(shown.left, shown.top), Size(shown.width, shown.height))
+        if (imageBitmap != null) {
+            drawImage(imageBitmap, dstOffset = IntOffset(shown.left.roundToInt(), shown.top.roundToInt()),
+                dstSize = IntSize(shown.width.roundToInt().coerceAtLeast(1), shown.height.roundToInt().coerceAtLeast(1)))
+        }
         val left = shown.x(region.left)
         val top = shown.y(region.top)
         val right = shown.x(region.right)

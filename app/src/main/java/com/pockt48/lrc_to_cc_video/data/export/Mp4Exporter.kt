@@ -11,6 +11,7 @@ import android.media.MediaMuxer
 import android.os.Build
 import android.util.Log
 import android.view.Surface
+import androidx.core.graphics.withSave
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
 import java.io.File
 import java.nio.ByteBuffer
@@ -81,10 +82,10 @@ internal object Mp4Exporter {
         val height = style.size.height
         val custom = style.customBackground
         val composition = custom?.let { BackgroundComposition(it, style.size) }
-        val region = composition?.region
-        val layerWidth = region?.width ?: width
-        val layerHeight = region?.height ?: height
-        EncoderSurface(input, width, height, region).use { surface ->
+        val region = style.commentBounds
+        val layerWidth = if (custom == null) width else region.width
+        val layerHeight = if (custom == null) height else region.height
+        EncoderSurface(input, width, height, composition?.region).use { surface ->
             if (custom != null && composition != null) {
                 job.ensureActive()
                 val image = checkNotNull(images).decode(custom.image, maxOf(width, height))
@@ -102,7 +103,9 @@ internal object Mp4Exporter {
             } else null
             withCleanup({ layer?.recycle() }) {
                 val canvas = layer?.let(::Canvas)
-                val renderer = canvas?.let { CommentRenderer(plan.timeline, style, layerWidth, layerHeight) }
+                val renderer = if (region.width > 0 && region.height > 0) {
+                    CommentRenderer(plan.timeline, style, region.width, region.height)
+                } else null
                 var previousUs = -1L
                 for (frame in 0 until plan.frameCount) {
                     do {
@@ -113,10 +116,18 @@ internal object Mp4Exporter {
                     } while (true)
                     if (frame % 120 == 0L) checkWorkingSpace(file)
                     val projectTimeUs = plan.clip.projectTimeUs(frame)
-                    val redraw = renderer?.needsRedraw(previousUs, projectTimeUs) == true
-                    if (redraw) {
-                        if (custom != null) checkNotNull(layer).eraseColor(Color.TRANSPARENT)
-                        renderer.draw(canvas, projectTimeUs, if (custom == null) style.background else Color.TRANSPARENT)
+                    val redraw = canvas != null && (frame == 0L || renderer?.needsRedraw(previousUs, projectTimeUs) == true)
+                    if (redraw && canvas != null) {
+                        if (custom == null) {
+                            canvas.drawColor(style.background)
+                            canvas.withSave {
+                                translate(region.left.toFloat(), region.top.toFloat())
+                                renderer?.draw(this, projectTimeUs, Color.TRANSPARENT)
+                            }
+                        } else {
+                            checkNotNull(layer).eraseColor(Color.TRANSPARENT)
+                            renderer?.draw(canvas, projectTimeUs, Color.TRANSPARENT)
+                        }
                     }
                     surface.submit(if (redraw) layer else null, plan.presentationTimeUs(frame))
                     previousUs = projectTimeUs

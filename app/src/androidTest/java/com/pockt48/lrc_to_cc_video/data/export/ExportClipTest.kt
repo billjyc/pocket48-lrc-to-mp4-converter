@@ -12,6 +12,7 @@ import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
+import com.pockt48.lrc_to_cc_video.domain.model.NormalizedRect
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import com.pockt48.lrc_to_cc_video.domain.model.OutputPreferences
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
@@ -29,6 +30,41 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ExportClipTest {
+    @Test
+    fun solidExportKeepsCommentsInsideTheSelectedArea() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val style = VideoStyle(
+            size = VideoSize.SMALL, durationMs = 1_000, background = Color.rgb(18, 24, 31),
+            solidRegion = NormalizedRect(.5f, .4f, .9f, .9f),
+        )
+        val plan = PrepareExportUseCase()(
+            listOf(Comment(100, "观众", "区域测试")), style, ExportRange(600_000, 900_000),
+        )
+        val file = File.createTempFile("solid-region-", ".mp4", context.cacheDir)
+        val retriever = MediaMetadataRetriever()
+        try {
+            Mp4Exporter.encode(file, plan) {}
+            retriever.setDataSource(file.path)
+            val frame = checkNotNull(retriever.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC))
+            try {
+                val region = style.commentBounds
+                val mask = brightMask(frame)
+                val bright = mask.indices.filter { mask[it] }
+                assertTrue("Expected readable text, got ${bright.size} bright pixels", bright.size > 30)
+                val horizontal = bright.minOf { it % frame.width }..bright.maxOf { it % frame.width }
+                val vertical = bright.minOf { it / frame.width }..bright.maxOf { it / frame.width }
+                assertTrue("Frame ${frame.width}×${frame.height}: text x=$horizontal y=$vertical, expected $region",
+                    horizontal.first >= region.left && horizontal.last < region.right &&
+                        vertical.first >= region.top && vertical.last < region.bottom)
+            } finally {
+                frame.recycle()
+            }
+        } finally {
+            retriever.release()
+            file.delete()
+        }
+    }
+
     @Test
     @SdkSuppress(minSdkVersion = 29)
     fun configuredFrameRateAndFolderReachThePublishedVideo() = runBlocking {

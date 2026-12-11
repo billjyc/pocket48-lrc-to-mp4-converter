@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,22 +36,11 @@ import com.pockt48.lrc_to_cc_video.ui.components.NumberSlider
 import com.pockt48.lrc_to_cc_video.ui.components.VideoDimensions
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceColorDialog
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceMessage
-import com.pockt48.lrc_to_cc_video.ui.components.formatRgbColor
 
 @Composable
-internal fun LayoutTool(
-    fields: EditorStyleFields, onEvent: (EditorUiEvent) -> Unit, onTemplate: (TemplateEditorAction) -> Unit,
-    pendingImage: Boolean, onChoose: () -> Unit,
-) {
+internal fun CommentLayoutControls(fields: EditorStyleFields, onEvent: (EditorUiEvent) -> Unit) {
     val style = fields.style
     var advanced by rememberSaveable { mutableStateOf(false) }
-    var guide by rememberSaveable { mutableStateOf(false) }
-    ToolRow(stringResource(R.string.workbench_region),
-        if (style.customBackground != null) stringResource(R.string.workbench_region_applied) else null) {
-        if (style.customBackground != null) onTemplate(TemplateEditorAction.Region)
-        else if (pendingImage) onChoose()
-        else guide = true
-    }
     NumberSlider(R.string.workbench_visible, style.visible, 3..8, R.string.workbench_visible_value) {
         onEvent(EditorUiEvent.StyleChanged(style.copy(visible = it)))
     }
@@ -86,18 +73,11 @@ internal fun LayoutTool(
     }
     if (fields.mayCropOldComments) WorkspaceMessage(stringResource(R.string.editor_crop_hint))
     WorkspaceMessage(stringResource(R.string.editor_wrap_hint))
-    if (guide) PlacementGuide { guide = false }
-}
-
-private enum class BackgroundMode(@param:StringRes val label: Int) {
-    Picture(R.string.workbench_picture), Green(R.string.editor_green), Blue(R.string.editor_blue), Solid(R.string.workbench_solid),
 }
 
 @Composable
-internal fun BackgroundTool(
+internal fun BackgroundControls(
     style: VideoStyle,
-    pendingImage: Boolean,
-    onPicture: () -> Unit,
     onSolid: (Int) -> Unit,
     onTemplate: (TemplateEditorAction) -> Unit,
     onLibrary: () -> Unit,
@@ -105,94 +85,53 @@ internal fun BackgroundTool(
 ) {
     var colorPicker by rememberSaveable { mutableStateOf(false) }
     val picture = style.customBackground
-    val mode = when {
-        picture != null || pendingImage -> BackgroundMode.Picture
-        style.background == VideoStyle.GREEN -> BackgroundMode.Green
-        style.background == VideoStyle.BLUE -> BackgroundMode.Blue
-        else -> BackgroundMode.Solid
-    }
-    val solidColor = style.background.takeUnless { it == VideoStyle.GREEN || it == VideoStyle.BLUE } ?: 0xFF244255.toInt()
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val modes = BackgroundMode.entries.chunked(if (maxWidth < 300.dp) 2 else 4)
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            modes.forEach { group ->
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    group.forEach { option ->
-                        val selected = mode == option
-                        val scheme = MaterialTheme.colorScheme
-                        Surface(Modifier.weight(1f).selectable(selected, role = Role.RadioButton, onClick = {
-                            when (option) {
-                                BackgroundMode.Picture -> onPicture()
-                                BackgroundMode.Green -> onSolid(VideoStyle.GREEN)
-                                BackgroundMode.Blue -> onSolid(VideoStyle.BLUE)
-                                BackgroundMode.Solid -> colorPicker = true
-                            }
-                        }), color = if (selected) scheme.primaryContainer else scheme.surfaceContainer,
-                            shape = MaterialTheme.shapes.medium,
-                            border = BorderStroke(1.dp, if (selected) scheme.primary else scheme.outline)) {
-                            Column(Modifier.heightIn(min = 56.dp).padding(horizontal = 3.dp, vertical = 6.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                when (option) {
-                                    BackgroundMode.Picture -> if (picture == null) WorkspaceGlyph(Glyph.Picture, null, Modifier.size(20.dp))
-                                        else TemplateThumbnail(picture.image, loadImage, Modifier.size(28.dp, 20.dp))
-                                    BackgroundMode.Green -> ColorSample(VideoStyle.GREEN)
-                                    BackgroundMode.Blue -> ColorSample(VideoStyle.BLUE)
-                                    BackgroundMode.Solid -> ColorSample(solidColor)
-                                }
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (selected) ChoiceCheck(Modifier.size(12.dp))
-                                    Text(stringResource(option.label), style = MaterialTheme.typography.labelMedium)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        BackgroundOption(R.string.workbench_solid, picture == null, { colorPicker = true }, Modifier.weight(1f)) {
+            ColorSample(style.background)
+        }
+        BackgroundOption(R.string.workbench_picture, picture != null,
+            { onTemplate(TemplateEditorAction.Pick) }, Modifier.weight(1f)) {
+            if (picture == null) WorkspaceGlyph(Glyph.Picture, null, Modifier.size(20.dp))
+            else TemplateThumbnail(picture.image, loadImage, Modifier.size(28.dp, 20.dp))
         }
     }
-    when (mode) {
-        BackgroundMode.Picture -> {
-            if (picture == null) {
-                Text(stringResource(R.string.workbench_picture_empty), style = MaterialTheme.typography.titleMedium)
-                WorkspaceMessage(stringResource(R.string.workbench_pick_help))
-            } else {
-                val ratio = picture.image.width.toFloat() / picture.image.height
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TemplateThumbnail(picture.image, loadImage, Modifier.size(76.dp, 48.dp))
-                    Column {
-                        Text(picture.name ?: stringResource(R.string.template_background), style = MaterialTheme.typography.titleMedium)
-                        Text(stringResource(R.string.workbench_picture_ratio, pictureAspect(ratio)),
-                            style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton({ onTemplate(TemplateEditorAction.Pick) }, Modifier.weight(1f)) {
-                    Text(stringResource(if (picture == null) R.string.template_choose_image else R.string.template_replace_image))
-                }
-                OutlinedButton(onLibrary, Modifier.weight(1f)) { Text(stringResource(R.string.template_library)) }
-            }
-            if (picture != null) {
-                WorkspaceMessage(stringResource(R.string.workbench_replace_help))
-                ToolRow(stringResource(R.string.template_edit_region)) { onTemplate(TemplateEditorAction.Region) }
-                ToolRow(stringResource(R.string.workbench_save_template)) { onTemplate(TemplateEditorAction.Save) }
-            }
-        }
-        BackgroundMode.Solid -> ToolRow(stringResource(R.string.workbench_solid_color), formatRgbColor(style.background)) {
-            colorPicker = true
-        }
-        BackgroundMode.Green -> if (style.nickname == VideoStyle.DEFAULT_NICKNAME) {
-            WorkspaceMessage(stringResource(R.string.editor_green_hint))
-        }
-        BackgroundMode.Blue -> Unit
+    if (picture != null) {
+        WorkspaceMessage(stringResource(R.string.workbench_replace_help))
+        ToolRow(stringResource(R.string.workbench_save_template)) { onTemplate(TemplateEditorAction.Save) }
     }
-    if (colorPicker) WorkspaceColorDialog(solidColor, R.string.workbench_solid_color, { colorPicker = false }, onSelect = onSolid)
+    ToolRow(stringResource(R.string.template_library), onClick = onLibrary)
+    if (colorPicker) WorkspaceColorDialog(
+        style.background, R.string.workbench_solid_color, { colorPicker = false }, onSelect = onSolid,
+    )
 }
 
-private fun pictureAspect(ratio: Float): String = when {
-    kotlin.math.abs(ratio - 16f / 9f) < .005f -> "16:9"
-    kotlin.math.abs(ratio - 9f / 16f) < .005f -> "9:16"
-    else -> String.format(java.util.Locale.ROOT, "%.2f:1", ratio)
+@Composable
+private fun BackgroundOption(
+    @StringRes label: Int,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    sample: @Composable () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        modifier.selectable(selected, role = Role.RadioButton, onClick = onClick),
+        color = if (selected) scheme.primaryContainer else scheme.surfaceContainer,
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, if (selected) scheme.primary else scheme.outline),
+    ) {
+        Column(
+            Modifier.heightIn(min = 56.dp).padding(vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            sample()
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (selected) ChoiceCheck(Modifier.size(12.dp))
+                Text(stringResource(label), style = MaterialTheme.typography.labelMedium)
+            }
+        }
+    }
 }
 
 @Composable

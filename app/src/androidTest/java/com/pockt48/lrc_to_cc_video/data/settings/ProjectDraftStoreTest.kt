@@ -9,6 +9,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.BackgroundImage
 import com.pockt48.lrc_to_cc_video.domain.model.CustomBackground
 import com.pockt48.lrc_to_cc_video.domain.model.DanmuTextStyle
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
+import com.pockt48.lrc_to_cc_video.domain.model.NormalizedRect
 import com.pockt48.lrc_to_cc_video.domain.model.TextFormat
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportedComments
@@ -50,7 +51,9 @@ class ProjectDraftStoreTest {
                 nicknameFormat = TextFormat(italic = true), messageFormat = TextFormat(bold = true, underline = true),
             )
             val store = ProjectDraftStore(context, images, Dispatchers.Default)
-            store.replace(ProjectDraft(firstId, imported, VideoStyle()))
+            val solidRegion = NormalizedRect(.25f, .25f, .75f, .75f)
+            store.replace(ProjectDraft(firstId, imported, VideoStyle(solidRegion = solidRegion)))
+            assertEquals(solidRegion, store.restore()?.style?.solidRegion)
             store.replace(ProjectDraft(
                 secondId, imported, VideoStyle(text = text, offsetMs = -250, customBackground = CustomBackground(image)),
                 baseline = baseline,
@@ -78,7 +81,7 @@ class ProjectDraftStoreTest {
                 remove("exportRange")
                 remove("positionUs")
             }
-            legacy.getJSONObject("style").apply { remove("nicknameFormat"); remove("messageFormat") }
+            legacy.getJSONObject("style").apply { remove("nicknameFormat"); remove("messageFormat"); remove("solidRegion") }
             legacy.getJSONObject("baseline").apply { remove("nicknameFormat"); remove("messageFormat") }
             manifest.writeText(legacy.toString())
             val migrated = checkNotNull(ProjectDraftStore(context, images, Dispatchers.Default).restore())
@@ -86,6 +89,7 @@ class ProjectDraftStoreTest {
             assertEquals(600_000L, migrated.previewPositionUs)
             assertEquals(TextFormat.NicknameDefault, migrated.style.text.nicknameFormat)
             assertEquals(TextFormat(), migrated.style.text.messageFormat)
+            assertEquals(NormalizedRect.Full, migrated.style.solidRegion)
 
             assertTrue(runCatching { store.delete(firstId) }.isFailure)
             val projectImage = checkNotNull(migrated.style.customBackground).image

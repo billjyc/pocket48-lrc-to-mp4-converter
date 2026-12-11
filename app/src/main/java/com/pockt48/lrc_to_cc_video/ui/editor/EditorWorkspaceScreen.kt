@@ -72,8 +72,8 @@ import com.pockt48.lrc_to_cc_video.ui.theme.ViewerForeground
 import com.pockt48.lrc_to_cc_video.ui.theme.ViewerSecondary
 
 private enum class EditorTool(@param:StringRes val title: Int, val glyph: Glyph) {
-    Style(R.string.workbench_style, Glyph.Type), Layout(R.string.workbench_layout, Glyph.Layout),
-    Background(R.string.workbench_background, Glyph.Picture), Time(R.string.workbench_time, Glyph.Time),
+    Style(R.string.workbench_style, Glyph.Type), Canvas(R.string.workbench_canvas, Glyph.Layout),
+    Time(R.string.workbench_time, Glyph.Time),
     Output(R.string.workbench_export, Glyph.Export),
 }
 
@@ -99,7 +99,7 @@ internal fun EditorWorkspaceScreen(
 ) {
     var tool by rememberSaveable { mutableStateOf(EditorTool.Style) }
     var height by rememberSaveable { mutableStateOf(PanelHeight.Normal) }
-    var pendingImage by rememberSaveable(state.importRevision) { mutableStateOf(false) }
+    var showSolidRegion by rememberSaveable(state.importRevision) { mutableStateOf(false) }
     var showMenu by rememberSaveable { mutableStateOf(false) }
     var confirmReset by rememberSaveable { mutableStateOf(false) }
     var confirmApplyDefaults by rememberSaveable { mutableStateOf(false) }
@@ -107,9 +107,15 @@ internal fun EditorWorkspaceScreen(
     val panelStates = rememberSaveableStateHolder()
     val style = state.style
     val picture = style.customBackground
-    val awaitingPicture = pendingImage && picture == null
     LaunchedEffect(picture?.image, style.size) { onOutputRequest(style) }
-    LaunchedEffect(picture) { if (picture != null) pendingImage = false }
+
+    if (showSolidRegion) {
+        SolidRegionScreen(style, onBack = { showSolidRegion = false }, onApply = { region ->
+            onEvent(EditorUiEvent.StyleChanged(style.copy(solidRegion = region)))
+            showSolidRegion = false
+        })
+        return
+    }
 
     val supportedSelection = outputChoices?.let {
         it.image != picture?.image || it.selected != style.size || it.failed || style.size in it.supported
@@ -142,7 +148,7 @@ internal fun EditorWorkspaceScreen(
                     })
                 }
             }
-            Button(onClick = onGenerate, enabled = state.canExport && !awaitingPicture && supportedSelection,
+            Button(onClick = onGenerate, enabled = state.canExport && supportedSelection,
                 modifier = Modifier.padding(end = 8.dp).heightIn(min = 48.dp).semantics { contentDescription = startExportLabel },
                 shape = MaterialTheme.shapes.medium) { Text(stringResource(R.string.workbench_export)) }
         },
@@ -168,7 +174,7 @@ internal fun EditorWorkspaceScreen(
                 else -> (viewport * .43f - 48.dp).coerceIn(32.dp, 234.dp)
             }
             val monitor: @Composable (Modifier) -> Unit = { modifier ->
-                WorkspaceMonitor(state, createPreview, playback, monitorLimit, awaitingPicture, onFullscreen, modifier)
+                WorkspaceMonitor(state, createPreview, playback, monitorLimit, onFullscreen, modifier)
             }
             val inspector: @Composable (Modifier) -> Unit = { modifier ->
                 Surface(modifier, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
@@ -184,12 +190,20 @@ internal fun EditorWorkspaceScreen(
                                     EditorTool.Style -> key(state.importRevision) {
                                         DanmuStyleEditor(style.text, { onEvent(EditorUiEvent.TextStyleChanged(it)) }, enabled = state.ready)
                                     }
-                                    EditorTool.Layout -> LayoutTool(state.styleFields, onEvent, onTemplate, awaitingPicture,
-                                        onChoose = { onTemplate(TemplateEditorAction.Pick) })
-                                    EditorTool.Background -> BackgroundTool(style, awaitingPicture,
-                                        onPicture = { if (picture == null) pendingImage = true },
-                                        onSolid = { pendingImage = false; onEvent(EditorUiEvent.SolidBackgroundChanged(it)) },
-                                        onTemplate = onTemplate, onLibrary = onLibrary, loadImage = loadImage)
+                                    EditorTool.Canvas -> {
+                                        Text(stringResource(R.string.workbench_background), style = MaterialTheme.typography.titleMedium)
+                                        BackgroundControls(style,
+                                            onSolid = { onEvent(EditorUiEvent.SolidBackgroundChanged(it)) },
+                                            onTemplate = onTemplate, onLibrary = onLibrary, loadImage = loadImage)
+                                        HorizontalDivider()
+                                        Text(stringResource(R.string.workbench_comment_layout), style = MaterialTheme.typography.titleMedium)
+                                        ToolRow(stringResource(R.string.workbench_region)) {
+                                            playback.pause()
+                                            if (picture == null) showSolidRegion = true
+                                            else onTemplate(TemplateEditorAction.Region)
+                                        }
+                                        CommentLayoutControls(state.styleFields, onEvent)
+                                    }
                                     EditorTool.Time -> TimeTool(state, onEvent, playback)
                                     EditorTool.Output -> OutputTool(style, outputChoices, state.output.frameRateFps) {
                                         onEvent(EditorUiEvent.StyleChanged(style.copy(size = it)))
@@ -258,7 +272,6 @@ internal fun EditorWorkspaceScreen(
         text = { Text(stringResource(R.string.workbench_reset_prompt)) },
         confirmButton = { TextButton(onClick = {
             confirmReset = false
-            pendingImage = false
             onEvent(EditorUiEvent.ResetStyle)
         }) { Text(stringResource(R.string.style_restore_project)) } },
         dismissButton = { TextButton(onClick = { confirmReset = false }) { Text(stringResource(android.R.string.cancel)) } },
@@ -271,23 +284,16 @@ private fun WorkspaceMonitor(
     createPreview: (List<Comment>, VideoStyle) -> PreviewPainter,
     playback: EditorPlayback,
     heightLimit: Dp,
-    empty: Boolean,
     onFullscreen: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxWidth().background(ViewerMatte).padding(horizontal = 8.dp, vertical = 4.dp)
         .testTag("editor-fixed-monitor")) {
-        if (empty) {
-            Box(Modifier.fillMaxWidth().heightIn(min = heightLimit), contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.workbench_picture_empty), color = ViewerForeground)
-            }
-        } else {
-            val frame = rememberProjectMonitorFrame(state.timeline, state.style, createPreview, playback)
-            MonitorCanvas(state.style.size, frame, playback.simulate && state.style.customBackground == null, heightLimit)
-        }
+        val frame = rememberProjectMonitorFrame(state.timeline, state.style, createPreview, playback)
+        MonitorCanvas(state.style.size, frame, playback.simulate && state.style.customBackground == null, heightLimit)
         if (playback.clip != null) Text(stringResource(R.string.range_preview_mode),
             style = MaterialTheme.typography.labelSmall, color = ViewerSecondary)
-        WorkspaceTransport(playback, state.durationUs, !empty, onFullscreen)
+        WorkspaceTransport(playback, state.durationUs, true, onFullscreen)
     }
 }
 

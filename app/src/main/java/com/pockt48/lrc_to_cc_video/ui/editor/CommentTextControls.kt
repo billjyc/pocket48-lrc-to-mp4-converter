@@ -1,24 +1,10 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.AlertDialog
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.height
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -59,33 +45,5 @@ internal fun TimingField(value: String, @StringRes label: Int, @StringRes hint: 
         ),
         isError = error,
         singleLine = true,
-    )
-}
-
-@Composable
-internal fun PlacementGuide(onClose: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text(stringResource(R.string.studio_placement)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(Modifier.fillMaxWidth().aspectRatio(16f / 9f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Box(Modifier.weight(1f).fillMaxHeight().background(colors.surfaceVariant), contentAlignment = Alignment.Center) {
-                        Text(stringResource(R.string.studio_placement_host))
-                    }
-                    Column(Modifier.weight(1.25f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Box(Modifier.weight(1f).fillMaxWidth().background(colors.surfaceContainer), contentAlignment = Alignment.Center) {
-                            Text(stringResource(R.string.studio_placement_caption))
-                        }
-                        Box(Modifier.height(42.dp).fillMaxWidth().background(colors.primaryContainer), contentAlignment = Alignment.Center) {
-                            Text(stringResource(R.string.studio_placement_comments), color = colors.onPrimaryContainer)
-                        }
-                    }
-                }
-                WorkspaceMessage(stringResource(R.string.studio_placement_hint))
-            }
-        },
-        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.editor_close)) } },
     )
 }

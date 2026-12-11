@@ -29,6 +29,7 @@ internal data class NormalizedRect(val left: Float, val top: Float, val right: F
         const val MIN_SIDE = .02f
         private const val ROUNDING_TOLERANCE = .000001f
         val Default = NormalizedRect(.1f, .2f, .9f, .8f)
+        val Full = NormalizedRect(0f, 0f, 1f, 1f)
 
         fun fromEdges(left: Float, top: Float, right: Float, bottom: Float): NormalizedRect? {
             if (left !in 0f..1f || top !in 0f..1f || right !in 0f..1f || bottom !in 0f..1f ||

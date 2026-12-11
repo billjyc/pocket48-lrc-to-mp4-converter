@@ -87,9 +87,8 @@ class MainActivity : ComponentActivity() {
     private fun createPreview(timeline: List<Comment>, style: VideoStyle): PreviewPainter {
         val picture = style.customBackground
         val composition = picture?.let { BackgroundComposition(it, style.size) }
-        val region = composition?.region
-        val renderer = if (region == null) CommentRenderer(timeline, style)
-            else if (region.width > 0 && region.height > 0) CommentRenderer(timeline, style, region.width, region.height)
+        val region = style.commentBounds
+        val renderer = if (region.width > 0 && region.height > 0) CommentRenderer(timeline, style, region.width, region.height)
             else null
         var image: android.graphics.Bitmap? = null
         var previousUs = -1L
@@ -117,15 +116,16 @@ class MainActivity : ComponentActivity() {
                 } else {
                     val rows = renderer?.prepare(timeUs).orEmpty()
                     PreviewFrame { canvas, mock ->
-                        if (composition != null && backgroundImage != null && region != null) {
+                        if (composition != null && backgroundImage != null) {
                             composition.drawBackground(canvas, backgroundImage)
-                            canvas.withSave {
-                                translate(region.left.toFloat(), region.top.toFloat())
-                                renderer?.drawPrepared(this, rows, CommentRenderer.TRANSPARENT)
-                            }
+                        } else if (mock) {
+                            CommentRenderer.drawMockBackground(canvas, style.size.width, style.size.height)
                         } else {
-                            if (mock) CommentRenderer.drawMockBackground(canvas, style.size.width, style.size.height)
-                            renderer?.drawPrepared(canvas, rows, if (mock) CommentRenderer.TRANSPARENT else style.background)
+                            canvas.drawColor(style.background)
+                        }
+                        canvas.withSave {
+                            translate(region.left.toFloat(), region.top.toFloat())
+                            renderer?.drawPrepared(this, rows, CommentRenderer.TRANSPARENT)
                         }
                     }.also { cached = it }
                 }

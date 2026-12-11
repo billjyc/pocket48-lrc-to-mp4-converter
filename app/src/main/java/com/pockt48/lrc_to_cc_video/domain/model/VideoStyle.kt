@@ -110,6 +110,7 @@ internal data class VideoStyle(
     val offsetMs: Int = 0,
     val durationMs: Int = 0,
     val customBackground: CustomBackground? = null,
+    val solidRegion: NormalizedRect = NormalizedRect.Full,
 ) {
     val nickname get() = text.nicknameColor
     val bodyColor get() = text.messageColor
@@ -117,6 +118,9 @@ internal data class VideoStyle(
     val typeface get() = text.family
 
     val scale get() = if (customBackground == null) size.width / 1280f else maxOf(size.width, size.height) / 1280f
+    val commentBounds get() = customBackground?.let { it.image.fit(size).project(it.region) }
+        ?: PictureBounds(0f, 0f, size.width.toFloat(), size.height.toFloat()).project(solidRegion)
+    val limitsRowsToRegion get() = customBackground != null || solidRegion != NormalizedRect.Full
 
     fun timeline(comments: List<Comment>, checkActive: () -> Unit = {}): List<Comment> {
         if (offsetMs == 0) return comments

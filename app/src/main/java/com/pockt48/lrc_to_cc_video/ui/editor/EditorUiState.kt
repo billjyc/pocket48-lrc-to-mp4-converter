@@ -73,8 +73,7 @@ internal data class EditorStyleFields(
     val settingsError: String?,
 ) {
     val mayCropOldComments: Boolean get() {
-        val picture = style.customBackground
-        val height = picture?.image?.fit(style.size)?.project(picture.region)?.height ?: style.size.height
+        val height = style.commentBounds.height
         return (style.visible * style.row + 18) * style.scale > height
     }
 }

@@ -68,7 +68,7 @@ internal class CommentRenderer(
     private fun lineLimit() = (maxTextHeight / paint.fontSpacing).toInt().coerceAtLeast(1)
 
     private fun rowLimit(): Int {
-        if (style.customBackground == null) return style.visible
+        if (!style.limitsRowsToRegion) return style.visible
         val minimumRow = max(style.row * style.scale, paint.fontSpacing + 2 * verticalPadding)
         return ((height - inset) / minimumRow).toInt().coerceIn(0, style.visible)
     }
@@ -111,7 +111,7 @@ internal class CommentRenderer(
         }
         var placed = 0
         window.forEachRow { index ->
-            if (style.customBackground != null && placed >= visibleRows) return@forEachRow
+            if (style.limitsRowsToRegion && placed >= visibleRows) return@forEachRow
             if (rowBottom <= 0) return@forEachRow
             val layout = layout(index)
             val top = rowBottom - rowHeight(layout)

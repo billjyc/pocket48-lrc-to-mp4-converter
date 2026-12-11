@@ -198,6 +198,9 @@ internal class ProjectDraftStore @Inject constructor(
             .put("messageFormat", style.text.messageFormat.toFlags()).put("face", style.typeface.name)
             .put("font", style.font).put("row", style.row).put("visible", style.visible)
             .put("animation", style.animationMs).put("offset", style.offsetMs).put("duration", style.durationMs)
+            .put("solidRegion", JSONObject()
+                .put("left", style.solidRegion.left.toDouble()).put("top", style.solidRegion.top.toDouble())
+                .put("right", style.solidRegion.right.toDouble()).put("bottom", style.solidRegion.bottom.toDouble()))
         style.customBackground?.let { picture ->
             raw.put("picture", JSONObject().put("image", picture.image.id).put("source", imageSource)
                 .put("width", picture.image.width).put("height", picture.image.height).put("name", picture.name)
@@ -217,6 +220,10 @@ internal class ProjectDraftStore @Inject constructor(
             messageFormat = raw.optInt("messageFormat", -1).toTextFormat(TextFormat()),
         ),
         animationMs = raw.getInt("animation"), offsetMs = raw.getInt("offset"), durationMs = raw.getInt("duration"),
+        solidRegion = raw.optJSONObject("solidRegion")?.let {
+            NormalizedRect.fromEdges(it.optDouble("left").toFloat(), it.optDouble("top").toFloat(),
+                it.optDouble("right").toFloat(), it.optDouble("bottom").toFloat())
+        } ?: NormalizedRect.Full,
         customBackground = raw.optJSONObject("picture")?.let {
             CustomBackground(BackgroundImage(it.getString("image"), it.getInt("width"), it.getInt("height")),
                 NormalizedRect(it.getDouble("left").toFloat(), it.getDouble("top").toFloat(),
