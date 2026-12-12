@@ -8,6 +8,7 @@ import com.pockt48.lrc_to_cc_video.data.export.engine.LegacyExportEngine
 import com.pockt48.lrc_to_cc_video.data.export.engine.Media3ExportEngine
 import com.pockt48.lrc_to_cc_video.data.image.BackgroundImageFiles
 import com.pockt48.lrc_to_cc_video.data.settings.ExportEngineSwitch
+import com.pockt48.lrc_to_cc_video.domain.model.ExportAudioTrack
 import com.pockt48.lrc_to_cc_video.domain.model.ExportBackground
 import com.pockt48.lrc_to_cc_video.domain.model.ExportEngineKind
 import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
@@ -94,7 +95,7 @@ internal class ExportCoordinator @Inject constructor(
             val filename = "幕刻_${timestamp.replace('-', '_')}_${token.take(8)}.mp4"
             val kind = engines.read()
             val record = ExportJournal.Record(id, outputName = filename, background = ExportBackground.from(plan.style),
-                folder = plan.outputFolder, engine = kind, mode = plan.mode)
+                folder = plan.outputFolder, engine = kind, mode = plan.mode, audio = plan.audio)
             val imageId = "task-$id"
             var accepted = false
             try {
@@ -241,13 +242,14 @@ internal class ExportCoordinator @Inject constructor(
         val previous = journal.read()?.takeIf { it.id == id }
         val engine = previous?.engine ?: ExportEngineKind.Legacy
         val mode = previous?.mode ?: ExportMode.PureDanmu
+        val audio = previous?.audio ?: ExportAudioTrack.PureDanmu
         val record = when (result) {
             is ExportState.Saved -> ExportJournal.Record(id, "saved", uri = result.uri, outputName = result.filename,
-                background = result.background, engine = engine, mode = mode)
+                background = result.background, engine = engine, mode = mode, audio = result.audio)
             is ExportState.Failed -> ExportJournal.Record(id, "failed", message = result.message, engine = engine, mode = mode,
-                failure = result.kind)
-            is ExportState.Cancelled -> ExportJournal.Record(id, "cancelled", engine = engine, mode = mode)
-            is ExportState.Interrupted -> ExportJournal.Record(id, "interrupted", engine = engine, mode = mode)
+                audio = audio, failure = result.kind)
+            is ExportState.Cancelled -> ExportJournal.Record(id, "cancelled", engine = engine, mode = mode, audio = audio)
+            is ExportState.Interrupted -> ExportJournal.Record(id, "interrupted", engine = engine, mode = mode, audio = audio)
             else -> error("Export $id has not reached a terminal state")
         }
         journal.write(record)

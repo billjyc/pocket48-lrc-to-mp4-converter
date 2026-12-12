@@ -2,6 +2,7 @@ package com.pockt48.lrc_to_cc_video.ui.editor
 
 import androidx.annotation.StringRes
 import com.pockt48.lrc_to_cc_video.R
+import com.pockt48.lrc_to_cc_video.domain.model.ExportAudioTrack
 import com.pockt48.lrc_to_cc_video.domain.model.ExportFailureKind
 import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.ExportStage
@@ -28,11 +29,19 @@ internal enum class ExportAudioState {
         }
 }
 
-internal fun audioStateOf(mode: ExportMode, video: VideoAsset?): ExportAudioState = when {
+internal fun audioStateOf(mode: ExportMode, video: VideoAsset?, keepAudio: Boolean): ExportAudioState = when {
     mode == ExportMode.PureDanmu -> ExportAudioState.PureDanmu
     video == null || !video.available -> ExportAudioState.Unavailable
-    video.metadata.hasAudio -> ExportAudioState.Original
+    !video.metadata.hasAudio -> ExportAudioState.NoTrack
+    keepAudio -> ExportAudioState.Original
     else -> ExportAudioState.NoTrack
+}
+
+/** 成功页按导出时的音轨快照呈现，不再按编辑器当前状态推测。 */
+internal fun audioStateOf(track: ExportAudioTrack): ExportAudioState = when (track) {
+    ExportAudioTrack.Original -> ExportAudioState.Original
+    ExportAudioTrack.NoTrack -> ExportAudioState.NoTrack
+    ExportAudioTrack.PureDanmu -> ExportAudioState.PureDanmu
 }
 
 /** 失败分类的界面呈现。设计 §11 的八类异常各有标题与处置说明。 */

@@ -25,7 +25,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -65,7 +64,9 @@ import com.pockt48.lrc_to_cc_video.domain.model.BackgroundImage
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceFooter
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceMessage
+import com.pockt48.lrc_to_cc_video.ui.components.WorkspacePrimaryButton
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceScaffold
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceSlider
 import com.pockt48.lrc_to_cc_video.ui.theme.ViewerMatte
@@ -164,13 +165,26 @@ internal fun EditorWorkspaceScreen(
                     })
                 }
             }
-            Button(onClick = onGenerate, enabled = state.canExport && supportedSelection,
-                modifier = Modifier.padding(end = 8.dp).heightIn(min = 48.dp).semantics { contentDescription = startExportLabel },
-                shape = MaterialTheme.shapes.medium) { Text(startExportLabel) }
+            TextButton(
+                onClick = {
+                    tool = EditorTool.Output
+                    if (height == PanelHeight.Collapsed) height = PanelHeight.Normal
+                },
+                modifier = Modifier.padding(end = 4.dp).heightIn(min = 48.dp),
+            ) { Text(stringResource(R.string.workbench_export)) }
         },
         bottomBar = {
             Surface(color = MaterialTheme.colorScheme.surface) {
                 Column(Modifier.navigationBarsPadding()) {
+                    // 唯一主按钮固定在底部，不随面板参数滚动。
+                    WorkspaceFooter(includeNavigationInset = false) {
+                        WorkspacePrimaryButton(
+                            label = startExportLabel,
+                            onClick = onGenerate,
+                            enabled = state.canExport && supportedSelection,
+                            modifier = Modifier.fillMaxWidth().semantics { contentDescription = startExportLabel },
+                        )
+                    }
                     HorizontalDivider()
                     EditorTools(tool) {
                         tool = it
@@ -231,7 +245,7 @@ internal fun EditorWorkspaceScreen(
                                         CommentLayoutControls(state.styleFields, onEvent)
                                     }
                                     EditorTool.Time -> TimeTool(state, onEvent, playback)
-                                    EditorTool.Output -> OutputTool(state, outputChoices, onEvent)
+                                    EditorTool.Output -> OutputTool(state, outputChoices, playback, onEvent)
                                 }
                                 if (!supportedSelection && tool != EditorTool.Output) {
                                     WorkspaceMessage(stringResource(R.string.workbench_unsupported_size), error = true)

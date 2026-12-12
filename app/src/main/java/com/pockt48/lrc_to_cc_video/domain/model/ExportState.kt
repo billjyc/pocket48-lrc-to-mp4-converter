@@ -38,6 +38,26 @@ internal enum class ExportStage {
     Saving,
 }
 
+/**
+ * 成片的实际音轨。成功页与作品记录据此说明后期处理方式，
+ * 不依赖编辑器当前状态（项目可能在导出后被改动或重建）。
+ */
+internal enum class ExportAudioTrack {
+    /** 保留素材原声，输出 H.264 / AAC。 */
+    Original,
+
+    /** 素材无音轨，或用户关闭了原声。 */
+    NoTrack,
+
+    /** 纯弹幕素材，不含视频与音轨。 */
+    PureDanmu;
+
+    companion object {
+        /** 旧记录没有音轨字段；此前只导出纯弹幕，因此按纯弹幕恢复。 */
+        fun restore(name: String?): ExportAudioTrack = entries.firstOrNull { it.name == name } ?: PureDanmu
+    }
+}
+
 internal sealed interface ExportState {
     data object Idle : ExportState
     data class Working(
@@ -53,7 +73,13 @@ internal sealed interface ExportState {
         val projectName: String? = null,
         val clip: ExportClip? = null,
     ) : ExportState
-    data class Saved(val id: String, val uri: String, val filename: String, val background: ExportBackground? = null) : ExportState
+    data class Saved(
+        val id: String,
+        val uri: String,
+        val filename: String,
+        val background: ExportBackground? = null,
+        val audio: ExportAudioTrack = ExportAudioTrack.PureDanmu,
+    ) : ExportState
     data class Failed(
         val id: String,
         val message: String,

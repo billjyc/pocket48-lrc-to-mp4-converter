@@ -62,7 +62,7 @@ internal class GalleryPublisher @Inject constructor(
                 }, null, null)
                 check(published == 1) { "无法发布相册文件" }
             }
-            return ExportState.Saved(record.id, uri.toString(), record.filename, record.background)
+            return ExportState.Saved(record.id, uri.toString(), record.filename, record.background, record.audio)
         } catch (error: Exception) {
             try {
                 deleteIncomplete(uri)
@@ -93,7 +93,9 @@ internal class GalleryPublisher @Inject constructor(
                 record.bytes > 0 && legacyOutput(record).length() == record.bytes
             }
         } ?: return ExportState.Interrupted(record.id)
-        if (complete) return ExportState.Saved(record.id, uri.toString(), record.filename, record.background)
+        if (complete) {
+            return ExportState.Saved(record.id, uri.toString(), record.filename, record.background, record.audio)
+        }
         deleteIncomplete(uri)
         return ExportState.Interrupted(record.id)
     }

@@ -35,7 +35,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
-import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
+import com.pockt48.lrc_to_cc_video.domain.model.ExportAudioTrack
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.R
@@ -346,7 +346,7 @@ internal fun EditorScreen(
         val task = state.export
         if (task is ExportState.Saved && !state.submitting && !state.awaitingPermission && state.exportError == null) {
             ExportResultScreen(task.uri, gallery, back, background = task.background,
-                note = exportAudioNote(state),
+                note = exportAudioNote(task.audio),
                 onContinue = { page = WorkspacePage.Home })
         } else {
             RenderTaskScreen(
@@ -403,14 +403,7 @@ internal fun EditorScreen(
     }
 }
 
-/** 成功页的音轨说明。素材已不可读时不猜测，直接不显示。 */
+/** 成功页的音轨说明，取自导出时写入任务快照的音轨。 */
 @Composable
-private fun exportAudioNote(state: EditorUiState): String? = when {
-    state.effectiveExportMode == ExportMode.PureDanmu ->
-        stringResource(R.string.workspace_result_audio, stringResource(R.string.workbench_audio_pure_danmu))
-    state.video?.metadata?.hasAudio == true ->
-        stringResource(R.string.workspace_result_audio, stringResource(R.string.workbench_audio_original))
-    state.video?.metadata?.hasAudio == false ->
-        stringResource(R.string.workspace_result_audio, stringResource(R.string.workbench_audio_no_track))
-    else -> null
-}
+private fun exportAudioNote(audio: ExportAudioTrack): String =
+    stringResource(R.string.workspace_result_audio, stringResource(audioStateOf(audio).label))

@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -76,8 +77,11 @@ class EditorWorkspaceScreenTest {
         compose.onNodeWithTag("editor-fixed-monitor").assertIsDisplayed()
 
         compose.onNodeWithContentDescription("导出设置").performClick()
-        compose.onNodeWithText("帧率").performScrollTo().assertIsDisplayed()
+        // 帧率同时出现在分辨率区与最终输出汇总，两处都要可见。
+        assertEquals(2, compose.onAllNodesWithText("帧率").fetchSemanticsNodes().size)
+        compose.onAllNodesWithText("帧率")[0].performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("导出模式").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("最终输出").performScrollTo().assertIsDisplayed()
         compose.runOnIdle { assertEquals(0, starts) }
         // 无视频时默认纯弹幕，主按钮文案随模式变化。
         compose.onNodeWithContentDescription("导出弹幕视频").performClick()

@@ -2,6 +2,7 @@ package com.pockt48.lrc_to_cc_video.data.export
 
 import android.content.Context
 import android.util.AtomicFile
+import com.pockt48.lrc_to_cc_video.domain.model.ExportAudioTrack
 import com.pockt48.lrc_to_cc_video.domain.model.ExportEngineKind
 import com.pockt48.lrc_to_cc_video.domain.model.ExportFailureKind
 import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
@@ -31,13 +32,15 @@ internal class ExportJournal @Inject constructor(@ApplicationContext context: Co
         val engine: ExportEngineKind = ExportEngineKind.Legacy,
         /** 导出模式快照，用于进程重建后区分合成与纯弹幕。 */
         val mode: ExportMode = ExportMode.PureDanmu,
+        /** 成片音轨快照，成功页不再按编辑器当前状态推测。 */
+        val audio: ExportAudioTrack = ExportAudioTrack.PureDanmu,
         /** 失败分类快照，用于进程重建后仍能给出可操作提示。 */
         val failure: ExportFailureKind? = null,
     ) {
         val filename get() = outputName ?: "直播弹幕-$id.mp4"
 
         fun terminalState(): ExportState = when (status) {
-            "saved" -> ExportState.Saved(id, uri, filename, background)
+            "saved" -> ExportState.Saved(id, uri, filename, background, audio)
             "failed" -> ExportState.Failed(id, message, failure ?: ExportFailureKind.Unknown)
             "cancelled" -> ExportState.Cancelled(id)
             else -> ExportState.Interrupted(id)
@@ -63,6 +66,7 @@ internal class ExportJournal @Inject constructor(@ApplicationContext context: Co
                 ?: OutputPreferences.DefaultFolder,
             engine = ExportEngineKind.restore(data.optString("engine")),
             mode = ExportMode.restore(data.optString("mode")),
+            audio = ExportAudioTrack.restore(data.optString("audio")),
             failure = ExportFailureKind.entries.firstOrNull { it.name == data.optString("failure") },
         )
     }
@@ -79,6 +83,7 @@ internal class ExportJournal @Inject constructor(@ApplicationContext context: Co
             .put("folder", record.folder)
             .put("engine", record.engine.name)
             .put("mode", record.mode.name)
+            .put("audio", record.audio.name)
             .put("failure", record.failure?.name)
         val stream = file.startWrite()
         try {

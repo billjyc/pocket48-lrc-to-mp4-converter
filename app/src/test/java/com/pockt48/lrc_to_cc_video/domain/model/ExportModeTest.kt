@@ -97,4 +97,15 @@ class ExportModeTest {
         assertTrue(plan(video(), ExportMode.Composition).composition)
         assertFalse(plan(video(), ExportMode.PureDanmu).composition)
     }
+
+    @Test
+    fun planSnapshotsTheAudioTheOutputWillActuallyCarry() {
+        assertEquals(ExportAudioTrack.Original, plan(video(), ExportMode.Composition).audio)
+        assertEquals(ExportAudioTrack.NoTrack, plan(video(audioMime = null), ExportMode.Composition).audio)
+        assertEquals(
+            ExportAudioTrack.NoTrack,
+            plan(video(), ExportMode.Composition).copy(style = VideoStyle(videoKeepAudio = false)).audio,
+        )
+        assertEquals(ExportAudioTrack.PureDanmu, plan(video(), ExportMode.PureDanmu).audio)
+    }
 }

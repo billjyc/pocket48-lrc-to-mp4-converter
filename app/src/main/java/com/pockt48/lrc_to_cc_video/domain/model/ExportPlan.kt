@@ -24,6 +24,15 @@ internal data class ExportPlan(
         this(timeline, style, ExportClip(0, durationMs * 1_000, true), projectName)
 
     val composition get() = mode == ExportMode.Composition
+
+    /** 成片实际音轨，与 [CompositionPlan] 的 AAC 直通判定保持一致。 */
+    val audio: ExportAudioTrack
+        get() = when {
+            mode == ExportMode.PureDanmu -> ExportAudioTrack.PureDanmu
+            video?.metadata?.hasAudio == true && style.videoKeepAudio -> ExportAudioTrack.Original
+            else -> ExportAudioTrack.NoTrack
+        }
+
     val durationMs get() = (clip.durationUs + 999) / 1_000
     val frameRateFps get() = clip.frameRateFps
     val frameCount get() = clip.frameCount

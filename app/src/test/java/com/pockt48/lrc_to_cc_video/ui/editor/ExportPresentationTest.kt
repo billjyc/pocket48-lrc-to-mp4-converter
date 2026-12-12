@@ -1,6 +1,7 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
 import com.pockt48.lrc_to_cc_video.R
+import com.pockt48.lrc_to_cc_video.domain.model.ExportAudioTrack
 import com.pockt48.lrc_to_cc_video.domain.model.ExportFailureKind
 import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.ExportStage
@@ -31,23 +32,35 @@ class ExportPresentationTest {
 
     @Test
     fun compositionReportsTheAudioTheAssetActuallyCarries() {
-        assertEquals(ExportAudioState.Original, audioStateOf(ExportMode.Composition, video(hasAudio = true)))
-        assertEquals(ExportAudioState.NoTrack, audioStateOf(ExportMode.Composition, video(hasAudio = false)))
+        assertEquals(ExportAudioState.Original, audioStateOf(ExportMode.Composition, video(hasAudio = true), true))
+        assertEquals(ExportAudioState.NoTrack, audioStateOf(ExportMode.Composition, video(hasAudio = false), true))
+    }
+
+    @Test
+    fun turningTheOriginalTrackOffReportsSilenceNotAMissingTrack() {
+        assertEquals(ExportAudioState.NoTrack, audioStateOf(ExportMode.Composition, video(hasAudio = true), false))
     }
 
     @Test
     fun compositionWithoutAUsableAssetDoesNotGuessTheAudio() {
-        assertEquals(ExportAudioState.Unavailable, audioStateOf(ExportMode.Composition, null))
+        assertEquals(ExportAudioState.Unavailable, audioStateOf(ExportMode.Composition, null, true))
         assertEquals(
             ExportAudioState.Unavailable,
-            audioStateOf(ExportMode.Composition, video(hasAudio = true).copy(access = VideoAssetAccess.Unavailable)),
+            audioStateOf(ExportMode.Composition, video(hasAudio = true).copy(access = VideoAssetAccess.Unavailable), true),
         )
     }
 
     @Test
     fun pureDanmuIsSilentRegardlessOfTheAsset() {
-        assertEquals(ExportAudioState.PureDanmu, audioStateOf(ExportMode.PureDanmu, video(hasAudio = true)))
-        assertEquals(ExportAudioState.PureDanmu, audioStateOf(ExportMode.PureDanmu, null))
+        assertEquals(ExportAudioState.PureDanmu, audioStateOf(ExportMode.PureDanmu, video(hasAudio = true), true))
+        assertEquals(ExportAudioState.PureDanmu, audioStateOf(ExportMode.PureDanmu, null, true))
+    }
+
+    @Test
+    fun theSavedResultDescribesItsOwnAudioInsteadOfTheCurrentEditorState() {
+        assertEquals(ExportAudioState.Original, audioStateOf(ExportAudioTrack.Original))
+        assertEquals(ExportAudioState.NoTrack, audioStateOf(ExportAudioTrack.NoTrack))
+        assertEquals(ExportAudioState.PureDanmu, audioStateOf(ExportAudioTrack.PureDanmu))
     }
 
     @Test
