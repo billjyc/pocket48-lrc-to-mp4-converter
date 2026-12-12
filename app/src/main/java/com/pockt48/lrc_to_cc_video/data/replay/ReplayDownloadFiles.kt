@@ -98,9 +98,32 @@ internal class ReplayDownloadFiles @Inject constructor(
         }
     }
 
+    /**
+     * 删除除 [keepTaskId] 之外的工作目录。
+     *
+     * journal 只跟踪一个回放任务，其余目录（快照丢失、旧版本残留、已删除项目放弃的分片）
+     * 没有任何入口能续传，属于孤儿缓存，启动时必须回收，否则会长期占用 GB 级空间。
+     */
+    fun pruneExcept(keepTaskId: String?) {
+        val entries = root.listFiles() ?: return
+        for (entry in entries) {
+            if (keepTaskId != null && entry.name == keepTaskId) continue
+            if (entry.isDirectory) {
+                deleteTask(entry.name)
+            } else if (!entry.delete()) {
+                Log.w(TAG, "无法清理孤儿文件：${entry.name}")
+            }
+        }
+    }
+
     /** 失败/取消：删除派生产物，保留分片以便断点重试。 */
     fun deleteDerived(taskId: String) {
-        listOf(joinedFile(taskId), joinedPartialFile(taskId), outputFile(taskId)).forEach { file ->
+        listOf(
+            joinedFile(taskId),
+            joinedPartialFile(taskId),
+            outputFile(taskId),
+            outputPartialFile(taskId),
+        ).forEach { file ->
             if (file.exists() && !file.delete()) Log.w(TAG, "无法清理 ${file.name}")
         }
     }
@@ -108,9 +131,19 @@ internal class ReplayDownloadFiles @Inject constructor(
     private fun joinedPartialFile(taskId: String): File =
         File(workDirectory(taskId), "${joinedFile(taskId).name}.partial")
 
+    /**
+     * remuxer 先写 `<output>.partial`，校验通过后才改名为 [outputFile]。
+     * 进程被杀等硬中断下 remuxer 的清理不会执行，[deleteDerived] 必须一并删除这个 GB 级临时产物。
+     */
+    private fun outputPartialFile(taskId: String): File =
+        File(workDirectory(taskId), "${outputFile(taskId).name}$REMUX_PARTIAL_SUFFIX")
+
     private companion object {
         const val TAG = "ReplayDownloadFiles"
         const val BUFFER_BYTES = 256 * 1024
+
+        /** 与 remuxer 的临时后缀保持一致。 */
+        const val REMUX_PARTIAL_SUFFIX = ".partial"
 
         /** 起链最低可用空间。 */
         const val MIN_FREE_BYTES = 512L * 1024 * 1024

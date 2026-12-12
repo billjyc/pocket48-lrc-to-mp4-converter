@@ -8,6 +8,8 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.exportTimelineDensity
 import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
+import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadState
+import com.pockt48.lrc_to_cc_video.domain.model.ReplayMediaSource
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
@@ -23,6 +25,7 @@ import com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft
 import com.pockt48.lrc_to_cc_video.domain.repository.ProjectDrafts
 import com.pockt48.lrc_to_cc_video.domain.repository.RecentImport
 import com.pockt48.lrc_to_cc_video.domain.repository.RecentImports
+import com.pockt48.lrc_to_cc_video.domain.repository.ReplayDownloads
 import com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets
 import com.pockt48.lrc_to_cc_video.domain.usecase.PrepareExportUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -57,6 +60,7 @@ internal class EditorViewModel @Inject constructor(
     private val preferences: AppPreferencesRepository,
     private val drafts: ProjectDrafts,
     private val videos: VideoAssets,
+    private val replayDownloads: ReplayDownloads,
 ) : ViewModel() {
     private val state = MutableStateFlow(EditorUiState())
     val uiState = state.asStateFlow()
@@ -64,6 +68,9 @@ internal class EditorViewModel @Inject constructor(
     private var importWork: Job? = null
     private var videoWork: Job? = null
     private var draftId: String? = null
+    private var awaitingReplayAsset = false
+    private var lastReplayDownload: ReplayDownloadState = ReplayDownloadState.Idle
+    private var currentReplayTaskId: String? = null
     private var savedPositionUs: Long? = null
     private var approval: PendingApproval? = null
     private var timelineWork: Job? = null
@@ -116,7 +123,10 @@ internal class EditorViewModel @Inject constructor(
                     state.update { it.withStyleFields(draft.style).copy(
                         document = draft.imported.document, sourceName = draft.imported.name,
                         currentSource = draft.source, restoredPositionUs = draft.previewPositionUs, exportRange = draft.exportRange,
+                        replayDownloadable = replayDownloadable(draft.source),
+                        replayInfo = draft.replay,
                     ) }
+                    syncReplayTask(draft.source)
                     draft.videoSourceId?.let(::restoreVideo)
                 }
                 computeTimeline()
@@ -128,6 +138,33 @@ internal class EditorViewModel @Inject constructor(
             }
             state.update { it.copy(ready = true) }
             for (edit in edits) save(edit)
+        }
+        viewModelScope.launch {
+            try {
+                replayDownloads.restore()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not restore the replay download", error)
+            }
+        }
+        viewModelScope.launch {
+            replayDownloads.state.collect { download ->
+                lastReplayDownload = download
+                applyReplayDownload()
+                when (download) {
+                    is ReplayDownloadState.Saved -> {
+                        if (awaitingReplayAsset && download.id == currentReplayTaskId) {
+                            adoptDownloadedReplay(download.assetId)
+                        }
+                        awaitingReplayAsset = false
+                    }
+                    is ReplayDownloadState.Failed,
+                    is ReplayDownloadState.Cancelled,
+                    is ReplayDownloadState.Interrupted -> awaitingReplayAsset = false
+                    else -> Unit
+                }
+            }
         }
     }
 
@@ -228,6 +265,16 @@ internal class EditorViewModel @Inject constructor(
             is EditorUiEvent.VideoPicked -> importVideo(event.uri)
             EditorUiEvent.RemoveVideo -> removeVideo()
             EditorUiEvent.CancelVideoImport -> videoWork?.cancel()
+            EditorUiEvent.ResolveReplayVideo -> resolveReplayVideo()
+            EditorUiEvent.ConfirmReplayDownload -> confirmReplayDownload()
+            EditorUiEvent.DismissReplayConfirm -> state.update { it.copy(replaySource = null) }
+            EditorUiEvent.CancelReplayDownload -> {
+                (state.value.replayDownload as? ReplayDownloadState.Working)?.let { replayDownloads.cancel(it.id) }
+            }
+            EditorUiEvent.ResumeReplayDownload -> resumeReplayDownload()
+            EditorUiEvent.DismissReplayResult -> state.update {
+                it.copy(replayError = null, replayDownload = ReplayDownloadState.Idle)
+            }
         }
     }
 
@@ -304,10 +351,144 @@ internal class EditorViewModel @Inject constructor(
                 videoProgress = null,
                 videoError = null,
                 videoRangeConflict = false,
+                replaySource = null,
+                replayDownload = ReplayDownloadState.Idle,
+                replayError = null,
+                replayResolving = false,
             )
         }
         saveVideoReference(null)
         discardVideo(asset.id)
+    }
+
+    /** 分享链接是否为可下载回放；仅本地校验，不触发网络。 */
+    private fun replayDownloadable(source: CommentSource?): Boolean =
+        source is CommentSource.Link && replayDownloads.downloadable(source.address)
+
+    /**
+     * 导入时 best-effort 解析回放信息：成功则持久化到草稿，失败不阻断 LRC 导入（回退纯弹幕/现场解析）。
+     * 只重新抛出 [CancellationException]，其余异常静默降级为 null。
+     */
+    private suspend fun resolveReplayForSource(source: CommentSource?): ReplayMediaSource? {
+        if (source !is CommentSource.Link) return null
+        if (!replayDownloads.downloadable(source.address)) return null
+        return try {
+            replayDownloads.resolve(source.address)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w(TAG, "Could not resolve replay during import", error)
+            null
+        }
+    }
+
+    private val ReplayDownloadState.taskIdOrNull: String?
+        get() = when (this) {
+            ReplayDownloadState.Idle -> null
+            is ReplayDownloadState.Working -> id
+            is ReplayDownloadState.Saved -> id
+            is ReplayDownloadState.Failed -> id
+            is ReplayDownloadState.Cancelled -> id
+            is ReplayDownloadState.Interrupted -> id
+        }
+
+    /** 把当前项目的回放任务绑定到全局下载状态，避免其他项目的任务串台到本页。 */
+    private fun syncReplayTask(source: CommentSource?) {
+        currentReplayTaskId = (source as? CommentSource.Link)?.let { replayDownloads.taskId(it.address) }
+        applyReplayDownload()
+    }
+
+    private fun applyReplayDownload() {
+        val taskId = currentReplayTaskId
+        val visible = lastReplayDownload.takeIf { taskId != null && it.taskIdOrNull == taskId }
+            ?: ReplayDownloadState.Idle
+        state.update { it.copy(replayDownload = visible) }
+    }
+
+    private fun resolveReplayVideo() {
+        val current = state.value
+        if (current.replayResolving || current.replayDownload is ReplayDownloadState.Working) return
+        val link = current.currentSource as? CommentSource.Link ?: return
+        state.update { it.copy(replayResolving = true, replayError = null, replaySource = null) }
+        viewModelScope.launch {
+            try {
+                val media = replayDownloads.resolve(link.address)
+                state.update { it.copy(replayResolving = false, replaySource = media) }
+            } catch (cancelled: CancellationException) {
+                state.update { it.copy(replayResolving = false) }
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not resolve the replay link", error)
+                state.update {
+                    it.copy(replayResolving = false, replayError = error.localizedMessage ?: "无法解析该回放链接，请重试")
+                }
+            }
+        }
+    }
+
+    private fun confirmReplayDownload() {
+        val media = state.value.replaySource ?: return
+        submitReplayDownload(media)
+    }
+
+    /** 中断后直接续传：优先用已持久化的回放信息，缺失时回退到重新解析。 */
+    private fun resumeReplayDownload() {
+        val current = state.value
+        val interrupted = current.replayDownload as? ReplayDownloadState.Interrupted ?: return
+        if (!interrupted.resumable) return
+        val source = current.replayInfo
+        if (source == null) {
+            resolveReplayVideo()
+            return
+        }
+        submitReplayDownload(source)
+    }
+
+    private fun submitReplayDownload(source: ReplayMediaSource) {
+        if (state.value.replayDownload is ReplayDownloadState.Working) return
+        awaitingReplayAsset = true
+        state.update { it.copy(replaySource = null, replayError = null) }
+        viewModelScope.launch {
+            try {
+                replayDownloads.submit(source)
+            } catch (cancelled: CancellationException) {
+                awaitingReplayAsset = false
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not submit the replay download", error)
+                awaitingReplayAsset = false
+                state.update { it.copy(replayError = error.localizedMessage ?: "无法开始下载，请重试") }
+            }
+        }
+    }
+
+    /** 下载完成后把登记好的素材设为当前底片，复用本地导入的落点。 */
+    private fun adoptDownloadedReplay(assetId: String) {
+        viewModelScope.launch {
+            try {
+                val asset = videos.verify(assetId)
+                if (asset == null) {
+                    state.update { it.copy(replayError = "下载已完成，但未找到视频素材，请重试") }
+                    return@launch
+                }
+                saveVideoReference(asset.id)
+                state.update {
+                    it.copy(
+                        video = asset,
+                        exportMode = ExportMode.defaultFor(asset),
+                        videoRangeConflict = it.videoConflict(it.exportRange, asset),
+                        replaySource = null,
+                        replayResolving = false,
+                        replayError = null,
+                    )
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not adopt the downloaded replay", error)
+                state.update { it.copy(replayError = "无法载入已下载的回放视频，请重试") }
+            }
+        }
     }
 
     private fun discardVideo(id: String) {
@@ -434,6 +615,7 @@ internal class EditorViewModel @Inject constructor(
         val current = state.value
         val id = draftId ?: return
         if (!current.canImport) return
+        val replayTaskId = currentReplayTaskId
 
         updateProject("无法删除项目，请重试") {
             val style = readProjectDefaults() ?: VideoStyle()
@@ -443,6 +625,7 @@ internal class EditorViewModel @Inject constructor(
                 state.update { it.copy(recentImports = entries) }
             }
             drafts.delete(id)
+            replayTaskId?.let { replayDownloads.discard(it) }
             timelineWork?.cancel()
             draftId = null
             activeSource = null
@@ -470,8 +653,15 @@ internal class EditorViewModel @Inject constructor(
                     videoProgress = null,
                     videoError = null,
                     videoRangeConflict = false,
+                    replayDownloadable = false,
+                    replayInfo = null,
+                    replayResolving = false,
+                    replaySource = null,
+                    replayDownload = ReplayDownloadState.Idle,
+                    replayError = null,
                 )
             }
+            syncReplayTask(null)
             current.video?.let { discardVideo(it.id) }
         }
     }
@@ -479,9 +669,13 @@ internal class EditorViewModel @Inject constructor(
     private fun deleteRecentProject(source: CommentSource) {
         val current = state.value
         if (!current.canImport || current.currentSource == source || current.recentImports.none { it.source == source }) return
+        // 被删除的记录不是当前项目，但它可能挂着同一场回放的下载分片：只有当前项目不用这个任务时才释放。
+        val taskId = (source as? CommentSource.Link)?.let { replayDownloads.taskId(it.address) }
+            ?.takeIf { it != currentReplayTaskId }
         updateProject("无法删除项目记录，请重试") {
             val entries = recent.remove(source)
             state.update { it.copy(recentImports = entries) }
+            taskId?.let { replayDownloads.discard(it) }
         }
     }
 
@@ -524,6 +718,7 @@ internal class EditorViewModel @Inject constructor(
                 val projectStyle = if (newProject) pendingTemplate ?: defaults ?: current.style else current.style
                 val projectRange = if (newProject) ExportRange() else current.exportRange
                 ensureActive()
+                val replay = if (newProject) resolveReplayForSource(source) else state.value.replayInfo
                 state.update { it.copy(committingImport = true) }
                 withContext(NonCancellable) {
                     if (imported.document.comments.isNotEmpty()) {
@@ -531,7 +726,7 @@ internal class EditorViewModel @Inject constructor(
                         val baseline = if (newProject) defaults ?: VideoStyle() else projectBaseline
                         pendingTemplate = null
                         drafts.replace(ProjectDraft(id, imported.copy(name = projectName), projectStyle, source,
-                            baseline, exportRange = projectRange))
+                            baseline, exportRange = projectRange, replay = replay))
                         projectBaseline = baseline
                         activeSource = source
                         draftId = id
@@ -541,6 +736,8 @@ internal class EditorViewModel @Inject constructor(
                         it.withStyleFields(projectStyle).copy(
                             sourceName = projectName,
                             currentSource = source,
+                            replayDownloadable = replayDownloadable(source),
+                            replayInfo = replay,
                             importRevision = if (imported.document.comments.isEmpty()) it.importRevision else it.importRevision + 1,
                             document = imported.document,
                             restoredPositionUs = null,
@@ -550,6 +747,7 @@ internal class EditorViewModel @Inject constructor(
                             importError = if (imported.document.comments.isEmpty()) "文件里没有可用的留言" else null,
                         )
                     }
+                    syncReplayTask(source)
                     computeTimeline(imported.document)
                 }
                 if (imported.document.comments.isNotEmpty()) {

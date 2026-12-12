@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -19,9 +20,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -49,9 +52,15 @@ import com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFitMode
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.model.formatByteSize
+import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadProgress
+import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadStage
+import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadState
+import com.pockt48.lrc_to_cc_video.domain.model.ReplayMediaSource
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportVideoProgress
 import com.pockt48.lrc_to_cc_video.ui.components.Choices
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceMessage
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -70,9 +79,51 @@ internal fun VideoAssetPanel(
     onEditVideoRegion: () -> Unit,
 ) {
     val asset = state.video
+    val download = state.replayDownload
     when {
         state.videoLoading -> VideoImportCard(state.videoProgress) { onEvent(EditorUiEvent.CancelVideoImport) }
-        asset == null -> VideoEmptyCard { onEvent(EditorUiEvent.PickVideo) }
+        download is ReplayDownloadState.Working -> ReplayDownloadCard(download) {
+            onEvent(EditorUiEvent.CancelReplayDownload)
+        }
+        state.replayResolving -> ReplayResolvingCard()
+        asset == null -> {
+            val info = state.replayInfo
+            if (info != null) {
+                ReplayInfoCard(
+                    info = info,
+                    onDownload = { onEvent(EditorUiEvent.ResolveReplayVideo) },
+                    onPick = { onEvent(EditorUiEvent.PickVideo) },
+                )
+            } else {
+                VideoEmptyCard(
+                    downloadEnabled = state.replayDownloadable,
+                    onPick = { onEvent(EditorUiEvent.PickVideo) },
+                    onDownload = { onEvent(EditorUiEvent.ResolveReplayVideo) },
+                )
+            }
+            when (download) {
+                is ReplayDownloadState.Failed -> ReplayResultCard(
+                    title = stringResource(R.string.video_download_failed),
+                    message = download.message,
+                    onRetry = { onEvent(EditorUiEvent.ResolveReplayVideo) },
+                    onDismiss = { onEvent(EditorUiEvent.DismissReplayResult) },
+                )
+                is ReplayDownloadState.Cancelled -> ReplayResultCard(
+                    title = stringResource(R.string.video_download_cancelled),
+                    message = null,
+                    onRetry = { onEvent(EditorUiEvent.ResolveReplayVideo) },
+                    onDismiss = { onEvent(EditorUiEvent.DismissReplayResult) },
+                )
+                is ReplayDownloadState.Interrupted -> ReplayResultCard(
+                    title = stringResource(R.string.video_download_interrupted),
+                    message = stringResource(R.string.video_download_interrupted_hint),
+                    retryLabel = stringResource(R.string.video_download_resume),
+                    onRetry = { onEvent(EditorUiEvent.ResumeReplayDownload) },
+                    onDismiss = { onEvent(EditorUiEvent.DismissReplayResult) },
+                )
+                else -> Unit
+            }
+        }
         else -> {
             VideoCard(asset, loadThumbnail)
             if (asset.available) {
@@ -111,6 +162,14 @@ internal fun VideoAssetPanel(
         }
     }
     state.videoError?.let { WorkspaceMessage(it, error = true) }
+    state.replayError?.let { WorkspaceMessage(it, error = true) }
+    state.replaySource?.let { source ->
+        ReplayDownloadConfirmDialog(
+            title = source.displayName,
+            onConfirm = { onEvent(EditorUiEvent.ConfirmReplayDownload) },
+            onDismiss = { onEvent(EditorUiEvent.DismissReplayConfirm) },
+        )
+    }
 }
 
 /** 画面适配、原声与区域入口：只改样式，不改素材本身。 */
@@ -151,7 +210,60 @@ private fun VideoDisplayControls(
 }
 
 @Composable
-private fun VideoEmptyCard(onPick: () -> Unit) {
+private fun ReplayInfoCard(info: ReplayMediaSource, onDownload: () -> Unit, onPick: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // 封面地址尚未接入（getLiveOne 封面字段待实测），先用占位块。
+            Box(
+                Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                    .clip(MaterialTheme.shapes.small)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                contentAlignment = Alignment.Center,
+            ) {
+                WorkspaceGlyph(Glyph.Video, null, Modifier.size(40.dp), MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(
+                info.displayName,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (info.startedAtMs > 0L) {
+                Text(
+                    stringResource(R.string.video_replay_started, formatReplayStart(info.startedAtMs)),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Button(
+                onClick = onDownload,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                shape = MaterialTheme.shapes.medium,
+            ) { Text(stringResource(R.string.video_download_replay)) }
+            OutlinedButton(
+                onClick = onPick,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                shape = MaterialTheme.shapes.medium,
+            ) { Text(stringResource(R.string.video_replay_pick_local)) }
+            Text(
+                stringResource(R.string.video_import_privacy),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+private fun formatReplayStart(millis: Long): String =
+    SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(Date(millis))
+
+@Composable
+private fun VideoEmptyCard(downloadEnabled: Boolean, onPick: () -> Unit, onDownload: () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
@@ -175,6 +287,13 @@ private fun VideoEmptyCard(onPick: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 shape = MaterialTheme.shapes.medium,
             ) { Text(stringResource(R.string.video_pick)) }
+            if (downloadEnabled) {
+                OutlinedButton(
+                    onClick = onDownload,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    shape = MaterialTheme.shapes.medium,
+                ) { Text(stringResource(R.string.video_download_replay)) }
+            }
             Text(
                 stringResource(R.string.video_import_privacy),
                 style = MaterialTheme.typography.labelMedium,
@@ -183,6 +302,162 @@ private fun VideoEmptyCard(onPick: () -> Unit) {
             )
         }
     }
+}
+
+@Composable
+private fun ReplayResolvingCard() {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+    ) {
+        Row(
+            Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 3.dp)
+            Text(stringResource(R.string.video_resolving_replay), style = MaterialTheme.typography.titleMedium)
+        }
+    }
+}
+
+@Composable
+private fun ReplayDownloadCard(working: ReplayDownloadState.Working, onCancel: () -> Unit) {
+    val progress = working.progress
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+    ) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 3.dp)
+                Text(
+                    stringResource(
+                        if (working.cancelling) R.string.video_download_cancelling
+                        else R.string.video_download_replay,
+                    ),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+            Text(replayStageLabel(progress), style = MaterialTheme.typography.bodyMedium)
+            val fraction = when (progress.stage) {
+                ReplayDownloadStage.Downloading -> progress.fraction
+                ReplayDownloadStage.Remuxing -> progress.totalMediaUs.takeIf { it > 0L }?.let {
+                    (progress.processedMediaUs.toFloat() / it).coerceIn(0f, 1f)
+                }
+                else -> null
+            }
+            if (fraction != null) {
+                Box(
+                    Modifier.fillMaxWidth().height(4.dp).clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.outlineVariant),
+                ) {
+                    Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
+                }
+            } else {
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+            if (progress.downloadedBytes > 0L || progress.totalBytes != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        replayProgressDetail(progress),
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                    if (fraction != null) {
+                        Text(
+                            "${(fraction * 100).toInt()}%",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontFamily = FontFamily.Monospace,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+            }
+            OutlinedButton(
+                onClick = onCancel,
+                enabled = !working.cancelling,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                shape = MaterialTheme.shapes.medium,
+            ) { Text(stringResource(R.string.video_download_cancel)) }
+        }
+    }
+}
+
+@Composable
+private fun ReplayResultCard(
+    title: String,
+    message: String?,
+    onRetry: () -> Unit,
+    onDismiss: () -> Unit,
+    retryLabel: String? = null,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = scheme.errorContainer) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, color = scheme.onErrorContainer)
+            message?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = scheme.onErrorContainer) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onRetry, modifier = Modifier.weight(1f), shape = MaterialTheme.shapes.medium) {
+                    Text(retryLabel ?: stringResource(R.string.video_download_retry))
+                }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.video_download_dismiss)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReplayDownloadConfirmDialog(title: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.video_download_confirm_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    stringResource(R.string.video_download_confirm_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) { Text(stringResource(R.string.video_download_start)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
+        },
+    )
+}
+
+@Composable
+private fun replayStageLabel(progress: ReplayDownloadProgress): String = when (progress.stage) {
+    ReplayDownloadStage.Preparing -> stringResource(R.string.video_download_stage_preparing)
+    ReplayDownloadStage.Downloading -> if (progress.segmentCount > 0) {
+        stringResource(
+            R.string.video_download_stage_downloading,
+            progress.completedSegments,
+            progress.segmentCount,
+        )
+    } else {
+        stringResource(R.string.video_download_stage_preparing)
+    }
+    ReplayDownloadStage.Assembling -> stringResource(R.string.video_download_stage_assembling)
+    ReplayDownloadStage.Remuxing -> stringResource(R.string.video_download_stage_remuxing)
+    ReplayDownloadStage.Verifying -> stringResource(R.string.video_download_stage_verifying)
+    ReplayDownloadStage.Publishing -> stringResource(R.string.video_download_stage_publishing)
+}
+
+@Composable
+private fun replayProgressDetail(progress: ReplayDownloadProgress): String {
+    val downloaded = formatByteSize(progress.downloadedBytes)
+    val total = progress.totalBytes
+    return if (total != null && total > 0L) "$downloaded / ${formatByteSize(total)}"
+    else stringResource(R.string.video_download_progress_unknown, downloaded)
 }
 
 @Composable

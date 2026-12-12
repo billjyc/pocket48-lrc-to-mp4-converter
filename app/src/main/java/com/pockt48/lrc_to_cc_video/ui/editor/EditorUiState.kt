@@ -8,6 +8,8 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
 import com.pockt48.lrc_to_cc_video.domain.model.OutputPreferences
+import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadState
+import com.pockt48.lrc_to_cc_video.domain.model.ReplayMediaSource
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportProgress
@@ -31,6 +33,18 @@ internal data class EditorUiState(
     val videoError: String? = null,
     val videoRangeConflict: Boolean = false,
     val videoPick: VideoPick? = null,
+    /** 当前来源是否为可下载的口袋48回放链接（仅本地判断，不触发网络）。 */
+    val replayDownloadable: Boolean = false,
+    /** 已解析并持久化的回放信息（P2）；驱动信息卡与下载入口，重开项目不重复解析。 */
+    val replayInfo: ReplayMediaSource? = null,
+    /** 正在解析回放链接。 */
+    val replayResolving: Boolean = false,
+    /** 解析成功、等待用户确认的媒体来源；非 null 时展示确认弹窗。 */
+    val replaySource: ReplayMediaSource? = null,
+    /** 回放下载任务状态。 */
+    val replayDownload: ReplayDownloadState = ReplayDownloadState.Idle,
+    /** 解析或提交下载的用户可见错误。 */
+    val replayError: String? = null,
     val exportMode: ExportMode = ExportMode.defaultFor(video),
     val loading: Boolean = false,
     val committingImport: Boolean = false,
@@ -135,4 +149,10 @@ internal sealed interface EditorUiEvent {
     data object RemoveVideo : EditorUiEvent
     data object ReauthorizeVideo : EditorUiEvent
     data object CancelVideoImport : EditorUiEvent
+    data object ResolveReplayVideo : EditorUiEvent
+    data object ConfirmReplayDownload : EditorUiEvent
+    data object DismissReplayConfirm : EditorUiEvent
+    data object CancelReplayDownload : EditorUiEvent
+    data object ResumeReplayDownload : EditorUiEvent
+    data object DismissReplayResult : EditorUiEvent
 }

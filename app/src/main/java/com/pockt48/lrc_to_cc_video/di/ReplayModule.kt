@@ -1,6 +1,8 @@
 package com.pockt48.lrc_to_cc_video.di
 
+import com.pockt48.lrc_to_cc_video.data.replay.ReplayDownloadsImpl
 import com.pockt48.lrc_to_cc_video.data.replay.ffmpeg.FfmpegRemuxer
+import com.pockt48.lrc_to_cc_video.domain.repository.ReplayDownloads
 import com.pockt48.lrc_to_cc_video.domain.repository.ReplayRemuxer
 import dagger.Binds
 import dagger.Module
@@ -19,4 +21,7 @@ import dagger.hilt.components.SingletonComponent
 internal abstract class ReplayModule {
     @Binds
     abstract fun replayRemuxer(implementation: FfmpegRemuxer): ReplayRemuxer
+
+    @Binds
+    abstract fun replayDownloads(implementation: ReplayDownloadsImpl): ReplayDownloads
 }

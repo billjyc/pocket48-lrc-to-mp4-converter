@@ -13,6 +13,8 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
+import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadState
+import com.pockt48.lrc_to_cc_video.domain.model.ReplayMediaSource
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.repository.AppPreferencesRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentRepository
@@ -22,6 +24,7 @@ import com.pockt48.lrc_to_cc_video.domain.repository.ImportProgress
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportedComments
 import com.pockt48.lrc_to_cc_video.domain.repository.RecentImport
 import com.pockt48.lrc_to_cc_video.domain.repository.RecentImports
+import com.pockt48.lrc_to_cc_video.domain.repository.ReplayDownloads
 import com.pockt48.lrc_to_cc_video.domain.usecase.PrepareExportUseCase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -371,17 +374,129 @@ class EditorViewModelTest {
         assertTrue(model.uiState.value.canExport)
     }
 
+    private val replayLink = "https://h5.48.cn/2019appshare/memberLiveShare/?id=123456"
+
+    private val otherReplayLink = "https://h5.48.cn/2019appshare/memberLiveShare/?id=777"
+
+    @Test
+    fun fileSourceDoesNotEnableReplayDownload() = exercise { model, _ ->
+        model.openFileFixture("content://sample")
+        advanceUntilIdle()
+        assertFalse(model.uiState.value.replayDownloadable)
+    }
+
+    @Test
+    fun linkSourceEnablesReplayDownloadAndResolveFlow() {
+        val downloads = FakeReplayDownloads(downloadables = setOf(replayLink))
+        exercise(replayDownloads = downloads) { model, _ ->
+            model.onEvent(EditorUiEvent.ImportRecent(RecentImport("回放", CommentSource.Link(replayLink))))
+            advanceUntilIdle()
+            assertTrue(model.uiState.value.replayDownloadable)
+            // P2：导入时 best-effort 解析回放并填充 replayInfo。
+            assertEquals("123456", model.uiState.value.replayInfo?.liveId)
+
+            model.onEvent(EditorUiEvent.ResolveReplayVideo)
+            advanceUntilIdle()
+            assertFalse(model.uiState.value.replayResolving)
+            assertEquals("标题_主播", model.uiState.value.replaySource?.displayName)
+
+            model.onEvent(EditorUiEvent.ConfirmReplayDownload)
+            advanceUntilIdle()
+            assertEquals(null, model.uiState.value.replaySource)
+            assertEquals(1, downloads.submitted.size)
+        }
+    }
+
+    @Test
+    fun replayDownloadIsIsolatedToTheCurrentProject() {
+        val downloads = FakeReplayDownloads(downloadables = setOf(replayLink))
+        exercise(replayDownloads = downloads) { model, _ ->
+            model.onEvent(EditorUiEvent.ImportRecent(RecentImport("回放", CommentSource.Link(replayLink))))
+            advanceUntilIdle()
+
+            downloads.state.value = ReplayDownloadState.Interrupted("replay-999", resumable = true)
+            advanceUntilIdle()
+            assertEquals(ReplayDownloadState.Idle, model.uiState.value.replayDownload)
+
+            downloads.state.value = ReplayDownloadState.Interrupted("replay-123456", resumable = true)
+            advanceUntilIdle()
+            assertEquals(
+                ReplayDownloadState.Interrupted("replay-123456", resumable = true),
+                model.uiState.value.replayDownload,
+            )
+        }
+    }
+
+    @Test
+    fun resumeReplayDownloadSubmitsThePersistedReplayInfoWithoutReparsing() {
+        val downloads = FakeReplayDownloads(downloadables = setOf(replayLink))
+        exercise(replayDownloads = downloads) { model, _ ->
+            model.onEvent(EditorUiEvent.ImportRecent(RecentImport("回放", CommentSource.Link(replayLink))))
+            advanceUntilIdle()
+            val resolvedBefore = downloads.resolved.size
+
+            downloads.state.value = ReplayDownloadState.Interrupted("replay-123456", resumable = true)
+            advanceUntilIdle()
+
+            model.onEvent(EditorUiEvent.ResumeReplayDownload)
+            advanceUntilIdle()
+
+            // 不重新解析，直接用持久化的 replayInfo 提交。
+            assertEquals(resolvedBefore, downloads.resolved.size)
+            assertEquals(1, downloads.submitted.size)
+            assertEquals("123456", downloads.submitted.first().liveId)
+        }
+    }
+
+    @Test
+    fun deletingTheCurrentReplayProjectDiscardsItsDownloadTask() {
+        val downloads = FakeReplayDownloads(downloadables = setOf(replayLink))
+        exercise(replayDownloads = downloads) { model, _ ->
+            model.onEvent(EditorUiEvent.ImportRecent(RecentImport("回放", CommentSource.Link(replayLink))))
+            advanceUntilIdle()
+
+            model.onEvent(EditorUiEvent.DeleteCurrentProject)
+            advanceUntilIdle()
+
+            // P4：删除项目时丢弃该回放的下载任务，释放分片目录与快照。
+            assertEquals(listOf("replay-123456"), downloads.discarded)
+        }
+    }
+
+    @Test
+    fun deletingAnotherRecentReplayProjectReleasesItsDownloadTask() {
+        val downloads = FakeReplayDownloads(downloadables = setOf(replayLink, otherReplayLink))
+        exercise(replayDownloads = downloads) { model, _ ->
+            model.onEvent(EditorUiEvent.ImportRecent(RecentImport("另一场回放", CommentSource.Link(otherReplayLink))))
+            advanceUntilIdle()
+            model.onEvent(EditorUiEvent.ImportRecent(RecentImport("回放", CommentSource.Link(replayLink))))
+            advanceUntilIdle()
+
+            // 首页列表删除的是「另一场回放」的记录，当前项目不用这个任务，应当释放分片。
+            model.onEvent(EditorUiEvent.DeleteRecentProject(CommentSource.Link(otherReplayLink)))
+            advanceUntilIdle()
+
+            assertEquals(listOf("replay-777"), downloads.discarded)
+            assertTrue(
+                model.uiState.value.recentImports.none { it.source == CommentSource.Link(otherReplayLink) },
+            )
+        }
+    }
+
     private fun EditorViewModel.openFileFixture(uri: String) {
         onEvent(EditorUiEvent.ImportRecent(RecentImport("样例", CommentSource.File(uri))))
     }
 
     private fun exercise(
         prefs: FakePreferences = FakePreferences(),
+        replayDownloads: FakeReplayDownloads = FakeReplayDownloads(),
         test: suspend TestScope.(EditorViewModel, FakeExports) -> Unit) = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
         val exports = FakeExports()
-        val model = EditorViewModel(FakeComments, exports, PrepareExportUseCase(), dispatcher, FakeRecent(), prefs, FakeDrafts, FakeVideos)
+        val model = EditorViewModel(
+            FakeComments, exports, PrepareExportUseCase(), dispatcher, FakeRecent(), prefs, FakeDrafts, FakeVideos, replayDownloads,
+        )
         try {
             advanceUntilIdle()
             test(model, exports)
@@ -465,6 +580,41 @@ class EditorViewModelTest {
             preferences.value = preferences.value.copy(projectDefaults = updated)
             return updated
         }
+    }
+
+    private class FakeReplayDownloads(
+        private val downloadables: Set<String> = emptySet(),
+    ) : ReplayDownloads {
+        override val state = MutableStateFlow<ReplayDownloadState>(ReplayDownloadState.Idle)
+        val resolved = mutableListOf<String>()
+        val submitted = mutableListOf<ReplayMediaSource>()
+        val discarded = mutableListOf<String>()
+
+        override fun downloadable(address: String) = address in downloadables
+
+        override fun taskId(address: String): String? =
+            if ("id=" in address) "replay-" + address.substringAfterLast('=') else null
+
+        override suspend fun resolve(address: String): ReplayMediaSource {
+            resolved += address
+            return ReplayMediaSource(
+                liveId = "123456",
+                playlistUrl = "https://idol-vod.48.cn/x.m3u8",
+                title = "标题",
+                streamerName = "主播",
+                startedAtMs = 0L,
+            )
+        }
+
+        override suspend fun submit(source: ReplayMediaSource) {
+            submitted += source
+        }
+
+        override fun cancel(id: String) = Unit
+        override suspend fun discard(id: String) {
+            discarded += id
+        }
+        override suspend fun restore() = Unit
     }
 
     private class FakeExports : ExportRepository {

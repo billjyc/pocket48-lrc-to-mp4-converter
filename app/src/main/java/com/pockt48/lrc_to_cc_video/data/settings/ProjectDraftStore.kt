@@ -9,6 +9,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.BackgroundImage
 import com.pockt48.lrc_to_cc_video.domain.model.CommentFont
 import com.pockt48.lrc_to_cc_video.domain.model.DanmuTextStyle
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
+import com.pockt48.lrc_to_cc_video.domain.model.ReplayMediaSource
 import com.pockt48.lrc_to_cc_video.domain.model.TextFormat
 import com.pockt48.lrc_to_cc_video.domain.model.CustomBackground
 import com.pockt48.lrc_to_cc_video.domain.model.NormalizedRect
@@ -74,7 +75,8 @@ internal class ProjectDraftStore @Inject constructor(
                     ExportRange(it.optLong("startUs"), it.optLong("endUs", -1).takeIf { end -> end >= 0 },
                         it.optBoolean("keepContext", true))
                 } ?: ExportRange(),
-                record.videoSourceId())
+                record.videoSourceId(),
+                record.optJSONObject("replay")?.let(::decodeReplay))
         }
     }
 
@@ -93,6 +95,7 @@ internal class ProjectDraftStore @Inject constructor(
                     .put("baseline", encode(draft.baseline.copy(customBackground = null), null))
                     .put("exportRange", encodeRange(draft.exportRange))
                 draft.videoSourceId?.let { record.put("video", it) }
+                draft.replay?.let { record.put("replay", encodeReplay(it)) }
                 when (val original = draft.source) {
                     is CommentSource.File -> record.put("sourceType", "file").put("source", original.uri)
                     is CommentSource.Link -> record.put("sourceType", "link").put("source", original.address)
@@ -157,6 +160,23 @@ internal class ProjectDraftStore @Inject constructor(
         .put("startUs", range.startUs)
         .put("endUs", range.endUs)
         .put("keepContext", range.keepContext)
+
+    private fun encodeReplay(replay: ReplayMediaSource) = JSONObject()
+        .put("liveId", replay.liveId)
+        .put("playlistUrl", replay.playlistUrl)
+        .put("title", replay.title)
+        .put("streamerName", replay.streamerName)
+        .put("startedAtMs", replay.startedAtMs)
+        .put("coverUrl", replay.coverUrl)
+
+    private fun decodeReplay(raw: JSONObject) = ReplayMediaSource(
+        liveId = raw.getString("liveId"),
+        playlistUrl = raw.getString("playlistUrl"),
+        title = raw.optString("title"),
+        streamerName = raw.optString("streamerName"),
+        startedAtMs = raw.optLong("startedAtMs"),
+        coverUrl = raw.opt("coverUrl") as? String,
+    )
 
     private suspend fun persist(record: JSONObject, previous: JSONObject?, style: VideoStyle) {
         val old = previous?.optJSONObject("style")?.optJSONObject("picture")

@@ -11,6 +11,8 @@ internal data class ReplayMediaSource(
     val streamerName: String,
     /** 直播开始时间（毫秒）。仅用于展示，不参与弹幕时间轴。 */
     val startedAtMs: Long,
+    /** 封面地址；口袋48 `getLiveOne` 的封面字段待实测确认，暂为 null。 */
+    val coverUrl: String? = null,
 ) {
     val displayName: String
         get() = listOf(title, streamerName).filter { it.isNotBlank() }.joinToString("_").ifBlank { "回放 $liveId" }

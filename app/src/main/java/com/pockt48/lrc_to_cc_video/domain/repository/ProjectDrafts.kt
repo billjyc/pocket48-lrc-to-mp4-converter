@@ -1,6 +1,7 @@
 package com.pockt48.lrc_to_cc_video.domain.repository
 
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
+import com.pockt48.lrc_to_cc_video.domain.model.ReplayMediaSource
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 
 internal data class ProjectDraft(
@@ -13,6 +14,8 @@ internal data class ProjectDraft(
     val exportRange: ExportRange = ExportRange(),
     /** 引用的本地视频素材 ID；null 表示纯弹幕模式。 */
     val videoSourceId: String? = null,
+    /** 来源为口袋48回放时缓存解析结果；重开项目不重复查询，旧草稿缺省 null。 */
+    val replay: ReplayMediaSource? = null,
 )
 
 internal interface ProjectDrafts {

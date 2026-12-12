@@ -63,9 +63,14 @@ internal class ReplayDownloadCoordinator @Inject constructor(
         mutex.withLock {
             if (restored) return@withLock
             restored = true
-            val record = journal.read() ?: return@withLock
-            record.terminalState()?.let { terminal ->
+            val record = journal.read()
+            record?.terminalState()?.let { terminal ->
+                files.pruneExcept(null)
                 _state.value = terminal
+                return@withLock
+            }
+            if (record == null) {
+                files.pruneExcept(null)
                 return@withLock
             }
             files.deleteDerived(record.id)
@@ -73,11 +78,35 @@ internal class ReplayDownloadCoordinator @Inject constructor(
                 .listFiles { file -> file.name.endsWith(".ts") }?.size ?: 0
             if (segments == 0) {
                 files.deleteTask(record.id)
+                files.pruneExcept(null)
                 _state.value = ReplayDownloadState.Idle
             } else {
+                files.pruneExcept(record.id)
                 _state.value = ReplayDownloadState.Interrupted(record.id, resumable = true)
             }
         }
+    }
+
+    /**
+     * 丢弃任务的分片缓存与 journal。仅对非进行中任务生效；进行中任务由取消链路负责。
+     * 所有文件操作 best-effort，失败只留日志，不抛出普通异常。
+     */
+    suspend fun discard(id: String) = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            if (activeId == id) return@withLock
+            files.deleteTask(id)
+            if (journal.read()?.id == id) journal.clear()
+            if (idOf(_state.value) == id) _state.value = ReplayDownloadState.Idle
+        }
+    }
+
+    private fun idOf(state: ReplayDownloadState): String? = when (state) {
+        ReplayDownloadState.Idle -> null
+        is ReplayDownloadState.Working -> state.id
+        is ReplayDownloadState.Saved -> state.id
+        is ReplayDownloadState.Failed -> state.id
+        is ReplayDownloadState.Cancelled -> state.id
+        is ReplayDownloadState.Interrupted -> state.id
     }
 
     /**
@@ -188,6 +217,13 @@ internal class ReplayDownloadCoordinator @Inject constructor(
             }
         }
         val finalSnapshot = tracker.snapshot()
+        fun stageProgress(stage: ReplayDownloadStage) = ReplayDownloadProgress(
+            stage = stage,
+            downloadedBytes = finalSnapshot.downloadedBytes,
+            totalBytes = finalSnapshot.totalBytes,
+            completedSegments = playlist.segments.size,
+            segmentCount = playlist.segments.size,
+        )
         publish(
             id,
             ReplayDownloadProgress(
@@ -200,7 +236,7 @@ internal class ReplayDownloadCoordinator @Inject constructor(
             onProgress,
         )
 
-        publish(id, ReplayDownloadProgress(ReplayDownloadStage.Assembling), onProgress)
+        publish(id, stageProgress(ReplayDownloadStage.Assembling), onProgress)
         files.ensureSpaceForJoin(segments.sumOf { it.length() })
         val joined = files.join(id, segments)
 
@@ -227,7 +263,7 @@ internal class ReplayDownloadCoordinator @Inject constructor(
             )
         }
 
-        publish(id, ReplayDownloadProgress(ReplayDownloadStage.Publishing), onProgress)
+        publish(id, stageProgress(ReplayDownloadStage.Publishing), onProgress)
         // 拼接产物在 remux 校验通过后即无用，提前释放 GB 级空间。
         joined.delete()
         val asset = assets.adopt(

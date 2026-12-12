@@ -1,0 +1,37 @@
+package com.pockt48.lrc_to_cc_video.domain.repository
+
+import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadState
+import com.pockt48.lrc_to_cc_video.domain.model.ReplayMediaSource
+import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * 回放下载契约（Phase 10.2 UI 接入）。
+ *
+ * 只暴露「链接可下载性判断 / 解析 / 提交 / 取消 / 状态」，隐藏 `liveId` 解析与前台服务启动。
+ * 任务宿主与状态机由 Data 层实现，UI 只依赖本契约。
+ */
+internal interface ReplayDownloads {
+    /** 分享链接是否为合法可下载的回放链接（仅本地校验，不触发网络）。 */
+    fun downloadable(address: String): Boolean
+
+    /** 分享链接对应的下载任务 ID，用于把全局下载状态隔离到当前项目；非回放链接返回 null。 */
+    fun taskId(address: String): String?
+
+    /** 解析分享链接为可下载的媒体来源（查询 getLiveOne，网络）。 */
+    suspend fun resolve(address: String): ReplayMediaSource
+
+    /** 提交下载任务；内部启动前台服务。 */
+    suspend fun submit(source: ReplayMediaSource)
+
+    /** 取消进行中的任务。 */
+    fun cancel(id: String)
+
+    /** 丢弃某任务的分片缓存与 journal（仅非进行中任务，如删除项目）。 */
+    suspend fun discard(id: String)
+
+    /** 下载状态流。 */
+    val state: StateFlow<ReplayDownloadState>
+
+    /** 进程重启后恢复上次任务（幂等）。 */
+    suspend fun restore()
+}

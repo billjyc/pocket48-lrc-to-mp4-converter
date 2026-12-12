@@ -102,6 +102,15 @@ internal class ReplayDownloadJournal @Inject constructor(
         }
     }
 
+    /** 清空快照（丢弃任务时调用）。 */
+    fun clear() {
+        try {
+            file.delete()
+        } catch (error: Exception) {
+            Log.w(TAG, "Could not clear the replay download snapshot", error)
+        }
+    }
+
     companion object {
         const val ACTIVE = "active"
         const val SAVED = "saved"
