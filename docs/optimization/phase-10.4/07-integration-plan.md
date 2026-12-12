@@ -143,9 +143,9 @@ UI 规格以 [design/00-design-spec.md](design/00-design-spec.md) 为准，令�
 - **G11 已补测通过（含限制）**：`ExportMode`、`ExportPlan.mode`、`ExportJournal.mode`、`EditorUiState.exportMode` 已落地，`PureDanmuWithVideoTest` 在真机验证「带视频 + 显式 `PureDanmu` 的成片不含视频图层与音轨」。限制：未用真实视频逐帧比对；「provider 存在但未授权」等 UI 侧切换路径留给 P4 走查。
 - **合成执行链路已接入（P3）**：`ExportPlan.composition` 时 `ExportCoordinator` 取素材租约并强制 `Media3ExportEngine`，`PureDanmu` 不触素材、仍可切 `Legacy`。风险：租约是进程内状态，进程被杀后靠 `pending-delete.json` 补偿，真机用「新实例读表」等价模拟，未做真实宕机注入；`ExportFailureKind` 的 `Encoder` 类目合并了编码/解码/封装错误，UI 侧目前只能给统一提示。
 - **编码器回退必须关闭**：`DefaultEncoderFactory` 默认回退会静默降级（7680×4320 → 3840×2160、`video/av01` → HEVC）。生产须 `setEnableFallback(false)` + `setEnableFormatFallback(false)`，否则规格快照与 AVC-only 约束失效。
-- **1080p 联合组未逐帧复查**：仅直通组有 AAC 与波形数据。
+- **1080p 联合组未逐帧复查（待真机执行）**：仅直通组有 AAC 与波形数据。复查命令已固化在 [06-aac-and-frame-poc.md §D](06-aac-and-frame-poc.md#d-性能多轮中位数与-1080p-联合组逐帧复查待真机执行)，需真机接入后补录 `frames / max_MAE / over_3`。
 - **素材限定**：只支持 SDR AVC + AAC。源本身缺音的时间轴按原 PTS 保留，不插静音，个别播放器可能不自动补静音。
-- **性能**：完整 B 720p 联合组 137.849s（约 3.07 倍实时），1080p 直通组 179.234s；非多轮中位数，不得作为容量承诺。
+- **性能**：完整 B 720p 联合组 137.849s（约 3.07 倍实时），1080p 直通组 179.234s；均为单次墙钟耗时，**非多轮中位数，不得作为容量承诺**。多轮中位数取样命令见 [06-aac-and-frame-poc.md §D](06-aac-and-frame-poc.md#d-性能多轮中位数与-1080p-联合组逐帧复查待真机执行)，待真机执行后替换本条目。
 - 剪映仅验证本地编辑入口导入与短时播放，未导出二次成片。
 - **P4 与设计 §6 的偏差（有意为之）**：设计把「唯一主按钮」放在底部 `WorkspaceFooter`。编辑器底部栏是 `EditorTools` 工具栏（样式/视频/画面/时间/导出），替换会隐藏工具入口且需新增或改造 `EditorTool`，违反「不新增一级导航」。P4 改为**顶部主按钮文案随模式变化**（`开始合成导出` / `导出弹幕视频`），底部栏保持原功能。若后续要严格按设计收口，需先单独批准 `EditorTool` 改造。
 - **P4 音轨是只读展示而非独立开关**：设计 §5 表格写「四态可交互（保留/关闭/无音轨/纯弹幕不展示）」。实际导出音轨由 `ExportMode` 唯一决定（合成保原声、纯弹幕无音轨），单独「关闭原声」需要给 `ExportMode`/`ExportPlan` 增加一个维度，超出 P4「只改 UI 与 ViewModel」的边界。当前按四态展示，不提供独立开关。

@@ -71,3 +71,60 @@ A 的 97 分钟 TS 使用生产 FFmpeg stream copy 在本机重新封装，准�
 |5902|196733333|196688000|3.171|4.209|
 
 注意 `verify.py` 原先把轨道 duration 与目标的差描述成终点误差。本轮保留 duration 检查，同时独立校验 start_time + duration。空洞中切入的片段首包较晚、轨道持续时间较短，真实轨道终点仅超 5.238ms。不能据持续时间推断尾部缺少 700ms。
+
+## D. 性能多轮中位数与 1080p 联合组逐帧复查（待真机执行）
+
+C 节的 137.849s / 179.234s 是单次完整导出的墙钟耗时，不是多轮中位数，只能说明"能跑完"，不能作为容量承诺或设备对比依据。本节的命令用于把性能口径补成多轮中位数，并把联合组逐帧复查做到 1080p。**两条命令均需在真机（NOH-AN00 / Android 12）上执行，本轮未运行，结果待补录。**
+
+### 前置条件
+
+- 真机已连接（`adb devices -l` 只剩模拟器时不要执行，模拟器软编耗时没有参考价值）。
+- `checkedB.mp4` 已放入被测应用的私有目录，`run_gate_test` 定义见 [02-gates.md](02-gates.md)，`pkg` 取 `com.pockt48.lrc_to_cc_video.debug`。
+- 每轮使用新 ID，否则会覆盖已有产物文件，无法回溯。
+
+### 720p 联合组多轮中位数
+
+保持 C 节的联合参数不变（`audioCopy=yes hold=yes singlePending=yes`，默认 `order=clock`、不开 warm），只是把同一配置跑 5 轮并取中位数。
+
+```sh
+for round in 1 2 3 4 5; do
+    adb logcat -c
+    run_gate_test CompositionGateTest#measureComposition \
+        -e gate104 "m720r$round" -e source checkedB -e height 720 \
+        -e startUs 0 -e durationMs 423299 -e audioCopy yes \
+        -e hold yes -e singlePending yes
+    echo "round=$round $(adb logcat -d -s Gate104 | grep -o 'elapsedMs=[0-9]*' | tail -1)"
+    sleep 30
+done
+```
+
+耗时口径只有一处：`CompositionGateTest` 在编码完成后打印 `Log.i("Gate104", "elapsedMs=… state=…")`，取最后一条即为本轮耗时。`sleep 30` 用于让设备回落到热平衡，缩短不足以让 SoC 降温，取到的中位数会偏低。
+
+判读口径：
+
+- 实时倍率 = 423.299989s ÷ 5 轮中位数，四舍五入到两位小数。
+- 极差 ÷ 中位数 > 5% 时视为运行状态不稳（后台同步、温度降频），该组需整组重跑，不能挑最快的一轮。
+- 中位数只覆盖本机本夹具，不外推到其他机型、其他分辨率或其他弹幕密度。
+
+### 1080p 联合组逐帧复查
+
+```sh
+adb logcat -c
+run_gate_test CompositionGateTest#measureComposition \
+    -e gate104 joint1080 -e source checkedB -e height 1080 \
+    -e startUs 0 -e durationMs 423299 -e audioCopy yes \
+    -e hold yes -e singlePending yes
+adb exec-out run-as "$pkg" cat files/g104/joint1080-result.mp4 >joint1080.mp4
+python3 verify_aac.py checkedB.mp4 joint1080.mp4 0 423299
+python3 compare_b.py checkedB.mp4 joint1080.mp4 --full
+python3 verify.py joint1080.mp4 1080 423299 --audio
+python3 verify_full_b.py checkedB.mp4 joint1080.mp4 1080
+```
+
+判读口径与 720p 联合组一致：
+
+- `verify_aac.py` 与 `compare_b.py --full` 必须 0 差异，出现差异即为音频直通失效，不能用视频结果掩盖。
+- `verify_full_b.py` 的 `over_3` 应与 720p 联合组同量级；非零时按 C 节的三帧表逐帧比对，确认是否仍为预期前驱，否则视为取帧回归。
+- 1080p 成片约 414MB，导出前先确认 `/sdcard` 与私有目录剩余空间，空间不足会得到 `ENOSPC` 而不是取帧问题。
+
+补录时同时记下 5 轮各自耗时、中位数、极差占比，以及 1080p 的 `frames / max_MAE / over_3` 三个数，替换本节占位说明。
