@@ -70,5 +70,19 @@ internal abstract class EditorModule {
         fun httpClient(): OkHttpClient = OkHttpClient.Builder()
             .callTimeout(30, TimeUnit.SECONDS)
             .build()
+
+        /**
+         * 回放下载专用 client：单次分片可能持续数分钟，因此取消整体调用超时，
+         * 但保留连接/读超时，避免死连接把任务永久挂住。
+         */
+        @Provides
+        @Singleton
+        @Named("download")
+        fun downloadClient(base: OkHttpClient): OkHttpClient = base.newBuilder()
+            .callTimeout(0, TimeUnit.MILLISECONDS)
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .writeTimeout(30, TimeUnit.SECONDS)
+            .build()
     }
 }

@@ -36,6 +36,10 @@
             android:name=".data.export.ExportService"
             android:exported="false"
             android:foregroundServiceType="dataSync|mediaProcessing" />
+        <service
+            android:name=".data.replay.ReplayDownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
     </application>
 
 </manifest>

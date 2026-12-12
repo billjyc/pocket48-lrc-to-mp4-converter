@@ -13,6 +13,11 @@ internal data class VideoAsset(
     val access: VideoAssetAccess,
     val metadata: VideoMetadata,
     val version: Int = 1,
+    /**
+     * 来源标识。回放下载为 `replay:<liveId>`，配合 [version] 表达同一场回放的多次下载；
+     * 相册导入为 null。
+     */
+    val sourceId: String? = null,
 ) {
     val available get() = access !is VideoAssetAccess.Unavailable
 }

@@ -2,4 +2,6 @@
     <string name="app_name">幕刻</string>
     <string name="export_notification_channel">%1$s · 视频生成</string>
     <string name="export_notification_title">%1$s · 正在生成弹幕视频</string>
+    <string name="replay_download_notification_channel">%1$s · 回放下载</string>
+    <string name="replay_download_notification_title">%1$s · 正在下载回放</string>
 </resources>

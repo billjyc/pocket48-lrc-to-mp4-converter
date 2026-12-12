@@ -20,6 +20,15 @@ internal interface VideoAssets {
     /** 移除素材：删除私有副本与缩略图，相册原文件不动。 */
     suspend fun remove(id: String)
 
+    /**
+     * 登记已完成校验的私有 MP4（回放下载产物）。
+     *
+     * 实现负责把 [file] 移入素材目录、读取真实元数据、生成缩略图并写入登记表，
+     * access 固定为 [com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess.File]。
+     * [sourceId] 用于同一来源的版本计数（`replay:<liveId>`）。
+     */
+    suspend fun adopt(file: java.io.File, displayName: String, sourceId: String): VideoAsset
+
     /** 载入有界缩略图 JPEG 字节，最长边不超过 maxSidePx；不存在时返回 null。 */
     suspend fun thumbnail(id: String, maxSidePx: Int): ByteArray?
 }

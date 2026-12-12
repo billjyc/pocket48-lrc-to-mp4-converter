@@ -1,0 +1,324 @@
+package com.pockt48.lrc_to_cc_video.data.replay
+
+import android.util.Log
+import com.pockt48.lrc_to_cc_video.data.replay.hls.HlsMediaPlaylist
+import com.pockt48.lrc_to_cc_video.data.replay.hls.ReplaySegmentDownloader
+import com.pockt48.lrc_to_cc_video.data.replay.hls.SegmentProgressTracker
+import com.pockt48.lrc_to_cc_video.data.replay.hls.fetchText
+import com.pockt48.lrc_to_cc_video.domain.model.RemuxProgress
+import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadException
+import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadProgress
+import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadStage
+import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadState
+import com.pockt48.lrc_to_cc_video.domain.model.ReplayMediaSource
+import com.pockt48.lrc_to_cc_video.domain.model.ReplayPlaylist
+import com.pockt48.lrc_to_cc_video.domain.repository.ReplayRemuxer
+import com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets
+import java.util.concurrent.atomic.AtomicLong
+import javax.inject.Inject
+import javax.inject.Named
+import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+
+/**
+ * 回放下载任务的状态机：解析播放列表 → 下载分片 → 拼接 → remux → 校验 → 登记素材。
+ *
+ * 与导出链路同构的约束：
+ * - 单任务互斥（[Mutex]），重复提交被显式拒绝，不做静默排队。
+ * - 任务 ID 由 `liveId` 派生（`replay-<liveId>`），因此「重新下载同一场回放」天然复用已有分片目录，
+ *   断点续传不需要额外的续传参数。
+ * - 进度单调递增；`totalBytes` 未知时为 null，UI 显示不确定进度。
+ * - 成功后才删除工作目录；失败/取消只删派生产物，保留分片以便重试。
+ * - 终态写入 journal，进程重启后由 [restore] 还原为 [ReplayDownloadState.Interrupted]。
+ */
+@Singleton
+internal class ReplayDownloadCoordinator @Inject constructor(
+    private val journal: ReplayDownloadJournal,
+    private val files: ReplayDownloadFiles,
+    private val remuxer: ReplayRemuxer,
+    private val assets: VideoAssets,
+    @param:Named("download") private val client: OkHttpClient,
+) {
+    private val mutex = Mutex()
+    private val _state = MutableStateFlow<ReplayDownloadState>(ReplayDownloadState.Idle)
+    val state: StateFlow<ReplayDownloadState> = _state.asStateFlow()
+
+    @Volatile private var activeId: String? = null
+    private var restored = false
+
+    fun taskId(liveId: String): String = "replay-$liveId"
+
+    /** 进程重启后还原上次任务。只做一次。 */
+    suspend fun restore() = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            if (restored) return@withLock
+            restored = true
+            val record = journal.read() ?: return@withLock
+            record.terminalState()?.let { terminal ->
+                _state.value = terminal
+                return@withLock
+            }
+            files.deleteDerived(record.id)
+            val segments = files.segmentsDirectory(record.id)
+                .listFiles { file -> file.name.endsWith(".ts") }?.size ?: 0
+            if (segments == 0) {
+                files.deleteTask(record.id)
+                _state.value = ReplayDownloadState.Idle
+            } else {
+                _state.value = ReplayDownloadState.Interrupted(record.id, resumable = true)
+            }
+        }
+    }
+
+    /**
+     * 提交下载任务。调用方负责启动前台服务（[startService]）。
+     *
+     * 同一 `liveId` 的任务 ID 固定，因此重复提交等价于「从已有分片继续」，不会重新下载。
+     *
+     * @throws ReplayDownloadException 已有任务在跑。
+     */
+    suspend fun submit(source: ReplayMediaSource, startService: (String) -> Unit) = withContext(NonCancellable) {
+        restore()
+        val id = withContext(Dispatchers.IO) {
+            mutex.withLock {
+                val current = _state.value
+                if (current is ReplayDownloadState.Working && !current.cancelling) {
+                    throw ReplayDownloadException("已有回放正在下载，请先取消或等待完成")
+                }
+                val id = taskId(source.liveId)
+                journal.write(
+                    ReplayDownloadJournal.Record(
+                        id = id,
+                        liveId = source.liveId,
+                        playlistUrl = source.playlistUrl,
+                        title = source.title,
+                        streamerName = source.streamerName,
+                        startedAtMs = source.startedAtMs,
+                        status = ReplayDownloadJournal.ACTIVE,
+                    ),
+                )
+                activeId = id
+                _state.value = ReplayDownloadState.Working(
+                    id,
+                    source,
+                    ReplayDownloadProgress(ReplayDownloadStage.Preparing),
+                )
+                id
+            }
+        }
+        withContext(Dispatchers.Main.immediate) { startService(id) }
+    }
+
+    fun hasWork(id: String): Boolean = activeId == id
+
+    /**
+     * 由服务在任务协程收尾时调用，用于写入终态（含服务侧的超时改写）。
+     */
+    suspend fun complete(id: String, state: ReplayDownloadState) = finish(id, state)
+
+    fun markCancelling(id: String) {
+        val current = _state.value
+        if (current is ReplayDownloadState.Working && current.id == id && !current.cancelling) {
+            _state.value = current.copy(cancelling = true)
+        }
+    }
+
+    /** 由前台服务在 IO 线程调用，串行跑完整个链路并返回终态。 */
+    suspend fun execute(
+        id: String,
+        onProgress: (ReplayDownloadProgress) -> Unit = {},
+    ): ReplayDownloadState {
+        val record = journal.read()?.takeIf { it.id == id }
+            ?: return finish(id, ReplayDownloadState.Failed(id, "下载任务信息已丢失，请重新下载"))
+        val source = record.source()
+            ?: return finish(id, ReplayDownloadState.Failed(id, "下载任务信息不完整，请重新下载"))
+        return try {
+            val asset = runPipeline(id, source, onProgress)
+            files.deleteTask(id)
+            finish(
+                id,
+                ReplayDownloadState.Saved(id, asset.id, asset.metadata.displayName, asset.metadata.sizeBytes),
+            )
+        } catch (cancelled: CancellationException) {
+            files.deleteDerived(id)
+            finish(id, ReplayDownloadState.Cancelled(id), save = true)
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w(TAG, "回放下载失败：${error.message}", error)
+            files.deleteDerived(id)
+            finish(id, ReplayDownloadState.Failed(id, error.message ?: "下载失败，请重试"))
+        }
+    }
+
+    private suspend fun runPipeline(
+        id: String,
+        source: ReplayMediaSource,
+        onProgress: (ReplayDownloadProgress) -> Unit,
+    ) = withContext(Dispatchers.IO) {
+        publish(id, ReplayDownloadProgress(ReplayDownloadStage.Preparing), onProgress)
+        files.ensureMinimumFreeSpace()
+        val playlist = loadPlaylist(source)
+        val tracker = SegmentProgressTracker(playlist.totalDurationMs)
+        val downloader = ReplaySegmentDownloader(client, files.segmentsDirectory(id))
+
+        val throttle = ProgressThrottle()
+        val segments = downloader.download(playlist, tracker) { snapshot ->
+            if (throttle.shouldEmit()) {
+                publish(
+                    id,
+                    ReplayDownloadProgress(
+                        stage = ReplayDownloadStage.Downloading,
+                        downloadedBytes = snapshot.downloadedBytes,
+                        totalBytes = snapshot.totalBytes,
+                        completedSegments = snapshot.completedSegments,
+                        segmentCount = playlist.segments.size,
+                    ),
+                    onProgress,
+                )
+            }
+        }
+        val finalSnapshot = tracker.snapshot()
+        publish(
+            id,
+            ReplayDownloadProgress(
+                stage = ReplayDownloadStage.Downloading,
+                downloadedBytes = finalSnapshot.downloadedBytes,
+                totalBytes = finalSnapshot.totalBytes,
+                completedSegments = playlist.segments.size,
+                segmentCount = playlist.segments.size,
+            ),
+            onProgress,
+        )
+
+        publish(id, ReplayDownloadProgress(ReplayDownloadStage.Assembling), onProgress)
+        files.ensureSpaceForJoin(segments.sumOf { it.length() })
+        val joined = files.join(id, segments)
+
+        val output = files.outputFile(id)
+        val remuxed = remuxer.remux(joined, output) { progress ->
+            val stage = when (progress) {
+                is RemuxProgress.Verifying -> ReplayDownloadStage.Verifying
+                else -> ReplayDownloadStage.Remuxing
+            }
+            val processed = (progress as? RemuxProgress.Remuxing)?.processedDurationUs ?: 0L
+            val total = playlist.totalDurationMs * 1_000L
+            publish(
+                id,
+                ReplayDownloadProgress(
+                    stage = stage,
+                    downloadedBytes = finalSnapshot.downloadedBytes,
+                    totalBytes = finalSnapshot.totalBytes,
+                    completedSegments = playlist.segments.size,
+                    segmentCount = playlist.segments.size,
+                    processedMediaUs = processed,
+                    totalMediaUs = total,
+                ),
+                onProgress,
+            )
+        }
+
+        publish(id, ReplayDownloadProgress(ReplayDownloadStage.Publishing), onProgress)
+        // 拼接产物在 remux 校验通过后即无用，提前释放 GB 级空间。
+        joined.delete()
+        val asset = assets.adopt(
+            file = remuxed.output,
+            displayName = source.displayName,
+            sourceId = "replay:${source.liveId}",
+        )
+        journal.write(
+            ReplayDownloadJournal.Record(
+                id = id,
+                liveId = source.liveId,
+                playlistUrl = source.playlistUrl,
+                title = source.title,
+                streamerName = source.streamerName,
+                startedAtMs = source.startedAtMs,
+                downloadedBytes = finalSnapshot.downloadedBytes,
+                segmentCount = playlist.segments.size,
+                completedSegments = playlist.segments.size,
+                assetId = asset.id,
+                status = ReplayDownloadJournal.SAVED,
+            ),
+        )
+        asset
+    }
+
+    private suspend fun loadPlaylist(source: ReplayMediaSource): ReplayPlaylist {
+        val text = client.fetchText(
+            Request.Builder().url(source.playlistUrl).build(),
+            maxBytes = MAX_PLAYLIST_BYTES,
+        )
+        return HlsMediaPlaylist.parse(text, source.playlistUrl)
+    }
+
+    private fun publish(
+        id: String,
+        progress: ReplayDownloadProgress,
+        onProgress: (ReplayDownloadProgress) -> Unit,
+    ) {
+        val current = _state.value
+        if (current is ReplayDownloadState.Working && current.id == id) {
+            _state.value = current.copy(progress = progress)
+        }
+        onProgress(progress)
+    }
+
+    private suspend fun finish(
+        id: String,
+        state: ReplayDownloadState,
+        save: Boolean = true,
+    ): ReplayDownloadState = withContext(NonCancellable) {
+        mutex.withLock {
+            if (activeId == id) activeId = null
+            _state.value = state
+            if (save) saveRecord(id, state)
+        }
+        state
+    }
+
+    private fun saveRecord(id: String, state: ReplayDownloadState) {
+        val record = journal.read()?.takeIf { it.id == id } ?: return
+        journal.write(
+            when (state) {
+                is ReplayDownloadState.Saved -> record.copy(
+                    status = ReplayDownloadJournal.SAVED,
+                    assetId = state.assetId,
+                    message = "",
+                )
+                is ReplayDownloadState.Failed -> record.copy(
+                    status = ReplayDownloadJournal.FAILED,
+                    message = state.message,
+                )
+                is ReplayDownloadState.Cancelled -> record.copy(status = ReplayDownloadJournal.CANCELLED)
+                else -> record
+            },
+        )
+    }
+
+    /** 进度回调可能来自多个下载协程，节流到固定间隔，避免通知栏与状态流被刷爆。 */
+    private class ProgressThrottle(private val intervalMs: Long = 200L) {
+        private val lastEmit = AtomicLong(0L)
+
+        fun shouldEmit(): Boolean {
+            val now = System.currentTimeMillis()
+            val previous = lastEmit.get()
+            if (now - previous < intervalMs) return false
+            return lastEmit.compareAndSet(previous, now)
+        }
+    }
+
+    private companion object {
+        const val TAG = "ReplayDownload"
+        const val MAX_PLAYLIST_BYTES = 512L * 1024
+    }
+}

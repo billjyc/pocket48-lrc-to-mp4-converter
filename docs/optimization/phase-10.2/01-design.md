@@ -143,6 +143,7 @@ Media3 官方已核实事实（设计前提，不得推翻）：Transformer 只�
 - `DownloadCoordinator`（@Singleton，Mutex 单任务）+ `DownloadService`（@AndroidEntryPoint）+ `DownloadJournal`（AtomicFile），机制对照 `ExportCoordinator.kt:55-110` 与 `ExportService.kt:59-139`：提交时写 journal 快照（任务 ID、replayId、版本、variant、预估字节）；重复提交拒绝并提示；`START_NOT_STICKY`；取消经通知 action / UI 事件 → `job.cancel()`，`NonCancellable` 收尾清理**仅本任务**临时文件。
 - FGS 类型 `dataSync`（权限 Manifest:7 已有）；targetSdk 37 下 dataSync 有系统运行时限（Android 15+ 约 6 小时/24h，具体按版本行为**需真机验证**），`onTimeout` 参照 ExportService.kt:132-139 把任务转「中断可续传」而非失败丢数据。
 - 状态机：`Queued → Downloading → Remuxing → Verifying → Completed`；分支 `Paused`（用户暂停/断网自动暂停）、`Failed(code, retryable)`、`Cancelled`、`Interrupted`（进程死亡/超时）。
+  - **实际实现（下载层）**：阶段为 `Preparing → Downloading → Assembling → Remuxing → Verifying → Publishing`（多出 `Assembling`：分片拼 TS），状态为 `Working/Saved/Failed/Cancelled/Interrupted`；**未实现 `Queued` 与 `Paused`**（不做排队与断网自动暂停，取消后重新提交即从已有分片续传），`retryable` 也未细分——失败一律可重新提交。
 - 进程重启：`restore()` 读 journal；`Downloading/Paused` 记录转 `Interrupted`，已落盘且大小校验通过的**整分片**保留，用户点「继续」后跳过已完成分片续传（MP4 按 Range 能力续传或重下）；`Remuxing/Verifying` 中断则删除半成品产物、保留分片，从 remux 重跑。**不承诺强杀后自动继续**（ENGINEERING.md:13）。
 - Wi-Fi 优先：非 Wi-Fi 时确认卡显式提示流量风险，用户可坚持继续；下载中断网自动转 Paused 并保留进度。
 
@@ -183,7 +184,7 @@ A2 关键细节——「分片如何变成 Transformer 可读输入」（**全�
 - **发布**：先写 `<target>.partial`，`Mp4Probe.verify` 通过后才删除旧产物并 `renameTo`；失败/取消删除 `.partial`，**不把不完整 MP4 标记为完成**。
 - **校验**：输出必须可被 MediaExtractor 打开、轨道 MIME 与源一致、视频帧数与 FFmpeg 自报值一致（容差 2 帧或 0.1%）、时长与自报媒体时长差 ≤3s、首帧从 0 开始。全量扫描输出的代价约为再读一遍文件（2.1GB 输入约 +40–60s）。
 - **磁盘**：要求可用空间 ≥ 源文件大小 + 64MB（源与产物同时存在）。
-- **重启恢复**：新任务开始前清理同名 `.partial`；分片与任务 journal 的恢复属于下载层（尚未实现）。
+- **重启恢复**：新任务开始前清理同名 `.partial`；分片与任务 journal 的恢复已由下载层实现（`ReplayDownloadCoordinator.restore()` + `ReplayDownloadJournal`）：`Remuxing/Verifying` 中断删除派生产物、保留分片，重跑即续传。
 - **不支持编码**：只接受 H.264 + AAC，其余抛 `RemuxException`，不静默降级。
 
 ### 3.5 进度模型（真实、不伪造）
@@ -221,27 +222,40 @@ domain/repository/ReplayDownloads.kt # 解析 + 下载任务契约（StateFlow �
 
 ### 4.2 新增（Data，Android）
 
+> 实现状态（下载层已落地）：下表前 10 项已实现，文件名以本表为准（比初版规划更细，视频/封装侧另拆
+> `hls/` 子包）。**未实现**项在行尾标注。
+
 ```
-data/replay/ReplayResolver.kt       # getLiveOne 响应 → ReplayInfo（调用 Pocket48Replay 新增解析）
-data/replay/HlsPlaylistParser.kt    # 纯文本解析（可 JVM 单测）：master/media、ENDLIST、KEY/MAP/DISCONTINUITY
-data/replay/ReplayDownloader.kt     # MP4 流式/Range 续传 + HLS 有限并发分片下载（download client）
+data/replay/ReplaySourceResolver.kt  # getLiveOne → ReplayMediaSource（调用 Pocket48Replay.content/mediaUrl）
+data/replay/hls/HlsMediaPlaylist.kt  # 纯 Kotlin 清单解析：拒绝 master/KEY/MAP/无 ENDLIST（JVM 单测）
+data/replay/hls/ReplaySegmentDownloader.kt # 有限并发分片下载 + `.part` 续传 + Range + 重试
+data/replay/hls/SegmentProgressTracker.kt  # 字节计数与总量估算（未知时 totalBytes=null，不伪造百分比）
+data/replay/hls/ReplayHttp.kt        # Call 取消绑定 + 小体积文本拉取（播放列表）
+data/replay/ReplayDownloadFiles.kt   # 工作目录/拼接（.partial→fsync→rename）/磁盘预检/清理
+data/replay/ReplayDownloadJournal.kt # AtomicFile 任务快照（镜像 ExportJournal）
+data/replay/ReplayDownloadCoordinator.kt # 单任务状态机/进度/恢复（镜像 ExportCoordinator）
+data/replay/ReplayDownloadService.kt # dataSync 前台服务 + 通知取消（镜像 ExportService）
 data/replay/ffmpeg/FfmpegEngine.kt  # FFmpegKit 适配层（唯一静态 API 调用点）
 data/replay/ffmpeg/FfmpegRemuxer.kt # 生产 remux：预检 → 执行 → 校验 → 原子发布
 data/replay/ffmpeg/FfmpegRemuxCommand.kt # 纯 Kotlin 参数数组组装（可 JVM 单测）
 data/replay/Mp4Probe.kt             # 输入探测 + 输出全量 sample 校验
 data/replay/NativeMp4Remuxer.kt     # 实验对照（MediaExtractor+MediaMuxer），不绑定生产
-data/replay/DownloadJournal.kt      # AtomicFile 任务快照（镜像 ExportJournal）—未实现
-data/replay/DownloadCoordinator.kt  # 单任务状态机/恢复（镜像 ExportCoordinator）—未实现
-data/replay/DownloadService.kt      # dataSync 前台服务（镜像 ExportService）—未实现
+domain/repository/ReplayDownloads.kt # 面向上层的任务契约 —未实现（下载层内部由 Coordinator 直接暴露，
+                                     # 待 10.3 UI 接入时再抽接口，避免当前出现空转抽象）
 ```
 
 ### 4.3 修改（Data）
 
 ```
-data/lrc/Pocket48Replay.kt          # 新增 replayInfo()/媒体 host 白名单；liveId 无需改动（:16 已支持 index.html 形态）；lookupRequest/danmakuUrl 行为不变
-data/video/VideoAssetStore.kt       # 实现 importDownloaded 登记入口
-di/EditorModule.kt                  # @Named("download") OkHttpClient @Provides；ReplayDownloads @Binds
-AndroidManifest.xml                 # DownloadService 声明（foregroundServiceType="dataSync"）+ ACCESS_NETWORK_STATE
+data/lrc/Pocket48Replay.kt          # 新增 content()/mediaUrl()（媒体 host 白名单 idol-vod.48.cn）；
+                                    # liveId/lookupRequest/danmakuUrl 行为不变（danmakuUrl 改为复用 content()）
+data/video/VideoAssetStore.kt       # 实现 VideoAssets.adopt()：私有目录 rename 登记 + readFile 元数据 + 缩略图 + sourceId 版本计数
+data/video/VideoMetadataReader.kt   # 新增 readFile()：本地文件走 path 版 MediaMetadataRetriever/MediaExtractor
+data/video/VideoAssetFiles.kt       # 新增 ensureCopiesDirectory()
+domain/model/VideoAsset.kt          # 新增 sourceId（`replay:<liveId>`，配合 version 表达同一场回放的多次下载）
+di/EditorModule.kt                  # @Named("download") OkHttpClient（关闭 callTimeout，保留连接/读超时）
+AndroidManifest.xml                 # ReplayDownloadService 声明（foregroundServiceType="dataSync"）
+res/values/strings.xml              # 回放下载通知 channel/title
 ```
 
 ### 4.4 修改（Domain）

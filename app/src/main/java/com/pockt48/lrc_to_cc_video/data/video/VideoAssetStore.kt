@@ -18,6 +18,7 @@ import com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.FileNotFoundException
+import java.io.IOException
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -88,8 +89,42 @@ internal class VideoAssetStore @Inject constructor(
         if (accessible) asset else asset.copy(access = VideoAssetAccess.Unavailable)
     }
 
-    override suspend fun remove(id: String) = withContext(Dispatchers.IO) {
-        val removed = mutex.withLock {
+    override suspend fun adopt(file: File, displayName: String, sourceId: String): VideoAsset =
+        withContext(Dispatchers.IO) {
+            if (!file.isFile || file.length() <= 0L) throw IOException("待登记的下载文件不存在或为空")
+            files.ensureCopiesDirectory()
+            val id = UUID.randomUUID().toString()
+            val target = files.copyFile(id)
+            try {
+                if (!file.renameTo(target)) {
+                    // 跨文件系统时退化为复制；两条路径都在应用私有目录内，正常走 rename。
+                    file.copyTo(target, overwrite = true)
+                    if (!file.delete()) Log.w(TAG, "Could not delete the adopted source file")
+                }
+                val metadata = reader.readFile(target).copy(
+                    displayName = displayName,
+                    sizeBytes = target.length(),
+                    modifiedMs = target.lastModified(),
+                )
+                val version = mutex.withLock { read().count { it.sourceId == sourceId } + 1 }
+                val asset = VideoAsset(
+                    id = id,
+                    fingerprint = fingerprint(metadata),
+                    access = VideoAssetAccess.File(target.absolutePath),
+                    metadata = metadata,
+                    version = version,
+                    sourceId = sourceId,
+                )
+                register(asset)
+                writeThumbnail(asset)
+                asset
+            } catch (error: Throwable) {
+                if (!target.delete()) Log.w(TAG, "Could not roll back the adopted copy")
+                throw error
+            }
+        }
+
+    override suspend fun remove(id: String) = withContext(Dispatchers.IO) {        val removed = mutex.withLock {
             val records = read()
             val target = records.firstOrNull { it.id == id } ?: return@withLock null
             write(records.filterNot { it.id == id })
@@ -243,6 +278,7 @@ internal class VideoAssetStore @Inject constructor(
         .put("id", asset.id)
         .put("fingerprint", asset.fingerprint)
         .put("version", asset.version)
+        .put("sourceId", asset.sourceId ?: "")
         .put("access", JSONObject().apply {
             when (val access = asset.access) {
                 is VideoAssetAccess.Uri -> put("type", "uri").put("uri", access.uri)
@@ -297,6 +333,7 @@ internal class VideoAssetStore @Inject constructor(
                 modifiedMs = metadata.optLong("modifiedMs"),
             ),
             version = value.optInt("version", 1),
+            sourceId = value.optString("sourceId").takeUnless(String::isEmpty),
         )
     }
 

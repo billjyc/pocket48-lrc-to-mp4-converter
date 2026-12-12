@@ -10,6 +10,7 @@ import android.util.Log
 import com.pockt48.lrc_to_cc_video.domain.model.VideoMetadata
 import com.pockt48.lrc_to_cc_video.domain.model.displayedSize
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
 import java.io.IOException
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
@@ -23,18 +24,26 @@ import kotlinx.coroutines.withContext
 internal class VideoMetadataReader @Inject constructor(
     @param:ApplicationContext private val context: Context,
 ) {
-    suspend fun read(uri: Uri): VideoMetadata = withContext(Dispatchers.IO) { readBlocking(uri) }
+    suspend fun read(uri: Uri): VideoMetadata = withContext(Dispatchers.IO) { readBlocking(uri, path = null) }
 
-    private fun readBlocking(uri: Uri): VideoMetadata {
-        val quick = quickFields(uri)
-        val descriptor = try {
-            context.contentResolver.openAssetFileDescriptor(uri, "r")
-        } catch (error: Exception) {
-            Log.w(TAG, "Could not open the selected video", error)
-            null
-        } ?: throw IOException("无法打开该视频，请先将视频下载到本地")
+    /** 读取私有目录内的本地文件（如下载并 remux 后的回放 MP4），不经过 ContentResolver。 */
+    suspend fun readFile(file: File): VideoMetadata = withContext(Dispatchers.IO) {
+        readBlocking(Uri.fromFile(file), path = file.absolutePath)
+    }
 
-        val declaredLength = descriptor.use { it.length }
+    private fun readBlocking(uri: Uri, path: String?): VideoMetadata {
+        val quick = if (path == null) quickFields(uri) else localFields(path)
+        val declaredLength = if (path != null) {
+            File(path).length()
+        } else {
+            val opened = try {
+                context.contentResolver.openAssetFileDescriptor(uri, "r")
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not open the selected video", error)
+                null
+            } ?: throw IOException("无法打开该视频，请先将视频下载到本地")
+            opened.use { it.length }
+        }
         val seekable = declaredLength >= 0
 
         var durationUs = quick.durationMs * 1_000
@@ -45,7 +54,7 @@ internal class VideoMetadataReader @Inject constructor(
 
         val retriever = MediaMetadataRetriever()
         try {
-            retriever.setDataSource(context, uri)
+            if (path != null) retriever.setDataSource(path) else retriever.setDataSource(context, uri)
             retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
                 ?.takeIf { it > 0 }?.let { durationUs = it * 1_000 }
             retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull()
@@ -69,7 +78,7 @@ internal class VideoMetadataReader @Inject constructor(
             throw IOException("无法读取该视频信息，文件可能已损坏")
         }
 
-        val tracks = readTracks(uri)
+        val tracks = readTracks(uri, path)
         val (displayWidth, displayHeight) = displayedSize(encodedWidth, encodedHeight, rotation)
         return VideoMetadata(
             displayName = quick.name.ifBlank { uri.lastPathSegment.orEmpty() },
@@ -78,7 +87,7 @@ internal class VideoMetadataReader @Inject constructor(
             displayWidth = displayWidth,
             displayHeight = displayHeight,
             frameRate = frameRate,
-            containerMime = context.contentResolver.getType(uri),
+            containerMime = if (path != null) "video/mp4" else context.contentResolver.getType(uri),
             videoMime = tracks.videoMime,
             audioMime = tracks.audioMime,
             hasAudio = tracks.audioMime != null,
@@ -97,6 +106,19 @@ internal class VideoMetadataReader @Inject constructor(
         val sizeBytes: Long,
         val modifiedMs: Long,
     )
+
+    /** 本地文件的快速字段：全部来自文件系统，不查 MediaStore。 */
+    private fun localFields(path: String): Quick {
+        val file = File(path)
+        return Quick(
+            name = file.name,
+            durationMs = 0,
+            width = 0,
+            height = 0,
+            sizeBytes = file.length(),
+            modifiedMs = file.lastModified(),
+        )
+    }
 
     private fun quickFields(uri: Uri): Quick {
         val columns = arrayOf(
@@ -128,10 +150,10 @@ internal class VideoMetadataReader @Inject constructor(
     private data class Tracks(val videoMime: String?, val audioMime: String?, val hdr: Boolean)
 
     /** 只读轨道格式，不解码。云相册流式 URI 可能失败，此时按「不完整」返回。 */
-    private fun readTracks(uri: Uri): Tracks {
+    private fun readTracks(uri: Uri, path: String?): Tracks {
         val extractor = MediaExtractor()
         return try {
-            extractor.setDataSource(context, uri, null)
+            if (path != null) extractor.setDataSource(path) else extractor.setDataSource(context, uri, null)
             var videoMime: String? = null
             var audioMime: String? = null
             var hdr = false

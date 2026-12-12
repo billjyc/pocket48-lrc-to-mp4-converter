@@ -415,6 +415,11 @@ class EditorViewModelTest {
         override suspend fun verify(id: String) = null
         override suspend fun remove(id: String) = Unit
         override suspend fun thumbnail(id: String, maxSidePx: Int): ByteArray? = null
+        override suspend fun adopt(
+            file: java.io.File,
+            displayName: String,
+            sourceId: String,
+        ) = error("单元测试未启用回放下载")
     }
 
     private object FakeComments : CommentRepository {

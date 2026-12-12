@@ -28,6 +28,11 @@ internal class VideoAssetFiles @Inject constructor(
 
     fun copyFile(id: String): File = File(copies, "$id.mp4")
 
+    /** 确保私有副本目录存在（供下载产物登记前使用）。 */
+    fun ensureCopiesDirectory() {
+        ensureDirectory(copies)
+    }
+
     fun thumbnailFile(id: String): File = File(thumbnails, "$id.jpg")
 
     /**
