@@ -77,8 +77,10 @@ class EditorWorkspaceScreenTest {
 
         compose.onNodeWithContentDescription("导出设置").performClick()
         compose.onNodeWithText("帧率").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("导出模式").performScrollTo().assertIsDisplayed()
         compose.runOnIdle { assertEquals(0, starts) }
-        compose.onNodeWithContentDescription("开始导出").performClick()
+        // 无视频时默认纯弹幕，主按钮文案随模式变化。
+        compose.onNodeWithContentDescription("导出弹幕视频").performClick()
         compose.runOnIdle { assertEquals(1, starts) }
 
         compose.onNodeWithText("画面").performClick()

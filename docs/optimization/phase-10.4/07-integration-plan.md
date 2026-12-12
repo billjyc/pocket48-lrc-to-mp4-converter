@@ -78,9 +78,21 @@ UI 规格以 [design/00-design-spec.md](design/00-design-spec.md) 为准，令�
 | P1 引擎内核（已完成） | 迁入 `PreviousFrameEffect` / `SinglePendingDecoderFactory`；新增 `CompositionPlan`；`Media3ExportEngine` 支持 `Composition` | 纯弹幕路径回归全绿；生产引擎区域几何在真机复核 |
 | P2 数据与状态（已完成） | `ExportMode`、`ExportPlan.video/mode`、`ExportState.stage`、`ExportJournal.mode`、废弃 `compositionExportEnabled` | JVM 单测覆盖派生、回落、拒绝策略 |
 | P3 编排与校验（已完成） | 素材访问解析、租约、阶段上报、错误分类、中断恢复 | 取消无残片、阶段单调、重建后可显示终态 |
-| P4 UI | 确认页 7 步、音轨四态、进度 9 状态、成功页、异常 8 类 | Compose 语义节点测试 + 真机走查 |
+| P4 UI（已完成） | 确认页 7 步、音轨四态、进度 9 状态、成功页、异常 8 类 | Compose 语义节点测试 + 真机走查 |
 
 每批独立可回滚：`ExportEngineSwitch`（`data/settings/ExportEngineSwitch.kt:22-34`）与 `ExportMode` 双开关可退回纯弹幕 + `Legacy` 路径。
+
+### P4 实测证据（2026-12-12）
+
+- **呈现层单点**：新增 `ui/editor/ExportPresentation.kt`，把「音轨四态」「失败八类」「进度三态」「阶段文案」从 Composable 里抽成纯函数，Compose 只做渲染。四者都是 `internal fun` + 纯 Kotlin，可脱离 Android 测。
+- **确认页 7 步**：`OutputTool` 重写为固定顺序 —— 导出模式（`Choices` + 模式帮助文案）→ 分辨率 → 其他尺寸（折叠）→ 最终输出汇总（帧率 / `MP4 · H.264` / 音轨 / 时长）。`exportModeOptions.size <= 1` 时给 `workbench_mode_locked_help`，避免出现只有一项的分段控件。
+- **音轨四态**：`audioStateOf(mode, video)` —— `PureDanmu` 恒为「无音轨（纯弹幕视频）」且不受素材可用性影响；`Composition` 下素材可用则按 `metadata.hasAudio` 给「保留原声 / 无音轨」，素材为空或失效给「音轨状态未知（视频素材已失效）」而不猜。
+- **进度 9 状态**：`progressModeOf(stage, progress)` 把 `Waiting/Preparing/Initializing` 固定为不确定进度，`Encoding` 起有进度才画确定进度、`progress == 0` 走「进度暂不可用」；叠加 `ProgressNotices` 的两条兜底（`阶段+进度` 60s 不变 → 无进展提示、`cancelling` 10s 未落地 → 清理转后台提示）、`ExportState.Cancelled` 取消、`ExportState.Interrupted` 中断、`ExportState.Failed` 可重试/不可重试两种结尾，覆盖设计 §9 的 9 状态。
+- **成功页**：`ExportResultScreen` 增可选 `note`，由 `EditorScreen` 用 `effectiveExportMode` + `video?.metadata?.hasAudio` 算出「音轨 · 保留原声 / 无音轨 / 无音轨（纯弹幕视频）」，素材不可读时不显示。`ExportState.Saved` 未加字段，成功页不反向依赖导出时刻的领域快照。
+- **异常 8 类**：`presentationOf(kind)` 与 `ExportFailureKind` 八值一一对应，页面给「分类标题 + 处置说明 + 引擎原始消息」三层；`retryable == false`（`UnsupportedFormat` / `Encoder`）时底部按钮改为「返回编辑调整参数」而不是重试，避免同参数重跑。
+- `./gradlew :app:testDebugUnitTest` 全绿：28 个测试类共 **152 项，0 失败**。新增 `ExportPresentationTest` 11 项（音轨四态含素材失效与纯弹幕豁免、四态文案互异、失败八类标题与说明互异、`retryable` 锁定、早段进度恒为不确定、`Encoding` 无进度归不可用、尾段只看上报进度、六阶段文案互异、取消覆盖阶段文案）。
+- `./gradlew :app:lintDebug` 通过；`./gradlew :app:assembleDebug :app:assembleDebugAndroidTest` BUILD SUCCESSFUL。清理本轮变死的字符串 `workbench_start_export`、`workspace_preparing_encoder`、`workspace_result_mode`。
+- **未验证**：本轮执行时真机未连接（`adb devices` 为空），`EditorWorkspaceScreenTest`（已同步改为主按钮随模式取文案并新增「导出模式」节点断言）、`RenderTaskScreenTest` 等仪器化 UI 用例与真机走查均未执行，留待设备可用后补跑。
 
 ### P3 实测证据（NOH-AN00 / API 31，2026-12-12）
 
@@ -129,6 +141,9 @@ UI 规格以 [design/00-design-spec.md](design/00-design-spec.md) 为准，令�
 - **素材限定**：只支持 SDR AVC + AAC。源本身缺音的时间轴按原 PTS 保留，不插静音，个别播放器可能不自动补静音。
 - **性能**：完整 B 720p 联合组 137.849s（约 3.07 倍实时），1080p 直通组 179.234s；非多轮中位数，不得作为容量承诺。
 - 剪映仅验证本地编辑入口导入与短时播放，未导出二次成片。
+- **P4 与设计 §6 的偏差（有意为之）**：设计把「唯一主按钮」放在底部 `WorkspaceFooter`。编辑器底部栏是 `EditorTools` 工具栏（样式/视频/画面/时间/导出），替换会隐藏工具入口且需新增或改造 `EditorTool`，违反「不新增一级导航」。P4 改为**顶部主按钮文案随模式变化**（`开始合成导出` / `导出弹幕视频`），底部栏保持原功能。若后续要严格按设计收口，需先单独批准 `EditorTool` 改造。
+- **P4 音轨是只读展示而非独立开关**：设计 §5 表格写「四态可交互（保留/关闭/无音轨/纯弹幕不展示）」。实际导出音轨由 `ExportMode` 唯一决定（合成保原声、纯弹幕无音轨），单独「关闭原声」需要给 `ExportMode`/`ExportPlan` 增加一个维度，超出 P4「只改 UI 与 ViewModel」的边界。当前按四态展示，不提供独立开关。
+- **P4 成功页音轨说明不落 Domain**：`ExportState.Saved` 没有 mode 字段，成功页说明由 `EditorUiState` 现算；进程重建后若素材已不可读，说明行不显示而不是错报。
 
 ## 8. 明确不做
 

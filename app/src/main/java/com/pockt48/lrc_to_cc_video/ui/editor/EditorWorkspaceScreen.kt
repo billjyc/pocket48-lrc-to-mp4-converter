@@ -133,7 +133,10 @@ internal fun EditorWorkspaceScreen(
     val supportedSelection = outputChoices?.let {
         it.image != picture?.image || it.selected != style.size || it.failed || style.size in it.supported
     } ?: true
-    val startExportLabel = stringResource(R.string.workbench_start_export)
+    val startExportLabel = stringResource(
+        if (state.effectiveExportMode == ExportMode.Composition) R.string.workbench_start_composition_export
+        else R.string.workbench_start_danmu_export
+    )
     WorkspaceScaffold(
         title = state.sourceName.ifBlank { stringResource(R.string.studio_edit_title) },
         onBack = onBack,
@@ -163,7 +166,7 @@ internal fun EditorWorkspaceScreen(
             }
             Button(onClick = onGenerate, enabled = state.canExport && supportedSelection,
                 modifier = Modifier.padding(end = 8.dp).heightIn(min = 48.dp).semantics { contentDescription = startExportLabel },
-                shape = MaterialTheme.shapes.medium) { Text(stringResource(R.string.workbench_export)) }
+                shape = MaterialTheme.shapes.medium) { Text(startExportLabel) }
         },
         bottomBar = {
             Surface(color = MaterialTheme.colorScheme.surface) {
@@ -228,17 +231,12 @@ internal fun EditorWorkspaceScreen(
                                         CommentLayoutControls(state.styleFields, onEvent)
                                     }
                                     EditorTool.Time -> TimeTool(state, onEvent, playback)
-                                    EditorTool.Output -> OutputTool(style, outputChoices, state.output.frameRateFps) {
-                                        onEvent(EditorUiEvent.StyleChanged(style.copy(size = it)))
-                                    }
+                                    EditorTool.Output -> OutputTool(state, outputChoices, onEvent)
                                 }
                                 if (!supportedSelection && tool != EditorTool.Output) {
                                     WorkspaceMessage(stringResource(R.string.workbench_unsupported_size), error = true)
                                 }
                                 state.settingsError?.let { WorkspaceMessage(it, error = true) }
-                                if (state.effectiveExportMode == ExportMode.Composition && tool == EditorTool.Output) {
-                                    WorkspaceMessage(stringResource(R.string.video_composition_export_disabled))
-                                }
                                 if (tool != EditorTool.Time && state.clip == null && !state.preparingTimeline) {
                                     WorkspaceMessage(stringResource(R.string.range_needs_repair), error = true)
                                 }

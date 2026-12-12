@@ -30,6 +30,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.model.BackgroundImage
+import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
@@ -191,9 +192,29 @@ private fun OffsetSteps(offsetMs: Int, onChange: (Int) -> Unit) {
 private val OFFSET_STEPS_MS = listOf(100, 1_000)
 
 @Composable
-internal fun OutputTool(style: VideoStyle, result: WorkspaceOutput?, frameRateFps: Int, onSelect: (VideoFrameSize) -> Unit) {
+internal fun OutputTool(state: EditorUiState, result: WorkspaceOutput?, onEvent: (EditorUiEvent) -> Unit) {
     var advanced by rememberSaveable { mutableStateOf(false) }
+    val style = state.style
+    val mode = state.effectiveExportMode
     val current = result?.takeIf { it.selected == style.size && it.image == style.customBackground?.image }
+
+    val modes = state.exportModeOptions
+    Choices(R.string.workbench_export_mode, modes, mode, {
+        stringResource(
+            if (it == ExportMode.Composition) R.string.workbench_mode_composition
+            else R.string.workbench_mode_pure_danmu
+        )
+    }) { onEvent(EditorUiEvent.ExportModeChanged(it)) }
+    WorkspaceMessage(
+        stringResource(
+            when {
+                modes.size <= 1 -> R.string.workbench_mode_locked_help
+                mode == ExportMode.Composition -> R.string.workbench_mode_composition_help
+                else -> R.string.workbench_mode_pure_danmu_help
+            }
+        )
+    )
+
     ToolLabel(R.string.editor_resolution, style.size.toString())
     if (current == null) {
         WorkspaceMessage(stringResource(R.string.workbench_loading_sizes))
@@ -212,14 +233,20 @@ internal fun OutputTool(style: VideoStyle, result: WorkspaceOutput?, frameRateFp
                 VideoSize.LANDSCAPE_LARGE -> R.string.workbench_1080
                 else -> null
             }
-            OutputSizeOption(size, title?.let { stringResource(it) }, style.size == size) { onSelect(size) }
+            OutputSizeOption(size, title?.let { stringResource(it) }, style.size == size) {
+                onEvent(EditorUiEvent.StyleChanged(style.copy(size = size)))
+            }
         }
     }
     ToolRow(stringResource(R.string.workbench_other_sizes), expanded = advanced) { advanced = !advanced }
-    if (advanced) VideoDimensions(style.size, supported = current?.takeUnless { it.failed }?.supported, onSelect = onSelect)
-    ToolRow(stringResource(R.string.workbench_frame_rate), "${frameRateFps} FPS", onClick = null)
+    if (advanced) VideoDimensions(style.size, supported = current?.takeUnless { it.failed }?.supported) {
+        onEvent(EditorUiEvent.StyleChanged(style.copy(size = it)))
+    }
+    Text(stringResource(R.string.workbench_output_summary), style = MaterialTheme.typography.titleMedium)
+    ToolRow(stringResource(R.string.workbench_frame_rate), "${state.output.frameRateFps} FPS", onClick = null)
     ToolRow(stringResource(R.string.workbench_format), "MP4 · H.264", onClick = null)
-    ToolRow(stringResource(R.string.workbench_audio), stringResource(R.string.workbench_no_audio), onClick = null)
+    ToolRow(stringResource(R.string.workbench_audio), stringResource(audioStateOf(mode, state.video).label), onClick = null)
+    ToolRow(stringResource(R.string.workbench_duration), timestamp(state.durationMs), onClick = null)
 }
 
 @Composable

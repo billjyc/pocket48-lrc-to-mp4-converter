@@ -4,7 +4,6 @@
     <string name="workbench_comment_layout">弹幕布局</string>
     <string name="workbench_background">背景</string>
     <string name="workbench_export">导出</string>
-    <string name="workbench_start_export">开始导出</string>
     <string name="workbench_export_settings">导出设置</string>
     <string name="workbench_project_actions">项目操作</string>
     <string name="workbench_reset_prompt">恢复本项目的默认样式、布局、背景、时间和输出尺寸？已导入留言与已保存模板会保留。</string>
@@ -61,7 +60,19 @@
     <string name="workbench_frame_rate">帧率</string>
     <string name="workbench_format">格式</string>
     <string name="workbench_audio">音轨</string>
-    <string name="workbench_no_audio">无音频</string>
+    <string name="workbench_audio_original">保留原声</string>
+    <string name="workbench_audio_no_track">无音轨（该视频没有音轨）</string>
+    <string name="workbench_audio_unavailable">音轨状态未知（视频素材已失效）</string>
+    <string name="workbench_audio_pure_danmu">无音轨（纯弹幕视频）</string>
+    <string name="workbench_export_mode">导出模式</string>
+    <string name="workbench_mode_composition">完整合成</string>
+    <string name="workbench_mode_pure_danmu">纯弹幕</string>
+    <string name="workbench_mode_composition_help">背景、视频与弹幕一起合成，尺寸按视频比例对齐。</string>
+    <string name="workbench_mode_pure_danmu_help">只合成背景与弹幕，不读取视频素材，生成更快。</string>
+    <string name="workbench_mode_locked_help">导入可用视频后才能切换到完整合成。</string>
+    <string name="workbench_output_summary">最终输出</string>
+    <string name="workbench_start_composition_export">开始合成导出</string>
+    <string name="workbench_start_danmu_export">导出弹幕视频</string>
     <string name="workbench_loading_sizes">正在查询设备支持的输出尺寸…</string>
     <string name="workbench_sizes_failed">无法查询编码能力。导出时会重新校验所选尺寸。</string>
     <string name="workbench_unsupported_size">当前尺寸不受设备支持，请改选分辨率。</string>
@@ -99,7 +110,6 @@
     <string name="video_audio_title">原声</string>
     <string name="video_audio_keep">保留原声</string>
     <string name="video_audio_missing">该视频没有音轨，原声不可用。</string>
-    <string name="video_composition_export_disabled">视频合成导出将在下一阶段提供，当前只能导出纯弹幕视频。</string>
     <string name="workbench_offset_step_back">−%1$s</string>
     <string name="workbench_offset_step_forward">+%1$s</string>
     <string name="video_format_pending_title">当前格式的合成支持待验证</string>

@@ -68,6 +68,7 @@ internal fun ExportResultScreen(
     startPlayback: Boolean = false,
     background: ExportBackground? = null,
     onContinue: () -> Unit = onBack,
+    note: String? = null,
 ) {
     val uiState by model.result.collectAsStateWithLifecycle()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -135,7 +136,7 @@ internal fun ExportResultScreen(
                         WorkspaceMessage(stringResource(R.string.workspace_video_unavailable), error = true)
                         OutlinedButton(onClick = { model.load(uri) }) { Text(stringResource(R.string.workspace_check_again)) }
                     }
-                    is VideoDetails.Ready -> ResultDetails(details.video, model, preview, !startPlayback, background ?: details.video.background) { preview = it }
+                    is VideoDetails.Ready -> ResultDetails(details.video, model, preview, !startPlayback, background ?: details.video.background, note) { preview = it }
                 }
             }
         }
@@ -155,11 +156,13 @@ private fun ResultDetails(
     preview: Boolean,
     newlyExported: Boolean,
     background: ExportBackground?,
+    note: String?,
     onPreview: (Boolean) -> Unit,
 ) {
     var actionError by remember(video.uri) { mutableStateOf(false) }
     var showGuide by rememberSaveable(video.uri) { mutableStateOf(false) }
     if (newlyExported) Text(stringResource(R.string.editor_saved), style = MaterialTheme.typography.headlineSmall)
+    note?.let { WorkspaceMessage(it) }
     if (video.folder.isNotBlank()) WorkspaceMessage(stringResource(R.string.workspace_video_location, video.folder))
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         if (preview) GalleryPlayback(video, onError = { onPreview(false); actionError = true })

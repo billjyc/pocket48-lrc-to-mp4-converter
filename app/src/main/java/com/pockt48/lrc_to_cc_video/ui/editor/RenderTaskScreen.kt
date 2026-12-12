@@ -57,6 +57,7 @@ internal fun RenderTaskScreen(
     }
     val task = state.export
     var confirmCancel by rememberSaveable((task as? ExportState.Working)?.id) { mutableStateOf(false) }
+    val retryable = (task as? ExportState.Failed)?.kind?.retryable ?: true
     WorkspaceScaffold(
         title = stringResource(R.string.workspace_render_title),
         onBack = onBack,
@@ -68,8 +69,11 @@ internal fun RenderTaskScreen(
                         onClick = { confirmCancel = true },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                     ) { Text(stringResource(R.string.editor_cancel), color = if (task.cancelling) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error) }
-                    state.canExport -> WorkspacePrimaryButton(
+                    state.canExport && retryable -> WorkspacePrimaryButton(
                         stringResource(R.string.phase8_retry_current), onRetry, Modifier.fillMaxWidth(),
+                    )
+                    task is ExportState.Failed -> WorkspacePrimaryButton(
+                        stringResource(R.string.workspace_failure_return_edit), onBack, Modifier.fillMaxWidth(),
                     )
                 }
             }
@@ -89,8 +93,10 @@ internal fun RenderTaskScreen(
                     }
                     else -> when (task) {
                         is ExportState.Failed -> {
-                            Text(stringResource(R.string.workspace_render_failed), style = MaterialTheme.typography.headlineSmall)
-                            WorkspaceMessage(task.message, error = true)
+                            val presentation = presentationOf(task.kind)
+                            Text(stringResource(presentation.title), style = MaterialTheme.typography.headlineSmall)
+                            WorkspaceMessage(stringResource(presentation.detail), error = true)
+                            WorkspaceMessage(task.message)
                         }
                         is ExportState.Cancelled -> Text(stringResource(R.string.editor_cancelled), style = MaterialTheme.typography.headlineSmall)
                         is ExportState.Interrupted -> WorkspaceMessage(stringResource(R.string.editor_interrupted), error = true)
@@ -123,8 +129,18 @@ private fun ActiveTask(task: ExportState.Working, onHome: () -> Unit) {
     Text(stringResource(taskStageLabel(task)), style = MaterialTheme.typography.headlineMedium)
     task.projectName?.let { WorkspaceMessage(it) }
     WorkspaceMessage(stringResource(R.string.phase8_background_task))
-    Text(stringResource(R.string.workspace_progress_value, task.progress), style = MaterialTheme.typography.displayLarge, fontFamily = FontFamily.Monospace)
-    LinearProgressIndicator(progress = { task.progress / 100f }, modifier = Modifier.fillMaxWidth())
+    when (progressModeOf(task.stage, task.progress)) {
+        ExportProgressMode.Determinate -> {
+            Text(stringResource(R.string.workspace_progress_value, task.progress), style = MaterialTheme.typography.displayLarge, fontFamily = FontFamily.Monospace)
+            LinearProgressIndicator(progress = { task.progress / 100f }, modifier = Modifier.fillMaxWidth())
+        }
+        ExportProgressMode.Indeterminate -> LinearProgressIndicator(Modifier.fillMaxWidth())
+        ExportProgressMode.Unavailable -> {
+            WorkspaceMessage(stringResource(R.string.workspace_progress_unavailable))
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+        }
+    }
+    ProgressNotices(task)
     HorizontalDivider()
     task.size?.let {
         WorkspaceMessage(stringResource(R.string.workspace_preview_format, it.toString(), task.frameRateFps))
@@ -145,12 +161,54 @@ internal fun taskStageLabel(task: ExportState.Working): Int = when {
     task.cancelling -> R.string.editor_cancelling
     else -> when (task.stage) {
         ExportStage.Waiting -> R.string.workspace_waiting
-        ExportStage.Preparing, ExportStage.Initializing -> R.string.workspace_preparing_encoder
+        ExportStage.Preparing -> R.string.workspace_stage_preparing_assets
+        ExportStage.Initializing -> R.string.workspace_stage_initializing_engine
         ExportStage.Encoding -> R.string.workspace_encoding_muxing
         ExportStage.Finalizing -> R.string.workspace_finalizing_mp4
         ExportStage.Saving -> R.string.editor_saving
     }
 }
+
+/**
+ * 长任务的两条兜底提示：进度长时间不动，以及取消迟迟没有落地。
+ *
+ * 计时从「阶段+进度」最后一次变化算起，因此只要编码仍在推进就不会出现。
+ */
+@Composable
+private fun ProgressNotices(task: ExportState.Working) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val idleMs by produceState(0L, task.id, task.stage, task.progress, lifecycle) {
+        val since = SystemClock.elapsedRealtime()
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                value = SystemClock.elapsedRealtime() - since
+                delay(1_000)
+            }
+        }
+    }
+    if (idleMs >= STALL_NOTICE_MS) {
+        WorkspaceMessage(stringResource(R.string.workspace_progress_stalled, (idleMs / 1_000).toInt()))
+    }
+    val cancellingMs by produceState(0L, task.id, task.cancelling, lifecycle) {
+        if (!task.cancelling) return@produceState
+        val since = SystemClock.elapsedRealtime()
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                value = SystemClock.elapsedRealtime() - since
+                delay(1_000)
+            }
+        }
+    }
+    if (task.cancelling && cancellingMs >= CANCEL_NOTICE_MS) {
+        WorkspaceMessage(stringResource(R.string.workspace_cancel_timeout))
+    }
+}
+
+/** 进度停滞多久才提示「没有新进展」。 */
+private const val STALL_NOTICE_MS = 60_000L
+
+/** 取消后多久提示清理会转到后台。 */
+private const val CANCEL_NOTICE_MS = 10_000L
 
 @Composable
 internal fun TaskElapsed(task: ExportState.Working) {
