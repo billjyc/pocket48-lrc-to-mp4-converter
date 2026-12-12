@@ -1,5 +1,6 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
+import android.view.SurfaceHolder
 import android.view.SurfaceView
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
@@ -40,7 +41,19 @@ internal fun VideoSurfaceLayer(
             .clipToBounds(),
     ) {
         AndroidView(
-            factory = { context -> SurfaceView(context) },
+            factory = { context ->
+                SurfaceView(context).also { view ->
+                    // 前后台切换、分辨率变化与 Activity 重建都会重建底层 Surface。
+                    // 只在组合更新时绑定会留下失效 Surface，返回前台后画面全黑。
+                    view.holder.addCallback(object : SurfaceHolder.Callback {
+                        override fun surfaceCreated(holder: SurfaceHolder) = player.attachSurface(view)
+
+                        override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
+
+                        override fun surfaceDestroyed(holder: SurfaceHolder) = player.detachSurface()
+                    })
+                }
+            },
             update = { player.attachSurface(it) },
             modifier = Modifier
                 .offset(

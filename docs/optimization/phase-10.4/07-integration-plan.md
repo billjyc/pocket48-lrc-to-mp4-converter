@@ -150,6 +150,7 @@ UI 规格以 [design/00-design-spec.md](design/00-design-spec.md) 为准，令�
 - **P4 与设计 §6 的偏差（有意为之）**：设计把「唯一主按钮」放在底部 `WorkspaceFooter`。编辑器底部栏是 `EditorTools` 工具栏（样式/视频/画面/时间/导出），替换会隐藏工具入口且需新增或改造 `EditorTool`，违反「不新增一级导航」。P4 改为**顶部主按钮文案随模式变化**（`开始合成导出` / `导出弹幕视频`），底部栏保持原功能。若后续要严格按设计收口，需先单独批准 `EditorTool` 改造。
 - **P4 音轨是只读展示而非独立开关**：设计 §5 表格写「四态可交互（保留/关闭/无音轨/纯弹幕不展示）」。实际导出音轨由 `ExportMode` 唯一决定（合成保原声、纯弹幕无音轨），单独「关闭原声」需要给 `ExportMode`/`ExportPlan` 增加一个维度，超出 P4「只改 UI 与 ViewModel」的边界。当前按四态展示，不提供独立开关。
 - **P4 成功页音轨说明不落 Domain**：`ExportState.Saved` 没有 mode 字段，成功页说明由 `EditorUiState` 现算；进程重建后若素材已不可读，说明行不显示而不是错报。
+- **10.3 遗留六项已验证（模拟器 Pixel 9 Pro XL / API 36）**：真实 LRC + 真实 MP4 端到端、Surface 前后台与横竖屏重建、旋转素材渲染方向、VFR 定位精度、`release()` 重建语义均已实测通过，明细见 [../phase-10.3/02-implementation-report.md](../phase-10.3/02-implementation-report.md#7-未验证事项)；新增 `ExoVideoPlayerTest` 8 例（真实解码 + 设备截图取样）固化。补测中发现并修复一个真实缺陷：**暂停或播完后切回前台，视频层为整块黑屏**——新建输出面不会自动重绘当前帧，且 `seekTo` 到同一时间点是空操作；现由 `ExoVideoPlayer.bindSurface` 在非播放态重绑时错开 1ms 定位触发重绘。遗留边界：`PreviewScreen`（全屏预览）不接视频图层，属需求边界，未扩范围。
 - **API 36 上的 UI 用例已验证可跑（依赖已升级）**：Espresso 3.5.1/3.6.1 反射调用 `InputManager.getInstance()`，Android 16 已移除该方法，所有 Compose UI 用例在 `Espresso.onIdle` 抛 `NoSuchMethodException`。已升级 `espresso-core` → 3.7.0、`androidx.test.ext:junit` → 1.3.0（commit `0b39b40`），API 36 模拟器上 `ui` 包 **OK (23 tests)**、JVM 单测 152 项、Lint 全通过。
 
 ## 8. 明确不做

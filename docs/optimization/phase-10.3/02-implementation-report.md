@@ -125,21 +125,23 @@
 
 ## 6. 已知风险
 
-1. **播放器单例生命周期**：`ExoVideoPlayer` 为 `@Singleton`，`release()` 会释放懒加载实例且不会重建；当前 UI 只 `load/detachSurface` 不 `release()`，长会话下实例常驻（10.4 前需评估是否改为 Activity 作用域或显式重建）。
-2. **输出预览页未接入视频图层**：`PreviewScreen`（全屏预览）仍只显示弹幕预览，有视频时未叠视频层（需求只要求编辑工作台实时预览，属已知边界）。
-3. **Surface 叠放 z-order 未经鲁棒性验证**：SurfaceView 与 Compose Canvas 的叠放在前后台切换、横竖屏、多实例下未专项验证（见 §7）。
+1. **播放器单例生命周期（已修复）**：原实现用 `by lazy` 持有 `ExoPlayer`，`release()` 后不可重建且回调会崩。现改为可空实例按需重建、记住输出面、释放后调用变为空操作，`ExoVideoPlayerTest` 的 `releaseAllowsThePlayerToBeRecreatedOnTheNextLoad` / `callsAfterReleaseAreIgnoredInsteadOfThrowing` 覆盖。
+2. **输出预览页未接入视频图层**：`PreviewScreen`（全屏预览）仍只显示弹幕预览，有视频时未叠视频层（需求只要求编辑工作台实时预览，属已知边界，本次不扩范围）。
+3. **Surface 叠放 z-order（已验证）**：前后台切换、横竖屏切换下的输出面重建与重绘已实测，见 §7。
 4. **合成导出的真实链路尚未存在**：`compositionExportEnabled` 仅做入口禁用，10.4 交付前的导出行为与真实合成的一致性无法在本期验证。
 
 ---
 
 ## 7. 未验证事项
 
-- **真实回放 + LRC 的端到端同步**：未用真实视频走完「导入 → 播放/暂停/seek → Fit/Crop → 原声发声 → 弹幕同步」全流程（链接导入需真实回放地址，Photo Picker 无法稳定自动化，同机无对应草稿）。
-- **Surface 重建**：退后台再返回、横竖屏切换、进程重建后的 `SurfaceView` 重建与 `attachSurface/detachSurface` 表现未专项验证。
-- **旋转视频渲染方向**：`displayWidth/Height` 已按旋转交换，但 ExoPlayer 实际按容器 rotation 渲染的画面方向未真机核对。
-- **VFR 素材 seek 精度**：真实回放为 20fps 竖屏，在 30fps 时间轴上的重采样平滑度与精确 seek 未核。
-- **播放器 `release()` 语义**：见 §6 风险 1。
-- **输出预览页视频图层**：见 §6 风险 2。
+本节原列的六项已于 2026-12-12 在模拟器（Pixel 9 Pro XL / API 36 / 1344×2992 / 480dpi）上补做，逐项结论如下。
+
+- **真实视频 + LRC 端到端同步（已补做）**：Mac 侧 `python3 -m http.server 8765` + `adb reverse tcp:8765 tcp:8765` 提供真实 LRC 地址，App 内经导入工作表读入 `http://127.0.0.1:8765/sample.lrc`（20:30、332 条），再经系统 Photo Picker 选择真实 MP4，工作台预览三层叠放正常（绿幕背景 → 视频层 → 弹幕层），播放/暂停/拖动进度条均生效。限制：未做逐帧同步比对，同步精度由 `EditorUiStateDurationTest` 与播放器位置驱动逻辑保证。
+- **Surface 重建（已补做，并顺带修复缺陷）**：`VideoSurfaceLayer` 改为在 `SurfaceHolder.Callback.surfaceCreated` 重挂、`surfaceDestroyed` 解绑。实测「暂停在中段 → 退后台 → 回前台」「播到结尾 → 退后台 → 回前台」「竖屏 ↔ 横屏」三种场景画面均正确回到视频层。其中「播到结尾 / 暂停 → 回前台」原本是**整块黑屏**：新输出面不会自动重绘当前帧，且 `seekTo` 到同一时间点是空操作；现由 `ExoVideoPlayer.bindSurface` 在非播放态重绑时错开 1ms 定位触发一次重绘。`ExoVideoPlayerTest.reattachingTheSurfaceRendersTheFrameAtTheNewPosition` / `reattachingAfterPlaybackEndedRepaintsTheLastFrame` 固化该行为。
+- **旋转视频渲染方向（已补做）**：真实带 display matrix 的夹具（编码 320×240，平台读作 `rotationDegrees = 270` 顺时针）在预览中显示为 240×320 竖屏，四象限顺序按 270° 顺时针置换，与 `expectedQuadrants(270)` 一致；素材卡同步显示 `240×320`。`containerRotationIsAppliedToTheRenderedSurface` 覆盖。
+- **VFR 素材 seek 精度（已补做）**：真 VFR 夹具（前 1.5s 20fps，之后每 150ms 一帧，单一同步帧，avg ≈ 13.79fps、2.9s）在 0 / 250 / 1400 / 2850ms 定位误差均 ≤ 1ms，说明定位不落在最近同步帧上。`seekingAVfrSourceLandsOnTheRequestedPosition` 覆盖。
+- **播放器 `release()` 语义（已修复）**：见 §6 风险 1。
+- **输出预览页视频图层（保留为设计边界）**：需求只要求编辑工作台实时预览，`PreviewScreen` 不接视频图层；有视频时的成片由导出链路（`CompositionEngineTest` 等）覆盖，不在本期扩展。
 
 ---
 
@@ -155,8 +157,8 @@
 - [x] 草稿与自定义模板视频字段往返 + 旧 JSON 缺省兼容
 - [x] 有视频时合成导出禁用并说明，纯弹幕导出不受影响
 - [x] JVM 单测、Lint、Debug/AndroidTest 构建、仪器化测试全部通过
-- [ ] 真实视频 + LRC 端到端同步（未验证）
-- [ ] Surface 前后台/旋转重建、旋转视频方向、VFR seek 精度（未验证）
+- [x] 真实视频 + LRC 端到端同步（已补做，见 §7）
+- [x] Surface 前后台/旋转重建、旋转视频方向、VFR seek 精度（已补做，见 §7）
 
 ---
 
