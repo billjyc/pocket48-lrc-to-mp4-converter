@@ -96,7 +96,7 @@ UI 规格以 [design/00-design-spec.md](design/00-design-spec.md) 为准，令�
   - `-e package com.pockt48.lrc_to_cc_video.ui` → **OK (23 tests)**，覆盖 `EditorWorkspaceScreenTest`（主按钮随模式取文案 + 「导出模式」节点）、`RenderTaskScreenTest`、`OutputSettingsTest`、`ImportScreenTest`、`VideoAssetPanelTest` 等 11 个 UI 测试类。
   - `ExportCoordinatorEngineTest` → **OK (8 tests)**，模拟器软件编码下真实跑通 Media3 / Legacy 两条导出、取消清理、通知进度与进程中断恢复。
 - **模拟器环境两个坑（记录以免误判为回归）**：
-  - 默认 AVD 为 API 36.1，Espresso 3.5.1 依赖反射调用 `InputManager.getInstance()`，该方法在 Android 16 已移除，所有 Compose UI 用例在 `Espresso.onIdle` 直接抛 `NoSuchMethodException`。改用 API 35 镜像后正常。若要支持 API 36 需升级 Espresso，属于依赖变更，需单独批准。
+  - 默认 AVD 为 API 36.1 时，Espresso 3.5.1 依赖反射调用 `InputManager.getInstance()`，该方法在 Android 16 已移除，所有 Compose UI 用例在 `Espresso.onIdle` 直接抛 `NoSuchMethodException`。该问题已通过升级到 3.7.0 解决（见 §7），API 36 现已 `OK (23 tests)`。
   - `ImportScreenTest` 断言的「取消」来自 `android.R.string.cancel`，跟随系统语言；英文模拟器下取到 "Cancel" 导致失败，切换 `system_locales=zh-CN` 后 3 项全通。真机为中文系统，故此前未暴露。
 - **仍未验证**：真机（NOH-AN00 / API 31）上的 P4 走查。模拟器已验证逻辑与语义节点，但未覆盖真机硬件编码下的进度节奏、GPU 渲染外观差异，以及成功页音轨说明的实际视觉效果。
 
@@ -150,7 +150,7 @@ UI 规格以 [design/00-design-spec.md](design/00-design-spec.md) 为准，令�
 - **P4 与设计 §6 的偏差（有意为之）**：设计把「唯一主按钮」放在底部 `WorkspaceFooter`。编辑器底部栏是 `EditorTools` 工具栏（样式/视频/画面/时间/导出），替换会隐藏工具入口且需新增或改造 `EditorTool`，违反「不新增一级导航」。P4 改为**顶部主按钮文案随模式变化**（`开始合成导出` / `导出弹幕视频`），底部栏保持原功能。若后续要严格按设计收口，需先单独批准 `EditorTool` 改造。
 - **P4 音轨是只读展示而非独立开关**：设计 §5 表格写「四态可交互（保留/关闭/无音轨/纯弹幕不展示）」。实际导出音轨由 `ExportMode` 唯一决定（合成保原声、纯弹幕无音轨），单独「关闭原声」需要给 `ExportMode`/`ExportPlan` 增加一个维度，超出 P4「只改 UI 与 ViewModel」的边界。当前按四态展示，不提供独立开关。
 - **P4 成功页音轨说明不落 Domain**：`ExportState.Saved` 没有 mode 字段，成功页说明由 `EditorUiState` 现算；进程重建后若素材已不可读，说明行不显示而不是错报。
-- **API 36 上 Compose UI 用例不可执行**：Espresso 3.5.1 反射调用 `InputManager.getInstance()`，Android 16 已移除该方法，所有 UI 用例在 `Espresso.onIdle` 抛 `NoSuchMethodException`。P4 的仪器化验证因此在 API 35 模拟器完成。要覆盖 targetSdk 37 需升级 Espresso（`libs.versions.toml` 变更，需单独批准），否则后续版本的相关用例只能在 API ≤ 35 设备上跑。
+- **API 36 上的 UI 用例已验证可跑（依赖已升级）**：Espresso 3.5.1/3.6.1 反射调用 `InputManager.getInstance()`，Android 16 已移除该方法，所有 Compose UI 用例在 `Espresso.onIdle` 抛 `NoSuchMethodException`。已升级 `espresso-core` → 3.7.0、`androidx.test.ext:junit` → 1.3.0（commit `0b39b40`），API 36 模拟器上 `ui` 包 **OK (23 tests)**、JVM 单测 152 项、Lint 全通过。
 
 ## 8. 明确不做
 
