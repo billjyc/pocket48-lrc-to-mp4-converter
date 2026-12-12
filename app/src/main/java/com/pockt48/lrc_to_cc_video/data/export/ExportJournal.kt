@@ -3,6 +3,7 @@ package com.pockt48.lrc_to_cc_video.data.export
 import android.content.Context
 import android.util.AtomicFile
 import com.pockt48.lrc_to_cc_video.domain.model.ExportEngineKind
+import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import com.pockt48.lrc_to_cc_video.domain.model.ExportBackground
 import com.pockt48.lrc_to_cc_video.domain.model.OutputPreferences
@@ -27,6 +28,8 @@ internal class ExportJournal @Inject constructor(@ApplicationContext context: Co
         val background: ExportBackground? = null,
         val folder: String = OutputPreferences.DefaultFolder,
         val engine: ExportEngineKind = ExportEngineKind.Legacy,
+        /** 导出模式快照，用于进程重建后区分合成与纯弹幕。 */
+        val mode: ExportMode = ExportMode.PureDanmu,
     ) {
         val filename get() = outputName ?: "直播弹幕-$id.mp4"
 
@@ -56,6 +59,7 @@ internal class ExportJournal @Inject constructor(@ApplicationContext context: Co
             folder = data.optString("folder").takeIf { OutputPreferences.isValidFolder(it) }
                 ?: OutputPreferences.DefaultFolder,
             engine = ExportEngineKind.restore(data.optString("engine")),
+            mode = ExportMode.restore(data.optString("mode")),
         )
     }
 
@@ -70,6 +74,7 @@ internal class ExportJournal @Inject constructor(@ApplicationContext context: Co
             .put("background", record.background?.name)
             .put("folder", record.folder)
             .put("engine", record.engine.name)
+            .put("mode", record.mode.name)
         val stream = file.startWrite()
         try {
             stream.write(data.toString().toByteArray(Charsets.UTF_8))

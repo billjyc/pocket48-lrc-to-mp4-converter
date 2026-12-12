@@ -31,6 +31,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.pockt48.lrc_to_cc_video.R
+import com.pockt48.lrc_to_cc_video.domain.model.ExportStage
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceFooter
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceMessage
@@ -142,11 +143,13 @@ private fun ActiveTask(task: ExportState.Working, onHome: () -> Unit) {
 
 internal fun taskStageLabel(task: ExportState.Working): Int = when {
     task.cancelling -> R.string.editor_cancelling
-    task.saving -> R.string.editor_saving
-    task.startedAtMs == null -> R.string.workspace_waiting
-    !task.hasWrittenFrames -> R.string.workspace_preparing_encoder
-    task.progress == 99 -> R.string.workspace_finalizing_mp4
-    else -> R.string.workspace_encoding_muxing
+    else -> when (task.stage) {
+        ExportStage.Waiting -> R.string.workspace_waiting
+        ExportStage.Preparing, ExportStage.Initializing -> R.string.workspace_preparing_encoder
+        ExportStage.Encoding -> R.string.workspace_encoding_muxing
+        ExportStage.Finalizing -> R.string.workspace_finalizing_mp4
+        ExportStage.Saving -> R.string.editor_saving
+    }
 }
 
 @Composable

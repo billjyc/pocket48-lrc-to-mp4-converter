@@ -2,7 +2,7 @@
 
 **结论（2026-12-12 修订）：门禁通过，可用于生产接入设计；生产代码尚未接入。** 初判为阻止接入，依据是 A1 未满足非整帧裁剪、内容空洞和 AAC 同步。10.4.1 复验（[06-aac-and-frame-poc.md](06-aac-and-frame-poc.md)）以「视频 item 内串接 `FrameCache(2)` + `PreviousFrameEffect` 保持前驱」和「AAC 直通」关闭了这三项：首帧取到预期前驱（1.012345s → 1.000s），完整 B 联合组 12,699 帧仅 3 帧亮度误差 3.06–3.18 略超阈值 3 且最接近帧均为预期前驱，AAC 18,169/18,169 包哈希一致，两档 9 个波形窗口偏差 0ms，剪映 22.5.0 实导通过。
 
-冻结的构造顺序为**透明图片时钟 @30fps → 视频副流（Crop → FrameCache(2) → PreviousFrameEffect）→ 不透明背景 → 顶层 `OverlayEffect` 弹幕**，视频 item 不调用 `setFrameRate(30)` 以免先删掉取帧所需的 60fps 帧。G6/G9/G11 仍未验证，生产引擎接入须另获授权。本报告与复验均未修改 main、UI、默认模式、存储、生产导出或发布流程。
+冻结的构造顺序为**透明图片时钟 @30fps → 视频副流（Crop → FrameCache(2) → PreviousFrameEffect）→ 不透明背景 → 顶层 `OverlayEffect` 弹幕**，视频 item 不调用 `setFrameRate(30)` 以免先删掉取帧所需的 60fps 帧。G6/G9/G11 已全部补测通过（各含限制，见 G1–G12 判定），生产引擎接入须另获授权。本报告与复验均未修改 main、UI、默认模式、存储、生产导出或发布流程。
 
 ## 范围与依据
 
@@ -68,7 +68,7 @@ ExoPlayer 以 ImageReader 为输出，两档完整文件均在 0ms、seek 后 21
 
 ## G1–G12 判定
 
-**11 项通过，0 项失败，1 项未验证（2026-12-12 二次修订，吸收 10.4.1 复验与 G6/G9 可靠性补测）。**
+**12 项通过，0 项失败，0 项未验证（2026-12-12 三次修订，吸收 10.4.1 复验、G6/G9 可靠性补测与 P2 的 G11 补测）。**
 
 按完整门禁签收。已见反例记失败，部分验证通过而仍缺关键覆盖记未验证。所有通过限本次设备（NOH-AN00 / API 31）和夹具。标记「含偏差」的条目附可接受偏差说明。
 
@@ -84,7 +84,7 @@ ExoPlayer 以 ImageReader 为输出，两档完整文件均在 0ms、seek 后 21
 |G8 内容空洞|通过|137.8s 空洞内起 180 帧最大误差 1.386；`hold+singlePending` 使 0 起点源回调恢复 0/50/100/150/200/250ms 顺序；联合组完整 B 超阈值帧由 6,528 降至 3。限制：`warm` 在 0 起点无预滚空间故未启用，空洞保持依赖解码不丢帧|
 |G9 访问生命周期|通过，含限制|补测：复制源至 `cacheDir` 后打开 fd 租约再 `deleteRecursively` 整个缓存目录，源与缓存根均不存在而 `/proc/self/fd/106` 仍可解码，导出 `done` 90 帧；项目切换连续导出 b.mp4(960×540) 与 bframes.mp4(320×240)，两份产物分辨率与字节数不同且首份未被改写；无授权 content URI 得 `ERROR_CODE_IO_FILE_NOT_FOUND(2005)` 且 partial 已删；导出进行至 3,020ms 时覆盖背景 PNG 为绿色，成片 t=0.5s/150s/299s 背景取样均为 `rgb(0,0,251)`，快照语义成立。限制：缓存清理以 `deleteRecursively` 等价模拟，未触发真实 `onTrimMemory`/JobScheduler；「provider 存在但未授权」的 `SecurityException` 分支未覆盖|
 |G10 播放兼容|通过|剪映 22.5.0 实导两条完整 B（720p/1080p），时间线、定位、播放画面与弹幕正常；完整 B 双档全解码，ExoPlayer 首帧与 211650ms seek 回调正常。限制：未导出剪映二次成片，未验剪映内部解码波形与整段听感|
-|G11 纯弹幕|未验证|9.2 三项回归通过。带视频显式选纯弹幕与旧草稿迁移**无实现对象**：`ExportMode` 尚未落地，`EditorUiState.compositionExportEnabled` 仍为 `video == null` 派生，`ExportJournal.Record` 无 `mode` 字段，故纯 androidTest 无法验证。待 P2 数据层落地后补测|
+|G11 纯弹幕|通过，含限制|9.2 三项回归通过。P2 数据层落地后补测（`PureDanmuWithVideoTest`，真机 `OK (1 test)`）：持有元数据为 AVC+AAC、`hasAudio=true` 的 `VideoAsset`，但访问为不可读 URI，`ExportPlan(video=asset, mode=PureDanmu)` 成片 1 条 `video/avc` 轨（无音轨）、1280×720、时长 1880–2200ms、进度单调，证明纯弹幕路径既不读取素材也不夹带视频与音轨。`ExportJournalTest` 3 项 `mode` 往返/回落、`ExportModeTest` 9 项派生/回落/拒绝策略均在真机或 JVM 通过。限制：只按「素材不可读也不影响纯弹幕」这一强条件验证，未复跑带真实视频的纯弹幕成片逐帧比对；旧草稿迁移由 `ExportMode.restore` 回落 `PureDanmu` 的单测覆盖，未做老版本真实草稿文件升级|
 |G12 真实回放|通过，含限制|完整 B 720p 联合组 137.849s、205,927,986 B、12,699 帧、AAC 全一致、9 窗口波形 0ms；1080p 直通组 AAC 与波形亦 0ms。限制：1080p 联合组未逐帧复查；仍缺 B 配套真实 LRC 与真实模板联合验收|
 
 ## 技术决策
@@ -94,9 +94,10 @@ ExoPlayer 以 ImageReader 为输出，两档完整文件均在 0ms、seek 后 21
 3. 非零起点时视频起点前移 ≥500ms 寻找前一同步帧预滚，两个起点差只在视频 item 内扣除一次；0 起点无预滚空间，靠 `singlePending` 解决。前滚与保持均不能凭空补齐源时间轴本身缺失的音频，缺失区间按原 PTS 保留。
 4. **Media3 `DefaultEncoderFactory` 默认开启回退，会静默降级编码参数**（G6 补测发现）：请求 7680×4320 实际输出 3840×2160 H.264；请求 `video/av01`（设备无 AV1 编码器）实际输出 HEVC 3840×2160，两者均「成功」返回。因此生产必须显式 `setEnableFallback(false)` 与 `setEnableFormatFallback(false)`，否则「只输出 SDR AVC」与分辨率快照无法保证，用户可能拿到非预期编码格式。关闭回退后同一请求得 `ERROR_CODE_ENCODER_INIT_FAILED(4001)`，错误可诊断且无残片。
 5. 若复现不可恢复 Native 阻塞，先评估媒体进程隔离、进程退出确认与持久租约。不得自动切换引擎。B 原生方案需单独批准，FFmpeg 完整合成不在本期。
-6. 生产接入前置：G6、G9 已补测通过（含上述限制），G11 因缺 `ExportMode` 实现仍无法验证，须随 P2 数据层一起补；`FrameCache`、`PreviousFrameEffect`、`SinglePendingDecoderFactory`、AAC 直通、编码器回退关闭须从 androidTest 迁入 main 并保留实验类作回归对照；接入前须另获授权，见 [07-integration-plan.md](07-integration-plan.md)。
+6. 生产接入前置：G6、G9、G11 均已补测通过（含上述限制），G11 于 P2 数据层落地后以 `PureDanmuWithVideoTest` 补测；`FrameCache`、`PreviousFrameEffect`、`SinglePendingDecoderFactory`、AAC 直通、编码器回退关闭须从 androidTest 迁入 main 并保留实验类作回归对照；接入前须另获授权，见 [07-integration-plan.md](07-integration-plan.md)。
 7. G6/G9 补测以 `Gate104ReliabilityTest` 单文件承载，未改动生产代码；用例用 `-e gate104r <id> -e case <name>` 驱动，复现命令见 [02-gates.md](02-gates.md)。
 8. **迁入生产后的区域锚点 Y 轴必须取反**（P1 复核发现）：`StaticOverlaySettings.setBackgroundFrameAnchor` 按 NDC 解释，y 向上为正，而区域边界是自上而下的像素坐标。原公式 `(top+bottom)/h - 1` 在右下半区把画面画到 y=0…360（应为 y=360…720），x 方向正确。生产公式为 `anchorX = (left+right)/w - 1`、`anchorY = 1 - (top+bottom)/h`。G5 只覆盖垂直居中区域（`anchorY` 恒为 0），故未暴露该缺陷。
 9. 合成路径的 `Transformer.getProgress` 估算值会回落（实测 92→99→98），对外进度在同一任务内必须单调，引擎侧改为与上一次上报取最大值；是否完成仍由 `onCompleted` 决定，不用进度伪造完成度。
+10. G11 补测用「素材不可读」替代「素材可读但不使用」：`ExportPlan` 同时持有 AVC+AAC 元数据与不可打开的 content URI，显式 `PureDanmu`，若纯弹幕路径读取素材必然失败，因此成片成功即同时证明路径不依赖素材可用性、不夹带视频图层与原声。未选真实视频是为了避免用例退化成「能跑通」而无法证否。
 
 [复现步骤与阈值](02-gates.md) · [v1.2 技术设计](01-design.md) · [10.4.1 AAC 与取帧复验](06-aac-and-frame-poc.md) · [生产接入方案](07-integration-plan.md) · G6/G9 补测：[Gate104ReliabilityTest](../../../app/src/androidTest/java/com/pockt48/lrc_to_cc_video/experiment/Gate104ReliabilityTest.kt)

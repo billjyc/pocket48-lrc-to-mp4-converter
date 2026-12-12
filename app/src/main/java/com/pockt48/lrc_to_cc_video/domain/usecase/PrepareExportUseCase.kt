@@ -1,9 +1,11 @@
 package com.pockt48.lrc_to_cc_video.domain.usecase
 
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
+import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.OutputPreferences
+import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import javax.inject.Inject
 
@@ -13,6 +15,8 @@ internal class PrepareExportUseCase @Inject constructor() {
         style: VideoStyle,
         range: ExportRange = ExportRange(),
         output: OutputPreferences = OutputPreferences(),
+        video: VideoAsset? = null,
+        mode: ExportMode = ExportMode.defaultFor(video),
     ): ExportPlan {
         val durationMs = style.duration(timeline)
         require(timeline.isNotEmpty()) { "请先导入可用的留言" }
@@ -27,7 +31,15 @@ internal class PrepareExportUseCase @Inject constructor() {
         }
         val clip = requireNotNull(range.resolve(durationMs * 1_000, output.frameRateFps)) { "导出区间无效，请调整起止时间" }
         require(clip.durationUs <= maxDurationMs * 1_000) { "单段视频最多 4 小时，请缩短导出区间" }
-        return ExportPlan(clip.comments(timeline).toList(), style, clip, fullProject = range.isFull, outputFolder = output.folder)
+        return ExportPlan(
+            timeline = clip.comments(timeline).toList(),
+            style = style,
+            clip = clip,
+            fullProject = range.isFull,
+            outputFolder = output.folder,
+            video = video,
+            mode = mode,
+        )
     }
 
     companion object {

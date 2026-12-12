@@ -3,6 +3,7 @@ package com.pockt48.lrc_to_cc_video.data.export
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.pockt48.lrc_to_cc_video.domain.model.ExportEngineKind
+import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -54,5 +55,30 @@ class ExportJournalTest {
         file.writeText("""{"id":"odd","status":"failed","message":"x","engine":"Unreal"}""")
         val record = checkNotNull(journal.read())
         assertEquals(ExportEngineKind.Legacy, record.engine)
+    }
+
+    @Test
+    fun writtenModeSurvivesRoundTrip() {
+        journal.write(
+            ExportJournal.Record("mode-round-trip", "saved", engine = ExportEngineKind.Media3,
+                mode = ExportMode.Composition),
+        )
+        val record = checkNotNull(journal.read())
+        assertEquals(ExportMode.Composition, record.mode)
+    }
+
+    @Test
+    fun recordWithoutModeFallsBackToPureDanmu() {
+        // 10.4 之前的记录只可能来自纯弹幕路径，不能被误标成合成。
+        file.writeText("""{"id":"old","status":"cancelled","engine":"Media3"}""")
+        val record = checkNotNull(journal.read())
+        assertEquals(ExportMode.PureDanmu, record.mode)
+    }
+
+    @Test
+    fun unknownModeFallsBackToPureDanmu() {
+        file.writeText("""{"id":"odd","status":"failed","message":"x","mode":"FutureMode"}""")
+        val record = checkNotNull(journal.read())
+        assertEquals(ExportMode.PureDanmu, record.mode)
     }
 }

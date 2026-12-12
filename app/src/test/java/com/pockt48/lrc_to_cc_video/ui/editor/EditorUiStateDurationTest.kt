@@ -1,6 +1,7 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
+import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess
 import com.pockt48.lrc_to_cc_video.domain.model.VideoMetadata
@@ -48,8 +49,26 @@ class EditorUiStateDurationTest {
     }
 
     @Test
-    fun compositionExportIsOnlyEnabledWithoutAVideo() {
-        assertFalse(EditorUiState(timeline = timeline, video = video()).compositionExportEnabled)
-        assertTrue(EditorUiState(timeline = timeline).compositionExportEnabled)
+    fun exportModeFollowsTheAvailableVideo() {
+        assertEquals(ExportMode.Composition, EditorUiState(timeline = timeline, video = video()).effectiveExportMode)
+        assertEquals(ExportMode.PureDanmu, EditorUiState(timeline = timeline).effectiveExportMode)
+    }
+
+    @Test
+    fun selectingPureDanmuWithAVideoIsKeptWhileCompositionStaysBlocked() {
+        // 有视频时默认合成，但执行链路未接入前不接单；用户显式选纯弹幕则立即可导出。
+        val composed = EditorUiState(timeline = timeline, style = VideoStyle(), video = video(), ready = true)
+        assertFalse(composed.canExport)
+        assertTrue(composed.copy(exportMode = ExportMode.PureDanmu).canExport)
+    }
+
+    @Test
+    fun exportModeFallsBackWhenTheVideoBecomesUnusable() {
+        val state = EditorUiState(timeline = timeline, video = video(), exportMode = ExportMode.Composition)
+        assertEquals(ExportMode.PureDanmu, state.copy(video = null).effectiveExportMode)
+        assertEquals(
+            ExportMode.PureDanmu,
+            state.copy(video = video().copy(access = VideoAssetAccess.Unavailable)).effectiveExportMode,
+        )
     }
 }

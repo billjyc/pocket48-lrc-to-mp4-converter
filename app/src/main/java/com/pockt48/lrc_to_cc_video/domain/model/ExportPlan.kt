@@ -7,10 +7,23 @@ internal data class ExportPlan(
     val projectName: String? = null,
     val fullProject: Boolean = true,
     val outputFolder: String = OutputPreferences.DefaultFolder,
+    /** 合成素材；纯弹幕导出为 null。 */
+    val video: VideoAsset? = null,
+    val mode: ExportMode = ExportMode.defaultFor(video),
 ) {
+    init {
+        require(mode.allowedFor(video)) { "缺少可用的视频素材，无法导出完整合成" }
+        // 首版合成只交付 SDR H.264/AAC，其余格式必须显式拒绝，不能静默转码或降级。
+        if (mode == ExportMode.Composition) {
+            val asset = requireNotNull(video)
+            require(asset.metadata.supportedForComposition) { "该素材不是 SDR H.264/AAC，暂不支持完整合成" }
+        }
+    }
+
     constructor(timeline: List<Comment>, style: VideoStyle, durationMs: Long, projectName: String? = null) :
         this(timeline, style, ExportClip(0, durationMs * 1_000, true), projectName)
 
+    val composition get() = mode == ExportMode.Composition
     val durationMs get() = (clip.durationUs + 999) / 1_000
     val frameRateFps get() = clip.frameRateFps
     val frameCount get() = clip.frameCount

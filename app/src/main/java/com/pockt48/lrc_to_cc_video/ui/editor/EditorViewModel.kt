@@ -3,6 +3,7 @@ package com.pockt48.lrc_to_cc_video.ui.editor
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.exportTimelineDensity
@@ -174,6 +175,9 @@ internal class EditorViewModel @Inject constructor(
                     }
                 }
             }
+            is EditorUiEvent.ExportModeChanged -> state.update {
+                if (event.mode.allowedFor(it.video)) it.copy(exportMode = event.mode) else it
+            }
             is EditorUiEvent.ExportRangeChanged -> {
                 val current = state.value
                 if (current.ready && !current.loading && event.value != current.exportRange &&
@@ -269,6 +273,7 @@ internal class EditorViewModel @Inject constructor(
                 state.update {
                     it.copy(
                         video = asset,
+                        exportMode = ExportMode.defaultFor(asset),
                         videoLoading = false,
                         videoProgress = null,
                         videoRangeConflict = it.videoConflict(it.exportRange, asset),
@@ -292,7 +297,15 @@ internal class EditorViewModel @Inject constructor(
 
     private fun removeVideo() {
         val asset = state.value.video ?: return
-        state.update { it.copy(video = null, videoProgress = null, videoError = null, videoRangeConflict = false) }
+        state.update {
+            it.copy(
+                video = null,
+                exportMode = ExportMode.PureDanmu,
+                videoProgress = null,
+                videoError = null,
+                videoRangeConflict = false,
+            )
+        }
         saveVideoReference(null)
         discardVideo(asset.id)
     }
@@ -333,8 +346,14 @@ internal class EditorViewModel @Inject constructor(
         viewModelScope.launch {
             val plan = try {
                 withContext(cpuDispatcher) {
-                    prepareExport(current.timeline, current.style, current.exportRange, current.output)
-                        .copy(projectName = current.sourceName.takeUnless(String::isBlank))
+                    prepareExport(
+                        timeline = current.timeline,
+                        style = current.style,
+                        range = current.exportRange,
+                        output = current.output,
+                        video = current.video,
+                        mode = current.effectiveExportMode,
+                    ).copy(projectName = current.sourceName.takeUnless(String::isBlank))
                 }
             } catch (cancelled: CancellationException) {
                 state.update { it.copy(submitting = false) }
@@ -447,6 +466,7 @@ internal class EditorViewModel @Inject constructor(
                     importError = null,
                     exportError = null,
                     video = null,
+                    exportMode = ExportMode.PureDanmu,
                     videoProgress = null,
                     videoError = null,
                     videoRangeConflict = false,

@@ -10,7 +10,9 @@ import com.pockt48.lrc_to_cc_video.data.image.BackgroundImageFiles
 import com.pockt48.lrc_to_cc_video.data.settings.ExportEngineSwitch
 import com.pockt48.lrc_to_cc_video.domain.model.ExportBackground
 import com.pockt48.lrc_to_cc_video.domain.model.ExportEngineKind
+import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
+import com.pockt48.lrc_to_cc_video.domain.model.ExportStage
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -79,7 +81,7 @@ internal class ExportCoordinator @Inject constructor(
             val filename = "幕刻_${timestamp.replace('-', '_')}_${token.take(8)}.mp4"
             val kind = engines.read()
             val record = ExportJournal.Record(id, outputName = filename, background = ExportBackground.from(plan.style),
-                folder = plan.outputFolder, engine = kind)
+                folder = plan.outputFolder, engine = kind, mode = plan.mode)
             val imageId = "task-$id"
             var accepted = false
             try {
@@ -92,7 +94,7 @@ internal class ExportCoordinator @Inject constructor(
                     work = Work(id, snapshot, engineFor(kind))
                     accepted = true
                     status.update {
-                        ExportState.Working(id, size = plan.style.size, durationMs = plan.durationMs,
+                        ExportState.Working(id, stage = ExportStage.Preparing, size = plan.style.size, durationMs = plan.durationMs,
                             frameRateFps = plan.frameRateFps, templateName = picture?.let { it.name ?: "自定义背景" },
                             projectName = plan.projectName, clip = plan.clip.takeUnless { plan.fullProject })
                     }
@@ -123,17 +125,22 @@ internal class ExportCoordinator @Inject constructor(
         try {
             job.ensureActive()
             status.update {
-                if (it is ExportState.Working && it.id == id) it.copy(startedAtMs = SystemClock.elapsedRealtime()) else it
+                if (it is ExportState.Working && it.id == id) {
+                    it.copy(startedAtMs = SystemClock.elapsedRealtime(), stage = ExportStage.Initializing)
+                } else {
+                    it
+                }
             }
             active.engine.encode(file, active.plan, images) { progress ->
-                updateProgress(id, progress)
+                updateProgress(id, progress, ExportStage.Encoding)
                 onProgress(progress)
             }
             job.ensureActive()
-            updateProgress(id, 99, saving = true)
+            updateProgress(id, 99, ExportStage.Finalizing)
             val record = checkNotNull(journal.read()?.takeIf { it.id == id }).copy(bytes = file.length())
             journal.write(record)
             return try {
+                updateProgress(id, 99, ExportStage.Saving)
                 gallery.publish(file, record, job) { uri ->
                     journal.write(record.copy(uri = uri.toString()))
                 }
@@ -182,10 +189,10 @@ internal class ExportCoordinator @Inject constructor(
         status.update { terminal }
     }
 
-    private fun updateProgress(id: String, progress: Int, saving: Boolean = false) {
+    private fun updateProgress(id: String, progress: Int, stage: ExportStage = ExportStage.Encoding) {
         status.update { state ->
             if (state is ExportState.Working && state.id == id && !state.cancelling) {
-                state.copy(progress = maxOf(state.progress, progress), saving = saving, hasWrittenFrames = true)
+                state.copy(progress = maxOf(state.progress, progress), stage = stage)
             } else {
                 state
             }
@@ -193,13 +200,15 @@ internal class ExportCoordinator @Inject constructor(
     }
 
     private fun saveTerminal(id: String, result: ExportState) {
-        val engine = journal.read()?.takeIf { it.id == id }?.engine ?: ExportEngineKind.Legacy
+        val previous = journal.read()?.takeIf { it.id == id }
+        val engine = previous?.engine ?: ExportEngineKind.Legacy
+        val mode = previous?.mode ?: ExportMode.PureDanmu
         val record = when (result) {
             is ExportState.Saved -> ExportJournal.Record(id, "saved", uri = result.uri, outputName = result.filename,
-                background = result.background, engine = engine)
-            is ExportState.Failed -> ExportJournal.Record(id, "failed", message = result.message, engine = engine)
-            is ExportState.Cancelled -> ExportJournal.Record(id, "cancelled", engine = engine)
-            is ExportState.Interrupted -> ExportJournal.Record(id, "interrupted", engine = engine)
+                background = result.background, engine = engine, mode = mode)
+            is ExportState.Failed -> ExportJournal.Record(id, "failed", message = result.message, engine = engine, mode = mode)
+            is ExportState.Cancelled -> ExportJournal.Record(id, "cancelled", engine = engine, mode = mode)
+            is ExportState.Interrupted -> ExportJournal.Record(id, "interrupted", engine = engine, mode = mode)
             else -> error("Export $id has not reached a terminal state")
         }
         journal.write(record)

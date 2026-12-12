@@ -63,6 +63,7 @@ import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.ui.components.DanmuStyleEditor
 import com.pockt48.lrc_to_cc_video.domain.model.BackgroundImage
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
+import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceMessage
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceScaffold
@@ -235,7 +236,7 @@ internal fun EditorWorkspaceScreen(
                                     WorkspaceMessage(stringResource(R.string.workbench_unsupported_size), error = true)
                                 }
                                 state.settingsError?.let { WorkspaceMessage(it, error = true) }
-                                if (!state.compositionExportEnabled && tool == EditorTool.Output) {
+                                if (state.effectiveExportMode == ExportMode.Composition && tool == EditorTool.Output) {
                                     WorkspaceMessage(stringResource(R.string.video_composition_export_disabled))
                                 }
                                 if (tool != EditorTool.Time && state.clip == null && !state.preparingTimeline) {

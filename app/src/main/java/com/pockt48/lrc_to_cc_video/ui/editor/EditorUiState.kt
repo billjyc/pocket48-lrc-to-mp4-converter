@@ -3,6 +3,7 @@ package com.pockt48.lrc_to_cc_video.ui.editor
 import androidx.compose.runtime.Immutable
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.DanmuTextStyle
+import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
@@ -30,6 +31,7 @@ internal data class EditorUiState(
     val videoError: String? = null,
     val videoRangeConflict: Boolean = false,
     val videoPick: VideoPick? = null,
+    val exportMode: ExportMode = ExportMode.defaultFor(video),
     val loading: Boolean = false,
     val committingImport: Boolean = false,
     val importProgress: ImportProgress? = null,
@@ -65,10 +67,19 @@ internal data class EditorUiState(
     val exportInProgress get() = export is ExportState.Working || awaitingPermission || submitting
     val canImport get() = ready && !loading && !updatingProject && !exportInProgress
 
-    /** 视频合成导出在 Phase 10.4 交付前不可用；纯弹幕导出不受影响。 */
-    val compositionExportEnabled get() = video == null
+    /** 素材未失效时才允许选择完整合成。 */
+    val compositionAvailable get() = video?.available == true
+    val exportModeOptions get() = if (compositionAvailable) ExportMode.entries.toList() else listOf(ExportMode.PureDanmu)
+
+    /** 素材被移除或失效后不保留已不合法的选择，直接回落纯弹幕。 */
+    val effectiveExportMode get() = if (exportMode.allowedFor(video)) exportMode else ExportMode.defaultFor(video)
+
+    /**
+     * 完整合成的执行链路（素材访问解析、租约、阶段上报）尚未接入导出任务，
+     * 此处显式挡住 Composition，避免有视频时静默产出纯弹幕成片。
+     */
     val canExport get() = ready && !preparingTimeline && timeline.isNotEmpty() && formValid && canImport &&
-        compositionExportEnabled && clip != null
+        clip != null && effectiveExportMode == ExportMode.PureDanmu
     val hasCommentsBeyondDuration get() = timeline.lastOrNull()?.let { it.timeMs >= durationMs } == true
     val styleFields get() = EditorStyleFields(
         style = style,
@@ -114,6 +125,7 @@ internal sealed interface EditorUiEvent {
     data class StyleChanged(val value: VideoStyle) : EditorUiEvent
     data class TextStyleChanged(val value: DanmuTextStyle) : EditorUiEvent
     data object ApplyDefaultTextStyle : EditorUiEvent
+    data class ExportModeChanged(val mode: ExportMode) : EditorUiEvent
     data class ExportRangeChanged(val value: ExportRange) : EditorUiEvent
     data class OffsetChanged(val input: String) : EditorUiEvent
     data class DurationChanged(val input: String) : EditorUiEvent

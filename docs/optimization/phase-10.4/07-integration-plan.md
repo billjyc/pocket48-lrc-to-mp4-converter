@@ -75,11 +75,24 @@ UI 规格以 [design/00-design-spec.md](design/00-design-spec.md) 为准，令�
 | 批次 | 内容 | 完成判据 |
 |---|---|---|
 | P1 引擎内核（已完成） | 迁入 `PreviousFrameEffect` / `SinglePendingDecoderFactory`；新增 `CompositionPlan`；`Media3ExportEngine` 支持 `Composition` | 纯弹幕路径回归全绿；生产引擎区域几何在真机复核 |
-| P2 数据与状态 | `ExportMode`、`ExportPlan.video/mode`、`ExportState.stage`、`ExportJournal.mode`、废弃 `compositionExportEnabled` | JVM 单测覆盖派生、回落、拒绝策略 |
+| P2 数据与状态（已完成） | `ExportMode`、`ExportPlan.video/mode`、`ExportState.stage`、`ExportJournal.mode`、废弃 `compositionExportEnabled` | JVM 单测覆盖派生、回落、拒绝策略 |
 | P3 编排与校验 | 素材访问解析、租约、阶段上报、错误分类、中断恢复 | 取消无残片、阶段单调、重建后可显示终态 |
 | P4 UI | 确认页 7 步、音轨四态、进度 9 状态、成功页、异常 8 类 | Compose 语义节点测试 + 真机走查 |
 
 每批独立可回滚：`ExportEngineSwitch`（`data/settings/ExportEngineSwitch.kt:22-34`）与 `ExportMode` 双开关可退回纯弹幕 + `Legacy` 路径。
+
+### P2 实测证据（2026-12-12）
+
+- `ExportMode`（`domain/model/ExportMode.kt`）：两值 `Composition` / `PureDanmu`，`allowedFor(video)` 与 `defaultFor(video)` 实现设计 §5 规则 1–2，`restore(name)` 对旧记录回落 `PureDanmu`。
+- `ExportPlan` 增 `video` 与 `mode`（默认 `ExportMode.defaultFor(video)`），`init` 显式拒绝「合成但无可用素材」与「合成但非 SDR H.264/AAC」，纯弹幕不受格式限制。
+- `ExportState.Working.stage`：`Waiting/Preparing/Initializing/Encoding/Finalizing/Saving` 六值对应设计 §9 的第 1–6 阶段，第 7 阶段「完成」由 `ExportState.Saved` 表达，不重复设终态值；`ExportCoordinator` 按真实推进点更新阶段（提交 → `Preparing`、编码开始 → `Initializing`、逐帧 → `Encoding`、编码结束 → `Finalizing`、发布相册前 → `Saving`），`RenderTaskScreen.taskStageLabel` 改由阶段驱动。
+- `ExportJournal.Record.mode` 随快照写入，缺失或未知值回落 `PureDanmu`；`saveTerminal` 保留原 `mode` 与 `engine`。
+- `EditorUiState` 移除 `compositionExportEnabled`，改为 `exportMode` + `effectiveExportMode` + `exportModeOptions`；`EditorUiEvent.ExportModeChanged` 在素材不可用时忽略。
+- `PrepareExportUseCase` 接收 `video` 与 `mode`，导出的 `ExportPlan` 携带两者。
+- `./gradlew :app:testDebugUnitTest` BUILD SUCCESSFUL：新增 `ExportModeTest` 9 项（派生、回落、拒绝、`PureDanmu` 不受格式限制）、`EditorUiStateDurationTest` 扩到 6 项（模式派生、切换后可导出、素材失效回落）。
+- **临时约束**：合成执行链路（素材访问解析、租约、阶段上报）在 P3 落地前，`canExport` 只允许 `PureDanmu`。否则有视频时会静默产出纯弹幕成片，属于交付错误成片而非缺功能；P3 接入后删除该条件。
+- **设备用例（NOH-AN00 / API 31 实跑）**：`ExportJournalTest` `OK (6 tests)`（含新增 `writtenModeSurvivesRoundTrip`、`recordWithoutModeFallsBackToPureDanmu`、`unknownModeFallsBackToPureDanmu`）；`RenderTaskScreenTest` `OK (1 test)`；`PureDanmuWithVideoTest` `OK (1 test)`。
+- **G11 已通过（含限制）**：`PureDanmuWithVideoTest` 用「AVC+AAC 元数据 + 不可打开的 content URI + `mode = PureDanmu`」构造计划，成片仅 1 条 `video/avc` 轨、无音轨、1280×720、时长 1880–2200ms、进度单调。素材不可读仍成功，反证纯弹幕路径既不读素材也不夹带视频与原声。限制：未用真实视频做逐帧比对；旧草稿迁移由 `ExportMode.restore` 单测覆盖，未做老版本真实草稿文件升级。
 
 ### P1 实测证据（NOH-AN00 / API 31，2026-12-12）
 
@@ -96,7 +109,7 @@ UI 规格以 [design/00-design-spec.md](design/00-design-spec.md) 为准，令�
 
 - **G6 已补测通过（含限制）**：写入中杀进程恢复、双线程并发取消、输出不可写（EISDIR/7001）、编码器初始化失败（4001）均已验证。限制：真实 ENOSPC 无 root 不可注入，以 EISDIR 等价覆盖；真实 Native 死锁不可人工制造，保留 §5 的进程隔离预案但本期不实现。
 - **G9 已补测通过（含限制）**：fd 租约下删除整个缓存目录仍可导出、项目切换素材不串、背景 PNG 中途替换不影响成片（t=0.5/150/299s 仍为原色）、无授权 URI 得 2005。限制：缓存清理为 `deleteRecursively` 等价模拟，未触发真实 `onTrimMemory`/JobScheduler；「provider 存在但未授权」的 `SecurityException` 分支未覆盖，接入时需补。
-- **G11 仍无法验证**：缺 `ExportMode` 实现，无被测对象。须随 P2 数据层落地后立即补测，未补测前不得宣称纯弹幕回归完整。
+- **G11 已补测通过（含限制）**：`ExportMode`、`ExportPlan.mode`、`ExportJournal.mode`、`EditorUiState.exportMode` 已落地，`PureDanmuWithVideoTest` 在真机验证「带视频 + 显式 `PureDanmu` 的成片不含视频图层与音轨」。限制：未用真实视频逐帧比对；「provider 存在但未授权」等 UI 侧切换路径留给 P4 走查。
 - **编码器回退必须关闭**：`DefaultEncoderFactory` 默认回退会静默降级（7680×4320 → 3840×2160、`video/av01` → HEVC）。生产须 `setEnableFallback(false)` + `setEnableFormatFallback(false)`，否则规格快照与 AVC-only 约束失效。
 - **1080p 联合组未逐帧复查**：仅直通组有 AAC 与波形数据。
 - **素材限定**：只支持 SDR AVC + AAC。源本身缺音的时间轴按原 PTS 保留，不插静音，个别播放器可能不自动补静音。
