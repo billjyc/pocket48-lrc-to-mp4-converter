@@ -1,6 +1,6 @@
 # Phase 10.4 · 生产接入方案
 
-状态：**设计完成，等待接入授权**。本文只描述接入路径与改动边界，不改动 main 源集。
+状态：**P1–P4 已落地**（引擎内核、数据与状态、编排与校验、UI 均已合入 `main`）。本文记录接入路径、改动边界与各批实测证据，作为后续维护依据；剩余验证缺口集中在 §7。
 依据：[01-design.md](01-design.md) v1.2 冻结构造 · [03-report.md](03-report.md) 门禁判定 · [06-aac-and-frame-poc.md](06-aac-and-frame-poc.md) 复验数据 · [02-gates.md](02-gates.md) 复现方式。
 UI 依据：[design/00-design-spec.md](design/00-design-spec.md) V1.1 · [design/wireframes.html](design/wireframes.html)。
 
@@ -143,6 +143,7 @@ UI 规格以 [design/00-design-spec.md](design/00-design-spec.md) 为准，令�
 - **G11 已补测通过（含限制）**：`ExportMode`、`ExportPlan.mode`、`ExportJournal.mode`、`EditorUiState.exportMode` 已落地，`PureDanmuWithVideoTest` 在真机验证「带视频 + 显式 `PureDanmu` 的成片不含视频图层与音轨」。限制：未用真实视频逐帧比对；「provider 存在但未授权」等 UI 侧切换路径留给 P4 走查。
 - **合成执行链路已接入（P3）**：`ExportPlan.composition` 时 `ExportCoordinator` 取素材租约并强制 `Media3ExportEngine`，`PureDanmu` 不触素材、仍可切 `Legacy`。风险：租约是进程内状态，进程被杀后靠 `pending-delete.json` 补偿，真机用「新实例读表」等价模拟，未做真实宕机注入；`ExportFailureKind` 的 `Encoder` 类目合并了编码/解码/封装错误，UI 侧目前只能给统一提示。
 - **编码器回退必须关闭**：`DefaultEncoderFactory` 默认回退会静默降级（7680×4320 → 3840×2160、`video/av01` → HEVC）。生产须 `setEnableFallback(false)` + `setEnableFormatFallback(false)`，否则规格快照与 AVC-only 约束失效。
+- **真实 LRC 与真实模板联合验收未做**：门禁与联合组全部使用「蓝色模板 + 红色覆盖标记 + 每 500ms 一条测试留言」，[03-report.md](03-report.md) 已注明「B 无配套真实 LRC 校验，测试文字不能替代同源预览验收」。这是 10.4 端到端最大的语义缺口：画面几何与音轨同步已被逐帧验证，但真实 LRC 排版、真实模板外观与预览一致性仍需一次真机端到端。
 - **1080p 联合组未逐帧复查（待真机执行）**：仅直通组有 AAC 与波形数据。复查命令已固化在 [06-aac-and-frame-poc.md §D](06-aac-and-frame-poc.md#d-性能多轮中位数与-1080p-联合组逐帧复查待真机执行)，需真机接入后补录 `frames / max_MAE / over_3`。
 - **素材限定**：只支持 SDR AVC + AAC。源本身缺音的时间轴按原 PTS 保留，不插静音，个别播放器可能不自动补静音。
 - **性能**：完整 B 720p 联合组 137.849s（约 3.07 倍实时），1080p 直通组 179.234s；均为单次墙钟耗时，**非多轮中位数，不得作为容量承诺**。多轮中位数取样命令见 [06-aac-and-frame-poc.md §D](06-aac-and-frame-poc.md#d-性能多轮中位数与-1080p-联合组逐帧复查待真机执行)，待真机执行后替换本条目。

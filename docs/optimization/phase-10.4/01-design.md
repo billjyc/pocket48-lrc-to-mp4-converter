@@ -1,6 +1,6 @@
 # Phase 10.4 · 手机本地视频合成与 MP4 导出 技术设计
 
-版本 v1.2（门禁通过，待授权接入）。仓库 Android `:app`。依赖 Phase 10.3（视频图层与预览）、Phase 9.2（Media3 生产导出引擎，已完成）。门禁判定见 [03-report.md](03-report.md)：9 项通过、0 项失败、3 项未验证（G6/G9/G11）；生产接入方案见 [07-integration-plan.md](07-integration-plan.md)。本方案只覆盖 10.4 的**本地视频合成与导出**，不含 10.5 长视频压力、11.x AI。
+版本 v1.2（门禁通过，P1–P4 已接入）。仓库 Android `:app`。依赖 Phase 10.3（视频图层与预览）、Phase 9.2（Media3 生产导出引擎，已完成）。门禁判定见 [03-report.md](03-report.md)：12 项通过、0 项失败、0 项未验证（G6/G9/G11 已在三次修订中补测通过，均带限制说明）；生产接入方案见 [07-integration-plan.md](07-integration-plan.md)，P1–P4 已按该方案落地。本方案只覆盖 10.4 的**本地视频合成与导出**，不含 10.5 长视频压力、11.x AI。
 
 需求：`docs/roadmap/muke-next/requirements/Phase10.4_Local_Composition.md`；共享约束：`docs/roadmap/muke-next/shared/ENGINEERING.md`、`shared/CONTRACT.md`；UI 参考：`docs/roadmap/muke-next/ui/screens/07-export-confirm.png`、`08-export-success.png`。
 
@@ -61,9 +61,9 @@
 
 ## 6. [门禁清单](02-gates.md)
 
-所有正确性问题已关闭（见 [03-report.md](03-report.md) 判定表），接入 ExportService 仍须另获授权；G6/G9/G11 三项未验证须在接入范围内补齐或书面签收风险。接入步骤见 [07-integration-plan.md](07-integration-plan.md)。正式接入后仅 androidTest 与真机验证。
+所有正确性问题已关闭（见 [03-report.md](03-report.md) 判定表）。G6/G9/G11 已补测通过，限制条目见 03-report 对应行；接入 P1–P4 已落地，但 §1 的冻结构造仍是唯一允许路径，改动构造顺序或取帧规则须重新走门禁。剩余验证缺口（真机性能中位数、1080p 联合组逐帧复查、P4 真机走查、真实 LRC 与真实模板联合验收）见 [07-integration-plan.md](07-integration-plan.md) §7。
 
-## 7. 后续接入边界（未授权）
+## 7. 后续变更边界（须另行评审）
 
 |现有接缝|通过门禁后另行评审的改动|
 |---|---|
