@@ -57,14 +57,14 @@
 叠放顺序：默认背景（纯色/背景图，现有 Canvas 路径）→ 单视频 Surface → 弹幕 Canvas（透明背景）。
 
 - 新增纯 Kotlin 函数 `videoContentBounds(region: PixelBounds, videoWidthPx, videoHeightPx, mode)`：Fit 取 `scale=min(rw/vw, rh/vh)` 居中（与 `PictureBounds.fit` 同语义，区域内留边露出背景）；Crop 取 `scale=max(...)` 居中填满，超出区域部分由 UI 层剪裁。预览与 10.4 导出共用，禁止各写一套。
-- 示例：9:16 视频 Fit 于 1920×1080 全屏区域时宽约 607.5px——仅作示例，不硬编码；一切以 `videoContentBounds` 计算为准。
+- 示例：9:16 视频 Fit 于 1920×1080 全屏区域时宽约 607.5px——仅作示例，不硬编码；一切以 `videoContentBounds` 计算为准。**真实回放素材实测即 540×960（9:16 竖屏）@20fps**（10.2 §2.1），与默认 1280×480 横屏画布组合时 Fit 会左右留背景，属预期呈现。
 - 旋转视频按 `VideoAsset.displayedSize`（`VideoAsset.kt:84-85`）取显示宽高；ExoPlayer 默认按容器 rotation 渲染（需真机验证，见 11）。
 - 区域编辑：复用 `RegionCanvas(sourceWidth=displayWidth, sourceHeight=displayHeight, bitmap=缩略图或 null, background=ViewerMatte, region=style.videoRegion, ...)`，先例 `SolidRegionScreen.kt:70-73`。缩略图经 `VideoAssets.thumbnail`（ByteArray）解码，仅作编辑底图，不参与播放。
 - 辅助框：视频区域蓝（Dark secondary 0xFF82CFFF）、弹幕区域绿（primary 0xFFC9F66C），仅在对应编辑态由 UI 叠加层绘制；不进入 `PreviewFrame.draw`，不进入导出 overlay，**辅助线不导出**。
 
 ### 3.2 预览引擎与 Surface 叠放
 
-**依赖论证**：新增显式依赖 `androidx.media3:media3-exoplayer:1.11.1`。用途：本地 MP4 播放、精确 seek、音量控制。体积：exoplayer 及其 datasource/extractor 已作为 transformer 传递依赖在 classpath（POM 实测；本地缓存 AAR 实测 exoplayer 1,703,377 B、datasource 168,578 B、extractor 823,954 B），显式声明边际体积≈0；**不引入 media3-ui/media3-ui-compose**（本地无缓存、体积需实测，作为备选），自管 TextureView 体积最小。许可证 Apache-2.0。10.3 播放本地已 remux 的 MP4，不需要 media3-exoplayer-hls。包体论证沿用 Phase 9.2 口径：assembleRelease 前后 APK 差值（基线出处 `docs/optimization/phase-9.2/02-implementation-report.md:164-166`，+3,174,436 B），不用 AAR 体积冒充。
+**依赖论证**：新增显式依赖 `androidx.media3:media3-exoplayer:1.11.1`。用途：本地 MP4 播放、精确 seek、音量控制。体积：exoplayer 及其 datasource/extractor 已作为 transformer 传递依赖在 classpath（POM 实测；本地缓存 AAR 实测 exoplayer 1,703,377 B、datasource 168,578 B、extractor 823,954 B），显式声明边际体积≈0；**不引入 media3-ui/media3-ui-compose**（本地无缓存、体积需实测，作为备选），自管 TextureView 体积最小。许可证 Apache-2.0。10.3 播放本地已 remux 的 MP4，不需要 media3-exoplayer-hls；remux 由 10.2 用 **FFmpeg stream copy** 产出（ADR-0010；MediaExtractor/MediaMuxer 仅作实验对照），因此 10.3 预览输入恒为标准可 seek MP4（含 `faststart`），与 Transformer 无关。包体论证沿用 Phase 9.2 口径：assembleRelease 前后 APK 差值（基线出处 `docs/optimization/phase-9.2/02-implementation-report.md:164-166`，+3,174,436 B），不用 AAR 体积冒充。
 
 **UnstableApi 隔离**：`ExoPlayer`/`ExoPlayer.Builder` 类级 `@UnstableApi` 已实测确认；`PlayerView` 类级注解在 1.11.1 未能精确核实，按「部分成员 Unstable，统一 OptIn 隔离」处理。`@OptIn(UnstableApi::class)`（androidx.annotation.OptIn）只出现在 Data 播放器实现与装配层文件（先例 `Media3ExportEngine.kt:52`），不泄漏到 Domain。对外尽量以稳定接口 `androidx.media3.common.Player` 类型持有。
 
@@ -270,6 +270,9 @@ data class VideoKeepAudioChanged(val enabled: Boolean) : EditorUiEvent
 - **时钟对齐取舍**：选定播放器位置驱动（真实时钟），EditorPlayback 保留为状态容器；墙钟与播放器时钟切换边界的抖动需真机观察。
 - **需求差异**：±0.1s/1s 步进在 Phase 9 组件中不存在（现仅精确输入+拖拽），按既有面板内小增量实施，已报告。
 - seekTo 覆盖未完成 seek 的语义按官方 Player 契约理解，需真机验证最新请求生效。
+- **真实素材形态（已核实，非风险项但影响呈现）**：10.2 实测两条回放均为 **H.264 540×960 竖屏 @20fps + AAC-LC 44.1kHz**（10.2 §2.1）。默认画布 1280×480 横屏、30fps 导出，故真实素材在 Fit 下左右留背景（区域宽约为区域高的 0.56 倍），Crop 下裁掉上下大半；预览与导出均按 20fps 源在 30fps 时间轴上重采样，需真机核对运动平滑度。设计不以该分辨率硬编码，一切按 `videoContentBounds` 计算。
+- **源素材内容空洞**：真实回放存在中途缺失段（样本 B 约 4 s，音画位置一致，10.2 §2.1），表现为该时段画面定格。属客观缺失，预览/导出均不裁剪、不重排时间轴，UI 不额外告警。
+- **10.2 remux 路线（已实测，交叉引用）**：Transformer 对真实回放拼接 TS 的 transmux 长时卡死（10.2 §11 U4），10.2 的生产 remux 因此改为 **FFmpeg stream copy**（ADR-0010），产物为标准可 seek MP4 且已 `+faststart`。对 10.3 的约束：① 预览输入必须是该已校验的 MP4，不直接播放 TS 或 `.partial`；② remux 未完成前不得把素材标记为可预览；③ 内容空洞（样本 B 约 4 s）在预览中表现为该时段定格，不裁剪不重排，LRC 时间轴按墙钟对齐；④ 10.3 不承担任何 remux/转码职责，也不依赖 FFmpeg。相册素材（MP4）直接播放，不受影响。
 
 ## 12. 实施步骤
 

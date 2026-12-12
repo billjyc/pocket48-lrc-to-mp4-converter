@@ -106,7 +106,7 @@
 <circle cx="200" cy="696" r="2.5" fill="#6C7682"/>
 <rect x="412" y="317" width="3" height="12" rx="0" fill="#C9F66C"/>
 <text x="421" y="328" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#F5F6F7" font-weight="600">弹层规格（v2.1）</text>
-<text x="421" y="344" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">新建任务仅录播链接：「从文件导入」已移除，</text>
+<text x="421" y="344" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">新建任务仅录播链接、不提供本地文件导入，</text>
 <text x="421" y="359" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">最近项目/模板库不受影响，旧草稿仍可打开</text>
 <text x="421" y="374" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">ModalBottomSheet 顶角 20，scrim 黑 60%；首页内容</text>
 <text x="421" y="389" font-family="Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11" fill="#9BA3AD">与底部导航在 scrim 下半透明呈现（nav 层先于弹层绘制）</text>

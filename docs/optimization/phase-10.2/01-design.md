@@ -3,7 +3,8 @@
 版本：v2（待评审）。仓库：Android `:app`。依赖 Phase 10.1（已完成，素材层已就位）。本方案只覆盖 10.2 的**回放解析、手机下载与 remux 登记**，不实现视频图层/预览（10.3）、合成/编码（10.4）、音频提取/OSS/AI（11.x）。
 
 > **v2 变更（负责人指令）**：创作入口改为**粘贴口袋48录播分享链接**，不再直接粘贴 LRC 链接。链接粘贴与解析发生在**创作首页（ImportScreen）的导入弹层**；解析成功并获取 LRC 后进入编辑页，**视频 Tab 自动加载录播信息**（标题/封面/主播/直播时间/清晰度/下载状态），用户无需在编辑页再次粘贴链接。相册导入保留为并列入口。
-> **v2.1 变更（负责人指令）**：新建任务不提供本地文件导入（弹层移除「从文件导入」）；弹幕 LRC 随解析一起下载到本地，建项即弹幕就绪。最近项目与旧草稿（含纯 LRC 项目）仍可打开。
+> **v2.2 变更（真实样本核实）**：取得 2 条合法回放（样本 A `1327018188228857856` 大视频、样本 B `1337961670523031552` 小视频）并端到端实测，U1/U2/U3 由「待验证」转为「已核实」，详见 §2.1；据此修正 `#EXT-X-DISCONTINUITY` 拒绝条件、新增「禁止归一化 PTS」硬约束（真实样本存在中途内容空洞）、修正 HLS 预估算法与 `coverPath` 基址。
+> **v2.1 变更（负责人指令）**：新建任务不提供本地文件导入（弹层不提供「从文件导入」入口）；弹幕 LRC 随解析一起下载到本地，建项即弹幕就绪。最近项目与旧草稿（含纯 LRC 项目）仍可打开。
 
 路径约定：`SRC = app/src/main/java/com/pockt48/lrc_to_cc_video`；后端 `BE = /Users/xli62/PycharmProjects/pocket48-summarizer/src/pocket48_summarizer`（本次不改动）。
 
@@ -14,20 +15,20 @@
 ### 1.1 本期要做
 
 1. **创作首页**粘贴录播分享链接（两种形态均支持：`https://h5.48.cn/2019appshare/memberLiveShare/?id=<liveId>` 与 `…/memberLiveShare/index.html?id=<liveId>`）→ `liveId` 校验 → `getLiveOne` → 消费回放元数据（标题/直播时间/用户名/封面/回放 ID）与媒体地址 `playStreamPath`；同一响应复用现有链路随解析一起下载弹幕 LRC，建项即弹幕就绪，建立项目后进入编辑页。**编辑页视频 Tab 自动呈现录播信息卡**，不再要求用户手动粘贴链接解析。
-2. 清晰度呈现：支持「单值」与「列表」两种形态（U3 未验证是否真有多清晰度）。
+2. 清晰度呈现：支持「单值」与「列表」两种形态（真实样本为单值，§2.1；模型保留列表以兼容多码率）。
 3. 下载前确认卡：预估大小（可为未知）、磁盘预检、Wi-Fi 优先提示；用户确认后才开始。
 4. 前台服务下载：普通 MP4 流式落盘（Range/ETag 续传按实际协议能力）；HLS 自行下载分片到私有目录，有限并发。
 5. 本地**无重编码 remux** 为可 seek 的标准 MP4（主路线 A2，见 §3.4），完成后真实校验。
 6. 校验通过后走 10.1 登记：`sourceId = replay ID + 版本`（CONTRACT.md:12），`access = File`，进入统一素材库供 10.1/10.3/11.2 使用。
 7. 真实进度（已下载字节；总量未知不伪造百分比）、暂停/取消、失败重试、进程重启后标记中断并允许手动续传/重试。
 8. 平台或权限不支持下载时明确降级到相册导入（10.1 已有入口）。
-9. 创作入口的 URL 输入**只接受录播分享链接**；**新建任务入口不再提供本地文件导入**（弹层「从文件导入」移除）；最近项目与旧草稿（含纯 LRC 项目）仍可打开；`LrcSource.fetch`、`Pocket48Replay.danmakuUrl` 能力保留。弹幕随解析一起下载落盘，建项即弹幕就绪（见 §8）。
+9. 创作入口的 URL 输入**只接受录播分享链接**；**新建任务入口不提供本地文件导入**（弹层不提供该入口）；最近项目与旧草稿（含纯 LRC 项目）仍可打开；`LrcSource.fetch`、`Pocket48Replay.danmakuUrl` 能力保留。弹幕随解析一起下载落盘，建项即弹幕就绪（见 §8）。
 
 ### 1.2 本期不做（硬边界）
 
 - 视频二进制不经腾讯云服务器、不上传 OSS；服务器不代理媒体分片。
 - 不绕过 DRM、付费、授权或访问限制；只下载平台公开允许访问的回放（`review == true`）。
-- 不调用 FFmpeg（手机与服务器均不）；不做通用视频下载器（仅口袋48回放与经样本验证的类型）。
+- 服务器不调用 FFmpeg、不代理媒体分片；**手机端 remux 使用 FFmpeg stream copy**（不重编码，ADR-0010）。不做通用视频下载器（仅口袋48回放与经样本验证的类型）。
 - 不扩大到 10.3/10.4/11.x；不新增 ASR 字幕相关任何能力。
 - 不新增后端 endpoint（决策 2）；不改 `applicationId`、签名、既有模板/草稿/历史作品。
 - 不新增第三方运行时依赖（Media3 transformer/common 已有，OkHttp 已有）；不做重编码转码（确需转换须另行说明成本并获批准）。
@@ -41,7 +42,7 @@
 |---|---|---|
 | OkHttp | 4.12.0 硬编码 `app/build.gradle.kts:51`（不在 catalog）；单例 `SRC/di/EditorModule.kt:68-72` 仅 `callTimeout(30s)` | 大文件下载**不能沿用**该 callTimeout；新增 `@Named("download")` client（`newBuilder()` 派生，`callTimeout(0)` + 连接/读超时） |
 | 协程桥接 | `SRC/data/lrc/LrcSource.kt:66-85` `readResponse`：`suspendCancellableCoroutine + enqueue + invokeOnCancellation{cancel()}`；:34-64 `fetchFile` 有 FilterInputStream 进度与周期性取消检查 | 复用该桥接模式于分片/MP4 下载；全仓库无 Range/断点续传/流式媒体落盘实现，均为新增 |
-| 回放解析 | `SRC/data/lrc/Pocket48Replay.kt`：:20-31 `liveId` 仅接受 `h5.48.cn/2019appshare/memberLiveShare`（:21 路径全等校验，**`index.html` 形态现被拒绝，需扩展**）、id `[0-9]{6,30}`；:33-42 `lookupRequest` POST getLiveOne；:44-72 `danmakuUrl` 校验 success/status==200、liveId 一致、review==true，host 限 :18 `{source.48.cn, source3.48.cn}`；:15 响应上限 256KB | 复用 `liveId`/`lookupRequest`/校验骨架；**当前未消费任何视频流字段**，新增 `playStreamPath` 等解析与媒体 host 白名单 |
+| 回放解析 | `SRC/data/lrc/Pocket48Replay.kt`：:20-31 `liveId` 校验 `h5.48.cn`（:21）、路径（:16 `sharePaths` 含 `…/memberLiveShare/` 与 `…/index.html`，:23 前缀校验，**两种分享形态均已支持**）、id `[0-9]{6,30}`（:17）；:33-42 `lookupRequest` POST getLiveOne；:44-72 `danmakuUrl` 校验 success/status==200、liveId 一致、review==true，host 限 :18 `{source.48.cn, source3.48.cn}`；:15 响应上限 256KB | 复用 `liveId`/`lookupRequest`/校验骨架；**当前未消费任何视频流字段**，新增 `playStreamPath` 等解析与媒体 host 白名单 |
 | 后端字段参考 | `BE/clients/pocket48.py:31-41` `PocketLiveContent`：`liveId/review/playStreamPath/msgFilePath/coverPath/title/ctime`(毫秒字符串)/`user{userId,userName}`；`BE/security.py:16` `MEDIA_HOSTS={"idol-vod.48.cn"}`；`BE/media/hls.py:94-107` 只取首个 variant（≤2层）、:117-122 要求 `#EXT-X-ENDLIST`、:141-147 分片 urljoin+host 白名单、:59-64 拒绝重定向，无签名/过期处理 | Android 现有 danmakuHosts 不含 `idol-vod.48.cn`，需**新增媒体 host 校验**；后端无 `/replays/resolve`（CONTRACT.md:29「如需」），本次不建 |
 | 10.1 素材模型 | `SRC/domain/model/VideoAsset.kt`：:10-18 `VideoAsset(id,fingerprint,access,metadata,version)`；:21-30 `VideoAssetAccess{Uri,File,Unavailable}`；:33-62 `VideoMetadata`（:54-56 `supportedForComposition`）；:65-81 `VideoFingerprint.of` SHA-256 前 32hex | 全部复用，不改结构 |
 | 10.1 素材契约 | `SRC/domain/repository/VideoAssets.kt:6-25` import/reauthorize/verify/remove/thumbnail；:27-33 `ImportVideoProgress{Inspecting,Copying}` | 新增下载登记入口与 `Downloading/Remuxing` 进度类型（§5.2） |
@@ -50,7 +51,7 @@
 | 导出任务宿主 | `SRC/data/export/ExportCoordinator.kt`：:55-69 `restore`（journal 恢复）、:71-110 `submit`（Mutex 单任务、journal 快照、拒绝重复）、:185-193 进度单调；`ExportService.kt`：:72-78 FGS 类型（35+ mediaProcessing / 29+ dataSync）、:90-117 ATOMIC job + NonCancellable 收尾、:126-130 取消、:132-139 `onTimeout`、:63 `START_NOT_STICKY` | 下载任务**镜像该机制**新建 Coordinator/Service/Journal，不改导出代码 |
 | FGS 权限 | `app/src/main/AndroidManifest.xml:5-9` INTERNET/FOREGROUND_SERVICE/DATA_SYNC/MEDIA_PROCESSING/POST_NOTIFICATIONS 已声明；:38 导出服务 `dataSync|mediaProcessing` | 下载服务用 `dataSync`，权限已有；Wi-Fi 检测需 `ACCESS_NETWORK_STATE`（现无，实施期新增，普通权限） |
 | Media3 | `gradle/libs.versions.toml:16` media3=1.11.1；transformer/effect/common 已引入（`app/build.gradle.kts:63-65`）；`SRC/data/export/engine/Media3ExportEngine.kt:115-117` 主线程 Builder、:124-132 静态图输入 `getProgress` 恒 100 已改用真实渲染位置、:143-153 取消清理、:177-180 线程约束注释 | remux 复用 Transformer 与既有主线程/取消/清理经验；**进度不依赖 `getProgress`** |
-| 创作入口 | `SRC/ui/editor/ImportScreen.kt`：`StartCreationButton` :283-303 打开 `ModalBottomSheet`（:232-278「导入留言」）；`addressField` :356-379 现为 **LRC URL 输入**（`AddressChanged`/`ResolveAddress`）；「从文件导入」:259-266；`EditorScreen.kt:382-395` 装配，`onEdit` 进入 `WorkspacePage.Style` | **弹层 URL 输入改为录播分享链接**；解析+弹幕 LRC 下载成功后建立项目进入编辑页并落在视频 Tab；「从文件导入」入口（:259-266）移除；最近项目保留 |
+| 创作入口 | `SRC/ui/editor/ImportScreen.kt`：`StartCreationButton` :283-303 打开 `ModalBottomSheet`（:232-278「导入留言」）；URL 输入 `OutlinedTextField` :238-264（事件 `AddressChanged` :95）；主按钮「读取链接」:265-267 触发 `ImportLink` :96；弹层现状**没有**本地文件导入入口；`EditorScreen.kt:382-395` 装配，`onEdit` 进入 `WorkspacePage.Style` | **弹层 URL 输入改为录播分享链接**；解析+弹幕 LRC 下载成功后建立项目进入编辑页并落在视频 Tab；不新增本地文件导入（v2.1）；最近项目保留 |
 | 草稿模型 | `SRC/domain/repository/ProjectDrafts.kt:6-16` `ProjectDraft`（`videoSourceId` :15）；无回放引用字段 | 规划新增 `replay` 引用（liveId + 分享链接），最近项目恢复时按需重新 resolve 刷新录播信息（§6） |
 | UI | `SRC/ui/editor/EditorUiState.kt:27-32` video 字段、:92 `VideoPick`、:115-120 视频事件；`EditorWorkspaceScreen.kt:74-79` `EditorTool` Style→Video→Canvas→Time→Output；`SRC/ui/editor/VideoAssetPanel.kt:59` `VideoAssetPanel` 素材面板 | 录播信息卡（自动加载）与下载确认/任务卡放 **既有 Video 面板（VideoAssetPanel）内**，不新增工具项；链接输入只在创作首页弹层 |
 | SDK | `app/build.gradle.kts:16-17` minSdk 28 / targetSdk 37 | 遵守 dataSync 时限与通知权限现状 |
@@ -64,8 +65,8 @@ Media3 官方已核实事实（设计前提，不得推翻）：Transformer 只�
 ```text
 【阶段一：创作首页 ImportScreen 导入弹层】
 粘贴录播分享链接(两种形态：/?id=… 与 /index.html?id=…)
-  → liveId 校验(复用 Pocket48Replay.liveId :20-31；/?id= 形态已支持，
-    index.html?id= 形态现被 :21 路径全等校验拒绝，需小幅扩展，见 §4.3)
+  → liveId 校验(直接复用 Pocket48Replay.liveId :20-31：:16 sharePaths 已含
+    …/memberLiveShare/ 与 …/index.html，两种形态均已支持，无需扩展；见 §4.3)
   → getLiveOne(复用 lookupRequest :33-42；同一响应，决策 2)
   → 解析回放信息(新增 replayInfo()：字段消费清单见下表)
   → 媒体地址校验(新增 mediaHosts={idol-vod.48.cn}，HTTPS/443/无凭据，参照 :66-68 骨架)
@@ -93,16 +94,48 @@ Media3 官方已核实事实（设计前提，不得推翻）：Transformer 只�
 |---|---|---|
 | `success/status/content.liveId/content.review` | 已消费（Pocket48Replay.kt:55-61） | 复用同一校验 |
 | `msgFilePath` | 已消费（:63-71） | 复用下载弹幕 LRC（随解析一起） |
-| `playStreamPath` | **未消费** | 新增：媒体地址（推断为 HLS，U1 待真实响应核对） |
-| `title` / `ctime`(毫秒字符串) / `user.userName` / `coverPath` | 未消费 | 新增：确认卡标题/直播时间/主播/封面；`displayName = "<title>_<userName>"`；ctime 仅展示，不参与时间轴 |
+| `playStreamPath` | **未消费** | 新增：媒体地址。**已用真实样本核实（§2.1）为 HLS media playlist** |
+| `title` / `ctime`(毫秒字符串) / `user.userName` / `coverPath` | 未消费 | 新增：确认卡标题/直播时间/主播/封面；`displayName = "<title>_<userName>"`；ctime 仅展示，不参与时间轴。**`coverPath` 是根相对路径**（形如 `/2026/1110/xxx.jpg`），须拼 `https://source.48.cn`（实测 200 image/jpeg）；拼到其他 host 无效（idol-vod 返回 478、pocketapi 404） |
+
+### 2.1 真实样本实测记录（2026-12-11）
+
+两条真实回放，`curl` 直连（无登录态、无 Referer、无签名）实测。**样本 A** = 大视频（`liveId=1327018188228857856`，1:36:57）；**样本 B** = 小视频（`liveId=1337961670523031552`，7:03，用于快速验证）。
+
+| 项 | 样本 A 实测 | 样本 B 实测 | 对设计的影响 |
+|---|---|---|---|
+| 链接形态 | `…/memberLiveShare/?id=` 通过 `Pocket48Replay.liveId` 全部校验（:16 `sharePaths` 含该路径；`index.html` 形态亦在集合内） | 同 A | U1 相关：**两种分享形态均合法，无需扩展 liveId** |
+| 响应字段 | `success=true`、`status=200`、`review=true`、`ctime="1794315391464"`（毫秒字符串）、`title`、`user.userName` | `review=true`、`title="嘿嘿"`、`user="BEJ48-温舒涵"`、`ctime="1796924520428"` | 消费清单按 §3.2 实现；`ctime` 仅展示 |
+| `msgFilePath` | `source.48.cn/…​.lrc`，200、65,528 字节、1,334 行 | 200、2,206 字节、37 行，首条 `[00:00:16.854]`、末条 `[00:07:00.173]` | host 在 `danmakuHosts` 内；规模远低于上限 |
+| `playStreamPath` | `idol-vod.48.cn/…m3u8`，200、87,692 字节、995 段 | 200、6,629 字节、73 段 | 需新增媒体 host 白名单 |
+| playlist 类型 | 单码率 media playlist，**无 `#EXT-X-STREAM-INF`** | 同 A（另有 `#EXT-X-ALLOW-CACHE:NO`） | **无清晰度列表 → U3 收敛为单值形态** |
+| 加密 / 分离轨 / init | 无 `#EXT-X-KEY`/`#EXT-X-MEDIA`/`#EXT-X-MAP` | 同 A | 无需解密、无分离音轨、分片为 MPEG-TS（A2 路线 1） |
+| 编码参数 | 首段实测 H.264 High L3.1 **540×960（9:16 竖屏）@20fps** + AAC-LC 44.1kHz 立体声 | 与 A 完全一致（74 段拼接后仍单 program） | 素材**竖屏 20fps**，与默认 1280×480 横屏画布/30fps 不同 → 10.3 以 Fit 居中呈现（见 10.3 §3.1） |
+| 完整性 | 有 `#EXT-X-ENDLIST` | 有 `#EXT-X-ENDLIST` | 完整 VOD，可下载 |
+| `#EXT-X-DISCONTINUITY` | 仅 1 次，位于**首条 `#EXTINF` 之前** | 同 A（`:5`） | **不得把「出现 DISCONTINUITY」判为拒绝条件**，否则误杀合法回放 |
+| 分片 URL | 根相对 `/fragments/z1.asia-snh48-4.…ts`，无签名/无过期，`accept-ranges: bytes`，裸 GET 200 | 同 A | urljoin 必须基于 **host 根**，不能基于 m3u8 所在目录 |
+| 规模 | 995 段、5,817.23 s、抽样 2.88–3.11 Mbps | 73 段、423.2 s、实测 154,888,500 字节（147.7 MiB） | 估算约 2.16 GB / 148 MB；确认卡预估与实测量级一致 |
+
+**样本 B 的端到端验证（本地用 `ffprobe`/`ffmpeg` 复算，仅作验证工具，不进入 App 依赖）**：
+
+1. 73 分片逐一校验首字节 `0x47` 且长度整除 188 → **73/73 通过**；按序拼接为 154,888,500 字节单 `.ts`。
+2. 拼接产物 `ffprobe`：单一 PROGRAM，H.264 High 540×960@20fps + AAC-LC 44.1kHz stereo，时长 423.299 s，与 `Σ EXTINF` 423.2 s 差 0.1 s（0.02%）。
+3. `-c copy` 无损转封装为 MP4 成功（150,125,644 字节、8,388 视频帧 / 18,169 音频帧、时长 423.299 s），**说明拼接产物是标准可封装输入**（等价于 MediaMuxer 路径的可行性）。Media3 Transformer 侧真机实测结论见 §11 U4：**长时 transmux 卡死**，故 remux 不走 Transformer。
+4. 全量解码 `-f null -` 无解码错误（仅 2 条 `dts 非单调` 的 muxer 提示，出现在起始 B 帧重排处，非解码失败）。
+
+**关键发现：真实回放中存在中途内容空洞。** 样本 B 在 137.2–142.2 s 处视频 PTS 出现 5 处前向跳变（合计约 4.0 s），音频在 142.181 s 处有 1.03 s 空洞；对应分片 `#24` `EXTINF=5.85 s` 但实测内容 5.67 s、体积 985 KB（其余约 2.16 MB）。两条轨道**空洞位置一致且 PTS 继续按墙钟前进**，即时间轴未压缩，只是缺失内容。由此确定：
+
+- **禁止归一化/重排 PTS**（例如"去掉空洞把时间轴压实"）：LRC 弹幕时间以墙钟对齐，压实会让空洞之后的全部弹幕错位约 4 s。拼接必须逐段原样追加、保留 PTS 跳变。
+- 预览/导出遇空洞表现为**该时段画面定格**，属源素材客观缺失，不是缺陷；不得自动裁掉，也不因此判任务失败。
+- 因此 §3.2 的降级判据改为「跨段出现 **PTS 回退**（非前向跳变）或编码参数/分辨率变化」才降级；前向空洞仅记录日志与校验报告。
+
 
 ### 3.2 下载引擎（新增 `data/replay/`）
 
 - 专用 client：`httpClient.newBuilder().callTimeout(0).connectTimeout(15s).readTimeout(30s).followRedirects(false).build()`，`@Named("download")` 提供；LRC/解析仍用现有 client，互不影响。
 - **普通 MP4**：GET 流式写 `.partial`（复用 VideoAssetFiles 模式）；响应支持 `Accept-Ranges` 且 ETag/Last-Modified 一致时用 `Range: bytes=<已下载>-` 续传并校验 206 与 Content-Range；资源已变（ETag 不同/200 全量）则丢弃重下，不错误拼接。
 - **HLS**：解析 playlist（`#EXTM3U` 头、`#EXT-X-ENDLIST` 必须存在=完整 VOD、`#EXTINF` 时长、`#EXT-X-MAP` init 片段、`#EXT-X-KEY`、`#EXT-X-DISCONTINUITY`、`#EXT-X-STREAM-INF` variant）；分片 URL urljoin + host 白名单 + HTTPS；拒绝重定向（对齐 BE/media/hls.py:59-64）。有限并发（默认 2，可配上限 3）逐分片下载为独立原子文件 `seg-NNNNN`，单分片失败指数退避重试 ≤3 次。
-- **P0 拒绝形态**（明确报错并降级相册导入，不静默处理）：`#EXT-X-KEY`（AES-128 等加密）、`#EXT-X-DISCONTINUITY`、`#EXT-X-MEDIA` 分离音视频轨、非 `#EXT-X-ENDLIST` 直播流。是否存在这些形态需真实样本验证（U1）。
-- 预估大小：MP4 用 Content-Length（HEAD 或首个 GET）；HLS 用 `Σ EXTINF × variant BANDWIDTH / 8` 标注「估算」；无 BANDWIDTH 则总量未知。不把估算值当校验依据。
+- **P0 拒绝形态**（明确报错并降级相册导入，不静默处理）：`#EXT-X-KEY`（AES-128 等加密）、`#EXT-X-MEDIA` 分离音视频轨、非 `#EXT-X-ENDLIST` 直播流。`#EXT-X-DISCONTINUITY` **不作为拒绝条件**——两条真实样本（§2.1）均仅有 1 次且在首段前；改为「出现**跨段 PTS 回退**或编码参数/分辨率变化」才降级，前向内容空洞（真实存在，样本 B 约 4 s）只记录不降级，由产物校验（§3.7）兜底。
+- 预估大小：MP4 用 Content-Length（HEAD 或首个 GET）；HLS 优先用 `Σ EXTINF × variant BANDWIDTH / 8`，但**实测 `playStreamPath` 是单码率 media playlist，无 BANDWIDTH**，故采用「HEAD 抽样 3–5 个分片取平均码率 × 总时长」，标注「估算」；无任何长度信息则总量未知。不把估算值当校验依据。
 - 安全：完整签名 URL 不写日志（U2），日志只记 host+path 摘要；TLS 仅 HTTPS。
 
 ### 3.3 任务宿主与状态机（镜像导出，不另造机制）
@@ -117,23 +150,46 @@ Media3 官方已核实事实（设计前提，不得推翻）：Transformer 只�
 
 | | A1：Transformer 直接消费 HLS MediaItem | A2：自行下载分片 → 本地拼装 → remux（**推荐 P0**） |
 |---|---|---|
-| 做法 | `MediaItem.fromUri(m3u8)` 交给 Transformer 输出 MP4 | 分片落盘 → 拼成 Transformer 可读的本地单文件 → transmux |
-| 官方支持 | **未承诺** HLS/DASH 输入（仅渐进式流），可行性未核实（U4） | 输入是本地文件；transmux 自动行为已核实 |
+| 做法 | `MediaItem.fromUri(m3u8)` 交给 Transformer 输出 MP4 | 分片落盘 → 拼成本地单个 TS → remux 为可 seek MP4 |
+| 官方支持 | **未承诺** HLS/DASH 输入（仅渐进式流），可行性未核实（U4） | 输入是本地文件；remux 用 FFmpeg stream copy（U8 实测唯一稳定） |
 | 进度/续传 | 依赖 Media3 内部缓存，字节进度与分片续传不可控 | 自分片原子落盘，真实字节、可续传、可校验 |
 | 结论 | 仅列为**待 PoC 的可选优化**；升级条件：真实 m3u8 样本 PoC 成功且进度/取消/过期行为可控 | P0 主路线（决策 1） |
 
 A2 关键细节——「分片如何变成 Transformer 可读输入」（**全部需真实样本验证，不得臆断分片形态**）：
 
-1. **TS 分片形态**：MPEG-TS 为 188 字节自同步包流；仅当各分片 PID/编码参数连续、无 DISCONTINUITY、无加密时，按序字节拼接为单个 `.ts` 才是合法输入。拼接前校验每分片首字节 0x47 同步与包对齐；`MediaItem.fromUri(file://…ts)` 交 Transformer，输入已是 H.264/AAC 时自动 transmux 到 `InAppMp4Muxer` 标准 MP4。风险：跨分片 PTS 回绕/不连续、PCR 跳变——用产物校验兜底（§3.7），异常即失败不静默。
+1. **TS 分片形态（两条真实样本均为此形态，§2.1）**：MPEG-TS 为 188 字节自同步包流；按序**流式追加**写入同一个 `.ts`（995 段 / 约 2.16 GB，禁止整文件读入内存）。拼接前逐段校验首字节 0x47 与 188 字节对齐（样本 B 73/73 通过）；各分片须 PID/编码参数一致且无加密。首条 `#EXTINF` 之前的 `#EXT-X-DISCONTINUITY` 可忽略（两条样本实测均存在且合法）。**必须原样保留各段原 PTS，不做归一化/压实**——真实样本存在中途内容空洞（样本 B 约 4 s），PTS 按墙钟继续前进，压缩时间轴会让其后全部弹幕错位（§2.1）。仅当出现**跨段 PTS 回退**、编码参数或分辨率变化时降级。`MediaItem.fromUri(file://…ts)` 交 Transformer，输入已是 H.264/AAC 时自动 transmux 到 `InAppMp4Muxer` 标准 MP4。**（冒烟实测否决，见 §11 U4：Transformer 对本地拼接 TS 长时 transmux 卡死且卡死位置非确定性、与内容空洞无关，不得作为 P0 remux 实现。）** 风险：跨分片 PTS 回绕、PCR 跳变——用产物校验兜底（§3.7），异常即失败不静默。
 2. **fMP4 分片形态**：`#EXT-X-MAP` init 片段 + 按序拼接 `moof/mdat` 得到单个 fragmented MP4 再输入。Transformer 对本地 fMP4 的读取**未见官方明确承诺，需按官方文档核实 + 样本 PoC**；init 片段缺失即失败。
-3. **分离音视频轨 / PTS 连续化**：P0 不支持分离轨（拒绝降级）；PTS 问题不在下载层手工改写——若拼接输入导致产物时间戳异常，走**受控兜底**：`MediaExtractor` 逐 sample 读取 + `MediaMuxer` 写入（系统 API，无重编码），以首 sample 时间为 0 做单调化偏移，记录原始 PTS 证据。该兜底仅在校验失败且样本证实必要时启用，工作量与风险高于 Transformer 路径，列为 A2 的降级实现而非并行实现。
+3. **分离音视频轨 / PTS 连续化**：P0 不支持分离轨（拒绝降级）；PTS 问题不在下载层手工改写。A2 的 remux 实现（已落地，见 §3.4.1）：**主路线 FFmpeg stream copy**（`FfmpegRemuxer`，U8 实测唯一稳定处理 423s 及更长回放），`MediaExtractor + MediaMuxer`（`NativeMp4Remuxer`，以首 sample 时间为 0 做全局偏移、记录原始 PTS 证据）**仅保留为实验对照，不启用自动兜底**——它在 423s 上卡死，自动兜底会把确定性失败变成随机卡住。两者均保留禁止归一化/压实 PTS 的约束。
 4. **禁止**：直接拼接任意 TS/fMP4 后改扩展名为 `.mp4` 冒充产物（需求明令禁止）；remux 必须真实经过 muxer 产出标准 MP4。
 5. Transformer 配置（已核实 API）：主线程 `Transformer.Builder(context).setVideoMimeType(MimeTypes.VIDEO_H264).setAudioMimeType(MimeTypes.AUDIO_AAC).setMaxDelayBetweenMuxerSamplesMs(C.TIME_UNSET).build()`；默认 muxer 即 `InAppMp4Muxer`，无需 `setMuxerFactory`；`@OptIn(UnstableApi::class)` 隔离；取消/残片清理复用 Media3ExportEngine.kt:143-175 的 NonCancellable + 文件大小稳定轮询模式；**不使用 `getProgress`**（本项目已证实其不可靠，:124-132）。
+
+### 3.4.1 生产 remux 实现（已落地）
+
+| 组件 | 位置 | 职责 |
+|---|---|---|
+| `ReplayRemuxer` | `domain/repository/ReplayRemuxer.kt` | 无重编码封装契约，不暴露 FFmpeg 概念 |
+| `RemuxProgress` / `RemuxResult` / `RemuxException` | `domain/model/ReplayRemux.kt` | 阶段进度（含单调 `fraction`）、结果、错误 |
+| `FfmpegEngine` | `data/replay/ffmpeg/FfmpegEngine.kt` | **唯一** FFmpegKit 适配层：参数数组执行、进度轮询、取消诊断、无进展看门狗、日志尾部 |
+| `FfmpegRemuxCommand` | `data/replay/ffmpeg/FfmpegRemuxCommand.kt` | 纯 Kotlin 组装参数：`-map 0:v:0 -map 0:a:0? -c copy -movflags +faststart` |
+| `FfmpegRemuxer` | `data/replay/ffmpeg/FfmpegRemuxer.kt` | 生产 remux：磁盘预检 → 探测 → 执行 → 校验 → 原子发布 |
+| `Mp4Probe` | `data/replay/Mp4Probe.kt` | 输入容器探测与输出全量 sample 校验（MediaExtractor，不依赖 FFmpeg） |
+| `NativeMp4Remuxer` | `data/replay/NativeMp4Remuxer.kt` | 实验对照实现，**不绑定生产、不自动兜底** |
+
+不变量：
+
+- **进度**：取 FFmpeg 自报的已处理媒体时长（`Statistics.getTime()`，单位毫秒）换算微秒；同一任务内单调，总时长为源标称时长，超出时 `fraction` 截断到 1。不显示伪造百分比。
+- **取消**：协程取消 → `FFmpegKit.cancel(sessionId)` → 等待 native 真正退出并记录耗时与返回码；随后删除 `*.partial`。**协程超时不等于 native 可强制中断**，诊断数据写入日志供验收。
+- **无进展看门狗**：120s 内没有任何媒体时间推进即主动取消并报错，避免任务永久挂起。
+- **发布**：先写 `<target>.partial`，`Mp4Probe.verify` 通过后才删除旧产物并 `renameTo`；失败/取消删除 `.partial`，**不把不完整 MP4 标记为完成**。
+- **校验**：输出必须可被 MediaExtractor 打开、轨道 MIME 与源一致、视频帧数与 FFmpeg 自报值一致（容差 2 帧或 0.1%）、时长与自报媒体时长差 ≤3s、首帧从 0 开始。全量扫描输出的代价约为再读一遍文件（2.1GB 输入约 +40–60s）。
+- **磁盘**：要求可用空间 ≥ 源文件大小 + 64MB（源与产物同时存在）。
+- **重启恢复**：新任务开始前清理同名 `.partial`；分片与任务 journal 的恢复属于下载层（尚未实现）。
+- **不支持编码**：只接受 H.264 + AAC，其余抛 `RemuxException`，不静默降级。
 
 ### 3.5 进度模型（真实、不伪造）
 
 - `Downloading(downloadedBytes, totalBytes: Long?)`：字节数为真实落盘累计（含已完成分片）；`totalBytes` 为 null（HLS 无 BANDWIDTH/长度未知）时 UI 显示不确定进度条 + 已下载字节/分片数，**不显示百分比**；估算总量需标注「估算」。
-- `Remuxing` / `Verifying`：以真实阶段文案呈现（「合并分片」「封装 MP4」「校验」），不依赖 `getProgress`、不映射假百分比；可选展示已处理媒体时长（MediaExtractor sampleTime，若走兜底路径）。
+- `Remuxing` / `Verifying`：以真实阶段文案呈现（「合并分片」「封装 MP4」「校验」）；`Remuxing` 的进度来自 FFmpeg 自报的已处理媒体时长（毫秒 → 微秒），不依赖 Media3 `getProgress`、不映射假百分比。
 - 同一任务内已下载字节单调不减（续传回退重下时按实际落盘重算并允许 UI 说明「资源已更新，重新下载」）。
 
 ### 3.6 落盘与磁盘安全
@@ -147,9 +203,9 @@ A2 关键细节——「分片如何变成 Transformer 可读输入」（**全�
 校验全过才登记，任一失败即任务 Failed 并清理产物：
 
 1. `VideoMetadataReader.read(Uri.fromFile(...))`：seekable==true、durationUs>0、轨道 MIME（H.264/AAC）、`supportedForComposition`；不支持格式按 10.1 决策标记提示。
-2. 时长核对：产物 durationUs 与 HLS `Σ EXTINF`（或 MP4 Content-Length 对应源）差异超阈值（暂定 ±2s 或 ±1%，实施期定）→ 失败。
+2. 时长核对：产物 durationUs 与 HLS `Σ EXTINF`（或 MP4 Content-Length 对应源）差异超阈值（暂定 ±2s 或 ±1%，实施期定）→ 失败。样本 B 实测差 0.1 s / 0.02%，阈值可覆盖容差；**源素材内容空洞不计入差异**（空洞仍占据时间轴）。
 3. 音画时长：有音轨时音频/视频轨时长差 ≤ 阈值；关键帧 seek：`MediaMetadataRetriever.getScaledFrameAtTime` 在 0/中点/尾部 `OPTION_CLOSEST_SYNC` 均能取帧。
-4. 可读性：`MediaExtractor` 可遍历轨道读 sample；选定导出引擎（Media3 Transformer）对该文件可完成一次极短 transmux 探测（真实解码路径可读）。
+4. 可读性：`MediaExtractor` 可遍历轨道读 sample；**不用 Transformer transmux 做探测**（U4 已实测长输入卡死），改由 ExoPlayer（10.3 预览）或 MediaExtractor 读取验证。
 5. 真实播放：仪器化/真机用系统播放器或 10.3 预览（未就绪时用 MediaPlayer 冒烟）人工核对画面声音。
 6. LRC 时间对应：LRC 末条时间 ≤ 产物时长 + 容差；超界仅**警告**（沿用 10.1 越界提示语义），不阻断登记。
 7. 登记：`sourceId = "replay-<liveId>-v<version>"`（replay ID + 版本，CONTRACT.md:12；同 liveId 重下 version+1，旧素材保留由用户移除）；fingerprint 复用 `VideoFingerprint.of`；`access = File`；缩略图复用 VideoAssetStore 私有路径分支（:161-201）。重复任务：同 liveId+version 已在下载 → 拒绝；已登记 → 提示「已存在，重新下载将新增版本」。
@@ -169,16 +225,20 @@ domain/repository/ReplayDownloads.kt # 解析 + 下载任务契约（StateFlow �
 data/replay/ReplayResolver.kt       # getLiveOne 响应 → ReplayInfo（调用 Pocket48Replay 新增解析）
 data/replay/HlsPlaylistParser.kt    # 纯文本解析（可 JVM 单测）：master/media、ENDLIST、KEY/MAP/DISCONTINUITY
 data/replay/ReplayDownloader.kt     # MP4 流式/Range 续传 + HLS 有限并发分片下载（download client）
-data/replay/ReplayRemuxer.kt        # 分片拼装 + Transformer transmux（含 MediaExtractor/MediaMuxer 兜底）
-data/replay/DownloadJournal.kt      # AtomicFile 任务快照（镜像 ExportJournal）
-data/replay/DownloadCoordinator.kt  # 单任务状态机/恢复（镜像 ExportCoordinator）
-data/replay/DownloadService.kt      # dataSync 前台服务（镜像 ExportService）
+data/replay/ffmpeg/FfmpegEngine.kt  # FFmpegKit 适配层（唯一静态 API 调用点）
+data/replay/ffmpeg/FfmpegRemuxer.kt # 生产 remux：预检 → 执行 → 校验 → 原子发布
+data/replay/ffmpeg/FfmpegRemuxCommand.kt # 纯 Kotlin 参数数组组装（可 JVM 单测）
+data/replay/Mp4Probe.kt             # 输入探测 + 输出全量 sample 校验
+data/replay/NativeMp4Remuxer.kt     # 实验对照（MediaExtractor+MediaMuxer），不绑定生产
+data/replay/DownloadJournal.kt      # AtomicFile 任务快照（镜像 ExportJournal）—未实现
+data/replay/DownloadCoordinator.kt  # 单任务状态机/恢复（镜像 ExportCoordinator）—未实现
+data/replay/DownloadService.kt      # dataSync 前台服务（镜像 ExportService）—未实现
 ```
 
 ### 4.3 修改（Data）
 
 ```
-data/lrc/Pocket48Replay.kt          # 新增 replayInfo()/媒体 host 白名单；liveId 扩展接受 index.html 形态（其余校验不变）；lookupRequest/danmakuUrl 行为不变
+data/lrc/Pocket48Replay.kt          # 新增 replayInfo()/媒体 host 白名单；liveId 无需改动（:16 已支持 index.html 形态）；lookupRequest/danmakuUrl 行为不变
 data/video/VideoAssetStore.kt       # 实现 importDownloaded 登记入口
 di/EditorModule.kt                  # @Named("download") OkHttpClient @Provides；ReplayDownloads @Binds
 AndroidManifest.xml                 # DownloadService 声明（foregroundServiceType="dataSync"）+ ACCESS_NETWORK_STATE
@@ -195,7 +255,7 @@ domain/repository/VideoAssets.kt    # 新增 importDownloaded；ImportVideoProgr
 ```
 ui/editor/ImportScreen.kt           # 导入弹层 URL 输入改为录播分享链接（标题/占位/按钮/错误文案，strings 增量）；
                                     # 「解析并导入」语义改为解析录播：resolve → 随解析一起下载弹幕 LRC → 建立项目 → onEdit 进视频 Tab；
-                                    # 解析中/失败态在弹层内呈现；「从文件导入」:259-266 移除（新建任务不能本地导入）；最近项目入口保留
+                                    # 解析中/失败态在弹层内呈现；弹层不提供本地文件导入（现工程亦无该入口）；最近项目入口保留
 ui/editor/EditorScreen.kt           # :382-395 装配调整：录播项目建立后 onEdit 落在视频 Tab（非 Style）
 ui/editor/EditorUiState.kt          # 增弹层解析态与编辑页 replay/download 状态字段与事件（§5.3）
 ui/editor/EditorViewModel.kt        # 弹层解析/建项、编辑页刷新/确认/暂停/续传/取消/重试事件处理，订阅任务 StateFlow
@@ -334,7 +394,7 @@ data class CancelReplayDownload(val taskId: String) : EditorUiEvent
 data class RetryReplayDownload(val taskId: String) : EditorUiEvent
 ```
 
-既有 `AddressChanged/ResolveAddress`（LRC URL 直接解析）与 `ImportFile`（本地文件导入）事件随入口改造移除；`ImportRecent` 最近项目事件不变。弹层解析取消复用既有 `CancelImport` 语义，不另造事件。
+既有 `AddressChanged`（:95）/`ImportLink`（:96）随入口改造改名为 `ReplayInputChanged`/`ResolveReplay`；工程中不存在 `ResolveAddress`/`ImportFile`（无需移除）；`ImportRecent`（:98）最近项目事件不变。弹层解析取消复用既有 `CancelImport`（:97）语义，不另造事件。
 
 ## 6. 数据结构与持久化
 
@@ -399,7 +459,7 @@ data class RetryReplayDownload(val taskId: String) : EditorUiEvent
 ### 9.2 仪器化 / 真机（优先 iQOO Neo10）
 
 - 本地模拟 HTTP/HLS 样本（可用与 OkHttp 同版本 4.12.0 的 `mockwebserver` 作为 **testImplementation**，实施期按依赖规范论证）：普通 MP4、TS 分片 HLS、fMP4+init HLS、断网/恢复、403 过期、空间不足、进程重启、取消清理、重复任务、缺片、加密/分离轨拒绝。
-- 真实授权回放样本（**尚未取得，待验证**）：核对 U1–U3；记录实际网络字节数与本地耗时；确认服务器无媒体二进制中转、无 FFmpeg 调用。
+- 真实授权回放样本：**已取得 1 条并核实协议形态（§2.1，2026-12-11）**；仍须补测：不同主播/不同年份场次、加密场次、多码率场次，以及手机侧实际网络字节数与本地耗时；确认服务器无媒体二进制中转、无 FFmpeg 调用（设计已满足，无后端改动）。
 - 产物校验：真实播放、音画时长、关键帧 seek、MediaExtractor 与 Media3 引擎可读、LRC 时间对应；产物供 10.1 素材卡/后续 10.3 使用。
 - 回归：Phase 9 纯弹幕导出、10.1 相册导入全量回归。
 - 命令：`./gradlew :app:testDebugUnitTest :app:assembleDebug`、`./gradlew :app:lintDebug`、连接设备后 `./gradlew :app:connectedDebugAndroidTest`。
@@ -415,20 +475,21 @@ data class RetryReplayDownload(val taskId: String) : EditorUiEvent
 
 | 编号 | 项 | 影响与处置 |
 |---|---|---|
-| U1 | `playStreamPath` 真实形态（HLS？MP4？TS/fMP4 分片？init/加密/分离轨是否存在） | 依后端字段推断为 HLS；**须真实授权响应+分片样本验证后才冻结 §3.2/§3.4 细节**，实施步骤 1 为门禁 |
-| U2 | m3u8/分片 URL 是否带签名与过期参数 | 后端按无签名静态地址处理；若带签名则续传前必须重新 resolve 刷新，重试策略随之调整 |
-| U3 | master 是否真有多清晰度 | 后端只取首个 variant 未保留列表；UI/模型按单值与列表两形态设计，样本验证后收敛 |
-| U4 | Transformer HLS 输入支持度（A1） | 官方未承诺，未核实；仅 PoC 后再议，不进 P0 |
+| U1 | `playStreamPath` 真实形态（HLS？MP4？TS/fMP4 分片？init/加密/分离轨是否存在） | **已用 2 条真实回放核实（§2.1）**：单码率 HLS media playlist + MPEG-TS 分片，无 `#EXT-X-KEY`/`#EXT-X-MEDIA`/`#EXT-X-MAP`，含 `#EXT-X-ENDLIST`；样本 B 已 73 段全量拼接并验证可无损转封装。其余场次仍可能不同（尤其加密/多码率场次），实施保留三种拒绝形态兜底 |
+| U2 | m3u8/分片 URL 是否带签名与过期参数 | **已核实无签名、无过期参数**（裸 GET 200，`accept-ranges: bytes`）；仍保留「403/410 → 重新 resolve 后重试一次」策略，不依赖签名结论 |
+| U3 | master 是否真有多清晰度 | **已核实为单值形态**（media playlist 无 `#EXT-X-STREAM-INF`）；`variants` 保留列表以兼容未来多码率，UI 默认单值 Chip |
+| U4 | Transformer HLS 输入支持度（A1）与本地拼接 TS transmux | **已真机实测（样本 B，2026-12-11）**：① A1 无法判定——当前依赖树不含 `media3-exoplayer-hls`，`Class.forName` 检测后跳过；② **A2 的 Transformer 本地拼接 TS transmux 长时卡死**（`joined.ts` 423s 卡死在输出 43MB/~121s，`pre.ts` 129.5s 卡死在输出 30.8MB/~84s；`gap.ts` 29.9s 含 4s 空洞却 1.5s 完成）——卡死位置非确定性、与内容空洞无关，worker 卡 native transmux、主线程卡 `cancel()`、CPU 时间停滞。**结论：Transformer transmux 不可依赖**（三路线最终选型见 U8） |
+| U8 | remux 引擎三路线对比（Transformer / MediaExtractor+MediaMuxer / FFmpeg） | **已真机实测（样本 B 四分段，见 `02-ffmpeg-remux-poc.md`）**：Transformer 在 `pre.ts` 卡死；MediaExtractor+MediaMuxer 在 `pre`/`post` 通过，但 `joined.ts`（423s）卡死在约 98% 处（CPU 时间停滞，**根因未定位**）；FFmpeg stream copy 四段全部通过（423.2s 约 1.9s，≈219× 实时；输出 150,125,644 字节与桌面基线**同大小**，但字节级一致未证实）。结论：**remux 主路线 = FFmpeg stream copy**（ADR-0010），MediaExtractor+MediaMuxer 仅作实验对照，**不启用自动兜底** |
 | U7 | 磁盘余量 256MB 是否够 | 分片+remux 双份空间已按 ×2 预检，但大文件+系统低存储场景需真机验证，必要时提高余量 |
-| — | Transformer 对本地拼接 TS/fMP4 的可读性与 transmux 触发 | 本地 fMP4 输入无官方明确承诺，**需按官方文档核实 + 样本 PoC**；失败走 MediaExtractor/MediaMuxer 兜底 |
+| — | Transformer 对本地拼接 TS/fMP4 的可读性与 transmux 触发 | **拼接 TS 已实测：短输入（29.9s）可 transmux 完成，长输入（≥129s）卡死**（U4）；本地 fMP4 输入仍无官方承诺。**remux 落地 MediaExtractor/MediaMuxer 兜底**，Transformer transmux 不作为 P0 依赖 |
 | — | 跨分片 PTS 连续性/回绕 | 拼接合法性依赖样本；产物时长/seek 校验兜底，异常即失败不静默 |
 | — | targetSdk 37 dataSync 时限的具体系统行为 | onTimeout 已设计转 Interrupted；实际时限与 OEM 行为需真机验证 |
 | — | AES-128 加密回放 | P0 明确不支持并降级相册；不做解密 |
-| — | 真实授权回放样本未取得 | 本文所有协议细节标注「待样本验证」，不臆造；仪器化先用本地模拟样本 |
+| — | 真实授权回放样本多样性 | 已核实 1 条（§2.1）；加密场次/多码率场次未覆盖，按 P0 拒绝形态降级，不臆造协议 |
 
 ## 12. 实施步骤（评审通过后）
 
-1. **样本 PoC（门禁）**：取真实授权回放，核对 U1/U2/U3；验证拼接 TS/fMP4 → Transformer transmux 可行性（U4 相关一并记录）；失败则先落地 MediaExtractor/MediaMuxer 兜底路线再续。
+1. **样本 PoC（门禁，已完成）**：U1/U2/U3 已用真实回放核实（§2.1）；U4/U8 已真机实测三路线——**Transformer 卡死、MediaExtractor+MediaMuxer 在 423s 卡死、FFmpeg stream copy 全部通过**（`02-ffmpeg-remux-poc.md`）。FFmpeg 生产接入与专项验收见 `03-production-acceptance.md`：release APK 因 FFmpeg 增加 28,560,356 字节（arm64+armv7），`zipalign -P 16` 校验通过，依赖审计与剩余风险见 ADR-0010。
 2. Domain：ReplayDownload 模型 + ReplayDownloads 契约 + VideoAssets/ImportVideoProgress 增量 + JVM 单测。
 3. 解析层：Pocket48Replay 新字段/媒体 host + HlsPlaylistParser + 单测（含既有 LRC 回归）。
 4. 下载层：download client + ReplayDownloader + DownloadJournal/Coordinator/Service + Manifest + 单测。

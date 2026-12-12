@@ -30,6 +30,17 @@ iQOO Neo10 是项目主要参考设备，但不得假设已连接。PoC 编译�
 ## Phase 10 视频合成测试
 按功能覆盖背景+弹幕、直播视频+背景+弹幕、有/无音轨、旋转元数据、VFR（若支持）、非零起点、多段高光、磁盘不足、编码器不可用、取消和进程回收。
 
+## Phase 10.2 remux 测试
+- 生产引擎是 **FFmpeg stream copy**（`FfmpegRemuxer`）。测试必须直接驱动生产类，不能只测一个「等价命令」的旁路脚本；MediaExtractor+MediaMuxer 仅作对照。
+- 三路线对比（Transformer transmux / MediaExtractor+MediaMuxer / FFmpeg stream copy）须固定设备、样本、参数；用桌面 `ffmpeg -c copy` 结果作参考基线。
+- 正确性判据顺序：轨道 MIME 一致 → 视频帧数与 FFmpeg 自报值一致（±2 帧或 0.1%）→ 音频 sample 数不少于源 → 时长差 ≤3s（内容空洞会造成源/输出口径差）→ 首帧从 0 开始。
+- 帧数口径：MediaExtractor 读 MPEG-TS 与 ffprobe/FFmpeg 读出的 sample/frame 数**不同**（TS 的 AAC 会被 MediaExtractor 合并多个 frame，如 18,169 帧 → 7,796 samples；视频也可能差 1 帧）。对比前先统一口径，勿把口径差异误判为丢帧。
+- 「文件大小与桌面基线一致」**不能**当作字节级一致。要证明码流无损，用 `-f streamhash -hash md5` 对源与输出做 per-stream 哈希，或做解码内容哈希。
+- 长回放必须覆盖 30/60/180 分钟真实回放（不是短素材循环拼接）。当前真实样本最长 97 分钟；180 分钟无样本时必须标注待验证。
+- 卡死检测证据：CPU 时间（utime+stime）停滞、`/proc/<pid>/wchan`、输出文件大小停滞、`cancel()` 无法返回；不把协程超时等同于 Native 可强制取消，也不把「疑似阻塞」写成「已证实死锁」。
+- 取消验收：取消后必须断言 ① 抛出 `CancellationException`；② FFmpeg 返回码为 255；③ 输出文件不再增长；④ 不留 `.partial`、不发布 target。
+- 指标记录：耗时、实时倍率（媒体时长÷耗时）、CPU 占用、`VmHWM` 峰值 RSS、热状态、输入/输出字节、进度回调次数与单调性。至少 3 次取中位数。
+
 ## Phase 11 AI 测试
 上传授权过期、断网重试、重复通知、OSS 对象缺失、ASR 超时/空结果、ASR 越界时间、LLM 无效 JSON、负数/乱序/超长高光、无弹幕、无有效高光、任务重复、取消和 Worker 重启恢复。安全测试包括跨用户任务访问和敏感信息日志泄漏。
 

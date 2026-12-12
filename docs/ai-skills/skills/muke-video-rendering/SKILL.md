@@ -35,6 +35,27 @@ description: 幕刻 Android 视频渲染与弹幕合成专家。用于 Media3 Tr
 - 先做最小可运行 PoC，再按实测瓶颈评估纹理/GPU 路径。
 - 不为使用某个 API 而强行重构。
 
+## Remux 与媒体角色划分（Phase 10.2 已生产化）
+
+明确区分三种媒体角色，不得混用：
+
+1. **Remux**（TS→MP4 无重编码封装）：生产实现 = **FFmpeg stream copy**（`data/replay/ffmpeg/FfmpegRemuxer`）。MediaExtractor + MediaMuxer（`data/replay/NativeMp4Remuxer`）**仅作实验对照，不绑定生产、不自动兜底**。Media3 Transformer transmux 实测在长回放卡死，不可作为 remux。
+2. **Playback**（本地预览播放）：Media3 ExoPlayer。
+3. **Composition**（合成导出）：Media3 Transformer 或现有渲染引擎，按实际验证结果选择。
+
+约束：
+
+- FFmpegKit 静态 API 只允许出现在 `FfmpegEngine`；其余代码通过 `ReplayRemuxer` 契约访问。
+- 命令用**参数数组**构造（`FfmpegRemuxCommand`），不要拼接命令行字符串，避免空格/中文路径被二次解释。
+- `Statistics.getTime()` 单位是**毫秒**，换算微秒要 ×1000。
+- 进度用 FFmpeg 自报媒体时长并在任务内保持单调；不伪造百分比，也不依赖 Media3 `getProgress`。
+- 取消必须调用 `FFmpegKit.cancel(sessionId)` 并验证 native 真正退出；**协程超时不代表 native 已中断**。
+- 输出先写 `.partial`，通过独立校验（轨道 MIME、帧数与自报值、时长、首帧归零）后才 rename 发布。
+
+实测（样本 B，两代设备）：Transformer 在 135s 档卡死；MediaExtractor+MediaMuxer 在 423s 卡死（135s/258s 档通过，**这只是当前最大通过时长，不是可靠阈值**）；FFmpeg stream copy 在 30s/135s/258s/423s 以及 30/60/97 分钟真实回放全部通过。详见 `docs/optimization/phase-10.2/02-ffmpeg-remux-poc.md` 与 `03-production-acceptance.md`。
+
+不得把某一路线在单一场景的结论扩大为「Media3 或 FFmpeg 在所有场景均不稳定/均稳定」；也不得把「文件大小相同」当作「字节级一致」的证据。
+
 ## 时间轴正确性
 - 明确项目内部时间单位，避免毫秒、微秒、纳秒混用。
 - API 边界按共享契约显式转换。

@@ -22,10 +22,19 @@ android {
     }
 
     buildTypes {
+        debug {
+            // 允许与手机上已安装的正式签名包共存，便于真机仪器化测试。
+            applicationIdSuffix = ".debug"
+        }
         release {
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
+            }
+            // 生产包只保留手机 ABI。FFmpegKit AAR 内含四种 ABI 共约 61MB 未压缩 .so，
+            // 全部打进 APK 会把安装包膨胀一倍以上。x86/x86_64 仅供本地调试包（含模拟器）。
+            ndk {
+                abiFilters += listOf("arm64-v8a", "armeabi-v7a")
             }
         }
     }
@@ -65,4 +74,10 @@ dependencies {
     implementation(libs.media3.common)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    // Phase 10.2 生产 remux 引擎：FFmpeg stream copy（TS → MP4，不重编码）。
+    // 选型依据见 ADR-0010 与 docs/optimization/phase-10.2/，实测 423s 长回放 1.9s 完成、
+    // 输出与桌面 `ffmpeg -c copy` 基线一致；MediaExtractor+MediaMuxer 在同一素材上卡死。
+    // 坐标来源：JamaisMagic/ffmpeg-kit-16KB（社区维护 fork，FFmpeg n6.1.4，NDK r27d，
+    // LGPL-3.0、min 包、无 GPL 编码器、arm64 .so LOAD 段 16KB 对齐）。
+    implementation("io.github.jamaismagic.ffmpeg:ffmpeg-kit-lts-min-16kb:6.1.4")
 }

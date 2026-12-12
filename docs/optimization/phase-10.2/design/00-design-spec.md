@@ -39,7 +39,7 @@
 1. **沿用 M3 深色工作台**：不引入新主题。颜色、字阶、圆角、间距一律取 `WorkspaceTokens.kt`（见 §3）。
 2. **链接输入在创作首页导入弹层；录播信息卡与下载任务卡装配在视频面板内**（01-design §4.5）。编辑页视频 Tab 内**没有链接输入控件**；不新增导航目的地。
 3. **创作首页**（`ImportScreen.kt`）：WorkspaceScaffold 标题「幕刻」+ 右上「帮助」；「开始创作」按钮打开 `ModalBottomSheet`；首页含最近项目列表与模板库区；底部导航「创作 / 作品 / 设置」。弹层打开时首页内容与底部导航在 scrim（黑 60%）下半透明呈现。
-4. **导入弹层**：顶角圆角 20，surfaceContainer #1D2025，拖拽把手 34×4 #818A95；标题「导入录播」（规划文案，headlineSmall 24）；URL 输入框 + 「解析并导入」主按钮（v2.1：「从文件导入」次要按钮移除，新建任务不能本地导入）。
+4. **导入弹层**：顶角圆角 20，surfaceContainer #1D2025，拖拽把手 34×4 #818A95；标题「导入录播」（规划文案，headlineSmall 24）；URL 输入框 + 「解析并导入」主按钮（v2.1：新建任务不提供本地导入，弹层无该次要按钮）。
 5. **编辑页工作台框架不变**（04–12）：状态栏 24 + 顶栏 64（返回箭头 + 项目名 + 更多 + 「导出」按钮 64×48）+ 监视器 290 + 视频面板（顶 y379、顶角圆角 20、把手 34×4 @(163,401)、底 y716）+ 底部工具栏 83（y717，五 Tab：样式 / 视频 / 画面 / 时间 / 导出）。视频 Tab 选中态：40×25 pill `primaryContainer` 底 + `primary` 图标与文字。
 6. **单一状态源**：弹层侧与编辑页侧状态均由 `EditorUiState` 派生（§5.3 of 01-design），UI 不持有私有业务状态。
 7. **进度诚实**：解析/封装/校验阶段无进度量，用不确定指示器，禁止伪造百分比；下载阶段按 Content-Length 有无切换确定/不确定形态。
@@ -151,14 +151,14 @@ flowchart TD
 
 - 工作台框架沿用 05–12（顶栏项目名 + 导出；监视器绿幕示意；底部 Tab 视频选中）。
 - 信息卡 328×146 @(16,467) surfaceVariant：封面 96×54 @(28,479) rx6（示意占位）；标题 16 @(136,495)；主播·直播时间 12 @(136,517)；回放 ID Mono 12 @(136,535)；「LRC 已就绪 · 429 条」Chip 132×24 @(28,545) primaryContainer。
-- 清晰度（U3）：label 12 @(28,595)；列表形态 Chip 单选（1080P 选中 primaryContainer+primary 描边 / 720P 未选 outline），事件 ReplayVariantSelected(index)；单值形态仅只读 Chip「默认」（标注 specimen）。
+- 清晰度（U3 已核实为单值，01-design §2.1）：label 12 @(28,595)；**主态为单值只读 Chip「默认」**；列表形态 Chip 单选（1080P 选中 primaryContainer+primary 描边 / 720P 未选 outline）仅作多码率兼容示例，事件 ReplayVariantSelected(index)。
 - 并列双按钮 158×52 间距 12：「下载视频」primary @(16,625) → 05 下载前确认；「从相册导入」Tonal @(186,625) → 10.1 PickVideo。辅助说明 12 @(16,697)。
 - 标注：replayInfo != null 自动呈现，数据由弹层建项携带，**无链接输入控件**；恢复最近项目（replay != null 且无已登记素材）按需 RefreshReplayInfo（U2 签名可能过期），replayRefreshing 显示刷新指示；刷新失败子态「刷新失败，重试」（errorContainer specimen），不阻断编辑与相册导入；replayInfo == null（历史纯 LRC 项目）维持 10.1 空态。
 
 ### 05 下载前确认
 
 - 由 04 信息卡「下载视频」触发的确认形态（装配在视频面板内，非全屏对话框）。
-- 确认卡 328×120 @(16,467) surfaceVariant：预估大小行「1.8 GB（估算）」（HLS 按 Σ EXTINF×BANDWIDTH/8 估算；无 BANDWIDTH/无长度显示「未知」）；磁盘空间行「可用 24 GB · 需约 3.9 GB」；说明「分片 + 封装需双份空间，另留 256 MB 余量」（磁盘需求 = 预估×2 + 256 MB，U7 待验证）；分隔线；「Wi-Fi 优先」14 + Switch 52×32 @(280,555)（开：轨道 primary / 滑块 onPrimary）。
+- 确认卡 328×120 @(16,467) surfaceVariant：预估大小行「2.2 GB（估算）」（实测 `playStreamPath` 为单码率 media playlist，**无 BANDWIDTH**，改用 HEAD 抽样 3–5 个分片取平均码率 × 总时长估算；无长度信息显示「未知」）；磁盘空间行「可用 24 GB · 需约 4.7 GB」；说明「分片 + 封装需双份空间，另留 256 MB 余量」（磁盘需求 = 预估×2 + 256 MB，U7 待验证）；分隔线；「Wi-Fi 优先」14 + Switch 52×32 @(280,555)（开：轨道 primary / 滑块 onPrimary）。
 - 非 Wi-Fi 时显示流量警示横幅 328×36 @(16,599) secondaryContainer「当前为移动网络，继续下载约消耗 1.8 GB 流量」；用户可坚持继续 → `ConfirmReplayDownload(allowMobileNetwork = true)`。
 - 主按钮「开始下载」328×52 @(16,647) → ConfirmReplayDownload，进入 06/07，前台服务启动；usableSpace < 预估×2 + 256 MB 时主按钮禁用，文案「空间不足」，引导清理后重试（标注 specimen）。
 - 标注：同任务运行中 → 拒绝提交并提示；同 liveId 已登记 → 提示「重新下载将新增版本」。
@@ -218,28 +218,69 @@ flowchart TD
 - 直播时间仅作展示，不参与弹幕偏移；LRC 条数取实际解析结果（稿内 429 为示意）。
 - 弹层标题「导入录播」、占位「粘贴口袋48录播分享链接」、按钮「解析并导入」为规划文案，实现时进 strings 资源。
 
-## 7. 验收对照（UI 部分）
+## 7. 可访问性实测与验收对照
+
+### 7.1 对比度（Python 复算，WCAG 2.x 相对亮度公式）
+
+| 用途 | 前景 / 背景 | 实算 |
+|---|---|---|
+| 页面主文字 | `#F5F6F7` / `#15171B` | 16.58:1 |
+| 页面次文字 | `#9BA3AD` / `#15171B` | 7.04:1 |
+| 弹层面板主文字 | `#F5F6F7` / `#1D2025` | 15.10:1 |
+| 弹层面板次文字 / helper | `#9BA3AD` / `#1D2025` | 6.41:1 |
+| 信息卡主文字 | `#F5F6F7` / `#252A30` | 13.36:1 |
+| 信息卡次文字 / 禁用文字 | `#9BA3AD` / `#252A30` | 5.67:1 |
+| 主按钮文字 | `#19210D` / `#C9F66C` | 13.35:1 |
+| Tonal / 选中态文字 | `#F0FFD4` / `#344521` | 9.88:1 |
+| 主色文字 / 进度条 | `#C9F66C` / `#344521` | 8.36:1 |
+| 信息容器文字 | `#D1E8F4` / `#253846` | 9.56:1 |
+| 信息强调文字 / 图标 | `#82CFFF` / `#253846` | 7.11:1 |
+| 错误文字 | `#FF9B9B` / `#1D2025` | 8.10:1 |
+| 错误卡次文字 | `#FF9B9B` / `#252A30` | 7.17:1 |
+| 错误容器文字 | `#FFDADD` / `#56202A` | 9.98:1 |
+| 描边 / 分隔线（非文本） | `#6C7682` / `#1D2025` | 3.54:1（≥3:1） |
+| 监视器主文字 | `#F5F6F7` / `#0E1013` | 17.61:1 |
+| 监视器次文字 | `#ADB4BE` / `#0E1013` | 9.12:1 |
+| 监视器进度 / 主色 | `#82CFFF`、`#C9F66C` / `#0E1013` | 11.18:1 / 15.32:1 |
+| 弹层 scrim 上白字 | `#FFFFFF` / `#000000` | 21.00:1 |
+
+全部文本组合 ≥4.5:1；`#353B43`（outlineVariant）仅作装饰性极细分隔，不承载信息，不计入文本对比度。画板中 `#FFE066`、`#7FD4FF` 为预览区示意弹幕文字，不属于工作台 UI 文本，不纳入本表。
+
+### 7.2 触控目标与状态表达
+
+| 元素 | 视觉尺寸 | 触控热区 | 说明 |
+|---|---|---|---|
+| 主按钮（解析并导入 / 开始下载） | 高 52 | ≥52×304 | 满足 48dp 下限 |
+| 次级 / Tonal 按钮 | 高 48 | ≥48 | 满足下限 |
+| 底部工具栏 Tab | pill 40×25 | 列宽 72×83 | 热区由整列提供 |
+| 属性 Chip | 高 24 | ≥48（上下外扩） | 只读 Chip 不可点，不设热区 |
+| 拖拽把手 | 34×4 | 弹层 header 整条 34×48 | 手势热区外扩 |
+| 进度条 / 指示器 | 轨 304×4 / Ø20 | 不可交互 | 仅展示 |
+
+状态表达：错误均配图标 + 文案 + 恢复动作，不只靠颜色（红 `#FF9B9B` 仅作辅助）；不可用态同时降低不透明度并给禁用语义；不确定进度不显示百分比，避免误导。
+
+### 7.3 验收清单
 
 - [ ] 01–12 画板齐备，图层/文字可编辑，令牌与 WorkspaceTokens 一致。
 - [ ] 创作入口在首页弹层；编辑页视频 Tab 无链接输入控件；相册导入并列保留。
 - [ ] 解析/封装/校验无百分比；下载按 Content-Length 切换确定/不确定。
 - [ ] 错误态有图标 + 文案 + 恢复动作；破坏性操作有二次确认。
-- [ ] 状态/事件命名与 01-design §5.3 一致（无 DismissReplay/AddressChanged/ResolveAddress/ImportFile）。
+- [ ] 状态/事件命名与 01-design §5.3 一致（无 DismissReplay/ResolveAddress/ImportFile；既有 `AddressChanged` 由 `ReplayInputChanged` 取代）。
 
 ## 8. 开发映射（实现时对照，非本交付物范围）
 
 | 画板 | 代码落点 |
 |---|---|
-| 01–03 | `ui/editor/ImportScreen.kt` 弹层改造：`addressField`（:356–379）改为录播链接输入；`ModalBottomSheet`（:232–278）标题/占位/按钮文案；「从文件导入」（:259–266）与 `ImportFile` 事件移除（v2.1）。弹层侧 `EditorUiState`：`replayInput` / `replayResolving` / `replayResolveError`；事件 `ReplayInputChanged` / `ResolveReplay`（取消复用 `CancelImport`） |
+| 01–03 | `ui/editor/ImportScreen.kt` 弹层改造：`OutlinedTextField`（:238–264）改为录播链接输入；`ModalBottomSheet`（:232–278）标题/占位/按钮文案；`ImportLink`（:96，现主按钮 :265–267）语义改为解析录播；事件 `AddressChanged`（:95）改名 `ReplayInputChanged`。弹层侧 `EditorUiState`：`replayInput` / `replayResolving` / `replayResolveError`；事件 `ReplayInputChanged` / `ResolveReplay`（取消复用 `CancelImport` :97）。v2.1：弹层不新增本地文件导入 |
 | 建项跳转 | `ui/editor/EditorScreen.kt:382–395` `onEdit` 落视频 Tab；`ProjectDraft.replay` 引用见 `data/settings/ProjectDrafts.kt:6–16` |
 | 04 | 视频面板信息卡：编辑页侧 `EditorUiState`：`replayInfo` / `replayRefreshing` / `replayError` / `replayVariantIndex`；事件 `RefreshReplayInfo` / `ReplayVariantSelected`；`replayInfo == null` 走 10.1 空态 |
 | 05–11 | 视频面板任务卡：`download` 状态；事件 `ConfirmReplayDownload` / `PauseReplayDownload` / `ResumeReplayDownload` / `CancelReplayDownload` / `RetryReplayDownload` / `DeleteReplayAsset`；前台服务与任务恢复按 01-design §5.4 |
 | 12 | `ui/theme/WorkspaceTokens.kt`（只读基准）；strings 增量：弹层标题/占位/按钮/错误分类文案 |
 
-移除项：`AddressChanged` / `ResolveAddress` / `DismissReplay` 及编辑页面板内链接输入、解析错误横幅（v2 已不存在）；`ImportFile` 与弹层「从文件导入」入口（v2.1 移除，`ImportRecent` 保留）。
+移除/改名项：`AddressChanged` 改名 `ReplayInputChanged`；`DismissReplay`、`ResolveAddress`、`ImportFile` 在工程中本就不存在；编辑页面板内链接输入与解析错误横幅不新增（v2）；弹层不提供本地文件导入（v2.1），`ImportRecent` 保留。
 
 ## 9. 已知限制
 
 - 画板为静态示意，动效（转圈、不确定进度游标、弹层升降）以 M3 默认实现为准。
-- 封面缩略图加载策略（U2 签名 URL 过期后的占位/刷新）以实现阶段实测为准。
+- 封面缩略图加载策略：实测 `coverPath` 为根相对路径，须拼 `https://source.48.cn`（01-design §2.1）；无签名过期问题，加载失败按占位处理。
 - 单值清晰度形态（U3）的 Chip 只读样式为规范建议，实现可按 M3 AssistChip 只读态微调。

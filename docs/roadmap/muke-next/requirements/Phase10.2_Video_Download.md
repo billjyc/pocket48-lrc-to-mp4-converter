@@ -11,7 +11,7 @@
 ## P0 实现
 - 分享链接校验 → 获取标题/直播时间/回放 ID、实际可用清晰度、LRC → 用户确认下载 → 本地进度卡 → 完成后进入统一素材库。显示真实已下载字节、总量未知时不伪造进度；支持 Wi-Fi 优先、暂停/取消、失败重试、存储预检和续传（按实际协议能力）。
 - 普通 MP4：流式写入临时文件，校验 HTTP range/ETag/长度（如可用），资源改变时不错误拼接。
-- HLS：评估 Media3 下载缓存作为播放素材的适用性，以及手机本地 remux 为可 seek MP4 的方案；下载缓存不能直接假定是标准 MP4。核实 master/variant、分离音视频轨、初始化片段、分片顺序、discontinuity、PTS、AAC、TS/fMP4、URL 过期。禁止直接拼接任意 TS/fMP4 文件后改扩展名。优先无需重新编码的兼容封装；确需转换须说明成本并获批准。
+- HLS：评估 Media3 下载缓存作为播放素材的适用性，以及手机本地 remux 为可 seek MP4 的方案；下载缓存不能直接假定是标准 MP4。核实 master/variant、分离音视频轨、初始化片段、分片顺序、discontinuity、PTS、AAC、TS/fMP4、URL 过期。禁止直接拼接任意 TS/fMP4 文件后改扩展名。优先无需重新编码的兼容封装；确需转换须说明成本并获批准。（**实现决策 2026-12-11**：手机端 remux 采用 FFmpeg stream copy，不重编码；服务器仍不调用 FFmpeg、不接触媒体二进制。三路线实测与依赖审计见 `docs/adr/ADR-0010-Use-FFmpeg-For-Replay-Remux.md`、`docs/optimization/phase-10.2/02-ffmpeg-remux-poc.md`、`03-production-acceptance.md`。）
 - P0 只支持经实际样本验证的回放类型。有限并发、按需刷新授权、TLS、网络超时和磁盘安全；不把完整签名 URL 写日志。已完成文件原子登记，取消只清理当前任务临时文件。
 - 下载后校验真实播放、音画时长、关键帧 seek、后续 MediaExtractor/选定导出引擎可读。与 LRC 的时间对应关系须显式校验；素材带来源 ID 与版本，不依赖文件名。
 
