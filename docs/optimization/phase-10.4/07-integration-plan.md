@@ -92,7 +92,13 @@ UI 规格以 [design/00-design-spec.md](design/00-design-spec.md) 为准，令�
 - **异常 8 类**：`presentationOf(kind)` 与 `ExportFailureKind` 八值一一对应，页面给「分类标题 + 处置说明 + 引擎原始消息」三层；`retryable == false`（`UnsupportedFormat` / `Encoder`）时底部按钮改为「返回编辑调整参数」而不是重试，避免同参数重跑。
 - `./gradlew :app:testDebugUnitTest` 全绿：28 个测试类共 **152 项，0 失败**。新增 `ExportPresentationTest` 11 项（音轨四态含素材失效与纯弹幕豁免、四态文案互异、失败八类标题与说明互异、`retryable` 锁定、早段进度恒为不确定、`Encoding` 无进度归不可用、尾段只看上报进度、六阶段文案互异、取消覆盖阶段文案）。
 - `./gradlew :app:lintDebug` 通过；`./gradlew :app:assembleDebug :app:assembleDebugAndroidTest` BUILD SUCCESSFUL。清理本轮变死的字符串 `workbench_start_export`、`workspace_preparing_encoder`、`workspace_result_mode`。
-- **未验证**：本轮执行时真机未连接（`adb devices` 为空），`EditorWorkspaceScreenTest`（已同步改为主按钮随模式取文案并新增「导出模式」节点断言）、`RenderTaskScreenTest` 等仪器化 UI 用例与真机走查均未执行，留待设备可用后补跑。
+- **仪器化验证（Android 15 / API 35 模拟器 `P4_API35`，google_apis arm64，系统语言 zh-CN）**：
+  - `-e package com.pockt48.lrc_to_cc_video.ui` → **OK (23 tests)**，覆盖 `EditorWorkspaceScreenTest`（主按钮随模式取文案 + 「导出模式」节点）、`RenderTaskScreenTest`、`OutputSettingsTest`、`ImportScreenTest`、`VideoAssetPanelTest` 等 11 个 UI 测试类。
+  - `ExportCoordinatorEngineTest` → **OK (8 tests)**，模拟器软件编码下真实跑通 Media3 / Legacy 两条导出、取消清理、通知进度与进程中断恢复。
+- **模拟器环境两个坑（记录以免误判为回归）**：
+  - 默认 AVD 为 API 36.1，Espresso 3.5.1 依赖反射调用 `InputManager.getInstance()`，该方法在 Android 16 已移除，所有 Compose UI 用例在 `Espresso.onIdle` 直接抛 `NoSuchMethodException`。改用 API 35 镜像后正常。若要支持 API 36 需升级 Espresso，属于依赖变更，需单独批准。
+  - `ImportScreenTest` 断言的「取消」来自 `android.R.string.cancel`，跟随系统语言；英文模拟器下取到 "Cancel" 导致失败，切换 `system_locales=zh-CN` 后 3 项全通。真机为中文系统，故此前未暴露。
+- **仍未验证**：真机（NOH-AN00 / API 31）上的 P4 走查。模拟器已验证逻辑与语义节点，但未覆盖真机硬件编码下的进度节奏、GPU 渲染外观差异，以及成功页音轨说明的实际视觉效果。
 
 ### P3 实测证据（NOH-AN00 / API 31，2026-12-12）
 
@@ -144,6 +150,7 @@ UI 规格以 [design/00-design-spec.md](design/00-design-spec.md) 为准，令�
 - **P4 与设计 §6 的偏差（有意为之）**：设计把「唯一主按钮」放在底部 `WorkspaceFooter`。编辑器底部栏是 `EditorTools` 工具栏（样式/视频/画面/时间/导出），替换会隐藏工具入口且需新增或改造 `EditorTool`，违反「不新增一级导航」。P4 改为**顶部主按钮文案随模式变化**（`开始合成导出` / `导出弹幕视频`），底部栏保持原功能。若后续要严格按设计收口，需先单独批准 `EditorTool` 改造。
 - **P4 音轨是只读展示而非独立开关**：设计 §5 表格写「四态可交互（保留/关闭/无音轨/纯弹幕不展示）」。实际导出音轨由 `ExportMode` 唯一决定（合成保原声、纯弹幕无音轨），单独「关闭原声」需要给 `ExportMode`/`ExportPlan` 增加一个维度，超出 P4「只改 UI 与 ViewModel」的边界。当前按四态展示，不提供独立开关。
 - **P4 成功页音轨说明不落 Domain**：`ExportState.Saved` 没有 mode 字段，成功页说明由 `EditorUiState` 现算；进程重建后若素材已不可读，说明行不显示而不是错报。
+- **API 36 上 Compose UI 用例不可执行**：Espresso 3.5.1 反射调用 `InputManager.getInstance()`，Android 16 已移除该方法，所有 UI 用例在 `Espresso.onIdle` 抛 `NoSuchMethodException`。P4 的仪器化验证因此在 API 35 模拟器完成。要覆盖 targetSdk 37 需升级 Espresso（`libs.versions.toml` 变更，需单独批准），否则后续版本的相关用例只能在 API ≤ 35 设备上跑。
 
 ## 8. 明确不做
 
