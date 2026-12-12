@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>幕刻 Phase 10.4 · 本地合成与导出 高保真 UI 稿 V1.1</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0E1013;color:#15171b;font-family:"Noto Sans CJK SC","Noto Sans SC","PingFang SC",sans-serif}
+.page-head{padding:26px 32px 6px;color:#F5F6F7}
+.page-head h1{font-size:24px;margin:0 0 8px;font-weight:700}
+.page-head p{font-size:13px;margin:0;color:#9BA3AD;line-height:1.6}
+.page-head .warn{color:#FF9B9B;font-size:12px;margin-top:8px}
+.gallery{display:grid;grid-template-columns:repeat(auto-fit,390px);gap:28px;padding:24px 32px 40px;justify-content:center}
+.sample{width:390px}
+.label{font-size:13px;color:#9BA3AD;font-weight:700;margin:0 0 6px}
+.label b{color:#C9F66C}
+.note{font-size:12px;color:#ADB4BE;line-height:1.5;padding:7px 3px;min-height:44px}
+/* 手机框：360×800 基准 */
+.phone{width:360px;height:800px;overflow:hidden;border-radius:22px;background:#15171B;color:#F5F6F7;display:flex;flex-direction:column;border:1px solid #353B43;box-shadow:0 6px 24px #0008}
+.status{height:24px;display:flex;justify-content:space-between;align-items:center;padding:0 20px;font-size:12px;font-weight:700;flex:none}
+.top{height:64px;border-bottom:1px solid #353B43;display:flex;align-items:center;padding:0 16px;gap:12px;flex:none}
+.top strong{font-size:16px;font-weight:600}
+.top .right{margin-left:auto;color:#C9F66C;font-size:13px;font-weight:600;cursor:pointer}
+.top .right.disabled{color:#9BA3AD}
+/* 监视器固定 */
+.monitor{padding:12px 16px 6px;flex:none;display:flex;flex-direction:column;gap:6px}
+.canvas{width:100%;background:#0E1013;display:flex;overflow:hidden;position:relative;flex:none;border:1px solid #353B43;border-radius:8px}
+.canvas.ar-8x3{aspect-ratio:8/3}
+.canvas.ar-16x9{aspect-ratio:16/9}
+.bgpart{flex:1;min-width:0;padding:8px;display:flex;flex-direction:column;gap:5px;color:#4F321C;background:linear-gradient(180deg,#E2BB66,#C99E4F)}
+.tag{background:#FFE4A4;border-radius:6px;font-weight:700;font-size:11px;text-align:center;padding:2px 5px;color:#4F321C}
+.tags{display:flex;gap:4px}
+.tags i{display:block;background:#FFE4A4;height:8px;width:28%;border-radius:5px}
+.source{position:absolute;border:2px solid #82CFFF;background:linear-gradient(135deg,#2B3A4A,#1E2C38);display:flex;align-items:center;justify-content:center;color:#D1E8F4}
+.source span{font-size:20px}
+.danmu{position:absolute;border:1.5px solid #C9F66C;border-radius:6px;padding:5px 7px;display:flex;flex-direction:column;justify-content:center;gap:3px;font-size:9px;color:#FFF3DE}
+.danmu b{color:#FFD477}
+.transport{display:flex;align-items:center;gap:8px;font-size:12px;color:#ADB4BE}
+.transport .cur{font-family:"Roboto Mono","SF Mono",Menlo,monospace;color:#F5F6F7}
+.progress{height:6px;border-radius:9px;background:#353B43;overflow:hidden;flex:none}
+.progress i{display:block;height:100%;background:#C9F66C;border-radius:9px}
+.progress.indeterminate i{width:34% !important;animation:indet 1.4s infinite linear}
+@keyframes indet{0%{margin-left:-34%}100%{margin-left:100%}}
+/* 面板内容滚动 */
+.panel{flex:1;min-height:0;overflow-y:auto;padding:12px 16px 8px;display:flex;flex-direction:column;gap:10px}
+.panel::-webkit-scrollbar{width:0}
+.body h2,.body h3,.panel h2,.panel h3{margin:0;font-weight:600}
+.panel h2{font-size:20px;line-height:1.3}
+.panel h3{font-size:15px;line-height:1.4}
+.card{background:#252A30;border:1px solid #353B43;border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:8px;font-size:13px;line-height:1.45;flex-shrink:0}
+.card p{margin:0;color:#DDE2E4;font-size:12px;line-height:1.55}
+.small{font-size:12px;color:#9BA3AD;line-height:1.4}
+.mono{font-family:"Roboto Mono","SF Mono",Menlo,monospace}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;line-height:1.45}
+.row>div:first-child{min-width:0}
+.row>div:last-child{text-align:right;flex-shrink:0}
+.btn{min-height:52px;border-radius:8px;display:flex;align-items:center;justify-content:center;padding:10px 12px;font-size:14px;font-weight:700;line-height:1.35;text-align:center;border:none;cursor:pointer}
+.btn.primary{background:#C9F66C;color:#19210D}
+.btn.outline{border:1px solid #6C7682;color:#F5F6F7;background:transparent}
+.btn.danger{border:1px solid #6C7682;color:#FF9B9B;background:transparent}
+.pair{display:flex;gap:8px;align-items:stretch}
+.pair>*{flex:1;min-width:0}
+.chips{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.chip{padding:8px 12px;border:1px solid #353B43;border-radius:8px;color:#9BA3AD;background:#1D2025;font-size:12px;line-height:1.4;cursor:pointer;text-align:center;flex:1;min-width:0}
+.chip.on{color:#F0FFD4;border-color:#C9F66C;background:#344521;font-weight:700}
+.mode-seg{display:flex;gap:0;border:1px solid #353B43;border-radius:8px;overflow:hidden;background:#1D2025}
+.mode-seg .seg{flex:1;padding:10px 8px;text-align:center;font-size:13px;font-weight:700;color:#9BA3AD;cursor:pointer;line-height:1.3}
+.mode-seg .seg.on{background:#344521;color:#F0FFD4}
+.mode-seg .seg.pure.on{background:#253846;color:#D1E8F4}
+.mode-seg .seg:first-child{border-right:1px solid #353B43}
+.size-opt{display:flex;align-items:center;gap:8px;border:1px solid #353B43;border-radius:8px;padding:11px 12px;cursor:pointer;font-size:13px}
+.size-opt.on{border-color:#C9F66C;background:#344521;color:#F0FFD4}
+.size-opt .mono{margin-left:auto;color:#9BA3AD}
+.size-opt.on .mono{color:#F0FFD4}
+.switch{width:52px;height:32px;background:#C9F66C;border-radius:16px;display:inline-block;position:relative;vertical-align:middle;flex:none;cursor:pointer}
+.switch:after{content:"";width:24px;height:24px;border-radius:50%;background:#19210D;position:absolute;right:4px;top:4px;transition:all .15s}
+.switch.off{background:#252A30;border:1.5px solid #6C7682}
+.switch.off:after{background:#9BA3AD;right:auto;left:3px;top:2px}
+.switch.disabled{background:#252A30;border:1.5px solid #353B43;cursor:not-allowed}
+.switch.disabled:after{background:#6C7682;right:auto;left:3px;top:2px}
+.asset{display:flex;align-items:center;gap:10px;min-width:0}
+.asset b{font-size:13px;font-weight:600}
+.asset .small{margin-top:3px}
+.thumb{width:56px;height:56px;flex:none;background:#253846;border:1px solid #6C7682;border-radius:8px;display:flex;flex-direction:column;justify-content:center;align-items:center;color:#D1E8F4}
+.thumb span{font-size:20px}
+.big{font-size:40px;color:#C9F66C;font-weight:700;font-family:"Roboto Mono","SF Mono",Menlo,monospace}
+.step{display:flex;gap:9px;align-items:flex-start;min-height:32px}
+.step b{font-size:13px;font-weight:500}
+.step .small{margin-top:3px}
+.dot{width:18px;height:18px;border-radius:50%;border:1px solid #6C7682;display:flex;align-items:center;justify-content:center;color:#9BA3AD;flex:none;font-size:11px}
+.dot.done{background:#C9F66C;color:#19210D;border-color:#C9F66C}
+.dot.live{border-color:#C9F66C;color:#C9F66C}
+.error-card{background:#56202A;border:1px solid #FF9B9B;border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:6px;flex-shrink:0;color:#FFDADD;font-size:12px;line-height:1.5}
+.error-card b{font-size:13px;color:#FFDADD}
+.info-card{background:#253846;border:1px solid #82CFFF;border-radius:8px;padding:11px 12px;display:flex;flex-direction:column;gap:4px;flex-shrink:0;color:#D1E8F4;font-size:12px;line-height:1.5}
+.token-row{display:flex;align-items:center;gap:8px;font-size:11px;color:#9BA3AD}
+.swatch{width:20px;height:20px;border-radius:5px;border:1px solid #353B43;flex:none}
+.hr{border-top:1px solid #353B43;margin:2px 0}
+/* 面板底部主按钮固定 */
+.panel-cta{padding:10px 16px 8px;border-top:1px solid #353B43;flex:none;background:#15171B}
+/* EditorTool 工具栏 */
+.tools{height:64px;border-top:1px solid #353B43;display:flex;justify-content:space-around;text-align:center;color:#9BA3AD;font-size:11px;flex:none;background:#15171B;overflow-x:auto}
+.tools>div{flex:1;min-width:52px;padding:8px 0 6px;cursor:pointer;display:flex;flex-direction:column;gap:3px;align-items:center}
+.tools>div.on{color:#C9F66C}
+.tools>div.on::after{content:"";width:24px;height:3px;border-radius:3px;background:#C9F66C}
+.handle{height:8px;flex:none;display:flex;justify-content:center;align-items:center}
+.handle i{width:108px;height:4px;background:#6C7682;border-radius:9px}
+.stat-pick{display:flex;gap:6px;flex-wrap:wrap}
+.stat-pick .chip{flex:none;padding:5px 9px}
+.demo-tag{background:#253846;color:#D1E8F4;border:1px solid #82CFFF;border-radius:6px;padding:4px 8px;font-size:11px;font-weight:700;display:inline-block;margin-bottom:8px}
+</style>
+</head>
+<body>
+<div class="page-head">
+  <h1>幕刻 · Phase 10.4 本地视频合成与 MP4 导出 · 高保真 UI 稿 V1.1</h1>
+  <p>360×800 基准 · 令牌唯一来源 WorkspaceTokens.kt（不新增）· 主按钮 52dp · Switch 52×32 · 触控 ≥48dp。</p>
+  <div class="warn">⚠ 全部数据、缩略图、进度与规格均为演示数据，不代表真实业务运行结果。可交互切换导出模式 / 分辨率 / 原声 / 任务状态。</div>
+</div>
+<main class="gallery">
+
+<!-- 01 完整合成导出确认（可交互） -->
+<article class="sample">
+  <div class="label"><b>10.4 · 01</b>　导出确认（完整合成，可交互）</div>
+  <div class="phone" id="phone-confirm">
+    <div class="status"><span>9:41</span><span>◔　▰</span></div>
+    <div class="top"><span style="font-size:22px;line-height:1">‹</span><strong>编辑视频</strong><span class="right" onclick="goOutput()">导出</span></div>
+    <div class="monitor">
+      <div class="canvas ar-16x9" id="confirm-canvas">
+        <div class="bgpart"><div class="tag">直播背景模板</div><div class="tags"><i></i><i></i><i></i></div></div>
+        <div class="source" id="confirm-source" style="left:8%;top:12%;width:34%;height:76%"><span>▷</span></div>
+        <div class="danmu" style="right:6%;top:24%;width:44%;height:52%"><span><b>小七：</b>好好听！</span><span><b>芋头：</b>哈哈哈哈</span><span><b>云野：</b>期待下一首</span></div>
+      </div>
+      <div class="transport"><span>▷</span><span class="cur" id="confirm-cur">00:01:42</span><div class="progress" style="flex:1"><i style="width:49%"></i></div><span class="mono" id="confirm-dur">03:25</span></div>
+    </div>
+    <div class="panel">
+      <div class="demo-tag">演示数据</div>
+      <h3>导出模式</h3>
+      <div class="mode-seg">
+        <div class="seg on" id="seg-comp" onclick="setMode('comp')">完整合成<br><span style="font-size:11px;font-weight:400">背景+视频+弹幕</span></div>
+        <div class="seg pure" id="seg-pure" onclick="setMode('pure')">纯弹幕素材<br><span style="font-size:11px;font-weight:400">背景+弹幕</span></div>
+      </div>
+      <h3>分辨率与帧率</h3>
+      <div class="card" style="gap:8px">
+        <div class="size-opt on" id="size-720" onclick="setSize('720')"><span>720P</span><span class="mono">1280×720</span></div>
+        <div class="size-opt" id="size-1080" onclick="setSize('1080')"><span>1080P</span><span class="mono">1920×1080</span></div>
+        <div class="size-opt" id="size-480" onclick="setSize('480')"><span>宽幅</span><span class="mono">1280×480</span></div>
+        <div class="row small"><div>帧率</div><div class="mono" id="confirm-fps">30 FPS</div></div>
+      </div>
+      <h3>导出区间及实际时长</h3>
+      <div class="card">
+        <div class="row small"><div>导出区间</div><div class="mono">00:00 – 03:25　<span style="color:#C9F66C">调整 ›</span></div></div>
+        <div class="row small"><div>实际时长</div><div class="mono" id="confirm-clip">03:25</div></div>
+      </div>
+      <div id="audio-block">
+        <h3>保留原声</h3>
+        <div class="card">
+          <div class="row"><div>保留原声<div class="small">导出素材原声，供剪映识别字幕</div></div><span class="switch" id="audio-switch" onclick="toggleAudio()"></span></div>
+        </div>
+      </div>
+      <h3>最终输出规格</h3>
+      <div class="card">
+        <div class="row small"><div>格式</div><div class="mono" id="confirm-format">MP4 · H.264 / AAC</div></div>
+        <div class="row small"><div>分辨率</div><div class="mono" id="confirm-size">1280×720</div></div>
+        <div class="row small"><div>时长</div><div class="mono">03:25</div></div>
+        <div class="row small"><div>音轨</div><div class="mono" id="confirm-track">AAC（保留原声）</div></div>
+      </div>
+    </div>
+    <div class="panel-cta"><button class="btn primary" style="width:100%" id="confirm-cta">开始合成导出</button></div>
+    <div class="tools">
+      <div>样式</div><div>视频</div><div>画面</div><div>时间</div><div class="on">导出</div>
+    </div>
+    <div class="handle"><i></i></div>
+  </div>
+  <div class="note">顶部「导出」进入 Output 面板；底部主按钮正式提交。切换模式不删除素材、不改配置、不重置区域；预览同步反映模式。</div>
+</article>
+
+<!-- 02 纯弹幕素材（无视频） -->
+<article class="sample">
+  <div class="label"><b>10.4 · 02</b>　纯弹幕素材（无视频，仅纯弹幕）</div>
+  <div class="phone">
+    <div class="status"><span>9:41</span><span>◔　▰</span></div>
+    <div class="top"><span style="font-size:22px;line-height:1">‹</span><strong>编辑视频</strong><span class="right">导出</span></div>
+    <div class="monitor">
+      <div class="canvas ar-16x9">
+        <div class="bgpart"><div class="tag">直播背景模板</div><div class="tags"><i></i><i></i><i></i></div></div>
+        <div class="danmu" style="left:8%;top:22%;width:70%;height:56%"><span><b>小七：</b>好好听！</span><span><b>芋头：</b>哈哈哈哈</span><span><b>云野：</b>期待下一首</span></div>
+      </div>
+      <div class="transport"><span>▷</span><span class="cur">00:01:42</span><div class="progress" style="flex:1"><i style="width:34%"></i></div><span class="mono">00:05</span></div>
+    </div>
+    <div class="panel">
+      <div class="demo-tag">演示数据</div>
+      <h3>导出模式</h3>
+      <div class="mode-seg"><div class="seg pure on" style="border-right:none">纯弹幕素材<br><span style="font-size:11px;font-weight:400">背景+弹幕</span></div></div>
+      <h3>分辨率与帧率</h3>
+      <div class="card" style="gap:8px">
+        <div class="size-opt on"><span>720P</span><span class="mono">1280×720</span></div>
+        <div class="size-opt"><span>1080P</span><span class="mono">1920×1080</span></div>
+        <div class="row small"><div>帧率</div><div class="mono">30 FPS</div></div>
+      </div>
+      <h3>导出区间及实际时长</h3>
+      <div class="card">
+        <div class="row small"><div>导出区间</div><div class="mono">00:00 – 00:05　<span style="color:#C9F66C">调整 ›</span></div></div>
+        <div class="row small"><div>实际时长</div><div class="mono">00:05</div></div>
+      </div>
+      <h3>最终输出规格</h3>
+      <div class="card">
+        <div class="row small"><div>格式</div><div class="mono">MP4 · H.264 无音轨</div></div>
+        <div class="row small"><div>分辨率</div><div class="mono">1280×720</div></div>
+        <div class="row small"><div>音轨</div><div class="mono">无音轨（纯弹幕素材）</div></div>
+      </div>
+      <div class="small">无视频时仅允许纯弹幕素材模式；不展示原声设置。</div>
+    </div>
+    <div class="panel-cta"><button class="btn primary" style="width:100%">导出弹幕视频</button></div>
+    <div class="tools">
+      <div>样式</div><div>视频</div><div>画面</div><div>时间</div><div class="on">导出</div>
+    </div>
+    <div class="handle"><i></i></div>
+  </div>
+  <div class="note">纯弹幕走既有 Media3 管线零回归；输出格式显示「H.264 无音轨」。</div>
+</article>
+
+<!-- 03 导出进度（可交互状态切换） -->
+<article class="sample">
+  <div class="label"><b>10.4 · 03</b>　导出进度（阶段与状态，可交互）</div>
+  <div class="phone">
+    <div class="status"><span>9:41</span><span>◔　▰</span></div>
+    <div class="top"><span style="font-size:22px;line-height:1">‹</span><strong>导出</strong></div>
+    <div class="panel">
+      <div class="demo-tag">演示数据 · 点状态切换</div>
+      <div class="stat-pick">
+        <span class="chip on" onclick="setTask('encode')">编码中</span>
+        <span class="chip" onclick="setTask('wait')">等待</span>
+        <span class="chip" onclick="setTask('prep')">准备素材</span>
+        <span class="chip" onclick="setTask('init')">初始化</span>
+        <span class="chip" onclick="setTask('mux')">封装验证</span>
+        <span class="chip" onclick="setTask('save')">保存相册</span>
+        <span class="chip" onclick="setTask('noprog')">进度不可取</span>
+        <span class="chip" onclick="setTask('stall')">长时间无进展</span>
+        <span class="chip" onclick="setTask('cancel')">取消中</span>
+        <span class="chip" onclick="setTask('canceltimeout')">取消超时</span>
+        <span class="chip" onclick="setTask('interrupt')">任务中断</span>
+        <span class="chip" onclick="setTask('fail')">导出失败</span>
+      </div>
+      <div class="card" id="task-card">
+        <h3 id="task-stage">视频合成及编码</h3>
+        <div class="row small"><div>直播回放 · 编辑草稿</div><span style="background:#344521;color:#F0FFD4;border-radius:6px;padding:2px 8px;font-size:11px;font-weight:700">完整合成</span></div>
+        <div class="big" id="task-pct">42%</div>
+        <div class="progress" id="task-progress"><i style="width:42%"></i></div>
+        <div class="small" id="task-hint">真实进度 · 弹幕渲染进度不等于任务进度，只有验证并发布成功才显示 100%。</div>
+        <div class="hr"></div>
+        <div class="row small"><div>格式</div><div class="mono">1280×720 · 30 FPS</div></div>
+        <div class="row small"><div>区间</div><div class="mono">00:00 – 03:25</div></div>
+        <div class="row small"><div>已用时间</div><div class="mono">00:12</div></div>
+      </div>
+      <div class="card"><div class="small">可返回首页，导出在后台继续；回到应用后恢复真实任务状态。</div></div>
+    </div>
+    <div class="panel-cta"><button class="btn danger" style="width:100%" id="task-cancel">取消导出</button></div>
+    <div class="handle"><i></i></div>
+  </div>
+  <div class="note">7 阶段：等待→准备素材→初始化引擎→合成编码→封装验证→保存相册→完成；只有发布成功才 100%。</div>
+</article>
+
+<!-- 04 作品完成 -->
+<article class="sample">
+  <div class="label"><b>10.4 · 04</b>　作品完成与剪映衔接（真实成片）</div>
+  <div class="phone">
+    <div class="status"><span>9:41</span><span>◔　▰</span></div>
+    <div class="top"><span style="font-size:22px;line-height:1">‹</span><strong>导出完成</strong><span style="margin-left:auto">⋯</span></div>
+    <div class="panel">
+      <h2>已保存到相册</h2>
+      <div class="row small"><div class="mono" style="color:#F5F6F7">幕刻_演唱片段.mp4</div></div>
+      <div class="card">
+        <div class="canvas ar-16x9" style="background:#253846">
+          <div class="bgpart"><div class="tag">直播背景模板</div></div>
+          <div class="source" style="left:8%;top:12%;width:34%;height:76%"><span>▷</span></div>
+          <div class="danmu" style="right:6%;top:24%;width:44%;height:52%"><span><b>小七：</b>好好听！</span><span><b>芋头：</b>哈哈哈哈</span></div>
+        </div>
+        <div class="btn outline" style="width:100%">播放视频</div>
+        <div class="row small"><div>规格</div><div class="mono">03:25 · 1280×720 · 30 FPS · H.264 / AAC</div></div>
+        <div class="row small"><div>大小</div><div class="mono">128 MB（实际以输出为准）</div></div>
+      </div>
+      <div class="card">
+        <div class="row" onclick="toggleGuide()" style="cursor:pointer"><div><b>剪映后期编辑说明</b><div class="small">折叠 · 点击展开</div></div><div style="color:#C9F66C">›</div></div>
+        <div id="guide-body" style="display:none">
+          <div class="step"><span class="dot"></span><div><b>从相册导入此视频</b><div class="small">保留原始直播声音</div></div></div>
+          <div class="step"><span class="dot"></span><div><b>识别字幕</b><div class="small">成片有音轨，可用剪映识别</div></div></div>
+          <div class="step"><span class="dot"></span><div><b>人工校对与后期编辑</b><div class="small">调整字幕、位置和样式</div></div></div>
+        </div>
+      </div>
+      <div class="small">不自动调用剪映；作品列表保留导出记录。</div>
+    </div>
+    <div class="panel-cta"><div class="pair"><button class="btn outline">返回编辑</button><button class="btn primary">分享视频</button></div></div>
+    <div class="handle"><i></i></div>
+  </div>
+  <div class="note">删除重复分享入口；剪映折叠为低频入口；分享指向最终已发布的真实视频。</div>
+</article>
+
+<!-- 05 异常状态（可交互） -->
+<article class="sample">
+  <div class="label"><b>10.4 · 05</b>　异常状态（独立，可交互）</div>
+  <div class="phone">
+    <div class="status"><span>9:41</span><span>◔　▰</span></div>
+    <div class="top"><span style="font-size:22px;line-height:1">‹</span><strong>导出视频</strong></div>
+    <div class="panel">
+      <div class="demo-tag">演示数据 · 点异常切换</div>
+      <div class="stat-pick">
+        <span class="chip on" onclick="setErr('space')">存储不足</span>
+        <span class="chip" onclick="setErr('format')">格式不支持</span>
+        <span class="chip" onclick="setErr('permission')">权限失效</span>
+        <span class="chip" onclick="setErr('range')">区间冲突</span>
+        <span class="chip" onclick="setErr('codec')">编解码失败</span>
+        <span class="chip" onclick="setErr('noaudio')">无音轨(正常)</span>
+      </div>
+      <div id="err-body">
+        <div class="error-card"><b>存储空间不足</b><div>需要约 1.2 GB，当前可用 0.4 GB。请清理后重试；本次不产生半成品。</div><button class="btn outline" style="width:100%;margin-top:4px">清理并返回</button></div>
+      </div>
+      <div class="small">区分可重试 / 不可重试；不可重试错误不给无意义重试按钮。</div>
+    </div>
+    <div class="panel-cta"><button class="btn outline" style="width:100%">返回编辑</button></div>
+    <div class="handle"><i></i></div>
+  </div>
+  <div class="note">8 类独立状态：存储不足/格式不支持/权限失效/区间冲突/编解码失败/取消中/取消超时/无音轨正常。</div>
+</article>
+
+<!-- 06 组件与令牌总表 -->
+<article class="sample">
+  <div class="label"><b>10.4 · 06</b>　组件与令牌总表</div>
+  <div class="phone">
+    <div class="status"><span>9:41</span><span>◔　▰</span></div>
+    <div class="top"><strong>组件与令牌</strong></div>
+    <div class="panel">
+      <h3>导出模式分段</h3>
+      <div class="mode-seg">
+        <div class="seg on">完整合成</div><div class="seg pure">纯弹幕素材</div>
+      </div>
+      <h3>原声开关（四态）</h3>
+      <div class="card" style="gap:8px">
+        <div class="row"><div>有音轨 · 保留</div><span class="switch"></span></div>
+        <div class="row"><div>有音轨 · 关闭</div><span class="switch off"></span></div>
+        <div class="row"><div>无音轨 · 禁用</div><span class="switch disabled"></span></div>
+        <div class="row"><div>纯弹幕 · 不展示</div><span style="color:#9BA3AD">—</span></div>
+      </div>
+      <h3>主按钮 / 分段 / 尺寸</h3>
+      <div class="card" style="gap:8px">
+        <button class="btn primary">开始合成导出（52dp）</button>
+        <button class="btn outline">导出弹幕视频</button>
+        <div class="chips"><span class="chip on">720P</span><span class="chip">1080P</span></div>
+      </div>
+      <h3>令牌（WorkspaceTokens.kt 精确值）</h3>
+      <div class="card" style="gap:7px">
+        <div class="token-row"><span class="swatch" style="background:#C9F66C"></span>primary #C9F66C</div>
+        <div class="token-row"><span class="swatch" style="background:#344521"></span>primaryContainer #344521</div>
+        <div class="token-row"><span class="swatch" style="background:#253846"></span>secondaryContainer #253846</div>
+        <div class="token-row"><span class="swatch" style="background:#82CFFF"></span>secondary #82CFFF</div>
+        <div class="token-row"><span class="swatch" style="background:#56202A"></span>errorContainer #56202A</div>
+        <div class="token-row"><span class="swatch" style="background:#15171B"></span>surface #15171B</div>
+        <div class="token-row"><span class="swatch" style="background:#1D2025"></span>surfaceContainer #1D2025</div>
+        <div class="token-row"><span class="swatch" style="background:#252A30"></span>surfaceVariant #252A30</div>
+        <div class="token-row"><span class="swatch" style="background:#0E1013"></span>ViewerMatte #0E1013</div>
+      </div>
+      <div class="small">主按钮 52dp · Switch 52×32 · 触控 ≥48dp · 无 #23262C 残留。</div>
+    </div>
+    <div class="tools">
+      <div>样式</div><div>视频</div><div>画面</div><div>时间</div><div class="on">导出</div>
+    </div>
+    <div class="handle"><i></i></div>
+  </div>
+  <div class="note">全部令牌取自 WorkspaceTokens.kt；本期不新增令牌、不新增 Tab、不新建页面。</div>
+</article>
+
+</main>
+<script>
+function goOutput(){ document.querySelector('#phone-confirm .panel').scrollIntoView({behavior:'smooth'}) }
+/* 导出模式 / 分辨率 / 原声 交互 */
+var mode='comp', size='720', audio=true;
+function setMode(m){
+  mode=m;
+  document.getElementById('seg-comp').classList.toggle('on', m==='comp');
+  document.getElementById('seg-pure').classList.toggle('on', m==='pure');
+  var src=document.getElementById('confirm-source');
+  var audioBlock=document.getElementById('audio-block');
+  var cta=document.getElementById('confirm-cta');
+  var fmt=document.getElementById('confirm-format');
+  var trk=document.getElementById('confirm-track');
+  if(m==='comp'){
+    src.style.display='flex'; audioBlock.style.display=''; cta.textContent='开始合成导出';
+    fmt.textContent='MP4 · H.264 / AAC'; trk.textContent= audio?'AAC（保留原声）':'无音轨（原声已关闭）';
+  }else{
+    src.style.display='none'; audioBlock.style.display='none'; cta.textContent='导出弹幕视频';
+    fmt.textContent='MP4 · H.264 无音轨'; trk.textContent='无音轨（纯弹幕素材）';
+  }
+}
+function setSize(s){
+  size=s;
+  ['720','1080','480'].forEach(function(k){
+    document.getElementById('size-'+k).classList.toggle('on', k===s);
+  });
+  var c=document.getElementById('confirm-canvas');
+  var label={720:'1280×720',1080:'1920×1080',480:'1280×480'}[s];
+  c.classList.toggle('ar-16x9', s!=='480');
+  c.classList.toggle('ar-8x3', s==='480');
+  document.getElementById('confirm-size').textContent=label;
+  document.getElementById('confirm-fps').textContent='30 FPS';
+}
+function toggleAudio(){
+  audio=!audio;
+  var sw=document.getElementById('audio-switch');
+  sw.classList.toggle('off', !audio);
+  var trk=document.getElementById('confirm-track');
+  var fmt=document.getElementById('confirm-format');
+  if(mode==='comp'){
+    trk.textContent= audio?'AAC（保留原声）':'无音轨（原声已关闭）';
+    fmt.textContent= audio?'MP4 · H.264 / AAC':'MP4 · H.264 无音轨';
+  }
+}
+/* 进度任务状态 */
+var taskStates={
+  encode:{stage:'视频合成及编码',pct:'42%',w:'42%',hint:'真实进度 · 弹幕渲染进度不等于任务进度，只有验证并发布成功才显示 100%。',cancel:'取消导出',clr:'danger',cls:''},
+  wait:{stage:'等待任务',pct:'—',w:'0%',hint:'已提交，等待权限/排队，暂无进度。',cancel:'取消导出',clr:'danger',cls:''},
+  prep:{stage:'准备素材',pct:'—',w:'0%',hint:'解析视频访问、生成背景、组装不可变快照。',cancel:'取消导出',clr:'danger',cls:''},
+  init:{stage:'初始化媒体引擎',pct:'—',w:'0%',hint:'构建 Transformer / 编解码器，进度不确定。',cancel:'取消导出',clr:'danger',cls:'indeterminate'},
+  mux:{stage:'封装及验证',pct:'86%',w:'86%',hint:'封装 MP4 + 全量 sample 校验，仍未发布。',cancel:'取消导出',clr:'danger',cls:''},
+  save:{stage:'保存到相册',pct:'95%',w:'95%',hint:'MediaStore 发布中；发布成功前不显示 100%。',cancel:'取消导出',clr:'danger',cls:''},
+  noprog:{stage:'视频合成及编码',pct:'—',w:'0%',hint:'进度暂不可获取，任务仍在进行，不伪造百分比。',cancel:'取消导出',clr:'danger',cls:''},
+  stall:{stage:'视频合成及编码',pct:'42%',w:'42%',hint:'长时间无进展，请确认媒体引擎未阻塞（可取消重试）。',cancel:'取消导出',clr:'danger',cls:''},
+  cancel:{stage:'正在取消',pct:'—',w:'0%',hint:'正在停止媒体引擎并清理残片，取消按钮已禁用。',cancel:'正在取消…',clr:'danger',cls:'indeterminate'},
+  canceltimeout:{stage:'取消超时',pct:'—',w:'0%',hint:'媒体引擎未在预期时间内停止，正在强制停止并清理。',cancel:'强制停止',clr:'danger',cls:'indeterminate'},
+  interrupt:{stage:'任务中断',pct:'—',w:'0%',hint:'任务被中断，可从草稿重新导出；残片已清理。',cancel:'重新导出',clr:'primary',cls:''},
+  fail:{stage:'导出失败',pct:'—',w:'0%',hint:'解码器初始化失败：无法处理该视频格式（可重试或更换素材）。',cancel:'重新导出',clr:'primary',cls:''}
+};
+function setTask(k){
+  var s=taskStates[k];
+  document.getElementById('task-stage').textContent=s.stage;
+  document.getElementById('task-pct').textContent=s.pct;
+  document.getElementById('task-progress').innerHTML='<i style="width:'+s.w+'"></i>';
+  document.getElementById('task-progress').className='progress'+(s.cls?' '+s.cls:'');
+  document.getElementById('task-hint').textContent=s.hint;
+  var b=document.getElementById('task-cancel');
+  b.textContent=s.cancel;
+  b.className='btn '+(s.clr==='primary'?'primary':'danger');
+  var picks=document.querySelectorAll('.stat-pick .chip');
+  // 只更新进度画板的 chips
+  Array.prototype.forEach.call(document.querySelectorAll('.phone'),function(){});
+}
+/* 异常状态 */
+var errStates={
+  space:'<div class="error-card"><b>存储空间不足</b><div>需要约 1.2 GB，当前可用 0.4 GB。请清理后重试；本次不产生半成品。</div><button class="btn outline" style="width:100%;margin-top:4px">清理并返回</button></div>',
+  format:'<div class="error-card"><b>格式不支持</b><div>当前为 HDR / 非 H.264·AAC 素材，合成支持待验证。请更换为 SDR H.264 素材。</div><button class="btn outline" style="width:100%;margin-top:4px">更换素材</button></div>',
+  permission:'<div class="error-card"><b>素材访问权限失效</b><div>无法访问该视频，文件可能已删除或权限已撤销。</div><button class="btn primary" style="width:100%;margin-top:4px">重新授权</button></div>',
+  range:'<div class="error-card"><b>时间区间冲突</b><div>导出区间终点 04:10 晚于视频时长 03:25，请调整时间区间。</div><button class="btn outline" style="width:100%;margin-top:4px">调整区间</button></div>',
+  codec:'<div class="error-card"><b>运行中解码/编码失败</b><div>编解码器初始化失败，无法处理该视频格式（可重试）。</div><button class="btn primary" style="width:100%;margin-top:4px">重试</button></div>',
+  noaudio:'<div class="info-card"><b>无音轨（非错误）</b><div>素材本身无音轨，成片为无音轨视频；原声开关禁用。</div></div>'
+};
+function setErr(k){
+  document.getElementById('err-body').innerHTML=errStates[k];
+  var chips=document.querySelectorAll('.stat-pick .chip');
+  // 只切换当前异常画板：用 data 顺序（简单：全部重置再标记点击项）
+  var all=document.querySelectorAll('article .stat-pick .chip');
+  all.forEach(function(c){c.classList.remove('on')});
+  event.target.classList.add('on');
+}
+function toggleGuide(){
+  var b=document.getElementById('guide-body');
+  b.style.display= b.style.display==='none'?'':'none';
+}
+/* 让两个 stat-pick 独立：给进度和异常画板分别标记 */
+(function(){
+  var picks=document.querySelectorAll('.stat-pick');
+})();
+</script>
+</body>
+</html>

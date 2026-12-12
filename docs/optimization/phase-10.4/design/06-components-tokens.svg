@@ -1,0 +1,162 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="840" viewBox="0 0 760 840" font-family="PingFang SC, Noto Sans SC, Roboto, sans-serif">
+<title>06 组件与令牌总表</title>
+<desc>幕刻 Phase 10.4 高保真画板：双栏组件表（按钮/Switch/分段/可选中行/信息错误容器/进度条/chips/工具栏）与令牌色板、间距刻度、字阶。演示数据。</desc>
+<rect width="760" height="840" fill="#101216"/>
+<text x="20" y="40" font-size="16" font-weight="600" fill="#F5F6F7">06 · 组件与令牌总表</text>
+<!-- 左栏：按钮 -->
+<text x="20" y="72" font-size="15" font-weight="600" fill="#F5F6F7">按钮（52dp）</text>
+<rect x="20" y="82" width="350" height="52" rx="8" fill="#C9F66C"/>
+<text x="195" y="113" font-size="14" font-weight="700" fill="#19210D" text-anchor="middle">开始合成导出（主）</text>
+<rect x="20" y="142" width="350" height="52" rx="8" fill="none" stroke="#6C7682"/>
+<text x="195" y="173" font-size="14" font-weight="700" fill="#F5F6F7" text-anchor="middle">导出弹幕视频（次）</text>
+<g opacity="0.4">
+<rect x="20" y="202" width="350" height="52" rx="8" fill="#C9F66C"/>
+<text x="195" y="233" font-size="14" font-weight="700" fill="#19210D" text-anchor="middle">开始合成导出（禁用）</text>
+</g>
+<rect x="20" y="262" width="350" height="52" rx="8" fill="none" stroke="#6C7682"/>
+<text x="195" y="293" font-size="14" font-weight="700" fill="#FF9B9B" text-anchor="middle">取消导出（危险文字）</text>
+<!-- 左栏：Switch 三态 -->
+<text x="20" y="342" font-size="15" font-weight="600" fill="#F5F6F7">Switch 三态（52×32）</text>
+<rect x="20" y="354" width="52" height="32" rx="16" fill="#C9F66C"/>
+<circle cx="56" cy="370" r="12" fill="#19210D"/>
+<rect x="100" y="354" width="52" height="32" rx="16" fill="#252A30" stroke="#6C7682"/>
+<circle cx="116" cy="370" r="12" fill="#9BA3AD"/>
+<g opacity="0.4">
+<rect x="180" y="354" width="52" height="32" rx="16" fill="#C9F66C"/>
+<circle cx="216" cy="370" r="12" fill="#19210D"/>
+</g>
+<text x="46" y="404" font-size="11" fill="#9BA3AD" text-anchor="middle">ON</text>
+<text x="126" y="404" font-size="11" fill="#9BA3AD" text-anchor="middle">OFF</text>
+<text x="206" y="404" font-size="11" fill="#9BA3AD" text-anchor="middle">禁用</text>
+<!-- 左栏：分段模式控件 -->
+<text x="20" y="436" font-size="15" font-weight="600" fill="#F5F6F7">分段模式控件（328×52 基准）</text>
+<rect x="20" y="448" width="350" height="52" rx="8" fill="#252A30" stroke="#353B43"/>
+<rect x="21" y="449" width="174" height="50" rx="7" fill="#344521"/>
+<line x1="195" y1="449" x2="195" y2="499" stroke="#353B43"/>
+<text x="107" y="470" font-size="13" font-weight="700" fill="#F0FFD4" text-anchor="middle">完整合成</text>
+<text x="107" y="487" font-size="11" fill="#F0FFD4" text-anchor="middle">背景+视频+弹幕</text>
+<text x="282" y="470" font-size="13" font-weight="700" fill="#9BA3AD" text-anchor="middle">纯弹幕素材</text>
+<text x="282" y="487" font-size="11" fill="#9BA3AD" text-anchor="middle">背景+弹幕</text>
+<!-- 左栏：可选中行两态 -->
+<text x="20" y="532" font-size="15" font-weight="600" fill="#F5F6F7">可选中行两态</text>
+<rect x="20" y="544" width="350" height="36" rx="8" fill="#344521" stroke="#C9F66C"/>
+<text x="32" y="567" font-size="13" fill="#F0FFD4">720P（选中）</text>
+<text x="358" y="567" font-size="12" fill="#F0FFD4" text-anchor="end" font-family="Menlo, Roboto Mono, monospace">1280×720</text>
+<rect x="20" y="586" width="350" height="36" rx="8" fill="#252A30" stroke="#353B43"/>
+<text x="32" y="609" font-size="13" fill="#F5F6F7">1080P</text>
+<text x="358" y="609" font-size="12" fill="#9BA3AD" text-anchor="end" font-family="Menlo, Roboto Mono, monospace">1920×1080</text>
+<!-- 左栏：进度条两态 -->
+<text x="20" y="648" font-size="15" font-weight="600" fill="#F5F6F7">进度条两态</text>
+<rect x="20" y="660" width="350" height="8" rx="4" fill="#353B43"/>
+<rect x="20" y="660" width="217" height="8" rx="4" fill="#C9F66C"/>
+<text x="20" y="684" font-size="11" fill="#9BA3AD">确定进度 62%</text>
+<rect x="20" y="692" width="350" height="8" rx="4" fill="#353B43"/>
+<rect x="110" y="692" width="110" height="8" rx="4" fill="#C9F66C"/>
+<text x="20" y="716" font-size="11" fill="#9BA3AD">不确定（无限动画，无百分比）</text>
+<!-- 左栏：EditorTool 工具栏 -->
+<text x="20" y="744" font-size="15" font-weight="600" fill="#F5F6F7">EditorTool 工具栏</text>
+<rect x="20" y="754" width="350" height="48" rx="8" fill="#15171B" stroke="#353B43"/>
+<text x="55" y="782" font-size="11" fill="#9BA3AD" text-anchor="middle">样式</text>
+<text x="125" y="782" font-size="11" fill="#9BA3AD" text-anchor="middle">视频</text>
+<text x="195" y="782" font-size="11" fill="#9BA3AD" text-anchor="middle">画面</text>
+<text x="265" y="782" font-size="11" fill="#9BA3AD" text-anchor="middle">时间</text>
+<text x="335" y="782" font-size="11" fill="#C9F66C" text-anchor="middle">导出</text>
+<rect x="323" y="790" width="24" height="3" rx="1.5" fill="#C9F66C"/>
+<!-- 右栏：信息/错误容器 -->
+<text x="390" y="72" font-size="15" font-weight="600" fill="#F5F6F7">信息 / 错误容器</text>
+<rect x="390" y="82" width="350" height="52" rx="8" fill="#253846" stroke="#82CFFF"/>
+<text x="402" y="103" font-size="12" font-weight="700" fill="#D1E8F4">无音轨（非错误）· 信息横幅</text>
+<text x="402" y="121" font-size="11" fill="#D1E8F4">secondaryContainer / onSecondaryContainer</text>
+<rect x="390" y="142" width="350" height="52" rx="8" fill="#56202A" stroke="#FF9B9B"/>
+<text x="402" y="163" font-size="12" font-weight="700" fill="#FFDADD">存储空间不足 · 错误横幅</text>
+<text x="402" y="181" font-size="11" fill="#FFDADD">errorContainer / onErrorContainer · 可重试</text>
+<!-- 右栏：chips / 徽章 -->
+<text x="390" y="226" font-size="15" font-weight="600" fill="#F5F6F7">Chips / 模式徽章</text>
+<rect x="390" y="238" width="56" height="24" rx="6" fill="#344521" stroke="#C9F66C"/>
+<text x="418" y="254" font-size="11" fill="#F0FFD4" text-anchor="middle" font-family="Menlo, Roboto Mono, monospace">720P</text>
+<rect x="452" y="238" width="62" height="24" rx="6" fill="#1D2025" stroke="#353B43"/>
+<text x="483" y="254" font-size="11" fill="#9BA3AD" text-anchor="middle" font-family="Menlo, Roboto Mono, monospace">1080P</text>
+<rect x="520" y="238" width="76" height="24" rx="6" fill="#344521"/>
+<text x="558" y="254" font-size="11" fill="#F0FFD4" text-anchor="middle">完整合成</text>
+<rect x="602" y="238" width="64" height="24" rx="6" fill="#253846" stroke="#82CFFF"/>
+<text x="634" y="254" font-size="11" fill="#D1E8F4" text-anchor="middle">纯弹幕</text>
+<!-- 右栏：令牌色板 -->
+<text x="390" y="298" font-size="15" font-weight="600" fill="#F5F6F7">令牌色板（唯一色值来源）</text>
+<rect x="390" y="300" width="16" height="16" rx="4" fill="#15171B" stroke="#353B43"/>
+<text x="414" y="312" font-size="11" fill="#F5F6F7">surface</text>
+<text x="740" y="312" font-size="11" fill="#9BA3AD" text-anchor="end" font-family="Menlo, Roboto Mono, monospace">#15171B</text>
+<rect x="390" y="320" width="16" height="16" rx="4" fill="#1D2025" stroke="#353B43"/>
+<text x="414" y="332" font-size="11" fill="#F5F6F7">surfaceContainer</text>
+<text x="740" y="332" font-size="11" fill="#9BA3AD" text-anchor="end" font-family="Menlo, Roboto Mono, monospace">#1D2025</text>
+<rect x="390" y="340" width="16" height="16" rx="4" fill="#252A30" stroke="#353B43"/>
+<text x="414" y="352" font-size="11" fill="#F5F6F7">surfaceVariant</text>
+<text x="740" y="352" font-size="11" fill="#9BA3AD" text-anchor="end" font-family="Menlo, Roboto Mono, monospace">#252A30</text>
+<rect x="390" y="360" width="16" height="16" rx="4" fill="#F5F6F7" stroke="#353B43"/>
+<text x="414" y="372" font-size="11" fill="#F5F6F7">onSurface</text>
+<text x="740" y="372" font-size="11" fill="#9BA3AD" text-anchor="end" font-family="Menlo, Roboto Mono, monospace">#F5F6F7</text>
+<rect x="390" y="380" width="16" height="16" rx="4" fill="#9BA3AD" stroke="#353B43"/>
+<text x="414" y="392" font-size="11" fill="#F5F6F7">onSurfaceVariant</text>
+<text x="740" y="392" font-size="11" fill="#9BA3AD" text-anchor="end" font-family="Menlo, Roboto Mono, monospace">#9BA3AD</text>
+<rect x="390" y="400" width="16" height="16" rx="4" fill="#C9F66C" stroke="#353B43"/>
+<text x="414" y="412" font-size="11" fill="#F5F6F7">primary</text>
+<text x="740" y="412" font-size="11" fill="#9BA3AD" text-anchor="end" font-family="Menlo, Roboto Mono, monospace">#C9F66C</text>
+<rect x="390" y="420" width="16" height="16" rx="4" fill="#19210D" stroke="#353B43"/>
+<text x="414" y="432" font-size="11" fill="#F5F6F7">onPrimary</text>
+<text x="740" y="432" font-size="11" fill="#9BA3AD" text-anchor="end" font-family="Menlo, Roboto Mono, monospace">#19210D</text>
+<rect x="390" y="440" width="16" height="16" rx="4" fill="#344521" stroke="#353B43"/>
+<text x="414" y="452" font-size="11" fill="#F5F6F7">primaryContainer</text>
+<text x="740" y="452" font-size="11" fill="#9BA3AD" text-anchor="end" font-family="Menlo, Roboto Mono, monospace">#344521</text>
+<rect x="390" y="460" width="16" height="16" rx="4" fill="#F0FFD4" stroke="#353B43"/>
+<text x="414" y="472" font-size="11" fill="#F5F6F7">onPrimaryContainer</text>
+<text x="740" y="472" font-size="11" fill="#9BA3AD" text-anchor="end" font-family="Menlo, Roboto Mono, monospace">#F0FFD4</text>
+<rect x="390" y="480" width="16" height="16" rx="4" fill="#82CFFF" stroke="#353B43"/>
+<text x="414" y="492" font-size="11" fill="#F5F6F7">secondary</text>
+<text x="740" y="492" font-size="11" fill="#9BA3AD" text-anchor="end" font-family="Menlo, Roboto Mono, monospace">#82CFFF</text>
+<rect x="390" y="500" width="16" height="16" rx="4" fill="#253846" stroke="#353B43"/>
+<text x="414" y="512" font-size="11" fill="#F5F6F7">secondaryContainer</text>
+<text x="740" y="512" font-size="11" fill="#9BA3AD" text-anchor="end" font-family="Menlo, Roboto Mono, monospace">#253846</text>
+<rect x="390" y="520" width="16" height="16" rx="4" fill="#D1E8F4" stroke="#353B43"/>
+<text x="414" y="532" font-size="11" fill="#F5F6F7">onSecondaryContainer</text>
+<text x="740" y="532" font-size="11" fill="#9BA3AD" text-anchor="end" font-family="Menlo, Roboto Mono, monospace">#D1E8F4</text>
+<rect x="390" y="540" width="16" height="16" rx="4" fill="#FF9B9B" stroke="#353B43"/>
+<text x="414" y="552" font-size="11" fill="#F5F6F7">error</text>
+<text x="740" y="552" font-size="11" fill="#9BA3AD" text-anchor="end" font-family="Menlo, Roboto Mono, monospace">#FF9B9B</text>
+<rect x="390" y="560" width="16" height="16" rx="4" fill="#56202A" stroke="#353B43"/>
+<text x="414" y="572" font-size="11" fill="#F5F6F7">errorContainer</text>
+<text x="740" y="572" font-size="11" fill="#9BA3AD" text-anchor="end" font-family="Menlo, Roboto Mono, monospace">#56202A</text>
+<rect x="390" y="580" width="16" height="16" rx="4" fill="#FFDADD" stroke="#353B43"/>
+<text x="414" y="592" font-size="11" fill="#F5F6F7">onErrorContainer</text>
+<text x="740" y="592" font-size="11" fill="#9BA3AD" text-anchor="end" font-family="Menlo, Roboto Mono, monospace">#FFDADD</text>
+<rect x="390" y="600" width="16" height="16" rx="4" fill="#6C7682" stroke="#353B43"/>
+<text x="414" y="612" font-size="11" fill="#F5F6F7">outline</text>
+<text x="740" y="612" font-size="11" fill="#9BA3AD" text-anchor="end" font-family="Menlo, Roboto Mono, monospace">#6C7682</text>
+<rect x="390" y="620" width="16" height="16" rx="4" fill="#353B43" stroke="#353B43"/>
+<text x="414" y="632" font-size="11" fill="#F5F6F7">outlineVariant</text>
+<text x="740" y="632" font-size="11" fill="#9BA3AD" text-anchor="end" font-family="Menlo, Roboto Mono, monospace">#353B43</text>
+<rect x="390" y="640" width="16" height="16" rx="4" fill="#0E1013" stroke="#353B43"/>
+<text x="414" y="652" font-size="11" fill="#F5F6F7">ViewerMatte</text>
+<text x="740" y="652" font-size="11" fill="#9BA3AD" text-anchor="end" font-family="Menlo, Roboto Mono, monospace">#0E1013</text>
+<!-- 右栏：间距刻度 -->
+<text x="390" y="684" font-size="15" font-weight="600" fill="#F5F6F7">间距刻度（dp）</text>
+<rect x="390" y="696" width="8" height="12" fill="#6C7682"/>
+<rect x="412" y="696" width="12" height="12" fill="#6C7682"/>
+<rect x="438" y="696" width="20" height="12" fill="#6C7682"/>
+<rect x="472" y="696" width="24" height="12" fill="#6C7682"/>
+<rect x="510" y="696" width="32" height="12" fill="#6C7682"/>
+<rect x="556" y="696" width="48" height="12" fill="#6C7682"/>
+<rect x="618" y="696" width="52" height="12" fill="#6C7682"/>
+<text x="394" y="724" font-size="10" fill="#9BA3AD" text-anchor="middle" font-family="Menlo, Roboto Mono, monospace">8</text>
+<text x="418" y="724" font-size="10" fill="#9BA3AD" text-anchor="middle" font-family="Menlo, Roboto Mono, monospace">12</text>
+<text x="448" y="724" font-size="10" fill="#9BA3AD" text-anchor="middle" font-family="Menlo, Roboto Mono, monospace">20</text>
+<text x="484" y="724" font-size="10" fill="#9BA3AD" text-anchor="middle" font-family="Menlo, Roboto Mono, monospace">24</text>
+<text x="526" y="724" font-size="10" fill="#9BA3AD" text-anchor="middle" font-family="Menlo, Roboto Mono, monospace">32</text>
+<text x="580" y="724" font-size="10" fill="#9BA3AD" text-anchor="middle" font-family="Menlo, Roboto Mono, monospace">48</text>
+<text x="644" y="724" font-size="10" fill="#9BA3AD" text-anchor="middle" font-family="Menlo, Roboto Mono, monospace">52</text>
+<!-- 右栏：字阶 -->
+<text x="390" y="752" font-size="15" font-weight="600" fill="#F5F6F7">字阶示例</text>
+<text x="390" y="784" font-size="22" font-weight="600" fill="#F5F6F7">标题22</text>
+<text x="480" y="784" font-size="16" font-weight="600" fill="#F5F6F7">顶栏16</text>
+<text x="560" y="784" font-size="14" fill="#F5F6F7">正文14</text>
+<text x="640" y="784" font-size="12" fill="#9BA3AD">辅助12</text>
+<text x="380" y="820" font-size="10" fill="#6C7682" text-anchor="middle">演示数据 · 非真实业务输出</text>
+</svg>

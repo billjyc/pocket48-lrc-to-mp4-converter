@@ -1,0 +1,97 @@
+# Phase 10.4 · 生产接入方案
+
+状态：**设计完成，等待接入授权**。本文只描述接入路径与改动边界，不改动 main 源集。
+依据：[01-design.md](01-design.md) v1.2 冻结构造 · [03-report.md](03-report.md) 门禁判定 · [06-aac-and-frame-poc.md](06-aac-and-frame-poc.md) 复验数据 · [02-gates.md](02-gates.md) 复现方式。
+UI 依据：[design/00-design-spec.md](design/00-design-spec.md) V1.1 · [design/wireframes.html](design/wireframes.html)。
+
+## 1. 冻结的生产合成构造
+
+门禁冻结的唯一路径，接入时不得改动顺序与取帧规则：
+
+1. **主时钟**：30fps 透明（或模板纯色）图片序列，`MediaItem.Builder().setImageDurationMs(plan.durationMs)`，`setFrameRate(30)`。承担输出时钟、帧率与帧数，不承担画面内容。
+2. **视频副流**：单个 `EditedMediaItem`，裁剪区间 `[videoStartUs, endUs)`，效果链固定为 `Crop` → `FrameCache(2)` → `PreviousFrameEffect(offsetUs, durationUs)`。**禁止**对该 item 调用 `setFrameRate(30)`。
+3. **背景**：不透明图片/纯色序列，位于视频之后叠加。
+4. **弹幕**：`Composition` 级 `Effects(videoEffects = listOf(OverlayEffect(danmuOverlay)))`，最后应用。
+5. **音频**：视频 item 走 `withAudioAndVideoFrom`，仅当 AAC 兼容时 `setTransmuxAudio(true)`；不兼容直接拒绝，不静默转码。
+6. **解码器**：API 31+ 用 `Codec.DecoderFactory` 包装覆盖 `getMaxPendingFrameCount() = 1`。
+7. **预滚**：非零起点时视频起点前移 ≥500ms 取前一同步帧，起点差只在视频 item 内扣除一次；0 起点不预滚。
+
+## 2. 数据与状态模型
+
+| 改动 | 位置 | 说明 |
+|---|---|---|
+| 新增 `ExportMode { Composition, PureDanmu }` | `domain/model/ExportMode.kt`（新） | 显式模式，不再由 `video != null` 派生 |
+| `ExportPlan` 增 `video: VideoAsset?`、`mode: ExportMode` | `domain/model/ExportPlan.kt:3-20` | 现无任何视频素材字段；`clip`/`style`/`timeline` 保持 |
+| `ExportState.Working` 增 `stage: ExportStage` | `domain/model/ExportState.kt:18-31` | 7 阶段：等待、准备素材、初始化引擎、合成编码、封装验证、保存相册、完成 |
+| `ExportJournal.Record` 增 `mode` | `data/export/ExportJournal.kt:21-30` | 旧记录缺字段按 `video != null` 回落，与 `terminalState()` 同处兼容 |
+| 废弃 `compositionExportEnabled` | `ui/editor/EditorUiState.kt:68-71` | 改为 `canExport` 依 `mode` 与素材可用性判定；有视频缺省 `Composition`，无视频仅 `PureDanmu` |
+| `EditorUiEvent.ExportModeChanged(mode)` | `ui/editor/EditorUiState.kt` / `EditorViewModel.kt` | 切换不删素材、不改配置、不重置 `videoRegion`/`videoFitMode`，预览同步 |
+
+拒绝条件直接复用已有 `VideoMetadata.supportedForComposition`（`domain/model/VideoAsset.kt:59-61`）：HDR、非 AVC 视频、非 AAC 音频一律拒绝并给出可操作提示，不做 tone-map，也不引入兼容开关。
+
+## 3. 引擎层改动
+
+改造 `data/export/engine/Media3ExportEngine.kt`（不新增第二个引擎，避免 `ExportEngineKind` 分叉与双份取消/清理逻辑）：
+
+- `encode(...)`（`:58-105`）按 `plan.mode` 分支：`PureDanmu` 保持现有单流静态图实现不变；`Composition` 构建 `Composition.Builder(sequences)`。
+- 现文件内**没有** `Composition`/`EditedMediaItemSequence`/`VideoCompositorSettings`/`setTransmuxAudio` 的构造（仅 import `Composition` 用于监听器签名），需按 `app/src/androidTest/.../experiment/CompositionGateTest.kt:208-274` 的已验证写法移植。
+- 必须显式关闭编码器回退：`DefaultEncoderFactory` 默认回退会把超规格尺寸与不可用 MIME 静默降级（见 §7），与「仅 SDR AVC + 规格来自快照」冲突。
+- 复用现有 `Presentation.createForWidthAndHeight(...)`（`:89-93`）、`DanmuOverlay`（`:241-258`）、`Transformer.Builder(context).setVideoMimeType(MimeTypes.VIDEO_H264)`（`:114-117`）、取消清理（`:143-153`）与进度轮询（`:107-154`、`:262-265`）。
+- 进度：`Composition` 路径下 `getProgress` 可用，按 1..99 采用；不可用时才用 `renderedUs` 估算，规则不变。100 仅在验证与发布成功后发出。
+- 新增 `data/export/engine/CompositionPlan.kt`：把 `ExportPlan` + `VideoAsset` 翻译为 sequences/effects/音频策略，保持纯函数、可 JVM 单测。
+
+**需从 androidTest 迁入 main 的能力**（实验类保留作回归对照）：
+
+| 来源 | 生产落点 |
+|---|---|
+| `experiment/PreviousFrameEffect.kt:14-103` | `data/export/engine/PreviousFrameEffect.kt` |
+| `experiment/SinglePendingDecoderFactory.kt:13-26` | `data/export/engine/SinglePendingDecoderFactory.kt`（保留 `@RequiresApi(31)`） |
+| `FrameCache` 使用方式（item 效果链） | 同 `CompositionPlan` |
+| AAC 直通判定 | `CompositionPlan` + `VideoMetadata` |
+
+## 4. 素材访问与任务编排
+
+- `VideoAssetAccess`（`domain/model/VideoAsset.kt:26-35`）在提交时解析为 `File`/`Uri`，`Unavailable` 直接拒绝提交并提示重新导入。
+- 任务 ID 锁定版本化文件租约；`ExportCoordinator`（`data/export/ExportCoordinator.kt:36-222`）现有 `submit`（`:71-110`）与 `restore`（`:55-69`）逻辑保留，新增：替换项目时新建版本、缓存清理跳过租约、失败/取消清残片（现有 `finishLocked` `:154-183` 已覆盖终态互斥）。
+- 中断与重试：现有 `ExportState.Interrupted` + `restore()` 可用；`ExportService.onTimeout`（`:132-139`）保留。**不新增自动重试**，UI 侧仍为「用户再次触发导出」。
+- `ExportJournal`（`:17-82`）记录 `mode` 与素材指纹，进程重建后据此判定能否从头重试；不可恢复阻塞才评估独立媒体进程（本期不做）。
+- 前台服务类型、通知与取消动作（`ExportService.kt:72-78`、`:93-95`、`:126-130`）不改。
+
+## 5. UI 改动
+
+| 界面 | 改动 | 现状锚点 |
+|---|---|---|
+| 导出确认页 | 7 步层级、模式分段控件、原声四态、快照规格、固定底部唯一主按钮 | `ui/editor/EditorToolPanels.kt:194-223` `OutputTool` |
+| 音轨行 | 由只读「无音频」改为四态可交互（保留/关闭/无音轨/纯弹幕不展示） | `EditorToolPanels.kt:222`、`res/values/editor_workspace_strings.xml:63-64` |
+| 导出按钮 | `canExport` 改为依 `mode`；纯弹幕路径回归必须保持 | `ui/editor/EditorWorkspaceScreen.kt:132-134,163-165` |
+| 进度页 | 7 阶段步进器 + 9 状态（不确定进度、进度不可取、长时间无进展、取消中、取消超时、中断、失败、可重试） | `ui/editor/RenderTaskScreen.kt`（阶段映射需与新增 `ExportStage` 对齐） |
+| 成功页 | 去重分享入口、剪映教程折叠且仅有音轨时展示、返回编辑/继续创作 | `ui/gallery/ExportResultScreen.kt:151` `ResultDetails` |
+| 异常页 | 8 类独立状态并区分可重试 | 同上，新增错误分类映射 |
+
+UI 规格以 [design/00-design-spec.md](design/00-design-spec.md) 为准，令牌不得新增色值。
+
+## 6. 实施顺序
+
+| 批次 | 内容 | 完成判据 |
+|---|---|---|
+| P1 引擎内核 | 迁入 `PreviousFrameEffect` / `SinglePendingDecoderFactory`；新增 `CompositionPlan`；`Media3ExportEngine` 支持 `Composition` | 纯弹幕路径回归全绿；androidTest 复用 `CompositionGateTest` 参数复跑门禁 |
+| P2 数据与状态 | `ExportMode`、`ExportPlan.video/mode`、`ExportState.stage`、`ExportJournal.mode`、废弃 `compositionExportEnabled` | JVM 单测覆盖派生、回落、拒绝策略 |
+| P3 编排与校验 | 素材访问解析、租约、阶段上报、错误分类、中断恢复 | 取消无残片、阶段单调、重建后可显示终态 |
+| P4 UI | 确认页 7 步、音轨四态、进度 9 状态、成功页、异常 8 类 | Compose 语义节点测试 + 真机走查 |
+
+每批独立可回滚：`ExportEngineSwitch`（`data/settings/ExportEngineSwitch.kt:22-34`）与 `ExportMode` 双开关可退回纯弹幕 + `Legacy` 路径。
+
+## 7. 风险与未验证项
+
+- **G6 已补测通过（含限制）**：写入中杀进程恢复、双线程并发取消、输出不可写（EISDIR/7001）、编码器初始化失败（4001）均已验证。限制：真实 ENOSPC 无 root 不可注入，以 EISDIR 等价覆盖；真实 Native 死锁不可人工制造，保留 §5 的进程隔离预案但本期不实现。
+- **G9 已补测通过（含限制）**：fd 租约下删除整个缓存目录仍可导出、项目切换素材不串、背景 PNG 中途替换不影响成片（t=0.5/150/299s 仍为原色）、无授权 URI 得 2005。限制：缓存清理为 `deleteRecursively` 等价模拟，未触发真实 `onTrimMemory`/JobScheduler；「provider 存在但未授权」的 `SecurityException` 分支未覆盖，接入时需补。
+- **G11 仍无法验证**：缺 `ExportMode` 实现，无被测对象。须随 P2 数据层落地后立即补测，未补测前不得宣称纯弹幕回归完整。
+- **编码器回退必须关闭**：`DefaultEncoderFactory` 默认回退会静默降级（7680×4320 → 3840×2160、`video/av01` → HEVC）。生产须 `setEnableFallback(false)` + `setEnableFormatFallback(false)`，否则规格快照与 AVC-only 约束失效。
+- **1080p 联合组未逐帧复查**：仅直通组有 AAC 与波形数据。
+- **素材限定**：只支持 SDR AVC + AAC。源本身缺音的时间轴按原 PTS 保留，不插静音，个别播放器可能不自动补静音。
+- **性能**：完整 B 720p 联合组 137.849s（约 3.07 倍实时），1080p 直通组 179.234s；非多轮中位数，不得作为容量承诺。
+- 剪映仅验证本地编辑入口导入与短时播放，未导出二次成片。
+
+## 8. 明确不做
+
+不新增图层类型、不做通用多轨编辑、不烧录 ASR 字幕、不做 HDR tone-mapping、不切换原生 MediaCodec/EGL 路径、不用 FFmpeg 做完整合成、不改 applicationId 与签名、不破坏既有模板/草稿/纯弹幕导出。

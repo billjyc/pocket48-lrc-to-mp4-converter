@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="840" viewBox="0 0 760 840" font-family="PingFang SC, Noto Sans SC, Roboto, sans-serif">
+<title>01 完整合成导出确认（有视频默认态）</title>
+<desc>幕刻 Phase 10.4 高保真画板：360×800 基准，ExportMode=Composition，7 步信息层级，唯一主按钮固定底部。演示数据。</desc>
+<defs>
+<linearGradient id="stage" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#E2BB66"/><stop offset="1" stop-color="#C99E4F"/>
+</linearGradient>
+<clipPath id="monitorClip"><rect x="16" y="80" width="328" height="184" rx="8"/></clipPath>
+</defs>
+<rect width="760" height="840" fill="#101216"/>
+<g transform="translate(20,20)">
+<rect x="0" y="0" width="360" height="800" rx="20" fill="#15171B" stroke="#353B43"/>
+<!-- 顶栏 0–64 -->
+<text x="16" y="42" font-size="22" fill="#F5F6F7">‹</text>
+<text x="44" y="41" font-size="16" font-weight="600" fill="#F5F6F7">编辑视频</text>
+<text x="344" y="41" font-size="13" font-weight="600" fill="#C9F66C" text-anchor="end">导出</text>
+<line x1="0" y1="64" x2="360" y2="64" stroke="#353B43"/>
+<!-- ① 预览监视器 -->
+<rect x="16" y="80" width="328" height="184" rx="8" fill="#0E1013" stroke="#353B43"/>
+<g clip-path="url(#monitorClip)">
+<rect x="16" y="80" width="328" height="184" fill="url(#stage)"/>
+<rect x="28" y="92" width="96" height="20" rx="6" fill="#FFE4A4"/>
+<text x="76" y="106" font-size="11" font-weight="700" fill="#19210D" text-anchor="middle">直播背景模板</text>
+<rect x="28" y="118" width="80" height="6" rx="3" fill="#FFE4A4" opacity="0.8"/>
+<rect x="114" y="118" width="80" height="6" rx="3" fill="#FFE4A4" opacity="0.8"/>
+<rect x="200" y="118" width="80" height="6" rx="3" fill="#FFE4A4" opacity="0.8"/>
+<!-- 视频区域框（primary）+ 视频内容框（secondary） -->
+<rect x="40" y="134" width="120" height="116" fill="none" stroke="#C9F66C" stroke-width="1.5"/>
+<rect x="46" y="140" width="108" height="104" fill="#253846" stroke="#82CFFF" stroke-width="2"/>
+<text x="100" y="199" font-size="20" fill="#D1E8F4" text-anchor="middle">▷</text>
+<!-- 弹幕示例（演示） -->
+<rect x="180" y="140" width="84" height="16" rx="4" fill="#FFE4A4"/>
+<text x="222" y="152" font-size="9" fill="#19210D" text-anchor="middle">弹幕示例 · 演示</text>
+<text x="180" y="178" font-size="12" fill="#19210D"><tspan font-weight="700" fill="#56202A">小七：</tspan>好好听！</text>
+<text x="180" y="198" font-size="12" fill="#19210D"><tspan font-weight="700" fill="#56202A">芋头：</tspan>哈哈哈哈</text>
+</g>
+<!-- 播放行 y264–292 -->
+<text x="16" y="287" font-size="14" fill="#F5F6F7">▷</text>
+<text x="40" y="287" font-size="12" fill="#F5F6F7" font-family="Menlo, Roboto Mono, monospace">00:01:42</text>
+<rect x="112" y="283" width="180" height="4" rx="2" fill="#353B43"/>
+<rect x="112" y="283" width="88" height="4" rx="2" fill="#C9F66C"/>
+<text x="344" y="287" font-size="12" fill="#9BA3AD" text-anchor="end" font-family="Menlo, Roboto Mono, monospace">03:25</text>
+<!-- 参数面板 y300–664 -->
+<path d="M0 320 Q0 300 20 300 H340 Q360 300 360 320 V664 H0 Z" fill="#1D2025"/>
+<!-- ② 导出模式 -->
+<text x="16" y="324" font-size="15" font-weight="600" fill="#F5F6F7">② 导出模式</text>
+<rect x="16" y="330" width="328" height="52" rx="8" fill="#252A30" stroke="#353B43"/>
+<rect x="17" y="331" width="163" height="50" rx="7" fill="#344521"/>
+<line x1="180" y1="331" x2="180" y2="381" stroke="#353B43"/>
+<text x="98" y="352" font-size="13" font-weight="700" fill="#F0FFD4" text-anchor="middle">完整合成</text>
+<text x="98" y="369" font-size="11" fill="#F0FFD4" text-anchor="middle">背景+视频+弹幕</text>
+<text x="262" y="352" font-size="13" font-weight="700" fill="#9BA3AD" text-anchor="middle">纯弹幕素材</text>
+<text x="262" y="369" font-size="11" fill="#9BA3AD" text-anchor="middle">背景+弹幕</text>
+<!-- ③ 分辨率与帧率 -->
+<text x="16" y="402" font-size="15" font-weight="600" fill="#F5F6F7">③ 分辨率与帧率</text>
+<text x="344" y="402" font-size="11" fill="#9BA3AD" text-anchor="end">帧率 <tspan font-size="12" fill="#F5F6F7" font-family="Menlo, Roboto Mono, monospace">30 FPS</tspan></text>
+<rect x="16" y="408" width="328" height="34" rx="8" fill="#344521" stroke="#C9F66C"/>
+<text x="28" y="430" font-size="13" fill="#F0FFD4">720P</text>
+<text x="332" y="430" font-size="12" fill="#F0FFD4" text-anchor="end" font-family="Menlo, Roboto Mono, monospace">1280×720</text>
+<rect x="16" y="446" width="328" height="34" rx="8" fill="#252A30" stroke="#353B43"/>
+<text x="28" y="468" font-size="13" fill="#F5F6F7">1080P</text>
+<text x="332" y="468" font-size="12" fill="#9BA3AD" text-anchor="end" font-family="Menlo, Roboto Mono, monospace">1920×1080</text>
+<!-- ④ 导出区间及实际时长 -->
+<text x="16" y="500" font-size="15" font-weight="600" fill="#F5F6F7">④ 导出区间及实际时长</text>
+<rect x="16" y="506" width="328" height="48" rx="8" fill="#252A30" stroke="#353B43"/>
+<text x="28" y="526" font-size="12" fill="#9BA3AD">导出区间</text>
+<text x="272" y="526" font-size="12" fill="#F5F6F7" text-anchor="end" font-family="Menlo, Roboto Mono, monospace">00:00:00 – 00:03:25</text>
+<text x="332" y="526" font-size="12" fill="#C9F66C" text-anchor="end">调整 ›</text>
+<text x="28" y="546" font-size="12" fill="#9BA3AD">实际时长</text>
+<text x="332" y="546" font-size="12" fill="#F5F6F7" text-anchor="end" font-family="Menlo, Roboto Mono, monospace">3分25秒</text>
+<!-- ⑤ 保留原声（Switch ON） -->
+<rect x="16" y="562" width="328" height="48" rx="8" fill="#252A30" stroke="#353B43"/>
+<text x="28" y="580" font-size="13" fill="#F5F6F7">⑤ 保留原声</text>
+<text x="28" y="598" font-size="11" fill="#9BA3AD">导出素材原声，供剪映识别字幕</text>
+<rect x="292" y="570" width="52" height="32" rx="16" fill="#C9F66C"/>
+<circle cx="328" cy="586" r="12" fill="#19210D"/>
+<!-- ⑥ 最终输出规格 -->
+<rect x="16" y="618" width="328" height="40" rx="8" fill="#252A30" stroke="#353B43"/>
+<text x="28" y="634" font-size="11" fill="#9BA3AD">⑥ 最终输出规格 · 来自选中项与任务快照</text>
+<text x="28" y="651" font-size="12" fill="#F5F6F7" font-family="Menlo, Roboto Mono, monospace">MP4 · H.264 + AAC · 1280×720 · 30fps</text>
+<!-- ⑦ 固定主按钮区 y664–736 -->
+<rect x="0" y="664" width="360" height="72" fill="#15171B"/>
+<line x1="0" y1="664" x2="360" y2="664" stroke="#353B43"/>
+<rect x="16" y="672" width="328" height="52" rx="8" fill="#C9F66C"/>
+<text x="180" y="703" font-size="14" font-weight="700" fill="#19210D" text-anchor="middle">开始合成导出</text>
+<!-- EditorTool 工具栏 y736–792 -->
+<line x1="0" y1="736" x2="360" y2="736" stroke="#353B43"/>
+<rect x="0" y="737" width="360" height="55" fill="#15171B"/>
+<text x="36" y="764" font-size="11" fill="#9BA3AD" text-anchor="middle">样式</text>
+<text x="108" y="764" font-size="11" fill="#9BA3AD" text-anchor="middle">视频</text>
+<text x="180" y="764" font-size="11" fill="#9BA3AD" text-anchor="middle">画面</text>
+<text x="252" y="764" font-size="11" fill="#9BA3AD" text-anchor="middle">时间</text>
+<text x="324" y="764" font-size="11" fill="#C9F66C" text-anchor="middle">导出</text>
+<rect x="312" y="774" width="24" height="3" rx="1.5" fill="#C9F66C"/>
+<rect x="126" y="792" width="108" height="4" rx="2" fill="#6C7682"/>
+</g>
+<!-- 右侧标注列 -->
+<text x="400" y="40" font-size="14" font-weight="600" fill="#F5F6F7">01 · 完整合成导出确认（有视频默认 Composition）</text>
+<text x="400" y="62" font-size="11" fill="#9BA3AD">顶部「导出」进入 Output 面板；底部主按钮正式提交任务</text>
+<line x1="380" y1="190" x2="396" y2="190" stroke="#6C7682" stroke-dasharray="3 3"/><circle cx="396" cy="190" r="2.5" fill="#6C7682"/>
+<text x="404" y="194" font-size="11" fill="#9BA3AD">① 预览监视器：画布比例=输出宽高比（16:9）</text>
+<line x1="380" y1="376" x2="396" y2="376" stroke="#82CFFF" stroke-dasharray="3 3"/><circle cx="396" cy="376" r="2.5" fill="#82CFFF"/>
+<text x="404" y="372" font-size="11" fill="#9BA3AD">② 模式分段 328×52，可切换；切换不删素材、</text>
+<text x="404" y="388" font-size="11" fill="#9BA3AD">不改配置、不重置区域，预览同步反映模式</text>
+<line x1="380" y1="450" x2="396" y2="450" stroke="#6C7682" stroke-dasharray="3 3"/><circle cx="396" cy="450" r="2.5" fill="#6C7682"/>
+<text x="404" y="454" font-size="11" fill="#9BA3AD">③ 分辨率选中项 = 输出规格；帧率来自快照</text>
+<line x1="380" y1="550" x2="396" y2="550" stroke="#6C7682" stroke-dasharray="3 3"/><circle cx="396" cy="550" r="2.5" fill="#6C7682"/>
+<text x="404" y="554" font-size="11" fill="#9BA3AD">④ 实际时长 = clip 帧量化，不用示例值</text>
+<line x1="380" y1="606" x2="396" y2="606" stroke="#6C7682" stroke-dasharray="3 3"/><circle cx="396" cy="606" r="2.5" fill="#6C7682"/>
+<text x="404" y="610" font-size="11" fill="#9BA3AD">⑤ Switch 52×32；ON = primary 轨 + onPrimary 钮</text>
+<line x1="380" y1="658" x2="396" y2="658" stroke="#6C7682" stroke-dasharray="3 3"/><circle cx="396" cy="658" r="2.5" fill="#6C7682"/>
+<text x="404" y="662" font-size="11" fill="#9BA3AD">⑥ 规格只读汇总，全部来自选中项 / 任务快照</text>
+<line x1="380" y1="718" x2="396" y2="718" stroke="#82CFFF" stroke-dasharray="3 3"/><circle cx="396" cy="718" r="2.5" fill="#82CFFF"/>
+<text x="404" y="722" font-size="11" fill="#9BA3AD">⑦ 唯一主按钮 52dp，固定底部不随内容滚动</text>
+<text x="404" y="770" font-size="11" fill="#9BA3AD">EditorTool：样式→视频→画面→时间→导出（激活 primary）</text>
+<text x="400" y="820" font-size="10" fill="#6C7682">演示数据 · 非真实业务输出</text>
+</svg>
