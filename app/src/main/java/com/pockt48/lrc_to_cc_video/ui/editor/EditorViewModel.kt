@@ -664,9 +664,16 @@ internal class EditorViewModel @Inject constructor(
     }
 }
 
-/** 导出区间终点晚于视频时长时需要提示；本阶段只提示，不改变区间与时长语义。 */
-internal fun videoRangeConflict(range: ExportRange, videoDurationUs: Long?): Boolean =
-    videoDurationUs != null && range.endUs?.let { it > videoDurationUs } == true
+/**
+ * 导出区间与视频时长不相交时需要提示（区间整体落在视频之后，或终点晚于视频时长）。
+ * 本阶段只提示，不改变区间与时长语义。
+ */
+internal fun videoRangeConflict(range: ExportRange, videoDurationUs: Long?): Boolean {
+    if (videoDurationUs == null || videoDurationUs <= 0) return false
+    val startUs = range.startUs
+    val endUs = range.endUs ?: return startUs >= videoDurationUs
+    return endUs > videoDurationUs || startUs >= videoDurationUs
+}
 
 internal fun parseSeconds(value: String, allowNegative: Boolean = false): Int? {
     val ms = (value.trim().replace(',', '.').toDoubleOrNull() ?: return null) * 1000

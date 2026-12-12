@@ -72,6 +72,8 @@ internal fun RegionCanvas(
     modifier: Modifier = Modifier,
     browse: Boolean = false,
     resetZoom: Int = 0,
+    accent: Color = Color.White,
+    guide: NormalizedRect? = null,
 ) {
     var view by remember(bitmap, sourceWidth, sourceHeight, resetZoom) { mutableStateOf(PictureView()) }
     val currentRegion by rememberUpdatedState(region)
@@ -166,7 +168,15 @@ internal fun RegionCanvas(
         val origin = Offset(left, top)
         val rectangle = Size(right - left, bottom - top)
         drawRect(Color.Black, origin, rectangle, style = Stroke(4.dp.toPx()))
-        drawRect(Color.White, origin, rectangle, style = Stroke(2.dp.toPx()))
+        drawRect(accent, origin, rectangle, style = Stroke(2.dp.toPx()))
+        // 参考框只用于对齐，不参与交互，也不会出现在导出结果里。
+        guide?.let { rect ->
+            val guideOrigin = Offset(shown.x(rect.left), shown.y(rect.top))
+            drawRect(guideColor, guideOrigin,
+                Size((shown.x(rect.right) - guideOrigin.x).coerceAtLeast(0f),
+                    (shown.y(rect.bottom) - guideOrigin.y).coerceAtLeast(0f)),
+                style = Stroke(2.dp.toPx()))
+        }
         if (!browse) RegionHandle.entries.forEach { handle ->
             val center = handlePosition(region, shown, handle)
             drawCircle(Color.Black, 6.dp.toPx(), center)
@@ -179,6 +189,10 @@ private fun handlePosition(rect: NormalizedRect, bounds: PictureBounds, handle: 
     bounds.x(rect.left + rect.width * handle.x / 2),
     bounds.y(rect.top + rect.height * handle.y / 2),
 )
+
+/** 视频区域可编辑框用蓝色，弹幕参考框用绿色，便于在编辑页一眼区分两者。 */
+internal val videoRegionAccent = Color(0xFF42A5F5)
+internal val guideColor = Color(0xFF43A047)
 
 private fun closestHandle(rect: NormalizedRect, bounds: PictureBounds, point: Offset, radius: Float): RegionHandle? =
     RegionHandle.entries

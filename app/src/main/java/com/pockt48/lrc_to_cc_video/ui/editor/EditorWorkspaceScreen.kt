@@ -98,10 +98,12 @@ internal fun EditorWorkspaceScreen(
     onGenerate: () -> Unit,
     onFullscreen: () -> Unit,
     onSaveDefaults: (() -> Unit)? = null,
+    videoPlayer: VideoPlayer? = null,
 ) {
     var tool by rememberSaveable { mutableStateOf(EditorTool.Style) }
     var height by rememberSaveable { mutableStateOf(PanelHeight.Normal) }
     var showSolidRegion by rememberSaveable(state.importRevision) { mutableStateOf(false) }
+    var showVideoRegion by rememberSaveable(state.importRevision) { mutableStateOf(false) }
     var showMenu by rememberSaveable { mutableStateOf(false) }
     var confirmReset by rememberSaveable { mutableStateOf(false) }
     var confirmApplyDefaults by rememberSaveable { mutableStateOf(false) }
@@ -115,6 +117,14 @@ internal fun EditorWorkspaceScreen(
         SolidRegionScreen(style, onBack = { showSolidRegion = false }, onApply = { region ->
             onEvent(EditorUiEvent.StyleChanged(style.copy(solidRegion = region)))
             showSolidRegion = false
+        })
+        return
+    }
+
+    if (showVideoRegion) {
+        VideoRegionScreen(style, onBack = { showVideoRegion = false }, onApply = { region, fit ->
+            onEvent(EditorUiEvent.StyleChanged(style.copy(videoRegion = region, videoFitMode = fit)))
+            showVideoRegion = false
         })
         return
     }
@@ -176,7 +186,7 @@ internal fun EditorWorkspaceScreen(
                 else -> (viewport * .43f - 48.dp).coerceIn(32.dp, 234.dp)
             }
             val monitor: @Composable (Modifier) -> Unit = { modifier ->
-                WorkspaceMonitor(state, createPreview, playback, monitorLimit, onFullscreen, modifier)
+                WorkspaceMonitor(state, createPreview, playback, monitorLimit, onFullscreen, modifier, videoPlayer)
             }
             val inspector: @Composable (Modifier) -> Unit = { modifier ->
                 Surface(modifier, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
@@ -197,6 +207,10 @@ internal fun EditorWorkspaceScreen(
                                         onEvent = onEvent,
                                         loadThumbnail = loadVideoThumbnail,
                                         onAdjustRange = { tool = EditorTool.Time },
+                                        onEditVideoRegion = {
+                                            playback.pause()
+                                            showVideoRegion = true
+                                        },
                                     )
                                     EditorTool.Canvas -> {
                                         Text(stringResource(R.string.workbench_background), style = MaterialTheme.typography.titleMedium)
@@ -221,6 +235,9 @@ internal fun EditorWorkspaceScreen(
                                     WorkspaceMessage(stringResource(R.string.workbench_unsupported_size), error = true)
                                 }
                                 state.settingsError?.let { WorkspaceMessage(it, error = true) }
+                                if (!state.compositionExportEnabled && tool == EditorTool.Output) {
+                                    WorkspaceMessage(stringResource(R.string.video_composition_export_disabled))
+                                }
                                 if (tool != EditorTool.Time && state.clip == null && !state.preparingTimeline) {
                                     WorkspaceMessage(stringResource(R.string.range_needs_repair), error = true)
                                 }
@@ -294,11 +311,33 @@ private fun WorkspaceMonitor(
     heightLimit: Dp,
     onFullscreen: () -> Unit,
     modifier: Modifier = Modifier,
+    videoPlayer: VideoPlayer? = null,
 ) {
+    val asset = state.video?.takeIf { it.available }
+    val player = videoPlayer
+    if (player != null) {
+        // 只按素材标识重载，改样式不会重建播放器。
+        LaunchedEffect(player, asset?.id) { if (asset == null) player.detachSurface() else player.load(asset) }
+        val hasAudio = asset?.metadata?.hasAudio == true
+        LaunchedEffect(player, asset?.id, state.style.videoKeepAudio, hasAudio) {
+            player.setMuted(!state.style.videoKeepAudio || !hasAudio)
+        }
+        if (asset != null) {
+            // 从未设置过位置时从首条弹幕进入画面的时刻开始，与纯弹幕预览一致。
+            val initialUs = state.restoredPositionUs
+                ?: ((state.timeline.firstOrNull()?.timeMs ?: 0L) + state.style.animationMs) * 1_000
+            RunVideoPlayback(player, playback, true, initialUs, state.durationUs)
+        }
+    }
+    val video: MonitorVideoLayer? = if (player != null && asset != null) {
+        { _, width -> VideoSurfaceLayer(player, asset, state.style, width) }
+    } else {
+        null
+    }
     Column(modifier.fillMaxWidth().background(ViewerMatte).padding(horizontal = 8.dp, vertical = 4.dp)
         .testTag("editor-fixed-monitor")) {
         val frame = rememberProjectMonitorFrame(state.timeline, state.style, createPreview, playback)
-        MonitorCanvas(state.style.size, frame, playback.simulate && state.style.customBackground == null, heightLimit)
+        MonitorCanvas(state.style.size, frame, playback.simulate && state.style.customBackground == null, heightLimit, video = video)
         if (playback.clip != null) Text(stringResource(R.string.range_preview_mode),
             style = MaterialTheme.typography.labelSmall, color = ViewerSecondary)
         WorkspaceTransport(playback, state.durationUs, true, onFullscreen)

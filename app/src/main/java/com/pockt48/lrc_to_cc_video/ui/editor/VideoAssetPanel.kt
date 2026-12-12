@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -24,6 +25,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -43,8 +46,11 @@ import androidx.compose.ui.unit.dp
 import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess
+import com.pockt48.lrc_to_cc_video.domain.model.VideoFitMode
+import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.model.formatByteSize
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportVideoProgress
+import com.pockt48.lrc_to_cc_video.ui.components.Choices
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceMessage
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
@@ -61,6 +67,7 @@ internal fun VideoAssetPanel(
     onEvent: (EditorUiEvent) -> Unit,
     loadThumbnail: suspend (String, Int) -> ByteArray?,
     onAdjustRange: () -> Unit,
+    onEditVideoRegion: () -> Unit,
 ) {
     val asset = state.video
     when {
@@ -82,6 +89,7 @@ internal fun VideoAssetPanel(
                     ) { Text(stringResource(R.string.video_remove), color = MaterialTheme.colorScheme.error) }
                 }
                 WorkspaceMessage(stringResource(R.string.video_remove_hint))
+                VideoDisplayControls(state.style, asset.metadata.hasAudio, onEvent, onEditVideoRegion)
             } else {
                 WorkspaceMessage(stringResource(R.string.video_unavailable_reason), error = true)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -103,6 +111,43 @@ internal fun VideoAssetPanel(
         }
     }
     state.videoError?.let { WorkspaceMessage(it, error = true) }
+}
+
+/** 画面适配、原声与区域入口：只改样式，不改素材本身。 */
+@Composable
+private fun VideoDisplayControls(
+    style: VideoStyle,
+    hasAudio: Boolean,
+    onEvent: (EditorUiEvent) -> Unit,
+    onEditRegion: () -> Unit,
+) {
+    Choices(
+        R.string.video_fit_title,
+        listOf(VideoFitMode.Fit, VideoFitMode.Crop),
+        style.videoFitMode,
+        {
+            stringResource(if (it == VideoFitMode.Fit) R.string.video_fit_contain else R.string.video_fit_cover)
+        },
+    ) { onEvent(EditorUiEvent.StyleChanged(style.copy(videoFitMode = it))) }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).toggleable(
+            value = style.videoKeepAudio, enabled = hasAudio, role = Role.Switch,
+            onValueChange = { onEvent(EditorUiEvent.StyleChanged(style.copy(videoKeepAudio = it))) },
+        ),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.video_audio_keep))
+            if (!hasAudio) WorkspaceMessage(stringResource(R.string.video_audio_missing))
+        }
+        Switch(checked = style.videoKeepAudio && hasAudio, onCheckedChange = null, enabled = hasAudio)
+    }
+    OutlinedButton(
+        onClick = onEditRegion,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        shape = MaterialTheme.shapes.medium,
+    ) { Text(stringResource(R.string.video_region_entry)) }
 }
 
 @Composable

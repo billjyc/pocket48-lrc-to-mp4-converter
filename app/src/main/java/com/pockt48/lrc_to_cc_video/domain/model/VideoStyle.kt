@@ -111,6 +111,9 @@ internal data class VideoStyle(
     val durationMs: Int = 0,
     val customBackground: CustomBackground? = null,
     val solidRegion: NormalizedRect = NormalizedRect.Full,
+    val videoRegion: NormalizedRect = NormalizedRect.Full,
+    val videoFitMode: VideoFitMode = VideoFitMode.Fit,
+    val videoKeepAudio: Boolean = true,
 ) {
     val nickname get() = text.nicknameColor
     val bodyColor get() = text.messageColor
@@ -120,6 +123,9 @@ internal data class VideoStyle(
     val scale get() = if (customBackground == null) size.width / 1280f else maxOf(size.width, size.height) / 1280f
     val commentBounds get() = customBackground?.let { it.image.fit(size).project(it.region) }
         ?: PictureBounds(0f, 0f, size.width.toFloat(), size.height.toFloat()).project(solidRegion)
+
+    /** 弹幕区域的归一化边界，用于区域编辑页画参考框。 */
+    val commentRegion get() = customBackground?.region ?: solidRegion
     val limitsRowsToRegion get() = customBackground != null || solidRegion != NormalizedRect.Full
 
     fun timeline(comments: List<Comment>, checkActive: () -> Unit = {}): List<Comment> {

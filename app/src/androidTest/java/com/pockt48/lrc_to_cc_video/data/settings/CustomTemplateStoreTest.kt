@@ -11,7 +11,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.pockt48.lrc_to_cc_video.data.image.BackgroundImageFiles
 import com.pockt48.lrc_to_cc_video.domain.model.CustomBackground
 import com.pockt48.lrc_to_cc_video.domain.model.DanmuTextStyle
+import com.pockt48.lrc_to_cc_video.domain.model.NormalizedRect
 import com.pockt48.lrc_to_cc_video.domain.model.TextFormat
+import com.pockt48.lrc_to_cc_video.domain.model.VideoFitMode
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import java.io.ByteArrayOutputStream
@@ -80,8 +82,10 @@ class CustomTemplateStoreTest {
                 store.discardDraft(mirrored)
             }
             val text = DanmuTextStyle(messageFormat = TextFormat(bold = true, italic = true, underline = true))
+            val videoRegion = NormalizedRect(.05f, .1f, .95f, .6f)
             val style = VideoStyle(size = VideoSize.PORTRAIT_MEDIUM, offsetMs = 125, text = text,
-                customBackground = CustomBackground(image))
+                customBackground = CustomBackground(image), videoRegion = videoRegion,
+                videoFitMode = VideoFitMode.Crop, videoKeepAudio = false)
             val saved = store.save(null, "样例", style)
             assertFalse(image.id == saved.background.image.id)
             assertEquals(1, resolver.delete(uri, null, null))
@@ -91,6 +95,9 @@ class CustomTemplateStoreTest {
             assertEquals(125, loaded.offsetMs)
             assertEquals(style.size, loaded.size)
             assertEquals(text, loaded.text)
+            assertEquals(videoRegion, loaded.videoRegion)
+            assertEquals(VideoFitMode.Crop, loaded.videoFitMode)
+            assertFalse(loaded.videoKeepAudio)
             assertTrue(store.list().single().lastUsedAt != null)
             val updated = store.save(saved.id, "更新", loaded.copy(row = 72))
             assertEquals(saved.createdAt, updated.createdAt)

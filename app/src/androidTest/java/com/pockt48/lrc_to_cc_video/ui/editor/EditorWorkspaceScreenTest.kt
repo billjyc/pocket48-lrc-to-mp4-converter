@@ -38,7 +38,13 @@ class EditorWorkspaceScreenTest {
         compose.setContent {
             EditorWorkspaceScreen(
                 state = editor.value,
-                createPreview = { _, _ -> PreviewPainter { PreviewFrame { _, _ -> } } },
+                createPreview = { _, _ ->
+                    PreviewPainter {
+                        object : PreviewFrame {
+                            override fun draw(canvas: android.graphics.Canvas, mock: Boolean) = Unit
+                        }
+                    }
+                },
                 playback = playback,
                 onEvent = { event ->
                     val old = editor.value

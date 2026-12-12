@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -80,6 +81,9 @@ internal fun rememberProjectMonitorFrame(
     return rememberMonitorFrame(renderTimeline, style, createPreview, playback::previewTimeUs)
 }
 
+/** 视频图层插槽：由调用方按画布宽度计算位置与尺寸，画在背景之上、弹幕之下。 */
+internal typealias MonitorVideoLayer = @Composable (BoxScope, Dp) -> Unit
+
 @Composable
 internal fun StudioMonitor(
     title: String,
@@ -90,6 +94,7 @@ internal fun StudioMonitor(
     heightLimit: Dp,
     modifier: Modifier = Modifier,
     specs: String = outputSize.toString(),
+    video: MonitorVideoLayer? = null,
 ) {
     Column(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)
         .border(1.dp, MaterialTheme.colorScheme.outlineVariant).padding(8.dp)) {
@@ -99,7 +104,7 @@ internal fun StudioMonitor(
             Text(specs, style = MaterialTheme.typography.labelMedium, fontFamily = FontFamily.Monospace,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        MonitorCanvas(outputSize, frame, simulate, heightLimit)
+        MonitorCanvas(outputSize, frame, simulate, heightLimit, video = video)
         Text(status, Modifier.padding(horizontal = 4.dp, vertical = 6.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.labelMedium)
     }
@@ -113,15 +118,39 @@ internal fun MonitorCanvas(
     heightLimit: Dp,
     modifier: Modifier = Modifier,
     matte: Color = ViewerMatte,
+    video: MonitorVideoLayer? = null,
 ) {
     BoxWithConstraints(modifier.fillMaxWidth().background(matte), contentAlignment = Alignment.Center) {
         val width = minOf(maxWidth, heightLimit * outputSize.ratio)
         val description = stringResource(R.string.workspace_preview_canvas)
-        Canvas(Modifier.size(width, width / outputSize.ratio).clipToBounds().semantics { contentDescription = description }) {
-            if (size.width > 0 && size.height > 0) {
-                drawContext.canvas.nativeCanvas.withSave {
-                    scale(this@Canvas.size.width / outputSize.width, this@Canvas.size.height / outputSize.height)
-                    frame.value?.draw(this, simulate)
+        Box(Modifier.size(width, width / outputSize.ratio).clipToBounds().semantics { contentDescription = description }) {
+            if (video == null) {
+                Canvas(Modifier.matchParentSize()) {
+                    if (size.width > 0 && size.height > 0) {
+                        drawContext.canvas.nativeCanvas.withSave {
+                            scale(this@Canvas.size.width / outputSize.width, this@Canvas.size.height / outputSize.height)
+                            frame.value?.draw(this, simulate)
+                        }
+                    }
+                }
+            } else {
+                // 三段合成：背景 → 视频 → 弹幕，视频才能压在背景之上、弹幕之下。
+                Canvas(Modifier.matchParentSize()) {
+                    if (size.width > 0 && size.height > 0) {
+                        drawContext.canvas.nativeCanvas.withSave {
+                            scale(this@Canvas.size.width / outputSize.width, this@Canvas.size.height / outputSize.height)
+                            frame.value?.drawBackground(this, simulate)
+                        }
+                    }
+                }
+                video.invoke(this, width)
+                Canvas(Modifier.matchParentSize()) {
+                    if (size.width > 0 && size.height > 0) {
+                        drawContext.canvas.nativeCanvas.withSave {
+                            scale(this@Canvas.size.width / outputSize.width, this@Canvas.size.height / outputSize.height)
+                            frame.value?.drawComments(this)
+                        }
+                    }
                 }
             }
         }

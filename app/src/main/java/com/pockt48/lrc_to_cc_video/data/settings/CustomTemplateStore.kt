@@ -13,6 +13,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.TextFormat
 import com.pockt48.lrc_to_cc_video.domain.model.CustomBackground
 import com.pockt48.lrc_to_cc_video.domain.model.CustomVideoTemplate
 import com.pockt48.lrc_to_cc_video.domain.model.NormalizedRect
+import com.pockt48.lrc_to_cc_video.domain.model.VideoFitMode
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
@@ -220,6 +221,10 @@ internal class CustomTemplateStore @Inject constructor(
             .put("messageFormat", style.text.messageFormat.toFlags()).put("face", style.typeface.name).put("font", style.font)
             .put("row", style.row).put("visible", style.visible).put("animation", style.animationMs)
             .put("offset", style.offsetMs).put("duration", style.durationMs)
+            .put("videoRegion", JSONObject()
+                .put("left", style.videoRegion.left.toDouble()).put("top", style.videoRegion.top.toDouble())
+                .put("right", style.videoRegion.right.toDouble()).put("bottom", style.videoRegion.bottom.toDouble()))
+            .put("videoFit", style.videoFitMode.name).put("videoAudio", style.videoKeepAudio)
     }
 
     private fun decode(record: JSONObject): CustomVideoTemplate {
@@ -241,6 +246,13 @@ internal class CustomTemplateStore @Inject constructor(
                 messageFormat = record.optInt("messageFormat", -1).toTextFormat(TextFormat()),
             ),
             customBackground = CustomBackground(image, region, name),
+            videoRegion = record.optJSONObject("videoRegion")?.let {
+                NormalizedRect.fromEdges(it.optDouble("left").toFloat(), it.optDouble("top").toFloat(),
+                    it.optDouble("right").toFloat(), it.optDouble("bottom").toFloat())
+            } ?: NormalizedRect.Full,
+            videoFitMode = VideoFitMode.entries.firstOrNull { it.name == record.optString("videoFit") }
+                ?: VideoFitMode.Fit,
+            videoKeepAudio = record.optBoolean("videoAudio", true),
         )
         return CustomVideoTemplate(record.getString("id"), name, style, record.getLong("created"),
             record.getLong("updated"), record.optLong("used").takeIf { it > 0 })

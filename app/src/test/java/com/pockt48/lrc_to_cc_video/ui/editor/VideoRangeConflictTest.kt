@@ -15,10 +15,20 @@ class VideoRangeConflictTest {
     }
 
     @Test
+    fun rangeStartingAfterTheVideoAlsoConflicts() {
+        val video = 205_000_000L
+        assertTrue(videoRangeConflict(ExportRange(startUs = 240_000_000, endUs = 300_000_000), video))
+        assertTrue(videoRangeConflict(ExportRange(startUs = 240_000_000), video))
+        assertFalse(videoRangeConflict(ExportRange(startUs = 204_000_000), video))
+        assertFalse(videoRangeConflict(ExportRange(startUs = 0, endUs = 205_000_000), video))
+    }
+
+    @Test
     fun fullRangeAndMissingVideoNeverConflict() {
         assertFalse(videoRangeConflict(ExportRange(), 205_000_000L))
         assertFalse(videoRangeConflict(ExportRange(), null))
         assertFalse(videoRangeConflict(ExportRange(0, 300_000_000), null))
+        assertFalse(videoRangeConflict(ExportRange(0, 300_000_000), 0L))
     }
 
     @Test

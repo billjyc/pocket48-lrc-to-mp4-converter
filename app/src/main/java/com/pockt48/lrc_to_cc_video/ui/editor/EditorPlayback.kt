@@ -25,6 +25,9 @@ internal class EditorPlayback(private val position: MutableLongState) {
     var clip by mutableStateOf<ExportClip?>(null)
         private set
 
+    /** 用户主动改变位置时回调，用于把 seek 透传给视频播放器；播放中的自然推进不触发。 */
+    var onSeek: ((Long) -> Unit)? = null
+
     val startUs get() = clip?.startUs ?: 0L
     fun endUs(projectDurationUs: Long) = clip?.endUs ?: projectDurationUs
     fun timeUs(initialUs: Long = 0L) = position.longValue.takeIf { it >= 0 } ?: initialUs
@@ -32,11 +35,13 @@ internal class EditorPlayback(private val position: MutableLongState) {
 
     fun initialize(initialUs: Long, projectDurationUs: Long) {
         position.longValue = timeUs(initialUs).coerceIn(startUs, endUs(projectDurationUs))
+        onSeek?.invoke(position.longValue)
     }
 
     fun seek(timeUs: Long) {
         playing = false
         position.longValue = timeUs
+        onSeek?.invoke(timeUs)
     }
 
     fun seekFraction(fraction: Float, projectDurationUs: Long) {
@@ -55,7 +60,10 @@ internal class EditorPlayback(private val position: MutableLongState) {
     }
 
     fun toggle(projectDurationUs: Long) {
-        if (!playing && timeUs() >= endUs(projectDurationUs)) position.longValue = startUs
+        if (!playing && timeUs() >= endUs(projectDurationUs)) {
+            position.longValue = startUs
+            onSeek?.invoke(startUs)
+        }
         playing = !playing
     }
 
@@ -63,6 +71,7 @@ internal class EditorPlayback(private val position: MutableLongState) {
         position.longValue = startUs
         run++
         playing = true
+        onSeek?.invoke(startUs)
     }
 
     fun pause() {

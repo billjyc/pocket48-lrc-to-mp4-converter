@@ -35,7 +35,13 @@ class CustomTemplateEditorScreenTest {
         compose.setContent {
             CustomTemplateEditorScreen(
                 state.value, EditorUiState(),
-                createPreview = { _, _ -> PreviewPainter { PreviewFrame { _, _ -> } } },
+                createPreview = { _, _ ->
+                    PreviewPainter {
+                        object : PreviewFrame {
+                            override fun draw(canvas: android.graphics.Canvas, mock: Boolean) = Unit
+                        }
+                    }
+                },
                 loadImage = { _, _ -> image },
                 onEvent = { event ->
                     if (event is CustomTemplateEvent.RegionChanged) {

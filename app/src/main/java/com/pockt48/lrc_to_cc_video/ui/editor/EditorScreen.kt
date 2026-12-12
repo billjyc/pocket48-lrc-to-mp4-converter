@@ -66,6 +66,7 @@ internal fun EditorScreen(
     loadImage: suspend (BackgroundImage, Int) -> Bitmap,
     loadVideoThumbnail: suspend (String, Int) -> ByteArray?,
     createStyleSample: (List<Comment>, VideoStyle) -> PreviewPainter,
+    videoPlayer: VideoPlayer? = null,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -154,7 +155,9 @@ internal fun EditorScreen(
     LaunchedEffect(state.clip, state.preparingTimeline, playback) {
         if (!state.preparingTimeline) playback.updateClip(state.clip)
     }
-    RunEditorPlayback(playback, previewActive,
+    // 有可用视频时由播放器位置驱动同一时间基准，关闭按帧模拟的时钟，避免两套时钟互相覆盖。
+    val videoDrivesPlayback = state.video?.available == true
+    RunEditorPlayback(playback, previewActive && !videoDrivesPlayback,
         state.restoredPositionUs ?: ((state.timeline.firstOrNull()?.timeMs ?: 0) + state.style.animationMs) * 1_000,
         state.durationUs)
     LaunchedEffect(previewActive, playback) {
@@ -319,7 +322,7 @@ internal fun EditorScreen(
                 onGenerate = requestExport, onSaveDefaults = { confirmDefaults = true }, onFullscreen = {
                     previewFromStyle = true
                     page = WorkspacePage.Preview
-                })
+                }, videoPlayer = videoPlayer)
         }
     } else if (page == WorkspacePage.Templates) {
         MyTemplatesScreen(templateState, loadImage, templates::onEvent, onNew = { openTemplate(true, TemplateEditorAction.Region) }, onBack = back)

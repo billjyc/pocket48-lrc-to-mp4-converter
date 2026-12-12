@@ -12,6 +12,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.TextFormat
 import com.pockt48.lrc_to_cc_video.domain.model.CustomBackground
 import com.pockt48.lrc_to_cc_video.domain.model.NormalizedRect
+import com.pockt48.lrc_to_cc_video.domain.model.VideoFitMode
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
@@ -215,6 +216,10 @@ internal class ProjectDraftStore @Inject constructor(
             .put("solidRegion", JSONObject()
                 .put("left", style.solidRegion.left.toDouble()).put("top", style.solidRegion.top.toDouble())
                 .put("right", style.solidRegion.right.toDouble()).put("bottom", style.solidRegion.bottom.toDouble()))
+            .put("videoRegion", JSONObject()
+                .put("left", style.videoRegion.left.toDouble()).put("top", style.videoRegion.top.toDouble())
+                .put("right", style.videoRegion.right.toDouble()).put("bottom", style.videoRegion.bottom.toDouble()))
+            .put("videoFit", style.videoFitMode.name).put("videoAudio", style.videoKeepAudio)
         style.customBackground?.let { picture ->
             raw.put("picture", JSONObject().put("image", picture.image.id).put("source", imageSource)
                 .put("width", picture.image.width).put("height", picture.image.height).put("name", picture.name)
@@ -238,6 +243,12 @@ internal class ProjectDraftStore @Inject constructor(
             NormalizedRect.fromEdges(it.optDouble("left").toFloat(), it.optDouble("top").toFloat(),
                 it.optDouble("right").toFloat(), it.optDouble("bottom").toFloat())
         } ?: NormalizedRect.Full,
+        videoRegion = raw.optJSONObject("videoRegion")?.let {
+            NormalizedRect.fromEdges(it.optDouble("left").toFloat(), it.optDouble("top").toFloat(),
+                it.optDouble("right").toFloat(), it.optDouble("bottom").toFloat())
+        } ?: NormalizedRect.Full,
+        videoFitMode = VideoFitMode.entries.firstOrNull { it.name == raw.optString("videoFit") } ?: VideoFitMode.Fit,
+        videoKeepAudio = raw.optBoolean("videoAudio", true),
         customBackground = raw.optJSONObject("picture")?.let {
             CustomBackground(BackgroundImage(it.getString("image"), it.getInt("width"), it.getInt("height")),
                 NormalizedRect(it.getDouble("left").toFloat(), it.getDouble("top").toFloat(),

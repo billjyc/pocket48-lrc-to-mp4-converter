@@ -7,6 +7,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess
+import com.pockt48.lrc_to_cc_video.domain.model.VideoFitMode
 import com.pockt48.lrc_to_cc_video.domain.model.VideoMetadata
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportVideoProgress
 import org.junit.Assert.assertEquals
@@ -42,7 +43,12 @@ class VideoAssetPanelTest {
         metadata: VideoMetadata = this.metadata,
     ) = VideoAsset("asset-1", "0123456789abcdef0123456789abcdef", access, metadata)
 
-    private fun show(state: EditorUiState, events: MutableList<EditorUiEvent>, onAdjust: () -> Int = { 0 }) {
+    private fun show(
+        state: EditorUiState,
+        events: MutableList<EditorUiEvent>,
+        onAdjust: () -> Int = { 0 },
+        onEditRegion: () -> Int = { 0 },
+    ) {
         compose.setContent {
             androidx.compose.foundation.layout.Column {
                 VideoAssetPanel(
@@ -50,6 +56,7 @@ class VideoAssetPanelTest {
                     onEvent = { events += it },
                     loadThumbnail = { _, _ -> null },
                     onAdjustRange = { onAdjust() },
+                    onEditVideoRegion = { onEditRegion() },
                 )
             }
         }
@@ -119,7 +126,7 @@ class VideoAssetPanelTest {
     fun rangeConflictBannerSwitchesToTheTimeTool() {
         val events = mutableListOf<EditorUiEvent>()
         var adjusted = 0
-        show(EditorUiState(video = asset(), videoRangeConflict = true), events) { adjusted++ }
+        show(EditorUiState(video = asset(), videoRangeConflict = true), events, onAdjust = { adjusted++ })
 
         compose.onNodeWithText("导出区间超出视频时长").assertIsDisplayed()
         compose.onNodeWithText("调整时间区间").performClick()
@@ -142,5 +149,41 @@ class VideoAssetPanelTest {
         show(EditorUiState(videoError = "存储空间不足：需要 3.6 GB，当前可用 1.1 GB"), events)
 
         compose.onNodeWithText("存储空间不足：需要 3.6 GB，当前可用 1.1 GB").assertIsDisplayed()
+    }
+
+    @Test
+    fun displayControlsChangeFitModeAudioAndOpenTheRegionPage() {
+        val events = mutableListOf<EditorUiEvent>()
+        var edits = 0
+        val state = EditorUiState(video = asset())
+        show(state, events, onEditRegion = { edits++ })
+
+        compose.onNodeWithText("完整显示").assertIsDisplayed()
+        compose.onNodeWithText("裁剪填满").performClick()
+        assertEquals(
+            listOf(EditorUiEvent.StyleChanged(state.style.copy(videoFitMode = VideoFitMode.Crop))),
+            events,
+        )
+
+        compose.onNodeWithText("保留原声").performClick()
+        // 面板无状态：每次点击都基于传入的 style 拷贝，因此原声开关只翻转原声字段。
+        assertEquals(
+            EditorUiEvent.StyleChanged(state.style.copy(videoKeepAudio = false)),
+            events.last(),
+        )
+
+        compose.onNodeWithText("视频展示区域").performClick()
+        assertEquals(1, edits)
+    }
+
+    @Test
+    fun silentVideoKeepsTheAudioToggleUnavailable() {
+        val events = mutableListOf<EditorUiEvent>()
+        show(EditorUiState(video = asset(metadata = metadata.copy(hasAudio = false, audioMime = null))), events)
+
+        compose.onNodeWithText("该视频没有音轨，原声不可用。").assertIsDisplayed()
+        compose.onNodeWithText("保留原声").performClick()
+
+        assertEquals(emptyList<EditorUiEvent>(), events)
     }
 }

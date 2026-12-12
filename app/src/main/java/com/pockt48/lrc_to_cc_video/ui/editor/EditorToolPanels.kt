@@ -5,6 +5,8 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -163,9 +166,29 @@ private fun SyncTool(state: EditorUiState, onEvent: (EditorUiEvent) -> Unit, onR
     TimingField(state.offsetInput, R.string.editor_offset, R.string.workbench_offset_help, state.offsetError) {
         onEvent(EditorUiEvent.OffsetChanged(it))
     }
+    OffsetSteps(state.style.offsetMs) { onEvent(EditorUiEvent.OffsetChanged(secondsInput(it))) }
     if (state.hasCommentsBeyondDuration) WorkspaceMessage(stringResource(R.string.editor_beyond_duration))
     ToolRow(stringResource(R.string.workbench_sync), onClick = onReplay)
 }
+
+/** 时间偏移的粗调步进：与实际偏移同一输入通道，避免出现第二套偏移语义。 */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun OffsetSteps(offsetMs: Int, onChange: (Int) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (step in OFFSET_STEPS_MS) {
+            val label = if (step < 1_000) "0.1s" else "1s"
+            OutlinedButton(onClick = { onChange(offsetMs - step) }) {
+                Text(stringResource(R.string.workbench_offset_step_back, label))
+            }
+            OutlinedButton(onClick = { onChange(offsetMs + step) }) {
+                Text(stringResource(R.string.workbench_offset_step_forward, label))
+            }
+        }
+    }
+}
+
+private val OFFSET_STEPS_MS = listOf(100, 1_000)
 
 @Composable
 internal fun OutputTool(style: VideoStyle, result: WorkspaceOutput?, frameRateFps: Int, onSelect: (VideoFrameSize) -> Unit) {

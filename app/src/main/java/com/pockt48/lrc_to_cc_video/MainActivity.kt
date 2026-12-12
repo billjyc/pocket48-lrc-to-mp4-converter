@@ -38,6 +38,7 @@ class MainActivity : ComponentActivity() {
     private val templates by viewModels<CustomTemplateViewModel>()
     @Inject internal lateinit var images: BackgroundImageFiles
     @Inject internal lateinit var videos: com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets
+    @Inject internal lateinit var videoPlayer: com.pockt48.lrc_to_cc_video.ui.editor.VideoPlayer
     private val gallery by viewModels<GalleryViewModel>()
     private val appSettings by viewModels<AppSettingsViewModel>()
 
@@ -60,7 +61,7 @@ class MainActivity : ComponentActivity() {
             }
             LrcToCcVideoTheme(darkTheme = dark) {
                 EditorScreen(model, gallery, appSettings, versionName, ::createPreview, templates, images::preview,
-                    videos::thumbnail, ::createStyleSample)
+                    videos::thumbnail, ::createStyleSample, videoPlayer = videoPlayer)
             }
         }
     }
@@ -84,7 +85,11 @@ class MainActivity : ComponentActivity() {
             }
     }
 
-    private val unavailableBackground = PreviewFrame { canvas, _ -> canvas.drawColor(Color.BLACK) }
+    private val unavailableBackground = object : PreviewFrame {
+        override fun draw(canvas: android.graphics.Canvas, mock: Boolean) {
+            canvas.drawColor(Color.BLACK)
+        }
+    }
 
     private fun createPreview(timeline: List<Comment>, style: VideoStyle): PreviewPainter {
         val picture = style.customBackground
@@ -117,17 +122,27 @@ class MainActivity : ComponentActivity() {
                     lastPreview
                 } else {
                     val rows = renderer?.prepare(timeUs).orEmpty()
-                    PreviewFrame { canvas, mock ->
-                        if (composition != null && backgroundImage != null) {
-                            composition.drawBackground(canvas, backgroundImage)
-                        } else if (mock) {
-                            CommentRenderer.drawMockBackground(canvas, style.size.width, style.size.height)
-                        } else {
-                            canvas.drawColor(style.background)
+                    object : PreviewFrame {
+                        override fun draw(canvas: android.graphics.Canvas, mock: Boolean) {
+                            drawBackground(canvas, mock)
+                            drawComments(canvas)
                         }
-                        canvas.withSave {
-                            translate(region.left.toFloat(), region.top.toFloat())
-                            renderer?.drawPrepared(this, rows, CommentRenderer.TRANSPARENT)
+
+                        override fun drawBackground(canvas: android.graphics.Canvas, mock: Boolean) {
+                            if (composition != null && backgroundImage != null) {
+                                composition.drawBackground(canvas, backgroundImage)
+                            } else if (mock) {
+                                CommentRenderer.drawMockBackground(canvas, style.size.width, style.size.height)
+                            } else {
+                                canvas.drawColor(style.background)
+                            }
+                        }
+
+                        override fun drawComments(canvas: android.graphics.Canvas) {
+                            canvas.withSave {
+                                translate(region.left.toFloat(), region.top.toFloat())
+                                renderer?.drawPrepared(this, rows, CommentRenderer.TRANSPARENT)
+                            }
                         }
                     }.also { cached = it }
                 }
@@ -145,7 +160,11 @@ class MainActivity : ComponentActivity() {
             override suspend fun prepare(timeUs: Long, text: DanmuTextStyle): PreviewFrame {
                 renderer.updateText(text)
                 val rows = renderer.prepare(timeUs)
-                return PreviewFrame { canvas, _ -> renderer.drawPrepared(canvas, rows, CommentRenderer.TRANSPARENT) }
+                return object : PreviewFrame {
+                    override fun draw(canvas: android.graphics.Canvas, mock: Boolean) {
+                        renderer.drawPrepared(canvas, rows, CommentRenderer.TRANSPARENT)
+                    }
+                }
             }
         }
     }

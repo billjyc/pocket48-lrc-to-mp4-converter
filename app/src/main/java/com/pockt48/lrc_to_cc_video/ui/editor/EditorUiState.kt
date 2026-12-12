@@ -53,13 +53,22 @@ internal data class EditorUiState(
     val submitting: Boolean = false,
     val export: ExportState = ExportState.Idle,
 ) {
-    val durationMs get() = style.duration(timeline)
+    /**
+     * 存在可用视频时以视频时长为基准；用户显式设置时长（Phase 9 语义）仍然优先。
+     * LRC 提前结束不影响基准，超出视频的留言由 [hasCommentsBeyondDuration] 提示。
+     */
+    val durationMs get() = if (style.durationMs == 0) videoDurationMs ?: style.duration(timeline) else style.duration(timeline)
     val durationUs get() = durationMs * 1_000
+    val videoDurationMs get() = video?.metadata?.durationUs?.div(1_000)?.takeIf { it > 0 }
     val clip get() = exportRange.resolve(durationUs, output.frameRateFps)
     val formValid get() = !offsetError && !durationError
     val exportInProgress get() = export is ExportState.Working || awaitingPermission || submitting
     val canImport get() = ready && !loading && !updatingProject && !exportInProgress
-    val canExport get() = ready && !preparingTimeline && timeline.isNotEmpty() && formValid && canImport && clip != null
+
+    /** 视频合成导出在 Phase 10.4 交付前不可用；纯弹幕导出不受影响。 */
+    val compositionExportEnabled get() = video == null
+    val canExport get() = ready && !preparingTimeline && timeline.isNotEmpty() && formValid && canImport &&
+        compositionExportEnabled && clip != null
     val hasCommentsBeyondDuration get() = timeline.lastOrNull()?.let { it.timeMs >= durationMs } == true
     val styleFields get() = EditorStyleFields(
         style = style,

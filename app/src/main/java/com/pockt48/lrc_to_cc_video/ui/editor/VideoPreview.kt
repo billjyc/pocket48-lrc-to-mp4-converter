@@ -29,6 +29,7 @@ import com.pockt48.lrc_to_cc_video.ui.components.backgroundLabel
 import com.pockt48.lrc_to_cc_video.ui.components.Choices
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.DanmuTextStyle
+import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 
 internal fun interface PreviewPainter {
@@ -36,8 +37,18 @@ internal fun interface PreviewPainter {
     suspend fun prepare(timeUs: Long, text: DanmuTextStyle): PreviewFrame = prepare(timeUs)
 }
 
-internal fun interface PreviewFrame {
+/**
+ * 一帧预览的绘制入口。
+ *
+ * 有视频图层时按「背景 → 视频 → 弹幕」三段合成，[drawBackground] 与 [drawComments] 必须可独立调用；
+ * 没有视频图层时沿用 [draw] 一次性绘制，保持原有单次绘制开销。
+ */
+internal interface PreviewFrame {
     fun draw(canvas: AndroidCanvas, mock: Boolean)
+
+    fun drawBackground(canvas: AndroidCanvas, mock: Boolean) = draw(canvas, mock)
+
+    fun drawComments(canvas: AndroidCanvas) = Unit
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -67,10 +78,22 @@ internal fun PreviewContent(
     playback: EditorPlayback,
     modifier: Modifier = Modifier,
     frameRateFps: Int = VideoStyle.FPS,
+    videoPlayer: VideoPlayer? = null,
+    videoAsset: VideoAsset? = null,
 ) {
     val duration = durationMs * 1_000
     val simulateKey = playback.simulate && style.customBackground == null
     val preview = rememberProjectMonitorFrame(timeline, style, createPreview, playback)
+    val player = videoPlayer
+    val asset = videoAsset
+    if (player != null && asset != null) {
+        RunVideoPlayback(player, playback, active = true, initialUs = 0, durationUs = duration)
+    }
+    val videoLayer: MonitorVideoLayer? = if (player != null && asset != null) {
+        { _, width -> VideoSurfaceLayer(player, asset, style, width) }
+    } else {
+        null
+    }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         StudioMonitor(
             stringResource(R.string.studio_output_canvas),
@@ -78,6 +101,7 @@ internal fun PreviewContent(
                 ?: if (simulateKey) stringResource(R.string.editor_simulate_key) else backgroundLabel(style.background),
             style.size, preview, simulateKey, if (style.size.ratio < 1f) 245.dp else 330.dp,
             specs = stringResource(R.string.studio_monitor_specs, style.size.toString(), frameRateFps),
+            video = videoLayer,
         )
         PreviewPosition(playback, duration)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

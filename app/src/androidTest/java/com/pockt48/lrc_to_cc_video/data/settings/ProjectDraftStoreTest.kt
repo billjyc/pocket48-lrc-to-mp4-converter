@@ -11,6 +11,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.DanmuTextStyle
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.NormalizedRect
 import com.pockt48.lrc_to_cc_video.domain.model.TextFormat
+import com.pockt48.lrc_to_cc_video.domain.model.VideoFitMode
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportedComments
 import com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft
@@ -52,15 +53,22 @@ class ProjectDraftStoreTest {
             )
             val store = ProjectDraftStore(context, images, Dispatchers.Default)
             val solidRegion = NormalizedRect(.25f, .25f, .75f, .75f)
+            val videoRegion = NormalizedRect(.1f, .2f, .9f, .95f)
             store.replace(ProjectDraft(firstId, imported, VideoStyle(solidRegion = solidRegion)))
-            assertEquals(solidRegion, store.restore()?.style?.solidRegion)
+            val restoredFirst = checkNotNull(store.restore())
+            assertEquals(solidRegion, restoredFirst.style.solidRegion)
+            assertEquals(NormalizedRect.Full, restoredFirst.style.videoRegion)
+            assertEquals(VideoFitMode.Fit, restoredFirst.style.videoFitMode)
+            assertTrue(restoredFirst.style.videoKeepAudio)
             store.replace(ProjectDraft(
-                secondId, imported, VideoStyle(text = text, offsetMs = -250, customBackground = CustomBackground(image)),
+                secondId, imported, VideoStyle(text = text, offsetMs = -250, customBackground = CustomBackground(image),
+                    videoRegion = videoRegion, videoFitMode = VideoFitMode.Crop, videoKeepAudio = false),
                 baseline = baseline,
             ))
             store.updateStyle(firstId, VideoStyle(offsetMs = 11))
             val range = ExportRange(750_000, 1_700_000, keepContext = false)
-            store.updateStyle(secondId, VideoStyle(text = text, offsetMs = -250, customBackground = CustomBackground(image)), range)
+            store.updateStyle(secondId, VideoStyle(text = text, offsetMs = -250, customBackground = CustomBackground(image),
+                videoRegion = videoRegion, videoFitMode = VideoFitMode.Crop, videoKeepAudio = false), range)
             store.updatePosition(secondId, 600_321)
             store.rename(secondId, "周末直播")
             images.delete(image.id)
@@ -71,6 +79,9 @@ class ProjectDraftStoreTest {
             assertEquals(imported.document, restored.imported.document)
             assertEquals(-250, restored.style.offsetMs)
             assertEquals(baseline, restored.baseline)
+            assertEquals(videoRegion, restored.style.videoRegion)
+            assertEquals(VideoFitMode.Crop, restored.style.videoFitMode)
+            assertFalse(restored.style.videoKeepAudio)
             assertEquals(text, restored.style.text)
             assertEquals(600_321L, restored.previewPositionUs)
             assertEquals(range, restored.exportRange)
@@ -81,7 +92,10 @@ class ProjectDraftStoreTest {
                 remove("exportRange")
                 remove("positionUs")
             }
-            legacy.getJSONObject("style").apply { remove("nicknameFormat"); remove("messageFormat"); remove("solidRegion") }
+            legacy.getJSONObject("style").apply {
+                remove("nicknameFormat"); remove("messageFormat"); remove("solidRegion")
+                remove("videoRegion"); remove("videoFit"); remove("videoAudio")
+            }
             legacy.getJSONObject("baseline").apply { remove("nicknameFormat"); remove("messageFormat") }
             manifest.writeText(legacy.toString())
             val migrated = checkNotNull(ProjectDraftStore(context, images, Dispatchers.Default).restore())
@@ -90,6 +104,9 @@ class ProjectDraftStoreTest {
             assertEquals(TextFormat.NicknameDefault, migrated.style.text.nicknameFormat)
             assertEquals(TextFormat(), migrated.style.text.messageFormat)
             assertEquals(NormalizedRect.Full, migrated.style.solidRegion)
+            assertEquals(NormalizedRect.Full, migrated.style.videoRegion)
+            assertEquals(VideoFitMode.Fit, migrated.style.videoFitMode)
+            assertTrue(migrated.style.videoKeepAudio)
 
             assertTrue(runCatching { store.delete(firstId) }.isFailure)
             val projectImage = checkNotNull(migrated.style.customBackground).image
