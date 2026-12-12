@@ -96,5 +96,7 @@ ExoPlayer 以 ImageReader 为输出，两档完整文件均在 0ms、seek 后 21
 5. 若复现不可恢复 Native 阻塞，先评估媒体进程隔离、进程退出确认与持久租约。不得自动切换引擎。B 原生方案需单独批准，FFmpeg 完整合成不在本期。
 6. 生产接入前置：G6、G9 已补测通过（含上述限制），G11 因缺 `ExportMode` 实现仍无法验证，须随 P2 数据层一起补；`FrameCache`、`PreviousFrameEffect`、`SinglePendingDecoderFactory`、AAC 直通、编码器回退关闭须从 androidTest 迁入 main 并保留实验类作回归对照；接入前须另获授权，见 [07-integration-plan.md](07-integration-plan.md)。
 7. G6/G9 补测以 `Gate104ReliabilityTest` 单文件承载，未改动生产代码；用例用 `-e gate104r <id> -e case <name>` 驱动，复现命令见 [02-gates.md](02-gates.md)。
+8. **迁入生产后的区域锚点 Y 轴必须取反**（P1 复核发现）：`StaticOverlaySettings.setBackgroundFrameAnchor` 按 NDC 解释，y 向上为正，而区域边界是自上而下的像素坐标。原公式 `(top+bottom)/h - 1` 在右下半区把画面画到 y=0…360（应为 y=360…720），x 方向正确。生产公式为 `anchorX = (left+right)/w - 1`、`anchorY = 1 - (top+bottom)/h`。G5 只覆盖垂直居中区域（`anchorY` 恒为 0），故未暴露该缺陷。
+9. 合成路径的 `Transformer.getProgress` 估算值会回落（实测 92→99→98），对外进度在同一任务内必须单调，引擎侧改为与上一次上报取最大值；是否完成仍由 `onCompleted` 决定，不用进度伪造完成度。
 
 [复现步骤与阈值](02-gates.md) · [v1.2 技术设计](01-design.md) · [10.4.1 AAC 与取帧复验](06-aac-and-frame-poc.md) · [生产接入方案](07-integration-plan.md) · G6/G9 补测：[Gate104ReliabilityTest](../../../app/src/androidTest/java/com/pockt48/lrc_to_cc_video/experiment/Gate104ReliabilityTest.kt)

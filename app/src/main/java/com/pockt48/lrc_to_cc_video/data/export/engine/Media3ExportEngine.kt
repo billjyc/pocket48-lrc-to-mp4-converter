@@ -5,18 +5,31 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.PorterDuff
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.net.Uri
+import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.VideoCompositorSettings
+import androidx.media3.common.util.Clock
+import androidx.media3.common.util.Size
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.CanvasOverlay
+import androidx.media3.effect.Crop
+import androidx.media3.effect.FrameCache
 import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.Presentation
+import androidx.media3.effect.StaticOverlaySettings
 import androidx.media3.transformer.Composition
+import androidx.media3.transformer.DefaultAssetLoaderFactory
+import androidx.media3.transformer.DefaultDecoderFactory
+import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
@@ -26,6 +39,7 @@ import com.pockt48.lrc_to_cc_video.data.export.CommentRenderer
 import com.pockt48.lrc_to_cc_video.data.image.BackgroundImageFiles
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
 import com.pockt48.lrc_to_cc_video.domain.model.PixelBounds
+import com.pockt48.lrc_to_cc_video.domain.model.VideoMetadata
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -96,7 +110,13 @@ internal class Media3ExportEngine @Inject constructor(
                     ),
                 )
                 .build()
-            run(file, edited, overlay, plan.durationMs.coerceAtLeast(1) * 1_000L, onProgress)
+            run(
+                file = file,
+                overlay = overlay,
+                totalUs = plan.durationMs.coerceAtLeast(1) * 1_000L,
+                composition = false,
+                onProgress = onProgress,
+            ) { transformer -> transformer.start(edited, file.path) }
         } finally {
             withContext(NonCancellable + Dispatchers.IO) {
                 if (source.exists()) source.delete()
@@ -104,37 +124,96 @@ internal class Media3ExportEngine @Inject constructor(
         }
     }
 
-    private suspend fun run(
+    /**
+     * 合成导出：透明图片时钟 → 视频副流 → 不透明背景 → 顶层弹幕。
+     *
+     * 顺序与 Phase 10.4 冻结的构造一致。视频 item 不调用 `setFrameRate`，否则会先删掉
+     * 取帧所需的源帧率，[PreviousFrameEffect] 将失去前驱与后继。音轨单独成序列并直通，
+     * 避免转码抹平源时间轴的空洞。
+     */
+    suspend fun encodeComposition(
         file: File,
-        edited: EditedMediaItem,
-        overlay: DanmuOverlay,
-        totalUs: Long,
+        plan: ExportPlan,
+        video: CompositionVideo,
+        images: BackgroundImageFiles?,
         onProgress: (Int) -> Unit,
     ) {
-        val main = Dispatchers.Main.immediate
-        val transformer = withContext(main) {
-            Transformer.Builder(context).setVideoMimeType(MimeTypes.VIDEO_H264).build()
+        val style = plan.style
+        val picture = style.customBackground
+        val background = withContext(Dispatchers.IO) {
+            if (picture != null) {
+                stagedBackground(requireNotNull(images) { "缺少背景图访问器" }.path(picture.image))
+            } else {
+                solidBackground(style)
+            }
         }
+        try {
+            val compositionPlan = withContext(Dispatchers.IO) {
+                CompositionPlan.of(
+                    clip = plan.clip,
+                    style = style,
+                    metadata = video.metadata,
+                    videoStartUs = prerollStartUs(video.uri, plan.clip.startUs),
+                )
+            }
+            val region = style.commentBounds
+            val renderer = CommentRenderer(plan.timeline, style, region.width, region.height)
+            val overlay = DanmuOverlay(renderer, region, plan.clip.startUs)
+                .apply { setCanvasSize(style.size.width, style.size.height) }
+            val composition = composition(
+                plan = compositionPlan,
+                video = video.uri,
+                background = Uri.fromFile(background),
+                overlay = overlay,
+            )
+            run(
+                file = file,
+                overlay = overlay,
+                totalUs = compositionPlan.durationUs,
+                composition = true,
+                onProgress = onProgress,
+            ) { transformer -> transformer.start(composition, file.path) }
+        } finally {
+            withContext(NonCancellable + Dispatchers.IO) {
+                if (background.exists()) background.delete()
+            }
+        }
+    }
+
+    private suspend fun run(
+        file: File,
+        overlay: DanmuOverlay,
+        totalUs: Long,
+        composition: Boolean,
+        onProgress: (Int) -> Unit,
+        start: (Transformer) -> Unit,
+    ) {
+        val main = Dispatchers.Main.immediate
+        val transformer = withContext(main) { transformer(composition) }
         try {
             coroutineScope {
                 val progress = launch {
                     val holder = ProgressHolder()
+                    var lastPercent = 0
                     while (isActive) {
                         delay(PROGRESS_INTERVAL_MS)
                         val state = withContext(main) { transformer.getProgress(holder) }
                         // 静态图片输入时 Transformer 从第一帧起就返回 100，不能当作进度；
                         // 此时改用弹幕层已渲染到的输出时间轴位置，反映真实处理进度且不伪造百分比。
-                        val percent = if (state == Transformer.PROGRESS_STATE_AVAILABLE && holder.progress in 1..99) {
+                        val sample = if (state == Transformer.PROGRESS_STATE_AVAILABLE && holder.progress in 1..99) {
                             holder.progress
                         } else {
                             val renderedUs = overlay.renderedUs
                             if (renderedUs <= 0L) 0 else ((renderedUs * 100) / totalUs).toInt().coerceIn(0, 99)
                         }
-                        onProgress(percent)
+                        // getProgress 的估算值会抖动（合成路径实测 99 之后回落 98），对外进度必须
+                        // 单调，因此只允许持平或上升；是否完成由 Transformer 的 onCompleted 决定。
+                        lastPercent = sample.coerceAtLeast(lastPercent)
+                        onProgress(lastPercent)
                     }
                 }
                 try {
-                    withContext(main) { transformer.start(edited, file.path) }
+                    withContext(main) { start(transformer) }
                     awaitCompletion(transformer)
                 } finally {
                     progress.cancel()
@@ -150,6 +229,158 @@ internal class Media3ExportEngine @Inject constructor(
                 discardOutput(file)
             }
             throw cancelled
+        }
+    }
+
+    /**
+     * 合成路径关闭编码器回退并隔离解码背压；纯弹幕路径维持既有设置。
+     *
+     * `DefaultEncoderFactory` 默认开启回退，会把超规格尺寸与不可用 MIME 静默降级成另一个
+     * 分辨率或编码格式，且仍以成功返回（Phase 10.4 G6 补测）。合成必须显式关闭，
+     * 让不支持的请求以 `ERROR_CODE_ENCODER_INIT_FAILED` 失败而不是交付非预期成片。
+     */
+    private fun transformer(composition: Boolean): Transformer {
+        val builder = Transformer.Builder(context).setVideoMimeType(MimeTypes.VIDEO_H264)
+        if (composition) {
+            builder.setAudioMimeType(MimeTypes.AUDIO_AAC)
+                .setEncoderFactory(
+                    DefaultEncoderFactory.Builder(context)
+                        .setEnableFallback(false)
+                        .setEnableFormatFallback(false)
+                        .build(),
+                )
+            if (Build.VERSION.SDK_INT >= 31) {
+                builder.setAssetLoaderFactory(
+                    DefaultAssetLoaderFactory(
+                        context,
+                        SinglePendingDecoderFactory(DefaultDecoderFactory.Builder(context).build()),
+                        Clock.DEFAULT,
+                        null,
+                    ),
+                )
+            }
+        }
+        return builder.build()
+    }
+
+    private fun composition(
+        plan: CompositionPlan,
+        video: Uri,
+        background: Uri,
+        overlay: DanmuOverlay,
+    ): Composition {
+        fun canvasImage() = EditedMediaItem.Builder(
+            MediaItem.Builder()
+                .setUri(background)
+                .setImageDurationMs(plan.durationMs)
+                .build(),
+        )
+            .setFrameRate(plan.frameRateFps)
+            .setEffects(
+                Effects(
+                    emptyList(),
+                    listOf(
+                        Presentation.createForWidthAndHeight(
+                            plan.canvasWidthPx,
+                            plan.canvasHeightPx,
+                            Presentation.LAYOUT_SCALE_TO_FIT,
+                        ),
+                    ),
+                ),
+            )
+            .build()
+        fun clipped(fromUs: Long, toUs: Long) = MediaItem.Builder()
+            .setUri(video)
+            .setClippingConfiguration(
+                MediaItem.ClippingConfiguration.Builder()
+                    .setStartPositionUs(fromUs)
+                    .setEndPositionUs(toUs)
+                    .build(),
+            )
+            .build()
+        val videoItem = EditedMediaItem.Builder(clipped(plan.videoStartUs, plan.videoEndUs))
+            .setEffects(
+                Effects(
+                    emptyList(),
+                    listOf(
+                        Crop(plan.cropLeft, plan.cropRight, plan.cropBottom, plan.cropTop),
+                        FrameCache(2),
+                        PreviousFrameEffect(plan.preRollUs, plan.durationUs, plan.frameRateFps),
+                    ),
+                ),
+            )
+            .setRemoveAudio(true)
+            .build()
+        // 时钟必须是第一路，才能在 getOverlaySettings 里按固定输入序号置为全透明。
+        val sequences = mutableListOf(
+            EditedMediaItemSequence.withVideoFrom(listOf(canvasImage())),
+            EditedMediaItemSequence.withVideoFrom(listOf(videoItem)),
+            EditedMediaItemSequence.withVideoFrom(listOf(canvasImage())),
+        )
+        if (plan.keepAudio) {
+            val audio = EditedMediaItem.Builder(clipped(plan.audioStartUs, plan.videoEndUs))
+                .setRemoveVideo(true)
+                .build()
+            sequences.add(EditedMediaItemSequence.withAudioFrom(listOf(audio)))
+        }
+        val settings = object : VideoCompositorSettings {
+            override fun getOutputSize(inputSizes: List<Size>) =
+                Size(plan.canvasWidthPx, plan.canvasHeightPx)
+
+            override fun getOverlaySettings(
+                inputId: Int,
+                presentationTimeUs: Long,
+            ): StaticOverlaySettings {
+                val builder = StaticOverlaySettings.Builder()
+                if (inputId == CLOCK_INPUT_ID) builder.setAlphaScale(0f)
+                if (inputId == VIDEO_INPUT_ID) {
+                    builder.setBackgroundFrameAnchor(plan.overlayAnchorX, plan.overlayAnchorY)
+                        .setScale(plan.scaleX, plan.scaleY)
+                }
+                return builder.build()
+            }
+        }
+        return Composition.Builder(sequences)
+            .setVideoCompositorSettings(settings)
+            .setTransmuxAudio(plan.keepAudio)
+            .setEffects(Effects(emptyList(), listOf(OverlayEffect(listOf(overlay)))))
+            .build()
+    }
+
+    /**
+     * G3：非零起点在视频 item 内前移 ≥500ms 取前一同步帧预滚；0 起点没有预滚空间，
+     * 交给 [SinglePendingDecoderFactory] 消除启动丢帧。
+     */
+    private fun prerollStartUs(uri: Uri, startUs: Long): Long {
+        if (startUs <= 0L) return 0L
+        val descriptor = requireNotNull(context.contentResolver.openFileDescriptor(uri, "r")) {
+            "无法读取视频素材：$uri"
+        }
+        val extractor = MediaExtractor()
+        try {
+            extractor.setDataSource(descriptor.fileDescriptor)
+            val track = (0 until extractor.trackCount).firstOrNull {
+                extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true
+            } ?: error("素材没有视频轨道：$uri")
+            extractor.selectTrack(track)
+            extractor.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+            var previousUs = -1L
+            while (extractor.sampleTime >= 0) {
+                val ptsUs = extractor.sampleTime
+                if (ptsUs <= startUs) previousUs = maxOf(previousUs, ptsUs)
+                if (ptsUs > startUs && extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) break
+                if (!extractor.advance()) break
+            }
+            check(previousUs >= 0) { "无法确定 ${startUs}µs 之前的解码起点" }
+            extractor.seekTo(
+                (previousUs - PREROLL_MARGIN_US).coerceAtLeast(0),
+                MediaExtractor.SEEK_TO_PREVIOUS_SYNC,
+            )
+            val syncUs = extractor.sampleTime
+            return if (syncUs in 0..previousUs) syncUs else previousUs
+        } finally {
+            extractor.release()
+            descriptor.close()
         }
     }
 
@@ -263,5 +494,14 @@ internal class Media3ExportEngine @Inject constructor(
         const val SETTLE_TIMEOUT_MS = 3_000L
         const val SETTLE_INTERVAL_MS = 100L
         const val DELETE_ATTEMPTS = 3
+        const val PREROLL_MARGIN_US = 500_000L
+        const val CLOCK_INPUT_ID = 0
+        const val VIDEO_INPUT_ID = 1
     }
 }
+
+/** 合成路径的视频输入：素材由上层解析为可读 [uri]，元数据来自导入期登记。 */
+internal data class CompositionVideo(
+    val uri: Uri,
+    val metadata: VideoMetadata,
+)

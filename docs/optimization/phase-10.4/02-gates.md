@@ -61,6 +61,26 @@ python3 docs/optimization/phase-10.4/compare_b.py "$B" gap.mp4 --gap
 
 `hold`、`singlePending` 可与 `audioCopy` 叠加，联合参数为 `audioCopy=yes hold=yes singlePending=yes`。联合组取帧复验用 `verify_hold.py`（按显示 PTS 选前驱画面，缩至 96×64 灰度并排除红标列，阈值 3）与 `verify_full_b.py`（全片流式逐帧）。`verify.py` 的轨道 duration 检查不能替代 `start_time + duration` 终点校验。
 
+## 生产引擎复跑（P1 引擎内核）
+
+`CompositionEngineTest` 直接调用生产 `Media3ExportEngine.encodeComposition`，用与 G5 相同的 B 样本核对区域几何与产物，因此不依赖 `experiment/` 的实验构造。夹具与命令：
+
+```sh
+pkg=com.pockt48.lrc_to_cc_video.debug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+# 夹具 files/g104/b.mp4 必须为 150125644 字节，产物 ID 每次新建
+adb shell am instrument -w \
+  -e class "com.pockt48.lrc_to_cc_video.data.export.engine.CompositionEngineTest" \
+  -e compositionEngine c103 "$pkg.test/androidx.test.runner.AndroidJUnitRunner"
+adb exec-out run-as "$pkg" cat files/g104/c103-left.txt
+adb exec-out run-as "$pkg" cat files/g104/c103-right.txt
+```
+
+用例为左半区 `(0,0.125)-(0.5,0.875)` 与右下角 `(0.5,0.5)-(1,1)`，各取区域内 9 点、区域外 5～7 点，要求区域内无背景色、区域外全为背景色，并校验时长 3000±120ms、画布 1280×720、进度单调。
+
+**锚点 Y 轴必须取反**。`StaticOverlaySettings.setBackgroundFrameAnchor` 按 NDC 解释，x 向右为正、y 向上为正，而区域边界是自上而下的像素坐标。原公式 `(top+bottom)/h - 1` 在右下区实测把画面画到 y=0…360（应为 y=360…720），x 方向正确。生产公式为 `anchorX = (left+right)/w - 1`、`anchorY = 1 - (top+bottom)/h`。冻结门禁只用垂直居中的区域，`anchorY` 恒为 0，故未暴露该缺陷。
+
 ## G6 / G9 可靠性补测
 
 `Gate104ReliabilityTest` 用 `-e gate104r <id> -e case <name>` 驱动，`id` 需匹配 `[a-zA-Z0-9_]+` 且每次新建（`createNewFile()` 冲突即失败）。

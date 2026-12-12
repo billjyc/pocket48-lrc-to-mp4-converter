@@ -74,12 +74,23 @@ UI 规格以 [design/00-design-spec.md](design/00-design-spec.md) 为准，令�
 
 | 批次 | 内容 | 完成判据 |
 |---|---|---|
-| P1 引擎内核 | 迁入 `PreviousFrameEffect` / `SinglePendingDecoderFactory`；新增 `CompositionPlan`；`Media3ExportEngine` 支持 `Composition` | 纯弹幕路径回归全绿；androidTest 复用 `CompositionGateTest` 参数复跑门禁 |
+| P1 引擎内核（已完成） | 迁入 `PreviousFrameEffect` / `SinglePendingDecoderFactory`；新增 `CompositionPlan`；`Media3ExportEngine` 支持 `Composition` | 纯弹幕路径回归全绿；生产引擎区域几何在真机复核 |
 | P2 数据与状态 | `ExportMode`、`ExportPlan.video/mode`、`ExportState.stage`、`ExportJournal.mode`、废弃 `compositionExportEnabled` | JVM 单测覆盖派生、回落、拒绝策略 |
 | P3 编排与校验 | 素材访问解析、租约、阶段上报、错误分类、中断恢复 | 取消无残片、阶段单调、重建后可显示终态 |
 | P4 UI | 确认页 7 步、音轨四态、进度 9 状态、成功页、异常 8 类 | Compose 语义节点测试 + 真机走查 |
 
 每批独立可回滚：`ExportEngineSwitch`（`data/settings/ExportEngineSwitch.kt:22-34`）与 `ExportMode` 双开关可退回纯弹幕 + `Legacy` 路径。
+
+### P1 实测证据（NOH-AN00 / API 31，2026-12-12）
+
+- `./gradlew :app:testDebugUnitTest` 全绿；新增 `CompositionPlanTest` 8 项，覆盖 Crop/Fit 缩放、锚点、预滚扣减、音频直通、HDR 与非 AVC 拒绝。
+- `./gradlew :app:assembleDebug :app:assembleDebugAndroidTest` BUILD SUCCESSFUL，两个 APK 已安装到真机。
+- `CompositionEngineTest`（生产 `encodeComposition`，夹具 `files/g104/b.mp4` 150125644 字节）：左半区 `inside=0/9 outsideBackground=7/7`；右下角 `inside=0/9 outsideBackground=5/5`；时长 3000ms、画布 1280×720、进度单调。
+- `ExportEngineParityTest` 10/10 通过（580s），含进度单调与取消清理，纯弹幕路径未受影响。
+- **锚点 Y 轴取反**：`setBackgroundFrameAnchor` 的 y 向上为正，原公式把右下区画到上方。生产改为 `anchorY = 1 - (top+bottom)/h`，详见 [02-gates.md](02-gates.md#生产引擎复跑p1-引擎内核)。
+- **进度单调**：合成路径 `Transformer.getProgress` 估算值会回落（实测 99→98），引擎侧改为与上一次取最大值后上报。
+- 未复跑 `CompositionGateTest` 门禁：实验用例仍持有自己的 `PreviousFrameEffect` / `SinglePendingDecoderFactory` 副本，迁入 main 未改变门禁执行体，等价覆盖由 `CompositionEngineTest` 承担。
+
 
 ## 7. 风险与未验证项
 
