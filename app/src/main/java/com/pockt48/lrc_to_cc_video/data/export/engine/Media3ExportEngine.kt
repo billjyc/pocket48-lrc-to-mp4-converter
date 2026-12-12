@@ -39,6 +39,7 @@ import com.pockt48.lrc_to_cc_video.data.export.CommentRenderer
 import com.pockt48.lrc_to_cc_video.data.image.BackgroundImageFiles
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
 import com.pockt48.lrc_to_cc_video.domain.model.PixelBounds
+import com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess
 import com.pockt48.lrc_to_cc_video.domain.model.VideoMetadata
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -75,6 +76,11 @@ internal class Media3ExportEngine @Inject constructor(
         images: BackgroundImageFiles?,
         onProgress: (Int) -> Unit,
     ) {
+        if (plan.composition) {
+            val video = requireNotNull(plan.video) { "完整合成缺少视频素材" }
+            encodeComposition(file, plan, CompositionVideo(uriOf(video.access), video.metadata), images, onProgress)
+            return
+        }
         val style = plan.style
         val picture = style.customBackground
         val source = withContext(Dispatchers.IO) {
@@ -122,6 +128,13 @@ internal class Media3ExportEngine @Inject constructor(
                 if (source.exists()) source.delete()
             }
         }
+    }
+
+    /** 素材访问方式转 Media3 可读 URI：私有副本走 file URI，授权引用走 content URI。 */
+    private fun uriOf(access: VideoAssetAccess): Uri = when (access) {
+        is VideoAssetAccess.Uri -> Uri.parse(access.uri)
+        is VideoAssetAccess.File -> Uri.fromFile(File(access.path))
+        VideoAssetAccess.Unavailable -> error("视频素材已失效，请重新导入后再导出")
     }
 
     /**

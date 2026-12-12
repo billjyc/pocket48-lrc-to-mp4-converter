@@ -55,10 +55,11 @@ class EditorUiStateDurationTest {
     }
 
     @Test
-    fun selectingPureDanmuWithAVideoIsKeptWhileCompositionStaysBlocked() {
-        // 有视频时默认合成，但执行链路未接入前不接单；用户显式选纯弹幕则立即可导出。
+    fun bothModesAreExportableOnceTheVideoIsAvailable() {
+        // 合成执行链路已接入（P3），有视频时默认合成即可导出，切纯弹幕同样可导出。
         val composed = EditorUiState(timeline = timeline, style = VideoStyle(), video = video(), ready = true)
-        assertFalse(composed.canExport)
+        assertTrue(composed.canExport)
+        assertEquals(ExportMode.Composition, composed.effectiveExportMode)
         assertTrue(composed.copy(exportMode = ExportMode.PureDanmu).canExport)
     }
 

@@ -54,7 +54,11 @@ internal sealed interface ExportState {
         val clip: ExportClip? = null,
     ) : ExportState
     data class Saved(val id: String, val uri: String, val filename: String, val background: ExportBackground? = null) : ExportState
-    data class Failed(val id: String, val message: String) : ExportState
+    data class Failed(
+        val id: String,
+        val message: String,
+        val kind: ExportFailureKind = ExportFailureKind.Unknown,
+    ) : ExportState
     data class Cancelled(val id: String) : ExportState
     data class Interrupted(val id: String) : ExportState
 }

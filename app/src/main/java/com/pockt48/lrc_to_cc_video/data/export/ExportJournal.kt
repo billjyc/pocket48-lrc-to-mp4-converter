@@ -3,6 +3,7 @@ package com.pockt48.lrc_to_cc_video.data.export
 import android.content.Context
 import android.util.AtomicFile
 import com.pockt48.lrc_to_cc_video.domain.model.ExportEngineKind
+import com.pockt48.lrc_to_cc_video.domain.model.ExportFailureKind
 import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import com.pockt48.lrc_to_cc_video.domain.model.ExportBackground
@@ -30,12 +31,14 @@ internal class ExportJournal @Inject constructor(@ApplicationContext context: Co
         val engine: ExportEngineKind = ExportEngineKind.Legacy,
         /** 导出模式快照，用于进程重建后区分合成与纯弹幕。 */
         val mode: ExportMode = ExportMode.PureDanmu,
+        /** 失败分类快照，用于进程重建后仍能给出可操作提示。 */
+        val failure: ExportFailureKind? = null,
     ) {
         val filename get() = outputName ?: "直播弹幕-$id.mp4"
 
         fun terminalState(): ExportState = when (status) {
             "saved" -> ExportState.Saved(id, uri, filename, background)
-            "failed" -> ExportState.Failed(id, message)
+            "failed" -> ExportState.Failed(id, message, failure ?: ExportFailureKind.Unknown)
             "cancelled" -> ExportState.Cancelled(id)
             else -> ExportState.Interrupted(id)
         }
@@ -60,6 +63,7 @@ internal class ExportJournal @Inject constructor(@ApplicationContext context: Co
                 ?: OutputPreferences.DefaultFolder,
             engine = ExportEngineKind.restore(data.optString("engine")),
             mode = ExportMode.restore(data.optString("mode")),
+            failure = ExportFailureKind.entries.firstOrNull { it.name == data.optString("failure") },
         )
     }
 
@@ -75,6 +79,7 @@ internal class ExportJournal @Inject constructor(@ApplicationContext context: Co
             .put("folder", record.folder)
             .put("engine", record.engine.name)
             .put("mode", record.mode.name)
+            .put("failure", record.failure?.name)
         val stream = file.startWrite()
         try {
             stream.write(data.toString().toByteArray(Charsets.UTF_8))

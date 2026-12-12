@@ -15,6 +15,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.VideoFingerprint
 import com.pockt48.lrc_to_cc_video.domain.model.VideoMetadata
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportVideoProgress
 import com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets
+import com.pockt48.lrc_to_cc_video.domain.repository.VideoLease
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.FileNotFoundException
@@ -40,10 +41,16 @@ internal class VideoAssetStore @Inject constructor(
     private val files: VideoAssetFiles,
 ) : VideoAssets {
     private val registry = AtomicFile(File(context.noBackupFilesDir, "video-assets/assets.json"))
+
+    /** 租约未归还时记账的待删副本，进程死亡后由 [drainPendingLocked] 补删。 */
+    private val pendingDeletes = AtomicFile(File(context.noBackupFilesDir, "video-assets/pending-delete.json"))
+    private val leases = mutableMapOf<String, Int>()
+    private var drainedPending = false
     private val mutex = Mutex()
 
     init {
         registry.baseFile.parentFile?.mkdirs()
+        pendingDeletes.baseFile.parentFile?.mkdirs()
     }
 
     override suspend fun import(uri: String, onProgress: (ImportVideoProgress) -> Unit): VideoAsset =
@@ -73,20 +80,34 @@ internal class VideoAssetStore @Inject constructor(
             version = (existing?.version ?: 0) + 1,
         )
         register(asset)
-        // 从私有副本切换回 URI 引用时清理旧副本。
-        if (existing?.access is VideoAssetAccess.File && access is VideoAssetAccess.Uri) files.deleteCopy(id)
+        // 从私有副本切换回 URI 引用时清理旧副本；租约未归还则推迟，避免打断运行中的合成。
+        if (existing?.access is VideoAssetAccess.File && access is VideoAssetAccess.Uri) {
+            val inUse = mutex.withLock {
+                val leased = leases.containsKey(id)
+                if (leased) writePending(readPending() + id)
+                leased
+            }
+            if (!inUse) files.deleteCopy(id)
+        }
         writeThumbnail(asset)
         asset
     }
 
     override suspend fun verify(id: String): VideoAsset? = withContext(Dispatchers.IO) {
         val asset = mutex.withLock { read().firstOrNull { it.id == id } } ?: return@withContext null
-        val accessible = when (val access = asset.access) {
-            is VideoAssetAccess.Uri -> canRead(Uri.parse(access.uri))
-            is VideoAssetAccess.File -> File(access.path).isFile
-            VideoAssetAccess.Unavailable -> false
+        if (readable(asset)) asset else asset.copy(access = VideoAssetAccess.Unavailable)
+    }
+
+    override suspend fun lease(id: String): VideoLease? = withContext(Dispatchers.IO) {
+        val asset = mutex.withLock {
+            drainPendingLocked()
+            read().firstOrNull { it.id == id }
+        } ?: return@withContext null
+        if (!readable(asset)) {
+            return@withContext VideoLease(asset.copy(access = VideoAssetAccess.Unavailable)) {}
         }
-        if (accessible) asset else asset.copy(access = VideoAssetAccess.Unavailable)
+        mutex.withLock { leases[id] = (leases[id] ?: 0) + 1 }
+        VideoLease(asset) { releaseLease(id) }
     }
 
     override suspend fun adopt(file: File, displayName: String, sourceId: String): VideoAsset =
@@ -124,14 +145,21 @@ internal class VideoAssetStore @Inject constructor(
             }
         }
 
-    override suspend fun remove(id: String) = withContext(Dispatchers.IO) {        val removed = mutex.withLock {
+    override suspend fun remove(id: String) = withContext(Dispatchers.IO) {
+        val removed = mutex.withLock {
+            drainPendingLocked()
             val records = read()
             val target = records.firstOrNull { it.id == id } ?: return@withLock null
             write(records.filterNot { it.id == id })
-            target
+            if (leases.containsKey(id)) {
+                // 导出仍在读这份副本，先记账，租约归还时再删。
+                writePending(readPending() + id)
+                null
+            } else {
+                target
+            }
         }
-        if (removed?.access is VideoAssetAccess.File) files.deleteCopy(id)
-        if (removed != null) files.deleteThumbnail(id)
+        if (removed != null) deleteFiles(id)
     }
 
     override suspend fun thumbnail(id: String, maxSidePx: Int): ByteArray? = withContext(Dispatchers.IO) {
@@ -182,6 +210,75 @@ internal class VideoAssetStore @Inject constructor(
         context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { true } ?: false
     } catch (error: Exception) {
         false
+    }
+
+    private fun readable(asset: VideoAsset): Boolean = when (val access = asset.access) {
+        is VideoAssetAccess.Uri -> canRead(Uri.parse(access.uri))
+        is VideoAssetAccess.File -> File(access.path).isFile
+        VideoAssetAccess.Unavailable -> false
+    }
+
+    private fun deleteFiles(id: String) {
+        files.deleteCopy(id)
+        files.deleteThumbnail(id)
+    }
+
+    private suspend fun releaseLease(id: String) = withContext(Dispatchers.IO) {
+        val shouldDelete = mutex.withLock {
+            val remaining = (leases[id] ?: 0) - 1
+            if (remaining > 0) {
+                leases[id] = remaining
+                false
+            } else {
+                leases.remove(id)
+                val queued = readPending()
+                if (id in queued) {
+                    writePending(queued - id)
+                    true
+                } else {
+                    false
+                }
+            }
+        }
+        if (shouldDelete) deleteFiles(id)
+    }
+
+    /**
+     * 补做进程死亡时未完成的副本清理。仍被租用或仍在登记表里的 id 保留。
+     * 由首个持锁的读写操作触发，避免在构造函数里做磁盘 IO。
+     */
+    private fun drainPendingLocked() {
+        if (drainedPending) return
+        drainedPending = true
+        val queued = readPending()
+        if (queued.isEmpty()) return
+        val registered = read().mapTo(mutableSetOf()) { it.id }
+        val keep = queued.filter { it in registered || leases.containsKey(it) }.toSet()
+        (queued - keep).forEach(::deleteFiles)
+        if (keep.size != queued.size) writePending(keep)
+    }
+
+    private fun readPending(): Set<String> = try {
+        val root = JSONObject(pendingDeletes.openRead().bufferedReader().use { it.readText() })
+        val array = root.optJSONArray("ids") ?: JSONArray()
+        buildSet { for (index in 0 until array.length()) add(array.getString(index)) }
+    } catch (error: FileNotFoundException) {
+        if (pendingDeletes.baseFile.exists()) throw error else emptySet()
+    } catch (error: org.json.JSONException) {
+        Log.w(TAG, "Could not parse the pending delete list", error)
+        emptySet()
+    }
+
+    private fun writePending(ids: Set<String>) {
+        val root = JSONObject().put("version", 1).put("ids", JSONArray().apply { ids.forEach(::put) })
+        val stream = pendingDeletes.startWrite()
+        try {
+            stream.write(root.toString().toByteArray(Charsets.UTF_8))
+            pendingDeletes.finishWrite(stream)
+        } catch (error: Throwable) {
+            pendingDeletes.failWrite(stream)
+            throw error
+        }
     }
 
     private fun fingerprint(metadata: VideoMetadata) = VideoFingerprint.of(

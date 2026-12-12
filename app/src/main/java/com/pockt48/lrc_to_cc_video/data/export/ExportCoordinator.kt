@@ -14,6 +14,8 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
 import com.pockt48.lrc_to_cc_video.domain.model.ExportStage
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
+import com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets
+import com.pockt48.lrc_to_cc_video.domain.repository.VideoLease
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.IOException
@@ -45,6 +47,7 @@ internal class ExportCoordinator @Inject constructor(
     private val engines: ExportEngineSwitch,
     private val legacyEngine: LegacyExportEngine,
     private val media3Engine: Media3ExportEngine,
+    private val assets: VideoAssets,
 ) {
     private val mutex = Mutex()
     private val status = MutableStateFlow<ExportState>(ExportState.Idle)
@@ -52,7 +55,12 @@ internal class ExportCoordinator @Inject constructor(
     private var restored = false
     @Volatile private var work: Work? = null
 
-    private data class Work(val id: String, val plan: ExportPlan, val engine: ExportEngine)
+    private data class Work(
+        val id: String,
+        val plan: ExportPlan,
+        val engine: ExportEngine,
+        val lease: VideoLease? = null,
+    )
 
     suspend fun restore() = mutex.withLock {
         if (restored) return@withLock
@@ -72,8 +80,13 @@ internal class ExportCoordinator @Inject constructor(
 
     suspend fun submit(plan: ExportPlan, startService: (String) -> Unit) {
         restore()
+        // 合成要先锁定素材：解析访问有效性并占住私有副本，避免运行中被清理或替换。
+        val lease = acquireLease(plan)
         mutex.withLock {
-            if (work != null) return@withLock
+            if (work != null) {
+                lease?.release()
+                return@withLock
+            }
             val timestamp = SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.ROOT).format(Date())
             val token = UUID.randomUUID().toString()
             val id = "$timestamp-$token"
@@ -91,7 +104,7 @@ internal class ExportCoordinator @Inject constructor(
                 }
                 withContext(NonCancellable + Dispatchers.Main.immediate) {
                     withContext(Dispatchers.IO) { journal.write(record) }
-                    work = Work(id, snapshot, engineFor(kind))
+                    work = Work(id, snapshot, engineFor(kind, plan), lease)
                     accepted = true
                     status.update {
                         ExportState.Working(id, stage = ExportStage.Preparing, size = plan.style.size, durationMs = plan.durationMs,
@@ -106,9 +119,28 @@ internal class ExportCoordinator @Inject constructor(
                     }
                 }
             } finally {
-                if (!accepted && picture != null) withContext(NonCancellable + Dispatchers.IO) { images.delete(imageId) }
+                if (!accepted) {
+                    lease?.release()
+                    if (picture != null) withContext(NonCancellable + Dispatchers.IO) { images.delete(imageId) }
+                }
             }
         }
+    }
+
+    /**
+     * 取得素材租约。[ExportMode.Composition] 缺少可用素材时直接拒绝提交，
+     * 交给调用方提示重新导入；纯弹幕不读素材，不需要租约。
+     */
+    private suspend fun acquireLease(plan: ExportPlan): VideoLease? {
+        if (!plan.composition) return null
+        val asset = plan.video ?: throw IllegalStateException("缺少可用的视频素材，无法导出完整合成")
+        val lease = withContext(Dispatchers.IO) { assets.lease(asset.id) }
+            ?: throw IllegalStateException("视频素材已从素材库移除，请重新导入后再导出")
+        if (!lease.available) {
+            lease.release()
+            throw IllegalStateException("视频素材已失效，请重新导入后再导出")
+        }
+        return lease
     }
 
     fun hasWork(id: String) = work?.id == id
@@ -185,14 +217,20 @@ internal class ExportCoordinator @Inject constructor(
             restored = false
             Log.e(TAG, "Could not reconcile terminal state for $id", error)
         }
+        val lease = work?.lease
         work = null
+        lease?.release()
         status.update { terminal }
     }
 
+    /** 阶段只前进不后退；进度与阶段都按「已到达的最远处」对外呈现。 */
     private fun updateProgress(id: String, progress: Int, stage: ExportStage = ExportStage.Encoding) {
         status.update { state ->
             if (state is ExportState.Working && state.id == id && !state.cancelling) {
-                state.copy(progress = maxOf(state.progress, progress), stage = stage)
+                state.copy(
+                    progress = maxOf(state.progress, progress),
+                    stage = if (stage.ordinal > state.stage.ordinal) stage else state.stage,
+                )
             } else {
                 state
             }
@@ -206,7 +244,8 @@ internal class ExportCoordinator @Inject constructor(
         val record = when (result) {
             is ExportState.Saved -> ExportJournal.Record(id, "saved", uri = result.uri, outputName = result.filename,
                 background = result.background, engine = engine, mode = mode)
-            is ExportState.Failed -> ExportJournal.Record(id, "failed", message = result.message, engine = engine, mode = mode)
+            is ExportState.Failed -> ExportJournal.Record(id, "failed", message = result.message, engine = engine, mode = mode,
+                failure = result.kind)
             is ExportState.Cancelled -> ExportJournal.Record(id, "cancelled", engine = engine, mode = mode)
             is ExportState.Interrupted -> ExportJournal.Record(id, "interrupted", engine = engine, mode = mode)
             else -> error("Export $id has not reached a terminal state")
@@ -214,10 +253,16 @@ internal class ExportCoordinator @Inject constructor(
         journal.write(record)
     }
 
-    private fun engineFor(kind: ExportEngineKind): ExportEngine = when (kind) {
-        ExportEngineKind.Legacy -> legacyEngine
-        ExportEngineKind.Media3 -> media3Engine
-    }
+    /** 合成只有 Media3 实现，Legacy 引擎没有该路径，因此不受引擎开关影响。 */
+    private fun engineFor(kind: ExportEngineKind, plan: ExportPlan): ExportEngine =
+        if (plan.composition) {
+            media3Engine
+        } else {
+            when (kind) {
+                ExportEngineKind.Legacy -> legacyEngine
+                ExportEngineKind.Media3 -> media3Engine
+            }
+        }
 
     private fun temporaryFile(id: String) = File(context.cacheDir, "comments-$id.mp4")
 

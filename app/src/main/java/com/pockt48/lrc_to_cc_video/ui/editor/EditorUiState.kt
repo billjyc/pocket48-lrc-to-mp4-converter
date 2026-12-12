@@ -74,12 +74,8 @@ internal data class EditorUiState(
     /** 素材被移除或失效后不保留已不合法的选择，直接回落纯弹幕。 */
     val effectiveExportMode get() = if (exportMode.allowedFor(video)) exportMode else ExportMode.defaultFor(video)
 
-    /**
-     * 完整合成的执行链路（素材访问解析、租约、阶段上报）尚未接入导出任务，
-     * 此处显式挡住 Composition，避免有视频时静默产出纯弹幕成片。
-     */
     val canExport get() = ready && !preparingTimeline && timeline.isNotEmpty() && formValid && canImport &&
-        clip != null && effectiveExportMode == ExportMode.PureDanmu
+        clip != null
     val hasCommentsBeyondDuration get() = timeline.lastOrNull()?.let { it.timeMs >= durationMs } == true
     val styleFields get() = EditorStyleFields(
         style = style,

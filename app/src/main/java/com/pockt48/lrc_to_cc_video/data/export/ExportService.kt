@@ -12,6 +12,7 @@ import android.net.Uri
 import android.os.Build
 import android.util.Log
 import com.pockt48.lrc_to_cc_video.R
+import com.pockt48.lrc_to_cc_video.domain.model.ExportFailureKind
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -97,17 +98,17 @@ internal class ExportService : Service() {
                 throw cancelled
             } catch (error: OutOfMemoryError) {
                 Log.e(TAG, "Export $id exhausted memory", error)
-                result = ExportState.Failed(id, "渲染内存不足，请降低分辨率后重试")
+                result = ExportState.Failed(id, "渲染内存不足，请降低分辨率后重试", ExportFailureKind.Internal)
             } catch (error: Exception) {
                 Log.e(TAG, "Export $id failed", error)
-                result = ExportState.Failed(id, error.localizedMessage ?: "生成视频失败")
+                result = ExportState.Failed(id, error.localizedMessage ?: "生成视频失败", exportFailureKindOf(error))
             } finally {
                 withContext(NonCancellable + Dispatchers.Main.immediate) {
                     if (active?.id == id) active = null
                     stopForeground(STOP_FOREGROUND_REMOVE)
                     stopSelf()
                     val terminal = if (timedOutId == id && result is ExportState.Cancelled) {
-                        ExportState.Failed(id, "后台生成超时，请缩短视频后重试")
+                        ExportState.Failed(id, "后台生成超时，请缩短视频后重试", ExportFailureKind.Timeout)
                     } else {
                         result
                     }

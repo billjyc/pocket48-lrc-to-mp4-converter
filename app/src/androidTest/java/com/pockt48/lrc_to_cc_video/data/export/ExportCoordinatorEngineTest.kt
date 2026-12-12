@@ -17,6 +17,7 @@ import com.pockt48.lrc_to_cc_video.data.settings.workspacePreferences
 import com.pockt48.lrc_to_cc_video.data.export.engine.LegacyExportEngine
 import com.pockt48.lrc_to_cc_video.data.export.engine.Media3ExportEngine
 import com.pockt48.lrc_to_cc_video.data.image.BackgroundImageFiles
+import com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets
 import com.pockt48.lrc_to_cc_video.debug.DebugExportEntryPoint
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.DanmuTextStyle
@@ -235,6 +236,7 @@ class ExportCoordinatorEngineTest {
             switch,
             LegacyExportEngine(),
             Media3ExportEngine(context),
+            NoAssets,
         )
         runBlocking { coordinator.restore() }
         val state = coordinator.state.value
@@ -289,7 +291,30 @@ class ExportCoordinatorEngineTest {
         switch,
         LegacyExportEngine(),
         Media3ExportEngine(context),
+        NoAssets,
     )
+
+    /** 这些用例只导出纯弹幕，不读素材，因此素材仓库一律拒绝。 */
+    private object NoAssets : VideoAssets {
+        override suspend fun import(uri: String, onProgress: (com.pockt48.lrc_to_cc_video.domain.repository.ImportVideoProgress) -> Unit) =
+            error("用例未启用视频导入")
+
+        override suspend fun reauthorize(
+            id: String,
+            uri: String,
+            onProgress: (com.pockt48.lrc_to_cc_video.domain.repository.ImportVideoProgress) -> Unit,
+        ) = error("用例未启用视频导入")
+
+        override suspend fun verify(id: String) = null
+
+        override suspend fun remove(id: String) = Unit
+
+        override suspend fun adopt(file: File, displayName: String, sourceId: String) = error("用例未启用回放下载")
+
+        override suspend fun thumbnail(id: String, maxSidePx: Int): ByteArray? = null
+
+        override suspend fun lease(id: String) = null
+    }
 
     private fun longPlan(): ExportPlan {
         val timeline = List(60) { index ->

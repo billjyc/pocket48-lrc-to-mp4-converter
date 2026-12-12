@@ -31,6 +31,38 @@ internal interface VideoAssets {
 
     /** 载入有界缩略图 JPEG 字节，最长边不超过 maxSidePx；不存在时返回 null。 */
     suspend fun thumbnail(id: String, maxSidePx: Int): ByteArray?
+
+    /**
+     * 取得导出租约：重新校验访问有效性并冻结当前版本。
+     *
+     * 返回 null 表示登记表里没有该素材；返回的租约 [VideoLease.available] 为 false 表示
+     * 素材已失效。持有期间私有副本不会被 [remove] 或「重新授权」清理，必须调用
+     * [VideoLease.release] 归还。
+     */
+    suspend fun lease(id: String): VideoLease?
+}
+
+/**
+ * 导出期间对素材的租约。
+ *
+ * 私有副本在归还前不会被删除或替换，否则运行中的合成会读到半截文件。
+ * 租约是进程内状态：进程被杀时随之消失，未完成的清理记录在磁盘上等下次登记表读取时补做。
+ */
+internal class VideoLease(
+    val asset: VideoAsset,
+    private val onRelease: suspend () -> Unit,
+) {
+    /** 取租约时素材是否仍可读。 */
+    val available: Boolean get() = asset.available
+
+    private var released = false
+
+    /** 归还租约，重复调用无副作用。 */
+    suspend fun release() {
+        if (released) return
+        released = true
+        onRelease()
+    }
 }
 
 internal sealed interface ImportVideoProgress {
