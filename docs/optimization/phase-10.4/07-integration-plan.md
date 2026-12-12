@@ -98,7 +98,7 @@ UI 规格以 [design/00-design-spec.md](design/00-design-spec.md) 为准，令�
 - **模拟器环境两个坑（记录以免误判为回归）**：
   - 默认 AVD 为 API 36.1 时，Espresso 3.5.1 依赖反射调用 `InputManager.getInstance()`，该方法在 Android 16 已移除，所有 Compose UI 用例在 `Espresso.onIdle` 直接抛 `NoSuchMethodException`。该问题已通过升级到 3.7.0 解决（见 §7），API 36 现已 `OK (23 tests)`。
   - `ImportScreenTest` 断言的「取消」来自 `android.R.string.cancel`，跟随系统语言；英文模拟器下取到 "Cancel" 导致失败，切换 `system_locales=zh-CN` 后 3 项全通。真机为中文系统，故此前未暴露。
-- **仍未验证**：真机（NOH-AN00 / API 31）上的 P4 走查。模拟器已验证逻辑与语义节点，但未覆盖真机硬件编码下的进度节奏、GPU 渲染外观差异，以及成功页音轨说明的实际视觉效果。
+- **P4 真机自动化已补测（NOH-AN00 / API 31，`zh-Hans-US`，2026-12-12）**：`-e package com.pockt48.lrc_to_cc_video.ui` → **OK (23 tests)**，44.855s，覆盖 11 个 UI 测试类。此前模拟器结论在真机复现一致。**仍需人工走查**的是模拟器与自动化都覆盖不了的三项：真机硬件编码下的进度节奏、GPU 渲染外观与模拟器的一致性、成功页音轨说明的实际视觉效果。这三项不阻塞逻辑验收，但未完成前不能声称 P4 端到端已验收。
 
 ### P3 实测证据（NOH-AN00 / API 31，2026-12-12）
 
@@ -144,9 +144,9 @@ UI 规格以 [design/00-design-spec.md](design/00-design-spec.md) 为准，令�
 - **合成执行链路已接入（P3）**：`ExportPlan.composition` 时 `ExportCoordinator` 取素材租约并强制 `Media3ExportEngine`，`PureDanmu` 不触素材、仍可切 `Legacy`。风险：租约是进程内状态，进程被杀后靠 `pending-delete.json` 补偿，真机用「新实例读表」等价模拟，未做真实宕机注入；`ExportFailureKind` 的 `Encoder` 类目合并了编码/解码/封装错误，UI 侧目前只能给统一提示。
 - **编码器回退必须关闭**：`DefaultEncoderFactory` 默认回退会静默降级（7680×4320 → 3840×2160、`video/av01` → HEVC）。生产须 `setEnableFallback(false)` + `setEnableFormatFallback(false)`，否则规格快照与 AVC-only 约束失效。
 - **真实 LRC 与真实模板联合验收未做**：门禁与联合组全部使用「蓝色模板 + 红色覆盖标记 + 每 500ms 一条测试留言」，[03-report.md](03-report.md) 已注明「B 无配套真实 LRC 校验，测试文字不能替代同源预览验收」。这是 10.4 端到端最大的语义缺口：画面几何与音轨同步已被逐帧验证，但真实 LRC 排版、真实模板外观与预览一致性仍需一次真机端到端。
-- **1080p 联合组未逐帧复查（待真机执行）**：仅直通组有 AAC 与波形数据。复查命令已固化在 [06-aac-and-frame-poc.md §D](06-aac-and-frame-poc.md#d-性能多轮中位数与-1080p-联合组逐帧复查待真机执行)，需真机接入后补录 `frames / max_MAE / over_3`。
+- **1080p 联合组已补测（2026-12-12，NOH-AN00 / API 31）**：`frames 12699 / max_MAE 3.168 / over_3 3`，AAC 18,169/18,169 全等、`max_pts_delta_us = 0`、PTS 最大网格误差 22µs。超限帧与 720p 联合组为完全相同三帧（5900/5901/5902），已确认是空洞内的预期前驱，与分辨率无关。`verify.py`/`verify_aac.py` 的非零退出仅来自源固有尾缺音（−197.685ms），按 10.5 豁免口径单独列示。数据见 [06-aac-and-frame-poc.md §D](06-aac-and-frame-poc.md#d-性能多轮中位数与-1080p-联合组逐帧复查待真机执行)。
 - **素材限定**：只支持 SDR AVC + AAC。源本身缺音的时间轴按原 PTS 保留，不插静音，个别播放器可能不自动补静音。
-- **性能**：完整 B 720p 联合组 137.849s（约 3.07 倍实时），1080p 直通组 179.234s；均为单次墙钟耗时，**非多轮中位数，不得作为容量承诺**。多轮中位数取样命令见 [06-aac-and-frame-poc.md §D](06-aac-and-frame-poc.md#d-性能多轮中位数与-1080p-联合组逐帧复查待真机执行)，待真机执行后替换本条目。
+- **性能（2026-12-12 真机补测）**：完整 B 720p 联合组 5 轮中位数 **138.078s（3.07 倍实时）**，极差 533ms、极差占比 0.386%，低于 5% 重跑线故该组有效；1080p 联合组单轮 **224.815s（1.88 倍实时）**；1080p 直通组单次 179.234s（2.36 倍实时，未做多轮）。口径仍限本机、本夹具、本弹幕密度，不得外推为容量承诺或跨机型对比。数据与判读见 [06-aac-and-frame-poc.md §D](06-aac-and-frame-poc.md#d-性能多轮中位数与-1080p-联合组逐帧复查待真机执行)。
 - 剪映仅验证本地编辑入口导入与短时播放，未导出二次成片。
 - **P4 与设计 §6 的偏差（有意为之）**：设计把「唯一主按钮」放在底部 `WorkspaceFooter`。编辑器底部栏是 `EditorTools` 工具栏（样式/视频/画面/时间/导出），替换会隐藏工具入口且需新增或改造 `EditorTool`，违反「不新增一级导航」。P4 改为**顶部主按钮文案随模式变化**（`开始合成导出` / `导出弹幕视频`），底部栏保持原功能。若后续要严格按设计收口，需先单独批准 `EditorTool` 改造。
 - **P4 音轨是只读展示而非独立开关**：设计 §5 表格写「四态可交互（保留/关闭/无音轨/纯弹幕不展示）」。实际导出音轨由 `ExportMode` 唯一决定（合成保原声、纯弹幕无音轨），单独「关闭原声」需要给 `ExportMode`/`ExportPlan` 增加一个维度，超出 P4「只改 UI 与 ViewModel」的边界。当前按四态展示，不提供独立开关。

@@ -24,6 +24,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -155,27 +156,37 @@ internal class ExportCoordinator @Inject constructor(
     suspend fun encodeAndPublish(id: String, job: Job, onProgress: (Int) -> Unit): ExportState.Saved {
         val active = checkNotNull(work?.takeIf { it.id == id }) { "找不到导出任务" }
         val file = temporaryFile(id)
+        val startedAtMs = SystemClock.elapsedRealtime()
+        val encodingLogged = AtomicBoolean(false)
+        fun logStage(stage: ExportStage) =
+            Log.i(TAG, "stage=$stage task=$id atMs=${SystemClock.elapsedRealtime() - startedAtMs}")
         try {
             job.ensureActive()
             status.update {
                 if (it is ExportState.Working && it.id == id) {
-                    it.copy(startedAtMs = SystemClock.elapsedRealtime(), stage = ExportStage.Initializing)
+                    it.copy(startedAtMs = startedAtMs, stage = ExportStage.Initializing)
                 } else {
                     it
                 }
             }
+            logStage(ExportStage.Initializing)
             active.engine.encode(file, active.plan, images) { progress ->
+                if (encodingLogged.compareAndSet(false, true)) logStage(ExportStage.Encoding)
                 updateProgress(id, progress, ExportStage.Encoding)
                 onProgress(progress)
             }
             job.ensureActive()
+            logStage(ExportStage.Finalizing)
             updateProgress(id, 99, ExportStage.Finalizing)
             val record = checkNotNull(journal.read()?.takeIf { it.id == id }).copy(bytes = file.length())
             journal.write(record)
             return try {
                 updateProgress(id, 99, ExportStage.Saving)
+                logStage(ExportStage.Saving)
                 gallery.publish(file, record, job) { uri ->
                     journal.write(record.copy(uri = uri.toString()))
+                }.also {
+                    Log.i(TAG, "stage=Done task=$id atMs=${SystemClock.elapsedRealtime() - startedAtMs}")
                 }
             } catch (error: IOException) {
                 throw IllegalStateException("无法写入相册，请检查保存目录是否可用后重试", error)

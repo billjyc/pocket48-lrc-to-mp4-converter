@@ -1,0 +1,51 @@
+{
+  "width": 640,
+  "height": 360,
+  "fps": 30,
+  "sample_rate": 44100,
+  "duration_s": 30.0,
+  "frame_count": 900,
+  "background": [
+    0,
+    0,
+    251
+  ],
+  "flash": [
+    252,
+    0,
+    0
+  ],
+  "flash_frames": 3,
+  "pulse_hz": 1000.0,
+  "pulse_ms": 100.0,
+  "markers": [
+    {
+      "time_ms": 0.0,
+      "frame": 0,
+      "frame_time_ms": 0.0,
+      "sample": 0,
+      "sample_time_ms": 0.0
+    },
+    {
+      "time_ms": 10000.0,
+      "frame": 300,
+      "frame_time_ms": 10000.0,
+      "sample": 441000,
+      "sample_time_ms": 10000.0
+    },
+    {
+      "time_ms": 20000.0,
+      "frame": 600,
+      "frame_time_ms": 20000.0,
+      "sample": 882000,
+      "sample_time_ms": 20000.0
+    },
+    {
+      "time_ms": 29500.0,
+      "frame": 885,
+      "frame_time_ms": 29500.0,
+      "sample": 1300950,
+      "sample_time_ms": 29500.0
+    }
+  ]
+}

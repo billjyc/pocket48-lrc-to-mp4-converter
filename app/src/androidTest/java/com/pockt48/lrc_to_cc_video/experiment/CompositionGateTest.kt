@@ -122,7 +122,12 @@ class CompositionGateTest {
         val audio = MimeTypes.AUDIO_AAC in types && args.getString("keep") != "no"
         val composition = compose(input, video, audio, png)
         journal.writeText("running")
-        val result = export(composition, output, journal)
+        val sampler = if (args.getString("sample105") == "yes") ResourceSampler("Gate105").also { it.start() } else null
+        val result = try {
+            export(composition, output, journal)
+        } finally {
+            sampler?.finish()
+        }
         Log.i("Gate104", "$id $result bytes=${output.length()} draws=$draws lastUs=$renderedUs")
         if (args.getString("expectBlocked") == "yes") {
             check(result == "blocked" && output.exists() && journal.readText().startsWith("blocked"))
