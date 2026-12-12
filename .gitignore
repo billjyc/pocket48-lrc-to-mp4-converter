@@ -15,3 +15,8 @@
 local.properties
 .idea/
 .kotlin/
+
+# 文档工具与脚本产生的本地产物
+__pycache__/
+*.py[cod]
+/.trae-html-share-packages/
