@@ -1,3 +1,5 @@
+@file:OptIn(markerClass = [UnstableApi::class])
+
 package com.pockt48.lrc_to_cc_video.data.export
 
 import androidx.annotation.OptIn
@@ -11,7 +13,6 @@ import java.io.IOException
  *
  * 逐个检查 cause 链，因为引擎与协调器会把底层异常包进 `IllegalStateException`。
  */
-@OptIn(markerClass = [UnstableApi::class])
 internal fun exportFailureKindOf(error: Throwable): ExportFailureKind {
     var current: Throwable? = error
     val seen = mutableSetOf<Throwable>()
@@ -28,7 +29,6 @@ internal fun exportFailureKindOf(error: Throwable): ExportFailureKind {
 }
 
 /** Media3 错误码分类。纯函数，便于 JVM 单测。 */
-@OptIn(markerClass = [UnstableApi::class])
 internal fun exportFailureKindOf(code: Int): ExportFailureKind = when (code) {
     ExportException.ERROR_CODE_IO_FILE_NOT_FOUND,
     ExportException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE,
