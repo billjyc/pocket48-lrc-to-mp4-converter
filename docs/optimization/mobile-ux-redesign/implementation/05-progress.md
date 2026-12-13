@@ -5,7 +5,7 @@
 | 阶段 | 状态 | 开始 | 完成 | 说明 / 遗留 |
 |---|---|---|---|---|
 | 源码审计 + 迁移矩阵 + 技术影响 + 计划 | ✅ 完成 | 2026-12-13 | 2026-12-13 | 见 01/02/03/04 |
-| UX-01 首页与创作入口 | ✅ 完成 | 2026-12-13 | 2026-12-13 | 见 `UX-01-implementation-report.md`；JVM 单测 + assemble + Lint 通过，仪器化用例已更新但无设备未执行 |
+| UX-01 首页与创作入口 | ✅ 完成 | 2026-12-13 | 2026-12-13 | 见 `UX-01-implementation-report.md`；JVM 单测 + assemble + Lint 通过；真机（NOH-AN00 / Android 12）已执行仪器化测试与 before/after 截图，结果见 06/07 |
 | UX-02 视频直接编辑 | ⏳ 待开始 | — | — | 决策已确认：允许局部越界 + 保留可操作区与重置；`NormalizedRect` 严格钳制留待本阶段调整 |
 | UX-03 工作台重构 + 导出浮层 | ⏳ 待开始 | — | — | 决策已确认：帧率 24/25/30/50/60（未验证档位禁用）；480p 新增 854×480 |
 | UX-04 编辑工具优化 | ⏳ 待开始 | — | — | — |
@@ -33,6 +33,8 @@
 - 已知限制：最近记录只保存来源/名称/编辑时间，不具备独立草稿恢复能力（单活动草稿 `ProjectDraftStore`），本轮未扩展为多项目存储。
 
 ## 交付物目录
-- `before/`：改造前真机截图（本次无可用设备，**未采集**）。
-- `after/`：改造后真机截图（本次无可用设备，**未采集**）。
-- 已尝试 `adb devices`，返回空列表；真机截图与仪器化验证留待有设备时补齐。
+- `before/`：改造前真机截图（来源：改造前提交 `26ab063` 的 worktree 构建产物，`pm clear` 后采集）。
+  `home-360dp.png`、`home-390dp.png`、`import-link-360dp.png`、`import-error-360dp.png`
+- `after/`：改造后真机截图（本轮 `app-debug.apk`）。
+  `home-360dp.png`、`home-390dp.png`、`home-360dp-light.png`、`import-link-360dp.png`、`import-share-copy-360dp.png`、`import-loading-360dp.png`、`import-cancelled-360dp.png`、`home-recent-360dp.png`、`home-recent-two-360dp.png`、`opened-recent-360dp.png`、`home-after-open-360dp.png`
+- 采集环境：`HUAWEI NOH-AN00`，Android 12；360dp = `wm size 1260x2730`，390dp = `wm size 1365x2772`；浅色主题经应用内「设置 → 主题模式 → 浅色」切换。采集后已 `wm size reset`（详见 07）。

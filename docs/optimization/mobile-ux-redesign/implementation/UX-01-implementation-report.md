@@ -3,7 +3,7 @@
 - 阶段：UX-01（仅本阶段，未进入 UX-02）
 - 日期：2026-12-13
 - 分支：`main`（工作区原有未提交改动已保留，未覆盖）
-- 结论：源码改造、JVM 测试、构建与 Lint 已完成；真机截图与仪器化测试因无设备未执行。
+- 结论：源码改造、JVM 测试、构建与 Lint 已完成；真机（HUAWEI NOH-AN00 / Android 12）已补跑仪器化测试与 before/after 截图。UX-01 相关仪器化用例全部通过，全量套件 29 个失败均为既有夹具/权限问题（见 06）。
 
 ## 1. 已完成需求
 
@@ -43,7 +43,7 @@
 - `app/src/test/.../domain/model/ProjectDefaultsTest.kt`（新增，3 例）
 - `app/src/test/.../domain/repository/RecentImportRulesTest.kt`（新增，8 例）
 - `app/src/test/.../ui/editor/EditorViewModelTest.kt`：`FakeRecent` 实现新接口 + `exercise(recent = ...)`；新增「打开不改时间与排序」「编辑后打点」；更新默认样式断言。
-- `app/src/androidTest/.../ui/editor/ImportScreenTest.kt`：入口点击文案改为「导入直播链接」（未执行，无设备）。
+- `app/src/androidTest/.../ui/editor/ImportScreenTest.kt`：入口点击文案改为「导入直播链接」；真机全量运行 3/3 通过。
 
 ## 3. 实际默认配置优先级
 
@@ -89,8 +89,14 @@ UX-01 完成后：
 ```sh
 ./gradlew :app:testDebugUnitTest :app:assembleDebug   # BUILD SUCCESSFUL，179 个 JVM 测试，0 failure / 0 error / 0 skip
 ./gradlew :app:lintDebug                              # BUILD SUCCESSFUL，0 error（108 warning + 2 hint，均为既有问题：InlinedApi / ModifierParameter / UnusedResources / UseKtx，本轮未新增）
-./gradlew :app:connectedDebugAndroidTest              # 未执行：adb devices 返回空列表
+./gradlew :app:connectedDebugAndroidTest              # FAILED（11m17s）：119 用例，通过 90 / 失败 29 / 跳过 0（真机 NOH-AN00 / Android 12）
 ```
+
+仪器化结果说明：
+
+- UX-01 相关用例全部通过：`ImportScreenTest` 3/3、`EditorWorkspaceScreenTest`、`VideoRegionScreenTest`、`ExportRangeControlsTest`、`OutputSettingsTest`、`VideoAssetPanelTest`(9)、`MyTemplatesScreenTest`、`RenderTaskScreenTest`、`DanmuStyleEditorTest`、`CustomTemplateEditorScreenTest`、`BrandResourcesTest`(2)。
+- 29 个失败全部落在媒体/导出管线，且与本轮改动无关：25 个为缺少设备侧夹具（`cacheDir/smoke/joined.ts`、`files/g104/long_30m.mp4` 等，`AssumptionViolatedException` / `缺少夹具`）、1 个通知未出现（未授予 `POST_NOTIFICATIONS`）、1 个 `ExampleInstrumentedTest` 的 `.debug` 包名断言、1 个需人工 kill 探针、1 个播放面 10s 超时。未做改造前对照复跑，按证据归类。
+- `ImportScreenTest.recentProjectMenuRenamesAndDeletesTheSelectedRow` 首轮曾超时，之后单方法、整类、全量各重跑一次均通过 → 记为时序敏感 flaky（依赖本地 `ServerSocket` 连续两次 accept）。
 
 新增测试覆盖：
 
@@ -101,18 +107,24 @@ UX-01 完成后：
 
 ## 7. 改造前后视觉截图
 
-- 当前环境 `adb devices` 无设备，**before / after 真机截图均未采集**，`implementation/before/`、`implementation/after/` 为空。
-- 高保真稿 `design/screens/home.png` 已实际视觉识别（模型支持图像输入），首页布局按其层级实现；像素级比对待有设备时执行。
-- 未执行的视觉验收项：360dp/390dp 两档窄屏、深浅色主题、大字体、TalkBack。
+真机 `HUAWEI NOH-AN00`（Android 12，物理 1344×2772，density 560）已接入并完成采集：
+
+- `before/`（改造前提交 `26ab063` 的独立 worktree 构建，`pm clear` 后采集）：`home-360dp.png`、`home-390dp.png`、`import-link-360dp.png`、`import-error-360dp.png`。
+- `after/`（本轮 APK）：`home-360dp.png`、`home-390dp.png`、`home-360dp-light.png`、`import-link-360dp.png`、`import-share-copy-360dp.png`、`import-loading-360dp.png`、`import-cancelled-360dp.png`、`home-recent-360dp.png`、`home-recent-two-360dp.png`、`opened-recent-360dp.png`、`home-after-open-360dp.png`。
+- 采集方式：360dp = `adb shell wm size 1260x2730`，390dp = `wm size 1365x2772`；浅色主题经应用内「设置 → 主题模式 → 浅色」切换（应用默认 `Appearance.Dark`，`cmd uimode night` 无效）。采集后已 `wm size reset`。
+- 真机确认：新项目默认渲染为黑底 16:9（编辑页视频区域为黑色）；`adb reverse tcp:8234` + 本地 LRC 服务导入成功；打开最近项目后返回，列表顺序不变。
+- 逐屏对照结论与已知视觉差异见 `07-visual-review.md`（D1 行内无编辑时间副标题、D2 当前项目与最近记录命名不一致、D3 失败提示未本地化）。
+- 未执行的视觉验收项：390dp 浅色、大字体 1.3/1.5/2.0、横屏/宽屏、TalkBack。
 
 ## 8. 尚未解决的问题
 
 1. **最近记录不具备独立草稿恢复能力**：仍是单一活动草稿 `ProjectDraftStore`，最近记录只保存来源/名称/编辑时间，打开旧项目会以当前默认样式重建。本轮按要求未扩展为多项目存储。
 2. **编辑时间戳为进程内时钟写入**：`System.currentTimeMillis()` 未做时钟回拨保护；极端时钟变更可能导致排序异常。
 3. **重命名不刷新编辑时间**：按"只有真实配置变更才更新时间"的决策，重命名只改名称。
-4. **仪器化测试与真机视觉未验证**：`ImportScreenTest` 已同步入口文案，但未运行。
+4. **仪器化测试存在既有失败**：全量套件 29 个失败来自媒体/导出夹具缺失、通知权限与既有断言，UX-01 相关 UI 用例全部通过；`ImportScreenTest` 有一条时序敏感用例（详见 06）。
 5. **既存 Lint 警告**：`phase8_save_project_defaults` 等未使用字符串与 `UseKtx` 为改动前既有问题，未在本阶段清理。
-6. **最近项目行未展示编辑时间**：设计稿行内为「今天 14:26 · 16:9」，本轮只落地了时间字段与排序，未改行内副标题（现为「本地文件 / 网络链接」）。原因：无设备无法验证仪器化用例中按副标题定位的交互，且设计中的比例不属于最近记录字段；建议有设备后与 UX-02 一起补。
+6. **最近项目行未展示编辑时间**：设计稿行内为「今天 14:26 · 16:9」，本轮只落地时间字段与排序，真机截图确认为「本地文件 / 网络链接」并另有一处命名不一致（当前项目行「网络链接」vs 最近记录「127.0.0.1」）。原因：比例不属于最近记录字段，且统一命名会影响仪器化定位；建议与 UX-02 一起补（详见 07 的 D1/D2）。
+7. **导入失败提示未本地化**：直接展示英文原始异常（如 `Failed to connect to /127.0.0.1:1`），改造前即如此，非本轮引入（07 的 D3）。
 
 ## 9. 验收清单
 
@@ -128,10 +140,13 @@ UX-01 完成后：
 - [x] 不重复展示当前项目，无「继续创作」区域
 - [x] 模板缩略图 / 空态 / 新建入口复用现有组件
 - [x] JVM 单测、assembleDebug、lintDebug 通过
-- [ ] 真机仪器化测试与 before/after 截图（无设备，未执行）
+- [x] 真机仪器化：UX-01 相关 UI 用例全部通过（`ImportScreenTest` 3/3）
+- [x] before/after 真机截图已采集（360dp / 390dp / 浅色，见 07）
+- [ ] 大字体 1.3/1.5/2.0、横屏/宽屏、TalkBack（未执行）
+- [ ] 全量仪器化套件仍存在 29 个既有环境失败（非本轮引入，见 06）
 
 ## 10. 下一阶段依赖建议
 
 - UX-02「视频直接编辑」需先调整 `NormalizedRect` 越界策略（当前严格钳制），并补充手势越界 + 重置的单测；本轮未改动该文件。
 - UX-03「工作台 + 导出浮层」需按已锁定决策扩展 `OutputPreferences.FrameRates` 与 480p=854×480，并接入编码能力门禁；不得静默回退帧率。
-- 有设备后补跑 `:app:connectedDebugAndroidTest` 并按 07 清单补齐 before/after 截图。
+- UX-02 建议顺带处理 07 中的 D1/D2（最近项目行副标题、名称统一），并补齐大字体与 TalkBack 走查；补跑仪器化前需先把设备侧夹具推到 `cacheDir/smoke/` 与 `files/g104/` 以消除 25 个夹具缺失失败。

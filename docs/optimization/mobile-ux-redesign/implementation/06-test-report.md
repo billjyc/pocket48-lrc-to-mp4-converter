@@ -19,14 +19,40 @@
 |---|---|---|
 | `./gradlew :app:testDebugUnitTest :app:assembleDebug` | ✅ BUILD SUCCESSFUL | 179 个 JVM 测试全部通过（含新增 `RecentImportRulesTest`/`SharedLinkTest`/`ProjectDefaultsTest` 与 2 个 ViewModel 时间戳用例） |
 | `./gradlew :app:lintDebug` | ✅ BUILD SUCCESSFUL | 0 error；108 warning / 2 hint，均为既有问题（`InlinedApi`、`ModifierParameter`、`UnusedResources`、`UseKtx`），本轮未新增 |
-| `./gradlew :app:connectedDebugAndroidTest` | 未执行 | `adb devices` 为空，无可用设备；`ImportScreenTest` 入口文案已改为「导入直播链接」，待设备回归 |
+| `./gradlew :app:connectedDebugAndroidTest` | ⚠️ FAILED（11m17s，真机 HUAWEI NOH-AN00 / Android 12） | 119 个仪器化用例：**通过 90 / 失败 29 / 跳过 0**。与 UX-01 相关的 UI 用例**全部通过**；29 个失败全部集中在媒体/导出管线且为缺少设备侧夹具、通知权限或既有断言问题，见下表 |
+
+### 仪器化测试结果分解
+
+与 UX-01 直接相关的用例（全部通过）：
+
+| 测试类 | 结果 |
+|---|---|
+| `ImportScreenTest`（单入口 / 最近项目重命名删除 / 非法链接提示） | 3 / 3 通过 |
+| `EditorWorkspaceScreenTest`、`VideoRegionScreenTest`、`ExportRangeControlsTest`、`OutputSettingsTest` | 1 / 1、1 / 1、2 / 2、1 / 1 通过 |
+| `VideoAssetPanelTest`、`MyTemplatesScreenTest`、`RenderTaskScreenTest`、`DanmuStyleEditorTest`、`CustomTemplateEditorScreenTest`、`BrandResourcesTest` | 9 / 9、1 / 1、1 / 1、1 / 1、1 / 1、2 / 2 通过 |
+
+失败用例分类（29 个，均不在本轮改动路径内）：
+
+| 分类 | 数量 | 用例 | 证据 |
+|---|---|---|---|
+| 缺少设备侧夹具（`cacheDir/smoke/joined.ts`、`files/g104/long_30m.mp4` 等） | 25 | `FfmpegRemuxerProductionTest`(7)、`CompositionGateTest`(3)、`CompositionEngineTest`(2)、`CompositionPlaybackTest`(2)、`TransformerReplaySmokeTest`(2)、`VideoFormatCompatibilityTest`(2)、`ExportClipBenchmarkTest`、`AacPacketTest`、`CompositionFixtureTest`、`CompositionOverlayTest`、`Gate104ReliabilityTest`、`Media3DanmuBenchmarkTest`、`NativeMp4RemuxerTest` | `AssumptionViolatedException`（`assumeTrue` 夹具缺失）或 `IllegalStateException: 缺少夹具 …` |
+| 通知未出现 | 1 | `ExportCoordinatorEngineTest.notificationReportsRealProgressDuringExport` | `AssertionError: 通知未出现：[]`（未授予 `POST_NOTIFICATIONS`） |
+| 既有包名断言 | 1 | `ExampleInstrumentedTest.useAppContext` | `ComparisonFailure: expected …lrc_to_cc_video but was …lrc_to_cc_video[.debug]` |
+| 需人工 kill 探针 | 1 | `ExportKillProbeTest.submitLongExportForKillProbe` | 失败详情为空，用例本身要求外部终止进程 |
+| 播放面超时 | 1 | `ExoVideoPlayerTest.reattachingTheSurfaceRendersTheFrameAtTheNewPosition` | `AssertionError: 输出面未绘制出预期画面，最后采样 Unknown（超时 10000ms）` |
+
+说明：
+
+- 首轮全量运行曾出现 `ImportScreenTest.recentProjectMenuRenamesAndDeletesTheSelectedRow` 超时，经单方法重跑、整类重跑与本次全量重跑各一次均通过；该用例依赖本地 `ServerSocket` 连续两次 `accept`，属时序敏感用例，已记录为 flaky 风险。
+- **未做改造前代码的对照复跑**（`/tmp/muke-before` worktree 仅用于采 before 截图），因此上表 29 项按「证据归类」判定为既有环境/夹具问题，而非通过 before/after 双跑证明。
+- 采集后已 `adb shell wm size reset`、`adb reverse --remove tcp:8234` 并停止本地 HTTP 服务。
 
 ## 回归验收矩阵（T01~T15，源自设计 04，映射到本工程）
 
 | 测试 | 验收条件 | 状态 |
 |---|---|---|
-| T01 新建 | 仅直播链接；成功/失败/取消/重复解析；黑底 16:9；无假弹幕 | JVM 单测通过（默认黑底 16:9、分享文案提取、打开/编辑时间戳）；成功/失败/取消的仪器化流程**未执行**（无设备） |
-| T02 最近项目 | 最后编辑倒序、名称保留、打开旧 LRC 项目、重命名/删除不改变已导出文件语义 | JVM 单测通过（排序、打开不改序、旧记录兼容、重命名/删除）；真机交互**未执行**（无设备） |
+| T01 新建 | 仅直播链接；成功/失败/取消/重复解析；黑底 16:9；无假弹幕 | JVM 单测通过（默认黑底 16:9、分享文案提取、打开/编辑时间戳）；仪器化 `ImportScreenTest` 3/3 通过（单入口、非法链接提示）；真机手动验证成功/失败/取消与默认黑底 16:9（截图见 07） |
+| T02 最近项目 | 最后编辑倒序、名称保留、打开旧 LRC 项目、重命名/删除不改变已导出文件语义 | JVM 单测通过（排序、打开不改序、旧记录兼容、重命名/删除）；仪器化 `ImportScreenTest.recentProjectMenuRenamesAndDeletesTheSelectedRow` 通过；真机验证「打开后返回顺序不变」 |
 | T03 手势 | 单指/双指/边角/Fit/Crop/重置/空白取消；横竖源视频/旋转/边界/全屏/工具切换/进程恢复；预览导出位置一致 | 未执行 |
 | T04 工作台 | 四工具 + 二级 Tab；上次 Tab、播放头、样式、配置保留；360/390dp 常用项少滚动、大字局部滚动、触控 48dp | 未执行 |
 | T05 浮层 | 无标题/完成/绿色右值；3+5 等距档位、拖动/点按、关闭不回滚；前后 canvas bounds 一致；外部点击不穿透；返回/导出最新快照；TalkBack 读值 | 未执行 |
@@ -39,7 +65,7 @@
 | T12 作品 | 搜索/筛选/无结果/生成中/完成/失效/取消/重命名/删除确认；不自动删除记录 | 未执行 |
 | T13 模板 | 空库/创建/图片权限/区域精确/规格/预览/保存/应用/另存/复制/重命名/删除/放弃；覆盖清单/旧模板兼容 | 未执行 |
 | T14 设置 | 主题/默认样式·画面·导出/保存/恢复默认/存储/清封面/教程/关于；默认不污染当前项目 | 未执行 |
-| T15 全局 | 360×800/390×844/短屏/字体 1.3/1.5/2.0/深浅色/横屏/键盘/返回/无障碍；无控件被 CTA 遮挡 | 未执行 |
+| T15 全局 | 360×800/390×844/短屏/字体 1.3/1.5/2.0/深浅色/横屏/键盘/返回/无障碍；无控件被 CTA 遮挡 | 部分执行：360dp / 390dp / 浅色主题首页无重叠与截断（截图见 07）；大字体、横屏、TalkBack 未执行 |
 
 ## 输出验证（涉及真实视频）
 

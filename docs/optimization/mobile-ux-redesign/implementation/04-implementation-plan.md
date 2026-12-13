@@ -10,7 +10,7 @@
 3. ✅ `RecentImport.lastEditedAt` 可选字段 + 存储可选 `editedAt`；打开不写时间，真实配置写盘后 `touch`（60s 合并），旧数据保持原有稳定顺序。
 4. ✅ 首页 Hero 卡（eyebrow/标题/副标题/全宽「导入直播链接」）+ 模板缩略图 2 列 + 空态 + 虚线「新建模板」。
 5. ✅ 新增 `SharedLink.urlIn`：整段直播分享文案可直接提取链接；`ImportLink` 归一化地址。
-验收：T01/T02（JVM 单测已通过；仪器化用例已更新但未执行，无设备）。
+验收：T01/T02（JVM 单测已通过；真机仪器化 `ImportScreenTest` 3/3 通过，截图见 06/07）。
 
 ## UX-02 视频直接编辑（P0）
 目标：移除 `VideoRegionScreen`，画布内选中/拖动/双指缩放/边角/吸附 + Fit/Crop/重置，预览导出几何一致。
