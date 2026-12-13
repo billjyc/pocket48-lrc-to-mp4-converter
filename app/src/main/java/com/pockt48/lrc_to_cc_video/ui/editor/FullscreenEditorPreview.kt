@@ -76,6 +76,8 @@ internal fun FullscreenEditorPreview(
                     onEvent(EditorUiEvent.StyleChanged(style.copy(videoRegion = region)))
                     if (resumeOnRelease) { resumeOnRelease = false; if (!playback.playing) playback.toggle(state.durationUs) }
                 },
+                // 浮层必须铺满画布：默认 Modifier 下 Box 尺寸为 0，既画不出选中框也收不到手势。
+                modifier = Modifier.fillMaxSize(),
             )
         }
     } else null

@@ -20,11 +20,11 @@
 | （状态补充）import 弹层 | `ImportScreen` 弹层 | 分享文案归一化、解析中、取消、失败 | **已核对**：`after/import-share-copy-360dp.png`（整段分享文案 → 单一 URL + 失败提示）、`after/import-loading-360dp.png`（「正在读取留言…」+ 进度 + 取消导入，控件禁用）、`after/import-cancelled-360dp.png`（取消后恢复可操作）、`before/import-error-360dp.png`（改造前失败态）、`after/import-error-360dp.png`（中文失败提示）。差异 D3 已修复。**收尾（2026-12-13）**：标题改「导入直播链接」、输入框仅提示「直播分享链接」、主按钮改「开始创作」，非直播分享链接在入口即报错 |
 | （状态补充）最近项目列表 | `ImportScreen` 最近项目 | 排序、打开不改序、重命名/删除 | **已核对**：`after/home-recent-360dp.png`、`after/home-recent-two-360dp.png`、`after/opened-recent-360dp.png`、`after/home-after-open-360dp.png`（打开后返回，顺序不变）。差异 D1 已修复。**收尾（2026-12-13）**：缩略图由「LRC」改为视频占位图标，项目名优先真实标题、副标题优先「主播 · 开播日期 · 比例」 |
 | style-presets / style-font / style-color / color-picker | 样式面板（待重构） | 三 Tab、共用颜色控件 | 待核对（UX-03） |
-| video / video-empty / video-selected | `VideoAssetPanel` + 画布 | 素材卡 + 选中蓝线 | **已实现（UX-02 代码）**：画布内点击选中、蓝色边框、四角控制点、单指拖动、双指等比缩放、边角等比、中心/边缘吸附、点空白取消、选中上下文条（Fit/Crop/重置/取消选中）。真机截图证据待采集 |
+| video / video-empty / video-selected | `VideoAssetPanel` + 画布 | 素材卡 + 选中蓝线 | **已核对（2026-12-13 真机）**：画布内点击选中、蓝色边框、四角控制点、单指拖动、双指等比缩放、边角等比、中心/边缘吸附、点空白取消、选中上下文条（Fit/Crop/重置/取消选中）。证据：`after/video-unselected.png`、`after/video-selected.png`、`after/video-dragged.png`、`after/video-scaled.png`、`after/video-overflow.png`、`after/video-fit-crop-bar.png`（1248×702 画布区域，SurfaceView 画面不在 Compose 截图内）。观察项见下「UX-02 证据与观察」 |
 | canvas-bg / canvas-ratio / canvas-layout / danmu-region / region-precision / layout-advanced | 画面面板 | 背景/比例/弹幕布局 | 待核对（UX-02） |
 | time-range / time-input / time-sync | 时间面板 | 导出区间/时间同步 | 待核对（UX-03） |
 | export-pop / export-pure / export-advanced | 顶部导出浮层（待实现） | 无标题/完成/绿色右值、等距滑条 | 待核对（UX-03） |
-| fullscreen | `FullscreenEditorPreview` | 支持编辑操作 | **已实现（UX-02 代码）**：全屏接入视频图层 + 同一选中覆盖层 + 选中上下文条，与工作台共享 `videoRegion`。真机截图证据待采集 |
+| fullscreen | `FullscreenEditorPreview` | 支持编辑操作 | **已核对（2026-12-13 真机）**：全屏接入视频图层 + 同一选中覆盖层 + 选中上下文条，与工作台共享 `videoRegion`；证据 `after/fullscreen-video-adjusted.png`（全屏内拖动后），返回工作台后区域与播放进度保留（`EditorVideoRegionWalkthroughTest`） |
 | works* / work-* | `ExportHistoryScreen` | 分组/搜索/详情/危险色 | 待核对（UX-04） |
 | template* | `MyTemplatesScreen`/`CustomTemplateEditorScreen` | 区域/规格/预览 | 待核对（UX-04） |
 | settings / theme / light-example / default-* / storage / clear-covers / about / guide | `AppSettingsScreen` | 默认样式/画面/导出共享 | 待核对（UX-05） |
@@ -88,9 +88,35 @@ A11Y recent row: 'LRC 直播回放 今天 21:12 · 16:9'
 - 「⋯ 项目操作」按钮语义尺寸 120px = **40dp**，是 Material 3 `IconButton` 的标准语义尺寸，最小 48dp 触控目标由 Material/Compose 在命中测试层扩展，**不构成触控缺陷**（此前按 3.5x 误算为 34dp，已修正）。
 - 未覆盖：真实读屏软件的语音播报、焦点遍历顺序（设备无 TalkBack，无法验证）。
 
+## UX-02 证据与观察（2026-12-13 真机）
+
+设备 `HUAWEI NOH-AN00` / Android 12（`wm size` 1344×2772、`wm density` 560，约 384dp 宽）。截图由 `Ux02EvidenceTest`、`EditorVideoRegionWalkthroughTest` 在真机上 `captureToImage` 直接落盘到 `files/ux02-evidence/`，再用 `run-as … cat` 取回。
+
+| 文件 | 场景 | 观察 |
+|---|---|---|
+| `after/video-unselected.png` | 未选中 | 只有画面与参数条，无选中框/把手 |
+| `after/video-selected.png` | 选中（全画面） | 蓝色边框贴画布四边，四角把手在边缘被切半——属预期（把手中心落在边界上） |
+| `after/video-dragged.png` | 单指拖动后 | 边框整体右移，尺寸不变 |
+| `after/video-scaled.png` | 双指缩小后 | 等比缩小、中心保持 |
+| `after/video-overflow.png` | 局部越界（left/top < 0） | 边框与把手绘制到画布边界之外（overlay 未裁剪），与「允许局部越界」策略一致 |
+| `after/video-fit-crop-bar.png` | 选中 + 上下文条 | 「画面适配 / 完整显示 / 裁剪填满」「恢复全画面」「取消选中」均可见 |
+| `after/fullscreen-video-adjusted.png` | 全屏预览内拖动后 | 全屏画布内同样是蓝框 + 八把手 + 白色视频底层 |
+| `after/draft-restored-video-region.png` | 草稿恢复（`.1,.2,.9,.95` + 裁剪填满） | 恢复的区域即选中框位置，把手完整落在画布内 |
+
+导出抽帧对照（真实导出，1280×720 / 30fps / H.264 / 2s，背景蓝）：
+
+- `after/export-crop-left-half.png`：左半区域裁剪填满，内容严格占画布左半 (0,90)–(640,630)，右侧为纯蓝背景。
+- `after/export-fit-lower-center.png`：下中区域完整显示，内容 (538.75,360,202.5×360)，四周（上/左/右/下）均为纯蓝背景。
+
+观察项（未改动代码）：
+
+- 全画面时把手贴边被切半；越界时选中框绘制到画布外。两者与「可触达边缘 + 允许局部越界」的策略一致，若后续要求视觉收敛，可在 overlay 上加 `clipToBounds()`。
+- 真实入口曾因浮层缺 `modifier` 尺寸为 0 导致完全不可编辑，已修复并复测（见 06 与 UX-02 报告第 5 节）。
+
 ## 采集说明
 
 - `before/`：`home-360dp.png`、`home-390dp.png`、`import-link-360dp.png`、`import-error-360dp.png`。
+- `after/` UX-02 证据（2026-12-13）：`video-unselected.png`、`video-selected.png`、`video-dragged.png`、`video-scaled.png`、`video-overflow.png`、`video-fit-crop-bar.png`（1248×702 画布区域）、`fullscreen-video-adjusted.png`、`draft-restored-video-region.png`、`export-crop-left-half.png`、`export-fit-lower-center.png`（1280×720 导出抽帧）。
 - `after/`：`home-360dp.png`、`home-390dp.png`、`home-360dp-light.png`、`import-link-360dp.png`、`import-share-copy-360dp.png`、`import-loading-360dp.png`、`import-cancelled-360dp.png`、`import-error-360dp.png`、`home-recent-360dp.png`、`home-recent-two-360dp.png`、`opened-recent-360dp.png`、`home-after-open-360dp.png`。其中 `home-recent-360dp.png`、`home-recent-two-360dp.png`、`home-after-open-360dp.png` 已按 D1/D2 修复后重新采集（2026-12-13）。
 - `after/` 大字体证据（2026-12-13 补采，font_scale 1.5）：`home-large-font-360dp.png`（1080×2340 = 360dp）、`import-sheet-large-font-360dp.png`（同上，D4 修复后）、`import-sheet-large-font-420dp.png`（1260×2730 = 420dp，D4 修复后）。
 - 采集后已执行 `adb shell wm size reset`、`adb shell settings put system font_scale 1.0`、`adb reverse --remove-all` 并停止本地 HTTP 服务，设备显示、字号与端口转发恢复原状。

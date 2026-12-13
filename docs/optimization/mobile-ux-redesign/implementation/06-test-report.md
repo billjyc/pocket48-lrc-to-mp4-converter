@@ -151,9 +151,36 @@
 
 未覆盖 / 已知限制：
 
-- 双指缩放、边角拖动、单指↔双指切换、手势取消：仅有几何 JVM 测试 + 点击语义测试，未在真机多点触控走查。
-- 越界 `videoRegion` 的真实导出（Media3 对越界 anchor 的处理）、预览与导出抽帧位置一致：未执行（需合法测试视频 + 完整导出）。
-- 真机截图证据（选中/拖动/缩放/越界/Fit/Crop/重置/全屏/草稿恢复）未采集。
+- ~~双指缩放、边角拖动、单指↔双指切换、手势取消~~：已由真机 `VideoRegionGestureTest` 8 / 8 覆盖（见下节）。
+- ~~越界 `videoRegion` 的真实导出、预览与导出抽帧位置一致~~：已实测，见下节；锚点仅接受 `[-1,1]`，超限导出失败。
+- ~~真机截图证据~~：已采集 8 张，见 07。
+
+### UX-02 真机验证补全（2026-12-13）
+
+设备：`HUAWEI NOH-AN00` / Android 12；本轮 `wm size` 实测 1344×2772、`wm density` 560（约 384dp 宽，截图为 1248×702 的画布区域）。
+
+| 命令 | 结果 | 说明 |
+|---|---|---|
+| `adb shell am instrument -w -e class …VideoRegionGestureTest` | ✅ OK (8 tests) | 单指拖动、双指外扩/内收、边角等比、单指→双指切换、`cancel()`、边界吸附、越界保留 8% 可触达边缘 |
+| `adb shell am instrument -w -e class …Ux02EvidenceTest` | ✅ OK (6 tests) | 未选中 / 选中 / 拖动 / 缩放 / 越界 / Fit-Crop 六张画布截图 |
+| `adb shell am instrument -w -e class …VideoRegionExportTest` | ✅ OK (6 tests) | 全画幅 Fit/Crop、左半 Crop、下中 Fit、轻微越界导出、严重越界被拒 |
+| `adb shell am instrument -w -e class …EditorVideoRegionWalkthroughTest` | ✅ OK (4 tests) | 切换工具页后仍可编辑、拖动暂停/松手恢复、全屏调整后回工作台保留区域与播放进度、草稿恢复区域作为编辑基准 |
+| `adb shell am instrument -w -e class …ExoVideoPlayerTest` | ✅ OK (8 tests) | 播放器基线，含 `reattachingTheSurfaceRendersTheFrameAtTheNewPosition` |
+| `./gradlew :app:testDebugUnitTest :app:assembleDebug :app:lintDebug` | ✅ BUILD SUCCESSFUL | 201 JVM 用例；Lint 0 error（改动文件无新增告警） |
+| `./gradlew :app:connectedDebugAndroidTest`（全量） | ⏸ 未执行 | 既有 29 个环境失败（媒体/导出夹具、通知权限）与本轮无关，仍按定向类执行 |
+
+真机走查发现并修复的缺陷：
+
+- 工作台与全屏预览调用 `VideoRegionEditorOverlay` 时未传 `modifier`，浮层 `Box` 尺寸为 0：选中框画不出、手势也收不到，UX-02 在真实入口不可用。已在 `EditorWorkspaceScreen.kt`、`FullscreenEditorPreview.kt` 补 `Modifier.fillMaxSize()`；修复后 `EditorVideoRegionWalkthroughTest` 4 / 4、`VideoRegionGestureTest` 8 / 8、`Ux02EvidenceTest` 6 / 6 通过。
+
+越界导出实测结论（替代原「未验证」）：
+
+- `StaticOverlaySettings.Builder.setBackgroundFrameAnchor(x, y)` 只接受 `[-1,1]`；`NormalizedRect(-0.5f, 0.2f, 0.08f, 0.8f)` 在 `Media3ExportEngine.kt:350` 抛 `IllegalArgumentException` → `VideoFrameProcessingException` → `ExportException: Video frame processing error`，导出失败。该行为固化为 `VideoRegionExportTest.overflowingRegionIsRejectedByTheCompositionEngine`。
+- 轻微越界（`left = -0.05`）anchor 仍在范围内，可正常导出且抽帧几何正确。
+- 预览与导出几何一致性对照（`VideoRegionExportTest` 抽帧，画布 1280×720、背景蓝）：`crop-left-half` 区域 (0,90,640,630)、可见 (0,90,640,540)，矩形内背景色 0/9、矩形外 7/7；`fit-lower-center` 区域 (320,360,960,720)、内容 (538.75,360,202.5,360)，矩形内 0/9、矩形外 7/7。
+
+未验证：横竖源视频旋转、进程死亡后恢复的区域状态、裁剪填满下极窄区域取景、吸附手感的真机主观评价。
+
 
 ## 回归验收矩阵（T01~T15，源自设计 04，映射到本工程）
 

@@ -1,0 +1,272 @@
+package com.pockt48.lrc_to_cc_video.ui.editor
+
+import android.graphics.Bitmap
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.pockt48.lrc_to_cc_video.data.video.ExoVideoPlayer
+import com.pockt48.lrc_to_cc_video.data.video.VideoMetadataReader
+import com.pockt48.lrc_to_cc_video.domain.model.Comment
+import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
+import com.pockt48.lrc_to_cc_video.domain.model.NormalizedRect
+import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
+import com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess
+import com.pockt48.lrc_to_cc_video.domain.model.VideoFitMode
+import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import java.io.File
+import java.util.UUID
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * UX-02 应用级走查：把真实的 [ExoVideoPlayer] 与真实素材接进工作台和全屏预览，
+ * 验证「组件内可编辑」之外的路径——切换工具页后仍可编辑、拖动期间暂停播放、
+ * 全屏内调整后回到工作台保留区域与播放进度、草稿恢复的区域是后续编辑的基准。
+ *
+ * 画布内的视频画面由 SurfaceView 绘制，Compose 截图拿不到，因此断言只看区域与状态；
+ * 画面位置由 `VideoRegionExportTest` 的抽帧对照承担。
+ */
+@RunWith(AndroidJUnit4::class)
+class EditorVideoRegionWalkthroughTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context = instrumentation.targetContext
+    private val directory = File(context.cacheDir, "ux02-walkthrough-${UUID.randomUUID()}")
+    private val evidenceDirectory = File(context.filesDir, "ux02-evidence")
+    private val canvasLabel = "弹幕视频输出区域"
+    private val timeline = listOf(Comment(300, "甲", "开场"), Comment(1_200, "乙", "高光"))
+
+    private lateinit var player: ExoVideoPlayer
+    private lateinit var asset: VideoAsset
+    private lateinit var playback: EditorPlayback
+    private var editor by mutableStateOf(EditorUiState())
+    private var fullscreen by mutableStateOf(false)
+    private val commits = mutableListOf<NormalizedRect>()
+
+    private val preview: (List<Comment>, VideoStyle) -> PreviewPainter = { _, _ ->
+        PreviewPainter {
+            object : PreviewFrame {
+                override fun draw(canvas: android.graphics.Canvas, mock: Boolean) = Unit
+            }
+        }
+    }
+
+    @Before
+    fun setUp() {
+        directory.mkdirs()
+        val file = File(directory, FIXTURE)
+        instrumentation.context.assets.open("video/$FIXTURE").use { input ->
+            file.outputStream().use { output -> input.copyTo(output) }
+        }
+        asset = VideoAsset(
+            id = "ux02-walkthrough",
+            fingerprint = "fixture",
+            access = VideoAssetAccess.File(file.absolutePath),
+            metadata = runBlocking { VideoMetadataReader(context).readFile(file) },
+        )
+        playback = EditorPlayback(mutableLongStateOf(0L))
+        compose.runOnUiThread { player = ExoVideoPlayer(context) }
+        editor = EditorUiState(
+            ready = true,
+            sourceName = "UX-02 走查",
+            timeline = timeline,
+            document = LrcDocument(timeline, emptyList()),
+            style = VideoStyle(videoRegion = NormalizedRect.Full),
+            video = asset,
+        )
+    }
+
+    @After
+    fun tearDown() {
+        compose.runOnUiThread { player.release() }
+        directory.deleteRecursively()
+    }
+
+    @Test
+    fun switchingToolsKeepsTheVideoEditableOnTheCanvas() {
+        show()
+
+        val canvas = compose.onNodeWithContentDescription(canvasLabel)
+        canvas.performClick()
+        compose.onNodeWithText("画面适配").assertExists()
+
+        // 切到「画面」参数页：画布与选中上下文条都必须保持可用。
+        compose.onNodeWithText("画面").performClick()
+        compose.onNodeWithText("画面适配").assertExists()
+        compose.onNodeWithText("恢复全画面").assertExists()
+
+        canvas.performTouchInput {
+            val start = center
+            down(start)
+            moveTo(start + Offset(width * .15f, 0f))
+            up()
+        }
+
+        compose.runOnIdle {
+            assertTrue("切换工具页后画布拖动没有产生区域提交", commits.isNotEmpty())
+            assertTrue("拖动未平移区域：${commits.last()}", commits.last().left > .1f)
+        }
+    }
+
+    @Test
+    fun draggingPausesPlaybackAndResumesOnRelease() {
+        show()
+        // 夹具只有 2 秒：真实播放会在此期间播完并把 playing 置回 false，
+        // 因此关闭自动推进帧，避免等待期间播放结束。
+        compose.mainClock.autoAdvance = false
+        val durationUs = compose.runOnIdle { editor.durationUs }
+        compose.runOnUiThread { playback.toggle(durationUs) }
+        compose.mainClock.advanceTimeByFrame()
+
+        val canvas = compose.onNodeWithContentDescription(canvasLabel)
+        canvas.performTouchInput {
+            val start = center
+            down(start)
+            moveTo(start + Offset(width * .1f, 0f))
+        }
+        compose.runOnIdle { assertFalse("拖动期间预览必须暂停", playback.playing) }
+
+        canvas.performTouchInput { up() }
+        compose.runOnIdle { assertTrue("松手后必须恢复播放", playback.playing) }
+        compose.runOnIdle { playback.pause() }
+        compose.mainClock.autoAdvance = true
+    }
+
+    @Test
+    fun fullscreenEditingKeepsRegionAndPlaybackPositionOnReturn() {
+        show()
+        compose.runOnIdle { playback.seek(700_000L) }
+
+        compose.onNodeWithContentDescription("全屏预览").performClick()
+        val canvas = compose.onNodeWithContentDescription(canvasLabel)
+        canvas.performClick()
+        compose.onNodeWithText("画面适配").assertExists()
+        canvas.performTouchInput {
+            val start = center
+            down(start)
+            moveTo(start + Offset(width * .12f, height * .06f))
+            up()
+        }
+        val edited = compose.runOnIdle { commits.last() }
+        capture("fullscreen-video-adjusted")
+
+        compose.onNodeWithContentDescription("返回").performClick()
+        compose.runOnIdle {
+            assertEquals("退出全屏后区域必须保留", edited, editor.style.videoRegion)
+            assertEquals("退出全屏后播放进度必须保留", 700_000L, playback.timeUs())
+        }
+
+        // 回到工作台后画布沿用同一区域：再次拖动以全屏结果为基准继续变化。
+        compose.onNodeWithContentDescription(canvasLabel).performTouchInput {
+            val start = center
+            down(start)
+            moveTo(start + Offset(-width * .1f, 0f))
+            up()
+        }
+        compose.runOnIdle {
+            assertTrue("工作台没有沿用全屏调整后的区域：${commits.last()}", commits.last() != edited)
+            assertTrue("区域应继续以全屏结果为基准平移：${commits.last()}", commits.last().left < edited.left)
+        }
+    }
+
+    @Test
+    fun restoredDraftRegionIsTheBaseForFurtherEdits() {
+        val restored = NormalizedRect(.1f, .2f, .9f, .95f)
+        editor = editor.copy(style = editor.style.copy(videoRegion = restored, videoFitMode = VideoFitMode.Crop))
+        show()
+
+        val canvas = compose.onNodeWithContentDescription(canvasLabel)
+        canvas.performClick()
+        compose.onNodeWithText("裁剪填满").assertExists()
+        capture("draft-restored-video-region")
+
+        canvas.performTouchInput {
+            val start = center
+            down(start)
+            moveTo(start + Offset(width * .05f, 0f))
+            up()
+        }
+
+        compose.runOnIdle {
+            val committed = commits.last()
+            assertEquals("恢复的区域必须作为平移基准", restored.left + .05f, committed.left, .02f)
+            assertEquals("恢复的区域必须保持尺寸", restored.width, committed.width, .02f)
+            assertEquals("恢复的适配方式不得被编辑重置", VideoFitMode.Crop, editor.style.videoFitMode)
+        }
+    }
+
+    private fun show() {
+        compose.setContent {
+            if (fullscreen) {
+                FullscreenEditorPreview(
+                    state = editor,
+                    createPreview = preview,
+                    playback = playback,
+                    onBack = { fullscreen = false },
+                    videoPlayer = player,
+                    onEvent = ::onEvent,
+                )
+            } else {
+                EditorWorkspaceScreen(
+                    state = editor,
+                    createPreview = preview,
+                    playback = playback,
+                    onEvent = ::onEvent,
+                    onBack = {},
+                    onTemplate = {},
+                    onLibrary = {},
+                    loadImage = { _, _ -> error("旧尺寸画布不应请求背景图") },
+                    loadVideoThumbnail = { _, _ -> null },
+                    outputChoices = WorkspaceOutput(null, editor.style.size, emptyList(), setOf(editor.style.size)),
+                    onOutputRequest = {},
+                    onGenerate = {},
+                    onFullscreen = { fullscreen = true },
+                    videoPlayer = player,
+                )
+            }
+        }
+    }
+
+    private fun onEvent(event: EditorUiEvent) {
+        when (event) {
+            is EditorUiEvent.StyleChanged -> {
+                editor = editor.copy(style = event.value)
+                commits += event.value.videoRegion
+            }
+            else -> Unit
+        }
+    }
+
+    private fun capture(name: String) {
+        compose.waitForIdle()
+        val bitmap = compose.onNodeWithContentDescription(canvasLabel).captureToImage().asAndroidBitmap()
+        evidenceDirectory.mkdirs()
+        File(evidenceDirectory, "$name.png").outputStream().use {
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+    }
+
+    private companion object {
+        const val FIXTURE = "region_marks.mp4"
+    }
+}
