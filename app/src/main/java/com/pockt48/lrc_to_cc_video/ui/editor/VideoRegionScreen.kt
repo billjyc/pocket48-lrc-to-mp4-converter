@@ -39,7 +39,8 @@ import com.pockt48.lrc_to_cc_video.ui.theme.WorkspaceSpacing
 
 private val videoRegionSaver = listSaver<NormalizedRect, Float>(
     save = { listOf(it.left, it.top, it.right, it.bottom) },
-    restore = { NormalizedRect.fromEdges(it[0], it[1], it[2], it[3]) },
+    // 视频区域允许局部越界，重建时不能按严格画布内解析，否则会退回全画布。
+    restore = { NormalizedRect.fromEdges(it[0], it[1], it[2], it[3], allowOverflow = true) },
 )
 
 /** 视频展示区域编辑：视频区域（蓝框）可编辑，弹幕区域（绿框）仅作对齐参考。 */

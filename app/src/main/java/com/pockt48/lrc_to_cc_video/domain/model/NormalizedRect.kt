@@ -3,38 +3,110 @@ package com.pockt48.lrc_to_cc_video.domain.model
 import kotlin.math.ceil
 import kotlin.math.floor
 
+/**
+ * 归一化矩形，坐标以画布为单位（0 = 左/上边缘，1 = 右/下边缘）。
+ *
+ * 越界策略分两种，由调用方按区域语义选择：
+ * - 弹幕/文字/背景图区域必须完整落在画布内，使用 [move]、[resize] 与严格的 [fromEdges]；
+ * - 视频区域允许局部越界（缩放后裁剪、平移出画布），使用 [pan] 或 `fromEdges(allowOverflow = true)`，
+ *   但画布内必须始终保留 [MIN_VISIBLE] 的可触达边缘，配合重置入口保证能重新抓回。
+ */
 internal data class NormalizedRect(val left: Float, val top: Float, val right: Float, val bottom: Float) {
     init {
-        require(left in 0f..1f && top in 0f..1f && right in 0f..1f && bottom in 0f..1f)
-        require(right - left >= MIN_SIDE - ROUNDING_TOLERANCE && bottom - top >= MIN_SIDE - ROUNDING_TOLERANCE)
+        require(left.isFinite() && top.isFinite() && right.isFinite() && bottom.isFinite()) {
+            "归一化矩形必须是有限值：$left,$top,$right,$bottom"
+        }
+        require(right - left >= MIN_SIDE - ROUNDING_TOLERANCE && bottom - top >= MIN_SIDE - ROUNDING_TOLERANCE) {
+            "归一化矩形不得小于最小边长：$left,$top,$right,$bottom"
+        }
+        require(visibleWidth >= minOf(width, MIN_VISIBLE) - ROUNDING_TOLERANCE &&
+            visibleHeight >= minOf(height, MIN_VISIBLE) - ROUNDING_TOLERANCE) {
+            "归一化矩形越界后必须保留可触达边缘：$left,$top,$right,$bottom"
+        }
     }
 
     val width get() = right - left
     val height get() = bottom - top
 
+    /** 与画布相交的宽度：越界部分不计入，用于判断越界后是否仍可触达。 */
+    val visibleWidth get() = (minOf(right, 1f) - maxOf(left, 0f)).coerceAtLeast(0f)
+
+    /** 与画布相交的高度，含义同 [visibleWidth]。 */
+    val visibleHeight get() = (minOf(bottom, 1f) - maxOf(top, 0f)).coerceAtLeast(0f)
+
+    /** 严格钳制在画布内的平移，用于弹幕、文字与背景图区域。 */
     fun move(dx: Float, dy: Float): NormalizedRect {
         val x = (left + dx).coerceIn(0f, 1f - width)
         val y = (top + dy).coerceIn(0f, 1f - height)
         return NormalizedRect(x, y, x + width, y + height)
     }
 
-    fun resize(handle: RegionHandle, x: Float, y: Float) = NormalizedRect(
+    /**
+     * 允许局部越界的平移，用于视频区域。
+     *
+     * 尺寸不变，只约束画布内保留的可触达部分：区域大于 [MIN_VISIBLE] 时允许最多越出到只剩该比例的边缘，
+     * 小于该比例的区域与 [move] 行为一致，始终完整可见。
+     */
+    fun pan(dx: Float, dy: Float) = shiftedIntoReach(left + dx, top + dy, right + dx, bottom + dy)
+
+    /**
+     * 拖动手柄调整边缘，弹幕、文字与背景图区域始终限制在画布内。
+     *
+     * 视频区域已越界时缩到只剩边缘，会整体回移到可触达位置，避免手柄拖到对侧后区域脱离画布。
+     */
+    fun resize(handle: RegionHandle, x: Float, y: Float) = shiftedIntoReach(
         if (handle.x == 0) x.coerceIn(0f, (right - MIN_SIDE).coerceAtLeast(0f)) else left,
         if (handle.y == 0) y.coerceIn(0f, (bottom - MIN_SIDE).coerceAtLeast(0f)) else top,
         if (handle.x == 2) x.coerceIn((left + MIN_SIDE).coerceAtMost(1f), 1f) else right,
         if (handle.y == 2) y.coerceIn((top + MIN_SIDE).coerceAtMost(1f), 1f) else bottom,
     )
 
+    /** 保持尺寸，把区域整体回移到画布内留下可触达边缘的位置；未越界时不产生变化。 */
+    private fun shiftedIntoReach(left: Float, top: Float, right: Float, bottom: Float): NormalizedRect {
+        val width = right - left
+        val height = bottom - top
+        val marginX = minOf(width, MIN_VISIBLE)
+        val marginY = minOf(height, MIN_VISIBLE)
+        val x = left.coerceIn(marginX - width, 1f - marginX)
+        val y = top.coerceIn(marginY - height, 1f - marginY)
+        return NormalizedRect(x, y, x + width, y + height)
+    }
+
     companion object {
         const val MIN_SIDE = .02f
+
+        /** 视频区域越界后，画布内至少保留的可触达比例（按每个轴单独计算）。 */
+        const val MIN_VISIBLE = .08f
         private const val ROUNDING_TOLERANCE = .000001f
         val Default = NormalizedRect(.1f, .2f, .9f, .8f)
         val Full = NormalizedRect(0f, 0f, 1f, 1f)
 
-        fun fromEdges(left: Float, top: Float, right: Float, bottom: Float): NormalizedRect? {
-            if (left !in 0f..1f || top !in 0f..1f || right !in 0f..1f || bottom !in 0f..1f ||
-                right - left < MIN_SIDE - ROUNDING_TOLERANCE || bottom - top < MIN_SIDE - ROUNDING_TOLERANCE
-            ) return null
+        /**
+         * 从四个边缘构造，越界数据返回 null 由调用方回退默认值。
+         *
+         * @param allowOverflow 视频区域传 true，允许局部越界但仍需保留可触达边缘；其余区域保持严格画布内。
+         */
+        fun fromEdges(
+            left: Float,
+            top: Float,
+            right: Float,
+            bottom: Float,
+            allowOverflow: Boolean = false,
+        ): NormalizedRect? {
+            if (!left.isFinite() || !top.isFinite() || !right.isFinite() || !bottom.isFinite()) return null
+            if (!allowOverflow && (left !in 0f..1f || top !in 0f..1f || right !in 0f..1f || bottom !in 0f..1f)) {
+                return null
+            }
+            val width = right - left
+            val height = bottom - top
+            if (width < MIN_SIDE - ROUNDING_TOLERANCE || height < MIN_SIDE - ROUNDING_TOLERANCE) return null
+            if (allowOverflow) {
+                val visibleWidth = minOf(right, 1f) - maxOf(left, 0f)
+                val visibleHeight = minOf(bottom, 1f) - maxOf(top, 0f)
+                if (visibleWidth < minOf(width, MIN_VISIBLE) - ROUNDING_TOLERANCE ||
+                    visibleHeight < minOf(height, MIN_VISIBLE) - ROUNDING_TOLERANCE
+                ) return null
+            }
             return NormalizedRect(left, top, right, bottom)
         }
     }

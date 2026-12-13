@@ -19,7 +19,13 @@
 - 现状：预览用 `videoRegionBounds`(归一化→像素) + `videoContentBounds`(Fit/Crop)。手势需把画布 dp → 输出像素 → 归一化 `NormalizedRect`，并做**等比矩形变换**（设计明示不引入自由旋转/多层视频）。
 - 影响：必须保证预览与导出使用同一变换；坐标独立于 UI dp；手势过程中临时暂停播放、松手合并一次草稿更新。
 - 结论：先做「归一化矩形最小等比变换」纯函数 + 往返单测，再接 UI。禁止把「缩放画布」当「缩放视频」。
-- 已完成决策（2026-12-13）：允许视频区域局部越界，但必须保留可操作区域并提供重置；本轮 UX-01 不实现（`NormalizedRect.move` 当前仍严格钳制）。
+- 已完成决策（2026-12-13）：允许视频区域局部越界，但必须保留可操作区域并提供重置。
+- 落地（2026-12-13，UX-02 前置，仅领域模型，未接手势 UI）：
+  - `NormalizedRect` 两种越界策略：弹幕/文字/背景图区域继续走 `move`、`resize` 与严格的 `fromEdges`（完整落在画布内）；视频区域走新增的 `pan(dx, dy)` 或 `fromEdges(..., allowOverflow = true)`，允许越界但画布内每轴至少保留 `MIN_VISIBLE = 8%` 的可触达边缘（区域本身小于该比例时要求完整可见）。
+  - 构造不变量由「四边都在 0..1」放宽为「有限值 + 最小边长 `MIN_SIDE` + 可触达边缘」，越界矩形由 `visibleWidth/visibleHeight` 判定；完全移出画布的矩形仍被拒绝。
+  - 持久化：`ProjectDraftStore`、`CustomTemplateStore` 恢复 `videoRegion` 时传 `allowOverflow = true`，`VideoRegionScreen` 的 `rememberSaveable` 恢复同理；`solidRegion`、`customBackground.region` 保持严格解析。
+  - 单测：`NormalizedRectTest` 新增 5 例（越界钳制到可触达边缘、小于可触达比例的区域不越界、连续拖动与一次大位移等价、越界仅视频区域可恢复、全画布拖动后仍保留边缘）。
+  - 未接入 UI：`RegionCanvas` 仍用严格 `move`，画布内拖拽/缩放需在 UX-02 接入 `pan`，并验证越界后预览裁剪与导出锚点（`anchorX/Y` 可能超出 ±1）。
 
 ### 1.4 默认黑底 + 16:9（默认优先级）
 - 现状：`ProjectDefaults` 默认已改为 `size=LANDSCAPE_LARGE(1920×1080, 16:9)`、`background=VideoStyle.BLACK`；`VideoStyle` 自身默认值保持不变（旧草稿/旧模板语义不动）。

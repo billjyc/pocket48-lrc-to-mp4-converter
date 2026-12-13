@@ -92,6 +92,28 @@
 - 整类连跑时若设备残留同名「直播回放」记录，`recentProjectMenuRenamesAndDeletesTheSelectedRow` 会因 `「直播回放」的项目操作` 匹配到多行而失败。本次曾因被中止的全量运行留下数据复现一次，卸载重装（或 `pm clear`）后 3/3 通过；标准 Gradle 流程测试结束自动卸载，不受影响。
 - 设备无 TalkBack，未验证真实语音播报与焦点遍历顺序，详见 `07-visual-review.md`。
 
+### UX-02 前置：视频区域越界策略与手势几何单测（2026-12-13）
+
+| 命令 | 结果 | 说明 |
+|---|---|---|
+| `./gradlew :app:testDebugUnitTest` | ✅ BUILD SUCCESSFUL | **195** 个 JVM 测试全部通过，其中 `NormalizedRectTest` 由 4 例增至 **10 例** |
+| `./gradlew :app:assembleDebug` | ✅ BUILD SUCCESSFUL | debug APK 构建通过 |
+| `./gradlew :app:lintDebug` | ✅ BUILD SUCCESSFUL | 0 error / 108 warning / 2 hint，与上一轮一致，改动文件未引入新告警 |
+| `./gradlew :app:connectedDebugAndroidTest -P…class=…VideoRegionScreenTest` | ✅ BUILD SUCCESSFUL | 真机 1 / 1 |
+| `./gradlew :app:connectedDebugAndroidTest -P…class=…ProjectDraftStoreTest` | ✅ BUILD SUCCESSFUL | 真机 1 / 1，草稿以越界 `videoRegion` 写入并原样恢复 |
+| `./gradlew :app:connectedDebugAndroidTest -P…class=…CustomTemplateStoreTest` | ✅ BUILD SUCCESSFUL | 真机 1 / 1，模板以越界 `videoRegion` 保存并原样加载 |
+
+新增 JVM 用例（`NormalizedRectTest`）：
+
+- `videoRegionPanAllowsOverflowButKeepsAReachableEdge`：越界平移时尺寸不变，画布内每轴恰好保留 `MIN_VISIBLE = 8%`。
+- `resizingAnOverflowedVideoRegionKeepsTheReachableEdge`：已越界的区域继续拖动手柄不会脱离画布，缩到边缘时整体回移到 8% 可触达位置。
+- `videoRegionPanKeepsRegionsSmallerThanTheReachableEdgeFullyVisible`：小于可触达比例的区域不得越界，行为与严格 `move` 一致。
+- `videoRegionPanStepsAccumulateLikeOneLargeDrag`：80 次小位移与一次大位移结果一致（手势增量与累计一致）。
+- `onlyVideoRegionRestoreAcceptsOverflowAndStillRejectsLossOfTheReachableEdge`：严格 `fromEdges` 拒绝越界值，`allowOverflow = true` 接受；完全移出画布仍拒绝。
+- `resettingFromAFullCanvasRegionKeepsAnEdgeToGrab`：全画布区域拖动后仍保留可抓取的 8% 边缘，`pan(0,0)` 幂等。
+
+未覆盖：`RegionCanvas` 手势仍走严格 `move`，越界手势的 UI 接入、越界后预览裁剪与导出锚点（`anchorX/Y` 可能超出 ±1）留待 UX-02 验证。
+
 ## 回归验收矩阵（T01~T15，源自设计 04，映射到本工程）
 
 | 测试 | 验收条件 | 状态 |

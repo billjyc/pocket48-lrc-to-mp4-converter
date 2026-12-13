@@ -62,4 +62,76 @@ class NormalizedRectTest {
         assertNull(NormalizedRect.fromEdges(-.01f, .1f, .6f, .6f))
         assertNull(NormalizedRect.fromEdges(.1f, Float.NaN, .7f, 1f))
     }
+
+    @Test
+    fun videoRegionPanAllowsOverflowButKeepsAReachableEdge() {
+        val region = NormalizedRect(.1f, .2f, .9f, .8f)
+        val right = region.pan(4f, 0f)
+        assertEquals(1f - NormalizedRect.MIN_VISIBLE, right.left, TOLERANCE)
+        assertEquals(NormalizedRect.MIN_VISIBLE, right.visibleWidth, TOLERANCE)
+        assertEquals(region.width, right.width, TOLERANCE)
+        val topLeft = region.pan(-3f, -3f)
+        assertEquals(NormalizedRect.MIN_VISIBLE - region.width, topLeft.left, TOLERANCE)
+        assertEquals(NormalizedRect.MIN_VISIBLE - region.height, topLeft.top, TOLERANCE)
+        assertEquals(NormalizedRect.MIN_VISIBLE, topLeft.visibleWidth, TOLERANCE)
+        assertEquals(NormalizedRect.MIN_VISIBLE, topLeft.visibleHeight, TOLERANCE)
+    }
+
+    @Test
+    fun videoRegionPanKeepsRegionsSmallerThanTheReachableEdgeFullyVisible() {
+        val small = NormalizedRect(.4f, .4f, .45f, .45f)
+        val panned = small.pan(-9f, 9f)
+        assertEquals(0f, panned.left, TOLERANCE)
+        assertEquals(1f - small.height, panned.top, TOLERANCE)
+        assertEquals(small.width, panned.visibleWidth, TOLERANCE)
+        assertEquals(small.height, panned.visibleHeight, TOLERANCE)
+        assertEquals(0f, small.move(-9f, 9f).left, 0f)
+    }
+
+    @Test
+    fun resizingAnOverflowedVideoRegionKeepsTheReachableEdge() {
+        val region = NormalizedRect(.1f, .2f, .9f, .8f).pan(4f, 0f)
+        val shrunk = region.resize(RegionHandle.Left, .1f, .5f)
+        assertEquals(.1f, shrunk.left, TOLERANCE)
+        assertEquals(region.right, shrunk.right, TOLERANCE)
+        val collapsed = region.resize(RegionHandle.Left, 1f, .5f)
+        assertEquals(NormalizedRect.MIN_VISIBLE, collapsed.visibleWidth, TOLERANCE)
+        assertEquals(region.right - 1f, collapsed.width, TOLERANCE)
+    }
+
+    @Test
+    fun videoRegionPanStepsAccumulateLikeOneLargeDrag() {
+        val region = NormalizedRect(.1f, .2f, .9f, .8f)
+        var stepped = region
+        repeat(80) { stepped = stepped.pan(.05f, .02f) }
+        val oneShot = region.pan(4f, 1.6f)
+        assertEquals(oneShot.left, stepped.left, .0001f)
+        assertEquals(oneShot.top, stepped.top, .0001f)
+        assertEquals(oneShot.right, stepped.right, .0001f)
+        assertEquals(oneShot.bottom, stepped.bottom, .0001f)
+    }
+
+    @Test
+    fun onlyVideoRegionRestoreAcceptsOverflowAndStillRejectsLossOfTheReachableEdge() {
+        val overflowed = NormalizedRect(.1f, .2f, .9f, .8f).pan(4f, 4f)
+        assertTrue(overflowed.right > 1f && overflowed.bottom > 1f)
+        assertNull(NormalizedRect.fromEdges(overflowed.left, overflowed.top, overflowed.right, overflowed.bottom))
+        assertEquals(overflowed, NormalizedRect.fromEdges(overflowed.left, overflowed.top, overflowed.right, overflowed.bottom,
+            allowOverflow = true))
+        assertNull(NormalizedRect.fromEdges(1.2f, .2f, 2f, .8f, allowOverflow = true))
+        assertNull(NormalizedRect.fromEdges(-.5f, .2f, .03f, .8f, allowOverflow = true))
+        assertEquals(NormalizedRect.Full, NormalizedRect.fromEdges(0f, 0f, 1f, 1f, allowOverflow = true))
+    }
+
+    @Test
+    fun resettingFromAFullCanvasRegionKeepsAnEdgeToGrab() {
+        val panned = NormalizedRect.Full.pan(0f, -1f)
+        assertEquals(NormalizedRect.MIN_VISIBLE, panned.bottom, TOLERANCE)
+        assertEquals(NormalizedRect.MIN_VISIBLE, panned.visibleHeight, TOLERANCE)
+        assertEquals(NormalizedRect.Full, NormalizedRect.Full.pan(0f, 0f))
+    }
+
+    private companion object {
+        const val TOLERANCE = .00001f
+    }
 }

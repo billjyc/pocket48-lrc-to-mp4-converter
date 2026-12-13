@@ -82,7 +82,9 @@ class CustomTemplateStoreTest {
                 store.discardDraft(mirrored)
             }
             val text = DanmuTextStyle(messageFormat = TextFormat(bold = true, italic = true, underline = true))
-            val videoRegion = NormalizedRect(.05f, .1f, .95f, .6f)
+            // 视频区域允许局部越界，模板重载后必须原样保留。
+            val videoRegion = NormalizedRect(.05f, .1f, .95f, .6f).pan(-1f, 0f)
+            assertTrue(videoRegion.left < 0f)
             val style = VideoStyle(size = VideoSize.PORTRAIT_MEDIUM, offsetMs = 125, text = text,
                 customBackground = CustomBackground(image), videoRegion = videoRegion,
                 videoFitMode = VideoFitMode.Crop, videoKeepAudio = false)

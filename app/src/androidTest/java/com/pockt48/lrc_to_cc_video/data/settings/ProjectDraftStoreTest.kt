@@ -53,7 +53,9 @@ class ProjectDraftStoreTest {
             )
             val store = ProjectDraftStore(context, images, Dispatchers.Default)
             val solidRegion = NormalizedRect(.25f, .25f, .75f, .75f)
-            val videoRegion = NormalizedRect(.1f, .2f, .9f, .95f)
+            // 视频区域允许局部越界：恢复时必须原样保留，不能被严格解析退回全画布。
+            val videoRegion = NormalizedRect(.1f, .2f, .9f, .95f).pan(1f, -.4f)
+            assertTrue(videoRegion.right > 1f && videoRegion.top < 0f)
             store.replace(ProjectDraft(firstId, imported, VideoStyle(solidRegion = solidRegion)))
             val restoredFirst = checkNotNull(store.restore())
             assertEquals(solidRegion, restoredFirst.style.solidRegion)

@@ -265,7 +265,7 @@ internal class ProjectDraftStore @Inject constructor(
         } ?: NormalizedRect.Full,
         videoRegion = raw.optJSONObject("videoRegion")?.let {
             NormalizedRect.fromEdges(it.optDouble("left").toFloat(), it.optDouble("top").toFloat(),
-                it.optDouble("right").toFloat(), it.optDouble("bottom").toFloat())
+                it.optDouble("right").toFloat(), it.optDouble("bottom").toFloat(), allowOverflow = true)
         } ?: NormalizedRect.Full,
         videoFitMode = VideoFitMode.entries.firstOrNull { it.name == raw.optString("videoFit") } ?: VideoFitMode.Fit,
         videoKeepAudio = raw.optBoolean("videoAudio", true),
