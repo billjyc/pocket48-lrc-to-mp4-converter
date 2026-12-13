@@ -215,6 +215,39 @@ class EditorVideoRegionWalkthroughTest {
         }
     }
 
+    @Test
+    fun rapidDragThenSwitchFitModeCommitsImmediately() {
+        show()
+
+        val canvas = compose.onNodeWithContentDescription(canvasLabel)
+        canvas.performClick()
+        compose.onNodeWithText("画面适配").assertExists()
+
+        // 快速连续两次拖动：松手即提交一次，第二次以第一次结果为基准继续，无异步回写窗口。
+        canvas.performTouchInput {
+            down(center)
+            moveTo(center + Offset(width * .10f, 0f))
+            up()
+        }
+        canvas.performTouchInput {
+            down(center)
+            moveTo(center + Offset(width * .05f, 0f))
+            up()
+        }
+
+        compose.runOnIdle {
+            assertTrue("快速拖动后应产生两次提交", commits.size >= 2)
+            assertEquals("导出应读取最新已提交区域，而不是中间预览", commits.last(), editor.style.videoRegion)
+        }
+
+        // 切换 Fit/Crop：配置快照立即写回状态，导出读取同一快照且不改动区域。
+        compose.onNodeWithText("裁剪填满").performClick()
+        compose.runOnIdle {
+            assertEquals(VideoFitMode.Crop, editor.style.videoFitMode)
+            assertEquals("Fit/Crop 切换不应改动区域", commits.last(), editor.style.videoRegion)
+        }
+    }
+
     private fun show() {
         compose.setContent {
             if (fullscreen) {

@@ -1,6 +1,7 @@
 # UX-02 视频直接编辑 实施报告
 
 > 日期：2026-12-13。以本轮源码与测试结果为准；不重复已完成的几何算法与越界策略（见 03/05）。
+> 最终补充验收（Fit 越界专项、设备级预览/导出对照、媒体回归、草稿/手势补充）见 `UX-02-final-gate.md`。
 
 ## 1. 实现摘要
 
@@ -67,7 +68,7 @@
 | `VideoSelectionBarTest` | 1 / 1 | 适配切换 / 恢复全画面 / 取消选中 |
 | `VideoRegionGestureTest` | 8 / 8 | 单指拖动、双指外扩/内收、边角等比、单指→双指切换、`cancel()`、边界吸附、越界保留 8% 可触达边缘 |
 | `Ux02EvidenceTest` | 6 / 6 | 未选中 / 选中 / 拖动 / 缩放 / 越界 / Fit-Crop 上下文条截图 |
-| `VideoRegionExportTest` | 7 / 7 | 全画幅 Fit/Crop、左半 Crop、下中 Fit、轻微越界导出、严重越界只输出可见条带、旋转源按显示方向构图 |
+| `VideoRegionExportTest` | 9 / 9 | 全画幅 Fit/Crop、左半 Crop、下中 Fit、轻微越界导出、严重越界只输出可见条带、旋转源、Fit 内容部分越界、原生横屏源 |
 | `ProjectDraftStoreTest` | 1 / 1 | 越界 `videoRegion` + `VideoFitMode.Crop` 由新实例从磁盘重读后原样恢复 |
 | `EditorVideoRegionWalkthroughTest` | 4 / 4 | 切换工具页后仍可编辑、拖动暂停/松手恢复、全屏调整后回工作台保留区域与播放进度、草稿恢复区域作为编辑基准 |
 | `ExoVideoPlayerTest` | 8 / 8 | 播放器基线（含 `reattachingTheSurfaceRendersTheFrameAtTheNewPosition`） |
@@ -118,7 +119,7 @@
 - [x] 草稿恢复的区域作为后续编辑基准（真机 `restoredDraftRegionIsTheBaseForFurtherEdits` + `ProjectDraftStoreTest`）
 - [x] 删除 `VideoRegionScreen` 及入口，测试已迁移（`VideoSelectionBarTest`）
 - [x] 真机多点触控与画面位置一致性证据（8 张 `after/` 截图 + 5 组导出抽帧）
-- [x] 越界区域真实导出验证（`crop-overflow-strip` 只输出画布内 103×432 条带，`VideoRegionExportTest` 7 / 7）
+- [x] 越界区域真实导出验证（`crop-overflow-strip` 只输出画布内条带，`VideoRegionExportTest` 9 / 9）
 - [x] 旋转源按显示方向构图（`fit-rotated-source`，源 `rotation=90`）
 - [x] 修复工作台/全屏编辑浮层 0 尺寸缺陷
 - [x] 修复越界 `videoRegion` 触发 `setBackgroundFrameAnchor` 异常导致导出失败

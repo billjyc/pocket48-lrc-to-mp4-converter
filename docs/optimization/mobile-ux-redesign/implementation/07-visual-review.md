@@ -116,6 +116,24 @@ A11Y recent row: 'LRC 直播回放 今天 21:12 · 16:9'
 - 真实入口曾因浮层缺 `modifier` 尺寸为 0 导致完全不可编辑，已修复并复测（见 06 与 UX-02 报告第 5 节）。
 - 越界区域导出曾因 `setBackgroundFrameAnchor` 的 `[-1,1]` 约束整次失败，现改为先裁到画布内再构图；抽帧中画布外部分不出现、画布内条带位置与区域一致（见 `export-crop-overflow-strip.png`）。
 
+## UX-02 Final Gate 设备级截图（2026-12-13，`adb screencap`，1344×2772 全屏）
+
+Compose `captureToImage` 拿不到 `SurfaceView`，本轮用 `adb exec-out screencap -p` 抓完整屏幕，真实视频画面可见。每场景 seek 到 1s 暂停。
+
+| 文件 | 场景 | 观察 |
+|---|---|---|
+| `01-fit-unselected.png` | 正常 Fit、未选中 | 竖屏内容居中、左右蓝背景、无编辑 chrome |
+| `02-fit-selected.png` | 正常 Fit、选中 | 蓝框 + 八把手，边缘把手贴边被切半 |
+| `03-crop-selected.png` | 左半 Crop、选中 | 内容裁到左半区，上下文条「画面适配/裁剪填满」可见 |
+| `04-video-dragged.png` | 拖动后 | 选中框整体位移、尺寸不变 |
+| `05-video-scaled.png` | 双指内收后 | 等比缩小、中心保持 |
+| `06-video-overflow.png` | 严重局部越界 | 只留左侧窄条视频，右侧为背景 |
+| `07-rotated-source.png` | 旋转 90° 源 | 横屏内容按显示方向铺开 |
+| `08-video-panel.png` | 视频素材面板 | 「视频」工具页可见 |
+| `09-fullscreen-edit.png` | 全屏预览编辑 | 全屏画布 + 编辑 chrome |
+
+导出抽帧对照（1280×720，1s）：`export-fit-lower-center.png`（Fit）、`export-crop-left-half.png`（Crop）、`export-crop-overflow-strip.png`（越界）、`export-fit-rotated-source.png`（旋转）、`fit-overflow-strip.png`（Fit 内容部分越界）、`fit-landscape-source.png`（横屏源）。抽样校验：`01` 中心绿、两侧蓝；`06` 中心蓝、左侧窄条；`07` 中心绿 —— 与导出抽帧像素断言一致。
+
 ## 采集说明
 
 - `before/`：`home-360dp.png`、`home-390dp.png`、`import-link-360dp.png`、`import-error-360dp.png`。

@@ -59,6 +59,13 @@ class VideoRegionExportTest {
         displayHeight = 540,
     )
 
+    private val landscapeMetadata = metadata.copy(
+        displayName = "region_marks_landscape.mp4",
+        rotationDegrees = 0,
+        displayWidth = 960,
+        displayHeight = 540,
+    )
+
     @Test
     fun fullRegionFitLeavesBackgroundOnBothSides() =
         export("fit-full", NormalizedRect.Full, VideoFitMode.Fit)
@@ -113,6 +120,26 @@ class VideoRegionExportTest {
         source = rotatedMetadata,
     )
 
+    /**
+     * Fit 模式下区域保留 8% 可触达边缘，但等比内容整体左移出画布（只剩右侧 74.5px 可见）：
+     * 导出必须成功，且只输出画布内的窄条带。此前若只校验 videoRegion 会漏掉该情况。
+     */
+    @Test
+    fun fitContentPartiallyOffCanvasExportsOnlyTheVisibleStrip() = export(
+        "fit-overflow-strip",
+        NormalizedRect(-0.5f, 0f, 0.3f, 1f),
+        VideoFitMode.Fit,
+    )
+
+    /** 原生横屏源（960×540 编码，无旋转元数据）：区域几何必须按横屏尺寸计算。 */
+    @Test
+    fun nativeLandscapeSourceFitsInsideTheRegion() = export(
+        name = "fit-landscape-source",
+        region = NormalizedRect(0.25f, 0.125f, 0.75f, 0.875f),
+        mode = VideoFitMode.Fit,
+        source = landscapeMetadata,
+    )
+
     private fun export(
         name: String,
         region: NormalizedRect,
@@ -161,7 +188,8 @@ class VideoRegionExportTest {
             assertEquals(1280, frame.width)
             assertEquals(720, frame.height)
             if (name == "crop-left-half" || name == "fit-lower-center" ||
-                name == "crop-overflow-strip" || name == "fit-rotated-source"
+                name == "crop-overflow-strip" || name == "fit-rotated-source" ||
+                name == "fit-overflow-strip" || name == "fit-landscape-source"
             ) {
                 File(dir, "$name.png").outputStream().use {
                     frame.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)

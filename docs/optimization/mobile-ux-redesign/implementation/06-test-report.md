@@ -185,6 +185,18 @@
 
 剩余未验证 / 不可自动化：吸附手感的真机主观评价；「真机 `am kill` 后手动冷启动」的完整链路（`ProjectDraftStoreTest` 已用新实例重读磁盘作为等价验证）。
 
+### UX-02 Final Gate 补充验收（2026-12-13）
+
+见 `UX-02-final-gate.md`。要点：
+
+- `CompositionPlanTest` 新增 5 例（Fit 内容整体出画布拒绝、Fit 内容部分出画布裁剪、Crop 纵向越界、极端宽高比、最小区域），JVM 合计 **207 / 207**。
+- `VideoRegionExportTest` 新增 2 例（Fit 内容部分越界只输出可见条带、原生横屏源），真机 **9 / 9**；新增夹具 `region_marks_landscape.mp4`。
+- 新增 `CompositionMediaRegressionTest` **2 / 2**：非零起点 5s→8s 成片 3s（视频轨 3.0s / 音频轨 2.995s，含音轨）+ 30s 全范围长合成（视频 30.0s / 音频 30.0s）。分钟级 B 样本 `b.mp4` 缺失，**未验证**。
+- 设备级截图 `Ux02FinalGateScreenshotTest` **1 / 1**（`adb screencap` 采集 9 张含真实 `SurfaceView` 的全屏截图）。
+- 草稿/手势补充：`EditorVideoRegionWalkthroughTest` 5/5（新增快速拖动 + Fit/Crop 快照）、`ProjectDraftStoreTest` 1/1、`VideoRegionGestureTest` 8/8、`VideoSelectionBarTest` 1/1、`VideoAssetPanelTest` 9/9。
+- UX-01 收尾回归：`ImportScreenTest` 3/3、`ImportScreenAccessibilityTest` 3/3。
+- 全量 `./gradlew :app:testDebugUnitTest :app:assembleDebug :app:lintDebug`：BUILD SUCCESSFUL，207 JVM / Lint 0 error / 108 warning / 1 hint。
+
 
 ## 回归验收矩阵（T01~T15，源自设计 04，映射到本工程）
 

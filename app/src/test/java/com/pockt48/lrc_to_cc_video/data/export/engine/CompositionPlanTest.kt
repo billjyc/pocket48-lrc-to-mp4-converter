@@ -195,6 +195,114 @@ class CompositionPlanTest {
         )
     }
 
+    // --- Fit 越界专项（Final Gate）：只校验 videoRegion 合法不够，必须校验内容矩形与画布的交集 ---
+
+    @Test(expected = IllegalArgumentException::class)
+    fun fitsContentThatIsEntirelyOffCanvasIsRejected() {
+        // 区域保留 8% 可触达边缘（right=0.08），但 Fit 后 243px 的内容矩形整体落在画布左外，
+        // 与画布无交集。此前只校验 videoRegion 无法发现这一点，现按「内容∩画布为空」拒绝。
+        CompositionPlan.of(
+            ExportClip(0, 3_000_000, keepContext = true),
+            VideoStyle(
+                size = VideoSize.LANDSCAPE_MEDIUM,
+                videoRegion = NormalizedRect(-0.92f, 0.2f, 0.08f, 0.8f),
+                videoFitMode = VideoFitMode.Fit,
+            ),
+            portrait,
+            videoStartUs = 0,
+        )
+    }
+
+    @Test
+    fun fitsContentPartiallyOffCanvasIsClippedToTheVisiblePortion() {
+        val plan = CompositionPlan.of(
+            ExportClip(0, 3_000_000, keepContext = true),
+            VideoStyle(
+                size = VideoSize.LANDSCAPE_MEDIUM,
+                videoRegion = NormalizedRect(-0.5f, 0f, 0.3f, 1f),
+                videoFitMode = VideoFitMode.Fit,
+            ),
+            portrait,
+            videoStartUs = 0,
+        )
+
+        // Fit 内容 405×720，中心在 x=-256：内容矩形 (-330.5, 0, 405, 720)，与画布交得左侧 74.5px 条带。
+        assertEquals(74.5f / 1280f - 1f, plan.overlayAnchorX, 1e-6f)
+        assertEquals(0f, plan.overlayAnchorY, 1e-6f)
+        assertTrue(plan.overlayAnchorX in -1f..1f)
+        assertEquals(-1f + 2f * 330.5f / 405f, plan.cropLeft, 1e-6f)
+        assertEquals(1f, plan.cropRight, 1e-6f)
+        assertEquals(1f, plan.cropTop, 1e-6f)
+        assertEquals(-1f, plan.cropBottom, 1e-6f)
+        // 裁剪像素 × 缩放 = 输出像素：可见条带宽度必须等于 74.5px、高度等于 720px。
+        assertEquals(74.5f / 99f, plan.scaleX, 1e-4f)
+        assertEquals(720f / 960f, plan.scaleY, 1e-6f)
+    }
+
+    @Test
+    fun cropRegionOverflowingVerticallyIsClippedToTheVisibleStrip() {
+        val plan = CompositionPlan.of(
+            ExportClip(0, 3_000_000, keepContext = true),
+            VideoStyle(
+                size = VideoSize.LANDSCAPE_MEDIUM,
+                videoRegion = NormalizedRect(0.2f, 0.5f, 0.8f, 1.28f),
+                videoFitMode = VideoFitMode.Crop,
+            ),
+            portrait,
+            videoStartUs = 0,
+        )
+
+        // 区域向下越界，可见部分为顶部 (256,360)-(1024,720)。
+        assertEquals(0f, plan.overlayAnchorX, 1e-6f)
+        assertEquals(-0.5f, plan.overlayAnchorY, 1e-6f)
+        assertEquals(-1f, plan.cropLeft, 1e-6f)
+        assertEquals(1f, plan.cropRight, 1e-6f)
+        assertTrue(plan.cropTop in 0f..1f)
+        assertTrue(plan.cropBottom in -1f..0f)
+        // 可见条带高度必须等于 360px：cropHeight = round(960×(cropTop-cropBottom)/2)，scaleY×cropHeight=输出像素。
+        val cropHeight = (960f * (plan.cropTop - plan.cropBottom) / 2f).roundToInt()
+        assertEquals(360f, plan.scaleY * cropHeight, 1e-3f)
+    }
+
+    @Test
+    fun extremeAspectRatioSourceStillComposesWithInRangeCrop() {
+        val plan = CompositionPlan.of(
+            ExportClip(0, 3_000_000, keepContext = true),
+            VideoStyle(size = VideoSize.LANDSCAPE_MEDIUM, videoFitMode = VideoFitMode.Crop),
+            metadata(width = 1920, height = 240),
+            videoStartUs = 0,
+        )
+
+        assertEquals(0f, plan.overlayAnchorX, 1e-6f)
+        assertEquals(0f, plan.overlayAnchorY, 1e-6f)
+        assertTrue(plan.cropLeft in -1f..1f && plan.cropRight in -1f..1f)
+        assertTrue(plan.cropBottom in -1f..1f && plan.cropTop in -1f..1f)
+        assertTrue(plan.scaleX > 0f && plan.scaleY > 0f)
+        // 横向居中裁剪两侧等宽：cropLeft + cropRight == 0。
+        assertEquals(0f, plan.cropLeft + plan.cropRight, 1e-6f)
+    }
+
+    @Test
+    fun minimumSizeRegionStillComposes() {
+        val plan = CompositionPlan.of(
+            ExportClip(0, 3_000_000, keepContext = true),
+            VideoStyle(
+                size = VideoSize.LANDSCAPE_MEDIUM,
+                videoRegion = NormalizedRect(0.49f, 0.49f, 0.51f, 0.51f),
+                videoFitMode = VideoFitMode.Crop,
+            ),
+            portrait,
+            videoStartUs = 0,
+        )
+
+        assertEquals(0f, plan.overlayAnchorX, 1e-6f)
+        assertEquals(0f, plan.overlayAnchorY, 1e-6f)
+        assertEquals(-1f, plan.cropLeft, 1e-6f)
+        assertEquals(1f, plan.cropRight, 1e-6f)
+        assertEquals(0f, plan.cropTop + plan.cropBottom, 1e-6f)
+        assertTrue(plan.scaleX > 0f && plan.scaleY > 0f)
+    }
+
     private fun metadata(
         width: Int = 540,
         height: Int = 960,

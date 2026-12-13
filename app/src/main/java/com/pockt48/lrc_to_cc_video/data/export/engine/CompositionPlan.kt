@@ -111,8 +111,10 @@ internal data class CompositionPlan(
                 .coerceAtMost(bounds.top + bounds.height)
             val shownWidth = shownRight - shownLeft
             val shownHeight = shownBottom - shownTop
+            // 校验的是「实际视频内容矩形与输出画布的交集」而非 videoRegion 本身：Fit 模式下内容
+            // 等比居中，区域保留 8% 可触达边缘时内容仍可能整体落到画布外；Crop 模式下内容即区域。
             require(shownWidth > 0f && shownHeight > 0f) {
-                "视频区域完全落在画布之外，无法导出：${style.videoRegion}"
+                "视频内容矩形与画布无交集，无法导出：videoRegion=${style.videoRegion}，fit=${style.videoFitMode}"
             }
             val cropWidth = max(1, (metadata.displayWidth * shownWidth / bounds.width).roundToInt())
             val cropHeight = max(1, (metadata.displayHeight * shownHeight / bounds.height).roundToInt())
