@@ -134,6 +134,23 @@ class CompositionPlanTest {
         assertFalse(plan(VideoStyle(), metadata(hasAudio = false)).keepAudio)
     }
 
+    @Test
+    fun overflowRegionBuildsAPlanWhoseAnchorMayLeaveTheNormalizedRange() {
+        // 越界视频区域（向左越界到只剩 8% 可触达边缘）能正常构图，但 anchorX 会超出 [-1,1]。
+        // 本用例固化该口径；Media3 对越界 anchor 的实际处理仍待真机导出验证（见 UX-02 报告）。
+        val plan = CompositionPlan.of(
+            clip = ExportClip(0, 3_000_000, keepContext = true),
+            style = VideoStyle(
+                size = VideoSize.LANDSCAPE_MEDIUM,
+                videoRegion = NormalizedRect(-0.5f, 0.2f, 0.08f, 0.8f),
+                videoFitMode = VideoFitMode.Crop,
+            ),
+            metadata = portrait,
+            videoStartUs = 0,
+        )
+        assertTrue(plan.overlayAnchorX < -1f)
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun rejectsHdrSources() {
         CompositionPlan.of(

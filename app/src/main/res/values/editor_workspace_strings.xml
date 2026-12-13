@@ -103,11 +103,8 @@
     <string name="video_fit_title">画面适配</string>
     <string name="video_fit_contain">完整显示</string>
     <string name="video_fit_cover">裁剪填满</string>
-    <string name="video_region_entry">视频展示区域</string>
     <string name="video_project_placeholder">视频项目</string>
-    <string name="video_region_canvas">视频展示区域画布</string>
-    <string name="video_region_hint">拖动手柄调整视频区域，双指缩放可放大画面辅助对齐。蓝色框为视频区域，绿色框为弹幕区域，辅助框不会出现在导出的视频里。</string>
-    <string name="video_region_fit_title">视频区域适配</string>
+    <string name="video_region_deselect">取消选中</string>
     <string name="video_audio_title">原声</string>
     <string name="video_audio_keep">保留原声</string>
     <string name="video_audio_missing">该视频没有音轨，原声不可用。</string>

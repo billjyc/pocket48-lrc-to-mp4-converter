@@ -334,7 +334,7 @@ internal fun EditorScreen(
             onActionHandled = { initialTemplateAction = TemplateEditorAction.Region },
             showOutputSettings = templateFrom != WorkspacePage.Style)
     } else if (page == WorkspacePage.Preview && state.document != null) {
-        if (previewFromStyle) FullscreenEditorPreview(state, createPreview, playback, back)
+        if (previewFromStyle) FullscreenEditorPreview(state, createPreview, playback, back, videoPlayer, model::onEvent)
         else PreviewScreen(state, createPreview, playback, back, onGenerate = requestExport,
             onEdit = { page = WorkspacePage.Style })
     } else if (page == WorkspacePage.SettingsSection) {

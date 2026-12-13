@@ -12,6 +12,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.pockt48.lrc_to_cc_video.domain.model.NormalizedRect
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.model.videoContentBounds
@@ -27,17 +28,18 @@ internal fun VideoSurfaceLayer(
     asset: VideoAsset,
     style: VideoStyle,
     canvasWidth: Dp,
+    region: NormalizedRect = style.videoRegion,
 ) {
     val metadata = asset.metadata
     if (metadata.displayWidth <= 0 || metadata.displayHeight <= 0) return
-    val region = videoRegionBounds(style.videoRegion, style.size.width, style.size.height)
-    val content = videoContentBounds(region, metadata.displayWidth, metadata.displayHeight, style.videoFitMode)
+    val regionPx = videoRegionBounds(region, style.size.width, style.size.height)
+    val content = videoContentBounds(regionPx, metadata.displayWidth, metadata.displayHeight, style.videoFitMode)
     // dp 与输出像素的换算只依赖画布宽度，避免依赖父布局实测像素。
     val dpPerOutputPx = canvasWidth.value / style.size.width
 
     Box(
-        Modifier.offset(x = (region.left * dpPerOutputPx).dp, y = (region.top * dpPerOutputPx).dp)
-            .size(width = (region.width * dpPerOutputPx).dp, height = (region.height * dpPerOutputPx).dp)
+        Modifier.offset(x = (regionPx.left * dpPerOutputPx).dp, y = (regionPx.top * dpPerOutputPx).dp)
+            .size(width = (regionPx.width * dpPerOutputPx).dp, height = (regionPx.height * dpPerOutputPx).dp)
             .clipToBounds(),
     ) {
         AndroidView(
@@ -57,8 +59,8 @@ internal fun VideoSurfaceLayer(
             update = { player.attachSurface(it) },
             modifier = Modifier
                 .offset(
-                    x = ((content.left - region.left) * dpPerOutputPx).dp,
-                    y = ((content.top - region.top) * dpPerOutputPx).dp,
+                    x = ((content.left - regionPx.left) * dpPerOutputPx).dp,
+                    y = ((content.top - regionPx.top) * dpPerOutputPx).dp,
                 )
                 .size(width = (content.width * dpPerOutputPx).dp, height = (content.height * dpPerOutputPx).dp),
         )

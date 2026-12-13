@@ -119,6 +119,7 @@ internal fun MonitorCanvas(
     modifier: Modifier = Modifier,
     matte: Color = ViewerMatte,
     video: MonitorVideoLayer? = null,
+    overlay: MonitorVideoLayer? = null,
 ) {
     BoxWithConstraints(modifier.fillMaxWidth().background(matte), contentAlignment = Alignment.Center) {
         val width = minOf(maxWidth, heightLimit * outputSize.ratio)
@@ -152,6 +153,7 @@ internal fun MonitorCanvas(
                         }
                     }
                 }
+                overlay?.invoke(this, width)
             }
         }
     }

@@ -76,7 +76,6 @@ internal fun VideoAssetPanel(
     onEvent: (EditorUiEvent) -> Unit,
     loadThumbnail: suspend (String, Int) -> ByteArray?,
     onAdjustRange: () -> Unit,
-    onEditVideoRegion: () -> Unit,
 ) {
     val asset = state.video
     val download = state.replayDownload
@@ -140,7 +139,7 @@ internal fun VideoAssetPanel(
                     ) { Text(stringResource(R.string.video_remove), color = MaterialTheme.colorScheme.error) }
                 }
                 WorkspaceMessage(stringResource(R.string.video_remove_hint))
-                VideoDisplayControls(state.style, asset.metadata.hasAudio, onEvent, onEditVideoRegion)
+                VideoDisplayControls(state.style, asset.metadata.hasAudio, onEvent)
             } else {
                 WorkspaceMessage(stringResource(R.string.video_unavailable_reason), error = true)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -172,13 +171,12 @@ internal fun VideoAssetPanel(
     }
 }
 
-/** 画面适配、原声与区域入口：只改样式，不改素材本身。 */
+/** 画面适配与原声：只改样式，不改素材本身。视频区域直接在画布中选中调整。 */
 @Composable
 private fun VideoDisplayControls(
     style: VideoStyle,
     hasAudio: Boolean,
     onEvent: (EditorUiEvent) -> Unit,
-    onEditRegion: () -> Unit,
 ) {
     Choices(
         R.string.video_fit_title,
@@ -202,11 +200,6 @@ private fun VideoDisplayControls(
         }
         Switch(checked = style.videoKeepAudio && hasAudio, onCheckedChange = null, enabled = hasAudio)
     }
-    OutlinedButton(
-        onClick = onEditRegion,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-        shape = MaterialTheme.shapes.medium,
-    ) { Text(stringResource(R.string.video_region_entry)) }
 }
 
 @Composable

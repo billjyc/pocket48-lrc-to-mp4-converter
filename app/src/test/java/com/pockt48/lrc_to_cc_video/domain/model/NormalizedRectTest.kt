@@ -131,6 +131,57 @@ class NormalizedRectTest {
         assertEquals(NormalizedRect.Full, NormalizedRect.Full.pan(0f, 0f))
     }
 
+    @Test
+    fun uniformScaleKeepsTheFocalPointAndPreservesAspectRatio() {
+        val region = NormalizedRect(.2f, .3f, .6f, .6f)
+        val scaled = region.scaleUniform(2f, .5f, .5f)
+        assertEquals(region.width * 2f, scaled.width, TOLERANCE)
+        assertEquals(region.height * 2f, scaled.height, TOLERANCE)
+        assertEquals(region.width / region.height, scaled.width / scaled.height, TOLERANCE)
+        // 以同一焦点缩回 0.5 回到原区域，验证焦点在缩放中保持不动。
+        val back = scaled.scaleUniform(.5f, .5f, .5f)
+        assertEquals(region.left, back.left, TOLERANCE)
+        assertEquals(region.top, back.top, TOLERANCE)
+        assertEquals(region.right, back.right, TOLERANCE)
+        assertEquals(region.bottom, back.bottom, TOLERANCE)
+    }
+
+    @Test
+    fun uniformScaleClampsToTheMinimumSideAndKeepsAReachableEdge() {
+        val region = NormalizedRect(.3f, .3f, .7f, .7f)
+        val shrunk = region.scaleUniform(.0001f, .5f, .5f)
+        assertTrue(shrunk.width >= NormalizedRect.MIN_SIDE - TOLERANCE)
+        assertTrue(shrunk.visibleWidth >= minOf(shrunk.width, NormalizedRect.MIN_VISIBLE) - TOLERANCE)
+        val grown = region.scaleUniform(100f, .5f, .5f)
+        assertTrue(grown.width > 1f && grown.height > 1f)
+        assertEquals(1f, grown.visibleWidth, TOLERANCE)
+        assertEquals(1f, grown.visibleHeight, TOLERANCE)
+    }
+
+    @Test
+    fun cornerScaleKeepsTheOppositeCornerFixedAndPreservesAspectRatio() {
+        val region = NormalizedRect(.1f, .2f, .5f, .5f)
+        val scaled = region.scaleFromCorner(RegionHandle.BottomRight, .9f, .9f)
+        assertEquals(region.left, scaled.left, TOLERANCE)
+        assertEquals(region.top, scaled.top, TOLERANCE)
+        assertEquals(scaled.width / scaled.height, region.width / region.height, TOLERANCE)
+    }
+
+    @Test
+    fun snapperAlignsCenterAndEdgesAndReturnsGuides() {
+        val nearCenter = RegionSnapper.snap(NormalizedRect(.245f, .4f, .755f, .6f))
+        assertEquals(.5f, (nearCenter.region.left + nearCenter.region.right) / 2f, TOLERANCE)
+        assertTrue(.5f in nearCenter.verticalGuides)
+
+        val nearLeft = RegionSnapper.snap(NormalizedRect(.005f, .2f, .5f, .5f))
+        assertEquals(0f, nearLeft.region.left, TOLERANCE)
+        assertTrue(0f in nearLeft.verticalGuides)
+
+        val offTarget = RegionSnapper.snap(NormalizedRect(.3f, .3f, .6f, .6f))
+        assertTrue(offTarget.verticalGuides.isEmpty() && offTarget.horizontalGuides.isEmpty())
+        assertEquals(NormalizedRect(.3f, .3f, .6f, .6f), offTarget.region)
+    }
+
     private companion object {
         const val TOLERANCE = .00001f
     }

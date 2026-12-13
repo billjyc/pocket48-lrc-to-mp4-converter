@@ -47,7 +47,6 @@ class VideoAssetPanelTest {
         state: EditorUiState,
         events: MutableList<EditorUiEvent>,
         onAdjust: () -> Int = { 0 },
-        onEditRegion: () -> Int = { 0 },
     ) {
         compose.setContent {
             androidx.compose.foundation.layout.Column {
@@ -56,7 +55,6 @@ class VideoAssetPanelTest {
                     onEvent = { events += it },
                     loadThumbnail = { _, _ -> null },
                     onAdjustRange = { onAdjust() },
-                    onEditVideoRegion = { onEditRegion() },
                 )
             }
         }
@@ -152,11 +150,10 @@ class VideoAssetPanelTest {
     }
 
     @Test
-    fun displayControlsChangeFitModeAudioAndOpenTheRegionPage() {
+    fun displayControlsChangeFitModeAndAudio() {
         val events = mutableListOf<EditorUiEvent>()
-        var edits = 0
         val state = EditorUiState(video = asset())
-        show(state, events, onEditRegion = { edits++ })
+        show(state, events)
 
         compose.onNodeWithText("完整显示").assertIsDisplayed()
         compose.onNodeWithText("裁剪填满").performClick()
@@ -171,9 +168,6 @@ class VideoAssetPanelTest {
             EditorUiEvent.StyleChanged(state.style.copy(videoKeepAudio = false)),
             events.last(),
         )
-
-        compose.onNodeWithText("视频展示区域").performClick()
-        assertEquals(1, edits)
     }
 
     @Test

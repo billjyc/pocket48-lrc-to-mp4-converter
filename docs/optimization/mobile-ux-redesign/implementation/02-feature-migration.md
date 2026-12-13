@@ -15,6 +15,8 @@
 
 ## B. 视频直接编辑（移除视频展示区域）
 
+> ✅ 已实施（2026-12-13，见 `UX-02-implementation-report.md`）：画布内选中/拖动/双指等比/边角等比/吸附 + 选中上下文条，删除 `VideoRegionScreen` 及入口，全屏复用同一编辑态，测试已迁移。
+
 | 旧功能 | 旧源码 | 新归属 | 复用/调整 | 风险 |
 |---|---|---|---|---|
 | 视频展示区域独立页 | `VideoRegionScreen`（`EditorWorkspaceScreen.showVideoRegion`） | 删除该页与入口 | 移除 `showVideoRegion` 分支；`VideoAssetPanel.onEditVideoRegion` 改为画布内选中 | 中 |

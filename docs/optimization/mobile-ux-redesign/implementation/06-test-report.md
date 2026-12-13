@@ -134,6 +134,27 @@
 
 未覆盖：真实项目缩略图（需把视频缩略图引用持久化到最近记录，记为后续项）；40dp 图标按钮的 48dp 有效命中范围仍未在真机以坐标点击复核（仅以 Material `IconButton` 语义尺寸判定）。
 
+### UX-02：视频直接编辑（2026-12-13）
+
+| 命令 | 结果 | 说明 |
+|---|---|---|
+| `./gradlew :app:testDebugUnitTest :app:assembleDebug` | ✅ BUILD SUCCESSFUL | **201** 个 JVM 测试全部通过（新增 `NormalizedRect` 缩放/吸附 4 例 + `CompositionPlan` 越界 anchor 1 例） |
+| `./gradlew :app:connectedDebugAndroidTest -P…class=…VideoRegionEditorOverlayTest` | ✅ 真机 2 / 2 | 点击选中、点空白取消选中 |
+| `./gradlew :app:connectedDebugAndroidTest -P…class=…VideoSelectionBarTest` | ✅ 真机 1 / 1 | 适配切换 / 恢复全画面 / 取消选中 |
+| `./gradlew :app:connectedDebugAndroidTest -P…class=…VideoAssetPanelTest` | ✅ 真机 9 / 9 | `displayControlsChangeFitModeAndAudio` 由「打开区域页」迁移 |
+| `./gradlew :app:connectedDebugAndroidTest -P…class=…EditorWorkspaceScreenTest` | ✅ 真机 1 / 1 | 监视器可见 + 工具切换保留播放 |
+
+新增 JVM 用例：
+
+- `NormalizedRectTest`：`uniformScaleKeepsTheFocalPointAndPreservesAspectRatio`（焦点不动、等比、往返）、`uniformScaleClampsToTheMinimumSideAndKeepsAReachableEdge`（最小边长 + 可触达边缘）、`cornerScaleKeepsTheOppositeCornerFixedAndPreservesAspectRatio`、`snapperAlignsCenterAndEdgesAndReturnsGuides`（中心/边缘吸附 + 辅助线）。
+- `CompositionPlanTest.overflowRegionBuildsAPlanWhoseAnchorMayLeaveTheNormalizedRange`：越界区域可构图，但 `overlayAnchorX` 会超出 [-1,1]，Media3 处理待真机验证。
+
+未覆盖 / 已知限制：
+
+- 双指缩放、边角拖动、单指↔双指切换、手势取消：仅有几何 JVM 测试 + 点击语义测试，未在真机多点触控走查。
+- 越界 `videoRegion` 的真实导出（Media3 对越界 anchor 的处理）、预览与导出抽帧位置一致：未执行（需合法测试视频 + 完整导出）。
+- 真机截图证据（选中/拖动/缩放/越界/Fit/Crop/重置/全屏/草稿恢复）未采集。
+
 ## 回归验收矩阵（T01~T15，源自设计 04，映射到本工程）
 
 | 测试 | 验收条件 | 状态 |

@@ -2,6 +2,7 @@ package com.pockt48.lrc_to_cc_video.domain.model
 
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.hypot
 
 /**
  * 归一化矩形，坐标以画布为单位（0 = 左/上边缘，1 = 右/下边缘）。
@@ -54,6 +55,34 @@ internal data class NormalizedRect(val left: Float, val top: Float, val right: F
      *
      * 视频区域已越界时缩到只剩边缘，会整体回移到可触达位置，避免手柄拖到对侧后区域脱离画布。
      */
+    /**
+     * 等比缩放：以 [focusX]/[focusY]（归一化坐标）为锚点，保持该点不动。
+     * 缩放后仍保留最小边长与可触达边缘；用于视频区域的双指缩放与边角等比调整。
+     */
+    fun scaleUniform(scale: Float, focusX: Float, focusY: Float): NormalizedRect {
+        val factor = scale.coerceAtLeast(MIN_SIDE / minOf(width, height))
+        val newWidth = width * factor
+        val newHeight = height * factor
+        return shiftedIntoReach(
+            focusX - (focusX - left) * factor,
+            focusY - (focusY - top) * factor,
+            focusX - (focusX - left) * factor + newWidth,
+            focusY - (focusY - top) * factor + newHeight,
+        )
+    }
+
+    /** 以 [handle] 的对角为锚点等比缩放，比例取指针到锚点距离与原始对角距离之比。 */
+    fun scaleFromCorner(handle: RegionHandle, pointerX: Float, pointerY: Float): NormalizedRect {
+        val focusX = if (handle.x == 0) right else left
+        val focusY = if (handle.y == 0) bottom else top
+        val cornerX = if (handle.x == 0) left else right
+        val cornerY = if (handle.y == 0) top else bottom
+        val original = hypot(cornerX - focusX, cornerY - focusY)
+        val current = hypot(pointerX - focusX, pointerY - focusY)
+        if (original <= 0f) return this
+        return scaleUniform(current / original, focusX, focusY)
+    }
+
     fun resize(handle: RegionHandle, x: Float, y: Float) = shiftedIntoReach(
         if (handle.x == 0) x.coerceIn(0f, (right - MIN_SIDE).coerceAtLeast(0f)) else left,
         if (handle.y == 0) y.coerceIn(0f, (bottom - MIN_SIDE).coerceAtLeast(0f)) else top,

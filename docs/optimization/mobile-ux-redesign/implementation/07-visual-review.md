@@ -20,11 +20,11 @@
 | （状态补充）import 弹层 | `ImportScreen` 弹层 | 分享文案归一化、解析中、取消、失败 | **已核对**：`after/import-share-copy-360dp.png`（整段分享文案 → 单一 URL + 失败提示）、`after/import-loading-360dp.png`（「正在读取留言…」+ 进度 + 取消导入，控件禁用）、`after/import-cancelled-360dp.png`（取消后恢复可操作）、`before/import-error-360dp.png`（改造前失败态）、`after/import-error-360dp.png`（中文失败提示）。差异 D3 已修复。**收尾（2026-12-13）**：标题改「导入直播链接」、输入框仅提示「直播分享链接」、主按钮改「开始创作」，非直播分享链接在入口即报错 |
 | （状态补充）最近项目列表 | `ImportScreen` 最近项目 | 排序、打开不改序、重命名/删除 | **已核对**：`after/home-recent-360dp.png`、`after/home-recent-two-360dp.png`、`after/opened-recent-360dp.png`、`after/home-after-open-360dp.png`（打开后返回，顺序不变）。差异 D1 已修复。**收尾（2026-12-13）**：缩略图由「LRC」改为视频占位图标，项目名优先真实标题、副标题优先「主播 · 开播日期 · 比例」 |
 | style-presets / style-font / style-color / color-picker | 样式面板（待重构） | 三 Tab、共用颜色控件 | 待核对（UX-03） |
-| video / video-empty / video-selected | `VideoAssetPanel` + 画布 | 素材卡 + 选中蓝线 | 待核对（UX-02） |
+| video / video-empty / video-selected | `VideoAssetPanel` + 画布 | 素材卡 + 选中蓝线 | **已实现（UX-02 代码）**：画布内点击选中、蓝色边框、四角控制点、单指拖动、双指等比缩放、边角等比、中心/边缘吸附、点空白取消、选中上下文条（Fit/Crop/重置/取消选中）。真机截图证据待采集 |
 | canvas-bg / canvas-ratio / canvas-layout / danmu-region / region-precision / layout-advanced | 画面面板 | 背景/比例/弹幕布局 | 待核对（UX-02） |
 | time-range / time-input / time-sync | 时间面板 | 导出区间/时间同步 | 待核对（UX-03） |
 | export-pop / export-pure / export-advanced | 顶部导出浮层（待实现） | 无标题/完成/绿色右值、等距滑条 | 待核对（UX-03） |
-| fullscreen | `FullscreenEditorPreview` | 支持编辑操作 | 待核对（UX-02） |
+| fullscreen | `FullscreenEditorPreview` | 支持编辑操作 | **已实现（UX-02 代码）**：全屏接入视频图层 + 同一选中覆盖层 + 选中上下文条，与工作台共享 `videoRegion`。真机截图证据待采集 |
 | works* / work-* | `ExportHistoryScreen` | 分组/搜索/详情/危险色 | 待核对（UX-04） |
 | template* | `MyTemplatesScreen`/`CustomTemplateEditorScreen` | 区域/规格/预览 | 待核对（UX-04） |
 | settings / theme / light-example / default-* / storage / clear-covers / about / guide | `AppSettingsScreen` | 默认样式/画面/导出共享 | 待核对（UX-05） |
