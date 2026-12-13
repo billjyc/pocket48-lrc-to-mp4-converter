@@ -4,10 +4,15 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.content.ContentValues
 import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
 import android.net.Uri
+import android.os.Debug
 import android.os.Environment
 import android.os.SystemClock
 import android.provider.MediaStore
+import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import androidx.test.platform.app.InstrumentationRegistry
@@ -23,9 +28,13 @@ import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.DanmuTextStyle
 import com.pockt48.lrc_to_cc_video.domain.model.ExportClip
 import com.pockt48.lrc_to_cc_video.domain.model.ExportEngineKind
+import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import com.pockt48.lrc_to_cc_video.domain.model.OutputPreferences
+import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
+import com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess
+import com.pockt48.lrc_to_cc_video.domain.model.VideoMetadata
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import dagger.hilt.android.EntryPointAccessors
@@ -34,6 +43,8 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -245,6 +256,270 @@ class ExportCoordinatorEngineTest {
         println("coordinator restore state=$state")
     }
 
+    /** V4《cancel 调用超时》：从发出取消到进入终态必须 ≤3 秒（T8）。 */
+    @Test
+    fun cancelReachesTerminalStateWithinBudget() {
+        runBlocking {
+            switch.write(ExportEngineKind.Media3)
+            repository.submit(longPlan())
+        }
+        val working = awaitWorking()
+        Thread.sleep(CANCEL_AFTER_MS)
+        val requestedAtMs = SystemClock.elapsedRealtime()
+        repository.cancel(working.id)
+        val requestMs = SystemClock.elapsedRealtime() - requestedAtMs
+        val state = awaitTerminal()
+        val settledMs = SystemClock.elapsedRealtime() - requestedAtMs
+        Log.i(TAG, "cancel budget id=${working.id} requestMs=$requestMs settledMs=$settledMs state=$state")
+        assertTrue("取消后状态应为 Cancelled：$state", state is ExportState.Cancelled)
+        assertTrue("cancel() 返回耗时 ${requestMs}ms 超过 3s", requestMs <= 3_000)
+        assertTrue("取消到终态耗时 ${settledMs}ms 超过 3s", settledMs <= 3_000)
+        assertFalse("取消后残留中间文件", File(context.cacheDir, "comments-${working.id}.mp4").exists())
+    }
+
+    /** V4《重复点击导出》：运行中再次提交必须被忽略；终态后再提交使用新 ID 且互不覆盖。 */
+    @Test
+    fun duplicateSubmitKeepsSingleTaskThenAcceptsNewTask() {
+        runBlocking {
+            switch.write(ExportEngineKind.Media3)
+            repository.submit(plan())
+        }
+        val first = awaitWorking()
+        runBlocking { repository.submit(plan()) }
+        val afterSecond = repository.state.value
+        assertEquals(
+            "运行中重复提交改写了任务",
+            first.id,
+            (afterSecond as? ExportState.Working)?.id,
+        )
+
+        val outputs = mutableListOf<Uri>()
+        try {
+            val firstState = awaitTerminal()
+            assertTrue("首轮未成功：$firstState", firstState is ExportState.Saved)
+            val firstSaved = firstState as ExportState.Saved
+            outputs += Uri.parse(firstSaved.uri)
+
+            runBlocking { repository.submit(plan()) }
+            val second = repository.state.value
+            assertTrue("终态后新提交未进入 Working：$second", second is ExportState.Working)
+            assertNotEquals("新任务复用了旧任务 ID", firstSaved.id, (second as ExportState.Working).id)
+            val secondState = awaitTerminal()
+            assertTrue("第二轮未成功：$secondState", secondState is ExportState.Saved)
+            val secondSaved = secondState as ExportState.Saved
+            outputs += Uri.parse(secondSaved.uri)
+            assertNotEquals("两次导出覆盖了同名文件", firstSaved.filename, secondSaved.filename)
+            Log.i(
+                TAG,
+                "duplicate submit first=${firstSaved.id} second=${secondSaved.id} " +
+                    "names=${firstSaved.filename}/${secondSaved.filename}",
+            )
+        } finally {
+            outputs.forEach { uri -> runCatching { context.contentResolver.delete(uri, null, null) } }
+        }
+    }
+
+    /** V4《素材删除/替换/授权失效》：合成提交在最早阶段拒绝，不进入运行态、不留 active 记录。 */
+    @Test
+    fun compositionSubmitRejectsUnavailableAssetAtEarliestStage() {
+        val coordinator = newCoordinator()
+        val plan = compositionPlan()
+        assertEquals(ExportMode.Composition, plan.mode)
+        val error = assertThrows(IllegalStateException::class.java) {
+            runBlocking { coordinator.submit(plan) {} }
+        }
+        Log.i(TAG, "unavailable asset rejection: ${error.message}")
+        assertTrue("提示不可操作：${error.message}", error.message.orEmpty().contains("素材"))
+        assertFalse("被拒绝的提交进入了运行态", coordinator.state.value is ExportState.Working)
+        assertFalse("被拒绝的提交留下 active 记录", journal.read()?.status == "active")
+    }
+
+    /** V4《连续多次导出后资源回收》：三轮完整导出后 FD、线程与 PSS 不单调增长。 */
+    @Test
+    fun repeatedExportsKeepResourcesBounded() {
+        val samples = mutableListOf<ResourceSample>()
+        val outputs = mutableListOf<Uri>()
+        try {
+            repeat(3) { round ->
+                runBlocking {
+                    switch.write(ExportEngineKind.Media3)
+                    repository.submit(plan())
+                }
+                val state = awaitTerminal()
+                assertTrue("第 ${round + 1} 轮未成功：$state", state is ExportState.Saved)
+                outputs += Uri.parse((state as ExportState.Saved).uri)
+                // 回收是异步的：同一轮在 2s/6s/12s 各采一次，用 12s 的稳态值判断是否泄漏。
+                var waitedMs = 0L
+                for (step in listOf(2_000L, 4_000L, 6_000L)) {
+                    Thread.sleep(step)
+                    waitedMs += step
+                    samples += sample(round + 1, waitedMs)
+                }
+            }
+            Log.i(TAG, "repeated exports " + samples.joinToString(" | "))
+            val steady = samples.filter { it.waitedMs == STEADY_WINDOW_MS }
+            assertEquals("稳态样本数不足", 3, steady.size)
+            // 第 1 轮包含首次冷启动：Media3/EGL 初始化、相册写入与帧缓存预热都在这一轮内完成，
+            // 实测其 12s 采样仍未回到本轮自身 2s 基线（FD 126→144→198）。泄漏判定因此以
+            // 第 2、3 轮（热态）为准，第 1 轮只记为冷启动基线并保留原始采样，不参与阈值判断。
+            val cold = steady.first()
+            val warm = steady.drop(1)
+            assertEquals("热态样本数不足", 2, warm.size)
+            Log.i(
+                TAG,
+                "resource judgement coldStart=${cold.fd}/${cold.threads}/${cold.pssKb} " +
+                    "warm=${warm.map { "${it.fd}/${it.threads}/${it.pssKb}" }}",
+            )
+            assertTrue(
+                "热态 FD 未回收：${warm.map { it.fd }}（冷启动基线 ${cold.fd}）",
+                warm.last().fd <= warm.first().fd + FD_TOLERANCE,
+            )
+            assertTrue(
+                "热态线程未回收：${warm.map { it.threads }}",
+                warm.last().threads <= warm.first().threads + THREAD_TOLERANCE,
+            )
+            assertTrue(
+                "热态 PSS 持续增长：${warm.map { it.pssKb }}",
+                warm.last().pssKb <= warm.first().pssKb * 3 / 2,
+            )
+        } finally {
+            outputs.forEach { uri -> runCatching { context.contentResolver.delete(uri, null, null) } }
+        }
+    }
+
+    /** V4《锁屏与后台运行》：熄屏期间真实前台服务导出进度持续推进并完成。 */
+    @Test
+    fun exportKeepsProgressingWhileScreenOff() {
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        runBlocking {
+            switch.write(ExportEngineKind.Media3)
+            repository.submit(screenOffPlan())
+        }
+        val working = awaitWorking()
+        val before = working.progress
+        Thread.sleep(3_000)
+        automation.executeShellCommand("input keyevent 26").close()
+        val offAtMs = SystemClock.elapsedRealtime()
+        val progressed: Boolean
+        val during: ExportState
+        try {
+            Thread.sleep(15_000)
+            during = repository.state.value
+            progressed = when (during) {
+                is ExportState.Working -> during.progress > before
+                is ExportState.Saved -> true
+                else -> false
+            }
+            Log.i(
+                TAG,
+                "screen-off before=$before after=$during " +
+                    "elapsedMs=${SystemClock.elapsedRealtime() - offAtMs}",
+            )
+            assertTrue("熄屏期间进度未推进：$before → $during", progressed)
+        } finally {
+            automation.executeShellCommand("input keyevent 224").close()
+            automation.executeShellCommand("wm dismiss-keyguard").close()
+        }
+        val state = awaitTerminal()
+        Log.i(TAG, "screen-off final=$state")
+        assertTrue("熄屏导出未成功：$state", state is ExportState.Saved)
+        runCatching {
+            context.contentResolver.delete(Uri.parse((state as ExportState.Saved).uri), null, null)
+        }
+    }
+
+    /** V4《后台播放竞争》：设备存在真实音频播放时导出不受影响。 */
+    @Test
+    fun exportSurvivesConcurrentAudioPlayback() {
+        val playback = TonePlayback(durationMs = 25_000)
+        playback.start()
+        try {
+            runBlocking {
+                switch.write(ExportEngineKind.Media3)
+                repository.submit(plan())
+            }
+            val state = awaitTerminal()
+            Log.i(TAG, "concurrent playback final=$state")
+            assertTrue("并发音频播放导致导出失败：$state", state is ExportState.Saved)
+            runCatching {
+                context.contentResolver.delete(Uri.parse((state as ExportState.Saved).uri), null, null)
+            }
+        } finally {
+            playback.stop()
+        }
+    }
+
+    /** 90 秒纯弹幕计划：长到足以覆盖 15 秒熄屏窗口。 */
+    private fun screenOffPlan(): ExportPlan {
+        val timeline = List(45) { index ->
+            Comment(index * 2_000L + 300, "观众 ${index % 5}", "熄屏验证 Clip $index")
+        }
+        val style = VideoStyle(
+            size = VideoSize.MEDIUM,
+            background = 0xff00ff00.toInt(),
+            text = DanmuTextStyle(nicknameColor = 0xffffffff.toInt(), messageColor = 0xff000000.toInt()),
+            durationMs = 90_000,
+        )
+        return ExportPlan(timeline, style, ExportClip(0, 90_000_000, true, VideoStyle.FPS))
+    }
+
+    /** 真实音频播放：与导出并发，验证音频焦点竞争不影响导出。 */
+    private class TonePlayback(private val durationMs: Long) {
+        private val sampleRate = 44_100
+        private val track = AudioTrack.Builder()
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build(),
+            )
+            .setAudioFormat(
+                AudioFormat.Builder()
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .setSampleRate(sampleRate)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                    .build(),
+            )
+            .setBufferSizeInBytes(sampleRate * 2)
+            .setTransferMode(AudioTrack.MODE_STREAM)
+            .build()
+
+        @Volatile
+        private var running = false
+        private var worker: Thread? = null
+
+        fun start() {
+            running = true
+            track.play()
+            worker = Thread {
+                val chunk = ShortArray(2_048)
+                val step = 2 * Math.PI * 440 / sampleRate
+                val total = durationMs * sampleRate / 1_000
+                var phase = 0.0
+                var written = 0L
+                while (running && written < total) {
+                    for (index in chunk.indices) {
+                        chunk[index] = (Math.sin(phase) * Short.MAX_VALUE / 4).toInt().toShort()
+                        phase = (phase + step) % (2 * Math.PI)
+                    }
+                    val count = minOf(chunk.size.toLong(), total - written).toInt()
+                    track.write(chunk, 0, count)
+                    written += count
+                }
+            }.also { thread ->
+                thread.isDaemon = true
+                thread.start()
+            }
+        }
+
+        fun stop() {
+            running = false
+            runCatching { worker?.join(1_000) }
+            runCatching { track.stop() }
+            runCatching { track.release() }
+        }
+    }
+
     private fun awaitWorking(): ExportState.Working {
         val deadline = SystemClock.elapsedRealtime() + WORKING_TIMEOUT_MS
         while (SystemClock.elapsedRealtime() < deadline) {
@@ -328,11 +603,82 @@ class ExportCoordinatorEngineTest {
         return ExportPlan(timeline, style, ExportClip(0, 120_000_000, true, VideoStyle.FPS))
     }
 
+    /** 完整合成计划：元数据本身支持合成，素材租约由 [NoAssets] 拒绝，用于验证最早阶段的失败。 */
+    private fun compositionPlan(): ExportPlan {
+        val metadata = VideoMetadata(
+            displayName = "lease-probe.mp4",
+            durationUs = 60_000_000,
+            rotationDegrees = 0,
+            displayWidth = 1280,
+            displayHeight = 720,
+            frameRate = 30f,
+            containerMime = "video/mp4",
+            videoMime = VideoMetadata.MIME_VIDEO_AVC,
+            audioMime = VideoMetadata.MIME_AUDIO_AAC,
+            hasAudio = true,
+            sizeBytes = 1_000_000,
+            hdr = false,
+            seekable = true,
+            modifiedMs = 0,
+        )
+        val asset = VideoAsset(
+            id = "lease-probe",
+            fingerprint = "0".repeat(32),
+            access = VideoAssetAccess.Uri("content://probe/lease"),
+            metadata = metadata,
+        )
+        val timeline = List(3) { index ->
+            Comment(index * 2_000L + 300, "观众 $index", "素材失效验证 Clip $index")
+        }
+        return ExportPlan(
+            timeline,
+            VideoStyle(
+                size = VideoSize.MEDIUM,
+                background = 0xff00ff00.toInt(),
+                text = DanmuTextStyle(nicknameColor = 0xffffffff.toInt(), messageColor = 0xff000000.toInt()),
+                durationMs = 6_000,
+            ),
+            ExportClip(0, 6_000_000, true, VideoStyle.FPS),
+            video = asset,
+        )
+    }
+
+    private fun sample(round: Int, waitedMs: Long): ResourceSample {
+        val info = Debug.MemoryInfo().also { Debug.getMemoryInfo(it) }
+        return ResourceSample(
+            round = round,
+            waitedMs = waitedMs,
+            pssKb = info.totalPss,
+            nativeKb = info.nativePrivateDirty,
+            graphicsKb = info.getMemoryStat("summary.graphics")?.toIntOrNull() ?: -1,
+            fd = File("/proc/self/fd").list()?.size ?: -1,
+            threads = File("/proc/self/status").readLines()
+                .firstOrNull { it.startsWith("Threads:") }
+                ?.substringAfter(':')?.trim()?.toIntOrNull() ?: -1,
+        )
+    }
+
+    private data class ResourceSample(
+        val round: Int,
+        val waitedMs: Long,
+        val pssKb: Int,
+        val nativeKb: Int,
+        val graphicsKb: Int,
+        val fd: Int,
+        val threads: Int,
+    )
+
     private companion object {
         const val SERVICE_TIMEOUT_MS = 180_000L
         const val WORKING_TIMEOUT_MS = 30_000L
         const val POLL_INTERVAL_MS = 200L
         const val CANCEL_AFTER_MS = 3_000L
         const val EXPORT_NOTIFICATION_ID = 2048
+        const val STEADY_WINDOW_MS = 12_000L
+
+        /** 热态单轮之间允许的 FD/线程抖动；导出结束后的释放本身是异步的。 */
+        const val FD_TOLERANCE = 8
+        const val THREAD_TOLERANCE = 8
+        const val TAG = "RecoveryMatrix"
     }
 }

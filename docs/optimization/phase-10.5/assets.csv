@@ -1,0 +1,12 @@
+name,sha256,bytes,duration_s,width,height,fps,video,audio,source,location,note
+drift_30s.mp4,be26cb1ee4b959846838a3bb4884ff72bea801739ab7a9e8204969b03a7ae8d1,70379,30.000000,640,360,30,h264,aac_44100_2,make_drift_fixture.py,repo:fixtures/，"闪光帧+1kHz 脉冲+LRC 标记，自测 0 误差"
+long_30m.mp4,8bddd4dfc5f5c6db5b20e6e78e1cf5bcd2b0e24c873206f025f74ef0642256b4,3718639,1800.000000,540,960,30,h264,aac_44100_2,make_long_fixture.py,repo:fixtures/,L3 合成压力夹具；12 个标记每 150s 一个（600→1040Hz 递增、唯一可识别）；非真实直播回放
+checkedB.mp4,e9d0566d7cab31f58c967ccf6044fd052befa977b1ccd6fa7256cdd5daf8ef70,150125644,423.299000,540,960,30,h264,aac_44100_2,10.2 生产 FfmpegRemuxer 复封装真实回放片段,host:/tmp/m104 + device:files/g104,真实直播回放片段（样本 B）
+long.mp4,pending,2081981344,5817.251,540,960,20,h264,aac_44100_2,10.2 长回放 TS 复封装（97 分钟真实回放）,device:files/g104,仅存设备；SHA-256 待算
+live_full.mp4,a86282bdc05e2540862be6f2f7103b432ea82bd5c4cb36fb30aec27ab9926933,5232842978,14615.630633,540,960,20,h264,aac_44100_2,https://h5.48.cn/2019appshare/memberLiveShare/?id=1334269082729254912,host:/tmp/p105/live_full.mp4,243.6 分钟真实回放（180 分钟场景）；源 HLS 存在 corrupt input packet 与 5 处 Non-monotonic DTS
+noaudio_10s.mp4,71bf0877bb55e1e2cfd7d47eff2588ec781a7664dff806e7b301fe4bdaf60e50,11690,10.000000,640,360,30,h264,none,由 drift_30s.mp4 去音轨裁切,repo:fixtures/,音频子项「源素材无音轨」
+mp3audio_10s.mp4,34ab73dd282ab620ddb95121a72d83317e6235a2caf80426b2b2b00d81246df2,178623,10.000000,640,360,30,h264,mp3_44100_2,由 noaudio_10s.mp4 复用 MP3 音轨,repo:fixtures/,音频子项「不兼容音频格式拒绝」
+vfr_10s.mp4,a51f8147e45de8720f12dd4701732db4ed60de480d4e9fc4f958c629d173dc91,27147,12.500000,640,360,vfr_24_60,h264,aac_44100_2,24fps 与 60fps 段 passthrough 拼接,repo:fixtures/,VFR 输入；r_frame_rate 1440/43
+hole_10s.mp4,9c56f99c47d9963a6d8c5bc4b0daef63b15a50311a032b6b43ac3bb3f0c37388,22441,10.066667,640,360,30,h264,aac_44100_2（起点 1.476s）,音频相对视频延迟 1.5s 封装,repo:fixtures/,音频子项「跨内容空洞」（起始空洞）
+sampleB.mp4,af48cb42c9f16b1773991ed0763a2aaed3a29bcfc025fb4b52d19e8db1ed24ca,152038456,424.980000,540,960,20,h264,aac_44100_2,由 live_full.mp4 第 300s 起 copy 裁切（-t 423.299）,host:/tmp/p105/sampleB.mp4 + device:files/g104,主设备 iQOO Neo10 的样本 B；与辅助设备 checkedB.mp4 取自同一真实回放的不同区段（跨设备不做定量比较）
+live.mp4,a86282bdc05e2540862be6f2f7103b432ea82bd5c4cb36fb30aec27ab9926933,5232842978,14615.630633,540,960,20,h264,aac_44100_2,live_full.mp4 原样推送,device(iQOO Neo10):files/g104,主设备的真实长回放素材；30/60/97/180 分钟连续合成全部取自该文件

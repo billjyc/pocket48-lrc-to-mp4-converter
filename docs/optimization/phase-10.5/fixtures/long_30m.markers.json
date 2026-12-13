@@ -1,0 +1,119 @@
+{
+  "source": "make_long_fixture.py",
+  "kind": "synthesised stress fixture, not a real live replay",
+  "width": 540,
+  "height": 960,
+  "fps": 30,
+  "sample_rate": 44100,
+  "duration_s": 1800.0,
+  "flash_frames": 3,
+  "background": "0x0000fb",
+  "flash": "0xfc0000",
+  "probe": {
+    "programs": [],
+    "stream_groups": [],
+    "streams": [
+      {
+        "codec_name": "h264",
+        "width": 540,
+        "height": 960,
+        "r_frame_rate": "30/1",
+        "nb_frames": "54000"
+      },
+      {
+        "codec_name": "aac",
+        "r_frame_rate": "0/0",
+        "nb_frames": "77521"
+      }
+    ],
+    "format": {
+      "duration": "1800.000000"
+    }
+  },
+  "markers": [
+    {
+      "index": 0,
+      "time_ms": 0,
+      "frame": 0,
+      "pulse_hz": 600.0,
+      "lrc": "[00:00.00]长片标记00"
+    },
+    {
+      "index": 1,
+      "time_ms": 150000,
+      "frame": 4500,
+      "pulse_hz": 640.0,
+      "lrc": "[02:30.00]长片标记01"
+    },
+    {
+      "index": 2,
+      "time_ms": 300000,
+      "frame": 9000,
+      "pulse_hz": 680.0,
+      "lrc": "[05:00.00]长片标记02"
+    },
+    {
+      "index": 3,
+      "time_ms": 450000,
+      "frame": 13500,
+      "pulse_hz": 720.0,
+      "lrc": "[07:30.00]长片标记03"
+    },
+    {
+      "index": 4,
+      "time_ms": 600000,
+      "frame": 18000,
+      "pulse_hz": 760.0,
+      "lrc": "[10:00.00]长片标记04"
+    },
+    {
+      "index": 5,
+      "time_ms": 750000,
+      "frame": 22500,
+      "pulse_hz": 800.0,
+      "lrc": "[12:30.00]长片标记05"
+    },
+    {
+      "index": 6,
+      "time_ms": 900000,
+      "frame": 27000,
+      "pulse_hz": 840.0,
+      "lrc": "[15:00.00]长片标记06"
+    },
+    {
+      "index": 7,
+      "time_ms": 1050000,
+      "frame": 31500,
+      "pulse_hz": 880.0,
+      "lrc": "[17:30.00]长片标记07"
+    },
+    {
+      "index": 8,
+      "time_ms": 1200000,
+      "frame": 36000,
+      "pulse_hz": 920.0,
+      "lrc": "[20:00.00]长片标记08"
+    },
+    {
+      "index": 9,
+      "time_ms": 1350000,
+      "frame": 40500,
+      "pulse_hz": 960.0,
+      "lrc": "[22:30.00]长片标记09"
+    },
+    {
+      "index": 10,
+      "time_ms": 1500000,
+      "frame": 45000,
+      "pulse_hz": 1000.0,
+      "lrc": "[25:00.00]长片标记10"
+    },
+    {
+      "index": 11,
+      "time_ms": 1795000,
+      "frame": 53850,
+      "pulse_hz": 1040.0,
+      "lrc": "[29:55.00]长片标记11"
+    }
+  ]
+}

@@ -9,6 +9,7 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
 import android.os.Build
+import android.os.Debug
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.ParcelFileDescriptor
@@ -85,6 +86,13 @@ class CompositionGateTest {
         val original = File(dir, "$source.mp4")
         require(original.isFile)
         val journal = File(dir, "$id.state")
+        // 批量驱动复用同一 id 重跑时清理上一轮残留；单独复现失败场景不传该参数，保留单所有者校验。
+        if (args.getString("freshJournal") == "yes") {
+            for (suffix in listOf("state", "pid", "partial", "png", "result")) {
+                File(dir, "$id.$suffix").delete()
+            }
+            File(dir, "$id-result.mp4").delete()
+        }
         check(journal.createNewFile())
         File(dir, "$id.pid").writeText(Process.myPid().toString())
         journal.writeText("preparing")
@@ -120,7 +128,10 @@ class CompositionGateTest {
         val video = formats[types.indexOf(MimeTypes.VIDEO_H264)]
         require(video.optionalInt(MediaFormat.KEY_COLOR_TRANSFER) !in listOf(6, 7)) { "暂不支持 HDR/HLG" }
         val audio = MimeTypes.AUDIO_AAC in types && args.getString("keep") != "no"
+        val composeStartMs = elapsedRealtime()
         val composition = compose(input, video, audio, png)
+        // 阶段日志只用于定位耗时边界，不含文件路径，也不参与任何断言。
+        Log.i("Gate105", "stage=composition_built task=$id atMs=${elapsedRealtime() - composeStartMs}")
         journal.writeText("running")
         val sampler = if (args.getString("sample105") == "yes") ResourceSampler("Gate105").also { it.start() } else null
         val result = try {
@@ -150,6 +161,48 @@ class CompositionGateTest {
             check(!args.containsKey("cancelMs")) { "completed before cancellation" }
             check(output.renameTo(File(dir, "$id-result.mp4").also { check(!it.exists()) }))
             journal.writeText(result)
+        }
+    }
+
+    /** 同一进程连续多轮导出，观察每轮结束后的稳定内存、FD 与线程数趋势。 */
+    @Test
+    fun repeatComposition() {
+        val prefix = args.getString("repeat105")
+        assumeTrue(prefix != null)
+        require(prefix!!.matches(Regex("[a-zA-Z0-9_]+")))
+        val source = args.getString("source", "checkedB")
+        require(source.matches(Regex("[a-zA-Z0-9_]+")))
+        val original = File(dir, "$source.mp4")
+        require(original.isFile)
+        val rounds = args.getString("rounds105", "5").toInt()
+        val info = Debug.MemoryInfo()
+        val startedMs = elapsedRealtime()
+        for (index in 1..rounds) {
+            val id = "$prefix-r$index"
+            val journal = File(dir, "$id.state")
+            check(journal.createNewFile())
+            val output = File(dir, "$id.partial")
+            check(output.createNewFile())
+            val png = File(dir, "$id.png")
+            val lease = ParcelFileDescriptor.open(original, ParcelFileDescriptor.MODE_READ_ONLY)
+            try {
+                probe(File("/proc/self/fd/${lease.fd}"), output, png, journal)
+            } finally {
+                lease.close()
+            }
+            // 等编码器与 Muxer 释放后再读，避免把正在释放的内存误判为泄漏。
+            Thread.sleep(3000)
+            Debug.getMemoryInfo(info)
+            Log.i(
+                "Gate105",
+                "repeat round=$index at_ms=${elapsedRealtime() - startedMs} pss_kb=${info.totalPss} " +
+                    "java_kb=${info.getMemoryStat("summary.java-heap")} " +
+                    "native_kb=${info.getMemoryStat("summary.native-heap")} " +
+                    "graphics_kb=${info.getMemoryStat("summary.graphics")} " +
+                    "swap_kb=${info.getMemoryStat("summary.total-swap")} " +
+                    "rss_kb=${procStatusKb("VmRSS")} fd=${File("/proc/self/fd").list()?.size} " +
+                    "threads=${procStatusKb("Threads")}",
+            )
         }
     }
 
@@ -220,6 +273,9 @@ class CompositionGateTest {
         val y = (region.height / bounds.height).coerceAtMost(1f)
         val crop = Crop(-x, x, -y, y)
         val hold = args.getString("hold") == "yes"
+        // 定位实验开关：只削减本测试的构造成分，生产构造保持 10.4 冻结不变。
+        // overlayOff 去顶层 OverlayEffect；noCache 在 hold 下去掉 FrameCache。
+        val diag = args.getString("diag105", "")
         val videoStartUs = if (hold) previousFrameUs(file) else startUs
         fun clipped(fromUs: Long): MediaItem {
             val clip = MediaItem.ClippingConfiguration.Builder().setStartPositionUs(fromUs)
@@ -227,7 +283,11 @@ class CompositionGateTest {
             return MediaItem.Builder().setUri(Uri.fromFile(file)).setClippingConfiguration(clip).build()
         }
         val itemEffects = if (hold) {
-            listOf(crop, FrameCache(2), PreviousFrameEffect(startUs - videoStartUs, durationMs * 1000))
+            if (diag == "noCache") {
+                listOf(crop, PreviousFrameEffect(startUs - videoStartUs, durationMs * 1000))
+            } else {
+                listOf(crop, FrameCache(2), PreviousFrameEffect(startUs - videoStartUs, durationMs * 1000))
+            }
         } else {
             listOf(crop)
         }
@@ -273,9 +333,10 @@ class CompositionGateTest {
             private val cropWidth = kotlin.math.max(1, Math.round(displayWidth * x))
             private val cropHeight = kotlin.math.max(1, Math.round(displayHeight * y))
         }
+        val overlayEffects = if (diag == "overlayOff") emptyList() else listOf(OverlayEffect(listOf(overlay())))
         return Composition.Builder(sequences).setVideoCompositorSettings(settings)
             .setTransmuxAudio(audio && args.getString("audioCopy") == "yes")
-            .setEffects(Effects(emptyList(), listOf(OverlayEffect(listOf(overlay()))))).build()
+            .setEffects(Effects(emptyList(), overlayEffects)).build()
     }
 
     private fun overlay(): CanvasOverlay {
@@ -308,9 +369,14 @@ class CompositionGateTest {
         val done = CountDownLatch(1)
         val startedMs = elapsedRealtime()
         lateinit var transformer: Transformer
+        fun stage(name: String) =
+            Log.i("Gate105", "stage=$name task=${journal.nameWithoutExtension} atMs=${elapsedRealtime() - startedMs}")
         fun finish(status: String) {
             check(thread == Thread.currentThread())
-            if (state.compareAndSet("running", status)) done.countDown()
+            if (state.compareAndSet("running", status)) {
+                stage(if (status == "done") "done" else status)
+                done.countDown()
+            }
         }
         handler.post {
             try {
@@ -334,6 +400,7 @@ class CompositionGateTest {
                 // Fault injection only. This models a busy application looper, not a native deadlock.
                 if (args.containsKey("stallMs")) Thread.sleep(args.getString("stallMs")!!.toLong())
                 if (state.get() == "running") transformer.start(composition, output.path)
+                stage("started")
             } catch (e: Exception) {
                 Log.e("Gate104", "start", e)
                 finish("failed")
@@ -346,9 +413,14 @@ class CompositionGateTest {
         val idleLimitMs = if (args.containsKey("stallMs")) 1000L else 30_000L
         val progress = ProgressHolder()
         var recordedMs = startedMs
+        var firstFrameLogged = false
         while (!done.await(250, TimeUnit.MILLISECONDS)) {
             val now = elapsedRealtime()
             if (renderedUs.get() > lastUs || output.length() > bytes) {
+                if (!firstFrameLogged) {
+                    firstFrameLogged = true
+                    stage("first_frame")
+                }
                 lastMs = now
                 lastUs = renderedUs.get()
                 bytes = output.length()
@@ -393,7 +465,11 @@ class CompositionGateTest {
         thread.quitSafely()
         thread.join(2000)
         check(!thread.isAlive)
-        Log.i("Gate104", "elapsedMs=${elapsedRealtime() - startedMs} state=$state")
+        val elapsedMs = elapsedRealtime() - startedMs
+        // 批量驱动侧 adb logcat -d 偶发整段返空，耗时随之丢失；同一份数据再落盘一份，保底可追溯。
+        File(journal.parentFile, "${journal.nameWithoutExtension}.result")
+            .writeText("elapsedMs=$elapsedMs state=${state.get()}")
+        Log.i("Gate104", "elapsedMs=$elapsedMs state=$state")
         return state.get()
     }
 }

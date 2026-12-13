@@ -1,0 +1,34 @@
+Backport of the fix proposed in https://github.com/androidx/media/issues/3519
+
+MultipleInputVideoGraph registers an OnInputFrameProcessedListener on the composition
+VideoFrameProcessor. When that processor consumes a texture-id input, TexIdTextureManager creates
+a fresh GL fence per frame (GlUtil.createGlSyncFence) and the OnInputFrameProcessedListener
+contract requires the callee to delete it. The listener released the compositor output texture but
+dropped syncObject, so every composited output frame leaked one fence. On Adreno each fence holds
+a file descriptor, so a Composition export dies after roughly thirty thousand output frames.
+
+Applied against the sources of androidx.media3:media3-effect:1.11.1 (module sources jar).
+
+--- a/androidx/media3/effect/MultipleInputVideoGraph.java
++++ b/androidx/media3/effect/MultipleInputVideoGraph.java
+@@ -51,6 +51,7 @@ import androidx.media3.common.VideoCompositorSettings;
+ import androidx.media3.common.VideoFrameProcessingException;
+ import androidx.media3.common.VideoFrameProcessor;
+ import androidx.media3.common.VideoGraph;
++import androidx.media3.common.util.GlUtil;
+ import androidx.media3.common.util.GlUtil.GlException;
+ import androidx.media3.common.util.Log;
+ import androidx.media3.common.util.Size;
+@@ -486,6 +487,12 @@ public final class MultipleInputVideoGraph implements VideoGraph {
+     // CompositionVideoFrameProcessor's input is VideoCompositor's output.
+     checkState(contains(compositorOutputTextureReleases, textureId));
+     compositorOutputTextureReleases.get(textureId).release();
++    // OnInputFrameProcessedListener requires the sync object to be deleted after use.
++    try {
++      GlUtil.deleteSyncObject(syncObject);
++    } catch (GlException e) {
++      handleVideoFrameProcessingException(e);
++    }
+     compositorOutputTextureReleases.remove(textureId);
+     queueCompositionOutputInternal();
+   }

@@ -1,0 +1,49 @@
+# 0002a：诊断专用 GL fence 计数（不改变释放语义，可单独应用于未修复的 1.11.1）。
+#
+# 用途：证明「未修复」依赖在 GL Fence 上确实存在每帧 +1 且从不减少的泄漏，
+# 与设备是否已经报出 GL_OUT_OF_MEMORY 无关。仅用 --count-only 构建使用。
+#
+# 应用前置于 0001 之前，避免上下文冲突。
+diff --git a/androidx/media3/effect/MultipleInputVideoGraph.java b/androidx/media3/effect/MultipleInputVideoGraph.java
+index 5360054..6b03cb1 100644
+--- a/androidx/media3/effect/MultipleInputVideoGraph.java
++++ b/androidx/media3/effect/MultipleInputVideoGraph.java
+@@ -64,12 +64,18 @@ import java.util.Queue;
+ import java.util.concurrent.Executor;
+ import java.util.concurrent.ExecutorService;
+ import java.util.concurrent.Future;
++import java.util.concurrent.atomic.AtomicLong;
+ import org.checkerframework.checker.nullness.qual.MonotonicNonNull;
+ 
+ /** A {@link VideoGraph} that handles multiple input streams. */
+ @UnstableApi
+ public final class MultipleInputVideoGraph implements VideoGraph {
+ 
++  // 诊断版（--diag / --count-only）专用：composition 输入端 GL fence 计数，仅用于 Phase 10.5.1 资源取证。
++  static final AtomicLong sCompositionInputFenceCreated = new AtomicLong();
++
++  static final AtomicLong sCompositionInputFenceDeleted = new AtomicLong();
++
+   /** A {@link VideoGraph.Factory} for {@link MultipleInputVideoGraph}. */
+   public static final class Factory implements VideoGraph.Factory {
+     private final VideoFrameProcessor.Factory videoFrameProcessorFactory;
+diff --git a/androidx/media3/effect/TexIdTextureManager.java b/androidx/media3/effect/TexIdTextureManager.java
+index 05f0ec5..7838ecf 100644
+--- a/androidx/media3/effect/TexIdTextureManager.java
++++ b/androidx/media3/effect/TexIdTextureManager.java
+@@ -64,9 +64,12 @@ import org.checkerframework.checker.nullness.qual.MonotonicNonNull;
+   @Override
+   public void onInputFrameProcessed(GlTextureInfo inputTexture) {
+     videoFrameProcessingTaskExecutor.submit(
+-        () ->
+-            checkNotNull(frameProcessedListener)
+-                .onInputFrameProcessed(inputTexture.texId, GlUtil.createGlSyncFence()));
++        () -> {
++          long syncObject = GlUtil.createGlSyncFence();
++          MultipleInputVideoGraph.sCompositionInputFenceCreated.incrementAndGet();
++          checkNotNull(frameProcessedListener)
++              .onInputFrameProcessed(inputTexture.texId, syncObject);
++        });
+   }
+ 
+   @Override

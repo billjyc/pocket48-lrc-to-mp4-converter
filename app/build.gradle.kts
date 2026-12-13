@@ -29,7 +29,10 @@ android {
         release {
             optimization {
                 enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
+                // 只重打包 androidx。kotlin/kotlinx 曾一并划入重打包范围，导致
+                // SequencesKt___SequencesJvmKt 被移到默认包、父类仍留在 kotlin.sequences，
+                // release 包启动即 IllegalAccessError（见 08-release-validation.md §5）。
+                packageScope = setOf("androidx.**")
             }
             // 生产包只保留手机 ABI。FFmpegKit AAR 内含四种 ABI 共约 61MB 未压缩 .so，
             // 全部打进 APK 会把安装包膨胀一倍以上。x86/x86_64 仅供本地调试包（含模拟器）。

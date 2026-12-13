@@ -20,3 +20,7 @@ local.properties
 __pycache__/
 *.py[cod]
 /.trae-html-share-packages/
+
+# media3-effect 补丁构建的中间产物（解压源码、下载的 AAR/JAR、javac 输出）
+# 只保留 patches/、repo*/、build_patched_aar.sh、LICENSE 与台账
+tools/media3-effect-patch/.work/

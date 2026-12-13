@@ -1,0 +1,22 @@
+# 0002b：诊断专用，在 0001 的释放点后每 1000 帧打印 created/deleted 计数。
+#
+# 必须先应用 0002a 与 0001。仅 --diag 构建使用。
+diff --git a/androidx/media3/effect/MultipleInputVideoGraph.java b/androidx/media3/effect/MultipleInputVideoGraph.java
+index 24c3258..d4ab01b 100644
+--- a/androidx/media3/effect/MultipleInputVideoGraph.java
++++ b/androidx/media3/effect/MultipleInputVideoGraph.java
+@@ -499,6 +499,14 @@ public final class MultipleInputVideoGraph implements VideoGraph {
+     } catch (GlException e) {
+       handleVideoFrameProcessingException(e);
+     }
++    if (sCompositionInputFenceDeleted.incrementAndGet() % 1000 == 0) {
++      Log.i(
++          "Gate105Sync",
++          "compositionInputFence created="
++              + sCompositionInputFenceCreated.get()
++              + " deleted="
++              + sCompositionInputFenceDeleted.get());
++    }
+     compositorOutputTextureReleases.remove(textureId);
+     queueCompositionOutputInternal();
+   }

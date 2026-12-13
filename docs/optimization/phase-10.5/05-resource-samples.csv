@@ -1,0 +1,24 @@
+id,scenario,rounds,media_ms,elapsed_ms,wall_ms,pss_peak_kb,pss_end_kb,rss_peak_kb,native_peak_kb,graphics_peak_kb,swap_peak_kb,cpu_pct,fd_peak,threads_peak,thermal_end,battery_temp_c,samples,device,note
+res720_5m,composition_sampled,1,300000,21883,22086,245288,209483,352220,29616,51444,36400,195.4,9239,68,0,34.1,21,iQOO Neo10,sample105=yes; long_30m/720/hold/300s
+res720_5m2,composition_sampled,1,300000,23180,24204,240966,176327,348856,29944,51416,36392,191.8,9121,64,1,34.5,23,iQOO Neo10,sample105=yes; 同参数
+res720_5m3,composition_sampled,1,300000,20183,21053,253218,191020,359296,30084,51412,36376,209.3,9493,65,2,35.2,20,iQOO Neo10,sample105=yes; 同参数
+ns720_5m,composition_unsampled,1,300000,22688,,,,,,,,,,,,,,iQOO Neo10,sample105 未开启(对照)
+ns720_5m2,composition_unsampled,1,300000,20365,,,,,,,,,,,,,,iQOO Neo10,对照
+ns720_5m3,composition_unsampled,1,300000,20298,,,,,,,,,,,,,,iQOO Neo10,对照
+rep720x_r1,repeat_composition,1,60000,9211,,141079,,274024,20612,16256,25676,,199,50,,,0,iQOO Neo10,"同进程第1轮; sleep 3s 后采样(pss 为稳定值,非峰值)"
+rep720x_r2,repeat_composition,2,120000,16699,,174229,,307256,24892,16256,26224,,203,51,,,0,iQOO Neo10,第2轮
+rep720x_r3,repeat_composition,3,180000,24142,,171699,,304780,25304,16256,26160,,203,51,,,0,iQOO Neo10,第3轮
+rep720x_r4,repeat_composition,4,240000,31611,,169251,,302400,25488,16256,26156,,203,51,,,0,iQOO Neo10,第4轮
+rep720x_r5,repeat_composition,5,300000,39209,,173081,,306240,25588,16256,26156,,203,51,,,0,iQOO Neo10,第5轮
+p01_base_8m720,composition_p01,1,480000,110626,111590,301713,269746,404584,68108,92572,84520,256.1,238,89,0,28.0,103,NOH-AN00,fd_start=108 fd_end=173 threads 22→74; 无补丁官方 1.11.1；fence 计数不可读（-1）；fd_peak 含运行时其他线程
+p01_base_30m720,composition_p01,1,1800000,376304,376586,340336,321440,460988,114948,90240,21460,227.4,262,67,0,28.0,346,NOH-AN00,fd_start=108 fd_end=172 threads 22→49; 无补丁官方 1.11.1；native_peak 显著高于补丁版
+p01_count_8m720,composition_p01,1,480000,179081,179268,251089,232733,366416,51708,79460,21368,191.5,213,60,0,28.0,166,NOH-AN00,fd_start=108 fd_end=154 threads 22→42; 对照版：同源同编译器，仅缺 deleteSyncObject；fence_created=14400 deleted=0 live=14400
+p01_diag_30m720,composition_p01,1,1800000,374134,374752,248723,242104,364108,35088,93628,21404,224.7,212,61,0,28.0,345,NOH-AN00,fd_start=108 fd_end=154 threads 23→43; 诊断版：含修复；fence_created=54000 deleted=54000 live=0
+p01_fix_8m720,composition_p01,1,480000,110309,110626,230911,224127,344716,32620,79340,21460,231.9,212,58,0,28.0,102,NOH-AN00,fd_start=108 fd_end=154 threads 22→41; 生产补丁版 8 分钟
+p01_fix_10m720,composition_p01,1,600000,135294,135442,248559,227912,356224,31696,93124,21452,229.2,213,59,0,28.0,125,NOH-AN00,fd_start=108 fd_end=154 threads 23→42; 生产补丁版 10 分钟（三同步夹具）
+p01_fix_30m720,composition_p01,1,1800000,371661,372522,244604,219232,363812,36752,93436,21404,226.8,212,63,0,28.0,343,NOH-AN00,"fd_start=108 fd_end=154 threads 22→45; 生产补丁版；native_peak 36,752 KB"
+p01_fix_30m1080,composition_p01,1,1800000,718158,718843,336797,322465,453488,45428,171192,21400,165.7,213,58,0,28.0,658,NOH-AN00,"fd_start=108 fd_end=154 threads 22→41; 生产补丁版 1080P；graphics_peak 171,192 KB（目标缓冲翻倍）"
+p01_fix_60m720,composition_p01,1,3600000,771880,772715,294400,105499,404128,33644,97336,52112,252.9,213,58,0,28.0,720,NOH-AN00,"fd_start=108 fd_end=154 threads 22→42; 生产补丁版 60 分钟；pss_end 回落到 105,499 KB"
+p01_fix_97m720,composition_p01,1,5817000,1225786,1225822,306246,213445,403876,32516,99652,47988,253.9,213,57,0,28.0,1139,NOH-AN00,"fd_start=108 fd_end=154 threads 22→40; 生产补丁版 97 分钟完整回放；native_peak 32,516 KB"
+p01_fix_97mid,composition_p01,1,600000,131899,131970,283335,261875,393076,33004,87364,21444,256.2,213,58,0,28.0,123,NOH-AN00,"fd_start=108 fd_end=154 threads 23→42; 生产补丁版 97 分钟中段裁剪（startUs=2,900 s、600 s）"
+p01_fix_97tail,composition_p01,1,600000,151319,151370,280037,276333,394292,33316,83388,21440,204.5,214,59,0,28.0,140,NOH-AN00,"fd_start=108 fd_end=154 threads 23→43; 生产补丁版 97 分钟尾段裁剪（startUs=5,500 s、600 s；后 282.7 s 为末帧保持）"
