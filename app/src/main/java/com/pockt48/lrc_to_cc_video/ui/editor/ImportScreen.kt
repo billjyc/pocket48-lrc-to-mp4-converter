@@ -132,6 +132,8 @@ internal fun ImportScreen(
                 state.settingsError?.let { WorkspaceMessage(it, error = true) }
                 if (state.export !is ExportState.Saved) TaskSummary(state.export, onTask)
                 val recent = state.recentImports.filterNot { hasProject && it.source == state.currentSource }
+                val metaNow = remember(state.recentImports, state.style.size) { System.currentTimeMillis() }
+                val currentEntry = state.recentImports.firstOrNull { it.source == state.currentSource }
                 if (hasProject || recent.isNotEmpty()) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween) {
@@ -150,6 +152,11 @@ internal fun ImportScreen(
                             onDelete = { deleteCurrent = true },
                             parseErrorCount = document?.errors?.size ?: 0,
                             onViewErrors = { showErrors = true },
+                            meta = ProjectMetaText.subtitle(
+                                currentEntry?.lastEditedAt,
+                                state.style.size.aspectLabel,
+                                metaNow,
+                            ),
                         )
                     }
                     for (entry in if (showAllRecent) recent else recent.take(2)) {
@@ -161,6 +168,7 @@ internal fun ImportScreen(
                                 actionsEnabled = state.canImport,
                                 onRename = { renameRecent = entry },
                                 onDelete = { onEvent(EditorUiEvent.DeleteRecentProject(entry.source)) },
+                                meta = ProjectMetaText.subtitle(entry.lastEditedAt, entry.aspectLabel, metaNow),
                             )
                         }
                     }
@@ -419,10 +427,12 @@ private fun StudioProjectRow(
     onDelete: (() -> Unit)? = null,
     parseErrorCount: Int = 0,
     onViewErrors: (() -> Unit)? = null,
+    /** 「今天 14:26 · 16:9」；旧记录没有时间与比例时回退到来源类型。 */
+    meta: String? = null,
 ) {
     var showMenu by remember { mutableStateOf(false) }
     val tint = MaterialTheme.colorScheme.onSurfaceVariant
-    val subtitle = when (source) {
+    val subtitle = meta ?: when (source) {
         is CommentSource.File -> stringResource(R.string.workspace_local_source)
         is CommentSource.Link -> stringResource(R.string.workspace_link_source)
         null -> null

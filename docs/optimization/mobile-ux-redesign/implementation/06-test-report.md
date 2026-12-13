@@ -47,12 +47,36 @@
 - **未做改造前代码的对照复跑**（`/tmp/muke-before` worktree 仅用于采 before 截图），因此上表 29 项按「证据归类」判定为既有环境/夹具问题，而非通过 before/after 双跑证明。
 - 采集后已 `adb shell wm size reset`、`adb reverse --remove tcp:8234` 并停止本地 HTTP 服务。
 
+### UX-01 缺陷修复复验（D1/D2/D3，2026-12-13）
+
+| 命令 | 结果 | 说明 |
+|---|---|---|
+| `./gradlew :app:testDebugUnitTest` | ✅ BUILD SUCCESSFUL | **189 个 JVM 测试全部通过**（新增 `ProjectMetaTextTest` 4 例、`ImportFailureTest` 4 例、`RecentImportRulesTest.touchRecordsANewAspectWithoutMovingTheEditTimeForward`、`EditorViewModelTest.importedLinkSharesOneNameBetweenTheProjectAndItsRecentRow`） |
+| `./gradlew :app:assembleDebug` | ✅ BUILD SUCCESSFUL | 修复后 APK 用于真机复验 |
+| `./gradlew :app:lintDebug` | ✅ BUILD SUCCESSFUL | 0 error，warning 数量与修复前一致 |
+| `./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=…ImportScreenTest` | ✅ BUILD SUCCESSFUL | 真机 3 / 3 通过（含把「网络链接」断言改为「直播回放」的重命名/删除流程、非法链接中文提示） |
+
+覆盖新增行为的断言：
+
+- `ProjectMetaTextTest`：今天 / 昨天 / 跨年日期格式、时间缺失、比例缺失。
+- `ImportFailureTest`：网络类异常→固定中文文案、英文流错误→兜底文案、底层已是中文→保留原因、文件缺失/权限/未知异常。
+- `RecentImportRulesTest`：仅比例变化时保留原 `lastEditedAt`（展示变化不算一次编辑）。
+- `EditorViewModelTest`：链接导入后当前项目名与最近记录名一致，且最近记录带 `aspectLabel = "16:9"`。
+
+真机复验（360dp，HUAWEI NOH-AN00 / Android 12）：最近项目行显示「直播回放 / 今天 20:27 · 16:9」；两个链接项目同名不同时间；打开最近项目返回后顺序与时间不变；导入失败提示为中文（`after/import-error-360dp.png`）。
+
+未覆盖：`ImportFailure` 的映射逻辑未做 ViewModel 级 JVM 集成断言（`EditorViewModel.load` 的失败分支会调用 `android.util.Log.w`，项目未配置 `returnDefaultValues`，JVM 下会抛 `Method w in android.util.Log not mocked`），改由真机手动复验；如需补测，应先在测试配置中处理 `android.util.Log`。
+
+已知限制：`ImportScreenTest.recentProjectMenuRenamesAndDeletesTheSelectedRow` 依赖设备上只有本次流程产生的项目行；因链接项目默认名统一为「直播回放」，若设备残留同名记录会导致 `「直播回放」的项目操作` 多节点匹配失败，重跑前需 `adb shell pm clear` 或卸载应用（Gradle 连接测试结束后会自动卸载，故标准流程不受影响）。
+
+采集后已 `adb shell wm size reset`、`adb reverse --remove tcp:8234` 并停止本地 HTTP 服务。
+
 ## 回归验收矩阵（T01~T15，源自设计 04，映射到本工程）
 
 | 测试 | 验收条件 | 状态 |
 |---|---|---|
-| T01 新建 | 仅直播链接；成功/失败/取消/重复解析；黑底 16:9；无假弹幕 | JVM 单测通过（默认黑底 16:9、分享文案提取、打开/编辑时间戳）；仪器化 `ImportScreenTest` 3/3 通过（单入口、非法链接提示）；真机手动验证成功/失败/取消与默认黑底 16:9（截图见 07） |
-| T02 最近项目 | 最后编辑倒序、名称保留、打开旧 LRC 项目、重命名/删除不改变已导出文件语义 | JVM 单测通过（排序、打开不改序、旧记录兼容、重命名/删除）；仪器化 `ImportScreenTest.recentProjectMenuRenamesAndDeletesTheSelectedRow` 通过；真机验证「打开后返回顺序不变」 |
+| T01 新建 | 仅直播链接；成功/失败/取消/重复解析；黑底 16:9；无假弹幕 | JVM 单测通过（默认黑底 16:9、分享文案提取、打开/编辑时间戳、失败文案映射）；仪器化 `ImportScreenTest` 3/3 通过（单入口、非法链接提示）；真机手动验证成功/失败/取消与默认黑底 16:9，失败提示为中文（截图见 07） |
+| T02 最近项目 | 最后编辑倒序、名称保留、打开旧 LRC 项目、重命名/删除不改变已导出文件语义 | JVM 单测通过（排序、打开不改序、旧记录兼容、仅比例变化不推进编辑时间、重命名/删除）；仪器化 `ImportScreenTest.recentProjectMenuRenamesAndDeletesTheSelectedRow` 通过；真机验证「打开后返回顺序不变」、行内副标题「今天 HH:mm · 比例」、当前项目与最近行同名 |
 | T03 手势 | 单指/双指/边角/Fit/Crop/重置/空白取消；横竖源视频/旋转/边界/全屏/工具切换/进程恢复；预览导出位置一致 | 未执行 |
 | T04 工作台 | 四工具 + 二级 Tab；上次 Tab、播放头、样式、配置保留；360/390dp 常用项少滚动、大字局部滚动、触控 48dp | 未执行 |
 | T05 浮层 | 无标题/完成/绿色右值；3+5 等距档位、拖动/点按、关闭不回滚；前后 canvas bounds 一致；外部点击不穿透；返回/导出最新快照；TalkBack 读值 | 未执行 |

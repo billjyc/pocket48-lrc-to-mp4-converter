@@ -520,6 +520,23 @@ class EditorViewModelTest {
         }
     }
 
+    @Test
+    fun importedLinkSharesOneNameBetweenTheProjectAndItsRecentRow() {
+        val address = "https://live.example/replay.lrc"
+        exercise { model, _ ->
+            model.onEvent(EditorUiEvent.AddressChanged(address))
+            model.onEvent(EditorUiEvent.ImportLink)
+            advanceUntilIdle()
+
+            val entry = model.uiState.value.recentImports.single {
+                it.source == CommentSource.Link(address)
+            }
+            assertEquals(model.uiState.value.sourceName, entry.displayName)
+            // 新项目默认 16:9，副标题的比例随之写入最近记录。
+            assertEquals("16:9", entry.aspectLabel)
+        }
+    }
+
     private fun EditorViewModel.openFileFixture(uri: String) {
         onEvent(EditorUiEvent.ImportRecent(RecentImport("样例", CommentSource.File(uri))))
     }
@@ -594,8 +611,8 @@ class EditorViewModelTest {
             return list()
         }
 
-        override suspend fun touch(source: CommentSource, editedAt: Long): List<RecentImport> {
-            entries = RecentImportRules.touch(entries, source, editedAt)
+        override suspend fun touch(source: CommentSource, editedAt: Long, aspectLabel: String?): List<RecentImport> {
+            entries = RecentImportRules.touch(entries, source, editedAt, aspectLabel)
             return list()
         }
 

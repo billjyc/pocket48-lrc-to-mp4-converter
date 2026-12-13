@@ -6,6 +6,8 @@ internal data class RecentImport(
     val customName: String? = null,
     /** 最后一次真实编辑项目配置的时间；旧版本写入的记录没有该字段时为 null。 */
     val lastEditedAt: Long? = null,
+    /** 最后一次保存时的画面比例，用于首页副标题；旧记录或未设置时为 null。 */
+    val aspectLabel: String? = null,
 ) {
     val displayName get() = customName ?: name
 }
@@ -17,7 +19,7 @@ internal interface RecentImports {
     suspend fun remember(entry: RecentImport, editedAt: Long): List<RecentImport>
 
     /** 项目配置真实写盘后刷新最后编辑时间；同一项目的连续编辑按间隔合并。 */
-    suspend fun touch(source: CommentSource, editedAt: Long): List<RecentImport>
+    suspend fun touch(source: CommentSource, editedAt: Long, aspectLabel: String? = null): List<RecentImport>
 
     suspend fun rename(source: CommentSource, name: String): List<RecentImport>
     suspend fun remove(source: CommentSource): List<RecentImport>
@@ -41,11 +43,21 @@ internal object RecentImportRules {
             (listOf(entry.copy(lastEditedAt = editedAt)) + entries).take(Limit)
         }
 
-    fun touch(entries: List<RecentImport>, source: CommentSource, editedAt: Long): List<RecentImport> {
+    fun touch(
+        entries: List<RecentImport>,
+        source: CommentSource,
+        editedAt: Long,
+        aspectLabel: String? = null,
+    ): List<RecentImport> {
         val entry = entries.firstOrNull { it.source == source } ?: return entries
         val last = entry.lastEditedAt
-        if (last != null && editedAt >= last && editedAt - last < EditIntervalMs) return entries
-        return (listOf(entry.copy(lastEditedAt = editedAt)) + entries.filterNot { it.source == source })
-            .take(Limit)
+        val merged = last != null && editedAt >= last && editedAt - last < EditIntervalMs
+        if (merged && aspectLabel == entry.aspectLabel) return entries
+        // 间隔内只换了比例时不推进编辑时间，避免把纯展示变更当成一次编辑。
+        val updated = entry.copy(
+            lastEditedAt = if (merged) last else editedAt,
+            aspectLabel = aspectLabel ?: entry.aspectLabel,
+        )
+        return (listOf(updated) + entries.filterNot { it.source == source }).take(Limit)
     }
 }

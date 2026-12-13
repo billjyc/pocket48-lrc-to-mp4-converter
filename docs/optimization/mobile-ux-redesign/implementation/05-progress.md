@@ -6,6 +6,7 @@
 |---|---|---|---|---|
 | 源码审计 + 迁移矩阵 + 技术影响 + 计划 | ✅ 完成 | 2026-12-13 | 2026-12-13 | 见 01/02/03/04 |
 | UX-01 首页与创作入口 | ✅ 完成 | 2026-12-13 | 2026-12-13 | 见 `UX-01-implementation-report.md`；JVM 单测 + assemble + Lint 通过；真机（NOH-AN00 / Android 12）已执行仪器化测试与 before/after 截图，结果见 06/07 |
+| UX-01 缺陷修复 D1/D2/D3 | ✅ 完成 | 2026-12-13 | 2026-12-13 | 最近项目行副标题「今天 HH:mm · 比例」、当前项目与最近记录同名「直播回放」、导入失败提示中文化；189 JVM 用例 + `ImportScreenTest` 真机 3/3 通过；`after/` 相关截图已重采 |
 | UX-02 视频直接编辑 | ⏳ 待开始 | — | — | 决策已确认：允许局部越界 + 保留可操作区与重置；`NormalizedRect` 严格钳制留待本阶段调整 |
 | UX-03 工作台重构 + 导出浮层 | ⏳ 待开始 | — | — | 决策已确认：帧率 24/25/30/50/60（未验证档位禁用）；480p 新增 854×480 |
 | UX-04 编辑工具优化 | ⏳ 待开始 | — | — | — |
@@ -29,6 +30,9 @@
 - 基础默认：`ProjectDefaults` = `LANDSCAPE_LARGE(1920×1080)` + `VideoStyle.BLACK`；`VideoStyle` 自身默认值不变（旧草稿/旧模板不受影响）。
 - 默认优先级：用户主动保存的默认 > 升级前 last-style 迁移值 > 基础默认；`StyleStore.read()` 在 DataStore 完全为空时返回 null。
 - 最近项目：`lastEditedAt` 仅在样式/区间/素材真实写盘成功后 `touch`，同一项目 60s 内合并；打开、切 Tab、播放不写时间；旧记录缺时间戳按原相对顺序排在后面。
+- 最近项目元信息（D1）：`RecentImport.aspectLabel` 可选持久化，行内副标题「今天/昨天 HH:mm · 比例」，缺失字段自动省略，旧记录回退来源类型文案；仅比例变化不推进 `lastEditedAt`。
+- 命名统一（D2）：链接项目默认名由 `LrcRepository` 统一生成「直播回放」，不再用 `URI.host`；当前项目行与最近行同名。
+- 失败提示（D3）：`ImportFailure` 按异常类型映射中文文案，底层已是中文时保留原因，不再展示英文原始异常。
 - 首页：唯一入口「导入直播链接」；模板区复用 `TemplateThumbnail`，含空态与虚线「新建模板」。
 - 已知限制：最近记录只保存来源/名称/编辑时间，不具备独立草稿恢复能力（单活动草稿 `ProjectDraftStore`），本轮未扩展为多项目存储。
 
@@ -36,5 +40,5 @@
 - `before/`：改造前真机截图（来源：改造前提交 `26ab063` 的 worktree 构建产物，`pm clear` 后采集）。
   `home-360dp.png`、`home-390dp.png`、`import-link-360dp.png`、`import-error-360dp.png`
 - `after/`：改造后真机截图（本轮 `app-debug.apk`）。
-  `home-360dp.png`、`home-390dp.png`、`home-360dp-light.png`、`import-link-360dp.png`、`import-share-copy-360dp.png`、`import-loading-360dp.png`、`import-cancelled-360dp.png`、`home-recent-360dp.png`、`home-recent-two-360dp.png`、`opened-recent-360dp.png`、`home-after-open-360dp.png`
+  `home-360dp.png`、`home-390dp.png`、`home-360dp-light.png`、`import-link-360dp.png`、`import-share-copy-360dp.png`、`import-loading-360dp.png`、`import-cancelled-360dp.png`、`import-error-360dp.png`、`home-recent-360dp.png`、`home-recent-two-360dp.png`、`opened-recent-360dp.png`、`home-after-open-360dp.png`（其中 `import-error`、`home-recent`、`home-recent-two`、`home-after-open` 为 D1/D2/D3 修复后重采）
 - 采集环境：`HUAWEI NOH-AN00`，Android 12；360dp = `wm size 1260x2730`，390dp = `wm size 1365x2772`；浅色主题经应用内「设置 → 主题模式 → 浅色」切换。采集后已 `wm size reset`（详见 07）。

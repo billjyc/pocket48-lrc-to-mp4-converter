@@ -104,16 +104,17 @@ UX-01 完成后：
 - 默认配置：黑底 + 1920×1080 + Landscape；旧样式经 `fromLegacy` 完全保留；`VideoStyle` 历史默认不变。
 - 最近项目：倒序与旧记录稳定顺序、新来源置顶、已存在来源不变（打开不算编辑）、上限 5、旧记录补偿时间戳、60s 内合并、超时更新、未知来源短路。
 - ViewModel：打开最近项目不改变时间与排序；编辑（`OffsetChanged`）后写入时间戳。
+- 缺陷修复补充：`ProjectMetaTextTest`（今天/昨天/跨日/字段缺失）、`ImportFailureTest`（网络/文件/权限/中文原因保留）、`RecentImportRulesTest`（仅比例变化不推进编辑时间）、`EditorViewModelTest`（当前项目与最近记录同名且带比例）。JVM 合计 189 例通过。
 
 ## 7. 改造前后视觉截图
 
 真机 `HUAWEI NOH-AN00`（Android 12，物理 1344×2772，density 560）已接入并完成采集：
 
 - `before/`（改造前提交 `26ab063` 的独立 worktree 构建，`pm clear` 后采集）：`home-360dp.png`、`home-390dp.png`、`import-link-360dp.png`、`import-error-360dp.png`。
-- `after/`（本轮 APK）：`home-360dp.png`、`home-390dp.png`、`home-360dp-light.png`、`import-link-360dp.png`、`import-share-copy-360dp.png`、`import-loading-360dp.png`、`import-cancelled-360dp.png`、`home-recent-360dp.png`、`home-recent-two-360dp.png`、`opened-recent-360dp.png`、`home-after-open-360dp.png`。
+- `after/`（本轮 APK）：`home-360dp.png`、`home-390dp.png`、`home-360dp-light.png`、`import-link-360dp.png`、`import-share-copy-360dp.png`、`import-loading-360dp.png`、`import-cancelled-360dp.png`、`import-error-360dp.png`、`home-recent-360dp.png`、`home-recent-two-360dp.png`、`opened-recent-360dp.png`、`home-after-open-360dp.png`。
 - 采集方式：360dp = `adb shell wm size 1260x2730`，390dp = `wm size 1365x2772`；浅色主题经应用内「设置 → 主题模式 → 浅色」切换（应用默认 `Appearance.Dark`，`cmd uimode night` 无效）。采集后已 `wm size reset`。
 - 真机确认：新项目默认渲染为黑底 16:9（编辑页视频区域为黑色）；`adb reverse tcp:8234` + 本地 LRC 服务导入成功；打开最近项目后返回，列表顺序不变。
-- 逐屏对照结论与已知视觉差异见 `07-visual-review.md`（D1 行内无编辑时间副标题、D2 当前项目与最近记录命名不一致、D3 失败提示未本地化）。
+- 逐屏对照结论与视觉差异状态见 `07-visual-review.md`（D1/D2/D3 已于 2026-12-13 修复并重采截图）。
 - 未执行的视觉验收项：390dp 浅色、大字体 1.3/1.5/2.0、横屏/宽屏、TalkBack。
 
 ## 8. 尚未解决的问题
@@ -123,8 +124,10 @@ UX-01 完成后：
 3. **重命名不刷新编辑时间**：按"只有真实配置变更才更新时间"的决策，重命名只改名称。
 4. **仪器化测试存在既有失败**：全量套件 29 个失败来自媒体/导出夹具缺失、通知权限与既有断言，UX-01 相关 UI 用例全部通过；`ImportScreenTest` 有一条时序敏感用例（详见 06）。
 5. **既存 Lint 警告**：`phase8_save_project_defaults` 等未使用字符串与 `UseKtx` 为改动前既有问题，未在本阶段清理。
-6. **最近项目行未展示编辑时间**：设计稿行内为「今天 14:26 · 16:9」，本轮只落地时间字段与排序，真机截图确认为「本地文件 / 网络链接」并另有一处命名不一致（当前项目行「网络链接」vs 最近记录「127.0.0.1」）。原因：比例不属于最近记录字段，且统一命名会影响仪器化定位；建议与 UX-02 一起补（详见 07 的 D1/D2）。
-7. **导入失败提示未本地化**：直接展示英文原始异常（如 `Failed to connect to /127.0.0.1:1`），改造前即如此，非本轮引入（07 的 D3）。
+6. **（已修复 2026-12-13）最近项目行尚未展示编辑时间**：D1 原为「本地文件 / 网络链接」。现由 `ProjectMetaText` 输出「今天/昨天 HH:mm · 比例」，`RecentImport.aspectLabel` 随记录持久化；旧记录缺字段时回退来源类型文案。
+7. **（已修复 2026-12-13）导入失败提示未本地化**：D3 原为英文原始异常。现由 `ImportFailure` 按异常类型输出中文文案，底层已是中文时保留原因。
+8. **（已修复 2026-12-13）名称不一致**：D2 原为当前项目「网络链接」/ 最近记录「127.0.0.1」。现统一由 `LrcRepository` 生成「直播回放」。
+9. **仪器化用例依赖干净数据**：链接项目默认名统一后，`ImportScreenTest.recentProjectMenuRenamesAndDeletesTheSelectedRow` 需要设备上没有同名残留记录，重跑前 `pm clear` 或卸载（标准 Gradle 流程结束会自动卸载）。
 
 ## 9. 验收清单
 
@@ -139,6 +142,9 @@ UX-01 完成后：
 - [x] 重命名 / 删除 / 历史项目打开能力保留
 - [x] 不重复展示当前项目，无「继续创作」区域
 - [x] 模板缩略图 / 空态 / 新建入口复用现有组件
+- [x] 最近项目行展示「今天/昨天 HH:mm · 比例」，旧记录回退来源类型（D1）
+- [x] 当前项目与最近记录同名「直播回放」，不再出现主机名（D2）
+- [x] 导入失败提示中文化，不展示英文原始异常（D3）
 - [x] JVM 单测、assembleDebug、lintDebug 通过
 - [x] 真机仪器化：UX-01 相关 UI 用例全部通过（`ImportScreenTest` 3/3）
 - [x] before/after 真机截图已采集（360dp / 390dp / 浅色，见 07）
@@ -149,4 +155,4 @@ UX-01 完成后：
 
 - UX-02「视频直接编辑」需先调整 `NormalizedRect` 越界策略（当前严格钳制），并补充手势越界 + 重置的单测；本轮未改动该文件。
 - UX-03「工作台 + 导出浮层」需按已锁定决策扩展 `OutputPreferences.FrameRates` 与 480p=854×480，并接入编码能力门禁；不得静默回退帧率。
-- UX-02 建议顺带处理 07 中的 D1/D2（最近项目行副标题、名称统一），并补齐大字体与 TalkBack 走查；补跑仪器化前需先把设备侧夹具推到 `cacheDir/smoke/` 与 `files/g104/` 以消除 25 个夹具缺失失败。
+- UX-02 无需再处理 07 的 D1/D2/D3（已修复），建议补齐大字体与 TalkBack 走查；补跑仪器化前需先把设备侧夹具推到 `cacheDir/smoke/` 与 `files/g104/` 以消除 25 个夹具缺失失败。

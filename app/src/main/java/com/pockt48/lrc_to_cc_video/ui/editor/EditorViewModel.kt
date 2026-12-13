@@ -521,7 +521,7 @@ internal class EditorViewModel @Inject constructor(
                 state.update { it.copy(settingsError = "无法保存视频引用") }
                 return@launch
             }
-            touchRecentProject(id)
+            touchRecentProject(id, state.value.style.size.aspectLabel)
         }
     }
 
@@ -760,10 +760,9 @@ internal class EditorViewModel @Inject constructor(
                 }
                 if (imported.document.comments.isNotEmpty()) {
                     try {
-                        val recentName = if (source is CommentSource.Link) java.net.URI(source.address).host.orEmpty()
-                        else imported.name
+                        // 与当前项目行共用同一套默认命名，避免首页出现「网络链接」和主机名两种叫法。
                         val entries = recent.remember(
-                            RecentImport(recentName.ifBlank { imported.name }, source),
+                            RecentImport(imported.name, source, aspectLabel = projectStyle.size.aspectLabel),
                             System.currentTimeMillis(),
                         )
                         state.update { it.copy(recentImports = entries) }
@@ -778,7 +777,7 @@ internal class EditorViewModel @Inject constructor(
             } catch (error: Exception) {
                 Log.w(TAG, "Could not import LRC", error)
                 state.update {
-                    it.copy(importError = error.localizedMessage ?: "无法读取 LRC", linkError = source is CommentSource.Link)
+                    it.copy(importError = ImportFailure.message(error), linkError = source is CommentSource.Link)
                 }
             } finally {
                 state.update { it.copy(loading = false, committingImport = false, importProgress = null) }
@@ -869,18 +868,18 @@ internal class EditorViewModel @Inject constructor(
             state.update { it.copy(settingsError = "无法保存样式设置") }
             return
         }
-        touchRecentProject(edit.draftId)
+        touchRecentProject(edit.draftId, edit.style.size.aspectLabel)
     }
 
     /**
      * 项目配置真实写盘后才刷新最近项目的最后编辑时间。
      * 浏览、打开、播放与切换工具都不经过这里，同一项目的连续编辑由存储层按间隔合并。
      */
-    private suspend fun touchRecentProject(id: String) {
+    private suspend fun touchRecentProject(id: String, aspectLabel: String?) {
         val source = activeSource ?: return
         if (id != draftId) return
         try {
-            val entries = recent.touch(source, System.currentTimeMillis())
+            val entries = recent.touch(source, System.currentTimeMillis(), aspectLabel)
             state.update { it.copy(recentImports = entries) }
         } catch (cancelled: CancellationException) {
             throw cancelled

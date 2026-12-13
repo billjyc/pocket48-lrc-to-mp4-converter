@@ -15,9 +15,9 @@
 
 | 设计稿 ID | 对应源码页面 | 核对项 | 结果 |
 |---|---|---|---|
-| home / import-link / import-loading / import-error | `ImportScreen` | 单入口、Hero 层级、最近项目、模板入口 | **已核对**（`after/home-360dp.png`、`after/home-390dp.png`、`after/home-360dp-light.png`）：单入口「导入直播链接」、Hero 卡 eyebrow/标题/副标题/全宽按钮、最近项目行 + 溢出菜单、我的模板空态 + 虚线「新建模板」卡、底部三 Tab 均与稿一致，无重叠/截断。差异见 D1/D2 |
-| （状态补充）import 弹层 | `ImportScreen` 弹层 | 分享文案归一化、解析中、取消、失败 | **已核对**：`after/import-share-copy-360dp.png`（整段分享文案 → 单一 URL + 失败提示）、`after/import-loading-360dp.png`（「正在读取留言…」+ 进度 + 取消导入，控件禁用）、`after/import-cancelled-360dp.png`（取消后恢复可操作）、`before/import-error-360dp.png`（改造前失败态）。差异见 D3 |
-| （状态补充）最近项目列表 | `ImportScreen` 最近项目 | 排序、打开不改序、重命名/删除 | **已核对**：`after/home-recent-360dp.png`、`after/home-recent-two-360dp.png`、`after/opened-recent-360dp.png`、`after/home-after-open-360dp.png`（打开 `127.0.0.1` 后返回，顺序不变）。差异见 D1 |
+| home / import-link / import-loading / import-error | `ImportScreen` | 单入口、Hero 层级、最近项目、模板入口 | **已核对**（`after/home-360dp.png`、`after/home-390dp.png`、`after/home-360dp-light.png`）：单入口「导入直播链接」、Hero 卡 eyebrow/标题/副标题/全宽按钮、最近项目行 + 溢出菜单、我的模板空态 + 虚线「新建模板」卡、底部三 Tab 均与稿一致，无重叠/截断。差异 D1/D2 已修复 |
+| （状态补充）import 弹层 | `ImportScreen` 弹层 | 分享文案归一化、解析中、取消、失败 | **已核对**：`after/import-share-copy-360dp.png`（整段分享文案 → 单一 URL + 失败提示）、`after/import-loading-360dp.png`（「正在读取留言…」+ 进度 + 取消导入，控件禁用）、`after/import-cancelled-360dp.png`（取消后恢复可操作）、`before/import-error-360dp.png`（改造前失败态）、`after/import-error-360dp.png`（中文失败提示）。差异 D3 已修复 |
+| （状态补充）最近项目列表 | `ImportScreen` 最近项目 | 排序、打开不改序、重命名/删除 | **已核对**：`after/home-recent-360dp.png`、`after/home-recent-two-360dp.png`、`after/opened-recent-360dp.png`、`after/home-after-open-360dp.png`（打开后返回，顺序不变）。差异 D1 已修复 |
 | style-presets / style-font / style-color / color-picker | 样式面板（待重构） | 三 Tab、共用颜色控件 | 待核对（UX-03） |
 | video / video-empty / video-selected | `VideoAssetPanel` + 画布 | 素材卡 + 选中蓝线 | 待核对（UX-02） |
 | canvas-bg / canvas-ratio / canvas-layout / danmu-region / region-precision / layout-advanced | 画面面板 | 背景/比例/弹幕布局 | 待核对（UX-02） |
@@ -29,11 +29,15 @@
 | settings / theme / light-example / default-* / storage / clear-covers / about / guide | `AppSettingsScreen` | 默认样式/画面/导出共享 | 待核对（UX-05） |
 | downloading / remuxing / download-* / export-* | `VideoAssetPanel`/`RenderTaskScreen` | 阶段/取消/成功 | 待核对（UX-02/UX-03） |
 
-## 已知差异（UX-01 范围内未修）
+## 视觉差异（D1/D2/D3 已修复，2026-12-13）
 
-- **D1 最近项目行无编辑时间副标题**：设计稿行内为「今天 14:26 · 16:9」，实现仍为「本地文件 / 网络链接」。本轮只落地 `lastEditedAt` 字段与排序，未改行内副标题（比例不属于最近记录字段）。真机截图：`after/home-recent-two-360dp.png`。
-- **D2 名称不一致**：当前项目行显示「网络链接」，同源最近记录显示主机名「127.0.0.1」。二者来自不同状态（当前项目显示名 / 最近记录显示名），本轮未统一。
-- **D3 导入失败提示未本地化**：失败时直接展示英文原始异常（如 `unexpected end of stream on ...`、`Failed to connect to /127.0.0.1:1`），未映射为中文可读文案。改造前即如此，非本轮引入。
+- **D1 最近项目行副标题**（已修复）：新增 `ProjectMetaText`，行内副标题为「今天/昨天 HH:mm · 比例」，缺失部分自动省略；旧记录无时间/比例时回退为来源类型文案。`RecentImport` 新增可选 `aspectLabel`，随最近记录持久化（JSON 可选字段，旧数据不受影响）；`RecentImportRules.touch` 支持「仅比例变化不推进编辑时间」。真机截图：`after/home-recent-360dp.png`（今天 20:27 · 16:9）、`after/home-recent-two-360dp.png`（20:28 / 20:27 两行）、`after/home-after-open-360dp.png`（打开后顺序不变、时间不刷新）。
+- **D2 名称不一致**（已修复）：链接类项目的默认名称统一由 `LrcRepository` 生成「直播回放」，最近记录直接复用导入结果名称，不再使用 `URI.host`；当前项目行与最近行同名。截图同上。
+- **D3 导入失败提示本地化**（已修复）：新增 `ImportFailure` 按异常类型映射中文文案（网络类 →「无法连接到链接，请检查网络后重试」、文件缺失 →「找不到该文件，请重新选择」、权限 →「没有读取该文件的权限」、其余 →「读取留言失败，请重试」）；若底层 `message` 已是中文（如「请输入完整的直播分享链接或 LRC 文件链接」「服务器返回 500」）则保留细节，不再展示英文原始异常。真机截图：`after/import-error-360dp.png`（连接被拒绝 → 中文提示）。
+
+真机验证（2026-12-13，360dp）：导入 `first.lrc` → 单行「直播回放 / 今天 20:27 · 16:9」；再导入 `second.lrc` → 两行同名「直播回放」、时间分别为 20:28 / 20:27；打开最近项目返回后顺序与时间不变；停止本地 HTTP 服务后导入 → 「读取留言失败，请重试」；改用 `http://127.0.0.1:1/x.lrc` → 「无法连接到链接，请检查网络后重试」。
+
+已知遗留（非视觉差异）：`ImportScreenTest.recentProjectMenuRenamesAndDeletesTheSelectedRow` 依赖设备上只存在本次流程产生的项目行，若手工试用留下同名记录会导致「「直播回放」的项目操作」多节点匹配失败；重跑前需 `pm clear` 或卸载应用。
 
 ## 适配核对
 
@@ -45,5 +49,5 @@
 ## 采集说明
 
 - `before/`：`home-360dp.png`、`home-390dp.png`、`import-link-360dp.png`、`import-error-360dp.png`。
-- `after/`：`home-360dp.png`、`home-390dp.png`、`home-360dp-light.png`、`import-link-360dp.png`、`import-share-copy-360dp.png`、`import-loading-360dp.png`、`import-cancelled-360dp.png`、`home-recent-360dp.png`、`home-recent-two-360dp.png`、`opened-recent-360dp.png`、`home-after-open-360dp.png`。
+- `after/`：`home-360dp.png`、`home-390dp.png`、`home-360dp-light.png`、`import-link-360dp.png`、`import-share-copy-360dp.png`、`import-loading-360dp.png`、`import-cancelled-360dp.png`、`import-error-360dp.png`、`home-recent-360dp.png`、`home-recent-two-360dp.png`、`opened-recent-360dp.png`、`home-after-open-360dp.png`。其中 `home-recent-360dp.png`、`home-recent-two-360dp.png`、`home-after-open-360dp.png` 已按 D1/D2 修复后重新采集（2026-12-13）。
 - 采集后已执行 `adb shell wm size reset` 与 `adb reverse --remove tcp:8234`，设备显示与端口转发恢复原状。

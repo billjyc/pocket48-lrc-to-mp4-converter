@@ -91,4 +91,15 @@ class RecentImportRulesTest {
 
         assertSame(entries, result)
     }
+
+    @Test
+    fun touchRecordsANewAspectWithoutMovingTheEditTimeForward() {
+        val source = CommentSource.Link("https://a")
+        val entries = listOf(RecentImport("项目", source, lastEditedAt = 100L, aspectLabel = "16:9"))
+
+        val result = RecentImportRules.touch(entries, source, editedAt = 1_000L, aspectLabel = "8:3")
+
+        assertEquals(100L, result.single().lastEditedAt)
+        assertEquals("8:3", result.single().aspectLabel)
+    }
 }

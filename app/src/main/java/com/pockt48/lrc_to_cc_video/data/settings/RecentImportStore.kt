@@ -32,9 +32,9 @@ internal class RecentImportStore @Inject constructor(
         return if (next == current) current else update { next }
     }
 
-    override suspend fun touch(source: CommentSource, editedAt: Long): List<RecentImport> {
+    override suspend fun touch(source: CommentSource, editedAt: Long, aspectLabel: String?): List<RecentImport> {
         val current = list()
-        val next = RecentImportRules.touch(current, source, editedAt)
+        val next = RecentImportRules.touch(current, source, editedAt, aspectLabel)
         return if (next == current) current else update { next }
     }
 
@@ -52,6 +52,7 @@ internal class RecentImportStore @Inject constructor(
                 for (item in RecentImportRules.ordered(transform(decode(prefs[recentKey])))) {
                     put(JSONObject().put("name", item.name).put("customName", item.customName).apply {
                         item.lastEditedAt?.let { put("editedAt", it) }
+                        item.aspectLabel?.let { put("aspect", it) }
                         when (val source = item.source) {
                             is CommentSource.Link -> put("url", source.address)
                             is CommentSource.File -> put("uri", source.uri)
@@ -74,6 +75,7 @@ internal class RecentImportStore @Inject constructor(
                 source = source,
                 customName = value.optString("customName").takeIf(String::isNotBlank),
                 lastEditedAt = value.optLong("editedAt", 0L).takeIf { it > 0 },
+                aspectLabel = value.optString("aspect").takeIf(String::isNotBlank),
             )
         }
     }

@@ -72,10 +72,10 @@ class ImportScreenTest {
             assertTrue(recentHeading.top < templatesHeading.top)
             compose.onNodeWithText("继续创作").assertDoesNotExist()
             compose.onNodeWithText("当前项目").assertDoesNotExist()
-            compose.onAllNodesWithText("网络链接")[0].performScrollTo().performClick()
+            compose.onAllNodesWithText("直播回放")[0].performScrollTo().performClick()
             compose.onNodeWithContentDescription("返回").performClick()
 
-            compose.onNodeWithContentDescription("「网络链接」的项目操作").performScrollTo().performClick()
+            compose.onNodeWithContentDescription("「直播回放」的项目操作").performScrollTo().performClick()
             compose.onNode(hasText("重命名") and hasAnyAncestor(isPopup())).performClick()
             submitName("第一场直播")
             compose.waitUntil(10_000) { compose.onAllNodesWithText("第一场直播").fetchSemanticsNodes().size == 1 }
@@ -92,10 +92,10 @@ class ImportScreenTest {
             assertFalse(entries.any { it.source == CommentSource.Link("$address/first.lrc") })
             assertTrue(entries.any { it.source == CommentSource.Link("$address/second.lrc") })
 
-            val currentMenu = compose.onNodeWithContentDescription("「网络链接」的项目操作")
+            val currentMenu = compose.onNodeWithContentDescription("「直播回放」的项目操作")
             currentMenu.performScrollTo().performClick()
             compose.onNodeWithText("删除").performClick()
-            compose.onNodeWithText("删除「网络链接」？").assertExists()
+            compose.onNodeWithText("删除「直播回放」？").assertExists()
             compose.onNodeWithText("取消").performClick()
             currentMenu.assertExists()
 
@@ -103,7 +103,7 @@ class ImportScreenTest {
             compose.onNodeWithText("删除").performClick()
             compose.onNodeWithText("删除").performClick()
             compose.waitUntil(10_000) {
-                compose.onAllNodesWithContentDescription("「网络链接」的项目操作").fetchSemanticsNodes().isEmpty()
+                compose.onAllNodesWithContentDescription("「直播回放」的项目操作").fetchSemanticsNodes().isEmpty()
             }
             val context = compose.activity.applicationContext
             runBlocking {

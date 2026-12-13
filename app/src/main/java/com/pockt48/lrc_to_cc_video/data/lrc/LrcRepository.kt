@@ -22,7 +22,7 @@ internal class LrcRepository @Inject constructor(
 ) : CommentRepository {
     override suspend fun load(source: CommentSource, onProgress: (ImportProgress) -> Unit): ImportedComments {
         val (name, text) = when (source) {
-            is CommentSource.Link -> "网络链接" to network.fetch(source.address) { onProgress(ImportProgress.Reading(it)) }
+            is CommentSource.Link -> "直播回放" to network.fetch(source.address) { onProgress(ImportProgress.Reading(it)) }
             is CommentSource.File -> readFile(Uri.parse(source.uri))
         }
         onProgress(ImportProgress.Parsing)
