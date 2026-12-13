@@ -98,6 +98,18 @@ UX-01 完成后：
 - 29 个失败全部落在媒体/导出管线，且与本轮改动无关：25 个为缺少设备侧夹具（`cacheDir/smoke/joined.ts`、`files/g104/long_30m.mp4` 等，`AssumptionViolatedException` / `缺少夹具`）、1 个通知未出现（未授予 `POST_NOTIFICATIONS`）、1 个 `ExampleInstrumentedTest` 的 `.debug` 包名断言、1 个需人工 kill 探针、1 个播放面 10s 超时。未做改造前对照复跑，按证据归类。
 - `ImportScreenTest.recentProjectMenuRenamesAndDeletesTheSelectedRow` 首轮曾超时，之后单方法、整类、全量各重跑一次均通过 → 记为时序敏感 flaky（依赖本地 `ServerSocket` 连续两次 accept）。
 
+大字体与 TalkBack 补测（2026-12-13，标准配置 `wm size reset` + `font_scale 1.0`）：
+
+```sh
+./gradlew :app:testDebugUnitTest :app:assembleDebug                      # BUILD SUCCESSFUL，189 个 JVM 测试全部通过
+./gradlew :app:lintDebug                                                 # BUILD SUCCESSFUL，0 error / 108 warning / 2 hint，无新增告警
+./gradlew :app:connectedDebugAndroidTest -P…class=…ImportScreenTest      # BUILD SUCCESSFUL，3 / 3
+./gradlew :app:connectedDebugAndroidTest -P…class=…ImportScreenAccessibilityTest  # BUILD SUCCESSFUL，3 / 3
+```
+
+- 新增 `ImportScreenAccessibilityTest`（3 例）：`everyClickableNodeOnHomeHasASpokenLabel`（无空标签 + 打印朗读文本/尺寸/density）、`recentProjectRowSpeaksItsNameAndEditMetaAsOneItem`（行合并含名称/比例/时间）、`importSheetKeepsPrimaryActionInsideTheWindow`（D4 回归，窗口底部留白 ≥8px，实测 60px）。
+- 全量 `connectedDebugAndroidTest` 本轮未重跑，前次全量 29 个既有失败结论不变；整类连跑前若设备残留同名「直播回放」记录需先 `pm clear`。
+
 新增测试覆盖：
 
 - 分享文案提取：纯链接、夹在文案中、中文标点截断、无链接、空白。
@@ -112,10 +124,12 @@ UX-01 完成后：
 
 - `before/`（改造前提交 `26ab063` 的独立 worktree 构建，`pm clear` 后采集）：`home-360dp.png`、`home-390dp.png`、`import-link-360dp.png`、`import-error-360dp.png`。
 - `after/`（本轮 APK）：`home-360dp.png`、`home-390dp.png`、`home-360dp-light.png`、`import-link-360dp.png`、`import-share-copy-360dp.png`、`import-loading-360dp.png`、`import-cancelled-360dp.png`、`import-error-360dp.png`、`home-recent-360dp.png`、`home-recent-two-360dp.png`、`opened-recent-360dp.png`、`home-after-open-360dp.png`。
-- 采集方式：360dp = `adb shell wm size 1260x2730`，390dp = `wm size 1365x2772`；浅色主题经应用内「设置 → 主题模式 → 浅色」切换（应用默认 `Appearance.Dark`，`cmd uimode night` 无效）。采集后已 `wm size reset`。
+- `after/` 大字体补充（font_scale 1.5，D4 修复后）：`home-large-font-360dp.png`、`import-sheet-large-font-360dp.png`、`import-sheet-large-font-420dp.png`。
+- 采集方式：`wm size` 切换画幅、应用内「设置 → 主题模式 → 浅色」切换主题（应用默认 `Appearance.Dark`，`cmd uimode night` 无效）。**度量修正（2026-12-13）**：仪器化实测应用侧 `displayMetrics.density = 3.0`（`wm density` 的 560 为物理密度，未参与布局），故 `wm size 1260x2730` = 420dp、`1080x2340` = 360dp；旧截图文件名中的 `-360dp` / `-390dp` 为按 3.5x 推算的历史标注，保留文件名、以 07 的映射为准。采集后已 `wm size reset`、`font_scale 1.0`。
 - 真机确认：新项目默认渲染为黑底 16:9（编辑页视频区域为黑色）；`adb reverse tcp:8234` + 本地 LRC 服务导入成功；打开最近项目后返回，列表顺序不变。
-- 逐屏对照结论与视觉差异状态见 `07-visual-review.md`（D1/D2/D3 已于 2026-12-13 修复并重采截图）。
-- 未执行的视觉验收项：390dp 浅色、大字体 1.3/1.5/2.0、横屏/宽屏、TalkBack。
+- 逐屏对照结论与视觉差异状态见 `07-visual-review.md`（D1/D2/D3/D4 已于 2026-12-13 修复并重采截图）。
+- 大字体与 TalkBack 走查（2026-12-13 已执行）：1.3 / 1.5 字体下首页与导入弹层完整，2.0 被本 ROM 封顶为 1.5 效果；发现并修复 D4「导入弹层主按钮无底部安全间距」；TalkBack 以 Compose 合并语义树验证（`ImportScreenAccessibilityTest` 3/3），首页可点击节点全部有朗读文本、最近项目行合并为一项。
+- 仍未执行的视觉验收项：真实读屏软件语音播报与焦点遍历顺序（设备无 TalkBack）、横屏/宽屏、短屏（<700dp 高）、390dp 浅色。
 
 ## 8. 尚未解决的问题
 
@@ -128,6 +142,8 @@ UX-01 完成后：
 7. **（已修复 2026-12-13）导入失败提示未本地化**：D3 原为英文原始异常。现由 `ImportFailure` 按异常类型输出中文文案，底层已是中文时保留原因。
 8. **（已修复 2026-12-13）名称不一致**：D2 原为当前项目「网络链接」/ 最近记录「127.0.0.1」。现统一由 `LrcRepository` 生成「直播回放」。
 9. **仪器化用例依赖干净数据**：链接项目默认名统一后，`ImportScreenTest.recentProjectMenuRenamesAndDeletesTheSelectedRow` 需要设备上没有同名残留记录，重跑前 `pm clear` 或卸载（标准 Gradle 流程结束会自动卸载）。
+10. **（已修复 2026-12-13）导入弹层主按钮无底部安全间距（D4）**：1.5 字体下「读取链接」底边贴合窗口底边。现改为 `skipPartiallyExpanded = true` 全展开 sheet，内容列增加 `navigationBarsPadding().imePadding()` 与 20dp 底部间距，并由 `importSheetKeepsPrimaryActionInsideTheWindow` 断言窗口底部留白。
+11. **（无需修改）「⋯ 项目操作」按钮 40dp**：曾按 3.5x 误算为 34dp 判为触控缺陷；实测应用 density 为 3.0，120px = 40dp，属 Material 3 `IconButton` 标准语义尺寸，48dp 最小触控目标由框架扩展。
 
 ## 9. 验收清单
 
@@ -148,11 +164,12 @@ UX-01 完成后：
 - [x] JVM 单测、assembleDebug、lintDebug 通过
 - [x] 真机仪器化：UX-01 相关 UI 用例全部通过（`ImportScreenTest` 3/3）
 - [x] before/after 真机截图已采集（360dp / 390dp / 浅色，见 07）
-- [ ] 大字体 1.3/1.5/2.0、横屏/宽屏、TalkBack（未执行）
+- [x] 大字体 1.3 / 1.5 走查通过，2.0 被 ROM 封顶（与 1.5 一致）；导入弹层底部安全间距缺陷 D4 已修复
+- [x] TalkBack 语义走查：首页可点击节点全部有朗读文本，最近项目行合并为一项（`ImportScreenAccessibilityTest` 3/3）
 - [ ] 全量仪器化套件仍存在 29 个既有环境失败（非本轮引入，见 06）
 
 ## 10. 下一阶段依赖建议
 
 - UX-02「视频直接编辑」需先调整 `NormalizedRect` 越界策略（当前严格钳制），并补充手势越界 + 重置的单测；本轮未改动该文件。
 - UX-03「工作台 + 导出浮层」需按已锁定决策扩展 `OutputPreferences.FrameRates` 与 480p=854×480，并接入编码能力门禁；不得静默回退帧率。
-- UX-02 无需再处理 07 的 D1/D2/D3（已修复），建议补齐大字体与 TalkBack 走查；补跑仪器化前需先把设备侧夹具推到 `cacheDir/smoke/` 与 `files/g104/` 以消除 25 个夹具缺失失败。
+- UX-02 无需再处理 07 的 D1/D2/D3/D4（均已修复），大字体与 TalkBack 语义走查已补齐（仅剩真实读屏语音与横屏/短屏未验证）；补跑全量仪器化前需先把设备侧夹具推到 `cacheDir/smoke/` 与 `files/g104/` 以消除 25 个夹具缺失失败。

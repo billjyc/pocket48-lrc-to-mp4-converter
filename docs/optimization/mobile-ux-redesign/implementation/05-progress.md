@@ -35,10 +35,12 @@
 - 失败提示（D3）：`ImportFailure` 按异常类型映射中文文案，底层已是中文时保留原因，不再展示英文原始异常。
 - 首页：唯一入口「导入直播链接」；模板区复用 `TemplateThumbnail`，含空态与虚线「新建模板」。
 - 已知限制：最近记录只保存来源/名称/编辑时间，不具备独立草稿恢复能力（单活动草稿 `ProjectDraftStore`），本轮未扩展为多项目存储。
+- 可访问性（D4）：1.5 字体下导入弹层主按钮贴窗口底边，已改为全展开 sheet + 内容列 20dp 底部间距；TalkBack 以合并语义树验证，首页可点击节点全部有朗读文本、最近项目行合并为一项（含名称/编辑时间/比例）；⋯ 按钮 40dp 为 M3 标准语义尺寸，不需修改。
 
 ## 交付物目录
 - `before/`：改造前真机截图（来源：改造前提交 `26ab063` 的 worktree 构建产物，`pm clear` 后采集）。
   `home-360dp.png`、`home-390dp.png`、`import-link-360dp.png`、`import-error-360dp.png`
 - `after/`：改造后真机截图（本轮 `app-debug.apk`）。
   `home-360dp.png`、`home-390dp.png`、`home-360dp-light.png`、`import-link-360dp.png`、`import-share-copy-360dp.png`、`import-loading-360dp.png`、`import-cancelled-360dp.png`、`import-error-360dp.png`、`home-recent-360dp.png`、`home-recent-two-360dp.png`、`opened-recent-360dp.png`、`home-after-open-360dp.png`（其中 `import-error`、`home-recent`、`home-recent-two`、`home-after-open` 为 D1/D2/D3 修复后重采）
-- 采集环境：`HUAWEI NOH-AN00`，Android 12；360dp = `wm size 1260x2730`，390dp = `wm size 1365x2772`；浅色主题经应用内「设置 → 主题模式 → 浅色」切换。采集后已 `wm size reset`（详见 07）。
+  大字体补充（font_scale 1.5、D4 修复后）：`home-large-font-360dp.png`、`import-sheet-large-font-360dp.png`、`import-sheet-large-font-420dp.png`
+- 采集环境：`HUAWEI NOH-AN00`，Android 12；应用侧 `displayMetrics.density = 3.0`（2026-12-13 仪器化实测），故 `wm size 1260x2730` = 420dp、`wm size 1080x2340` = 360dp（旧文档按 `wm density 560` 记为 360dp 有误，文件名为历史保留）；浅色主题经应用内「设置 → 主题模式 → 浅色」切换。采集后已 `wm size reset`、`font_scale 1.0`（详见 07）。

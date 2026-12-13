@@ -5,9 +5,10 @@
 ## 重要声明
 
 - 本轮（2026-12-13）**已确认当前模型支持视觉输入**，并实际识别了 UX-01 相关高保真稿：`design/screens/home.png`（品牌头 / Hero 卡 / 最近项目 / 我的模板 / 底部导航）；`import-link`、`import-loading`、`import-error`、首页最近项目状态、模板入口状态以 `screens.json` 与 `03-feature-migration.md` 的文字规格为准，未逐张识别。
-- 真机已接入并完成 before / after 截图采集：`HUAWEI NOH-AN00`，Android 12（API 31），物理 1344×2772、density 560（1dp=3.5px）。
-  - 360dp 档：`adb shell wm size 1260x2730`（1260/3.5 = 360dp，780dp 高）
-  - 390dp 档：`adb shell wm size 1365x2772`（1365/3.5 = 390dp，792dp 高）
+- 真机已接入并完成 before / after 截图采集：`HUAWEI NOH-AN00`，Android 12（API 31），物理 1344×2772。
+  - **度量修正（2026-12-13）**：`wm density` 报 `Physical density: 560`（3.5x），但仪器化测试打印的应用侧 `resources.displayMetrics.density = 3.0`（`A11Y density=3.0`），即应用实际按 1dp=3px 布局。据此换算：`wm size 1260x2730` = **420dp**（非 360dp）、`wm size 1365x2772` = **455dp**（非 390dp）、`wm size 1080x2340` = **360dp**。
+  - 旧截图文件名中的 `-360dp` / `-390dp` 为按 3.5x 推算的错误标注，**保留原文件名不改**，以本节映射为准。
+  - 补采的真实 360dp 证据：`after/home-large-font-360dp.png`、`after/import-sheet-large-font-360dp.png`（`wm size 1080x2340`，font_scale 1.5）；420dp 大字体证据：`after/import-sheet-large-font-420dp.png`（`wm size 1260x2730`，font_scale 1.5）。
   - 深浅主题：应用内「设置 → 主题模式 → 浅色 / 深色」（应用默认 `Appearance.Dark`，不跟随系统，故 `cmd uimode night` 不会改变界面）。
 - `before/` 截图取自改造前提交 `26ab063` 的独立 worktree 构建产物（`/tmp/muke-before`），已 `pm clear` 清空本地数据后采集；`after/` 取自本轮 `app-debug.apk`。
 
@@ -44,10 +45,52 @@
 - 360dp（780dp 高）：首页内容在 `verticalScroll` 内完整展示，Hero 卡与最近项目、模板卡两列均未截断；底部导航三 Tab 文案可见。截图 `after/home-360dp.png`。
 - 390dp（792dp 高）：间距与卡片宽度随 `WorkspaceWidth` 放宽，无拉伸变形。截图 `after/home-390dp.png`。
 - 深浅主题：应用内切换「浅色」后整体配色正确（表面 `#F7F8F4` 系、Hero 卡浅绿、底部导航浅色），无深色残留；截图 `after/home-360dp-light.png`。
-- 未执行：大字体 1.3/1.5/2.0、横屏/宽屏、TalkBack、短屏（<700dp 高）。
+- 未执行：横屏/宽屏、短屏（<700dp 高）。
+
+## 大字体与 TalkBack 走查（2026-12-13）
+
+### 大字体
+
+`adb shell settings put system font_scale <值>` + `am force-stop` / `am start` 生效后逐屏核对（首页、最近项目、模板空态、底部导航、导入弹层）：
+
+| 配置 | font_scale | 结果 |
+|---|---|---|
+| 420dp（`wm size 1260x2730`） | 1.0 | 首页无截断、无重叠；Hero 卡标题两行、按钮完整 |
+| 420dp | 1.3 | 同上，卡片高度自适应增高，底部三 Tab 文案完整 |
+| 420dp | 1.5 | 首页正常；**导入弹层主按钮贴到窗口底边**（缺陷，见下） |
+| 420dp | 2.0 | 渲染与 1.5 一致——本 ROM 字体缩放大档封顶约 1.5，2.0 未产生额外放大 |
+| 360dp（`wm size 1080x2340`） | 1.5 | 首页 Hero 卡「让每一场直播留下精彩」/「开始创作」/「导入直播链接」、我的模板空态、底部三 Tab 全部完整；导入弹层「导入留言」「提示两行」「直播分享链接或 LRC 地址两行」「粘贴」「读取链接」全部可见 |
+
+**缺陷 D4（已修复）导入弹层主按钮无底部安全间距**：`ModalBottomSheet` 已是全展开（`sheetState` 顶边约 1884px，非半展开），真实问题是内容列底部无间距，1.5 字体下「读取链接」底边正好落在窗口底边。修复：`ImportScreen` 弹层内容改为 `skipPartiallyExpanded = true` 的全展开 sheet，内容列加 `navigationBarsPadding().imePadding()` 与 `padding(bottom = WorkspaceSpacing.large)`（该 ROM 的对话框窗口未下发导航栏 insets，实测 `navigationBarsPadding()` 为 0，实际生效的是 20dp 纵向间距）。修复后仪器化打印 `windowBottom=2772 action=Rect(60, 2556, 1284, 2712)`，底部留白 60px（20dp），截图 `after/import-sheet-large-font-420dp.png`、`after/import-sheet-large-font-360dp.png` 四角完整。
+
+### TalkBack 语义走查
+
+设备未安装 TalkBack，仅有的华为「屏幕朗读」(`com.bjbyhd.screenreader_huawei`) 无法脚本化驱动、语音也无法采集，因此以 **Compose 合并语义树（merged semantics）作为朗读内容的权威证据**：读屏软件的朗读来源即该合并树，用 `ImportScreenAccessibilityTest` 在真机上取 `hasClickAction()` 节点并打印文本/尺寸，断言不存在无标签可点击节点。
+
+真机实测（`density=3.0`，448dp 宽）：
+
+```
+A11Y clickable: '导入直播链接' 1104x144px
+A11Y clickable: 'LRC 直播回放 今天 21:12 · 16:9' 1068x144px
+A11Y clickable: '「直播回放」的项目操作' 120x120px
+A11Y clickable: '查看全部' 240x120px
+A11Y clickable: '新建模板' 1224x324px
+A11Y clickable: '帮助' 174x120px
+A11Y clickable: '创作' / '作品' / '设置' 432x240px
+A11Y recent row: 'LRC 直播回放 今天 21:12 · 16:9'
+```
+
+结论：
+
+- 首页所有可点击节点均有可朗读文本，无空标签节点。
+- 最近项目行合并为**一个**可点击项，朗读内容依次包含项目名「直播回放」、编辑时间「今天 21:12」、比例「16:9」，与视觉层一致。
+- 底部三 Tab 合并正常；`uiautomator dump` 原始树中出现的 0×0 / 无 text 节点是未合并副本，非缺陷。
+- 「⋯ 项目操作」按钮语义尺寸 120px = **40dp**，是 Material 3 `IconButton` 的标准语义尺寸，最小 48dp 触控目标由 Material/Compose 在命中测试层扩展，**不构成触控缺陷**（此前按 3.5x 误算为 34dp，已修正）。
+- 未覆盖：真实读屏软件的语音播报、焦点遍历顺序（设备无 TalkBack，无法验证）。
 
 ## 采集说明
 
 - `before/`：`home-360dp.png`、`home-390dp.png`、`import-link-360dp.png`、`import-error-360dp.png`。
 - `after/`：`home-360dp.png`、`home-390dp.png`、`home-360dp-light.png`、`import-link-360dp.png`、`import-share-copy-360dp.png`、`import-loading-360dp.png`、`import-cancelled-360dp.png`、`import-error-360dp.png`、`home-recent-360dp.png`、`home-recent-two-360dp.png`、`opened-recent-360dp.png`、`home-after-open-360dp.png`。其中 `home-recent-360dp.png`、`home-recent-two-360dp.png`、`home-after-open-360dp.png` 已按 D1/D2 修复后重新采集（2026-12-13）。
-- 采集后已执行 `adb shell wm size reset` 与 `adb reverse --remove tcp:8234`，设备显示与端口转发恢复原状。
+- `after/` 大字体证据（2026-12-13 补采，font_scale 1.5）：`home-large-font-360dp.png`（1080×2340 = 360dp）、`import-sheet-large-font-360dp.png`（同上，D4 修复后）、`import-sheet-large-font-420dp.png`（1260×2730 = 420dp，D4 修复后）。
+- 采集后已执行 `adb shell wm size reset`、`adb shell settings put system font_scale 1.0`、`adb reverse --remove-all` 并停止本地 HTTP 服务，设备显示、字号与端口转发恢复原状。

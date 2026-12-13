@@ -71,6 +71,27 @@
 
 采集后已 `adb shell wm size reset`、`adb reverse --remove tcp:8234` 并停止本地 HTTP 服务。
 
+### 大字体与 TalkBack 走查复验（D4，2026-12-13）
+
+| 命令 | 结果 | 说明 |
+|---|---|---|
+| `./gradlew :app:testDebugUnitTest :app:assembleDebug` | ✅ BUILD SUCCESSFUL | 189 个 JVM 测试全部通过（本轮无新增 JVM 用例） |
+| `./gradlew :app:lintDebug` | ✅ BUILD SUCCESSFUL | 0 error / 108 warning / 2 hint，与 D1~D3 修复后一致（`UnusedResources` 59、`UseKtx` 18、依赖版本类 11、其余零星），本轮新增/修改文件未引入新告警 |
+| `./gradlew :app:connectedDebugAndroidTest -P…class=…ImportScreenTest` | ✅ BUILD SUCCESSFUL | 真机 3 / 3 通过（标准配置：`wm size reset`、font_scale 1.0） |
+| `./gradlew :app:connectedDebugAndroidTest -P…class=…ImportScreenAccessibilityTest` | ✅ BUILD SUCCESSFUL | 真机 3 / 3 通过，含本轮新增 `importSheetKeepsPrimaryActionInsideTheWindow` |
+
+新增/变更的仪器化断言：
+
+- `importSheetKeepsPrimaryActionInsideTheWindow`：以弹层窗口语义根节点的最大 `boundsInRoot.bottom` 为基线（弹层在独立窗口，不能用 activity 可用高度），断言「读取链接」底边不超出窗口且下方留 ≥8px 安全间距；实测 `windowBottom=2772`、`action.bottom=2712`（60px ≈ 20dp）。
+- `everyClickableNodeOnHomeHasASpokenLabel`：打印每个可点击节点的朗读文本与像素尺寸，并打印应用侧 `displayMetrics`，断言首页不存在无可朗读文本的可点击节点；实测 `density=3.0`（据此修正旧文档按 3.5x 推算的 dp 标注）。
+- `recentProjectRowSpeaksItsNameAndEditMetaAsOneItem`：断言最近项目行合并为单一可点击项，朗读内容含项目名、比例与编辑时间。
+
+未覆盖 / 已知限制：
+
+- 全量 `connectedDebugAndroidTest` 本轮未重跑（前次全量结果见上表，29 个既有失败均与 UX-01 无关），仅定向复跑上述两个类。
+- 整类连跑时若设备残留同名「直播回放」记录，`recentProjectMenuRenamesAndDeletesTheSelectedRow` 会因 `「直播回放」的项目操作` 匹配到多行而失败。本次曾因被中止的全量运行留下数据复现一次，卸载重装（或 `pm clear`）后 3/3 通过；标准 Gradle 流程测试结束自动卸载，不受影响。
+- 设备无 TalkBack，未验证真实语音播报与焦点遍历顺序，详见 `07-visual-review.md`。
+
 ## 回归验收矩阵（T01~T15，源自设计 04，映射到本工程）
 
 | 测试 | 验收条件 | 状态 |
@@ -89,7 +110,7 @@
 | T12 作品 | 搜索/筛选/无结果/生成中/完成/失效/取消/重命名/删除确认；不自动删除记录 | 未执行 |
 | T13 模板 | 空库/创建/图片权限/区域精确/规格/预览/保存/应用/另存/复制/重命名/删除/放弃；覆盖清单/旧模板兼容 | 未执行 |
 | T14 设置 | 主题/默认样式·画面·导出/保存/恢复默认/存储/清封面/教程/关于；默认不污染当前项目 | 未执行 |
-| T15 全局 | 360×800/390×844/短屏/字体 1.3/1.5/2.0/深浅色/横屏/键盘/返回/无障碍；无控件被 CTA 遮挡 | 部分执行：360dp / 390dp / 浅色主题首页无重叠与截断（截图见 07）；大字体、横屏、TalkBack 未执行 |
+| T15 全局 | 360×800/390×844/短屏/字体 1.3/1.5/2.0/深浅色/横屏/键盘/返回/无障碍；无控件被 CTA 遮挡 | 部分执行：首页在 360dp / 420dp / 浅色主题无重叠与截断；字体 1.3 / 1.5 下首页与导入弹层完整（2.0 被 ROM 封顶，与 1.5 一致）；TalkBack 以合并语义树验证（`ImportScreenAccessibilityTest` 3/3，所有可点击节点均有朗读文本）；发现并修复 D4「弹层主按钮无底部安全间距」。未执行：横屏/宽屏、短屏（<700dp 高）、真实读屏语音 |
 
 ## 输出验证（涉及真实视频）
 

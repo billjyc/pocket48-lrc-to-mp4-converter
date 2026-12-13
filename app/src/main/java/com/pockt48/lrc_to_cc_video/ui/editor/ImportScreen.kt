@@ -24,6 +24,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Surface
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.saveable.rememberSaveable
 import android.graphics.Bitmap
 import com.pockt48.lrc_to_cc_video.domain.model.BackgroundImage
@@ -32,6 +33,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
@@ -253,8 +255,14 @@ internal fun ImportScreen(
         )
     }
     if (showImport) {
-        ModalBottomSheet(onDismissRequest = { openedRevision = null }) {
-            Column(Modifier.verticalScroll(rememberScrollState()).imePadding().padding(horizontal = WorkspaceSpacing.large)) {
+        // 大字体下内容会超出半展开高度，直接全展开，并保留底部间距避免主按钮贴到屏幕边缘。
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(onDismissRequest = { openedRevision = null }, sheetState = sheetState) {
+            Column(
+                Modifier.navigationBarsPadding().imePadding().verticalScroll(rememberScrollState())
+                    .padding(horizontal = WorkspaceSpacing.large)
+                    .padding(bottom = WorkspaceSpacing.large),
+            ) {
                 Column(verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.medium)) {
                     Text(stringResource(R.string.editor_import), style = MaterialTheme.typography.headlineSmall)
                     WorkspaceMessage(stringResource(R.string.workspace_import_hint))
