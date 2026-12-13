@@ -3,6 +3,7 @@ package com.pockt48.lrc_to_cc_video.ui.editor
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pockt48.lrc_to_cc_video.BuildConfig
 import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
@@ -30,6 +31,7 @@ import com.pockt48.lrc_to_cc_video.domain.repository.ReplayDownloads
 import com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets
 import com.pockt48.lrc_to_cc_video.domain.usecase.PrepareExportUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.net.URI
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Named
@@ -79,6 +81,7 @@ internal class EditorViewModel @Inject constructor(
     private var projectBaseline = VideoStyle()
     private var pendingTemplate: VideoStyle? = null
     private var solidSize: VideoFrameSize = VideoSize.MEDIUM
+    private val debugBuild = BuildConfig.DEBUG
 
     private data class StyleEdit(val draftId: String, val style: VideoStyle, val range: ExportRange)
 
@@ -176,6 +179,12 @@ internal class EditorViewModel @Inject constructor(
                 // 允许直接粘贴口袋48 分享文案，导入前归一化为其中的直播链接。
                 val address = SharedLink.urlIn(state.value.address) ?: state.value.address.trim()
                 if (address != state.value.address) state.update { it.copy(address = address) }
+                // 正式新建入口仅接受口袋48成员直播分享链接；独立 LRC 地址不再是用户创作入口。
+                // debug 构建保留 localhost 测试入口，供自动化测试注入本地 LRC 夹具（非正式用户入口）。
+                if (!replayDownloads.downloadable(address) && !localTestAddress(address)) {
+                    state.update { it.copy(linkError = true, importError = "请输入有效的口袋48成员直播分享链接") }
+                    return
+                }
                 load(CommentSource.Link(address))
             }
             EditorUiEvent.CancelImport -> if (!state.value.committingImport) importWork?.cancel()
@@ -370,6 +379,13 @@ internal class EditorViewModel @Inject constructor(
     /** 分享链接是否为可下载回放；仅本地校验，不触发网络。 */
     private fun replayDownloadable(source: CommentSource?): Boolean =
         source is CommentSource.Link && replayDownloads.downloadable(source.address)
+
+    /** debug 构建下允许自动化测试用本地 HTTP 夹具直接注入 LRC，正式用户入口不提供该能力。 */
+    private fun localTestAddress(address: String): Boolean {
+        if (!debugBuild) return false
+        val host = runCatching { URI(address.trim()).host }.getOrNull() ?: return false
+        return host == "127.0.0.1" || host == "localhost"
+    }
 
     /**
      * 导入时 best-effort 解析回放信息：成功则持久化到草稿，失败不阻断 LRC 导入（回退纯弹幕/现场解析）。
@@ -721,12 +737,14 @@ internal class EditorViewModel @Inject constructor(
                 val current = state.value
                 val newProject = draftId == null || source != activeSource
                 val customName = current.recentImports.firstOrNull { it.source == source }?.customName
-                val projectName = if (newProject) customName ?: imported.name else current.sourceName
                 val defaults = if (newProject && imported.document.comments.isNotEmpty()) readProjectDefaults() else null
                 val projectStyle = if (newProject) pendingTemplate ?: defaults ?: current.style else current.style
                 val projectRange = if (newProject) ExportRange() else current.exportRange
                 ensureActive()
                 val replay = if (newProject) resolveReplayForSource(source) else state.value.replayInfo
+                // 优先使用真实直播标题，无可用信息时回退「直播回放」；主播与开播时间只用于首页副标题。
+                val title = replay?.title?.takeIf(String::isNotBlank)
+                val projectName = if (newProject) customName ?: title ?: imported.name else current.sourceName
                 state.update { it.copy(committingImport = true) }
                 withContext(NonCancellable) {
                     if (imported.document.comments.isNotEmpty()) {
@@ -762,7 +780,14 @@ internal class EditorViewModel @Inject constructor(
                     try {
                         // 与当前项目行共用同一套默认命名，避免首页出现「网络链接」和主机名两种叫法。
                         val entries = recent.remember(
-                            RecentImport(imported.name, source, aspectLabel = projectStyle.size.aspectLabel),
+                            RecentImport(
+                                imported.name,
+                                source,
+                                aspectLabel = projectStyle.size.aspectLabel,
+                                title = title,
+                                streamerName = replay?.streamerName,
+                                startedAtMs = replay?.startedAtMs,
+                            ),
                             System.currentTimeMillis(),
                         )
                         state.update { it.copy(recentImports = entries) }

@@ -4,13 +4,16 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -44,8 +47,8 @@ class ImportScreenTest {
         compose.onNodeWithText("创作偏好").assertExists()
         compose.onNodeWithText("我的模板").assertDoesNotExist()
         compose.onNodeWithText("创作").performClick()
-        compose.onNodeWithText("导入直播链接").performScrollTo().performClick()
-        compose.onNodeWithText("读取链接").assertExists()
+        compose.onNode(hasText("导入直播链接") and hasClickAction()).performScrollTo().performClick()
+        compose.onNode(hasText("开始创作") and hasClickAction()).assertExists()
         compose.onNodeWithText("选择本地 LRC").assertDoesNotExist()
     }
 
@@ -75,24 +78,27 @@ class ImportScreenTest {
             compose.onAllNodesWithText("直播回放")[0].performScrollTo().performClick()
             compose.onNodeWithContentDescription("返回").performClick()
 
-            compose.onNodeWithContentDescription("「直播回放」的项目操作").performScrollTo().performClick()
+            val firstTag = "project-menu-${CommentSource.Link("$address/first.lrc").stableKey()}"
+            val secondTag = "project-menu-${CommentSource.Link("$address/second.lrc").stableKey()}"
+
+            compose.onNodeWithTag(firstTag).performScrollTo().performClick()
             compose.onNode(hasText("重命名") and hasAnyAncestor(isPopup())).performClick()
             submitName("第一场直播")
             compose.waitUntil(10_000) { compose.onAllNodesWithText("第一场直播").fetchSemanticsNodes().size == 1 }
 
             importLink("$address/second.lrc")
-            compose.onNodeWithContentDescription("「第一场直播」的项目操作").performScrollTo().performClick()
+            compose.onNodeWithTag(firstTag).performScrollTo().performClick()
             compose.onNode(hasText("重命名") and hasAnyAncestor(isPopup())).performClick()
             submitName("第一场回放")
             compose.waitUntil(10_000) { compose.onAllNodesWithText("第一场回放").fetchSemanticsNodes().size == 1 }
-            compose.onNodeWithContentDescription("「第一场回放」的项目操作").performScrollTo().performClick()
+            compose.onNodeWithTag(firstTag).performScrollTo().performClick()
             compose.onNodeWithText("删除").performClick()
             compose.waitUntil(10_000) { compose.onAllNodesWithText("第一场回放").fetchSemanticsNodes().isEmpty() }
             val entries = runBlocking { RecentImportStore(compose.activity.applicationContext).list() }
             assertFalse(entries.any { it.source == CommentSource.Link("$address/first.lrc") })
             assertTrue(entries.any { it.source == CommentSource.Link("$address/second.lrc") })
 
-            val currentMenu = compose.onNodeWithContentDescription("「直播回放」的项目操作")
+            val currentMenu = compose.onNodeWithTag(secondTag)
             currentMenu.performScrollTo().performClick()
             compose.onNodeWithText("删除").performClick()
             compose.onNodeWithText("删除「直播回放」？").assertExists()
@@ -103,7 +109,7 @@ class ImportScreenTest {
             compose.onNodeWithText("删除").performClick()
             compose.onNodeWithText("删除").performClick()
             compose.waitUntil(10_000) {
-                compose.onAllNodesWithContentDescription("「直播回放」的项目操作").fetchSemanticsNodes().isEmpty()
+                compose.onAllNodesWithTag(secondTag).fetchSemanticsNodes().isEmpty()
             }
             val context = compose.activity.applicationContext
             runBlocking {
@@ -117,9 +123,9 @@ class ImportScreenTest {
     }
 
     private fun importLink(address: String) {
-        compose.onNodeWithText("导入直播链接").performScrollTo().performClick()
+        compose.onNode(hasText("导入直播链接") and hasClickAction()).performScrollTo().performClick()
         compose.onNode(hasSetTextAction()).performTextReplacement(address)
-        compose.onNodeWithText("读取链接").performClick()
+        compose.onNode(hasText("开始创作") and hasClickAction()).performClick()
         compose.onNodeWithText("替换当前项目？").assertDoesNotExist()
         compose.waitUntil(15_000) {
             compose.onAllNodesWithContentDescription("返回").fetchSemanticsNodes().isNotEmpty()
@@ -139,12 +145,12 @@ class ImportScreenTest {
         val previous = compose.runOnIdle { clipboard.primaryClip }
         compose.runOnIdle { clipboard.setPrimaryClip(ClipData.newPlainText("LRC test", invalidLink)) }
         try {
-            compose.onNodeWithText("导入直播链接").performClick()
+            compose.onNode(hasText("导入直播链接") and hasClickAction()).performClick()
             compose.onNodeWithText("粘贴").performClick()
             compose.onNodeWithText(invalidLink).assertExists()
-            compose.onNodeWithText("读取链接").assertIsEnabled().performClick()
+            compose.onNode(hasText("开始创作") and hasClickAction()).assertIsEnabled().performClick()
             compose.onNodeWithText("替换当前项目？").assertDoesNotExist()
-            val message = "请输入完整的直播分享链接或 LRC 文件链接"
+            val message = "请输入有效的口袋48成员直播分享链接"
             compose.waitUntil(5_000) { compose.onAllNodesWithText(message).fetchSemanticsNodes().size == 1 }
             compose.onNodeWithText(message).assertExists()
         } finally {

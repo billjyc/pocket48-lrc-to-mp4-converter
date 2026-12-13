@@ -114,6 +114,26 @@
 
 未覆盖：`RegionCanvas` 手势仍走严格 `move`，越界手势的 UI 接入、越界后预览裁剪与导出锚点（`anchorX/Y` 可能超出 ±1）留待 UX-02 验证。
 
+### UX-01 收尾：入口收口 + 最近项目真实元信息（2026-12-13）
+
+| 命令 | 结果 | 说明 |
+|---|---|---|
+| `./gradlew :app:testDebugUnitTest :app:assembleDebug` | ✅ BUILD SUCCESSFUL | **196** 个 JVM 测试全部通过（新增 `EditorViewModelTest.rawLrcAddressIsRejectedAtTheImportEntry`） |
+| `./gradlew :app:lintDebug` | ✅ BUILD SUCCESSFUL | 0 error / 108 warning / 2 hint，与上一轮一致，改动文件未引入新告警 |
+| `./gradlew :app:connectedDebugAndroidTest -P…class=…ImportScreenTest` | ✅ BUILD SUCCESSFUL | 真机 3 / 3（入口只接受直播分享链接、非法链接提示、稳定标识重命名/删除） |
+| `./gradlew :app:connectedDebugAndroidTest -P…class=…ImportScreenAccessibilityTest` | ✅ BUILD SUCCESSFUL | 真机 3 / 3 |
+
+新增/变更 JVM 用例：
+
+- `EditorViewModelTest.rawLrcAddressIsRejectedAtTheImportEntry`：正式入口对非直播分享链接（原始 LRC 地址）置 `linkError` 并提示，不产生草稿与最近记录。
+- `EditorViewModelTest.importedLinkSharesOneNameBetweenTheProjectAndItsRecentRow`：改用合法直播分享链接 + `FakeReplayDownloads`，仍验证项目行与最近行命名/比例一致。
+
+变更的仪器化断言：
+
+- `ImportScreenTest`：⋯ 按钮定位由 `onNodeWithContentDescription("「名称」的项目操作")` 改为 `onNodeWithTag("project-menu-<source.stableKey()>")`，不再依赖显示名称唯一；弹窗主按钮与标题文案同步改为「开始创作」「导入直播链接」，用 `hasClickAction()` 区分同名 Hero 按钮/标题。
+
+未覆盖：真实项目缩略图（需把视频缩略图引用持久化到最近记录，记为后续项）；40dp 图标按钮的 48dp 有效命中范围仍未在真机以坐标点击复核（仅以 Material `IconButton` 语义尺寸判定）。
+
 ## 回归验收矩阵（T01~T15，源自设计 04，映射到本工程）
 
 | 测试 | 验收条件 | 状态 |

@@ -129,7 +129,13 @@ UX-01 完成后：
 - 真机确认：新项目默认渲染为黑底 16:9（编辑页视频区域为黑色）；`adb reverse tcp:8234` + 本地 LRC 服务导入成功；打开最近项目后返回，列表顺序不变。
 - 逐屏对照结论与视觉差异状态见 `07-visual-review.md`（D1/D2/D3/D4 已于 2026-12-13 修复并重采截图）。
 - 大字体与 TalkBack 走查（2026-12-13 已执行）：1.3 / 1.5 字体下首页与导入弹层完整，2.0 被本 ROM 封顶为 1.5 效果；发现并修复 D4「导入弹层主按钮无底部安全间距」；TalkBack 以 Compose 合并语义树验证（`ImportScreenAccessibilityTest` 3/3），首页可点击节点全部有朗读文本、最近项目行合并为一项。
-- 仍未执行的视觉验收项：真实读屏软件语音播报与焦点遍历顺序（设备无 TalkBack）、横屏/宽屏、短屏（<700dp 高）、390dp 浅色。
+- 仍未执行的视觉验收项：真实读屏软件语音播报与焦点遍历顺序（设备无 TalkBack）、横屏/宽屏、短屏（<700dp 高）、390dp 浅色、真实 360dp/390dp 常规字体截图（仅补采了大字体 360dp/420dp，常规字体 360dp/390dp 待补）。
+
+## 7.5 UX-01 收尾（2026-12-13）
+
+- 入口收口：弹窗标题 `editor_import` 改「导入直播链接」、输入框 `editor_url` 改「直播分享链接」、主按钮 `editor_read_url` 改「开始创作」；`EditorViewModel.ImportLink` 先 `SharedLink.urlIn` 提取链接，再用 `ReplayDownloads.downloadable` 校验为口袋48成员直播分享链接，非直播链接报「请输入有效的口袋48成员直播分享链接」。原始 LRC 直取路径仅保留给旧草稿兼容与 debug 本地夹具（`BuildConfig.DEBUG` + `127.0.0.1`/`localhost`）。
+- 最近项目：`RecentImport` 新增 `title/streamerName/startedAtMs` 并持久化；项目名优先真实标题、无则回退「直播回放」；副标题优先「主播 · 开播日期 · 比例」；缩略图由「LRC」文字改为视频占位图标（真实缩略图待后续持久化视频缩略图引用）。
+- 稳定身份：⋯ 按钮新增 `testTag("project-menu-<source.stableKey()>")`，列表 `key(source)`；测试改用 `onNodeWithTag`，不再依赖显示名称唯一。
 
 ## 8. 尚未解决的问题
 

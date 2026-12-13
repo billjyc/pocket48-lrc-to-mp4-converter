@@ -4,6 +4,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -63,13 +64,13 @@ class ImportScreenAccessibilityTest {
 
     @Test
     fun importSheetKeepsPrimaryActionInsideTheWindow() {
-        compose.onNodeWithText("导入直播链接").performScrollTo().performClick()
+        compose.onNode(hasText("导入直播链接") and hasClickAction()).performScrollTo().performClick()
         // 弹层在独立窗口里，用语义根节点取窗口底部，避免依赖 activity 的可用高度。
         val windowBottom = compose.onAllNodes(isRoot()).fetchSemanticsNodes().maxOf { it.boundsInRoot.bottom }
-        val action = compose.onNodeWithText("读取链接").fetchSemanticsNode().boundsInRoot
+        val action = compose.onNode(hasText("开始创作") and hasClickAction()).fetchSemanticsNode().boundsInRoot
         println("A11Y sheet windowBottom=$windowBottom action=$action")
-        assertTrue("「读取链接」超出窗口底部：$action > $windowBottom", action.bottom <= windowBottom)
-        assertTrue("「读取链接」下方缺少安全间距：$action", windowBottom - action.bottom >= 8f)
+        assertTrue("「开始创作」超出窗口底部：$action > $windowBottom", action.bottom <= windowBottom)
+        assertTrue("「开始创作」下方缺少安全间距：$action", windowBottom - action.bottom >= 8f)
     }
 
     private fun importLink() {
@@ -86,9 +87,9 @@ class ImportScreenAccessibilityTest {
             }
             thread(isDaemon = true) { request.run() }
             val address = "http://127.0.0.1:${server.localPort}/lrc"
-            compose.onNodeWithText("导入直播链接").performScrollTo().performClick()
+            compose.onNode(hasText("导入直播链接") and hasClickAction()).performScrollTo().performClick()
             compose.onNode(hasSetTextAction()).performTextReplacement(address)
-            compose.onNodeWithText("读取链接").performClick()
+            compose.onNode(hasText("开始创作") and hasClickAction()).performClick()
             compose.waitUntil(15_000) {
                 compose.onAllNodesWithContentDescription("返回").fetchSemanticsNodes().isNotEmpty()
             }

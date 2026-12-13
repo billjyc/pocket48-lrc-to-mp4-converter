@@ -1,8 +1,8 @@
 <resources>
-    <string name="editor_import">导入留言</string>
-    <string name="editor_url">直播分享链接或 LRC 地址</string>
+    <string name="editor_import">导入直播链接</string>
+    <string name="editor_url">直播分享链接</string>
     <string name="editor_url_example" translatable="false">https://h5.48.cn/…/?id=…</string>
-    <string name="editor_read_url">读取链接</string>
+    <string name="editor_read_url">开始创作</string>
     <string name="editor_imported">%1$s · %2$d 条留言</string>
     <string name="editor_last_comment">末条留言 %1$s</string>
     <string name="editor_error_count">查看 %1$d 行解析错误</string>

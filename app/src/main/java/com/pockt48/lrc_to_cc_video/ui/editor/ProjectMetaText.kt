@@ -1,5 +1,6 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
+import com.pockt48.lrc_to_cc_video.domain.repository.RecentImport
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -14,6 +15,20 @@ internal object ProjectMetaText {
         val parts = listOfNotNull(lastEditedAt?.let { timeLabel(it, now) }, aspectLabel)
         return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
     }
+
+    /** 最近项目副标题：优先主播名与直播日期，缺省回退到「编辑时间 · 比例」。 */
+    fun entrySubtitle(entry: RecentImport, now: Long): String? {
+        val parts = listOfNotNull(
+            entry.streamerName?.takeIf(String::isNotBlank),
+            entry.startedAtMs?.let { dateLabel(it) },
+            entry.aspectLabel,
+        )
+        if (parts.isNotEmpty()) return parts.joinToString(" · ")
+        return subtitle(entry.lastEditedAt, entry.aspectLabel, now)
+    }
+
+    private fun dateLabel(at: Long): String =
+        SimpleDateFormat("MM-dd", Locale.getDefault()).format(Date(at))
 
     private fun timeLabel(at: Long, now: Long): String {
         val clock = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(at))

@@ -53,6 +53,9 @@ internal class RecentImportStore @Inject constructor(
                     put(JSONObject().put("name", item.name).put("customName", item.customName).apply {
                         item.lastEditedAt?.let { put("editedAt", it) }
                         item.aspectLabel?.let { put("aspect", it) }
+                        item.title?.let { put("title", it) }
+                        item.streamerName?.let { put("streamer", it) }
+                        item.startedAtMs?.let { put("startedAt", it) }
                         when (val source = item.source) {
                             is CommentSource.Link -> put("url", source.address)
                             is CommentSource.File -> put("uri", source.uri)
@@ -76,6 +79,9 @@ internal class RecentImportStore @Inject constructor(
                 customName = value.optString("customName").takeIf(String::isNotBlank),
                 lastEditedAt = value.optLong("editedAt", 0L).takeIf { it > 0 },
                 aspectLabel = value.optString("aspect").takeIf(String::isNotBlank),
+                title = value.optString("title").takeIf(String::isNotBlank),
+                streamerName = value.optString("streamer").takeIf(String::isNotBlank),
+                startedAtMs = value.optLong("startedAt", 0L).takeIf { it > 0 },
             )
         }
     }

@@ -8,8 +8,14 @@ internal data class RecentImport(
     val lastEditedAt: Long? = null,
     /** 最后一次保存时的画面比例，用于首页副标题；旧记录或未设置时为 null。 */
     val aspectLabel: String? = null,
+    /** 口袋48回放的真实标题；无可用信息时为 null，回退到 [name]。 */
+    val title: String? = null,
+    /** 口袋48回放的主播名称；仅用于首页副标题，不参与命名。 */
+    val streamerName: String? = null,
+    /** 直播开始时间（毫秒）；仅用于首页展示，不参与弹幕时间轴。 */
+    val startedAtMs: Long? = null,
 ) {
-    val displayName get() = customName ?: name
+    val displayName get() = customName ?: title?.takeIf(String::isNotBlank) ?: name
 }
 
 internal interface RecentImports {

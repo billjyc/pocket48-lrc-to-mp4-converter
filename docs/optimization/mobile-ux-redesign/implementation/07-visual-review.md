@@ -17,8 +17,8 @@
 | 设计稿 ID | 对应源码页面 | 核对项 | 结果 |
 |---|---|---|---|
 | home / import-link / import-loading / import-error | `ImportScreen` | 单入口、Hero 层级、最近项目、模板入口 | **已核对**（`after/home-360dp.png`、`after/home-390dp.png`、`after/home-360dp-light.png`）：单入口「导入直播链接」、Hero 卡 eyebrow/标题/副标题/全宽按钮、最近项目行 + 溢出菜单、我的模板空态 + 虚线「新建模板」卡、底部三 Tab 均与稿一致，无重叠/截断。差异 D1/D2 已修复 |
-| （状态补充）import 弹层 | `ImportScreen` 弹层 | 分享文案归一化、解析中、取消、失败 | **已核对**：`after/import-share-copy-360dp.png`（整段分享文案 → 单一 URL + 失败提示）、`after/import-loading-360dp.png`（「正在读取留言…」+ 进度 + 取消导入，控件禁用）、`after/import-cancelled-360dp.png`（取消后恢复可操作）、`before/import-error-360dp.png`（改造前失败态）、`after/import-error-360dp.png`（中文失败提示）。差异 D3 已修复 |
-| （状态补充）最近项目列表 | `ImportScreen` 最近项目 | 排序、打开不改序、重命名/删除 | **已核对**：`after/home-recent-360dp.png`、`after/home-recent-two-360dp.png`、`after/opened-recent-360dp.png`、`after/home-after-open-360dp.png`（打开后返回，顺序不变）。差异 D1 已修复 |
+| （状态补充）import 弹层 | `ImportScreen` 弹层 | 分享文案归一化、解析中、取消、失败 | **已核对**：`after/import-share-copy-360dp.png`（整段分享文案 → 单一 URL + 失败提示）、`after/import-loading-360dp.png`（「正在读取留言…」+ 进度 + 取消导入，控件禁用）、`after/import-cancelled-360dp.png`（取消后恢复可操作）、`before/import-error-360dp.png`（改造前失败态）、`after/import-error-360dp.png`（中文失败提示）。差异 D3 已修复。**收尾（2026-12-13）**：标题改「导入直播链接」、输入框仅提示「直播分享链接」、主按钮改「开始创作」，非直播分享链接在入口即报错 |
+| （状态补充）最近项目列表 | `ImportScreen` 最近项目 | 排序、打开不改序、重命名/删除 | **已核对**：`after/home-recent-360dp.png`、`after/home-recent-two-360dp.png`、`after/opened-recent-360dp.png`、`after/home-after-open-360dp.png`（打开后返回，顺序不变）。差异 D1 已修复。**收尾（2026-12-13）**：缩略图由「LRC」改为视频占位图标，项目名优先真实标题、副标题优先「主播 · 开播日期 · 比例」 |
 | style-presets / style-font / style-color / color-picker | 样式面板（待重构） | 三 Tab、共用颜色控件 | 待核对（UX-03） |
 | video / video-empty / video-selected | `VideoAssetPanel` + 画布 | 素材卡 + 选中蓝线 | 待核对（UX-02） |
 | canvas-bg / canvas-ratio / canvas-layout / danmu-region / region-precision / layout-advanced | 画面面板 | 背景/比例/弹幕布局 | 待核对（UX-02） |

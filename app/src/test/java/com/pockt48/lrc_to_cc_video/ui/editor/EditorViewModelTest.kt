@@ -40,6 +40,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -522,18 +523,31 @@ class EditorViewModelTest {
 
     @Test
     fun importedLinkSharesOneNameBetweenTheProjectAndItsRecentRow() {
-        val address = "https://live.example/replay.lrc"
-        exercise { model, _ ->
-            model.onEvent(EditorUiEvent.AddressChanged(address))
+        exercise(replayDownloads = FakeReplayDownloads(downloadables = setOf(replayLink))) { model, _ ->
+            model.onEvent(EditorUiEvent.AddressChanged(replayLink))
             model.onEvent(EditorUiEvent.ImportLink)
             advanceUntilIdle()
 
             val entry = model.uiState.value.recentImports.single {
-                it.source == CommentSource.Link(address)
+                it.source == CommentSource.Link(replayLink)
             }
             assertEquals(model.uiState.value.sourceName, entry.displayName)
             // 新项目默认 16:9，副标题的比例随之写入最近记录。
             assertEquals("16:9", entry.aspectLabel)
+        }
+    }
+
+    @Test
+    fun rawLrcAddressIsRejectedAtTheImportEntry() {
+        exercise { model, _ ->
+            model.onEvent(EditorUiEvent.AddressChanged("https://live.example/replay.lrc"))
+            model.onEvent(EditorUiEvent.ImportLink)
+            advanceUntilIdle()
+
+            assertTrue(model.uiState.value.linkError)
+            assertEquals("请输入有效的口袋48成员直播分享链接", model.uiState.value.importError)
+            assertTrue(model.uiState.value.recentImports.isEmpty())
+            assertNull(model.uiState.value.document)
         }
     }
 
