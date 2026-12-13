@@ -1,0 +1,1332 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>幕刻 Danmu Studio · UI 页面遍历与流转文档</title>
+<style>
+  :root{
+    --bg:#080a09; --panel:#111614; --panel2:#161c19; --line:#26312c;
+    --text:#e9efeb; --muted:#93a39a; --dim:#6f7d76;
+    --lime:#c6f06a; --lime-dim:#8fae4e; --orange:#f5a742; --gray:#7c8a83;
+    --shot:340px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:
+      radial-gradient(1100px 520px at 12% -8%, rgba(198,240,106,.10), transparent 62%),
+      radial-gradient(900px 480px at 92% 4%, rgba(245,167,66,.07), transparent 60%),
+      var(--bg);
+    color:var(--text); font:15px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--lime);text-decoration:none}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.86em;background:#1b221e;border:1px solid var(--line);border-radius:5px;padding:1px 5px}
+
+  /* ---------- 顶部导航 ---------- */
+  .topbar{position:sticky;top:0;z-index:40;backdrop-filter:blur(14px);background:rgba(8,10,9,.86);border-bottom:1px solid var(--line)}
+  .topbar .inner{max-width:1240px;margin:0 auto;padding:10px 24px;display:flex;gap:6px;align-items:center;overflow-x:auto}
+  .topbar .brand{font-weight:700;letter-spacing:.5px;margin-right:12px;white-space:nowrap}
+  .topbar .brand span{color:var(--lime)}
+  .topbar a.nav{color:var(--muted);font-size:13px;padding:5px 10px;border-radius:999px;white-space:nowrap;border:1px solid transparent}
+  .topbar a.nav:hover{color:var(--text);background:#171e1a;border-color:var(--line)}
+
+  .wrap{max-width:1240px;margin:0 auto;padding:0 24px 100px}
+
+  /* ---------- Hero ---------- */
+  .hero{padding:62px 0 30px;border-bottom:1px solid var(--line)}
+  .hero .kicker{color:var(--lime);font-size:12px;letter-spacing:2.4px;text-transform:uppercase;font-weight:600}
+  .hero h1{margin:12px 0 10px;font-size:clamp(30px,4.6vw,48px);line-height:1.16;letter-spacing:-.5px}
+  .hero p.lead{color:var(--muted);max-width:760px;margin:0 0 26px;font-size:16px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:8px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:13px 15px}
+  .stat b{display:block;font-size:21px;color:var(--lime);letter-spacing:-.3px}
+  .stat span{color:var(--dim);font-size:12.5px}
+
+  /* ---------- 通用章节 ---------- */
+  section.chap{padding-top:56px}
+  .chaphead{display:flex;align-items:flex-start;gap:16px;margin-bottom:8px;flex-wrap:wrap}
+  .chaphead .no{font-size:12px;font-weight:700;color:#0b0f0c;background:var(--lime);border-radius:8px;padding:4px 9px;letter-spacing:1px;margin-top:5px}
+  .chaphead h2{margin:0;font-size:clamp(22px,3vw,30px);letter-spacing:-.3px}
+  .chaphead .sub{color:var(--dim);font-size:13.5px;flex-basis:100%;margin-left:0}
+  .chaphead p{color:var(--muted);margin:6px 0 0;flex-basis:100%;font-size:14px}
+
+  /* ---------- 步骤卡 ---------- */
+  .step{display:grid;grid-template-columns:var(--shot) 1fr;gap:26px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;position:relative}
+  .step:target{border-color:var(--lime);box-shadow:0 0 0 3px rgba(198,240,106,.14)}
+  .shot{display:block;border-radius:12px;overflow:hidden;border:1px solid #2b3731;background:#0c110e;line-height:0}
+  .shot img{width:100%;height:auto;display:block}
+  .step figcaption{padding-top:2px;min-width:0}
+  .step .meta{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+  .step .num{font-family:ui-monospace,Menlo,monospace;font-size:12px;color:var(--lime);border:1px solid rgba(198,240,106,.4);border-radius:6px;padding:1px 6px;background:rgba(198,240,106,.07)}
+  .step h3{margin:0;font-size:18px;letter-spacing:-.2px}
+  .step p{margin:6px 0 10px;color:var(--muted);font-size:14px}
+  .keys{display:flex;flex-wrap:wrap;gap:7px;margin:0;padding:0;list-style:none}
+  .keys li{font-size:12.5px;color:#cfdad3;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:3px 9px}
+  .keys li.lead{border-color:rgba(198,240,106,.42);color:var(--lime);background:rgba(198,240,106,.07)}
+
+  /* 徽标 */
+  .badge{font-size:11.5px;border-radius:999px;padding:2px 9px;border:1px solid;letter-spacing:.4px}
+  .badge.root{color:var(--lime);border-color:rgba(198,240,106,.45);background:rgba(198,240,106,.08)}
+  .badge.cont{color:#8fa6b8;border-color:#33434e;background:#141c21}
+  .badge.dlg{color:var(--orange);border-color:rgba(245,167,66,.42);background:rgba(245,167,66,.08)}
+  .badge.branch{color:#b9a1e0;border-color:rgba(185,161,224,.42);background:rgba(185,161,224,.08)}
+
+  /* ---------- 主干箭头 ---------- */
+  .link{display:flex;flex-direction:column;align-items:center;padding:16px 0 14px;gap:0}
+  .link .cue{font-size:12.5px;color:var(--lime);background:rgba(198,240,106,.08);border:1px solid rgba(198,240,106,.36);border-radius:999px;padding:5px 14px;max-width:min(680px,92%);text-align:center}
+  .link .cue b{color:#e9ffb8;font-weight:600}
+  .link .stem{width:2px;height:26px;background:linear-gradient(var(--lime),var(--lime-dim))}
+  .link .head{width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-top:11px solid var(--lime-dim)}
+  .link.back .cue{color:var(--gray);background:#141a17;border-color:#38443e}
+  .link.back .stem{background:linear-gradient(var(--gray),#4a564f);height:20px}
+  .link.back .head{border-top-color:#4a564f}
+  .link.auto .cue{color:#8fa6b8;background:#141c21;border-color:#33434e}
+  .link.auto .stem{background:linear-gradient(#8fa6b8,#4a5b66)}
+
+  /* ---------- 分支容器 ---------- */
+  .fork{border:1px dashed rgba(245,167,66,.45);border-radius:18px;padding:16px;background:linear-gradient(180deg,rgba(245,167,66,.05),transparent 55%)}
+  .fork .forkhead{display:flex;align-items:center;gap:9px;color:var(--orange);font-size:12.5px;letter-spacing:.6px;margin-bottom:12px}
+  .fork .forkhead::before{content:"";width:11px;height:11px;border-radius:3px;background:var(--orange);transform:rotate(45deg)}
+  .forkgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(430px,1fr));gap:16px}
+  .branch{position:relative;border-left:2px dashed rgba(245,167,66,.5);padding-left:16px}
+  .branch .bcue{display:inline-block;font-size:12.5px;color:var(--orange);background:rgba(245,167,66,.09);border:1px dashed rgba(245,167,66,.5);border-radius:999px;padding:4px 12px;margin-bottom:12px}
+  .branch .step{grid-template-columns:1fr;gap:12px;padding:14px}
+  .branch .shot{max-width:280px;margin:0 auto}
+  .branch .arrow-d{width:2px;height:16px;margin:0 0 0 18px;background:linear-gradient(var(--orange),transparent)}
+  .branch.two{border-left-color:rgba(185,161,224,.55)}
+  .branch.two .bcue{color:#c3aceb;background:rgba(185,161,224,.08);border-color:rgba(185,161,224,.55)}
+  .forkgrid.g3{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+
+  /* ---------- 提示卡 ---------- */
+  .note{background:var(--panel2);border:1px solid var(--line);border-left:3px solid var(--lime);border-radius:12px;padding:13px 16px;color:var(--muted);font-size:13.5px;margin:14px 0}
+  .note b{color:var(--text)}
+  .note.warn{border-left-color:var(--orange)}
+  .note.purple{border-left-color:#b9a1e0}
+
+  /* ---------- 图例 ---------- */
+  .legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin-top:18px}
+  .legend .lg{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;font-size:13px;color:var(--muted)}
+  .legend .lg strong{display:block;color:var(--text);font-size:13.5px;margin-bottom:4px}
+  .legend .demo{display:inline-block;width:44px;height:22px;vertical-align:middle;margin-right:8px}
+  .demo.main{border-top:2px solid var(--lime);position:relative;top:6px}
+  .demo.branch{border-top:2px dashed var(--orange);position:relative;top:6px}
+  .demo.back{border-top:2px solid var(--gray);position:relative;top:6px}
+
+  /* ---------- 页面树 ---------- */
+  .tree{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px 22px;margin-top:18px;font-size:14px}
+  .tree ul{list-style:none;margin:0;padding-left:20px;border-left:1px dashed #2f3b35}
+  .tree > ul{padding-left:0;border-left:0}
+  .tree li{position:relative;padding:4px 0 4px 14px}
+  .tree li::before{content:"";position:absolute;left:0;top:17px;width:8px;height:1px;background:#3a4741}
+  .tree > ul > li::before{display:none}
+  .tree > ul > li{padding-left:0}
+  .tree .node{color:var(--text)}
+  .tree .node.t1{color:var(--lime);font-weight:600;letter-spacing:.3px}
+  .tree .tag{color:var(--dim);font-size:12px;margin-left:7px}
+  .tree a{color:var(--muted)}
+  .tree a:hover{color:var(--lime)}
+
+  /* ---------- 表格 ---------- */
+  table{width:100%;border-collapse:collapse;margin-top:16px;font-size:13.5px}
+  th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--dim);font-weight:600;font-size:12.5px;letter-spacing:.4px;background:#0d1210}
+  tbody tr:hover{background:#131916}
+  td.mono{font-family:ui-monospace,Menlo,monospace;color:#a9b8b0;font-size:12.5px;white-space:nowrap}
+  .tblwrap{max-height:none;overflow:auto;border:1px solid var(--line);border-radius:14px}
+
+  /* ---------- 页脚 ---------- */
+  footer{margin-top:64px;padding-top:22px;border-top:1px solid var(--line);color:var(--dim);font-size:12.5px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+
+  @media (max-width:820px){
+    .step{grid-template-columns:1fr;gap:14px}
+    .shot{max-width:340px;margin:0 auto}
+    th{position:static}
+    .forkgrid{grid-template-columns:1fr}
+  }
+  @media print{
+    .topbar{display:none}
+    body{background:#fff;color:#111}
+    .step{break-inside:avoid;background:#fff;border-color:#ccc}
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="inner">
+    <div class="brand">幕刻 <span>Danmu Studio</span></div>
+    <a class="nav" href="#overview">概览</a>
+    <a class="nav" href="#tree">页面树</a>
+    <a class="nav" href="#ch1">① 首页</a>
+    <a class="nav" href="#ch2">② 工作台</a>
+    <a class="nav" href="#ch3">③ 导出</a>
+    <a class="nav" href="#ch4">④ 作品</a>
+    <a class="nav" href="#ch5">⑤ 模板</a>
+    <a class="nav" href="#ch6">⑥ 设置</a>
+    <a class="nav" href="#list">截图清单</a>
+    <a class="nav" href="#issues">问题记录</a>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <header class="hero" id="overview">
+    <div class="kicker">UI Walkthrough · v1.0</div>
+    <h1>幕刻 Danmu Studio<br>页面遍历与跳转流转文档</h1>
+    <p class="lead">
+      基于 Android 真机实操采集，按用户真实点击路径串联全部可达界面：首页与最近项目、创作工作台五个面板、导出全流程、
+      作品历史、自定义模板编辑器与设置中心。每个步骤标注触发动作，跳转主干使用实线箭头，同一页面的分支跳转使用橙色虚线分列，返回与关闭使用灰色箭头。
+    </p>
+    <div class="stats">
+      <div class="stat"><b>69</b><span>张页面截图</span></div>
+      <div class="stat"><b>6</b><span>功能章节</span></div>
+      <div class="stat"><b>11</b><span>独立页面 / 页面态</span></div>
+      <div class="stat"><b>1152×2376</b><span>单张原始分辨率</span></div>
+      <div class="stat"><b>1.0</b><span>应用版本（debug）</span></div>
+    </div>
+    <div class="note" style="margin-top:22px">
+      <b>采集环境</b>：HUAWEI NOH-AN00 · Android 12 · 竖屏（<code>user_rotation=0</code>）· 显示尺寸 1152×2376（密度 560）·
+      包名 <code>com.pockt48.lrc_to_cc_video.debug</code> · 截图通过 <code>screencap</code> 原图导出，未缩放、未裁剪。
+    </div>
+  </header>
+
+  <section class="chap" id="legend">
+    <div class="chaphead">
+      <span class="no">图例</span>
+      <h2>如何阅读本文档</h2>
+      <p>文档顺序即真实操作顺序；同一页面因内容较长产生的多屏连续截图标记为「续屏」，按 ①②③ 顺序拼接即可还原完整页面。</p>
+    </div>
+    <div class="legend">
+      <div class="lg"><strong>主干跳转</strong><span class="demo main"></span>青柠实线箭头：主流程下一步，箭头下方气泡写明触发动作。</div>
+      <div class="lg"><strong>分支跳转</strong><span class="demo branch"></span>橙色虚线：同一页面可进入的并列方向，分列展示避免顺序混淆。</div>
+      <div class="lg"><strong>返回 / 关闭</strong><span class="demo back"></span>灰色箭头：返回上一页、取消弹窗、关闭面板。</div>
+      <div class="lg"><strong>续屏</strong>同一页面向上滚动后的下半部分，编号相同仅追加 ①②③。</div>
+    </div>
+  </section>
+
+  <section class="chap" id="tree">
+    <div class="chaphead">
+      <span class="no">导航</span>
+      <h2>应用页面结构总览</h2>
+      <p>底部三个一级入口（创作 / 作品 / 设置），创作入口下以「最近项目」进入工作台，工作台以底部五工具切换参数面板，设置下含 7 个二级页。</p>
+    </div>
+    <div class="tree">
+      <ul>
+        <li><span class="node t1">创作（首页）</span><span class="tag">截图 01</span>
+          <ul>
+            <li><a href="#p02">导入留言底部弹窗</a><span class="tag">02</span></li>
+            <li><a href="#p03">最近项目操作菜单</a><span class="tag">03</span>
+              <ul>
+                <li><a href="#p04">重命名项目对话框</a><span class="tag">04</span></li>
+                <li><a href="#p05">删除项目确认框</a><span class="tag">05</span></li>
+              </ul>
+            </li>
+            <li><a href="#p06">帮助 · 使用教程</a><span class="tag">06 → 07</span></li>
+            <li><a href="#p08">创作工作台</a><span class="tag">08</span>
+              <ul>
+                <li><a href="#p08">样式面板</a><span class="tag">08–11</span></li>
+                <li><a href="#p12">视频面板</a><span class="tag">12–16</span></li>
+                <li><a href="#p17">画面面板</a><span class="tag">17–20</span>
+                  <ul>
+                    <li><a href="#p17b">弹幕展示区域调整</a><span class="tag">17b</span></li>
+                    <li><a href="#p56">工作台内模板选择器</a><span class="tag">56</span></li>
+                  </ul>
+                </li>
+                <li><a href="#p21">时间面板</a><span class="tag">21–24</span></li>
+                <li><a href="#p25">导出面板</a><span class="tag">25</span></li>
+                <li><a href="#p26">项目操作菜单</a><span class="tag">26 → 27</span></li>
+                <li><a href="#p28">全屏预览</a><span class="tag">28</span></li>
+              </ul>
+            </li>
+          </ul>
+        </li>
+        <li><span class="node t1">作品（历史）</span><span class="tag">截图 35</span>
+          <ul>
+            <li><a href="#p37">筛选：生成中 / 已完成</a><span class="tag">37–38</span></li>
+            <li><a href="#p39">搜索无结果</a><span class="tag">39</span></li>
+            <li><a href="#p40">作品操作菜单</a><span class="tag">40</span>
+              <ul>
+                <li><a href="#p41">重命名对话框</a><span class="tag">41</span></li>
+                <li><a href="#p42">删除确认框</a><span class="tag">42</span></li>
+              </ul>
+            </li>
+            <li><a href="#p43">作品详情</a><span class="tag">43</span></li>
+            <li><a href="#p35">底部「已取消生成」横幅 → 任务页</a><span class="tag">32</span></li>
+          </ul>
+        </li>
+        <li><span class="node t1">设置</span><span class="tag">截图 57</span>
+          <ul>
+            <li><a href="#p59">外观 · 主题模式</a><span class="tag">59</span></li>
+            <li><a href="#p60">创作偏好 · 默认弹幕样式</a><span class="tag">60–63</span></li>
+            <li><a href="#p64">创作偏好 · 默认画面</a><span class="tag">64</span></li>
+            <li><a href="#p65">输出与存储 · 默认导出设置</a><span class="tag">65</span></li>
+            <li><a href="#p66">输出与存储 · 存储管理</a><span class="tag">66 → 67</span></li>
+            <li><a href="#p68">支持与关于 · 关于幕刻</a><span class="tag">68</span></li>
+            <li><a href="#p06">支持与关于 · 使用教程</a><span class="tag">06</span></li>
+          </ul>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="chap" id="ch1">
+    <div class="chaphead">
+      <span class="no">01</span>
+      <h2>创作首页与最近项目</h2>
+      <p>应用启动即进入「创作」Tab：顶部品牌栏与帮助入口，中部「开始创作」主卡片，下方「最近项目」与「我的模板」，底部为创作 / 作品 / 设置三个一级入口。</p>
+    </div>
+
+    <figure class="step" id="p01">
+      <a class="shot" href="screenshots/01-home.png" target="_blank" rel="noopener"><img src="screenshots/01-home.png" alt="01 创作首页" width="1152" height="2376" loading="lazy"></a>
+      <figcaption>
+        <div class="meta"><span class="num">01</span><h3>创作首页</h3><span class="badge root">流程起点</span></div>
+        <p>启动后的默认页面。上部为「开始创作」大卡片；「最近项目」列出已保存草稿（示例项目「网络链接」，带 LRC 类型标签，行尾为 ⋯ 菜单）；「我的模板」右侧可「查看全部」，下方为「新建模板」按钮。</p>
+        <ul class="keys">
+          <li class="lead">开始创作</li><li>帮助</li><li>最近项目 · ⋯</li><li>查看全部</li><li>新建模板</li>
+          <li>底部：创作 / 作品 / 设置</li>
+        </ul>
+      </figcaption>
+    </figure>
+
+    <div class="link"><span class="cue">点击主卡片 <b>「开始创作」</b></span><span class="stem"></span><span class="head"></span></div>
+
+    <figure class="step" id="p02">
+      <a class="shot" href="screenshots/02-home-import-sheet.png" target="_blank" rel="noopener"><img src="screenshots/02-home-import-sheet.png" alt="02 导入留言底部弹窗" width="1152" height="2376" loading="lazy"></a>
+      <figcaption>
+        <div class="meta"><span class="num">02</span><h3>导入留言 · 底部弹窗</h3><span class="badge dlg">弹窗</span></div>
+        <p>从底部升起的导入面板，标题「导入留言」，提示粘贴口袋48直播分享链接自动读取回放弹幕。输入框为空时「读取链接」按钮置灰不可点。</p>
+        <ul class="keys">
+          <li class="lead">直播分享链接或 LRC 地址</li><li>粘贴</li><li>读取链接（空值禁用）</li>
+        </ul>
+      </figcaption>
+    </figure>
+
+    <div class="link back"><span class="cue">下滑或点击遮罩 <b>关闭弹窗</b></span><span class="stem"></span><span class="head"></span></div>
+
+    <div class="note">关闭弹窗后回到 01 首页；再次点击主卡片可重新打开该面板，属于可重复进入的弹窗，无状态残留。</div>
+
+    <div class="note purple"><b>未截图分支</b>：输入框粘贴有效链接后点击「读取链接」，会先读取弹幕再进入工作台（本次以已存在的「网络链接」项目直接进入工作台，该输入→解析成功路径未单独截图）。</div>
+
+    <div class="fork">
+      <div class="forkhead">分支 · 首页右上角「帮助」</div>
+      <div class="forkgrid">
+        <div class="branch">
+          <div class="bcue">点击右上角「帮助」</div>
+          <figure class="step" id="p06">
+            <a class="shot" href="screenshots/06-guide-overview.png" target="_blank" rel="noopener"><img src="screenshots/06-guide-overview.png" alt="06 使用教程" width="1152" height="2376" loading="lazy"></a>
+            <figcaption>
+              <div class="meta"><span class="num">06</span><h3>使用教程</h3><span class="badge branch">二级页</span></div>
+              <p>全屏教程页，顶部返回。提供绿幕 / 蓝幕 / 纯色 / 自定义背景四个背景模式标签，并提示「将视频导入剪映并对齐时间轴。选择原视频的背景模式可查看对应操作。」</p>
+              <ul class="keys"><li class="lead">绿幕</li><li>蓝幕</li><li>纯色</li><li>自定义背景</li></ul>
+            </figcaption>
+          </figure>
+          <div class="arrow-d"></div>
+          <div class="bcue">点击「绿幕」标签</div>
+          <figure class="step" id="p07">
+            <a class="shot" href="screenshots/07-guide-green.png" target="_blank" rel="noopener"><img src="screenshots/07-guide-green.png" alt="07 使用教程 · 绿幕" width="1152" height="2376" loading="lazy"></a>
+            <figcaption>
+              <div class="meta"><span class="num">07</span><h3>使用教程 · 绿幕模式</h3><span class="badge cont">同页切换</span></div>
+              <p>选中「绿幕」后的内容态，展示绿幕背景在剪映中的对齐步骤；切换其他标签会替换为对应模式的说明，页面不跳转。</p>
+              <ul class="keys"><li class="lead">绿幕（选中）</li><li>返回</li></ul>
+            </figcaption>
+          </figure>
+        </div>
+        <div class="branch two">
+          <div class="bcue">点击「蓝幕 / 纯色 / 自定义背景」</div>
+          <div class="note" style="margin-top:0">三个标签复用同一页面布局，仅替换说明内容。本次只采集「绿幕」作为代表，其余模式未单独截图。</div>
+          <div class="arrow-d"></div>
+          <div class="bcue">左上角「←」返回首页</div>
+          <div class="note" style="margin-top:0">返回后回到 01 首页，不改变导入状态。</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="link"><span class="cue">回到首页，点击最近项目行尾 <b>「⋯」</b></span><span class="stem"></span><span class="head"></span></div>
+
+    <figure class="step" id="p03">
+      <a class="shot" href="screenshots/03-home-project-menu.png" target="_blank" rel="noopener"><img src="screenshots/03-home-project-menu.png" alt="03 最近项目操作菜单" width="1152" height="2376" loading="lazy"></a>
+      <figcaption>
+        <div class="meta"><span class="num">03</span><h3>最近项目 · 操作菜单</h3><span class="badge dlg">浮层菜单</span></div>
+        <p>项目行尾 ⋯ 展开的悬浮菜单，仅两个动作：重命名、删除。点击菜单外区域即可关闭。</p>
+        <ul class="keys"><li class="lead">重命名</li><li>删除</li></ul>
+      </figcaption>
+    </figure>
+
+    <div class="link"><span class="cue">点击 <b>「重命名」</b> 或 <b>「删除」</b>，进入两条并列分支</span><span class="stem"></span><span class="head"></span></div>
+
+    <div class="fork">
+      <div class="forkhead">分支 · 项目菜单的两个动作</div>
+      <div class="forkgrid">
+        <div class="branch">
+          <div class="bcue">选择「重命名」</div>
+          <figure class="step" id="p04">
+            <a class="shot" href="screenshots/04-home-project-rename.png" target="_blank" rel="noopener"><img src="screenshots/04-home-project-rename.png" alt="04 重命名项目" width="1152" height="2376" loading="lazy"></a>
+            <figcaption>
+              <div class="meta"><span class="num">04</span><h3>重命名项目</h3><span class="badge dlg">对话框</span></div>
+              <p>输入框预填当前项目名，确认后仅修改显示名，不影响草稿与已导出文件。「取消」关闭对话框。</p>
+              <ul class="keys"><li class="lead">文本输入框</li><li>取消</li><li>保存</li></ul>
+            </figcaption>
+          </figure>
+          <div class="arrow-d"></div>
+          <div class="bcue">取消 / 保存 → 回到 01</div>
+        </div>
+        <div class="branch">
+          <div class="bcue">选择「删除」</div>
+          <figure class="step" id="p05">
+            <a class="shot" href="screenshots/05-home-project-delete.png" target="_blank" rel="noopener"><img src="screenshots/05-home-project-delete.png" alt="05 删除项目确认" width="1152" height="2376" loading="lazy"></a>
+            <figcaption>
+              <div class="meta"><span class="num">05</span><h3>删除项目 · 二次确认</h3><span class="badge dlg">危险操作</span></div>
+              <p>标题为「删除「网络链接」？」，正文明确删除范围：草稿和编辑设置将被删除，原始素材和已导出的视频会保留。危险按钮为红色。</p>
+              <ul class="keys"><li class="lead">取消</li><li>删除（危险）</li></ul>
+            </figcaption>
+          </figure>
+          <div class="arrow-d"></div>
+          <div class="bcue">取消 → 回到 01；删除 → 列表移除该项目</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="link"><span class="cue">返回首页，点击最近项目行 <b>「网络链接」</b></span><span class="stem"></span><span class="head"></span></div>
+
+    <div class="note">进入工作台，见<a href="#ch2">第二章 · 创作工作台</a>（截图 08 起）。</div>
+  </section>
+
+  <section class="chap" id="ch2">
+    <div class="chaphead">
+      <span class="no">02</span>
+      <h2>创作工作台</h2>
+      <p>工作台为固定三段式布局：顶部（返回 / 项目名 / ⋯ / 导出）、中部（画面预览 + 播放条 / 全屏）、下部（可调高度参数面板）。底部工具栏五个工具切换面板：样式、视频、画面、时间、导出；主按钮「导出弹幕视频」始终固定在工具栏上方。</p>
+    </div>
+
+    <figure class="step" id="p08">
+      <a class="shot" href="screenshots/08-workspace-style.png" target="_blank" rel="noopener"><img src="screenshots/08-workspace-style.png" alt="08 工作台 · 样式面板" width="1152" height="2376" loading="lazy"></a>
+      <figcaption>
+        <div class="meta"><span class="num">08</span><h3>工作台 · 样式面板</h3><span class="badge root">入口页</span></div>
+        <p>进入工作台默认停在「样式」。预览区显示 16:9 绿幕画布，下方播放条显示 00:00:00 / 01:13:02 与全屏按钮。面板依次为「样式 → 配色预设（6 套，当前选中森林直播）→ 文字大小与字体」。</p>
+        <ul class="keys">
+          <li class="lead">配色预设：暖金奶油 / 蜜桃暖橙 / 香槟金 / 樱花粉 / 清新薄荷 / 森林直播</li>
+          <li>面板拖拽手柄</li><li>全屏</li>
+        </ul>
+      </figcaption>
+    </figure>
+
+    <div class="link auto"><span class="cue">面板内 <b>向上滚动</b>（同页续屏 ①→②→③）</span><span class="stem"></span><span class="head"></span></div>
+
+    <figure class="step" id="p09">
+      <a class="shot" href="screenshots/09-workspace-style-scroll-1.png" target="_blank" rel="noopener"><img src="screenshots/09-workspace-style-scroll-1.png" alt="09 样式面板续屏 ②" width="1152" height="2376" loading="lazy"></a>
+      <figcaption>
+        <div class="meta"><span class="num">09</span><h3>样式面板 · 续屏 ②</h3><span class="badge cont">同页滚动</span></div>
+        <p>「文字大小与字体」区：字号档位（小 / 标准 / 大）、26 px 滑块、「字体」三选一（无衬线 / 衬线 / 等宽）。</p>
+        <ul class="keys"><li class="lead">小 / 标准 / 大</li><li>字号滑块 26 px</li><li>无衬线 / 衬线 / 等宽</li></ul>
+      </figcaption>
+    </figure>
+
+    <div class="arrow-d" style="margin:0 auto"></div>
+
+    <figure class="step" id="p10">
+      <a class="shot" href="screenshots/10-workspace-style-scroll-2.png" target="_blank" rel="noopener"><img src="screenshots/10-workspace-style-scroll-2.png" alt="10 样式面板续屏 ③" width="1152" height="2376" loading="lazy"></a>
+      <figcaption>
+        <div class="meta"><span class="num">10</span><h3>样式面板 · 续屏 ③</h3><span class="badge cont">同页滚动</span></div>
+        <p>「颜色与文字格式」区：昵称与正文两个编辑对象（昵称 #C8DF78·加粗 / 正文 #E4E9E1·常规），下方为 12 色预设色板。</p>
+        <ul class="keys"><li class="lead">昵称 / 正文</li><li>色板 12 色</li><li>正在编辑昵称 · #C8DF78</li></ul>
+      </figcaption>
+    </figure>
+
+    <div class="arrow-d" style="margin:0 auto"></div>
+
+    <figure class="step" id="p11">
+      <a class="shot" href="screenshots/11-workspace-style-scroll-3.png" target="_blank" rel="noopener"><img src="screenshots/11-workspace-style-scroll-3.png" alt="11 样式面板续屏 ④" width="1152" height="2376" loading="lazy"></a>
+      <figcaption>
+        <div class="meta"><span class="num">11</span><h3>样式面板 · 续屏 ④</h3><span class="badge cont">同页滚动</span></div>
+        <p>颜色区尾部：「自定义」入口与文字格式开关 B 加粗 / I 斜体 / U 下划线（加粗为当前开启态）。</p>
+        <ul class="keys"><li class="lead">自定义</li><li>B 加粗</li><li>I 斜体</li><li>U 下划线</li></ul>
+      </figcaption>
+    </figure>
+
+    <div class="link"><span class="cue">点击底部工具栏 <b>「视频」</b></span><span class="stem"></span><span class="head"></span></div>
+
+    <figure class="step" id="p12">
+      <a class="shot" href="screenshots/12-workspace-video.png" target="_blank" rel="noopener"><img src="screenshots/12-workspace-video.png" alt="12 工作台 · 视频面板" width="1152" height="2376" loading="lazy"></a>
+      <figcaption>
+        <div class="meta"><span class="num">12</span><h3>工作台 · 视频面板</h3><span class="badge cont">面板切换</span></div>
+        <p>「视频」面板默认高度只露出视频区与直播信息（标题「猫女的一生不被束缚_SNH48-曾雪婷」、直播时间 2026-12-12 17:39），底部「下载回放视频」按钮被固定导出栏遮住。</p>
+        <ul class="keys"><li class="lead">视频区（封面占位）</li><li>直播时间</li><li class="warn">下载回放视频（被遮挡）</li></ul>
+      </figcaption>
+    </figure>
+
+    <div class="note warn"><b>观察</b>：面板为常规高度时，「下载回放视频 / 从相册导入」位于折叠区下方且被底部固定按钮覆盖，用户必须向上滚动面板才能完整看到并点击，属于布局层叠问题（见<a href="#issues">问题记录</a>）。</div>
+
+    <div class="link"><span class="cue">面板向上滚动后点击 <b>「下载回放视频」</b></span><span class="stem"></span><span class="head"></span></div>
+
+    <figure class="step" id="p13">
+      <a class="shot" href="screenshots/13-workspace-video-download-confirm.png" target="_blank" rel="noopener"><img src="screenshots/13-workspace-video-download-confirm.png" alt="13 下载回放视频确认" width="1152" height="2376" loading="lazy"></a>
+      <figcaption>
+        <div class="meta"><span class="num">13</span><h3>下载回放视频 · 确认弹窗</h3><span class="badge dlg">对话框</span></div>
+        <p>标题「下载回放视频」，说明将下载到本地素材库并自动作为当前合成底片，展示视频标题。</p>
+        <ul class="keys"><li class="lead">取消</li><li>开始下载</li></ul>
+      </figcaption>
+    </figure>
+
+    <div class="link"><span class="cue">点击 <b>「开始下载」</b></span><span class="stem"></span><span class="head"></span></div>
+
+    <figure class="step" id="p14">
+      <a class="shot" href="screenshots/14-workspace-video-downloading.png" target="_blank" rel="noopener"><img src="screenshots/14-workspace-video-downloading.png" alt="14 回放下载中" width="1152" height="2376" loading="lazy"></a>
+      <figcaption>
+        <div class="meta"><span class="num">14</span><h3>回放下载中</h3><span class="badge cont">进行态</span></div>
+        <p>下载开始后视频区显示进度与已下载体积，按钮切换为可取消的下载状态。</p>
+        <ul class="keys"><li class="lead">下载进度</li><li>取消下载</li></ul>
+      </figcaption>
+    </figure>
+
+    <div class="link"><span class="cue">点击 <b>「取消」</b>（下载无二次确认，直接中止）</span><span class="stem"></span><span class="head"></span></div>
+
+    <figure class="step" id="p15">
+      <a class="shot" href="screenshots/15-workspace-video-download-cancelled.png" target="_blank" rel="noopener"><img src="screenshots/15-workspace-video-download-cancelled.png" alt="15 已取消下载" width="1152" height="2376" loading="lazy"></a>
+      <figcaption>
+        <div class="meta"><span class="num">15</span><h3>已取消下载</h3><span class="badge cont">结果态</span></div>
+        <p>取消后回到未下载状态，保留「下载回放视频」入口，可重新开始。</p>
+        <ul class="keys"><li class="lead">下载回放视频</li><li>从相册导入</li></ul>
+      </figcaption>
+    </figure>
+
+    <div class="link auto"><span class="cue">继续 <b>向上滚动面板</b>，露出完整视频操作区与取消结果卡片</span><span class="stem"></span><span class="head"></span></div>
+
+    <figure class="step" id="p16">
+      <a class="shot" href="screenshots/16-workspace-video-panel-scroll.png" target="_blank" rel="noopener"><img src="screenshots/16-workspace-video-panel-scroll.png" alt="16 视频面板滚动后" width="1152" height="2376" loading="lazy"></a>
+      <figcaption>
+        <div class="meta"><span class="num">16</span><h3>视频面板 · 滚动后全貌</h3><span class="badge cont">同页滚动</span></div>
+        <p>完整露出：直播时间、主按钮「下载回放视频」、次按钮「从相册导入」、说明「不会修改或删除相册原文件 · 取消选择无副作用」，以及红色的「已取消下载」卡片（重试 / 知道了）。</p>
+        <ul class="keys"><li class="lead">下载回放视频</li><li>从相册导入</li><li>重试</li><li>知道了</li></ul>
+      </figcaption>
+    </figure>
+
+    <div class="note"><b>说明</b>：本次为控制采集成本，回放下载（约 1.7 GB）在开始后立即取消，因此「下载完成→自动作为底片→切换到完整合成模式」链路未截图。</div>
+
+    <div class="link"><span class="cue">点击底部工具栏 <b>「画面」</b></span><span class="stem"></span><span class="head"></span></div>
+
+    <figure class="step" id="p17">
+      <a class="shot" href="screenshots/17-workspace-canvas.png" target="_blank" rel="noopener"><img src="screenshots/17-workspace-canvas.png" alt="17 工作台 · 画面面板" width="1152" height="2376" loading="lazy"></a>
+      <figcaption>
+        <div class="meta"><span class="num">17</span><h3>工作台 · 画面面板</h3><span class="badge cont">面板切换</span></div>
+        <p>「画面」面板：背景二选一（纯色 / 图片，当前纯色并显示绿色），「我的模板」进入模板选择，「弹幕布局」首项为「弹幕展示区域」跳转，下方为「最大可见条数（最多 6 条）」。</p>
+        <ul class="keys"><li class="lead">背景：纯色 / 图片</li><li>我的模板 ›</li><li>弹幕展示区域 ›</li><li>最大可见条数</li></ul>
+      </figcaption>
+    </figure>
+
+    <div class="fork">
+      <div class="forkhead">分支 · 画面面板的两个二级入口</div>
+      <div class="forkgrid">
+        <div class="branch">
+          <div class="bcue">点击「弹幕展示区域 ›」</div>
+          <figure class="step" id="p17b">
+            <a class="shot" href="screenshots/17b-workspace-region-adjust.png" target="_blank" rel="noopener"><img src="screenshots/17b-workspace-region-adjust.png" alt="17b 弹幕展示区域调整" width="1152" height="2376" loading="lazy"></a>
+            <figcaption>
+              <div class="meta"><span class="num">17b</span><h3>弹幕展示区域 · 可视化调整</h3><span class="badge branch">二级页</span></div>
+              <p>全屏编辑页，说明为「拖出弹幕区域，再拖动选区或边缘把手调整位置和大小。」画面中绿幕选区带 8 个控制点，底部为「恢复全画面 / 应用」。</p>
+              <ul class="keys"><li class="lead">选区拖拽与 8 个把手</li><li>恢复全画面</li><li>应用</li></ul>
+            </figcaption>
+          </figure>
+          <div class="arrow-d"></div>
+          <div class="bcue">点击「应用」或「恢复全画面」→ 返回 17</div>
+        </div>
+        <div class="branch two">
+          <div class="bcue">点击「我的模板 ›」</div>
+          <figure class="step" id="p56">
+            <a class="shot" href="screenshots/56-workspace-template-picker.png" target="_blank" rel="noopener"><img src="screenshots/56-workspace-template-picker.png" alt="56 工作台内模板选择器" width="1152" height="2376" loading="lazy"></a>
+            <figcaption>
+              <div class="meta"><span class="num">56</span><h3>工作台内 · 模板选择器</h3><span class="badge branch">浮层</span></div>
+              <p>在工作台内直接选择已保存模板应用到当前项目，无需离开编辑；选择后回到当前面板并刷新布局与背景。</p>
+              <ul class="keys"><li class="lead">模板列表</li><li>取消 / 关闭</li></ul>
+            </figcaption>
+          </figure>
+          <div class="arrow-d"></div>
+          <div class="bcue">选择模板或关闭 → 返回 17</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="link auto"><span class="cue">回到画面面板，继续 <b>向上滚动</b>（续屏 ①→②）</span><span class="stem"></span><span class="head"></span></div>
+
+    <figure class="step" id="p18">
+      <a class="shot" href="screenshots/18-workspace-canvas-scroll-1.png" target="_blank" rel="noopener"><img src="screenshots/18-workspace-canvas-scroll-1.png" alt="18 画面面板续屏 ②" width="1152" height="2376" loading="lazy"></a>
+      <figcaption>
+        <div class="meta"><span class="num">18</span><h3>画面面板 · 续屏 ②</h3><span class="badge cont">同页滚动</span></div>
+        <p>「弹幕布局」主体：最大可见条数滑块与提示「区域空间不足时，画面中的留言可能更少。」、「行距 68 px」（紧凑 / 舒适 / 宽松）、「滚动速度 0.25 秒」。</p>
+        <ul class="keys"><li class="lead">最大可见条数滑块</li><li>行距三档</li><li>滚动速度</li></ul>
+      </figcaption>
+    </figure>
+
+    <div class="arrow-d" style="margin:0 auto"></div>
+
+    <figure class="step" id="p19">
+      <a class="shot" href="screenshots/19-workspace-canvas-scroll-2.png" target="_blank" rel="noopener"><img src="screenshots/19-workspace-canvas-scroll-2.png" alt="19 画面面板续屏 ③" width="1152" height="2376" loading="lazy"></a>
+      <figcaption>
+        <div class="meta"><span class="num">19</span><h3>画面面板 · 续屏 ③</h3><span class="badge cont">同页滚动</span></div>
+        <p>滚动速度三档（柔和 / 标准 / 快速）与折叠项「精确布局设置」；提示「长留言会自动换行；超出单条可用高度时以省略号结束。」</p>
+        <ul class="keys"><li class="lead">柔和 / 标准 / 快速</li><li>精确布局设置（折叠）</li></ul>
+      </figcaption>
+    </figure>
+
+    <div class="link"><span class="cue">点击 <b>「精确布局设置」</b> 展开</span><span class="stem"></span><span class="head"></span></div>
+
+    <figure class="step" id="p20">
+      <a class="shot" href="screenshots/20-workspace-canvas-advanced.png" target="_blank" rel="noopener"><img src="screenshots/20-workspace-canvas-advanced.png" alt="20 精确布局设置展开" width="1152" height="2376" loading="lazy"></a>
+      <figcaption>
+        <div class="meta"><span class="num">20</span><h3>画面面板 · 精确布局设置</h3><span class="badge cont">展开态</span></div>
+        <p>展开后出现「最小行高 68 px」等精确参数，用于在自动排版基础上进一步约束行高。</p>
+        <ul class="keys"><li class="lead">最小行高 68 px</li><li>折叠箭头</li></ul>
+      </figcaption>
+    </figure>
+
+    <div class="link"><span class="cue">点击底部工具栏 <b>「时间」</b></span><span class="stem"></span><span class="head"></span></div>
+
+    <figure class="step" id="p21">
+      <a class="shot" href="screenshots/21-workspace-time.png" target="_blank" rel="noopener"><img src="screenshots/21-workspace-time.png" alt="21 工作台 · 时间面板" width="1152" height="2376" loading="lazy"></a>
+      <figcaption>
+        <div class="meta"><span class="num">21</span><h3>工作台 · 时间面板</h3><span class="badge cont">面板切换</span></div>
+        <p>「时间」面板：「导出区间」右侧为「选择全部」，显示项目时长 01:13:02.990，起点 / 终点两个可点击的精确输入胶囊，下方为留言密度波形与提示「拖动手柄，或点起点和终点精确输入」。</p>
+        <ul class="keys"><li class="lead">选择全部</li><li>起点胶囊</li><li>终点胶囊</li><li>留言密度波形</li></ul>
+      </figcaption>
+    </figure>
+
+    <div class="link auto"><span class="cue">面板 <b>向上滚动</b>（续屏）</span><span class="stem"></span><span class="head"></span></div>
+
+    <figure class="step" id="p22">
+      <a class="shot" href="screenshots/22-workspace-time-scroll.png" target="_blank" rel="noopener"><img src="screenshots/22-workspace-time-scroll.png" alt="22 时间面板续屏" width="1152" height="2376" loading="lazy"></a>
+      <figcaption>
+        <div class="meta"><span class="num">22</span><h3>时间面板 · 续屏</h3><span class="badge cont">同页滚动</span></div>
+        <p>滚动后的时间面板，波形与区间控件随面板上移，用于在长波形上微调手柄位置。</p>
+        <ul class="keys"><li class="lead">波形手柄拖拽</li><li>起点 / 终点</li></ul>
+      </figcaption>
+    </figure>
+
+    <div class="link"><span class="cue">点击 <b>「终点」</b> 胶囊</span><span class="stem"></span><span class="head"></span></div>
+
+    <figure class="step" id="p23">
+      <a class="shot" href="screenshots/23-workspace-time-end-dialog.png" target="_blank" rel="noopener"><img src="screenshots/23-workspace-time-end-dialog.png" alt="23 精确输入终点" width="1152" height="2376" loading="lazy"></a>
+      <figcaption>
+        <div class="meta"><span class="num">23</span><h3>精确输入终点</h3><span class="badge dlg">对话框</span></div>
+        <p>标题「精确输入终点」，显示项目时长 01:13:02.990；输入框标注格式 (HH:mm:ss.SSS)，默认填入项目结束时间；提供「使用项目结束」快捷填充。</p>
+        <ul class="keys"><li class="lead">时间输入框</li><li>使用项目结束</li><li>取消</li><li>应用</li></ul>
+      </figcaption>
+    </figure>
+
+    <div class="link"><span class="cue">输入 <b>00:00:10.000</b> 后点击「应用」</span><span class="stem"></span><span class="head"></span></div>
+
+    <figure class="step" id="p24">
+      <a class="shot" href="screenshots/24-workspace-time-range-set.png" target="_blank" rel="noopener"><img src="screenshots/24-workspace-time-range-set.png" alt="24 区间已设置为 10 秒" width="1152" height="2376" loading="lazy"></a>
+      <figcaption>
+        <div class="meta"><span class="num">24</span><h3>区间生效 · 终点 00:00:10.000</h3><span class="badge cont">结果态</span></div>
+        <p>终点胶囊更新为 00:00:10.000，波形中仅保留起始段高亮，其余灰显。此后导出只生成前 10 秒内容，便于快速验证完整导出链路。</p>
+        <ul class="keys"><li class="lead">起点 00:00:00.000</li><li>终点 00:00:10.000</li><li>选择全部（可复位）</li></ul>
+      </figcaption>
+    </figure>
+
+    <div class="note"><b>采集说明</b>：时间格式输入对事件速率敏感，本次通过逐字符删除 + 分段输入并校验显示值后才点击「应用」；期间曾因残留字符触发「请输入完整时间，例如 00:11:45.250。」校验提示。</div>
+
+    <div class="link"><span class="cue">点击顶部 <b>「导出」</b>（或底部工具栏「导出」）</span><span class="stem"></span><span class="head"></span></div>
+
+    <figure class="step" id="p25">
+      <a class="shot" href="screenshots/25-workspace-export.png" target="_blank" rel="noopener"><img src="screenshots/25-workspace-export.png" alt="25 工作台 · 导出面板" width="1152" height="2376" loading="lazy"></a>
+      <figcaption>
+        <div class="meta"><span class="num">25</span><h3>工作台 · 导出面板</h3><span class="badge cont">面板切换</span></div>
+        <p>「导出设置」：导出模式显示「纯弹幕」，并提示「导入可用视频后才能切换到完整合成。」；分辨率为 960×360 / 1280×480 二选一；底部主按钮为「导出弹幕视频」。</p>
+        <ul class="keys"><li class="lead">导出模式：纯弹幕</li><li>960×360（选中）/ 1280×480</li><li>导出弹幕视频</li></ul>
+      </figcaption>
+    </figure>
+
+    <div class="fork">
+      <div class="forkhead">分支 · 导出面板的两个外围入口</div>
+      <div class="forkgrid">
+        <div class="branch">
+          <div class="bcue">点击右上角「⋯」</div>
+          <figure class="step" id="p26">
+            <a class="shot" href="screenshots/26-workspace-project-menu.png" target="_blank" rel="noopener"><img src="screenshots/26-workspace-project-menu.png" alt="26 项目操作菜单" width="1152" height="2376" loading="lazy"></a>
+            <figcaption>
+              <div class="meta"><span class="num">26</span><h3>工作台 · 项目操作菜单</h3><span class="badge dlg">浮层菜单</span></div>
+              <p>四项：应用默认样式、设为默认样式、保存当前配置为模板、恢复导入时的项目设置。</p>
+              <ul class="keys"><li class="lead">应用默认样式</li><li>设为默认样式</li><li>保存当前配置为模板</li><li>恢复导入时的项目设置</li></ul>
+            </figcaption>
+          </figure>
+          <div class="arrow-d"></div>
+          <div class="bcue">点击「设为默认样式」</div>
+          <figure class="step" id="p27">
+            <a class="shot" href="screenshots/27-workspace-set-default-dialog.png" target="_blank" rel="noopener"><img src="screenshots/27-workspace-set-default-dialog.png" alt="27 设为默认样式" width="1152" height="2376" loading="lazy"></a>
+            <figcaption>
+              <div class="meta"><span class="num">27</span><h3>设为默认样式 · 确认</h3><span class="badge dlg">对话框</span></div>
+              <p>说明保存范围：字号、字体、颜色与文字格式；仅影响以后新建的项目，已有项目和模板不受影响。</p>
+              <ul class="keys"><li class="lead">取消</li><li>保存为默认</li></ul>
+            </figcaption>
+          </figure>
+        </div>
+        <div class="branch two">
+          <div class="bcue">点击预览右上角「全屏」图标</div>
+          <figure class="step" id="p28">
+            <a class="shot" href="screenshots/28-fullscreen-preview.png" target="_blank" rel="noopener"><img src="screenshots/28-fullscreen-preview.png" alt="28 全屏预览" width="1152" height="2376" loading="lazy"></a>
+            <figcaption>
+              <div class="meta"><span class="num">28</span><h3>全屏预览</h3><span class="badge branch">全屏态</span></div>
+              <p>画布占满屏幕，隐藏参数面板用于核对构图与弹幕位置，退出后回到原面板与滚动位置。</p>
+              <ul class="keys"><li class="lead">退出全屏</li><li>播放 / 暂停</li></ul>
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+    </div>
+
+    <div class="link"><span class="cue">点击底部主按钮 <b>「导出弹幕视频」</b></span><span class="stem"></span><span class="head"></span></div>
+
+    <div class="note">进入导出流程，见<a href="#ch3">第三章 · 导出流程</a>。</div>
+  </section>
+
+  <section class="chap" id="ch3">
+    <div class="chaphead">
+      <span class="no">03</span>
+      <h2>导出流程（确认 → 渲染 → 完成 / 取消）</h2>
+      <p>点击主按钮后先弹出配置核对，确认后进入「视频生成」页；渲染过程中可取消（需二次确认），成功则自动跳转「导出完成」页。作品页顶部也会出现「已取消生成」的恢复横幅。</p>
+    </div>
+
+    <figure class="step" id="p29">
+      <a class="shot" href="screenshots/29-export-confirm.png" target="_blank" rel="noopener"><img src="screenshots/29-export-confirm.png" alt="29 核对导出配置" width="1152" height="2376" loading="lazy"></a>
+      <figcaption>
+        <div class="meta"><span class="num">29</span><h3>核对导出配置</h3><span class="badge dlg">确认弹窗</span></div>
+        <p>汇总本次导出：项目名 + 尺寸 + 时长 + 背景 + 编码规格（H.264 MP4 · 24 FPS）、保存目录、项目区间起止，以及「保留起点前仍可见的留言」规则。因所选区间无可见留言，额外提示将生成仅含背景的视频。</p>
+        <ul class="keys"><li class="lead">取消</li><li>开始生成</li></ul>
+      </figcaption>
+    </figure>
+
+    <div class="link"><span class="cue">点击 <b>「开始生成」</b></span><span class="stem"></span><span class="head"></span></div>
+
+    <figure class="step" id="p30">
+      <a class="shot" href="screenshots/30-export-progress.png" target="_blank" rel="noopener"><img src="screenshots/30-export-progress.png" alt="30 视频生成中" width="1152" height="2376" loading="lazy"></a>
+      <figcaption>
+        <div class="meta"><span class="num">30</span><h3>视频生成中</h3><span class="badge cont">进行态</span></div>
+        <p>标题「视频生成」，主标题「正在渲染并写入 MP4」，展示项目名、进度百分比与进度条；提示「可返回创作或切到其他应用。系统允许运行时，任务会继续生成，可从作品页查看进度。」底部为「取消生成」。</p>
+        <ul class="keys"><li class="lead">进度百分比 / 进度条</li><li>返回（任务继续）</li><li>取消生成</li></ul>
+      </figcaption>
+    </figure>
+
+    <div class="fork">
+      <div class="forkhead">分支 · 渲染中的两条出口</div>
+      <div class="forkgrid">
+        <div class="branch">
+          <div class="bcue">点击底部「取消生成」</div>
+          <figure class="step" id="p31">
+            <a class="shot" href="screenshots/31-export-cancel-dialog.png" target="_blank" rel="noopener"><img src="screenshots/31-export-cancel-dialog.png" alt="31 取消正在生成的视频" width="1152" height="2376" loading="lazy"></a>
+            <figcaption>
+              <div class="meta"><span class="num">31</span><h3>取消正在生成的视频？</h3><span class="badge dlg">二次确认</span></div>
+              <p>说明「未完成的输出会清理，当前草稿仍可编辑。」主确认按钮为红色「取消生成」。</p>
+              <ul class="keys"><li class="lead">取消（继续渲染）</li><li>取消生成（危险）</li></ul>
+            </figcaption>
+          </figure>
+          <div class="arrow-d"></div>
+          <div class="bcue">确认「取消生成」</div>
+          <figure class="step" id="p32">
+            <a class="shot" href="screenshots/32-export-cancelled.png" target="_blank" rel="noopener"><img src="screenshots/32-export-cancelled.png" alt="32 已取消生成" width="1152" height="2376" loading="lazy"></a>
+            <figcaption>
+              <div class="meta"><span class="num">32</span><h3>已取消生成</h3><span class="badge cont">终态</span></div>
+              <p>任务终止并清理未完成输出，页面仅保留标题与底部「用当前草稿重新生成」，可一键重启任务。</p>
+              <ul class="keys"><li class="lead">用当前草稿重新生成</li><li>返回</li></ul>
+            </figcaption>
+          </figure>
+        </div>
+        <div class="branch two">
+          <div class="bcue">等待渲染完成（自动跳转）</div>
+          <figure class="step" id="p33">
+            <a class="shot" href="screenshots/33-export-result.png" target="_blank" rel="noopener"><img src="screenshots/33-export-result.png" alt="33 导出完成" width="1152" height="2376" loading="lazy"></a>
+            <figcaption>
+              <div class="meta"><span class="num">33</span><h3>导出完成</h3><span class="badge cont">成功态</span></div>
+              <p>「已保存到相册」，音轨「无音轨（纯弹幕视频）」，保存位置 Movies/幕刻回放测试-d4015e0f；下方为视频预览（可播放）、文件名、时长 · 分辨率 · 体积、帧率 24 FPS，以及「在剪映中使用」入口。</p>
+              <ul class="keys"><li class="lead">分享视频</li><li>返回首页</li><li>在剪映中使用</li><li>预览播放</li></ul>
+            </figcaption>
+          </figure>
+          <div class="arrow-d"></div>
+          <div class="bcue">点击右上角「⋯」</div>
+          <figure class="step" id="p34">
+            <a class="shot" href="screenshots/34-export-result-menu.png" target="_blank" rel="noopener"><img src="screenshots/34-export-result-menu.png" alt="34 导出完成页菜单" width="1152" height="2376" loading="lazy"></a>
+            <figcaption>
+              <div class="meta"><span class="num">34</span><h3>导出完成 · 更多菜单</h3><span class="badge dlg">浮层菜单</span></div>
+              <p>提供「用播放器打开」与「原始文件名」两个动作，便于在系统播放器中核对成片或在分享前确认文件名。</p>
+              <ul class="keys"><li class="lead">用播放器打开</li><li>原始文件名</li></ul>
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+    </div>
+
+    <div class="link"><span class="cue">在完成页点击 <b>「返回首页」</b>，再点底部 <b>「作品」</b></span><span class="stem"></span><span class="head"></span></div>
+
+    <div class="note">已导出作品会出现在「作品」列表，见<a href="#ch4">第四章 · 作品</a>。</div>
+  </section>
+
+  <section class="chap" id="ch4">
+    <div class="chaphead">
+      <span class="no">04</span>
+      <h2>作品（历史记录）</h2>
+      <p>「作品」为底部第二个一级入口：顶部搜索框、三档筛选（全部 / 生成中 / 已完成）、可选的「已取消生成」恢复横幅，下方为作品列表，每项右侧有 ⋯ 菜单，点击行进入详情。</p>
+    </div>
+
+    <figure class="step" id="p35">
+      <a class="shot" href="screenshots/35-history-list.png" target="_blank" rel="noopener"><img src="screenshots/35-history-list.png" alt="35 作品列表" width="1152" height="2376" loading="lazy"></a>
+      <figcaption>
+        <div class="meta"><span class="num">35</span><h3>作品列表</h3><span class="badge root">一级入口</span></div>
+        <p>搜索框 + 筛选标签（全部选中）；顶部出现可点击横幅「已取消生成 →」；列表项显示封面（可播放）、名称「幕刻作品」、时间、时长 · 分辨率 · 体积。部分旧记录显示「封面不可用 / 相册中的视频已移除或文件不存在。」</p>
+        <ul class="keys"><li class="lead">搜索作品</li><li>全部 / 生成中 / 已完成</li><li>已取消生成横幅</li><li>行尾 ⋯</li></ul>
+      </figcaption>
+    </figure>
+
+    <div class="fork">
+      <div class="forkhead">分支 · 列表页的四种操作方向</div>
+      <div class="forkgrid g3">
+        <div class="branch">
+          <div class="bcue">筛选：点击「生成中」</div>
+          <figure class="step" id="p37">
+            <a class="shot" href="screenshots/37-history-filter-running.png" target="_blank" rel="noopener"><img src="screenshots/37-history-filter-running.png" alt="37 筛选生成中" width="1152" height="2376" loading="lazy"></a>
+            <figcaption>
+              <div class="meta"><span class="num">37</span><h3>筛选 · 生成中</h3><span class="badge cont">列表筛选</span></div>
+              <p>仅显示进行中的任务；无任务时为空列表态，筛选标签高亮切换。</p>
+              <ul class="keys"><li class="lead">生成中（选中）</li><li>全部</li><li>已完成</li></ul>
+            </figcaption>
+          </figure>
+          <div class="arrow-d"></div>
+          <div class="bcue">点击「已完成」</div>
+          <figure class="step" id="p38">
+            <a class="shot" href="screenshots/38-history-filter-done.png" target="_blank" rel="noopener"><img src="screenshots/38-history-filter-done.png" alt="38 筛选已完成" width="1152" height="2376" loading="lazy"></a>
+            <figcaption>
+              <div class="meta"><span class="num">38</span><h3>筛选 · 已完成</h3><span class="badge cont">列表筛选</span></div>
+              <p>仅保留已完成作品，失败与进行中记录被过滤，列表顺序仍按时间倒序。</p>
+              <ul class="keys"><li class="lead">已完成（选中）</li><li>行尾 ⋯</li></ul>
+            </figcaption>
+          </figure>
+        </div>
+        <div class="branch two">
+          <div class="bcue">在搜索框输入关键词</div>
+          <figure class="step" id="p39">
+            <a class="shot" href="screenshots/39-history-search-empty.png" target="_blank" rel="noopener"><img src="screenshots/39-history-search-empty.png" alt="39 搜索无结果" width="1152" height="2376" loading="lazy"></a>
+            <figcaption>
+              <div class="meta"><span class="num">39</span><h3>搜索 · 无结果</h3><span class="badge cont">空态</span></div>
+              <p>输入不存在的关键词后列表清空，页面保留搜索词与筛选条件，清空关键词即恢复列表。</p>
+              <ul class="keys"><li class="lead">搜索框</li><li>清空关键词</li></ul>
+            </figcaption>
+          </figure>
+        </div>
+        <div class="branch">
+          <div class="bcue">点击列表行尾「⋯」</div>
+          <figure class="step" id="p40">
+            <a class="shot" href="screenshots/40-history-item-menu.png" target="_blank" rel="noopener"><img src="screenshots/40-history-item-menu.png" alt="40 作品操作菜单" width="1152" height="2376" loading="lazy"></a>
+            <figcaption>
+              <div class="meta"><span class="num">40</span><h3>作品 · 操作菜单</h3><span class="badge dlg">浮层菜单</span></div>
+              <p>四项：系统分享、重命名显示名、仅移出历史、删除视频。</p>
+              <ul class="keys"><li class="lead">系统分享</li><li>重命名显示名</li><li>仅移出历史</li><li>删除视频</li></ul>
+            </figcaption>
+          </figure>
+          <div class="arrow-d"></div>
+          <div class="bcue">点击「重命名显示名」/「删除视频」</div>
+          <figure class="step" id="p41">
+            <a class="shot" href="screenshots/41-history-rename-dialog.png" target="_blank" rel="noopener"><img src="screenshots/41-history-rename-dialog.png" alt="41 重命名作品" width="1152" height="2376" loading="lazy"></a>
+            <figcaption>
+              <div class="meta"><span class="num">41</span><h3>重命名显示名</h3><span class="badge dlg">对话框</span></div>
+              <p>预填当前显示名，确认后仅改应用内显示，不改相册文件名；取消即放弃。</p>
+              <ul class="keys"><li class="lead">输入框</li><li>取消</li><li>保存</li></ul>
+            </figcaption>
+          </figure>
+          <div class="arrow-d"></div>
+          <figure class="step" id="p42">
+            <a class="shot" href="screenshots/42-history-delete-dialog.png" target="_blank" rel="noopener"><img src="screenshots/42-history-delete-dialog.png" alt="42 删除视频确认" width="1152" height="2376" loading="lazy"></a>
+            <figcaption>
+              <div class="meta"><span class="num">42</span><h3>删除视频 · 二次确认</h3><span class="badge dlg">危险操作</span></div>
+              <p>明确提示删除范围（应用记录与相册视频），危险按钮为红色；「仅移出历史」则不会删除相册文件。</p>
+              <ul class="keys"><li class="lead">取消</li><li>删除（危险）</li></ul>
+            </figcaption>
+          </figure>
+        </div>
+        <div class="branch two">
+          <div class="bcue">点击作品行本体</div>
+          <figure class="step" id="p43">
+            <a class="shot" href="screenshots/43-history-detail.png" target="_blank" rel="noopener"><img src="screenshots/43-history-detail.png" alt="43 作品详情" width="1152" height="2376" loading="lazy"></a>
+            <figcaption>
+              <div class="meta"><span class="num">43</span><h3>作品详情</h3><span class="badge branch">详情页</span></div>
+              <p>展示成片封面与规格信息，支持播放预览、分享与回到编辑，是作品列表的只读详情入口。</p>
+              <ul class="keys"><li class="lead">播放预览</li><li>分享 / 打开</li><li>返回</li></ul>
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+    </div>
+
+    <div class="link auto"><span class="cue">回到列表 <b>向上滚动</b>（续屏）</span><span class="stem"></span><span class="head"></span></div>
+
+    <figure class="step" id="p36">
+      <a class="shot" href="screenshots/36-history-list-scroll.png" target="_blank" rel="noopener"><img src="screenshots/36-history-list-scroll.png" alt="36 作品列表续屏" width="1152" height="2376" loading="lazy"></a>
+      <figcaption>
+        <div class="meta"><span class="num">36</span><h3>作品列表 · 续屏</h3><span class="badge cont">同页滚动</span></div>
+        <p>滚动后可见更早的历史记录，均为「封面不可用」态（相册原视频已移除），仍可通过 ⋯ 清理或仅移出历史。</p>
+        <ul class="keys"><li class="lead">历史记录行</li><li>行尾 ⋯</li></ul>
+      </figcaption>
+    </figure>
+
+    <div class="note warn"><b>观察</b>：列表中积累了大量同一时间段的失效记录（封面不可用），缺乏批量清理入口，建议补充「批量清理失效记录」（见<a href="#issues">问题记录</a>）。</div>
+  </section>
+
+  <section class="chap" id="ch5">
+    <div class="chaphead">
+      <span class="no">05</span>
+      <h2>我的模板与自定义模板编辑器</h2>
+      <p>模板用于复用背景图、选区、文字与布局设置。入口有两处：首页「我的模板 / 查看全部」与「新建模板」，以及工作台「画面 → 我的模板」（截图 56）。</p>
+    </div>
+
+    <div class="link back"><span class="cue">从首页点击 <b>「查看全部」</b> 进入模板库</span><span class="stem"></span><span class="head"></span></div>
+
+    <figure class="step" id="p44">
+      <a class="shot" href="screenshots/44-templates-empty.png" target="_blank" rel="noopener"><img src="screenshots/44-templates-empty.png" alt="44 我的模板空态" width="1152" height="2376" loading="lazy"></a>
+      <figcaption>
+        <div class="meta"><span class="num">44</span><h3>我的模板 · 空态</h3><span class="badge root">二级页</span></div>
+        <p>尚无模板时的列表页，顶部「我的模板」+ 右上「新建模板」，中间为引导空态，说明模板会保存图片副本。</p>
+        <ul class="keys"><li class="lead">新建模板</li><li>返回</li></ul>
+      </figcaption>
+    </figure>
+
+    <div class="link"><span class="cue">创建并保存首个模板后返回列表</span><span class="stem"></span><span class="head"></span></div>
+
+    <figure class="step" id="p45">
+      <a class="shot" href="screenshots/45-templates-library.png" target="_blank" rel="noopener"><img src="screenshots/45-templates-library.png" alt="45 我的模板列表" width="1152" height="2376" loading="lazy"></a>
+      <figcaption>
+        <div class="meta"><span class="num">45</span><h3>我的模板 · 列表</h3><span class="badge cont">列表态</span></div>
+        <p>模板项显示缩略图、名称「TestTemplate」、比例「16:9」与使用状态「尚未使用」，行内三个动作：使用 / 编辑 / 模板操作。</p>
+        <ul class="keys"><li class="lead">使用</li><li>编辑</li><li>模板操作</li><li>新建模板</li></ul>
+      </figcaption>
+    </figure>
+
+    <div class="fork">
+      <div class="forkhead">分支 · 模板项的三个动作</div>
+      <div class="forkgrid">
+        <div class="branch">
+          <div class="bcue">点击「模板操作」</div>
+          <figure class="step" id="p46">
+            <a class="shot" href="screenshots/46-template-item-menu.png" target="_blank" rel="noopener"><img src="screenshots/46-template-item-menu.png" alt="46 模板操作菜单" width="1152" height="2376" loading="lazy"></a>
+            <figcaption>
+              <div class="meta"><span class="num">46</span><h3>模板 · 操作菜单</h3><span class="badge dlg">浮层菜单</span></div>
+              <p>三项：重命名、复制、删除。</p>
+              <ul class="keys"><li class="lead">重命名</li><li>复制</li><li>删除</li></ul>
+            </figcaption>
+          </figure>
+          <div class="arrow-d"></div>
+          <div class="bcue">选择「删除」</div>
+          <figure class="step" id="p47">
+            <a class="shot" href="screenshots/47-template-delete-dialog.png" target="_blank" rel="noopener"><img src="screenshots/47-template-delete-dialog.png" alt="47 删除模板确认" width="1152" height="2376" loading="lazy"></a>
+            <figcaption>
+              <div class="meta"><span class="num">47</span><h3>删除模板 · 二次确认</h3><span class="badge dlg">危险操作</span></div>
+              <p>标题「删除「TestTemplate」？」，说明「模板和应用内的图片副本将删除，相册原图会保留。」</p>
+              <ul class="keys"><li class="lead">取消</li><li>删除（危险）</li></ul>
+            </figcaption>
+          </figure>
+        </div>
+        <div class="branch two">
+          <div class="bcue">点击「编辑」或「新建模板」</div>
+          <figure class="step" id="p48">
+            <a class="shot" href="screenshots/48-template-editor-empty.png" target="_blank" rel="noopener"><img src="screenshots/48-template-editor-empty.png" alt="48 自定义模板编辑器空态" width="1152" height="2376" loading="lazy"></a>
+            <figcaption>
+              <div class="meta"><span class="num">48</span><h3>自定义模板编辑器 · 空态</h3><span class="badge branch">编辑页</span></div>
+              <p>顶部「自定义模板」+ 右上「完成」；中间为图片选择占位，底部为「效果预览 / 保存模板」切换与「输出分辨率」区域。</p>
+              <ul class="keys"><li class="lead">选择图片</li><li>完成</li><li>效果预览 / 保存模板</li><li>返回（触发放弃确认）</li></ul>
+            </figcaption>
+          </figure>
+          <div class="arrow-d"></div>
+          <div class="bcue">点击图片占位区</div>
+          <figure class="step" id="p49">
+            <a class="shot" href="screenshots/49-template-image-picker.png" target="_blank" rel="noopener"><img src="screenshots/49-template-image-picker.png" alt="49 系统图片选择器" width="1152" height="2376" loading="lazy"></a>
+            <figcaption>
+              <div class="meta"><span class="num">49</span><h3>系统图片选择器</h3><span class="badge dlg">系统界面</span></div>
+              <p>调用系统照片选择器（非应用内页面），选择后返回编辑器并由应用复制一份图片副本。</p>
+              <ul class="keys"><li class="lead">照片网格</li><li>取消 / 返回</li></ul>
+            </figcaption>
+          </figure>
+          <div class="arrow-d"></div>
+          <div class="bcue">选择图片后返回编辑器</div>
+          <figure class="step" id="p50">
+            <a class="shot" href="screenshots/50-template-editor-loaded.png" target="_blank" rel="noopener"><img src="screenshots/50-template-editor-loaded.png" alt="50 模板编辑器载入图片" width="1152" height="2376" loading="lazy"></a>
+            <figcaption>
+              <div class="meta"><span class="num">50</span><h3>自定义模板 · 图片已载入</h3><span class="badge cont">编辑态</span></div>
+              <p>图片铺满画布并出现可拖拽的选区与控制点，下方可设置输出分辨率（1280×720 / 1920×1080 / 960×540 / 其他分辨率）。</p>
+              <ul class="keys"><li class="lead">选区拖拽</li><li>输出分辨率</li><li>其他分辨率</li><li>精确调整</li></ul>
+            </figcaption>
+          </figure>
+          <div class="arrow-d"></div>
+          <div class="bcue">点击「精确调整」</div>
+          <figure class="step" id="p51">
+            <a class="shot" href="screenshots/51-template-precision.png" target="_blank" rel="noopener"><img src="screenshots/51-template-precision.png" alt="51 精确调整对话框" width="1152" height="2376" loading="lazy"></a>
+            <figcaption>
+              <div class="meta"><span class="num">51</span><h3>精确调整</h3><span class="badge dlg">对话框</span></div>
+              <p>以 X / Y / 宽度 / 高度 四个数值精确控制选区（坐标以图片左上角计起），支持「百分比」与「输出像素」两种单位。</p>
+              <ul class="keys"><li class="lead">X / Y / 宽度 / 高度</li><li>百分比 / 输出像素</li><li>取消</li><li>应用</li></ul>
+            </figcaption>
+          </figure>
+          <div class="arrow-d"></div>
+          <div class="bcue">切换到「效果预览」</div>
+          <figure class="step" id="p52">
+            <a class="shot" href="screenshots/52-template-preview.png" target="_blank" rel="noopener"><img src="screenshots/52-template-preview.png" alt="52 模板效果预览" width="1152" height="2376" loading="lazy"></a>
+            <figcaption>
+              <div class="meta"><span class="num">52</span><h3>模板 · 效果预览</h3><span class="badge cont">预览态</span></div>
+              <p>按输出分辨率渲染预览，核对文字与选区在成片中的实际效果；可切回「保存模板」继续编辑。</p>
+              <ul class="keys"><li class="lead">效果预览</li><li>保存模板</li><li>返回</li></ul>
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+    </div>
+
+    <div class="fork">
+      <div class="forkhead">分支 · 离开编辑器的三种结果</div>
+      <div class="forkgrid">
+        <div class="branch">
+          <div class="bcue">点击「保存模板」</div>
+          <figure class="step" id="p53">
+            <a class="shot" href="screenshots/53-template-name-dialog.png" target="_blank" rel="noopener"><img src="screenshots/53-template-name-dialog.png" alt="53 模板命名" width="1152" height="2376" loading="lazy"></a>
+            <figcaption>
+              <div class="meta"><span class="num">53</span><h3>保存模板 · 命名</h3><span class="badge dlg">对话框</span></div>
+              <p>输入模板名称后保存到「我的模板」，名称用于列表展示与工作台内选择。</p>
+              <ul class="keys"><li class="lead">名称输入框</li><li>取消</li><li>保存</li></ul>
+            </figcaption>
+          </figure>
+          <div class="arrow-d"></div>
+          <div class="bcue">确认保存后选择「应用」</div>
+          <figure class="step" id="p54">
+            <a class="shot" href="screenshots/54-template-apply-dialog.png" target="_blank" rel="noopener"><img src="screenshots/54-template-apply-dialog.png" alt="54 应用模板确认" width="1152" height="2376" loading="lazy"></a>
+            <figcaption>
+              <div class="meta"><span class="num">54</span><h3>应用模板 · 确认</h3><span class="badge dlg">对话框</span></div>
+              <p>提示「应用模板会替换支持的背景、选区、文字和布局设置。完整应用也会使用模板的尺寸和时间设置。」</p>
+              <ul class="keys"><li class="lead">取消</li><li>应用</li></ul>
+            </figcaption>
+          </figure>
+        </div>
+        <div class="branch two">
+          <div class="bcue">有未保存修改时点击「返回 / ←」</div>
+          <figure class="step" id="p55">
+            <a class="shot" href="screenshots/55-template-discard-dialog.png" target="_blank" rel="noopener"><img src="screenshots/55-template-discard-dialog.png" alt="55 放弃本次调整" width="1152" height="2376" loading="lazy"></a>
+            <figcaption>
+              <div class="meta"><span class="num">55</span><h3>放弃本次调整？</h3><span class="badge dlg">二次确认</span></div>
+              <p>离开编辑器前的保护性确认，选择放弃会丢弃本次背景、选区与分辨率改动，返回模板列表。</p>
+              <ul class="keys"><li class="lead">继续编辑</li><li>放弃调整</li></ul>
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+    </div>
+
+    <div class="note purple"><b>交叉入口</b>：工作台「画面 → 我的模板」直接复用同一批模板，其选择器见截图 <a href="#p56">56</a>（已在第二章展示）。</div>
+    <div class="note warn"><b>观察</b>：截图 51 中单位切换标签渲染为未格式化的占位符「百分之 %1$d。」，应显示为「百分之 %」类的文本（见<a href="#issues">问题记录</a>）。</div>
+  </section>
+
+  <section class="chap" id="ch6">
+    <div class="chaphead">
+      <span class="no">06</span>
+      <h2>设置中心</h2>
+      <p>底部第三个一级入口。分组为：外观（主题模式）、创作偏好（默认弹幕样式、默认画面）、输出与存储（默认导出设置、存储管理）、支持与关于（使用教程、关于幕刻）。全部为「点击整行进入二级页」的列表结构。</p>
+    </div>
+
+    <figure class="step" id="p57">
+      <a class="shot" href="screenshots/57-settings.png" target="_blank" rel="noopener"><img src="screenshots/57-settings.png" alt="57 设置首页" width="1152" height="2376" loading="lazy"></a>
+      <figcaption>
+        <div class="meta"><span class="num">57</span><h3>设置 · 首页</h3><span class="badge root">一级入口</span></div>
+        <p>每行右侧带「›」与当前值摘要：主题模式「深色」、默认弹幕样式「26 px · 森林直播」、默认画面「绿幕 · 960×360」、默认导出设置「960×360 · 24 FPS」、存储管理「相册 · Movies/幕刻回放测试-d4015e0f」。</p>
+        <ul class="keys"><li class="lead">主题模式</li><li>默认弹幕样式</li><li>默认画面</li><li>默认导出设置</li><li>存储管理</li><li>使用教程</li><li>关于幕刻</li></ul>
+      </figcaption>
+    </figure>
+
+    <div class="link auto"><span class="cue">列表 <b>向上滚动</b>（续屏）</span><span class="stem"></span><span class="head"></span></div>
+
+    <figure class="step" id="p58">
+      <a class="shot" href="screenshots/58-settings-scroll.png" target="_blank" rel="noopener"><img src="screenshots/58-settings-scroll.png" alt="58 设置页续屏" width="1152" height="2376" loading="lazy"></a>
+      <figcaption>
+        <div class="meta"><span class="num">58</span><h3>设置 · 续屏</h3><span class="badge cont">同页滚动</span></div>
+        <p>露出「支持与关于」分组完整内容，最末行「关于幕刻 · 版本 1.0」。</p>
+        <ul class="keys"><li class="lead">使用教程</li><li>关于幕刻 1.0</li></ul>
+      </figcaption>
+    </figure>
+
+    <div class="fork">
+      <div class="forkhead">分支 · 设置页的七个子页（同一列表的不同入口）</div>
+      <div class="forkgrid g3">
+        <div class="branch">
+          <div class="bcue">外观 › 主题模式</div>
+          <figure class="step" id="p59">
+            <a class="shot" href="screenshots/59-settings-theme.png" target="_blank" rel="noopener"><img src="screenshots/59-settings-theme.png" alt="59 主题模式" width="1152" height="2376" loading="lazy"></a>
+            <figcaption>
+              <div class="meta"><span class="num">59</span><h3>主题模式</h3><span class="badge branch">二级页</span></div>
+              <p>单选主题外观，选择后立即生效并返回设置页，当前值为「深色」。</p>
+              <ul class="keys"><li class="lead">主题选项</li><li>返回</li></ul>
+            </figcaption>
+          </figure>
+        </div>
+        <div class="branch two">
+          <div class="bcue">创作偏好 › 默认弹幕样式</div>
+          <figure class="step" id="p60">
+            <a class="shot" href="screenshots/60-default-style-1.png" target="_blank" rel="noopener"><img src="screenshots/60-default-style-1.png" alt="60 默认弹幕样式" width="1152" height="2376" loading="lazy"></a>
+            <figcaption>
+              <div class="meta"><span class="num">60</span><h3>默认弹幕样式 · 顶部</h3><span class="badge branch">二级页</span></div>
+              <p>顶部「恢复出厂样式」；说明「保存后用于下次导入新素材，当前草稿和正在生成的视频保留自己的样式。」；含示例留言预览（云野z / DELULU / 七露）与预览背景（暖棕 / 深色 / 绿幕 / 浅色）、配色预设、底部「取消 / 保存默认样式」（未修改时禁用）。</p>
+              <ul class="keys"><li class="lead">恢复出厂样式</li><li>收起预览</li><li>预览背景</li><li>保存默认样式</li></ul>
+            </figcaption>
+          </figure>
+          <div class="arrow-d"></div>
+          <div class="bcue">向上滚动（续屏 ②）</div>
+          <figure class="step" id="p61">
+            <a class="shot" href="screenshots/61-default-style-2.png" target="_blank" rel="noopener"><img src="screenshots/61-default-style-2.png" alt="61 默认弹幕样式续屏 2" width="1152" height="2376" loading="lazy"></a>
+            <figcaption>
+              <div class="meta"><span class="num">61</span><h3>默认弹幕样式 · 续屏 ②</h3><span class="badge cont">同页滚动</span></div>
+              <p>字体三选一（无衬线选中）、颜色与文字格式（昵称 / 正文）、12 色板。</p>
+              <ul class="keys"><li class="lead">无衬线 / 衬线 / 等宽</li><li>昵称 / 正文</li><li>色板</li></ul>
+            </figcaption>
+          </figure>
+          <div class="arrow-d"></div>
+          <div class="bcue">继续向上滚动（续屏 ③）</div>
+          <figure class="step" id="p62">
+            <a class="shot" href="screenshots/62-default-style-3.png" target="_blank" rel="noopener"><img src="screenshots/62-default-style-3.png" alt="62 默认弹幕样式续屏 3" width="1152" height="2376" loading="lazy"></a>
+            <figcaption>
+              <div class="meta"><span class="num">62</span><h3>默认弹幕样式 · 续屏 ③</h3><span class="badge cont">同页滚动</span></div>
+              <p>色板下方露出「自定义」入口与文字格式开关（B / I / U），与工作台样式面板结构一致。</p>
+              <ul class="keys"><li class="lead">自定义</li><li>B / I / U</li></ul>
+            </figcaption>
+          </figure>
+          <div class="arrow-d"></div>
+          <div class="bcue">点击「自定义」</div>
+          <figure class="step" id="p63">
+            <a class="shot" href="screenshots/63-default-style-color-dialog.png" target="_blank" rel="noopener"><img src="screenshots/63-default-style-color-dialog.png" alt="63 自定义昵称颜色" width="1152" height="2376" loading="lazy"></a>
+            <figcaption>
+              <div class="meta"><span class="num">63</span><h3>自定义昵称颜色</h3><span class="badge dlg">对话框</span></div>
+              <p>色块预览 + 红 / 绿 / 蓝三通道滑块（200 / 223 / 120）+ HEX 色值代码区（#C8DF78），支持收起颜色代码。</p>
+              <ul class="keys"><li class="lead">RGB 滑块</li><li>收起颜色代码</li><li>HEX 输入</li><li>取消 / 应用</li></ul>
+            </figcaption>
+          </figure>
+        </div>
+        <div class="branch">
+          <div class="bcue">创作偏好 › 默认画面</div>
+          <figure class="step" id="p64">
+            <a class="shot" href="screenshots/64-settings-default-picture.png" target="_blank" rel="noopener"><img src="screenshots/64-settings-default-picture.png" alt="64 默认画面" width="1152" height="2376" loading="lazy"></a>
+            <figcaption>
+              <div class="meta"><span class="num">64</span><h3>默认画面</h3><span class="badge branch">二级页</span></div>
+              <p>设置新建项目默认背景（绿幕 · 960×360）与画面参数，保存后仅影响后续导入。</p>
+              <ul class="keys"><li class="lead">背景选择</li><li>保存</li><li>返回</li></ul>
+            </figcaption>
+          </figure>
+        </div>
+        <div class="branch two">
+          <div class="bcue">输出与存储 › 默认导出设置</div>
+          <figure class="step" id="p65">
+            <a class="shot" href="screenshots/65-settings-default-export.png" target="_blank" rel="noopener"><img src="screenshots/65-settings-default-export.png" alt="65 默认导出设置" width="1152" height="2376" loading="lazy"></a>
+            <figcaption>
+              <div class="meta"><span class="num">65</span><h3>默认导出设置</h3><span class="badge branch">二级页</span></div>
+              <p>设置新建项目的默认分辨率与帧率（960×360 · 24 FPS），导出确认弹窗会直接引用该配置。</p>
+              <ul class="keys"><li class="lead">分辨率</li><li>帧率</li><li>保存</li></ul>
+            </figcaption>
+          </figure>
+        </div>
+        <div class="branch">
+          <div class="bcue">输出与存储 › 存储管理</div>
+          <figure class="step" id="p66">
+            <a class="shot" href="screenshots/66-settings-storage.png" target="_blank" rel="noopener"><img src="screenshots/66-settings-storage.png" alt="66 存储管理" width="1152" height="2376" loading="lazy"></a>
+            <figcaption>
+              <div class="meta"><span class="num">66</span><h3>存储管理</h3><span class="badge branch">二级页</span></div>
+              <p>展示相册输出目录与占用，提供缓存清理入口（封面缓存等），不触碰已导出的成片。</p>
+              <ul class="keys"><li class="lead">存储占用</li><li>清理封面缓存</li><li>返回</li></ul>
+            </figcaption>
+          </figure>
+          <div class="arrow-d"></div>
+          <div class="bcue">点击「清理封面缓存」</div>
+          <figure class="step" id="p67">
+            <a class="shot" href="screenshots/67-settings-clear-covers.png" target="_blank" rel="noopener"><img src="screenshots/67-settings-clear-covers.png" alt="67 清理封面确认" width="1152" height="2376" loading="lazy"></a>
+            <figcaption>
+              <div class="meta"><span class="num">67</span><h3>清理封面缓存 · 确认</h3><span class="badge dlg">对话框</span></div>
+              <p>清理前二次确认，仅移除应用生成的封面缩略图缓存，作品与相册文件不受影响。</p>
+              <ul class="keys"><li class="lead">取消</li><li>清理</li></ul>
+            </figcaption>
+          </figure>
+        </div>
+        <div class="branch two">
+          <div class="bcue">支持与关于 › 关于幕刻</div>
+          <figure class="step" id="p68">
+            <a class="shot" href="screenshots/68-settings-about.png" target="_blank" rel="noopener"><img src="screenshots/68-settings-about.png" alt="68 关于幕刻" width="1152" height="2376" loading="lazy"></a>
+            <figcaption>
+              <div class="meta"><span class="num">68</span><h3>关于幕刻</h3><span class="badge branch">二级页</span></div>
+              <p>展示应用名称、版本 1.0 与产品说明，是设置列表最末端的只读页面。</p>
+              <ul class="keys"><li class="lead">版本信息</li><li>返回</li></ul>
+            </figcaption>
+          </figure>
+        </div>
+        <div class="branch">
+          <div class="bcue">支持与关于 › 使用教程</div>
+          <div class="note" style="margin-top:0">与首页「帮助」进入的是同一页面，截图见 <a href="#p06">06 / 07</a>，此处不再重复。</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="chap" id="list">
+    <div class="chaphead">
+      <span class="no">附录 A</span>
+      <h2>截图清单与触发路径</h2>
+      <p>编号与文件名前缀一致，可直接在 <code>screenshots/</code> 目录按序号查阅；触发路径列说明「从上一页面到达该页面的具体操作」。</p>
+    </div>
+    <div class="tblwrap">
+      <table>
+        <thead><tr><th>编号</th><th>截图文件</th><th>页面 / 状态</th><th>触发路径</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">01</td><td class="mono">01-home.png</td><td>创作首页</td><td>启动应用</td></tr>
+          <tr><td class="mono">02</td><td class="mono">02-home-import-sheet.png</td><td>导入留言底部弹窗</td><td>首页 → 开始创作</td></tr>
+          <tr><td class="mono">03</td><td class="mono">03-home-project-menu.png</td><td>最近项目操作菜单</td><td>首页 → 项目行尾 ⋯</td></tr>
+          <tr><td class="mono">04</td><td class="mono">04-home-project-rename.png</td><td>重命名项目</td><td>03 → 重命名</td></tr>
+          <tr><td class="mono">05</td><td class="mono">05-home-project-delete.png</td><td>删除项目确认</td><td>03 → 删除</td></tr>
+          <tr><td class="mono">06</td><td class="mono">06-guide-overview.png</td><td>使用教程</td><td>首页 → 帮助（或 设置 → 使用教程）</td></tr>
+          <tr><td class="mono">07</td><td class="mono">07-guide-green.png</td><td>使用教程 · 绿幕</td><td>06 → 绿幕</td></tr>
+          <tr><td class="mono">08</td><td class="mono">08-workspace-style.png</td><td>工作台 · 样式面板</td><td>首页 → 最近项目「网络链接」</td></tr>
+          <tr><td class="mono">09</td><td class="mono">09-workspace-style-scroll-1.png</td><td>样式面板 · 续屏 ②</td><td>08 → 面板上滑</td></tr>
+          <tr><td class="mono">10</td><td class="mono">10-workspace-style-scroll-2.png</td><td>样式面板 · 续屏 ③</td><td>09 → 面板上滑</td></tr>
+          <tr><td class="mono">11</td><td class="mono">11-workspace-style-scroll-3.png</td><td>样式面板 · 续屏 ④</td><td>10 → 面板上滑</td></tr>
+          <tr><td class="mono">12</td><td class="mono">12-workspace-video.png</td><td>工作台 · 视频面板</td><td>→ 底部「视频」</td></tr>
+          <tr><td class="mono">13</td><td class="mono">13-workspace-video-download-confirm.png</td><td>下载回放视频确认</td><td>12 → 下载回放视频</td></tr>
+          <tr><td class="mono">14</td><td class="mono">14-workspace-video-downloading.png</td><td>回放下载中</td><td>13 → 开始下载</td></tr>
+          <tr><td class="mono">15</td><td class="mono">15-workspace-video-download-cancelled.png</td><td>已取消下载</td><td>14 → 取消</td></tr>
+          <tr><td class="mono">16</td><td class="mono">16-workspace-video-panel-scroll.png</td><td>视频面板 · 滚动后</td><td>12/15 → 面板上滑</td></tr>
+          <tr><td class="mono">17</td><td class="mono">17-workspace-canvas.png</td><td>工作台 · 画面面板</td><td>→ 底部「画面」</td></tr>
+          <tr><td class="mono">17b</td><td class="mono">17b-workspace-region-adjust.png</td><td>弹幕展示区域调整</td><td>17 → 弹幕展示区域 ›</td></tr>
+          <tr><td class="mono">18</td><td class="mono">18-workspace-canvas-scroll-1.png</td><td>画面面板 · 续屏 ②</td><td>17 → 面板上滑</td></tr>
+          <tr><td class="mono">19</td><td class="mono">19-workspace-canvas-scroll-2.png</td><td>画面面板 · 续屏 ③</td><td>18 → 面板上滑</td></tr>
+          <tr><td class="mono">20</td><td class="mono">20-workspace-canvas-advanced.png</td><td>精确布局设置展开</td><td>19 → 精确布局设置</td></tr>
+          <tr><td class="mono">21</td><td class="mono">21-workspace-time.png</td><td>工作台 · 时间面板</td><td>→ 底部「时间」</td></tr>
+          <tr><td class="mono">22</td><td class="mono">22-workspace-time-scroll.png</td><td>时间面板 · 续屏</td><td>21 → 面板上滑</td></tr>
+          <tr><td class="mono">23</td><td class="mono">23-workspace-time-end-dialog.png</td><td>精确输入终点</td><td>21 → 终点胶囊</td></tr>
+          <tr><td class="mono">24</td><td class="mono">24-workspace-time-range-set.png</td><td>区间生效（10 秒）</td><td>23 → 输入 00:00:10.000 → 应用</td></tr>
+          <tr><td class="mono">25</td><td class="mono">25-workspace-export.png</td><td>工作台 · 导出面板</td><td>→ 顶部/底部「导出」</td></tr>
+          <tr><td class="mono">26</td><td class="mono">26-workspace-project-menu.png</td><td>工作台项目操作菜单</td><td>25 → 右上 ⋯</td></tr>
+          <tr><td class="mono">27</td><td class="mono">27-workspace-set-default-dialog.png</td><td>设为默认样式确认</td><td>26 → 设为默认样式</td></tr>
+          <tr><td class="mono">28</td><td class="mono">28-fullscreen-preview.png</td><td>全屏预览</td><td>工作台 → 预览区全屏图标</td></tr>
+          <tr><td class="mono">29</td><td class="mono">29-export-confirm.png</td><td>核对导出配置</td><td>25 → 导出弹幕视频</td></tr>
+          <tr><td class="mono">30</td><td class="mono">30-export-progress.png</td><td>视频生成中</td><td>29 → 开始生成</td></tr>
+          <tr><td class="mono">31</td><td class="mono">31-export-cancel-dialog.png</td><td>取消生成确认</td><td>30 → 取消生成</td></tr>
+          <tr><td class="mono">32</td><td class="mono">32-export-cancelled.png</td><td>已取消生成</td><td>31 → 取消生成</td></tr>
+          <tr><td class="mono">33</td><td class="mono">33-export-result.png</td><td>导出完成</td><td>30 → 渲染完成（自动）</td></tr>
+          <tr><td class="mono">34</td><td class="mono">34-export-result-menu.png</td><td>导出完成页菜单</td><td>33 → 右上 ⋯</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="chap" id="list2">
+    <div class="chaphead">
+      <span class="no">附录 A</span>
+      <h2>截图清单（续）</h2>
+    </div>
+    <div class="tblwrap">
+      <table>
+        <thead><tr><th>编号</th><th>截图文件</th><th>页面 / 状态</th><th>触发路径</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">35</td><td class="mono">35-history-list.png</td><td>作品列表</td><td>底部导航「作品」</td></tr>
+          <tr><td class="mono">36</td><td class="mono">36-history-list-scroll.png</td><td>作品列表 · 续屏</td><td>35 → 上滑</td></tr>
+          <tr><td class="mono">37</td><td class="mono">37-history-filter-running.png</td><td>筛选 · 生成中</td><td>35 → 生成中</td></tr>
+          <tr><td class="mono">38</td><td class="mono">38-history-filter-done.png</td><td>筛选 · 已完成</td><td>37 → 已完成</td></tr>
+          <tr><td class="mono">39</td><td class="mono">39-history-search-empty.png</td><td>搜索 · 无结果</td><td>35 → 搜索框输入关键词</td></tr>
+          <tr><td class="mono">40</td><td class="mono">40-history-item-menu.png</td><td>作品操作菜单</td><td>35 → 行尾 ⋯</td></tr>
+          <tr><td class="mono">41</td><td class="mono">41-history-rename-dialog.png</td><td>重命名显示名</td><td>40 → 重命名显示名</td></tr>
+          <tr><td class="mono">42</td><td class="mono">42-history-delete-dialog.png</td><td>删除视频确认</td><td>40 → 删除视频</td></tr>
+          <tr><td class="mono">43</td><td class="mono">43-history-detail.png</td><td>作品详情</td><td>35 → 点击作品行</td></tr>
+          <tr><td class="mono">44</td><td class="mono">44-templates-empty.png</td><td>我的模板 · 空态</td><td>首页 → 查看全部</td></tr>
+          <tr><td class="mono">45</td><td class="mono">45-templates-library.png</td><td>我的模板 · 列表</td><td>保存首个模板后返回</td></tr>
+          <tr><td class="mono">46</td><td class="mono">46-template-item-menu.png</td><td>模板操作菜单</td><td>45 → 模板操作</td></tr>
+          <tr><td class="mono">47</td><td class="mono">47-template-delete-dialog.png</td><td>删除模板确认</td><td>46 → 删除</td></tr>
+          <tr><td class="mono">48</td><td class="mono">48-template-editor-empty.png</td><td>模板编辑器 · 空态</td><td>44 新建模板 / 45 编辑</td></tr>
+          <tr><td class="mono">49</td><td class="mono">49-template-image-picker.png</td><td>系统图片选择器</td><td>48 → 图片占位</td></tr>
+          <tr><td class="mono">50</td><td class="mono">50-template-editor-loaded.png</td><td>模板编辑器 · 已载入</td><td>49 → 选择图片返回</td></tr>
+          <tr><td class="mono">51</td><td class="mono">51-template-precision.png</td><td>精确调整</td><td>50 → 精确调整</td></tr>
+          <tr><td class="mono">52</td><td class="mono">52-template-preview.png</td><td>模板 · 效果预览</td><td>50 → 效果预览</td></tr>
+          <tr><td class="mono">53</td><td class="mono">53-template-name-dialog.png</td><td>保存模板 · 命名</td><td>52 → 保存模板</td></tr>
+          <tr><td class="mono">54</td><td class="mono">54-template-apply-dialog.png</td><td>应用模板确认</td><td>53 → 保存后应用</td></tr>
+          <tr><td class="mono">55</td><td class="mono">55-template-discard-dialog.png</td><td>放弃本次调整</td><td>编辑器 → 返回（有改动）</td></tr>
+          <tr><td class="mono">56</td><td class="mono">56-workspace-template-picker.png</td><td>工作台内模板选择器</td><td>17 → 我的模板 ›</td></tr>
+          <tr><td class="mono">57</td><td class="mono">57-settings.png</td><td>设置 · 首页</td><td>底部导航「设置」</td></tr>
+          <tr><td class="mono">58</td><td class="mono">58-settings-scroll.png</td><td>设置 · 续屏</td><td>57 → 上滑</td></tr>
+          <tr><td class="mono">59</td><td class="mono">59-settings-theme.png</td><td>主题模式</td><td>57 → 主题模式</td></tr>
+          <tr><td class="mono">60</td><td class="mono">60-default-style-1.png</td><td>默认弹幕样式 · 顶部</td><td>57 → 默认弹幕样式</td></tr>
+          <tr><td class="mono">61</td><td class="mono">61-default-style-2.png</td><td>默认弹幕样式 · 续屏 ②</td><td>60 → 上滑</td></tr>
+          <tr><td class="mono">62</td><td class="mono">62-default-style-3.png</td><td>默认弹幕样式 · 续屏 ③</td><td>61 → 上滑</td></tr>
+          <tr><td class="mono">63</td><td class="mono">63-default-style-color-dialog.png</td><td>自定义昵称颜色</td><td>62 → 自定义</td></tr>
+          <tr><td class="mono">64</td><td class="mono">64-settings-default-picture.png</td><td>默认画面</td><td>57 → 默认画面</td></tr>
+          <tr><td class="mono">65</td><td class="mono">65-settings-default-export.png</td><td>默认导出设置</td><td>57 → 默认导出设置</td></tr>
+          <tr><td class="mono">66</td><td class="mono">66-settings-storage.png</td><td>存储管理</td><td>57 → 存储管理</td></tr>
+          <tr><td class="mono">67</td><td class="mono">67-settings-clear-covers.png</td><td>清理封面缓存确认</td><td>66 → 清理封面缓存</td></tr>
+          <tr><td class="mono">68</td><td class="mono">68-settings-about.png</td><td>关于幕刻</td><td>57 → 关于幕刻</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="chap" id="coverage">
+    <div class="chaphead">
+      <span class="no">附录 B</span>
+      <h2>覆盖范围与未覆盖内容</h2>
+      <p>下列清单用于说明「已遍历到什么程度」，未覆盖项均已明确标注原因，未以推测替代实际截图。</p>
+    </div>
+    <div class="note">
+      <b>已完整覆盖</b>：首页与导入入口、最近项目菜单 / 重命名 / 删除、使用教程、工作台五个面板及全部滚动续屏、弹幕展示区域调整、项目操作菜单与设为默认样式、全屏预览、导出确认 → 进行 → 取消确认 → 已取消 → 完成 → 完成页菜单、作品列表 / 筛选 / 搜索空态 / 行菜单 / 重命名 / 删除 / 详情、模板库空态与列表 / 行菜单 / 删除、模板编辑器空态 → 选图 → 载入 → 精确调整 → 效果预览 → 命名 → 应用 → 放弃、工作台内模板选择器、设置页 7 个子页及清理确认。
+    </div>
+    <div class="note warn">
+      <b>未覆盖（有明确原因）</b>
+      <ul style="margin:8px 0 0;padding-left:20px;color:var(--muted)">
+        <li>回放下载完整链路：为避免下载约 1.7 GB 素材，在开始后立即取消，未采集「下载完成 → 自动作为底片 → 完整合成模式」。</li>
+        <li>视频区域调整页（画面面板的「视频区域」）：仅在导入本地视频后出现，本次项目无视频素材，该入口不可达。</li>
+        <li>「从相册导入」系统视频选择器、模板选图后的系统裁剪：属于系统 UI 或依赖真实视频，未采集。</li>
+        <li>教程页的蓝幕 / 纯色 / 自定义背景三种内容态：与绿幕共用同一布局，仅采集绿幕代表态。</li>
+        <li>系统分享面板、系统播放器、「在剪映中使用」跳转：应用会切出到第三方或系统界面，不属于本应用页面。</li>
+        <li>导入链接解析成功、长链接异常、网络失败等导入态：本次以已存在草稿进入工作台，未构造这些状态。</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="chap" id="issues">
+    <div class="chaphead">
+      <span class="no">附录 C</span>
+      <h2>遍历中观察到的界面问题</h2>
+      <p>以下为截图可直接佐证的现象，仅做记录，未修改任何生产代码。</p>
+    </div>
+    <div class="note warn">
+      <b>1. 模板「精确调整」出现未格式化占位符</b><br>
+      截图 <a href="#p51">51</a> 的单位切换标签显示为「百分之 %1$d。」，说明字符串参数未被正确格式化，正常应显示为百分比单位文本。
+    </div>
+    <div class="note warn">
+      <b>2. 视频面板主按钮被固定导出栏遮挡</b><br>
+      截图 <a href="#p12">12</a> 中面板为常规高度时，「下载回放视频」按钮被底部固定的「导出弹幕视频」区域覆盖，必须滚动面板才能点击（对照 <a href="#p16">16</a>）。
+    </div>
+    <div class="note warn">
+      <b>3. 作品列表存在大量失效历史记录</b><br>
+      截图 <a href="#p35">35</a>、<a href="#p36">36</a> 中出现多条「封面不可用 / 相册中的视频已移除或文件不存在。」的记录，均为同一时间段的重复项，当前仅能逐条清理。
+    </div>
+    <div class="note warn">
+      <b>4. 时间输入对输入事件较敏感（采集侧观察）</b><br>
+      连续删除 / 粘贴时曾出现残值拼接并触发「请输入完整时间，例如 00:11:45.250。」；正常手动输入未复现，此处仅记录现象与规避方式。
+    </div>
+    <div class="note">
+      <b>5. 取消态入口分布</b><br>
+      取消导出后，作品页顶部会出现「已取消生成」横幅（截图 <a href="#p35">35</a>），可回到任务页（<a href="#p32">32</a>）重新生成；该入口与「用当前草稿重新生成」功能重叠但位置不同，属于可接受的双入口设计。
+    </div>
+  </section>
+
+  <section class="chap" id="method">
+    <div class="chaphead">
+      <span class="no">附录 D</span>
+      <h2>采集与整理方法</h2>
+    </div>
+    <div class="note">
+      <b>采集</b>：<code>adb shell screencap -p</code> 原图 + <code>adb pull</code>，分辨率 1152×2376，未压缩、未裁剪；页面跳转全部由真实 <code>adb shell input tap/swipe/text</code> 完成。<br>
+      <b>校验</b>：每次操作后通过 <code>uiautomator dump</code> 读取无障碍节点文本，确认页面标题、按钮文案与状态后再截图，避免错页。<br>
+      <b>整理</b>：截图按「章节 → 步骤 → 触发动作」编号命名；长页面以多屏连续截图标注续屏序号，未做拼接，避免拼接错位造成内容失真。<br>
+      <b>保真说明</b>：文中所有按钮文案、提示语、数值均取自实际截图；涉及未采集状态的内容单独标注为「未覆盖」，未做推测性描述。
+    </div>
+  </section>
+
+  <footer>
+    <span>幕刻 Danmu Studio · UI 页面遍历与流转文档 · 截图 69 张（1152×2376 PNG）</span>
+    <span>采集日期 2026-12-13 · Android 12 · HUAWEI NOH-AN00 · debug 1.0</span>
+  </footer>
+</div>
+</body>
+</html>
