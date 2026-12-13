@@ -107,16 +107,19 @@ A11Y recent row: 'LRC 直播回放 今天 21:12 · 16:9'
 
 - `after/export-crop-left-half.png`：左半区域裁剪填满，内容严格占画布左半 (0,90)–(640,630)，右侧为纯蓝背景。
 - `after/export-fit-lower-center.png`：下中区域完整显示，内容 (538.75,360,202.5×360)，四周（上/左/右/下）均为纯蓝背景。
+- `after/export-crop-overflow-strip.png`：区域 92.5% 落在画布左侧之外，仅输出画布内 `(0,144)–(103,432)` 的窄条带，其余为纯蓝背景——越界不再导致导出失败。
+- `after/export-fit-rotated-source.png`：源 `rotation=90`（编码 540×960、显示 960×540），内容按横屏铺在画布中部，黄条在左、青条在右、绿上红下，方向与预览的显示方向一致。
 
 观察项（未改动代码）：
 
 - 全画面时把手贴边被切半；越界时选中框绘制到画布外。两者与「可触达边缘 + 允许局部越界」的策略一致，若后续要求视觉收敛，可在 overlay 上加 `clipToBounds()`。
 - 真实入口曾因浮层缺 `modifier` 尺寸为 0 导致完全不可编辑，已修复并复测（见 06 与 UX-02 报告第 5 节）。
+- 越界区域导出曾因 `setBackgroundFrameAnchor` 的 `[-1,1]` 约束整次失败，现改为先裁到画布内再构图；抽帧中画布外部分不出现、画布内条带位置与区域一致（见 `export-crop-overflow-strip.png`）。
 
 ## 采集说明
 
 - `before/`：`home-360dp.png`、`home-390dp.png`、`import-link-360dp.png`、`import-error-360dp.png`。
-- `after/` UX-02 证据（2026-12-13）：`video-unselected.png`、`video-selected.png`、`video-dragged.png`、`video-scaled.png`、`video-overflow.png`、`video-fit-crop-bar.png`（1248×702 画布区域）、`fullscreen-video-adjusted.png`、`draft-restored-video-region.png`、`export-crop-left-half.png`、`export-fit-lower-center.png`（1280×720 导出抽帧）。
+- `after/` UX-02 证据（2026-12-13）：`video-unselected.png`、`video-selected.png`、`video-dragged.png`、`video-scaled.png`、`video-overflow.png`、`video-fit-crop-bar.png`（1248×702 画布区域）、`fullscreen-video-adjusted.png`、`draft-restored-video-region.png`、`export-crop-left-half.png`、`export-fit-lower-center.png`、`export-crop-overflow-strip.png`、`export-fit-rotated-source.png`（后四张为 1280×720 导出抽帧）。
 - `after/`：`home-360dp.png`、`home-390dp.png`、`home-360dp-light.png`、`import-link-360dp.png`、`import-share-copy-360dp.png`、`import-loading-360dp.png`、`import-cancelled-360dp.png`、`import-error-360dp.png`、`home-recent-360dp.png`、`home-recent-two-360dp.png`、`opened-recent-360dp.png`、`home-after-open-360dp.png`。其中 `home-recent-360dp.png`、`home-recent-two-360dp.png`、`home-after-open-360dp.png` 已按 D1/D2 修复后重新采集（2026-12-13）。
 - `after/` 大字体证据（2026-12-13 补采，font_scale 1.5）：`home-large-font-360dp.png`（1080×2340 = 360dp）、`import-sheet-large-font-360dp.png`（同上，D4 修复后）、`import-sheet-large-font-420dp.png`（1260×2730 = 420dp，D4 修复后）。
 - 采集后已执行 `adb shell wm size reset`、`adb shell settings put system font_scale 1.0`、`adb reverse --remove-all` 并停止本地 HTTP 服务，设备显示、字号与端口转发恢复原状。

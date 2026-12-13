@@ -6,6 +6,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.VideoFitMode
 import com.pockt48.lrc_to_cc_video.domain.model.VideoMetadata
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -135,9 +136,9 @@ class CompositionPlanTest {
     }
 
     @Test
-    fun overflowRegionBuildsAPlanWhoseAnchorMayLeaveTheNormalizedRange() {
-        // 越界视频区域（向左越界到只剩 8% 可触达边缘）能正常构图，但 anchorX 会超出 [-1,1]。
-        // 本用例固化该口径；Media3 对越界 anchor 的实际处理仍待真机导出验证（见 UX-02 报告）。
+    fun overflowRegionIsClippedToTheCanvasSoTheAnchorStaysInRange() {
+        // 越界视频区域（向左越界到只剩 8% 可触达边缘）：画布外的像素不进输出，
+        // 因此先把显示矩形裁到画布内，锚点必须留在 Media3 setBackgroundFrameAnchor 的 [-1,1]。
         val plan = CompositionPlan.of(
             clip = ExportClip(0, 3_000_000, keepContext = true),
             style = VideoStyle(
@@ -148,7 +149,30 @@ class CompositionPlanTest {
             metadata = portrait,
             videoStartUs = 0,
         )
-        assertTrue(plan.overlayAnchorX < -1f)
+
+        // 可见条带 = 区域与画布的交集：x 0…103、y 144…576。
+        assertEquals((103f / 1280f) - 1f, plan.overlayAnchorX, 1e-6f)
+        assertEquals(0f, plan.overlayAnchorY, 1e-6f)
+        assertTrue(plan.overlayAnchorX in -1f..1f)
+        // 裁掉左侧不可见部分：保留整帧的右端，左边界内收到 0.7227。
+        assertEquals(1f, plan.cropRight, 1e-6f)
+        assertEquals(-1f + 1280f / 743f, plan.cropLeft, 1e-6f)
+        // 裁剪像素 × 缩放 = 输出像素，条带宽度必须等于 103px。
+        assertEquals(103f, plan.scaleX * (540f * 103f / 743f).roundToInt(), 1e-4f)
+        assertEquals(432f, plan.scaleY * (960f * 432f / (960f * 743f / 540f)).roundToInt(), 1e-4f)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsRegionsThatFallCompletelyOutsideTheCanvas() {
+        CompositionPlan.of(
+            ExportClip(0, 3_000_000, keepContext = true),
+            VideoStyle(
+                size = VideoSize.LANDSCAPE_MEDIUM,
+                videoRegion = NormalizedRect(-1.5f, 0.2f, -0.6f, 0.8f),
+            ),
+            portrait,
+            videoStartUs = 0,
+        )
     }
 
     @Test(expected = IllegalArgumentException::class)

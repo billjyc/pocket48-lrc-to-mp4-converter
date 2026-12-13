@@ -20,7 +20,6 @@ import kotlin.math.abs
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
 
 /**
@@ -35,7 +34,6 @@ class VideoRegionExportTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
     private val dir = File(context.filesDir, "ux02-export")
-    private lateinit var fixture: File
 
     private val metadata = VideoMetadata(
         displayName = "region_marks.mp4",
@@ -54,14 +52,12 @@ class VideoRegionExportTest {
         modifiedMs = 0L,
     )
 
-    @Before
-    fun copyFixture() {
-        dir.mkdirs()
-        fixture = File(dir, "region_marks.mp4")
-        instrumentation.context.assets.open("video/region_marks.mp4").use { input ->
-            fixture.outputStream().use { output -> input.copyTo(output) }
-        }
-    }
+    private val rotatedMetadata = metadata.copy(
+        displayName = "region_marks_rotated.mp4",
+        rotationDegrees = 90,
+        displayWidth = 960,
+        displayHeight = 540,
+    )
 
     @Test
     fun fullRegionFitLeavesBackgroundOnBothSides() =
@@ -94,23 +90,40 @@ class VideoRegionExportTest {
     )
 
     /**
-     * 局部越界到 anchorX < -1 时，Media3 的 `setBackgroundFrameAnchor` 只接受 [-1,1]，
-     * 导出会失败。本用例固化该实测结论；引擎支持越界后的正确表达后需改为成功断言。
+     * 严重越界（区域只剩 8% 落在画布内，锚点原始位置 < -1）：必须导出成功，
+     * 且只输出画布内的窄条带。此前 Media3 的 `setBackgroundFrameAnchor` 直接抛
+     * `IllegalArgumentException` 导致整次导出失败，现由 [CompositionPlan] 裁到画布内。
      */
     @Test
-    fun overflowingRegionIsRejectedByTheCompositionEngine() = export(
-        "crop-overflow-left",
+    fun overflowingRegionExportsOnlyTheVisibleStrip() = export(
+        "crop-overflow-strip",
         NormalizedRect(-0.5f, 0.2f, 0.08f, 0.8f),
         VideoFitMode.Crop,
-        expectFailure = true,
+    )
+
+    /**
+     * 带旋转元数据的源（编码 540×960 + rotation=90，显示 960×540）：区域几何必须按
+     * 显示尺寸计算，导出画面方向与预览一致，而不是按编码尺寸铺成竖屏。
+     */
+    @Test
+    fun rotatedSourceUsesItsDisplayedOrientation() = export(
+        name = "fit-rotated-source",
+        region = NormalizedRect(0.25f, 0.1f, 0.75f, 0.9f),
+        mode = VideoFitMode.Fit,
+        source = rotatedMetadata,
     )
 
     private fun export(
         name: String,
         region: NormalizedRect,
         mode: VideoFitMode,
-        expectFailure: Boolean = false,
+        source: VideoMetadata = metadata,
     ) {
+        dir.mkdirs()
+        val input = File(dir, source.displayName)
+        instrumentation.context.assets.open("video/${source.displayName}").use { stream ->
+            input.outputStream().use { stream.copyTo(it) }
+        }
         val output = File(dir, "$name.mp4")
         output.delete()
         val style = VideoStyle(
@@ -130,23 +143,12 @@ class VideoRegionExportTest {
                 Media3ExportEngine(context).encodeComposition(
                     file = output,
                     plan = plan,
-                    video = CompositionVideo(Uri.fromFile(fixture), metadata),
+                    video = CompositionVideo(Uri.fromFile(input), source),
                     images = null,
                 ) { }
             }
         }.exceptionOrNull()
 
-        if (expectFailure) {
-            val chain = generateSequence(failure) { it.cause }.toList()
-            File(dir, "$name.txt").writeText(chain.joinToString("\n") { it.toString() })
-            assertTrue("越界区域应被拒绝，但导出成功：${output.path}", failure != null)
-            assertTrue(
-                "失败必须源自锚点越界约束（setBackgroundFrameAnchor 的 [-1,1]）：$chain",
-                chain.any { it is IllegalArgumentException },
-            )
-            output.delete()
-            return
-        }
         check(failure == null) { "导出失败：$failure" }
         assertTrue("产物为空：${output.path}", output.isFile && output.length() > 0)
 
@@ -158,14 +160,16 @@ class VideoRegionExportTest {
             ) { "无法解码 ${output.path}" }
             assertEquals(1280, frame.width)
             assertEquals(720, frame.height)
-            if (name == "crop-left-half" || name == "fit-lower-center") {
+            if (name == "crop-left-half" || name == "fit-lower-center" ||
+                name == "crop-overflow-strip" || name == "fit-rotated-source"
+            ) {
                 File(dir, "$name.png").outputStream().use {
                     frame.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
                 }
             }
 
             val regionPx = videoRegionBounds(region, frame.width, frame.height)
-            val content = videoContentBounds(regionPx, 540, 960, mode)
+            val content = videoContentBounds(regionPx, source.displayWidth, source.displayHeight, mode)
             // Crop 会把内容裁到区域，可见部分就是区域本身；Fit 不铺满区域，可见部分是内容矩形。
             val visible = when (mode) {
                 VideoFitMode.Crop -> regionPx.toPicture().intersect(0f, 0f, frame.width.toFloat(), frame.height.toFloat())

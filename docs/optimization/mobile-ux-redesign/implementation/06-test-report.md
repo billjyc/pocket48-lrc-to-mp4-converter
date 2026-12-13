@@ -138,7 +138,7 @@
 
 | 命令 | 结果 | 说明 |
 |---|---|---|
-| `./gradlew :app:testDebugUnitTest :app:assembleDebug` | ✅ BUILD SUCCESSFUL | **201** 个 JVM 测试全部通过（新增 `NormalizedRect` 缩放/吸附 4 例 + `CompositionPlan` 越界 anchor 1 例） |
+| `./gradlew :app:testDebugUnitTest :app:assembleDebug` | ✅ BUILD SUCCESSFUL | **202** 个 JVM 测试全部通过（新增 `NormalizedRect` 缩放/吸附 4 例 + `CompositionPlan` 越界裁剪 2 例，后者替换原越界 anchor 用例） |
 | `./gradlew :app:connectedDebugAndroidTest -P…class=…VideoRegionEditorOverlayTest` | ✅ 真机 2 / 2 | 点击选中、点空白取消选中 |
 | `./gradlew :app:connectedDebugAndroidTest -P…class=…VideoSelectionBarTest` | ✅ 真机 1 / 1 | 适配切换 / 恢复全画面 / 取消选中 |
 | `./gradlew :app:connectedDebugAndroidTest -P…class=…VideoAssetPanelTest` | ✅ 真机 9 / 9 | `displayControlsChangeFitModeAndAudio` 由「打开区域页」迁移 |
@@ -147,12 +147,12 @@
 新增 JVM 用例：
 
 - `NormalizedRectTest`：`uniformScaleKeepsTheFocalPointAndPreservesAspectRatio`（焦点不动、等比、往返）、`uniformScaleClampsToTheMinimumSideAndKeepsAReachableEdge`（最小边长 + 可触达边缘）、`cornerScaleKeepsTheOppositeCornerFixedAndPreservesAspectRatio`、`snapperAlignsCenterAndEdgesAndReturnsGuides`（中心/边缘吸附 + 辅助线）。
-- `CompositionPlanTest.overflowRegionBuildsAPlanWhoseAnchorMayLeaveTheNormalizedRange`：越界区域可构图，但 `overlayAnchorX` 会超出 [-1,1]，Media3 处理待真机验证。
+- `CompositionPlanTest`：`overflowRegionIsClippedToTheCanvasSoTheAnchorStaysInRange`（越界区域裁到画布内，锚点恒在 `[-1,1]`，非对称 crop 与 `scale` 覆盖可见条带）、`rejectsRegionsThatFallCompletelyOutsideTheCanvas`（区域完全出画布抛 `IllegalArgumentException`）。
 
 未覆盖 / 已知限制：
 
 - ~~双指缩放、边角拖动、单指↔双指切换、手势取消~~：已由真机 `VideoRegionGestureTest` 8 / 8 覆盖（见下节）。
-- ~~越界 `videoRegion` 的真实导出、预览与导出抽帧位置一致~~：已实测，见下节；锚点仅接受 `[-1,1]`，超限导出失败。
+- ~~越界 `videoRegion` 的真实导出、预览与导出抽帧位置一致~~：已实测，见下节；越界导出原会失败，现已在 `CompositionPlan` 修复并 7 / 7 通过。
 - ~~真机截图证据~~：已采集 8 张，见 07。
 
 ### UX-02 真机验证补全（2026-12-13）
@@ -163,23 +163,27 @@
 |---|---|---|
 | `adb shell am instrument -w -e class …VideoRegionGestureTest` | ✅ OK (8 tests) | 单指拖动、双指外扩/内收、边角等比、单指→双指切换、`cancel()`、边界吸附、越界保留 8% 可触达边缘 |
 | `adb shell am instrument -w -e class …Ux02EvidenceTest` | ✅ OK (6 tests) | 未选中 / 选中 / 拖动 / 缩放 / 越界 / Fit-Crop 六张画布截图 |
-| `adb shell am instrument -w -e class …VideoRegionExportTest` | ✅ OK (6 tests) | 全画幅 Fit/Crop、左半 Crop、下中 Fit、轻微越界导出、严重越界被拒 |
+| `adb shell am instrument -w -e class …VideoRegionExportTest` | ✅ OK (7 tests) | 全画幅 Fit/Crop、左半 Crop、下中 Fit、轻微越界导出、严重越界只输出可见条带、旋转源按显示方向构图 |
 | `adb shell am instrument -w -e class …EditorVideoRegionWalkthroughTest` | ✅ OK (4 tests) | 切换工具页后仍可编辑、拖动暂停/松手恢复、全屏调整后回工作台保留区域与播放进度、草稿恢复区域作为编辑基准 |
 | `adb shell am instrument -w -e class …ExoVideoPlayerTest` | ✅ OK (8 tests) | 播放器基线，含 `reattachingTheSurfaceRendersTheFrameAtTheNewPosition` |
-| `./gradlew :app:testDebugUnitTest :app:assembleDebug :app:lintDebug` | ✅ BUILD SUCCESSFUL | 201 JVM 用例；Lint 0 error（改动文件无新增告警） |
+| `adb shell am instrument -w -e class …ProjectDraftStoreTest` | ✅ OK (1 test) | 越界 `videoRegion` + `VideoFitMode.Crop` 由新建 store 实例从磁盘重读后原样恢复 |
+| `./gradlew :app:testDebugUnitTest :app:assembleDebug :app:lintDebug` | ✅ BUILD SUCCESSFUL | 202 JVM 用例；Lint 0 error / 108 warning / 1 hint（改动文件无新增告警） |
 | `./gradlew :app:connectedDebugAndroidTest`（全量） | ⏸ 未执行 | 既有 29 个环境失败（媒体/导出夹具、通知权限）与本轮无关，仍按定向类执行 |
 
 真机走查发现并修复的缺陷：
 
 - 工作台与全屏预览调用 `VideoRegionEditorOverlay` 时未传 `modifier`，浮层 `Box` 尺寸为 0：选中框画不出、手势也收不到，UX-02 在真实入口不可用。已在 `EditorWorkspaceScreen.kt`、`FullscreenEditorPreview.kt` 补 `Modifier.fillMaxSize()`；修复后 `EditorVideoRegionWalkthroughTest` 4 / 4、`VideoRegionGestureTest` 8 / 8、`Ux02EvidenceTest` 6 / 6 通过。
 
-越界导出实测结论（替代原「未验证」）：
+越界导出实测与修复（替代原「未验证」）：
 
-- `StaticOverlaySettings.Builder.setBackgroundFrameAnchor(x, y)` 只接受 `[-1,1]`；`NormalizedRect(-0.5f, 0.2f, 0.08f, 0.8f)` 在 `Media3ExportEngine.kt:350` 抛 `IllegalArgumentException` → `VideoFrameProcessingException` → `ExportException: Video frame processing error`，导出失败。该行为固化为 `VideoRegionExportTest.overflowingRegionIsRejectedByTheCompositionEngine`。
+- 问题：`StaticOverlaySettings.Builder.setBackgroundFrameAnchor(x, y)` 只接受 `[-1,1]`；`NormalizedRect(-0.5f, 0.2f, 0.08f, 0.8f)` 在 `Media3ExportEngine.kt:350` 抛 `IllegalArgumentException` → `VideoFrameProcessingException` → `ExportException: Video frame processing error`，导出整次失败。
+- 修复：`CompositionPlan.of` 先把显示矩形与画布求交得到可见矩形 V，再用非对称 `Crop` 边界 + V 中心锚点 + `scale = V尺寸/裁剪像素` 构图，锚点恒在 `[-1,1]`；`Media3ExportEngine` 与导出时间语义未改动，无越界时公式退化为原实现。区域完全落在画布外时抛明确 `IllegalArgumentException`。
+- 复测：`VideoRegionExportTest` **7 / 7** 通过；`crop-overflow-strip` 抽帧为 `(0,144)-(103,432)` 左侧窄条带（区域 `(-640,144,103,576)`，只剩右端 8% 在画布内），矩形内背景色 0/9、矩形外 7/7。
 - 轻微越界（`left = -0.05`）anchor 仍在范围内，可正常导出且抽帧几何正确。
-- 预览与导出几何一致性对照（`VideoRegionExportTest` 抽帧，画布 1280×720、背景蓝）：`crop-left-half` 区域 (0,90,640,630)、可见 (0,90,640,540)，矩形内背景色 0/9、矩形外 7/7；`fit-lower-center` 区域 (320,360,960,720)、内容 (538.75,360,202.5,360)，矩形内 0/9、矩形外 7/7。
+- 旋转源：`fit-rotated-source`（夹具编码 540×960 + `rotation=90`，显示 960×540）通过，区域 `(320,72,960,648)`、内容 `(320,180,640,360)`，矩形内 0/9、矩形外 8/8 —— 说明几何按显示尺寸计算、Media3 正确应用旋转。
+- 预览与导出几何一致性对照（画布 1280×720、背景蓝）：`crop-left-half` 区域 (0,90,640,630)、可见 (0,90,640,540)，矩形内背景色 0/9、矩形外 7/7；`fit-lower-center` 区域 (320,360,960,720)、内容 (538.75,360,202.5,360)，矩形内 0/9、矩形外 7/7。
 
-未验证：横竖源视频旋转、进程死亡后恢复的区域状态、裁剪填满下极窄区域取景、吸附手感的真机主观评价。
+剩余未验证 / 不可自动化：吸附手感的真机主观评价；「真机 `am kill` 后手动冷启动」的完整链路（`ProjectDraftStoreTest` 已用新实例重读磁盘作为等价验证）。
 
 
 ## 回归验收矩阵（T01~T15，源自设计 04，映射到本工程）
