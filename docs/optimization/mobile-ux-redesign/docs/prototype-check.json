@@ -1,0 +1,13 @@
+{
+  "method": "Chromium with local HTML/CSS/JS inlined; history update disabled due to test about:blank. No Android, media or backend test.",
+  "passed": [
+    "overlay preserves canvas bounds",
+    "resolution/FPS selection and summary",
+    "dismiss/reopen retains choices",
+    "remembers selected secondary tab",
+    "illustrative video layer drag",
+    "home direct link import",
+    "new project black canvas"
+  ],
+  "page_errors": []
+}

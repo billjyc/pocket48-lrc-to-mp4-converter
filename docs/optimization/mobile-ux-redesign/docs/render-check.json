@@ -1,0 +1,685 @@
+{
+  "screens": [
+    {
+      "id": "home",
+      "overflow": {
+        "height": 732,
+        "scroll": 732,
+        "wide": false
+      }
+    },
+    {
+      "id": "import-link",
+      "overflow": {
+        "height": 732,
+        "scroll": 732,
+        "wide": false
+      }
+    },
+    {
+      "id": "import-loading",
+      "overflow": {
+        "height": 732,
+        "scroll": 732,
+        "wide": false
+      }
+    },
+    {
+      "id": "import-error",
+      "overflow": {
+        "height": 732,
+        "scroll": 732,
+        "wide": false
+      }
+    },
+    {
+      "id": "home-menu",
+      "overflow": {
+        "height": 732,
+        "scroll": 732,
+        "wide": false
+      }
+    },
+    {
+      "id": "home-rename",
+      "overflow": {
+        "height": 732,
+        "scroll": 732,
+        "wide": false
+      }
+    },
+    {
+      "id": "home-delete",
+      "overflow": {
+        "height": 732,
+        "scroll": 732,
+        "wide": false
+      }
+    },
+    {
+      "id": "new-project",
+      "overflow": {
+        "height": 355,
+        "scroll": 355,
+        "wide": false
+      }
+    },
+    {
+      "id": "style-presets",
+      "overflow": {
+        "height": 355,
+        "scroll": 355,
+        "wide": false
+      }
+    },
+    {
+      "id": "style-font",
+      "overflow": {
+        "height": 355,
+        "scroll": 355,
+        "wide": false
+      }
+    },
+    {
+      "id": "style-color",
+      "overflow": {
+        "height": 355,
+        "scroll": 355,
+        "wide": false
+      }
+    },
+    {
+      "id": "color-picker",
+      "overflow": {
+        "height": 355,
+        "scroll": 355,
+        "wide": false
+      }
+    },
+    {
+      "id": "video",
+      "overflow": {
+        "height": 404,
+        "scroll": 404,
+        "wide": false
+      }
+    },
+    {
+      "id": "video-empty",
+      "overflow": {
+        "height": 404,
+        "scroll": 404,
+        "wide": false
+      }
+    },
+    {
+      "id": "video-menu",
+      "overflow": {
+        "height": 404,
+        "scroll": 404,
+        "wide": false
+      }
+    },
+    {
+      "id": "video-selected",
+      "overflow": {
+        "height": 358,
+        "scroll": 358,
+        "wide": false
+      }
+    },
+    {
+      "id": "download-confirm",
+      "overflow": {
+        "height": 404,
+        "scroll": 404,
+        "wide": false
+      }
+    },
+    {
+      "id": "downloading",
+      "overflow": {
+        "height": 404,
+        "scroll": 404,
+        "wide": false
+      }
+    },
+    {
+      "id": "remuxing",
+      "overflow": {
+        "height": 404,
+        "scroll": 404,
+        "wide": false
+      }
+    },
+    {
+      "id": "download-cancelled",
+      "overflow": {
+        "height": 404,
+        "scroll": 404,
+        "wide": false
+      }
+    },
+    {
+      "id": "download-error",
+      "overflow": {
+        "height": 404,
+        "scroll": 404,
+        "wide": false
+      }
+    },
+    {
+      "id": "canvas-bg",
+      "overflow": {
+        "height": 355,
+        "scroll": 355,
+        "wide": false
+      }
+    },
+    {
+      "id": "bg-color",
+      "overflow": {
+        "height": 355,
+        "scroll": 355,
+        "wide": false
+      }
+    },
+    {
+      "id": "canvas-ratio",
+      "overflow": {
+        "height": 355,
+        "scroll": 355,
+        "wide": false
+      }
+    },
+    {
+      "id": "ratio-custom",
+      "overflow": {
+        "height": 355,
+        "scroll": 355,
+        "wide": false
+      }
+    },
+    {
+      "id": "canvas-layout",
+      "overflow": {
+        "height": 355,
+        "scroll": 355,
+        "wide": false
+      }
+    },
+    {
+      "id": "danmu-region",
+      "overflow": {
+        "height": 404,
+        "scroll": 404,
+        "wide": false
+      }
+    },
+    {
+      "id": "region-precision",
+      "overflow": {
+        "height": 404,
+        "scroll": 404,
+        "wide": false
+      }
+    },
+    {
+      "id": "layout-advanced",
+      "overflow": {
+        "height": 355,
+        "scroll": 355,
+        "wide": false
+      }
+    },
+    {
+      "id": "time-range",
+      "overflow": {
+        "height": 355,
+        "scroll": 355,
+        "wide": false
+      }
+    },
+    {
+      "id": "time-input",
+      "overflow": {
+        "height": 355,
+        "scroll": 355,
+        "wide": false
+      }
+    },
+    {
+      "id": "time-sync",
+      "overflow": {
+        "height": 355,
+        "scroll": 355,
+        "wide": false
+      }
+    },
+    {
+      "id": "export-pop",
+      "overflow": {
+        "height": 404,
+        "scroll": 404,
+        "wide": false
+      }
+    },
+    {
+      "id": "export-pure",
+      "overflow": {
+        "height": 404,
+        "scroll": 404,
+        "wide": false
+      }
+    },
+    {
+      "id": "export-advanced",
+      "overflow": {
+        "height": 404,
+        "scroll": 404,
+        "wide": false
+      }
+    },
+    {
+      "id": "export-warning",
+      "overflow": {
+        "height": 404,
+        "scroll": 404,
+        "wide": false
+      }
+    },
+    {
+      "id": "export-blocked",
+      "overflow": {
+        "height": 404,
+        "scroll": 404,
+        "wide": false
+      }
+    },
+    {
+      "id": "export-progress",
+      "overflow": {
+        "height": 737,
+        "scroll": 737,
+        "wide": false
+      }
+    },
+    {
+      "id": "export-cancel",
+      "overflow": {
+        "height": 737,
+        "scroll": 737,
+        "wide": false
+      }
+    },
+    {
+      "id": "export-cancelled",
+      "overflow": {
+        "height": 737,
+        "scroll": 737,
+        "wide": false
+      }
+    },
+    {
+      "id": "export-error",
+      "overflow": {
+        "height": 737,
+        "scroll": 737,
+        "wide": false
+      }
+    },
+    {
+      "id": "export-result",
+      "overflow": {
+        "height": 737,
+        "scroll": 737,
+        "wide": false
+      }
+    },
+    {
+      "id": "result-menu",
+      "overflow": {
+        "height": 737,
+        "scroll": 737,
+        "wide": false
+      }
+    },
+    {
+      "id": "fullscreen",
+      "overflow": {
+        "height": 737,
+        "scroll": 737,
+        "wide": false
+      }
+    },
+    {
+      "id": "project-menu",
+      "overflow": {
+        "height": 404,
+        "scroll": 404,
+        "wide": false
+      }
+    },
+    {
+      "id": "set-default",
+      "overflow": {
+        "height": 404,
+        "scroll": 404,
+        "wide": false
+      }
+    },
+    {
+      "id": "works",
+      "overflow": {
+        "height": 672,
+        "scroll": 672,
+        "wide": false
+      }
+    },
+    {
+      "id": "works-running",
+      "overflow": {
+        "height": 672,
+        "scroll": 672,
+        "wide": false
+      }
+    },
+    {
+      "id": "works-done",
+      "overflow": {
+        "height": 672,
+        "scroll": 672,
+        "wide": false
+      }
+    },
+    {
+      "id": "works-search",
+      "overflow": {
+        "height": 672,
+        "scroll": 672,
+        "wide": false
+      }
+    },
+    {
+      "id": "works-invalid",
+      "overflow": {
+        "height": 672,
+        "scroll": 672,
+        "wide": false
+      }
+    },
+    {
+      "id": "work-menu",
+      "overflow": {
+        "height": 672,
+        "scroll": 672,
+        "wide": false
+      }
+    },
+    {
+      "id": "work-rename",
+      "overflow": {
+        "height": 672,
+        "scroll": 672,
+        "wide": false
+      }
+    },
+    {
+      "id": "work-delete",
+      "overflow": {
+        "height": 672,
+        "scroll": 672,
+        "wide": false
+      }
+    },
+    {
+      "id": "work-detail",
+      "overflow": {
+        "height": 737,
+        "scroll": 737,
+        "wide": false
+      }
+    },
+    {
+      "id": "work-missing",
+      "overflow": {
+        "height": 737,
+        "scroll": 737,
+        "wide": false
+      }
+    },
+    {
+      "id": "templates",
+      "overflow": {
+        "height": 737,
+        "scroll": 737,
+        "wide": false
+      }
+    },
+    {
+      "id": "templates-empty",
+      "overflow": {
+        "height": 737,
+        "scroll": 737,
+        "wide": false
+      }
+    },
+    {
+      "id": "template-menu",
+      "overflow": {
+        "height": 737,
+        "scroll": 737,
+        "wide": false
+      }
+    },
+    {
+      "id": "template-delete",
+      "overflow": {
+        "height": 737,
+        "scroll": 737,
+        "wide": false
+      }
+    },
+    {
+      "id": "template-empty",
+      "overflow": {
+        "height": 737,
+        "scroll": 737,
+        "wide": false
+      }
+    },
+    {
+      "id": "picker",
+      "overflow": {
+        "height": 737,
+        "scroll": 737,
+        "wide": false
+      }
+    },
+    {
+      "id": "template-edit",
+      "overflow": {
+        "height": 737,
+        "scroll": 737,
+        "wide": false
+      }
+    },
+    {
+      "id": "template-spec",
+      "overflow": {
+        "height": 737,
+        "scroll": 737,
+        "wide": false
+      }
+    },
+    {
+      "id": "template-precision",
+      "overflow": {
+        "height": 737,
+        "scroll": 737,
+        "wide": false
+      }
+    },
+    {
+      "id": "template-preview",
+      "overflow": {
+        "height": 737,
+        "scroll": 737,
+        "wide": false
+      }
+    },
+    {
+      "id": "template-name",
+      "overflow": {
+        "height": 737,
+        "scroll": 737,
+        "wide": false
+      }
+    },
+    {
+      "id": "template-apply",
+      "overflow": {
+        "height": 737,
+        "scroll": 737,
+        "wide": false
+      }
+    },
+    {
+      "id": "template-discard",
+      "overflow": {
+        "height": 737,
+        "scroll": 737,
+        "wide": false
+      }
+    },
+    {
+      "id": "template-picker",
+      "overflow": {
+        "height": 737,
+        "scroll": 737,
+        "wide": false
+      }
+    },
+    {
+      "id": "settings",
+      "overflow": {
+        "height": 672,
+        "scroll": 672,
+        "wide": false
+      }
+    },
+    {
+      "id": "theme",
+      "overflow": {
+        "height": 737,
+        "scroll": 737,
+        "wide": false
+      }
+    },
+    {
+      "id": "light-example",
+      "overflow": {
+        "height": 672,
+        "scroll": 672,
+        "wide": false
+      }
+    },
+    {
+      "id": "default-style",
+      "overflow": {
+        "height": 737,
+        "scroll": 737,
+        "wide": false
+      }
+    },
+    {
+      "id": "default-font",
+      "overflow": {
+        "height": 737,
+        "scroll": 737,
+        "wide": false
+      }
+    },
+    {
+      "id": "default-color",
+      "overflow": {
+        "height": 737,
+        "scroll": 737,
+        "wide": false
+      }
+    },
+    {
+      "id": "default-color-picker",
+      "overflow": {
+        "height": 737,
+        "scroll": 737,
+        "wide": false
+      }
+    },
+    {
+      "id": "default-canvas",
+      "overflow": {
+        "height": 737,
+        "scroll": 737,
+        "wide": false
+      }
+    },
+    {
+      "id": "default-export",
+      "overflow": {
+        "height": 737,
+        "scroll": 737,
+        "wide": false
+      }
+    },
+    {
+      "id": "storage",
+      "overflow": {
+        "height": 737,
+        "scroll": 737,
+        "wide": false
+      }
+    },
+    {
+      "id": "clear-covers",
+      "overflow": {
+        "height": 737,
+        "scroll": 737,
+        "wide": false
+      }
+    },
+    {
+      "id": "about",
+      "overflow": {
+        "height": 737,
+        "scroll": 737,
+        "wide": false
+      }
+    },
+    {
+      "id": "guide",
+      "overflow": {
+        "height": 737,
+        "scroll": 737,
+        "wide": false
+      }
+    },
+    {
+      "id": "guide-green",
+      "overflow": {
+        "height": 737,
+        "scroll": 737,
+        "wide": false
+      }
+    },
+    {
+      "id": "guide-bg",
+      "overflow": {
+        "height": 737,
+        "scroll": 737,
+        "wide": false
+      }
+    }
+  ],
+  "errors": []
+}
