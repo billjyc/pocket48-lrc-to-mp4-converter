@@ -340,7 +340,7 @@ class ExportCoordinatorEngineTest {
         val samples = mutableListOf<ResourceSample>()
         val outputs = mutableListOf<Uri>()
         try {
-            repeat(3) { round ->
+            repeat(resourceRounds) { round ->
                 runBlocking {
                     switch.write(ExportEngineKind.Media3)
                     repository.submit(plan())
@@ -358,13 +358,13 @@ class ExportCoordinatorEngineTest {
             }
             Log.i(TAG, "repeated exports " + samples.joinToString(" | "))
             val steady = samples.filter { it.waitedMs == STEADY_WINDOW_MS }
-            assertEquals("稳态样本数不足", 3, steady.size)
+            assertEquals("稳态样本数不足", resourceRounds, steady.size)
             // 第 1 轮包含首次冷启动：Media3/EGL 初始化、相册写入与帧缓存预热都在这一轮内完成，
             // 实测其 12s 采样仍未回到本轮自身 2s 基线（FD 126→144→198）。泄漏判定因此以
             // 第 2、3 轮（热态）为准，第 1 轮只记为冷启动基线并保留原始采样，不参与阈值判断。
             val cold = steady.first()
             val warm = steady.drop(1)
-            assertEquals("热态样本数不足", 2, warm.size)
+            assertTrue("热态样本数不足：${warm.size}", warm.size >= 2)
             Log.i(
                 TAG,
                 "resource judgement coldStart=${cold.fd}/${cold.threads}/${cold.pssKb} " +
@@ -667,6 +667,10 @@ class ExportCoordinatorEngineTest {
         val fd: Int,
         val threads: Int,
     )
+
+    /** 泄漏观察轮数：默认 3 轮与历史判定口径一致，`-e resourceRounds 10` 可拉长观察窗。 */
+    private val resourceRounds: Int = InstrumentationRegistry.getArguments()
+        .getString("resourceRounds")?.toIntOrNull()?.coerceIn(2, 20) ?: 3
 
     private companion object {
         const val SERVICE_TIMEOUT_MS = 180_000L
