@@ -24,6 +24,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFitMode
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import com.pockt48.lrc_to_cc_video.domain.usecase.PrepareExportUseCase
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
@@ -245,6 +246,38 @@ class EditorVideoRegionWalkthroughTest {
         compose.runOnIdle {
             assertEquals(VideoFitMode.Crop, editor.style.videoFitMode)
             assertEquals("Fit/Crop 切换不应改动区域", commits.last(), editor.style.videoRegion)
+        }
+    }
+
+    @Test
+    fun rapidDragThenExportPlanUsesTheLatestCommittedRegion() {
+        show()
+
+        val canvas = compose.onNodeWithContentDescription(canvasLabel)
+        canvas.performClick()
+        canvas.performTouchInput {
+            down(center)
+            moveTo(center + Offset(width * .12f, 0f))
+            up()
+        }
+        canvas.performTouchInput {
+            down(center)
+            moveTo(center + Offset(width * .05f, 0f))
+            up()
+        }
+
+        // 快速拖动后立刻构造导出计划：必须取到最新提交区域，而不是中间预览或旧状态。
+        val plan = compose.runOnIdle {
+            PrepareExportUseCase().invoke(
+                timeline = editor.timeline,
+                style = editor.style,
+                video = editor.video,
+                mode = editor.effectiveExportMode,
+            )
+        }
+        compose.runOnIdle {
+            assertEquals("导出计划必须使用最新已提交区域", commits.last(), plan.style.videoRegion)
+            assertEquals("导出计划必须保留当前适配方式", editor.style.videoFitMode, plan.style.videoFitMode)
         }
     }
 

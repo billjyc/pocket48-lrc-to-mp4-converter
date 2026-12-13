@@ -1,6 +1,6 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
-import android.view.SurfaceView
+import android.view.TextureView
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
 import kotlinx.coroutines.flow.StateFlow
 
@@ -38,8 +38,13 @@ internal interface VideoPlayer {
     /** 当前播放位置，供渲染循环逐帧读取。 */
     fun currentPositionUs(): Long
 
-    /** 绑定预览输出面；重复调用以最后一次为准。 */
-    fun attachSurface(view: SurfaceView)
+    /**
+     * 绑定预览输出面；重复调用以最后一次为准。
+     *
+     * 预览用 [TextureView] 而非 SurfaceView：视频区域允许局部越界与 Crop 裁剪，需要
+     * 父级 `clipToBounds` 真正裁掉超出部分，而 SurfaceView 的输出面是独立图层、不受裁剪。
+     */
+    fun attachSurface(view: TextureView)
 
     fun detachSurface()
 

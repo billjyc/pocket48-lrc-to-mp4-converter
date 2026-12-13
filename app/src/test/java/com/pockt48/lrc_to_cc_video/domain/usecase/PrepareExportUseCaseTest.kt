@@ -1,6 +1,13 @@
 package com.pockt48.lrc_to_cc_video.domain.usecase
 
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
+import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
+import com.pockt48.lrc_to_cc_video.domain.model.NormalizedRect
+import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
+import com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess
+import com.pockt48.lrc_to_cc_video.domain.model.VideoFitMode
+import com.pockt48.lrc_to_cc_video.domain.model.VideoMetadata
+import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -66,4 +73,58 @@ class PrepareExportUseCaseTest {
         assertEquals(14_403_000_000L, plan.presentationEndUs)
     }
 
+    @Test
+    fun rejectsCompositionWhoseFitContentIsEntirelyOffCanvas() {
+        val style = VideoStyle(
+            size = VideoSize.LANDSCAPE_MEDIUM,
+            videoRegion = NormalizedRect(-0.92f, 0.2f, 0.08f, 0.8f),
+            videoFitMode = VideoFitMode.Fit,
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            prepare(
+                listOf(Comment(0, "", "你好")),
+                style,
+                video = asset(),
+                mode = ExportMode.Composition,
+            )
+        }
+    }
+
+    @Test
+    fun acceptsCompositionWhoseFitContentStaysVisible() {
+        val style = VideoStyle(
+            size = VideoSize.LANDSCAPE_MEDIUM,
+            videoRegion = NormalizedRect.Full,
+            videoFitMode = VideoFitMode.Fit,
+        )
+        val plan = prepare(
+            listOf(Comment(0, "", "你好")),
+            style,
+            video = asset(),
+            mode = ExportMode.Composition,
+        )
+        assertEquals(ExportMode.Composition, plan.mode)
+    }
+
+    private fun asset() = VideoAsset(
+        id = "v",
+        fingerprint = "f".repeat(32),
+        access = VideoAssetAccess.File("/tmp/v.mp4"),
+        metadata = VideoMetadata(
+            displayName = "v.mp4",
+            durationUs = 2_000_000,
+            rotationDegrees = 0,
+            displayWidth = 540,
+            displayHeight = 960,
+            frameRate = 30f,
+            containerMime = "video/mp4",
+            videoMime = VideoMetadata.MIME_VIDEO_AVC,
+            audioMime = VideoMetadata.MIME_AUDIO_AAC,
+            hasAudio = true,
+            sizeBytes = 0,
+            hdr = false,
+            seekable = true,
+            modifiedMs = 0,
+        ),
+    )
 }

@@ -4,8 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.SystemClock
-import android.view.SurfaceHolder
-import android.view.SurfaceView
+import android.view.TextureView
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.test.core.app.ActivityScenario
@@ -270,19 +269,12 @@ class ExoVideoPlayerTest {
         fail("$message（超时 ${timeoutMs}ms）")
     }
 
-    private fun attachSurface(widthPx: Int, heightPx: Int): SurfaceView {
+    private fun attachSurface(widthPx: Int, heightPx: Int): TextureView {
         val activity = requireNotNull(activityOf(scenario)) { "测试宿主 Activity 不可用" }
-        lateinit var view: SurfaceView
+        lateinit var view: TextureView
         onMain {
-            view = SurfaceView(activity).apply {
+            view = TextureView(activity).apply {
                 layoutParams = ViewGroup.LayoutParams(widthPx, heightPx)
-                keepScreenOn = true
-                // 与 VideoSurfaceLayer 的接线一致：输出面重建时重新绑定。
-                holder.addCallback(object : SurfaceHolder.Callback {
-                    override fun surfaceCreated(holder: SurfaceHolder) = player.attachSurface(view)
-                    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
-                    override fun surfaceDestroyed(holder: SurfaceHolder) = player.detachSurface()
-                })
             }
             activity.addContentView(view, view.layoutParams)
         }
@@ -291,12 +283,12 @@ class ExoVideoPlayerTest {
     }
 
     /** 移出窗口再放回：真正销毁并重建输出面，等价于退后台再回前台的效果。 */
-    private fun recreateSurface(view: SurfaceView) {
+    private fun recreateSurface(view: TextureView) {
         val parent = requireNotNull(view.parent as? ViewGroup) { "输出面不在窗口里" }
         onMain { parent.removeView(view) }
-        await("输出面未销毁") { view.holder.surface?.isValid != true }
+        await("输出面未销毁") { !view.isAvailable }
         onMain { parent.addView(view, view.layoutParams) }
-        await("输出面未重建") { view.holder.surface?.isValid == true }
+        await("输出面未重建") { view.isAvailable }
     }
 
     private fun activityOf(scenario: ActivityScenario<ComponentActivity>): ComponentActivity? {
@@ -306,7 +298,7 @@ class ExoVideoPlayerTest {
     }
 
     /** 反复取设备截图，直到输出面的四个象限都能识别出夹具颜色。 */
-    private fun awaitPaintedQuadrants(surface: SurfaceView): List<Pixel> {
+    private fun awaitPaintedQuadrants(surface: TextureView): List<Pixel> {
         var quadrants: List<Pixel> = emptyList()
         await("输出面未绘制出夹具画面，最后采样 $quadrants") {
             val shot = instrumentation.uiAutomation.takeScreenshot() ?: return@await false
@@ -318,7 +310,7 @@ class ExoVideoPlayerTest {
     }
 
     /** 反复取设备截图，直到输出面中心落在预期颜色上。 */
-    private fun awaitPixel(surface: SurfaceView, predicate: (Pixel) -> Boolean): Pixel {
+    private fun awaitPixel(surface: TextureView, predicate: (Pixel) -> Boolean): Pixel {
         var pixel = Pixel.Unknown
         await("输出面未绘制出预期画面，最后采样 $pixel") {
             val shot = instrumentation.uiAutomation.takeScreenshot() ?: return@await false
@@ -329,7 +321,7 @@ class ExoVideoPlayerTest {
         return pixel
     }
 
-    private fun centerPixel(screen: Bitmap, surface: SurfaceView): Pixel {
+    private fun centerPixel(screen: Bitmap, surface: TextureView): Pixel {
         val location = IntArray(2)
         onMain { surface.getLocationOnScreen(location) }
         val x = location[0] + surface.width / 2
@@ -338,7 +330,7 @@ class ExoVideoPlayerTest {
         return classify(screen.getPixel(x, y))
     }
 
-    private fun cropQuadrants(screen: Bitmap, surface: SurfaceView): List<Pixel> {
+    private fun cropQuadrants(screen: Bitmap, surface: TextureView): List<Pixel> {
         val location = IntArray(2)
         onMain { surface.getLocationOnScreen(location) }
         val left = location[0]

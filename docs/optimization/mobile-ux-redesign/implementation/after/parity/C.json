@@ -1,0 +1,18 @@
+{
+  "group": "C",
+  "videoFile": "region_marks.mp4",
+  "rotationDegrees": 0,
+  "displayWidth": 540,
+  "displayHeight": 960,
+  "playbackTimeUs": 1000000,
+  "canvasWidth": 1280,
+  "canvasHeight": 720,
+  "background": "BLUE",
+  "videoFitMode": "Crop",
+  "videoRegion": {
+    "left": -0.5,
+    "top": 0.20000000298023224,
+    "right": 0.07999999821186066,
+    "bottom": 0.800000011920929
+  }
+}

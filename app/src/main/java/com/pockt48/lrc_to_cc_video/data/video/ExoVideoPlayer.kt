@@ -1,8 +1,10 @@
 package com.pockt48.lrc_to_cc_video.data.video
 
 import android.content.Context
+import android.graphics.SurfaceTexture
 import android.net.Uri
-import android.view.SurfaceView
+import android.view.Surface
+import android.view.TextureView
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -37,10 +39,28 @@ internal class ExoVideoPlayer @Inject constructor(
     @param:ApplicationContext private val context: Context,
 ) : VideoPlayer {
     private var player: ExoPlayer? = null
-    private var surfaceView: SurfaceView? = null
-    private var boundSurface: SurfaceView? = null
+    private var textureView: TextureView? = null
+    private var boundSurface: SurfaceTexture? = null
     private val mutableStatus = MutableStateFlow(VideoPlayerStatus())
     override val status: StateFlow<VideoPlayerStatus> = mutableStatus.asStateFlow()
+
+    /** 由 [attachSurface] 挂到 TextureView 上，表面销毁/重建时重新绑定并补一次重绘。 */
+    private val surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+        override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
+            boundSurface = surface
+            player?.bindSurface(surface)
+        }
+
+        override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) = Unit
+
+        override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
+            player?.clearVideoSurface()
+            boundSurface = null
+            return true
+        }
+
+        override fun onSurfaceTextureUpdated(surface: SurfaceTexture) = Unit
+    }
 
     private var muted = false
     private val listener = object : Player.Listener {
@@ -104,21 +124,29 @@ internal class ExoVideoPlayer @Inject constructor(
 
     override fun currentPositionUs(): Long = player?.currentPosition?.times(1_000) ?: 0
 
-    override fun attachSurface(view: SurfaceView) {
-        surfaceView = view
-        // 组合更新会反复调用；输出面没换就不必重新绑定，更不能因此打断播放进度。
-        if (boundSurface === view) return
-        player?.bindSurface(view)
+    override fun attachSurface(view: TextureView) {
+        // 组合更新会反复用同一个 View 调用；已绑定就跳过，避免每次重组都重建 Surface 并补一次 seek。
+        if (textureView === view && boundSurface != null) return
+        textureView = view
+        view.surfaceTextureListener = surfaceTextureListener
+        // 纹理已就绪则立即绑定；否则等 onSurfaceTextureAvailable 回调。
+        if (view.isAvailable) {
+            val surface = requireNotNull(view.surfaceTexture) { "TextureView 纹理不可用" }
+            boundSurface = surface
+            player?.bindSurface(surface)
+        }
     }
 
     override fun detachSurface() {
-        surfaceView = null
+        textureView?.surfaceTextureListener = null
+        textureView = null
         boundSurface = null
         player?.clearVideoSurface()
     }
 
     override fun release() {
-        surfaceView = null
+        textureView?.surfaceTextureListener = null
+        textureView = null
         boundSurface = null
         player?.let { active ->
             active.removeListener(listener)
@@ -132,20 +160,20 @@ internal class ExoVideoPlayer @Inject constructor(
     private fun obtainPlayer(): ExoPlayer = player ?: ExoPlayer.Builder(context).build().also { created ->
         created.addListener(listener)
         created.volume = if (muted) 0f else 1f
-        surfaceView?.let { created.bindSurface(it) }
         player = created
+        boundSurface?.let { created.bindSurface(it) }
     }
 
     /**
-     * 预览始终按等比完整显示，与导出的 Fit 几何一致。
+     * 预览始终按等比完整显示，与导出的 Fit 几何一致：TextureView 默认把视频等比缩放到
+     * 视图内，而 [VideoSurfaceLayer] 把视图尺寸设为 `videoContentBounds`（与视频同比例），
+     * 因此画面恰好铺满视图、无额外留边。
      *
      * 新建的输出面不会自动重绘当前帧：暂停在某一帧或播完后切回前台会留黑。
      * 此时补一次定位，让当前帧重新画到新输出面上。
      */
-    private fun ExoPlayer.bindSurface(view: SurfaceView) {
-        setVideoScalingMode(C.VIDEO_SCALING_MODE_SCALE_TO_FIT)
-        setVideoSurfaceView(view)
-        boundSurface = view
+    private fun ExoPlayer.bindSurface(surface: SurfaceTexture) {
+        setVideoSurface(Surface(surface))
         if (isPlaying) return
         if (playbackState == Player.STATE_IDLE || playbackState == Player.STATE_BUFFERING) return
         // 定位到同一时间点是空操作，必须错开 1ms 才会真正触发一次重绘。

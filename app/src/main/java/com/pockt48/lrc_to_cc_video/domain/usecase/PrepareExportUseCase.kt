@@ -5,8 +5,12 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.OutputPreferences
+import com.pockt48.lrc_to_cc_video.domain.model.PictureBounds
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
+import com.pockt48.lrc_to_cc_video.domain.model.VideoFitMode
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import com.pockt48.lrc_to_cc_video.domain.model.videoContentBounds
+import com.pockt48.lrc_to_cc_video.domain.model.videoRegionBounds
 import javax.inject.Inject
 
 internal class PrepareExportUseCase @Inject constructor() {
@@ -31,6 +35,8 @@ internal class PrepareExportUseCase @Inject constructor() {
         }
         val clip = requireNotNull(range.resolve(durationMs * 1_000, output.frameRateFps)) { "导出区间无效，请调整起止时间" }
         require(clip.durationUs <= maxDurationMs * 1_000) { "单段视频最多 4 小时，请缩短导出区间" }
+        // 完整合成在编码阶段才会发现「内容完全出画布」，这里提前给出可恢复提示。
+        requireVideoVisible(style, video, mode)
         return ExportPlan(
             timeline = clip.comments(timeline).toList(),
             style = style,
@@ -40,6 +46,28 @@ internal class PrepareExportUseCase @Inject constructor() {
             video = video,
             mode = mode,
         )
+    }
+
+    private fun requireVideoVisible(style: VideoStyle, video: VideoAsset?, mode: ExportMode) {
+        if (mode != ExportMode.Composition || video == null) return
+        val metadata = video.metadata
+        if (metadata.displayWidth <= 0 || metadata.displayHeight <= 0) return
+        val regionPx = videoRegionBounds(style.videoRegion, style.size.width, style.size.height)
+        val content = videoContentBounds(regionPx, metadata.displayWidth, metadata.displayHeight, style.videoFitMode)
+        // 实际显示矩形：Crop 由区域裁掉超出部分，Fit 只显示等比内容。
+        val displayed = when (style.videoFitMode) {
+            VideoFitMode.Crop -> PictureBounds(
+                regionPx.left.toFloat(), regionPx.top.toFloat(), regionPx.width.toFloat(), regionPx.height.toFloat(),
+            )
+            VideoFitMode.Fit -> content
+        }
+        val visibleWidth = (displayed.left + displayed.width).coerceAtMost(style.size.width.toFloat()) -
+            displayed.left.coerceAtLeast(0f)
+        val visibleHeight = (displayed.top + displayed.height).coerceAtMost(style.size.height.toFloat()) -
+            displayed.top.coerceAtLeast(0f)
+        require(visibleWidth > 0f && visibleHeight > 0f) {
+            "视频内容已完全移出画布，请点击「恢复全画面」后再导出"
+        }
     }
 
     companion object {
