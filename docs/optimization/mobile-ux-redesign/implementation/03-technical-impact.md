@@ -7,27 +7,29 @@
 ### 1.1 帧率扩展 50/60（媒体能力，非纯 UI）
 - 现状：`OutputPreferences.FrameRates=[24,25,30]`；`VideoStyle.FPS=30` 贯穿 `ExportClip`/`ExportRange` 默认与 `PrepareExportUseCase`。
 - 影响：`frameRateFps` 直接进入 `Mp4Exporter`（`areSizeAndRateSupported`）与 `Media3ExportEngine.setFrameRate`。加 50/60 需扩展枚举 + 编码能力矩阵 + ffprobe 实测；设备不支持时必须在 UI 禁用并说明，绝不静默回退。
-- 结论：**UX-03 先做「可见档位 + 能力门禁 + 禁用态」的 UI 骨架**；50/60 的「真实输出能力」单独走媒体验证，不在 UI 阶段伪造。
+- 已完成决策（2026-12-13）：展示 24/25/30/50/60，未通过媒体能力验证的档位禁用。
+- 结论：**UX-03 做「可见档位 + 能力门禁 + 禁用态」的 UI 骨架**；50/60 的真实输出能力单独走媒体验证。UX-01 不实现。
 
 ### 1.2 分辨率 480p（854×480）不存在于预设
 - 现状 16:9 预设最小为 960×540。设计示例写 854×480。
-- 影响：`VideoSize` 枚举新增 854×480 或复用 960×540 需决策；涉及对齐规则与历史比例不丢。
-- 结论：与帧率同样走「能力门禁」，先确认档位映射（480p→854×480 新增 还是 960×540 近似）。
+- 已完成决策（2026-12-13）：新增 854×480 作为 16:9 480p 预设，严格对齐设计稿。
+- 结论：UX-03 在 `VideoSize` 枚举新增 854×480（同时保留历史比例与对齐规则）；UX-01 不实现。
 
 ### 1.3 视频画布直接编辑（手势→几何映射）
 - 现状：预览用 `videoRegionBounds`(归一化→像素) + `videoContentBounds`(Fit/Crop)。手势需把画布 dp → 输出像素 → 归一化 `NormalizedRect`，并做**等比矩形变换**（设计明示不引入自由旋转/多层视频）。
 - 影响：必须保证预览与导出使用同一变换；坐标独立于 UI dp；手势过程中临时暂停播放、松手合并一次草稿更新。
 - 结论：先做「归一化矩形最小等比变换」纯函数 + 往返单测，再接 UI。禁止把「缩放画布」当「缩放视频」。
+- 已完成决策（2026-12-13）：允许视频区域局部越界，但必须保留可操作区域并提供重置；本轮 UX-01 不实现（`NormalizedRect.move` 当前仍严格钳制）。
 
 ### 1.4 默认黑底 + 16:9（默认优先级）
-- 现状：`ProjectDefaults` 默认 `size=MEDIUM(8:3)`、`background=GREEN`；用户主动保存的默认存在 `AppPreferencesStore`。
-- 影响：改基础默认不能覆盖用户已保存的默认；不能覆盖既有草稿。需明确「基础默认 vs 用户默认」优先级规则。
-- 结论：改 `ProjectDefaults` 默认值；已保存的用户默认继续生效。
+- 现状：`ProjectDefaults` 默认已改为 `size=LANDSCAPE_LARGE(1920×1080, 16:9)`、`background=VideoStyle.BLACK`；`VideoStyle` 自身默认值保持不变（旧草稿/旧模板语义不动）。
+- 落地：`StyleStore.read()` 在该 DataStore 完全为空时返回 null，`AppPreferencesStore.loadDefaults()` 回退 `ProjectDefaults()`；升级用户旧 last-style 视为「已保存默认」，继续优先。用户主动保存的默认始终覆盖基础默认。
+- 结论：**已实施并在 UX-01 验收**；未触碰媒体引擎。
 
 ### 1.5 最近项目「最后编辑时间倒序」
-- 现状：`RecentImport` 无时间戳，`remember()` 按「重开/导入」置顶。
-- 影响：需给 `RecentImport`/存储加 `lastEditedAt`，并兼容旧数据（无时间戳时按现有顺序）。「浏览不算编辑」的判定需明确。
-- 结论：加可选时间戳字段，旧数据回退兼容；「编辑」= 打开项目后发生样式/区间变更时更新。
+- 现状：`RecentImport` 增加可选 `lastEditedAt`，存储 JSON 增加可选 `editedAt`；旧记录无该字段时为 null。
+- 落地：`remember()` 对已存在来源完全不改动（打开/浏览不算编辑）；`EditorViewModel` 仅在样式/区间/素材真实写盘成功后调用 `touch()`，同一项目 60s 内的连续编辑合并；`RecentImportRules.ordered()` 用 `lastEditedAt` 倒序、缺失时间戳的旧记录保持原有相对顺序。
+- 结论：**已实施并在 UX-01 验收**；最近记录仍不具备独立草稿恢复能力（只保存来源与名称），报告已明示该限制。
 
 ## 2. 可独立执行（低风险，已确认缺陷）
 

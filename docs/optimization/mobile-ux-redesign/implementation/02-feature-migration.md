@@ -6,12 +6,12 @@
 
 | 旧功能 | 旧源码 | 新归属 | 复用/调整 | 风险 |
 |---|---|---|---|---|
-| 开始创作（链接输入） | `ImportScreen.StartCreationButton` + `ModalBottomSheet` | 保留，视觉按稿优化 | 复用；弹层改为整段文案提取 URL 已支持粘贴 | 低 |
+| 开始创作（链接输入） | `ImportScreen.StartCreationButton` → 已改为 `StartCreationCard` + `ModalBottomSheet` | 保留为唯一入口，视觉按稿优化 | 已复用；新增 `SharedLink.urlIn` 从整段分享文案提取链接，`ImportLink` 归一化后导入 | 低 |
 | LRC 文件导入入口 | 无 UI 入口（`CommentSource.File` 仅模型/旧草稿） | 不新增；确认无残留 | 保留 `LrcRepository`/`Lrc.parse` 兼容旧草稿 | 低 |
-| 最近项目 | `ImportScreen` + `RecentImportStore` | 保留，改为最后编辑时间倒序 | 需给 `RecentImport` 增加 `lastEditedAt`；`remember/rename/open` 更新时间 | 中（涉及存储格式加字段，需兼容旧数据） |
+| 最近项目 | `ImportScreen` + `RecentImportStore` | 保留，按最后编辑时间倒序 | ✅ 已实现：`RecentImport.lastEditedAt` 可选字段；打开/浏览不改时间，真实写盘后 `touch` 更新时间（60s 内合并） | 中（存储加字段，已做旧数据兼容） |
 | 「继续创作」 | 无此概念，当前为「最近项目 + 当前项目行」 | 明确不使用「继续创作」 | 保留当前项目行（`hasProject`）作为「上次编辑中的项目」 | 低 |
-| 我的模板入口 | `ImportScreen` 模板区 + `MyTemplatesScreen` | 按稿优化缩略图/入口 | 复用 `TemplateThumbnail`/`MyTemplatesScreen` | 低 |
-| 新建项目默认黑底 16:9 | `ProjectDefaults.newStyle()` | 基础默认改黑 + 16:9 | 改 `ProjectDefaults` 默认；用户已保存默认仍优先 | 中（默认优先级需确认） |
+| 我的模板入口 | `ImportScreen` 模板区 + `MyTemplatesScreen` | 按稿优化缩略图/入口 | ✅ 已复用 `TemplateThumbnail`；空库显示空态，不足 2 个时并列「新建模板」虚线卡 | 低 |
+| 新建项目默认黑底 16:9 | `ProjectDefaults.newStyle()` | 基础默认改黑 + 16:9 | ✅ 已改 `ProjectDefaults`（`LANDSCAPE_LARGE` 1920×1080 + `VideoStyle.BLACK`）；`StyleStore.read()` 无记录时返回 null，避免旧绿幕被当默认 | 中（默认优先级已确认并落地） |
 
 ## B. 视频直接编辑（移除视频展示区域）
 
@@ -40,8 +40,8 @@
 | 旧字段 | 旧源码 | 新归属 | 复用/调整 |
 |---|---|---|---|
 | 导出模式（纯弹幕/完整合成） | `OutputTool` 模式 Choices | 导出浮层 / 高级设置 | 复用 `ExportMode` + `state.exportModeOptions` |
-| 分辨率 | `OutputTool` 分辨率列表 | 导出浮层滑条（480/720/1080p，其他比例保留） | 复用 `WorkspaceOutput.supported` 能力门禁 |
-| 帧率 | `OutputTool` 只读 `${fps} FPS` | 导出浮层滑条（24/25/30/50/60） | 扩展 `OutputPreferences.FrameRates` + 能力门禁 |
+| 分辨率 | `OutputTool` 分辨率列表 | 导出浮层滑条（480/720/1080p，其他比例保留） | 复用 `WorkspaceOutput.supported` 能力门禁；480p 档位映射已锁定为新增 854×480（UX-03 实现） |
+| 帧率 | `OutputTool` 只读 `${fps} FPS` | 导出浮层滑条（24/25/30/50/60） | 扩展 `OutputPreferences.FrameRates` + 能力门禁；50/60 仅记录决策，UX-03 起按验证结果启用 |
 | 导出区间 | `OutputTool` + `TimeTool` | 时间 Tab（去重） | 复用 `ExportRangeControls` |
 | 保留原声 | `OutputTool.KeepAudioRow` | 导出高级设置 | 复用 `videoKeepAudio` |
 | 输出规格摘要 | `OutputTool` 摘要 | 导出浮层底部只读摘要 | 复用 `ToolRow` |

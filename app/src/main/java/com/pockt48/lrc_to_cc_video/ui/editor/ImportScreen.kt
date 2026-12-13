@@ -1,15 +1,16 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
@@ -82,7 +83,7 @@ internal fun ImportScreen(
     modifier: Modifier = Modifier,
     onTemplates: () -> Unit,
     onNewTemplate: () -> Unit,
-    featuredTemplate: CustomVideoTemplate?,
+    templates: List<CustomVideoTemplate>,
     onApplyTemplate: (String) -> Unit,
     loadImage: suspend (BackgroundImage, Int) -> Bitmap,
 ) {
@@ -119,7 +120,7 @@ internal fun ImportScreen(
                     .padding(horizontal = inset, vertical = WorkspaceSpacing.large),
                 verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.medium),
             ) {
-                StartCreationButton(enabled = state.canImport, onClick = { openedRevision = state.importRevision })
+                StartCreationCard(enabled = state.canImport, onClick = { openedRevision = state.importRevision })
                 if (state.loading && !showImport) {
                     ImportIndicator(state.importProgress)
                     TextButton(onClick = { onEvent(EditorUiEvent.CancelImport) }, enabled = !state.committingImport) {
@@ -171,17 +172,31 @@ internal fun ImportScreen(
                         Text(stringResource(R.string.phase8_view_all))
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (featuredTemplate != null && !featuredTemplate.missingImage) {
-                        OutlinedButton(onClick = { pendingTemplate = featuredTemplate.id },
-                            enabled = templateEnabled, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                            TemplateThumbnail(featuredTemplate.background.image, loadImage, Modifier.size(32.dp))
-                            Text(featuredTemplate.name, Modifier.padding(start = 6.dp), maxLines = 1,
-                                overflow = TextOverflow.Ellipsis)
+                val templateList = templates.filterNot { it.missingImage }
+                if (templateList.isEmpty()) WorkspaceMessage(stringResource(R.string.template_empty))
+                Row(horizontalArrangement = Arrangement.spacedBy(WorkspaceSpacing.small)) {
+                    for (template in templateList.take(2)) {
+                        key(template.id) {
+                            TemplateTile(
+                                template = template,
+                                loadImage = loadImage,
+                                enabled = templateEnabled,
+                                onClick = { pendingTemplate = template.id },
+                                modifier = Modifier.weight(1f),
+                            )
                         }
                     }
+                    if (templateList.size < 2) {
+                        NewTemplateTile(
+                            enabled = templateEnabled,
+                            onClick = onNewTemplate,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+                if (templateList.size >= 2) {
                     OutlinedButton(onClick = onNewTemplate, enabled = templateEnabled,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                         Text(stringResource(R.string.template_new))
                     }
                 }
@@ -280,30 +295,103 @@ internal fun ImportScreen(
 }
 
 @Composable
-private fun StartCreationButton(enabled: Boolean, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 116.dp),
+private fun StartCreationCard(enabled: Boolean, onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        ),
+        color = MaterialTheme.colorScheme.primaryContainer,
     ) {
         Column(
-            modifier = Modifier.padding(vertical = WorkspaceSpacing.small),
-            horizontalAlignment = Alignment.CenterHorizontally,
+            Modifier.padding(WorkspaceSpacing.large),
             verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.small),
         ) {
-            val contentColor = LocalContentColor.current
-            Box(
-                Modifier.size(36.dp).background(contentColor.copy(alpha = .12f), MaterialTheme.shapes.small),
-                contentAlignment = Alignment.Center,
+            val content = MaterialTheme.colorScheme.onPrimaryContainer
+            Text(
+                stringResource(R.string.home_hero_eyebrow),
+                style = MaterialTheme.typography.labelLarge,
+                color = content.copy(alpha = .75f),
+            )
+            Text(
+                stringResource(R.string.phase8_start_creation),
+                style = MaterialTheme.typography.headlineSmall,
+                color = content,
+            )
+            Text(
+                stringResource(R.string.home_hero_subtitle),
+                style = MaterialTheme.typography.bodyMedium,
+                color = content.copy(alpha = .8f),
+            )
+            Button(
+                onClick = onClick,
+                enabled = enabled,
+                modifier = Modifier.fillMaxWidth().padding(top = WorkspaceSpacing.small / 2)
+                    .heightIn(min = WorkspaceSpacing.touch),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ),
             ) {
-                WorkspaceGlyph(Glyph.Add, description = null, tint = contentColor)
+                WorkspaceGlyph(Glyph.Add, description = null, tint = LocalContentColor.current)
+                Text(stringResource(R.string.home_hero_action), Modifier.padding(start = 6.dp))
             }
-            Text(stringResource(R.string.phase8_start_creation), style = MaterialTheme.typography.titleMedium)
+        }
+    }
+}
+
+@Composable
+private fun TemplateTile(
+    template: CustomVideoTemplate,
+    loadImage: suspend (BackgroundImage, Int) -> Bitmap,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.heightIn(min = 108.dp),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Column(Modifier.padding(WorkspaceSpacing.small / 2)) {
+            TemplateThumbnail(
+                template.background.image,
+                loadImage,
+                Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.small),
+            )
+            Text(
+                template.name,
+                Modifier.padding(start = 2.dp, top = 6.dp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
+    }
+}
+
+@Composable
+private fun NewTemplateTile(enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.heightIn(min = 108.dp),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(
+            Modifier.fillMaxSize().padding(WorkspaceSpacing.small),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            WorkspaceGlyph(Glyph.Add, description = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                stringResource(R.string.template_new),
+                Modifier.padding(top = 6.dp),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

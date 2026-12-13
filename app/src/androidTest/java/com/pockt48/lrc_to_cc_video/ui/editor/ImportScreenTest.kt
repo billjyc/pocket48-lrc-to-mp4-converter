@@ -44,7 +44,7 @@ class ImportScreenTest {
         compose.onNodeWithText("创作偏好").assertExists()
         compose.onNodeWithText("我的模板").assertDoesNotExist()
         compose.onNodeWithText("创作").performClick()
-        compose.onNodeWithText("开始创作").performScrollTo().performClick()
+        compose.onNodeWithText("导入直播链接").performScrollTo().performClick()
         compose.onNodeWithText("读取链接").assertExists()
         compose.onNodeWithText("选择本地 LRC").assertDoesNotExist()
     }
@@ -117,7 +117,7 @@ class ImportScreenTest {
     }
 
     private fun importLink(address: String) {
-        compose.onNodeWithText("开始创作").performScrollTo().performClick()
+        compose.onNodeWithText("导入直播链接").performScrollTo().performClick()
         compose.onNode(hasSetTextAction()).performTextReplacement(address)
         compose.onNodeWithText("读取链接").performClick()
         compose.onNodeWithText("替换当前项目？").assertDoesNotExist()
@@ -139,7 +139,7 @@ class ImportScreenTest {
         val previous = compose.runOnIdle { clipboard.primaryClip }
         compose.runOnIdle { clipboard.setPrimaryClip(ClipData.newPlainText("LRC test", invalidLink)) }
         try {
-            compose.onNodeWithText("开始创作").performClick()
+            compose.onNodeWithText("导入直播链接").performClick()
             compose.onNodeWithText("粘贴").performClick()
             compose.onNodeWithText(invalidLink).assertExists()
             compose.onNodeWithText("读取链接").assertIsEnabled().performClick()

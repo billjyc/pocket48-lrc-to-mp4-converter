@@ -1,0 +1,136 @@
+# UX-01 实施报告 · 首页与创作入口
+
+- 阶段：UX-01（仅本阶段，未进入 UX-02）
+- 日期：2026-12-13
+- 分支：`main`（工作区原有未提交改动已保留，未覆盖）
+- 结论：源码改造、JVM 测试、构建与 Lint 已完成；真机截图与仪器化测试因无设备未执行。
+
+## 1. 已完成需求
+
+| 需求 | 落地情况 |
+|---|---|
+| 唯一「开始创作」入口，不新增 LRC 文件入口 | `ImportScreen` 保持仅直播链接；未新增任何文件导入 UI |
+| 保留 LRC 解析 / 直播留言获取 / 历史项目兼容 | `LrcRepository`、`ReplayDownloads`、`CommentSource.File` 未改动 |
+| 支持直播分享文案提取链接 | 新增 `SharedLink.urlIn()`；`ImportLink` 先归一化地址再导入，避免同一链接因文案差异产生重复最近项目 |
+| 保留解析中 / 失败 / 取消 / 重试 | 导入弹层与首页状态块未删减，逻辑沿用原实现 |
+| 首页视觉层级按高保真稿 | Hero 卡（eyebrow / 标题 / 副标题 / 全宽「导入直播链接」）+ 最近项目 + 我的模板 + 底部导航（底部导航为既有结构，未改） |
+| 最近项目 `lastEditedAt` + 倒序 | 已实现，见第 4 节 |
+| 不新增「继续创作」，不重复展示当前项目 | 仍用当前项目行 + `filterNot { hasProject && it.source == currentSource }` |
+| 新建项目默认黑底 16:9 | `ProjectDefaults` 改为 `LANDSCAPE_LARGE(1920×1080)` + `VideoStyle.BLACK`，见第 3 节 |
+| 我的模板入口优化 | 复用 `TemplateThumbnail`：2 列 16:9 缩略图卡、空态提示、不足 2 个时并列虚线「新建模板」卡 |
+| 不使用假数据 | 最近项目、模板均来自真实 Store；空库显示空态而非占位假卡 |
+
+## 2. 修改文件清单
+
+源码（`app/src/main/java/com/pockt48/lrc_to_cc_video/`）：
+
+- `domain/model/VideoStyle.kt`：新增 `VideoStyle.BLACK`（默认值本身未改）。
+- `domain/model/AppPreferences.kt`：`ProjectDefaults` 默认改为 `size = VideoSize.LANDSCAPE_LARGE`、`background = VideoStyle.BLACK`。
+- `domain/model/SharedLink.kt`（新增）：从整段文案提取首个 `http(s)` 链接，截断中文正文与中英文尾随标点。
+- `domain/repository/RecentImports.kt`：`RecentImport` 新增可选 `lastEditedAt`；接口新增 `remember(entry, editedAt)` / `touch(source, editedAt)`；新增 `RecentImportRules`（上限 5、60s 合并、倒序、已存在来源不改动）。
+- `domain/repository/EditorRepositories.kt`：`StyleRepository.read(): VideoStyle?`。
+- `data/settings/RecentImportStore.kt`：JSON 增加可选 `editedAt`；排序委托 `RecentImportRules`；`remember/touch` 先比对再决定是否写盘。
+- `data/settings/StyleStore.kt`：`read()` 在 DataStore 完全为空时返回 null（避免旧绿幕语义被当作"已保存默认"），其余返回迁移后的样式。
+- `data/settings/AppPreferencesStore.kt`：`loadDefaults()` 回退链 = 新 pref → 旧 last-style 迁移 → `ProjectDefaults()`。
+- `ui/editor/EditorViewModel.kt`：`ImportLink` 使用 `SharedLink.urlIn` 归一化；样式/视频素材保存成功后 `touchRecentProject()`。
+- `ui/editor/ImportScreen.kt`：`StartCreationButton` → `StartCreationCard`；模板区改为 2 列缩略图 + 空态 + 虚线新建卡；`featuredTemplate` 参数改为 `templates`。
+- `ui/editor/EditorScreen.kt`：传入完整模板列表。
+- `res/values/phase8_strings.xml`：新增 `home_hero_eyebrow`、`home_hero_subtitle`、`home_hero_action`。
+
+测试：
+
+- `app/src/test/.../domain/model/SharedLinkTest.kt`（新增，5 例）
+- `app/src/test/.../domain/model/ProjectDefaultsTest.kt`（新增，3 例）
+- `app/src/test/.../domain/repository/RecentImportRulesTest.kt`（新增，8 例）
+- `app/src/test/.../ui/editor/EditorViewModelTest.kt`：`FakeRecent` 实现新接口 + `exercise(recent = ...)`；新增「打开不改时间与排序」「编辑后打点」；更新默认样式断言。
+- `app/src/androidTest/.../ui/editor/ImportScreenTest.kt`：入口点击文案改为「导入直播链接」（未执行，无设备）。
+
+## 3. 实际默认配置优先级
+
+1. **用户主动保存的默认**（`WorkspacePreferences` 中已写 `fontKey` 等字段）——最高优先级，原样生效。
+2. **升级前旧版 last-style**（旧 `StyleStore` 中若有记录）——视为"用户已保存默认"，迁移后写入新 pref，不做覆盖。
+3. **基础默认**（`ProjectDefaults()`）——仅当以上都为空时生效：背景 `#000000`、`LANDSCAPE_LARGE` 1920×1080（16:9）。
+
+补充：
+
+- `VideoStyle` 类自身默认值仍是 `MEDIUM` + 绿色，**既有草稿、旧模板、旧导出配置完全不受影响**。
+- 用户"主动保存过旧默认（8:3 绿幕）"时，本轮不会强制改成黑底 16:9。
+- 未改 `Mp4Exporter` / `Media3ExportEngine` / `PrepareExportUseCase`；未实现 480p 与 50/60fps。
+
+## 4. 最近项目时间戳更新机制
+
+- 数据：`RecentImport.lastEditedAt: Long?`（毫秒），存储键 `editedAt` 可选。
+- 新建/首次导入：`remember(entry, System.currentTimeMillis())`，新来源置顶并写入初始编辑时间。
+- 打开已有项目：`remember()` 命中同一 `CommentSource` 时**原样返回列表**（不置顶、不写时间），因此浏览器式"打开"不影响排序。
+- 真实修改：`EditorViewModel.save()` 与 `saveVideoReference()` 仅在持久化成功后调用 `touchRecentProject()`；只对当前活动草稿（`id == draftId`）生效。
+- 写盘节流：同一项目 60s 内的连续 `touch` 直接短路，避免拖动滑块时每次中间事件写盘；超过 60s 的首次编辑会刷新时间并置顶。
+- 不更新时间的操作：打开项目、进入编辑页、播放预览、切换工具 Tab、重命名（重命名只改名称）。
+- 排序：`lastEditedAt` 倒序；无时间戳的旧记录统一排在有时间戳记录之后，并保持原有相对顺序（`compareByDescending { it.lastEditedAt ?: Long.MIN_VALUE }` 为稳定排序）。
+
+## 5. 旧数据兼容方案
+
+- `RecentImport` 的 JSON 解析使用 `optLong("editedAt", 0L).takeIf { it > 0 }`：旧 JSON 无该字段 → null，不抛异常、不丢项目。
+- 旧记录首次被真实编辑时补写时间戳并正常参与倒序。
+- 最近项目身份仍按 `CommentSource` 判断（Link 地址 / File URI），未按显示名称合并；重命名只改 `customName`。
+- `RecentImportStore.isRestorable()` 保留原有 Link/File 可恢复性校验，损坏或不可恢复条目仍按原逻辑跳过。
+- 旧 LRC 历史项目（`CommentSource.File`）继续可打开，不因新增字段受影响。
+- 未做数据库迁移，未删除任何用户数据。
+
+## 6. 实际测试命令及结果
+
+改造前基线：
+
+```sh
+./gradlew :app:testDebugUnitTest :app:assembleDebug   # BUILD SUCCESSFUL（无既有失败）
+```
+
+UX-01 完成后：
+
+```sh
+./gradlew :app:testDebugUnitTest :app:assembleDebug   # BUILD SUCCESSFUL，179 个 JVM 测试，0 failure / 0 error / 0 skip
+./gradlew :app:lintDebug                              # BUILD SUCCESSFUL，0 error（108 warning + 2 hint，均为既有问题：InlinedApi / ModifierParameter / UnusedResources / UseKtx，本轮未新增）
+./gradlew :app:connectedDebugAndroidTest              # 未执行：adb devices 返回空列表
+```
+
+新增测试覆盖：
+
+- 分享文案提取：纯链接、夹在文案中、中文标点截断、无链接、空白。
+- 默认配置：黑底 + 1920×1080 + Landscape；旧样式经 `fromLegacy` 完全保留；`VideoStyle` 历史默认不变。
+- 最近项目：倒序与旧记录稳定顺序、新来源置顶、已存在来源不变（打开不算编辑）、上限 5、旧记录补偿时间戳、60s 内合并、超时更新、未知来源短路。
+- ViewModel：打开最近项目不改变时间与排序；编辑（`OffsetChanged`）后写入时间戳。
+
+## 7. 改造前后视觉截图
+
+- 当前环境 `adb devices` 无设备，**before / after 真机截图均未采集**，`implementation/before/`、`implementation/after/` 为空。
+- 高保真稿 `design/screens/home.png` 已实际视觉识别（模型支持图像输入），首页布局按其层级实现；像素级比对待有设备时执行。
+- 未执行的视觉验收项：360dp/390dp 两档窄屏、深浅色主题、大字体、TalkBack。
+
+## 8. 尚未解决的问题
+
+1. **最近记录不具备独立草稿恢复能力**：仍是单一活动草稿 `ProjectDraftStore`，最近记录只保存来源/名称/编辑时间，打开旧项目会以当前默认样式重建。本轮按要求未扩展为多项目存储。
+2. **编辑时间戳为进程内时钟写入**：`System.currentTimeMillis()` 未做时钟回拨保护；极端时钟变更可能导致排序异常。
+3. **重命名不刷新编辑时间**：按"只有真实配置变更才更新时间"的决策，重命名只改名称。
+4. **仪器化测试与真机视觉未验证**：`ImportScreenTest` 已同步入口文案，但未运行。
+5. **既存 Lint 警告**：`phase8_save_project_defaults` 等未使用字符串与 `UseKtx` 为改动前既有问题，未在本阶段清理。
+
+## 9. 验收清单
+
+- [x] 首页仅直播链接导入，无新增 LRC 文件入口
+- [x] 分享文案可提取链接并归一化
+- [x] 解析中 / 失败 / 取消 / 重试状态保留
+- [x] 新项目基础默认黑底 16:9（1920×1080）
+- [x] 用户已保存默认继续优先，旧草稿/旧模板不受影响
+- [x] 最近项目按最后编辑时间倒序，旧记录兼容
+- [x] 打开项目不改变排序，真实写盘后才更新时间
+- [x] 不因滑块中间事件频繁写盘（60s 合并）
+- [x] 重命名 / 删除 / 历史项目打开能力保留
+- [x] 不重复展示当前项目，无「继续创作」区域
+- [x] 模板缩略图 / 空态 / 新建入口复用现有组件
+- [x] JVM 单测、assembleDebug、lintDebug 通过
+- [ ] 真机仪器化测试与 before/after 截图（无设备，未执行）
+
+## 10. 下一阶段依赖建议
+
+- UX-02「视频直接编辑」需先调整 `NormalizedRect` 越界策略（当前严格钳制），并补充手势越界 + 重置的单测；本轮未改动该文件。
+- UX-03「工作台 + 导出浮层」需按已锁定决策扩展 `OutputPreferences.FrameRates` 与 480p=854×480，并接入编码能力门禁；不得静默回退帧率。
+- 有设备后补跑 `:app:connectedDebugAndroidTest` 并按 07 清单补齐 before/after 截图。

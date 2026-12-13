@@ -1,12 +1,51 @@
 package com.pockt48.lrc_to_cc_video.domain.repository
 
-internal data class RecentImport(val name: String, val source: CommentSource, val customName: String? = null) {
+internal data class RecentImport(
+    val name: String,
+    val source: CommentSource,
+    val customName: String? = null,
+    /** 最后一次真实编辑项目配置的时间；旧版本写入的记录没有该字段时为 null。 */
+    val lastEditedAt: Long? = null,
+) {
     val displayName get() = customName ?: name
 }
 
 internal interface RecentImports {
     suspend fun list(): List<RecentImport>
-    suspend fun remember(entry: RecentImport): List<RecentImport>
+
+    /** 登记导入来源；已存在的来源保持原顺序与最后编辑时间，单纯打开不算编辑。 */
+    suspend fun remember(entry: RecentImport, editedAt: Long): List<RecentImport>
+
+    /** 项目配置真实写盘后刷新最后编辑时间；同一项目的连续编辑按间隔合并。 */
+    suspend fun touch(source: CommentSource, editedAt: Long): List<RecentImport>
+
     suspend fun rename(source: CommentSource, name: String): List<RecentImport>
     suspend fun remove(source: CommentSource): List<RecentImport>
+}
+
+/** 最近项目的排序与合并规则，供存储实现和单元测试共用。 */
+internal object RecentImportRules {
+    const val Limit = 5
+
+    /** 同一项目在该间隔内的连续编辑只记录一次，避免拖动滑块的中间事件频繁写盘。 */
+    const val EditIntervalMs = 60_000L
+
+    /** 最后编辑时间倒序；缺少时间戳的旧记录按原有顺序排在后面。 */
+    fun ordered(entries: List<RecentImport>): List<RecentImport> =
+        entries.sortedWith(compareByDescending<RecentImport> { it.lastEditedAt ?: Long.MIN_VALUE })
+
+    fun remember(entries: List<RecentImport>, entry: RecentImport, editedAt: Long): List<RecentImport> =
+        if (entries.any { it.source == entry.source }) {
+            entries
+        } else {
+            (listOf(entry.copy(lastEditedAt = editedAt)) + entries).take(Limit)
+        }
+
+    fun touch(entries: List<RecentImport>, source: CommentSource, editedAt: Long): List<RecentImport> {
+        val entry = entries.firstOrNull { it.source == source } ?: return entries
+        val last = entry.lastEditedAt
+        if (last != null && editedAt >= last && editedAt - last < EditIntervalMs) return entries
+        return (listOf(entry.copy(lastEditedAt = editedAt)) + entries.filterNot { it.source == source })
+            .take(Limit)
+    }
 }

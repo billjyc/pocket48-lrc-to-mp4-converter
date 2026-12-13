@@ -1,6 +1,6 @@
 # 06 · 测试与验收方案
 
-> 初始为「验收矩阵 + 命令清单」，尚未执行（均标记「未执行」）。
+> 初始为「验收矩阵 + 命令清单」；UX-01（2026-12-13）已实际执行 JVM 单测、assembleDebug 与 lintDebug，结果见下方「UX-01 执行结果」。
 
 ## 命令清单
 
@@ -13,12 +13,20 @@
 ./gradlew :app:connectedDebugAndroidTest
 ```
 
+## UX-01 执行结果（2026-12-13）
+
+| 命令 | 结果 | 说明 |
+|---|---|---|
+| `./gradlew :app:testDebugUnitTest :app:assembleDebug` | ✅ BUILD SUCCESSFUL | 179 个 JVM 测试全部通过（含新增 `RecentImportRulesTest`/`SharedLinkTest`/`ProjectDefaultsTest` 与 2 个 ViewModel 时间戳用例） |
+| `./gradlew :app:lintDebug` | ✅ BUILD SUCCESSFUL | 0 error；108 warning / 2 hint，均为既有问题（`InlinedApi`、`ModifierParameter`、`UnusedResources`、`UseKtx`），本轮未新增 |
+| `./gradlew :app:connectedDebugAndroidTest` | 未执行 | `adb devices` 为空，无可用设备；`ImportScreenTest` 入口文案已改为「导入直播链接」，待设备回归 |
+
 ## 回归验收矩阵（T01~T15，源自设计 04，映射到本工程）
 
 | 测试 | 验收条件 | 状态 |
 |---|---|---|
-| T01 新建 | 仅直播链接；成功/失败/取消/重复解析；黑底 16:9；无假弹幕 | 未执行 |
-| T02 最近项目 | 最后编辑倒序、名称保留、打开旧 LRC 项目、重命名/删除不改变已导出文件语义 | 未执行 |
+| T01 新建 | 仅直播链接；成功/失败/取消/重复解析；黑底 16:9；无假弹幕 | JVM 单测通过（默认黑底 16:9、分享文案提取、打开/编辑时间戳）；成功/失败/取消的仪器化流程**未执行**（无设备） |
+| T02 最近项目 | 最后编辑倒序、名称保留、打开旧 LRC 项目、重命名/删除不改变已导出文件语义 | JVM 单测通过（排序、打开不改序、旧记录兼容、重命名/删除）；真机交互**未执行**（无设备） |
 | T03 手势 | 单指/双指/边角/Fit/Crop/重置/空白取消；横竖源视频/旋转/边界/全屏/工具切换/进程恢复；预览导出位置一致 | 未执行 |
 | T04 工作台 | 四工具 + 二级 Tab；上次 Tab、播放头、样式、配置保留；360/390dp 常用项少滚动、大字局部滚动、触控 48dp | 未执行 |
 | T05 浮层 | 无标题/完成/绿色右值；3+5 等距档位、拖动/点按、关闭不回滚；前后 canvas bounds 一致；外部点击不穿透；返回/导出最新快照；TalkBack 读值 | 未执行 |

@@ -10,6 +10,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.exportTimelineDensity
 import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadState
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayMediaSource
+import com.pockt48.lrc_to_cc_video.domain.model.SharedLink
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
@@ -171,7 +172,12 @@ internal class EditorViewModel @Inject constructor(
     fun onEvent(event: EditorUiEvent) {
         when (event) {
             is EditorUiEvent.AddressChanged -> state.update { it.copy(address = event.value, linkError = false, importError = if (it.linkError) null else it.importError) }
-            EditorUiEvent.ImportLink -> load(CommentSource.Link(state.value.address.trim()))
+            EditorUiEvent.ImportLink -> {
+                // 允许直接粘贴口袋48 分享文案，导入前归一化为其中的直播链接。
+                val address = SharedLink.urlIn(state.value.address) ?: state.value.address.trim()
+                if (address != state.value.address) state.update { it.copy(address = address) }
+                load(CommentSource.Link(address))
+            }
             EditorUiEvent.CancelImport -> if (!state.value.committingImport) importWork?.cancel()
             is EditorUiEvent.ImportRecent -> {
                 if (state.value.canImport) {
@@ -513,7 +519,9 @@ internal class EditorViewModel @Inject constructor(
             } catch (error: Exception) {
                 Log.w(TAG, "Could not save the video reference", error)
                 state.update { it.copy(settingsError = "无法保存视频引用") }
+                return@launch
             }
+            touchRecentProject(id)
         }
     }
 
@@ -754,7 +762,10 @@ internal class EditorViewModel @Inject constructor(
                     try {
                         val recentName = if (source is CommentSource.Link) java.net.URI(source.address).host.orEmpty()
                         else imported.name
-                        val entries = recent.remember(RecentImport(recentName.ifBlank { imported.name }, source))
+                        val entries = recent.remember(
+                            RecentImport(recentName.ifBlank { imported.name }, source),
+                            System.currentTimeMillis(),
+                        )
                         state.update { it.copy(recentImports = entries) }
                     } catch (cancelled: CancellationException) {
                         throw cancelled
@@ -856,6 +867,25 @@ internal class EditorViewModel @Inject constructor(
         } catch (error: Exception) {
             Log.w(TAG, "Could not save settings", error)
             state.update { it.copy(settingsError = "无法保存样式设置") }
+            return
+        }
+        touchRecentProject(edit.draftId)
+    }
+
+    /**
+     * 项目配置真实写盘后才刷新最近项目的最后编辑时间。
+     * 浏览、打开、播放与切换工具都不经过这里，同一项目的连续编辑由存储层按间隔合并。
+     */
+    private suspend fun touchRecentProject(id: String) {
+        val source = activeSource ?: return
+        if (id != draftId) return
+        try {
+            val entries = recent.touch(source, System.currentTimeMillis())
+            state.update { it.copy(recentImports = entries) }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w(TAG, "Could not update the recent project time", error)
         }
     }
 

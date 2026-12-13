@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.pockt48.lrc_to_cc_video.domain.model.CommentFont
 import com.pockt48.lrc_to_cc_video.domain.model.DanmuTextStyle
+import com.pockt48.lrc_to_cc_video.domain.model.ProjectDefaults
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
@@ -21,9 +22,11 @@ internal class StyleStore @Inject constructor(
 ) : StyleRepository {
     private val store = context.videoSettings
 
-    override suspend fun read(): VideoStyle {
+    override suspend fun read(): VideoStyle? {
         val prefs = store.data.first()
-        val defaults = VideoStyle()
+        // 没有任何旧版设置时返回 null，由调用方使用新的基础默认配置。
+        if (prefs.asMap().isEmpty()) return null
+        val defaults = ProjectDefaults().newStyle()
         val size = VideoFrameSize.restore(prefs[sizeNameKey], prefs[sizeKey])
             ?: when (prefs[key("size")]) {
                 0 -> VideoSize.SMALL

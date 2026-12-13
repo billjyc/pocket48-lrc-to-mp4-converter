@@ -3,8 +3,8 @@ package com.pockt48.lrc_to_cc_video.domain.model
 internal enum class Appearance { System, Light, Dark }
 
 internal data class ProjectDefaults(
-    val size: VideoFrameSize = VideoSize.MEDIUM,
-    val background: Int = VideoStyle.GREEN,
+    val size: VideoFrameSize = VideoSize.LANDSCAPE_LARGE,
+    val background: Int = VideoStyle.BLACK,
     val text: DanmuTextStyle = DanmuTextStyle(),
     val row: Int = 68,
     val visible: Int = 6,

@@ -8,6 +8,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.pockt48.lrc_to_cc_video.data.lrc.Pocket48Replay
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
 import com.pockt48.lrc_to_cc_video.domain.repository.RecentImport
+import com.pockt48.lrc_to_cc_video.domain.repository.RecentImportRules
 import com.pockt48.lrc_to_cc_video.domain.repository.RecentImports
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -21,24 +22,20 @@ internal val Context.workspacePreferences by preferencesDataStore("workspace_pre
 internal class RecentImportStore @Inject constructor(
     @param:ApplicationContext private val context: Context,
 ) : RecentImports {
-    override suspend fun list(): List<RecentImport> = decode(context.workspacePreferences.data.first()[recentKey])
+    override suspend fun list(): List<RecentImport> =
+        RecentImportRules.ordered(decode(context.workspacePreferences.data.first()[recentKey]))
 
-    override suspend fun remember(entry: RecentImport): List<RecentImport> {
-        val safe = when (val source = entry.source) {
-            is CommentSource.Link -> source.address.toHttpUrlOrNull()?.let {
-                it.username.isEmpty() && it.password.isEmpty() && it.fragment == null &&
-                    (it.query == null || it.querySize == 1 && runCatching { Pocket48Replay.liveId(it) }.getOrNull() != null)
-            } == true
-            is CommentSource.File -> context.contentResolver.persistedUriPermissions.any {
-                it.isReadPermission && it.uri == Uri.parse(source.uri)
-            }
-        }
-        if (!safe) return list()
-        return update { entries ->
-            val existingName = entries.firstOrNull { it.source == entry.source }?.customName
-            val current = entry.copy(customName = entry.customName ?: existingName)
-            (listOf(current) + entries.filter { it.source != entry.source }).take(5)
-        }
+    override suspend fun remember(entry: RecentImport, editedAt: Long): List<RecentImport> {
+        if (!isRestorable(entry.source)) return list()
+        val current = list()
+        val next = RecentImportRules.remember(current, entry, editedAt)
+        return if (next == current) current else update { next }
+    }
+
+    override suspend fun touch(source: CommentSource, editedAt: Long): List<RecentImport> {
+        val current = list()
+        val next = RecentImportRules.touch(current, source, editedAt)
+        return if (next == current) current else update { next }
     }
 
     override suspend fun rename(source: CommentSource, name: String): List<RecentImport> = update { entries ->
@@ -52,8 +49,9 @@ internal class RecentImportStore @Inject constructor(
     private suspend fun update(transform: (List<RecentImport>) -> List<RecentImport>): List<RecentImport> {
         val updated = context.workspacePreferences.edit { prefs ->
             prefs[recentKey] = JSONArray().apply {
-                for (item in transform(decode(prefs[recentKey]))) {
+                for (item in RecentImportRules.ordered(transform(decode(prefs[recentKey])))) {
                     put(JSONObject().put("name", item.name).put("customName", item.customName).apply {
+                        item.lastEditedAt?.let { put("editedAt", it) }
                         when (val source = item.source) {
                             is CommentSource.Link -> put("url", source.address)
                             is CommentSource.File -> put("uri", source.uri)
@@ -62,7 +60,7 @@ internal class RecentImportStore @Inject constructor(
                 }
             }.toString()
         }
-        return decode(updated[recentKey])
+        return RecentImportRules.ordered(decode(updated[recentKey]))
     }
 
     private fun decode(saved: String?): List<RecentImport> {
@@ -71,7 +69,23 @@ internal class RecentImportStore @Inject constructor(
             val value = array.getJSONObject(index)
             val source = if (value.has("url")) CommentSource.Link(value.getString("url"))
             else CommentSource.File(value.getString("uri"))
-            RecentImport(value.getString("name"), source, value.optString("customName").takeIf(String::isNotBlank))
+            RecentImport(
+                name = value.getString("name"),
+                source = source,
+                customName = value.optString("customName").takeIf(String::isNotBlank),
+                lastEditedAt = value.optLong("editedAt", 0L).takeIf { it > 0 },
+            )
+        }
+    }
+
+    /** 只登记仍可重新读取的来源，避免最近项目里出现无法打开的记录。 */
+    private fun isRestorable(source: CommentSource): Boolean = when (source) {
+        is CommentSource.Link -> source.address.toHttpUrlOrNull()?.let {
+            it.username.isEmpty() && it.password.isEmpty() && it.fragment == null &&
+                (it.query == null || it.querySize == 1 && runCatching { Pocket48Replay.liveId(it) }.getOrNull() != null)
+        } == true
+        is CommentSource.File -> context.contentResolver.persistedUriPermissions.any {
+            it.isReadPermission && it.uri == Uri.parse(source.uri)
         }
     }
 

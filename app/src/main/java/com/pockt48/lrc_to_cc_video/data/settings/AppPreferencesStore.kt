@@ -53,7 +53,8 @@ internal class AppPreferencesStore @Inject constructor(
 
     override suspend fun loadDefaults(): ProjectDefaults {
         readDefaults(store.data.first())?.let { return it }
-        val fallback = ProjectDefaults.fromLegacy(legacy.read())
+        // 旧版最后一次使用的样式视为用户已保存的默认值；从未保存过时落到新的基础默认（黑底 16:9）。
+        val fallback = legacy.read()?.let(ProjectDefaults::fromLegacy) ?: ProjectDefaults()
         val stored = store.edit { prefs ->
             if (prefs[fontKey] == null) writeDefaults(prefs, fallback)
         }

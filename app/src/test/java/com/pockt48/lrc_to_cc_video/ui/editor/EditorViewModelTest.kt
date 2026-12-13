@@ -23,6 +23,7 @@ import com.pockt48.lrc_to_cc_video.domain.repository.ExportRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportProgress
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportedComments
 import com.pockt48.lrc_to_cc_video.domain.repository.RecentImport
+import com.pockt48.lrc_to_cc_video.domain.repository.RecentImportRules
 import com.pockt48.lrc_to_cc_video.domain.repository.RecentImports
 import com.pockt48.lrc_to_cc_video.domain.repository.ReplayDownloads
 import com.pockt48.lrc_to_cc_video.domain.usecase.PrepareExportUseCase
@@ -38,6 +39,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -234,7 +236,8 @@ class EditorViewModelTest {
             prefs.updateDefaults { updated }
             model.openFileFixture("content://first")
             advanceUntilIdle()
-            assertEquals(VideoSize.MEDIUM, model.uiState.value.style.size)
+            assertEquals(VideoSize.LANDSCAPE_LARGE, model.uiState.value.style.size)
+            assertEquals(VideoStyle.BLACK, model.uiState.value.style.background)
 
             model.openFileFixture("content://next")
             advanceUntilIdle()
@@ -483,6 +486,40 @@ class EditorViewModelTest {
         }
     }
 
+    @Test
+    fun openingARecentProjectKeepsItsLastEditedTimeAndOrder() {
+        val first = CommentSource.File("content://first")
+        val second = CommentSource.File("content://second")
+        val recent = FakeRecent(listOf(RecentImport("旧项目", first), RecentImport("样例", second)))
+        exercise(recent = recent) { model, _ ->
+            model.onEvent(EditorUiEvent.ImportRecent(RecentImport("旧项目", first)))
+            advanceUntilIdle()
+
+            // 只是打开、没有改动项目配置：不写入编辑时间，旧记录顺序保持稳定。
+            val entries = model.uiState.value.recentImports
+            assertEquals(listOf("旧项目", "样例"), entries.map { it.displayName })
+            assertTrue(entries.all { it.lastEditedAt == null })
+        }
+    }
+
+    @Test
+    fun editingAProjectStampsItsLastEditedTime() {
+        val source = CommentSource.File("content://first")
+        val recent = FakeRecent(listOf(RecentImport("旧项目", source)))
+        exercise(recent = recent) { model, _ ->
+            model.onEvent(EditorUiEvent.ImportRecent(RecentImport("旧项目", source)))
+            advanceUntilIdle()
+            assertEquals(null, recent.all.single().lastEditedAt)
+
+            model.onEvent(EditorUiEvent.OffsetChanged("2"))
+            advanceUntilIdle()
+
+            val entry = recent.all.single()
+            assertEquals(entry.lastEditedAt, model.uiState.value.recentImports.single().lastEditedAt)
+            assertNotNull(entry.lastEditedAt)
+        }
+    }
+
     private fun EditorViewModel.openFileFixture(uri: String) {
         onEvent(EditorUiEvent.ImportRecent(RecentImport("样例", CommentSource.File(uri))))
     }
@@ -490,12 +527,13 @@ class EditorViewModelTest {
     private fun exercise(
         prefs: FakePreferences = FakePreferences(),
         replayDownloads: FakeReplayDownloads = FakeReplayDownloads(),
+        recent: FakeRecent = FakeRecent(),
         test: suspend TestScope.(EditorViewModel, FakeExports) -> Unit) = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
         val exports = FakeExports()
         val model = EditorViewModel(
-            FakeComments, exports, PrepareExportUseCase(), dispatcher, FakeRecent(), prefs, FakeDrafts, FakeVideos, replayDownloads,
+            FakeComments, exports, PrepareExportUseCase(), dispatcher, recent, prefs, FakeDrafts, FakeVideos, replayDownloads,
         )
         try {
             advanceUntilIdle()
@@ -545,21 +583,30 @@ class EditorViewModelTest {
         }
     }
 
-    private class FakeRecent : RecentImports {
-        private var entries = emptyList<RecentImport>()
-        override suspend fun list() = entries
-        override suspend fun remember(entry: RecentImport): List<RecentImport> {
-            val name = entries.firstOrNull { it.source == entry.source }?.customName
-            entries = listOf(entry.copy(customName = name)) + entries.filter { it.source != entry.source }
-            return entries
+    private class FakeRecent(initial: List<RecentImport> = emptyList()) : RecentImports {
+        private var entries = initial
+        val all: List<RecentImport> get() = entries
+
+        override suspend fun list() = RecentImportRules.ordered(entries)
+
+        override suspend fun remember(entry: RecentImport, editedAt: Long): List<RecentImport> {
+            entries = RecentImportRules.remember(entries, entry, editedAt)
+            return list()
         }
+
+        override suspend fun touch(source: CommentSource, editedAt: Long): List<RecentImport> {
+            entries = RecentImportRules.touch(entries, source, editedAt)
+            return list()
+        }
+
         override suspend fun rename(source: CommentSource, name: String): List<RecentImport> {
             entries = entries.map { if (it.source == source) it.copy(customName = name) else it }
-            return entries
+            return list()
         }
+
         override suspend fun remove(source: CommentSource): List<RecentImport> {
             entries = entries.filterNot { it.source == source }
-            return entries
+            return list()
         }
     }
 

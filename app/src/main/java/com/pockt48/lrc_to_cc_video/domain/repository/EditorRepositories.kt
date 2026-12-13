@@ -23,7 +23,8 @@ internal interface CommentRepository {
 }
 
 internal interface StyleRepository {
-    suspend fun read(): VideoStyle
+    /** 旧版最后一次使用的样式；从未保存过旧设置时返回 null。 */
+    suspend fun read(): VideoStyle?
 }
 
 internal interface ExportRepository {

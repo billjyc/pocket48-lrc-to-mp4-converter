@@ -392,7 +392,7 @@ internal fun EditorScreen(
                         onHelp = { openSettings(SettingsPage.Guide) },
                         onTemplates = openLibrary,
                         onNewTemplate = { openTemplate(true, TemplateEditorAction.Pick) },
-                        featuredTemplate = templateState.templates.firstOrNull { !it.missingImage },
+                        templates = templateState.templates,
                         onApplyTemplate = { templates.onEvent(CustomTemplateEvent.Open(it, use = true)) },
                         loadImage = loadImage,
                         navigation = navigation,

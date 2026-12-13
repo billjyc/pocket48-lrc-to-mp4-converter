@@ -146,5 +146,6 @@ internal data class VideoStyle(
         const val DEFAULT_NICKNAME = 0xffc8df78.toInt()
         const val GREEN = 0xff00ff00.toInt()
         const val BLUE = 0xff0000ff.toInt()
+        const val BLACK = 0xff000000.toInt()
     }
 }
