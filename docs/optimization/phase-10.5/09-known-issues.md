@@ -115,7 +115,7 @@ Caused by: androidx.media3.common.util.GlUtil$GlException: glError: out of memor
 - 性能回归（同机同参数 5 分钟 720P，各 3 轮）：base 中位 68,215 ms（均值 68,520.7）vs patched 中位 67,065 ms（均值 66,977.3），**−1.7%**，组内离散 2.98% / 0.37%；六轮成片字节 23,366,676 B 与末帧 PTS 完全一致。T3 纯弹幕 base vs patched：720P −10.2%、1080P −11.1%，成片字节两版相同。
 - 状态变更：P0-1 从「无候选修复」变为「**专项验收 10 条全部满足，建议正式接入**」。在正式接入前，发布结论仍按阻断处理（阻断原因从「无修复方案」变为「修复未进正式依赖」）。
 
-**10.5.1 仍未关闭的发布门禁（不属于 P0-1 缺陷）**：R8 装机门禁已通过——首轮发现 release 启动即 `IllegalAccessError: Class kotlin.sequences.d extended by class ic2 is inaccessible`（`optimization.packageScope` 含 `kotlin.**` 导致重打包跨包继承），收窄为 `setOf("androidx.**")` 后复验通过，代价是 release 体积由 38,836,178 B 增至 42,229,790 B（相对基线 +10.29%），需审批确认；依赖 CVE 联网审计已执行（153 个最终解析组件，仅 `guava 33.3.1-android` 与 FFmpeg 6.1.4 命中且不可达，无阻断级）；180 分钟真实回放已补测通过（41.1 min、324,000 帧、末帧 PTS 10,799.966 s），但该轮资源采样日志被 logcat 环形缓冲回滚；release 包内真实创作/导出链路已在同一签名包内跑通；升级/回滚覆盖安装仅完成「备份 → 卸载 → `adb install -t` 重装 → `tar -xf` 还原数据」链路，跨签名真实升级因签名不同无法共存；真实 `ENOSPC`、相册发布失败直接注入、相册播放与剪映导入、16 KB 运行时行为仍为等价覆盖或未验证。逐项见 `13-p0-1-validation.md` §12。
+**10.5.1 仍未关闭的发布门禁（不属于 P0-1 缺陷）**：R8 装机门禁已通过——首轮发现 release 启动即 `IllegalAccessError: Class kotlin.sequences.d extended by class ic2 is inaccessible`（`optimization.packageScope` 含 `kotlin.**` 导致重打包跨包继承），收窄为 `setOf("androidx.**")` 后复验通过，代价是 release 体积由 38,836,178 B 增至 42,229,790 B（相对基线 +10.29%），需审批确认；依赖 CVE 联网审计已执行（153 个最终解析组件，仅 `guava 33.3.1-android` 与 FFmpeg 6.1.4 命中且不可达，无阻断级）；180 分钟真实回放已补测通过（41.1 min、324,000 帧、末帧 PTS 10,799.966 s），但该轮资源采样日志被 logcat 环形缓冲回滚；release 包内真实创作/导出链路已在同一签名包内跑通；相册播放与剪映导入已实测通过（97 min 2.69 GB 与 180 min 5.18 GB 成片在华为视频正常播放、跨 2 GB/4 GB 偏移 seek 与片尾结束均正常，剪辑类应用识别时长并成功导入时间轴；限制为剪映内大文件预览播放与剪映再导出未做）；升级/回滚覆盖安装仅完成「备份 → 卸载 → `adb install -t` 重装 → `tar -xf` 还原数据」链路，跨签名真实升级因签名不同无法共存。真实 `ENOSPC`、相册发布失败直接注入、16 KB 运行时行为仍为等价覆盖或未验证。逐项见 `13-p0-1-validation.md` §12。
 
 ## 2. 环境与设备限制（影响结论范围，非缺陷）
 
@@ -170,6 +170,6 @@ Caused by: androidx.media3.common.util.GlUtil$GlException: glError: out of memor
 | --- | --- |
 | F1 | 180 分钟场景依赖 `live_full.mp4`（243.6 分钟真实回放），本轮具备执行条件；若未跑完则明确标「未验证」，不以 97 分钟结果外推 |
 | F2 | 长素材中段/尾段短片（L2）只证明 Seek 与时间映射，不证明持续编码累计漂移；漂移结论只取 L1 与 L3 长时连续合成 |
-| F3 | 相册播放、剪映导入与语音识别、绿幕/蓝幕实际抠像需人工验证，无法自动化，作「待人工验证」 |
+| F3 | 相册播放与剪映导入已实测通过（2026-12-13，`13-p0-1-validation.md` §12 第 7 项）；语音识别、绿幕/蓝幕实际抠像仍需人工验证，无法自动化，作「待人工验证」 |
 | F4 | ASR 字幕、批量导出（11.7）、AI 业务不在本阶段范围，未实现也未验证 |
 | F5 | VFR 输入、非 AAC 音轨拒绝等边界行为的**产品级**表现取决于 UI 层校验，本轮仅验证引擎级行为 |

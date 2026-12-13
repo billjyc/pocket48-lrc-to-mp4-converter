@@ -148,7 +148,7 @@ private void onCompositionVideoFrameProcessorInputFrameProcessed(int textureId, 
 | 设备还原 | 已完整还原：旧包 `adb install -t` 重装 + `run-as tar -xf` 还原数据，启动正常，无 FATAL |
 | 代价 | release APK 38,927,770 → **42,229,790 B（+8.48%）**，相对 10.2 基线 +10.29%（原 +1.42%）；增量在 `classes*.dex`，属放弃 Kotlin/KotlinX 重打包的必然结果 |
 | release 内真实链路 | **通过**：同一 `r8gate2-signed.apk` 用 `adb shell input` 驱动，走通「HTTP 导入 LRC → 纯弹幕导出 83.29 MB / 36,929 帧 / 1280×480」与「导入 60 s 视频 → 合成导出 157 MB / 36,929 帧 + AAC 60 s 原声」，MediaStore 与 `ffprobe` 双向校验，`GlException`/`ExportException`/`FATAL` 均 0 次（详见 `08-release-validation.md` §5.6） |
-| 仍未覆盖 | release 内未触发多输入（≥2 sequence）合成；相册播放与剪映导入仍为人工项 |
+| 仍未覆盖 | release 内未触发多输入（≥2 sequence）合成；相册播放与剪映导入已于 2026-12-13 补测通过（97 min 2.69 GB / 180 min 5.18 GB 成片在华为视频播放、跨 2 GB/4 GB 偏移 seek、片尾结束正常，剪映识别时长并成功导入时间轴；剪映内大文件预览播放与剪映再导出未做），详见 `13-p0-1-validation.md` §12 第 7 项 |
 
 ## 9. 接入后仍需补齐的发布门禁（不属 P0-1）
 
