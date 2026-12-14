@@ -9,12 +9,16 @@ import com.pockt48.lrc_to_cc_video.domain.model.ProjectDefaults
 import com.pockt48.lrc_to_cc_video.domain.model.TextFormat
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
+import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadState
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayMediaSource
+import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
+import com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess
+import com.pockt48.lrc_to_cc_video.domain.model.VideoMetadata
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.repository.AppPreferencesRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentRepository
@@ -551,6 +555,82 @@ class EditorViewModelTest {
         }
     }
 
+    @Test
+    fun reopeningAProjectWithAnAvailableVideoRestoresCompositionExportMode() = exercise(
+        drafts = RestoredDraft,
+        videos = AvailableVideos,
+    ) { model, _ ->
+        val state = model.uiState.value
+
+        assertNotNull(state.video)
+        assertEquals(ExportMode.Composition, state.exportMode)
+        assertEquals(ExportMode.Composition, state.effectiveExportMode)
+    }
+
+    @Test
+    fun reopeningAProjectWhoseVideoIsGoneKeepsPureDanmuExportMode() = exercise(
+        drafts = RestoredDraft,
+        videos = MissingVideos,
+    ) { model, _ ->
+        val state = model.uiState.value
+
+        assertNull(state.video)
+        assertEquals(ExportMode.PureDanmu, state.exportMode)
+    }
+
+    @Test
+    fun reopeningAProjectRestoresTheManuallyChosenExportMode() {
+        val drafts = RecordingDrafts(restoredDraft(exportMode = ExportMode.PureDanmu))
+        exercise(drafts = drafts, videos = AvailableVideos) { model, _ ->
+            val state = model.uiState.value
+
+            assertNotNull(state.video)
+            assertEquals(ExportMode.PureDanmu, state.exportMode)
+            assertEquals(ExportMode.PureDanmu, state.effectiveExportMode)
+            // 恢复草稿本身不视为用户修改，不应回写。
+            assertTrue(drafts.exportModes.isEmpty())
+        }
+    }
+
+    @Test
+    fun changingExportModePersistsTheManualChoice() {
+        val drafts = RecordingDrafts(restoredDraft())
+        exercise(drafts = drafts, videos = AvailableVideos) { model, _ ->
+            assertEquals(ExportMode.Composition, model.uiState.value.exportMode)
+
+            model.onEvent(EditorUiEvent.ExportModeChanged(ExportMode.PureDanmu))
+            advanceUntilIdle()
+
+            assertEquals(ExportMode.PureDanmu, model.uiState.value.exportMode)
+            assertEquals(listOf(ExportMode.PureDanmu), drafts.exportModes)
+        }
+    }
+
+    @Test
+    fun changingToAnUnavailableExportModeDoesNotPersist() {
+        val drafts = RecordingDrafts()
+        exercise(drafts = drafts) { model, _ ->
+            model.onEvent(EditorUiEvent.ExportModeChanged(ExportMode.Composition))
+            advanceUntilIdle()
+
+            assertEquals(ExportMode.PureDanmu, model.uiState.value.exportMode)
+            assertTrue(drafts.exportModes.isEmpty())
+        }
+    }
+
+    private fun restoredDraft(
+        exportMode: ExportMode? = null,
+    ) = com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft(
+        id = "restored",
+        imported = ImportedComments(
+            name = "样例",
+            document = LrcDocument(listOf(Comment(1_000, "甲", "你好")), emptyList()),
+        ),
+        style = VideoStyle(),
+        videoSourceId = "video-1",
+        exportMode = exportMode,
+    )
+
     private fun EditorViewModel.openFileFixture(uri: String) {
         onEvent(EditorUiEvent.ImportRecent(RecentImport("样例", CommentSource.File(uri))))
     }
@@ -559,12 +639,14 @@ class EditorViewModelTest {
         prefs: FakePreferences = FakePreferences(),
         replayDownloads: FakeReplayDownloads = FakeReplayDownloads(),
         recent: FakeRecent = FakeRecent(),
+        drafts: com.pockt48.lrc_to_cc_video.domain.repository.ProjectDrafts = FakeDrafts,
+        videos: com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets = FakeVideos,
         test: suspend TestScope.(EditorViewModel, FakeExports) -> Unit) = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
         val exports = FakeExports()
         val model = EditorViewModel(
-            FakeComments, exports, PrepareExportUseCase(), dispatcher, recent, prefs, FakeDrafts, FakeVideos, replayDownloads,
+            FakeComments, exports, PrepareExportUseCase(), dispatcher, recent, prefs, drafts, videos, replayDownloads,
         )
         try {
             advanceUntilIdle()
@@ -584,6 +666,7 @@ class EditorViewModelTest {
         override suspend fun updateStyle(id: String, style: VideoStyle, range: ExportRange?) = Unit
         override suspend fun updateVideo(id: String, videoSourceId: String?) = Unit
         override suspend fun updatePosition(id: String, positionUs: Long) = Unit
+        override suspend fun updateExportMode(id: String, mode: ExportMode) = Unit
     }
 
     private object FakeVideos : com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets {
@@ -605,6 +688,88 @@ class EditorViewModelTest {
             displayName: String,
             sourceId: String,
         ) = error("单元测试未启用回放下载")
+    }
+
+    private object RestoredDraft : com.pockt48.lrc_to_cc_video.domain.repository.ProjectDrafts {
+        private val draft = com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft(
+            id = "restored",
+            imported = ImportedComments(
+                name = "样例",
+                document = LrcDocument(listOf(Comment(1_000, "甲", "你好")), emptyList()),
+            ),
+            style = VideoStyle(),
+            videoSourceId = "video-1",
+        )
+        override suspend fun restore() = draft
+        override suspend fun replace(draft: com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft) = Unit
+        override suspend fun rename(id: String, name: String) = Unit
+        override suspend fun delete(id: String) = Unit
+        override suspend fun updateStyle(id: String, style: VideoStyle, range: ExportRange?) = Unit
+        override suspend fun updateVideo(id: String, videoSourceId: String?) = Unit
+        override suspend fun updatePosition(id: String, positionUs: Long) = Unit
+        override suspend fun updateExportMode(id: String, mode: ExportMode) = Unit
+    }
+
+    private class RecordingDrafts(
+        private val draft: com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft? = null,
+    ) : com.pockt48.lrc_to_cc_video.domain.repository.ProjectDrafts {
+        val exportModes = mutableListOf<ExportMode>()
+        override suspend fun restore() = draft
+        override suspend fun replace(draft: com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft) = Unit
+        override suspend fun rename(id: String, name: String) = Unit
+        override suspend fun delete(id: String) = Unit
+        override suspend fun updateStyle(id: String, style: VideoStyle, range: ExportRange?) = Unit
+        override suspend fun updateVideo(id: String, videoSourceId: String?) = Unit
+        override suspend fun updatePosition(id: String, positionUs: Long) = Unit
+        override suspend fun updateExportMode(id: String, mode: ExportMode) {
+            exportModes += mode
+        }
+    }
+
+    private object AvailableVideos : com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets {
+        private val asset = VideoAsset(
+            id = "video-1",
+            fingerprint = "fp-1",
+            access = VideoAssetAccess.File("/data/user/0/test/files/video-1.mp4"),
+            metadata = VideoMetadata(
+                displayName = "clip.mp4",
+                durationUs = 10_000_000,
+                rotationDegrees = 0,
+                displayWidth = 1280,
+                displayHeight = 720,
+                frameRate = 30f,
+                containerMime = "video/mp4",
+                videoMime = "video/avc",
+                audioMime = null,
+                hasAudio = false,
+                sizeBytes = 1_024,
+                hdr = false,
+                seekable = true,
+                modifiedMs = 0L,
+            ),
+        )
+        override suspend fun import(
+            uri: String,
+            onProgress: (com.pockt48.lrc_to_cc_video.domain.repository.ImportVideoProgress) -> Unit,
+        ) = error("单元测试未启用视频导入")
+        override suspend fun reauthorize(
+            id: String,
+            uri: String,
+            onProgress: (com.pockt48.lrc_to_cc_video.domain.repository.ImportVideoProgress) -> Unit,
+        ) = error("单元测试未启用视频导入")
+        override suspend fun verify(id: String) = asset
+        override suspend fun remove(id: String) = Unit
+        override suspend fun thumbnail(id: String, maxSidePx: Int): ByteArray? = null
+        override suspend fun lease(id: String) = null
+        override suspend fun adopt(
+            file: java.io.File,
+            displayName: String,
+            sourceId: String,
+        ) = error("单元测试未启用回放下载")
+    }
+
+    private object MissingVideos : com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets by AvailableVideos {
+        override suspend fun verify(id: String) = null
     }
 
     private object FakeComments : CommentRepository {

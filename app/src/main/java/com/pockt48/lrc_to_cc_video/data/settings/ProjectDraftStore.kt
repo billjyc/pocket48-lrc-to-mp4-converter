@@ -8,6 +8,7 @@ import com.pockt48.lrc_to_cc_video.data.lrc.Lrc
 import com.pockt48.lrc_to_cc_video.domain.model.BackgroundImage
 import com.pockt48.lrc_to_cc_video.domain.model.CommentFont
 import com.pockt48.lrc_to_cc_video.domain.model.DanmuTextStyle
+import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayMediaSource
 import com.pockt48.lrc_to_cc_video.domain.model.TextFormat
@@ -76,7 +77,8 @@ internal class ProjectDraftStore @Inject constructor(
                         it.optBoolean("keepContext", true))
                 } ?: ExportRange(),
                 record.videoSourceId(),
-                record.optJSONObject("replay")?.let(::decodeReplay))
+                record.optJSONObject("replay")?.let(::decodeReplay),
+                ExportMode.entries.firstOrNull { it.name == record.optString("exportMode") })
         }
     }
 
@@ -96,6 +98,7 @@ internal class ProjectDraftStore @Inject constructor(
                     .put("exportRange", encodeRange(draft.exportRange))
                 draft.videoSourceId?.let { record.put("video", it) }
                 draft.replay?.let { record.put("replay", encodeReplay(it)) }
+                draft.exportMode?.let { record.put("exportMode", it.name) }
                 when (val original = draft.source) {
                     is CommentSource.File -> record.put("sourceType", "file").put("source", original.uri)
                     is CommentSource.Link -> record.put("sourceType", "link").put("source", original.address)
@@ -144,6 +147,13 @@ internal class ProjectDraftStore @Inject constructor(
             if (record.videoSourceId() == videoSourceId) return@withLock
             if (videoSourceId == null) record.remove("video") else record.put("video", videoSourceId)
             write(record)
+        }
+    }
+
+    override suspend fun updateExportMode(id: String, mode: ExportMode): Unit = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val record = read()?.takeIf { it.getString("id") == id } ?: return@withLock
+            if (record.optString("exportMode") != mode.name) write(record.put("exportMode", mode.name))
         }
     }
 

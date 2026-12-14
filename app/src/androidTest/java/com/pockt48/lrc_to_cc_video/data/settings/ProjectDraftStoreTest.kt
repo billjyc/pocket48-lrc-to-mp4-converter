@@ -8,6 +8,7 @@ import com.pockt48.lrc_to_cc_video.data.lrc.Lrc
 import com.pockt48.lrc_to_cc_video.domain.model.BackgroundImage
 import com.pockt48.lrc_to_cc_video.domain.model.CustomBackground
 import com.pockt48.lrc_to_cc_video.domain.model.DanmuTextStyle
+import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.NormalizedRect
 import com.pockt48.lrc_to_cc_video.domain.model.TextFormat
@@ -66,12 +67,14 @@ class ProjectDraftStoreTest {
                 secondId, imported, VideoStyle(text = text, offsetMs = -250, customBackground = CustomBackground(image),
                     videoRegion = videoRegion, videoFitMode = VideoFitMode.Crop, videoKeepAudio = false),
                 baseline = baseline,
+                exportMode = ExportMode.PureDanmu,
             ))
             store.updateStyle(firstId, VideoStyle(offsetMs = 11))
             val range = ExportRange(750_000, 1_700_000, keepContext = false)
             store.updateStyle(secondId, VideoStyle(text = text, offsetMs = -250, customBackground = CustomBackground(image),
                 videoRegion = videoRegion, videoFitMode = VideoFitMode.Crop, videoKeepAudio = false), range)
             store.updatePosition(secondId, 600_321)
+            store.updateExportMode(secondId, ExportMode.Composition)
             store.rename(secondId, "周末直播")
             images.delete(image.id)
 
@@ -87,12 +90,14 @@ class ProjectDraftStoreTest {
             assertEquals(text, restored.style.text)
             assertEquals(600_321L, restored.previewPositionUs)
             assertEquals(range, restored.exportRange)
+            assertEquals(ExportMode.Composition, restored.exportMode)
             assertTrue(images.exists(checkNotNull(restored.style.customBackground).image))
 
             val manifest = File(directory, "active-project/project.json")
             val legacy = JSONObject(manifest.readText()).apply {
                 remove("exportRange")
                 remove("positionUs")
+                remove("exportMode")
             }
             legacy.getJSONObject("style").apply {
                 remove("nicknameFormat"); remove("messageFormat"); remove("solidRegion")
@@ -103,6 +108,7 @@ class ProjectDraftStoreTest {
             val migrated = checkNotNull(ProjectDraftStore(context, images, Dispatchers.Default).restore())
             assertEquals(ExportRange(), migrated.exportRange)
             assertEquals(600_000L, migrated.previewPositionUs)
+            assertNull(migrated.exportMode)
             assertEquals(TextFormat.NicknameDefault, migrated.style.text.nicknameFormat)
             assertEquals(TextFormat(), migrated.style.text.messageFormat)
             assertEquals(NormalizedRect.Full, migrated.style.solidRegion)
