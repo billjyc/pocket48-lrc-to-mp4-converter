@@ -2,8 +2,8 @@ package com.pockt48.lrc_to_cc_video.ui.editor
 
 import android.graphics.Bitmap
 import androidx.annotation.StringRes
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -15,9 +15,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.model.BackgroundImage
@@ -37,6 +38,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import com.pockt48.lrc_to_cc_video.ui.components.ChoiceSurface
 import com.pockt48.lrc_to_cc_video.ui.components.Choices
 import com.pockt48.lrc_to_cc_video.ui.components.ColorSample
 import com.pockt48.lrc_to_cc_video.ui.components.NumberSlider
@@ -120,21 +122,18 @@ private fun BackgroundOption(
     modifier: Modifier = Modifier,
     sample: @Composable () -> Unit,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    Surface(
+    ChoiceSurface(
         modifier.selectable(selected, role = Role.RadioButton, onClick = onClick),
-        color = if (selected) scheme.primaryContainer else scheme.surfaceContainer,
-        shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(1.dp, if (selected) scheme.primary else scheme.outline),
+        selected = selected,
     ) {
         Column(
-            Modifier.heightIn(min = 56.dp).padding(vertical = 6.dp),
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             sample()
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (selected) ChoiceCheck(Modifier.size(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                if (selected) ChoiceCheck(Modifier.size(14.dp))
                 Text(stringResource(label), style = MaterialTheme.typography.labelMedium)
             }
         }
@@ -142,11 +141,8 @@ private fun BackgroundOption(
 }
 
 @Composable
-internal fun TimeTool(state: EditorUiState, onEvent: (EditorUiEvent) -> Unit, playback: EditorPlayback) {
-    var showSync by rememberSaveable { mutableStateOf(state.offsetError || state.durationError) }
-    ExportRangeControls(state, playback) { onEvent(EditorUiEvent.ExportRangeChanged(it)) }
-    ToolRow(stringResource(R.string.range_previous_controls), expanded = showSync) { showSync = !showSync }
-    if (showSync) SyncTool(state, onEvent) {
+internal fun TimeSyncControls(state: EditorUiState, onEvent: (EditorUiEvent) -> Unit, playback: EditorPlayback) {
+    SyncTool(state, onEvent) {
         playback.updateClip(null)
         playback.replay()
     }
@@ -226,29 +222,7 @@ internal fun OutputTool(
     )
 
     // ③ 分辨率和帧率
-    ToolLabel(R.string.editor_resolution, style.size.toString())
-    if (current == null) {
-        WorkspaceMessage(stringResource(R.string.workbench_loading_sizes))
-    } else if (current.failed) {
-        WorkspaceMessage(stringResource(R.string.workbench_sizes_failed), error = true)
-    } else {
-        val suggested = if (style.customBackground == null) {
-            ((style.size as? VideoSize) ?: VideoSize.MEDIUM).aspect.sizes
-        } else current.recommended
-        val options = suggested.filter { it in current.supported }
-        if (style.size !in current.supported) WorkspaceMessage(stringResource(R.string.workbench_unsupported_size), error = true)
-        if (options.isEmpty()) WorkspaceMessage(stringResource(R.string.workbench_no_sizes))
-        options.forEach { size ->
-            val title = when (size) {
-                VideoSize.LANDSCAPE_MEDIUM -> R.string.workbench_720
-                VideoSize.LANDSCAPE_LARGE -> R.string.workbench_1080
-                else -> null
-            }
-            OutputSizeOption(size, title?.let { stringResource(it) }, style.size == size) {
-                onEvent(EditorUiEvent.StyleChanged(style.copy(size = size)))
-            }
-        }
-    }
+    ResolutionOptions(state, result, showUnsupported = true, onEvent = onEvent)
     ToolRow(stringResource(R.string.workbench_other_sizes), expanded = advanced) { advanced = !advanced }
     if (advanced) VideoDimensions(style.size, supported = current?.takeUnless { it.failed }?.supported) {
         onEvent(EditorUiEvent.StyleChanged(style.copy(size = it)))
@@ -301,17 +275,73 @@ private fun KeepAudioRow(checked: Boolean, enabled: Boolean, onChange: (Boolean)
 }
 
 @Composable
+internal fun CanvasRatioControls(
+    state: EditorUiState,
+    result: WorkspaceOutput?,
+    onEvent: (EditorUiEvent) -> Unit,
+) {
+    val style = state.style
+    val current = result?.takeIf { it.selected == style.size && it.image == style.customBackground?.image }
+    ResolutionOptions(state, result, showUnsupported = false, onEvent = onEvent)
+    VideoDimensions(style.size, supported = current?.takeUnless { it.failed }?.supported) {
+        onEvent(EditorUiEvent.StyleChanged(style.copy(size = it)))
+    }
+}
+
+@Composable
+private fun ResolutionOptions(
+    state: EditorUiState,
+    result: WorkspaceOutput?,
+    showUnsupported: Boolean,
+    onEvent: (EditorUiEvent) -> Unit,
+) {
+    val style = state.style
+    val current = result?.takeIf { it.selected == style.size && it.image == style.customBackground?.image }
+    ToolLabel(R.string.editor_resolution, style.size.toString())
+    if (current == null) {
+        WorkspaceMessage(stringResource(R.string.workbench_loading_sizes))
+    } else if (current.failed) {
+        WorkspaceMessage(stringResource(R.string.workbench_sizes_failed), error = true)
+    } else {
+        val suggested = if (style.customBackground == null) {
+            ((style.size as? VideoSize) ?: VideoSize.MEDIUM).aspect.sizes
+        } else current.recommended
+        val options = suggested.filter { it in current.supported }
+        if (showUnsupported && style.size !in current.supported) {
+            WorkspaceMessage(stringResource(R.string.workbench_unsupported_size), error = true)
+        }
+        if (options.isEmpty()) WorkspaceMessage(stringResource(R.string.workbench_no_sizes))
+        options.forEach { size ->
+            val title = when (size) {
+                VideoSize.LANDSCAPE_MEDIUM -> R.string.workbench_720
+                VideoSize.LANDSCAPE_LARGE -> R.string.workbench_1080
+                else -> null
+            }
+            OutputSizeOption(size, title?.let { stringResource(it) }, style.size == size) {
+                onEvent(EditorUiEvent.StyleChanged(style.copy(size = size)))
+            }
+        }
+    }
+}
+
+@Composable
 private fun OutputSizeOption(size: VideoFrameSize, title: String?, selected: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Surface(Modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton, onClick = onClick),
-        shape = MaterialTheme.shapes.medium, color = scheme.surfaceContainerHigh,
-        border = BorderStroke(1.dp, if (selected) scheme.primary else scheme.outlineVariant)) {
-        Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically,
+    ChoiceSurface(
+        Modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton, onClick = onClick),
+        selected = selected,
+    ) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (selected) ChoiceCheck()
-            Text(title ?: size.toString(), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            // 固定勾选占位，切换选项时文字不左右跳动。
+            Box(Modifier.size(16.dp), contentAlignment = Alignment.Center) {
+                if (selected) ChoiceCheck()
+            }
+            Text(title ?: size.toString(), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
             if (title != null) Text(size.toString(), style = MaterialTheme.typography.labelMedium,
-                color = scheme.onSurfaceVariant, fontFamily = FontFamily.Monospace)
+                color = LocalContentColor.current.copy(alpha = 0.75f), fontFamily = FontFamily.Monospace)
         }
     }
 }

@@ -42,6 +42,8 @@ internal val WorkspaceTypography = Typography(
 internal val ViewerMatte = Color(0xFF0E1013)
 internal val ViewerForeground = Color(0xFFF5F6F7)
 internal val ViewerSecondary = Color(0xFFADB4BE)
+internal val ViewerAccent = Color(0xFFC9F66C)
+internal val ViewerTrack = Color(0xFF3D444D)
 
 internal val WorkspaceLight = lightColorScheme(
     primary = Color(0xFF314719), onPrimary = Color(0xFFF0FFD4),

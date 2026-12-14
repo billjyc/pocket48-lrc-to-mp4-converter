@@ -11,9 +11,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -56,12 +58,14 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.ui.components.Choices
 import com.pockt48.lrc_to_cc_video.ui.components.DanmuStyleEditor
+import com.pockt48.lrc_to_cc_video.ui.components.DanmuStyleSection
 import com.pockt48.lrc_to_cc_video.domain.model.BackgroundImage
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
@@ -72,16 +76,35 @@ import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceFooter
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceMessage
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspacePrimaryButton
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceScaffold
+import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceSecondaryTabs
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceSlider
+import com.pockt48.lrc_to_cc_video.ui.theme.ViewerAccent
 import com.pockt48.lrc_to_cc_video.ui.theme.ViewerMatte
 import com.pockt48.lrc_to_cc_video.ui.theme.ViewerForeground
 import com.pockt48.lrc_to_cc_video.ui.theme.ViewerSecondary
+import com.pockt48.lrc_to_cc_video.ui.theme.ViewerTrack
 
 private enum class EditorTool(@param:StringRes val title: Int, val glyph: Glyph) {
     Style(R.string.workbench_style, Glyph.Type), Video(R.string.workbench_video, Glyph.Video),
     Canvas(R.string.workbench_canvas, Glyph.Layout),
     Time(R.string.workbench_time, Glyph.Time),
-    Output(R.string.workbench_export, Glyph.Export),
+}
+
+private enum class StyleTab(@param:StringRes val label: Int) {
+    Presets(R.string.workbench_style_presets),
+    Font(R.string.workbench_style_font),
+    Color(R.string.workbench_style_color),
+}
+
+private enum class CanvasTab(@param:StringRes val label: Int) {
+    Background(R.string.workbench_background),
+    Ratio(R.string.workbench_ratio),
+    Layout(R.string.workbench_comment_layout),
+}
+
+private enum class TimeTab(@param:StringRes val label: Int) {
+    Range(R.string.workbench_export_range),
+    Sync(R.string.workbench_time_sync),
 }
 
 private enum class PanelHeight(@param:StringRes val label: Int) {
@@ -107,6 +130,9 @@ internal fun EditorWorkspaceScreen(
     videoPlayer: VideoPlayer? = null,
 ) {
     var tool by rememberSaveable { mutableStateOf(EditorTool.Style) }
+    var styleTab by rememberSaveable { mutableStateOf(StyleTab.Presets) }
+    var canvasTab by rememberSaveable { mutableStateOf(CanvasTab.Background) }
+    var timeTab by rememberSaveable { mutableStateOf(TimeTab.Range) }
     var height by rememberSaveable { mutableStateOf(PanelHeight.Normal) }
     var showSolidRegion by rememberSaveable(state.importRevision) { mutableStateOf(false) }
     var showMenu by rememberSaveable { mutableStateOf(false) }
@@ -160,13 +186,6 @@ internal fun EditorWorkspaceScreen(
                     })
                 }
             }
-            TextButton(
-                onClick = {
-                    tool = EditorTool.Output
-                    if (height == PanelHeight.Collapsed) height = PanelHeight.Normal
-                },
-                modifier = Modifier.padding(end = 4.dp).heightIn(min = 48.dp),
-            ) { Text(stringResource(R.string.workbench_export)) }
         },
         bottomBar = {
             Surface(color = MaterialTheme.colorScheme.surface) {
@@ -209,36 +228,59 @@ internal fun EditorWorkspaceScreen(
                             Column(Modifier.fillMaxWidth().weight(1f).testTag("editor-parameters")
                                 .verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 20.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Text(stringResource(if (tool == EditorTool.Output) R.string.workbench_export_settings else tool.title),
-                                    style = MaterialTheme.typography.titleLarge)
                                 when (tool) {
-                                    EditorTool.Style -> key(state.importRevision) {
-                                        DanmuStyleEditor(style.text, { onEvent(EditorUiEvent.TextStyleChanged(it)) }, enabled = state.ready)
+                                    EditorTool.Style -> {
+                                        WorkspaceSecondaryTabs(StyleTab.entries, styleTab, { stringResource(it.label) }, { styleTab = it })
+                                        key(state.importRevision) {
+                                            DanmuStyleEditor(
+                                                style = style.text,
+                                                onStyleChange = { onEvent(EditorUiEvent.TextStyleChanged(it)) },
+                                                enabled = state.ready,
+                                                section = when (styleTab) {
+                                                    StyleTab.Presets -> DanmuStyleSection.Presets
+                                                    StyleTab.Font -> DanmuStyleSection.Font
+                                                    StyleTab.Color -> DanmuStyleSection.Color
+                                                },
+                                            )
+                                        }
                                     }
                                     EditorTool.Video -> VideoAssetPanel(
                                         state = state,
                                         onEvent = onEvent,
                                         loadThumbnail = loadVideoThumbnail,
-                                        onAdjustRange = { tool = EditorTool.Time },
+                                        onAdjustRange = {
+                                            tool = EditorTool.Time
+                                            timeTab = TimeTab.Range
+                                        },
                                     )
                                     EditorTool.Canvas -> {
-                                        Text(stringResource(R.string.workbench_background), style = MaterialTheme.typography.titleMedium)
-                                        BackgroundControls(style,
-                                            onSolid = { onEvent(EditorUiEvent.SolidBackgroundChanged(it)) },
-                                            onTemplate = onTemplate, onLibrary = onLibrary, loadImage = loadImage)
-                                        HorizontalDivider()
-                                        Text(stringResource(R.string.workbench_comment_layout), style = MaterialTheme.typography.titleMedium)
-                                        ToolRow(stringResource(R.string.workbench_region)) {
-                                            playback.pause()
-                                            if (picture == null) showSolidRegion = true
-                                            else onTemplate(TemplateEditorAction.Region)
+                                        WorkspaceSecondaryTabs(CanvasTab.entries, canvasTab, { stringResource(it.label) }, { canvasTab = it })
+                                        when (canvasTab) {
+                                            CanvasTab.Background -> BackgroundControls(style,
+                                                onSolid = { onEvent(EditorUiEvent.SolidBackgroundChanged(it)) },
+                                                onTemplate = onTemplate, onLibrary = onLibrary, loadImage = loadImage)
+                                            CanvasTab.Ratio -> CanvasRatioControls(state, outputChoices, onEvent)
+                                            CanvasTab.Layout -> {
+                                                ToolRow(stringResource(R.string.workbench_region)) {
+                                                    playback.pause()
+                                                    if (picture == null) showSolidRegion = true
+                                                    else onTemplate(TemplateEditorAction.Region)
+                                                }
+                                                CommentLayoutControls(state.styleFields, onEvent)
+                                            }
                                         }
-                                        CommentLayoutControls(state.styleFields, onEvent)
                                     }
-                                    EditorTool.Time -> TimeTool(state, onEvent, playback)
-                                    EditorTool.Output -> OutputTool(state, outputChoices, playback, onEvent)
+                                    EditorTool.Time -> {
+                                        WorkspaceSecondaryTabs(TimeTab.entries, timeTab, { stringResource(it.label) }, { timeTab = it })
+                                        when (timeTab) {
+                                            TimeTab.Range -> ExportRangeControls(state, playback) {
+                                                onEvent(EditorUiEvent.ExportRangeChanged(it))
+                                            }
+                                            TimeTab.Sync -> TimeSyncControls(state, onEvent, playback)
+                                        }
+                                    }
                                 }
-                                if (!supportedSelection && tool != EditorTool.Output) {
+                                if (!supportedSelection) {
                                     WorkspaceMessage(stringResource(R.string.workbench_unsupported_size), error = true)
                                 }
                                 state.settingsError?.let { WorkspaceMessage(it, error = true) }
@@ -423,7 +465,8 @@ internal fun WorkspaceTransport(playback: EditorPlayback, durationUs: Long, enab
         Text(timestamp, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelMedium,
             color = ViewerForeground)
         WorkspaceSlider((elapsed.toDouble() / length.coerceAtLeast(1)).toFloat(), { playback.seekFraction(it, durationUs) }, 0f..1f,
-            Modifier.weight(1f).padding(horizontal = 6.dp).semantics { contentDescription = seekLabel }, enabled)
+            Modifier.weight(1f).padding(horizontal = 6.dp).semantics { contentDescription = seekLabel }, enabled,
+            activeColor = ViewerAccent, disabledColor = ViewerSecondary, trackColor = ViewerTrack)
         Text(end, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelMedium,
             color = ViewerSecondary)
         if (onFullscreen != null) IconButton(onClick = onFullscreen, enabled = enabled) {
@@ -438,19 +481,22 @@ private fun EditorTools(selected: EditorTool, onSelect: (EditorTool) -> Unit) {
         EditorTool.entries.forEach { tool ->
             val active = tool == selected
             val tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-            val outputLabel = stringResource(R.string.workbench_export_settings)
-            Column(Modifier.weight(1f).heightIn(min = 60.dp)
-                .then(if (tool == EditorTool.Output) Modifier.semantics { contentDescription = outputLabel } else Modifier)
+            Column(Modifier.weight(1f).heightIn(min = 58.dp).testTag("editor-tool-${tool.name}")
                 .selectable(active, role = Role.Tab, onClick = { onSelect(tool) })
-                .padding(horizontal = 1.dp, vertical = 5.dp),
+                .padding(horizontal = 1.dp, vertical = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Box(Modifier.size(width = 40.dp, height = 25.dp)
+                // 仅在图标胶囊上使用品牌绿选中容器，避免整列重复强调。
+                Box(Modifier.size(width = 36.dp, height = 27.dp)
                     .background(if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
                         MaterialTheme.shapes.small), contentAlignment = Alignment.Center) {
-                    if (tool == EditorTool.Style) Text("Aa", style = MaterialTheme.typography.labelMedium, color = tint)
+                    if (tool == EditorTool.Style) Text("Aa", style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal, color = tint)
                     else WorkspaceGlyph(tool.glyph, null, Modifier.size(19.dp), tint)
                 }
-                Text(stringResource(tool.title), style = MaterialTheme.typography.labelMedium, color = tint, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(2.dp))
+                Text(stringResource(tool.title), style = MaterialTheme.typography.labelMedium, color = tint,
+                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                    textAlign = TextAlign.Center, maxLines = 1)
             }
         }
     }

@@ -101,10 +101,10 @@ private fun CustomSizeDialog(size: VideoFrameSize, onDismiss: () -> Unit, onSele
 internal fun BackgroundControl(color: Int, enabled: Boolean = true, customSelected: Boolean = false, onSelect: (Int) -> Unit) {
     Text(stringResource(R.string.editor_background))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(!customSelected && color == VideoStyle.GREEN, { onSelect(VideoStyle.GREEN) },
-            label = { Text(stringResource(R.string.editor_green)) }, leadingIcon = { ColorSample(VideoStyle.GREEN) }, enabled = enabled)
-        FilterChip(!customSelected && color == VideoStyle.BLUE, { onSelect(VideoStyle.BLUE) },
-            label = { Text(stringResource(R.string.editor_blue)) }, leadingIcon = { ColorSample(VideoStyle.BLUE) }, enabled = enabled)
+        WorkspaceChoiceChip(!customSelected && color == VideoStyle.GREEN, enabled, { onSelect(VideoStyle.GREEN) },
+            label = { Text(stringResource(R.string.editor_green)) }, leadingIcon = { ColorSample(VideoStyle.GREEN) })
+        WorkspaceChoiceChip(!customSelected && color == VideoStyle.BLUE, enabled, { onSelect(VideoStyle.BLUE) },
+            label = { Text(stringResource(R.string.editor_blue)) }, leadingIcon = { ColorSample(VideoStyle.BLUE) })
     }
     CustomColorButton(color, enabled, onSelect = onSelect)
 }

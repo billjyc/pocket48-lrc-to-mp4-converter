@@ -10,6 +10,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -22,9 +23,12 @@ internal fun WorkspaceSlider(
     valueRange: ClosedFloatingPointRange<Float>,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    activeColor: Color = MaterialTheme.colorScheme.primary,
+    disabledColor: Color = MaterialTheme.colorScheme.outline,
+    trackColor: Color = MaterialTheme.colorScheme.outlineVariant,
 ) {
-    val primary = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-    val track = MaterialTheme.colorScheme.outlineVariant
+    val primary = if (enabled) activeColor else disabledColor
+    val track = trackColor
     Slider(value = value, onValueChange = onValueChange, valueRange = valueRange, modifier = modifier,
         enabled = enabled, thumb = { Canvas(Modifier.size(16.dp)) { drawCircle(primary) } },
         track = {
