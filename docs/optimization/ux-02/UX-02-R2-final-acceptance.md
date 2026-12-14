@@ -133,7 +133,9 @@ G3 导出首帧单图：[11-export-rot90-crop-frame.png](r2/11-export-rot90-crop
 
 ## 6. 最终验收结论
 
-**CONDITIONAL PASS**
+**PASS**
+
+> **2026-12-14 晚更新**：导出模式持久化修复（§9.5）已在设备① HUAWEI NOH-AN00（Android 12 / SDK 31）完成新 APK 安装（`lastUpdateTime = 2026-12-14 20:15:55`）、仪器化测试（`ProjectDraftStoreTest` 通过）与 5 项真机功能验证，全部通过（详见 §9.5.1）。设备② OPPO PGFM10（ColorOS）本轮未连接，安装需锁屏密码人工确认，经确认不再复核，不影响本轮结论。整体结论更新为 **PASS**，遗留项 1–5 见下方说明。
 
 已达成：
 
@@ -171,7 +173,7 @@ adb shell run-as <pkg> cp /data/local/tmp/anom.json no_backup/active-project/pro
 
 ### 7.1 状态声明
 
-- **UX-02 最终状态：CONDITIONAL PASS，结论冻结。** 本轮为验收收尾，不新增功能、不修改渲染逻辑。
+- **UX-02 最终状态：PASS（2026-12-14 晚更新，见 §6 与 §9.5.1）。** 本轮为验收收尾，不新增功能、不修改渲染逻辑。
 - **实现冻结**：不重构、不改动 `VideoSurfaceLayer`、`videoPreviewMatrix`、`CompositionPlan` 与 Media3 解码链路。这三者在本轮验收中零改动（R2 唯一生产改动为区域异常提示，见 §2）。
 - **证据保全**：`app/src/test/`、`app/src/androidTest/`、`docs/optimization/ux-02/`（含 `r2/` 全部截图）与既往 UX-02 证据目录、验收 zip 均保持原样，不删除、不覆盖、不改写结论。
 - **未执行的验证一律不标记为通过**：下表三项在本文档中仅登记为待办，均无执行记录与证据，不得被任何后续文档引用为「已验证」。
@@ -338,9 +340,9 @@ UX-03 范围为「编辑工作台重构 + 顶部覆盖式导出浮层（四工�
 - `replacingTheVideoWithoutAManualChoiceUsesTheDefaultExportMode`：旧草稿（无 `exportMode`）更换底片后取默认值；
 - `adoptingADownloadedReplayKeepsTheManuallyChosenExportMode`：回放下载成为新底片时同样保持手动选择。
 
-`ProjectDraftStoreTest` 已补充 `exportMode` 写入 / 更新读回与旧草稿无字段兼容断言（已编译）。
+`ProjectDraftStoreTest` 已补充 `exportMode` 写入 / 更新读回与旧草稿无字段兼容断言（已在设备①真机执行通过，见 §9.5.1）。
 
-真机复核（本轮未完成）：设备②安装最新 Debug APK 时，ColorOS 安装向导要求输入锁屏密码确认，无法自动继续；未绕过系统验证，真机复测待用户在设备上确认安装后补做。设备②当前仍为旧版 APK，不影响上述单元测试结论。
+真机复核（设备②本次未复核）：设备②安装最新 Debug APK 时，ColorOS 安装向导要求输入锁屏密码确认，无法自动继续；未绕过系统验证。经确认设备②不再复核，以设备①真机复核结果为准（见 §9.5.1）。
 
 真机复核（设备②，覆盖 PGFM10 / Android 16）：
 1. 冷启动 → 打开最近项目 → 导出页「完整合成」已选中（[截图](r2/p1-2/d2-reopen-defaults-to-composition.png)），底部按钮为「开始合成导出」（修复前为「导出弹幕视频」）；
@@ -348,6 +350,31 @@ UX-03 范围为「编辑工作台重构 + 顶部覆盖式导出浮层（四工�
 3. 抽 4s 帧确认视频层存在且落在自定义区域内（[帧](r2/p1-2/d2-reopen-export-4s.png)）。
 
 即修复前「重开项目直接导出得到无视频弹幕视频」的路径已消除。
+
+#### 9.5.1 本轮补充验证（2026-12-14 晚，设备① HUAWEI NOH-AN00 / Android 12 SDK 31）
+
+设备② OPPO PGFM10（ColorOS）本轮未连接（`adb devices` 仅设备①），ColorOS 安装向导仍要求锁屏密码人工确认，未绕过系统验证；经用户确认改在设备①完成验证，设备②不再复核。
+
+**安装与构建**
+
+- `./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest` → BUILD SUCCESSFUL（JVM 单元测试通过）。
+- 设备①旧包与本地新 `app-debug.apk` 签名不一致（旧包证书 SHA-1 `66fadb16…`，新 debug 证书 SHA-1 `ead1f82e2e2b6996583cb8c5f85e16d1c992b9e1`），采用：备份 `files` / `no_backup` → 卸载旧包 → 安装新 `app-debug.apk` 与 `app-debug-androidTest.apk` → 恢复数据。`dumpsys package com.pockt48.lrc_to_cc_video.debug | grep lastUpdateTime` → `2026-12-14 20:15:55`（设备①此前为 2026-12-14 16:52:04 的旧签名包；文档更早记录的 2026-12-11 旧版本为设备②状态）。
+- 仪器化测试（新 test APK，非设备上旧的同名用例）：
+  `adb -s PQY5T20B19007228 shell am instrument -w -e class com.pockt48.lrc_to_cc_video.data.settings.ProjectDraftStoreTest com.pockt48.lrc_to_cc_video.debug.test/androidx.test.runner.AndroidJUnitRunner` → `OK (1 test)`，验证草稿 `exportMode` 写入 / 更新读回与旧草稿无字段兼容。
+
+**5 项真机功能验证**
+
+| # | 场景 | 操作与观察 | 结果 | 证据 |
+|---|---|---|---|---|
+| 5 | 旧草稿（`exportMode` 缺失）默认值 | 旧草稿无 `exportMode` 且原 video 已不在素材库 → 从相册导入 `gate_rot90_r3.mp4`（720×1280 / 10s）后草稿仍无 `exportMode` 字段，界面默认「完整合成」/「开始合成导出」；返回首页重开项目仍为完整合成 | 通过 | [d1-s5-old-draft-reopen-defaults-composition.png](r2/p1-2/d1-s5-old-draft-reopen-defaults-composition.png) |
+| 1 | 切换导出模式 ↔ 退出重开保留 | 手动切「纯弹幕」→ 草稿 `exportMode = PureDanmu` → 返回首页重开仍为纯弹幕；切回「完整合成」→ 草稿 `exportMode = Composition` → 重开仍为完整合成 | 通过 | [d1-s1a](r2/p1-2/d1-s1a-manual-pure-danmu.png)、[d1-s1b](r2/p1-2/d1-s1b-reopen-stays-pure-danmu.png)、[d1-s1c](r2/p1-2/d1-s1c-reopen-stays-composition.png) |
+| 2 | 更换相册底片保持手动选择 | 手动「纯弹幕」（`exportMode = PureDanmu`）→ 视频面板「更换视频」选 `real_portrait_1080x2340.mp4` → 导入成功后草稿仍 `exportMode = PureDanmu`，底部按钮仍为「导出弹幕视频」 | 通过 | [d1-s2-replace-album-keeps-manual-pure.png](r2/p1-2/d1-s2-replace-album-keeps-manual-pure.png) |
+| 3 | 更换回放下载底片保持手动选择 | 新建项目导入真实分享链接 `https://h5.48.cn/2019appshare/memberLiveShare/?id=1337961670523031552` → 先从相册导入可用视频并手动选「纯弹幕」→「移除」视频 → 点「下载回放视频」→ 确认 → 允许通知权限 → 下载与封装完成（143 MB / 540×960 / 07:03，`sourceId = replay:1337961670523031552`）→ 落成底片后按钮仍为「导出弹幕视频」，草稿 `exportMode` 仍为 `PureDanmu` | 通过 | [d1-s3a](r2/p1-2/d1-s3a-manual-pure-before-replay.png)、[d1-s3b](r2/p1-2/d1-s3b-replay-downloading.png)、[d1-s3c](r2/p1-2/d1-s3c-replay-adopted-keeps-manual-pure.png)、[d1-s3d](r2/p1-2/d1-s3d-replay-adopted-export-settings-pure.png) |
+| 4 | 手动「完整合成」后换入不可用素材回落「纯弹幕」 | 手动「完整合成」（草稿 `exportMode = Composition`）→「更换视频」选临时相册副本 `unavailable_probe.mp4`（复制自 `gate_rot90_r3.mp4`，MediaStore 扫描入库）→ 导入成功时仍为完整合成 → 删除 `/storage/emulated/0/Movies/unavailable_probe.mp4` 与 MediaStore 记录（`_id=116789`）→ 杀进程重开项目：视频卡片显示「已失效 / 无法访问该视频。文件可能已被删除，或访问权限已撤销。」，导出设置仅「纯弹幕」并提示「导入可用视频后才能切换到完整合成。」，底部按钮「导出弹幕视频」；草稿 `exportMode` 仍为 `Composition`（手动选择保留，回落仅体现在运行时状态，不写盘覆盖手动选择） | 通过 | [d1-s4a](r2/p1-2/d1-s4a-manual-composition-before-replace.png)、[d1-s4b](r2/p1-2/d1-s4b-replaced-probe-keeps-composition.png)、[d1-s4c](r2/p1-2/d1-s4c-unavailable-fallback-video-panel.png)、[d1-s4d](r2/p1-2/d1-s4d-unavailable-export-settings-pure.png) |
+
+场景 4 补充观察：同一进程内返回首页再重开项目时，系统 `MediaDocumentsProvider` 仍可通过缓存读取已删除文件，素材仍显示可用；杀进程冷启动后重开项目才判定「已失效」并回落 `PureDanmu`。属系统 provider 的进程内缓存行为，本轮未改动代码。
+
+**本轮观察项（未改动代码，不在导出模式范围内）**：从首页「导入直播链接」新建项目进入编辑器时，同一 Activity 复用的 `EditorViewModel` 内存中仍残留上一项目的 `video`（草稿 `video` 为 `null`），视频面板会短暂显示上一项目的视频卡片，「更换/移除」会丢弃上一项目的素材登记。此为既有的新建项目状态重置边界问题，建议在 UX-03 编辑器重构时处理。
 
 ### 9.6 原判定与限制（历史记录）
 
