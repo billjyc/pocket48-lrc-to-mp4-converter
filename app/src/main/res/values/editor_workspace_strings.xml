@@ -42,6 +42,8 @@
     <string name="workbench_region">弹幕展示区域</string>
     <string name="workbench_region_canvas">纯色画面与弹幕选区</string>
     <string name="workbench_region_full">恢复全画面</string>
+    <string name="video_region_degenerate_warning">视频显示区域过小，预览和导出可能看不全。要恢复全画面吗？</string>
+    <string name="video_region_keep">保留</string>
     <string name="workbench_region_hint">拖出弹幕区域，再拖动选区或边缘把手调整位置和大小。</string>
     <string name="workbench_picture">图片</string>
     <string name="workbench_solid">纯色</string>

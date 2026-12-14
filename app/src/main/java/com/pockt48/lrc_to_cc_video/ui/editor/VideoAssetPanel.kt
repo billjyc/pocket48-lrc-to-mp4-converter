@@ -33,9 +33,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -49,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess
+import com.pockt48.lrc_to_cc_video.domain.model.NormalizedRect
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFitMode
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.model.formatByteSize
@@ -178,6 +183,9 @@ private fun VideoDisplayControls(
     hasAudio: Boolean,
     onEvent: (EditorUiEvent) -> Unit,
 ) {
+    // 区域可见宽或高过小时提示一次：历史遗留的极窄区域只露出一条边，容易被误判为渲染缺陷。
+    // 只提示、不修改配置；用户可显式恢复全画面，或选择保留当前自定义区域。
+    VideoRegionWarning(style) { onRestoreFullFrame(style, onEvent) }
     Choices(
         R.string.video_fit_title,
         listOf(VideoFitMode.Fit, VideoFitMode.Crop),
@@ -701,3 +709,34 @@ private fun durationText(durationUs: Long): String {
 }
 
 private const val THUMBNAIL_SIDE = 320
+
+/**
+ * 视频区域异常提示：仅在区域可见宽或高过小时出现。
+ *
+ * 历史手势调试遗留的极窄区域会让画面只露出一条边、颜色单一，容易被误判为渲染或旋转缺陷。
+ * 这里只做提示，不修改用户配置；用户可恢复全画面，也可选择保留当前自定义区域。
+ */
+@Composable
+internal fun VideoRegionWarning(style: VideoStyle, onRestore: () -> Unit) {
+    val degenerate = style.videoRegion.videoRegionLooksDegenerate
+    var dismissed by remember(degenerate) { mutableStateOf(false) }
+    if (!degenerate || dismissed) return
+    Column(Modifier.fillMaxWidth().testTag("video-region-warning"),
+        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(R.string.video_region_degenerate_warning),
+            style = MaterialTheme.typography.bodySmall)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = onRestore, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.workbench_region_full))
+            }
+            TextButton(onClick = { dismissed = true }, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.video_region_keep))
+            }
+        }
+    }
+}
+
+/** 恢复全画面：区域与适配模式一起复位，作为异常区域的统一修复动作。 */
+internal fun onRestoreFullFrame(style: VideoStyle, onEvent: (EditorUiEvent) -> Unit) {
+    onEvent(EditorUiEvent.StyleChanged(style.copy(videoRegion = NormalizedRect.Full, videoFitMode = VideoFitMode.Fit)))
+}

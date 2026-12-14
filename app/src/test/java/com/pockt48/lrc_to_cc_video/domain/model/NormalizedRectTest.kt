@@ -2,6 +2,7 @@ package com.pockt48.lrc_to_cc_video.domain.model
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -121,6 +122,26 @@ class NormalizedRectTest {
         assertNull(NormalizedRect.fromEdges(1.2f, .2f, 2f, .8f, allowOverflow = true))
         assertNull(NormalizedRect.fromEdges(-.5f, .2f, .03f, .8f, allowOverflow = true))
         assertEquals(NormalizedRect.Full, NormalizedRect.fromEdges(0f, 0f, 1f, 1f, allowOverflow = true))
+    }
+
+    @Test
+    fun thinBottomStripIsStillValidButFlaggedAsDegenerate() {
+        // 历史手势调试遗留的 8% 高贴底区域：合法（可触达），但会让画面只露出一条边。
+        val strip = NormalizedRect.fromEdges(0f, .92f, 1f, 1f, allowOverflow = true)
+        assertNotNull(strip)
+        assertTrue(strip!!.videoRegionLooksDegenerate)
+        val narrow = NormalizedRect.fromEdges(.375f, .92f, .583f, 1f, allowOverflow = true)!!
+        assertTrue(narrow.videoRegionLooksDegenerate)
+    }
+
+    @Test
+    fun fullAndReasonableCustomRegionsAreNotFlagged() {
+        assertFalse(NormalizedRect.Full.videoRegionLooksDegenerate)
+        assertFalse(NormalizedRect.Default.videoRegionLooksDegenerate)
+        assertFalse(NormalizedRect(.25f, .25f, .75f, .75f).videoRegionLooksDegenerate)
+        // 越界到只剩一条可触达边缘时同样属于「只露出一条边」，需要提示。
+        assertTrue(NormalizedRect.fromEdges(.1f, .2f, .9f, .8f, allowOverflow = true)!!.pan(1f, 0f)
+            .videoRegionLooksDegenerate)
     }
 
     @Test

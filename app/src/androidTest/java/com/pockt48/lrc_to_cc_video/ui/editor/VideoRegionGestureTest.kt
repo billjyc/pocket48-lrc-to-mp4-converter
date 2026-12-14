@@ -250,4 +250,50 @@ class VideoRegionGestureTest {
             assertEquals("尺寸在平移中不变", .6f, committed.width, .01f)
         }
     }
+
+    /** 复刻 EditorWorkspaceScreen 的装配：预览直接回写 region，供实时预览使用。 */
+    private fun showWithLivePreview(host: Host) {
+        compose.setContent {
+            Box(Modifier.fillMaxSize()) {
+                VideoRegionEditorOverlay(
+                    region = host.region,
+                    selected = host.selected,
+                    canvasWidth = 400.dp,
+                    outputSize = VideoSize.LANDSCAPE_MEDIUM,
+                    onSelectionChange = { host.selected = it },
+                    onRegionPreview = {
+                        host.previews += it
+                        host.region = it
+                    },
+                    onRegionCommit = {
+                        host.commits += it
+                        host.region = it
+                    },
+                    modifier = Modifier.fillMaxSize().testTag(tag),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun panIsNotAmplifiedByTheNumberOfMoveEvents() {
+        val host = Host()
+        showWithLivePreview(host)
+        val node = compose.onNodeWithTag(tag)
+        // 逐帧派发 MOVE：每帧之间强制重组，复刻真机触摸事件的节奏。
+        node.performTouchInput { down(center) }
+        compose.waitForIdle()
+        node.performTouchInput { moveTo(center + Offset(width * .05f, 0f)) }
+        compose.waitForIdle()
+        node.performTouchInput { moveTo(center + Offset(width * .1f, 0f)) }
+        compose.waitForIdle()
+        node.performTouchInput { up() }
+        compose.waitForIdle()
+
+        compose.runOnIdle {
+            val committed = host.commits.single()
+            assertEquals("平移应等于手指位移，不得随 MOVE 事件数累积", .3f, committed.left, .02f)
+            assertEquals("平移不改变尺寸", .6f, committed.width, .02f)
+        }
+    }
 }

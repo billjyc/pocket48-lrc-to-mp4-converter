@@ -53,13 +53,16 @@ internal fun VideoRegionEditorOverlay(
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
                 if (size.width <= 0f || size.height <= 0f) return@awaitEachGesture
+                // 手势基准区域：按下瞬间快照一次。生产环境里预览会回写 region，若每个 MOVE 都读
+                // 最新 region，位移会随手势事件数反复叠加，真机上表现为拖动距离被成倍放大。
+                val baseRegion = currentRegion
                 val start = down.position
                 val startX = start.x / size.width
                 val startY = start.y / size.height
-                val inside = startX in currentRegion.left..currentRegion.right &&
-                    startY in currentRegion.top..currentRegion.bottom
+                val inside = startX in baseRegion.left..baseRegion.right &&
+                    startY in baseRegion.top..baseRegion.bottom
                 val hitHandle = if (currentSelected) {
-                    closestHandle(currentRegion, start, size.width.toFloat(), size.height.toFloat(), handleRadius)
+                    closestHandle(baseRegion, start, size.width.toFloat(), size.height.toFloat(), handleRadius)
                 } else null
                 var transformed = false
                 var moved = false
@@ -74,7 +77,7 @@ internal fun VideoRegionEditorOverlay(
                         if (centroid != Offset.Unspecified) {
                             val focusX = centroid.x / size.width
                             val focusY = centroid.y / size.height
-                            val base = preview ?: currentRegion
+                            val base = preview ?: baseRegion
                             snap = RegionSnapper.snap(base.scaleUniform(event.calculateZoom(), focusX, focusY))
                             preview = snap!!.region
                             previewChange(snap!!.region)
@@ -88,10 +91,10 @@ internal fun VideoRegionEditorOverlay(
                             if (moved && hitHandle == null && inside) selectionChange(true)
                             if (moved) {
                                 val next = when {
-                                    hitHandle != null -> currentRegion.scaleFromCorner(
+                                    hitHandle != null -> baseRegion.scaleFromCorner(
                                         hitHandle, position.x / size.width, position.y / size.height,
                                     )
-                                    inside -> currentRegion.pan(
+                                    inside -> baseRegion.pan(
                                         (position.x - start.x) / size.width,
                                         (position.y - start.y) / size.height,
                                     )

@@ -394,6 +394,7 @@ private fun WorkspaceMonitor(
 @Composable
 internal fun VideoSelectionBar(style: VideoStyle, onEvent: (EditorUiEvent) -> Unit, onReset: () -> Unit, onDeselect: () -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        VideoRegionWarning(style) { onReset() }
         Choices(
             R.string.video_fit_title,
             listOf(VideoFitMode.Fit, VideoFitMode.Crop),

@@ -35,6 +35,16 @@ internal data class NormalizedRect(val left: Float, val top: Float, val right: F
     /** 与画布相交的高度，含义同 [visibleWidth]。 */
     val visibleHeight get() = (minOf(bottom, 1f) - maxOf(top, 0f)).coerceAtLeast(0f)
 
+    /**
+     * 视频区域的可见部分是否过小（宽度或高度不足画布 [WARN_MIN_SIDE]）。
+     *
+     * 历史手势调试留下过 8% 高的极窄区域，此时画面只露出一条边、颜色单一，
+     * 很容易被误判为渲染或旋转缺陷。此属性只用于提示用户，不修改任何配置：
+     * 合法的自定义小区域仍可继续使用，由用户决定是否恢复全画面。
+     */
+    val videoRegionLooksDegenerate: Boolean
+        get() = visibleWidth < WARN_MIN_SIDE || visibleHeight < WARN_MIN_SIDE
+
     /** 严格钳制在画布内的平移，用于弹幕、文字与背景图区域。 */
     fun move(dx: Float, dy: Float): NormalizedRect {
         val x = (left + dx).coerceIn(0f, 1f - width)
@@ -106,6 +116,9 @@ internal data class NormalizedRect(val left: Float, val top: Float, val right: F
 
         /** 视频区域越界后，画布内至少保留的可触达比例（按每个轴单独计算）。 */
         const val MIN_VISIBLE = .08f
+
+        /** 视频区域可见宽或高低于该比例时提示用户「区域可能异常」，仅用于提示。 */
+        const val WARN_MIN_SIDE = .2f
         private const val ROUNDING_TOLERANCE = .000001f
         val Default = NormalizedRect(.1f, .2f, .9f, .8f)
         val Full = NormalizedRect(0f, 0f, 1f, 1f)
