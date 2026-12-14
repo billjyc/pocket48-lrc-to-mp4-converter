@@ -181,7 +181,7 @@ adb shell run-as <pkg> cp /data/local/tmp/anom.json no_backup/active-project/pro
 | # | 验证项 | 状态 | 未完成原因 | 执行入口 | 验收判据 |
 |---|---|---|---|---|---|
 | P1-1 | 第二台 Android 设备兼容性验证 | **已执行（2026-12-14）** | — | 见 §8 | 通过：8 组合 `contentRatio ≥ 0.9`、旋转方向一致、19 项真实导出用例通过 |
-| P1-2 | 自定义区域 Fit/Crop 导出对照 | **已执行：未通过（阻塞待定位）** | 设备② 自定义区域 Fit 导出全程无视频层（详见 §9） | 见 §9.3 | 未达成：导出画面缺视频层，预览与导出不一致 |
+| P1-2 | 自定义区域 Fit/Crop 导出对照 | **已执行：通过**（2026-12-14 补测） | 首轮误判源于导出模式为「纯弹幕」（详见 §9.3） | 见 §9.4 | 通过：Fit/Crop 两组位置、尺寸、方向与预览一致 |
 | P1-3 | 旧旋转夹具回归验证 | **已执行（2026-12-14）** | — | `RotationSurfaceMatrixTest#legacyFixtureMatrix` | 通过：8 组合 `failures=0`（详见 §10） |
 
 三项均为**非阻塞**：不影响 UX-02 已交付功能，也不构成本轮结论的附加条件。
@@ -282,7 +282,70 @@ UX-03 范围为「编辑工作台重构 + 顶部覆盖式导出浮层（四工�
 
 即：**预览有视频，导出无视频**，两者不一致。
 
-### 9.3 判定与限制
+### 9.3 根因（2026-12-14 补测后更新）
+
+**上一版「导出无视频层」的结论作废。** 根因是导出模式：
+
+- 该项目的 `exportMode` 为 **`PureDanmu`（纯弹幕）**。产品对纯弹幕模式的定义就是「只合成背景与弹幕，不读取视频素材，生成更快」，因此不出现视频层是**设计行为**，不是缺陷。
+- 切到「完整合成」后重新导出，视频层正常出现（下方 9.4）。
+
+验证方式：`ExportMode` → `ExportPlan.composition get() = mode == ExportMode.Composition`；`Media3ExportEngine.encode()` 在 `composition == false` 时走纯画布分支，这正是纯弹幕模式的实现。
+
+### 9.4 修正后的通过证据
+
+| 组 | 导出 | 体积 | 结果 |
+|---|---|---|---|
+| 自定义区域 + Fit + 完整合成 | `幕刻_20261214_175719_661` | 92.7 MB | 视频竖屏居中于区域（内容 x 747–1172、y 162–918，与区域 0.2–0.8 × 0.15–0.85 的 Fit 计算一致） |
+| 自定义区域 + Crop + 完整合成 | `幕刻_20261214_180213_040` | 113.8 MB | 视频**填满**区域（x 384–1536、y 162–918），竖屏方向正确、裁边符合预期 |
+
+截图：[Fit 合成帧 5s](r2/p1-2/d2-custom-fit-composition-5s.png)、[Crop 合成帧 5s](r2/p1-2/d2-custom-crop-composition-5s.png)；两者均 1920×1080 / 30 fps / 6075 帧 / 202.5s，`blackdetect` 无黑段。
+
+**P1-2 判定：通过。** 自定义区域下预览与导出在位置、尺寸、方向上一致。
+
+### 9.5 新发现的独立缺陷：项目恢复后导出模式回落
+
+复现（设备②，两次均复现）：
+
+1. 在某项目中选择「完整合成」，导出成功；
+2. 关闭并重新打开该项目；
+3. 导出页的按钮回到「导出弹幕视频」，模式为 `PureDanmu`。
+
+原因：恢复路径（`EditorViewModel` 恢复到 `exportMode = ExportMode.PureDanmu`）未使用「有可用视频素材时默认 `Composition`」的规则；而视频导入路径用的是 `ExportMode.defaultFor(asset)`。
+
+影响：用户重开项目后直接点导出，得到的是不含视频的弹幕视频，极易被误判为「导出丢失视频」——**本轮的 P1-2 误判正是由此产生**。
+
+处理：**已修复**（2026-12-14）。`EditorViewModel.restoreVideo()` 改为在恢复素材后同步 `exportMode = ExportMode.defaultFor(asset)`，与导入路径（两处 `defaultFor(asset)`）保持一致；素材缺失时 `defaultFor(null)` 仍回落 `PureDanmu`。
+
+配套单元测试（`EditorViewModelTest`，均通过）：
+- `reopeningAProjectWithAnAvailableVideoRestoresCompositionExportMode`：草稿含可用素材 → `exportMode = Composition`；
+- `reopeningAProjectWhoseVideoIsGoneKeepsPureDanmuExportMode`：素材已删除 → 保持 `PureDanmu`。
+
+有效性验证：临时回退该行后前者失败、恢复后通过，说明用例确实约束了该行为。
+
+影响范围：仅「重开项目后的默认导出模式」。用户仍可手工切回纯弹幕；草稿结构未变，不涉及序列化与历史数据。
+
+补充（2026-12-14，记住用户手动选择）：上述修复只保证有可用素材时默认回到 `Composition`，不会保留用户手工切换后的模式。现已将导出模式随草稿持久化：
+- `ProjectDraft.exportMode: ExportMode? = null`：旧草稿缺省 `null`，恢复时按素材可用性取默认值；
+- `ProjectDraftStore` 读写 `exportMode`（`replace` / `updateExportMode` / `restore`），不提升 `version`，旧 `project.json` 无该字段正常兼容；
+- `EditorViewModel` 恢复时优先采用已记录且对当前素材可用的模式；用户切换模式的 `ExportModeChanged` 写入草稿；更换底片（相册导入 / 回放下载）回到默认模式时同步写盘，避免界面与重开后的状态不一致。
+
+配套单元测试（`EditorViewModelTest`，均通过）：
+- `reopeningAProjectRestoresTheManuallyChosenExportMode`：草稿记录 `PureDanmu` 且有可用素材 → 恢复为 `PureDanmu`，且恢复过程不回写；
+- `changingExportModePersistsTheManualChoice`：用户切换模式会调用 `updateExportMode`；
+- `changingToAnUnavailableExportModeDoesNotPersist`：不可用模式被拒绝且不写盘。
+
+`ProjectDraftStoreTest` 已补充 `exportMode` 写入 / 更新读回与旧草稿无字段兼容断言（已编译）。
+
+真机复核（本轮未完成）：设备②安装最新 Debug APK 时，ColorOS 安装向导要求输入锁屏密码确认，无法自动继续；未绕过系统验证，真机复测待用户在设备上确认安装后补做。设备②当前仍为旧版 APK，不影响上述单元测试结论。
+
+真机复核（设备②，覆盖 PGFM10 / Android 16）：
+1. 冷启动 → 打开最近项目 → 导出页「完整合成」已选中（[截图](r2/p1-2/d2-reopen-defaults-to-composition.png)），底部按钮为「开始合成导出」（修复前为「导出弹幕视频」）；
+2. 直接导出：`幕刻_20261214_182003_895` / 113.8 MB / 1920×1080 / 30 fps / 00:03:22.5，`blackdetect` 无黑段；
+3. 抽 4s 帧确认视频层存在且落在自定义区域内（[帧](r2/p1-2/d2-reopen-export-4s.png)）。
+
+即修复前「重开项目直接导出得到无视频弹幕视频」的路径已消除。
+
+### 9.6 原判定与限制（历史记录）
 
 - **P1-2 判据未达成，本轮不通过。** 不得记为「已验证」。
 - 尚未定位根因。已知与未排除的可能：
@@ -290,6 +353,8 @@ UX-03 范围为「编辑工作台重构 + 顶部覆盖式导出浮层（四工�
   2. Android 16 上导出服务读取视频层失败（预览与导出走不同读取路径）；
   3. 导出区间（202.5s 全项目）与视频片段起点不匹配。
 - 反证性事实：同一台设备上 `VideoRegionExportTest`(9) 与 `ExportEngineParityTest`(10) 共 **19 项真实编码用例全部通过**（含自定义区域 Crop/Fit），说明导出引擎与解码链路在该机可用。因此更倾向于会话/素材状态问题，而非导出引擎缺陷。
+- 静态代码核对（2026-12-14）：`Media3ExportEngine` 的视频层入口是 `encodeComposition(..., CompositionVideo(uriOf(video.access), ...))`，且无视频轨道时会 `error("素材没有视频轨道：$uri")` **显式失败**而非静默跳过。而本次导出**成功产出** 202.5s 文件却无视频层，因此最可能的情况是导出快照中 `video == null`（或导出用的是导入前的旧快照），而不是「有素材但读不到」。这一推断需要在设备上核对导出时刻的 ViewModel 状态。
+- 另一个待核对的异常量：本次导出时长 202.5s，而本地 LRC 只有 3 行（设备① 同一服务导出的项目长度为 3s），说明该项目的字幕/时间轴状态本身可能不是当前会话生成的，需一并核对。
 
 ### 9.4 后续定位步骤（建议，本轮未执行）
 

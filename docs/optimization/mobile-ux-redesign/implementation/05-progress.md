@@ -58,6 +58,6 @@
 - 本轮唯一生产改动：区域可见宽/高 < 0.2 时的提示与「恢复全画面」入口（`NormalizedRect.videoRegionLooksDegenerate` + `VideoRegionWarning`），不静默修改任何合法配置。
 - 遗留 P1：
   1. 第二台 Android 设备兼容性验证 —— **已执行并通过**（2026-12-14，OPPO PGFM10 / Android 16 / `c2.mtk.avc.decoder`；8 组合渲染矩阵 + 42 项仪器化用例，见 `docs/optimization/ux-02/UX-02-R2-final-acceptance.md` §8）；
-  2. 自定义区域 Fit/Crop 导出对照 —— **已执行但未通过**：设备② 出现「预览有视频、导出全程无视频层」，未定位（R2 §9），列为阻塞项；
+  2. 自定义区域 Fit/Crop 导出对照 —— **已执行并通过**（R2 §9）；首轮误判源于导出模式为「纯弹幕」。附带修复：项目恢复后导出模式回落为 `PureDanmu`（R2 §9.5，已修复并补单测）；并按用户要求将导出模式随草稿持久化，重开项目保留手动选择（已补单测与仪器化用例，真机复测待设备确认安装后补做）；
   3. 旧旋转夹具（`rotation_90.mp4`、`region_marks_rotated.mp4`）回归验证 —— **已执行并通过**（8 组合 `failures=0`，R2 §10）。
 - UX-03 不依赖以上三项，可直接开工。
