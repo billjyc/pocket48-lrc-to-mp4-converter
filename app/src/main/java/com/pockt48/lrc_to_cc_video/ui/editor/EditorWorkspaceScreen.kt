@@ -2,6 +2,7 @@ package com.pockt48.lrc_to_cc_video.ui.editor
 
 import android.graphics.Bitmap
 import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -27,6 +29,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -36,6 +39,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -49,17 +53,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.pockt48.lrc_to_cc_video.R
@@ -71,10 +78,10 @@ import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.NormalizedRect
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFitMode
+import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
+import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
-import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceFooter
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceMessage
-import com.pockt48.lrc_to_cc_video.ui.components.WorkspacePrimaryButton
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceScaffold
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceSecondaryTabs
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceSlider
@@ -83,6 +90,7 @@ import com.pockt48.lrc_to_cc_video.ui.theme.ViewerMatte
 import com.pockt48.lrc_to_cc_video.ui.theme.ViewerForeground
 import com.pockt48.lrc_to_cc_video.ui.theme.ViewerSecondary
 import com.pockt48.lrc_to_cc_video.ui.theme.ViewerTrack
+import com.pockt48.lrc_to_cc_video.ui.theme.WorkspaceSpacing
 
 private enum class EditorTool(@param:StringRes val title: Int, val glyph: Glyph) {
     Style(R.string.workbench_style, Glyph.Type), Video(R.string.workbench_video, Glyph.Video),
@@ -109,6 +117,13 @@ private enum class TimeTab(@param:StringRes val label: Int) {
 
 private enum class PanelHeight(@param:StringRes val label: Int) {
     Collapsed(R.string.workbench_collapsed), Normal(R.string.workbench_regular), Expanded(R.string.workbench_expanded),
+}
+
+/** 顶栏输出规格文案：仅 16:9 横屏标准档使用简称，其余真实尺寸全部明示，避免误标为 1080p。 */
+internal fun outputSpecLabel(size: VideoFrameSize): String = when (size) {
+    VideoSize.LANDSCAPE_MEDIUM -> "720p"
+    VideoSize.LANDSCAPE_LARGE -> "1080p"
+    else -> "${size.width}×${size.height}"
 }
 
 @Composable
@@ -159,46 +174,99 @@ internal fun EditorWorkspaceScreen(
         if (state.effectiveExportMode == ExportMode.Composition) R.string.workbench_start_composition_export
         else R.string.workbench_start_danmu_export
     )
+    val outputSpec = outputSpecLabel(style.size)
+    val outputSpecDescription = stringResource(R.string.workbench_output_spec_entry, outputSpec)
     WorkspaceScaffold(
         title = state.sourceName.ifBlank { stringResource(R.string.studio_edit_title) },
         onBack = onBack,
         actions = {
-            Box {
-                IconButton(onClick = { showMenu = true }) {
-                    WorkspaceGlyph(Glyph.More, stringResource(R.string.workbench_project_actions))
-                }
-                DropdownMenu(showMenu, onDismissRequest = { showMenu = false }) {
-                    DropdownMenuItem(text = { Text(stringResource(R.string.style_apply_defaults)) }, onClick = {
-                        showMenu = false
-                        confirmApplyDefaults = true
-                    })
-                    if (onSaveDefaults != null) DropdownMenuItem(
-                        text = { Text(stringResource(R.string.style_make_default)) },
-                        onClick = { showMenu = false; onSaveDefaults() },
-                    )
-                    DropdownMenuItem(text = { Text(stringResource(R.string.workbench_save_template)) }, onClick = {
-                        showMenu = false
-                        if (picture == null) chooseTemplatePicture = true else onTemplate(TemplateEditorAction.Save)
-                    })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.style_restore_project)) }, onClick = {
-                        showMenu = false
-                        confirmReset = true
-                    })
+            // 顶栏空间有限，操作区限制字体放大上限，避免 360dp + 大字体时挤压标题和控件。
+            val density = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.3f)),
+            ) {
+                Row(
+                    modifier = Modifier.padding(end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Box {
+                        IconButton(onClick = { showMenu = true }) {
+                            WorkspaceGlyph(Glyph.More, stringResource(R.string.workbench_project_actions))
+                        }
+                        DropdownMenu(showMenu, onDismissRequest = { showMenu = false }) {
+                            DropdownMenuItem(text = { Text(stringResource(R.string.style_apply_defaults)) }, onClick = {
+                                showMenu = false
+                                confirmApplyDefaults = true
+                            })
+                            if (onSaveDefaults != null) DropdownMenuItem(
+                                text = { Text(stringResource(R.string.style_make_default)) },
+                                onClick = { showMenu = false; onSaveDefaults() },
+                            )
+                            DropdownMenuItem(text = { Text(stringResource(R.string.workbench_save_template)) }, onClick = {
+                                showMenu = false
+                                if (picture == null) chooseTemplatePicture = true else onTemplate(TemplateEditorAction.Save)
+                            })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.style_restore_project)) }, onClick = {
+                                showMenu = false
+                                confirmReset = true
+                            })
+                        }
+                    }
+                    // 输出规格入口：UX-03-03-A 复用现有「画面 → 比例」输出配置，完整覆盖浮层留待 UX-03-03-B。
+                    Surface(
+                        onClick = {
+                            tool = EditorTool.Canvas
+                            canvasTab = CanvasTab.Ratio
+                            if (height == PanelHeight.Collapsed) height = PanelHeight.Normal
+                        },
+                        shape = MaterialTheme.shapes.medium,
+                        color = Color.Transparent,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.heightIn(min = WorkspaceSpacing.touch)
+                            .testTag("editor-output-spec")
+                            .semantics(mergeDescendants = true) {
+                                contentDescription = outputSpecDescription
+                                role = Role.Button
+                            },
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                outputSpec,
+                                style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                            WorkspaceGlyph(Glyph.Down, null, Modifier.size(16.dp), MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    Button(
+                        onClick = onGenerate,
+                        enabled = state.canExport && supportedSelection,
+                        modifier = Modifier.heightIn(min = WorkspaceSpacing.touch)
+                            .testTag("editor-top-export")
+                            .semantics { contentDescription = startExportLabel },
+                        shape = MaterialTheme.shapes.medium,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    ) {
+                        Text(
+                            stringResource(R.string.workbench_export),
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
                 }
             }
         },
         bottomBar = {
             Surface(color = MaterialTheme.colorScheme.surface) {
-                Column(Modifier.navigationBarsPadding()) {
-                    // 唯一主按钮固定在底部，不随面板参数滚动。
-                    WorkspaceFooter(includeNavigationInset = false) {
-                        WorkspacePrimaryButton(
-                            label = startExportLabel,
-                            onClick = onGenerate,
-                            enabled = state.canExport && supportedSelection,
-                            modifier = Modifier.fillMaxWidth().semantics { contentDescription = startExportLabel },
-                        )
-                    }
+                // 导出入口已迁移至顶栏，底部只保留四个一级工具，不再占用固定主按钮空间。
+                Column(Modifier.navigationBarsPadding().testTag("editor-tool-bar")) {
                     HorizontalDivider()
                     EditorTools(tool) {
                         tool = it

@@ -219,6 +219,18 @@ class EditorViewModelTest {
     }
 
     @Test
+    fun repeatedGenerateClicksBeforeSubmissionOnlyCreateOneExportTask() = exercise { model, exports ->
+        model.openFileFixture("content://sample")
+        advanceUntilIdle()
+        // 顶栏导出入口连续触发时只提交一次导出任务。
+        model.onEvent(EditorUiEvent.Generate(null))
+        model.onEvent(EditorUiEvent.Generate(null))
+        advanceUntilIdle()
+        assertEquals(1, exports.plans.size)
+        assertFalse(model.uiState.value.canExport)
+    }
+
+    @Test
     fun rapidOffsetEditsPublishOnlyTheLatestTimeline() = exercise { model, _ ->
         model.openFileFixture("content://sample")
         advanceUntilIdle()

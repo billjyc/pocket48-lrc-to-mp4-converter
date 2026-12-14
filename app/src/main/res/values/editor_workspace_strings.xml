@@ -11,6 +11,7 @@
     <string name="workbench_time_sync">时间同步</string>
     <string name="workbench_export">导出</string>
     <string name="workbench_export_settings">导出设置</string>
+    <string name="workbench_output_spec_entry">输出规格 %1$s，点击打开输出设置</string>
     <string name="workbench_project_actions">项目操作</string>
     <string name="workbench_reset_prompt">恢复本项目的默认样式、布局、背景、时间和输出尺寸？已导入留言与已保存模板会保留。</string>
     <string name="workbench_fullscreen">全屏预览</string>

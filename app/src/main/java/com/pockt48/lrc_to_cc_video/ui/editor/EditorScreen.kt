@@ -247,13 +247,25 @@ internal fun EditorScreen(
         }
         model.onEvent(EditorUiEvent.Generate(permission))
     }
+    // 同帧重复点击保护：入口迁移到顶栏后仍需防止重复创建导出任务。
+    var exportStarting by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(page) {
+        if (page != WorkspacePage.Render) exportStarting = false
+    }
     val openExport = {
-        playback.pause()
-        showTask()
-        generate()
+        if (!exportStarting) {
+            exportStarting = true
+            playback.pause()
+            showTask()
+            generate()
+        }
     }
     var confirmExport by rememberSaveable { mutableStateOf(false) }
-    val requestExport = { if (state.exportRange.isFull) openExport() else confirmExport = true }
+    val requestExport = {
+        if (!exportStarting && !state.exportInProgress) {
+            if (state.exportRange.isFull) openExport() else if (!confirmExport) confirmExport = true
+        }
+    }
     val settingsStatus by appSettings.uiState.collectAsStateWithLifecycle()
     var confirmDefaults by rememberSaveable { mutableStateOf(false) }
     var awaitingDefaultSave by rememberSaveable { mutableStateOf(false) }
@@ -353,7 +365,7 @@ internal fun EditorScreen(
                 state = state,
                 onBack = back,
                 onHome = { page = WorkspacePage.Home },
-                onRetry = { confirmExport = true },
+                onRetry = { exportStarting = false; confirmExport = true },
                 onCancel = { model.onEvent(EditorUiEvent.CancelExport(it)) },
             )
         }

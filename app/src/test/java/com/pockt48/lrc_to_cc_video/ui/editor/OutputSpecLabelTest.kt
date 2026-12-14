@@ -1,0 +1,32 @@
+package com.pockt48.lrc_to_cc_video.ui.editor
+
+import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
+import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class OutputSpecLabelTest {
+    @Test
+    fun showsShortLabelOnlyForStandardLandscapeSizes() {
+        assertEquals("720p", outputSpecLabel(VideoSize.LANDSCAPE_MEDIUM))
+        assertEquals("1080p", outputSpecLabel(VideoSize.LANDSCAPE_LARGE))
+    }
+
+    @Test
+    fun showsRealDimensionsForWideCommentsAndNonLandscapeSizes() {
+        assertEquals("1280×480", outputSpecLabel(VideoSize.MEDIUM))
+        assertEquals("960×360", outputSpecLabel(VideoSize.SMALL))
+        assertEquals("1920×720", outputSpecLabel(VideoSize.LARGE))
+        assertEquals("960×540", outputSpecLabel(VideoSize.LANDSCAPE_SMALL))
+        assertEquals("1080×1920", outputSpecLabel(VideoSize.PORTRAIT_LARGE))
+        assertEquals("1080×1080", outputSpecLabel(VideoSize.SQUARE_MEDIUM))
+        assertEquals("1920×1440", outputSpecLabel(VideoSize.LANDSCAPE_CLASSIC_LARGE))
+    }
+
+    @Test
+    fun neverMislabelsCustomSizesAsStandardPreset() {
+        assertEquals("1600×900", outputSpecLabel(VideoFrameSize.Custom(1600, 900)))
+        assertEquals("1920×1080", outputSpecLabel(VideoFrameSize.Custom(1920, 1080)))
+        assertEquals("1280×720", outputSpecLabel(VideoFrameSize.Custom(1280, 720)))
+    }
+}
