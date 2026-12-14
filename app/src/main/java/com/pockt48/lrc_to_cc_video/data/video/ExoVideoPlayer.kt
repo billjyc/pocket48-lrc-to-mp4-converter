@@ -7,6 +7,7 @@ import android.view.Surface
 import android.view.TextureView
 import androidx.annotation.OptIn
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -123,6 +124,9 @@ internal class ExoVideoPlayer @Inject constructor(
     }
 
     override fun currentPositionUs(): Long = player?.currentPosition?.times(1_000) ?: 0
+
+    /** 当前视频轨的 Media3 解码格式（含旋转与像素宽高比），用于预览几何核查；无视频轨返回 null。 */
+    internal fun currentVideoFormat(): Format? = player?.videoFormat
 
     override fun attachSurface(view: TextureView) {
         // 组合更新会反复用同一个 View 调用；已绑定就跳过，避免每次重组都重建 Surface 并补一次 seek。

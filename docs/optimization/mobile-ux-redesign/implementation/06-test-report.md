@@ -222,3 +222,37 @@
 
 - `ffprobe` 核验：宽高、`avg_frame_rate/r_frame_rate`、帧数、PTS/DTS、音轨、时长，完整解码抽测对齐画布。
 - 不以 UI 选中态代替实际文件验证。
+
+## UX-02-Patch-3：Matrix 坐标系最终核查（2026-12-14）
+
+| 命令 | 结果 | 说明 |
+|---|---|---|
+| `./gradlew :app:testDebugUnitTest --tests "...VideoPreviewMatrixTest"` | ✅ BUILD SUCCESSFUL | **4 / 4**（A/B/C/D 四组坐标断言） |
+| `./gradlew :app:testDebugUnitTest :app:assembleDebug` | ✅ BUILD SUCCESSFUL | 全量 JVM + debug 打包通过 |
+| `./gradlew :app:compileDebugAndroidTestKotlin` | ✅ BUILD SUCCESSFUL | 仪器化用例编译通过 |
+| `Ux02IdentityBaselineTest`（OPPO PGFM10 / Android 16） | ✅ OK (1 test) | identity 下视频**拉伸铺满** TextureView，无留边 |
+| `Ux02MatrixPixelTest`（HUAWEI NOH-AN00 / Android 12） | ✅ OK (1 test) | A/B/C/D 四组真实像素断言全部通过 |
+| `Ux02RotatedPreviewTest`（HUAWEI NOH-AN00 / Android 12） | ✅ OK (9 tests) | 旋转源预览：Media3 自动应用旋转；90°/180°/270° 三组 Fit 几何与导出一致；90° Crop 视口裁剪 + 视口外零溢出；Crop 且区域向左/右/上/下四个方向越出画布（视口贴住对应画布边、越出部分裁掉，逐标记核对四条色带的期望矩形） |
+| `Ux02EvidenceTest` / `EditorVideoRegionWalkthroughTest` / `ExoVideoPlayerTest`（修复后重跑） | ✅ OK (6 / 6 / 8) | 轮廓裁剪修复未影响选中浮层、走查与播放器行为 |
+| `VideoRegionExportTest` + `ExoVideoPlayerTest` + `EditorVideoRegionWalkthroughTest` + `VideoRegionGestureTest` | ✅ OK (31 tests) | 定向回归全绿，导出抽帧基线未受影响 |
+
+变更：
+
+- 修正 Matrix 基础坐标系：源矩形由「视频原始像素 540×960」改为「视图物理尺寸」，等价 `Matrix.setRectToRect(source=视图, target=内容矩形 D, FILL)`。
+- 抽出纯函数 `videoPreviewMatrix`（`ui/editor/VideoPreviewMatrix.kt`），A/B/C/D 计算与审核候选 scale 值一致（B `1.0/2.107`、C `7.214/3.058`）。
+- 新增带旋转元数据的预览夹具用例 `Ux02RotatedPreviewTest`：确认 Media3 在 TextureView 上自动应用旋转（Media3 读为 `rotationDegrees=270`），预览 Matrix 无需叠加基础旋转矩阵，`displayWidth/displayHeight`（960×540）语义正确；并补齐 90°/180°/270° 三组（新增夹具 `region_marks_rotated_180.mp4`、`region_marks_rotated_270.mp4`，由 `ffmpeg -display_rotation -c copy` 生成），180° 组验证不交换宽高的分支、270° 组验证方向不镜像，最大偏差 0.44 输出像素。
+- 新增 90° 源的 `Crop` 组（`rotatedSourceCropPreviewClipsToRegion`）：内容矩形放大到 1024×576，视口内只显示窗口中心、黄/青色带落在视口外；同时用整块画布采样 `markerPixelsOutside` 断言视口外零视频像素。
+- 新增 `Crop` + 区域越出画布的四个方向用例（`rotatedSourceCropClipsRegionOverflowingTheLeft` / `...TheRight` / `...TheTop` / `...TheBottom`）：四组区域都是 `960×540`（与视频同尺寸，`Crop` 缩放恰为 1:1）、只平移不改尺寸，视口收窄为「区域 ∩ 画布」并贴住对应画布边。左越界 `NormalizedRect(-0.125,0.125,0.625,0.875)` → 视口 (0,90,800,540)，黄带被裁掉、右端青带 760..800 可见；右越界 `(0.375,0.125,1.125,0.875)` → 视口 (480,90,1280,540)，黄带从视口左端出现、青带落在画布外；上越界 `(0.125,-0.125,0.875,0.625)` → 视口 (160,0,1120,450)，绿带只剩 0..180；下越界 `(0.125,0.375,0.875,1.125)` → 视口 (160,270,1120,720)，红带只剩 540..720。四组均逐标记核对（`cropMarkerBounds` 把夹具色带按内容矩形的缩放/原点搬到输出坐标再与视口求交），因为「越界内容被裁掉」与「内容整体错位」在并集边界上没有区别。
+- **修复 Crop 预告溢出缺陷**：补该组时发现 55,616 个视口外采样点仍是视频像素（纹理被画到 `TextureView` 边界之外，旧的四组断言只扫视图矩形故未发现）。修复：`VideoSurfaceLayer` 给 `TextureView` 加「轮廓 = 视图矩形」的 `ViewOutlineProvider` + `clipToOutline`，并在 `update` 调 `invalidateOutline()`。修复后 `overflowOutsideWindow=0`。详见 `UX-02-matrix-coordinate-report.md` §7.4。
+- 未修改 `CompositionPlan`、导出链路、`SurfaceTexture` buffer 逻辑。
+
+真机四组实测（1280×720 输出坐标，阈值 ±3）：
+
+| 组 | 期望边界 | 实测边界 | 关键指标 |
+|---|---|---|---|
+| A Full/Fit | (437.5,0,842.5,720) | (437.33,0,842.67,720.59) | 黄带底边 90.07、红绿分界 640 |
+| B Crop | (0,90,640,630) | (0,90.07,640,630.52) | 高度 540.4（旧 241）、红绿分界 320 |
+| C Crop | (0,144,103,576) | (0,144.59,103.11,577.19) | 旧实现无画面，现为纯绿条带 |
+| D Fit | (0,0,74.5,720) | (0,0,74.67,720.59) | 宽度 74.67（旧 79） |
+
+结论：**四组通过，正式接入最小修复、定向回归完成，UX-02 冻结**；不引入独立 GL 预览渲染方案。详见 `UX-02-matrix-coordinate-report.md` §7。

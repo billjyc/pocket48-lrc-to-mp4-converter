@@ -1,7 +1,10 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
 import android.graphics.Matrix
+import android.graphics.Outline
 import android.view.TextureView
+import android.view.View
+import android.view.ViewOutlineProvider
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -24,13 +27,15 @@ import com.pockt48.lrc_to_cc_video.domain.model.videoRegionBounds
  * 预览中的视频图层：固定视口 + Matrix 变换。
  *
  * 几何口径与导出 [com.pockt48.lrc_to_cc_video.data.export.engine.CompositionPlan] 一致：
- * C = 画布，R = 视频区域，D = 内容矩形（按 Fit/Crop 计算），V = D∩R∩C（可见矩形）。
- * TextureView 只占 V（视口恒在画布合法范围内），[Matrix] 把视频纹理映射到 D，由视图边界
- * 裁掉 V 之外的内容。视口缩小是裁剪，不是重新拉伸整帧视频。
+ * C = 画布，R = 视频区域，D = 内容矩形（按 Fit/Crop 计算），V = 显示矩形 ∩ 画布（可见矩形）。
+ * TextureView 只占 V（视口恒在画布合法范围内），[Matrix] 把视图内容映射到 D；Crop 下 D 比 V 大，
+ * 超出视口的部分必须由视图裁剪掉。TextureView 的纹理默认会画到视图边界之外，因此显式设置
+ * 轮廓裁剪（[viewportOutline] + [TextureView.setClipToOutline]），否则视频会溢出到区域之外。
+ * 视口缩小是裁剪，不是重新拉伸整帧视频。
  *
- * 已知限制：SurfaceTexture 的 buffer 尺寸被绑到视图尺寸，解码器按视图比例缩放视频，
- * 当 V 的宽高比偏离视频宽高比时（Crop/严重越界）会出现缩放误差，详见
- * `UX-02-texture-transform-report.md`。
+ * 矩阵以「视图物理尺寸」为源矩形、D（相对 V 的视图坐标）为目标矩形做 FILL 映射：identity
+ * 下解码帧按视图尺寸填满 TextureView，FILL 的非等比缩放还原视频正确宽高比。矩阵参数见
+ * [videoPreviewMatrix]，纯数值、可 JVM 单测。
  */
 @Composable
 internal fun VideoSurfaceLayer(
@@ -64,31 +69,41 @@ internal fun VideoSurfaceLayer(
     val visibleHeight = visibleBottom - visibleTop
     if (visibleWidth <= 0f || visibleHeight <= 0f) return
 
-    // Matrix：把视频纹理（displayWidth×displayHeight）映射到内容矩形 D，视口 V 显示其子矩形。
-    val matrix = remember(content, visibleLeft, visibleTop, physicalPerOutputPx, metadata.displayWidth, metadata.displayHeight) {
-        Matrix().apply {
-            setScale(
-                content.width * physicalPerOutputPx / metadata.displayWidth,
-                content.height * physicalPerOutputPx / metadata.displayHeight,
-            )
-            postTranslate(
-                (content.left - visibleLeft) * physicalPerOutputPx,
-                (content.top - visibleTop) * physicalPerOutputPx,
-            )
-        }
+    // Matrix：以视图物理尺寸为源、内容矩形 D 为目标做 FILL 映射，视口 V 显示其子矩形。
+    val matrix = remember(content, visibleLeft, visibleTop, visibleWidth, visibleHeight, physicalPerOutputPx) {
+        videoPreviewMatrix(content, visibleLeft, visibleTop, visibleWidth, visibleHeight, physicalPerOutputPx)
     }
 
     AndroidView(
         factory = { context ->
-            TextureView(context).also { view -> player.attachSurface(view) }
+            TextureView(context).also { view ->
+                view.outlineProvider = viewportOutline
+                view.clipToOutline = true
+                player.attachSurface(view)
+            }
         },
         update = { view ->
             player.attachSurface(view)
-            view.setTransform(matrix)
+            // 视口尺寸随视频区域变化，轮廓要重算，否则裁剪边界会停留在旧尺寸。
+            view.invalidateOutline()
+            view.setTransform(matrix.toMatrix())
         },
         modifier = Modifier
             .offset(x = (visibleLeft * dpPerOutputPx).dp, y = (visibleTop * dpPerOutputPx).dp)
             .size(width = (visibleWidth * dpPerOutputPx).dp, height = (visibleHeight * dpPerOutputPx).dp),
     )
     DisposableEffect(player) { onDispose { player.detachSurface() } }
+}
+
+/** 视口轮廓 = 视图自身矩形，配合 [View.setClipToOutline] 把纹理裁到视口边界。 */
+private val viewportOutline = object : ViewOutlineProvider() {
+    override fun getOutline(view: View, outline: Outline) {
+        outline.setRect(0, 0, view.width, view.height)
+    }
+}
+
+/** 等价于 `Matrix.setRectToRect((0,0,srcW,srcH), target, FILL)`，源矩形原点为 0、轴对齐。 */
+private fun VideoPreviewMatrix.toMatrix(): Matrix = Matrix().apply {
+    setScale(scaleX, scaleY)
+    postTranslate(translateX, translateY)
 }

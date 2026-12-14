@@ -24,11 +24,12 @@
 
 - `domain/model/NormalizedRect.kt`：新增 `scaleUniform`、`scaleFromCorner`；引入 `kotlin.math.hypot`。
 - `data/export/engine/CompositionPlan.kt`：越界区域改为「先裁到画布内再构图」，锚点始终落在 `[-1,1]`，越界条带由非对称 `Crop` 表达；新增锚点与缩放的不变量校验；区域完全落在画布外时抛明确的 `IllegalArgumentException`。`Media3ExportEngine` 未改动。
-- `ui/editor/VideoSurfaceLayer.kt`：新增 `region: NormalizedRect` 参数，视频按临时区域实时预览。
+- `ui/editor/VideoSurfaceLayer.kt`：新增 `region: NormalizedRect` 参数，视频按临时区域实时预览；后续补 `Crop` 像素覆盖时发现纹理越出视图边界，追加「轮廓 = 视图矩形」的 `clipToOutline` 裁剪（见第 5 节）。
 - `ui/editor/StudioMonitor.kt`：`MonitorCanvas` 新增 `overlay` 插槽（渲染在最上层）。
 - `ui/editor/EditorWorkspaceScreen.kt`：`WorkspaceMonitor` 接入选中态、临时区域、编辑暂停/恢复与 `VideoSelectionBar`；移除 `showVideoRegion` 与 `VideoRegionScreen` 调用；`VideoAssetPanel` 移除 `onEditVideoRegion`。真机走查补丁：`VideoRegionEditorOverlay` 补 `Modifier.fillMaxSize()`（见第 5 节）。
 - `ui/editor/VideoAssetPanel.kt`：移除 `onEditVideoRegion` 参数与「视频展示区域」按钮。
 - `androidTest/assets/video/region_marks_rotated.mp4`：新增旋转夹具（编码 540×960 + `rotation=90`，显示 960×540），由 `ffmpeg -display_rotation 90 -c copy` 从 `region_marks.mp4` 生成。
+- `androidTest/assets/video/region_marks_rotated_180.mp4` / `region_marks_rotated_270.mp4`：同一方式生成的 180°/270° 旋转夹具（显示 540×960 / 960×540），用于 `Ux02RotatedPreviewTest` 的角度覆盖。
 - `ui/editor/FullscreenEditorPreview.kt`：接入视频图层 + 选中覆盖层 + 选中上下文条，复用同一编辑逻辑；同样补 `Modifier.fillMaxSize()`。
 - `ui/editor/EditorScreen.kt`：全屏预览传入 `videoPlayer` 与 `model::onEvent`。
 - `res/values/editor_workspace_strings.xml`：新增 `video_region_deselect`；删除废弃的 `video_region_entry/canvas/hint/fit_title`。
@@ -97,11 +98,15 @@
   - 修复（`CompositionPlan.of`，纯 Kotlin）：把「实际显示矩形」（Crop 取区域、Fit 取等比内容）与画布、内容矩形求交得到可见矩形 V；`Crop` 四个边界按 V 在内容矩形中的位置逐个求 NDC（支持非对称，得到左侧或上侧被裁掉的条带）、`overlayAnchor` 取 V 中心、`scale` 取 `V尺寸 / 裁剪像素尺寸`。锚点因此恒在 `[-1,1]`，`Media3ExportEngine` 与导出时间语义均未改动。
   - 边界：区域完全落在画布外时抛 `IllegalArgumentException("视频区域完全落在画布之外，无法导出")`，不再进入编码流程。
   - 验证：`VideoRegionExportTest` 7 / 7 通过，`crop-overflow-strip` 抽帧为 `(0,144)-(103,432)` 的左侧窄条带（与「区域向左越界、只剩右端在画布内」一致）；`CompositionPlanTest` 覆盖越界与非越界两类口径；无越界的既有导出断言与抽帧结果均未变化。
+- **Crop 预览把视频画到视频区域之外**（2026-12-14，补旋转源 Crop 像素覆盖时发现）：`TextureView` 的纹理经 `setTransform` 放大后不会被视图边界自动裁掉，Compose 的 `AndroidView` 边界也不裁 interop 视图，于是 Crop 下内容矩形（如 1024×576）整块画到画布上，只有视口（640×576）内的部分才是用户选中的画面。设备证据：`view=(270,181) 540x486` 与实际期望视口完全一致，越界来自纹理绘制；整块画布采样发现 55,616 个视口外采样点仍是视频像素。旧的四组像素断言只扫描视图矩形，因此一直是假通过（当时的 `after/` 走查截图又不含视频像素，肉眼也看不到）。
+  - 修复（`VideoSurfaceLayer.kt`，仅预览侧）：给 `TextureView` 设置「轮廓 = 视图自身矩形」的 `ViewOutlineProvider` 并 `clipToOutline = true`；`update` 中调用 `invalidateOutline()` 让裁剪边界跟随区域尺寸重算。
+  - 验证：先在测试侧临时施加同一裁剪，溢出采样点 55,616 → 320（与 Fit 组取整噪声同量级），再落生产代码；修复后 `Ux02RotatedPreviewTest` 9 / 9 通过且 `overflowOutsideWindow=0`（含新增的「Crop + 区域向左/右/上/下越出画布」四组：视口贴住对应画布边、越界条带被裁掉，且逐标记核对四条色带的期望矩形），`Ux02MatrixPixelTest`(1)、`Ux02EvidenceTest`(6)、`EditorVideoRegionWalkthroughTest`(6)、`ExoVideoPlayerTest`(8) 全部回归通过。
 
 ## 6. 已知风险 / 未验证事项
 
 - **越界视频区域的导出（已修复）**：`CompositionPlan` 先把显示矩形裁到画布内再构图，锚点恒在 `[-1,1]`，越界条带由非对称 `Crop` 表达（详见第 5 节）。剩余限制：区域完全落在画布外时导出直接失败（给出明确错误信息）；被裁掉的画布外像素不进入输出是预期行为，与预览一致。
-- **预览视频画面本身不在 Compose 截图里**：`SurfaceView` 内容不参与 `captureToImage`，因此选中/拖动/缩放类截图只有选中框与参数条；画面位置一致性由导出抽帧对照承担。
+- **预览视频画面本身不在 Compose 截图里**：`SurfaceView` 内容不参与 `captureToImage`，因此选中/拖动/缩放类截图只有选中框与参数条；画面位置一致性由导出抽帧对照与 `Ux02MatrixPixelTest` / `Ux02RotatedPreviewTest` 的设备级像素断言承担（后者用正视图像素采样，正是靠它才发现第 5 节的 Crop 溢出）。
+- **视口裁剪依赖 `View.setClipToOutline`**：仅在 HUAWEI NOH-AN00 / Android 12 真机验证；矩形轮廓裁剪理论全平台可用，但未在多机型复验。
 - **仍为主观/人工项**：`RegionSnapper` 在真实触摸屏低精度下的吸附手感（阈值 1.5% 画布宽）无法自动化，仅由真机走查主观确认，未做量化调研。
 - **进程死亡后的恢复范围**：`ProjectDraftStoreTest` 已用新建 store 实例从磁盘重读，验证越界 `videoRegion`、`VideoFitMode.Crop`、`videoKeepAudio`、`ExportRange` 与播放位置在冷启动等价场景下原样恢复；但未做「真机 `adb shell am kill` 后手动冷启动」的手工链路验证。
 
@@ -123,6 +128,7 @@
 - [x] 旋转源按显示方向构图（`fit-rotated-source`，源 `rotation=90`）
 - [x] 修复工作台/全屏编辑浮层 0 尺寸缺陷
 - [x] 修复越界 `videoRegion` 触发 `setBackgroundFrameAnchor` 异常导致导出失败
+- [x] 修复 Crop 预览把视频画到视频区域之外（`clipToOutline` 轮廓裁剪 + 视口外零溢出回归断言，含区域向左/右/上/下越出画布的视口裁剪与逐标记用例）
 
 ## 8. 证据文件
 
@@ -131,6 +137,7 @@
 - `video-unselected.png`、`video-selected.png`、`video-dragged.png`、`video-scaled.png`、`video-overflow.png`、`video-fit-crop-bar.png`（1248×702，画布区域 Compose 截图）
 - `fullscreen-video-adjusted.png`（全屏预览内拖动后）、`draft-restored-video-region.png`（草稿恢复区域选中态）
 - `export-crop-left-half.png`、`export-fit-lower-center.png`、`export-crop-overflow-strip.png`、`export-fit-rotated-source.png`（1280×720，真实导出抽帧）
+- `preview-rotated-fit-360dp.png`、`preview-rotated-crop-360dp.png`、`preview-rotated-crop-overflow-left-360dp.png`、`-right-`、`-top-`、`-bottom-`（1344×2772 设备整屏截图，含纹理像素）：旋转源 90° 的 Fit / Crop / Crop 区域四方向越界预览。Crop 组可见视频被收在 320..960 输出像素的视口内，区域外为背景蓝（修复前该组会把黄/青色带画到 x=128..255 与 1109..1151）；左越界组视口为 (0,90)-(800,630)、右越界组 (480,90)-(1280,630)、上越界组 (160,0)-(1120,450)、下越界组 (160,270)-(1120,720)，均贴住对应画布边，越出条带不可见，视口外为背景蓝。
 
 ## 9. 下一阶段依赖建议
 
