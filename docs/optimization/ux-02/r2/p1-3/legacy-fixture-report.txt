@@ -1,0 +1,14 @@
+
+[rotation_90] display=240x320 rot=270 aspect=0.750
+  [fit-full] view=354x465 viewAspect=0.761 matrix=[1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0] contentRatio=1.000
+  [crop-full] view=1240x465 viewAspect=2.667 matrix=[1.0, 0.0, 0.0, 0.0, 3.5555558, -603.75006, 0.0, 0.0, 1.0] contentRatio=1.000
+  [fit-custom] view=248x331 viewAspect=0.749 matrix=[0.99999994, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0] contentRatio=1.000
+  [crop-custom] view=756x331 viewAspect=2.284 matrix=[1.0, 0.0, 0.0, 0.0, 3.047619, -338.625, 0.0, 0.0, 1.0] contentRatio=1.000
+
+[region_marks_rotated] display=960x540 rot=270 aspect=1.778
+  [fit-full] view=840x465 viewAspect=1.806 matrix=[1.0000001, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0] contentRatio=1.000
+  [crop-full] view=1240x465 viewAspect=2.667 matrix=[1.0, 0.0, 0.0, 0.0, 1.5, -118.125, 0.0, 0.0, 1.0] contentRatio=1.000
+  [fit-custom] view=588x331 viewAspect=1.776 matrix=[1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0] contentRatio=1.000
+  [crop-custom] view=756x331 viewAspect=2.284 matrix=[1.0, 0.0, 0.0, 0.0, 1.2857143, -47.25, 0.0, 0.0, 1.0] contentRatio=1.000
+
+failures=0 []

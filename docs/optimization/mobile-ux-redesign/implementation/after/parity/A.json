@@ -1,18 +1,23 @@
 {
   "group": "A",
-  "videoFile": "region_marks.mp4",
-  "rotationDegrees": 0,
-  "displayWidth": 540,
-  "displayHeight": 960,
-  "playbackTimeUs": 1000000,
-  "canvasWidth": 1280,
-  "canvasHeight": 720,
-  "background": "BLUE",
-  "videoFitMode": "Fit",
-  "videoRegion": {
-    "left": 0,
-    "top": 0,
-    "right": 1,
-    "bottom": 1
+  "visible": [
+    437.5,
+    0,
+    842.5,
+    720
+  ],
+  "marker": [
+    437.3333435058594,
+    0,
+    842.6666870117188,
+    720.5925903320312
+  ],
+  "yellowBottom": 90.0740737915039,
+  "redRight": 640,
+  "counts": {
+    "Yellow": 25992,
+    "Red": 86526,
+    "Green": 86697,
+    "Cyan": 8550
   }
 }

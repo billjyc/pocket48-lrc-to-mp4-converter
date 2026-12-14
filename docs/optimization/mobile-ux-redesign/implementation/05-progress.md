@@ -50,3 +50,14 @@
   `home-360dp.png`、`home-390dp.png`、`home-360dp-light.png`、`import-link-360dp.png`、`import-share-copy-360dp.png`、`import-loading-360dp.png`、`import-cancelled-360dp.png`、`import-error-360dp.png`、`home-recent-360dp.png`、`home-recent-two-360dp.png`、`opened-recent-360dp.png`、`home-after-open-360dp.png`（其中 `import-error`、`home-recent`、`home-recent-two`、`home-after-open` 为 D1/D2/D3 修复后重采）
   大字体补充（font_scale 1.5、D4 修复后）：`home-large-font-360dp.png`、`import-sheet-large-font-360dp.png`、`import-sheet-large-font-420dp.png`
 - 采集环境：`HUAWEI NOH-AN00`，Android 12；应用侧 `displayMetrics.density = 3.0`（2026-12-13 仪器化实测），故 `wm size 1260x2730` = 420dp、`wm size 1080x2340` = 360dp（旧文档按 `wm density 560` 记为 360dp 有误，文件名为历史保留）；浅色主题经应用内「设置 → 主题模式 → 浅色」切换。采集后已 `wm size reset`、`font_scale 1.0`（详见 07）。
+
+## UX-02 最终状态（2026-12-14 冻结）
+
+- 结论：**CONDITIONAL PASS**，实现冻结，不再修改 `VideoSurfaceLayer` / `videoPreviewMatrix` / `CompositionPlan` / Media3 解码链路。
+- 旋转源「黑屏 + 底部蓝条」已定论：渲染链路正确，现象来自被持久化的极窄 `videoRegion`（见 `docs/optimization/ux-02/rotation-diagnosis.md` §10 与 `UX-02-R2-final-acceptance.md`）。
+- 本轮唯一生产改动：区域可见宽/高 < 0.2 时的提示与「恢复全画面」入口（`NormalizedRect.videoRegionLooksDegenerate` + `VideoRegionWarning`），不静默修改任何合法配置。
+- 遗留 P1：
+  1. 第二台 Android 设备兼容性验证 —— **已执行并通过**（2026-12-14，OPPO PGFM10 / Android 16 / `c2.mtk.avc.decoder`；8 组合渲染矩阵 + 42 项仪器化用例，见 `docs/optimization/ux-02/UX-02-R2-final-acceptance.md` §8）；
+  2. 自定义区域 Fit/Crop 导出对照 —— **已执行但未通过**：设备② 出现「预览有视频、导出全程无视频层」，未定位（R2 §9），列为阻塞项；
+  3. 旧旋转夹具（`rotation_90.mp4`、`region_marks_rotated.mp4`）回归验证 —— **已执行并通过**（8 组合 `failures=0`，R2 §10）。
+- UX-03 不依赖以上三项，可直接开工。

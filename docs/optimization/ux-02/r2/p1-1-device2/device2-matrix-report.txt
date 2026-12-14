@@ -1,0 +1,9 @@
+[rot0-fit-full] view=840x465 matrix=[0.99999994, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0] contentRatio=0.982
+[rot0-crop-full] view=1240x465 matrix=[1.0, 0.0, 0.0, 0.0, 1.5, -118.125, 0.0, 0.0, 1.0] contentRatio=0.984
+[rot90-fit-full] view=266x465 matrix=[1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0] contentRatio=0.981
+[rot90-crop-full] view=1240x465 matrix=[1.0, 0.0, 0.0, 0.0, 4.740741, -883.75006, 0.0, 0.0, 1.0] contentRatio=0.984
+[rot0-fit-custom] view=588x331 matrix=[1.0000001, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0] contentRatio=0.980
+[rot0-crop-custom] view=756x331 matrix=[1.0, 0.0, 0.0, 0.0, 1.2857144, -47.250015, 0.0, 0.0, 1.0] contentRatio=0.984
+[rot90-fit-custom] view=186x331 matrix=[0.99999994, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0] contentRatio=0.979
+[rot90-crop-custom] view=756x331 matrix=[1.0000001, 0.0, -3.0040741E-5, 0.0, 4.0634923, -506.62503, 0.0, 0.0, 1.0] contentRatio=0.984
+failures=0

@@ -156,3 +156,15 @@ Compose `captureToImage` 拿不到 `SurfaceView`，本轮改用 `adb exec-out sc
 - [x] 全量 JVM 测试 / assembleDebug / lintDebug 通过，独立提交（不推送）
 
 Final Gate **通过**，停止，等待 UX-03 执行指令。
+
+---
+
+## 后续结论指针（2026-12-14 更新）
+
+- 旋转源「黑屏 + 底部蓝条」问题的最终定论见 [rotation-diagnosis.md](../../ux-02/rotation-diagnosis.md) §10 与 [UX-02-R2-final-acceptance.md](../../ux-02/UX-02-R2-final-acceptance.md)：**渲染链路无缺陷**，现象来自被持久化的极窄 `videoRegion`；R2 仅新增区域异常提示，渲染代码零改动。
+- UX-02 最终状态：**CONDITIONAL PASS**（冻结）。
+- 遗留 P1 验证项进展：
+  - 第二台设备兼容性：**已执行并通过**（OPPO PGFM10 / Android 16 / `c2.mtk.avc.decoder`，R2 §8）。
+  - 旧旋转夹具回归：**已执行并通过**（8 组合 `failures=0`，R2 §10）。
+  - 自定义区域 Fit/Crop 导出对照：**已执行但未通过**——设备② 上出现「预览有视频、导出无视频层」，尚未定位（R2 §9）。该项为**阻塞待定位**，定位前不建议宣布 UX-02 全量通过。
+- UX-03 不依赖上述 P1 项（UX-03 仅改工作台结构与导出浮层，不触碰媒体链路与区域几何）。

@@ -283,3 +283,62 @@
 
 - **必须保持设备解锁亮屏**。华为 `HwPowerManagerService` 会在屏幕超时后熄屏（`UL_Power Screen timeout occured. mStayOn = true`，即使 `svc power stayon true`），熄屏即触发锁屏，60 个 UI 用例与 3 个输出面用例会连锁失败。
 - `ImportScreenTest.recentProjectMenuRenamesAndDeletesTheSelectedRow` 与 `ImportScreenAccessibilityTest.recentProjectRowSpeaksItsNameAndEditMetaAsOneItem` 要求「最近项目」里没有同名历史记录：连续用 `am instrument` 复跑需先 `adb shell pm clear com.pockt48.lrc_to_cc_video.debug`。标准 `connectedDebugAndroidTest` 结束自动卸载，不受影响。本轮曾因未清理残留「8:3」样式的直播回放记录导致一次误报。
+
+### UX-02 证据包复跑与真机冒烟（2026-12-14 15:00–15:30）
+
+#### 一、A/B/C/D 证据包重建
+
+`Ux02MatrixPixelTest` 复跑（HUAWEI NOH-AN00 / Android 12，OK 1 test / 6.3s），用本次运行结果覆盖 `after/parity/` 的 4 张预览、4 份明细与 `pixel-bounds.json`：
+
+| 组 | 标记边界 | 色带 | 结论 |
+|---|---|---|---|
+| A Fit | (437.33, 0, 842.67, 720.59) | 黄 25992 / 红 86526 / 绿 86697 / 青 8550 | ✅ |
+| B Crop | (0, 90.07, 640, 630.52) | 红 123120 / 绿 123120，分界 320 | ✅ |
+| C 严重越界 | (0, 144.59, 103.11, 577.19) | **仅绿 31755**（红/黄/青 0） | ✅ 103.11×432.6 绿色条带 |
+| D 窄条带 | (0, 0, 74.67, 720.59) | 黄 4788 / 绿 31941 / 青 1575 | ✅ |
+
+Patch-1（`UX-02-preview-parity-patch.md`）与 Patch-2（`UX-02-texture-transform-report.md`）已在文首标注为历史记录，并指出 Patch-2 §2 的 buffer 尺寸推断已被 Patch-3 纠正、§7 的独立 GL 渲染器建议作废。
+
+#### 二、真机冒烟（真实直播回放 `Gate1041-B720.mp4` 1280×720 · 07:03 · AAC）
+
+| 步骤 | 结果 | 证据 |
+|---|---|---|
+| 导入真实回放 | ✅ 元信息读出 `1280×720 · 07:03 · 196 MB`、音轨 AAC、SDR、30fps | `after/smoke-device/01` |
+| 选中视频 | ✅ 出现 8 个控制点 + 画面适配上下文条 | `02` |
+| 拖动 | ⚠️ 可移动，但位移被放大（见缺陷 1） | `03` |
+| 双指缩放 | ✅ 经 UiAutomator2 注入真实双指事件，放大生效 | `04` |
+| Fit / Crop 切换 | ✅ Fit 左右留黑边、Crop 铺满 | `01` / `05` |
+| 四方向越界 | ✅ 左/右/上/下越界后均只保留 8% 可抓边缘，其余为背景 | `06`–`09` |
+| 旋转源 | ❌ 预览与导出均渲染错误（见缺陷 2） | `10` / `12` |
+| 导出并与预览比对 | ✅ 960×360 · 24fps · H.264+AAC；预览与导出首帧逐像素一致 | `11` |
+
+导出校验：`ffprobe` 得 `h264 960x360 24/1 yuv420p` + `aac`，时长 18.54s，与确认弹窗「960×360 · 00:00:18.537 · H.264 MP4 · 24 FPS」一致；成片 1.41 MB。
+
+#### 三、冒烟中发现的缺陷（本轮未修改代码）
+
+**缺陷 1 · 单指拖动位移被累计放大（P1，已修复）**
+真机 60px 手指位移使 `videoRegion` 左移约 52% 画布宽度（约 11 倍）。原因：`EditorWorkspaceScreen` 把 `effectiveRegion = gestureRegion ?: style.videoRegion` 传给 `VideoRegionEditorOverlay`，而 `currentRegion` 用 `rememberUpdatedState(region)`，每个 MOVE 事件都以「已经平移过」的区域为基准再叠加 `(position - start)`，形成逐事件累积。仪器化用例用 `performTouchInput` 一次派发全部 MOVE，期间不重组，故测不出。
+
+修复（`VideoRegionEditor.kt`）：按下时快照一次 `baseRegion`，单指平移、手柄缩放与 `inside`/`closestHandle` 判定都改用该快照；双指缩放仍以「上一次预览」为增量基准。
+
+验证：
+
+| 项 | 结果 |
+|---|---|
+| 新增回归用例 `VideoRegionGestureTest.panIsNotAmplifiedByTheNumberOfMoveEvents` | 逐帧派发 MOVE（帧间 `waitForIdle` 强制重组），断言 10% 位移只产生 10% 平移 |
+| 该用例在旧实现下 | ❌ 失败（证明能捕获缺陷） |
+| 该用例在修复后 | ✅ 通过，`VideoRegionGestureTest` 9/9、`VideoRegionEditorOverlayTest` 2/2 |
+| 真机复测 | 60px 手指位移 → 区域左边界 24+57=81px、内容右边界 1103+60=1163px（修复前同样手势直接飞到 8% 吸附边界） |
+| `testDebugUnitTest` / `lintDebug` | ✅ 0 error / 108 warning（与基线一致） |
+
+**缺陷 2 · rotation=90 真实源在预览与导出中渲染错误（P0）**
+用 `ffmpeg -ss 120 -t 25 -display_rotation 90 -c copy` 从真实回放生成 1280×720 + rotation 90（显示 720×1280）的片段。应用正确读出 `720×1280`，预览与导出的 letterbox 宽度也等于竖屏比例（960×360 画布下 202px），但内容整体下移约 92% 高度，仅顶部约 30px 的蓝色区可见，人物区域完全不可见。ffmpeg autorotate 与未旋转解码均证明文件本身正常（蓝板在上、人物在下）。
+导出对照：预览与导出一致（同样错误），说明问题位于解码/矩阵管线而非某一端。现有 `Ux02RotatedPreviewTest` 用 320×240 / 540×960 小尺寸夹具，未覆盖 720p 硬件解码路径，故未暴露。
+
+完整分析、复现命令、诊断步骤与修复方案见 [UX-02-rotated-source-render-issue.md](UX-02-rotated-source-render-issue.md)。
+
+#### 四、复现环境
+
+- 本地 HTTP 服务提供 LRC（`adb reverse tcp:8234`），从「导入直播链接」建项目；最近项目会在打开时重新拉取链接，离线环境必须先起服务。
+- 双指手势用 `io.appium.uiautomator2.server`（10.2.1）W3C actions 注入，`adb shell input` 只能单点。
+- 旋转片段 `gate_rot90.mp4` 已推送至设备 `Movies/`（25s / 11.2MB），可复现缺陷 2。

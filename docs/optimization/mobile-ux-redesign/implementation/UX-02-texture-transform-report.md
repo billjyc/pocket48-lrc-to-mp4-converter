@@ -1,5 +1,7 @@
-# UX-02-Patch-2：TextureView 固定视口与矩阵变换专项（PoC 未通过）
+# UX-02-Patch-2：TextureView 固定视口与矩阵变换专项（PoC 未通过 · 历史记录）
 
+> ⚠️ **历史记录，非最终结论。** 本文记录 Patch-2 的失败 PoC 与当时对根因的推断。其中 **§2 用 `onSurfaceTextureSizeChanged` 宽高证明 MediaCodec buffer 尺寸的解释已被证明有误**（该回调恒返回视图尺寸，不能作为生产者 buffer 几何的证据），Patch-3 已在 `UX-02-matrix-coordinate-report.md` §1 明确纠正。真正根因是 `setTransform` 的源坐标系取错（应为视图物理尺寸而非视频原始像素）；Patch-3 修正后四组全部通过，**不需要**本文 §7 建议的独立 GL 渲染器。本文的 ❌ 结论与 §7 建议均已作废。
+>
 > 日期：2026-12-14。本轮按「固定视口 + Matrix」验证 B（正常 Crop）与 C（严重越界 Crop）能否正确渲染；A、D 不回归。结论：**PoC 未通过**，B/C 的根因是 Media3/MediaCodec 把 SurfaceTexture 的 buffer 尺寸绑定到视图尺寸，`setDefaultBufferSize` 无法覆盖，需独立 GL 预览渲染器。
 
 ## 1. 结论

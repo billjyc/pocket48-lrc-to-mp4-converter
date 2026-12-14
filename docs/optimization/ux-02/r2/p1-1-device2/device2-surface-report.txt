@@ -1,0 +1,41 @@
+device=OPPO PGFM10 sdk=36
+canvas=1280x480 (MEDIUM), preview width=360.dp, fit=Fit, region=Full
+
+========== gate_720p_normal ==========
+metadata: encoded?display=1280x720 rotation=0 mime=video/avc
+textureView: 840x465 at (210, 0) isAvailable=true
+textureView.getTransform (a,b,c,d,e,f,g,h,i)=[0.99999994, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
+surfaceTexture.getTransformMatrix=[1.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 1.0]
+bitmap: 840x465
+bitmapSaved=/storage/emulated/0/Android/data/com.pockt48.lrc_to_cc_video.debug/files/diag2/surface-gate_720p_normal.png nonBlackBounds=[0,0-838,464]
+media3: format=1280x720 rotationDegrees=0 pwhr=1.0 codecs=avc1.64001F
+media3: videoSize=1280x720 pwhr=1.0 surfaceSize(onSurfaceSizeChanged)=320x180
+
+
+========== gate_720p_rot90 ==========
+metadata: encoded?display=720x1280 rotation=270 mime=video/avc
+textureView: 266x465 at (497, 0) isAvailable=true
+textureView.getTransform (a,b,c,d,e,f,g,h,i)=[1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
+surfaceTexture.getTransformMatrix=[0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]
+bitmap: 266x465
+bitmapSaved=/storage/emulated/0/Android/data/com.pockt48.lrc_to_cc_video.debug/files/diag2/surface-gate_720p_rot90.png nonBlackBounds=[0,0-264,464]
+media3: format=1280x720 rotationDegrees=270 pwhr=1.0 codecs=avc1.64001F
+media3: videoSize=720x1280 pwhr=1.0 surfaceSize(onSurfaceSizeChanged)=320x180
+
+
+========== gate_rot90 ==========
+metadata: encoded?display=720x1280 rotation=270 mime=video/avc
+textureView: 266x465 at (497, 0) isAvailable=true
+textureView.getTransform (a,b,c,d,e,f,g,h,i)=[1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
+surfaceTexture.getTransformMatrix=[0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]
+bitmap: 266x465
+bitmapSaved=/storage/emulated/0/Android/data/com.pockt48.lrc_to_cc_video.debug/files/diag2/surface-gate_rot90.png nonBlackBounds=[0,0-264,464]
+media3: format=1280x720 rotationDegrees=270 pwhr=1.0 codecs=avc1.64001F
+media3: videoSize=720x1280 pwhr=1.0 surfaceSize(onSurfaceSizeChanged)=320x180
+
+
+codec(surface): configured=1280x720 rotation-degrees=270 afterStart=1280x720 crop=319x239 rotation=270 afterFormatChanged=1280x720 crop=1280x720 rotation=270 decodedFrames=4 surfaceTextureMatrix=[1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]
+
+plan[gate_720p_normal]: canvas=1280x480 crop=(-1.0, 1.0) - (1.0000002, -1.0) anchor=(0.0, 0.0)
+plan[gate_720p_rot90]: canvas=1280x480 crop=(-1.0, 1.0) - (1.0, -1.0) anchor=(0.0, 0.0)
+plan[gate_rot90]: canvas=1280x480 crop=(-1.0, 1.0) - (1.0, -1.0) anchor=(0.0, 0.0)
