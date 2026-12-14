@@ -183,7 +183,11 @@ class ExoVideoPlayerTest {
         onMain {
             player.attachSurface(surface)
             player.load(asset(SWITCH))
+            // 定位到红色区（0–1000ms）并立即暂停，把红色帧冻结在输出面上。
+            // 前 1s 红色窗口在高负载全量运行下可能被错过，改为确定性取帧。
+            player.seekTo(500_000L)
             player.play()
+            player.pause()
         }
         awaitStatus("未进入 Ready") { it.state == VideoPlayerStatus.PlaybackState.Ready }
         awaitPixel(surface) { it == Pixel.Red }

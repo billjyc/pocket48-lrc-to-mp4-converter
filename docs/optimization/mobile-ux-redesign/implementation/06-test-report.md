@@ -256,3 +256,30 @@
 | D Fit | (0,0,74.5,720) | (0,0,74.67,720.59) | 宽度 74.67（旧 79） |
 
 结论：**四组通过，正式接入最小修复、定向回归完成，UX-02 冻结**；不引入独立 GL 预览渲染方案。详见 `UX-02-matrix-coordinate-report.md` §7。
+
+### 仪器化测试全绿收口（2026-12-14）
+
+目标：让 `app/src/androidTest` 下全部用例在标准设备上通过，不删除测试、不弱化断言、不放宽阈值。
+
+| 命令 | 结果 | 说明 |
+|---|---|---|
+| `./gradlew :app:testDebugUnitTest :app:assembleDebug` | ✅ BUILD SUCCESSFUL | **213** 个 JVM 测试全部通过 |
+| `./gradlew :app:lintDebug` | ✅ BUILD SUCCESSFUL | 0 error / 108 warning / 1 hint（基线 108 warning / 2 hint，未新增告警） |
+| `am instrument`（全量，HUAWEI NOH-AN00 / Android 12） | ✅ **0 失败** | 167 例：**通过 143 / 跳过 23 / ignored 1** |
+
+跳过 23 例全部是 `assumeTrue` / 参数门控的实验与基准用例，原因是缺少 150MB 级真实回放夹具（`long_30m.mp4` 的 30 分钟真机回放、`joined.ts` 等），属设计内跳过，非失败：`FfmpegRemuxerProductionTest`(7)、`CompositionGateTest`(3)、`CompositionEngineTest`(2)、`CompositionPlaybackTest`(2)、`TransformerReplaySmokeTest`(2)、`ExportClipBenchmarkTest`、`AacPacketTest`、`CompositionFixtureTest`、`CompositionOverlayTest`、`Gate104ReliabilityTest`、`Media3DanmuBenchmarkTest`、`NativeMp4RemuxerTest`。
+
+#### 本轮修复的失败（此前记录在「失败用例分类」表中的 29 项）
+
+| 用例 | 根因 | 修复 |
+|---|---|---|
+| `ExampleInstrumentedTest.useAppContext` | 断言写死 `applicationId`，debug 构建带 `.debug` 后缀 | 改为断言 `BuildConfig.APPLICATION_ID` |
+| `VideoFormatCompatibilityTest`(2) | 依赖手动 `adb push files/g104/*.mp4` | `build.gradle.kts` 把仓库内 `docs/optimization/phase-10.5/fixtures` 挂进 androidTest assets，夹具缺失时自动解压 |
+| `ExportCoordinatorEngineTest.notificationReportsRealProgressDuringExport` | 全新安装未授予 `POST_NOTIFICATIONS`，系统丢弃前台服务通知（logcat：`blockNotificationByPermission`） | `@Before` 内用 `UiAutomation.grantRuntimePermission` 自备前置条件，不依赖手动授权；已用 `pm revoke` 反证 |
+| `ExoVideoPlayerTest.reattachingTheSurfaceRendersTheFrameAtTheNewPosition` | 前置断言依赖「播放中抓取前 1s 红色帧」，全量高负载下该 1s 窗口被错过 | 改为 `seekTo(500ms)` + `pause()` 把红色帧冻结在输出面上，断言强度不变（仍要求重绑定后看到蓝色） |
+| 其余 60 例 Compose UI / 输出面用例 | 设备锁屏：`isKeyguardShowing=true` 时 Activity 无法显示，Compose 语义树为空（`No compose hierarchies found in the app`）、TextureView 不完成布局 | 非代码缺陷；保持亮屏解锁后全绿。华为 `locksettings set-disabled` 需校验密码不可用，改用 12s 键事件保活 |
+
+#### 复现注意事项（环境前置条件）
+
+- **必须保持设备解锁亮屏**。华为 `HwPowerManagerService` 会在屏幕超时后熄屏（`UL_Power Screen timeout occured. mStayOn = true`，即使 `svc power stayon true`），熄屏即触发锁屏，60 个 UI 用例与 3 个输出面用例会连锁失败。
+- `ImportScreenTest.recentProjectMenuRenamesAndDeletesTheSelectedRow` 与 `ImportScreenAccessibilityTest.recentProjectRowSpeaksItsNameAndEditMetaAsOneItem` 要求「最近项目」里没有同名历史记录：连续用 `am instrument` 复跑需先 `adb shell pm clear com.pockt48.lrc_to_cc_video.debug`。标准 `connectedDebugAndroidTest` 结束自动卸载，不受影响。本轮曾因未清理残留「8:3」样式的直播回放记录导致一次误报。

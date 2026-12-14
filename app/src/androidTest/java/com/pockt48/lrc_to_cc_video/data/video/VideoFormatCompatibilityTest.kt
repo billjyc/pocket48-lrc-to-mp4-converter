@@ -35,11 +35,13 @@ import org.junit.runner.RunWith
  * 面板提示「当前格式的合成支持待验证」，但完整合成入口必须明确拒绝，不静默转码或降级。
  * 本用例只读生产代码与设备上的真实夹具，不修改任何产品逻辑。
  *
- * 夹具：`files/g104/mp3audio_10s.mp4`（h264 + mp3）、`files/g104/long_30m.mp4`（h264 + aac）。
+ * 夹具：`files/g104/mp3audio_10s.mp4`（h264 + mp3）、`files/g104/long_30m.mp4`（h264 + aac）；
+ * 设备上缺失时自动从测试 APK 资源（`docs/optimization/phase-10.5/fixtures`）解压到该目录。
  */
 @RunWith(AndroidJUnit4::class)
 class VideoFormatCompatibilityTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val testAssets = InstrumentationRegistry.getInstrumentation().context.assets
     private val reader = VideoMetadataReader(context)
     private val dir = File(context.filesDir, "g104")
 
@@ -125,8 +127,20 @@ class VideoFormatCompatibilityTest {
         )
     }
 
-    private fun fixture(name: String): File = File(dir, name).also {
-        check(it.isFile) { "缺少夹具 ${it.absolutePath}：请先推送到 files/g104/" }
+    /**
+     * 夹具优先用设备上 `files/g104/` 的既有文件；缺失时从测试 APK 资源（10.5 合成夹具）解出，
+     * 保证用例在标准 Gradle 流程（安装→运行→卸载）里自包含。
+     */
+    private fun fixture(name: String): File {
+        val file = File(dir, name)
+        if (!file.isFile) {
+            dir.mkdirs()
+            testAssets.open(name).use { input ->
+                file.outputStream().use { output -> input.copyTo(output) }
+            }
+        }
+        check(file.isFile) { "缺少夹具 ${file.absolutePath}：请先推送到 files/g104/" }
+        return file
     }
 
     private fun asset(file: File, metadata: VideoMetadata) = VideoAsset(

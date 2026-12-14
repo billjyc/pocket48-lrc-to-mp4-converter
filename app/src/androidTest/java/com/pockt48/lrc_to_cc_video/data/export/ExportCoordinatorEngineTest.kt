@@ -81,6 +81,12 @@ class ExportCoordinatorEngineTest {
     fun keepExistingState() {
         journalBackup = if (journalFile.exists()) journalFile.readBytes() else null
         previousEngine = runBlocking { switch.read() }
+        // 全新安装（标准 Gradle 流程）不会自动授予通知权限，未授予时系统会丢弃前台服务的
+        // 进度通知，导致进度断言"通知未出现"。用例自身保证前置条件，不依赖手动授权。
+        runCatching {
+            InstrumentationRegistry.getInstrumentation().uiAutomation
+                .grantRuntimePermission(context.packageName, "android.permission.POST_NOTIFICATIONS")
+        }
     }
 
     @After

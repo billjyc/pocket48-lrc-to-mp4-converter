@@ -49,6 +49,13 @@ android {
         compose = true
         buildConfig = true
     }
+    sourceSets {
+        // 10.5 合成夹具（3.9MB，仓库内 docs 目录已有）直接挂进测试 APK 的资源，
+        // 让格式兼容用例自备夹具，不再依赖手动 `adb push files/g104/`。
+        getByName("androidTest").assets.srcDir(
+            rootProject.layout.projectDirectory.dir("docs/optimization/phase-10.5/fixtures"),
+        )
+    }
 }
 
 dependencies {
