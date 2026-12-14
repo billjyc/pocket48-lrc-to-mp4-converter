@@ -618,8 +618,88 @@ class EditorViewModelTest {
         }
     }
 
+    @Test
+    fun replacingTheVideoKeepsTheManuallyChosenExportMode() {
+        val drafts = RecordingDrafts(restoredDraft(exportMode = ExportMode.PureDanmu))
+        exercise(drafts = drafts, videos = ImportableVideos()) { model, _ ->
+            assertEquals("video-1", model.uiState.value.video?.id)
+            assertEquals(ExportMode.PureDanmu, model.uiState.value.exportMode)
+
+            model.onEvent(EditorUiEvent.ReplaceVideo)
+            assertTrue(model.takeVideoPick(VideoPick.Replace))
+            model.onEvent(EditorUiEvent.VideoPicked("video-2"))
+            advanceUntilIdle()
+
+            assertEquals("video-2", model.uiState.value.video?.id)
+            assertEquals(ExportMode.PureDanmu, model.uiState.value.exportMode)
+            // 保持的是已保存的手动选择，不应被默认值覆盖写回。
+            assertTrue(drafts.exportModes.isEmpty())
+        }
+    }
+
+    @Test
+    fun replacingTheVideoFallsBackToTheDefaultWhenTheChosenModeIsUnavailable() {
+        val videos = ImportableVideos(
+            mapOf(
+                "video-1" to availableVideo("video-1"),
+                "video-2" to availableVideo("video-2", access = VideoAssetAccess.Unavailable),
+            ),
+        )
+        val drafts = RecordingDrafts(restoredDraft(exportMode = ExportMode.Composition))
+        exercise(drafts = drafts, videos = videos) { model, _ ->
+            assertEquals(ExportMode.Composition, model.uiState.value.exportMode)
+
+            model.onEvent(EditorUiEvent.ReplaceVideo)
+            assertTrue(model.takeVideoPick(VideoPick.Replace))
+            model.onEvent(EditorUiEvent.VideoPicked("video-2"))
+            advanceUntilIdle()
+
+            assertEquals(ExportMode.PureDanmu, model.uiState.value.exportMode)
+            assertTrue(drafts.exportModes.isEmpty())
+        }
+    }
+
+    @Test
+    fun replacingTheVideoWithoutAManualChoiceUsesTheDefaultExportMode() {
+        val drafts = RecordingDrafts(restoredDraft(exportMode = null))
+        exercise(drafts = drafts, videos = ImportableVideos()) { model, _ ->
+            assertEquals(ExportMode.Composition, model.uiState.value.exportMode)
+
+            model.onEvent(EditorUiEvent.ReplaceVideo)
+            assertTrue(model.takeVideoPick(VideoPick.Replace))
+            model.onEvent(EditorUiEvent.VideoPicked("video-2"))
+            advanceUntilIdle()
+
+            assertEquals(ExportMode.Composition, model.uiState.value.exportMode)
+            assertTrue(drafts.exportModes.isEmpty())
+        }
+    }
+
+    @Test
+    fun adoptingADownloadedReplayKeepsTheManuallyChosenExportMode() {
+        val downloads = FakeReplayDownloads(downloadables = setOf(replayLink))
+        val drafts = RecordingDrafts(
+            restoredDraft(exportMode = ExportMode.PureDanmu, source = CommentSource.Link(replayLink)),
+        )
+        exercise(drafts = drafts, videos = ImportableVideos(), replayDownloads = downloads) { model, _ ->
+            assertEquals(ExportMode.PureDanmu, model.uiState.value.exportMode)
+
+            model.onEvent(EditorUiEvent.ResolveReplayVideo)
+            advanceUntilIdle()
+            model.onEvent(EditorUiEvent.ConfirmReplayDownload)
+            advanceUntilIdle()
+            downloads.state.value = ReplayDownloadState.Saved("replay-123456", "video-2", "回放.mp4", 1_024L)
+            advanceUntilIdle()
+
+            assertEquals("video-2", model.uiState.value.video?.id)
+            assertEquals(ExportMode.PureDanmu, model.uiState.value.exportMode)
+            assertTrue(drafts.exportModes.isEmpty())
+        }
+    }
+
     private fun restoredDraft(
         exportMode: ExportMode? = null,
+        source: CommentSource? = null,
     ) = com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft(
         id = "restored",
         imported = ImportedComments(
@@ -627,6 +707,7 @@ class EditorViewModelTest {
             document = LrcDocument(listOf(Comment(1_000, "甲", "你好")), emptyList()),
         ),
         style = VideoStyle(),
+        source = source,
         videoSourceId = "video-1",
         exportMode = exportMode,
     )
@@ -772,6 +853,32 @@ class EditorViewModelTest {
         override suspend fun verify(id: String) = null
     }
 
+    private class ImportableVideos(
+        private val assets: Map<String, VideoAsset> = mapOf(
+            "video-1" to availableVideo("video-1"),
+            "video-2" to availableVideo("video-2"),
+        ),
+    ) : com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets {
+        override suspend fun import(
+            uri: String,
+            onProgress: (com.pockt48.lrc_to_cc_video.domain.repository.ImportVideoProgress) -> Unit,
+        ) = assets.getValue(uri)
+        override suspend fun reauthorize(
+            id: String,
+            uri: String,
+            onProgress: (com.pockt48.lrc_to_cc_video.domain.repository.ImportVideoProgress) -> Unit,
+        ) = assets.getValue(id)
+        override suspend fun verify(id: String) = assets[id]
+        override suspend fun remove(id: String) = Unit
+        override suspend fun thumbnail(id: String, maxSidePx: Int): ByteArray? = null
+        override suspend fun lease(id: String) = null
+        override suspend fun adopt(
+            file: java.io.File,
+            displayName: String,
+            sourceId: String,
+        ) = error("单元测试未启用回放下载")
+    }
+
     private object FakeComments : CommentRepository {
         override suspend fun load(source: CommentSource, onProgress: (ImportProgress) -> Unit): ImportedComments {
             if (source == CommentSource.File("content://blocked")) kotlinx.coroutines.awaitCancellation()
@@ -876,3 +983,28 @@ class EditorViewModelTest {
         }
     }
 }
+
+private fun availableVideo(
+    id: String,
+    access: VideoAssetAccess = VideoAssetAccess.File("/data/user/0/test/files/$id.mp4"),
+) = VideoAsset(
+    id = id,
+    fingerprint = "fp-$id",
+    access = access,
+    metadata = VideoMetadata(
+        displayName = "$id.mp4",
+        durationUs = 10_000_000,
+        rotationDegrees = 0,
+        displayWidth = 1280,
+        displayHeight = 720,
+        frameRate = 30f,
+        containerMime = "video/mp4",
+        videoMime = "video/avc",
+        audioMime = null,
+        hasAudio = false,
+        sizeBytes = 1_024,
+        hdr = false,
+        seekable = true,
+        modifiedMs = 0L,
+    ),
+)

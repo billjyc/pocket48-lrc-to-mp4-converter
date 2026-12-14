@@ -325,14 +325,18 @@ UX-03 范围为「编辑工作台重构 + 顶部覆盖式导出浮层（四工�
 影响范围：仅「重开项目后的默认导出模式」。用户仍可手工切回纯弹幕；草稿结构未变，不涉及序列化与历史数据。
 
 补充（2026-12-14，记住用户手动选择）：上述修复只保证有可用素材时默认回到 `Composition`，不会保留用户手工切换后的模式。现已将导出模式随草稿持久化：
-- `ProjectDraft.exportMode: ExportMode? = null`：旧草稿缺省 `null`，恢复时按素材可用性取默认值；
+- `ProjectDraft.exportMode: ExportMode? = null`：只记录用户手动选择的模式；旧草稿缺省 `null`（未选择过），恢复或更换底片时按素材可用性取默认值；
 - `ProjectDraftStore` 读写 `exportMode`（`replace` / `updateExportMode` / `restore`），不提升 `version`，旧 `project.json` 无该字段正常兼容；
-- `EditorViewModel` 恢复时优先采用已记录且对当前素材可用的模式；用户切换模式的 `ExportModeChanged` 写入草稿；更换底片（相册导入 / 回放下载）回到默认模式时同步写盘，避免界面与重开后的状态不一致。
+- `EditorViewModel` 以 `manualExportMode` 记录草稿恢复或用户切换的手动选择，并在三条路径统一通过 `exportModeFor(asset)` 决定模式：恢复草稿、更换相册底片、回放下载落成底片。手动模式对新素材仍可用时保持不变；未手动选择过、旧草稿无记录或该模式对新素材不可用时，按 `ExportMode.defaultFor(asset)` 取默认值；切换底片不再把默认值写回草稿（避免把默认值误记为手动选择）。
 
 配套单元测试（`EditorViewModelTest`，均通过）：
 - `reopeningAProjectRestoresTheManuallyChosenExportMode`：草稿记录 `PureDanmu` 且有可用素材 → 恢复为 `PureDanmu`，且恢复过程不回写；
 - `changingExportModePersistsTheManualChoice`：用户切换模式会调用 `updateExportMode`；
-- `changingToAnUnavailableExportModeDoesNotPersist`：不可用模式被拒绝且不写盘。
+- `changingToAnUnavailableExportModeDoesNotPersist`：不可用模式被拒绝且不写盘；
+- `replacingTheVideoKeepsTheManuallyChosenExportMode`：手动选择 `PureDanmu` 后更换相册底片仍保持 `PureDanmu`；
+- `replacingTheVideoFallsBackToTheDefaultWhenTheChosenModeIsUnavailable`：手动 `Composition` 遇到不可用新素材回落 `PureDanmu`；
+- `replacingTheVideoWithoutAManualChoiceUsesTheDefaultExportMode`：旧草稿（无 `exportMode`）更换底片后取默认值；
+- `adoptingADownloadedReplayKeepsTheManuallyChosenExportMode`：回放下载成为新底片时同样保持手动选择。
 
 `ProjectDraftStoreTest` 已补充 `exportMode` 写入 / 更新读回与旧草稿无字段兼容断言（已编译）。
 

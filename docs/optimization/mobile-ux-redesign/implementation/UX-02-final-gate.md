@@ -167,5 +167,5 @@ Final Gate **通过**，停止，等待 UX-03 执行指令。
   - 第二台设备兼容性：**已执行并通过**（OPPO PGFM10 / Android 16 / `c2.mtk.avc.decoder`，R2 §8）。
   - 旧旋转夹具回归：**已执行并通过**（8 组合 `failures=0`，R2 §10）。
   - 自定义区域 Fit/Crop 导出对照：**已执行并通过**（R2 §9）。首轮「导出无视频层」为误判：当时导出模式是「纯弹幕」（产品上不读取视频素材）；切到「完整合成」后 Fit/Crop 两组均与预览一致。
-  - 独立缺陷（**已修复**）：项目恢复后导出模式回落为 `PureDanmu`，导致重开项目导出不含视频，易被误判为导出丢帧（R2 §9.5）。修复点为 `EditorViewModel.restoreVideo()`，并补两条单元测试；随后按用户要求将导出模式随草稿持久化，重开项目保留用户手动选择（`ProjectDraft.exportMode` / `ProjectDraftStore.updateExportMode` / `EditorViewModel` 写盘与恢复），新增 3 条 ViewModel 单测与草稿存储往返/兼容断言。真机复测因设备安装需锁屏密码确认，待补做。
+  - 独立缺陷（**已修复**）：项目恢复后导出模式回落为 `PureDanmu`，导致重开项目导出不含视频，易被误判为导出丢帧（R2 §9.5）。修复点为 `EditorViewModel.restoreVideo()`，并补两条单元测试；随后按用户要求将导出模式随草稿持久化，重开项目保留用户手动选择（`ProjectDraft.exportMode` / `ProjectDraftStore.updateExportMode` / `EditorViewModel` 写盘与恢复）；更换相册/回放底片时也保持用户手动选择（仅当该模式对新素材不可用时回落默认值），旧草稿无记录仍取默认值；新增 7 条 ViewModel 单测与草稿存储往返/兼容断言。真机复测因设备安装需锁屏密码确认，待补做。
 - UX-03 不依赖上述 P1 项（UX-03 仅改工作台结构与导出浮层，不触碰媒体链路与区域几何）。

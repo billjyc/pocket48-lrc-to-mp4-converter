@@ -17,7 +17,7 @@ internal data class ProjectDraft(
     val videoSourceId: String? = null,
     /** 来源为口袋48回放时缓存解析结果；重开项目不重复查询，旧草稿缺省 null。 */
     val replay: ReplayMediaSource? = null,
-    /** 项目上次使用的导出模式（用户手动选择优先，更换底片后的默认模式也会记录）；null 表示未记录，恢复时按素材可用性取默认值。旧草稿缺省 null。 */
+    /** 用户手动选择的导出模式；null 表示未选择过（含旧草稿），恢复或更换底片时按素材可用性取默认值。 */
     val exportMode: ExportMode? = null,
 )
 

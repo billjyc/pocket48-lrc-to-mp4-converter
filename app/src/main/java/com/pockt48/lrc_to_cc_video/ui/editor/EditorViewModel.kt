@@ -79,7 +79,7 @@ internal class EditorViewModel @Inject constructor(
     private var timelineWork: Job? = null
     private var activeSource: CommentSource? = null
     private var projectBaseline = VideoStyle()
-    private var restoredExportMode: ExportMode? = null
+    private var manualExportMode: ExportMode? = null
     private var pendingTemplate: VideoStyle? = null
     private var solidSize: VideoFrameSize = VideoSize.MEDIUM
     private val debugBuild = BuildConfig.DEBUG
@@ -123,7 +123,7 @@ internal class EditorViewModel @Inject constructor(
                 drafts.restore()?.let { draft ->
                     draftId = draft.id
                     projectBaseline = draft.baseline
-                    restoredExportMode = draft.exportMode
+                    manualExportMode = draft.exportMode
                     activeSource = draft.source
                     savedPositionUs = draft.previewPositionUs
                     state.update { it.withStyleFields(draft.style).copy(
@@ -232,6 +232,7 @@ internal class EditorViewModel @Inject constructor(
             is EditorUiEvent.ExportModeChanged -> {
                 val current = state.value
                 if (current.exportMode != event.mode && event.mode.allowedFor(current.video)) {
+                    manualExportMode = event.mode
                     state.update { it.copy(exportMode = event.mode) }
                     saveExportMode(event.mode)
                 }
@@ -309,12 +310,10 @@ internal class EditorViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val asset = videos.verify(id)
-                // 优先恢复用户上次手动选择的模式；从未选择过或对当前素材不可用时按素材可用性取默认值。
-                val preferred = restoredExportMode?.takeIf { it.allowedFor(asset) }
                 state.update {
                     it.copy(
                         video = asset,
-                        exportMode = preferred ?: ExportMode.defaultFor(asset),
+                        exportMode = exportModeFor(asset),
                         videoRangeConflict = it.videoConflict(it.exportRange, asset),
                     )
                 }
@@ -346,19 +345,15 @@ internal class EditorViewModel @Inject constructor(
                 }
                 if (mode == VideoPick.Replace) existing?.let { discardVideo(it.id) }
                 saveVideoReference(asset.id)
-                // 更换底片后回到默认模式，并同步写盘，避免重开项目又回到旧的导出模式。
-                val defaultMode = ExportMode.defaultFor(asset)
-                val previousMode = state.value.exportMode
                 state.update {
                     it.copy(
                         video = asset,
-                        exportMode = defaultMode,
+                        exportMode = exportModeFor(asset),
                         videoLoading = false,
                         videoProgress = null,
                         videoRangeConflict = it.videoConflict(it.exportRange, asset),
                     )
                 }
-                if (previousMode != defaultMode) saveExportMode(defaultMode)
             } catch (cancelled: CancellationException) {
                 state.update { it.copy(videoLoading = false, videoProgress = null) }
                 throw cancelled
@@ -512,20 +507,16 @@ internal class EditorViewModel @Inject constructor(
                     return@launch
                 }
                 saveVideoReference(asset.id)
-                // 新回放底片同样回到默认模式并同步写盘，保持界面与重开后的导出模式一致。
-                val defaultMode = ExportMode.defaultFor(asset)
-                val previousMode = state.value.exportMode
                 state.update {
                     it.copy(
                         video = asset,
-                        exportMode = defaultMode,
+                        exportMode = exportModeFor(asset),
                         videoRangeConflict = it.videoConflict(it.exportRange, asset),
                         replaySource = null,
                         replayResolving = false,
                         replayError = null,
                     )
                 }
-                if (previousMode != defaultMode) saveExportMode(defaultMode)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -546,6 +537,10 @@ internal class EditorViewModel @Inject constructor(
             }
         }
     }
+
+    /** 更换或恢复底片时保持用户手动选择的模式；未选择过或该模式对素材不可用时按素材可用性取默认值。 */
+    private fun exportModeFor(video: VideoAsset?): ExportMode =
+        manualExportMode?.takeIf { it.allowedFor(video) } ?: ExportMode.defaultFor(video)
 
     private fun saveExportMode(mode: ExportMode) {
         val id = draftId ?: return
@@ -690,7 +685,7 @@ internal class EditorViewModel @Inject constructor(
             draftId = null
             activeSource = null
             savedPositionUs = null
-            restoredExportMode = null
+            manualExportMode = null
             pendingTemplate = null
             projectBaseline = style
             solidSize = style.size
@@ -794,7 +789,7 @@ internal class EditorViewModel @Inject constructor(
                         activeSource = source
                         draftId = id
                         savedPositionUs = null
-                        restoredExportMode = null
+                        manualExportMode = null
                     }
                     state.update {
                         it.withStyleFields(projectStyle).copy(
