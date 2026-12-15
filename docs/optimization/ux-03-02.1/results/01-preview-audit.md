@@ -10,7 +10,7 @@
 - 分支：`main`，工作区存在 UX-03-02 的未提交改动（5 个已修改文件 + 新增 `WorkspaceTabs.kt` + 新增 docs）。本轮阶段 A 未触碰这些既有改动，也未新增任何生产代码改动。
 - 预览真实渲染链路已确认：
   `EditorWorkspaceScreen → WorkspaceMonitor → rememberProjectMonitorFrame → MainActivity.createPreview → MonitorCanvas`。
-- `MainActivity.createPreview`（[MainActivity.kt](file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/MainActivity.kt#L94-L153)）是生产真实实现：
+- `MainActivity.createPreview`（[MainActivity.kt](../../../../app/src/main/java/com/pockt48/lrc_to_cc_video/MainActivity.kt#L94-L153)）是生产真实实现：
   - 纯色背景（无图片、非模拟）→ `canvas.drawColor(style.background)`。
   - 模拟模式 → `CommentRenderer.drawMockBackground`（深绿渐变）。
   - 图片背景 → `BackgroundComposition.drawBackground`。
@@ -32,7 +32,7 @@
 
 - **根因**：截图测试桩（`PreviewFrame.draw` 空实现），不是渲染管线缺陷。
 - **证据**（真机像素级，非截图猜测）：
-  - 新增 `CommentRendererAuditTest`（[CommentRendererAuditTest.kt](file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/androidTest/java/com/pockt48/lrc_to_cc_video/data/export/CommentRendererAuditTest.kt)）直接调用生产渲染器 `CommentRenderer` 绘制到 `Bitmap` 并断言：
+  - 新增 `CommentRendererAuditTest`（[CommentRendererAuditTest.kt](../../../../app/src/androidTest/java/com/pockt48/lrc_to_cc_video/data/export/CommentRendererAuditTest.kt)）直接调用生产渲染器 `CommentRenderer` 绘制到 `Bitmap` 并断言：
     - `blackBackgroundPaintsSolidBlackCorners`：黑色背景四角像素 == `#000000`。
     - `greenBackgroundPaintsSolidGreenCorners`：绿色背景四角像素 == `#00FF00`。
     - `commentsAreDrawnOverTheBackground`：1s 时刻画布内存在非背景像素（留言已绘制），0s 时刻为纯背景（无留言时刻背景仍显示）。
@@ -40,9 +40,9 @@
 ### V02 新建项目默认黑色 + 16:9
 
 - **结论**：已正确实现，无需修改。
-- **默认值来源**：`ProjectDefaults()`（[AppPreferences.kt](file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/domain/model/AppPreferences.kt#L5-L12)）= `size = VideoSize.LANDSCAPE_LARGE`（1920×1080，16:9）+ `background = VideoStyle.BLACK`（`#000000`）。
+- **默认值来源**：`ProjectDefaults()`（[AppPreferences.kt](../../../../app/src/main/java/com/pockt48/lrc_to_cc_video/domain/model/AppPreferences.kt#L5-L12)）= `size = VideoSize.LANDSCAPE_LARGE`（1920×1080，16:9）+ `background = VideoStyle.BLACK`（`#000000`）。
 - **证据**：`ProjectDefaultsTest.newProjectsStartOnBlackBackgroundAt1080pLandscape` 通过。
-- **默认值优先级**（[AppPreferencesStore.loadDefaults](file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/data/settings/AppPreferencesStore.kt#L54-L62)）：
+- **默认值优先级**（[AppPreferencesStore.loadDefaults](../../../../app/src/main/java/com/pockt48/lrc_to_cc_video/data/settings/AppPreferencesStore.kt#L54-L62)）：
   1. 用户显式保存的项目默认（`workspace_preferences` 的 `default_font_px` 等键存在时）。
   2. 旧版最后一次样式（`video_settings`，经 `StyleStore.read`）。
   3. `ProjectDefaults()`（黑色 + 16:9）。
@@ -62,8 +62,8 @@
 | `./gradlew :app:connectedDebugAndroidTest ... CommentRendererAuditTest` | 通过（4/4） |
 
 - 生产渲染器直接输出证据图（1280×720，含真实留言，非 UI 合成）：
-  - [黑色背景 + 留言](computer:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/docs/optimization/ux-03-02.1/results/before/render-black-comments.png)
-  - [绿色背景 + 留言](computer:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/docs/optimization/ux-03-02.1/results/before/render-green-comments.png)
+  - [黑色背景 + 留言](before/render-black-comments.png)
+  - [绿色背景 + 留言](before/render-green-comments.png)
 
 ## 6. 未解决问题
 

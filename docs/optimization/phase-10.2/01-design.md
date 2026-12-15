@@ -6,7 +6,7 @@
 > **v2.2 变更（真实样本核实）**：取得 2 条合法回放（样本 A `1327018188228857856` 大视频、样本 B `1337961670523031552` 小视频）并端到端实测，U1/U2/U3 由「待验证」转为「已核实」，详见 §2.1；据此修正 `#EXT-X-DISCONTINUITY` 拒绝条件、新增「禁止归一化 PTS」硬约束（真实样本存在中途内容空洞）、修正 HLS 预估算法与 `coverPath` 基址。
 > **v2.1 变更（负责人指令）**：新建任务不提供本地文件导入（弹层不提供「从文件导入」入口）；弹幕 LRC 随解析一起下载到本地，建项即弹幕就绪。最近项目与旧草稿（含纯 LRC 项目）仍可打开。
 
-路径约定：`SRC = app/src/main/java/com/pockt48/lrc_to_cc_video`；后端 `BE = /Users/xli62/PycharmProjects/pocket48-summarizer/src/pocket48_summarizer`（本次不改动）。
+路径约定：`SRC = app/src/main/java/com/pockt48/lrc_to_cc_video`；后端 `BE = <后端仓库 pocket48-summarizer>/src/pocket48_summarizer`（本次不改动）。
 
 ---
 

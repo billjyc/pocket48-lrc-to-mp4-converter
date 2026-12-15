@@ -269,7 +269,7 @@ OpenGL 方案：背景纹理、弹幕文字纹理、区域坐标变换、`glScis
 ## 19. 交付物
 
 ```text
-docs/optimization/phase-5/
+docs/archive/phase-5/
 ├── 01-custom-template-design.md
 ├── 02-region-editor-design.md
 ├── 03-coordinate-transform.md

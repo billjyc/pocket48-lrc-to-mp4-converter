@@ -243,7 +243,7 @@
 ### 6.4 发现项（仅记录，未删除、未修改既有文件）
 
 1. `results/03-regression.md` 第 14 行包含真机设备序列号，**建议在提交前脱敏**（本报告不复述该序列号）。
-2. `results/01-preview-audit.md` 中 Markdown 链接包含本机绝对路径（`file:///Users/...`），属本地环境路径，提交前可按需要改为相对路径。
+2. `results/01-preview-audit.md` 中的 Markdown 链接原为本机绝对路径（`file:///Users/...`），已改为仓库相对路径。
 3. `results/after-c.zip`（10M）为 `after-c/` 的重复压缩归档，属临时归档产物，建议不纳入提交。
 4. `results/after-c/` 下 4 个短导出 MP4（`28-export-comp.mp4` 961K、`31-export-image.mp4` 1.4M、`32-export-black.mp4` 481K、`33-export-green.mp4` 548K，合计约 3.4M）未被 `.gitignore` 忽略；作为导出证据有用，是否提交需按仓库大文件策略确认。
 5. `docs/screenshots/ux03-02/`（9 张 PNG，约 1.2M）为前序 UX-03-02 的未跟踪截图，与本阶段 UX-03-02.1 无直接关系，建议与本次提交分开处理。

@@ -64,7 +64,7 @@
 
 ### 3.2 预览引擎与 Surface 叠放
 
-**依赖论证**：新增显式依赖 `androidx.media3:media3-exoplayer:1.11.1`。用途：本地 MP4 播放、精确 seek、音量控制。体积：exoplayer 及其 datasource/extractor 已作为 transformer 传递依赖在 classpath（POM 实测；本地缓存 AAR 实测 exoplayer 1,703,377 B、datasource 168,578 B、extractor 823,954 B），显式声明边际体积≈0；**不引入 media3-ui/media3-ui-compose**（本地无缓存、体积需实测，作为备选），自管 TextureView 体积最小。许可证 Apache-2.0。10.3 播放本地已 remux 的 MP4，不需要 media3-exoplayer-hls；remux 由 10.2 用 **FFmpeg stream copy** 产出（ADR-0010；MediaExtractor/MediaMuxer 仅作实验对照），因此 10.3 预览输入恒为标准可 seek MP4（含 `faststart`），与 Transformer 无关。包体论证沿用 Phase 9.2 口径：assembleRelease 前后 APK 差值（基线出处 `docs/optimization/phase-9.2/02-implementation-report.md:164-166`，+3,174,436 B），不用 AAR 体积冒充。
+**依赖论证**：新增显式依赖 `androidx.media3:media3-exoplayer:1.11.1`。用途：本地 MP4 播放、精确 seek、音量控制。体积：exoplayer 及其 datasource/extractor 已作为 transformer 传递依赖在 classpath（POM 实测；本地缓存 AAR 实测 exoplayer 1,703,377 B、datasource 168,578 B、extractor 823,954 B），显式声明边际体积≈0；**不引入 media3-ui/media3-ui-compose**（本地无缓存、体积需实测，作为备选），自管 TextureView 体积最小。许可证 Apache-2.0。10.3 播放本地已 remux 的 MP4，不需要 media3-exoplayer-hls；remux 由 10.2 用 **FFmpeg stream copy** 产出（ADR-0010；MediaExtractor/MediaMuxer 仅作实验对照），因此 10.3 预览输入恒为标准可 seek MP4（含 `faststart`），与 Transformer 无关。包体论证沿用 Phase 9.2 口径：assembleRelease 前后 APK 差值（基线出处 `docs/archive/phase-9.2/02-implementation-report.md:164-166`，+3,174,436 B），不用 AAR 体积冒充。
 
 **UnstableApi 隔离**：`ExoPlayer`/`ExoPlayer.Builder` 类级 `@UnstableApi` 已实测确认；`PlayerView` 类级注解在 1.11.1 未能精确核实，按「部分成员 Unstable，统一 OptIn 隔离」处理。`@OptIn(UnstableApi::class)`（androidx.annotation.OptIn）只出现在 Data 播放器实现与装配层文件（先例 `Media3ExportEngine.kt:52`），不泄漏到 Domain。对外尽量以稳定接口 `androidx.media3.common.Player` 类型持有。
 

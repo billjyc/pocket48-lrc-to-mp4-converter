@@ -265,7 +265,7 @@ P2：批量管理、存储管理、首次使用引导、适度触感与微动效
 ## 15. 交付物
 
 ```text
-docs/optimization/phase-8/
+docs/archive/phase-8/
 ├── README.md
 ├── 01-global-ux-audit.md
 ├── 02-information-architecture.md

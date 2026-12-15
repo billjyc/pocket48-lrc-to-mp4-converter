@@ -81,7 +81,7 @@ Release APK 内 `lib/` 清单（实测 `unzip -l`）：
 | 组件 | 当前版本 | 发现 | 修复版本 | 可达性 | 结论 |
 | --- | --- | --- | --- | --- | --- |
 | `com.google.guava:guava` | 33.3.1-android（media3 传递） | `CVE-2026-102554` / `GHSA-xxph-c9ww-hj94`：`CompactHashMap`/`CompactHashSet`/`MapMakerInternalMap` 反序列化导致无界内存分配 | 33.7.2-android | **不可达**：应用无 Java 反序列化入口（源码无 `ObjectInputStream`/`Serializable`），media3 仅使用 `ListenableFuture` 等非序列化 API | 记录为已知风险，不升级（升级会引入 media3 未验证的 Guava 版本） |
-| FFmpeg（`ffmpeg-kit-lts-min-16kb` 内嵌 n6.1.4） | 6.1.4 | `CVE-2026-90815`：`libavfilter/vf_convolution.c` 越界读 | 6.1.5 | **不可达**：应用唯一 FFmpeg 调用是 [FfmpegRemuxCommand.kt](file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/data/replay/ffmpeg/FfmpegRemuxCommand.kt#L21-L38) 的 `-c copy` 转封装，不含任何滤镜 | 无风险 |
+| FFmpeg（`ffmpeg-kit-lts-min-16kb` 内嵌 n6.1.4） | 6.1.4 | `CVE-2026-90815`：`libavfilter/vf_convolution.c` 越界读 | 6.1.5 | **不可达**：应用唯一 FFmpeg 调用是 [FfmpegRemuxCommand.kt](../../../app/src/main/java/com/pockt48/lrc_to_cc_video/data/replay/ffmpeg/FfmpegRemuxCommand.kt#L21-L38) 的 `-c copy` 转封装，不含任何滤镜 | 无风险 |
 | 同上 | 6.1.4 | `CVE-2026-96611`：`libavformat/mov.c` 的 `mov_read_ispe()` / `read_image_grid()` 有符号整数溢出（HEIF `ispe` box 尺寸字段），CVSS 7.5（NVD 7.8 / SUSE 6.5，评级存在分歧），影响 `< 9.0` | 9.0 | **可触发但条件苛刻**：demux MP4 时会解析 `ispe`，需要用户主动导入精心构造的恶意文件；无网络/自动触发面 | 记录为已知风险，待上游 6.1.x 回移修复后升级 |
 
 其余 **152** 个组件（含全部 10 个 `androidx.media3` 模块、Compose 1.10.4 全家族、Hilt、Kotlin 标准库、Coroutines、AndroidX 基础库）在 OSV 中**无已知漏洞记录**。
@@ -150,7 +150,7 @@ mapping 定位：
 
 ### 5.4 修复（已实施）
 
-[app/build.gradle.kts](file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/build.gradle.kts#L29-L36) 收窄重打包范围，只保留 `androidx`：
+[app/build.gradle.kts](../../../app/build.gradle.kts#L29-L36) 收窄重打包范围，只保留 `androidx`：
 
 ```kotlin
 release {

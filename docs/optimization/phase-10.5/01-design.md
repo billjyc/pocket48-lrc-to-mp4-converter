@@ -2,7 +2,7 @@
 
 版本 **v1.1**（评审结论：Approve with Changes，有条件通过）。仓库 Android `:app`。依赖 10.4（P1–P4 已接入，生产合成路径为 `Media3ExportEngine` + `Composition`）。
 
-需求：`docs/roadmap/muke-next/requirements/Phase10.5_Media_Validation.md`；共享约束：`shared/ENGINEERING.md`、`shared/CONTRACT.md`；性能基线：`../phase-9.1/04-performance-benchmark.md`；10.4 门禁与复验：`../phase-10.4/`。
+需求：`docs/roadmap/muke-next/requirements/Phase10.5_Media_Validation.md`；共享约束：`shared/ENGINEERING.md`、`shared/CONTRACT.md`；性能基线：`../../archive/phase-9.1/04-performance-benchmark.md`；10.4 门禁与复验：`../phase-10.4/`。
 
 > 本阶段是**测量与验收阶段**，不是功能开发阶段。只修已确认的问题，不重构、不新增产品功能。
 

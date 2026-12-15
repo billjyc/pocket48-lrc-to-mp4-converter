@@ -1,7 +1,7 @@
 # Phase 10.5 验收报告（合成性能、兼容性与发布验收）
 
-- 设计基线：[01-design.md](file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/docs/optimization/phase-10.5/01-design.md) v1.1
-- 执行台账：[02-test-matrix.md](file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/docs/optimization/phase-10.5/02-test-matrix.md)
+- 设计基线：[01-design.md](01-design.md) v1.1
+- 执行台账：[02-test-matrix.md](02-test-matrix.md)
 - 主设备：iQOO Neo10（V2463A / Android 17 / API 37 / SM8750 / Adreno / arm64-v8a）
 - 生产版本：`media3 1.11.1`，`applicationId=com.pockt48.lrc_to_cc_video`（未改），签名配置（未改）
 - 本阶段**未修改任何生产媒体引擎行为**；`app/src/main` 仅沿用 10.5 V2 已有的阶段日志改动
@@ -10,7 +10,7 @@
 
 **不满足发布条件**：A 类存在 1 项发布阻断（P0-1 长视频合成约 7～8 分钟后必然 GL 同步对象耗尽失败），使 L1/L3 全部长时长项无法产出成片。B 类主设备短时长性能全部通过且余量充足；C 类除「未签名 APK 不可装机 / CVE 未联网审计」外通过。
 
-> **10.5.1 更新（2026-12-12）**：P0-1 已在独立专项中定位到源码级根因并产出最小依赖补丁候选，专项验收 10 条全部满足（30/60/97 分钟、裁剪、T6、失败矩阵、性能回归均实测通过），**建议正式接入**。阻断原因由「无修复方案」变为「修复尚未进入正式依赖」，本报告 §2.2 的失败结论仍是对当前 `main` 依赖（`media3 1.11.1` 原版）的事实记录，不因专项通过而改写。完整证据见 [13-p0-1-validation.md](file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/docs/optimization/phase-10.5/13-p0-1-validation.md)。
+> **10.5.1 更新（2026-12-12）**：P0-1 已在独立专项中定位到源码级根因并产出最小依赖补丁候选，专项验收 10 条全部满足（30/60/97 分钟、裁剪、T6、失败矩阵、性能回归均实测通过），**建议正式接入**。阻断原因由「无修复方案」变为「修复尚未进入正式依赖」，本报告 §2.2 的失败结论仍是对当前 `main` 依赖（`media3 1.11.1` 原版）的事实记录，不因专项通过而改写。完整证据见 [13-p0-1-validation.md](13-p0-1-validation.md)。
 
 | 类别 | 判定 | 依据 |
 | --- | --- | --- |
@@ -32,7 +32,7 @@
 | 源内容缺口 | 源 0.363 s 缺口未传递到成片，无时间戳缺口、无异常噪声 | 空洞不产生噪声 | `06` §4 |
 | 几何 | 540×960 源 → 1080p 输出等比缩放 + 垂直中心裁剪，非拉伸 | 不拉伸 | `06` §3 |
 | 不兼容音频格式 | `audio/mpeg` 导入不拦、`supportedForComposition=false`、双闸门明确拒绝且消息可定位 | 明确拒绝、不出错误成片 | 本轮 `VideoFormatCompatibilityTest` |
-| 失败与恢复 11 项 | 全部通过（含 2 项等价覆盖） | 见冻结阈值 T8/T9 | [07-failure-recovery-report.md](file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/docs/optimization/phase-10.5/07-failure-recovery-report.md) |
+| 失败与恢复 11 项 | 全部通过（含 2 项等价覆盖） | 见冻结阈值 T8/T9 | [07-failure-recovery-report.md](07-failure-recovery-report.md) |
 
 ### 2.2 阻断项
 
@@ -43,7 +43,7 @@
 - 影响：L1（真实长回放 30/60/97/180 分钟）与 L3（30 分钟夹具）**全部失败**，未产出成片；失败轮 `partial` 已清理、未发布错误作品（T9 相关「数据损坏 / 错误作品发布」= 0 次）。
 - 已排除：`OverlayEffect`、`FrameCache`、`PreviousFrameEffect`、`media3 1.12.0-rc01`（上游未修）。收敛到 Media3 多输入合成管线的 GL 同步对象管理。
 - 处置：**发布阻断**；修复方案独立提交审批，本阶段不动 `main` 生产构造。
-- **10.5.1 结论**：根因确认为 `MultipleInputVideoGraph.onCompositionVideoFrameProcessorInputFrameProcessed` 丢弃 `TexIdTextureManager` 每帧创建的 `GLsync`；最小补丁（补一次 `GlUtil.deleteSyncObject`）在 NOH-AN00 上实测 `fence_live` 恒为 0，8/10/30/60/97 分钟与中段/尾段裁剪全部 `done`。详见 [13-p0-1-validation.md](file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/docs/optimization/phase-10.5/13-p0-1-validation.md)。
+- **10.5.1 结论**：根因确认为 `MultipleInputVideoGraph.onCompositionVideoFrameProcessorInputFrameProcessed` 丢弃 `TexIdTextureManager` 每帧创建的 `GLsync`；最小补丁（补一次 `GlUtil.deleteSyncObject`）在 NOH-AN00 上实测 `fence_live` 恒为 0，8/10/30/60/97 分钟与中段/尾段裁剪全部 `done`。详见 [13-p0-1-validation.md](13-p0-1-validation.md)。
 
 ### 2.3 未验证项（不宣称通过）
 
@@ -55,7 +55,7 @@
 | 真实 `ENOSPC` 写入失败 | 无 root，仅 `EISDIR` 等价覆盖 |
 | 相册发布失败直接注入 | 无 seam，仅 `IS_PENDING` 残留清理等价覆盖 |
 
-> **10.5.1 更新**：T6 已用 30 秒带弹幕夹具四轮重跑通过（late 112.68–129.35 ms、`early_frames` −3.38～−3.88）；闪光帧与 T7 已获得 8/10/30/60/97 分钟成片证据（L2/L3 12 markers 帧误差 ≤0.067 ms、累计漂移 −0.002 帧）；180 分钟真实回放已补测通过（41.1 min，324,000 帧，末帧 PTS 10,799.966 s）；真实 `ENOSPC` 与相册发布失败注入仍未验证。逐项结论与证据见 [13-p0-1-validation.md](file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/docs/optimization/phase-10.5/13-p0-1-validation.md) §8、§12。
+> **10.5.1 更新**：T6 已用 30 秒带弹幕夹具四轮重跑通过（late 112.68–129.35 ms、`early_frames` −3.38～−3.88）；闪光帧与 T7 已获得 8/10/30/60/97 分钟成片证据（L2/L3 12 markers 帧误差 ≤0.067 ms、累计漂移 −0.002 帧）；180 分钟真实回放已补测通过（41.1 min，324,000 帧，末帧 PTS 10,799.966 s）；真实 `ENOSPC` 与相册发布失败注入仍未验证。逐项结论与证据见 [13-p0-1-validation.md](13-p0-1-validation.md) §8、§12。
 
 ## 3. B 类：主设备性能与设备适配
 
@@ -111,7 +111,7 @@
 | T9 | 阻塞/ANR/数据损坏/错误作品发布 = 0 | 0 次（失败轮均已清理） | 通过 |
 | P0-1 | 长时长合成可用 | ≥8 分钟稳定失败 | **不通过（阻断）** |
 
-> 上表为 Phase 10.5 复核时**未打补丁依赖**的结论。10.5.1 专项用同一阈值表在补丁候选上复测：T4/T5/T6/T8/T9 通过，T7 由「未验证」转为「通过（12 markers，−0.002 帧）」，T1/T2 未回退（长片倍率 2.51–4.84×，5 分钟 720P −1.7%），T3 由「部分」转为「通过（−10.2% / −11.1%）」。见 [13-p0-1-validation.md](file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/docs/optimization/phase-10.5/13-p0-1-validation.md) §8、§9。
+> 上表为 Phase 10.5 复核时**未打补丁依赖**的结论。10.5.1 专项用同一阈值表在补丁候选上复测：T4/T5/T6/T8/T9 通过，T7 由「未验证」转为「通过（12 markers，−0.002 帧）」，T1/T2 未回退（长片倍率 2.51–4.84×，5 分钟 720P −1.7%），T3 由「部分」转为「通过（−10.2% / −11.1%）」。见 [13-p0-1-validation.md](13-p0-1-validation.md) §8、§9。
 
 ## 6. 与 10.4 的回归对照
 

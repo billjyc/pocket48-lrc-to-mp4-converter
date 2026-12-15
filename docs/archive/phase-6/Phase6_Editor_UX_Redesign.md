@@ -1,6 +1,6 @@
 # Phase 6：弹幕工坊编辑工作台交互体验重构
 
-> 执行对象：VS Code Codex。建议保存至 `docs/optimization/phase-6/README.md`。
+> 执行对象：VS Code Codex。建议保存至 `docs/archive/phase-6/README.md`。
 > 本文依据现有 App 界面截图和此前讨论制定，尚未审查最新源码。所有实现细节须以实际工程为准。
 
 ## 1. 任务背景与目标
@@ -246,7 +246,7 @@
 建议生成：
 
 ```text
-docs/optimization/phase-6/
+docs/archive/phase-6/
 ├── README.md
 ├── 01-ux-audit.md
 ├── 02-information-architecture.md

@@ -186,7 +186,7 @@
 
 ### 7.3 产品口径
 
-「请求区间超出素材」只在门禁夹具出现（夹具直接传 `durationMs`）。生产入口 [ExportRange.kt](file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/domain/model/ExportRange.kt#L10-L16) 对 `end > projectDurationUs` 直接返回 `null`，UI 侧不会提交该区间。因此本节把它记录为**夹具边界行为**，不列为产品缺陷，也不改变导出语义。
+「请求区间超出素材」只在门禁夹具出现（夹具直接传 `durationMs`）。生产入口 [ExportRange.kt](../../../app/src/main/java/com/pockt48/lrc_to_cc_video/domain/model/ExportRange.kt#L10-L16) 对 `end > projectDurationUs` 直接返回 `null`，UI 侧不会提交该区间。因此本节把它记录为**夹具边界行为**，不列为产品缺陷，也不改变导出语义。
 
 ## 8. 完整性与同步复验
 

@@ -22,13 +22,13 @@
 | 系统启动 | `app/src/main/AndroidManifest.xml`、`res/values/themes.xml` 及 API 限定主题文件，必要时 `MainActivity.kt` | 使用系统启动图标和石墨背景，复用主 Activity；检查 API 28 回退与 API 31 以上系统行为。 |
 | 首页与关于 | `WorkspaceComponents.kt`、`ImportScreen.kt`、`AppSettingsScreen.kt`、`studio_strings.xml`、`workspace_strings.xml` | 用获批矢量替换装饰标识，更新品牌署名及关于信息，沿用真实版本来源和已有布局。 |
 | 通知与分享 | `ExportService.kt` 的通知资源引用、`editor_strings.xml`，按实际文案需要更新相应展示资源 | 仅迁移用户可见品牌表现。 |
-| 交付文档 | `README.md`、`design/brand/`、`docs/optimization/phase-7/` | 更新介绍，导出被选中方案的正式 PNG 与单色源文件，补设备验证。 |
+| 交付文档 | `README.md`、`design/brand/`、`docs/archive/phase-7/` | 更新介绍，导出被选中方案的正式 PNG 与单色源文件，补设备验证。 |
 
 覆盖安装依赖原包名、签名及现有存储路径。本阶段实施范围限品牌资源和展示边界。业务状态继续沿用现有 ViewModel，通知仅替换展示资源，预览和视频渲染数据流继续由现有实现负责。
 
 ## 设计阶段验证与工具
 
-- 实际读取 Impeccable、UI/UX Pro Max、Mobile Android Design、Android Kotlin Compose、Android Kotlin Architecture、Android Kotlin Testing 和 Android Testing Quality。以 Phase 3 规范及当前 Compose Token 为基线。Impeccable 的上下文扫描未自动找到归档在 `docs/optimization/phase-3/` 的设计规范，本轮直接依据该规范和 Phase 7 brief 执行。
+- 实际读取 Impeccable、UI/UX Pro Max、Mobile Android Design、Android Kotlin Compose、Android Kotlin Architecture、Android Kotlin Testing 和 Android Testing Quality。以 Phase 3 规范及当前 Compose Token 为基线。Impeccable 的上下文扫描未自动找到归档在 `docs/archive/phase-3/` 的设计规范，本轮直接依据该规范和 Phase 7 brief 执行。
 - 本地技能目录和插件缓存未找到名称精确匹配的 `brand`、`design`、`design-system` 技能，品牌、色板和交付规范以 Impeccable 与 UI/UX Pro Max 的相关流程补足。已读取 ImageGen 适用范围，本次标识使用可编辑 SVG 路径，PNG 由矢量渲染得到。
 - 对照板由 Chromium 实际渲染，检查了桌面与 390 px 视口。Impeccable 静态扫描对照板与预览页，最终结果为 0 项发现。原型中的圆形、圆角、水滴、单色及手机界面均是设计模拟。
 - 以 4 倍分辨率栅格化三个透明标识。可见像素到中心的最大距离分别为 A 32.58、B 30.69、C 28.11 个设计单位，均在直径 66 的检查圆内。荧光绿对石墨黑实色对比为 14.43:1。候选 A 的 PNG 已核对为 1024 × 1024 和 512 × 512。

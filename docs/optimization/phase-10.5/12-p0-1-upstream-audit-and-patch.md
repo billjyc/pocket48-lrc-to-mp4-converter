@@ -1,6 +1,6 @@
 # P0-1 上游审计与最小补丁
 
-状态：Phase 10.5.1 专项。审计时间 2026-12-12。本文只记录可复核的事实与可回滚的改动，不改动 Phase 10.4 已冻结的媒体语义。补丁的验收实测（长矩阵、裁剪、同步、失败矩阵、性能回归、回滚）见 [13-p0-1-validation.md](file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/docs/optimization/phase-10.5/13-p0-1-validation.md)，结论为「10 条验收全部满足，建议正式接入」。
+状态：Phase 10.5.1 专项。审计时间 2026-12-12。本文只记录可复核的事实与可回滚的改动，不改动 Phase 10.4 已冻结的媒体语义。补丁的验收实测（长矩阵、裁剪、同步、失败矩阵、性能回归、回滚）见 [13-p0-1-validation.md](13-p0-1-validation.md)，结论为「10 条验收全部满足，建议正式接入」。
 
 ## 1. 上游核对结果
 

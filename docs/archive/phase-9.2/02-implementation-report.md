@@ -108,7 +108,7 @@
 
 真机采样发现：静态图片输入下 `Transformer.getProgress()` 从第一帧起就返回 `PROGRESS_STATE_AVAILABLE` + `100`，导致通知与界面进度条一启动即显示 100%，属于伪造百分比。
 
-修复（[Media3ExportEngine.kt](file:///Users/xli62/AndroidStudioProjects/Lrctoccvideo/app/src/main/java/com/pockt48/lrc_to_cc_video/data/export/engine/Media3ExportEngine.kt)）：
+修复（[Media3ExportEngine.kt](../../../app/src/main/java/com/pockt48/lrc_to_cc_video/data/export/engine/Media3ExportEngine.kt)）：
 
 - `DanmuOverlay` 记录最近一次绘制的输出时间轴位置 `renderedUs`；
 - 仅当 `getProgress()` 落在 1..99 时才采用其值；

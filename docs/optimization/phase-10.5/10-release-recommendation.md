@@ -1,7 +1,7 @@
 # Phase 10.5 发布建议
 
 - 评价对象：当前 `main` 工作区构建（`media3 1.11.1`，`applicationId` 与签名配置未改）
-- 依据：[03-report.md](file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/docs/optimization/phase-10.5/03-report.md)、[07-failure-recovery-report.md](file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/docs/optimization/phase-10.5/07-failure-recovery-report.md)、[08-release-validation.md](file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/docs/optimization/phase-10.5/08-release-validation.md)、[09-known-issues.md](file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/docs/optimization/phase-10.5/09-known-issues.md)
+- 依据：[03-report.md](03-report.md)、[07-failure-recovery-report.md](07-failure-recovery-report.md)、[08-release-validation.md](08-release-validation.md)、[09-known-issues.md](09-known-issues.md)
 
 ## 1. 结论
 
@@ -17,7 +17,7 @@
 
 **核心原因**：幕刻的产品定位是「直播回放弹幕视频创作」。真实回放普遍在 30 分钟以上，而当前生产合成路径在约 7～8 分钟后必然失败。也就是说，**主场景功能在目标设备上不可用**，其余短时长指标再达标也无法支撑发布。
 
-> **10.5.1 更新（2026-12-12）**：阻断原因已从「无修复方案」变为「**修复未接入正式依赖**」。补丁在 8/10/30/60/97 分钟与中段/尾段裁剪上全部 `done`，`fence_live` 恒为 0，性能无回退。因此本建议维持 No-Go，但放行条件收敛为「接入该补丁 + 补齐 C 类 3 项门禁」，不再需要更换合成引擎或重设计 10.4 语义。证据见 [13-p0-1-validation.md](file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/docs/optimization/phase-10.5/13-p0-1-validation.md)。
+> **10.5.1 更新（2026-12-12）**：阻断原因已从「无修复方案」变为「**修复未接入正式依赖**」。补丁在 8/10/30/60/97 分钟与中段/尾段裁剪上全部 `done`，`fence_live` 恒为 0，性能无回退。因此本建议维持 No-Go，但放行条件收敛为「接入该补丁 + 补齐 C 类 3 项门禁」，不再需要更换合成引擎或重设计 10.4 语义。证据见 [13-p0-1-validation.md](13-p0-1-validation.md)。
 
 ## 2. 发布前必须完成（阻断项）
 

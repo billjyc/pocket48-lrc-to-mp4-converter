@@ -1,6 +1,6 @@
 # 04 · 高保真设计稿
 
-[打开可点击原型](prototype/index.html)。可用评审面板直接切页面、主题、360／393 dp 和 1.3 倍字体，也可沿底栏和操作按钮进入。需要在浏览器提供本地文件访问权限时，可从仓库根目录运行 `python3 -m http.server 18748 --directory docs/optimization/phase-8/prototype`，然后打开 http://localhost:18748/。
+[打开可点击原型](prototype/index.html)。可用评审面板直接切页面、主题、360／393 dp 和 1.3 倍字体，也可沿底栏和操作按钮进入。需要在浏览器提供本地文件访问权限时，可从仓库根目录运行 `python3 -m http.server 18748 --directory docs/archive/phase-8/prototype`，然后打开 http://localhost:18748/。
 
 | 评审板 | 覆盖状态 |
 | --- | --- |

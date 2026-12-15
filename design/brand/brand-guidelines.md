@@ -4,7 +4,7 @@ Phase 7 选定「A · 刻线 M」为幕刻标识，`candidates/` 保留设计评
 
 - [三套应用图标对比](preview/icon-review.png) · [浏览器版](preview/icon-review.html)
 - [首页、启动与关于预览](preview/brand-preview.png) · [浏览器版](preview/brand-preview.html)
-- [Android 现状与实施安排](../../docs/optimization/phase-7/01-audit-and-rollout.md)
+- [Android 现状与实施安排](../../docs/archive/phase-7/01-audit-and-rollout.md)
 
 ## 品牌名称
 

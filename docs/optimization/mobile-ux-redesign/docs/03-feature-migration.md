@@ -2,7 +2,7 @@
 
 所有旧截图均建立对应关系；若单张旧图对应多页，表示拆分或按状态迁移。映射不代表实际源码已验证；落地时必须追加代码级全字段与所有额外功能。
 
-| 原图文件（reference/ui-walkthrough.zip） | 新画稿 ID |
+| 原图文件（docs/ui-walkthrough/） | 新画稿 ID |
 |---|---|
 | 01-home.png | [home](../design/screens/home.png) |
 | 02-home-import-sheet.png | [import-link](../design/screens/import-link.png)、[import-loading](../design/screens/import-loading.png)、[import-error](../design/screens/import-error.png) |

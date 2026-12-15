@@ -133,7 +133,7 @@ Canvas：独立应用昵称/正文的颜色、字重、斜体、下划线；正�
 
 ## 21. 交付物
 
-建议存放在 `docs/optimization/phase-8.1/`：
+建议存放在 `docs/archive/phase-8.1/`：
 
 - `01-style-editor-audit.md`
 - `02-ui-ux-design.md`

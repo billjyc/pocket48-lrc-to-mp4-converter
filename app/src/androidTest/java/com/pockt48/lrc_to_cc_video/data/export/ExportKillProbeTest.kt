@@ -22,7 +22,7 @@ import org.junit.runner.RunWith
  *
  * 提交一个较长的真实导出后保持进程存活，由外部 adb 在编码中途 `am force-stop` 模拟
  * 进程被系统回收；随后重启应用，检查任务记录与临时文件的恢复结果。
- * 本类不做任何状态备份或清理，需配合 `docs/optimization/phase-9.2/02-implementation-report.md`
+ * 本类不做任何状态备份或清理，需配合 `docs/archive/phase-9.2/02-implementation-report.md`
  * 中的手动流程使用，验证完成后应删除残留记录。
  */
 @LargeTest

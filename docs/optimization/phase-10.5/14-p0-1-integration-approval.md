@@ -1,7 +1,7 @@
 # P0-1 修复正式接入审批 · 变更摘要
 
 - 变更主题：将 `androidx.media3:media3-effect:1.11.1` 替换为「回移上游 GL 同步对象释放」的最小补丁 AAR
-- 关联文档：[12-p0-1-upstream-audit-and-patch.md](file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/docs/optimization/phase-10.5/12-p0-1-upstream-audit-and-patch.md)（上游审计与补丁）、[13-p0-1-validation.md](file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/docs/optimization/phase-10.5/13-p0-1-validation.md)（专项验收）
+- 关联文档：[12-p0-1-upstream-audit-and-patch.md](12-p0-1-upstream-audit-and-patch.md)（上游审计与补丁）、[13-p0-1-validation.md](13-p0-1-validation.md)（专项验收）
 - 当前状态：**已实现、专项验收通过、已在工作区默认启用（未 commit / 未 push）**；R8 装机门禁首轮暴露 `packageScope` 启动崩溃，收窄为 `androidx.**` 后复验**通过**（代价：release 体积相对基线 +10.29%，见 §8）
 - 审批请求：批准（或附条件批准）把该补丁纳入正式发布依赖
 
@@ -15,14 +15,14 @@
 
 | 类别 | 路径 | 说明 | 体积 |
 | --- | --- | --- | --- |
-| 构建配置 | [app/build.gradle.kts](file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/build.gradle.kts#L29-L36) | release R8 `packageScope` 收窄为 `setOf("androidx.**")`（R8 门禁修复，与补丁本身无耦合）；`signingConfig` 未改动 | 3 行 + 2 行注释 |
-| 依赖解析 | [settings.gradle.kts](file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/settings.gradle.kts#L20-L42) | 新增文件式 Maven 仓库并默认启用（+30 行）；`-Pmedia3EffectPatch=off` 回退官方依赖 | 30 行 |
-| 生产补丁 | [patches/0001-delete-composition-input-sync-object.patch](file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/tools/media3-effect-patch/patches/0001-delete-composition-input-sync-object.patch) | 唯一进生产的 diff（+9 行） | 12 KB（含目录） |
+| 构建配置 | [app/build.gradle.kts](../../../app/build.gradle.kts#L29-L36) | release R8 `packageScope` 收窄为 `setOf("androidx.**")`（R8 门禁修复，与补丁本身无耦合）；`signingConfig` 未改动 | 3 行 + 2 行注释 |
+| 依赖解析 | [settings.gradle.kts](../../../settings.gradle.kts#L20-L42) | 新增文件式 Maven 仓库并默认启用（+30 行）；`-Pmedia3EffectPatch=off` 回退官方依赖 | 30 行 |
+| 生产补丁 | [patches/0001-delete-composition-input-sync-object.patch](../../../tools/media3-effect-patch/patches/0001-delete-composition-input-sync-object.patch) | 唯一进生产的 diff（+9 行） | 12 KB（含目录） |
 | 诊断补丁 | `patches/0002a-*.patch`、`patches/0002b-*.patch` | 仅诊断版使用，不进生产 AAR | 同上 |
-| 构建脚本 | [build_patched_aar.sh](file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/tools/media3-effect-patch/build_patched_aar.sh) | 下载校验 → 打补丁 → `javac` → 重打包 → 字节码断言 → 写台账（7,874 B） | — |
+| 构建脚本 | [build_patched_aar.sh](../../../tools/media3-effect-patch/build_patched_aar.sh) | 下载校验 → 打补丁 → `javac` → 重打包 → 字节码断言 → 写台账（7,874 B） | — |
 | 二进制产物 | `repo/`、`repo-diag/`、`repo-count/` | 三个 AAR 变体（各 401,612～401,630 B）+ POM + Apache 2.0 `LICENSE` + 各自 `BUILD-LEDGER.txt` | 424 / 416 / 416 KB |
-| 许可证 | [LICENSE](file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/tools/media3-effect-patch/LICENSE) | Apache 2.0 全文，随 AAR 一同分发 | 11,358 B |
-| 测试代码 | [CompositionGateTest.kt](file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/androidTest/java/com/pockt48/lrc_to_cc_video/experiment/CompositionGateTest.kt)、[ResourceSampler.kt](file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/androidTest/java/com/pockt48/lrc_to_cc_video/experiment/ResourceSampler.kt) | 门禁参数与资源采样扩展，位于 `androidTest`，不进生产 APK | — |
+| 许可证 | [LICENSE](../../../tools/media3-effect-patch/LICENSE) | Apache 2.0 全文，随 AAR 一同分发 | 11,358 B |
+| 测试代码 | [CompositionGateTest.kt](../../../app/src/androidTest/java/com/pockt48/lrc_to_cc_video/experiment/CompositionGateTest.kt)、[ResourceSampler.kt](../../../app/src/androidTest/java/com/pockt48/lrc_to_cc_video/experiment/ResourceSampler.kt) | 门禁参数与资源采样扩展，位于 `androidTest`，不进生产 APK | — |
 
 **不应纳入版本控制**：`tools/media3-effect-patch/.work/`（8.0 MB，解压的完整 upstream 源码、下载的 AAR/JAR、`javac` 中间产物）。**已处理**：`.gitignore` 新增 `tools/media3-effect-patch/.work/`，`git check-ignore` 验证命中，`git status --untracked-files=all` 中无 `.work/` 条目。
 **不在本次范围**：`docs/TRAE_CN_Model_Guide.md`、`01-design.md`、`verify_drift.py` 等既有未提交改动与本次补丁无关。
@@ -141,7 +141,7 @@ private void onCompositionVideoFrameProcessorInputFrameProcessed(int textureId, 
 | 补丁是否被 R8 移除 | **未被移除**：mapping 中 `MultipleInputVideoGraph` 内联区间 87:89 / 90:94 / 95:106 对应补丁源码 492 / 508 / 494 行 |
 | 第一轮装机启动 | **失败**：`java.lang.IllegalAccessError: Class kotlin.sequences.d extended by class ic2 is inaccessible`（`MainActivity.<init>(MainActivity.kt:181)`） |
 | 根因 | `optimization.packageScope` 含 `kotlin.**` 触发重打包，`SequencesKt___SequencesJvmKt`(→`ic2`) 被移到默认包，父类 `SequencesKt__SequenceBuilderKt`(→`kotlin.sequences.d`) 留在原包且包级可见。属现有 release 配置缺陷，**与 media3 补丁无关** |
-| 修复 | [app/build.gradle.kts](file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/build.gradle.kts#L29-L36)：`packageScope = setOf("androidx.**")`（已按方案 A 实施） |
+| 修复 | [app/build.gradle.kts](../../../app/build.gradle.kts#L29-L36)：`packageScope = setOf("androidx.**")`（已按方案 A 实施） |
 | 第二轮构建/签名 | `BUILD SUCCESSFUL in 5m 33s`，42,229,790 B；`r8gate2-signed.apk` 42,253,941 B，`apksigner verify` 通过 |
 | 第二轮装机启动 | **通过**：`am start -W` 返回 `TotalTime: 292`，`pidof` 命中，`topResumedActivity=.../.MainActivity`，`logcat -s AndroidRuntime:E` 为空，`IllegalAccessError` 0 次，截图确认首页正常渲染 |
 | 补丁复检 | mapping 仍含 `deleteSyncObject` 内联（87:89 / 90:94 / 95:106），`classes.dex` 内 `glDeleteSync` 3 处 |
