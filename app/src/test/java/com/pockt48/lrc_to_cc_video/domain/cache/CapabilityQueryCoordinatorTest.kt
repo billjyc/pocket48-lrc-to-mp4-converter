@@ -8,6 +8,8 @@ import com.pockt48.lrc_to_cc_video.domain.cache.CacheTestFixtures.fingerprint
 import com.pockt48.lrc_to_cc_video.domain.cache.CacheTestFixtures.matched
 import com.pockt48.lrc_to_cc_video.domain.cache.CacheTestFixtures.ready
 import com.pockt48.lrc_to_cc_video.domain.cache.CacheTestFixtures.record
+import com.pockt48.lrc_to_cc_video.domain.cache.CacheTestFixtures.registryV1
+import com.pockt48.lrc_to_cc_video.domain.cache.CacheTestFixtures.registryV2
 import com.pockt48.lrc_to_cc_video.domain.cache.CacheTestFixtures.secondRecord
 import com.pockt48.lrc_to_cc_video.domain.cache.CacheTestFixtures.spec1080p30
 import com.pockt48.lrc_to_cc_video.domain.cache.CacheTestFixtures.spec720p30
@@ -18,13 +20,18 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPolicy
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPolicyResolution
 import com.pockt48.lrc_to_cc_video.domain.model.OutputSpec
-import com.pockt48.lrc_to_cc_video.domain.model.RegistryVersion
 import com.pockt48.lrc_to_cc_video.domain.model.SpecCategory
 import com.pockt48.lrc_to_cc_video.domain.model.VerifiedMatchResult
+import com.pockt48.lrc_to_cc_video.domain.model.VerifiedOutputRecord
+import com.pockt48.lrc_to_cc_video.domain.model.VerifiedOutputRegistry
+import com.pockt48.lrc_to_cc_video.domain.registry.RegistryBuildResult
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -37,7 +44,7 @@ class CapabilityQueryCoordinatorTest {
 
     private val declarationCache = InMemoryDeclarationCache()
     private val verificationCache = InMemoryVerificationCache()
-    private val registryVersionSource = MutableRegistryVersionSource(version1)
+    private val registryVersionSource = MutableRegistryVersionSource(registryV1)
     private val declarationKey = DeclarationCacheKey.of(deviceA, fingerprint, spec720p30)
     private val verificationKey = VerificationCacheKey.of(deviceA, fingerprint, spec720p30, ExportMode.Composition, version1)
 
@@ -54,7 +61,7 @@ class CapabilityQueryCoordinatorTest {
         environment: EnvironmentResolution = ready,
         queryDeclaration: suspend (DeclarationCacheKey) -> CapabilityQueryResult =
             { CapabilityQueryResult.Supported(listOf(encoderA)) },
-        queryVerification: suspend (VerificationCacheKey) -> VerifiedMatchResult = { matched },
+        queryVerification: suspend (VerificationQueryContext) -> VerifiedMatchResult = { matched },
     ): CapabilityResolution = coordinator.resolve(
         device = deviceA,
         environment = environment,
@@ -300,7 +307,7 @@ class CapabilityQueryCoordinatorTest {
         }
         runCurrent()
 
-        registryVersionSource.current = RegistryVersion(1, "hash-2")
+        registryVersionSource.currentSnapshot = registryV2
         coordinator.invalidateRegistryVersion()
         deferredVerification.complete(matched)
         runCurrent()
@@ -497,9 +504,9 @@ class CapabilityQueryCoordinatorTest {
         }
         runCurrent()
 
-        registryVersionSource.current = RegistryVersion(1, "hash-2")
+        registryVersionSource.currentSnapshot = registryV2
         coordinator.invalidateRegistryVersion()
-        registryVersionSource.current = RegistryVersion(1, "hash-1")
+        registryVersionSource.currentSnapshot = registryV1
         coordinator.invalidateRegistryVersion()
 
         deferredA.complete(matched)
@@ -538,7 +545,170 @@ class CapabilityQueryCoordinatorTest {
         assertEquals(listOf(record, secondRecord), (cached as VerifiedMatchResult.Ambiguous).candidates)
     }
 
-    private class MutableRegistryVersionSource(initial: RegistryVersion) : RegistryVersionSource {
-        override var current: RegistryVersion = initial
+    private fun registryOf(vararg records: VerifiedOutputRecord): VerifiedOutputRegistry {
+        val result = VerifiedOutputRegistry.build(1, records.toList())
+        check(result is RegistryBuildResult.Success) { "fixture registry build failed: $result" }
+        return result.registry
+    }
+
+    @Test
+    fun verificationQueryContextUsesSameSnapshotAndDeclaration() = runTest {
+        val registry = registryOf(record)
+        val source = MutableRegistryVersionSource(registry)
+        val coordinator = CapabilityQueryCoordinator(declarationCache, verificationCache, source)
+        var captured: VerificationQueryContext? = null
+
+        val result = resolve(
+            coordinator,
+            queryDeclaration = { CapabilityQueryResult.Supported(listOf(encoderA)) },
+            queryVerification = { context ->
+                captured = context
+                VerifiedMatchResult.Matched(record)
+            },
+        )
+
+        assertTrue(result is CapabilityResolution.Resolved)
+        val context = captured
+        assertEquals(registry.version, context?.registry?.version)
+        assertEquals(registry.records, context?.registry?.records)
+        assertEquals(CapabilityQueryResult.Supported(listOf(encoderA)), context?.declaration)
+        assertEquals(registry.version, context?.key?.registryVersion)
+    }
+
+    @Test
+    fun defaultLookupUsesDeclarationEncoderFiltering() = runTest {
+        val registry = registryOf(record, secondRecord)
+        fun fresh() = CapabilityQueryCoordinator(
+            InMemoryDeclarationCache(),
+            InMemoryVerificationCache(),
+            MutableRegistryVersionSource(registry),
+        )
+        suspend fun lookupWith(declaration: CapabilityQueryResult) = fresh().resolve(
+            device = deviceA,
+            environment = ready,
+            spec = spec720p30,
+            mode = ExportMode.Composition,
+            specCategory = SpecCategory.StandardPreset,
+            queryDeclaration = { declaration },
+        )
+
+        assertEquals(
+            ExportPolicyResolution.Resolved(ExportPolicy.Allow),
+            (lookupWith(CapabilityQueryResult.Supported(listOf(encoderA))) as CapabilityResolution.Resolved).policy,
+        )
+        assertEquals(
+            ExportPolicyResolution.Resolved(ExportPolicy.Allow),
+            (lookupWith(CapabilityQueryResult.Supported(listOf(encoderB))) as CapabilityResolution.Resolved).policy,
+        )
+        val both = lookupWith(CapabilityQueryResult.Supported(listOf(encoderA, encoderB))) as CapabilityResolution.Resolved
+        assertTrue(both.policy is ExportPolicyResolution.PendingDecision)
+        assertEquals("ambiguous-encoder-match", (both.policy as ExportPolicyResolution.PendingDecision).decisionId)
+    }
+
+    @Test
+    fun invalidationAfterDeclarationAcceptanceBeforeVerificationWritePreventsPollution() = runTest {
+        val coordinator = coordinator()
+        val deferredVerification = CompletableDeferred<VerifiedMatchResult>()
+
+        val job = async {
+            resolve(
+                coordinator,
+                queryDeclaration = { CapabilityQueryResult.Supported(listOf(encoderA)) },
+                queryVerification = { deferredVerification.await() },
+            )
+        }
+        runCurrent()
+        assertEquals(1, declarationCache.size)
+        assertEquals(0, verificationCache.size)
+
+        coordinator.invalidateEnvironment()
+        deferredVerification.complete(matched)
+        runCurrent()
+
+        assertEquals(CapabilityResolution.Superseded, job.await())
+        assertEquals(0, declarationCache.size)
+        assertEquals(0, verificationCache.size)
+    }
+
+    @Test
+    fun registrySnapshotChangeMidFlightSupersedesStaleResultEvenWithoutExplicitInvalidation() = runTest {
+        val coordinator = coordinator()
+        val deferredVerification = CompletableDeferred<VerifiedMatchResult>()
+
+        val job = async {
+            resolve(coordinator, queryVerification = { deferredVerification.await() })
+        }
+        runCurrent()
+
+        registryVersionSource.currentSnapshot = registryV2
+        deferredVerification.complete(matched)
+        runCurrent()
+
+        assertEquals(CapabilityResolution.Superseded, job.await())
+        assertEquals(0, verificationCache.size)
+    }
+
+    @Test
+    fun concurrentResolvesAndInvalidationsStayConsistent() = runBlocking {
+        val coordinator = coordinator()
+        val jobs = (1..64).map { index ->
+            async(Dispatchers.Default) {
+                val result = resolve(
+                    coordinator,
+                    spec = if (index % 2 == 0) spec720p30 else spec1080p30,
+                    queryDeclaration = { CapabilityQueryResult.Supported(listOf(encoderA)) },
+                    queryVerification = { matched },
+                )
+                if (index % 7 == 0) coordinator.invalidateEnvironment()
+                result
+            }
+        }
+
+        val results = jobs.awaitAll()
+
+        assertTrue(results.all { it is CapabilityResolution.Resolved || it == CapabilityResolution.Superseded })
+        assertTrue(verificationCache.size <= 2)
+        assertTrue(declarationCache.size <= 2)
+    }
+
+    @Test
+    fun unsupportedPrecedesNonReadyEnvironmentWhenDirectQueryProvided() = runTest {
+        val coordinator = coordinator()
+
+        suspend fun resolveWith(environment: EnvironmentResolution, declaration: CapabilityQueryResult) =
+            coordinator.resolve(
+                device = deviceA,
+                environment = environment,
+                spec = spec720p30,
+                mode = ExportMode.Composition,
+                specCategory = SpecCategory.StandardPreset,
+                queryDeclaration = { error("不应走带指纹的缓存查询") },
+                queryDeclarationWithoutEnvironment = { _, _ -> declaration },
+            )
+
+        val pendingUnsupported = resolveWith(EnvironmentResolution.Pending, CapabilityQueryResult.Unsupported)
+        assertEquals(
+            ExportPolicyResolution.Resolved(ExportPolicy.Block),
+            (pendingUnsupported as CapabilityResolution.Resolved).policy,
+        )
+        val incompleteUnsupported = resolveWith(EnvironmentResolution.Incomplete, CapabilityQueryResult.Unsupported)
+        assertEquals(
+            ExportPolicyResolution.Resolved(ExportPolicy.Block),
+            (incompleteUnsupported as CapabilityResolution.Resolved).policy,
+        )
+        val pendingSupported = resolveWith(
+            EnvironmentResolution.Pending,
+            CapabilityQueryResult.Supported(listOf(encoderA)),
+        )
+        assertEquals(
+            ExportPolicyResolution.Resolved(ExportPolicy.ResolveThenDecide),
+            (pendingSupported as CapabilityResolution.Resolved).policy,
+        )
+        assertEquals(0, declarationCache.size)
+        assertEquals(0, verificationCache.size)
+    }
+
+    private class MutableRegistryVersionSource(initial: VerifiedOutputRegistry) : RegistryVersionSource {
+        override var currentSnapshot: VerifiedOutputRegistry = initial
     }
 }

@@ -29,8 +29,15 @@ class VerifiedRecordLookupTest {
         pipelineVersion = 1,
     )
     private val spec = OutputSpec(1280, 720, 30)
-    private val version = RegistryVersion(schemaVersion = 1, contentHash = "hash-1")
     private val ready = EnvironmentResolution.Ready(fingerprint)
+
+    private fun registry(vararg records: VerifiedOutputRecord): VerifiedOutputRegistry {
+        val result = VerifiedOutputRegistry.build(1, records.toList())
+        check(result is com.pockt48.lrc_to_cc_video.domain.registry.RegistryBuildResult.Success) {
+            "fixture build failed: $result"
+        }
+        return result.registry
+    }
 
     private fun record(
         encoder: EncoderIdentity = encoderA,
@@ -50,11 +57,6 @@ class VerifiedRecordLookupTest {
         verifiedAtUtc = verifiedAtUtc,
     )
 
-    private fun registry(
-        vararg records: VerifiedOutputRecord,
-        registryVersion: RegistryVersion = version,
-    ) = VerifiedOutputRegistry(registryVersion, records.toList())
-
     private fun lookup(
         registry: VerifiedOutputRegistry = registry(record()),
         query: CapabilityQueryResult = CapabilityQueryResult.NotQueried,
@@ -62,7 +64,7 @@ class VerifiedRecordLookupTest {
         outputSpec: OutputSpec = spec,
         exportMode: ExportMode = ExportMode.Composition,
         deviceIdentity: DeviceIdentity = device,
-        currentRegistryVersion: RegistryVersion = version,
+        currentRegistryVersion: RegistryVersion = registry.version,
     ) = VerifiedRecordLookup.lookup(
         device = deviceIdentity,
         spec = outputSpec,
@@ -124,16 +126,16 @@ class VerifiedRecordLookupTest {
 
     @Test
     fun oldRegistryVersionRecordsAreNotReused() {
-        val oldVersion = RegistryVersion(schemaVersion = 1, contentHash = "hash-old")
-        val oldRegistry = registry(record(), registryVersion = oldVersion)
+        val oldRegistry = registry(record())
+        val otherVersion = registry().version
 
         assertEquals(
             VerifiedMatchResult.NotMatched,
-            lookup(registry = oldRegistry, currentRegistryVersion = version),
+            lookup(registry = oldRegistry, currentRegistryVersion = otherVersion),
         )
         assertEquals(
             VerifiedMatchResult.Matched(record()),
-            lookup(registry = oldRegistry, currentRegistryVersion = oldVersion),
+            lookup(registry = oldRegistry),
         )
     }
 

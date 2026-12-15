@@ -8,15 +8,18 @@ import com.pockt48.lrc_to_cc_video.domain.model.OutputSpec
 import com.pockt48.lrc_to_cc_video.domain.model.SpecCategory
 import com.pockt48.lrc_to_cc_video.domain.model.VerifiedMatchResult
 import com.pockt48.lrc_to_cc_video.domain.policy.ExportPolicyResolver
+import com.pockt48.lrc_to_cc_video.domain.policy.VerifiedRecordLookup
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * 能力查询协调器：串联两层缓存、当前 Registry 版本来源与导出策略解析，并提供异步竞态保护与原子性。
+ * 能力查询协调器：串联两层缓存、当前 Registry 不可变快照与导出策略解析，并提供异步竞态保护与原子性。
  *
  * - 耗时查询（[queryDeclaration] / [queryVerification]）在 Mutex 之外执行，禁止持锁等待。
  * - 令牌生成、缓存读取/写入、失效清除等短时状态操作由单一 [Mutex] 串行化。
  * - L2 条目记录其依赖的声明查询结果，读缓存时做等效依赖校验，避免声明编码器集合变化后复用旧匹配。
+ * - 验证查询上下文同时携带 Registry 快照与本次已确定的声明结果；声明结果与 L1 保持一致，
+ *   且默认匹配直接复用 [VerifiedRecordLookup]。
  */
 internal class CapabilityQueryCoordinator(
     private val declarationCache: DeclarationCache,
@@ -54,12 +57,20 @@ internal class CapabilityQueryCoordinator(
         mode: ExportMode,
         specCategory: SpecCategory,
         queryDeclaration: suspend (DeclarationCacheKey) -> CapabilityQueryResult,
-        queryVerification: suspend (VerificationCacheKey) -> VerifiedMatchResult,
+        queryVerification: (suspend (VerificationQueryContext) -> VerifiedMatchResult)? = null,
+        queryDeclarationWithoutEnvironment: (suspend (DeviceIdentity, OutputSpec) -> CapabilityQueryResult)? = null,
     ): CapabilityResolution {
         val token = mutex.withLock { tracker.begin() }
 
         val ready = environment as? EnvironmentResolution.Ready
-            ?: return resolveWithoutReadyEnvironment(token, spec, specCategory, environment)
+            ?: return resolveWithoutReadyEnvironment(
+                token = token,
+                device = device,
+                environment = environment,
+                spec = spec,
+                specCategory = specCategory,
+                queryDeclarationWithoutEnvironment = queryDeclarationWithoutEnvironment,
+            )
 
         val declarationKey = DeclarationCacheKey.of(device, ready.fingerprint, spec)
         val cachedDeclaration = mutex.withLock { declarationCache.get(declarationKey) }
@@ -90,23 +101,29 @@ internal class CapabilityQueryCoordinator(
             )
         }
 
-        val verificationKey = mutex.withLock {
-            VerificationCacheKey.of(device, ready.fingerprint, spec, mode, registryVersionSource.current)
-        }
+        // Registry 版本与记录一次性取自同一个不可变快照，避免 TOCTOU。
+        val snapshot = mutex.withLock { registryVersionSource.currentSnapshot }
+        val verificationKey = VerificationCacheKey.of(device, ready.fingerprint, spec, mode, snapshot.version)
         val cachedVerification = mutex.withLock { verificationCache.get(verificationKey) }
         val rawVerification = if (cachedVerification != null &&
             DeclarationEquivalence.equivalent(cachedVerification.declaration, declaration)
         ) {
             cachedVerification.match
         } else {
-            queryVerification(verificationKey)
+            val context = VerificationQueryContext(
+                key = verificationKey,
+                registry = snapshot,
+                declaration = declaration,
+            )
+            val verificationQuery = queryVerification
+            if (verificationQuery != null) verificationQuery(context) else lookupVerification(context)
         }
         val verification = snapshotMatch(rawVerification)
 
         val verificationAccepted = mutex.withLock {
             when {
                 !tracker.isCurrent(token) -> false
-                registryVersionSource.current != verificationKey.registryVersion -> false
+                registryVersionSource.currentSnapshot.version != verificationKey.registryVersion -> false
                 else -> {
                     verificationCache.put(verificationKey, VerificationCacheEntry(verification, declaration))
                     true
@@ -127,6 +144,18 @@ internal class CapabilityQueryCoordinator(
         )
     }
 
+    /** 默认验证匹配：复用 [VerifiedRecordLookup]，使用同一快照与本次声明结果。 */
+    private fun lookupVerification(context: VerificationQueryContext): VerifiedMatchResult =
+        VerifiedRecordLookup.lookup(
+            device = context.key.device,
+            spec = context.key.spec,
+            mode = context.key.mode,
+            environmentResolution = EnvironmentResolution.Ready(context.key.environment),
+            capabilityQueryResult = context.declaration,
+            registry = context.registry,
+            currentRegistryVersion = context.key.registryVersion,
+        )
+
     /** 失败不长期缓存：NotQueried / QueryFailed 允许后续重新查询；Supported / Unsupported 才复用。 */
     private fun shouldCacheDeclaration(result: CapabilityQueryResult): Boolean = when (result) {
         CapabilityQueryResult.NotQueried,
@@ -142,24 +171,39 @@ internal class CapabilityQueryCoordinator(
         else -> result
     }
 
-    private fun resolveWithoutReadyEnvironment(
+    private suspend fun resolveWithoutReadyEnvironment(
         token: Long,
+        device: DeviceIdentity,
         spec: OutputSpec,
         specCategory: SpecCategory,
         environment: EnvironmentResolution,
-    ): CapabilityResolution.Resolved {
+        queryDeclarationWithoutEnvironment: (suspend (DeviceIdentity, OutputSpec) -> CapabilityQueryResult)?,
+    ): CapabilityResolution {
         // 环境未就绪：不缓存、不复用 VERIFIED，直接按环境状态解析。
         val matchResult = when (environment) {
             EnvironmentResolution.Pending -> VerifiedMatchResult.EnvironmentPending
             EnvironmentResolution.Incomplete -> VerifiedMatchResult.EnvironmentIncomplete
             is EnvironmentResolution.Ready -> error("Ready 环境不应进入此分支")
         }
+        // Unsupported 前置硬禁止可独立于环境采集得到：若调用方提供直接声明查询，先判定 Unsupported。
+        val directDeclaration = if (queryDeclarationWithoutEnvironment != null) {
+            queryDeclarationWithoutEnvironment(device, spec)
+        } else {
+            CapabilityQueryResult.NotQueried
+        }
+        if (!mutex.withLock { tracker.isCurrent(token) }) return CapabilityResolution.Superseded
+
+        val declaration = if (directDeclaration == CapabilityQueryResult.Unsupported) {
+            CapabilityQueryResult.Unsupported
+        } else {
+            CapabilityQueryResult.NotQueried
+        }
         return CapabilityResolution.Resolved(
             policy = ExportPolicyResolver.resolve(
                 fps = spec.fps,
                 specCategory = specCategory,
                 environmentResolution = environment,
-                capabilityQueryResult = CapabilityQueryResult.NotQueried,
+                capabilityQueryResult = declaration,
                 verifiedMatchResult = matchResult,
             ),
             token = token,

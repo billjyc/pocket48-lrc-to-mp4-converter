@@ -9,6 +9,8 @@ import com.pockt48.lrc_to_cc_video.domain.model.OutputSpec
 import com.pockt48.lrc_to_cc_video.domain.model.RegistryVersion
 import com.pockt48.lrc_to_cc_video.domain.model.VerifiedMatchResult
 import com.pockt48.lrc_to_cc_video.domain.model.VerifiedOutputRecord
+import com.pockt48.lrc_to_cc_video.domain.model.VerifiedOutputRegistry
+import com.pockt48.lrc_to_cc_video.domain.registry.RegistryBuildResult
 
 internal object CacheTestFixtures {
     val deviceA = DeviceIdentity("HUAWEI", "NOH-AN00", 31)
@@ -29,8 +31,16 @@ internal object CacheTestFixtures {
     val spec1080p30 = OutputSpec(1920, 1080, 30)
     val spec720p60 = OutputSpec(1280, 720, 60)
 
-    val version1 = RegistryVersion(schemaVersion = 1, contentHash = "hash-1")
-    val version2 = RegistryVersion(schemaVersion = 1, contentHash = "hash-2")
+    private fun buildEmptyRegistry(schemaVersion: Int): VerifiedOutputRegistry {
+        val result = VerifiedOutputRegistry.build(schemaVersion, emptyList())
+        check(result is RegistryBuildResult.Success) { "fixture registry build failed: $result" }
+        return result.registry
+    }
+
+    val registryV1: VerifiedOutputRegistry = buildEmptyRegistry(1)
+    val registryV2: VerifiedOutputRegistry = buildEmptyRegistry(2)
+    val version1: RegistryVersion = registryV1.version
+    val version2: RegistryVersion = registryV2.version
 
     val record = VerifiedOutputRecord(
         device = deviceA,

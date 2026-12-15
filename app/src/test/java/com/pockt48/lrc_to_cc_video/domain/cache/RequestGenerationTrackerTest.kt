@@ -48,6 +48,28 @@ class RequestGenerationTrackerTest {
         assertTrue(tracker.isCurrent(second))
     }
 
+    @Test
+    fun concurrentBeginTokensAreUniqueAndMonotonic() {
+        val tracker = RequestGenerationTracker()
+        val executor = java.util.concurrent.Executors.newFixedThreadPool(8)
+        val tokens = java.util.concurrent.ConcurrentHashMap.newKeySet<Long>()
+        try {
+            val tasks = (1..8).map {
+                executor.submit {
+                    repeat(500) { tokens.add(tracker.begin()) }
+                }
+            }
+            tasks.forEach { it.get() }
+        } finally {
+            executor.shutdownNow()
+        }
+
+        assertEquals(4_000, tokens.size)
+        assertEquals(4_000L, tracker.current)
+        assertTrue(tracker.isCurrent(4_000L))
+        assertEquals(1, tokens.filter { tracker.isCurrent(it) }.size)
+    }
+
     private fun assertNotEqualTokens(left: Long, right: Long) {
         assertFalse(left == right)
     }

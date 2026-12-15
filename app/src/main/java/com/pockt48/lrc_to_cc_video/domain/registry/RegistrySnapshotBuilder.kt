@@ -2,27 +2,28 @@ package com.pockt48.lrc_to_cc_video.domain.registry
 
 import com.pockt48.lrc_to_cc_video.domain.model.RegistryVersion
 import com.pockt48.lrc_to_cc_video.domain.model.VerifiedOutputRecord
-import com.pockt48.lrc_to_cc_video.domain.model.VerifiedOutputRegistry
 import com.pockt48.lrc_to_cc_video.domain.policy.EncoderIdentityNormalizer
 import com.pockt48.lrc_to_cc_video.domain.policy.EncoderNormalizationResult
 import com.pockt48.lrc_to_cc_video.domain.policy.VerifiedOutputRecordOrder
 
 /**
- * 正式 Registry 一致快照构建：校验 → 规范化 → 排序 → 序列化 → 计算版本 → 发布。
+ * 正式 Registry 快照准备：校验 → 规范化 → 排序 → 序列化 → 计算版本。
  * 验证失败不发布快照、不生成可用版本；合法空 Registry 与失败明确区分。
+ * 快照对象本身只能由 `VerifiedOutputRegistry.build` 的私有构造器发布。
  */
 internal object RegistrySnapshotBuilder {
 
-    fun build(schemaVersion: Int, records: List<VerifiedOutputRecord>): RegistryBuildResult = try {
+    fun prepare(schemaVersion: Int, records: List<VerifiedOutputRecord>): RegistrySnapshotPreparation = try {
         val normalized = validateAndNormalize(records)
         val sorted = VerifiedOutputRecordOrder.sortRecords(normalized)
         val text = RegistrySerializer.canonicalText(schemaVersion, sorted)
         val hash = RegistrySerializer.sha256Hex(text)
-        val version = RegistryVersion(schemaVersion, hash)
-        val snapshotRecords = sorted.map { snapshotRecord(it) }
-        RegistryBuildResult.Success(VerifiedOutputRegistry(version, snapshotRecords))
+        RegistrySnapshotPreparation.Ready(
+            version = RegistryVersion(schemaVersion, hash),
+            records = sorted,
+        )
     } catch (error: RegistryValidationException) {
-        RegistryBuildResult.Failure(error.message ?: "无效的 Registry 数据")
+        RegistrySnapshotPreparation.Invalid(error.message ?: "无效的 Registry 数据")
     }
 
     private fun validateAndNormalize(records: List<VerifiedOutputRecord>): List<VerifiedOutputRecord> {
@@ -53,7 +54,4 @@ internal object RegistrySnapshotBuilder {
 
         return record.copy(environment = record.environment.copy(avcEncoders = encoders))
     }
-
-    private fun snapshotRecord(record: VerifiedOutputRecord): VerifiedOutputRecord =
-        record.copy(environment = record.environment.copy(avcEncoders = record.environment.avcEncoders.toList()))
 }
