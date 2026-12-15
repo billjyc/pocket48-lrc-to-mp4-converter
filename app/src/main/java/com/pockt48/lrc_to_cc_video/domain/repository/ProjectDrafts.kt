@@ -19,6 +19,8 @@ internal data class ProjectDraft(
     val replay: ReplayMediaSource? = null,
     /** 用户手动选择的导出模式；null 表示未选择过（含旧草稿），恢复或更换底片时按素材可用性取默认值。 */
     val exportMode: ExportMode? = null,
+    /** 项目级帧率（PD-1）；null 表示旧草稿未记录或尚未选择，恢复时按既有默认规则回落。 */
+    val frameRateFps: Int? = null,
 )
 
 internal interface ProjectDrafts {

@@ -40,6 +40,27 @@ import org.json.JSONObject
 /** 读取草稿的视频素材引用；旧草稿没有该字段时返回 null，兼容纯弹幕模式。 */
 internal fun JSONObject.videoSourceId(): String? = optString("video").takeUnless(String::isBlank)
 
+/**
+ * 严格读取草稿中的项目级帧率字段（仅类型/范围解析，不含业务校验）。
+ * 缺失、JSON null 返回 null 且不触发诊断；非整数类型或超出 Int 范围返回 null 并回调 [onInvalid]。
+ */
+internal fun parseFrameRateFps(record: JSONObject, onInvalid: (String) -> Unit = {}): Int? {
+    if (!record.has("frameRateFps") || record.isNull("frameRateFps")) return null
+    return when (val raw = record.opt("frameRateFps")) {
+        is Int -> raw
+        is Long -> if (raw in Int.MIN_VALUE..Int.MAX_VALUE) {
+            raw.toInt()
+        } else {
+            onInvalid("frameRateFps out of Int range: $raw")
+            null
+        }
+        else -> {
+            onInvalid("frameRateFps invalid type: ${raw?.let { it::class.java.simpleName } ?: "null"}")
+            null
+        }
+    }
+}
+
 @Singleton
 internal class ProjectDraftStore @Inject constructor(
     @param:ApplicationContext context: Context,
@@ -78,7 +99,8 @@ internal class ProjectDraftStore @Inject constructor(
                 } ?: ExportRange(),
                 record.videoSourceId(),
                 record.optJSONObject("replay")?.let(::decodeReplay),
-                ExportMode.entries.firstOrNull { it.name == record.optString("exportMode") })
+                ExportMode.entries.firstOrNull { it.name == record.optString("exportMode") },
+                parseFrameRateFps(record) { reason -> Log.w("ProjectDraftStore", "Ignoring draft $reason") })
         }
     }
 
@@ -99,6 +121,7 @@ internal class ProjectDraftStore @Inject constructor(
                 draft.videoSourceId?.let { record.put("video", it) }
                 draft.replay?.let { record.put("replay", encodeReplay(it)) }
                 draft.exportMode?.let { record.put("exportMode", it.name) }
+                draft.frameRateFps?.let { record.put("frameRateFps", it) }
                 when (val original = draft.source) {
                     is CommentSource.File -> record.put("sourceType", "file").put("source", original.uri)
                     is CommentSource.Link -> record.put("sourceType", "link").put("source", original.address)
