@@ -40,10 +40,8 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
         with:
-          packages: |
-            platform-tools
-            platforms;android-37.0
-            build-tools;37.0.0
+          # setup-android 按空格拆分 packages 参数，多个包必须写在同一行。
+          packages: 'platform-tools platforms;android-37.0 build-tools;37.0.0'
 
       - name: Verify Android SDK installation
         run: |
