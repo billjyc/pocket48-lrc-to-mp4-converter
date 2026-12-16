@@ -29,9 +29,9 @@ DSH 接管不是权限升级：不默认获得生产代码写入、Git 写入、
 2. 读取 §2，输出短接管卡片：当前阶段、最新交付和审核 SHA、结论、阻塞、下一个允许执行的任务、尚待用户决策；状态不明则先核实。
 3. 已冻结任务由 Project Manager 整理实施提示词；存在明确设计问题时另开 Architect 会话，引用现有条款并提出最小方案。涉及产品行为、冻结契约变更或新增需求，暂停并向用户提议，不能擅自裁决。
 4. TRAE CN 在自己的工作区实施。用户控制提交与同步；DSH 不直接编写生产代码。
-5. 用户提供交付 SHA/PR 后，DSH 在独立会话进行 Code Reviewer 复审和 QA Engineer 测试。两者不得仅凭实施报告认定通过。
+5. 用户提供交付 SHA/PR 后，DSH 在独立会话按 [精益协作规范](AGENT_HANDOFF.md) 分级完成 Code Reviewer 复审和 QA Engineer 测试；可复用现有真实证据，只补必要缺口，不要求同一 SHA 重复完整审核。不得仅凭实施报告认定通过。
 6. 输出 PASS / PASS WITH NOTES / FAIL 的**临时建议**，按 [质量门禁](QUALITY_GATES.md) 区分 REPORT、STATIC、EXECUTED、DEVICE、NOT TESTED、PENDING、UNCONFIRMED；测试数量与跳过项单列。FAIL 留在当前阶段最小修复；无阻塞且用户确认后，可按既有计划继续，记录临时推进决定。不自动关闭 Issue、合并或发布。
-7. 保存最小交接记录于当前 Issue 或原两份阶段报告的补充章节（DSH 无写权限时，输出可复制内容，由用户或获授权的 ChatGPT 维护）；不得创建一套平行路线图。
+7. 保存最小交接记录于当前 Issue 或原阶段报告的补充章节（DSH 无写权限时，输出可复制内容，由用户或获授权的 ChatGPT 维护）；不得创建一套平行路线图。
 
 ## 4. 恢复 ChatGPT 主模式
 
@@ -68,4 +68,4 @@ DSH 接管不是权限升级：不默认获得生产代码写入、Git 写入、
 - [本地 AGENTS.local.md 模板](../ai-skills/deepseek-harness/AGENTS.local.example.md)
 - [四角色提示词与配置步骤](../ai-skills/deepseek-harness/ROLE_PROMPTS.md)
 
-默认独立 clone、只读复审；测试写入仅经授权进行。模型选型按任务复杂度：Flash 用于常规测试和报告，Pro 用于架构和复杂审查；以实际可用模型为准，禁止把建议当作计费保证。
+精益模式同样适用于备用模式：允许独立任务并行、非阻塞项进入技术债，冻结门禁及用户批准不变。默认独立 clone、只读复审；测试写入仅经授权进行。模型选型按任务复杂度：Flash 用于常规测试和报告，Pro 用于架构和复杂审查；以实际可用模型为准，禁止把建议当作计费保证。

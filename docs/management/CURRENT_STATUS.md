@@ -17,10 +17,12 @@
 
 证据：[实施报告](../optimization/ux-03-03-b-02-c/01-implementation-report.md)、[验收报告](../optimization/ux-03-03-b-02-c/02-test-and-acceptance-report.md)、[最终审核（#2 已关闭）](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/2#issuecomment-7761046933)。
 
-## 当前任务
+## 当前任务（精益模式，2026-12-16 用户批准）
+M1：B-02.5 + B-03 独立部分并行，不新增阶段；当前 main 管理基线 b8d9a832（PR #10 已合并），前次代码验收 SHA 531f620 不变。无新的 App 实施或测试结论。按 [协作规范](AGENT_HANDOFF.md) 分类审核、非阻塞项后移；用户确认合并/发布。
 - [#3 B-02.5 独立 Bootstrap](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/3#issuecomment-7761052401)：READY；NOH-AN00 优先，720p/1080p @30 双模式，独立测试捕获/产物证据、人工审核；禁止普通生产入口放行与自动写入 Registry。
 - [#1 B-02-A](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/1)：已有完成记录，历史证据保留。
-- #4 浮层/产物验证/联合验收，#5 历史缺口：依赖见 ROADMAP。
+- [#4 B-03 UI 浮层](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/4#issuecomment-7761377798)：READY；依赖 B-02，不依赖真实 VERIFIED；使用独立分支和夹具，生产门禁保持。M1 具体标准档实际可用性仍取决于真实验证证据及正式记录审批。
+- #4 B-04 产物验证/B-05 联合验收、#5 历史缺口：依赖见 ROADMAP。
 
 证据：[B-02-A](../optimization/ux-03-03-b-02-a/01-implementation-report.md)、[B-02-B 实施](../optimization/ux-03-03-b-02-b/01-implementation-report.md)、[B-02-B 测试](../optimization/ux-03-03-b-02-b/02-test-and-acceptance-report.md)。
 
