@@ -29,9 +29,9 @@ class ProjectDraftFrameRateTest {
     }
 
     @Test
-    fun projectFrameRateIsIndependentOfTheNewProjectDefaultPreference() {
-        // 既有 OutputPreferences.frameRateFps 仍是新建项目默认值，未被本轮改动；
-        // 项目级 frameRateFps 单独保存在草稿上，二者互不覆盖。
+    fun projectFrameRateIsIndependentOfLegacyGlobalPreference() {
+        // OutputPreferences.frameRateFps 仅保留历史兼容字段（默认仍为 30），不再是新建项目默认来源；
+        // 项目级 frameRateFps 单独保存在草稿上，新建项目默认由 ProjectFrameRate.DEFAULT_FPS 决定。
         assertEquals(30, OutputPreferences().frameRateFps)
         assertEquals(60, draft(frameRateFps = 60).frameRateFps)
         assertEquals(null, draft().frameRateFps)

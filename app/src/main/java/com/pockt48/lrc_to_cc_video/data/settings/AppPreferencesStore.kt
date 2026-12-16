@@ -1,6 +1,7 @@
 package com.pockt48.lrc_to_cc_video.data.settings
 
 import android.content.Context
+import android.util.Log
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
@@ -12,17 +13,19 @@ import com.pockt48.lrc_to_cc_video.domain.model.CommentFont
 import com.pockt48.lrc_to_cc_video.domain.model.DanmuTextStyle
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectDefaults
 import com.pockt48.lrc_to_cc_video.domain.model.OutputPreferences
+import com.pockt48.lrc_to_cc_video.domain.model.ProjectFrameRate
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.repository.AppPreferencesRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.StyleRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 internal class AppPreferencesStore @Inject constructor(
-    @param:ApplicationContext context: Context,
+    @ApplicationContext context: Context,
     private val legacy: StyleRepository,
 ) : AppPreferencesRepository {
     private val store = context.workspacePreferences
@@ -30,7 +33,7 @@ internal class AppPreferencesStore @Inject constructor(
     override val preferences = store.data.map { prefs ->
         val appearance = Appearance.entries.find { it.name == prefs[appearanceKey] } ?: Appearance.Dark
         val output = OutputPreferences(
-            frameRateFps = prefs[frameRateKey]?.takeIf { it in OutputPreferences.FrameRates }
+            frameRateFps = legacyFrameRateOf(prefs)?.takeIf { it in OutputPreferences.FrameRates }
                 ?: OutputPreferences().frameRateFps,
             folder = prefs[folderKey]?.takeIf { OutputPreferences.isValidFolder(it) } ?: OutputPreferences.DefaultFolder,
         )
@@ -41,9 +44,28 @@ internal class AppPreferencesStore @Inject constructor(
         store.edit { it[appearanceKey] = appearance.name }
     }
 
-    override suspend fun saveFrameRate(frameRateFps: Int) {
-        require(frameRateFps in OutputPreferences.FrameRates)
-        store.edit { it[frameRateKey] = frameRateFps }
+    /** 旧全局帧率仅作为迁移兼容数据读取；非法值或类型异常安全回落 null。 */
+    override suspend fun legacyFrameRateFps(): Int? = try {
+        legacyFrameRateOf(store.data.first())
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        Log.w(TAG, "Could not read legacy frame rate", error)
+        null
+    }
+
+    private fun legacyFrameRateOf(prefs: Preferences): Int? {
+        val raw = prefs.asMap().entries.firstOrNull { it.key.name == LEGACY_FRAME_RATE_KEY }?.value ?: return null
+        val value = when (raw) {
+            is Int -> raw
+            is Long -> if (raw in Int.MIN_VALUE..Int.MAX_VALUE) raw.toInt() else null
+            else -> null
+        }
+        if (value == null || !ProjectFrameRate.isValid(value)) {
+            Log.w(TAG, "Ignoring legacy frame rate: ${raw.javaClass.simpleName}")
+            return null
+        }
+        return value
     }
 
     override suspend fun saveExportFolder(folder: String) {
@@ -102,8 +124,9 @@ internal class AppPreferencesStore @Inject constructor(
     }
 
     private companion object {
+        const val TAG = "AppPreferencesStore"
+        const val LEGACY_FRAME_RATE_KEY = "export_frame_rate"
         val appearanceKey = stringPreferencesKey("appearance")
-        val frameRateKey = intPreferencesKey("export_frame_rate")
         val folderKey = stringPreferencesKey("export_folder")
         val nicknameFormatKey = intPreferencesKey("default_nickname_format")
         val messageFormatKey = intPreferencesKey("default_message_format")

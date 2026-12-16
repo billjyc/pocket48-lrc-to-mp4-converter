@@ -408,14 +408,17 @@ internal fun EditorWorkspaceScreen(
                             onClick = { showOutputOverlay = false },
                         ),
                 )
-                OutputSpecOverlay(
-                    state = state,
-                    onEvent = onEvent,
-                    modifier = Modifier.align(Alignment.TopCenter)
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
-                        .fillMaxWidth()
-                        .heightIn(max = (viewport - 16.dp).coerceAtLeast(120.dp)),
-                )
+                // 项目切换后不继承上一项目的浮层临时选择（展开态、待确认尺寸等）。
+                key(state.projectId) {
+                    OutputSpecOverlay(
+                        state = state,
+                        onEvent = onEvent,
+                        modifier = Modifier.align(Alignment.TopCenter)
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                            .fillMaxWidth()
+                            .heightIn(max = (viewport - 16.dp).coerceAtLeast(120.dp)),
+                    )
+                }
             }
         }
     }

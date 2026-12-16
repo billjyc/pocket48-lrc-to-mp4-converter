@@ -74,7 +74,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -111,7 +110,7 @@ class EditorCapabilityViewModelTest {
     private fun draft(
         style: VideoStyle = VideoStyle(size = VideoSize.LANDSCAPE_MEDIUM),
         exportMode: ExportMode? = null,
-        frameRateFps: Int? = null,
+        frameRateFps: Int? = 30,
         videoSourceId: String? = null,
     ) = ProjectDraft(
         id = "restored",
@@ -346,6 +345,7 @@ class EditorCapabilityViewModelTest {
         declaration = ControllableDeclarationQuery().apply {
             auto = { CapabilityQueryResult.QueryFailed }
         },
+        projectDraft = draft(style = VideoStyle(size = VideoSize.LANDSCAPE_LARGE)),
     ) { h ->
         advanceUntilIdle()
 
@@ -357,7 +357,7 @@ class EditorCapabilityViewModelTest {
         assertEquals(R.string.capability_status_query_failed_warning, notice?.text)
         assertNotEquals(R.string.capability_status_unsupported, notice?.text)
 
-        h.preferences.saveFrameRate(24)
+        h.model.onEvent(EditorUiEvent.FrameRateChanged(24))
         advanceUntilIdle()
 
         val fpsGate = h.model.uiState.value.capability
@@ -476,7 +476,7 @@ class EditorCapabilityViewModelTest {
         assertEquals(CapabilityState.Unverified, capability.capabilityState)
         assertTrue("恢复草稿不得回写项目帧率", h.drafts.frameRates.isEmpty())
 
-        h.preferences.saveFrameRate(24)
+        h.preferences.setLegacyFrameRate(24)
         advanceUntilIdle()
         assertEquals(60, h.model.uiState.value.effectiveFrameRateFps)
         assertEquals(OutputSpec(1280, 720, 60), h.model.uiState.value.outputSpec)
@@ -484,21 +484,36 @@ class EditorCapabilityViewModelTest {
     }
 
     @Test
-    fun legacyDraftWithoutFrameRateKeepsNullAndFallsBackToGlobalDefault() = modelTest(
+    fun legacyDraftWithoutFrameRateMigratesToLegacyGlobalPreferenceAndPersistsOnce() = modelTest(
         projectDraft = draft(frameRateFps = null),
     ) { h ->
+        h.preferences.setLegacyFrameRate(25)
         advanceUntilIdle()
-        assertNull(h.model.uiState.value.frameRateFps)
-        assertEquals(ProjectFrameRateStatus.Uninitialized, h.model.uiState.value.projectFrameRateStatus)
+        assertEquals(25, h.model.uiState.value.frameRateFps)
+        assertEquals(ProjectFrameRateStatus.Valid, h.model.uiState.value.projectFrameRateStatus)
+        assertEquals(25, h.model.uiState.value.effectiveFrameRateFps)
+        assertEquals(OutputSpec(1280, 720, 25), h.model.uiState.value.outputSpec)
+        assertEquals(OutputSpec(1280, 720, 25), h.model.uiState.value.capability.spec)
+        assertEquals(listOf("restored" to 25), h.drafts.frameRates)
+
+        h.preferences.setLegacyFrameRate(24)
+        advanceUntilIdle()
+        assertEquals(25, h.model.uiState.value.frameRateFps)
+        assertEquals(25, h.model.uiState.value.effectiveFrameRateFps)
+        assertEquals("迁移已完成的项目不得被后续全局配置覆盖", listOf("restored" to 25), h.drafts.frameRates)
+    }
+
+    @Test
+    fun legacyDraftWithoutFrameRateOrRecoverableLegacyDefaultsTo30AndPersists() = modelTest(
+        projectDraft = draft(frameRateFps = null),
+    ) { h ->
+        h.preferences.setLegacyFrameRate(29)
+        advanceUntilIdle()
+        assertEquals(30, h.model.uiState.value.frameRateFps)
+        assertEquals(ProjectFrameRateStatus.Valid, h.model.uiState.value.projectFrameRateStatus)
         assertEquals(30, h.model.uiState.value.effectiveFrameRateFps)
         assertEquals(OutputSpec(1280, 720, 30), h.model.uiState.value.outputSpec)
-        assertTrue("读取未初始化项目不得写入新默认帧率", h.drafts.frameRates.isEmpty())
-
-        h.preferences.saveFrameRate(25)
-        advanceUntilIdle()
-        assertNull(h.model.uiState.value.frameRateFps)
-        assertEquals(25, h.model.uiState.value.effectiveFrameRateFps)
-        assertEquals(OutputSpec(1280, 720, 25), h.model.uiState.value.capability.spec)
+        assertEquals(listOf("restored" to 30), h.drafts.frameRates)
     }
 
     @Test
@@ -507,7 +522,7 @@ class EditorCapabilityViewModelTest {
     ) { h ->
         advanceUntilIdle()
         val beforeToken = h.model.uiState.value.capability.requestToken
-        assertNull(h.model.uiState.value.frameRateFps)
+        assertEquals(30, h.model.uiState.value.frameRateFps)
 
         h.model.onEvent(EditorUiEvent.FrameRateChanged(60))
         advanceUntilIdle()
@@ -523,10 +538,10 @@ class EditorCapabilityViewModelTest {
         h.model.onEvent(EditorUiEvent.ImportRecent(RecentImport("新项目", CommentSource.File("content://second"))))
         advanceUntilIdle()
         val next = h.model.uiState.value
-        assertNull(next.frameRateFps)
+        assertEquals(30, next.frameRateFps)
         assertEquals(30, next.effectiveFrameRateFps)
         assertEquals(1, h.drafts.replaced.size)
-        assertNull("新项目草稿不得写入未决默认帧率或继承旧项目帧率", h.drafts.replaced.single().frameRateFps)
+        assertEquals("新建项目默认 30 FPS", 30, h.drafts.replaced.single().frameRateFps)
         assertEquals(listOf("restored" to 60), h.drafts.frameRates)
         assertNotEquals("restored", next.projectId)
         assertEquals(next.projectId, next.capability.projectId)
@@ -775,31 +790,32 @@ class EditorCapabilityViewModelTest {
     }
 
     @Test
-    fun restoredInvalidTypeFrameRateFallsBackWithoutRewriteOrCrash() = modelTest(
+    fun restoredInvalidTypeFrameRateMigratesSafelyAndPersists() = modelTest(
         projectDraft = draft(frameRateFps = null).copy(frameRateFieldState = FrameRateFieldState.InvalidType),
     ) { h ->
-        h.preferences.saveFrameRate(25)
+        h.preferences.setLegacyFrameRate(25)
         advanceUntilIdle()
         val state = h.model.uiState.value
-        assertNull(state.frameRateFps)
-        assertEquals(ProjectFrameRateStatus.InvalidType, state.projectFrameRateStatus)
+        assertEquals(25, state.frameRateFps)
+        assertEquals(ProjectFrameRateStatus.Valid, state.projectFrameRateStatus)
+        assertFalse(state.frameRateInvalidType)
         assertEquals(25, state.effectiveFrameRateFps)
         assertEquals(OutputSpec(1280, 720, 25), state.outputSpec)
         assertEquals(OutputSpec(1280, 720, 25), state.capability.spec)
         assertNotNull(state.clip)
         assertEquals(25, state.clip?.frameRateFps)
-        assertTrue(h.drafts.frameRates.isEmpty())
+        assertEquals(listOf("restored" to 25), h.drafts.frameRates)
     }
 
     @Test
-    fun restoredBusinessInvalidFrameRatesNeverEnterEffectiveSpecQueryOrRange() {
+    fun restoredBusinessInvalidFrameRatesMigrateByPriorityAndNeverEnterSpecAsInvalid() {
         for (fps in listOf(0, -1, 29, Int.MIN_VALUE, Int.MAX_VALUE)) {
             modelTest(projectDraft = draft(frameRateFps = fps)) { h ->
-                h.preferences.saveFrameRate(25)
+                h.preferences.setLegacyFrameRate(25)
                 advanceUntilIdle()
                 val state = h.model.uiState.value
-                assertEquals("原始值必须保留用于诊断", fps, state.frameRateFps)
-                assertEquals(ProjectFrameRateStatus.InvalidBusiness, state.projectFrameRateStatus)
+                assertEquals(25, state.frameRateFps)
+                assertEquals(ProjectFrameRateStatus.Valid, state.projectFrameRateStatus)
                 assertEquals(25, state.effectiveFrameRateFps)
                 assertEquals(OutputSpec(1280, 720, 25), state.outputSpec)
                 assertEquals(OutputSpec(1280, 720, 25), state.capability.request?.spec)
@@ -807,7 +823,7 @@ class EditorCapabilityViewModelTest {
                 assertTrue(h.declaration.queriedSpecs.all { it.fps in OutputPresets.FRAME_RATES })
                 assertNotNull(state.clip)
                 assertEquals(25, state.clip?.frameRateFps)
-                assertTrue("非法业务帧率不得写回或迁移", h.drafts.frameRates.isEmpty())
+                assertEquals("非法业务帧率迁移后必须写回合法项目帧率", listOf("restored" to 25), h.drafts.frameRates)
             }
         }
     }
@@ -1107,17 +1123,19 @@ class EditorCapabilityViewModelTest {
 
     private class TestPreferences : AppPreferencesRepository {
         override val preferences = MutableStateFlow(AppPreferences())
+        private var legacyFrameRate: Int? = null
+        fun setLegacyFrameRate(fps: Int?) {
+            legacyFrameRate = fps
+        }
         override suspend fun saveAppearance(appearance: Appearance) {
             preferences.update { it.copy(appearance = appearance) }
-        }
-        override suspend fun saveFrameRate(frameRateFps: Int) {
-            preferences.update { it.copy(output = it.output.copy(frameRateFps = frameRateFps)) }
         }
         override suspend fun saveExportFolder(folder: String) {
             preferences.update { it.copy(output = it.output.copy(folder = folder)) }
         }
         override suspend fun loadDefaults() = ProjectDefaults()
         override suspend fun updateDefaults(update: (ProjectDefaults) -> ProjectDefaults) = update(ProjectDefaults())
+        override suspend fun legacyFrameRateFps(): Int? = legacyFrameRate
     }
 
     private class TestDrafts(private val draft: ProjectDraft?) : ProjectDrafts {

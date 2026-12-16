@@ -103,8 +103,6 @@
     <string name="workspace_preferences_read_failed">无法读取偏好设置。</string>
     <string name="workspace_preferences_save_failed">无法保存设置，请重试。</string>
     <string name="workspace_storage">输出与存储</string>
-    <string name="workspace_default_fps">输出帧率</string>
-    <string name="workspace_fps_value">%1$d FPS</string>
     <string name="workspace_default_folder">保存位置</string>
     <string name="workspace_folder_value">相册 · Movies/%1$s</string>
     <string name="workspace_folder_hint">新导出的视频将保存到此文件夹。</string>

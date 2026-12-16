@@ -173,27 +173,31 @@ class EditorViewModelTest {
     }
 
     @Test
-    fun appliesTheSavedFrameRateAndFolderToTheExportSnapshot() {
-        val prefs = FakePreferences()
+    fun newProjectDefaultsTo30FpsAndIgnoresLegacyGlobalFrameRateInExportSnapshot() {
+        val prefs = FakePreferences().apply { setLegacyFrameRate(60) }
         exercise(prefs) { model, exports ->
             model.openFileFixture("content://sample")
-            prefs.saveFrameRate(24)
             prefs.saveExportFolder("回放切片")
+            prefs.preferences.value = prefs.preferences.value.copy(
+                output = prefs.preferences.value.output.copy(frameRateFps = 25),
+            )
             advanceUntilIdle()
+            assertEquals(30, model.uiState.value.frameRateFps)
+            assertEquals(30, model.uiState.value.effectiveFrameRateFps)
             model.onEvent(EditorUiEvent.Generate(ExportPermission.Notifications))
             advanceUntilIdle()
             assertTrue(model.takePermissionRequest(ExportPermission.Notifications))
             model.onEvent(EditorUiEvent.PermissionReturned(ExportPermission.Notifications, true))
             advanceUntilIdle()
             val plan = exports.plans.single()
-            assertEquals(24, plan.frameRateFps)
-            assertEquals(192L, plan.frameCount)
+            assertEquals(30, plan.frameRateFps)
+            assertEquals(240L, plan.frameCount)
             assertEquals("回放切片", plan.outputFolder)
 
-            prefs.saveFrameRate(25)
+            prefs.setLegacyFrameRate(25)
             prefs.saveExportFolder("其他作品")
             advanceUntilIdle()
-            assertEquals(24, plan.frameRateFps)
+            assertEquals(30, plan.frameRateFps)
             assertEquals("回放切片", plan.outputFolder)
         }
     }
@@ -380,15 +384,23 @@ class EditorViewModelTest {
 
     @Test
     fun projectFrameRateOverridesGlobalPreferenceInRestoredProjectExport() {
-        val prefs = FakePreferences()
+        val prefs = FakePreferences().apply { setLegacyFrameRate(24) }
         val drafts = RecordingDrafts(restoredDraft(frameRateFps = 60))
         exercise(prefs = prefs, drafts = drafts, videos = AvailableVideos) { model, exports ->
-            prefs.saveFrameRate(24)
             advanceUntilIdle()
             assertEquals(60, model.uiState.value.frameRateFps)
             assertEquals(60, model.uiState.value.effectiveFrameRateFps)
             assertEquals(60, model.uiState.value.outputSpec.fps)
-            assertTrue("恢复草稿本身不得写回项目帧率", drafts.frameRates.isEmpty())
+            assertTrue("合法项目帧率不得被改写", drafts.frameRates.isEmpty())
+
+            // 运行期修改其他全局默认/历史全局字段不得影响当前项目帧率。
+            prefs.preferences.value = prefs.preferences.value.copy(
+                output = prefs.preferences.value.output.copy(frameRateFps = 25),
+            )
+            prefs.updateDefaults { it }
+            advanceUntilIdle()
+            assertEquals(60, model.uiState.value.frameRateFps)
+            assertEquals(60, model.uiState.value.effectiveFrameRateFps)
 
             model.onEvent(EditorUiEvent.Generate(null))
             advanceUntilIdle()
@@ -399,22 +411,65 @@ class EditorViewModelTest {
     }
 
     @Test
-    fun legacyDraftWithoutFrameRateDoesNotPersistAnyDefault() {
-        val prefs = FakePreferences()
+    fun legacyDraftWithoutFrameRateMigratesToLegacyGlobalPreferenceAndPersistsOnce() {
+        val prefs = FakePreferences().apply { setLegacyFrameRate(25) }
         val drafts = RecordingDrafts(restoredDraft(frameRateFps = null))
         exercise(prefs = prefs, drafts = drafts) { model, _ ->
-            prefs.saveFrameRate(25)
             advanceUntilIdle()
 
-            assertNull(model.uiState.value.frameRateFps)
+            assertEquals(25, model.uiState.value.frameRateFps)
             assertEquals(25, model.uiState.value.effectiveFrameRateFps)
-            assertTrue(drafts.frameRates.isEmpty())
+            assertEquals(listOf("restored" to 25), drafts.frameRates)
+
+            prefs.setLegacyFrameRate(24)
+            advanceUntilIdle()
+            assertEquals(25, model.uiState.value.effectiveFrameRateFps)
+            assertEquals("迁移完成后不得被后续全局配置覆盖", listOf("restored" to 25), drafts.frameRates)
+        }
+    }
+
+    @Test
+    fun legacyDraftWithoutFrameRateOrRecoverableLegacyDefaultsTo30() {
+        val drafts = RecordingDrafts(restoredDraft(frameRateFps = null))
+        exercise(drafts = drafts) { model, _ ->
+            advanceUntilIdle()
+
+            assertEquals(30, model.uiState.value.frameRateFps)
+            assertEquals(30, model.uiState.value.effectiveFrameRateFps)
+            assertEquals(listOf("restored" to 30), drafts.frameRates)
+        }
+    }
+
+    @Test
+    fun legacyInvalidFrameRateMigratesByPriorityAndNeverCrashes() {
+        val prefs = FakePreferences().apply { setLegacyFrameRate(25) }
+        val drafts = listOf(
+            restoredDraft(frameRateFps = 29),
+            restoredDraft(frameRateFps = null).copy(frameRateFieldState = FrameRateFieldState.InvalidType),
+        )
+        for ((index, draft) in drafts.withIndex()) {
+            val recording = RecordingDrafts(draft)
+            exercise(prefs = prefs, drafts = recording) { model, _ ->
+                advanceUntilIdle()
+                assertEquals("合法历史全局配置优先于默认值", 25, model.uiState.value.frameRateFps)
+                assertEquals(ProjectFrameRateStatus.Valid, model.uiState.value.projectFrameRateStatus)
+                assertFalse(model.uiState.value.frameRateInvalidType)
+                assertEquals(listOf("restored" to 25), recording.frameRates)
+            }
+        }
+        // 历史全局配置非法时回落 30。
+        val invalidLegacy = FakePreferences().apply { setLegacyFrameRate(29) }
+        val fallback = RecordingDrafts(restoredDraft(frameRateFps = 29))
+        exercise(prefs = invalidLegacy, drafts = fallback) { model, _ ->
+            advanceUntilIdle()
+            assertEquals(30, model.uiState.value.frameRateFps)
+            assertEquals(listOf("restored" to 30), fallback.frameRates)
         }
     }
 
     @Test
     fun changingProjectFrameRatePersistsOnlyForCurrentProject() {
-        val drafts = RecordingDrafts(restoredDraft(frameRateFps = null))
+        val drafts = RecordingDrafts(restoredDraft(frameRateFps = 30))
         exercise(drafts = drafts) { model, _ ->
             model.onEvent(EditorUiEvent.FrameRateChanged(24))
             advanceUntilIdle()
@@ -423,10 +478,10 @@ class EditorViewModelTest {
 
             model.openFileFixture("content://second")
             advanceUntilIdle()
-            assertNull(model.uiState.value.frameRateFps)
+            assertEquals(30, model.uiState.value.frameRateFps)
             assertEquals(30, model.uiState.value.effectiveFrameRateFps)
             assertNotEquals("restored", model.uiState.value.projectId)
-            assertNull(drafts.replaced.single().frameRateFps)
+            assertEquals("新项目草稿必须记录默认 30 FPS 且不得继承旧项目帧率", 30, drafts.replaced.single().frameRateFps)
             assertEquals(listOf("restored" to 24), drafts.frameRates)
         }
     }
@@ -449,16 +504,18 @@ class EditorViewModelTest {
     }
 
     @Test
-    fun reimportingSameSourceKeepsUninitializedFrameRateNull() {
+    fun reimportingSameSourcePreservesMigratedProjectFrameRate() {
         val sameSource = CommentSource.File("content://same")
+        val prefs = FakePreferences().apply { setLegacyFrameRate(25) }
         val drafts = RecordingDrafts(restoredDraft(source = sameSource, frameRateFps = null))
-        exercise(drafts = drafts) { model, _ ->
+        exercise(prefs = prefs, drafts = drafts) { model, _ ->
             model.openFileFixture(sameSource.uri)
             advanceUntilIdle()
 
-            assertNull(model.uiState.value.frameRateFps)
-            assertNull("同来源重新导入不得写入未初始化默认值", drafts.replaced.single().frameRateFps)
-            assertTrue(drafts.frameRates.isEmpty())
+            assertEquals(25, model.uiState.value.frameRateFps)
+            assertEquals(25, model.uiState.value.effectiveFrameRateFps)
+            assertEquals(25, drafts.replaced.single().frameRateFps)
+            assertEquals(listOf("restored" to 25), drafts.frameRates)
         }
     }
 
@@ -575,7 +632,8 @@ class EditorViewModelTest {
             ) { model, exports ->
                 model.openFileFixture("content://sample")
                 advanceUntilIdle()
-                prefs.saveFrameRate(fps)
+                model.onEvent(EditorUiEvent.FrameRateChanged(fps))
+                advanceUntilIdle()
                 model.onEvent(EditorUiEvent.StyleChanged(model.uiState.value.style.copy(size = VideoSize.MEDIUM)))
                 advanceUntilIdle()
 
@@ -1037,25 +1095,26 @@ class EditorViewModelTest {
     }
 
     @Test
-    fun illegalHistoricalFrameRateNeverAuthorizesExportViaFallback() {
+    fun illegalHistoricalFrameRateMigratesTo30AndAuthorizesExportWithMigratedValue() {
         val drafts = listOf(
             restoredDraft(frameRateFps = 29),
             restoredDraft(frameRateFps = null).copy(frameRateFieldState = FrameRateFieldState.InvalidType),
         )
         for (draft in drafts) {
-            exercise(drafts = RecordingDrafts(draft)) { model, exports ->
+            val recording = RecordingDrafts(draft)
+            exercise(drafts = recording) { model, exports ->
                 advanceUntilIdle()
-                assertFalse(
-                    "非法历史帧率回落不得视为导出许可",
-                    model.uiState.value.frameRateAuthorizedForExport,
-                )
-                assertFalse(model.uiState.value.capabilityPermitsExport)
+                assertEquals(30, model.uiState.value.frameRateFps)
+                assertEquals(30, model.uiState.value.effectiveFrameRateFps)
+                assertTrue(model.uiState.value.frameRateAuthorizedForExport)
+                assertTrue(model.uiState.value.capabilityPermitsExport)
+                assertEquals(listOf("restored" to 30), recording.frameRates)
 
                 model.onEvent(EditorUiEvent.Generate(null))
                 advanceUntilIdle()
 
-                assertTrue(exports.plans.isEmpty())
-                assertTrue(model.uiState.value.exportError.orEmpty().contains("帧率"))
+                val plan = exports.plans.single()
+                assertEquals(30, plan.frameRateFps)
                 assertFalse(model.uiState.value.submitting)
             }
         }
@@ -1837,11 +1896,12 @@ class EditorViewModelTest {
 
     private class FakePreferences : AppPreferencesRepository {
         override val preferences = MutableStateFlow(AppPreferences())
+        private var legacyFrameRate: Int? = null
+        fun setLegacyFrameRate(fps: Int?) {
+            legacyFrameRate = fps
+        }
         override suspend fun saveAppearance(appearance: Appearance) {
             preferences.value = preferences.value.copy(appearance = appearance)
-        }
-        override suspend fun saveFrameRate(frameRateFps: Int) {
-            preferences.value = preferences.value.copy(output = preferences.value.output.copy(frameRateFps = frameRateFps))
         }
         override suspend fun saveExportFolder(folder: String) {
             preferences.value = preferences.value.copy(output = preferences.value.output.copy(folder = folder))
@@ -1852,6 +1912,7 @@ class EditorViewModelTest {
             preferences.value = preferences.value.copy(projectDefaults = updated)
             return updated
         }
+        override suspend fun legacyFrameRateFps(): Int? = legacyFrameRate
     }
 
     private class FakeReplayDownloads(

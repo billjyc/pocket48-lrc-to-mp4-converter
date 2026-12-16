@@ -97,14 +97,6 @@ internal class AppSettingsViewModel @Inject constructor(
         save { saveFields { it.copy(size = size) } }
     }
 
-    fun changeFrameRate(frameRateFps: Int) {
-        if (frameRateFps !in OutputPreferences.FrameRates || frameRateFps == state.value.output.frameRateFps) return
-        save {
-            repository.saveFrameRate(frameRateFps)
-            state.update { it.copy(output = it.output.copy(frameRateFps = frameRateFps)) }
-        }
-    }
-
     fun changeExportFolder(input: String) {
         val folder = input.trim()
         if (!OutputPreferences.isValidFolder(folder) || folder == state.value.output.folder) return

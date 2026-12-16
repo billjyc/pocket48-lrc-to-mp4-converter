@@ -16,6 +16,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
 import com.pockt48.lrc_to_cc_video.domain.model.OutputPreferences
 import com.pockt48.lrc_to_cc_video.domain.model.OutputPresets
 import com.pockt48.lrc_to_cc_video.domain.model.OutputSpec
+import com.pockt48.lrc_to_cc_video.domain.model.ProjectFrameRate
 import com.pockt48.lrc_to_cc_video.domain.model.RegistryVersion
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadState
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayMediaSource
@@ -195,18 +196,30 @@ internal class EditorViewModel @Inject constructor(
                     manualExportMode = draft.exportMode
                     activeSource = draft.source
                     savedPositionUs = draft.previewPositionUs
-                    // 帧率诊断信息保存在状态中：保留原始值/类型解析状态，不写回、不迁移；
-                    // 业务非法或类型非法值不进入有效输出规格、能力查询、预览或区间计算。
-                    val frameRateInvalidType = draft.frameRateFieldState == FrameRateFieldState.InvalidType
+                    // 历史草稿迁移（UX-03-04）：合法项目级 FPS > 可恢复的合法历史全局 FPS > 默认 30 FPS。
+                    // 仅当项目级帧率缺失/类型异常/业务非法时写入迁移结果，合法值原样保留（含 24/25）。
+                    val frameRateFps = resolveRestoredProjectFrameRate(draft)
+                    val migrateFrameRate = draft.frameRateFps != frameRateFps ||
+                        draft.frameRateFieldState != FrameRateFieldState.Parsed
                     state.update { it.withStyleFields(draft.style).copy(
                         document = draft.imported.document, sourceName = draft.imported.name,
                         currentSource = draft.source, restoredPositionUs = draft.previewPositionUs, exportRange = draft.exportRange,
                         replayDownloadable = replayDownloadable(draft.source),
                         replayInfo = draft.replay,
                         projectId = draft.id,
-                        frameRateFps = draft.frameRateFps,
-                        frameRateInvalidType = frameRateInvalidType,
+                        frameRateFps = frameRateFps,
+                        frameRateInvalidType = false,
                     ) }
+                    if (migrateFrameRate) {
+                        try {
+                            drafts.updateFrameRate(draft.id, frameRateFps)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            Log.w(TAG, "Could not migrate project frame rate", error)
+                            state.update { it.copy(settingsError = "无法保存项目帧率") }
+                        }
+                    }
                     syncReplayTask(draft.source)
                     draft.videoSourceId?.let(::restoreVideo)
                 }
@@ -1329,7 +1342,7 @@ internal class EditorViewModel @Inject constructor(
                 val projectName = if (newProject) customName ?: title ?: imported.name else current.sourceName
                 state.update { it.copy(committingImport = true) }
                 clearPendingExport()
-                // 同来源重新导入保留当前项目 FPS；新项目保持未初始化（null），不继承旧项目也不写默认值。
+                // 新建项目统一使用 30 FPS（UX-03-04-D02）；同来源重新导入保留当前项目级 FPS。
                 var nextProjectId = current.projectId
                 var nextFrameRateFps = current.frameRateFps
                 var nextFrameRateInvalidType = current.frameRateInvalidType
@@ -1337,18 +1350,15 @@ internal class EditorViewModel @Inject constructor(
                     if (imported.document.comments.isNotEmpty()) {
                         val id = UUID.randomUUID().toString()
                         val baseline = if (newProject) defaults ?: VideoStyle() else projectBaseline
-                        val projectFrameRate = if (newProject) null else current.frameRateFps
-                        val projectFrameRateInvalidType = if (newProject) false else current.frameRateInvalidType
+                        val projectFrameRate = if (newProject) ProjectFrameRate.DEFAULT_FPS else {
+                            current.frameRateFps?.takeIf(ProjectFrameRate::isValid) ?: ProjectFrameRate.DEFAULT_FPS
+                        }
                         pendingTemplate = null
                         drafts.replace(ProjectDraft(
                             id, imported.copy(name = projectName), projectStyle, source,
                             baseline, exportRange = projectRange, replay = replay,
                             frameRateFps = projectFrameRate,
-                            frameRateFieldState = when {
-                                projectFrameRateInvalidType -> FrameRateFieldState.InvalidType
-                                projectFrameRate == null -> FrameRateFieldState.Uninitialized
-                                else -> FrameRateFieldState.Parsed
-                            },
+                            frameRateFieldState = FrameRateFieldState.Parsed,
                         ))
                         projectBaseline = baseline
                         activeSource = source
@@ -1357,7 +1367,7 @@ internal class EditorViewModel @Inject constructor(
                         manualExportMode = null
                         nextProjectId = id
                         nextFrameRateFps = projectFrameRate
-                        nextFrameRateInvalidType = projectFrameRateInvalidType
+                        nextFrameRateInvalidType = false
                     }
                     state.update {
                         it.withStyleFields(projectStyle).copy(
@@ -1515,6 +1525,20 @@ internal class EditorViewModel @Inject constructor(
         } catch (error: Exception) {
             Log.w(TAG, "Could not update the recent project time", error)
         }
+    }
+
+    /** 恢复草稿时的历史 FPS 迁移：合法项目值原样保留；否则一次性读取旧全局 FPS 安全回落。 */
+    private suspend fun resolveRestoredProjectFrameRate(draft: ProjectDraft): Int {
+        draft.frameRateFps?.takeIf(ProjectFrameRate::isValid)?.let { return it }
+        val legacyFrameRateFps = try {
+            preferences.legacyFrameRateFps()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w(TAG, "Could not read legacy frame rate", error)
+            null
+        }
+        return ProjectFrameRate.migrate(draft.frameRateFps, legacyFrameRateFps)
     }
 
     private suspend fun readProjectDefaults(): VideoStyle? = try {

@@ -129,7 +129,7 @@ internal fun AppSettingsScreen(
                         }
                         GroupTitle(R.string.workspace_storage, separate = true)
                         SettingsRow(R.string.phase8_default_export, stringResource(R.string.phase8_fixed_export_summary,
-                            saved.size.toString(), state.output.frameRateFps)) { onSection(SettingsPage.Export) }
+                            saved.size.toString())) { onSection(SettingsPage.Export) }
                         SettingsRow(R.string.phase8_storage_management, stringResource(R.string.workspace_folder_value,
                             state.output.folder)) { onSection(SettingsPage.Storage) }
                         GroupTitle(R.string.phase8_support, separate = true)
@@ -148,12 +148,6 @@ internal fun AppSettingsScreen(
                     SettingsPage.Export -> {
                         VideoDimensions((state.savedDefaults ?: defaults).size,
                             state.canEdit && state.savedDefaults != null, onSelect = model::changeOutputSize)
-                        Choices(
-                            R.string.workspace_default_fps, OutputPreferences.FrameRates, state.output.frameRateFps,
-                            { stringResource(R.string.workspace_fps_value, it) },
-                            enabled = state.canEdit,
-                            onSelect = model::changeFrameRate,
-                        )
                         WorkspaceMessage(stringResource(R.string.phase8_export_defaults_hint))
                         PreferenceValue(R.string.phase8_format, stringResource(R.string.phase8_fixed_format))
                         PreferenceValue(R.string.phase8_audio, stringResource(R.string.phase8_no_audio))

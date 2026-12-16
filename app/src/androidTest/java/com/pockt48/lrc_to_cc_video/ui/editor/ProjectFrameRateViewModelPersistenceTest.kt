@@ -59,7 +59,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -91,7 +90,10 @@ class ProjectFrameRateViewModelPersistenceTest {
         }
     }
 
-    private fun createModel(store: ProjectDraftStore): EditorViewModel {
+    private fun createModel(
+        store: ProjectDraftStore,
+        prefs: FixturePreferences = FixturePreferences(),
+    ): EditorViewModel {
         val coordinator = CapabilityQueryCoordinator(
             declarationCache = InMemoryDeclarationCache(),
             verificationCache = InMemoryVerificationCache(),
@@ -104,7 +106,7 @@ class ProjectFrameRateViewModelPersistenceTest {
             prepareExport = PrepareExportUseCase(),
             cpuDispatcher = Dispatchers.Default,
             recent = FixtureRecent,
-            preferences = FixturePreferences(),
+            preferences = prefs,
             drafts = store,
             videos = FixtureVideos,
             replayDownloads = FixtureReplayDownloads,
@@ -254,7 +256,7 @@ class ProjectFrameRateViewModelPersistenceTest {
     }
 
     @Test
-    fun sameSourceReimportKeepsUninitializedNullAndDoesNotWriteDefault() = withFixture { newStore, directory ->
+    fun legacyDraftMissingFrameRateMigratesTo30PersistsAndSurvivesReimport() = withFixture { newStore, directory ->
         val store = newStore()
         val source = CommentSource.File("content://same")
         val draftId = UUID.randomUUID().toString()
@@ -271,25 +273,76 @@ class ProjectFrameRateViewModelPersistenceTest {
         }
         val model = createModel(store)
         try {
-            await(message = "restore null draft") {
-                model.uiState.value.ready && model.uiState.value.document != null
+            await(message = "restore legacy null draft") {
+                val state = model.uiState.value
+                state.ready && state.document != null
             }
-            assertNull(model.uiState.value.frameRateFps)
+            val migrated = model.uiState.value
+            assertEquals("缺失帧率且无可恢复历史配置时使用 30 FPS", 30, migrated.frameRateFps)
+            assertEquals(30, migrated.effectiveFrameRateFps)
+            assertEquals(OutputSpec(1280, 480, 30), migrated.outputSpec)
 
+            await(message = "persist migrated frame rate") {
+                runBlocking { newStore().restore() }?.frameRateFps == 30
+            }
             model.onEvent(EditorUiEvent.ImportRecent(RecentImport("样例", source)))
-            await(message = "same-source null reimport") {
+            await(message = "same-source reimport") {
                 val state = model.uiState.value
                 !state.loading && state.document != null && state.projectId != draftId
             }
             val state = model.uiState.value
-            assertNull(state.frameRateFps)
+            assertEquals(30, state.frameRateFps)
             val persisted = checkNotNull(runBlocking { newStore().restore() })
-            assertNull(persisted.frameRateFps)
+            assertEquals(30, persisted.frameRateFps)
             assertEquals(state.projectId, persisted.id)
             val manifest = JSONObject(File(directory, "active-project/project.json").readText())
-            assertFalse("未初始化项目不得写入默认帧率字段", manifest.has("frameRateFps"))
+            assertTrue("迁移后项目必须显式持久化帧率字段", manifest.has("frameRateFps"))
         } finally {
             model.viewModelScope.cancel()
+        }
+    }
+
+    @Test
+    fun legacyDraftInheritsLegacyGlobalFrameRateOnceAndIsNotOverwrittenLater() = withFixture { newStore, _ ->
+        val store = newStore()
+        val draftId = UUID.randomUUID().toString()
+        runBlocking {
+            store.replace(
+                ProjectDraft(
+                    id = draftId,
+                    imported = imported("历史项目"),
+                    style = VideoStyle(),
+                    source = CommentSource.File("content://legacy-global"),
+                    frameRateFps = null,
+                ),
+            )
+        }
+        val first = createModel(store, FixturePreferences(legacyFrameRate = 25))
+        try {
+            await(message = "restore legacy draft with global 25") {
+                val state = first.uiState.value
+                state.ready && state.document != null
+            }
+            assertEquals(25, first.uiState.value.frameRateFps)
+            await(message = "persist migrated 25") {
+                runBlocking { newStore().restore() }?.frameRateFps == 25
+            }
+        } finally {
+            first.viewModelScope.cancel()
+        }
+
+        // 后续全局配置变化不得覆盖已完成迁移的项目。
+        val second = createModel(newStore(), FixturePreferences(legacyFrameRate = 24))
+        try {
+            await(message = "rebuild restore migrated draft") {
+                val state = second.uiState.value
+                state.ready && state.document != null
+            }
+            assertEquals(25, second.uiState.value.frameRateFps)
+            assertEquals(25, second.uiState.value.effectiveFrameRateFps)
+            assertEquals(25, checkNotNull(runBlocking { newStore().restore() }).frameRateFps)
+        } finally {
+            second.viewModelScope.cancel()
         }
     }
 
@@ -322,19 +375,19 @@ class ProjectFrameRateViewModelPersistenceTest {
                 !state.loading && state.document != null && state.projectId != draftId
             }
             val state = model.uiState.value
-            assertNull("新项目不得继承旧项目帧率", state.frameRateFps)
+            assertEquals("新建项目默认 30 FPS", 30, state.frameRateFps)
             assertEquals(30, state.effectiveFrameRateFps)
             val persisted = checkNotNull(runBlocking { newStore().restore() })
             assertEquals(state.projectId, persisted.id)
             assertNotEquals(draftId, persisted.id)
-            assertNull(persisted.frameRateFps)
+            assertEquals("新项目草稿持久化默认 30 FPS", 30, persisted.frameRateFps)
         } finally {
             model.viewModelScope.cancel()
         }
     }
 
     @Test
-    fun restoredBusinessInvalidFrameRateStaysRawAndNeverEntersSpec() = withFixture { newStore, _ ->
+    fun restoredBusinessInvalidFrameRateMigratesTo30AndPersists() = withFixture { newStore, _ ->
         val store = newStore()
         runBlocking {
             store.replace(
@@ -355,8 +408,8 @@ class ProjectFrameRateViewModelPersistenceTest {
                     state.capability.policy != null
             }
             val state = model.uiState.value
-            assertEquals("业务非法帧率原始值应保留用于诊断", 29, state.frameRateFps)
-            assertEquals(ProjectFrameRateStatus.InvalidBusiness, state.projectFrameRateStatus)
+            assertEquals("非法帧率迁移为默认 30 FPS", 30, state.frameRateFps)
+            assertEquals(ProjectFrameRateStatus.Valid, state.projectFrameRateStatus)
             assertEquals(30, state.effectiveFrameRateFps)
             assertEquals(30, state.outputSpec.fps)
             assertEquals(30, state.capability.spec?.fps)
@@ -365,9 +418,46 @@ class ProjectFrameRateViewModelPersistenceTest {
             assertEquals(30, state.clip?.frameRateFps)
 
             val persisted = checkNotNull(runBlocking { newStore().restore() })
-            assertEquals("恢复过程不得改写或迁移原始非法值", 29, persisted.frameRateFps)
+            assertEquals("迁移结果必须落盘", 30, persisted.frameRateFps)
         } finally {
             model.viewModelScope.cancel()
+        }
+    }
+
+    @Test
+    fun restoredValid24And25ProjectsKeepSavedValuesAndRespectExportGate() {
+        for (fps in listOf(24, 25)) {
+            withFixture { newStore, _ ->
+                val store = newStore()
+                val draftId = UUID.randomUUID().toString()
+                runBlocking {
+                    store.replace(
+                        ProjectDraft(
+                            id = draftId,
+                            imported = imported("历史合法项目"),
+                            style = VideoStyle(size = VideoFrameSize.Custom(854, 480)),
+                            source = CommentSource.File("content://legacy-$fps"),
+                            frameRateFps = fps,
+                        ),
+                    )
+                }
+                val model = createModel(store, FixturePreferences(legacyFrameRate = 30))
+                try {
+                    await(message = "restore saved $fps project") {
+                        val state = model.uiState.value
+                        state.ready && state.document != null && !state.capability.loading &&
+                            state.capability.policy != null
+                    }
+                    val state = model.uiState.value
+                    assertEquals("合法历史项目帧率不得被改写", fps, state.frameRateFps)
+                    assertEquals(fps, state.effectiveFrameRateFps)
+                    assertEquals(OutputSpec(854, 480, fps), state.outputSpec)
+                    assertEquals(fps, checkNotNull(runBlocking { newStore().restore() }).frameRateFps)
+                    assertFalse("24/25 FPS 必须继续遵守既有导出门禁", state.capabilityPermitsExport)
+                } finally {
+                    model.viewModelScope.cancel()
+                }
+            }
         }
     }
 
@@ -394,19 +484,22 @@ class ProjectFrameRateViewModelPersistenceTest {
         override fun cancel(id: String) = Unit
     }
 
-    private class FixturePreferences : AppPreferencesRepository {
+    private class FixturePreferences(
+        private var legacyFrameRate: Int? = null,
+    ) : AppPreferencesRepository {
         override val preferences = MutableStateFlow(AppPreferences())
+        fun setLegacyFrameRate(fps: Int?) {
+            legacyFrameRate = fps
+        }
         override suspend fun saveAppearance(appearance: Appearance) {
             preferences.update { it.copy(appearance = appearance) }
-        }
-        override suspend fun saveFrameRate(frameRateFps: Int) {
-            preferences.update { it.copy(output = it.output.copy(frameRateFps = frameRateFps)) }
         }
         override suspend fun saveExportFolder(folder: String) {
             preferences.update { it.copy(output = it.output.copy(folder = folder)) }
         }
         override suspend fun loadDefaults() = ProjectDefaults()
         override suspend fun updateDefaults(update: (ProjectDefaults) -> ProjectDefaults) = update(ProjectDefaults())
+        override suspend fun legacyFrameRateFps(): Int? = legacyFrameRate
     }
 
     private object FixtureVideos : VideoAssets {

@@ -42,8 +42,8 @@
     <string name="phase8_about">关于幕刻</string>
     <string name="phase8_support">支持与关于</string>
     <string name="phase8_fixed_format">MP4 · H.264</string>
-    <string name="phase8_fixed_export_summary">%1$s · %2$d FPS</string>
-    <string name="phase8_export_defaults_hint">分辨率用于新项目，帧率用于下一次导出。</string>
+    <string name="phase8_fixed_export_summary">%1$s</string>
+    <string name="phase8_export_defaults_hint">分辨率用于新项目；每个项目的帧率在工作台顶栏的输出规格浮层中设置。</string>
     <string name="phase8_default_style_summary">%1$d px · %2$s</string>
     <string name="phase8_settings_unchanged">调整后即可保存默认值。</string>
     <string name="phase8_format">格式</string>

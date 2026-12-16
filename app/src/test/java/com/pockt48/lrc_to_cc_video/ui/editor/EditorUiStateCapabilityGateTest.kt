@@ -3,9 +3,11 @@ package com.pockt48.lrc_to_cc_video.ui.editor
 import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPolicy
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPolicyResolution
+import com.pockt48.lrc_to_cc_video.domain.model.OutputPreferences
 import com.pockt48.lrc_to_cc_video.domain.model.OutputSpec
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -33,6 +35,7 @@ class EditorUiStateCapabilityGateTest {
         frameRateFps: Int? = null,
         frameRateInvalidType: Boolean = false,
         mode: ExportMode = ExportMode.PureDanmu,
+        output: OutputPreferences = OutputPreferences(),
     ) = EditorUiState(
         projectId = projectId,
         style = style,
@@ -40,6 +43,7 @@ class EditorUiStateCapabilityGateTest {
         frameRateInvalidType = frameRateInvalidType,
         exportMode = mode,
         capability = capability,
+        output = output,
     )
 
     @Test
@@ -85,6 +89,9 @@ class EditorUiStateCapabilityGateTest {
         assertFalse(state(frameRateFps = -1).capabilityPermitsExport)
         assertFalse(state(frameRateFps = null, frameRateInvalidType = true).capabilityPermitsExport)
         assertTrue(state(frameRateFps = null).capabilityPermitsExport)
+        // 历史全局 FPS 不再作为当前项目运行期回落来源：缺省/非法项目帧率统一回落默认 30 FPS。
+        assertEquals(30, state(frameRateFps = null, output = OutputPreferences(frameRateFps = 24)).effectiveFrameRateFps)
+        assertEquals(30, state(frameRateFps = 29, output = OutputPreferences(frameRateFps = 24)).effectiveFrameRateFps)
         assertTrue(state(frameRateFps = 30).capabilityPermitsExport)
     }
 

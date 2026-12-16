@@ -10,6 +10,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
 import com.pockt48.lrc_to_cc_video.domain.model.OutputPreferences
 import com.pockt48.lrc_to_cc_video.domain.model.OutputPresets
 import com.pockt48.lrc_to_cc_video.domain.model.OutputSpec
+import com.pockt48.lrc_to_cc_video.domain.model.ProjectFrameRate
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadState
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayMediaSource
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
@@ -53,9 +54,9 @@ internal data class EditorUiState(
     val exportMode: ExportMode = ExportMode.defaultFor(video),
     /** 当前活动项目 ID；null 表示尚未创建/恢复项目（能力结果接收与生命周期控制上下文）。 */
     val projectId: String? = null,
-    /** 项目级帧率（PD-1）；null 表示项目未显式记录（历史草稿/尚未选择），不回填默认值。 */
+    /** 项目级帧率（PD-1）；历史迁移与新建项目均显式落盘，null 仅保留为兼容诊断态。 */
     val frameRateFps: Int? = null,
-    /** 草稿帧率字段类型解析失败诊断；true 时不进入有效输出规格，保持原数据不改写。 */
+    /** 草稿帧率字段类型解析失败诊断；true 时不进入有效输出规格，仅保留在未迁移的直接状态构造中。 */
     val frameRateInvalidType: Boolean = false,
     /** 当前输出规格对应的设备能力查询与策略状态。 */
     val capability: EditorCapabilityState = EditorCapabilityState(),
@@ -101,16 +102,16 @@ internal data class EditorUiState(
         }
 
     /**
-     * 当前项目实际生效帧率：仅业务合法的显式项目级帧率优先；未初始化或非法值不进入输出规格，
-     * 沿用既有全局设置兼容路径（不写回草稿、不迁移历史数据；恢复策略仍为 PENDING）。
+     * 当前项目实际生效帧率：合法项目级帧率优先；未初始化/非法值回落默认 30 FPS，
+     * 不再读取历史全局 FPS 作为运行期控制源（历史全局值仅在草稿恢复迁移时使用一次）。
      */
     val effectiveFrameRateFps: Int
         get() = frameRateFps?.takeIf { projectFrameRateStatus == ProjectFrameRateStatus.Valid }
-            ?: output.frameRateFps
-    /** 当前项目输出规格（分辨率来自样式，帧率来自项目级配置/兼容回落）。 */
+            ?: ProjectFrameRate.DEFAULT_FPS
+    /** 当前项目输出规格（分辨率来自样式，帧率来自项目级配置）。 */
     val outputSpec get() = OutputSpec(style.size.width, style.size.height, effectiveFrameRateFps)
     /**
-     * 项目帧率是否可授权导出：合法显式 FPS 与未初始化（沿用既有兼容路径，迁移/默认仍 PENDING）可授权；
+     * 项目帧率是否可授权导出：合法显式 FPS 与未初始化（兼容默认 30）可授权；
      * 类型非法或业务非法的历史 FPS 即使安全回落也不得视为导出许可。
      */
     val frameRateAuthorizedForExport: Boolean

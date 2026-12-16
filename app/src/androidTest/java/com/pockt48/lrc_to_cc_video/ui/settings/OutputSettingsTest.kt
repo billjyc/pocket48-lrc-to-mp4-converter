@@ -23,12 +23,13 @@ class OutputSettingsTest {
     fun canEditExportDefaultsAndSaveAValidatedFolder() {
         compose.onNodeWithText("设置").performClick()
         compose.onNodeWithText("默认导出设置").performScrollTo().performClick()
+        compose.onNodeWithText("输出帧率").assertDoesNotExist()
+        compose.onNodeWithText("24 FPS").assertDoesNotExist()
         select("8:3")
         select("960×360")
-        select("24 FPS")
         compose.onNodeWithContentDescription("返回").performClick()
         compose.waitUntil(10_000) {
-            compose.onAllNodesWithText("960×360 · 24 FPS").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("960×360").fetchSemanticsNodes().isNotEmpty()
         }
 
         compose.onNodeWithText("存储管理").performScrollTo().performClick()
