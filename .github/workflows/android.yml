@@ -59,19 +59,8 @@ jobs:
           # 使用 MIT 许可的 Basic Caching，避免引入专有 Enhanced Caching 组件。
           cache-provider: basic
 
-      - name: Diagnose Maven repository access
-        run: |
-          for url in \
-            "https://maven.aliyun.com/repository/central/com/google/devtools/ksp/com.google.devtools.ksp.gradle.plugin/2.3.15/com.google.devtools.ksp.gradle.plugin-2.3.15.pom" \
-            "https://maven.aliyun.com/repository/gradle-plugin/com/google/devtools/ksp/com.google.devtools.ksp.gradle.plugin/2.3.15/com.google.devtools.ksp.gradle.plugin-2.3.15.pom" \
-            "https://repo1.maven.org/maven2/com/google/devtools/ksp/com.google.devtools.ksp.gradle.plugin/2.3.15/com.google.devtools.ksp.gradle.plugin-2.3.15.pom" \
-            "https://dl.google.com/dl/android/maven2/com/android/tools/build/gradle/9.4.0/gradle-9.4.0.pom" \
-            "https://plugins.gradle.org/m2/com/google/devtools/ksp/com.google.devtools.ksp.gradle.plugin/2.3.15/com.google.devtools.ksp.gradle.plugin-2.3.15.pom"; do
-            curl -sS -L -o /dev/null --max-time 30 -w "%{http_code} $url\n" "$url" || true
-          done
-
       - name: Run JVM unit tests
-        run: ./gradlew :app:testDebugUnitTest --stacktrace --info --console=plain
+        run: ./gradlew :app:testDebugUnitTest --stacktrace --console=plain
 
       - name: Build Debug APK and AndroidTest APK
         run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace --console=plain

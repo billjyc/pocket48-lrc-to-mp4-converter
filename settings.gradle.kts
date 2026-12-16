@@ -1,18 +1,25 @@
 pluginManagement {
     repositories {
-        maven("https://maven.aliyun.com/repository/google") {
-            content {
-                includeGroupByRegex("com\\.android.*")
-                includeGroupByRegex("com\\.google.*")
-                includeGroupByRegex("androidx.*")
+        // GitHub Actions 海外 runner 访问阿里云镜像会收到 HTTP 502，且 Gradle 不会回退到其他仓库；
+        // CI 直接使用官方仓库。本地仍优先镜像，镜像缺失版本再回退官方仓库。
+        if (gradle.providers.environmentVariable("GITHUB_ACTIONS").orNull == "true") {
+            google()
+            mavenCentral()
+            gradlePluginPortal()
+        } else {
+            maven("https://maven.aliyun.com/repository/google") {
+                content {
+                    includeGroupByRegex("com\\.android.*")
+                    includeGroupByRegex("com\\.google.*")
+                    includeGroupByRegex("androidx.*")
+                }
             }
+            maven("https://maven.aliyun.com/repository/central")
+            maven("https://maven.aliyun.com/repository/gradle-plugin")
+            google()
+            mavenCentral()
+            gradlePluginPortal()
         }
-        maven("https://maven.aliyun.com/repository/central")
-        maven("https://maven.aliyun.com/repository/gradle-plugin")
-        // 镜像未收录的版本（如 KSP 2.3.15）回退到官方仓库，保证 CI 干净环境可解析。
-        google()
-        mavenCentral()
-        gradlePluginPortal()
     }
 }
 plugins {
@@ -44,11 +51,15 @@ dependencyResolutionManagement {
                 }
             }
         }
-        maven("https://maven.aliyun.com/repository/google")
-        maven("https://maven.aliyun.com/repository/central")
-        // 镜像缺失依赖时回退到官方仓库，保证 CI 干净环境可解析。
-        google()
-        mavenCentral()
+        if (gradle.providers.environmentVariable("GITHUB_ACTIONS").orNull == "true") {
+            google()
+            mavenCentral()
+        } else {
+            maven("https://maven.aliyun.com/repository/google")
+            maven("https://maven.aliyun.com/repository/central")
+            google()
+            mavenCentral()
+        }
     }
 }
 
