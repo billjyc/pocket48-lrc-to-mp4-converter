@@ -21,14 +21,18 @@
 - B-02.5 独立 Bootstrap：#3 已关闭；B-03/B-04/B-05 联合任务 #4 已关闭，阶段开发验收 PASS WITH NOTES，不等同正式发布。
 - B-04 P1 缺陷 #18/#19 已关闭；B-05 P1 缺陷 #20/#21 已关闭（NOH 修复中间构建定向通过，最终 APK iQOO 定向通过）。
 - 5677c01 最终构建：iQOO N1 31/31 两模式，N2 标准 480/720/1080p 双模式 6/6，路径 A 三组实际编码器一致，非法编码器/极端 FPS 空候选拒绝；Coordinator 14/14、Gate 20/20、Capture 6/6；546 JVM、构建及 lint 0 error 为提交证据；[CI #71](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/actions/runs/49824205056) 成功（cfa7f92 仅文档/证据）。
-- 14 条旧候选标注过期；6 条 iQOO 最终构建候选 PENDING_HUMAN_REVIEW，正式 Registry 仍为空；禁止自动开放 VERIFIED。CFR/VFR、PD-1 后续、PD-3 门槛等仍 PENDING。
+- 14 条旧候选标注过期；6 条 iQOO 最终构建候选 PENDING_HUMAN_REVIEW，正式 Registry 仍为空；禁止自动开放 VERIFIED。CFR/VFR、PD-3 门槛等仍 PENDING；PD-1 后续三项决策在本次用户批准后见下一任务。
 - #22 极端自定义竖屏宽高交换、#23 独立取证工具验证失败后仍临时发布并删除：P2 独立跟踪；生产 Coordinator 源码在验证失败时先抛异常，再进入发布；不可将测试工具的发布记录视为实际生产发布。极端 FPS 负例预期帧数原始 JSON 为 1600（报告误记 2）。
 - #5 正式发布证据缺口保持 OPEN：NOH 最终 APK、OPPO/Pixel、iQOO UI、真实 QueryFailed、相册人工播放/音画/末帧/剪映、长时性能与历史回归。审核基于源码与提交原始日志，未独立执行真机。
 
 证据：[B-05 最终报告](../optimization/ux-03-03-b-05/01-acceptance-report.md)、[矩阵](../optimization/ux-03-03-b-05/02-device-test-matrix.md)、[候选](../optimization/ux-03-03-b-05/candidate-registry-records.json)、[阶段任务 #4](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/4)。
 
 ## 下一任务
-UX-03-04 配置迁移：准备决策，核对设置页与项目 FPS、历史草稿、新建项目默认值及高级配置入口；冻结契约内动作可以准备，涉及待决语义须项目所有者批准后实施。UX-03-05 最终回归在迁移之后；P2 集中处理，不再拆 B-05 修订阶段。正式发布依旧禁止自动批准。
+UX-03-04 配置迁移：项目所有者已批准 PD-1 后续三项决策（合法项目级 FPS 优先；旧草稿缺失时优先继承合法可恢复的历史全局配置，否则 30 FPS；新项目默认 30 FPS；设置页移除全局 FPS 编辑入口）。按既有实施提示词完成，不扩大范围。
+
+**用户已确认提升 AI 前端优先级。** UX-03-04 完成其自身强制测试后，优先 AI-01（[#25](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/25)）与 AI-02（[#26](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/26)）；独立 Mock 工作可并行，保护现有入口与本地导出。UX-03-05 作为必要的最终回归可并行准备并在集成前完成受影响门禁，不等待所有低优先级 UI 重设计和 P2。AI-03（[#27](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/27)）依赖 #25/#26 及媒体合成与产物门禁。
+
+后端 [pocket48-summarizer@f53bd3b](https://github.com/billjyc/pocket48-summarizer/commit/f53bd3ba570a8fcf0a174ce4a7838fff3eea18be) 已实现 11.1–11.4 后端主体并有隔离真实云测试记录；生产部署、实际 capabilities、人工高光质量及真实 Android 联调尚待确认。前端直接使用 `docs/roadmap/muke-next/shared/PHASE11_ANDROID_GUIDE.md`，禁止重写后端、自动付费或启用生产开关。原 UX-04/05/06 非关键工作后移，涉及阻塞的 UI 和发布证据仍按原门禁执行。正式发布依旧禁止自动批准。
 
 ## 历史基线
 B-01-D [0d86fdab](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/commit/0d86fdab5857a720a0c465ce0671aaa171571a25) PASS WITH NOTES：374 JVM（报告）、Registry 序列化主体静态审核，见 [历史报告](../archive/ux-03-03-b-01/d/03-acceptance-and-git-audit.md)；N01–03 已交 B-02-A。B-00 NOTES、Phase 1–11 完整审计与 CI 执行证据仍待核齐。
