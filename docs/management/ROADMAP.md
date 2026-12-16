@@ -16,11 +16,12 @@
 | B-02-A | 已完成，报告级附注通过（#1） | Android 查询、Registry 同源/不可变、DI |
 | B-02-B | PASS WITH NOTES（#2，db54310a） | A 验收后，项目 FPS / ViewModel |
 | B-02-C | PASS WITH NOTES（#2，531f620） | 业务门禁、执行前校验及 C-R01–04 关闭 |
-| B-02.5 | READY（#3） | A 实际查询就绪；独立 Bootstrap，不依赖 B-04 |
-| B-03 | READY（#4） | B-02 已通过；UI/夹具与 B-02.5 独立推进 |
-| B-04 | PLANNED（#4） | B-02 后；编码器捕获、产物验证 |
-| B-05 | PLANNED（#4） | B-03+B-04；真机联合验收及 Registry 审核 |
-| UX-03-04/05 | PLANNED | 配置迁移（须决策）及最终回归 |
+| B-02.5 | 已关闭（#3） | A 实际查询就绪；独立 Bootstrap，不依赖 B-04 |
+| B-03 | 已完成（#4） | B-02 已通过；UI/夹具与 B-02.5 独立推进 |
+| B-04 | 已完成（#4；#18/#19 已关闭） | B-02 后；编码器捕获、产物验证 |
+| B-05 | PASS WITH NOTES（#4 已关闭；5677c01 / cfa7f92） | B-03+B-04；真机联合验收及 Registry 审核 |
+| UX-03-04 | 下一阶段，关键决策待批准 | 配置迁移，不改变待决契约 |
+| UX-03-05 | PLANNED | UX-03-04 后最终回归及发布证据 |
 
 ## 交付里程碑（精益模式，2026-12-16 批准）
 
@@ -30,7 +31,7 @@
 | M2 导出稳定性 | B-04 | 按冻结契约实现实际编码器捕获/核验与产物验证，必要失败恢复及已有导出回归。 |
 | M3 联合验收 | B-05 | 多设备/规格/模式、长视频与关键用户路径联合回归，集中复核技术债及发布门禁；发布需用户批准。 |
 
-下一步：[#3 独立 Bootstrap](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/3#issuecomment-7761380064) 与 [#4 B-03 浮层](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/4#issuecomment-7761377798) 同属 M1，可以独立分支并行（若仅一名实施 Agent，则完成手头任务后直接切换）。B-04/B-05 保留原依赖和编号，不提前实施。B-02-C 已源码复验附注通过，正式 Registry 仍空；首批正式记录须人工审核并另行批准随版本内置，当前不可发布。既有冻结契约不变。
+下一步：UX-03-04 配置迁移（先核对和批准 PD-1 后续等产品决策），继而 UX-03-05 最终回归。B-05 阶段开发验收已关闭，不代表 M1 正式标准档可用或 M3 完整发布退出门禁满足。6 条 iQOO 最终构建候选仍待人工审核，正式 Registry 为空；#5 保留发布缺口，#22/#23 为独立 P2；不再增加 B-05 修订阶段。冻结契约不变。
 
 ## 需求池与风险
 
@@ -40,9 +41,11 @@ GitHub Issue 为任务状态来源，本文只保留索引和风险，不重复�
 |---|---|---|
 | [#1](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/1) | 已完成记录 | Android 能力/Registry/缓存接线；N01–03 |
 | [#2](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/2) | 已关闭 | 项目 FPS/ViewModel 与业务门禁已验收（附注） |
-| [#3](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/3) | 当前 P0 | 独立 Bootstrap |
-| [#4](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/4) | 当前 M1 / 后续 M2–M3 | B-03 浮层、B-04 验证、B-05 设备矩阵与非阻塞附注盘点 |
-| [#5](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/5) | 独立 QA | 历史回归、文档、长视频 |
+| [#3](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/3) | 已关闭 | 独立 Bootstrap |
+| [#4](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/4) | 已关闭（阶段开发验收） | B-03 浮层、B-04 验证、B-05 设备矩阵与非阻塞附注盘点 |
+| [#5](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/5) | 独立 QA，OPEN | 历史回归、文档、长视频、正式发布证据 |
+| [#20](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/20) / [#21](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/21) | 已关闭 | N1/N2 定向修复复验 |
+| [#22](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/22) / [#23](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/23) | P2，OPEN | 极端自定义规格与取证工具发布行为 |
 
 保留待决：PD-1 旧项目 FPS 迁移/新默认；PD-3 回退关闭阈值；QueryFailed/NotQueried + Matched、Ambiguous 人工裁决；编码器身份扩展；CFR/VFR 容差；实际编码器选择保证。以权威契约原文为准，不由此表裁决。
 
