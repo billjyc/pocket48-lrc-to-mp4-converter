@@ -27,12 +27,18 @@
 
 证据：[B-05 最终报告](../optimization/ux-03-03-b-05/01-acceptance-report.md)、[矩阵](../optimization/ux-03-03-b-05/02-device-test-matrix.md)、[候选](../optimization/ux-03-03-b-05/candidate-registry-records.json)、[阶段任务 #4](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/4)。
 
+## UX-03-04：PASS WITH NOTES（源码审查 + CI，设备摘要）
+2026-12-17 项目所有者确认完成。实现 ea86eb7，合并构建 7201af3，报告 bbc261a3。审查变更：项目 FPS 合法值优先、旧全局合法值次之、默认 30；新项目 30；设置页删除全局 FPS 写入口并保留兼容读取；浮层内部临时状态按项目 ID 隔离；未改媒体引擎/正式 Registry。CI [49837077932](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/actions/runs/49837077932) 实际成功。报告 554 JVM、NOH-AN00 Android 12 定向 30 次（8 类）通过，只有摘要，未独立执行真机或检查原始 XML。iQOO 未测，冷启动、迁移写入失败/恢复、项目切换浮层与真实媒体联合回归转 #28；设置重复入口仅审计，转 UX-05，不自行改产品语义。无已确认阻塞缺陷；非正式发布验收。[报告](../optimization/ux-03-04/01-implementation-and-acceptance-report.md)。
+
+## UX-03-05：PASS WITH NOTES（#28 已关闭）
+2026-12-17：ee57b345 仅测试代码，d953f962 仅报告/证据；未修改生产代码、媒体引擎或 Registry。实际核验 14 份原始 XML，NOH-AN00 92/92 无失败、错误或跳过；[CI 49846899872](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/actions/runs/49846899872) 成功，554 JVM 为报告统计，Gradle 原始日志 BUILD SUCCESSFUL。迁移异常/恢复和浮层切换夹具通过，冷启动记录为新建 30→60→force-stop→重启恢复 60，未独立复跑。迁移测试没有显式计数重复写入；iQOO 最终构建 NOT TESTED，人工音画/末帧、相册与剪映、发布矩阵保留 #5，不认定 VERIFIED。无阻塞缺陷；[报告](../optimization/ux-03-05/01-joint-acceptance-report.md)。
+
 ## 下一任务
-UX-03-04 配置迁移：项目所有者已批准 PD-1 后续三项决策（合法项目级 FPS 优先；旧草稿缺失时优先继承合法可恢复的历史全局配置，否则 30 FPS；新项目默认 30 FPS；设置页移除全局 FPS 编辑入口）。按既有实施提示词完成，不扩大范围。
+[UX-04 #30](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/30)：按原设计审计已存在的样式、背景、比例、布局、时间面板及共享控件，补缺口而非重写，完成后 UX-05。
 
-**用户已确认提升 AI 前端优先级。** UX-03-04 完成其自身强制测试后，优先 AI-01（[#25](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/25)）与 AI-02（[#26](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/26)）；独立 Mock 工作可并行，保护现有入口与本地导出。UX-03-05 作为必要的最终回归可并行准备并在集成前完成受影响门禁，不等待所有低优先级 UI 重设计和 P2。AI-03（[#27](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/27)）依赖 #25/#26 及媒体合成与产物门禁。
+**用户最新排期：AI 前端保持 P1，但 UX-05 阶段验收完成后才启动（含协议/Mock）。** UX-03-05 → UX-04 → UX-05 → AI-01 #25 / AI-02 #26 → AI-03 #27。启动后 Mock 可并行；真实联调与媒体门禁不变。
 
-后端 [pocket48-summarizer@f53bd3b](https://github.com/billjyc/pocket48-summarizer/commit/f53bd3ba570a8fcf0a174ce4a7838fff3eea18be) 已实现 11.1–11.4 后端主体并有隔离真实云测试记录；生产部署、实际 capabilities、人工高光质量及真实 Android 联调尚待确认。前端直接使用 `docs/roadmap/muke-next/shared/PHASE11_ANDROID_GUIDE.md`，禁止重写后端、自动付费或启用生产开关。原 UX-04/05/06 非关键工作后移，涉及阻塞的 UI 和发布证据仍按原门禁执行。正式发布依旧禁止自动批准。
+后端 [pocket48-summarizer@f53bd3b](https://github.com/billjyc/pocket48-summarizer/commit/f53bd3ba570a8fcf0a174ce4a7838fff3eea18be) 已实现 11.1–11.4 后端主体并有隔离真实云测试记录；生产部署、实际 capabilities、人工高光质量及真实 Android 联调尚待确认。前端直接使用 `docs/roadmap/muke-next/shared/PHASE11_ANDROID_GUIDE.md`，禁止重写后端、自动付费或启用生产开关。UX-04/05 按既有范围完成，UX-06 非阻塞工作后移，涉及阻塞的 UI 和发布证据仍按原门禁执行。正式发布依旧禁止自动批准。
 
 ## 历史基线
 B-01-D [0d86fdab](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/commit/0d86fdab5857a720a0c465ce0671aaa171571a25) PASS WITH NOTES：374 JVM（报告）、Registry 序列化主体静态审核，见 [历史报告](../archive/ux-03-03-b-01/d/03-acceptance-and-git-audit.md)；N01–03 已交 B-02-A。B-00 NOTES、Phase 1–11 完整审计与 CI 执行证据仍待核齐。
