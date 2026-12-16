@@ -1,0 +1,6 @@
+12-16 13:29:07.536 10614 10758 I TestRunner: started: illegalFrameRateOutsideFrozenPresetsRejectedAtExecutionLayer(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 13:29:07.536  1697  3755 I SEAPP_S_PolicyCore: onRulesChanged: call back count= 4
+12-16 13:29:07.536  1697 10117 I [SECURITY]: [HPS][DEFAULT][PolicyManagerAdapter]: onPolicyReplaced: activate-device-policy
+12-16 13:29:07.537  9944 10517 D SEAPP_C_SecurityProfileManager: setPolicy: response=Response{code=200, message='OK', result=Bundle[{}]}
+12-16 13:29:07.541  1697 10123 W [SECURITY]: [HPS][DEFAULT][PopupBackgroundWindowPermission]: drop this update for invalid policy: activate-device-policy
+12-16 13:29:07.544 10614 10758 I TestRunner: finished: illegalFrameRateOutsideFrozenPresetsRejectedAtExecutionLayer(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)

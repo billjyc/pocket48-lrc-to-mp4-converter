@@ -1,0 +1,2 @@
+12-16 13:29:07.867 10614 10758 I TestRunner: started: fpsGateRejectsEvenWhenDeclarationSupported(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 13:29:07.874 10614 10758 I TestRunner: finished: fpsGateRejectsEvenWhenDeclarationSupported(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)

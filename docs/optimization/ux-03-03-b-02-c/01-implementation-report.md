@@ -387,3 +387,60 @@ docs/optimization/ux-03-03-b-02-c/ （含两份报告与 evidence/01-16）
 - `ExportCoordinatorEngineTest` 其余长用例本轮仍未执行，仅定向回归 `compositionSubmitRejectsUnavailableAssetAtEarliestStage` 与 `legacyEngineCompletesFullExport`。
 - 警告弹窗视觉未单独 Compose 断言；确认/取消/失效/撤销逻辑由 JVM + 真机 Coordinator 门禁测试覆盖。
 - 非法历史 FPS 长期恢复策略、`QueryFailed/NotQueried + Matched` 等仍保持 PENDING。
+
+---
+
+# C-R04 定向修复
+
+- 开工基线：`main @ 36947f636d4b15e0600c8154ef8adacae975da36`（工作区干净；未 commit/push/merge）。
+- 范围：仅 C-R04；未重新实施/重构 C-R01～C-R03，未修改冻结策略矩阵、正式 Registry、媒体编码引擎、警告确认体系。
+
+## 1. 根因
+
+1. `ExportCoordinator.submit` 的 Journal 回滚位于 `mutex.withLock` 之外的 `finally`：任务 A 在校验窗口失败后释放导出锁，其回滚（`journal.clear()` / 恢复旧记录）可能与随后进入的任务 B 写入并发，覆盖或删除 B 的合法 Journal。
+2. `acquireLease` 在 `withContext(IO)` 返回租约后由外层赋值；若 IO 返回期间协程被取消，返回值可能丢失导致租约所有权未登记而泄漏。
+
+## 2. 修复结果（ExportCoordinator.kt L108–L236）
+
+- 将日志读取（保存 `previousJournal`）、写入、失败回滚（恢复旧记录或 `clear()`）和背景图清理全部移入 `mutex.withLock` 内部的内层 `try/finally`：
+  - 失败任务 A 的回滚与任务 B 的日志读取/写入/任务接受共享同一导出互斥，B 必须等待 A 回滚完成后才能写入，A 的回滚不会覆盖/删除 B 的 Journal；
+  - 回滚仍保持原语义：存在旧 Journal 时恢复旧记录，不存在时清除；
+  - 内层清理均使用 `NonCancellable`；外层 `finally` 继续负责未转移租约的释放，资源异常/取消路径不丢失。
+- 租约所有权转移：
+  - `withContext(NonCancellable) { lease = acquireLease(plan) }`，保证在 IO 返回后先于取消检查把租约写入持有变量；
+  - 增加 `leaseTransferred` 标记：仅在任务被接受（`work` 已持有租约）时置为 true，否则外层 `finally` 在 `NonCancellable` 中释放；
+  - 等待导出锁期间取消、等待 `acquireLease` IO 返回期间取消、最终校验失败等路径均释放租约。
+- 保留 `restore()` 已恢复快速路径与第二轮接受前原子校验/警告令牌消费逻辑；未改变其他生产行为。
+
+## 3. 新增测试（Android 真机 `ExportCoordinatorGateTest`）
+
+在既有 14 项基础上新增 3 项（共 17 项）：
+
+1. `failedRollbackDoesNotDeleteConcurrentTaskJournalWithoutPrevious`：不存在旧 Journal 时，A 写入 Journal → 授权失效进入失败清理（回滚清除被阻塞以确定并发窗口）→ B 提交合法 Composition 任务并等待导出锁 → A 完成清除回滚 → B 写入并接受；验证仅 B 启动服务、B 的 Journal ID/文件夹/active 状态正确、B 写入前 Journal 为空、A 租约已释放（`releaseCalls==1`），随后清理 B 租约。
+2. `failedRollbackRestoresPreviousJournalWithoutOverwritingConcurrentTask`：存在旧 Journal（`old-record`）时同样并发交错；验证 A 回滚恢复旧记录而非覆盖 B、B 写入前读到旧记录、最终 Journal 为 B 的 ID/文件夹/active、仅 B 启动服务、A 租约释放。
+3. `cancellingDuringLeaseAcquisitionReleasesOwnershipOnceReturned`：Composition 任务在 `assets.lease` IO 中悬挂时取消协程，释放 IO 返回租约后由清理路径接手归还；验证不启动服务、不写 Journal、无 Working 状态、`leaseCalls==1`/`releaseCalls==1`、无临时文件。
+
+## 4. 验证结果
+
+- JVM：`./gradlew :app:testDebugUnitTest` → **517/517 PASS**（保留现有 517 项，0 失败 0 跳过）。
+- 构建：`:app:assembleDebug`、`:app:assembleDebugAndroidTest` BUILD SUCCESSFUL。
+- Lint：`:app:lintDebug` BUILD SUCCESSFUL；111 既有 warning、0 error。
+- NOH-AN00 真机（Android 12 / API 31）：
+  - `ExportCoordinatorGateTest`：**17/17 PASS**（`evidence/review-round3-01-export-gate/`）
+  - `ExportCoordinatorEngineTest#legacyEngineCompletesFullExport`：**1/1 PASS**（`evidence/review-round3-02-engine-export/`）
+  - `ExportCoordinatorEngineTest#compositionSubmitRejectsUnavailableAssetAtEarliestStage`：**1/1 PASS**（`evidence/review-round3-03-engine-reject/`）
+  - 证据 XML 与 logcat 已脱敏设备序列号为 `REDACTED_DEVICE`，未覆盖既有轮次。
+
+## 5. 本次 Git Diff 统计
+
+- 分支 `main`；HEAD 仍为 `36947f636d4b15e0600c8154ef8adacae975da36`（未 commit/push/merge）。
+- `git diff --stat -- app`：**2 files changed, 266 insertions(+), 71 deletions(-)**（`ExportCoordinator.kt`、`ExportCoordinatorGateTest.kt`）。
+- `git diff --check`：无输出。
+- 未跟踪新增：`docs/optimization/ux-03-03-b-02-c/evidence/review-round3-01`～`03`；未修改其它生产文件。
+
+## 6. 未验证事项
+
+- API 28 真机与其它设备矩阵仍 NOT TESTED。
+- `ExportCoordinatorEngineTest` 其余长用例（取消超时、通知、熄屏、重复提交、资源循环、进程中断）本轮未执行。
+- 警告弹窗视觉未单独 Compose 断言；本轮未改动其逻辑。
+- 非法历史 FPS 长期恢复策略、`QueryFailed/NotQueried + Matched` 等继续 PENDING。

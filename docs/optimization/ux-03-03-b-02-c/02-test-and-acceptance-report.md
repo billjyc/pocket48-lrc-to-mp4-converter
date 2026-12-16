@@ -287,3 +287,57 @@
 2. `ExportCoordinatorEngineTest` 其余长用例（取消超时、通知进度、熄屏、重复提交、资源循环、进程中断恢复）本轮未执行。
 3. 警告弹窗视觉未单独 Compose 断言；确认/取消/撤销/失效逻辑由 JVM + 真机 Coordinator 门禁测试覆盖。
 4. 非法历史 FPS 长期恢复策略、`QueryFailed/NotQueried + Matched` 等仍保持 PENDING。
+
+---
+
+# C-R04 定向修复验证
+
+- 修复基线：`main @ 36947f636d4b15e0600c8154ef8adacae975da36`（当前 HEAD 不变；未 commit/push/merge）。
+- 结论：C-R04 的共享 Journal 回滚并发窗口与租约所有权转移问题已修复；JVM 517/517、构建与 Lint 通过；NOH-AN00 真机 GateTest 17/17 与合法导出回归通过。
+
+## 1. 验证命令与结果
+
+| 命令/测试 | 结果 |
+|---|---|
+| `./gradlew :app:testDebugUnitTest` | BUILD SUCCESSFUL；**517** 项，0 失败 0 错误 0 跳过（保留全部现有 JVM 测试） |
+| `./gradlew :app:assembleDebug` | BUILD SUCCESSFUL |
+| `./gradlew :app:assembleDebugAndroidTest` | BUILD SUCCESSFUL |
+| `./gradlew :app:lintDebug` | BUILD SUCCESSFUL；111 既有 warning，0 error |
+| 真机 `ExportCoordinatorGateTest` | **17/17 PASS**（原 14 项 + 新增 3 项） |
+| 真机合法导出回归 `ExportCoordinatorEngineTest#legacyEngineCompletesFullExport` | **1/1 PASS** |
+| 真机素材拒绝回归 `ExportCoordinatorEngineTest#compositionSubmitRejectsUnavailableAssetAtEarliestStage` | **1/1 PASS** |
+
+## 2. 新增真机测试证据
+
+| 轮次（`evidence/`） | 用例 | 结果 |
+|---|---|---|
+| `review-round3-01-export-gate/` | `failedRollbackDoesNotDeleteConcurrentTaskJournalWithoutPrevious`、`failedRollbackRestoresPreviousJournalWithoutOverwritingConcurrentTask`、`cancellingDuringLeaseAcquisitionReleasesOwnershipOnceReturned` 等全部 GateTest | 17 PASS |
+| `review-round3-02-engine-export/` | `ExportCoordinatorEngineTest#legacyEngineCompletesFullExport` | 1 PASS |
+| `review-round3-03-engine-reject/` | `ExportCoordinatorEngineTest#compositionSubmitRejectsUnavailableAssetAtEarliestStage` | 1 PASS |
+
+合计 3 轮 19 次用例执行，0 失败；XML 与 logcat 设备序列号已脱敏为 `REDACTED_DEVICE`，未覆盖既有证据。
+
+## 3. 覆盖对照
+
+| 要求 | 证据 |
+|---|---|
+| A 写 Journal → A 授权失效失败清理 → B 提交合法任务 → A 完成回滚 → 验证 B Journal ID/内容正确、仅 B 启动服务、A 资源释放 | 真机 `failedRollbackDoesNotDeleteConcurrentTaskJournalWithoutPrevious`（无旧 Journal）与 `failedRollbackRestoresPreviousJournalWithoutOverwritingConcurrentTask`（有旧 Journal） |
+| 不存在旧 Journal 的情况 | 无旧 Journal 并发测试：B 写入前 Journal 为空；最终为 B 的记录 |
+| 存在旧 Journal 的情况 | 有旧 Journal 并发测试：B 写入前 Journal 恢复为 `old-record`；最终为 B 的记录 |
+| 获取素材租约期间取消 | 真机 `cancellingDuringLeaseAcquisitionReleasesOwnershipOnceReturned` |
+| 等待导出锁期间取消 | 真机 `cancellingWhileWaitingForExportLockReleasesAcquiredLease`（保留并通过） |
+| 已有警告确认与能力失效回归 | GateTest 原有用例（令牌消费/撤销/环境/Registry 变化/接受前失效）全部通过；Engine 合法导出与素材拒绝回归通过 |
+
+## 4. 本次 Git Diff 统计
+
+- 分支 `main`；HEAD `36947f636d4b15e0600c8154ef8adacae975da36`（未 commit/push/merge）。
+- `git diff --stat -- app`：**2 files changed, 266 insertions(+), 71 deletions(-)**（`ExportCoordinator.kt`、`ExportCoordinatorGateTest.kt`）。
+- `git diff --check`：无输出。
+- 未跟踪新增：`evidence/review-round3-01`～`03`；未修改冻结策略矩阵、Registry、媒体编码引擎、警告确认体系。
+
+## 5. 未验证事项
+
+1. API 28 真机与其它设备矩阵仍 NOT TESTED。
+2. `ExportCoordinatorEngineTest` 其余长用例（取消超时、通知进度、熄屏、重复提交、资源循环、进程中断恢复）本轮未执行。
+3. 警告弹窗视觉未单独 Compose 断言；本轮未改动其逻辑。
+4. 非法历史 FPS 长期恢复策略、`QueryFailed/NotQueried + Matched` 等仍保持 PENDING。

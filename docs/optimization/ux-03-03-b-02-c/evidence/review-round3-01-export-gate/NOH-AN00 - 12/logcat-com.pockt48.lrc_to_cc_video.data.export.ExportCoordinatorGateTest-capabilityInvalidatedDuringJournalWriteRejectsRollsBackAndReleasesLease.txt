@@ -1,0 +1,10 @@
+12-16 13:29:07.897 10614 10758 I TestRunner: started: capabilityInvalidatedDuringJournalWriteRejectsRollsBackAndReleasesLease(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 13:29:07.899   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:29:07.899   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:29:07.911  1697  4931 I SEAPP_S_PolicyCore: onPolicyChanged: call back count= 4
+12-16 13:29:07.912  1697  4931 I SEAPP_S_PolicyCore: onRulesChanged: call back count= 4
+12-16 13:29:07.912  1697 10117 I [SECURITY]: [HPS][DEFAULT][PolicyManagerAdapter]: onPolicyReplaced: instrumentation-immortal
+12-16 13:29:07.912  9944 10517 D SEAPP_C_SecurityProfileManager: setPolicy: response=Response{code=200, message='OK', result=Bundle[{}]}
+12-16 13:29:07.916  1697 10123 W [SECURITY]: [HPS][DEFAULT][PopupBackgroundWindowPermission]: drop this update for invalid policy: instrumentation-immortal
+12-16 13:29:07.920  1697  4931 I SEAPP_S_PolicyCore: set runtime policy: launch-others-interception-source-exempt
+12-16 13:29:07.923 10614 10758 I TestRunner: finished: capabilityInvalidatedDuringJournalWriteRejectsRollsBackAndReleasesLease(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)

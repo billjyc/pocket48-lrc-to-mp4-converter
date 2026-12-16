@@ -1,0 +1,2 @@
+12-16 13:29:07.548 10614 10758 I TestRunner: started: allowBecomingAllowWithWarningBeforeExecutionRejectsUnconfirmedPlan(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 13:29:07.557 10614 10758 I TestRunner: finished: allowBecomingAllowWithWarningBeforeExecutionRejectsUnconfirmedPlan(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)

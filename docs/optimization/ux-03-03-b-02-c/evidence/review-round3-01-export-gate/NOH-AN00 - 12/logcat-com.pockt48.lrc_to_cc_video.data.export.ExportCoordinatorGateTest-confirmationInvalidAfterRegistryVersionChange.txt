@@ -1,0 +1,5 @@
+12-16 13:29:07.663 10614 10758 I TestRunner: started: confirmationInvalidAfterRegistryVersionChange(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 13:29:07.666  9944 10250 W NK_i    : CORE_THREAD_POOL-1|httpclient.cronet.i|29|getHeaderFieldLong value null,name is content-length
+12-16 13:29:07.667  9944 10250 I NK_InterceptorExecutor: CORE_THREAD_POOL-1|httpclient.excutor.a|424|response code:200
+12-16 13:29:07.668  9944 10388 I NK_Netdiag: CORE_THREAD_POOL-1 ->NK_netdiag_0|netdiag.tools.NetDetectAndPolicy|50|the time count will reset!
+12-16 13:29:07.671 10614 10758 I TestRunner: finished: confirmationInvalidAfterRegistryVersionChange(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)

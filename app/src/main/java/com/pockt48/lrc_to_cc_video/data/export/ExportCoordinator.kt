@@ -133,85 +133,98 @@ internal class ExportCoordinator @Inject constructor(
         restore()
         val picture = plan.style.customBackground
         var lease: VideoLease? = null
-        var previousJournal: ExportJournal.Record? = null
-        var journalWritten = false
-        var imageId: String? = null
-        var accepted = false
+        var leaseTransferred = false
         try {
             // 合成要先锁定素材：解析访问有效性并占住私有副本，避免运行中被清理或替换。
-            // 含获取租约与等待导出锁在内的所有失败/取消路径都由外层 finally 归还资源。
-            lease = acquireLease(plan)
+            // 在 NonCancellable 上下文内完成“获取 → 写入持有变量”，避免 IO 返回瞬间取消导致租约丢失所有权。
+            withContext(NonCancellable) {
+                lease = acquireLease(plan)
+            }
             mutex.withLock {
                 if (work != null) return@withLock
-                // 初步快速校验；最终原子校验放在全部挂起准备工作完成后、发布任务/启动服务前。
-                if (!capabilityCoordinator.isCurrent(resolution.token)) {
-                    throw IllegalStateException("设备能力策略已过期，请重试")
-                }
-                if (binding != null) {
-                    val confirmation = plan.warningConfirmationToken
-                    if (!warningAuthority.matches(confirmation, binding)) {
-                        throw IllegalStateException("警告确认已失效，请重新确认后再导出")
-                    }
-                }
-                val timestamp = SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.ROOT).format(Date())
-                val token = UUID.randomUUID().toString()
-                val id = "$timestamp-$token"
-                val filename = "幕刻_${timestamp.replace('-', '_')}_${token.take(8)}.mp4"
-                val kind = engines.read()
-                val record = ExportJournal.Record(id, outputName = filename, background = ExportBackground.from(plan.style),
-                    folder = plan.outputFolder, engine = kind, mode = plan.mode, audio = plan.audio)
-                imageId = "task-$id"
-                val snapshot = if (picture == null) plan else {
-                    val image = images.copy(picture.image, imageId)
-                    plan.copy(style = plan.style.copy(customBackground = picture.copy(image = image)))
-                }
-                previousJournal = withContext(Dispatchers.IO) { journal.read() }
-                withContext(NonCancellable) {
-                    withContext(Dispatchers.IO) { journal.write(record) }
-                }
-                journalWritten = true
-                // 全部可能挂起的准备工作完成后，原子地重新校验能力令牌并消费警告确认令牌（中间无挂起点）。
-                if (!capabilityCoordinator.isCurrent(resolution.token)) {
-                    throw IllegalStateException("设备能力策略已过期，请重试")
-                }
-                if (binding != null) {
-                    val confirmation = plan.warningConfirmationToken
-                    if (!warningAuthority.consume(confirmation, binding)) {
-                        throw IllegalStateException("警告确认已失效，请重新确认后再导出")
-                    }
-                }
-                if (!capabilityCoordinator.isCurrent(resolution.token)) {
-                    throw IllegalStateException("设备能力策略已过期，请重试")
-                }
-                currentCoroutineContext().ensureActive()
-                work = Work(id, snapshot, engineFor(kind, plan), lease)
-                accepted = true
-                status.update {
-                    ExportState.Working(id, stage = ExportStage.Preparing, size = plan.style.size, durationMs = plan.durationMs,
-                        frameRateFps = plan.frameRateFps, templateName = picture?.let { it.name ?: "自定义背景" },
-                        projectName = plan.projectName, clip = plan.clip.takeUnless { plan.fullProject })
-                }
+                var accepted = false
+                var previousJournal: ExportJournal.Record? = null
+                var journalWritten = false
+                var imageId: String? = null
                 try {
-                    startService(id)
-                } catch (error: Exception) {
-                    Log.e(TAG, "Could not start export $id", error)
-                    finishLocked(id, ExportState.Failed(id, "无法启动后台生成：${error.localizedMessage.orEmpty()}"))
+                    // 初步快速校验；最终原子校验放在全部挂起准备工作完成后、发布任务/启动服务前。
+                    if (!capabilityCoordinator.isCurrent(resolution.token)) {
+                        throw IllegalStateException("设备能力策略已过期，请重试")
+                    }
+                    if (binding != null) {
+                        val confirmation = plan.warningConfirmationToken
+                        if (!warningAuthority.matches(confirmation, binding)) {
+                            throw IllegalStateException("警告确认已失效，请重新确认后再导出")
+                        }
+                    }
+                    val timestamp = SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.ROOT).format(Date())
+                    val token = UUID.randomUUID().toString()
+                    val id = "$timestamp-$token"
+                    val filename = "幕刻_${timestamp.replace('-', '_')}_${token.take(8)}.mp4"
+                    val kind = engines.read()
+                    val record = ExportJournal.Record(id, outputName = filename, background = ExportBackground.from(plan.style),
+                        folder = plan.outputFolder, engine = kind, mode = plan.mode, audio = plan.audio)
+                    imageId = "task-$id"
+                    val snapshot = if (picture == null) plan else {
+                        val image = images.copy(picture.image, imageId)
+                        plan.copy(style = plan.style.copy(customBackground = picture.copy(image = image)))
+                    }
+                    previousJournal = withContext(Dispatchers.IO) { journal.read() }
+                    withContext(NonCancellable) {
+                        withContext(Dispatchers.IO) { journal.write(record) }
+                    }
+                    journalWritten = true
+                    // 全部可能挂起的准备工作完成后，原子地重新校验能力令牌并消费警告确认令牌（中间无挂起点）。
+                    if (!capabilityCoordinator.isCurrent(resolution.token)) {
+                        throw IllegalStateException("设备能力策略已过期，请重试")
+                    }
+                    if (binding != null) {
+                        val confirmation = plan.warningConfirmationToken
+                        if (!warningAuthority.consume(confirmation, binding)) {
+                            throw IllegalStateException("警告确认已失效，请重新确认后再导出")
+                        }
+                    }
+                    if (!capabilityCoordinator.isCurrent(resolution.token)) {
+                        throw IllegalStateException("设备能力策略已过期，请重试")
+                    }
+                    currentCoroutineContext().ensureActive()
+                    work = Work(id, snapshot, engineFor(kind, plan), lease)
+                    accepted = true
+                    leaseTransferred = true
+                    status.update {
+                        ExportState.Working(id, stage = ExportStage.Preparing, size = plan.style.size, durationMs = plan.durationMs,
+                            frameRateFps = plan.frameRateFps, templateName = picture?.let { it.name ?: "自定义背景" },
+                            projectName = plan.projectName, clip = plan.clip.takeUnless { plan.fullProject })
+                    }
+                    try {
+                        startService(id)
+                    } catch (error: Exception) {
+                        Log.e(TAG, "Could not start export $id", error)
+                        finishLocked(id, ExportState.Failed(id, "无法启动后台生成：${error.localizedMessage.orEmpty()}"))
+                    }
+                } finally {
+                    if (!accepted) {
+                        // 回滚与新任务接受共享同一导出互斥：失败任务 A 的回滚不会覆盖/删除之后任务 B 的 Journal。
+                        withContext(NonCancellable) {
+                            if (journalWritten) {
+                                val previous = previousJournal
+                                withContext(Dispatchers.IO) {
+                                    if (previous == null) journal.clear() else journal.write(previous)
+                                }
+                            }
+                            if (picture != null && imageId != null) {
+                                val cleanupId = imageId
+                                withContext(Dispatchers.IO) { images.delete(cleanupId) }
+                            }
+                        }
+                    }
                 }
             }
         } finally {
-            if (!accepted) {
-                withContext(NonCancellable) {
-                    lease?.release()
-                    if (journalWritten) {
-                        val previous = previousJournal
-                        withContext(Dispatchers.IO) {
-                            if (previous == null) journal.clear() else journal.write(previous)
-                        }
-                    }
-                    if (picture != null && imageId != null) {
-                        val cleanupId = imageId
-                        withContext(Dispatchers.IO) { images.delete(cleanupId) }
-                    }
+            if (!leaseTransferred) {
+                val ownedLease = lease
+                if (ownedLease != null) {
+                    withContext(NonCancellable) { ownedLease.release() }
                 }
             }
         }

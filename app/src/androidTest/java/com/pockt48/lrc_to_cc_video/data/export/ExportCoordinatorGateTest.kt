@@ -24,6 +24,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportClip
 import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
+import com.pockt48.lrc_to_cc_video.domain.model.OutputPreferences
 import com.pockt48.lrc_to_cc_video.domain.model.OutputSpec
 import com.pockt48.lrc_to_cc_video.domain.model.VerifiedOutputRecord
 import com.pockt48.lrc_to_cc_video.domain.model.VerifiedOutputRegistry
@@ -44,8 +45,11 @@ import com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets
 import com.pockt48.lrc_to_cc_video.domain.repository.VideoLease
 import java.io.File
 import java.util.UUID
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -492,6 +496,169 @@ class ExportCoordinatorGateTest {
         }
     }
 
+    @Test
+    fun failedRollbackDoesNotDeleteConcurrentTaskJournalWithoutPrevious() = withFixture(
+        declaration = CapabilityQueryResult.Supported(listOf(encoder)),
+        registry = verifiedRegistryFor(customSpec to ExportMode.Composition),
+        useHookedJournal = true,
+    ) { f ->
+        val journal = f.journal as HookedJournal
+        val planA = compositionPlan("项目A")
+        val planB = compositionPlan("项目B")
+        f.assets.leaseAsset = planA.video
+        val rollbackEntered = java.util.concurrent.CompletableFuture<Unit>()
+        val releaseRollback = java.util.concurrent.CompletableFuture<Unit>()
+        var observedBeforeBWrite: String? = "unset"
+        journal.onAfterWrite = { runBlocking { f.capabilityCoordinator.invalidateEnvironment() } }
+        journal.beforeClear = {
+            rollbackEntered.complete(Unit)
+            releaseRollback.join()
+        }
+        journal.beforeWrite = { ordinal ->
+            if (ordinal == 2) observedBeforeBWrite = journal.read()?.id
+        }
+        val bLeaseAcquired = java.util.concurrent.CompletableFuture<Unit>()
+        f.assets.onLease = { index ->
+            if (index == 2) bLeaseAcquired.complete(Unit)
+        }
+        val services = java.util.concurrent.CopyOnWriteArrayList<String>()
+
+        runBlocking {
+            val a = CoroutineScope(Dispatchers.Default).async {
+                runCatching { f.coordinator.submit(planA) { services += "A:$it" } }
+            }
+            rollbackEntered.join()
+            val b = CoroutineScope(Dispatchers.Default).async {
+                f.coordinator.submit(planB) { services += "B:$it" }
+            }
+            bLeaseAcquired.join()
+            Thread.sleep(50)
+            assertTrue("A 未完成回滚前不得启动任何服务", services.isEmpty())
+            assertEquals(2, f.assets.leaseCalls)
+            assertEquals("A 尚未完成清理时其租约不应释放", 0, f.assets.releaseCalls)
+
+            releaseRollback.complete(Unit)
+            val aOutcome = a.await()
+            assertTrue("A 必须因授权失效失败", aOutcome.exceptionOrNull() is IllegalStateException)
+            b.await()
+
+            val serviceB = services.single()
+            assertTrue(serviceB.startsWith("B:"))
+            val idB = serviceB.removePrefix("B:")
+            val record = checkNotNull(journal.read())
+            assertEquals("B 的 Journal ID 必须保持正确", idB, record.id)
+            assertEquals("项目B", record.folder)
+            assertEquals("active", record.status)
+            assertNull("A 回滚清除后 B 才写入 Journal", observedBeforeBWrite)
+            assertEquals("A 的资源必须已释放", 1, f.assets.releaseCalls)
+            f.coordinator.complete(idB, ExportState.Cancelled(idB))
+            assertEquals(2, f.assets.releaseCalls)
+        }
+    }
+
+    @Test
+    fun failedRollbackRestoresPreviousJournalWithoutOverwritingConcurrentTask() = withFixture(
+        declaration = CapabilityQueryResult.Supported(listOf(encoder)),
+        registry = verifiedRegistryFor(customSpec to ExportMode.Composition),
+        useHookedJournal = true,
+    ) { f ->
+        val journal = f.journal as HookedJournal
+        journal.write(
+            ExportJournal.Record(
+                id = "old-record",
+                status = "saved",
+                uri = "content://old",
+                outputName = "old.mp4",
+            ),
+        )
+        journal.resetCounts()
+        val planA = compositionPlan("项目A")
+        val planB = compositionPlan("项目B")
+        f.assets.leaseAsset = planA.video
+        val rollbackEntered = java.util.concurrent.CompletableFuture<Unit>()
+        val releaseRollback = java.util.concurrent.CompletableFuture<Unit>()
+        var observedBeforeBWrite: String? = null
+        journal.onAfterWrite = { runBlocking { f.capabilityCoordinator.invalidateEnvironment() } }
+        journal.beforeWrite = { ordinal ->
+            when (ordinal) {
+                2 -> {
+                    rollbackEntered.complete(Unit)
+                    releaseRollback.join()
+                }
+                3 -> observedBeforeBWrite = journal.read()?.id
+            }
+        }
+        val bLeaseAcquired = java.util.concurrent.CompletableFuture<Unit>()
+        f.assets.onLease = { index ->
+            if (index == 2) bLeaseAcquired.complete(Unit)
+        }
+        val services = java.util.concurrent.CopyOnWriteArrayList<String>()
+
+        runBlocking {
+            val a = CoroutineScope(Dispatchers.Default).async {
+                runCatching { f.coordinator.submit(planA) { services += "A:$it" } }
+            }
+            rollbackEntered.join()
+            val b = CoroutineScope(Dispatchers.Default).async {
+                f.coordinator.submit(planB) { services += "B:$it" }
+            }
+            bLeaseAcquired.join()
+            Thread.sleep(50)
+            assertTrue(services.isEmpty())
+
+            releaseRollback.complete(Unit)
+            val aOutcome = a.await()
+            assertTrue(aOutcome.exceptionOrNull() is IllegalStateException)
+            b.await()
+
+            val serviceB = services.single()
+            assertTrue(serviceB.startsWith("B:"))
+            val idB = serviceB.removePrefix("B:")
+            val record = checkNotNull(journal.read())
+            assertEquals("B 的 Journal ID 必须保持正确", idB, record.id)
+            assertEquals("项目B", record.folder)
+            assertEquals("active", record.status)
+            assertEquals("A 回滚必须恢复旧 Journal 而不是覆盖 B", "old-record", observedBeforeBWrite)
+            assertEquals("A 的资源必须已释放", 1, f.assets.releaseCalls)
+            f.coordinator.complete(idB, ExportState.Cancelled(idB))
+            assertEquals(2, f.assets.releaseCalls)
+        }
+    }
+
+    @Test
+    fun cancellingDuringLeaseAcquisitionReleasesOwnershipOnceReturned() = withFixture(
+        declaration = CapabilityQueryResult.Supported(listOf(encoder)),
+        registry = verifiedRegistry(customSpec, ExportMode.Composition),
+    ) { f ->
+        val plan = compositionPlan()
+        f.assets.leaseAsset = plan.video
+        val leaseEntered = java.util.concurrent.CompletableFuture<Unit>()
+        val releaseLease = java.util.concurrent.CompletableFuture<Unit>()
+        f.assets.onLease = { _ ->
+            leaseEntered.complete(Unit)
+            releaseLease.join()
+        }
+        var started: String? = null
+
+        runBlocking {
+            val job = CoroutineScope(Dispatchers.Default).launch {
+                runCatching { f.coordinator.submit(plan) { started = it } }
+            }
+            leaseEntered.join()
+            job.cancel()
+            Thread.sleep(50)
+            releaseLease.complete(Unit)
+            job.join()
+        }
+
+        assertNull("取消后不得启动服务", started)
+        assertEquals("IO 返回后租约必须被接手释放", 1, f.assets.leaseCalls)
+        assertEquals(1, f.assets.releaseCalls)
+        assertNull(f.journal.read())
+        assertFalse(f.coordinator.state.value is ExportState.Working)
+        assertNoArtifacts(f)
+    }
+
     private fun assertNoArtifacts(f: Fixture) {
         assertFalse(
             "门禁拒绝不得产生临时输出/背景复制文件",
@@ -505,7 +672,7 @@ class ExportCoordinatorGateTest {
         clip = ExportClip(0, 6_000_000, true, fps),
     )
 
-    private fun compositionPlan(): ExportPlan {
+    private fun compositionPlan(outputFolder: String = OutputPreferences.DefaultFolder): ExportPlan {
         val asset = videoAsset()
         return ExportPlan(
             timeline = listOf(Comment(300, "观众", "内容")),
@@ -513,6 +680,7 @@ class ExportCoordinatorGateTest {
             clip = ExportClip(0, 6_000_000, true, 30),
             video = asset,
             mode = ExportMode.Composition,
+            outputFolder = outputFolder,
         )
     }
 
@@ -541,13 +709,27 @@ class ExportCoordinatorGateTest {
     private class HookedJournal(context: Context) : ExportJournal(context) {
         var onBeforeWrite: (() -> Unit)? = null
         var onAfterWrite: (() -> Unit)? = null
+        var beforeWrite: ((Int) -> Unit)? = null
+        var beforeClear: (() -> Unit)? = null
+        private var writeOrdinal = 0
+
+        fun resetCounts() {
+            writeOrdinal = 0
+        }
 
         override fun write(record: Record) {
+            val ordinal = ++writeOrdinal
             onBeforeWrite?.invoke()
+            beforeWrite?.invoke(ordinal)
             super.write(record)
             val hook = onAfterWrite
             onAfterWrite = null
             hook?.invoke()
+        }
+
+        override fun clear() {
+            beforeClear?.invoke()
+            super.clear()
         }
     }
 
