@@ -1,157 +1,185 @@
 # UX-03-03-B-02-B 测试与验收报告
 
-- 任务：B-02-B。
-- 交付基线：`main @ 1ae504f94475e9c3354e38058925c3834df07d30`。
-- 证据等级：EXECUTED（JVM/构建/Lint）；Android 运行时 **NOT TESTED**（无设备连接，见 §3）。
+- 任务：UX-03-03-B-02-B。
+- 交付基线：开工 `main @ 7785793b495c2a6ff1a14743c2d903534b63c701`（工作区干净；本轮未 commit）。
+- 证据等级：EXECUTED（JVM/构建/Lint）；DEVICE（HUAWEI NOH-AN00 / Android 12 / API 31 真机定向 instrumentation）。
+- 结论：实施完成；JVM / assembleDebug / assembleDebugAndroidTest / lintDebug 通过；8 次定向真机运行共 29 项用例全部通过并逐轮归档。API 28 真机、真实编码认证（Bootstrap/B-02.5）、B-02-C 门禁与 B-03/B-04 不在本阶段范围。
 
-## 1. JVM 测试与构建命令结果（EXECUTED）
+## 1. JVM 单元测试（EXECUTED）
 
 | 命令 | 结果 |
 |---|---|
-| `./gradlew :app:testDebugUnitTest` | **BUILD SUCCESSFUL**；**426** 个测试，0 失败，0 错误，0 跳过（B-02-A 基线 404，本轮 +22） |
-| `./gradlew :app:assembleDebug` | **BUILD SUCCESSFUL**（Hilt 编译期图校验通过） |
-| `./gradlew :app:lintDebug` | **BUILD SUCCESSFUL**；111 条均为既有 warning/note（110 warning + 1 note），0 error；新增文件无 lint 命中 |
-| `./gradlew :app:assembleDebugAndroidTest` | **BUILD SUCCESSFUL**（instrumentation 测试编译/打包通过） |
+| `./gradlew :app:testDebugUnitTest` | **BUILD SUCCESSFUL**；**446** 个测试，0 失败，0 错误，0 跳过 |
+| `./gradlew :app:assembleDebug` | **BUILD SUCCESSFUL**（含 Hilt 编译期图校验） |
+| `./gradlew :app:assembleDebugAndroidTest` | **BUILD SUCCESSFUL**（instrumentation 测试编译打包通过） |
+| `./gradlew :app:lintDebug` | **BUILD SUCCESSFUL**；111 条 warning/note（SARIF 统计 111 warning，0 error），与 B-02-A 基线 111 条一致；未新增 error |
 
-既有 404 项测试全部保留、未删除/跳过/弱化；仅 `EditorViewModelTest.exercise` 增加新依赖夹具并保留原断言。原始 JVM 结果：`app/build/test-results/testDebugUnitTest/`。
+基线核对：
 
-### 本轮新增 JVM 测试（22 项）
+- 任务输入参考上一阶段报告 404 项 JVM 基线；实际开工时本地 `main @ 7785793` 已包含 B-02-A 提交 `1ae504f` 与既有 B-02-B 提交 `35c9993`（既有 `EditorCapabilityViewModelTest` 11 + `CapabilityPresentationTest` 9 + `SpecCategoryClassifierTest` 2 = 22 项），另含 B-01 既有 `FrameRateJsonTest`/`ProjectDraftFrameRateTest`/`ProjectDraftStoreCompatTest`。实测基线 **426**，本轮新增 **20**，合计 **446**。
+- 既有 426 项未删除、未跳过、未弱化；仅按新接口给测试夹具补充 `updateFrameRate` 实现与可配置字段。
 
-| 测试类 | 数量 | 覆盖 |
+### 本轮新增 JVM 测试（20 项）
+
+| 测试类 | 新增数 | 覆盖 |
 |---|---:|---|
-| `ui/editor/EditorCapabilityViewModelTest` | 11 | ViewModel 初始状态与加载、Supported 但空 Registry 非 VERIFIED、输出规格切换、快速连续切换/乱序返回、协程取消与 lifecycle、非 Ready+Unsupported 前置、非 Ready+QueryFailed 不降级、Pending+QueryFailed、Ready QueryFailed 30fps 警告/24fps 门禁、环境变化缓存失效与同环境复用、请求期间环境变化、Registry 变化仅影响第二层并复用 L1 |
-| `ui/editor/CapabilityPresentationTest` | 9 | Supported 不展示为 VERIFIED、仅 Available+Allow 展示已验证、QueryFailed 不展示为不支持、空 Registry 未验证不展示为不支持、Unsupported 文案、环境不完整/24-25 门禁区分、PendingDecision/ResolveThenDecide 不可执行、loading/error 禁用导出、AllowWithWarning 可用且默认状态不变 |
-| `domain/policy/SpecCategoryClassifierTest` | 2 | 冻结分辨率×帧率→StandardPreset；其余→Custom |
+| `data/settings/FrameRateJsonTest` | 4 | 真实 JSON 文本整数严格解析；文本超 Int 范围（2147483648 / -2147483649 / 超 Long）；字符串/小数/指数文本拒绝+诊断；`storeFrameRateFps` 写入/null 移除往返 |
+| `ui/editor/EditorCapabilityViewModelTest` | 11 | 恢复项目 FPS 驱动查询规格且不受全局偏好覆盖；历史草稿 null 不写默认并回落全局；FrameRateChanged 落盘/更新规格/不泄漏新项目；非法业务帧率 29 被业务层拒绝；非 FPS 编辑保留项目 FPS；Ready+Unsupported→Block；旧规格 Unsupported 不污染当前 Custom 规格；A→B→A 快速切换仅发布最新；项目切换不发布旧项目结果；QueryFailed+Matched→PendingDecision；环境变化不复用旧环境 VERIFIED |
+| `ui/editor/EditorViewModelTest` | 4 | 恢复项目显式 60fps 覆盖全局 24fps 且导出计划为 60fps；历史草稿无 FPS 不写默认；修改项目 FPS 仅影响当前项目/新项目重置 null；非 FPS 字段编辑保留 60fps |
+| `domain/cache/CapabilityQueryCoordinatorTest` | 1 | 一个消费者取消不取消/不影响另一消费者的有效查询 |
 
-## 2. 测试门禁对照
+### 测试组 T01–T16 对照
 
-| 门禁项 | 状态 | 证据 |
+| 组 | 覆盖与结果 | 证据 |
 |---|---|---|
-| 1. ViewModel 初始状态及能力加载 | PASS（JVM） | `initialLoadingAndSupportedWithoutVerifiedRecordIsNotVerified`（loading→Ready 结果） |
-| 2. 输出规格切换 | PASS（JVM） | `outputSpecSwitchUpdatesDeclarationAndPolicy`、`SpecCategoryClassifierTest` |
-| 3. 快速连续切换及乱序返回 | PASS（JVM） | `rapidSpecSwitchKeepsOnlyLatestResult`、`environmentChangeDuringRequestDoesNotPublishOldResult` |
-| 4. 协程取消和 ViewModel 生命周期 | PASS（JVM） | `cancelledRequestDoesNotPublishAfterViewModelCleared` |
-| 5. Unsupported 前置硬禁止 | PASS（JVM） | `unsupportedPrecedesNonReadyEnvironment`、`CapabilityPresentationTest.unsupportedDeclarationShowsUnsupportedAndBlocks` |
-| 6. QueryFailed 状态处理 | PASS（JVM） | `readyEnvironmentWithQueryFailedAllowsWithWarningAt30AndFpsGateAt24`、`incompleteEnvironmentWithQueryFailedIsNotPresentedAsUnsupported` |
-| 7. 非 Ready 环境处理 | PASS（JVM） | `pendingEnvironmentWithQueryFailedResolvesThenDecide`、Incomplete → Block 用例 |
-| 8. 环境变化与缓存失效 | PASS（JVM） | `environmentChangeInvalidatesOldCacheAndSameEnvironmentReusesCache` |
-| 9. Registry 变化 | PASS（JVM） | `registryChangeOnlyInvalidatesVerificationAndReusesDeclarationCache`（L1 复用、L2 重新查找、策略 Allow→Block） |
-| 10. Supported 与 VERIFIED 严格区分 | PASS（JVM） | `initialLoading...`、`CapabilityPresentationTest` |
-| 11. 正式空 Registry 的策略状态 | PASS（JVM） | 空 Registry 黄金 hash 断言 + 标准规格 Unverified Block 用例 |
-| 12. 已有编辑器行为回归 | PASS（JVM） | 原 404 项全部通过（合计 426） |
-| Android Hilt 容器注入 Smoke | 已实现/编译，**NOT TESTED** | `CapabilityHiltInjectionTest`；`assembleDebugAndroidTest` 通过；无设备 |
-| Android 正式环境采集 | 已实现（B-02-A），**NOT TESTED（本轮未重跑）** | `AndroidCapabilitySmokeTest` 已编译；无设备 |
-| Android 输出规格切换与状态接线 | 已实现/编译，**NOT TESTED** | `EditorCapabilityUiTest`；无设备 |
-| 编辑器相关 UI 回归 | **NOT TESTED** | `EditorWorkspaceScreenTest` 已编译；无设备 |
+| T01 项目级 FPS 模型及独立性 | PASS | 既有 `ProjectDraftFrameRateTest`（3）+ 新增 ViewModel 恢复/隔离测试 |
+| T02 草稿严格 JSON 类型解析 | PASS（JVM + Android 运行时） | `FrameRateJsonTest`（15）+ `FrameRateJsonAndroidTest`（7） |
+| T03 FPS 业务合法性与数据解析分离 | PASS | `dataParsingAcceptsIntegerRejectedByBusinessRulesSeparately`（Android）；`FrameRateJsonTest.dataParsingAcceptsAnIntegerThatBusinessRulesMayReject`；`invalidProjectFrameRateIsRejectedAtBusinessLayer` |
+| T04 草稿 FPS 保存、恢复及往返一致性 | PASS（Android 真机存储） | `storeFrameRateWritesValidValueAndRemovesOnNull`；`ProjectDraftStoreFrameRateTest.frameRateRoundTripsAndUpdatesIndependently` |
+| T05 历史草稿兼容及非法字段容错 | PASS | `FrameRateJsonTest`；`FrameRateJsonAndroidTest`；`ProjectDraftStoreFrameRateTest.legacyDraftWithoutFrameRateRestoresNullWithoutWritingDefault` / `invalidFrameRateFieldDoesNotBreakOtherDraftFields` |
+| T06 非 FPS 字段更新时保留 FPS | PASS | `nonFrameRateEditsPreserveProjectFrameRate`、`editingNonFrameRateFieldsKeepsSavedProjectFrameRate`、`ProjectDraftStoreFrameRateTest.nonFrameRateUpdatesPreserveSavedProjectFrameRate` |
+| T07 不同项目 FPS 隔离 | PASS | `frameRateChangedPersistsUpdatesSpecAndDoesNotLeakToNewProject`、`changingProjectFrameRatePersistsOnlyForCurrentProject`、`ProjectDraftStoreFrameRateTest.differentProjectsKeepTheirOwnFrameRateWithoutLeakage` |
+| T08 ViewModel 初始化与恢复 | PASS | 既有 `initialLoadingAndSupportedWithoutVerifiedRecordIsNotVerified` + `restoredProjectFrameRateDrivesSpecAndIgnoresGlobalPreference` + Android 真机 Hilt ViewModel 注入 |
+| T09 输出规格查询上下文一致性 | PASS | `outputSpecSwitchUpdatesDeclarationAndPolicy`、`restoredProjectFrameRateDrivesSpecAndIgnoresGlobalPreference`、`nonFrameRateEditsPreserveProjectFrameRate`（projectId/spec/declaration 查询规格） |
+| T10 快速切换及乱序返回 | PASS | `rapidSpecSwitchKeepsOnlyLatestResult`、`aToBToARapidSpecSwitchPublishesOnlyLatestRequest`；协调器乱序用例 |
+| T11 请求取消及 ABA 竞态 | PASS | `cancelledRequestDoesNotPublishAfterViewModelCleared`、`projectSwitchDoesNotPublishOldProjectCapabilityResult`、`aToBToARapidSpecSwitchPublishesOnlyLatestRequest`、`cancellingOneConsumerDoesNotCancelAnotherConsumersValidQuery`、既有协调器 ABA/取消用例 |
+| T12 Unsupported 前置硬禁止 | PASS | `unsupportedPrecedesNonReadyEnvironment`、`readyUnsupportedDeclarationBlocksRegardlessOfRegistry`、`staleUnsupportedFromPreviousSpecDoesNotPolluteCurrentCustomSpec`、协调器 `unsupportedPrecedesNonReadyEnvironmentWhenDirectQueryProvided` |
+| T13 环境变化及缓存失效 | PASS | `environmentChangeInvalidatesOldCacheAndSameEnvironmentReusesCache`、`environmentChangeDuringRequestDoesNotPublishOldResult`、`environmentChangeDoesNotReuseVerifiedRecordFromOldEnvironment` |
+| T14 RegistryVersion 变化及缓存隔离 | PASS | `registryChangeOnlyInvalidatesVerificationAndReusesDeclarationCache`；协调器 `registryVersionChangeInvalidatesOnlyVerificationCache` |
+| T15 空 Registry / QueryFailed / PendingDecision 状态传递 | PASS | 空 Registry 用例（`initialLoading...`）、QueryFailed 用例、`verifiedMatchWithQueryFailedPropagatesPendingDecision`、`CapabilityPresentationTest` |
+| T16 既有编辑器功能回归 | PASS | 既有 426 项 JVM 全部通过；Android 端 `EditorWorkspaceScreenTest` 6/6 通过 |
 
-## 3. Android 运行时验证
+原始结果目录：`app/build/test-results/testDebugUnitTest/`（446 tests，0 failures，0 errors，0 skipped）。
 
-- 验证时执行 `adb devices -l`：**无设备连接**（输出为空）。因此本轮定向 instrumentation 测试未执行，**不伪报真机通过**。
-- 已完成的 Android 侧编译验证：`./gradlew :app:assembleDebugAndroidTest` → **BUILD SUCCESSFUL**，说明新增 Hilt 入口、Compose UI 测试与既有 UI 测试均可编译打包。
-- 因未执行 instrumentation，**未生成定向测试 XML**（无运行产物可归档）。
-- 待设备可用后需补跑的定向命令：
-  - `./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.pockt48.lrc_to_cc_video.di.CapabilityHiltInjectionTest`
-  - `...class=com.pockt48.lrc_to_cc_video.ui.editor.EditorCapabilityUiTest`
-  - `...class=com.pockt48.lrc_to_cc_video.ui.editor.EditorWorkspaceScreenTest`
-  - `...class=com.pockt48.lrc_to_cc_video.data.capability.AndroidCapabilitySmokeTest`
-  - 每次运行后需将 `app/build/outputs/androidTest-results/connected/debug/*.xml` 单独归档，避免被后续运行覆盖。
+## 2. Android 内置 org.json 运行时验证（DEVICE）
 
-## 4. N04 / N05 / N06 关闭情况
+设备：`HUAWEI NOH-AN00`，Android 12 / API 31，序列号 `PQY5T20B19007228`；应用 debug 包 `applicationIdSuffix=.debug`。测试类：`data/settings/FrameRateJsonAndroidTest`，**7/7 PASS**。
 
-| 项 | 实现 | 验证 | 结论 |
-|---|---|---|---|
-| N04 非 Ready Unsupported 前置 | 协调器直接声明查询 + ViewModel 注入；UI 独立文案 | JVM 覆盖非 Ready+Unsupported、非 Ready+QueryFailed、Pending+QueryFailed | **PASS（JVM）** |
-| N05 Hilt 容器验证 | `DebugCapabilityEntryPoint` + `CapabilityHiltInjectionTest`；Singleton/正式 Registry/共享缓存断言 | 仅编译打包通过；设备运行未执行 | **实施完成，运行时 NOT TESTED** |
-| N06 环境/Registry 变化与失效 | `refreshCapabilityEnvironment()`（初始化 + ON_RESUME）、`invalidateEnvironment/RegistryVersion`、代际/令牌 | JVM 覆盖 A→B→A 失效、请求中途环境变化、Registry 变化、取消后不发布 | **PASS（JVM）** |
+实际运行时类型（写入 logcat tag `B02BFpsRuntime`，已归档）：
 
-## 5. Git 审核证据
+| 输入文本/构造 | Android 内置 org.json 运行时类型 | `parseFrameRateFps` 结果 |
+|---|---|---|
+| `{"frameRateFps":30}` / `60` / `24` | `java.lang.Integer` | 30 / 60 / 24 |
+| 缺失字段 | 无 | null（无诊断） |
+| `{"frameRateFps":null}` | `JSONObject.NULL` | null（无诊断） |
+| `{"frameRateFps":2147483648}` | `java.lang.Long` | null + 诊断 |
+| `{"frameRateFps":-2147483649}` | `java.lang.Long` | null + 诊断 |
+| `{"frameRateFps":9223372036854775807}` | `java.lang.Long` | null + 诊断 |
+| `{"frameRateFps":9223372036854775808}` | `java.lang.Double` | null + 诊断 |
+| `{"frameRateFps":"30"}` | `java.lang.String` | null + 诊断 |
+| `{"frameRateFps":30.0}` / `1e2` / `3.0E1` | `java.lang.Double` | null + 诊断 |
+| `{"frameRateFps":true}` | `java.lang.Boolean` | null + 诊断 |
+| `{"frameRateFps":{"fps":30}}` | `org.json.JSONObject` | null + 诊断 |
+| `{"frameRateFps":[30]}` | `org.json.JSONArray` | null + 诊断 |
+| `{"frameRateFps":29}` | `java.lang.Integer` | 29（无类型诊断）；业务层判定 29 ∉ `OutputPresets.FRAME_RATES` |
+| `put("frameRateFps", fps).toString()` 再解析（24/25/30/50/60） | `java.lang.Integer` | 原值往返一致 |
 
-### 5.1 开工基线
+结论：Android API 31 文本解析整数为 `Integer`（超 Int 为 `Long`，超 Long 为 `Double`），与 JVM 侧严格解析结果一致；未出现字符串转换、小数截断或默认值回填。
 
-```text
-$ git branch --show-current
-main
-$ git rev-parse HEAD
-1ae504f94475e9c3354e38058925c3834df07d30
-$ git status --short
-（空，工作区干净；B-02-A 已独立提交）
-```
+## 3. 草稿读写与恢复真机验证（DEVICE）
 
-### 5.2 当前状态
+测试类：`data/settings/ProjectDraftStoreFrameRateTest`，**5/5 PASS**（Android 真机真实 `AtomicFile` 与文件目录）：
 
-```text
-分支：main
-HEAD：1ae504f94475e9c3354e38058925c3834df07d30
-（本轮未 commit / push / merge）
-```
+1. `frameRateRoundTripsAndUpdatesIndependently`：replace 60 → restore 60；`updateFrameRate(25)` → restore 25；`updateFrameRate(null)` → restore null 且 manifest 不含 `frameRateFps`。
+2. `legacyDraftWithoutFrameRateRestoresNullWithoutWritingDefault`：新/历史草稿无字段 → restore null，manifest 仍无字段。
+3. `nonFrameRateUpdatesPreserveSavedProjectFrameRate`：`updateStyle` / `updateVideo` / `updateExportMode` / `updatePosition` / `rename` 后 `frameRateFps` 仍为 60，其余字段均正确更新。
+4. `invalidFrameRateFieldDoesNotBreakOtherDraftFields`：改写真实 manifest 的 `frameRateFps` 为字符串 `"30"` / 小数 `30.5` / 业务非法整数 `29` / 缺失，均能恢复其余字段（id、name、style、exportRange、exportMode、position）；字符串/小数降级 null，29 保留在数据层。
+5. `differentProjectsKeepTheirOwnFrameRateWithoutLeakage`：项目 A 60 → 项目 B（null）不继承 → 更新 B 为 25 → 项目 C 50，均按项目隔离。
 
-`git status --short`：
+既有 `data/settings/ProjectDraftStoreTest` 1/1 回归通过。
 
-```text
- M app/src/main/java/com/pockt48/lrc_to_cc_video/domain/cache/CapabilityQueryCoordinator.kt
- M app/src/main/java/com/pockt48/lrc_to_cc_video/domain/cache/CapabilityResolution.kt
- M app/src/main/java/com/pockt48/lrc_to_cc_video/ui/editor/EditorScreen.kt
- M app/src/main/java/com/pockt48/lrc_to_cc_video/ui/editor/EditorUiState.kt
- M app/src/main/java/com/pockt48/lrc_to_cc_video/ui/editor/EditorViewModel.kt
- M app/src/main/java/com/pockt48/lrc_to_cc_video/ui/editor/EditorWorkspaceScreen.kt
- M app/src/main/res/values/editor_workspace_strings.xml
- M app/src/test/java/com/pockt48/lrc_to_cc_video/ui/editor/EditorViewModelTest.kt
-?? app/src/androidTest/java/com/pockt48/lrc_to_cc_video/di/
-?? app/src/androidTest/java/com/pockt48/lrc_to_cc_video/ui/editor/EditorCapabilityUiTest.kt
-?? app/src/debug/java/com/pockt48/lrc_to_cc_video/debug/DebugCapabilityEntryPoint.kt
-?? app/src/main/java/com/pockt48/lrc_to_cc_video/domain/policy/SpecCategoryClassifier.kt
-?? app/src/main/java/com/pockt48/lrc_to_cc_video/ui/editor/CapabilityPresentation.kt
-?? app/src/main/java/com/pockt48/lrc_to_cc_video/ui/editor/EditorCapabilityState.kt
-?? app/src/test/java/com/pockt48/lrc_to_cc_video/domain/policy/SpecCategoryClassifierTest.kt
-?? app/src/test/java/com/pockt48/lrc_to_cc_video/ui/editor/CapabilityPresentationTest.kt
-?? app/src/test/java/com/pockt48/lrc_to_cc_video/ui/editor/EditorCapabilityViewModelTest.kt
-?? docs/optimization/ux-03-03-b-02-b/
-```
+## 4. 真实 Hilt 容器与 ViewModel 注入（DEVICE）
 
-`git diff --stat`：
+测试类：`di/CapabilityHiltInjectionTest`，**2/2 PASS**：
+
+1. `containerProvidesSingletonCoordinatorFormalRegistryAndSharedCache`（既有）：两个入口获取的 `CapabilityQueryCoordinator` 与 `RegistryVersionSource` 为同一 Singleton；正式 Registry 为空快照且 `contentHash=dc57290c...62e8`；`currentRegistryVersion()` 与快照同源；两消费者共享同一协调器缓存（声明查询只发生一次）。
+2. `editorViewModelUsesRealHiltContainerCapabilityDependencies`（新增）：通过 `MainActivity` 真实 Hilt `ViewModelProvider.Factory` 获取 `EditorViewModel`；等待真实设备环境采集与能力解析完成，断言 `state.outputSpec == capability.spec`、`state.projectId == capability.projectId`、`capability.environment != null`，且发布结果 `requestToken` 与容器单例协调器 `currentToken()` 相等（证明 ViewModel 使用正式能力依赖与同一共享缓存协调体系）。
+
+真机 logcat 证据（tag `B02BHilt`）：
 
 ```text
- .../domain/cache/CapabilityQueryCoordinator.kt     |  37 +++++--
- .../domain/cache/CapabilityResolution.kt           |  17 +++-
- .../lrc_to_cc_video/ui/editor/EditorScreen.kt      |   3 +
- .../lrc_to_cc_video/ui/editor/EditorUiState.kt     |   7 ++
- .../lrc_to_cc_video/ui/editor/EditorViewModel.kt   | 107 +++++++++++++++++++++
- .../ui/editor/EditorWorkspaceScreen.kt             |   9 +-
- .../main/res/values/editor_workspace_strings.xml   |  12 +++
- .../ui/editor/EditorViewModelTest.kt               |  73 ++++++++++++++
- 8 files changed, 254 insertions(+), 11 deletions(-)
+editorViewModel capability ok spec=OutputSpec(width=1920, height=1080, fps=30) token=4
+declaration=Supported(encoders=[OMX.google.h264.encoder(false), OMX.hisi.video.encoder.avc(true), c2.android.avc.encoder(false)])
+policy=Resolved(policy=Block)
 ```
 
-`git diff --check`：无输出（无空白/格式错误）。
+（真实 Registry 为空，Supported 未验证为标准预设 → Block，未伪造 Available/VERIFIED。）
 
-未跟踪文件完整清单：
+## 5. 其他真机定向验证与既有回归（DEVICE）
 
-```text
-app/src/androidTest/java/com/pockt48/lrc_to_cc_video/di/CapabilityHiltInjectionTest.kt
-app/src/androidTest/java/com/pockt48/lrc_to_cc_video/ui/editor/EditorCapabilityUiTest.kt
-app/src/debug/java/com/pockt48/lrc_to_cc_video/debug/DebugCapabilityEntryPoint.kt
-app/src/main/java/com/pockt48/lrc_to_cc_video/domain/policy/SpecCategoryClassifier.kt
-app/src/main/java/com/pockt48/lrc_to_cc_video/ui/editor/CapabilityPresentation.kt
-app/src/main/java/com/pockt48/lrc_to_cc_video/ui/editor/EditorCapabilityState.kt
-app/src/test/java/com/pockt48/lrc_to_cc_video/domain/policy/SpecCategoryClassifierTest.kt
-app/src/test/java/com/pockt48/lrc_to_cc_video/ui/editor/CapabilityPresentationTest.kt
-app/src/test/java/com/pockt48/lrc_to_cc_video/ui/editor/EditorCapabilityViewModelTest.kt
-docs/optimization/ux-03-03-b-02-b/01-implementation-report.md
-docs/optimization/ux-03-03-b-02-b/02-test-and-acceptance-report.md
-```
+| 轮次目录 | 测试类 | 用例数 | 结果 |
+|---|---|---:|---|
+| `evidence/01-frame-rate-json-android/` | `data.settings.FrameRateJsonAndroidTest` | 7 | PASS |
+| `evidence/02-draft-store-frame-rate/` | `data.settings.ProjectDraftStoreFrameRateTest` | 5 | PASS |
+| `evidence/03-draft-store-regression/` | `data.settings.ProjectDraftStoreTest` | 1 | PASS |
+| `evidence/04-hilt-injection/` | `di.CapabilityHiltInjectionTest` | 2 | PASS |
+| `evidence/05-android-capability-smoke/` | `data.capability.AndroidCapabilitySmokeTest` | 1 | PASS |
+| `evidence/06-registry-cross-platform/` | `domain.registry.RegistrySerializationCrossPlatformTest` | 5 | PASS |
+| `evidence/07-editor-capability-ui/` | `ui.editor.EditorCapabilityUiTest` | 2 | PASS |
+| `evidence/08-editor-workspace-regression/` | `ui.editor.EditorWorkspaceScreenTest` | 6 | PASS |
 
-源码 Diff 可通过工作区 `git diff`（已跟踪修改）与上述未跟踪文件内容核对；未自动提交。
+合计 8 次定向运行、29 项用例，0 失败 0 跳过。每次运行后已单独归档 `TEST-NOH-AN00 - 12.xml` 与 `NOH-AN00 - 12/`（含每用例 `logcat-*.txt`），后一次运行未覆盖前一次证据（N08）。
 
-## 6. 禁止范围确认
+`AndroidCapabilitySmokeTest` 本轮实测（NOH-AN00 / API 31）：
 
-- 未修改 Registry 序列化规范/黄金向量、缓存 Key 语义、`ExportPolicyResolver` 规则、领域枚举。
-- 未修改生产 Media3/FFmpeg/GL/CompositionPlan/ExportCoordinator/草稿持久化行为/音频视频同步。
-- 未执行 Bootstrap 或写入 VERIFIED 记录；正式 Registry 仍为合法空快照。
-- 未修改 minSdk、未新增 UI 交互入口或重做页面视觉设计。
-- 未 commit / push / merge / release。
+- 环境：`Ready`，`pipelineVersion=1`，`media3Version=1.11.1`，`buildFingerprint=HUAWEI/NOH-AN00/HWNOH:12/HUAWEINOH-AN00/104.2.0.196C00:user/release-keys`。
+- AVC 编码器：`OMX.google.h264.encoder`(false)、`OMX.hisi.video.encoder.avc`(true)、`c2.android.avc.encoder`(false)。
+- 声明查询：`720p@30`、`1080p@30` → `Supported`（上述 3 编码器）。
+- 未执行编码、未写入 Registry、未认定为 Bootstrap/VERIFIED。
 
-## 7. 未验证事项（NOT TESTED）
+## 6. 并发与竞态测试（JVM）
 
-1. 真机/模拟器 instrumentation 测试（Hilt 容器注入、Android 实际环境采集重跑、输出规格状态 UI、既有编辑器 UI 回归）：无连接设备，NOT TESTED。
-2. Android API 28 真机分支：无设备，延续 NOT TESTED。
-3. 真实多线程并发形式化验证：仅 JVM 并发测试 + Mutex/令牌设计。
+- 项目切换/乱序/取消/ABA：ViewModel 代际 + 项目身份校验；协调器 `RequestGenerationTracker` 令牌 + 快照版本校验。
+- 真实多线程：`CapabilityQueryCoordinatorTest.concurrentResolvesAndInvalidationsStayConsistent`（64 并发协程与失效）；`RequestGenerationTrackerTest` 8 线程令牌唯一单调（既有）。
+- 新增 `cancellingOneConsumerDoesNotCancelAnotherConsumersValidQuery` 验证单消费者取消不影响另一消费者有效查询。
+- 说明：并发验证基于 JVM 确定性测试与实际多线程测试 + Mutex/AtomicLong 设计，不声称形式化并发证明。
+
+## 7. 设备与测试环境记录
+
+| 项 | 值 |
+|---|---|
+| 设备型号 | HUAWEI NOH-AN00（序列号 PQY5T20B19007228） |
+| Android / API | Android 12 / API 31 |
+| Build fingerprint | `HUAWEI/NOH-AN00/HWNOH:12/HUAWEINOH-AN00/104.2.0.196C00:user/release-keys` |
+| Media3 / pipelineVersion | 1.11.1 / 1 |
+| 应用包 | debug（`com.pockt48.lrc_to_cc_video.debug`，测试包同 debug） |
+| 测试命令 | 见各节 `./gradlew ...`；instrumentation 使用 `-Pandroid.testInstrumentationRunnerArguments.class=<类名>` 逐类执行 |
+
+## 8. 阶段验收矩阵
+
+| 验收项 | 结果 | 说明 |
+|---|---|---|
+| 项目级 FPS 数据流完整、与项目绑定、与分辨率独立 | PASS | JVM + Android 真机草稿存储 |
+| 草稿 FPS 保存/恢复与往返一致、历史兼容、未执行未经批准迁移、不写默认值 | PASS | JVM + Android 真机 |
+| 严格 JSON 解析具有 Android 内置 org.json 运行时证据 | PASS | `FrameRateJsonAndroidTest` 7/7 |
+| FPS 类型解析与业务合法性分离 | PASS | 29 数据层保留、业务层拒绝；Android/JVM |
+| 非 FPS 字段更新保留 FPS、不同项目隔离、全局设置不覆盖显式项目 FPS | PASS | JVM + Android 真机 |
+| EditorViewModel 复用正式能力查询依赖与策略解析 | PASS | 构造器注入；Hilt 真机 `requestToken` 同源断言 |
+| 查询上下文（项目身份/代际/规格/模式/环境/Registry 快照）与生命周期一致性 | PASS | JVM 并发/乱序/取消/项目切换用例；代码核对 |
+| N04 Unsupported 前置硬禁止接线 | PASS | Pending/Incomplete/Ready + Unsupported；QueryFailed 不降级；旧规格不污染 |
+| N05 真实 Hilt 容器验证 | PASS | `CapabilityHiltInjectionTest` 真机 2/2 |
+| N06 环境/Registry 变化与缓存失效接线 | PASS | JVM 失效/中途变化/Registry 隔离；ON_RESUME/初始化触发点 |
+| N08 测试证据归档 | PASS | `evidence/01`～`08` 逐轮独立 XML + logcat |
+| 既有 JVM 回归 | PASS | 446/446（基线 426 + 新增 20） |
+| 既有 Android 编辑器/草稿/Registry/能力/UI 回归 | PASS | 8 次定向运行 29/29 |
+| Debug 构建 / AndroidTest 构建 / Lint | PASS | assembleDebug、assembleDebugAndroidTest 成功；lint 111 既有 warning/note，0 error |
+| API 28 真机兼容（N07） | NOT TESTED | 无 API 28 设备；API < 29 分支仅 JVM 覆盖 |
+| 真实编码器认证 / Bootstrap / VERIFIED 记录（B-02.5） | OUT OF SCOPE | 本阶段明确禁止；正式 Registry 保持合法空快照 |
+| B-02-C 业务门禁 / B-03 UI / B-04 编码器捕获 / B-05 联合验收 | OUT OF SCOPE | 未提前实施 |
+
+## 9. 未执行测试及原因
+
+1. **API 28 真机 / 模拟器**：当前环境无 API 28 设备；`AndroidApiCompatibility` 与 `Incomplete/QueryFailed` 分支仅 JVM 单测覆盖，标 NOT TESTED（N07 继续保留）。
+2. **真实多设备矩阵**：本轮仅 NOH-AN00（API 31）连接；PGFM10/iQOO/Pixel 未执行本轮定向测试。
+3. **真实编码认证 / 编码产物验证**：属 B-02.5/B-04/B-05，本阶段禁止。
+4. **B-02-C Generate/ExportCoordinator 执行前门禁、B-03 输出规格浮层与 FPS 选择 UI**：未实施（禁止提前）。
+5. **Hilt ViewModel 注入测试依赖真实 `MainActivity` 启动与本机持久化状态**：测试断言使用与当前状态一致的不变量（spec 一致、token 同源、policy 已解析），不对具体默认规格/策略值做固定断言，避免受设备已有草稿影响。
+
+## 10. 遗留风险
+
+1. PD-1 后续（旧草稿迁移策略、新项目默认 FPS、设置页默认 FPS 保留与否）仍为 PENDING；当前历史草稿保持 `null` 并回落全局设置（默认 30），若未来产品改变兼容路径需另行实现迁移。
+2. `EditorUiEvent.FrameRateChanged` 已就绪但本阶段无 UI 入口；B-03 接入时需复用该业务校验（`OutputPresets.FRAME_RATES`）。
+3. Android `org.json` 整数装箱行为仅在 NOH-AN00 API 31 实测（Integer/Long/Double）；其它 AOSP 版本差异仍由 UNCONFIRMED 清单跟踪；严格解析已兼容 Int/Long/拒绝超范围。
+4. 环境变化检测仅在初始化与 `ON_RESUME` 触发；无后台轮询（符合契约）。若设备编码器状态在页面存活期间变化但无 resume，需等下次刷新。
+5. `PipelineVersion` 维护机制（N09）仍依赖 `CompositionPipelineVersion.CURRENT` 明确常量；版本升级需同步更新。
+6. 完整源码 Diff 独立审核（N10）待 ChatGPT/人工审核执行。

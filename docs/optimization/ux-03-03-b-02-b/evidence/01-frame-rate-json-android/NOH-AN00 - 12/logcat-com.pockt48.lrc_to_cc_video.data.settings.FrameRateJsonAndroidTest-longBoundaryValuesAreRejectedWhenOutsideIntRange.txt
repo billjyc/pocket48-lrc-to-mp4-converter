@@ -1,0 +1,15 @@
+12-16 10:39:40.775   579   799 I TestRunner: started: longBoundaryValuesAreRejectedWhenOutsideIntRange(com.pockt48.lrc_to_cc_video.data.settings.FrameRateJsonAndroidTest)
+12-16 10:39:40.777  1697  2810 I SEAPP_S_PolicyCore: onPolicyChanged: call back count= 4
+12-16 10:39:40.777   579   799 I B02BFpsRuntime: long-int-max-plus-one runtimeType=java.lang.Long
+12-16 10:39:40.777   579   799 I System.out: B02BFpsRuntime long-int-max-plus-one=java.lang.Long
+12-16 10:39:40.777   579   799 I B02BFpsRuntime: 2147483648 Android runtimeType=java.lang.Long
+12-16 10:39:40.777   579   799 I B02BFpsRuntime: long-int-min-minus-one runtimeType=java.lang.Long
+12-16 10:39:40.777  1697  2810 I SEAPP_S_PolicyCore: onRulesChanged: call back count= 4
+12-16 10:39:40.777   579   799 I System.out: B02BFpsRuntime long-int-min-minus-one=java.lang.Long
+12-16 10:39:40.778   579   799 I B02BFpsRuntime: long-max runtimeType=java.lang.Long
+12-16 10:39:40.778   579   799 I System.out: B02BFpsRuntime long-max=java.lang.Long
+12-16 10:39:40.778 32223 32721 D SEAPP_C_SecurityProfileManager: setPolicy: response=Response{code=200, message='OK', result=Bundle[{}]}
+12-16 10:39:40.778  1697 32390 I [SECURITY]: [HPS][DEFAULT][PolicyManagerAdapter]: onPolicyReplaced: weird-custom-notification
+12-16 10:39:40.778   579   799 I B02BFpsRuntime: beyond-long runtimeType=java.lang.Double
+12-16 10:39:40.778   579   799 I System.out: B02BFpsRuntime beyond-long=java.lang.Double
+12-16 10:39:40.778   579   799 I TestRunner: finished: longBoundaryValuesAreRejectedWhenOutsideIntRange(com.pockt48.lrc_to_cc_video.data.settings.FrameRateJsonAndroidTest)

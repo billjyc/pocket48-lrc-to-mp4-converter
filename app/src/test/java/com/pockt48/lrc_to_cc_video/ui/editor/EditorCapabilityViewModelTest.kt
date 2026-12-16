@@ -65,6 +65,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -101,6 +102,7 @@ class EditorCapabilityViewModelTest {
     private fun draft(
         style: VideoStyle = VideoStyle(size = VideoSize.LANDSCAPE_MEDIUM),
         exportMode: ExportMode? = null,
+        frameRateFps: Int? = null,
     ) = ProjectDraft(
         id = "restored",
         imported = ImportedComments(
@@ -109,6 +111,21 @@ class EditorCapabilityViewModelTest {
         ),
         style = style,
         exportMode = exportMode,
+        frameRateFps = frameRateFps,
+    )
+
+    private fun verifiedRecord(
+        spec: OutputSpec,
+        encoder: EncoderIdentity = encoderA,
+        mode: ExportMode = ExportMode.PureDanmu,
+    ) = VerifiedOutputRecord(
+        device = device,
+        environment = fingerprint(encoder),
+        encoder = encoder,
+        spec = spec,
+        mode = mode,
+        evidenceRef = "evidence-1",
+        verifiedAtUtc = "2026-12-15T00:00:00Z",
     )
 
     private fun modelTest(
@@ -429,6 +446,266 @@ class EditorCapabilityViewModelTest {
         assertEquals(declarationCalls, h.declaration.calls)
     }
 
+    @Test
+    fun restoredProjectFrameRateDrivesSpecAndIgnoresGlobalPreference() = modelTest(
+        projectDraft = draft(style = VideoStyle(size = VideoSize.LANDSCAPE_MEDIUM), frameRateFps = 60),
+    ) { h ->
+        advanceUntilIdle()
+        val state = h.model.uiState.value
+        assertEquals(60, state.frameRateFps)
+        assertEquals(60, state.effectiveFrameRateFps)
+        assertEquals(OutputSpec(1280, 720, 60), state.outputSpec)
+        assertEquals("restored", state.projectId)
+        val capability = state.capability
+        assertEquals("restored", capability.projectId)
+        assertEquals(OutputSpec(1280, 720, 60), capability.spec)
+        assertEquals(OutputSpec(1280, 720, 60), h.declaration.queriedSpecs.last())
+        assertEquals(CapabilityState.Unverified, capability.capabilityState)
+        assertTrue("恢复草稿不得回写项目帧率", h.drafts.frameRates.isEmpty())
+
+        h.preferences.saveFrameRate(24)
+        advanceUntilIdle()
+        assertEquals(60, h.model.uiState.value.effectiveFrameRateFps)
+        assertEquals(OutputSpec(1280, 720, 60), h.model.uiState.value.outputSpec)
+        assertEquals(OutputSpec(1280, 720, 60), h.model.uiState.value.capability.spec)
+    }
+
+    @Test
+    fun legacyDraftWithoutFrameRateKeepsNullAndFallsBackToGlobalDefault() = modelTest(
+        projectDraft = draft(frameRateFps = null),
+    ) { h ->
+        advanceUntilIdle()
+        assertNull(h.model.uiState.value.frameRateFps)
+        assertEquals(30, h.model.uiState.value.effectiveFrameRateFps)
+        assertEquals(OutputSpec(1280, 720, 30), h.model.uiState.value.outputSpec)
+        assertTrue("读取未初始化项目不得写入新默认帧率", h.drafts.frameRates.isEmpty())
+
+        h.preferences.saveFrameRate(25)
+        advanceUntilIdle()
+        assertNull(h.model.uiState.value.frameRateFps)
+        assertEquals(25, h.model.uiState.value.effectiveFrameRateFps)
+        assertEquals(OutputSpec(1280, 720, 25), h.model.uiState.value.capability.spec)
+    }
+
+    @Test
+    fun frameRateChangedPersistsUpdatesSpecAndDoesNotLeakToNewProject() = modelTest(
+        projectDraft = draft(style = VideoStyle(size = VideoSize.LANDSCAPE_MEDIUM)),
+    ) { h ->
+        advanceUntilIdle()
+        val beforeToken = h.model.uiState.value.capability.requestToken
+        assertNull(h.model.uiState.value.frameRateFps)
+
+        h.model.onEvent(EditorUiEvent.FrameRateChanged(60))
+        advanceUntilIdle()
+        val after = h.model.uiState.value
+        assertEquals(60, after.frameRateFps)
+        assertEquals(OutputSpec(1280, 720, 60), after.outputSpec)
+        assertEquals(listOf("restored" to 60), h.drafts.frameRates)
+        assertEquals(OutputSpec(1280, 720, 60), h.declaration.queriedSpecs.last())
+        assertEquals(OutputSpec(1280, 720, 60), after.capability.spec)
+        assertEquals("restored", after.capability.projectId)
+        assertTrue(after.capability.requestToken > beforeToken)
+
+        h.model.onEvent(EditorUiEvent.ImportRecent(RecentImport("新项目", CommentSource.File("content://second"))))
+        advanceUntilIdle()
+        val next = h.model.uiState.value
+        assertNull(next.frameRateFps)
+        assertEquals(30, next.effectiveFrameRateFps)
+        assertEquals(1, h.drafts.replaced.size)
+        assertNull("新项目草稿不得写入未决默认帧率或继承旧项目帧率", h.drafts.replaced.single().frameRateFps)
+        assertEquals(listOf("restored" to 60), h.drafts.frameRates)
+        assertNotEquals("restored", next.projectId)
+        assertEquals(next.projectId, next.capability.projectId)
+    }
+
+    @Test
+    fun invalidProjectFrameRateIsRejectedAtBusinessLayer() = modelTest(
+        projectDraft = draft(frameRateFps = 30),
+    ) { h ->
+        advanceUntilIdle()
+        val before = h.model.uiState.value.capability
+        val beforeSpecs = h.declaration.queriedSpecs.toList()
+
+        h.model.onEvent(EditorUiEvent.FrameRateChanged(29))
+        advanceUntilIdle()
+
+        assertEquals(30, h.model.uiState.value.frameRateFps)
+        assertEquals(before, h.model.uiState.value.capability)
+        assertEquals(beforeSpecs, h.declaration.queriedSpecs)
+        assertTrue(h.drafts.frameRates.isEmpty())
+    }
+
+    @Test
+    fun nonFrameRateEditsPreserveProjectFrameRate() = modelTest(
+        projectDraft = draft(style = VideoStyle(size = VideoSize.LANDSCAPE_MEDIUM), frameRateFps = 60),
+    ) { h ->
+        advanceUntilIdle()
+        val base = h.model.uiState.value.style
+        h.model.onEvent(EditorUiEvent.StyleChanged(base.copy(size = VideoSize.LANDSCAPE_SMALL)))
+        h.model.onEvent(EditorUiEvent.TextStyleChanged(h.model.uiState.value.style.text.copy(fontSizePx = 22)))
+        h.model.onEvent(EditorUiEvent.OffsetChanged("-1"))
+        h.model.onEvent(EditorUiEvent.DurationChanged("12"))
+        advanceUntilIdle()
+
+        val state = h.model.uiState.value
+        assertEquals(60, state.frameRateFps)
+        assertEquals(60, state.effectiveFrameRateFps)
+        assertEquals(OutputSpec(960, 540, 60), state.outputSpec)
+        assertEquals(OutputSpec(960, 540, 60), h.declaration.queriedSpecs.last())
+        assertTrue(h.drafts.frameRates.isEmpty())
+    }
+
+    @Test
+    fun readyUnsupportedDeclarationBlocksRegardlessOfRegistry() = modelTest(
+        declaration = ControllableDeclarationQuery().apply {
+            auto = { CapabilityQueryResult.Unsupported }
+        },
+    ) { h ->
+        advanceUntilIdle()
+
+        val capability = h.model.uiState.value.capability
+        assertEquals(CapabilityQueryResult.Unsupported, capability.declaration)
+        assertEquals(CapabilityState.Unsupported, capability.capabilityState)
+        assertEquals(ExportPolicyResolution.Resolved(ExportPolicy.Block), capability.policy)
+        assertEquals(R.string.capability_status_unsupported, capabilityNoticeOf(capability)?.text)
+        assertFalse(editorCapabilityPermitsExport(capability))
+    }
+
+    @Test
+    fun staleUnsupportedFromPreviousSpecDoesNotPolluteCurrentCustomSpec() = modelTest(
+        projectDraft = draft(style = VideoStyle(size = VideoSize.LANDSCAPE_LARGE)),
+    ) { h ->
+        advanceUntilIdle()
+        h.declaration.manual = true
+        h.model.onEvent(EditorUiEvent.StyleChanged(h.model.uiState.value.style.copy(size = VideoSize.LANDSCAPE_MEDIUM)))
+        runCurrent()
+        h.model.onEvent(EditorUiEvent.StyleChanged(h.model.uiState.value.style.copy(size = VideoSize.MEDIUM)))
+        runCurrent()
+        assertEquals(2, h.declaration.requests.size)
+        assertEquals(OutputSpec(1280, 720, 30), h.declaration.requests[0].first)
+        assertEquals(OutputSpec(1280, 480, 30), h.declaration.requests[1].first)
+
+        h.declaration.requests[1].second.complete(CapabilityQueryResult.Supported(listOf(encoderA)))
+        runCurrent()
+        val published = h.model.uiState.value.capability
+        assertEquals(OutputSpec(1280, 480, 30), published.spec)
+        assertEquals(ExportPolicyResolution.Resolved(ExportPolicy.AllowWithWarning), published.policy)
+
+        h.declaration.requests[0].second.complete(CapabilityQueryResult.Unsupported)
+        advanceUntilIdle()
+
+        val after = h.model.uiState.value.capability
+        assertEquals(published, after)
+        assertEquals(CapabilityState.Unverified, after.capabilityState)
+        assertFalse(after.declaration == CapabilityQueryResult.Unsupported)
+    }
+
+    @Test
+    fun aToBToARapidSpecSwitchPublishesOnlyLatestRequest() = modelTest { h ->
+        advanceUntilIdle()
+        h.declaration.manual = true
+        val base = h.model.uiState.value.style
+        h.model.onEvent(EditorUiEvent.StyleChanged(base.copy(size = VideoSize.LANDSCAPE_MEDIUM)))
+        runCurrent()
+        h.model.onEvent(EditorUiEvent.StyleChanged(base.copy(size = VideoSize.MEDIUM)))
+        runCurrent()
+        h.model.onEvent(EditorUiEvent.StyleChanged(base.copy(size = VideoSize.LANDSCAPE_MEDIUM)))
+        runCurrent()
+        assertEquals(3, h.declaration.requests.size)
+
+        val latest = h.declaration.requests[2]
+        latest.second.complete(CapabilityQueryResult.Supported(listOf(encoderA)))
+        runCurrent()
+        val published = h.model.uiState.value.capability
+        assertEquals(OutputSpec(1280, 720, 30), published.spec)
+        assertEquals(CapabilityQueryResult.Supported(listOf(encoderA)), published.declaration)
+
+        h.declaration.requests[0].second.complete(CapabilityQueryResult.Unsupported)
+        h.declaration.requests[1].second.complete(CapabilityQueryResult.QueryFailed)
+        advanceUntilIdle()
+        assertEquals(published, h.model.uiState.value.capability)
+    }
+
+    @Test
+    fun projectSwitchDoesNotPublishOldProjectCapabilityResult() = modelTest(
+        projectDraft = draft(style = VideoStyle(size = VideoSize.LANDSCAPE_MEDIUM)),
+    ) { h ->
+        advanceUntilIdle()
+        h.declaration.manual = true
+        h.model.onEvent(EditorUiEvent.StyleChanged(h.model.uiState.value.style.copy(size = VideoSize.MEDIUM)))
+        runCurrent()
+        assertEquals(1, h.declaration.requests.size)
+        assertEquals(OutputSpec(1280, 480, 30), h.declaration.requests[0].first)
+
+        h.model.onEvent(EditorUiEvent.ImportRecent(RecentImport("新项目", CommentSource.File("content://second"))))
+        advanceUntilIdle()
+        val newProjectId = h.model.uiState.value.projectId
+        assertNotEquals("restored", newProjectId)
+        assertEquals(2, h.declaration.requests.size)
+        assertEquals(OutputSpec(1920, 1080, 30), h.declaration.requests[1].first)
+
+        h.declaration.requests[1].second.complete(CapabilityQueryResult.Supported(listOf(encoderA)))
+        runCurrent()
+        h.declaration.requests[0].second.complete(CapabilityQueryResult.Unsupported)
+        advanceUntilIdle()
+
+        val capability = h.model.uiState.value.capability
+        assertEquals(newProjectId, capability.projectId)
+        assertEquals(OutputSpec(1920, 1080, 30), capability.spec)
+        assertEquals(CapabilityQueryResult.Supported(listOf(encoderA)), capability.declaration)
+        assertEquals(CapabilityState.Unverified, capability.capabilityState)
+        assertEquals(ExportPolicyResolution.Resolved(ExportPolicy.Block), capability.policy)
+    }
+
+    @Test
+    fun verifiedMatchWithQueryFailedPropagatesPendingDecision() = modelTest(
+        declaration = ControllableDeclarationQuery().apply {
+            auto = { CapabilityQueryResult.QueryFailed }
+        },
+        registrySource = MutableRegistrySource(
+            registryWith(verifiedRecord(OutputSpec(1920, 1080, 30))),
+        ),
+    ) { h ->
+        advanceUntilIdle()
+
+        val capability = h.model.uiState.value.capability
+        assertEquals(OutputSpec(1920, 1080, 30), capability.spec)
+        assertEquals(CapabilityQueryResult.QueryFailed, capability.declaration)
+        assertTrue(capability.verifiedMatch is VerifiedMatchResult.Matched)
+        assertTrue(capability.policy is ExportPolicyResolution.PendingDecision)
+        assertEquals(
+            "query-failed-matched",
+            (capability.policy as ExportPolicyResolution.PendingDecision).decisionId,
+        )
+        assertFalse(editorCapabilityPermitsExport(capability))
+        assertEquals(R.string.capability_status_pending_decision, capabilityNoticeOf(capability)?.text)
+    }
+
+    @Test
+    fun environmentChangeDoesNotReuseVerifiedRecordFromOldEnvironment() = modelTest(
+        registrySource = MutableRegistrySource(
+            registryWith(verifiedRecord(OutputSpec(1920, 1080, 30))),
+        ),
+    ) { h ->
+        advanceUntilIdle()
+        assertEquals(CapabilityState.Available, h.model.uiState.value.capability.capabilityState)
+        assertEquals(
+            ExportPolicyResolution.Resolved(ExportPolicy.Allow),
+            h.model.uiState.value.capability.policy,
+        )
+
+        h.collector.next = readyCollection(encoderB)
+        h.model.refreshCapabilityEnvironment()
+        advanceUntilIdle()
+
+        val capability = h.model.uiState.value.capability
+        assertEquals(EnvironmentResolution.Ready(fingerprint(encoderB)), capability.environment)
+        assertEquals(VerifiedMatchResult.NotMatched, capability.verifiedMatch)
+        assertEquals(CapabilityState.Unverified, capability.capabilityState)
+        assertEquals(ExportPolicyResolution.Resolved(ExportPolicy.Block), capability.policy)
+        assertNotEquals(R.string.capability_status_verified_available, capabilityNoticeOf(capability)?.text)
+    }
+
     private class Harness(
         val model: EditorViewModel,
         val collector: ControllableEnvironmentCollector,
@@ -495,14 +772,21 @@ class EditorCapabilityViewModelTest {
     }
 
     private class TestDrafts(private val draft: ProjectDraft?) : ProjectDrafts {
+        val frameRates = mutableListOf<Pair<String, Int?>>()
+        val replaced = mutableListOf<ProjectDraft>()
         override suspend fun restore(): ProjectDraft? = draft
-        override suspend fun replace(draft: ProjectDraft) = Unit
+        override suspend fun replace(draft: ProjectDraft) {
+            replaced += draft
+        }
         override suspend fun rename(id: String, name: String) = Unit
         override suspend fun delete(id: String) = Unit
         override suspend fun updateStyle(id: String, style: VideoStyle, range: ExportRange?) = Unit
         override suspend fun updateVideo(id: String, videoSourceId: String?) = Unit
         override suspend fun updatePosition(id: String, positionUs: Long) = Unit
         override suspend fun updateExportMode(id: String, mode: ExportMode) = Unit
+        override suspend fun updateFrameRate(id: String, frameRateFps: Int?) {
+            frameRates += id to frameRateFps
+        }
     }
 
     private object TestComments : CommentRepository {

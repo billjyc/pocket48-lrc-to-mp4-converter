@@ -13,6 +13,8 @@ import com.pockt48.lrc_to_cc_video.domain.model.VerifiedMatchResult
  * 不在 UI 层维护第二套判断规则；加载与失败信息只表达查询生命周期。
  */
 internal data class EditorCapabilityState(
+    /** 本次能力解析所属项目身份；null 表示尚无活动项目。 */
+    val projectId: String? = null,
     val spec: OutputSpec? = null,
     val environment: EnvironmentResolution? = null,
     val declaration: CapabilityQueryResult = CapabilityQueryResult.NotQueried,

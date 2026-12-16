@@ -1,0 +1,3 @@
+12-16 10:41:09.263  5789  5840 I TestRunner: started: multiRecordValidMatchesJvmGoldenVector(com.pockt48.lrc_to_cc_video.domain.registry.RegistrySerializationCrossPlatformTest)
+12-16 10:41:09.265  1697  4938 I SEAPP_S_PolicyCore: set runtime policy: contact-provider-immortal
+12-16 10:41:09.270  5789  5840 I TestRunner: finished: multiRecordValidMatchesJvmGoldenVector(com.pockt48.lrc_to_cc_video.domain.registry.RegistrySerializationCrossPlatformTest)

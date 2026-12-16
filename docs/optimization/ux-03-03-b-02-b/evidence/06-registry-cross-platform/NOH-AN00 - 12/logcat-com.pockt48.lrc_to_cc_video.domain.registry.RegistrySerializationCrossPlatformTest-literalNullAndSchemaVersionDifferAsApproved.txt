@@ -1,0 +1,9 @@
+12-16 10:41:09.249  5789  5840 I TestRunner: started: literalNullAndSchemaVersionDifferAsApproved(com.pockt48.lrc_to_cc_video.domain.registry.RegistrySerializationCrossPlatformTest)
+12-16 10:41:09.250 32223 32508 I NK_CountryCodeBean: CORE_THREAD_POOL-0|network.grs.local.model.CountryCodeBean|15|get issue_country code from VENDOR_COUNTRY
+12-16 10:41:09.250  1697  4938 I SEAPP_S_PolicyCore: onPolicyChanged: call back count= 4
+12-16 10:41:09.251  1697  4938 I SEAPP_S_PolicyCore: onRulesChanged: call back count= 4
+12-16 10:41:09.251  1697  5576 I [SECURITY]: [HPS][DEFAULT][PolicyManagerAdapter]: onPolicyReplaced: app-widget-immortal
+12-16 10:41:09.252 32223 32508 I NK_i    : CORE_THREAD_POOL-0|httpclient.cronet.i|4|the request has used the cronet!
+12-16 10:41:09.252 32223 32508 I NK_i    : CORE_THREAD_POOL-0|httpclient.cronet.i|152|using cronet to request1076
+12-16 10:41:09.253  1697  5596 W [SECURITY]: [HPS][DEFAULT][PopupBackgroundWindowPermission]: drop this update for invalid policy: app-widget-immortal
+12-16 10:41:09.254  5789  5840 I TestRunner: finished: literalNullAndSchemaVersionDifferAsApproved(com.pockt48.lrc_to_cc_video.domain.registry.RegistrySerializationCrossPlatformTest)

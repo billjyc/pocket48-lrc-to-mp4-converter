@@ -21,6 +21,8 @@ internal class PrepareExportUseCase @Inject constructor() {
         output: OutputPreferences = OutputPreferences(),
         video: VideoAsset? = null,
         mode: ExportMode = ExportMode.defaultFor(video),
+        /** 项目级帧率；未指定时沿用 output 中的既有设置。 */
+        frameRateFps: Int = output.frameRateFps,
     ): ExportPlan {
         val durationMs = style.duration(timeline)
         require(timeline.isNotEmpty()) { "请先导入可用的留言" }
@@ -33,7 +35,8 @@ internal class PrepareExportUseCase @Inject constructor() {
         require(style.animationMs in listOf(150, 250, 500) && style.durationMs >= 0) {
             "滚动时长或总时长无效"
         }
-        val clip = requireNotNull(range.resolve(durationMs * 1_000, output.frameRateFps)) { "导出区间无效，请调整起止时间" }
+        require(frameRateFps > 0) { "输出帧率无效" }
+        val clip = requireNotNull(range.resolve(durationMs * 1_000, frameRateFps)) { "导出区间无效，请调整起止时间" }
         require(clip.durationUs <= maxDurationMs * 1_000) { "单段视频最多 4 小时，请缩短导出区间" }
         // 完整合成在编码阶段才会发现「内容完全出画布」，这里提前给出可恢复提示。
         requireVideoVisible(style, video, mode)

@@ -101,4 +101,47 @@ class FrameRateJsonTest {
 
         assertEquals(60, parseFrameRateFps(stored))
     }
+
+    @Test
+    fun realJsonTextIntegerIsParsedStrictly() {
+        val record = JSONObject("""{"frameRateFps":30}""")
+
+        assertEquals(30, parseFrameRateFps(record))
+        assertEquals(29, parseFrameRateFps(JSONObject("""{"frameRateFps":29}""")))
+    }
+
+    @Test
+    fun realJsonTextOutOfIntRangeNumbersAreRejected() {
+        val warnings = mutableListOf<String>()
+
+        assertNull(parseFrameRateFps(JSONObject("""{"frameRateFps":2147483648}"""), warnings::add))
+        assertNull(parseFrameRateFps(JSONObject("""{"frameRateFps":-2147483649}"""), warnings::add))
+        assertNull(parseFrameRateFps(JSONObject("""{"frameRateFps":9223372036854775808}"""), warnings::add))
+        assertTrue(warnings.isNotEmpty())
+    }
+
+    @Test
+    fun realJsonTextStringDecimalAndExponentAreRejected() {
+        val warnings = mutableListOf<String>()
+
+        assertNull(parseFrameRateFps(JSONObject("""{"frameRateFps":"30"}"""), warnings::add))
+        assertNull(parseFrameRateFps(JSONObject("""{"frameRateFps":30.0}"""), warnings::add))
+        assertNull(parseFrameRateFps(JSONObject("""{"frameRateFps":1e2}"""), warnings::add))
+        assertNull(parseFrameRateFps(JSONObject("""{"frameRateFps":3.0E1}"""), warnings::add))
+
+        assertEquals(4, warnings.size)
+    }
+
+    @Test
+    fun storeFrameRateWritesValidValueAndRemovesOnNull() {
+        val record = JSONObject()
+
+        record.storeFrameRateFps(60)
+        assertEquals(60, parseFrameRateFps(record))
+        assertTrue(record.has("frameRateFps"))
+
+        record.storeFrameRateFps(null)
+        assertFalse(record.has("frameRateFps"))
+        assertNull(parseFrameRateFps(record))
+    }
 }

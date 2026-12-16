@@ -61,6 +61,11 @@ internal fun parseFrameRateFps(record: JSONObject, onInvalid: (String) -> Unit =
     }
 }
 
+/** 项目级帧率写入草稿记录：null 清除字段，保持未初始化语义。 */
+internal fun JSONObject.storeFrameRateFps(frameRateFps: Int?) {
+    if (frameRateFps == null) remove("frameRateFps") else put("frameRateFps", frameRateFps)
+}
+
 @Singleton
 internal class ProjectDraftStore @Inject constructor(
     @param:ApplicationContext context: Context,
@@ -121,7 +126,7 @@ internal class ProjectDraftStore @Inject constructor(
                 draft.videoSourceId?.let { record.put("video", it) }
                 draft.replay?.let { record.put("replay", encodeReplay(it)) }
                 draft.exportMode?.let { record.put("exportMode", it.name) }
-                draft.frameRateFps?.let { record.put("frameRateFps", it) }
+                record.storeFrameRateFps(draft.frameRateFps)
                 when (val original = draft.source) {
                     is CommentSource.File -> record.put("sourceType", "file").put("source", original.uri)
                     is CommentSource.Link -> record.put("sourceType", "link").put("source", original.address)
@@ -186,6 +191,16 @@ internal class ProjectDraftStore @Inject constructor(
             if (record.optLong("positionUs", -1) != positionUs) {
                 write(record.put("positionUs", positionUs).put("position", positionUs / 1_000))
             }
+        }
+    }
+
+    override suspend fun updateFrameRate(id: String, frameRateFps: Int?): Unit = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val record = read()?.takeIf { it.getString("id") == id } ?: return@withLock
+            val current = parseFrameRateFps(record)
+            if (current == frameRateFps) return@withLock
+            record.storeFrameRateFps(frameRateFps)
+            write(record)
         }
     }
 

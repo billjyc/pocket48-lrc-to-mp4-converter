@@ -708,6 +708,29 @@ class CapabilityQueryCoordinatorTest {
         assertEquals(0, verificationCache.size)
     }
 
+    @Test
+    fun cancellingOneConsumerDoesNotCancelAnotherConsumersValidQuery() = runTest {
+        val coordinator = coordinator()
+        val deferredA = CompletableDeferred<CapabilityQueryResult>()
+        val deferredB = CompletableDeferred<CapabilityQueryResult>()
+
+        val consumerA = launch {
+            resolve(coordinator, spec = spec720p30, queryDeclaration = { deferredA.await() })
+        }
+        val consumerB = async {
+            resolve(coordinator, spec = spec1080p30, queryDeclaration = { deferredB.await() })
+        }
+        runCurrent()
+        consumerA.cancel()
+        runCurrent()
+
+        deferredB.complete(CapabilityQueryResult.Supported(listOf(encoderA)))
+        runCurrent()
+
+        assertTrue(consumerA.isCancelled)
+        assertTrue(consumerB.await() is CapabilityResolution.Resolved)
+    }
+
     private class MutableRegistryVersionSource(initial: VerifiedOutputRegistry) : RegistryVersionSource {
         override var currentSnapshot: VerifiedOutputRegistry = initial
     }

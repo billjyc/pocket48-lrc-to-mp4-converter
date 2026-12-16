@@ -1,0 +1,5 @@
+12-16 10:39:40.750   579   799 I TestRunner: started: missingFieldAndJsonNullReturnNullWithoutDiagnostics(com.pockt48.lrc_to_cc_video.data.settings.FrameRateJsonAndroidTest)
+12-16 10:39:40.755  1697  2810 I SEAPP_S_PolicyCore: set runtime policy: weird-custom-notification
+12-16 10:39:40.756   579   799 I B02BFpsRuntime: json-null runtimeType=JSONObject.NULL
+12-16 10:39:40.756   579   799 I System.out: B02BFpsRuntime json-null=JSONObject.NULL
+12-16 10:39:40.756   579   799 I TestRunner: finished: missingFieldAndJsonNullReturnNullWithoutDiagnostics(com.pockt48.lrc_to_cc_video.data.settings.FrameRateJsonAndroidTest)

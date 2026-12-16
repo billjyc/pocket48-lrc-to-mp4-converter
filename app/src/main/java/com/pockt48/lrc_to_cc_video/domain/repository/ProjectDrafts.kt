@@ -32,4 +32,6 @@ internal interface ProjectDrafts {
     suspend fun updateVideo(id: String, videoSourceId: String?)
     suspend fun updatePosition(id: String, positionUs: Long)
     suspend fun updateExportMode(id: String, mode: ExportMode)
+    /** 项目级帧率独立写入；null 表示清除已保存帧率（不自动回填默认值）。 */
+    suspend fun updateFrameRate(id: String, frameRateFps: Int?)
 }

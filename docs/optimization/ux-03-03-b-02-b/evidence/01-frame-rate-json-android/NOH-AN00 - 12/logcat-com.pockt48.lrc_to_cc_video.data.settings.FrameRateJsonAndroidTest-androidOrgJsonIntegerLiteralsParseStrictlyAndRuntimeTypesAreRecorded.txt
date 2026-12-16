@@ -1,0 +1,9 @@
+12-16 10:39:40.772   579   799 I TestRunner: started: androidOrgJsonIntegerLiteralsParseStrictlyAndRuntimeTypesAreRecorded(com.pockt48.lrc_to_cc_video.data.settings.FrameRateJsonAndroidTest)
+12-16 10:39:40.772  1697  4932 W AppOpsHistoricalMgr: parsePermissionByAppName: query records data is empty
+12-16 10:39:40.774   579   799 I B02BFpsRuntime: integer-30 runtimeType=java.lang.Integer
+12-16 10:39:40.774   579   799 I System.out: B02BFpsRuntime integer-30=java.lang.Integer
+12-16 10:39:40.774   579   799 I B02BFpsRuntime: integer-60 runtimeType=java.lang.Integer
+12-16 10:39:40.774   579   799 I System.out: B02BFpsRuntime integer-60=java.lang.Integer
+12-16 10:39:40.774   579   799 I B02BFpsRuntime: integer-24 runtimeType=java.lang.Integer
+12-16 10:39:40.774   579   799 I System.out: B02BFpsRuntime integer-24=java.lang.Integer
+12-16 10:39:40.774   579   799 I TestRunner: finished: androidOrgJsonIntegerLiteralsParseStrictlyAndRuntimeTypesAreRecorded(com.pockt48.lrc_to_cc_video.data.settings.FrameRateJsonAndroidTest)

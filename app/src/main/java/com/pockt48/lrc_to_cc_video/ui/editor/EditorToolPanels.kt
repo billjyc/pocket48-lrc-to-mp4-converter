@@ -227,7 +227,7 @@ internal fun OutputTool(
     if (advanced) VideoDimensions(style.size, supported = current?.takeUnless { it.failed }?.supported) {
         onEvent(EditorUiEvent.StyleChanged(style.copy(size = it)))
     }
-    ToolRow(stringResource(R.string.workbench_frame_rate), "${state.output.frameRateFps} FPS", onClick = null)
+    ToolRow(stringResource(R.string.workbench_frame_rate), "${state.effectiveFrameRateFps} FPS", onClick = null)
 
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
@@ -246,7 +246,7 @@ internal fun OutputTool(
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     Text(stringResource(R.string.workbench_output_summary), style = MaterialTheme.typography.titleMedium)
     ToolRow(stringResource(R.string.editor_resolution), style.size.toString(), onClick = null)
-    ToolRow(stringResource(R.string.workbench_frame_rate), "${state.output.frameRateFps} FPS", onClick = null)
+    ToolRow(stringResource(R.string.workbench_frame_rate), "${state.effectiveFrameRateFps} FPS", onClick = null)
     ToolRow(
         stringResource(R.string.workbench_format),
         if (audio == ExportAudioState.Original) "MP4 · H.264 / AAC" else "MP4 · H.264",

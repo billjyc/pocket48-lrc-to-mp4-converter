@@ -61,6 +61,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -351,6 +352,73 @@ class EditorViewModelTest {
         advanceUntilIdle()
         assertEquals(range.resolve(model.uiState.value.durationUs), exports.plans.single().clip)
         assertEquals(ExportRange(), model.uiState.value.exportRange)
+    }
+
+    @Test
+    fun projectFrameRateOverridesGlobalPreferenceInRestoredProjectExport() {
+        val prefs = FakePreferences()
+        val drafts = RecordingDrafts(restoredDraft(frameRateFps = 60))
+        exercise(prefs = prefs, drafts = drafts, videos = AvailableVideos) { model, exports ->
+            prefs.saveFrameRate(24)
+            advanceUntilIdle()
+            assertEquals(60, model.uiState.value.frameRateFps)
+            assertEquals(60, model.uiState.value.effectiveFrameRateFps)
+            assertEquals(60, model.uiState.value.outputSpec.fps)
+            assertTrue("恢复草稿本身不得写回项目帧率", drafts.frameRates.isEmpty())
+
+            model.onEvent(EditorUiEvent.Generate(null))
+            advanceUntilIdle()
+            val plan = exports.plans.single()
+            assertEquals(60, plan.frameRateFps)
+            assertEquals(60, model.uiState.value.capability.spec?.fps)
+        }
+    }
+
+    @Test
+    fun legacyDraftWithoutFrameRateDoesNotPersistAnyDefault() {
+        val prefs = FakePreferences()
+        val drafts = RecordingDrafts(restoredDraft(frameRateFps = null))
+        exercise(prefs = prefs, drafts = drafts) { model, _ ->
+            prefs.saveFrameRate(25)
+            advanceUntilIdle()
+
+            assertNull(model.uiState.value.frameRateFps)
+            assertEquals(25, model.uiState.value.effectiveFrameRateFps)
+            assertTrue(drafts.frameRates.isEmpty())
+        }
+    }
+
+    @Test
+    fun changingProjectFrameRatePersistsOnlyForCurrentProject() {
+        val drafts = RecordingDrafts(restoredDraft(frameRateFps = null))
+        exercise(drafts = drafts) { model, _ ->
+            model.onEvent(EditorUiEvent.FrameRateChanged(24))
+            advanceUntilIdle()
+            assertEquals(24, model.uiState.value.frameRateFps)
+            assertEquals(listOf("restored" to 24), drafts.frameRates)
+
+            model.openFileFixture("content://second")
+            advanceUntilIdle()
+            assertNull(model.uiState.value.frameRateFps)
+            assertEquals(30, model.uiState.value.effectiveFrameRateFps)
+            assertNotEquals("restored", model.uiState.value.projectId)
+            assertNull(drafts.replaced.single().frameRateFps)
+            assertEquals(listOf("restored" to 24), drafts.frameRates)
+        }
+    }
+
+    @Test
+    fun editingNonFrameRateFieldsKeepsSavedProjectFrameRate() {
+        val drafts = RecordingDrafts(restoredDraft(frameRateFps = 60))
+        exercise(drafts = drafts) { model, _ ->
+            model.onEvent(EditorUiEvent.OffsetChanged("2"))
+            model.onEvent(EditorUiEvent.DurationChanged("9"))
+            advanceUntilIdle()
+
+            assertEquals(60, model.uiState.value.frameRateFps)
+            assertEquals(60, model.uiState.value.effectiveFrameRateFps)
+            assertTrue(drafts.frameRates.isEmpty())
+        }
     }
 
     @Test
@@ -729,6 +797,7 @@ class EditorViewModelTest {
     private fun restoredDraft(
         exportMode: ExportMode? = null,
         source: CommentSource? = null,
+        frameRateFps: Int? = null,
     ) = com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft(
         id = "restored",
         imported = ImportedComments(
@@ -739,6 +808,7 @@ class EditorViewModelTest {
         source = source,
         videoSourceId = "video-1",
         exportMode = exportMode,
+        frameRateFps = frameRateFps,
     )
 
     private fun EditorViewModel.openFileFixture(uri: String) {
@@ -813,6 +883,7 @@ class EditorViewModelTest {
         override suspend fun updateVideo(id: String, videoSourceId: String?) = Unit
         override suspend fun updatePosition(id: String, positionUs: Long) = Unit
         override suspend fun updateExportMode(id: String, mode: ExportMode) = Unit
+        override suspend fun updateFrameRate(id: String, frameRateFps: Int?) = Unit
     }
 
     private object FakeVideos : com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets {
@@ -854,14 +925,19 @@ class EditorViewModelTest {
         override suspend fun updateVideo(id: String, videoSourceId: String?) = Unit
         override suspend fun updatePosition(id: String, positionUs: Long) = Unit
         override suspend fun updateExportMode(id: String, mode: ExportMode) = Unit
+        override suspend fun updateFrameRate(id: String, frameRateFps: Int?) = Unit
     }
 
     private class RecordingDrafts(
         private val draft: com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft? = null,
     ) : com.pockt48.lrc_to_cc_video.domain.repository.ProjectDrafts {
         val exportModes = mutableListOf<ExportMode>()
+        val frameRates = mutableListOf<Pair<String, Int?>>()
+        val replaced = mutableListOf<com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft>()
         override suspend fun restore() = draft
-        override suspend fun replace(draft: com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft) = Unit
+        override suspend fun replace(draft: com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft) {
+            replaced += draft
+        }
         override suspend fun rename(id: String, name: String) = Unit
         override suspend fun delete(id: String) = Unit
         override suspend fun updateStyle(id: String, style: VideoStyle, range: ExportRange?) = Unit
@@ -869,6 +945,9 @@ class EditorViewModelTest {
         override suspend fun updatePosition(id: String, positionUs: Long) = Unit
         override suspend fun updateExportMode(id: String, mode: ExportMode) {
             exportModes += mode
+        }
+        override suspend fun updateFrameRate(id: String, frameRateFps: Int?) {
+            frameRates += id to frameRateFps
         }
     }
 

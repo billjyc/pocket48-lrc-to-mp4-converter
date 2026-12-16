@@ -62,7 +62,7 @@ internal fun ExportRangeControls(
 ) {
     val range = state.exportRange
     val durationUs = state.durationUs
-    val frameRateFps = state.output.frameRateFps
+    val frameRateFps = state.effectiveFrameRateFps
     val clip = state.clip
     val editable = state.ready && !state.preparingTimeline && !state.loading
     var edge by rememberSaveable(state.importRevision) { mutableStateOf<RangeEdge?>(null) }
@@ -187,7 +187,7 @@ private fun RangeTrack(
     val shown = pending ?: range
     val start = (shown.startUs.toDouble() / totalUs).coerceIn(0.0, 1.0).toFloat()
     val end = ((shown.endUs ?: totalUs).toDouble() / totalUs).coerceIn(start.toDouble(), 1.0).toFloat()
-    val minimumUs = (ExportRange.minimumDurationUs(state.output.frameRateFps) + 999) / 1_000 * 1_000
+    val minimumUs = (ExportRange.minimumDurationUs(state.effectiveFrameRateFps) + 999) / 1_000 * 1_000
     val tint = MaterialTheme.colorScheme.primary
     val outside = MaterialTheme.colorScheme.surface
     val pointer = MaterialTheme.colorScheme.onSurface

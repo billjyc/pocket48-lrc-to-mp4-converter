@@ -1,0 +1,2 @@
+12-16 10:41:09.243  5789  5840 I TestRunner: started: emptyRegistryMatchesJvmGoldenVector(com.pockt48.lrc_to_cc_video.domain.registry.RegistrySerializationCrossPlatformTest)
+12-16 10:41:09.245  5789  5840 I TestRunner: finished: emptyRegistryMatchesJvmGoldenVector(com.pockt48.lrc_to_cc_video.domain.registry.RegistrySerializationCrossPlatformTest)

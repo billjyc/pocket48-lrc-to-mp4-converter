@@ -57,7 +57,7 @@ internal fun PreviewScreen(
                 if (state.timeline.isNotEmpty()) {
                     Text(stringResource(R.string.studio_preview_title), style = MaterialTheme.typography.headlineMedium)
                     PreviewContent(state.timeline, state.style, state.durationMs, createPreview, playback,
-                        Modifier.fillMaxWidth(), state.output.frameRateFps)
+                        Modifier.fillMaxWidth(), state.effectiveFrameRateFps)
                     if (state.hasCommentsBeyondDuration) WorkspaceMessage(stringResource(R.string.editor_beyond_duration))
                     if (!state.formValid) WorkspaceMessage(stringResource(R.string.editor_invalid_fields), error = true)
                 }

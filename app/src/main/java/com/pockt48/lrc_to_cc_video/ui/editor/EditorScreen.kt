@@ -313,7 +313,7 @@ internal fun EditorScreen(
                 val durationMs = clip?.durationUs?.div(1_000) ?: state.durationMs
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.phase8_confirm_export_message, state.sourceName,
-                        output.size.toString(), timestamp(durationMs), background, state.output.frameRateFps, state.output.folder))
+                        output.size.toString(), timestamp(durationMs), background, state.effectiveFrameRateFps, state.output.folder))
                     if (!state.exportRange.isFull && clip != null) {
                         Text(stringResource(R.string.range_summary, timestamp(clip.startUs / 1_000),
                             timestamp(clip.endUs / 1_000)))

@@ -47,6 +47,10 @@ internal data class EditorUiState(
     /** 解析或提交下载的用户可见错误。 */
     val replayError: String? = null,
     val exportMode: ExportMode = ExportMode.defaultFor(video),
+    /** 当前活动项目 ID；null 表示尚未创建/恢复项目（能力结果接收与生命周期控制上下文）。 */
+    val projectId: String? = null,
+    /** 项目级帧率（PD-1）；null 表示项目未显式记录（历史草稿/尚未选择），不回填默认值。 */
+    val frameRateFps: Int? = null,
     /** 当前输出规格对应的设备能力查询与策略状态。 */
     val capability: EditorCapabilityState = EditorCapabilityState(),
     val loading: Boolean = false,
@@ -79,11 +83,16 @@ internal data class EditorUiState(
     val durationMs get() = if (style.durationMs == 0) videoDurationMs ?: style.duration(timeline) else style.duration(timeline)
     val durationUs get() = durationMs * 1_000
     val videoDurationMs get() = video?.metadata?.durationUs?.div(1_000)?.takeIf { it > 0 }
-    /** 当前项目输出规格（分辨率来自样式，帧率沿用现有导出帧率来源）。 */
-    val outputSpec get() = OutputSpec(style.size.width, style.size.height, output.frameRateFps)
+    /**
+     * 当前项目实际生效帧率：显式项目级帧率优先；未初始化项目沿用既有全局设置兼容路径
+     * （新项目默认值与历史迁移策略仍为 PENDING，不在此处写回或覆盖）。
+     */
+    val effectiveFrameRateFps get() = frameRateFps ?: output.frameRateFps
+    /** 当前项目输出规格（分辨率来自样式，帧率来自项目级配置/兼容回落）。 */
+    val outputSpec get() = OutputSpec(style.size.width, style.size.height, effectiveFrameRateFps)
     /** UI 层是否允许点击导出：由领域策略决议翻译，业务层执行前仍会再次校验。 */
     val capabilityPermitsExport get() = editorCapabilityPermitsExport(capability)
-    val clip get() = exportRange.resolve(durationUs, output.frameRateFps)
+    val clip get() = exportRange.resolve(durationUs, effectiveFrameRateFps)
     val formValid get() = !offsetError && !durationError
     val exportInProgress get() = export is ExportState.Working || awaitingPermission || submitting
     val canImport get() = ready && !loading && !updatingProject && !exportInProgress
@@ -143,6 +152,8 @@ internal sealed interface EditorUiEvent {
     data class TextStyleChanged(val value: DanmuTextStyle) : EditorUiEvent
     data object ApplyDefaultTextStyle : EditorUiEvent
     data class ExportModeChanged(val mode: ExportMode) : EditorUiEvent
+    /** 修改当前项目级帧率（业务合法性由 ViewModel 校验；本阶段无新增 UI 入口）。 */
+    data class FrameRateChanged(val frameRateFps: Int) : EditorUiEvent
     data class ExportRangeChanged(val value: ExportRange) : EditorUiEvent
     data class OffsetChanged(val input: String) : EditorUiEvent
     data class DurationChanged(val input: String) : EditorUiEvent

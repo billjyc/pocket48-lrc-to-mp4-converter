@@ -1,7 +1,13 @@
 package com.pockt48.lrc_to_cc_video.di
 
+import android.content.Intent
+import android.os.SystemClock
+import android.util.Log
+import androidx.lifecycle.ViewModelProvider
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.pockt48.lrc_to_cc_video.MainActivity
 import com.pockt48.lrc_to_cc_video.debug.DebugCapabilityEntryPoint
 import com.pockt48.lrc_to_cc_video.domain.cache.CapabilityQueryCoordinator
 import com.pockt48.lrc_to_cc_video.domain.cache.CapabilityResolution
@@ -14,9 +20,11 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.OutputSpec
 import com.pockt48.lrc_to_cc_video.domain.model.RegistryVersion
 import com.pockt48.lrc_to_cc_video.domain.model.SpecCategory
+import com.pockt48.lrc_to_cc_video.ui.editor.EditorViewModel
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -84,5 +92,62 @@ class CapabilityHiltInjectionTest {
             "hilt capability entry ok coordinatorShared=true registryVersion=${snapshot.version} " +
                 "declarationQueries=$declarationQueries",
         )
+    }
+
+    /**
+     * EditorViewModel 由真实 Hilt 容器注入，并使用容器内同一单例能力协调器与正式依赖：
+     * 通过 ViewModel 发布结果中的 requestToken 与容器单例协调器的当前代际一致来证明共享同一协调体系。
+     */
+    @Test
+    fun editorViewModelUsesRealHiltContainerCapabilityDependencies() {
+        val entry = entryPoint()
+        val coordinator = entry.capabilityQueryCoordinator()
+        val tokenBefore = coordinator.currentToken()
+        val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+        ActivityScenario.launch<MainActivity>(intent).use { scenario ->
+            var created: EditorViewModel? = null
+            scenario.onActivity { activity ->
+                created = ViewModelProvider(
+                    activity,
+                    activity.defaultViewModelProviderFactory,
+                )[EditorViewModel::class.java]
+            }
+            val model = checkNotNull(created) { "未能通过 Hilt ViewModel 工厂获取 EditorViewModel" }
+
+            val deadline = SystemClock.uptimeMillis() + 15_000
+            var stable = 0
+            while (SystemClock.uptimeMillis() < deadline) {
+                val capability = model.uiState.value.capability
+                if (!capability.loading && capability.policy != null &&
+                    capability.requestToken == coordinator.currentToken()
+                ) {
+                    stable++
+                    if (stable >= 2) break
+                } else {
+                    stable = 0
+                }
+                Thread.sleep(50)
+            }
+
+            val state = model.uiState.value
+            val capability = state.capability
+            assertFalse("真实设备能力解析应在超时前完成", capability.loading)
+            assertNotNull("真实 Hilt 注入应完成策略解析", capability.policy)
+            assertNotNull("环境采集应返回结果", capability.environment)
+            assertEquals(state.outputSpec, capability.spec)
+            assertEquals(state.projectId, capability.projectId)
+            assertTrue("ViewModel 应推进共享协调器请求代际", capability.requestToken > tokenBefore)
+            assertEquals(
+                "EditorViewModel 必须使用容器内同一单例协调器",
+                coordinator.currentToken(),
+                capability.requestToken,
+            )
+            Log.i(
+                "B02BHilt",
+                "editorViewModel capability ok spec=${capability.spec} token=${capability.requestToken} " +
+                    "declaration=${capability.declaration} policy=${capability.policy}",
+            )
+        }
     }
 }
