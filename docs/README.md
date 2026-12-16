@@ -5,7 +5,7 @@
 ## 现在开发，只读这些入口
 
 1. [当前状态](management/CURRENT_STATUS.md)：先确定已完成事项和证据等级。
-2. 当前 M1：[B-02.5 / Issue #3](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/3#issuecomment-7761380064) 与 [B-03 / Issue #4](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/4#issuecomment-7761377798)：独立任务可并行，范围、禁止事项及验收见各 Issue。
+2. 当前：UX-03-03-B 已有阶段开发验收结论（[#4](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/4)）；下一阶段 UX-03-04 配置迁移，待决产品语义先批准，之后 UX-03-05 最终回归。[路线图](management/ROADMAP.md)。
 3. [协作规范](management/AGENT_HANDOFF.md)：实施、测试、交付。
 4. [工程与决策索引](management/PROJECT_CONTEXT.md)：只在任务需要时阅读对应权威契约。
 
