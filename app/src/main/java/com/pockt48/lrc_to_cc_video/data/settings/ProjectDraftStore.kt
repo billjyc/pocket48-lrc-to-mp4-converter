@@ -18,6 +18,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.VideoFitMode
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
+import com.pockt48.lrc_to_cc_video.domain.repository.FrameRateFieldState
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportedComments
 import com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft
 import com.pockt48.lrc_to_cc_video.domain.repository.ProjectDrafts
@@ -94,6 +95,16 @@ internal class ProjectDraftStore @Inject constructor(
                     else -> null
                 }
             }
+            var frameRateInvalidType = false
+            val frameRateFps = parseFrameRateFps(record) { reason ->
+                frameRateInvalidType = true
+                Log.w("ProjectDraftStore", "Ignoring draft $reason")
+            }
+            val frameRateFieldState = when {
+                frameRateInvalidType -> FrameRateFieldState.InvalidType
+                frameRateFps == null -> FrameRateFieldState.Uninitialized
+                else -> FrameRateFieldState.Parsed
+            }
             ProjectDraft(id, ImportedComments(record.getString("name"), document), style, originalSource,
                 record.optJSONObject("baseline")?.let(::decode) ?: VideoStyle(),
                 record.optLong("positionUs", -1).takeIf { it >= 0 }
@@ -105,7 +116,8 @@ internal class ProjectDraftStore @Inject constructor(
                 record.videoSourceId(),
                 record.optJSONObject("replay")?.let(::decodeReplay),
                 ExportMode.entries.firstOrNull { it.name == record.optString("exportMode") },
-                parseFrameRateFps(record) { reason -> Log.w("ProjectDraftStore", "Ignoring draft $reason") })
+                frameRateFps,
+                frameRateFieldState)
         }
     }
 

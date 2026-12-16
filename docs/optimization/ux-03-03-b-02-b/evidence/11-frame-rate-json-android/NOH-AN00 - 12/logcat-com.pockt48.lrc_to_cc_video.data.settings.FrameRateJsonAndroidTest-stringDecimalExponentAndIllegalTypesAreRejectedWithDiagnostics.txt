@@ -1,0 +1,17 @@
+12-16 11:17:45.460 23268 23316 I TestRunner: started: stringDecimalExponentAndIllegalTypesAreRejectedWithDiagnostics(com.pockt48.lrc_to_cc_video.data.settings.FrameRateJsonAndroidTest)
+12-16 11:17:45.463 23268 23316 I B02BFpsRuntime: string runtimeType=java.lang.String
+12-16 11:17:45.463 23268 23316 I System.out: B02BFpsRuntime string=java.lang.String
+12-16 11:17:45.463 23268 23316 I B02BFpsRuntime: decimal runtimeType=java.lang.Double
+12-16 11:17:45.463 23268 23316 I System.out: B02BFpsRuntime decimal=java.lang.Double
+12-16 11:17:45.463 23268 23316 I B02BFpsRuntime: exponent-lower runtimeType=java.lang.Double
+12-16 11:17:45.463 23268 23316 I System.out: B02BFpsRuntime exponent-lower=java.lang.Double
+12-16 11:17:45.463  1697  2810 I SEAPP_S_PolicyCore: set runtime policy: dynamic-wallpaper-immortal
+12-16 11:17:45.463 23268 23316 I B02BFpsRuntime: exponent-upper runtimeType=java.lang.Double
+12-16 11:17:45.463 23268 23316 I System.out: B02BFpsRuntime exponent-upper=java.lang.Double
+12-16 11:17:45.464 23268 23316 I B02BFpsRuntime: boolean runtimeType=java.lang.Boolean
+12-16 11:17:45.464 23268 23316 I System.out: B02BFpsRuntime boolean=java.lang.Boolean
+12-16 11:17:45.464 23268 23316 I B02BFpsRuntime: object runtimeType=org.json.JSONObject
+12-16 11:17:45.464 23268 23316 I System.out: B02BFpsRuntime object=org.json.JSONObject
+12-16 11:17:45.464 23268 23316 I B02BFpsRuntime: array runtimeType=org.json.JSONArray
+12-16 11:17:45.464 23268 23316 I System.out: B02BFpsRuntime array=org.json.JSONArray
+12-16 11:17:45.464 23268 23316 I TestRunner: finished: stringDecimalExponentAndIllegalTypesAreRejectedWithDiagnostics(com.pockt48.lrc_to_cc_video.data.settings.FrameRateJsonAndroidTest)

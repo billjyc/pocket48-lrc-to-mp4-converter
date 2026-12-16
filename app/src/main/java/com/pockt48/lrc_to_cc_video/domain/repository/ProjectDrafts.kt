@@ -5,6 +5,14 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayMediaSource
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 
+/**
+ * 草稿帧率字段的数据类型解析状态（与业务合法性分离）。
+ * - [Uninitialized]：字段缺失、JSON null 或尚未选择；
+ * - [Parsed]：类型/范围解析成功，值保存在 [ProjectDraft.frameRateFps]（可能仍业务非法）；
+ * - [InvalidType]：类型非法或超出 Int 范围，原值未进入应用层，仅保留诊断。
+ */
+internal enum class FrameRateFieldState { Uninitialized, Parsed, InvalidType }
+
 internal data class ProjectDraft(
     val id: String,
     val imported: ImportedComments,
@@ -21,6 +29,9 @@ internal data class ProjectDraft(
     val exportMode: ExportMode? = null,
     /** 项目级帧率（PD-1）；null 表示旧草稿未记录或尚未选择，恢复时按既有默认规则回落。 */
     val frameRateFps: Int? = null,
+    /** 帧率字段类型解析诊断；不改变 [frameRateFps] 原值。 */
+    val frameRateFieldState: FrameRateFieldState =
+        if (frameRateFps == null) FrameRateFieldState.Uninitialized else FrameRateFieldState.Parsed,
 )
 
 internal interface ProjectDrafts {

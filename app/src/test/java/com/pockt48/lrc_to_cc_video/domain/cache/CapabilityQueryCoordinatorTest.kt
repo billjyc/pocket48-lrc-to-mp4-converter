@@ -62,6 +62,7 @@ class CapabilityQueryCoordinatorTest {
         queryDeclaration: suspend (DeclarationCacheKey) -> CapabilityQueryResult =
             { CapabilityQueryResult.Supported(listOf(encoderA)) },
         queryVerification: suspend (VerificationQueryContext) -> VerifiedMatchResult = { matched },
+        scope: Any? = null,
     ): CapabilityResolution = coordinator.resolve(
         device = deviceA,
         environment = environment,
@@ -70,6 +71,7 @@ class CapabilityQueryCoordinatorTest {
         specCategory = SpecCategory.StandardPreset,
         queryDeclaration = queryDeclaration,
         queryVerification = queryVerification,
+        scope = scope,
     )
 
     @Test
@@ -706,6 +708,80 @@ class CapabilityQueryCoordinatorTest {
         )
         assertEquals(0, declarationCache.size)
         assertEquals(0, verificationCache.size)
+    }
+
+    @Test
+    fun independentConsumersOutOfOrderBothResolveWithoutMutualInvalidation() = runTest {
+        val coordinator = coordinator()
+        val scopeA = Any()
+        val scopeB = Any()
+        val deferredA = CompletableDeferred<CapabilityQueryResult>()
+        val deferredB = CompletableDeferred<CapabilityQueryResult>()
+
+        val consumerA = async {
+            resolve(coordinator, spec = spec720p30, scope = scopeA, queryDeclaration = { deferredA.await() })
+        }
+        val consumerB = async {
+            resolve(coordinator, spec = spec1080p30, scope = scopeB, queryDeclaration = { deferredB.await() })
+        }
+        runCurrent()
+        deferredB.complete(CapabilityQueryResult.Supported(listOf(encoderA)))
+        runCurrent()
+        deferredA.complete(CapabilityQueryResult.Supported(listOf(encoderA)))
+        runCurrent()
+
+        assertTrue(consumerA.await() is CapabilityResolution.Resolved)
+        assertTrue(consumerB.await() is CapabilityResolution.Resolved)
+    }
+
+    @Test
+    fun cancellingLaterConsumerDoesNotInvalidateEarlierConsumerResult() = runTest {
+        val coordinator = coordinator()
+        val scopeA = Any()
+        val scopeB = Any()
+        val deferredA = CompletableDeferred<CapabilityQueryResult>()
+        val deferredB = CompletableDeferred<CapabilityQueryResult>()
+
+        val consumerA = async {
+            resolve(coordinator, spec = spec720p30, scope = scopeA, queryDeclaration = { deferredA.await() })
+        }
+        val consumerB = async {
+            resolve(coordinator, spec = spec1080p30, scope = scopeB, queryDeclaration = { deferredB.await() })
+        }
+        runCurrent()
+        consumerB.cancel()
+        runCurrent()
+
+        deferredA.complete(CapabilityQueryResult.Supported(listOf(encoderA)))
+        runCurrent()
+
+        assertTrue(consumerB.isCancelled)
+        assertTrue(consumerA.await() is CapabilityResolution.Resolved)
+    }
+
+    @Test
+    fun cancellingEarlierConsumerDoesNotAffectLaterConsumer() = runTest {
+        val coordinator = coordinator()
+        val scopeA = Any()
+        val scopeB = Any()
+        val deferredA = CompletableDeferred<CapabilityQueryResult>()
+        val deferredB = CompletableDeferred<CapabilityQueryResult>()
+
+        val consumerA = async {
+            resolve(coordinator, spec = spec720p30, scope = scopeA, queryDeclaration = { deferredA.await() })
+        }
+        val consumerB = async {
+            resolve(coordinator, spec = spec1080p30, scope = scopeB, queryDeclaration = { deferredB.await() })
+        }
+        runCurrent()
+        consumerA.cancel()
+        runCurrent()
+
+        deferredB.complete(CapabilityQueryResult.Supported(listOf(encoderA)))
+        runCurrent()
+
+        assertTrue(consumerA.isCancelled)
+        assertTrue(consumerB.await() is CapabilityResolution.Resolved)
     }
 
     @Test

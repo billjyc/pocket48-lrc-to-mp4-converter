@@ -170,13 +170,19 @@ class CapabilityPresentationTest {
     }
 
     @Test
-    fun allowWithWarningPermitsExportAndDefaultUiStateStaysUnchanged() {
+    fun allowWithWarningPermitsExport() {
         val warning = EditorCapabilityState(
             spec = spec,
             policy = ExportPolicyResolution.Resolved(ExportPolicy.AllowWithWarning),
         )
         assertTrue(editorCapabilityPermitsExport(warning))
-        assertEquals(null, capabilityNoticeOf(EditorCapabilityState()))
-        assertTrue(editorCapabilityPermitsExport(EditorCapabilityState()))
+    }
+
+    @Test
+    fun unresolvedWithoutValidPolicyDoesNotPermitExport() {
+        val unresolved = EditorCapabilityState(spec = spec)
+        assertEquals(null, capabilityNoticeOf(unresolved))
+        assertFalse(editorCapabilityPermitsExport(unresolved))
+        assertFalse(editorCapabilityPermitsExport(EditorCapabilityState()))
     }
 }

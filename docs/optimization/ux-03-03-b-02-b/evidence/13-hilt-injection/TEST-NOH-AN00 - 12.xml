@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="2" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-16T03:18:18" hostname="localhost">
+  <testsuite name="com.pockt48.lrc_to_cc_video.di.CapabilityHiltInjectionTest" tests="2" failures="0" errors="0" skipped="0" time="1.838" timestamp="2026-12-16T03:18:18" hostname="localhost">
+    <properties>
+      <property name="device" value="REDACTED_DEVICE" />
+    </properties>
+    <testcase name="containerProvidesSingletonCoordinatorFormalRegistryAndSharedCache" classname="com.pockt48.lrc_to_cc_video.di.CapabilityHiltInjectionTest" time="0.010" />
+    <testcase name="editorViewModelUsesRealHiltContainerCapabilityDependencies" classname="com.pockt48.lrc_to_cc_video.di.CapabilityHiltInjectionTest" time="1.828" />
+  </testsuite>
+</testsuites>

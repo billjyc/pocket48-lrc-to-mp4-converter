@@ -1,0 +1,9 @@
+12-16 11:17:45.440 23268 23316 I TestRunner: started: androidOrgJsonIntegerLiteralsParseStrictlyAndRuntimeTypesAreRecorded(com.pockt48.lrc_to_cc_video.data.settings.FrameRateJsonAndroidTest)
+12-16 11:17:45.442 23268 23316 I B02BFpsRuntime: integer-30 runtimeType=java.lang.Integer
+12-16 11:17:45.442 23268 23316 I System.out: B02BFpsRuntime integer-30=java.lang.Integer
+12-16 11:17:45.442  2772  2772 I L_HwNLPScanManager: [LocKit LogLocation.java:2] receive wifi broadcast, but mScan < 0
+12-16 11:17:45.442 23268 23316 I B02BFpsRuntime: integer-60 runtimeType=java.lang.Integer
+12-16 11:17:45.442 23268 23316 I System.out: B02BFpsRuntime integer-60=java.lang.Integer
+12-16 11:17:45.443 23268 23316 I B02BFpsRuntime: integer-24 runtimeType=java.lang.Integer
+12-16 11:17:45.443 23268 23316 I System.out: B02BFpsRuntime integer-24=java.lang.Integer
+12-16 11:17:45.443 23268 23316 I TestRunner: finished: androidOrgJsonIntegerLiteralsParseStrictlyAndRuntimeTypesAreRecorded(com.pockt48.lrc_to_cc_video.data.settings.FrameRateJsonAndroidTest)

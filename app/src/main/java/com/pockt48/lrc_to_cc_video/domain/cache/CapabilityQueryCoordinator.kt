@@ -65,8 +65,9 @@ internal class CapabilityQueryCoordinator(
         queryDeclaration: suspend (DeclarationCacheKey) -> CapabilityQueryResult,
         queryVerification: (suspend (VerificationQueryContext) -> VerifiedMatchResult)? = null,
         queryDeclarationWithoutEnvironment: (suspend (DeviceIdentity, OutputSpec) -> CapabilityQueryResult)? = null,
+        scope: Any? = null,
     ): CapabilityResolution {
-        val token = mutex.withLock { tracker.begin() }
+        val token = mutex.withLock { tracker.begin(scope ?: DEFAULT_SCOPE) }
 
         val ready = environment as? EnvironmentResolution.Ready
             ?: return resolveWithoutReadyEnvironment(
@@ -229,5 +230,10 @@ internal class CapabilityQueryCoordinator(
             declaration = declaration,
             verifiedMatch = matchResult,
         )
+    }
+
+    private companion object {
+        /** 未显式指定消费者作用域时共享的默认作用域（保持既有调用语义）。 */
+        val DEFAULT_SCOPE = Any()
     }
 }

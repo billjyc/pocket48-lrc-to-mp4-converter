@@ -1,0 +1,8 @@
+12-16 11:17:45.415 23268 23316 I TestRunner: started: missingFieldAndJsonNullReturnNullWithoutDiagnostics(com.pockt48.lrc_to_cc_video.data.settings.FrameRateJsonAndroidTest)
+12-16 11:17:45.421  1697  2810 I SEAPP_S_PolicyCore: onPolicyChanged: call back count= 4
+12-16 11:17:45.422  1697 23085 I [SECURITY]: [HPS][DEFAULT][PolicyManagerAdapter]: onPolicyReplaced: contact-provider-immortal
+12-16 11:17:45.422  1697  2810 I SEAPP_S_PolicyCore: onRulesChanged: call back count= 4
+12-16 11:17:45.422 19663 20263 D SEAPP_C_SecurityProfileManager: setPolicy: response=Response{code=200, message='OK', result=Bundle[{}]}
+12-16 11:17:45.422 23268 23316 I B02BFpsRuntime: json-null runtimeType=JSONObject.NULL
+12-16 11:17:45.422 23268 23316 I System.out: B02BFpsRuntime json-null=JSONObject.NULL
+12-16 11:17:45.422 23268 23316 I TestRunner: finished: missingFieldAndJsonNullReturnNullWithoutDiagnostics(com.pockt48.lrc_to_cc_video.data.settings.FrameRateJsonAndroidTest)

@@ -30,6 +30,8 @@ import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
+import com.pockt48.lrc_to_cc_video.domain.model.ExportPolicy
+import com.pockt48.lrc_to_cc_video.domain.model.ExportPolicyResolution
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
 import com.pockt48.lrc_to_cc_video.domain.model.NormalizedRect
@@ -94,6 +96,10 @@ class EditorWorkspaceScreenTest {
             document = LrcDocument(timeline, emptyList()),
             style = VideoStyle(durationMs = 10_000),
             exportRange = ExportRange(startUs = 1_000_000L, endUs = 8_000_000L),
+            // UI 回归夹具：显式提供已解析策略，导出按钮启用不再依赖未解析默认状态。
+            capability = EditorCapabilityState(
+                policy = ExportPolicyResolution.Resolved(ExportPolicy.Allow),
+            ),
         )
     }
 

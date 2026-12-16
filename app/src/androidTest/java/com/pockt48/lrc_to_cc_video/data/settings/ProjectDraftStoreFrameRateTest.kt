@@ -9,6 +9,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.OutputPresets
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import com.pockt48.lrc_to_cc_video.domain.repository.FrameRateFieldState
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportedComments
 import com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft
 import java.io.File
@@ -120,6 +121,7 @@ class ProjectDraftStoreFrameRateTest {
 
         val invalidString = checkNotNull(restoreWithFrameRateValue("30"))
         assertNull(invalidString.frameRateFps)
+        assertEquals(FrameRateFieldState.InvalidType, invalidString.frameRateFieldState)
         assertEquals(id, invalidString.id)
         assertEquals("旧项目", invalidString.imported.name)
         assertEquals(style, invalidString.style)
@@ -129,17 +131,20 @@ class ProjectDraftStoreFrameRateTest {
 
         val invalidDecimal = checkNotNull(restoreWithFrameRateValue(30.5))
         assertNull(invalidDecimal.frameRateFps)
+        assertEquals(FrameRateFieldState.InvalidType, invalidDecimal.frameRateFieldState)
         assertEquals(style, invalidDecimal.style)
         assertEquals("旧项目", invalidDecimal.imported.name)
 
         val businessInvalidInteger = checkNotNull(restoreWithFrameRateValue(29))
         assertEquals("合法整数应被第一层解析保留", 29, businessInvalidInteger.frameRateFps)
+        assertEquals(FrameRateFieldState.Parsed, businessInvalidInteger.frameRateFieldState)
         assertFalse(businessInvalidInteger.frameRateFps in OutputPresets.FRAME_RATES)
         assertEquals(style, businessInvalidInteger.style)
         assertEquals(ExportMode.PureDanmu, businessInvalidInteger.exportMode)
 
         val missing = checkNotNull(restoreWithFrameRateValue(null))
         assertNull(missing.frameRateFps)
+        assertEquals(FrameRateFieldState.Uninitialized, missing.frameRateFieldState)
         assertEquals(style, missing.style)
         assertEquals(range, missing.exportRange)
     }

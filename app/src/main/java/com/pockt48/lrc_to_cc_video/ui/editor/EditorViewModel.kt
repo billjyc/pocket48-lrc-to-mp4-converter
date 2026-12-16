@@ -29,6 +29,7 @@ import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
 import com.pockt48.lrc_to_cc_video.domain.repository.DeclarationCapabilityQuery
 import com.pockt48.lrc_to_cc_video.domain.repository.DeviceEnvironmentCollector
 import com.pockt48.lrc_to_cc_video.domain.repository.ExportRepository
+import com.pockt48.lrc_to_cc_video.domain.repository.FrameRateFieldState
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportProgress
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportVideoProgress
 import com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft
@@ -57,6 +58,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
@@ -99,6 +101,8 @@ internal class EditorViewModel @Inject constructor(
     private var capabilityCollectsEnvironment = false
     private var collectedEnvironment: DeviceEnvironmentCollection? = null
     private var lastRegistryVersion: RegistryVersion? = null
+    /** 本 ViewModel 作为独立消费者在共享协调器中的请求令牌作用域。 */
+    private val capabilityScope = Any()
 
     private data class StyleEdit(val draftId: String, val style: VideoStyle, val range: ExportRange)
 
@@ -150,6 +154,9 @@ internal class EditorViewModel @Inject constructor(
                     manualExportMode = draft.exportMode
                     activeSource = draft.source
                     savedPositionUs = draft.previewPositionUs
+                    // 帧率诊断信息保存在状态中：保留原始值/类型解析状态，不写回、不迁移；
+                    // 业务非法或类型非法值不进入有效输出规格、能力查询、预览或区间计算。
+                    val frameRateInvalidType = draft.frameRateFieldState == FrameRateFieldState.InvalidType
                     state.update { it.withStyleFields(draft.style).copy(
                         document = draft.imported.document, sourceName = draft.imported.name,
                         currentSource = draft.source, restoredPositionUs = draft.previewPositionUs, exportRange = draft.exportRange,
@@ -157,6 +164,7 @@ internal class EditorViewModel @Inject constructor(
                         replayInfo = draft.replay,
                         projectId = draft.id,
                         frameRateFps = draft.frameRateFps,
+                        frameRateInvalidType = frameRateInvalidType,
                     ) }
                     syncReplayTask(draft.source)
                     draft.videoSourceId?.let(::restoreVideo)
@@ -213,8 +221,19 @@ internal class EditorViewModel @Inject constructor(
         scheduleCapabilityRefresh(collectEnvironment = true)
     }
 
-    private fun isCurrentCapability(generation: Long, projectId: String?): Boolean =
-        generation == capabilityGeneration && state.value.projectId == projectId
+    /**
+     * 结果接收与生命周期控制校验：当前项目、请求代际、实际输出规格、生效导出模式，
+     * 以及（提供时）协调器令牌仍有效。任何不一致都不得发布结果。
+     */
+    private fun isCurrentCapability(request: EditorCapabilityRequest, token: Long? = null): Boolean {
+        val current = state.value
+        if (request.generation != capabilityGeneration) return false
+        if (request.projectId != current.projectId) return false
+        if (request.spec != current.outputSpec) return false
+        if (request.mode != current.effectiveExportMode) return false
+        if (token != null && !capabilityCoordinator.isCurrent(token)) return false
+        return true
+    }
 
     private fun scheduleCapabilityRefresh(collectEnvironment: Boolean) {
         val generation = ++capabilityGeneration
@@ -222,13 +241,18 @@ internal class EditorViewModel @Inject constructor(
         val shouldCollect = collectEnvironment || collectedEnvironment == null
         capabilityCollectsEnvironment = shouldCollect
         val snapshot = state.value
-        val projectId = snapshot.projectId
-        val spec = snapshot.outputSpec
+        val request = EditorCapabilityRequest(
+            projectId = snapshot.projectId,
+            generation = generation,
+            spec = snapshot.outputSpec,
+            mode = snapshot.effectiveExportMode,
+        )
         state.update {
             it.copy(
                 capability = EditorCapabilityState(
-                    projectId = projectId,
-                    spec = spec,
+                    projectId = request.projectId,
+                    request = request,
+                    spec = request.spec,
                     environment = it.capability.environment,
                     loading = true,
                 ),
@@ -236,62 +260,82 @@ internal class EditorViewModel @Inject constructor(
         }
         capabilityJob = viewModelScope.launch {
             try {
-                val collected = if (shouldCollect) {
-                    environmentCollector.collect()
-                } else {
-                    collectedEnvironment ?: environmentCollector.collect()
-                }
-                if (!isCurrentCapability(generation, projectId)) return@launch
-                val previousEnvironment = collectedEnvironment
-                val currentRegistryVersion = capabilityCoordinator.currentRegistryVersion()
-                if (previousEnvironment != null && previousEnvironment != collected) {
-                    capabilityCoordinator.invalidateEnvironment()
-                } else if (lastRegistryVersion != null && lastRegistryVersion != currentRegistryVersion) {
-                    capabilityCoordinator.invalidateRegistryVersion()
-                }
-                collectedEnvironment = collected
-                lastRegistryVersion = currentRegistryVersion
+                var collect = shouldCollect
+                while (isActive) {
+                    val collected = if (collect || collectedEnvironment == null) {
+                        environmentCollector.collect()
+                    } else {
+                        collectedEnvironment ?: environmentCollector.collect()
+                    }
+                    if (!isCurrentCapability(request)) return@launch
+                    val previousEnvironment = collectedEnvironment
+                    val currentRegistryVersion = capabilityCoordinator.currentRegistryVersion()
+                    if (previousEnvironment != null && previousEnvironment != collected) {
+                        capabilityCoordinator.invalidateEnvironment()
+                    } else if (lastRegistryVersion != null && lastRegistryVersion != currentRegistryVersion) {
+                        capabilityCoordinator.invalidateRegistryVersion()
+                    }
+                    collectedEnvironment = collected
+                    lastRegistryVersion = currentRegistryVersion
+                    if (!isCurrentCapability(request)) return@launch
 
-                val current = state.value
-                if (current.projectId != projectId) return@launch
-                val querySpec = current.outputSpec
-                val mode = current.effectiveExportMode
-                val resolution = capabilityCoordinator.resolve(
-                    device = collected.device,
-                    environment = collected.resolution,
-                    spec = querySpec,
-                    mode = mode,
-                    specCategory = SpecCategoryClassifier.categoryOf(querySpec),
-                    queryDeclaration = { key -> declarationQuery.query(key.spec) },
-                    queryDeclarationWithoutEnvironment = { _, querySpec -> declarationQuery.query(querySpec) },
-                )
-                if (!isCurrentCapability(generation, projectId)) return@launch
-                if (resolution is CapabilityResolution.Superseded) {
-                    state.update { it.copy(capability = it.capability.copy(loading = false)) }
-                    return@launch
-                }
-                val resolved = resolution as CapabilityResolution.Resolved
-                state.update {
-                    it.copy(
-                        capability = EditorCapabilityState(
-                            projectId = projectId,
-                            spec = querySpec,
-                            environment = collected.resolution,
-                            declaration = resolved.declaration,
-                            verifiedMatch = resolved.verifiedMatch,
-                            capabilityState = resolved.capabilityState,
-                            policy = resolved.policy,
-                            loading = false,
-                            requestToken = resolved.token,
-                            error = null,
-                        ),
+                    val resolution = capabilityCoordinator.resolve(
+                        device = collected.device,
+                        environment = collected.resolution,
+                        spec = request.spec,
+                        mode = request.mode,
+                        specCategory = SpecCategoryClassifier.categoryOf(request.spec),
+                        queryDeclaration = { key -> declarationQuery.query(key.spec) },
+                        queryDeclarationWithoutEnvironment = { _, querySpec -> declarationQuery.query(querySpec) },
+                        scope = capabilityScope,
                     )
+                    if (!isCurrentCapability(request)) return@launch
+                    val resolvedToken = (resolution as? CapabilityResolution.Resolved)?.token
+                    val superseded = resolution is CapabilityResolution.Superseded ||
+                        resolvedToken == null ||
+                        !capabilityCoordinator.isCurrent(resolvedToken)
+                    if (superseded) {
+                        // Superseded 不是成功解析：保持未解析/加载态并重新采集环境后重试，
+                        // 避免旧结果污染状态或让未解析状态被误呈现为可导出。
+                        state.update {
+                            it.copy(
+                                capability = EditorCapabilityState(
+                                    projectId = request.projectId,
+                                    request = request,
+                                    spec = request.spec,
+                                    environment = it.capability.environment,
+                                    loading = true,
+                                ),
+                            )
+                        }
+                        collect = true
+                        continue
+                    }
+                    val resolved = resolution
+                    state.update {
+                        it.copy(
+                            capability = EditorCapabilityState(
+                                projectId = request.projectId,
+                                request = request,
+                                spec = request.spec,
+                                environment = collected.resolution,
+                                declaration = resolved.declaration,
+                                verifiedMatch = resolved.verifiedMatch,
+                                capabilityState = resolved.capabilityState,
+                                policy = resolved.policy,
+                                loading = false,
+                                requestToken = resolved.token,
+                                error = null,
+                            ),
+                        )
+                    }
+                    return@launch
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
                 Log.w(TAG, "Could not resolve device capability", error)
-                if (isCurrentCapability(generation, projectId)) {
+                if (isCurrentCapability(request)) {
                     state.update {
                         it.copy(capability = it.capability.copy(loading = false, error = "无法读取设备能力信息"))
                     }
@@ -692,7 +736,7 @@ internal class EditorViewModel @Inject constructor(
         val current = state.value
         val id = draftId ?: return
         if (!current.ready || current.frameRateFps == frameRateFps) return
-        state.update { it.copy(frameRateFps = frameRateFps) }
+        state.update { it.copy(frameRateFps = frameRateFps, frameRateInvalidType = false) }
         viewModelScope.launch {
             try {
                 drafts.updateFrameRate(id, frameRateFps)
@@ -858,6 +902,7 @@ internal class EditorViewModel @Inject constructor(
                     exportMode = ExportMode.PureDanmu,
                     projectId = null,
                     frameRateFps = null,
+                    frameRateInvalidType = false,
                     videoProgress = null,
                     videoError = null,
                     videoRangeConflict = false,
@@ -930,18 +975,35 @@ internal class EditorViewModel @Inject constructor(
                 val title = replay?.title?.takeIf(String::isNotBlank)
                 val projectName = if (newProject) customName ?: title ?: imported.name else current.sourceName
                 state.update { it.copy(committingImport = true) }
+                // 同来源重新导入保留当前项目 FPS；新项目保持未初始化（null），不继承旧项目也不写默认值。
+                var nextProjectId = current.projectId
+                var nextFrameRateFps = current.frameRateFps
+                var nextFrameRateInvalidType = current.frameRateInvalidType
                 withContext(NonCancellable) {
                     if (imported.document.comments.isNotEmpty()) {
                         val id = UUID.randomUUID().toString()
                         val baseline = if (newProject) defaults ?: VideoStyle() else projectBaseline
+                        val projectFrameRate = if (newProject) null else current.frameRateFps
+                        val projectFrameRateInvalidType = if (newProject) false else current.frameRateInvalidType
                         pendingTemplate = null
-                        drafts.replace(ProjectDraft(id, imported.copy(name = projectName), projectStyle, source,
-                            baseline, exportRange = projectRange, replay = replay))
+                        drafts.replace(ProjectDraft(
+                            id, imported.copy(name = projectName), projectStyle, source,
+                            baseline, exportRange = projectRange, replay = replay,
+                            frameRateFps = projectFrameRate,
+                            frameRateFieldState = when {
+                                projectFrameRateInvalidType -> FrameRateFieldState.InvalidType
+                                projectFrameRate == null -> FrameRateFieldState.Uninitialized
+                                else -> FrameRateFieldState.Parsed
+                            },
+                        ))
                         projectBaseline = baseline
                         activeSource = source
                         draftId = id
                         savedPositionUs = null
                         manualExportMode = null
+                        nextProjectId = id
+                        nextFrameRateFps = projectFrameRate
+                        nextFrameRateInvalidType = projectFrameRateInvalidType
                     }
                     state.update {
                         it.withStyleFields(projectStyle).copy(
@@ -956,9 +1018,9 @@ internal class EditorViewModel @Inject constructor(
                             preparingTimeline = true,
                             committingImport = false,
                             importError = if (imported.document.comments.isEmpty()) "文件里没有可用的留言" else null,
-                            projectId = draftId,
-                            // 新项目不继承上一项目的项目级 FPS，也不写入未决的新项目默认值。
-                            frameRateFps = if (newProject && imported.document.comments.isNotEmpty()) null else it.frameRateFps,
+                            projectId = nextProjectId,
+                            frameRateFps = nextFrameRateFps,
+                            frameRateInvalidType = nextFrameRateInvalidType,
                         )
                     }
                     syncReplayTask(source)

@@ -408,6 +408,37 @@ class EditorViewModelTest {
     }
 
     @Test
+    fun reimportingSameSourcePersistsCurrentProjectFrameRate() {
+        val sameSource = CommentSource.File("content://same")
+        val drafts = RecordingDrafts(restoredDraft(source = sameSource, frameRateFps = 60))
+        exercise(drafts = drafts) { model, _ ->
+            model.openFileFixture(sameSource.uri)
+            advanceUntilIdle()
+
+            assertEquals(60, model.uiState.value.frameRateFps)
+            assertEquals(60, model.uiState.value.effectiveFrameRateFps)
+            val persisted = drafts.replaced.single()
+            assertEquals(60, persisted.frameRateFps)
+            assertEquals(model.uiState.value.projectId, persisted.id)
+            assertTrue(drafts.frameRates.isEmpty())
+        }
+    }
+
+    @Test
+    fun reimportingSameSourceKeepsUninitializedFrameRateNull() {
+        val sameSource = CommentSource.File("content://same")
+        val drafts = RecordingDrafts(restoredDraft(source = sameSource, frameRateFps = null))
+        exercise(drafts = drafts) { model, _ ->
+            model.openFileFixture(sameSource.uri)
+            advanceUntilIdle()
+
+            assertNull(model.uiState.value.frameRateFps)
+            assertNull("同来源重新导入不得写入未初始化默认值", drafts.replaced.single().frameRateFps)
+            assertTrue(drafts.frameRates.isEmpty())
+        }
+    }
+
+    @Test
     fun editingNonFrameRateFieldsKeepsSavedProjectFrameRate() {
         val drafts = RecordingDrafts(restoredDraft(frameRateFps = 60))
         exercise(drafts = drafts) { model, _ ->

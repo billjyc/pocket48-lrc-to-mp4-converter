@@ -1,0 +1,381 @@
+package com.pockt48.lrc_to_cc_video.ui.editor
+
+import android.content.ContextWrapper
+import androidx.lifecycle.viewModelScope
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.pockt48.lrc_to_cc_video.data.capability.BuiltinVerifiedRegistrySource
+import com.pockt48.lrc_to_cc_video.data.image.BackgroundImageFiles
+import com.pockt48.lrc_to_cc_video.data.lrc.Lrc
+import com.pockt48.lrc_to_cc_video.data.settings.ProjectDraftStore
+import com.pockt48.lrc_to_cc_video.domain.cache.CapabilityQueryCoordinator
+import com.pockt48.lrc_to_cc_video.domain.cache.InMemoryDeclarationCache
+import com.pockt48.lrc_to_cc_video.domain.cache.InMemoryVerificationCache
+import com.pockt48.lrc_to_cc_video.domain.cache.RequestGenerationTracker
+import com.pockt48.lrc_to_cc_video.domain.model.AppPreferences
+import com.pockt48.lrc_to_cc_video.domain.model.Appearance
+import com.pockt48.lrc_to_cc_video.domain.model.CapabilityQueryResult
+import com.pockt48.lrc_to_cc_video.domain.model.DeviceEnvironmentCollection
+import com.pockt48.lrc_to_cc_video.domain.model.DeviceEnvironmentFingerprint
+import com.pockt48.lrc_to_cc_video.domain.model.DeviceIdentity
+import com.pockt48.lrc_to_cc_video.domain.model.EncoderIdentity
+import com.pockt48.lrc_to_cc_video.domain.model.EnvironmentResolution
+import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
+import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
+import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
+import com.pockt48.lrc_to_cc_video.domain.model.ExportState
+import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
+import com.pockt48.lrc_to_cc_video.domain.model.OutputSpec
+import com.pockt48.lrc_to_cc_video.domain.model.ProjectDefaults
+import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadState
+import com.pockt48.lrc_to_cc_video.domain.model.ReplayMediaSource
+import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import com.pockt48.lrc_to_cc_video.domain.repository.AppPreferencesRepository
+import com.pockt48.lrc_to_cc_video.domain.repository.CommentRepository
+import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
+import com.pockt48.lrc_to_cc_video.domain.repository.DeclarationCapabilityQuery
+import com.pockt48.lrc_to_cc_video.domain.repository.DeviceEnvironmentCollector
+import com.pockt48.lrc_to_cc_video.domain.repository.ExportRepository
+import com.pockt48.lrc_to_cc_video.domain.repository.ImportProgress
+import com.pockt48.lrc_to_cc_video.domain.repository.ImportVideoProgress
+import com.pockt48.lrc_to_cc_video.domain.repository.ImportedComments
+import com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft
+import com.pockt48.lrc_to_cc_video.domain.repository.RecentImport
+import com.pockt48.lrc_to_cc_video.domain.repository.RecentImports
+import com.pockt48.lrc_to_cc_video.domain.repository.ReplayDownloads
+import com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets
+import com.pockt48.lrc_to_cc_video.domain.usecase.PrepareExportUseCase
+import java.io.File
+import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * R01/R02 真机草稿持久化验证：真实 ProjectDraftStore + 真实 EditorViewModel，
+ * 检查同来源重新导入、ViewModel 重建恢复、跨项目隔离与非法帧率不进入有效规格。
+ */
+@RunWith(AndroidJUnit4::class)
+class ProjectFrameRateViewModelPersistenceTest {
+
+    private val raw = "[00:01.250]观众\t你好"
+
+    private fun imported(name: String) = ImportedComments(name, Lrc.parse(raw), raw)
+
+    private fun withFixture(block: (newStore: () -> ProjectDraftStore, directory: File) -> Unit) {
+        val target = InstrumentationRegistry.getInstrumentation().targetContext
+        val directory = File(target.cacheDir, "frame-rate-vm-test-${UUID.randomUUID()}")
+        val context = object : ContextWrapper(target) {
+            override fun getNoBackupFilesDir() = directory
+        }
+        val images = BackgroundImageFiles(context)
+        try {
+            images.prepareDrafts()
+            val newStore = { ProjectDraftStore(context, images, Dispatchers.Default) }
+            block(newStore, directory)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    private fun createModel(store: ProjectDraftStore): EditorViewModel {
+        val coordinator = CapabilityQueryCoordinator(
+            declarationCache = InMemoryDeclarationCache(),
+            verificationCache = InMemoryVerificationCache(),
+            registryVersionSource = BuiltinVerifiedRegistrySource.builtIn(),
+            tracker = RequestGenerationTracker(),
+        )
+        return EditorViewModel(
+            comments = FixtureComments,
+            exports = FixtureExports(),
+            prepareExport = PrepareExportUseCase(),
+            cpuDispatcher = Dispatchers.Default,
+            recent = FixtureRecent,
+            preferences = FixturePreferences(),
+            drafts = store,
+            videos = FixtureVideos,
+            replayDownloads = FixtureReplayDownloads,
+            environmentCollector = FixtureEnvironmentCollector,
+            declarationQuery = FixtureDeclarationQuery,
+            capabilityCoordinator = coordinator,
+        )
+    }
+
+    private fun await(timeoutMs: Long = 8_000, message: String = "condition", condition: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            if (condition()) return
+            Thread.sleep(20)
+        }
+        throw AssertionError("Timed out waiting for $message")
+    }
+
+    @Test
+    fun sameSourceReimportPersistsFrameRateAndRebuildRestoresIt() = withFixture { newStore, _ ->
+        val store = newStore()
+        val source = CommentSource.File("content://same")
+        val draftId = UUID.randomUUID().toString()
+        runBlocking {
+            store.replace(
+                ProjectDraft(
+                    id = draftId,
+                    imported = imported("项目A"),
+                    style = VideoStyle(),
+                    source = source,
+                    frameRateFps = 60,
+                ),
+            )
+        }
+        val first = createModel(store)
+        try {
+            await(message = "restore draft A") {
+                first.uiState.value.ready && first.uiState.value.document != null
+            }
+            assertEquals(60, first.uiState.value.frameRateFps)
+            assertEquals(60, first.uiState.value.effectiveFrameRateFps)
+
+            first.onEvent(EditorUiEvent.ImportRecent(RecentImport("样例", source)))
+            await(message = "same-source reimport") {
+                val state = first.uiState.value
+                !state.loading && state.document != null && state.projectId != draftId
+            }
+            val state = first.uiState.value
+            assertEquals(60, state.frameRateFps)
+            assertEquals(60, state.effectiveFrameRateFps)
+            assertEquals(60, state.capability.request?.spec?.fps)
+
+            val persisted = checkNotNull(runBlocking { newStore().restore() })
+            assertEquals("持久化草稿必须与 ViewModel 状态一致", state.projectId, persisted.id)
+            assertEquals("同来源重新导入必须保留已保存 60fps", 60, persisted.frameRateFps)
+        } finally {
+            first.viewModelScope.cancel()
+        }
+
+        val rebuilt = createModel(newStore())
+        try {
+            await(message = "rebuild restore") {
+                val state = rebuilt.uiState.value
+                state.ready && state.document != null && !state.capability.loading &&
+                    state.capability.request?.spec != null
+            }
+            val restored = rebuilt.uiState.value
+            assertEquals(60, restored.frameRateFps)
+            assertEquals(60, restored.effectiveFrameRateFps)
+            assertEquals(60, restored.outputSpec.fps)
+            assertEquals(60, restored.capability.spec?.fps)
+            assertEquals(60, restored.capability.request?.spec?.fps)
+        } finally {
+            rebuilt.viewModelScope.cancel()
+        }
+    }
+
+    @Test
+    fun sameSourceReimportKeepsUninitializedNullAndDoesNotWriteDefault() = withFixture { newStore, directory ->
+        val store = newStore()
+        val source = CommentSource.File("content://same")
+        val draftId = UUID.randomUUID().toString()
+        runBlocking {
+            store.replace(
+                ProjectDraft(
+                    id = draftId,
+                    imported = imported("项目空帧率"),
+                    style = VideoStyle(),
+                    source = source,
+                    frameRateFps = null,
+                ),
+            )
+        }
+        val model = createModel(store)
+        try {
+            await(message = "restore null draft") {
+                model.uiState.value.ready && model.uiState.value.document != null
+            }
+            assertNull(model.uiState.value.frameRateFps)
+
+            model.onEvent(EditorUiEvent.ImportRecent(RecentImport("样例", source)))
+            await(message = "same-source null reimport") {
+                val state = model.uiState.value
+                !state.loading && state.document != null && state.projectId != draftId
+            }
+            val state = model.uiState.value
+            assertNull(state.frameRateFps)
+            val persisted = checkNotNull(runBlocking { newStore().restore() })
+            assertNull(persisted.frameRateFps)
+            assertEquals(state.projectId, persisted.id)
+            val manifest = JSONObject(File(directory, "active-project/project.json").readText())
+            assertFalse("未初始化项目不得写入默认帧率字段", manifest.has("frameRateFps"))
+        } finally {
+            model.viewModelScope.cancel()
+        }
+    }
+
+    @Test
+    fun switchingToAnotherSourceDoesNotInheritOldProjectFrameRate() = withFixture { newStore, _ ->
+        val store = newStore()
+        val oldSource = CommentSource.File("content://same")
+        val draftId = UUID.randomUUID().toString()
+        runBlocking {
+            store.replace(
+                ProjectDraft(
+                    id = draftId,
+                    imported = imported("项目A"),
+                    style = VideoStyle(),
+                    source = oldSource,
+                    frameRateFps = 60,
+                ),
+            )
+        }
+        val model = createModel(store)
+        try {
+            await(message = "restore draft A") {
+                model.uiState.value.ready && model.uiState.value.document != null
+            }
+            assertEquals(60, model.uiState.value.frameRateFps)
+
+            model.onEvent(EditorUiEvent.ImportRecent(RecentImport("新项目", CommentSource.File("content://other"))))
+            await(message = "switch to project B") {
+                val state = model.uiState.value
+                !state.loading && state.document != null && state.projectId != draftId
+            }
+            val state = model.uiState.value
+            assertNull("新项目不得继承旧项目帧率", state.frameRateFps)
+            assertEquals(30, state.effectiveFrameRateFps)
+            val persisted = checkNotNull(runBlocking { newStore().restore() })
+            assertEquals(state.projectId, persisted.id)
+            assertNotEquals(draftId, persisted.id)
+            assertNull(persisted.frameRateFps)
+        } finally {
+            model.viewModelScope.cancel()
+        }
+    }
+
+    @Test
+    fun restoredBusinessInvalidFrameRateStaysRawAndNeverEntersSpec() = withFixture { newStore, _ ->
+        val store = newStore()
+        runBlocking {
+            store.replace(
+                ProjectDraft(
+                    id = UUID.randomUUID().toString(),
+                    imported = imported("历史项目"),
+                    style = VideoStyle(),
+                    source = CommentSource.File("content://legacy"),
+                    frameRateFps = 29,
+                ),
+            )
+        }
+        val model = createModel(store)
+        try {
+            await(message = "restore business-invalid frame rate") {
+                val state = model.uiState.value
+                state.ready && state.document != null && !state.capability.loading &&
+                    state.capability.policy != null
+            }
+            val state = model.uiState.value
+            assertEquals("业务非法帧率原始值应保留用于诊断", 29, state.frameRateFps)
+            assertEquals(ProjectFrameRateStatus.InvalidBusiness, state.projectFrameRateStatus)
+            assertEquals(30, state.effectiveFrameRateFps)
+            assertEquals(30, state.outputSpec.fps)
+            assertEquals(30, state.capability.spec?.fps)
+            assertEquals(30, state.capability.request?.spec?.fps)
+            assertNotNull(state.clip)
+            assertEquals(30, state.clip?.frameRateFps)
+
+            val persisted = checkNotNull(runBlocking { newStore().restore() })
+            assertEquals("恢复过程不得改写或迁移原始非法值", 29, persisted.frameRateFps)
+        } finally {
+            model.viewModelScope.cancel()
+        }
+    }
+
+    private object FixtureComments : CommentRepository {
+        override suspend fun load(source: CommentSource, onProgress: (ImportProgress) -> Unit): ImportedComments {
+            val text = "[00:01.250]观众\t你好"
+            return ImportedComments("样例", Lrc.parse(text), text)
+        }
+    }
+
+    private object FixtureRecent : RecentImports {
+        override suspend fun list(): List<RecentImport> = emptyList()
+        override suspend fun remember(entry: RecentImport, editedAt: Long): List<RecentImport> = emptyList()
+        override suspend fun touch(source: CommentSource, editedAt: Long, aspectLabel: String?): List<RecentImport> =
+            emptyList()
+        override suspend fun rename(source: CommentSource, name: String): List<RecentImport> = emptyList()
+        override suspend fun remove(source: CommentSource): List<RecentImport> = emptyList()
+    }
+
+    private class FixtureExports : ExportRepository {
+        override val state = MutableStateFlow<ExportState>(ExportState.Idle)
+        override suspend fun restore() = Unit
+        override suspend fun submit(plan: ExportPlan) = Unit
+        override fun cancel(id: String) = Unit
+    }
+
+    private class FixturePreferences : AppPreferencesRepository {
+        override val preferences = MutableStateFlow(AppPreferences())
+        override suspend fun saveAppearance(appearance: Appearance) {
+            preferences.update { it.copy(appearance = appearance) }
+        }
+        override suspend fun saveFrameRate(frameRateFps: Int) {
+            preferences.update { it.copy(output = it.output.copy(frameRateFps = frameRateFps)) }
+        }
+        override suspend fun saveExportFolder(folder: String) {
+            preferences.update { it.copy(output = it.output.copy(folder = folder)) }
+        }
+        override suspend fun loadDefaults() = ProjectDefaults()
+        override suspend fun updateDefaults(update: (ProjectDefaults) -> ProjectDefaults) = update(ProjectDefaults())
+    }
+
+    private object FixtureVideos : VideoAssets {
+        override suspend fun import(uri: String, onProgress: (ImportVideoProgress) -> Unit) = error("unused")
+        override suspend fun reauthorize(id: String, uri: String, onProgress: (ImportVideoProgress) -> Unit) =
+            error("unused")
+        override suspend fun verify(id: String) = null
+        override suspend fun remove(id: String) = Unit
+        override suspend fun thumbnail(id: String, maxSidePx: Int): ByteArray? = null
+        override suspend fun lease(id: String) = null
+        override suspend fun adopt(file: File, displayName: String, sourceId: String) = error("unused")
+    }
+
+    private object FixtureReplayDownloads : ReplayDownloads {
+        override val state = MutableStateFlow<ReplayDownloadState>(ReplayDownloadState.Idle)
+        override fun downloadable(address: String) = false
+        override fun taskId(address: String): String? = null
+        override suspend fun resolve(address: String): ReplayMediaSource = error("unused")
+        override suspend fun submit(source: ReplayMediaSource) = Unit
+        override fun cancel(id: String) = Unit
+        override suspend fun discard(id: String) = Unit
+        override suspend fun restore() = Unit
+    }
+
+    private object FixtureEnvironmentCollector : DeviceEnvironmentCollector {
+        private val encoder = EncoderIdentity("OMX.hisi.video.encoder.avc", hardwareAccelerated = true)
+        override suspend fun collect() = DeviceEnvironmentCollection(
+            device = DeviceIdentity("HUAWEI", "NOH-AN00", 31),
+            resolution = EnvironmentResolution.Ready(
+                DeviceEnvironmentFingerprint(
+                    buildFingerprint = "fingerprint",
+                    avcEncoders = listOf(encoder),
+                    media3Version = "1.11.1",
+                    pipelineVersion = 1,
+                ),
+            ),
+        )
+    }
+
+    private object FixtureDeclarationQuery : DeclarationCapabilityQuery {
+        private val encoder = EncoderIdentity("OMX.hisi.video.encoder.avc", hardwareAccelerated = true)
+        override suspend fun query(spec: OutputSpec): CapabilityQueryResult =
+            CapabilityQueryResult.Supported(listOf(encoder))
+    }
+}

@@ -70,6 +70,29 @@ class RequestGenerationTrackerTest {
         assertEquals(1, tokens.filter { tracker.isCurrent(it) }.size)
     }
 
+    @Test
+    fun scopedTokensInvalidateOnlyWithinTheirOwnConsumerScope() {
+        val tracker = RequestGenerationTracker()
+        val scopeA = Any()
+        val scopeB = Any()
+
+        val a1 = tracker.begin(scopeA)
+        val b = tracker.begin(scopeB)
+        assertTrue(tracker.isCurrent(a1))
+        assertTrue(tracker.isCurrent(b))
+
+        val a2 = tracker.begin(scopeA)
+        assertFalse(tracker.isCurrent(a1))
+        assertTrue(tracker.isCurrent(a2))
+        assertTrue(tracker.isCurrent(b))
+
+        tracker.invalidate()
+        assertFalse(tracker.isCurrent(a2))
+        assertFalse(tracker.isCurrent(b))
+        val afterInvalidate = tracker.begin(scopeA)
+        assertTrue(tracker.isCurrent(afterInvalidate))
+    }
+
     private fun assertNotEqualTokens(left: Long, right: Long) {
         assertFalse(left == right)
     }

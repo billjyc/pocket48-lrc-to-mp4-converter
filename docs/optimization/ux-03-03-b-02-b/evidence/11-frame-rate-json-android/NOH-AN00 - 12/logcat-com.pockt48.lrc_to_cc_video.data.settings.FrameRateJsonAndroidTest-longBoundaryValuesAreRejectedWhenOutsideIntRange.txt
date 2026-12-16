@@ -1,0 +1,11 @@
+12-16 11:17:45.444 23268 23316 I TestRunner: started: longBoundaryValuesAreRejectedWhenOutsideIntRange(com.pockt48.lrc_to_cc_video.data.settings.FrameRateJsonAndroidTest)
+12-16 11:17:45.446 23268 23316 I B02BFpsRuntime: long-int-max-plus-one runtimeType=java.lang.Long
+12-16 11:17:45.446 23268 23316 I System.out: B02BFpsRuntime long-int-max-plus-one=java.lang.Long
+12-16 11:17:45.446 23268 23316 I B02BFpsRuntime: 2147483648 Android runtimeType=java.lang.Long
+12-16 11:17:45.446 23268 23316 I B02BFpsRuntime: long-int-min-minus-one runtimeType=java.lang.Long
+12-16 11:17:45.446 23268 23316 I System.out: B02BFpsRuntime long-int-min-minus-one=java.lang.Long
+12-16 11:17:45.446 23268 23316 I B02BFpsRuntime: long-max runtimeType=java.lang.Long
+12-16 11:17:45.446 23268 23316 I System.out: B02BFpsRuntime long-max=java.lang.Long
+12-16 11:17:45.447 23268 23316 I B02BFpsRuntime: beyond-long runtimeType=java.lang.Double
+12-16 11:17:45.447 23268 23316 I System.out: B02BFpsRuntime beyond-long=java.lang.Double
+12-16 11:17:45.447 23268 23316 I TestRunner: finished: longBoundaryValuesAreRejectedWhenOutsideIntRange(com.pockt48.lrc_to_cc_video.data.settings.FrameRateJsonAndroidTest)

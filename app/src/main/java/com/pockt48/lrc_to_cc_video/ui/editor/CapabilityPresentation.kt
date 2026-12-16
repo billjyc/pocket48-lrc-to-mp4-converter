@@ -61,7 +61,8 @@ internal fun capabilityNoticeOf(capability: EditorCapabilityState): CapabilityNo
 /** 顶栏导出按钮的 UI 启用条件（仅展示/交互层；业务层执行前仍会再次校验）。 */
 internal fun editorCapabilityPermitsExport(capability: EditorCapabilityState): Boolean {
     if (capability.loading || capability.error != null) return false
-    val policy = capability.policy ?: return true
+    // 尚未解析出有效策略决议时不得误呈现为允许；Superseded 等待重试期间保持未解析。
+    val policy = capability.policy ?: return false
     return when (policy) {
         is ExportPolicyResolution.PendingDecision -> false
         is ExportPolicyResolution.Resolved ->

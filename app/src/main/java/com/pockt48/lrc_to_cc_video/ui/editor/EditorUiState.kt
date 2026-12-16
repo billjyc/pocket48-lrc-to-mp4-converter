@@ -8,6 +8,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
 import com.pockt48.lrc_to_cc_video.domain.model.OutputPreferences
+import com.pockt48.lrc_to_cc_video.domain.model.OutputPresets
 import com.pockt48.lrc_to_cc_video.domain.model.OutputSpec
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadState
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayMediaSource
@@ -17,6 +18,9 @@ import com.pockt48.lrc_to_cc_video.domain.repository.ImportProgress
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportVideoProgress
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
 import com.pockt48.lrc_to_cc_video.domain.repository.RecentImport
+
+/** 项目级帧率在应用层的合法性分类；类型解析与业务合法性严格分离。 */
+internal enum class ProjectFrameRateStatus { Uninitialized, Valid, InvalidType, InvalidBusiness }
 
 internal data class EditorUiState(
     val address: String = "",
@@ -51,6 +55,8 @@ internal data class EditorUiState(
     val projectId: String? = null,
     /** 项目级帧率（PD-1）；null 表示项目未显式记录（历史草稿/尚未选择），不回填默认值。 */
     val frameRateFps: Int? = null,
+    /** 草稿帧率字段类型解析失败诊断；true 时不进入有效输出规格，保持原数据不改写。 */
+    val frameRateInvalidType: Boolean = false,
     /** 当前输出规格对应的设备能力查询与策略状态。 */
     val capability: EditorCapabilityState = EditorCapabilityState(),
     val loading: Boolean = false,
@@ -83,11 +89,22 @@ internal data class EditorUiState(
     val durationMs get() = if (style.durationMs == 0) videoDurationMs ?: style.duration(timeline) else style.duration(timeline)
     val durationUs get() = durationMs * 1_000
     val videoDurationMs get() = video?.metadata?.durationUs?.div(1_000)?.takeIf { it > 0 }
+    /** 项目级帧率状态：明确区分尚未初始化、类型非法、业务非法与合法。 */
+    val projectFrameRateStatus: ProjectFrameRateStatus
+        get() = when {
+            frameRateInvalidType -> ProjectFrameRateStatus.InvalidType
+            frameRateFps == null -> ProjectFrameRateStatus.Uninitialized
+            frameRateFps in OutputPresets.FRAME_RATES -> ProjectFrameRateStatus.Valid
+            else -> ProjectFrameRateStatus.InvalidBusiness
+        }
+
     /**
-     * 当前项目实际生效帧率：显式项目级帧率优先；未初始化项目沿用既有全局设置兼容路径
-     * （新项目默认值与历史迁移策略仍为 PENDING，不在此处写回或覆盖）。
+     * 当前项目实际生效帧率：仅业务合法的显式项目级帧率优先；未初始化或非法值不进入输出规格，
+     * 沿用既有全局设置兼容路径（不写回草稿、不迁移历史数据；恢复策略仍为 PENDING）。
      */
-    val effectiveFrameRateFps get() = frameRateFps ?: output.frameRateFps
+    val effectiveFrameRateFps: Int
+        get() = frameRateFps?.takeIf { projectFrameRateStatus == ProjectFrameRateStatus.Valid }
+            ?: output.frameRateFps
     /** 当前项目输出规格（分辨率来自样式，帧率来自项目级配置/兼容回落）。 */
     val outputSpec get() = OutputSpec(style.size.width, style.size.height, effectiveFrameRateFps)
     /** UI 层是否允许点击导出：由领域策略决议翻译，业务层执行前仍会再次校验。 */
