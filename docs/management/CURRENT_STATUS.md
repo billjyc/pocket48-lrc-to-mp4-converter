@@ -1,6 +1,6 @@
 # 当前研发状态
 
-日期：2026-12-16。固定源码复验版本 [531f620](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/commit/531f620ad051d52240ec6c8588b275ebf246f637)，已核对 main。管理文档更新不构成执行或发布认证。
+日期：2026-12-16。最终生产源码验收基线 [5677c01](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/commit/5677c01d16d1fc7defa60d48223513ea720f04f0)，最终证据提交 [cfa7f92](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/commit/cfa7f92d84b2912b83091296f997dd2cda0b3405)。管理文档更新不构成执行或发布认证。
 
 ## B-02-A：已完成，报告级 PASS WITH NOTES
 项目所有者已确认完成；独立提交 [1ae504f](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/commit/1ae504f94475e9c3354e38058925c3834df07d30)，关键 Registry 不可变、同源快照及 Android/DI 源码已抽查，404 JVM、6 项 Android 定向为实施报告结果。N01–03 主体已实现；N04、N05、N08 在 B-02-B 关闭。API28 真机 NOT TESTED。正式 Registry 合法空快照，无真实编码认证。
@@ -17,14 +17,18 @@
 
 证据：[实施报告](../optimization/ux-03-03-b-02-c/01-implementation-report.md)、[验收报告](../optimization/ux-03-03-b-02-c/02-test-and-acceptance-report.md)、[最终审核（#2 已关闭）](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/2#issuecomment-7761046933)。
 
-## 当前任务（精益模式，2026-12-16 用户批准）
-M1：B-02.5 + B-03 独立部分并行，不新增阶段；当前 main 管理基线 b8d9a832（PR #10 已合并），前次代码验收 SHA 531f620 不变。无新的 App 实施或测试结论。按 [协作规范](AGENT_HANDOFF.md) 分类审核、非阻塞项后移；用户确认合并/发布。
-- [#3 B-02.5 独立 Bootstrap](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/3#issuecomment-7761052401)：READY；NOH-AN00 优先，720p/1080p @30 双模式，独立测试捕获/产物证据、人工审核；禁止普通生产入口放行与自动写入 Registry。
-- [#1 B-02-A](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/1)：已有完成记录，历史证据保留。
-- [#4 B-03 UI 浮层](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/4#issuecomment-7761377798)：READY；依赖 B-02，不依赖真实 VERIFIED；使用独立分支和夹具，生产门禁保持。M1 具体标准档实际可用性仍取决于真实验证证据及正式记录审批。
-- #4 B-04 产物验证/B-05 联合验收、#5 历史缺口：依赖见 ROADMAP。
+## B-02.5 / B-03 / B-04 / B-05 当前状态
+- B-02.5 独立 Bootstrap：#3 已关闭；B-03/B-04/B-05 联合任务 #4 已关闭，阶段开发验收 PASS WITH NOTES，不等同正式发布。
+- B-04 P1 缺陷 #18/#19 已关闭；B-05 P1 缺陷 #20/#21 已关闭（NOH 修复中间构建定向通过，最终 APK iQOO 定向通过）。
+- 5677c01 最终构建：iQOO N1 31/31 两模式，N2 标准 480/720/1080p 双模式 6/6，路径 A 三组实际编码器一致，非法编码器/极端 FPS 空候选拒绝；Coordinator 14/14、Gate 20/20、Capture 6/6；546 JVM、构建及 lint 0 error 为提交证据；[CI #71](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/actions/runs/49824205056) 成功（cfa7f92 仅文档/证据）。
+- 14 条旧候选标注过期；6 条 iQOO 最终构建候选 PENDING_HUMAN_REVIEW，正式 Registry 仍为空；禁止自动开放 VERIFIED。CFR/VFR、PD-1 后续、PD-3 门槛等仍 PENDING。
+- #22 极端自定义竖屏宽高交换、#23 独立取证工具验证失败后仍临时发布并删除：P2 独立跟踪；生产 Coordinator 源码在验证失败时先抛异常，再进入发布；不可将测试工具的发布记录视为实际生产发布。极端 FPS 负例预期帧数原始 JSON 为 1600（报告误记 2）。
+- #5 正式发布证据缺口保持 OPEN：NOH 最终 APK、OPPO/Pixel、iQOO UI、真实 QueryFailed、相册人工播放/音画/末帧/剪映、长时性能与历史回归。审核基于源码与提交原始日志，未独立执行真机。
 
-证据：[B-02-A](../optimization/ux-03-03-b-02-a/01-implementation-report.md)、[B-02-B 实施](../optimization/ux-03-03-b-02-b/01-implementation-report.md)、[B-02-B 测试](../optimization/ux-03-03-b-02-b/02-test-and-acceptance-report.md)。
+证据：[B-05 最终报告](../optimization/ux-03-03-b-05/01-acceptance-report.md)、[矩阵](../optimization/ux-03-03-b-05/02-device-test-matrix.md)、[候选](../optimization/ux-03-03-b-05/candidate-registry-records.json)、[阶段任务 #4](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/4)。
+
+## 下一任务
+UX-03-04 配置迁移：准备决策，核对设置页与项目 FPS、历史草稿、新建项目默认值及高级配置入口；冻结契约内动作可以准备，涉及待决语义须项目所有者批准后实施。UX-03-05 最终回归在迁移之后；P2 集中处理，不再拆 B-05 修订阶段。正式发布依旧禁止自动批准。
 
 ## 历史基线
 B-01-D [0d86fdab](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/commit/0d86fdab5857a720a0c465ce0671aaa171571a25) PASS WITH NOTES：374 JVM（报告）、Registry 序列化主体静态审核，见 [历史报告](../archive/ux-03-03-b-01/d/03-acceptance-and-git-audit.md)；N01–03 已交 B-02-A。B-00 NOTES、Phase 1–11 完整审计与 CI 执行证据仍待核齐。
