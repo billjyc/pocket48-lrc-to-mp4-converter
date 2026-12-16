@@ -7,6 +7,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.pockt48.lrc_to_cc_video.data.export.engine.LegacyExportEngine
 import com.pockt48.lrc_to_cc_video.data.export.engine.Media3ExportEngine
 import com.pockt48.lrc_to_cc_video.data.image.BackgroundImageFiles
+import com.pockt48.lrc_to_cc_video.data.replay.ffmpeg.FfmpegEngine
 import com.pockt48.lrc_to_cc_video.data.settings.ExportEngineSwitch
 import com.pockt48.lrc_to_cc_video.domain.cache.CapabilityQueryCoordinator
 import com.pockt48.lrc_to_cc_video.domain.cache.InMemoryDeclarationCache
@@ -123,6 +124,7 @@ class ExportCoordinatorGateTest {
             declarationQuery = declarationFake,
             capabilityCoordinator = coordinator,
             warningAuthority = warningAuthority,
+            ffmpeg = FfmpegEngine(),
         )
         return Fixture(
             exportCoordinator, journal, assets, collector, declarationFake, registrySource,

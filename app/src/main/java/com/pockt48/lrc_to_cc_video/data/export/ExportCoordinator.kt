@@ -7,6 +7,7 @@ import com.pockt48.lrc_to_cc_video.data.export.engine.ExportEngine
 import com.pockt48.lrc_to_cc_video.data.export.engine.LegacyExportEngine
 import com.pockt48.lrc_to_cc_video.data.export.engine.Media3ExportEngine
 import com.pockt48.lrc_to_cc_video.data.image.BackgroundImageFiles
+import com.pockt48.lrc_to_cc_video.data.replay.ffmpeg.FfmpegEngine
 import com.pockt48.lrc_to_cc_video.data.settings.ExportEngineSwitch
 import com.pockt48.lrc_to_cc_video.domain.cache.CapabilityQueryCoordinator
 import com.pockt48.lrc_to_cc_video.domain.model.ExportAudioTrack
@@ -18,6 +19,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportStage
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import com.pockt48.lrc_to_cc_video.domain.model.OutputPresets
 import com.pockt48.lrc_to_cc_video.domain.model.OutputSpec
+import com.pockt48.lrc_to_cc_video.domain.model.VerifiedMatchResult
 import com.pockt48.lrc_to_cc_video.domain.policy.ExportAuthorization
 import com.pockt48.lrc_to_cc_video.domain.policy.ExportAuthorizationEvaluator
 import com.pockt48.lrc_to_cc_video.domain.policy.ExportExecutionBinding
@@ -65,6 +67,7 @@ internal class ExportCoordinator @Inject constructor(
     private val declarationQuery: DeclarationCapabilityQuery,
     private val capabilityCoordinator: CapabilityQueryCoordinator,
     private val warningAuthority: ExportWarningAuthority,
+    private val ffmpeg: FfmpegEngine,
 ) {
     private val gateScope = Any()
     private val exportGate = ExportAuthorizationEvaluator(
@@ -73,6 +76,7 @@ internal class ExportCoordinator @Inject constructor(
         declarationQuery = declarationQuery,
         scope = gateScope,
     )
+    private val artifactVerifier = ExportArtifactVerifier(ffmpeg)
     private val mutex = Mutex()
     private val status = MutableStateFlow<ExportState>(ExportState.Idle)
     val state = status.asStateFlow()
@@ -84,6 +88,7 @@ internal class ExportCoordinator @Inject constructor(
         val plan: ExportPlan,
         val engine: ExportEngine,
         val lease: VideoLease? = null,
+        val encoderControl: ExportEncoderControl,
     )
 
     suspend fun restore() {
@@ -129,6 +134,12 @@ internal class ExportCoordinator @Inject constructor(
         }
         if (binding != null && !warningAuthority.matches(plan.warningConfirmationToken, binding)) {
             throw IllegalStateException("当前规格需要确认导出警告，请重新确认后再导出")
+        }
+        // 路径 A（Allow）的已验证编码器身份来自 Matched 记录；路径 B（AllowWithWarning）只记录、不核验。
+        val expectedCodecName = (authorized.authorizationContext.verifiedMatch as? VerifiedMatchResult.Matched)
+            ?.record?.encoder?.codecName
+        if (!authorized.warningRequired && expectedCodecName == null) {
+            throw IllegalStateException("已验证导出缺少编码器记录，暂不可导出")
         }
         restore()
         val picture = plan.style.customBackground
@@ -188,7 +199,13 @@ internal class ExportCoordinator @Inject constructor(
                         throw IllegalStateException("设备能力策略已过期，请重试")
                     }
                     currentCoroutineContext().ensureActive()
-                    work = Work(id, snapshot, engineFor(kind, plan), lease)
+                    work = Work(
+                        id,
+                        snapshot,
+                        engineFor(kind, plan),
+                        lease,
+                        ExportEncoderControl(taskId = id, expectedCodecName = expectedCodecName),
+                    )
                     accepted = true
                     leaseTransferred = true
                     status.update {
@@ -271,7 +288,12 @@ internal class ExportCoordinator @Inject constructor(
                 }
             }
             logStage(ExportStage.Initializing)
-            active.engine.encode(file, active.plan, images) { progress ->
+            val capture = active.engine.encode(
+                file,
+                active.plan,
+                images,
+                active.encoderControl,
+            ) { progress ->
                 if (encodingLogged.compareAndSet(false, true)) logStage(ExportStage.Encoding)
                 updateProgress(id, progress, ExportStage.Encoding)
                 onProgress(progress)
@@ -279,6 +301,18 @@ internal class ExportCoordinator @Inject constructor(
             job.ensureActive()
             logStage(ExportStage.Finalizing)
             updateProgress(id, 99, ExportStage.Finalizing)
+            // B-04 发布前门禁：编码器身份核验（路径 A）+ 产物验证（容器/音轨/FFmpeg 完整解码）。
+            // 任一不通过即 Fail Closed，不写 bytes、不发布相册，最终由 finally 清理临时文件。
+            val encoderFailures = ExportEncoderVerification.verify(active.encoderControl, capture)
+            if (encoderFailures.isNotEmpty()) {
+                throw IllegalStateException("编码器身份验证失败：${encoderFailures.joinToString("；")}")
+            }
+            val spec = OutputSpec(active.plan.style.size.width, active.plan.style.size.height, active.plan.frameRateFps)
+            val verification = artifactVerifier.verify(file, active.plan, spec)
+            if (!verification.passed) {
+                throw IllegalStateException("产物验证失败：${verification.failures.joinToString("；")}")
+            }
+            job.ensureActive()
             val record = checkNotNull(journal.read()?.takeIf { it.id == id }).copy(bytes = file.length())
             journal.write(record)
             return try {

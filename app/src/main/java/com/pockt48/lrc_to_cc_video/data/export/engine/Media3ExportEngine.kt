@@ -36,6 +36,8 @@ import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import com.pockt48.lrc_to_cc_video.data.export.CommentRenderer
+import com.pockt48.lrc_to_cc_video.data.export.ExportEncoderCapture
+import com.pockt48.lrc_to_cc_video.data.export.ExportEncoderControl
 import com.pockt48.lrc_to_cc_video.data.image.BackgroundImageFiles
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
 import com.pockt48.lrc_to_cc_video.domain.model.PixelBounds
@@ -44,6 +46,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.VideoMetadata
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
+import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -74,12 +77,24 @@ internal class Media3ExportEngine @Inject constructor(
         file: File,
         plan: ExportPlan,
         images: BackgroundImageFiles?,
+        encoderControl: ExportEncoderControl,
         onProgress: (Int) -> Unit,
-    ) {
+    ): ExportEncoderCapture {
+        val videoCaptured = AtomicReference<String?>(null)
+        val audioCaptured = AtomicReference<String?>(null)
         if (plan.composition) {
             val video = requireNotNull(plan.video) { "完整合成缺少视频素材" }
-            encodeComposition(file, plan, CompositionVideo(uriOf(video.access), video.metadata), images, onProgress)
-            return
+            encodeComposition(
+                file,
+                plan,
+                CompositionVideo(uriOf(video.access), video.metadata),
+                images,
+                encoderControl,
+                videoCaptured,
+                audioCaptured,
+                onProgress,
+            )
+            return captureOf(encoderControl, videoCaptured, audioCaptured)
         }
         val style = plan.style
         val picture = style.customBackground
@@ -122,13 +137,29 @@ internal class Media3ExportEngine @Inject constructor(
                 totalUs = plan.durationMs.coerceAtLeast(1) * 1_000L,
                 composition = false,
                 onProgress = onProgress,
+                encoderControl = encoderControl,
+                videoCaptured = videoCaptured,
+                audioCaptured = audioCaptured,
             ) { transformer -> transformer.start(edited, file.path) }
         } finally {
             withContext(NonCancellable + Dispatchers.IO) {
                 if (source.exists()) source.delete()
             }
         }
+        return captureOf(encoderControl, videoCaptured, audioCaptured)
     }
+
+    private fun captureOf(
+        control: ExportEncoderControl,
+        videoCaptured: AtomicReference<String?>,
+        audioCaptured: AtomicReference<String?>,
+    ) = ExportEncoderCapture(
+        taskId = control.taskId,
+        requestedCodecName = control.expectedCodecName,
+        capturedVideoCodecName = videoCaptured.get(),
+        capturedAudioCodecName = audioCaptured.get(),
+        captureSource = EncoderCaptureFactory.CAPTURE_SOURCE,
+    )
 
     /** 素材访问方式转 Media3 可读 URI：私有副本走 file URI，授权引用走 content URI。 */
     private fun uriOf(access: VideoAssetAccess): Uri = when (access) {
@@ -149,6 +180,9 @@ internal class Media3ExportEngine @Inject constructor(
         plan: ExportPlan,
         video: CompositionVideo,
         images: BackgroundImageFiles?,
+        encoderControl: ExportEncoderControl = ExportEncoderControl(taskId = "", expectedCodecName = null),
+        videoCaptured: AtomicReference<String?> = AtomicReference(),
+        audioCaptured: AtomicReference<String?> = AtomicReference(),
         onProgress: (Int) -> Unit,
     ) {
         val style = plan.style
@@ -185,6 +219,9 @@ internal class Media3ExportEngine @Inject constructor(
                 totalUs = compositionPlan.durationUs,
                 composition = true,
                 onProgress = onProgress,
+                encoderControl = encoderControl,
+                videoCaptured = videoCaptured,
+                audioCaptured = audioCaptured,
             ) { transformer -> transformer.start(composition, file.path) }
         } finally {
             withContext(NonCancellable + Dispatchers.IO) {
@@ -199,10 +236,15 @@ internal class Media3ExportEngine @Inject constructor(
         totalUs: Long,
         composition: Boolean,
         onProgress: (Int) -> Unit,
+        encoderControl: ExportEncoderControl,
+        videoCaptured: AtomicReference<String?>,
+        audioCaptured: AtomicReference<String?>,
         start: (Transformer) -> Unit,
     ) {
         val main = Dispatchers.Main.immediate
-        val transformer = withContext(main) { transformer(composition) }
+        val transformer = withContext(main) {
+            transformer(composition, encoderControl, videoCaptured, audioCaptured)
+        }
         try {
             coroutineScope {
                 val progress = launch {
@@ -251,17 +293,21 @@ internal class Media3ExportEngine @Inject constructor(
      * `DefaultEncoderFactory` 默认开启回退，会把超规格尺寸与不可用 MIME 静默降级成另一个
      * 分辨率或编码格式，且仍以成功返回（Phase 10.4 G6 补测）。合成必须显式关闭，
      * 让不支持的请求以 `ERROR_CODE_ENCODER_INIT_FAILED` 失败而不是交付非预期成片。
+     *
+     * B-04：路径 A 通过 [EncoderCaptureFactory.requestedVideoEncoderSelector] 限定已验证编码器；
+     * 路径 B 维持受控默认选择。两者均包装捕获工厂记录 `Codec.getName()`。
      */
-    private fun transformer(composition: Boolean): Transformer {
+    private fun transformer(
+        composition: Boolean,
+        encoderControl: ExportEncoderControl,
+        videoCaptured: AtomicReference<String?>,
+        audioCaptured: AtomicReference<String?>,
+    ): Transformer {
         val builder = Transformer.Builder(context).setVideoMimeType(MimeTypes.VIDEO_H264)
+        val factoryBuilder = DefaultEncoderFactory.Builder(context)
         if (composition) {
             builder.setAudioMimeType(MimeTypes.AUDIO_AAC)
-                .setEncoderFactory(
-                    DefaultEncoderFactory.Builder(context)
-                        .setEnableFallback(false)
-                        .setEnableFormatFallback(false)
-                        .build(),
-                )
+            factoryBuilder.setEnableFallback(false).setEnableFormatFallback(false)
             if (Build.VERSION.SDK_INT >= 31) {
                 builder.setAssetLoaderFactory(
                     DefaultAssetLoaderFactory(
@@ -273,6 +319,15 @@ internal class Media3ExportEngine @Inject constructor(
                 )
             }
         }
+        encoderControl.expectedCodecName?.let { verified ->
+            factoryBuilder.setVideoEncoderSelector(
+                EncoderCaptureFactory.requestedVideoEncoderSelector(verified),
+            )
+        }
+        val delegate = factoryBuilder.build()
+        builder.setEncoderFactory(
+            EncoderCaptureFactory.capturing(delegate, encoderControl.taskId, videoCaptured, audioCaptured),
+        )
         return builder.build()
     }
 

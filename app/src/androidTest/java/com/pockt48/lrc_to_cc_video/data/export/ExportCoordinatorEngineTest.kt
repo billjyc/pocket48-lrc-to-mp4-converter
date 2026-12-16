@@ -22,6 +22,7 @@ import com.pockt48.lrc_to_cc_video.data.settings.workspacePreferences
 import com.pockt48.lrc_to_cc_video.data.export.engine.LegacyExportEngine
 import com.pockt48.lrc_to_cc_video.data.export.engine.Media3ExportEngine
 import com.pockt48.lrc_to_cc_video.data.image.BackgroundImageFiles
+import com.pockt48.lrc_to_cc_video.data.replay.ffmpeg.FfmpegEngine
 import com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets
 import com.pockt48.lrc_to_cc_video.debug.DebugCapabilityEntryPoint
 import com.pockt48.lrc_to_cc_video.debug.DebugExportEntryPoint
@@ -297,6 +298,7 @@ class ExportCoordinatorEngineTest {
             capabilityEntry.declarationCapabilityQuery(),
             capabilityEntry.capabilityQueryCoordinator(),
             entry.exportWarningAuthority(),
+            FfmpegEngine(),
         )
         runBlocking { coordinator.restore() }
         val state = coordinator.state.value
@@ -620,6 +622,7 @@ class ExportCoordinatorEngineTest {
         capabilityEntry.declarationCapabilityQuery(),
         capabilityEntry.capabilityQueryCoordinator(),
         entry.exportWarningAuthority(),
+        FfmpegEngine(),
     )
 
     /** 这些用例只导出纯弹幕，不读素材，因此素材仓库一律拒绝。 */
