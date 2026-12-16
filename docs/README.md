@@ -5,7 +5,7 @@
 ## 现在开发，只读这些入口
 
 1. [当前状态](management/CURRENT_STATUS.md)：先确定已完成事项和证据等级。
-2. [当前任务 B-02-C / GitHub Issue #2](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/2#issuecomment-7758071134)：本轮范围、禁止事项及验收。
+2. [当前任务 B-02.5 / GitHub Issue #3](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/3#issuecomment-7761052401)：本轮范围、禁止事项及验收。
 3. [协作规范](management/AGENT_HANDOFF.md)：实施、测试、交付。
 4. [工程与决策索引](management/PROJECT_CONTEXT.md)：只在任务需要时阅读对应权威契约。
 
