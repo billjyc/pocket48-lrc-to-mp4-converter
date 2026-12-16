@@ -1,0 +1,16 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="8" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-16T16:23:47" hostname="localhost">
+  <testsuite name="com.pockt48.lrc_to_cc_video.data.export.ExportArtifactVerifierTest" tests="8" failures="0" errors="0" skipped="0" time="6.342" timestamp="2026-12-16T16:23:47" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="unreadableCorruptContainerFailsClosed" classname="com.pockt48.lrc_to_cc_video.data.export.ExportArtifactVerifierTest" time="0.292" />
+    <testcase name="wrongSpecArtifactFailsDeterministically" classname="com.pockt48.lrc_to_cc_video.data.export.ExportArtifactVerifierTest" time="0.805" />
+    <testcase name="compositionArtifactPassesFullVerification" classname="com.pockt48.lrc_to_cc_video.data.export.ExportArtifactVerifierTest" time="1.928" />
+    <testcase name="decodeCancellationPropagatesAndLeavesNoArtifact" classname="com.pockt48.lrc_to_cc_video.data.export.ExportArtifactVerifierTest" time="0.079" />
+    <testcase name="shortLongAndWrongFpsArtifactsFailFrameCountInvariantAndRecordObservations" classname="com.pockt48.lrc_to_cc_video.data.export.ExportArtifactVerifierTest" time="1.292" />
+    <testcase name="cleanArtifactPassesFullVerificationWithStructuredStats" classname="com.pockt48.lrc_to_cc_video.data.export.ExportArtifactVerifierTest" time="0.686" />
+    <testcase name="containerReadableButStreamCorruptFailsDecodeAsSeparateAssertion" classname="com.pockt48.lrc_to_cc_video.data.export.ExportArtifactVerifierTest" time="0.710" />
+    <testcase name="decodeTimeoutFailsClosed" classname="com.pockt48.lrc_to_cc_video.data.export.ExportArtifactVerifierTest" time="0.550" />
+  </testsuite>
+</testsuites>

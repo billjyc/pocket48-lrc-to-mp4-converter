@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="3" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-16T16:24:01" hostname="localhost">
+  <testsuite name="com.pockt48.lrc_to_cc_video.data.export.ExportClipTest" tests="3" failures="0" errors="0" skipped="0" time="1.847" timestamp="2026-12-16T16:24:01" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="solidExportKeepsCommentsInsideTheSelectedArea" classname="com.pockt48.lrc_to_cc_video.data.export.ExportClipTest" time="0.458" />
+    <testcase name="clipRestoresTheProjectFrameAndKeepsMuxedTimestampsRelative" classname="com.pockt48.lrc_to_cc_video.data.export.ExportClipTest" time="0.779" />
+    <testcase name="configuredFrameRateAndFolderReachThePublishedVideo" classname="com.pockt48.lrc_to_cc_video.data.export.ExportClipTest" time="0.610" />
+  </testsuite>
+</testsuites>

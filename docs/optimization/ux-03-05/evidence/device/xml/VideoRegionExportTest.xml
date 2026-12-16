@@ -1,0 +1,17 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="9" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-16T16:26:50" hostname="localhost">
+  <testsuite name="com.pockt48.lrc_to_cc_video.data.export.engine.VideoRegionExportTest" tests="9" failures="0" errors="0" skipped="0" time="11.511" timestamp="2026-12-16T16:26:50" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="nativeLandscapeSourceFitsInsideTheRegion" classname="com.pockt48.lrc_to_cc_video.data.export.engine.VideoRegionExportTest" time="1.681" />
+    <testcase name="leftHalfCropFillsTheLeftHalfRegion" classname="com.pockt48.lrc_to_cc_video.data.export.engine.VideoRegionExportTest" time="1.308" />
+    <testcase name="rotatedSourceUsesItsDisplayedOrientation" classname="com.pockt48.lrc_to_cc_video.data.export.engine.VideoRegionExportTest" time="1.396" />
+    <testcase name="fullRegionCropFillsTheWholeCanvas" classname="com.pockt48.lrc_to_cc_video.data.export.engine.VideoRegionExportTest" time="1.244" />
+    <testcase name="lowerCenterFitKeepsTheContentInsideTheRegion" classname="com.pockt48.lrc_to_cc_video.data.export.engine.VideoRegionExportTest" time="1.218" />
+    <testcase name="fullRegionFitLeavesBackgroundOnBothSides" classname="com.pockt48.lrc_to_cc_video.data.export.engine.VideoRegionExportTest" time="1.149" />
+    <testcase name="fitContentPartiallyOffCanvasExportsOnlyTheVisibleStrip" classname="com.pockt48.lrc_to_cc_video.data.export.engine.VideoRegionExportTest" time="1.239" />
+    <testcase name="slightlyOverflowingRegionStillExports" classname="com.pockt48.lrc_to_cc_video.data.export.engine.VideoRegionExportTest" time="1.087" />
+    <testcase name="overflowingRegionExportsOnlyTheVisibleStrip" classname="com.pockt48.lrc_to_cc_video.data.export.engine.VideoRegionExportTest" time="1.189" />
+  </testsuite>
+</testsuites>

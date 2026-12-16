@@ -1,0 +1,22 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="14" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-16T16:25:46" hostname="localhost">
+  <testsuite name="com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest" tests="14" failures="0" errors="0" skipped="0" time="88.675" timestamp="2026-12-16T16:25:46" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="restoreDeletesPendingGalleryRecordLeftByKilledProcess" classname="com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest" time="0.229" />
+    <testcase name="repeatedExportsKeepResourcesBounded" classname="com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest" time="42.888" />
+    <testcase name="compositionSubmitRejectsUnavailableAssetAtEarliestStage" classname="com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest" time="0.038" />
+    <testcase name="defaultSubmissionUsesMedia3WithoutStoredPreference" classname="com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest" time="1.914" />
+    <testcase name="cancelsRunningExportAndLeavesNoResidue" classname="com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest" time="3.506" />
+    <testcase name="exportSurvivesConcurrentAudioPlayback" classname="com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest" time="2.197" />
+    <testcase name="legacyEngineCompletesFullExport" classname="com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest" time="1.722" />
+    <testcase name="exportKeepsProgressingWhileScreenOff" classname="com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest" time="18.134" />
+    <testcase name="engineSwitchDefaultsToMedia3WhenUnset" classname="com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest" time="0.150" />
+    <testcase name="duplicateSubmitKeepsSingleTaskThenAcceptsNewTask" classname="com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest" time="3.936" />
+    <testcase name="notificationReportsRealProgressDuringExport" classname="com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest" time="8.484" />
+    <testcase name="cancelReachesTerminalStateWithinBudget" classname="com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest" time="3.485" />
+    <testcase name="media3EngineCompletesFullExportWithSnapshot" classname="com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest" time="1.956" />
+    <testcase name="restoreMarksActiveRecordAsInterrupted" classname="com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest" time="0.036" />
+  </testsuite>
+</testsuites>

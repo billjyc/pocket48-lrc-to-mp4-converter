@@ -1,0 +1,22 @@
+UX-03-05 真机实际冷启动观察记录（NOH-AN00 / Android 12 / 调试包）
+验证时间：2026-12-17
+验证流程与真实观测（adb + uiautomator dump + 截图 + run-as 读取真实草稿文件）：
+
+1. 清空应用数据，安装由当前 main 构建的 app/build/outputs/apk/debug/app-debug.apk。
+2. 启动应用，进入“导入直播链接”，本地托管仓库 sample.lrc（http://127.0.0.1:8765/sample.lrc，adb reverse 转发）。
+3. 导入成功进入工作台；打开顶栏“1080p”输出规格浮层，观察初始值为：
+   - 1920×1080 · 30 fps
+   - 说明：新建项目默认 30 FPS。
+4. 在输出规格浮层选择 60 FPS，浮层摘要更新为：
+   - 1920×1080 · 60 fps
+5. adb shell am force-stop com.pockt48.lrc_to_cc_video.debug（真实杀进程）。
+6. 重新启动 MainActivity，首页显示最近项目“直播回放”；点击进入工作台。
+7. 重新打开顶栏输出规格浮层，观测到：
+   - 帧率选中值：60
+   - 1920×1080 · 60 fps
+   - 截图：cold-start-restored-60fps.png
+8. run-as 读取真实持久化草稿：
+   - no_backup/active-project/project.json 中 "frameRateFps": 60
+   - 项目 id: cdc45fbd-2731-46cd-84fc-f2e5c8860472
+9. 返回首页进入“设置”，uiautomator 文本中仅出现“默认导出设置”“1920×1080”，不存在“输出帧率”或“FPS”编辑入口。
+   - 截图：final-settings-no-global-fps.png

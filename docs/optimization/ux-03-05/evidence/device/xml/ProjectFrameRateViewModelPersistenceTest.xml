@@ -1,0 +1,16 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="8" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-16T16:21:32" hostname="localhost">
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.ProjectFrameRateViewModelPersistenceTest" tests="8" failures="0" errors="0" skipped="0" time="0.925" timestamp="2026-12-16T16:21:32" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="b03OutputSelectionPersistsResolutionAndProjectFrameRate" classname="com.pockt48.lrc_to_cc_video.ui.editor.ProjectFrameRateViewModelPersistenceTest" time="0.187" />
+    <testcase name="sameSourceReimportPersistsFrameRateAndRebuildRestoresIt" classname="com.pockt48.lrc_to_cc_video.ui.editor.ProjectFrameRateViewModelPersistenceTest" time="0.101" />
+    <testcase name="switchingToAnotherSourceDoesNotInheritOldProjectFrameRate" classname="com.pockt48.lrc_to_cc_video.ui.editor.ProjectFrameRateViewModelPersistenceTest" time="0.077" />
+    <testcase name="legacyDraftMissingFrameRateMigratesTo30PersistsAndSurvivesReimport" classname="com.pockt48.lrc_to_cc_video.ui.editor.ProjectFrameRateViewModelPersistenceTest" time="0.104" />
+    <testcase name="restoredBusinessInvalidFrameRateMigratesTo30AndPersists" classname="com.pockt48.lrc_to_cc_video.ui.editor.ProjectFrameRateViewModelPersistenceTest" time="0.086" />
+    <testcase name="legacyDraftInheritsLegacyGlobalFrameRateOnceAndIsNotOverwrittenLater" classname="com.pockt48.lrc_to_cc_video.ui.editor.ProjectFrameRateViewModelPersistenceTest" time="0.128" />
+    <testcase name="restoredValid24And25ProjectsKeepSavedValuesAndRespectExportGate" classname="com.pockt48.lrc_to_cc_video.ui.editor.ProjectFrameRateViewModelPersistenceTest" time="0.148" />
+    <testcase name="migrationPersistenceFailureKeepsRecoveredValueAndNextRestorePersistsOnce" classname="com.pockt48.lrc_to_cc_video.ui.editor.ProjectFrameRateViewModelPersistenceTest" time="0.094" />
+  </testsuite>
+</testsuites>

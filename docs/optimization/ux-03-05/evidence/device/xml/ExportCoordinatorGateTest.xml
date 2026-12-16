@@ -1,0 +1,28 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="20" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-16T16:23:28" hostname="localhost">
+  <testsuite name="com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest" tests="20" failures="0" errors="0" skipped="0" time="1.889" timestamp="2026-12-16T16:23:28" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="unauthorizedProjectFrameRateRejectsBeforeEnvironmentCollection" classname="com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest" time="0.054" />
+    <testcase name="failedRollbackRestoresPreviousJournalWithoutOverwritingConcurrentTask" classname="com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest" time="0.140" />
+    <testcase name="illegalFrameRateOutsideFrozenPresetsRejectedAtExecutionLayer" classname="com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest" time="0.006" />
+    <testcase name="allowBecomingAllowWithWarningBeforeExecutionRejectsUnconfirmedPlan" classname="com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest" time="0.007" />
+    <testcase name="legacyPathAExportsWithMatchingVerifiedEncoderAndPublishesAfterVerification" classname="com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest" time="0.873" />
+    <testcase name="consumedWarningTokenDuringJournalWriteRejectsAndRollsBackJournal" classname="com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest" time="0.029" />
+    <testcase name="cancellingDuringLeaseAcquisitionReleasesOwnershipOnceReturned" classname="com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest" time="0.084" />
+    <testcase name="artifactVerificationFailureDoesNotPublishOrLeaveTemporaryFile" classname="com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest" time="0.281" />
+    <testcase name="confirmationInvalidAfterRegistryVersionChange" classname="com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest" time="0.008" />
+    <testcase name="cancellingWhileWaitingForExportLockReleasesAcquiredLease" classname="com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest" time="0.087" />
+    <testcase name="failedRollbackDoesNotDeleteConcurrentTaskJournalWithoutPrevious" classname="com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest" time="0.117" />
+    <testcase name="fpsGateRejectsEvenWhenDeclarationSupported" classname="com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest" time="0.017" />
+    <testcase name="tokenInvalidBeforeAcceptanceReleasesLeaseAndDoesNotStartService" classname="com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest" time="0.013" />
+    <testcase name="allowWithWarningWithoutValidConfirmationRejectedBeforeSideEffects" classname="com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest" time="0.010" />
+    <testcase name="capabilityInvalidatedDuringJournalWriteRejectsRollsBackAndReleasesLease" classname="com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest" time="0.031" />
+    <testcase name="encoderIdentityMismatchDoesNotPublishOrLeaveTemporaryFile" classname="com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest" time="0.058" />
+    <testcase name="validWarningConfirmationAllowsExecutionAndIsSingleUse" classname="com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest" time="0.051" />
+    <testcase name="standardPresetWithoutVerifiedRecordRejects" classname="com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest" time="0.008" />
+    <testcase name="confirmationInvalidAfterEnvironmentChange" classname="com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest" time="0.009" />
+    <testcase name="unsupportedDeclarationRejectsBeforeJournalLeaseOrServiceStart" classname="com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest" time="0.006" />
+  </testsuite>
+</testsuites>

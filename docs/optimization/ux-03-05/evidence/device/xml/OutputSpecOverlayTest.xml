@@ -1,0 +1,18 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="10" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-16T16:22:23" hostname="localhost">
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.OutputSpecOverlayTest" tests="10" failures="0" errors="0" skipped="0" time="21.417" timestamp="2026-12-16T16:22:23" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="verified24FpsFixtureEnablesOnlyVerifiedCurrentOption" classname="com.pockt48.lrc_to_cc_video.ui.editor.OutputSpecOverlayTest" time="2.350" />
+    <testcase name="resolutionSliderDragCommitsOnceOnRelease" classname="com.pockt48.lrc_to_cc_video.ui.editor.OutputSpecOverlayTest" time="1.580" />
+    <testcase name="fiveCapabilityStatesLoadingPendingAndStaleBindingAreDisplayed" classname="com.pockt48.lrc_to_cc_video.ui.editor.OutputSpecOverlayTest" time="2.120" />
+    <testcase name="projectSwitchResetsOverlayTransientStateAndReadsNewProjectFps" classname="com.pockt48.lrc_to_cc_video.ui.editor.OutputSpecOverlayTest" time="1.627" />
+    <testcase name="customDimensionsRequireAspectConfirmationAndCancelHasNoSideEffects" classname="com.pockt48.lrc_to_cc_video.ui.editor.OutputSpecOverlayTest" time="4.153" />
+    <testcase name="exportModeAndKeepAudioRemainAvailableInOverlay" classname="com.pockt48.lrc_to_cc_video.ui.editor.OutputSpecOverlayTest" time="1.865" />
+    <testcase name="fpsSelectionUpdatesExactProjectFrameRateAndDisables24And25" classname="com.pockt48.lrc_to_cc_video.ui.editor.OutputSpecOverlayTest" time="1.394" />
+    <testcase name="aspectChangeRequiresConfirmationAndCancelLeavesConfigurationUntouched" classname="com.pockt48.lrc_to_cc_video.ui.editor.OutputSpecOverlayTest" time="2.502" />
+    <testcase name="topSpecEntryOpensAndClosesOverlayWithoutProjectSideEffects" classname="com.pockt48.lrc_to_cc_video.ui.editor.OutputSpecOverlayTest" time="2.369" />
+    <testcase name="overlayRemainsUsableAt360DpLargeFontInLightTheme" classname="com.pockt48.lrc_to_cc_video.ui.editor.OutputSpecOverlayTest" time="1.457" />
+  </testsuite>
+</testsuites>

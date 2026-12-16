@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="1" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-16T16:21:50" hostname="localhost">
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.settings.OutputSettingsTest" tests="1" failures="0" errors="0" skipped="0" time="5.009" timestamp="2026-12-16T16:21:50" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="canEditExportDefaultsAndSaveAValidatedFolder" classname="com.pockt48.lrc_to_cc_video.ui.settings.OutputSettingsTest" time="5.009" />
+  </testsuite>
+</testsuites>
