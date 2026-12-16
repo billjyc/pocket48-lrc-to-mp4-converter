@@ -8,6 +8,17 @@ Lint: 0 errors, 110 warnings, 1 hint (app/build/reports/lint-results-debug.txt)
 Debug APK SHA-256: aa2fea44f0cede6f49cd112b16c5856ad8d1be781b31e2d725270702db19c9bb
 Device-tested AndroidTest APK SHA-256: 02cb8d8c74363f6ae65d8f2818437fc885a9f62c5304ec4e5fc89910f7713bc4
 Final-gate rebuilt AndroidTest APK SHA-256: 2828ce7b42638e6765d73dc535faf6108f1d765f72ee849c59d60553f86dfc8c
-Final gate raw log: docs/optimization/ux-03-03-b-05/evidence/gradle/gradle-final-rerun.log
+Initial final-gate raw log (1d2c6cc): docs/optimization/ux-03-03-b-05/evidence/gradle/gradle-final-rerun.log
 Initial gate raw log (same commit before adding B05AcceptanceTest.kt): docs/optimization/ux-03-03-b-05/evidence/gradle/gradle-jvm-build-lint-rerun.log
-GitHub Actions: run 49770190696 completed/success on main@1d2c6cc (https://github.com/jiayicong/pocket48-lrc-to-mp4-converter/actions/runs/49770190696)
+GitHub Actions (initial baseline): run 49770190696 completed/success on main@1d2c6cc
+
+--- Final acceptance build (UX-03-03-B-05 closeout) ---
+Final commit: 5677c01d16d1fc7defa60d48223513ea720f04f0
+Gradle command: ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug --rerun-tasks
+Result: BUILD SUCCESSFUL in 3m 50s (95 actionable tasks: 95 executed)
+JVM tests: 546 tests, 0 failures, 0 errors, 0 skipped (75 XML files)
+Lint: 0 errors, 110 warnings, 1 hint
+Final Debug APK SHA-256: 5195a120d081aedeafece7827f47ef5a4af18fff46a2d199a85c91b572f9c033
+Final AndroidTest APK SHA-256: 2828ce7b42638e6765d73dc535faf6108f1d765f72ee849c59d60553f86dfc8c
+Final raw log: docs/optimization/ux-03-03-b-05/evidence/gradle/gradle-final-build-5677c01.log
+GitHub Actions: run 49824205056 completed/success on main@5677c01 (https://github.com/billjyc/pocket48-lrc-to-mp4-converter/actions/runs/49824205056)

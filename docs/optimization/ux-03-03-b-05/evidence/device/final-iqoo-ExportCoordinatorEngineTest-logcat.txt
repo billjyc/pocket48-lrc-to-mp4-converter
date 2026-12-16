@@ -1,0 +1,2 @@
+12-16 23:10:51.761 I/adbd    ( 9916): adbd service requested 'shell,v2,TERM=dumb,raw:am instrument -w -e class com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest com.pockt48.lrc_to_cc_video.debug.test/androidx.test.runner.AndroidJUnitRunner'
+12-16 23:10:51.761 E/adbd    ( 9916): service_to_fd shell,v2,TERM=dumb,raw:am instrument -w -e class com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest com.pockt48.lrc_to_cc_video.debug.test/androidx.test.runner.AndroidJUnitRunner

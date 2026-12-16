@@ -1,0 +1,205 @@
+{
+  "schemaVersion": 1,
+  "kind": "muke-b05-acceptance-cell",
+  "taskId": "final-iqoo-pathB-empty-candidates-portrait",
+  "generatedAtUtc": "2026-12-16T15:01:22.913203Z",
+  "status": "FAIL",
+  "stage": "publish",
+  "error": null,
+  "input": {
+    "spec": {
+      "width": 2160,
+      "height": 4096,
+      "fps": 30
+    },
+    "mode": "PureDanmu",
+    "engine": "Media3",
+    "path": "B",
+    "durationMs": 1000,
+    "startUs": 0,
+    "keepAudio": true,
+    "timelineComments": 1,
+    "expectedFrames": 30,
+    "sourceFile": null,
+    "sourceBytes": null
+  },
+  "device": {
+    "manufacturer": "vivo",
+    "model": "V2463A",
+    "androidApi": 37
+  },
+  "environmentResolution": "Ready",
+  "environment": {
+    "buildFingerprint": "vivo\/PD2463\/PD2463:17\/CP2A.260605.016_V000L1\/261119012143:user\/release-keys",
+    "avcEncoders": [
+      {
+        "codecName": "OMX.google.h264.encoder",
+        "hardwareAccelerated": false
+      },
+      {
+        "codecName": "OMX.qcom.video.encoder.avc",
+        "hardwareAccelerated": true
+      },
+      {
+        "codecName": "c2.android.avc.encoder",
+        "hardwareAccelerated": false
+      },
+      {
+        "codecName": "c2.qti.avc.encoder",
+        "hardwareAccelerated": true
+      }
+    ],
+    "media3Version": "1.11.1",
+    "pipelineVersion": 1
+  },
+  "declarationQuery": "Supported(OMX.qcom.video.encoder.avc:true,c2.qti.avc.encoder:true)",
+  "candidateAvcEncoders": [
+    {
+      "codecName": "c2.qti.avc.encoder",
+      "hardwareAccelerated": true
+    },
+    {
+      "codecName": "c2.android.avc.encoder",
+      "hardwareAccelerated": false
+    },
+    {
+      "codecName": "OMX.qcom.video.encoder.avc",
+      "hardwareAccelerated": true
+    },
+    {
+      "codecName": "OMX.google.h264.encoder",
+      "hardwareAccelerated": false
+    }
+  ],
+  "encoder": {
+    "path": "B",
+    "expected": null,
+    "capturedVideo": "c2.qti.avc.encoder",
+    "capturedAudio": null,
+    "captureSource": "media3 Codec.getName() via production CapturingEncoderFactory",
+    "captureTaskId": "final-iqoo-pathB-empty-candidates-portrait",
+    "actual": {
+      "codecName": "c2.qti.avc.encoder",
+      "hardwareAccelerated": true
+    },
+    "verificationFailures": []
+  },
+  "timingsMs": {
+    "encode": 1058,
+    "extractorScan": 10,
+    "ffmpegFullDecode": 515,
+    "galleryPublish": 51,
+    "pipelineWall": 1672
+  },
+  "artifact": {
+    "bytes": 441935,
+    "sha256": "a05a11073b3b55b3ded30b0ee917a402641139f10d9b48fd76e70b303192ec75",
+    "archivedArtifact": null
+  },
+  "container": {
+    "passed": false,
+    "failures": [
+      "video-width-mismatch:4096:expected=2160",
+      "video-height-mismatch:2160:expected=4096"
+    ],
+    "expectedFrames": 30,
+    "actualFrames": 30,
+    "missingFrames": 0,
+    "extraFrames": 0,
+    "targetDurationUs": 1000000,
+    "actualDurationUs": 1000000,
+    "ptsStats": {
+      "sampleCount": 30,
+      "firstPtsUs": 0,
+      "lastPtsUs": 966666,
+      "spanUs": 966666,
+      "averageFps": 30.00002068966944,
+      "minIntervalUs": 33333,
+      "maxIntervalUs": 33334,
+      "meanIntervalUs": 33333.31034482759,
+      "intervalDistributionUs": {
+        "33333": 20,
+        "33334": 9
+      },
+      "duplicateTimestampCount": 0,
+      "nonMonotonicCount": 0,
+      "strictlyIncreasing": true,
+      "expectedFrameCount": 30,
+      "actualFrameCount": 30,
+      "missingFrameCount": 0,
+      "extraFrameCount": 0,
+      "targetDurationUs": 1000000,
+      "actualDurationUs": 1000000,
+      "durationDeltaUs": 0,
+      "frameRateTolerancePolicy": "PENDING"
+    },
+    "frameRateTolerancePolicy": "PENDING"
+  },
+  "decode": {
+    "command": [
+      "-v",
+      "error",
+      "-xerror",
+      "-i",
+      "<artifact>",
+      "-f",
+      "null",
+      "-"
+    ],
+    "passed": true,
+    "returnCode": 0,
+    "elapsedMs": 511,
+    "reportedVideoFrames": 30,
+    "reportedMediaDurationUs": 966667,
+    "errorLogs": [],
+    "error": null
+  },
+  "publish": {
+    "elapsedMs": 51,
+    "saved": true,
+    "readable": true,
+    "galleryDeleteRows": 1,
+    "folder": "直播弹幕"
+  },
+  "cleanup": {
+    "tempFile": "cache\/comments-final-iqoo-pathB-empty-candidates-portrait.mp4",
+    "deleted": true,
+    "existsAfter": false
+  },
+  "memory": {
+    "baselinePssKb": 81239,
+    "peakPssKb": 270980,
+    "samples": [
+      {
+        "label": "baseline",
+        "elapsedMs": 0,
+        "pssKb": 81239,
+        "fd": 117,
+        "threads": 20,
+        "thermalStatus": 0,
+        "batteryTempC": 32
+      },
+      {
+        "label": "running",
+        "elapsedMs": 1031,
+        "pssKb": 270980,
+        "fd": 156,
+        "threads": 38,
+        "thermalStatus": 0,
+        "batteryTempC": 32
+      },
+      {
+        "label": "end",
+        "elapsedMs": 1674,
+        "pssKb": 149280,
+        "fd": 126,
+        "threads": 32,
+        "thermalStatus": 0,
+        "batteryTempC": 32
+      }
+    ]
+  },
+  "batteryTempC": 32,
+  "thermalStatus": 0,
+  "candidateRegistryRecord": null
+}

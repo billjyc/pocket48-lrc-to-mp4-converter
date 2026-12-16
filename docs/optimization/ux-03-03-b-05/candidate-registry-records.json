@@ -1,43 +1,586 @@
 {
   "schemaVersion": 1,
   "kind": "muke-b05-candidate-registry-records",
-  "generatedAtUtc": "2026-12-16T11:28:09.319473+00:00",
-  "baselineCommit": "1d2c6cc0f997591e3a66541df85d33d593ee2792",
+  "generatedAtUtc": "2026-12-16T15:13:46.383710+00:00",
+  "baselineCommit": "5677c01d16d1fc7defa60d48223513ea720f04f0",
   "formalRegistryModified": false,
-  "note": "全部为 UX-03-03-B-05 设备验收生成的候选 Registry 记录，仅等待人工审核；未写入正式 VerifiedOutputRegistry，不得自动视为 VERIFIED。CFR/VFR 容差决策保持 PENDING。",
+  "note": "全部为 UX-03-03-B-05 最终验收候选 Registry 记录，仅等待人工审核；未写入正式 VerifiedOutputRegistry，不得自动视为 VERIFIED。expiredCandidates 为旧构建证据，已标注过期。CFR/VFR 容差决策保持 PENDING。",
   "rejectedOrUnavailable": [
     {
-      "device": "HUAWEI/NOH-AN00",
-      "spec": "854x480@30",
-      "mode": "PureDanmu",
-      "status": "FAIL",
-      "reason": "Media3 实际选择 OMX.hisi 输出 856x480，生产 inspectContainer 报 video-width-mismatch:856:expected=854；未生成候选",
-      "evidenceRef": "docs/optimization/ux-03-03-b-05/evidence/perf/noh-media3-pure-480p30-pathB/result.json"
+      "device": "vivo/V2463A（旧构建 1d2c6cc）",
+      "spec": "650ms→1651ms @30fps",
+      "mode": "PureDanmu & Composition",
+      "status": "HISTORICAL_FAIL_FIXED_IN_FINAL_BUILD",
+      "reason": "旧构建 N1 失败（30/31 帧）；最终构建 5677c01 已复验 31/31 帧通过。",
+      "evidenceRef": "docs/optimization/ux-03-03-b-05/evidence/perf/final-iqoo-n1-pure/result.json"
     },
     {
-      "device": "vivo/V2463A, HUAWEI/NOH-AN00",
-      "spec": "650ms→1651ms (1001ms) @30fps",
-      "mode": "PureDanmu & Composition",
-      "status": "FAIL",
-      "reason": "Media3 实际输出 30 帧，plan.frameCount=31；video-frame-count-mismatch:actual=30:expected=31:missing=1:extra=0；Legacy 输出 31 帧通过。未生成候选",
-      "evidenceRef": "docs/optimization/ux-03-03-b-05/evidence/perf/media3-pure-trim-nonint-720p30-pathB/result.json; docs/optimization/ux-03-03-b-05/evidence/perf/noh-media3-pure-trim-nonint-720p30-pathB/result.json"
+      "device": "HUAWEI/NOH-AN00（旧构建/修复中间构建）",
+      "spec": "854x480@30",
+      "mode": "PureDanmu",
+      "status": "HISTORICAL_FAIL_NOT_REVERIFIED_ON_FINAL_BUILD",
+      "reason": "旧构建 N2 失败（856×480）；修复中间构建 NOH 复测通过，但最终构建 5677c01 未在 NOH 复测，旧候选标记为过期。",
+      "evidenceRef": "docs/optimization/ux-03-03-b-05/evidence/perf/fix-noh-media3-pure-480p30/result.json"
+    },
+    {
+      "device": "vivo/V2463A（最终构建）",
+      "spec": "2160x4096@30",
+      "mode": "PureDanmu",
+      "status": "FAIL_CLOSED_OBSERVATION",
+      "reason": "实际输出 4096×2160，验证器报 video-width/height-mismatch 并阻断发布；未在本轮修复，待评估。",
+      "evidenceRef": "docs/optimization/ux-03-03-b-05/evidence/perf/final-iqoo-pathB-empty-candidates-portrait/result.json"
     },
     {
       "device": "OPPO PGFM10",
       "spec": "all",
       "mode": "all",
       "status": "NOT TESTED",
-      "reason": "设备未连接"
+      "reason": "最终构建未连接该设备，未执行验收。",
+      "evidenceRef": null
     },
     {
       "device": "Pixel emulator",
       "spec": "UI 逻辑回归",
       "mode": "all",
       "status": "NOT TESTED",
-      "reason": "本轮模拟器未启动成功；逻辑回归改由 NOH-AN00 完成"
+      "reason": "最终构建未启动模拟器，未执行回归。",
+      "evidenceRef": null
+    },
+    {
+      "device": "HUAWEI/NOH-AN00",
+      "spec": "all",
+      "mode": "all",
+      "status": "NOT TESTED_ON_FINAL_BUILD",
+      "reason": "最终构建 5677c01 未连接 NOH-AN00；旧构建与修复中间构建证据不作为最终构建候选。",
+      "evidenceRef": null
     }
   ],
   "candidates": [
+    {
+      "candidateId": "V2463A-1280x720@30-PureDanmu",
+      "scope": "primary_30fps",
+      "recommendedForInitialBatch": true,
+      "reviewStatus": "PENDING_HUMAN_REVIEW",
+      "verified": false,
+      "evidenceStatus": "FINAL_BUILD_EVIDENCE",
+      "build": {
+        "commit": "5677c01d16d1fc7defa60d48223513ea720f04f0",
+        "debugApkSha256": "5195a120d081aedeafece7827f47ef5a4af18fff46a2d199a85c91b572f9c033",
+        "androidTestApkSha256": "2828ce7b42638e6765d73dc535faf6108f1d765f72ee849c59d60553f86dfc8c",
+        "deviceBuildFingerprint": "vivo/PD2463/PD2463:17/CP2A.260605.016_V000L1/261119012143:user/release-keys",
+        "media3Version": "1.11.1",
+        "pipelineVersion": 1
+      },
+      "rationale": "720p@30 主测组合；路径 B 实际编码器记录，路径 A 指定编码器核验一致，N1 非整秒裁剪 31/31 帧复验通过",
+      "record": {
+        "device": {
+          "manufacturer": "vivo",
+          "model": "V2463A",
+          "androidApi": 37
+        },
+        "environment": {
+          "buildFingerprint": "vivo/PD2463/PD2463:17/CP2A.260605.016_V000L1/261119012143:user/release-keys",
+          "avcEncoders": [
+            {
+              "codecName": "OMX.google.h264.encoder",
+              "hardwareAccelerated": false
+            },
+            {
+              "codecName": "OMX.qcom.video.encoder.avc",
+              "hardwareAccelerated": true
+            },
+            {
+              "codecName": "c2.android.avc.encoder",
+              "hardwareAccelerated": false
+            },
+            {
+              "codecName": "c2.qti.avc.encoder",
+              "hardwareAccelerated": true
+            }
+          ],
+          "media3Version": "1.11.1",
+          "pipelineVersion": 1
+        },
+        "encoder": {
+          "codecName": "c2.qti.avc.encoder",
+          "hardwareAccelerated": true
+        },
+        "spec": {
+          "width": 1280,
+          "height": 720,
+          "fps": 30
+        },
+        "mode": "PureDanmu",
+        "evidenceRef": "docs/optimization/ux-03-03-b-05/evidence/perf/final-iqoo-n2-720p-pure-B/result.json",
+        "verifiedAtUtc": "2026-12-16T15:00:22.605701Z"
+      },
+      "additionalEvidenceRefs": [
+        "docs/optimization/ux-03-03-b-05/evidence/perf/final-iqoo-pathA-pure-720p/result.json",
+        "docs/optimization/ux-03-03-b-05/evidence/perf/final-iqoo-n1-pure/result.json"
+      ],
+      "verificationSnapshot": {
+        "chosenCell": "final-iqoo-n2-720p-pure-B",
+        "status": "PASS",
+        "artifactBytes": 425884,
+        "artifactSha256": "36c4b3fd0d6d6eab9042a0cc365e9c6658aaf6077dd1d9d5592455006fc1a8e1",
+        "actualFrames": 60,
+        "expectedFrames": 60,
+        "actualDurationUs": 2000000,
+        "targetDurationUs": 2000000,
+        "firstPtsUs": 0,
+        "lastPtsUs": 1966666,
+        "duplicateTimestampCount": 0,
+        "nonMonotonicCount": 0,
+        "strictlyIncreasing": true,
+        "intervalDistributionUs": {
+          "33333": 40,
+          "33334": 19
+        },
+        "actualEncoder": "c2.qti.avc.encoder",
+        "requestedEncoder": null,
+        "ffmpegFullDecodePassed": true,
+        "ffmpegFullDecodeReturnCode": 0,
+        "galleryPublishReadable": true,
+        "tempCleanupDeleted": true,
+        "frameRateTolerancePolicy": "PENDING"
+      }
+    },
+    {
+      "candidateId": "V2463A-1280x720@30-Composition",
+      "scope": "primary_30fps",
+      "recommendedForInitialBatch": true,
+      "reviewStatus": "PENDING_HUMAN_REVIEW",
+      "verified": false,
+      "evidenceStatus": "FINAL_BUILD_EVIDENCE",
+      "build": {
+        "commit": "5677c01d16d1fc7defa60d48223513ea720f04f0",
+        "debugApkSha256": "5195a120d081aedeafece7827f47ef5a4af18fff46a2d199a85c91b572f9c033",
+        "androidTestApkSha256": "2828ce7b42638e6765d73dc535faf6108f1d765f72ee849c59d60553f86dfc8c",
+        "deviceBuildFingerprint": "vivo/PD2463/PD2463:17/CP2A.260605.016_V000L1/261119012143:user/release-keys",
+        "media3Version": "1.11.1",
+        "pipelineVersion": 1
+      },
+      "rationale": "720p@30 主测组合；路径 A/B、N1 31/31 帧与带音轨产物归档核验通过",
+      "record": {
+        "device": {
+          "manufacturer": "vivo",
+          "model": "V2463A",
+          "androidApi": 37
+        },
+        "environment": {
+          "buildFingerprint": "vivo/PD2463/PD2463:17/CP2A.260605.016_V000L1/261119012143:user/release-keys",
+          "avcEncoders": [
+            {
+              "codecName": "OMX.google.h264.encoder",
+              "hardwareAccelerated": false
+            },
+            {
+              "codecName": "OMX.qcom.video.encoder.avc",
+              "hardwareAccelerated": true
+            },
+            {
+              "codecName": "c2.android.avc.encoder",
+              "hardwareAccelerated": false
+            },
+            {
+              "codecName": "c2.qti.avc.encoder",
+              "hardwareAccelerated": true
+            }
+          ],
+          "media3Version": "1.11.1",
+          "pipelineVersion": 1
+        },
+        "encoder": {
+          "codecName": "c2.qti.avc.encoder",
+          "hardwareAccelerated": true
+        },
+        "spec": {
+          "width": 1280,
+          "height": 720,
+          "fps": 30
+        },
+        "mode": "Composition",
+        "evidenceRef": "docs/optimization/ux-03-03-b-05/evidence/perf/final-iqoo-n2-720p-comp-B/result.json",
+        "verifiedAtUtc": "2026-12-16T15:00:30.195926Z"
+      },
+      "additionalEvidenceRefs": [
+        "docs/optimization/ux-03-03-b-05/evidence/perf/final-iqoo-pathA-comp-720p/result.json",
+        "docs/optimization/ux-03-03-b-05/evidence/perf/final-iqoo-n1-comp/result.json",
+        "docs/optimization/ux-03-03-b-05/evidence/perf/final-iqoo-comp-audio-artifact/result.json"
+      ],
+      "verificationSnapshot": {
+        "chosenCell": "final-iqoo-n2-720p-comp-B",
+        "status": "PASS",
+        "artifactBytes": 423986,
+        "artifactSha256": "9f1609eedf50966bb531a70182abd83fba595b691c14a38d1c19f9875dc2b338",
+        "actualFrames": 60,
+        "expectedFrames": 60,
+        "actualDurationUs": 2000000,
+        "targetDurationUs": 2000000,
+        "firstPtsUs": 0,
+        "lastPtsUs": 1966666,
+        "duplicateTimestampCount": 0,
+        "nonMonotonicCount": 0,
+        "strictlyIncreasing": true,
+        "intervalDistributionUs": {
+          "33333": 40,
+          "33334": 19
+        },
+        "actualEncoder": "c2.qti.avc.encoder",
+        "requestedEncoder": null,
+        "ffmpegFullDecodePassed": true,
+        "ffmpegFullDecodeReturnCode": 0,
+        "galleryPublishReadable": true,
+        "tempCleanupDeleted": true,
+        "frameRateTolerancePolicy": "PENDING"
+      }
+    },
+    {
+      "candidateId": "V2463A-1920x1080@30-PureDanmu",
+      "scope": "primary_30fps",
+      "recommendedForInitialBatch": true,
+      "reviewStatus": "PENDING_HUMAN_REVIEW",
+      "verified": false,
+      "evidenceStatus": "FINAL_BUILD_EVIDENCE",
+      "build": {
+        "commit": "5677c01d16d1fc7defa60d48223513ea720f04f0",
+        "debugApkSha256": "5195a120d081aedeafece7827f47ef5a4af18fff46a2d199a85c91b572f9c033",
+        "androidTestApkSha256": "2828ce7b42638e6765d73dc535faf6108f1d765f72ee849c59d60553f86dfc8c",
+        "deviceBuildFingerprint": "vivo/PD2463/PD2463:17/CP2A.260605.016_V000L1/261119012143:user/release-keys",
+        "media3Version": "1.11.1",
+        "pipelineVersion": 1
+      },
+      "rationale": "1080p@30 主测组合；最终构建实际输出规格与编码器身份核验通过",
+      "record": {
+        "device": {
+          "manufacturer": "vivo",
+          "model": "V2463A",
+          "androidApi": 37
+        },
+        "environment": {
+          "buildFingerprint": "vivo/PD2463/PD2463:17/CP2A.260605.016_V000L1/261119012143:user/release-keys",
+          "avcEncoders": [
+            {
+              "codecName": "OMX.google.h264.encoder",
+              "hardwareAccelerated": false
+            },
+            {
+              "codecName": "OMX.qcom.video.encoder.avc",
+              "hardwareAccelerated": true
+            },
+            {
+              "codecName": "c2.android.avc.encoder",
+              "hardwareAccelerated": false
+            },
+            {
+              "codecName": "c2.qti.avc.encoder",
+              "hardwareAccelerated": true
+            }
+          ],
+          "media3Version": "1.11.1",
+          "pipelineVersion": 1
+        },
+        "encoder": {
+          "codecName": "c2.qti.avc.encoder",
+          "hardwareAccelerated": true
+        },
+        "spec": {
+          "width": 1920,
+          "height": 1080,
+          "fps": 30
+        },
+        "mode": "PureDanmu",
+        "evidenceRef": "docs/optimization/ux-03-03-b-05/evidence/perf/final-iqoo-n2-1080p-pure-B/result.json",
+        "verifiedAtUtc": "2026-12-16T15:00:25.125883Z"
+      },
+      "additionalEvidenceRefs": [],
+      "verificationSnapshot": {
+        "chosenCell": "final-iqoo-n2-1080p-pure-B",
+        "status": "PASS",
+        "artifactBytes": 440643,
+        "artifactSha256": "f84b8a51ef75c37de631fc60590344b90a84470b4f3b5dbe16b56beb7711dbb8",
+        "actualFrames": 60,
+        "expectedFrames": 60,
+        "actualDurationUs": 2000000,
+        "targetDurationUs": 2000000,
+        "firstPtsUs": 0,
+        "lastPtsUs": 1966666,
+        "duplicateTimestampCount": 0,
+        "nonMonotonicCount": 0,
+        "strictlyIncreasing": true,
+        "intervalDistributionUs": {
+          "33333": 40,
+          "33334": 19
+        },
+        "actualEncoder": "c2.qti.avc.encoder",
+        "requestedEncoder": null,
+        "ffmpegFullDecodePassed": true,
+        "ffmpegFullDecodeReturnCode": 0,
+        "galleryPublishReadable": true,
+        "tempCleanupDeleted": true,
+        "frameRateTolerancePolicy": "PENDING"
+      }
+    },
+    {
+      "candidateId": "V2463A-1920x1080@30-Composition",
+      "scope": "primary_30fps",
+      "recommendedForInitialBatch": true,
+      "reviewStatus": "PENDING_HUMAN_REVIEW",
+      "verified": false,
+      "evidenceStatus": "FINAL_BUILD_EVIDENCE",
+      "build": {
+        "commit": "5677c01d16d1fc7defa60d48223513ea720f04f0",
+        "debugApkSha256": "5195a120d081aedeafece7827f47ef5a4af18fff46a2d199a85c91b572f9c033",
+        "androidTestApkSha256": "2828ce7b42638e6765d73dc535faf6108f1d765f72ee849c59d60553f86dfc8c",
+        "deviceBuildFingerprint": "vivo/PD2463/PD2463:17/CP2A.260605.016_V000L1/261119012143:user/release-keys",
+        "media3Version": "1.11.1",
+        "pipelineVersion": 1
+      },
+      "rationale": "1080p@30 主测组合；最终构建实际输出规格与编码器身份核验通过",
+      "record": {
+        "device": {
+          "manufacturer": "vivo",
+          "model": "V2463A",
+          "androidApi": 37
+        },
+        "environment": {
+          "buildFingerprint": "vivo/PD2463/PD2463:17/CP2A.260605.016_V000L1/261119012143:user/release-keys",
+          "avcEncoders": [
+            {
+              "codecName": "OMX.google.h264.encoder",
+              "hardwareAccelerated": false
+            },
+            {
+              "codecName": "OMX.qcom.video.encoder.avc",
+              "hardwareAccelerated": true
+            },
+            {
+              "codecName": "c2.android.avc.encoder",
+              "hardwareAccelerated": false
+            },
+            {
+              "codecName": "c2.qti.avc.encoder",
+              "hardwareAccelerated": true
+            }
+          ],
+          "media3Version": "1.11.1",
+          "pipelineVersion": 1
+        },
+        "encoder": {
+          "codecName": "c2.qti.avc.encoder",
+          "hardwareAccelerated": true
+        },
+        "spec": {
+          "width": 1920,
+          "height": 1080,
+          "fps": 30
+        },
+        "mode": "Composition",
+        "evidenceRef": "docs/optimization/ux-03-03-b-05/evidence/perf/final-iqoo-n2-1080p-comp-B/result.json",
+        "verifiedAtUtc": "2026-12-16T15:00:33.009417Z"
+      },
+      "additionalEvidenceRefs": [],
+      "verificationSnapshot": {
+        "chosenCell": "final-iqoo-n2-1080p-comp-B",
+        "status": "PASS",
+        "artifactBytes": 438465,
+        "artifactSha256": "19ccc4244bbb03e4585cff7eccf057f4cc1200f37324de5588729b3439e12122",
+        "actualFrames": 60,
+        "expectedFrames": 60,
+        "actualDurationUs": 2000000,
+        "targetDurationUs": 2000000,
+        "firstPtsUs": 0,
+        "lastPtsUs": 1966666,
+        "duplicateTimestampCount": 0,
+        "nonMonotonicCount": 0,
+        "strictlyIncreasing": true,
+        "intervalDistributionUs": {
+          "33333": 40,
+          "33334": 19
+        },
+        "actualEncoder": "c2.qti.avc.encoder",
+        "requestedEncoder": null,
+        "ffmpegFullDecodePassed": true,
+        "ffmpegFullDecodeReturnCode": 0,
+        "galleryPublishReadable": true,
+        "tempCleanupDeleted": true,
+        "frameRateTolerancePolicy": "PENDING"
+      }
+    },
+    {
+      "candidateId": "V2463A-854x480@30-PureDanmu",
+      "scope": "supplemental",
+      "recommendedForInitialBatch": false,
+      "reviewStatus": "PENDING_HUMAN_REVIEW",
+      "verified": false,
+      "evidenceStatus": "FINAL_BUILD_EVIDENCE",
+      "build": {
+        "commit": "5677c01d16d1fc7defa60d48223513ea720f04f0",
+        "debugApkSha256": "5195a120d081aedeafece7827f47ef5a4af18fff46a2d199a85c91b572f9c033",
+        "androidTestApkSha256": "2828ce7b42638e6765d73dc535faf6108f1d765f72ee849c59d60553f86dfc8c",
+        "deviceBuildFingerprint": "vivo/PD2463/PD2463:17/CP2A.260605.016_V000L1/261119012143:user/release-keys",
+        "media3Version": "1.11.1",
+        "pipelineVersion": 1
+      },
+      "rationale": "480p 补充覆盖；最终构建实际输出 854×480 与编码器身份核验通过，待人工决定是否纳入首批",
+      "record": {
+        "device": {
+          "manufacturer": "vivo",
+          "model": "V2463A",
+          "androidApi": 37
+        },
+        "environment": {
+          "buildFingerprint": "vivo/PD2463/PD2463:17/CP2A.260605.016_V000L1/261119012143:user/release-keys",
+          "avcEncoders": [
+            {
+              "codecName": "OMX.google.h264.encoder",
+              "hardwareAccelerated": false
+            },
+            {
+              "codecName": "OMX.qcom.video.encoder.avc",
+              "hardwareAccelerated": true
+            },
+            {
+              "codecName": "c2.android.avc.encoder",
+              "hardwareAccelerated": false
+            },
+            {
+              "codecName": "c2.qti.avc.encoder",
+              "hardwareAccelerated": true
+            }
+          ],
+          "media3Version": "1.11.1",
+          "pipelineVersion": 1
+        },
+        "encoder": {
+          "codecName": "c2.qti.avc.encoder",
+          "hardwareAccelerated": true
+        },
+        "spec": {
+          "width": 854,
+          "height": 480,
+          "fps": 30
+        },
+        "mode": "PureDanmu",
+        "evidenceRef": "docs/optimization/ux-03-03-b-05/evidence/perf/final-iqoo-n2-480p-pure-B/result.json",
+        "verifiedAtUtc": "2026-12-16T15:00:20.094372Z"
+      },
+      "additionalEvidenceRefs": [],
+      "verificationSnapshot": {
+        "chosenCell": "final-iqoo-n2-480p-pure-B",
+        "status": "PASS",
+        "artifactBytes": 417188,
+        "artifactSha256": "d1331dc1b39f6506d5f99a294e88526f1ff32dbffdb6c28ab860f77a6bb877eb",
+        "actualFrames": 60,
+        "expectedFrames": 60,
+        "actualDurationUs": 2000000,
+        "targetDurationUs": 2000000,
+        "firstPtsUs": 0,
+        "lastPtsUs": 1966666,
+        "duplicateTimestampCount": 0,
+        "nonMonotonicCount": 0,
+        "strictlyIncreasing": true,
+        "intervalDistributionUs": {
+          "33333": 40,
+          "33334": 19
+        },
+        "actualEncoder": "c2.qti.avc.encoder",
+        "requestedEncoder": null,
+        "ffmpegFullDecodePassed": true,
+        "ffmpegFullDecodeReturnCode": 0,
+        "galleryPublishReadable": true,
+        "tempCleanupDeleted": true,
+        "frameRateTolerancePolicy": "PENDING"
+      }
+    },
+    {
+      "candidateId": "V2463A-854x480@30-Composition",
+      "scope": "supplemental",
+      "recommendedForInitialBatch": false,
+      "reviewStatus": "PENDING_HUMAN_REVIEW",
+      "verified": false,
+      "evidenceStatus": "FINAL_BUILD_EVIDENCE",
+      "build": {
+        "commit": "5677c01d16d1fc7defa60d48223513ea720f04f0",
+        "debugApkSha256": "5195a120d081aedeafece7827f47ef5a4af18fff46a2d199a85c91b572f9c033",
+        "androidTestApkSha256": "2828ce7b42638e6765d73dc535faf6108f1d765f72ee849c59d60553f86dfc8c",
+        "deviceBuildFingerprint": "vivo/PD2463/PD2463:17/CP2A.260605.016_V000L1/261119012143:user/release-keys",
+        "media3Version": "1.11.1",
+        "pipelineVersion": 1
+      },
+      "rationale": "480p 补充覆盖；最终构建实际输出 854×480 与编码器身份核验通过，待人工决定是否纳入首批",
+      "record": {
+        "device": {
+          "manufacturer": "vivo",
+          "model": "V2463A",
+          "androidApi": 37
+        },
+        "environment": {
+          "buildFingerprint": "vivo/PD2463/PD2463:17/CP2A.260605.016_V000L1/261119012143:user/release-keys",
+          "avcEncoders": [
+            {
+              "codecName": "OMX.google.h264.encoder",
+              "hardwareAccelerated": false
+            },
+            {
+              "codecName": "OMX.qcom.video.encoder.avc",
+              "hardwareAccelerated": true
+            },
+            {
+              "codecName": "c2.android.avc.encoder",
+              "hardwareAccelerated": false
+            },
+            {
+              "codecName": "c2.qti.avc.encoder",
+              "hardwareAccelerated": true
+            }
+          ],
+          "media3Version": "1.11.1",
+          "pipelineVersion": 1
+        },
+        "encoder": {
+          "codecName": "c2.qti.avc.encoder",
+          "hardwareAccelerated": true
+        },
+        "spec": {
+          "width": 854,
+          "height": 480,
+          "fps": 30
+        },
+        "mode": "Composition",
+        "evidenceRef": "docs/optimization/ux-03-03-b-05/evidence/perf/final-iqoo-n2-480p-comp-B/result.json",
+        "verifiedAtUtc": "2026-12-16T15:00:27.719595Z"
+      },
+      "additionalEvidenceRefs": [],
+      "verificationSnapshot": {
+        "chosenCell": "final-iqoo-n2-480p-comp-B",
+        "status": "PASS",
+        "artifactBytes": 416376,
+        "artifactSha256": "45f489532549b65b55dd27e5f41d410c6aaef9e4e0906638f8d3e645535ec8d9",
+        "actualFrames": 60,
+        "expectedFrames": 60,
+        "actualDurationUs": 2000000,
+        "targetDurationUs": 2000000,
+        "firstPtsUs": 0,
+        "lastPtsUs": 1966666,
+        "duplicateTimestampCount": 0,
+        "nonMonotonicCount": 0,
+        "strictlyIncreasing": true,
+        "intervalDistributionUs": {
+          "33333": 40,
+          "33334": 19
+        },
+        "actualEncoder": "c2.qti.avc.encoder",
+        "requestedEncoder": null,
+        "ffmpegFullDecodePassed": true,
+        "ffmpegFullDecodeReturnCode": 0,
+        "galleryPublishReadable": true,
+        "tempCleanupDeleted": true,
+        "frameRateTolerancePolicy": "PENDING"
+      }
+    }
+  ],
+  "expiredCandidates": [
     {
       "candidateId": "V2463A-1280x720@30-PureDanmu",
       "scope": "primary_30fps",
@@ -116,7 +659,10 @@
         "galleryPublishReadable": true,
         "tempCleanupDeleted": true,
         "frameRateTolerancePolicy": "PENDING"
-      }
+      },
+      "evidenceStatus": "STALE_BUILD_EVIDENCE",
+      "evidenceStale": true,
+      "staleReason": "基于旧构建 1d2c6cc（N1/N2 修复前，Debug APK aa2fea44…）生成，未重新取证；不适用于最终构建 5677c01，请以 finalBuildCandidates 为准。"
     },
     {
       "candidateId": "V2463A-1280x720@30-Composition",
@@ -198,7 +744,10 @@
         "galleryPublishReadable": true,
         "tempCleanupDeleted": true,
         "frameRateTolerancePolicy": "PENDING"
-      }
+      },
+      "evidenceStatus": "STALE_BUILD_EVIDENCE",
+      "evidenceStale": true,
+      "staleReason": "基于旧构建 1d2c6cc（N1/N2 修复前，Debug APK aa2fea44…）生成，未重新取证；不适用于最终构建 5677c01，请以 finalBuildCandidates 为准。"
     },
     {
       "candidateId": "V2463A-1920x1080@30-PureDanmu",
@@ -277,7 +826,10 @@
         "galleryPublishReadable": true,
         "tempCleanupDeleted": true,
         "frameRateTolerancePolicy": "PENDING"
-      }
+      },
+      "evidenceStatus": "STALE_BUILD_EVIDENCE",
+      "evidenceStale": true,
+      "staleReason": "基于旧构建 1d2c6cc（N1/N2 修复前，Debug APK aa2fea44…）生成，未重新取证；不适用于最终构建 5677c01，请以 finalBuildCandidates 为准。"
     },
     {
       "candidateId": "V2463A-1920x1080@30-Composition",
@@ -358,7 +910,10 @@
         "galleryPublishReadable": true,
         "tempCleanupDeleted": true,
         "frameRateTolerancePolicy": "PENDING"
-      }
+      },
+      "evidenceStatus": "STALE_BUILD_EVIDENCE",
+      "evidenceStale": true,
+      "staleReason": "基于旧构建 1d2c6cc（N1/N2 修复前，Debug APK aa2fea44…）生成，未重新取证；不适用于最终构建 5677c01，请以 finalBuildCandidates 为准。"
     },
     {
       "candidateId": "V2463A-854x480@30-PureDanmu",
@@ -435,7 +990,10 @@
         "galleryPublishReadable": true,
         "tempCleanupDeleted": true,
         "frameRateTolerancePolicy": "PENDING"
-      }
+      },
+      "evidenceStatus": "STALE_BUILD_EVIDENCE",
+      "evidenceStale": true,
+      "staleReason": "基于旧构建 1d2c6cc（N1/N2 修复前，Debug APK aa2fea44…）生成，未重新取证；不适用于最终构建 5677c01，请以 finalBuildCandidates 为准。"
     },
     {
       "candidateId": "V2463A-1280x720@50-PureDanmu",
@@ -511,7 +1069,10 @@
         "galleryPublishReadable": true,
         "tempCleanupDeleted": true,
         "frameRateTolerancePolicy": "PENDING"
-      }
+      },
+      "evidenceStatus": "STALE_BUILD_EVIDENCE",
+      "evidenceStale": true,
+      "staleReason": "基于旧构建 1d2c6cc（N1/N2 修复前，Debug APK aa2fea44…）生成，未重新取证；不适用于最终构建 5677c01，请以 finalBuildCandidates 为准。"
     },
     {
       "candidateId": "V2463A-1280x720@60-PureDanmu",
@@ -588,7 +1149,10 @@
         "galleryPublishReadable": true,
         "tempCleanupDeleted": true,
         "frameRateTolerancePolicy": "PENDING"
-      }
+      },
+      "evidenceStatus": "STALE_BUILD_EVIDENCE",
+      "evidenceStale": true,
+      "staleReason": "基于旧构建 1d2c6cc（N1/N2 修复前，Debug APK aa2fea44…）生成，未重新取证；不适用于最终构建 5677c01，请以 finalBuildCandidates 为准。"
     },
     {
       "candidateId": "V2463A-1280x720@60-Composition",
@@ -665,7 +1229,10 @@
         "galleryPublishReadable": true,
         "tempCleanupDeleted": true,
         "frameRateTolerancePolicy": "PENDING"
-      }
+      },
+      "evidenceStatus": "STALE_BUILD_EVIDENCE",
+      "evidenceStale": true,
+      "staleReason": "基于旧构建 1d2c6cc（N1/N2 修复前，Debug APK aa2fea44…）生成，未重新取证；不适用于最终构建 5677c01，请以 finalBuildCandidates 为准。"
     },
     {
       "candidateId": "NOH-AN00-1280x720@30-PureDanmu",
@@ -741,7 +1308,10 @@
         "galleryPublishReadable": true,
         "tempCleanupDeleted": true,
         "frameRateTolerancePolicy": "PENDING"
-      }
+      },
+      "evidenceStatus": "STALE_BUILD_EVIDENCE",
+      "evidenceStale": true,
+      "staleReason": "基于旧构建 1d2c6cc（N1/N2 修复前，Debug APK aa2fea44…）生成，未重新取证；不适用于最终构建 5677c01，请以 finalBuildCandidates 为准。"
     },
     {
       "candidateId": "NOH-AN00-1280x720@30-Composition",
@@ -818,7 +1388,10 @@
         "galleryPublishReadable": true,
         "tempCleanupDeleted": true,
         "frameRateTolerancePolicy": "PENDING"
-      }
+      },
+      "evidenceStatus": "STALE_BUILD_EVIDENCE",
+      "evidenceStale": true,
+      "staleReason": "基于旧构建 1d2c6cc（N1/N2 修复前，Debug APK aa2fea44…）生成，未重新取证；不适用于最终构建 5677c01，请以 finalBuildCandidates 为准。"
     },
     {
       "candidateId": "NOH-AN00-1920x1080@30-PureDanmu",
@@ -891,7 +1464,10 @@
         "galleryPublishReadable": true,
         "tempCleanupDeleted": true,
         "frameRateTolerancePolicy": "PENDING"
-      }
+      },
+      "evidenceStatus": "STALE_BUILD_EVIDENCE",
+      "evidenceStale": true,
+      "staleReason": "基于旧构建 1d2c6cc（N1/N2 修复前，Debug APK aa2fea44…）生成，未重新取证；不适用于最终构建 5677c01，请以 finalBuildCandidates 为准。"
     },
     {
       "candidateId": "NOH-AN00-1920x1080@30-Composition",
@@ -964,7 +1540,10 @@
         "galleryPublishReadable": true,
         "tempCleanupDeleted": true,
         "frameRateTolerancePolicy": "PENDING"
-      }
+      },
+      "evidenceStatus": "STALE_BUILD_EVIDENCE",
+      "evidenceStale": true,
+      "staleReason": "基于旧构建 1d2c6cc（N1/N2 修复前，Debug APK aa2fea44…）生成，未重新取证；不适用于最终构建 5677c01，请以 finalBuildCandidates 为准。"
     },
     {
       "candidateId": "NOH-AN00-1280x720@50-PureDanmu",
@@ -1036,7 +1615,10 @@
         "galleryPublishReadable": true,
         "tempCleanupDeleted": true,
         "frameRateTolerancePolicy": "PENDING"
-      }
+      },
+      "evidenceStatus": "STALE_BUILD_EVIDENCE",
+      "evidenceStale": true,
+      "staleReason": "基于旧构建 1d2c6cc（N1/N2 修复前，Debug APK aa2fea44…）生成，未重新取证；不适用于最终构建 5677c01，请以 finalBuildCandidates 为准。"
     },
     {
       "candidateId": "NOH-AN00-1280x720@60-PureDanmu",
@@ -1109,7 +1691,78 @@
         "galleryPublishReadable": true,
         "tempCleanupDeleted": true,
         "frameRateTolerancePolicy": "PENDING"
-      }
+      },
+      "evidenceStatus": "STALE_BUILD_EVIDENCE",
+      "evidenceStale": true,
+      "staleReason": "基于旧构建 1d2c6cc（N1/N2 修复前，Debug APK aa2fea44…）生成，未重新取证；不适用于最终构建 5677c01，请以 finalBuildCandidates 为准。"
     }
-  ]
+  ],
+  "finalBuild": {
+    "commit": "5677c01d16d1fc7defa60d48223513ea720f04f0",
+    "debugApkSha256": "5195a120d081aedeafece7827f47ef5a4af18fff46a2d199a85c91b572f9c033",
+    "androidTestApkSha256": "2828ce7b42638e6765d73dc535faf6108f1d765f72ee849c59d60553f86dfc8c",
+    "buildVariant": "debug",
+    "acceptanceDevice": "vivo V2463A (iQOO Neo 10) Android 17 / API 37"
+  },
+  "finalBuildVerification": {
+    "N1": {
+      "status": "PASS_ON_IQOO_FINAL_BUILD",
+      "summary": "650ms→1651ms（1001ms）@720p30；纯弹幕与完整合成均 31/31 帧，PTS 严格递增，FFmpeg 完整解码通过，验证器通过",
+      "evidenceRefs": [
+        "docs/optimization/ux-03-03-b-05/evidence/perf/final-iqoo-n1-pure/result.json",
+        "docs/optimization/ux-03-03-b-05/evidence/perf/final-iqoo-n1-comp/result.json"
+      ],
+      "notReverifiedOn": [
+        "HUAWEI NOH-AN00（最终构建未连接复测）"
+      ]
+    },
+    "N2": {
+      "status": "PASS_ON_IQOO_FINAL_BUILD",
+      "summary": "854×480、1280×720、1920×1080@30 纯弹幕与完整合成均 PASS；实际输出尺寸与规格一致，编码器 c2.qti.avc.encoder，FFmpeg 完整解码通过",
+      "evidenceRefs": [
+        "docs/optimization/ux-03-03-b-05/evidence/perf/final-iqoo-n2-480p-pure-B/result.json",
+        "docs/optimization/ux-03-03-b-05/evidence/perf/final-iqoo-n2-480p-comp-B/result.json",
+        "docs/optimization/ux-03-03-b-05/evidence/perf/final-iqoo-n2-720p-pure-B/result.json",
+        "docs/optimization/ux-03-03-b-05/evidence/perf/final-iqoo-n2-720p-comp-B/result.json",
+        "docs/optimization/ux-03-03-b-05/evidence/perf/final-iqoo-n2-1080p-pure-B/result.json",
+        "docs/optimization/ux-03-03-b-05/evidence/perf/final-iqoo-n2-1080p-comp-B/result.json"
+      ],
+      "notReverifiedOn": [
+        "HUAWEI NOH-AN00（最终构建未连接复测）"
+      ]
+    },
+    "pathA": {
+      "status": "PASS",
+      "summary": "路径 A 实际编码器与期望一致（c2.qti.avc.encoder，纯弹幕/合成/Legacy 均一致）；不存在的期望编码器在 encode 阶段 fail-closed，未回退到其他编码器，无产物发布",
+      "evidenceRefs": [
+        "docs/optimization/ux-03-03-b-05/evidence/perf/final-iqoo-pathA-pure-720p/result.json",
+        "docs/optimization/ux-03-03-b-05/evidence/perf/final-iqoo-pathA-comp-720p/result.json",
+        "docs/optimization/ux-03-03-b-05/evidence/perf/final-iqoo-pathA-legacy-720p/result.json",
+        "docs/optimization/ux-03-03-b-05/evidence/perf/final-iqoo-pathA-invalid-encoder/result.json"
+      ]
+    },
+    "pathB": {
+      "status": "PASS",
+      "summary": "路径 B 按精确规格编码器候选选择并关闭格式回退；480p/720p/1080p 输出与请求规格一致；极端帧率（100000 FPS）导致空候选时于 encode 阶段失败、无产物发布，无静默规格降级",
+      "evidenceRefs": [
+        "docs/optimization/ux-03-03-b-05/evidence/perf/final-iqoo-n2-480p-pure-B/result.json",
+        "docs/optimization/ux-03-03-b-05/evidence/perf/final-iqoo-n2-720p-pure-B/result.json",
+        "docs/optimization/ux-03-03-b-05/evidence/perf/final-iqoo-n2-1080p-pure-B/result.json",
+        "docs/optimization/ux-03-03-b-05/evidence/perf/final-iqoo-pathB-empty-candidates-rate/result.json"
+      ]
+    },
+    "customSizeObservation": {
+      "status": "FAIL_CLOSED_OBSERVATION_NOT_FIXED",
+      "summary": "2160×4096@30 自定义竖屏尺寸（应用合法范围）在 iQOO 上实际输出 4096×2160，生产验证器以 video-width/height-mismatch 阻断发布；未在本轮修复，需后续评估",
+      "evidenceRefs": [
+        "docs/optimization/ux-03-03-b-05/evidence/perf/final-iqoo-pathB-empty-candidates-portrait/result.json"
+      ]
+    },
+    "manualRequired": [
+      "相册播放人工确认",
+      "人工音画同步/听感确认",
+      "人工末帧视觉确认",
+      "剪映导入验证"
+    ]
+  }
 }

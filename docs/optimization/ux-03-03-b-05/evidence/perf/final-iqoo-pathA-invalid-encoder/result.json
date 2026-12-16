@@ -1,0 +1,166 @@
+{
+  "schemaVersion": 1,
+  "kind": "muke-b05-acceptance-cell",
+  "taskId": "final-iqoo-pathA-invalid-encoder",
+  "generatedAtUtc": "2026-12-16T15:00:47.488516Z",
+  "status": "FAIL",
+  "stage": "encode",
+  "error": "IllegalStateException: 视频生成失败：Codec exception: CodecInfo{type=VideoEncoder, configurationFormat=Format(null, null, null, video\/avc, null, -1, null, [1280, 720, 30.0, ColorInfo(BT709, Limited range, SDR SMPTE 170M, false, NA, NA)], [-1, -1, -1]), name=null}",
+  "input": {
+    "spec": {
+      "width": 1280,
+      "height": 720,
+      "fps": 30
+    },
+    "mode": "PureDanmu",
+    "engine": "Media3",
+    "path": "A",
+    "durationMs": 1000,
+    "startUs": 0,
+    "keepAudio": true,
+    "timelineComments": 1,
+    "expectedFrames": 30,
+    "sourceFile": null,
+    "sourceBytes": null
+  },
+  "device": {
+    "manufacturer": "vivo",
+    "model": "V2463A",
+    "androidApi": 37
+  },
+  "environmentResolution": "Ready",
+  "environment": {
+    "buildFingerprint": "vivo\/PD2463\/PD2463:17\/CP2A.260605.016_V000L1\/261119012143:user\/release-keys",
+    "avcEncoders": [
+      {
+        "codecName": "OMX.google.h264.encoder",
+        "hardwareAccelerated": false
+      },
+      {
+        "codecName": "OMX.qcom.video.encoder.avc",
+        "hardwareAccelerated": true
+      },
+      {
+        "codecName": "c2.android.avc.encoder",
+        "hardwareAccelerated": false
+      },
+      {
+        "codecName": "c2.qti.avc.encoder",
+        "hardwareAccelerated": true
+      }
+    ],
+    "media3Version": "1.11.1",
+    "pipelineVersion": 1
+  },
+  "declarationQuery": "Supported(OMX.google.h264.encoder:false,OMX.qcom.video.encoder.avc:true,c2.android.avc.encoder:false,c2.qti.avc.encoder:true)",
+  "candidateAvcEncoders": [
+    {
+      "codecName": "c2.qti.avc.encoder",
+      "hardwareAccelerated": true
+    },
+    {
+      "codecName": "c2.android.avc.encoder",
+      "hardwareAccelerated": false
+    },
+    {
+      "codecName": "OMX.qcom.video.encoder.avc",
+      "hardwareAccelerated": true
+    },
+    {
+      "codecName": "OMX.google.h264.encoder",
+      "hardwareAccelerated": false
+    }
+  ],
+  "encoder": {
+    "path": "A",
+    "expected": "does.not.exist.avc",
+    "capturedVideo": null,
+    "capturedAudio": null,
+    "captureSource": null,
+    "captureTaskId": null,
+    "actual": null,
+    "verificationFailures": []
+  },
+  "timingsMs": {
+    "encode": 0,
+    "extractorScan": 0,
+    "ffmpegFullDecode": 0,
+    "galleryPublish": 0,
+    "pipelineWall": 0
+  },
+  "artifact": {
+    "bytes": 0,
+    "sha256": null,
+    "archivedArtifact": null
+  },
+  "container": {
+    "passed": false,
+    "failures": [],
+    "expectedFrames": null,
+    "actualFrames": null,
+    "missingFrames": null,
+    "extraFrames": null,
+    "targetDurationUs": null,
+    "actualDurationUs": null,
+    "ptsStats": null,
+    "frameRateTolerancePolicy": "PENDING"
+  },
+  "decode": {
+    "command": [
+      "-v",
+      "error",
+      "-xerror",
+      "-i",
+      "<artifact>",
+      "-f",
+      "null",
+      "-"
+    ],
+    "passed": false,
+    "returnCode": null,
+    "elapsedMs": null,
+    "reportedVideoFrames": null,
+    "reportedMediaDurationUs": null,
+    "errorLogs": [],
+    "error": "视频生成失败：Codec exception: CodecInfo{type=VideoEncoder, configurationFormat=Format(null, null, null, video\/avc, null, -1, null, [1280, 720, 30.0, ColorInfo(BT709, Limited range, SDR SMPTE 170M, false, NA, NA)], [-1, -1, -1]), name=null}"
+  },
+  "publish": {
+    "elapsedMs": 0,
+    "saved": false,
+    "readable": false,
+    "galleryDeleteRows": -1,
+    "folder": "直播弹幕"
+  },
+  "cleanup": {
+    "tempFile": "cache\/comments-final-iqoo-pathA-invalid-encoder.mp4",
+    "deleted": true,
+    "existsAfter": false
+  },
+  "memory": {
+    "baselinePssKb": 81204,
+    "peakPssKb": 92703,
+    "samples": [
+      {
+        "label": "baseline",
+        "elapsedMs": 0,
+        "pssKb": 81204,
+        "fd": 117,
+        "threads": 20,
+        "thermalStatus": 0,
+        "batteryTempC": 32
+      },
+      {
+        "label": "end",
+        "elapsedMs": 174,
+        "pssKb": 92703,
+        "fd": 123,
+        "threads": 23,
+        "thermalStatus": 0,
+        "batteryTempC": 32
+      }
+    ]
+  },
+  "batteryTempC": 32,
+  "thermalStatus": 0,
+  "candidateRegistryRecord": null
+}

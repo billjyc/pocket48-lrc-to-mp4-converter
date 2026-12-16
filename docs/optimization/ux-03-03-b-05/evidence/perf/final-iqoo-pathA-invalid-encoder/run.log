@@ -1,0 +1,41 @@
+
+com.pockt48.lrc_to_cc_video.data.export.B05AcceptanceTest:
+Error in runExportCell(com.pockt48.lrc_to_cc_video.data.export.B05AcceptanceTest):
+java.lang.AssertionError: 导出/验证/发布失败：视频生成失败：Codec exception: CodecInfo{type=VideoEncoder, configurationFormat=Format(null, null, null, video/avc, null, -1, null, [1280, 720, 30.0, ColorInfo(BT709, Limited range, SDR SMPTE 170M, false, NA, NA)], [-1, -1, -1]), name=null} expected null, but was:<java.lang.IllegalStateException: 视频生成失败：Codec exception: CodecInfo{type=VideoEncoder, configurationFormat=Format(null, null, null, video/avc, null, -1, null, [1280, 720, 30.0, ColorInfo(BT709, Limited range, SDR SMPTE 170M, false, NA, NA)], [-1, -1, -1]), name=null}>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotNull(Assert.java:756)
+	at org.junit.Assert.assertNull(Assert.java:738)
+	at com.pockt48.lrc_to_cc_video.data.export.B05AcceptanceTest$runExportCell$1.invokeSuspend(B05AcceptanceTest.kt:437)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(dex-id-fb8ee9eacdfc4b78e907b6c5c67ee4fbcc63167a:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(dex-id-fb8ee9eacdfc4b78e907b6c5c67ee4fbcc63167a:1)
+	at com.pockt48.lrc_to_cc_video.data.export.B05AcceptanceTest.runExportCell(B05AcceptanceTest.kt:78)
+
+
+Time: 0.301
+There was 1 failure:
+1) runExportCell(com.pockt48.lrc_to_cc_video.data.export.B05AcceptanceTest)
+java.lang.AssertionError: 导出/验证/发布失败：视频生成失败：Codec exception: CodecInfo{type=VideoEncoder, configurationFormat=Format(null, null, null, video/avc, null, -1, null, [1280, 720, 30.0, ColorInfo(BT709, Limited range, SDR SMPTE 170M, false, NA, NA)], [-1, -1, -1]), name=null} expected null, but was:<java.lang.IllegalStateException: 视频生成失败：Codec exception: CodecInfo{type=VideoEncoder, configurationFormat=Format(null, null, null, video/avc, null, -1, null, [1280, 720, 30.0, ColorInfo(BT709, Limited range, SDR SMPTE 170M, false, NA, NA)], [-1, -1, -1]), name=null}>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotNull(Assert.java:756)
+	at org.junit.Assert.assertNull(Assert.java:738)
+	at com.pockt48.lrc_to_cc_video.data.export.B05AcceptanceTest$runExportCell$1.invokeSuspend(B05AcceptanceTest.kt:437)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(dex-id-fb8ee9eacdfc4b78e907b6c5c67ee4fbcc63167a:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(dex-id-fb8ee9eacdfc4b78e907b6c5c67ee4fbcc63167a:1)
+	at com.pockt48.lrc_to_cc_video.data.export.B05AcceptanceTest.runExportCell(B05AcceptanceTest.kt:78)
+
+FAILURES!!!
+Tests run: 1,  Failures: 1
+
+

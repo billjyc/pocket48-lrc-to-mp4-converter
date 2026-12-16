@@ -1,10 +1,11 @@
 # UX-03-03-B-05 设备测试矩阵
 
-- 基线提交：`1d2c6cc0f997591e3a66541df85d33d593ee2792`（main）
+- 初始验收基线：`1d2c6cc0f997591e3a66541df85d33d593ee2792`（第 1-6 节历史记录）
+- 最终验收收尾基线：`5677c01d16d1fc7defa60d48223513ea720f04f0`（最终构建复验见第 7 节）
 - 测试日期：2026-12-16
-- 测试 APK：`app/build/outputs/apk/debug/app-debug.apk` 与 `app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk`（SHA-256 见 `evidence/gradle/gate-summary.txt`）
+- 最终构建 APK：Debug `5195a120d081aedeafece7827f47ef5a4af18fff46a2d199a85c91b572f9c033`；AndroidTest `2828ce7b42638e6765d73dc535faf6108f1d765f72ee849c59d60553f86dfc8c`
 - 证据根目录：`docs/optimization/ux-03-03-b-05/evidence/`
-- 候选 Registry 记录：`docs/optimization/ux-03-03-b-05/candidate-registry-records.json`（仅候选，未写入正式 Registry）
+- 候选 Registry 记录：`docs/optimization/ux-03-03-b-05/candidate-registry-records.json`（旧构建候选已标注过期；最终构建候选待人工审核，未写入正式 Registry）
 
 ## 1. 设备与环境
 
@@ -135,3 +136,76 @@
 1. **N1（建议 P1）**：Media3 引擎非整秒裁剪（650ms→1651ms，1001ms@30fps）实际输出 30 帧而计划 31 帧；生产容器验证返回 `video-frame-count-mismatch`，导致 Media3 导出 fail-closed 阻断。iQOO（API 37 / c2.qti）与 NOH（API 31 / OMX.hisi）均复现；Legacy 通过。涉及 `Media3ExportEngine` 裁剪末帧对齐与验证器期望帧数语义。
 2. **N2（建议 P1）**：NOH-AN00 上 854x480@30 Media3 纯弹幕导出，声明查询返回 `Supported(OMX.google.h264.encoder, c2.android.avc.encoder)`，实际 Media3 选择 `OMX.hisi.video.encoder.avc` 并输出 856x480，生产容器验证报 `video-width-mismatch:856:expected=854` 阻断发布；iQOO 同规格正常（854x480）。涉及引擎编码器选择未与声明可用编码器集合对齐 / 非 16 对齐宽度的设备兼容。
 3. **N3（环境/流程 P2）**：iQOO `cached_apps_freezer` 会冻结无前台 Activity 的仪器化进程；本轮通过拉起 MainActivity 完成长耗时测量。UI 仪器化在主测设备因此未通过，需要在后续以可行环境或调整测试宿主方式补测。
+
+## 7. 最终验收收尾复验（最终构建 `5677c01`，iQOO Neo 10 / Android 17 / API 37）
+
+- 设备：vivo V2463A（iQOO Neo 10），Build fingerprint `vivo/PD2463/PD2463:17/CP2A.260605.016_V000L1/261119012143:user/release-keys`，Display ID `PD2463E_A_17.2.10.3.W10`，1080×2376。
+- APK：Debug `5195a120d081aedeafece7827f47ef5a4af18fff46a2d199a85c91b572f9c033`；AndroidTest `2828ce7b42638e6765d73dc535faf6108f1d765f72ee849c59d60553f86dfc8c`。
+- 门禁：JVM 546/0 fail；`assembleDebug`、`assembleDebugAndroidTest`、`lintDebug`（0 errors / 110 warnings / 1 hint）全部成功；CI run `49824205056`（`5677c01`）completed/success。
+
+### 7.1 N1 非整秒裁剪（650ms→1651ms，1280×720@30，预期 31 帧）
+
+| 项目 | 纯弹幕 | 完整合成 |
+| --- | --- | --- |
+| 任务 ID | final-iqoo-n1-pure | final-iqoo-n1-comp |
+| 引擎/路径 | Media3 / B | Media3 / B |
+| 实际帧数/预期 | 31/31 PASS | 31/31 PASS |
+| 实际编码器 | c2.qti.avc.encoder | c2.qti.avc.encoder |
+| PTS 首→末 (us) | 0 → 1,000,000 | 0 → 1,000,000 |
+| 间隔分布 | 33333×20 / 33334×9 | 33333×20 / 33334×9 |
+| 严格递增 / 重复 / 非单调 | true / 0 / 0 | true / 0 / 0 |
+| target/actual 时长 (us) | 1,001,000 / 1,033,300 | 1,001,000 / 1,033,300 |
+| 容器验证 / FFmpeg 完整解码 | 通过 / returnCode=0 | 通过 / returnCode=0 |
+| 相册发布 / 临时文件清理 | 可读 / 已删除 | 可读 / 已删除 |
+| 结论 | **PASS** | **PASS** |
+| 证据 | `evidence/perf/final-iqoo-n1-pure/result.json` | `evidence/perf/final-iqoo-n1-comp/result.json` |
+
+### 7.2 N2 规格与编码器身份（Media3 路径 B，2s，预期 60 帧）
+
+| 用例 | 任务 ID | 规格/模式 | 实际输出/帧数 | 首→末 PTS (us) | 时长 actual/target (us) | 实际编码器 | 容器/FFmpeg 解码/发布/清理 | 结论 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 480p 纯弹幕 | final-iqoo-n2-480p-pure-B | 854×480@30 PureDanmu | 854×480，60/60 | 0→1,966,666 | 2,000,000 / 2,000,000 | c2.qti.avc.encoder | 通过 / 通过(0) / 可读 / 已删 | PASS |
+| 480p 合成 | final-iqoo-n2-480p-comp-B | 854×480@30 Composition | 854×480，60/60 | 0→1,966,666 | 2,000,000 / 2,000,000 | c2.qti.avc.encoder | 通过 / 通过(0) / 可读 / 已删 | PASS |
+| 720p 纯弹幕 | final-iqoo-n2-720p-pure-B | 1280×720@30 PureDanmu | 1280×720，60/60 | 0→1,966,666 | 2,000,000 / 2,000,000 | c2.qti.avc.encoder | 通过 / 通过(0) / 可读 / 已删 | PASS |
+| 720p 合成 | final-iqoo-n2-720p-comp-B | 1280×720@30 Composition | 1280×720，60/60 | 0→1,966,666 | 2,000,000 / 2,000,000 | c2.qti.avc.encoder | 通过 / 通过(0) / 可读 / 已删 | PASS |
+| 1080p 纯弹幕 | final-iqoo-n2-1080p-pure-B | 1920×1080@30 PureDanmu | 1920×1080，60/60 | 0→1,966,666 | 2,000,000 / 2,000,000 | c2.qti.avc.encoder | 通过 / 通过(0) / 可读 / 已删 | PASS |
+| 1080p 合成 | final-iqoo-n2-1080p-comp-B | 1920×1080@30 Composition | 1920×1080，60/60 | 0→1,966,666 | 2,000,000 / 2,000,000 | c2.qti.avc.encoder | 通过 / 通过(0) / 可读 / 已删 | PASS |
+
+产物字节/SHA：480p pure 417,188/`d1331dc1…`；480p comp 416,376/`45f48953…`；720p pure 425,884/`36c4b3fd…`；720p comp 423,986/`9f1609ee…`；1080p pure 440,643/`f84b8a51…`；1080p comp 438,465/`19ccc424…`。完整值见 `result.json.artifact.sha256`。
+
+### 7.3 路径 A / 路径 B / 空候选与契约
+
+| 检查 | 用例 | 结果 | 证据 |
+| --- | --- | --- | --- |
+| 路径 A Media3 纯弹幕 720p | final-iqoo-pathA-pure-720p | 期望/实际均 `c2.qti.avc.encoder`，60/60，PASS | `evidence/perf/final-iqoo-pathA-pure-720p/result.json` |
+| 路径 A Media3 合成 720p | final-iqoo-pathA-comp-720p | 期望/实际均 `c2.qti.avc.encoder`，60/60，PASS | `evidence/perf/final-iqoo-pathA-comp-720p/result.json` |
+| 路径 A Legacy 纯弹幕 720p | final-iqoo-pathA-legacy-720p | 期望/实际均 `c2.qti.avc.encoder`，60/60，PASS | `evidence/perf/final-iqoo-pathA-legacy-720p/result.json` |
+| 路径 A 无回退 | final-iqoo-pathA-invalid-encoder | 期望 `does.not.exist.avc` → encode 阶段失败，无编码器/无产物/未发布/清理完成；未回退 | `evidence/perf/final-iqoo-pathA-invalid-encoder/result.json` |
+| 路径 A/B 单元与门禁 | ExportEncoderCaptureTest 6/6、ExportCoordinatorGateTest 20/20 | PASS | `evidence/device/final-iqoo-ExportEncoderCaptureTest.log`、`final-iqoo-ExportCoordinatorGateTest.log` |
+| 路径 B 无静默降级 | 6 组 N2 单元实际尺寸=请求尺寸、容器失败列表为空；格式回退关闭 | PASS | 同 7.2 |
+| 路径 B 空编码器候选 | final-iqoo-pathB-empty-candidates-rate（1280×720@100000fps、16ms） | encode 阶段失败（Codec exception），bytes=0、未发布、临时文件已删；无降级 | `evidence/perf/final-iqoo-pathB-empty-candidates-rate/result.json` |
+| QueryFailed 契约 | 设备侧自然触发无法构造（NOT TESTED）；JVM 契约测试通过 | `CapabilityQueryEvaluatorTest`、`ExportAuthorizationEvaluatorTest`、`ExportPolicyGateTest`、`VerifiedRecordLookupTest` 全量通过（JVM 546 tests） | `evidence/gradle/gradle-final-build-5677c01.log` |
+| 空候选契约 | 完整扫描无支持编码器 → `Unsupported`；空完整扫描 `Unsupported` 非 `QueryFailed`（`CapabilityQueryEvaluatorTest`）；设备侧空候选 fail-closed 如上 | 符合既有契约 | 同左 |
+
+### 7.4 主设备其他回归（最终构建 iQOO）
+
+| 测试类 | 结果 | 证据 |
+| --- | --- | --- |
+| ExportCoordinatorEngineTest（关键路径/取消/恢复/连续导出/熄屏/并发音频等 14 用例） | **PASS 14/14**（79.8s，使用前台保持规避 vivo 冻结） | `evidence/device/final-iqoo-ExportCoordinatorEngineTest.log` |
+| ExportCoordinatorGateTest | PASS 20/20 | `evidence/device/final-iqoo-ExportCoordinatorGateTest.log` |
+| ExportEncoderCaptureTest | PASS 6/6 | `evidence/device/final-iqoo-ExportEncoderCaptureTest.log` |
+| B05AcceptanceTest 最终构建单元 | 12 PASS（N1×2、N2×6、路径 A×3、带音轨产物×1）+ 3 预期 fail-closed/观察（路径 A 无效编码器、路径 B 空候选、2160×4096 自定义尺寸观察）；无阻塞性失败 | `evidence/perf/final-iqoo-*/result.json` |
+
+### 7.5 人工项与额外观察
+
+| 项目 | 结果 | 说明 |
+| --- | --- | --- |
+| 相册播放（人工） | MANUAL_REQUIRED | 自动验证发布 URI 可读并已删除测试相册行 |
+| 音画表现（人工听感/同步） | MANUAL_REQUIRED | 自动：归档 `evidence/perf/final-iqoo-comp-audio-artifact/artifact.mp4`（SHA-256 `f5808e55…`）；主机 ffprobe 显示 video h264 1280×720 30fps 90 帧 3.000s + audio aac 130 帧 2.995s；主机 ffmpeg 完整解码退出 0 |
+| 末帧表现（人工视觉） | MANUAL_REQUIRED | 自动：N1 31/31 帧、末帧 PTS 1,000,000us、严格递增、完整解码通过 |
+| 剪映导入 | MANUAL_REQUIRED | 未执行 |
+| 额外观察（未修复） | 2160×4096@30 自定义竖屏在 iQOO 实际输出 4096×2160，验证器 fail-closed 阻断（`final-iqoo-pathB-empty-candidates-portrait`） | 超出本轮标准规格复验范围，未修改生产代码 |
+
+### 7.6 最终仍未验证
+
+OPPO PGFM10（API 36）：NOT TESTED；Pixel 模拟器：NOT TESTED；NOH-AN00 最终构建：NOT TESTED（旧候选已过期）；iQOO UI 仪器化：沿用初始验收 BLOCKED；设备侧 QueryFailed 自然场景：NOT TESTED；人工相册播放/音画/末帧/剪映导入：MANUAL_REQUIRED；#16/#17 等 P2 未修复；正式 Registry 未写入，候选待人工审核。
