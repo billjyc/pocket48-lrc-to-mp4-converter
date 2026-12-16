@@ -1,0 +1,53 @@
+UX-03-04 真机仪器化测试摘要（NOH-AN00 / Android 12 / 设备序列 PQY5T20B19007228）
+
+说明: 当前环境未连接 iQOO Neo 10，使用可用真机 HUAWEI NOH-AN00 完成设置页面、项目切换、草稿恢复、浮层与代表性导出回归；iQOO 覆盖未验证。
+
+执行方式:
+./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=<class>
+
+通过类与用例数:
+1. com.pockt48.lrc_to_cc_video.data.settings.AppPreferencesLegacyFrameRateTest
+   3 tests, 0 failures
+   - readsValidHistoricalGlobalFrameRates
+   - illegalHistoricalValueReturnsNullWithoutCrash
+   - typeAbnormalHistoricalValueReturnsNullAndPreferencesStillEmitSafely
+2. com.pockt48.lrc_to_cc_video.data.settings.ProjectDraftStoreFrameRateTest
+   5 tests, 0 failures
+   - frameRateRoundTripsAndUpdatesIndependently
+   - legacyDraftWithoutFrameRateRestoresNullWithoutWritingDefault
+   - nonFrameRateUpdatesPreserveSavedProjectFrameRate
+   - differentProjectsKeepTheirOwnFrameRateWithoutLeakage
+   - invalidFrameRateFieldDoesNotBreakOtherDraftFields
+3. com.pockt48.lrc_to_cc_video.ui.editor.ProjectFrameRateViewModelPersistenceTest
+   7 tests, 0 failures
+   - b03OutputSelectionPersistsResolutionAndProjectFrameRate
+   - sameSourceReimportPersistsFrameRateAndRebuildRestoresIt
+   - switchingToAnotherSourceDoesNotInheritOldProjectFrameRate
+   - legacyDraftMissingFrameRateMigratesTo30PersistsAndSurvivesReimport
+   - restoredBusinessInvalidFrameRateMigratesTo30AndPersists
+   - legacyDraftInheritsLegacyGlobalFrameRateOnceAndIsNotOverwrittenLater
+   - restoredValid24And25ProjectsKeepSavedValuesAndRespectExportGate
+4. com.pockt48.lrc_to_cc_video.ui.settings.OutputSettingsTest
+   1 test, 0 failures
+   - canEditExportDefaultsAndSaveAValidatedFolder（断言设置页不存在“输出帧率”和“24 FPS”入口）
+5. com.pockt48.lrc_to_cc_video.ui.editor.OutputSpecOverlayTest
+   9 tests, 0 failures
+   - topSpecEntryOpensAndClosesOverlayWithoutProjectSideEffects
+   - fpsSelectionUpdatesExactProjectFrameRateAndDisables24And25
+   - resolutionSliderDragCommitsOnceOnRelease
+   - aspectChangeRequiresConfirmationAndCancelLeavesConfigurationUntouched
+   - customDimensionsRequireAspectConfirmationAndCancelHasNoSideEffects
+   - verified24FpsFixtureEnablesOnlyVerifiedCurrentOption
+   - fiveCapabilityStatesLoadingPendingAndStaleBindingAreDisplayed
+   - exportModeAndKeepAudioRemainAvailableInOverlay
+   - overlayRemainsUsableAt360DpLargeFontInLightTheme
+6. com.pockt48.lrc_to_cc_video.ui.editor.EditorCapabilityUiTest
+   2 tests, 0 failures
+   - outputSpecSwitchUpdatesLabelAndCapabilityNotice
+   - capabilityNoticeAndExportButtonReflectPolicyWithoutMislabeling
+7. com.pockt48.lrc_to_cc_video.data.export.engine.PureDanmuWithVideoTest
+   1 test, 0 failures（纯弹幕代表回归）
+8. com.pockt48.lrc_to_cc_video.data.export.engine.CompositionMediaRegressionTest
+   2 tests, 0 failures（视频合成代表回归）
+   - nonZeroStartKeepsAudioAndAlignsTracks
+   - thirtySecondCompositionCompletesWithAudio
