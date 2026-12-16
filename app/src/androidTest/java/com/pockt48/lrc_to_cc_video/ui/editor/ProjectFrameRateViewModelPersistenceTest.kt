@@ -30,6 +30,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.ProjectDefaults
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadState
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayMediaSource
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import com.pockt48.lrc_to_cc_video.domain.policy.ExportWarningAuthority
 import com.pockt48.lrc_to_cc_video.domain.repository.AppPreferencesRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
@@ -109,6 +110,7 @@ class ProjectFrameRateViewModelPersistenceTest {
             environmentCollector = FixtureEnvironmentCollector,
             declarationQuery = FixtureDeclarationQuery,
             capabilityCoordinator = coordinator,
+            warningAuthority = ExportWarningAuthority(),
         )
     }
 

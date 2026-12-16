@@ -1,0 +1,2 @@
+12-16 12:26:23.977 18927 19127 I TestRunner: started: confirmationInvalidAfterEnvironmentChange(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 12:26:23.984 18927 19127 I TestRunner: finished: confirmationInvalidAfterEnvironmentChange(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)

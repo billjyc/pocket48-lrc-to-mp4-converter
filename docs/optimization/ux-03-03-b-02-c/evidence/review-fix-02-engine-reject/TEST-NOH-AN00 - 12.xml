@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="1" failures="1" errors="0" skipped="0" time="0.000" timestamp="2026-12-16T04:26:46" hostname="localhost">
+  <testsuite name="com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest" tests="1" failures="1" errors="0" skipped="0" time="0.219" timestamp="2026-12-16T04:26:46" hostname="localhost">
+    <properties>
+      <property name="device" value="REDACTED_DEVICE" />
+    </properties>
+    <testcase name="compositionSubmitRejectsUnavailableAssetAtEarliestStage" classname="com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest" time="0.219">
+      <failure>java.lang.AssertionError: 提示不可操作：当前规格需要确认导出警告，请重新确认后再导出
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest.compositionSubmitRejectsUnavailableAssetAtEarliestStage(ExportCoordinatorEngineTest.kt:378)
+</failure>
+    </testcase>
+  </testsuite>
+</testsuites>

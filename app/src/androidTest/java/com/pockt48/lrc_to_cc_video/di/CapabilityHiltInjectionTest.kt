@@ -102,7 +102,6 @@ class CapabilityHiltInjectionTest {
     fun editorViewModelUsesRealHiltContainerCapabilityDependencies() {
         val entry = entryPoint()
         val coordinator = entry.capabilityQueryCoordinator()
-        val tokenBefore = coordinator.currentToken()
         val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
         ActivityScenario.launch<MainActivity>(intent).use { scenario ->
@@ -137,11 +136,10 @@ class CapabilityHiltInjectionTest {
             assertNotNull("环境采集应返回结果", capability.environment)
             assertEquals(state.outputSpec, capability.spec)
             assertEquals(state.projectId, capability.projectId)
-            assertTrue("ViewModel 应推进共享协调器请求代际", capability.requestToken > tokenBefore)
-            assertEquals(
-                "EditorViewModel 必须使用容器内同一单例协调器",
-                coordinator.currentToken(),
-                capability.requestToken,
+            assertTrue("ViewModel 应发布有效的自身请求令牌", capability.requestToken > 0L)
+            assertTrue(
+                "EditorViewModel 发布的能力结果必须使用容器内消费者自身有效令牌",
+                coordinator.isCurrent(capability.requestToken),
             )
             Log.i(
                 "B02BHilt",

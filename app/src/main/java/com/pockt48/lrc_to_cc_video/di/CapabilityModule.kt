@@ -8,6 +8,7 @@ import com.pockt48.lrc_to_cc_video.domain.cache.InMemoryDeclarationCache
 import com.pockt48.lrc_to_cc_video.domain.cache.InMemoryVerificationCache
 import com.pockt48.lrc_to_cc_video.domain.cache.RegistryVersionSource
 import com.pockt48.lrc_to_cc_video.domain.cache.RequestGenerationTracker
+import com.pockt48.lrc_to_cc_video.domain.policy.ExportWarningAuthority
 import com.pockt48.lrc_to_cc_video.domain.repository.DeclarationCapabilityQuery
 import com.pockt48.lrc_to_cc_video.domain.repository.DeviceEnvironmentCollector
 import dagger.Binds
@@ -41,6 +42,11 @@ internal abstract class CapabilityModule {
         @Provides
         @Singleton
         fun registryVersionSource(): RegistryVersionSource = BuiltinVerifiedRegistrySource.builtIn()
+
+        /** 警告确认令牌持有者：ViewModel 确认后签发，执行层校验并消费。 */
+        @Provides
+        @Singleton
+        fun exportWarningAuthority(): ExportWarningAuthority = ExportWarningAuthority()
 
         /**
          * 单一协调器实例：内部 Mutex、请求令牌与两层缓存在进程内共享。

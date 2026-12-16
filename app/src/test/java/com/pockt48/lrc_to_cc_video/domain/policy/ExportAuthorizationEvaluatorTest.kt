@@ -84,6 +84,18 @@ class ExportAuthorizationEvaluatorTest {
     ) = ExportAuthorizationEvaluator(coordinator, collector, declaration, scope = Any())
 
     @Test
+    fun illegalFrameRateIsRejectedBeforeEnvironmentCollection() = runTest {
+        val collector = FakeCollector(readyCollection)
+        val gate = evaluator(coordinator(), collector)
+        for (fps in listOf(0, -1, 20, 29, 120)) {
+            val outcome = gate.authorize(OutputSpec(1280, 480, fps), ExportMode.Composition)
+            assertTrue("$fps fps 应被拒绝", outcome is ExportAuthorization.Denied)
+            assertEquals("输出帧率无效，请重新选择帧率后再导出", (outcome as ExportAuthorization.Denied).message)
+        }
+        assertEquals(0, collector.calls)
+    }
+
+    @Test
     fun matchedVerifiedRecordAllowsWithoutWarning() = runTest {
         val registry = registry(record(spec))
         val outcome = evaluator(coordinator(registry)).authorize(spec, ExportMode.Composition)
@@ -257,7 +269,11 @@ class ExportAuthorizationEvaluatorTest {
     private class FixedRegistrySourceRegistry(override var currentSnapshot: VerifiedOutputRegistry) : RegistryVersionSource
 
     private class FakeCollector(var next: DeviceEnvironmentCollection) : DeviceEnvironmentCollector {
-        override suspend fun collect() = next
+        var calls = 0
+        override suspend fun collect(): DeviceEnvironmentCollection {
+            calls++
+            return next
+        }
     }
 
     private class FakeDeclaration(

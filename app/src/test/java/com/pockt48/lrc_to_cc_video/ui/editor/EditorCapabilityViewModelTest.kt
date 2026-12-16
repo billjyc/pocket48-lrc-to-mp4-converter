@@ -36,6 +36,8 @@ import com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess
 import com.pockt48.lrc_to_cc_video.domain.model.VideoMetadata
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
+import com.pockt48.lrc_to_cc_video.domain.policy.ExportWarningAuthority
+import com.pockt48.lrc_to_cc_video.domain.policy.SpecCategoryClassifier
 import com.pockt48.lrc_to_cc_video.domain.registry.RegistryBuildResult
 import com.pockt48.lrc_to_cc_video.domain.repository.AppPreferencesRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentRepository
@@ -168,6 +170,7 @@ class EditorCapabilityViewModelTest {
             environmentCollector = collector,
             declarationQuery = declaration,
             capabilityCoordinator = coordinator,
+            warningAuthority = ExportWarningAuthority(),
         )
         val harness = Harness(model, collector, declaration, registrySource, preferences, drafts, coordinator)
         try {
@@ -855,7 +858,7 @@ class EditorCapabilityViewModelTest {
         assertFalse(recovered.loading)
         assertEquals(CapabilityQueryResult.Supported(listOf(encoderA)), recovered.declaration)
         assertEquals(ExportPolicyResolution.Resolved(ExportPolicy.AllowWithWarning), recovered.policy)
-        assertEquals(recovered.requestToken, h.coordinator.currentToken())
+        assertTrue("应使用消费者自身有效令牌", h.coordinator.isCurrent(recovered.requestToken))
     }
 
     @Test
@@ -871,6 +874,94 @@ class EditorCapabilityViewModelTest {
 
         h.collector.gate?.complete(Unit)
         advanceUntilIdle()
+        assertTrue(h.model.uiState.value.capabilityPermitsExport)
+    }
+
+    @Test
+    fun registryInvalidationMarksPublishedCapabilityUnusableAndRequeues() = modelTest(
+        projectDraft = draft(),
+        registrySource = MutableRegistrySource(
+            registryWith(verifiedRecord(OutputSpec(1280, 720, 30))),
+        ),
+    ) { h ->
+        advanceUntilIdle()
+        val published = h.model.uiState.value.capability
+        assertTrue(h.model.uiState.value.capabilityPermitsExport)
+        assertTrue(h.coordinator.isCurrent(published.requestToken))
+
+        h.collector.gate = CompletableDeferred()
+        h.coordinator.invalidateRegistryVersion()
+        runCurrent()
+
+        val invalidated = h.model.uiState.value.capability
+        assertTrue("Registry 失效后应立即进入未解析/不可执行状态", invalidated.loading)
+        assertEquals(null, invalidated.policy)
+        assertFalse(h.model.uiState.value.capabilityPermitsExport)
+        assertFalse(h.coordinator.isCurrent(published.requestToken))
+
+        h.collector.gate?.complete(Unit)
+        advanceUntilIdle()
+        val recovered = h.model.uiState.value.capability
+        assertFalse(recovered.loading)
+        assertEquals(ExportPolicyResolution.Resolved(ExportPolicy.Allow), recovered.policy)
+        assertTrue("恢复结果应使用新的消费者自身令牌", h.coordinator.isCurrent(recovered.requestToken))
+        assertNotEquals(published.requestToken, recovered.requestToken)
+        assertTrue(h.model.uiState.value.capabilityPermitsExport)
+    }
+
+    @Test
+    fun environmentInvalidationMarksPublishedCapabilityUnusableAndRequeues() = modelTest(
+        projectDraft = draft(),
+        registrySource = MutableRegistrySource(
+            registryWith(verifiedRecord(OutputSpec(1280, 720, 30))),
+        ),
+    ) { h ->
+        advanceUntilIdle()
+        val published = h.model.uiState.value.capability
+        assertTrue(h.model.uiState.value.capabilityPermitsExport)
+
+        h.collector.gate = CompletableDeferred()
+        h.coordinator.invalidateEnvironment()
+        runCurrent()
+
+        val invalidated = h.model.uiState.value.capability
+        assertTrue(invalidated.loading)
+        assertEquals(null, invalidated.policy)
+        assertFalse(h.model.uiState.value.capabilityPermitsExport)
+        assertFalse(h.coordinator.isCurrent(published.requestToken))
+
+        h.collector.gate?.complete(Unit)
+        advanceUntilIdle()
+        val recovered = h.model.uiState.value.capability
+        assertFalse(recovered.loading)
+        assertTrue(h.model.uiState.value.capabilityPermitsExport)
+        assertTrue(h.coordinator.isCurrent(recovered.requestToken))
+        assertNotEquals(published.requestToken, recovered.requestToken)
+    }
+
+    @Test
+    fun anotherConsumerAdvancingGlobalTokenDoesNotInvalidatePublishedCapability() = modelTest(
+        projectDraft = draft(),
+        registrySource = MutableRegistrySource(
+            registryWith(verifiedRecord(OutputSpec(1280, 720, 30))),
+        ),
+    ) { h ->
+        advanceUntilIdle()
+        val published = h.model.uiState.value.capability
+        assertTrue(h.coordinator.isCurrent(published.requestToken))
+
+        val otherScope = Any()
+        h.coordinator.resolve(
+            device = device,
+            environment = EnvironmentResolution.Ready(fingerprint(encoderA)),
+            spec = OutputSpec(1280, 720, 30),
+            mode = ExportMode.PureDanmu,
+            specCategory = SpecCategoryClassifier.categoryOf(OutputSpec(1280, 720, 30)),
+            queryDeclaration = { CapabilityQueryResult.Supported(listOf(encoderA)) },
+            scope = otherScope,
+        )
+
+        assertTrue("其他消费者不应使本消费者已发布令牌失效", h.coordinator.isCurrent(published.requestToken))
         assertTrue(h.model.uiState.value.capabilityPermitsExport)
     }
 

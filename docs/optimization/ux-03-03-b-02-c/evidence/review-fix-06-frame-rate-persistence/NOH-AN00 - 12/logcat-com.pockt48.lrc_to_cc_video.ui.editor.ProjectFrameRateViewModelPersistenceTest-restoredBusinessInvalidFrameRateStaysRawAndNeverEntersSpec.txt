@@ -1,0 +1,2 @@
+12-16 12:29:15.710 22844 22869 I TestRunner: started: restoredBusinessInvalidFrameRateStaysRawAndNeverEntersSpec(com.pockt48.lrc_to_cc_video.ui.editor.ProjectFrameRateViewModelPersistenceTest)
+12-16 12:29:15.772 22844 22869 I TestRunner: finished: restoredBusinessInvalidFrameRateStaysRawAndNeverEntersSpec(com.pockt48.lrc_to_cc_video.ui.editor.ProjectFrameRateViewModelPersistenceTest)

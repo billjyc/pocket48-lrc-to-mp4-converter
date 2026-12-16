@@ -12,6 +12,8 @@ internal data class ExportPlan(
     val mode: ExportMode = ExportMode.defaultFor(video),
     /** 项目帧率是否被授权用于导出（非法历史 FPS 的兼容回落不得作为导出许可）。 */
     val frameRateAuthorized: Boolean = true,
+    /** 用户警告确认令牌（与计划内容/授权上下文绑定；AllowWithWarning 执行前必须有效）。 */
+    val warningConfirmationToken: String? = null,
 ) {
     init {
         require(mode.allowedFor(video)) { "缺少可用的视频素材，无法导出完整合成" }

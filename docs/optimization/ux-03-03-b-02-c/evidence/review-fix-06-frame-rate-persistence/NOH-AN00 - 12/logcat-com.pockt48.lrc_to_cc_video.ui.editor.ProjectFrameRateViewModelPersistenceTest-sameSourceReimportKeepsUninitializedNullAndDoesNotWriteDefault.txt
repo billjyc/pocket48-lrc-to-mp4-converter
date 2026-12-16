@@ -1,0 +1,4 @@
+12-16 12:29:15.873 22844 22869 I TestRunner: started: sameSourceReimportKeepsUninitializedNullAndDoesNotWriteDefault(com.pockt48.lrc_to_cc_video.ui.editor.ProjectFrameRateViewModelPersistenceTest)
+12-16 12:29:15.877  1697  1750 I HwConnectivityServiceEx: set 1000, metered: false, value: false
+12-16 12:29:15.951  1697  1750 I SEAPP_S_PolicyCore: set runtime policy: account-synchronization-immortal
+12-16 12:29:15.966 22844 22869 I TestRunner: finished: sameSourceReimportKeepsUninitializedNullAndDoesNotWriteDefault(com.pockt48.lrc_to_cc_video.ui.editor.ProjectFrameRateViewModelPersistenceTest)

@@ -16,9 +16,12 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
 import com.pockt48.lrc_to_cc_video.domain.model.ExportStage
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
+import com.pockt48.lrc_to_cc_video.domain.model.OutputPresets
 import com.pockt48.lrc_to_cc_video.domain.model.OutputSpec
 import com.pockt48.lrc_to_cc_video.domain.policy.ExportAuthorization
 import com.pockt48.lrc_to_cc_video.domain.policy.ExportAuthorizationEvaluator
+import com.pockt48.lrc_to_cc_video.domain.policy.ExportExecutionBinding
+import com.pockt48.lrc_to_cc_video.domain.policy.ExportWarningAuthority
 import com.pockt48.lrc_to_cc_video.domain.repository.DeclarationCapabilityQuery
 import com.pockt48.lrc_to_cc_video.domain.repository.DeviceEnvironmentCollector
 import com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets
@@ -59,6 +62,7 @@ internal class ExportCoordinator @Inject constructor(
     private val environmentCollector: DeviceEnvironmentCollector,
     private val declarationQuery: DeclarationCapabilityQuery,
     private val capabilityCoordinator: CapabilityQueryCoordinator,
+    private val warningAuthority: ExportWarningAuthority,
 ) {
     private val gateScope = Any()
     private val exportGate = ExportAuthorizationEvaluator(
@@ -97,16 +101,29 @@ internal class ExportCoordinator @Inject constructor(
     }
 
     suspend fun submit(plan: ExportPlan, startService: (String) -> Unit) {
-        // 实际执行前独立校验：帧率授权边界 + 最新设备环境/Registry 下的策略决议。
+        // 实际执行前独立校验：帧率授权边界 + 冻结 FPS 集合 + 最新设备环境/Registry 下的策略决议。
         // 门禁拒绝时不恢复/写入日志、不申请素材租约、不启动前台服务、不创建任务。
         if (!plan.frameRateAuthorized) {
             throw IllegalStateException("项目保存的输出帧率无效，请重新选择帧率后再导出")
         }
+        if (plan.frameRateFps !in OutputPresets.FRAME_RATES) {
+            throw IllegalStateException("输出帧率无效，请重新选择帧率后再导出")
+        }
         val spec = OutputSpec(plan.style.size.width, plan.style.size.height, plan.frameRateFps)
         val authorization = exportGate.authorize(spec, plan.mode)
-        val resolution = when (authorization) {
-            is ExportAuthorization.Authorized -> authorization.resolution
+        val authorized = when (authorization) {
+            is ExportAuthorization.Authorized -> authorization
             is ExportAuthorization.Denied -> throw IllegalStateException(authorization.message)
+        }
+        val resolution = authorized.resolution
+        // 警告确认不应由调用方布尔值决定：AllowWithWarning 必须持有与计划内容及最新授权上下文绑定的确认令牌。
+        val binding = if (authorized.warningRequired) {
+            ExportExecutionBinding.of(plan, authorized.authorizationContext)
+        } else {
+            null
+        }
+        if (binding != null && !warningAuthority.matches(plan.warningConfirmationToken, binding)) {
+            throw IllegalStateException("当前规格需要确认导出警告，请重新确认后再导出")
         }
         restore()
         // 合成要先锁定素材：解析访问有效性并占住私有副本，避免运行中被清理或替换。
@@ -116,22 +133,28 @@ internal class ExportCoordinator @Inject constructor(
                 lease?.release()
                 return@withLock
             }
-            // 校验通过后到真正接受任务前再次确认令牌仍有效，避免过期结果授权执行。
-            if (!capabilityCoordinator.isCurrent(resolution.token)) {
-                lease?.release()
-                throw IllegalStateException("设备能力策略已过期，请重试")
-            }
-            val timestamp = SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.ROOT).format(Date())
-            val token = UUID.randomUUID().toString()
-            val id = "$timestamp-$token"
-            val picture = plan.style.customBackground
-            val filename = "幕刻_${timestamp.replace('-', '_')}_${token.take(8)}.mp4"
-            val kind = engines.read()
-            val record = ExportJournal.Record(id, outputName = filename, background = ExportBackground.from(plan.style),
-                folder = plan.outputFolder, engine = kind, mode = plan.mode, audio = plan.audio)
-            val imageId = "task-$id"
             var accepted = false
+            var imageId: String? = null
+            val picture = plan.style.customBackground
             try {
+                // 校验通过后到真正接受任务前再次确认令牌与警告确认仍有效，避免过期结果授权执行。
+                if (!capabilityCoordinator.isCurrent(resolution.token)) {
+                    throw IllegalStateException("设备能力策略已过期，请重试")
+                }
+                if (binding != null) {
+                    val confirmation = plan.warningConfirmationToken
+                    if (!warningAuthority.matches(confirmation, binding)) {
+                        throw IllegalStateException("警告确认已失效，请重新确认后再导出")
+                    }
+                }
+                val timestamp = SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.ROOT).format(Date())
+                val token = UUID.randomUUID().toString()
+                val id = "$timestamp-$token"
+                val filename = "幕刻_${timestamp.replace('-', '_')}_${token.take(8)}.mp4"
+                val kind = engines.read()
+                val record = ExportJournal.Record(id, outputName = filename, background = ExportBackground.from(plan.style),
+                    folder = plan.outputFolder, engine = kind, mode = plan.mode, audio = plan.audio)
+                imageId = "task-$id"
                 val snapshot = if (picture == null) plan else {
                     val image = images.copy(picture.image, imageId)
                     plan.copy(style = plan.style.copy(customBackground = picture.copy(image = image)))
@@ -140,6 +163,10 @@ internal class ExportCoordinator @Inject constructor(
                     withContext(Dispatchers.IO) { journal.write(record) }
                     work = Work(id, snapshot, engineFor(kind, plan), lease)
                     accepted = true
+                    if (binding != null) {
+                        // 令牌一次消费；即使后续启动服务失败也不得复用旧确认。
+                        warningAuthority.consume(plan.warningConfirmationToken, binding)
+                    }
                     status.update {
                         ExportState.Working(id, stage = ExportStage.Preparing, size = plan.style.size, durationMs = plan.durationMs,
                             frameRateFps = plan.frameRateFps, templateName = picture?.let { it.name ?: "自定义背景" },
@@ -155,7 +182,10 @@ internal class ExportCoordinator @Inject constructor(
             } finally {
                 if (!accepted) {
                     lease?.release()
-                    if (picture != null) withContext(NonCancellable + Dispatchers.IO) { images.delete(imageId) }
+                    if (picture != null && imageId != null) {
+                        val cleanupId = imageId
+                        withContext(NonCancellable + Dispatchers.IO) { images.delete(cleanupId) }
+                    }
                 }
             }
         }

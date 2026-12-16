@@ -1,0 +1,16 @@
+12-16 12:26:23.808 18927 19127 I TestRunner: started: allowBecomingAllowWithWarningBeforeExecutionRejectsUnconfirmedPlan(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 12:26:23.809 18068 18377 I HslPackageManager: Get Hsl Package Manager.
+12-16 12:26:23.809 18068 18377 I HslPackageManager: is Support Hsl false
+12-16 12:26:23.810 18068 18377 I FormalHASDK: HAImpl==> onEvent. tag:_default_config_tag, type:0, eventId:1200300104
+12-16 12:26:23.813 18068 18090 E HiApp.AgGuard/SecurityControlManagerUtils: CORE_THREAD_POOL-0{401} isUnderSecurityControl packageName is empty!
+12-16 12:26:23.823  2657  9665 I HSG_SecGuardDataMgr: insertSecEvent do clear top record startTime 1797308783818
+12-16 12:26:23.823  2657  9665 I HSG_SecEventDBOperate: Insert event: AgGuardUnknownAppEvent
+12-16 12:26:23.829  1697  3102 I SEAPP_S_PolicyCore: onPolicyChanged: call back count= 4
+12-16 12:26:23.829  1697  3102 I SEAPP_S_PolicyCore: onRulesChanged: call back count= 4
+12-16 12:26:23.830  1697 18264 I [SECURITY]: [HPS][DEFAULT][PolicyManagerAdapter]: onPolicyReplaced: account-synchronization-immortal
+12-16 12:26:23.830 18068 18737 D SEAPP_C_SecurityProfileManager: setPolicy: response=Response{code=200, message='OK', result=Bundle[{}]}
+12-16 12:26:23.833  1697 18272 W [SECURITY]: [HPS][DEFAULT][PopupBackgroundWindowPermission]: drop this update for invalid policy: account-synchronization-immortal
+12-16 12:26:23.836  1697  3102 I SEAPP_S_PolicyCore: set runtime policy: activate-device-policy
+12-16 12:26:23.839 18068 18377 I HslPackageManager: Get Hsl Package Manager.
+12-16 12:26:23.839 18068 18377 I HslPackageManager: is Support Hsl false
+12-16 12:26:23.844 18927 19127 I TestRunner: finished: allowBecomingAllowWithWarningBeforeExecutionRejectsUnconfirmedPlan(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)

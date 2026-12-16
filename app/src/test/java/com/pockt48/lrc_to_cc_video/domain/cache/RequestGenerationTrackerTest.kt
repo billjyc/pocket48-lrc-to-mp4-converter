@@ -85,6 +85,7 @@ class RequestGenerationTrackerTest {
         assertFalse(tracker.isCurrent(a1))
         assertTrue(tracker.isCurrent(a2))
         assertTrue(tracker.isCurrent(b))
+        assertTrue("全局最新令牌不应替代消费者自身令牌校验", tracker.isCurrent(b) && tracker.current != b)
 
         tracker.invalidate()
         assertFalse(tracker.isCurrent(a2))

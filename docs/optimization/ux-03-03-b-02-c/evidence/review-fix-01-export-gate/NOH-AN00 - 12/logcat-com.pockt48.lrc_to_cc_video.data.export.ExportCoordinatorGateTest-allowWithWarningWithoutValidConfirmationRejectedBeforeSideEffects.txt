@@ -1,0 +1,4 @@
+12-16 12:26:23.902 18927 19127 I TestRunner: started: allowWithWarningWithoutValidConfirmationRejectedBeforeSideEffects(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 12:26:23.906 18068 18377 I HwPermissionManager: create HwPermissionManager
+12-16 12:26:23.908 18068 18377 E hwPS_RestrictionAdapter: getMaliciousAppInfos: failed to getAllRestrictionApps: 3
+12-16 12:26:23.908 18927 19127 I TestRunner: finished: allowWithWarningWithoutValidConfirmationRejectedBeforeSideEffects(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)

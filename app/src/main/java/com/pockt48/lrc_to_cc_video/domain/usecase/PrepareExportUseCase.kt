@@ -5,6 +5,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.OutputPreferences
+import com.pockt48.lrc_to_cc_video.domain.model.OutputPresets
 import com.pockt48.lrc_to_cc_video.domain.model.PictureBounds
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFitMode
@@ -25,6 +26,8 @@ internal class PrepareExportUseCase @Inject constructor() {
         frameRateFps: Int = output.frameRateFps,
         /** 项目保存的帧率是否有效/被授权；非法历史值回落不得自动获得导出许可。 */
         frameRateAuthorized: Boolean = true,
+        /** 用户警告确认令牌；AllowWithWarning 执行前由执行层校验。 */
+        warningConfirmationToken: String? = null,
     ): ExportPlan {
         val durationMs = style.duration(timeline)
         require(timeline.isNotEmpty()) { "请先导入可用的留言" }
@@ -37,7 +40,7 @@ internal class PrepareExportUseCase @Inject constructor() {
         require(style.animationMs in listOf(150, 250, 500) && style.durationMs >= 0) {
             "滚动时长或总时长无效"
         }
-        require(frameRateFps > 0) { "输出帧率无效" }
+        require(frameRateFps in OutputPresets.FRAME_RATES) { "输出帧率无效" }
         require(frameRateAuthorized) { "项目保存的输出帧率无效，请重新选择帧率后再导出" }
         val clip = requireNotNull(range.resolve(durationMs * 1_000, frameRateFps)) { "导出区间无效，请调整起止时间" }
         require(clip.durationUs <= maxDurationMs * 1_000) { "单段视频最多 4 小时，请缩短导出区间" }
@@ -52,6 +55,7 @@ internal class PrepareExportUseCase @Inject constructor() {
             video = video,
             mode = mode,
             frameRateAuthorized = frameRateAuthorized,
+            warningConfirmationToken = warningConfirmationToken,
         )
     }
 

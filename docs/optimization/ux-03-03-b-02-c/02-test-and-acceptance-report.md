@@ -131,3 +131,88 @@
 - `git diff --check`：无输出。
 - 未修改：`ExportPolicyResolver`、Registry 序列化/快照/黄金向量、Media3/FFmpeg/GL/MediaCodec 生产编码引擎、编码器选择、音视频同步、纯弹幕回退、`CompositionPlan`/`ExportEngine` 实现、Gradle/Manifest/applicationId/签名配置。
 - 证据脱敏：本轮证据目录 XML 与 logcat 中设备序列号均已替换为 `REDACTED_DEVICE`，未修改 Git 历史，未覆盖任何已有轮次 XML。
+
+---
+
+# 审核问题修复验证（C-R01～C-R03）
+
+- 修复基线：`main @ be24497d8e549a4ffccb83464dc4999aabe14859`；当前 HEAD 不变（未 commit/push/merge）。
+- 结论：C-R01～C-R03 全部修复并有对应测试证据；JVM **510/510**、assembleDebug、assembleDebugAndroidTest、lintDebug 通过；NOH-AN00 真机定向门禁/UI/合法导出回归通过。
+
+## 1. 构建与静态检查
+
+| 命令 | 结果 |
+|---|---|
+| `./gradlew :app:testDebugUnitTest` | BUILD SUCCESSFUL；**510** 项，0 失败 0 错误 0 跳过（基线 499 + 新增 11） |
+| `./gradlew :app:assembleDebug` | BUILD SUCCESSFUL |
+| `./gradlew :app:assembleDebugAndroidTest` | BUILD SUCCESSFUL |
+| `./gradlew :app:lintDebug` | BUILD SUCCESSFUL；111 既有 warning，0 error |
+
+保留既有 499 项 JVM 测试，未删除、未跳过、未弱化；受新令牌模型影响的既有场景测试更新为等价生产流程（AllowWithWarning 通过授权评估器 + 警告确认持有者模拟用户确认，执行层仍独立校验并消费令牌）。
+
+## 2. 新增/补充的 JVM 测试（11 项新增 + 既有增强）
+
+- `PrepareExportUseCaseTest`：`rejectsFrameRateOutsideFrozenPresetsAtPlanPreparation`（0/-1/20/29/120/Int.MIN/Int.MAX 拒绝）、`acceptsFrozenFrameRatesAtPlanPreparation`（24/25/30/50/60 通过）。
+- `ExportAuthorizationEvaluatorTest`：`illegalFrameRateIsRejectedBeforeEnvironmentCollection`（非法 fps 在环境采集前拒绝）；既有策略组合/环境/Registry/令牌用例全部通过。
+- `CapabilityQueryCoordinatorTest`：`invalidationEpochAdvancesOnEnvironmentAndRegistryInvalidation`；`releaseScope`/多消费者/ABA/乱序/取消全部回归通过。
+- `RequestGenerationTrackerTest`：`scopedTokensInvalidateOnlyWithinTheirOwnConsumerScope` 增加断言“全局 latest token 不等于自身令牌但自身令牌仍有效”。
+- `EditorCapabilityViewModelTest`：`registryInvalidationMarksPublishedCapabilityUnusableAndRequeues`、`environmentInvalidationMarksPublishedCapabilityUnusableAndRequeues`（失效立即 loading/policy=null/不可导出，随后重新查询并发布新自身令牌）、`anotherConsumerAdvancingGlobalTokenDoesNotInvalidatePublishedCapability`。
+- `EditorViewModelTest`：
+  - 既有 AllowWithWarning 确认用例断言计划携带非空确认令牌；
+  - `warningConfirmationExpiresWhenRegistryChangesDuringPermissionWait`；
+  - `warningConfirmationExpiresWhenEnvironmentChangesDuringPermissionWait`；
+  - `policyChangingFromAllowToAllowWithWarningDuringPermissionWaitRequiresConfirmation`；
+  - `changingAuthorizationContextWhileWarningPendingRejectsOldConfirmation`；
+  - 既有直接 Generate 门禁/Block/Unsupported/24-25/PendingDecision/权限等待快照/非法历史 FPS 等测试全部通过。
+
+## 3. 真机定向验证证据（NOH-AN00 / Android 12 / API 31）
+
+证据目录：`docs/optimization/ux-03-03-b-02-c/evidence/`（设备序列号已脱敏）。
+
+| 轮次 | 测试/目标 | 用例 | 结果 |
+|---|---|---:|---|
+| `review-fix-01-export-gate/` | `ExportCoordinatorGateTest`（扩展） | 11 | PASS |
+| `review-fix-03-engine-export/` | `ExportCoordinatorEngineTest#legacyEngineCompletesFullExport` | 1 | PASS |
+| `review-fix-06-frame-rate-persistence/` | `ProjectFrameRateViewModelPersistenceTest` | 4 | PASS |
+| `review-fix-07-hilt-injection/` | `CapabilityHiltInjectionTest`（自身令牌断言） | 2 | PASS |
+| `review-fix-08-engine-reject/` | `ExportCoordinatorEngineTest#compositionSubmitRejectsUnavailableAssetAtEarliestStage` | 1 | PASS |
+| `review-fix-09-editor-workspace/` | `EditorWorkspaceScreenTest` | 6 | PASS |
+| `review-fix-10-editor-capability-ui/` | `EditorCapabilityUiTest` | 2 | PASS |
+| `review-fix-11-engine-export/` | `ExportCoordinatorEngineTest#legacyEngineCompletesFullExport`（最终代码复跑） | 1 | PASS |
+
+通过证据合计 **28 次用例执行**（11 + 1 + 4 + 2 + 1 + 6 + 2 + 1），0 失败。
+
+中间失败记录（如实保留在独立目录，未覆盖）：
+- `review-fix-02-engine-reject/`：该用例直接构造 `ExportCoordinator` 提交 AllowWithWarning 计划，测试自身未走新的警告确认流程，被正确拒绝；随后将测试改为通过生产授权评估器 + `ExportWarningAuthority` 模拟确认，在 `review-fix-08` 通过（证明 direct submit 无法绕过确认）。
+- `review-fix-04-editor-workspace/`、`review-fix-05-editor-capability-ui/`：设备息屏导致 Compose 测试无窗口（`No compose hierarchies`）；唤醒屏幕后分别在 `review-fix-09` / `review-fix-10` 通过。
+
+### 3.1 测试门禁逐项对照
+
+| 要求 | 证据 |
+|---|---|
+| 1. 未确认警告直接提交拒绝执行 | 真机 `ExportCoordinatorGateTest.allowWithWarningWithoutValidConfirmationRejectedBeforeSideEffects`（缺失令牌与伪造 token 均拒绝，无服务/日志/租约/临时文件/Working）；`validWarningConfirmationAllowsExecutionAndIsSingleUse` 验证令牌单次消费不可复用 |
+| 2. 已有效确认警告允许执行 | 真机 `validWarningConfirmationAllowsExecutionAndIsSingleUse`、`ExportCoordinatorEngineTest#legacyEngineCompletesFullExport`（真实完整导出成功）；JVM AllowWithWarning 确认后提交计划携带非空 token |
+| 3. Allow 执行前变为 AllowWithWarning 不得无确认执行 | 真机 `allowBecomingAllowWithWarningBeforeExecutionRejectsUnconfirmedPlan`；JVM `policyChangingFromAllowToAllowWithWarningDuringPermissionWaitRequiresConfirmation` |
+| 4. 环境/Registry/警告条件变化后旧确认失效 | 真机 `confirmationInvalidAfterEnvironmentChange`、`confirmationInvalidAfterRegistryVersionChange`；JVM `warningConfirmationExpiresWhenRegistryChangesDuringPermissionWait`、`warningConfirmationExpiresWhenEnvironmentChangesDuringPermissionWait`、`changingAuthorizationContextWhileWarningPendingRejectsOldConfirmation` |
+| 5. 权限等待期间授权变化旧授权不得继续使用 | JVM 上述 Registry/环境/Allow→Warning 权限等待用例；权限返回后重新授权且旧 token 失效/重新确认 |
+| 6. 29 FPS 等非法或直接构造规格执行层拒绝 | 真机 `illegalFrameRateOutsideFrozenPresetsRejectedAtExecutionLayer`（20/29/120 拒绝且不采环境、无副作用）；JVM `PrepareExportUseCaseTest`、`ExportAuthorizationEvaluatorTest`、既有 24/25 Custom 门禁与非法历史 FPS 测试 |
+| 7. 合法 FPS 不回归 | JVM `acceptsFrozenFrameRatesAtPlanPreparation`（24/25/30/50/60）；既有 499 项回归；真机真实导出成功 |
+| 8. 同规格能力失效后顶栏/生成按钮不可执行 | JVM `registryInvalidationMarksPublishedCapabilityUnusableAndRequeues`、`environmentInvalidationMarksPublishedCapabilityUnusableAndRequeues`（失效立即 `capabilityPermitsExport=false`、loading/policy=null 并重查）；UI/工作区真机回归通过 |
+| 9. 多消费者、ABA、乱序、作用域失效回归 | 既有协调器多消费者/乱序/ABA/取消/releaseScope 全通过；新增 `anotherConsumerAdvancingGlobalTokenDoesNotInvalidatePublishedCapability`、Tracker 作用域令牌断言；Hilt 注入断言改为消费者自身 `isCurrent(token)` |
+| 10. 拒绝执行时不启动服务/不创建任务/不遗留资源 | 真机 `ExportCoordinatorGateTest` 全部拒绝用例断言无服务、无 journal、无 Working、无租约/临时文件；`tokenInvalidBeforeAcceptanceReleasesLeaseAndDoesNotStartService` 验证接受前令牌失效释放租约、不写日志不启动服务 |
+
+## 4. 本次变更与 Git Diff
+
+- 分支 `main`；HEAD `be24497d8e549a4ffccb83464dc4999aabe14859`（未 commit/push/merge）。
+- `git diff --stat -- app`：**19 files changed, 822 insertions(+), 113 deletions(-)**；未跟踪新增 `domain/policy/ExportWarningAuthority.kt` 与 `evidence/review-fix-01`～`11`。
+- `git diff --check`：无输出。
+- 实际修改文件清单见 `01-implementation-report.md` 审核修复章节 §4。
+- 未修改：`ExportPolicyResolver` 冻结矩阵、Registry 稳定序列化/黄金向量、Media3/Legacy/FFmpeg/GL/生产编码器、编码器选择、音视频同步、纯弹幕回退、Gradle/Manifest/applicationId/签名配置。
+
+## 5. 未验证事项（本次修复）
+
+1. API 28 真机（N07）与其它设备矩阵仍 NOT TESTED（本轮仅 NOH-AN00）。
+2. `ExportCoordinatorEngineTest` 其余长用例（取消超时、通知进度、熄屏、重复提交、资源循环、进程中断恢复）本轮未执行，仅定向回归 2 个方法。
+3. 警告弹窗的 Compose 视觉/交互未单独断言；确认/取消/失效逻辑由 ViewModel JVM 测试与 Coordinator 真机门禁测试覆盖，UI 回归使用既有工作区/能力界面测试。
+4. 非法历史 FPS 的长期恢复策略、`QueryFailed/NotQueried + Matched` 等继续 PENDING，未裁决。
+5. 并发结论基于确定性 JVM 测试、实际多线程测试与同步令牌/绑定校验，不声称形式化证明。

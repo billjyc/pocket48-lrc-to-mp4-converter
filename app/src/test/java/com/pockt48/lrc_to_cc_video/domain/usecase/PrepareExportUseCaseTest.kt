@@ -30,6 +30,32 @@ class PrepareExportUseCaseTest {
     }
 
     @Test
+    fun rejectsFrameRateOutsideFrozenPresetsAtPlanPreparation() {
+        for (fps in listOf(0, -1, 20, 29, 120, Int.MIN_VALUE, Int.MAX_VALUE)) {
+            val error = assertThrows(IllegalArgumentException::class.java) {
+                prepare(
+                    listOf(Comment(0, "", "你好")),
+                    VideoStyle(),
+                    frameRateFps = fps,
+                )
+            }
+            org.junit.Assert.assertTrue("$fps 应被拒绝", error.message.orEmpty().contains("帧率"))
+        }
+    }
+
+    @Test
+    fun acceptsFrozenFrameRatesAtPlanPreparation() {
+        for (fps in listOf(24, 25, 30, 50, 60)) {
+            val plan = prepare(
+                listOf(Comment(0, "", "你好")),
+                VideoStyle(),
+                frameRateFps = fps,
+            )
+            assertEquals(fps, plan.frameRateFps)
+        }
+    }
+
+    @Test
     fun rejectsEmptyAndClippedTimelines() {
         assertThrows(IllegalArgumentException::class.java) { prepare(emptyList(), VideoStyle()) }
         assertThrows(IllegalArgumentException::class.java) {

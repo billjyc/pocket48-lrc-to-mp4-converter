@@ -1,0 +1,2 @@
+12-16 12:29:15.779 22844 22869 I TestRunner: started: switchingToAnotherSourceDoesNotInheritOldProjectFrameRate(com.pockt48.lrc_to_cc_video.ui.editor.ProjectFrameRateViewModelPersistenceTest)
+12-16 12:29:15.868 22844 22869 I TestRunner: finished: switchingToAnotherSourceDoesNotInheritOldProjectFrameRate(com.pockt48.lrc_to_cc_video.ui.editor.ProjectFrameRateViewModelPersistenceTest)

@@ -1,0 +1,3 @@
+12-16 12:26:23.858 18927 19127 I TestRunner: started: fpsGateRejectsEvenWhenDeclarationSupported(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 12:26:23.866 18068 18394 I NK_RealHttpClient: CORE_THREAD_POOL-1|httpclient.g|93|request: ConnectTimeout:, ConcurrentConnectDelay:，request firstIpv6ClientConcurrentConnectDelay：httpclient: ConnectTimeout:6000, ConcurrentConnectDelay:500，httpclient firstIpv6ClientConcurrentConnectDelay：250
+12-16 12:26:23.872 18927 19127 I TestRunner: finished: fpsGateRejectsEvenWhenDeclarationSupported(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)

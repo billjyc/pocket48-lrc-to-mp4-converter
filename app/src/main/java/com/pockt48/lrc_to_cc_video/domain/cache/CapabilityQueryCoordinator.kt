@@ -12,6 +12,9 @@ import com.pockt48.lrc_to_cc_video.domain.model.VerifiedMatchResult
 import com.pockt48.lrc_to_cc_video.domain.policy.CapabilityStateMapper
 import com.pockt48.lrc_to_cc_video.domain.policy.ExportPolicyResolver
 import com.pockt48.lrc_to_cc_video.domain.policy.VerifiedRecordLookup
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -31,7 +34,11 @@ internal class CapabilityQueryCoordinator(
     private val tracker: RequestGenerationTracker = RequestGenerationTracker(),
 ) {
     private val mutex = Mutex()
+    private val invalidationEpoch = MutableStateFlow(0L)
+    /** 全局失效信号：环境或 Registry 变化使已发布/在途结果过期时递增，供消费者联动失效状态。 */
+    val invalidations: StateFlow<Long> = invalidationEpoch.asStateFlow()
 
+    /** 仅诊断用途的全局最新令牌号；有效性判断必须使用消费者自身令牌调用 [isCurrent]。 */
     fun currentToken(): Long = tracker.current
 
     fun isCurrent(token: Long): Boolean = tracker.isCurrent(token)
@@ -45,6 +52,7 @@ internal class CapabilityQueryCoordinator(
             declarationCache.clear()
             verificationCache.clear()
             tracker.invalidate()
+            invalidationEpoch.value = invalidationEpoch.value + 1
         }
     }
 
@@ -53,6 +61,7 @@ internal class CapabilityQueryCoordinator(
         mutex.withLock {
             verificationCache.clear()
             tracker.invalidate()
+            invalidationEpoch.value = invalidationEpoch.value + 1
         }
     }
 

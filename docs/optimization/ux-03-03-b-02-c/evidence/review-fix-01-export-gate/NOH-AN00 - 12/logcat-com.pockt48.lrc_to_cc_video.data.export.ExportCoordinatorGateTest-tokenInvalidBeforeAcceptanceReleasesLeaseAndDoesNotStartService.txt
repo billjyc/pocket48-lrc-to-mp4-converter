@@ -1,0 +1,12 @@
+12-16 12:26:23.874 18927 19127 I TestRunner: started: tokenInvalidBeforeAcceptanceReleasesLeaseAndDoesNotStartService(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 12:26:23.876 18068 18394 I NK_i    : CORE_THREAD_POOL-1|httpclient.cronet.i|4|the request has used the cronet!
+12-16 12:26:23.877 18068 18394 I NK_i    : CORE_THREAD_POOL-1|httpclient.cronet.i|152|using cronet to request13608
+12-16 12:26:23.882  1697  3102 I SEAPP_S_PolicyCore: onPolicyChanged: call back count= 4
+12-16 12:26:23.884  1697  3102 I SEAPP_S_PolicyCore: onRulesChanged: call back count= 4
+12-16 12:26:23.884  1697 18264 I [SECURITY]: [HPS][DEFAULT][PolicyManagerAdapter]: onPolicyReplaced: activate-device-policy
+12-16 12:26:23.884 18068 18737 D SEAPP_C_SecurityProfileManager: setPolicy: response=Response{code=200, message='OK', result=Bundle[{}]}
+12-16 12:26:23.887  1697 18272 W [SECURITY]: [HPS][DEFAULT][PopupBackgroundWindowPermission]: drop this update for invalid policy: activate-device-policy
+12-16 12:26:23.891  1697  4944 I SEAPP_S_PolicyCore: set runtime policy: app-exclude-from-recents
+12-16 12:26:23.899 18068 18377 I HslPackageManager: Get Hsl Package Manager.
+12-16 12:26:23.899 18068 18377 I HslPackageManager: is Support Hsl false
+12-16 12:26:23.900 18927 19127 I TestRunner: finished: tokenInvalidBeforeAcceptanceReleasesLeaseAndDoesNotStartService(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)

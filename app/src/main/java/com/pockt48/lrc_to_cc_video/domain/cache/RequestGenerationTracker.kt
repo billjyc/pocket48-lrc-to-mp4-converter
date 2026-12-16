@@ -21,6 +21,7 @@ internal class RequestGenerationTracker {
 
     private data class TokenRecord(val id: Long, val scope: Any, val epoch: Long)
 
+    /** 全局最新令牌号（仅诊断用途；有效性必须用 [isCurrent] 校验具体消费者令牌）。 */
     val current: Long get() = sequence
 
     fun begin(): Long = begin(defaultScope)

@@ -1,0 +1,5 @@
+12-16 12:26:23.987 18927 19127 I TestRunner: started: unsupportedDeclarationRejectsBeforeJournalLeaseOrServiceStart(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 12:26:23.993  1697  3102 I SEAPP_S_PolicyCore: onPolicyChanged: call back count= 4
+12-16 12:26:23.994  1697  3102 I SEAPP_S_PolicyCore: onRulesChanged: call back count= 4
+12-16 12:26:23.994  1697 18264 I [SECURITY]: [HPS][DEFAULT][PolicyManagerAdapter]: onPolicyReplaced: contact-provider-immortal
+12-16 12:26:23.994 18927 19127 I TestRunner: finished: unsupportedDeclarationRejectsBeforeJournalLeaseOrServiceStart(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)

@@ -785,6 +785,18 @@ class CapabilityQueryCoordinatorTest {
     }
 
     @Test
+    fun invalidationEpochAdvancesOnEnvironmentAndRegistryInvalidation() = runTest {
+        val coordinator = coordinator()
+        val initial = coordinator.invalidations.value
+
+        coordinator.invalidateEnvironment()
+        assertEquals(initial + 1, coordinator.invalidations.value)
+
+        coordinator.invalidateRegistryVersion()
+        assertEquals(initial + 2, coordinator.invalidations.value)
+    }
+
+    @Test
     fun releasingConsumerScopeSupersedesItsInFlightResultOnly() = runTest {
         val coordinator = coordinator()
         val scopeA = Any()

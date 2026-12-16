@@ -206,3 +206,98 @@ app/src/test/java/com/pockt48/lrc_to_cc_video/domain/policy/ExportPolicyGateTest
 app/src/test/java/com/pockt48/lrc_to_cc_video/ui/editor/EditorUiStateCapabilityGateTest.kt
 docs/optimization/ux-03-03-b-02-c/ （含两份报告与 evidence/01-16）
 ```
+
+---
+
+# 审核问题修复（C-R01～C-R03）
+
+- 修复开工基线：`main @ be24497d8e549a4ffccb83464dc4999aabe14859`（工作区干净；未 commit/push/merge）。
+- 修复范围：仅 B-02-C 阶段内验收修复；未修改冻结策略矩阵、Registry 序列化、生产编码引擎/编码器/音视频同步，未提前实施 B-02.5/B-03/B-04。
+
+## 1. C-R01：警告确认与实际执行授权闭环
+
+### 根因
+
+1. `ExportPlan` 无警告确认凭据，`ExportCoordinator.submit` 丢弃 `Authorized.warningRequired`，AllowWithWarning 计划可直接提交绕过警告确认。
+2. ViewModel 仅以布尔 `warningConfirmed=true` 表达确认，无法绑定快照/环境/Registry/策略，旧确认可被继续使用，也无法阻止 Allow 在执行前变为 AllowWithWarning。
+
+### 修复结果
+
+- 新增 `domain/policy/ExportWarningAuthority.kt`：
+  - `ExportAuthorizationContext`：包含 device、EnvironmentResolution（含指纹）、RegistryVersion、policy、declaration、verifiedMatch；
+  - `ExportExecutionBinding`：由 `ExportPlan` 内容（spec/mode/clip 区间/keepContext/frameRateAuthorized/style/timeline/folder/video/projectName）与授权上下文组成不可变绑定；
+  - `ExportWarningAuthority`：进程内单例持有者，仅通过签发不可伪造 token，`matches(binding)` / `consume(binding)` / `revoke`，不提供布尔旁路。
+- `ExportPlan` 新增 `warningConfirmationToken: String? = null`；`PrepareExportUseCase` 透传该令牌。
+- `EditorViewModel`：
+  - `ExportSnapshot` 以 `confirmationToken` 替代 `warningConfirmed` 布尔；
+  - `advanceExport`：`warningRequired` 时基于当前授权上下文与快照重建计划，校验既有 token 与绑定完全一致；缺失/失效则撤销旧令牌并重新进入 `pendingExportWarning`；权限等待期间 Allow 变为 AllowWithWarning 时因无 token 重新要求确认；
+  - `confirmExportWarning`：重新采集环境/读取 Registry 并授权；若策略仍需警告且授权上下文与用户看到的警告上下文不一致 → 旧确认失效并拒绝（“警告条件已变化，请重新导出”）；一致时由 `ExportWarningAuthority.issue` 签发绑定令牌后继续；变为 Allow 时按 Allow 路径继续；
+  - 权限等待返回后重新授权：若环境/Registry/声明/策略变化导致绑定失效，撤销旧确认并重新进入警告确认，不自动执行；快照变化继续中止；
+  - 提交失败/取消在 finally 撤销未消费令牌。
+- `ExportCoordinator.submit`：
+  - 每次执行前重新采集环境、读取 RegistryVersion 并授权；
+  - `warningRequired` 时必须存在且匹配 `ExportWarningAuthority` 中与当前计划及最新授权上下文绑定的令牌；缺失、伪造、旧环境/旧 Registry/旧策略/旧计划令牌一律拒绝（“当前规格需要确认导出警告，请重新确认后再导出”/“警告确认已失效，请重新确认后再导出”）；
+  - 接受任务前再次校验令牌与警告确认绑定，有效时在创建任务时消费令牌（单次使用）；直接调用 `submit` 无法绕过；
+  - 保留合法 AllowWithWarning 路径（测试用生产授权评估器+警告确认持有者模拟确认后计划可正常执行）。
+
+## 2. C-R02：执行层 FPS 独立校验
+
+### 根因
+
+`PrepareExportUseCase` 仅校验 `frameRateFps > 0`，`ExportAuthorizationEvaluator`/`ExportCoordinator` 未独立校验冻结集合；直接构造 Custom 规格 29fps 计划可进入执行层并被 AllowWithWarning 放行。
+
+### 修复结果
+
+- `PrepareExportUseCase`：`require(frameRateFps in OutputPresets.FRAME_RATES)`，并与 `frameRateAuthorized` 独立校验；冻结集合外（0/-1/20/29/120/Int 极值）拒绝，合法 24/25/30/50/60 无回归。
+- `ExportAuthorizationEvaluator.authorize`：采集环境前独立校验 `spec.fps in OutputPresets.FRAME_RATES`，非法直接 Denied（“输出帧率无效，请重新选择帧率后再导出”）。
+- `ExportCoordinator.submit`：在授权前独立校验 `plan.frameRateFps in OutputPresets.FRAME_RATES`，拒绝不触达环境采集/日志/租约/服务。
+- 24/25 FPS 门禁仍由冻结 `ExportPolicyResolver` 执行，Custom 规格不能绕过；非法历史 FPS 的兼容回落继续由 `frameRateAuthorized=false` 拒绝导出；未修改草稿迁移与新项目默认 FPS 的 PENDING 决策。
+
+## 3. C-R03：已发布能力结果的失效处理
+
+### 根因
+
+1. `CapabilityQueryCoordinator.invalidateEnvironment/invalidateRegistryVersion` 仅清理缓存与令牌，ViewModel 已发布的 `EditorCapabilityState` 仍保持旧策略与旧令牌，UI 可能在失效后继续显示可导出。
+2. 部分测试/校验用全局 `currentToken()` 代替消费者自身令牌；导出任务接受前的临时资源失败路径不完整（`engines.read()` 等在 lease 保护 try 之外）。
+
+### 修复结果
+
+- `CapabilityQueryCoordinator`：新增 `invalidations: StateFlow<Long>`，在环境/Registry 全局失效时递增；令牌有效性继续由作用域感知 `isCurrent(token)` 判定；`currentToken()` 明确仅诊断用途，不再作为有效性判断。
+- `EditorViewModel`：init 订阅 `invalidations`；若已发布能力结果 `requestToken != 0` 且 `!capabilityCoordinator.isCurrent(token)`，立即调用 `scheduleCapabilityRefresh(collectEnvironment = true)`，同步将 `capability` 重置为 `loading=true`/`policy=null`/无 request（`capabilityPermitsExport=false`），随后重新采集并发布新令牌结果；多消费者作用域隔离保持不变。
+- Hilt/记录测试改为断言 `coordinator.isCurrent(capability.requestToken)`（消费者自身令牌），不再依赖全局 latest token。
+- `ExportCoordinator.submit`：授权、警告确认、租约获取纳入统一 try/finally；令牌在接受前失效/警告确认失效/`engines.read()`/背景复制/日志写入任一失败均释放素材租约并删除可能已复制背景图；成功接受才消费令牌并置 `accepted=true`。
+- ViewModel `onCleared` 已释放 `capabilityScope` / `exportGateScope`（承继 B-02-B）。
+
+## 4. 本次实际修改文件
+
+- 新增生产：`app/src/main/java/com/pockt48/lrc_to_cc_video/domain/policy/ExportWarningAuthority.kt`
+- 修改生产：`ExportCoordinator.kt`、`ExportAuthorizationEvaluator.kt`、`ExportPlan.kt`、`PrepareExportUseCase.kt`、`CapabilityQueryCoordinator.kt`、`RequestGenerationTracker.kt`（注释说明）、`EditorViewModel.kt`、`CapabilityModule.kt`、`DebugExportEntryPoint.kt`
+- 修改测试：`ExportCoordinatorGateTest.kt`、`ExportCoordinatorEngineTest.kt`、`CapabilityHiltInjectionTest.kt`、`ProjectFrameRateViewModelPersistenceTest.kt`、`EditorViewModelTest.kt`、`EditorCapabilityViewModelTest.kt`、`ExportAuthorizationEvaluatorTest.kt`、`PrepareExportUseCaseTest.kt`、`CapabilityQueryCoordinatorTest.kt`、`RequestGenerationTrackerTest.kt`
+- 证据：`docs/optimization/ux-03-03-b-02-c/evidence/review-fix-01` ～ `review-fix-11`（逐轮 XML+logcat，设备序列号脱敏为 `REDACTED_DEVICE`，未覆盖任何已有轮次）
+- 报告：更新本文件与 `02-test-and-acceptance-report.md`
+
+## 5. 新增测试与回归结果
+
+- JVM：**510/510 PASS**（B-02-C 基线 499 + 本次修复新增 11），0 失败 0 跳过。
+- 新增 11 项 JVM 测试：
+  - `PrepareExportUseCaseTest.rejectsFrameRateOutsideFrozenPresetsAtPlanPreparation`、`acceptsFrozenFrameRatesAtPlanPreparation`（2）
+  - `ExportAuthorizationEvaluatorTest.illegalFrameRateIsRejectedBeforeEnvironmentCollection`（1）
+  - `CapabilityQueryCoordinatorTest.invalidationEpochAdvancesOnEnvironmentAndRegistryInvalidation`（1）
+  - `EditorCapabilityViewModelTest.registryInvalidationMarksPublishedCapabilityUnusableAndRequeues`、`environmentInvalidationMarksPublishedCapabilityUnusableAndRequeues`、`anotherConsumerAdvancingGlobalTokenDoesNotInvalidatePublishedCapability`（3）
+  - `EditorViewModelTest.warningConfirmationExpiresWhenRegistryChangesDuringPermissionWait`、`warningConfirmationExpiresWhenEnvironmentChangesDuringPermissionWait`、`policyChangingFromAllowToAllowWithWarningDuringPermissionWaitRequiresConfirmation`、`changingAuthorizationContextWhileWarningPendingRejectsOldConfirmation`（4）
+  - 补充/增强断言：既有 AllowWithWarning 确认用例断言计划携带非空确认令牌；`RequestGenerationTrackerTest` 断言自身令牌有效而全局 latest 不同；`supersededGateRequest` 适配失效联动后重新确认语义。
+- 构建：`:app:testDebugUnitTest`、`:app:assembleDebug`、`:app:assembleDebugAndroidTest`、`:app:lintDebug` 全部 BUILD SUCCESSFUL；Lint 111 既有 warning、0 error。
+- 详见验收报告修复章节。
+
+## 6. 未验证事项（本次修复）
+
+- API 28 真机（N07）、其它设备矩阵仍 NOT TESTED。
+- `ExportCoordinatorEngineTest` 其余长用例（取消超时、通知、熄屏、资源循环等）未在本轮执行，仅回归 `compositionSubmitRejectsUnavailableAssetAtEarliestStage` 与 `legacyEngineCompletesFullExport`。
+- 警告弹窗视觉仍未单独 Compose 断言；确认/取消/失效逻辑由 ViewModel JVM 测试与 Coordinator 真机门禁测试覆盖。
+- 非法历史 FPS 长期恢复策略、`QueryFailed/NotQueried + Matched` 等继续 PENDING，未裁决。
+
+## 7. 本次 Git Diff 统计
+
+- 当前分支 `main`；HEAD 仍为 `be24497d8e549a4ffccb83464dc4999aabe14859`（未 commit/push/merge）。
+- `git diff --stat -- app`：**19 files changed, 822 insertions(+), 113 deletions(-)**；未跟踪新增 `ExportWarningAuthority.kt`、`evidence/review-fix-01`～`11`。
+- `git diff --check`：无输出。

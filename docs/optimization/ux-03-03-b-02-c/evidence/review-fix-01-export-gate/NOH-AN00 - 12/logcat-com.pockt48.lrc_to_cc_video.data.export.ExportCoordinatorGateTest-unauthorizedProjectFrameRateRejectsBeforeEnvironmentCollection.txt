@@ -1,0 +1,14 @@
+12-16 12:26:23.686 18927 19127 I TestRunner: started: unauthorizedProjectFrameRateRejectsBeforeEnvironmentCollection(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 12:26:23.710   893  1731 I audio_hw_usbaudio_ext: [get_extension_typec_parameters:189]: check show hires (false)
+12-16 12:26:23.777 18068 18377 W NK_i    : CORE_THREAD_POOL-0|httpclient.cronet.i|29|getHeaderFieldLong value null,name is content-length
+12-16 12:26:23.777 18068 18373 I NK_Netdiag: CORE_THREAD_POOL-0 ->NK_netdiag_0|netdiag.tools.NetDetectAndPolicy|50|the time count will reset!
+12-16 12:26:23.778 18068 18377 I NK_InterceptorExecutor: CORE_THREAD_POOL-0|httpclient.excutor.a|424|response code:200
+12-16 12:26:23.784   816 19130 I resolv  : resolv_getaddrinfo: explore_fqdn(): ai_family=0 ai_socktype=1 ai_protocol=6
+12-16 12:26:23.785   816 19132 I resolv  : doQuery: netid: 122 pid: 18068 uid: 10031 type: A
+12-16 12:26:23.785   816 19132 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0xb4000070ff694900
+12-16 12:26:23.785   816 19131 I resolv  : doQuery: netid: 122 pid: 18068 uid: 10031 type: AAAA
+12-16 12:26:23.786   816 19131 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0xb4000070fba77f00
+12-16 12:26:23.787  1697  2295 D HwConnectivityManagerImpl: getNetworkPolicyFlag flagStr null
+12-16 12:26:23.788  1697  4944 I GWERMS-Impl: getEngineVersion
+12-16 12:26:23.789  1697  4944 D GWERMS-Proxy: getEngineVersion result:{"configVersion":"529615946f5763c46190a9f2c91cfcc49b331f6c2b5a5fc41f0af29ebb086dcb","dataVersion":"e162bc9cedba5b591c1948092d7f04ca4a1a5acec7da79f4162ecea0c8b246af","engineVersion":"1","report":{"records":[],"status":1}}
+12-16 12:26:23.790 18927 19127 I TestRunner: finished: unauthorizedProjectFrameRateRejectsBeforeEnvironmentCollection(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
