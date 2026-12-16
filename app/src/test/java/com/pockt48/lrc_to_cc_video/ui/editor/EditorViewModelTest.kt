@@ -1,7 +1,24 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
 import androidx.lifecycle.viewModelScope
+import com.pockt48.lrc_to_cc_video.domain.cache.CapabilityQueryCoordinator
+import com.pockt48.lrc_to_cc_video.domain.cache.InMemoryDeclarationCache
+import com.pockt48.lrc_to_cc_video.domain.cache.InMemoryVerificationCache
+import com.pockt48.lrc_to_cc_video.domain.cache.RegistryVersionSource
+import com.pockt48.lrc_to_cc_video.domain.cache.RequestGenerationTracker
 import com.pockt48.lrc_to_cc_video.domain.model.AppPreferences
+import com.pockt48.lrc_to_cc_video.domain.model.CapabilityQueryResult
+import com.pockt48.lrc_to_cc_video.domain.model.DeviceEnvironmentCollection
+import com.pockt48.lrc_to_cc_video.domain.model.DeviceEnvironmentFingerprint
+import com.pockt48.lrc_to_cc_video.domain.model.DeviceIdentity
+import com.pockt48.lrc_to_cc_video.domain.model.EncoderIdentity
+import com.pockt48.lrc_to_cc_video.domain.model.EnvironmentResolution
+import com.pockt48.lrc_to_cc_video.domain.model.OutputSpec
+import com.pockt48.lrc_to_cc_video.domain.model.RegistryVersion
+import com.pockt48.lrc_to_cc_video.domain.model.VerifiedOutputRegistry
+import com.pockt48.lrc_to_cc_video.domain.registry.RegistryBuildResult
+import com.pockt48.lrc_to_cc_video.domain.repository.DeclarationCapabilityQuery
+import com.pockt48.lrc_to_cc_video.domain.repository.DeviceEnvironmentCollector
 import com.pockt48.lrc_to_cc_video.domain.model.BackgroundImage
 import com.pockt48.lrc_to_cc_video.domain.model.CustomBackground
 import com.pockt48.lrc_to_cc_video.domain.model.Appearance
@@ -734,12 +751,22 @@ class EditorViewModelTest {
         recent: FakeRecent = FakeRecent(),
         drafts: com.pockt48.lrc_to_cc_video.domain.repository.ProjectDrafts = FakeDrafts,
         videos: com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets = FakeVideos,
+        environmentCollector: DeviceEnvironmentCollector = FakeEnvironmentCollector(),
+        declarationQuery: DeclarationCapabilityQuery = FakeDeclarationQuery(),
+        registrySource: RegistryVersionSource = FixedRegistryVersionSource(emptyRegistry()),
+        coordinator: CapabilityQueryCoordinator = CapabilityQueryCoordinator(
+            declarationCache = InMemoryDeclarationCache(),
+            verificationCache = InMemoryVerificationCache(),
+            registryVersionSource = registrySource,
+            tracker = RequestGenerationTracker(),
+        ),
         test: suspend TestScope.(EditorViewModel, FakeExports) -> Unit) = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
         val exports = FakeExports()
         val model = EditorViewModel(
             FakeComments, exports, PrepareExportUseCase(), dispatcher, recent, prefs, drafts, videos, replayDownloads,
+            environmentCollector, declarationQuery, coordinator,
         )
         try {
             advanceUntilIdle()
@@ -748,6 +775,32 @@ class EditorViewModelTest {
             model.viewModelScope.cancel()
             advanceUntilIdle()
             Dispatchers.resetMain()
+        }
+    }
+
+    private class FixedRegistryVersionSource(
+        override var currentSnapshot: VerifiedOutputRegistry,
+    ) : RegistryVersionSource
+
+    private class FakeEnvironmentCollector(
+        var next: DeviceEnvironmentCollection = readyEnvironment(),
+    ) : DeviceEnvironmentCollector {
+        var calls = 0
+        override suspend fun collect(): DeviceEnvironmentCollection {
+            calls++
+            return next
+        }
+    }
+
+    private class FakeDeclarationQuery(
+        var next: (OutputSpec) -> CapabilityQueryResult = { CapabilityQueryResult.Supported(listOf(encoderA)) },
+    ) : DeclarationCapabilityQuery {
+        var calls = 0
+        val specs = mutableListOf<OutputSpec>()
+        override suspend fun query(spec: OutputSpec): CapabilityQueryResult {
+            calls++
+            specs += spec
+            return next(spec)
         }
     }
 
@@ -994,6 +1047,26 @@ class EditorViewModelTest {
             state.value = ExportState.Cancelled(id)
         }
     }
+}
+
+private val encoderA = EncoderIdentity("OMX.hisi.video.encoder.avc", hardwareAccelerated = true)
+
+private fun readyEnvironment() = DeviceEnvironmentCollection(
+    device = DeviceIdentity("HUAWEI", "NOH-AN00", 31),
+    resolution = EnvironmentResolution.Ready(
+        DeviceEnvironmentFingerprint(
+            buildFingerprint = "fingerprint",
+            avcEncoders = listOf(encoderA),
+            media3Version = "1.11.1",
+            pipelineVersion = 1,
+        ),
+    ),
+)
+
+private fun emptyRegistry(): VerifiedOutputRegistry {
+    val result = VerifiedOutputRegistry.build(1, emptyList())
+    check(result is RegistryBuildResult.Success) { "fixture registry build failed: $result" }
+    return result.registry
 }
 
 private fun availableVideo(

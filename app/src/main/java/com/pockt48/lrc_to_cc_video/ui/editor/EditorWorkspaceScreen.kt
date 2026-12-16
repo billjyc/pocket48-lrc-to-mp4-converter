@@ -246,7 +246,7 @@ internal fun EditorWorkspaceScreen(
                     }
                     Button(
                         onClick = onGenerate,
-                        enabled = state.canExport && supportedSelection,
+                        enabled = state.canExport && supportedSelection && state.capabilityPermitsExport,
                         modifier = Modifier.heightIn(min = WorkspaceSpacing.touch)
                             .testTag("editor-top-export")
                             .semantics { contentDescription = startExportLabel },
@@ -350,6 +350,13 @@ internal fun EditorWorkspaceScreen(
                                 }
                                 if (!supportedSelection) {
                                     WorkspaceMessage(stringResource(R.string.workbench_unsupported_size), error = true)
+                                }
+                                capabilityNoticeOf(state.capability)?.let { notice ->
+                                    WorkspaceMessage(
+                                        stringResource(notice.text),
+                                        modifier = Modifier.testTag("editor-capability-status"),
+                                        error = notice.error,
+                                    )
                                 }
                                 state.settingsError?.let { WorkspaceMessage(it, error = true) }
                                 if (tool != EditorTool.Time && state.clip == null && !state.preparingTimeline) {

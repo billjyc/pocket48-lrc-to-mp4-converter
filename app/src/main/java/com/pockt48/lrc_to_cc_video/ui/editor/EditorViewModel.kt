@@ -4,11 +4,15 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pockt48.lrc_to_cc_video.BuildConfig
+import com.pockt48.lrc_to_cc_video.domain.cache.CapabilityQueryCoordinator
+import com.pockt48.lrc_to_cc_video.domain.cache.CapabilityResolution
+import com.pockt48.lrc_to_cc_video.domain.model.DeviceEnvironmentCollection
 import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.exportTimelineDensity
 import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
+import com.pockt48.lrc_to_cc_video.domain.model.RegistryVersion
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadState
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayMediaSource
 import com.pockt48.lrc_to_cc_video.domain.model.SharedLink
@@ -17,9 +21,12 @@ import com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
+import com.pockt48.lrc_to_cc_video.domain.policy.SpecCategoryClassifier
 import com.pockt48.lrc_to_cc_video.domain.repository.AppPreferencesRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
+import com.pockt48.lrc_to_cc_video.domain.repository.DeclarationCapabilityQuery
+import com.pockt48.lrc_to_cc_video.domain.repository.DeviceEnvironmentCollector
 import com.pockt48.lrc_to_cc_video.domain.repository.ExportRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportProgress
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportVideoProgress
@@ -64,6 +71,9 @@ internal class EditorViewModel @Inject constructor(
     private val drafts: ProjectDrafts,
     private val videos: VideoAssets,
     private val replayDownloads: ReplayDownloads,
+    private val environmentCollector: DeviceEnvironmentCollector,
+    private val declarationQuery: DeclarationCapabilityQuery,
+    private val capabilityCoordinator: CapabilityQueryCoordinator,
 ) : ViewModel() {
     private val state = MutableStateFlow(EditorUiState())
     val uiState = state.asStateFlow()
@@ -83,6 +93,11 @@ internal class EditorViewModel @Inject constructor(
     private var pendingTemplate: VideoStyle? = null
     private var solidSize: VideoFrameSize = VideoSize.MEDIUM
     private val debugBuild = BuildConfig.DEBUG
+    private var capabilityJob: Job? = null
+    private var capabilityGeneration = 0L
+    private var capabilityCollectsEnvironment = false
+    private var collectedEnvironment: DeviceEnvironmentCollection? = null
+    private var lastRegistryVersion: RegistryVersion? = null
 
     private data class StyleEdit(val draftId: String, val style: VideoStyle, val range: ExportRange)
 
@@ -169,6 +184,98 @@ internal class EditorViewModel @Inject constructor(
                     is ReplayDownloadState.Cancelled,
                     is ReplayDownloadState.Interrupted -> awaitingReplayAsset = false
                     else -> Unit
+                }
+            }
+        }
+        viewModelScope.launch {
+            state.map { Triple(it.style.size, it.output.frameRateFps, it.effectiveExportMode) }
+                .distinctUntilChanged()
+                .collect { scheduleCapabilityRefresh(collectEnvironment = collectedEnvironment == null) }
+        }
+    }
+
+    /** 生命周期恢复时重新采集设备环境；环境变化会使旧缓存失效并重新解析当前规格。 */
+    fun refreshCapabilityEnvironment() {
+        if (capabilityJob?.isActive == true && capabilityCollectsEnvironment) return
+        scheduleCapabilityRefresh(collectEnvironment = true)
+    }
+
+    private fun isCurrentCapability(generation: Long): Boolean = generation == capabilityGeneration
+
+    private fun scheduleCapabilityRefresh(collectEnvironment: Boolean) {
+        val generation = ++capabilityGeneration
+        capabilityJob?.cancel()
+        val shouldCollect = collectEnvironment || collectedEnvironment == null
+        capabilityCollectsEnvironment = shouldCollect
+        val spec = state.value.outputSpec
+        state.update {
+            it.copy(
+                capability = EditorCapabilityState(
+                    spec = spec,
+                    environment = it.capability.environment,
+                    loading = true,
+                ),
+            )
+        }
+        capabilityJob = viewModelScope.launch {
+            try {
+                val collected = if (shouldCollect) {
+                    environmentCollector.collect()
+                } else {
+                    collectedEnvironment ?: environmentCollector.collect()
+                }
+                if (!isCurrentCapability(generation)) return@launch
+                val previousEnvironment = collectedEnvironment
+                val currentRegistryVersion = capabilityCoordinator.currentRegistryVersion()
+                if (previousEnvironment != null && previousEnvironment != collected) {
+                    capabilityCoordinator.invalidateEnvironment()
+                } else if (lastRegistryVersion != null && lastRegistryVersion != currentRegistryVersion) {
+                    capabilityCoordinator.invalidateRegistryVersion()
+                }
+                collectedEnvironment = collected
+                lastRegistryVersion = currentRegistryVersion
+
+                val snapshot = state.value
+                val querySpec = snapshot.outputSpec
+                val mode = snapshot.effectiveExportMode
+                val resolution = capabilityCoordinator.resolve(
+                    device = collected.device,
+                    environment = collected.resolution,
+                    spec = querySpec,
+                    mode = mode,
+                    specCategory = SpecCategoryClassifier.categoryOf(querySpec),
+                    queryDeclaration = { key -> declarationQuery.query(key.spec) },
+                    queryDeclarationWithoutEnvironment = { _, querySpec -> declarationQuery.query(querySpec) },
+                )
+                if (!isCurrentCapability(generation)) return@launch
+                if (resolution is CapabilityResolution.Superseded) {
+                    state.update { it.copy(capability = it.capability.copy(loading = false)) }
+                    return@launch
+                }
+                val resolved = resolution as CapabilityResolution.Resolved
+                state.update {
+                    it.copy(
+                        capability = EditorCapabilityState(
+                            spec = querySpec,
+                            environment = collected.resolution,
+                            declaration = resolved.declaration,
+                            verifiedMatch = resolved.verifiedMatch,
+                            capabilityState = resolved.capabilityState,
+                            policy = resolved.policy,
+                            loading = false,
+                            requestToken = resolved.token,
+                            error = null,
+                        ),
+                    )
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not resolve device capability", error)
+                if (isCurrentCapability(generation)) {
+                    state.update {
+                        it.copy(capability = it.capability.copy(loading = false, error = "无法读取设备能力信息"))
+                    }
                 }
             }
         }

@@ -4,9 +4,12 @@ import com.pockt48.lrc_to_cc_video.domain.model.CapabilityQueryResult
 import com.pockt48.lrc_to_cc_video.domain.model.DeviceIdentity
 import com.pockt48.lrc_to_cc_video.domain.model.EnvironmentResolution
 import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
+import com.pockt48.lrc_to_cc_video.domain.model.ExportPolicyResolution
 import com.pockt48.lrc_to_cc_video.domain.model.OutputSpec
+import com.pockt48.lrc_to_cc_video.domain.model.RegistryVersion
 import com.pockt48.lrc_to_cc_video.domain.model.SpecCategory
 import com.pockt48.lrc_to_cc_video.domain.model.VerifiedMatchResult
+import com.pockt48.lrc_to_cc_video.domain.policy.CapabilityStateMapper
 import com.pockt48.lrc_to_cc_video.domain.policy.ExportPolicyResolver
 import com.pockt48.lrc_to_cc_video.domain.policy.VerifiedRecordLookup
 import kotlinx.coroutines.sync.Mutex
@@ -32,6 +35,9 @@ internal class CapabilityQueryCoordinator(
     fun currentToken(): Long = tracker.current
 
     fun isCurrent(token: Long): Boolean = tracker.isCurrent(token)
+
+    /** 当前内置 Registry 版本；仅用于变更检测，不改变版本与记录同源读取的规则。 */
+    fun currentRegistryVersion(): RegistryVersion = registryVersionSource.current
 
     /** 环境变化：两层缓存全部失效，并使在途请求过期。 */
     suspend fun invalidateEnvironment() {
@@ -89,7 +95,7 @@ internal class CapabilityQueryCoordinator(
 
         // Unsupported 前置硬禁止：不依赖验证匹配，直接 Block，无需查询/写入第二层。
         if (declaration == CapabilityQueryResult.Unsupported) {
-            return CapabilityResolution.Resolved(
+            return resolved(
                 policy = ExportPolicyResolver.resolve(
                     fps = spec.fps,
                     specCategory = specCategory,
@@ -98,6 +104,8 @@ internal class CapabilityQueryCoordinator(
                     verifiedMatchResult = VerifiedMatchResult.NotMatched,
                 ),
                 token = token,
+                declaration = declaration,
+                verifiedMatch = VerifiedMatchResult.NotMatched,
             )
         }
 
@@ -132,7 +140,7 @@ internal class CapabilityQueryCoordinator(
         }
         if (!verificationAccepted) return CapabilityResolution.Superseded
 
-        return CapabilityResolution.Resolved(
+        return resolved(
             policy = ExportPolicyResolver.resolve(
                 fps = spec.fps,
                 specCategory = specCategory,
@@ -141,8 +149,23 @@ internal class CapabilityQueryCoordinator(
                 verifiedMatchResult = verification,
             ),
             token = token,
+            declaration = declaration,
+            verifiedMatch = verification,
         )
     }
+
+    private fun resolved(
+        policy: ExportPolicyResolution,
+        token: Long,
+        declaration: CapabilityQueryResult,
+        verifiedMatch: VerifiedMatchResult,
+    ): CapabilityResolution.Resolved = CapabilityResolution.Resolved(
+        policy = policy,
+        token = token,
+        declaration = declaration,
+        verifiedMatch = verifiedMatch,
+        capabilityState = CapabilityStateMapper.derive(declaration, verifiedMatch),
+    )
 
     /** 默认验证匹配：复用 [VerifiedRecordLookup]，使用同一快照与本次声明结果。 */
     private fun lookupVerification(context: VerificationQueryContext): VerifiedMatchResult =
@@ -193,12 +216,8 @@ internal class CapabilityQueryCoordinator(
         }
         if (!mutex.withLock { tracker.isCurrent(token) }) return CapabilityResolution.Superseded
 
-        val declaration = if (directDeclaration == CapabilityQueryResult.Unsupported) {
-            CapabilityQueryResult.Unsupported
-        } else {
-            CapabilityQueryResult.NotQueried
-        }
-        return CapabilityResolution.Resolved(
+        val declaration = directDeclaration
+        return resolved(
             policy = ExportPolicyResolver.resolve(
                 fps = spec.fps,
                 specCategory = specCategory,
@@ -207,6 +226,8 @@ internal class CapabilityQueryCoordinator(
                 verifiedMatchResult = matchResult,
             ),
             token = token,
+            declaration = declaration,
+            verifiedMatch = matchResult,
         )
     }
 }

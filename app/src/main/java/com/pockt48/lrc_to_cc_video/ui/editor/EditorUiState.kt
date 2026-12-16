@@ -8,6 +8,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
 import com.pockt48.lrc_to_cc_video.domain.model.OutputPreferences
+import com.pockt48.lrc_to_cc_video.domain.model.OutputSpec
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadState
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayMediaSource
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
@@ -46,6 +47,8 @@ internal data class EditorUiState(
     /** 解析或提交下载的用户可见错误。 */
     val replayError: String? = null,
     val exportMode: ExportMode = ExportMode.defaultFor(video),
+    /** 当前输出规格对应的设备能力查询与策略状态。 */
+    val capability: EditorCapabilityState = EditorCapabilityState(),
     val loading: Boolean = false,
     val committingImport: Boolean = false,
     val importProgress: ImportProgress? = null,
@@ -76,6 +79,10 @@ internal data class EditorUiState(
     val durationMs get() = if (style.durationMs == 0) videoDurationMs ?: style.duration(timeline) else style.duration(timeline)
     val durationUs get() = durationMs * 1_000
     val videoDurationMs get() = video?.metadata?.durationUs?.div(1_000)?.takeIf { it > 0 }
+    /** 当前项目输出规格（分辨率来自样式，帧率沿用现有导出帧率来源）。 */
+    val outputSpec get() = OutputSpec(style.size.width, style.size.height, output.frameRateFps)
+    /** UI 层是否允许点击导出：由领域策略决议翻译，业务层执行前仍会再次校验。 */
+    val capabilityPermitsExport get() = editorCapabilityPermitsExport(capability)
     val clip get() = exportRange.resolve(durationUs, output.frameRateFps)
     val formValid get() = !offsetError && !durationError
     val exportInProgress get() = export is ExportState.Working || awaitingPermission || submitting

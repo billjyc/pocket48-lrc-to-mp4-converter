@@ -174,6 +174,9 @@ internal fun EditorScreen(
             if (event == Lifecycle.Event.ON_STOP && previewPosition.longValue >= 0) {
                 model.savePreviewPosition(playback.timeUs())
             }
+            if (event == Lifecycle.Event.ON_RESUME) {
+                model.refreshCapabilityEnvironment()
+            }
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }

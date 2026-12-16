@@ -1,0 +1,548 @@
+package com.pockt48.lrc_to_cc_video.ui.editor
+
+import androidx.lifecycle.viewModelScope
+import com.pockt48.lrc_to_cc_video.R
+import com.pockt48.lrc_to_cc_video.domain.cache.CapabilityQueryCoordinator
+import com.pockt48.lrc_to_cc_video.domain.cache.InMemoryDeclarationCache
+import com.pockt48.lrc_to_cc_video.domain.cache.InMemoryVerificationCache
+import com.pockt48.lrc_to_cc_video.domain.cache.RegistryVersionSource
+import com.pockt48.lrc_to_cc_video.domain.cache.RequestGenerationTracker
+import com.pockt48.lrc_to_cc_video.domain.model.Appearance
+import com.pockt48.lrc_to_cc_video.domain.model.AppPreferences
+import com.pockt48.lrc_to_cc_video.domain.model.CapabilityQueryResult
+import com.pockt48.lrc_to_cc_video.domain.model.CapabilityState
+import com.pockt48.lrc_to_cc_video.domain.model.Comment
+import com.pockt48.lrc_to_cc_video.domain.model.DeviceEnvironmentCollection
+import com.pockt48.lrc_to_cc_video.domain.model.DeviceEnvironmentFingerprint
+import com.pockt48.lrc_to_cc_video.domain.model.DeviceIdentity
+import com.pockt48.lrc_to_cc_video.domain.model.EncoderIdentity
+import com.pockt48.lrc_to_cc_video.domain.model.EnvironmentResolution
+import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
+import com.pockt48.lrc_to_cc_video.domain.model.ExportPolicy
+import com.pockt48.lrc_to_cc_video.domain.model.ExportPolicyResolution
+import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
+import com.pockt48.lrc_to_cc_video.domain.model.ExportState
+import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
+import com.pockt48.lrc_to_cc_video.domain.model.OutputSpec
+import com.pockt48.lrc_to_cc_video.domain.model.ProjectDefaults
+import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadState
+import com.pockt48.lrc_to_cc_video.domain.model.ReplayMediaSource
+import com.pockt48.lrc_to_cc_video.domain.model.VerifiedMatchResult
+import com.pockt48.lrc_to_cc_video.domain.model.VerifiedOutputRecord
+import com.pockt48.lrc_to_cc_video.domain.model.VerifiedOutputRegistry
+import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
+import com.pockt48.lrc_to_cc_video.domain.registry.RegistryBuildResult
+import com.pockt48.lrc_to_cc_video.domain.repository.AppPreferencesRepository
+import com.pockt48.lrc_to_cc_video.domain.repository.CommentRepository
+import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
+import com.pockt48.lrc_to_cc_video.domain.repository.DeclarationCapabilityQuery
+import com.pockt48.lrc_to_cc_video.domain.repository.DeviceEnvironmentCollector
+import com.pockt48.lrc_to_cc_video.domain.repository.ExportRepository
+import com.pockt48.lrc_to_cc_video.domain.repository.ImportProgress
+import com.pockt48.lrc_to_cc_video.domain.repository.ImportVideoProgress
+import com.pockt48.lrc_to_cc_video.domain.repository.ImportedComments
+import com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft
+import com.pockt48.lrc_to_cc_video.domain.repository.ProjectDrafts
+import com.pockt48.lrc_to_cc_video.domain.repository.RecentImport
+import com.pockt48.lrc_to_cc_video.domain.repository.RecentImports
+import com.pockt48.lrc_to_cc_video.domain.repository.ReplayDownloads
+import com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets
+import com.pockt48.lrc_to_cc_video.domain.usecase.PrepareExportUseCase
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** B-02-B：EditorViewModel 能力查询状态、竞态、环境/Registry 失效与策略接线。 */
+@OptIn(ExperimentalCoroutinesApi::class)
+class EditorCapabilityViewModelTest {
+
+    private val device = DeviceIdentity("HUAWEI", "NOH-AN00", 31)
+    private val encoderA = EncoderIdentity("OMX.hisi.video.encoder.avc", hardwareAccelerated = true)
+    private val encoderB = EncoderIdentity("c2.android.avc.encoder", hardwareAccelerated = false)
+
+    private fun fingerprint(vararg encoders: EncoderIdentity = arrayOf(encoderA)) = DeviceEnvironmentFingerprint(
+        buildFingerprint = "fingerprint",
+        avcEncoders = encoders.toList(),
+        media3Version = "1.11.1",
+        pipelineVersion = 1,
+    )
+
+    private fun readyCollection(vararg encoders: EncoderIdentity = arrayOf(encoderA)) =
+        DeviceEnvironmentCollection(device, EnvironmentResolution.Ready(fingerprint(*encoders)))
+
+    private fun emptyRegistry(schemaVersion: Int = 1): VerifiedOutputRegistry {
+        val result = VerifiedOutputRegistry.build(schemaVersion, emptyList())
+        check(result is RegistryBuildResult.Success) { "fixture registry build failed: $result" }
+        return result.registry
+    }
+
+    private fun registryWith(record: VerifiedOutputRecord): VerifiedOutputRegistry {
+        val result = VerifiedOutputRegistry.build(1, listOf(record))
+        check(result is RegistryBuildResult.Success) { "fixture registry build failed: $result" }
+        return result.registry
+    }
+
+    private fun draft(
+        style: VideoStyle = VideoStyle(size = VideoSize.LANDSCAPE_MEDIUM),
+        exportMode: ExportMode? = null,
+    ) = ProjectDraft(
+        id = "restored",
+        imported = ImportedComments(
+            name = "样例",
+            document = LrcDocument(listOf(Comment(1_000, "甲", "你好")), emptyList()),
+        ),
+        style = style,
+        exportMode = exportMode,
+    )
+
+    private fun modelTest(
+        collector: ControllableEnvironmentCollector = ControllableEnvironmentCollector(),
+        declaration: ControllableDeclarationQuery = ControllableDeclarationQuery(),
+        registrySource: MutableRegistrySource = MutableRegistrySource(emptyRegistry()),
+        projectDraft: ProjectDraft? = null,
+        block: suspend TestScope.(Harness) -> Unit,
+    ) = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        val preferences = TestPreferences()
+        val drafts = TestDrafts(projectDraft)
+        val exports = TestExports()
+        val coordinator = CapabilityQueryCoordinator(
+            declarationCache = InMemoryDeclarationCache(),
+            verificationCache = InMemoryVerificationCache(),
+            registryVersionSource = registrySource,
+            tracker = RequestGenerationTracker(),
+        )
+        val model = EditorViewModel(
+            comments = TestComments,
+            exports = exports,
+            prepareExport = PrepareExportUseCase(),
+            cpuDispatcher = dispatcher,
+            recent = TestRecent,
+            preferences = preferences,
+            drafts = drafts,
+            videos = TestVideos,
+            replayDownloads = TestReplayDownloads,
+            environmentCollector = collector,
+            declarationQuery = declaration,
+            capabilityCoordinator = coordinator,
+        )
+        val harness = Harness(model, collector, declaration, registrySource, preferences, drafts)
+        try {
+            block(harness)
+        } finally {
+            model.viewModelScope.cancel()
+            advanceUntilIdle()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun initialLoadingAndSupportedWithoutVerifiedRecordIsNotVerified() = modelTest(
+        collector = ControllableEnvironmentCollector().apply { gate = CompletableDeferred() },
+    ) { h ->
+        assertEquals(null, h.model.uiState.value.capability.policy)
+
+        runCurrent()
+        assertTrue(h.model.uiState.value.capability.loading)
+
+        h.collector.gate?.complete(Unit)
+        advanceUntilIdle()
+
+        val capability = h.model.uiState.value.capability
+        assertFalse(capability.loading)
+        assertEquals(EnvironmentResolution.Ready(fingerprint()), capability.environment)
+        assertEquals(CapabilityQueryResult.Supported(listOf(encoderA)), capability.declaration)
+        assertEquals(VerifiedMatchResult.NotMatched, capability.verifiedMatch)
+        assertEquals(CapabilityState.Unverified, capability.capabilityState)
+        // 新项目默认 1080p@30（标准预设）且 Registry 为空 → Supported 但未验证 → Block，而不是设备不支持。
+        assertEquals(ExportPolicyResolution.Resolved(ExportPolicy.Block), capability.policy)
+        assertEquals(OutputSpec(1920, 1080, 30), capability.spec)
+        assertTrue(capability.requestToken > 0)
+
+        val notice = capabilityNoticeOf(capability)
+        assertEquals(R.string.capability_status_unverified_block, notice?.text)
+        assertNotEquals(R.string.capability_status_verified_available, notice?.text)
+        assertNotEquals(R.string.capability_status_unsupported, notice?.text)
+    }
+
+    @Test
+    fun outputSpecSwitchUpdatesDeclarationAndPolicy() = modelTest { h ->
+        advanceUntilIdle()
+        val firstToken = h.model.uiState.value.capability.requestToken
+
+        val currentStyle = h.model.uiState.value.style
+        h.model.onEvent(EditorUiEvent.StyleChanged(currentStyle.copy(size = VideoSize.LANDSCAPE_MEDIUM)))
+        advanceUntilIdle()
+
+        val capability = h.model.uiState.value.capability
+        assertEquals(OutputSpec(1280, 720, 30), capability.spec)
+        assertEquals(CapabilityQueryResult.Supported(listOf(encoderA)), capability.declaration)
+        assertEquals(CapabilityState.Unverified, capability.capabilityState)
+        assertEquals(ExportPolicyResolution.Resolved(ExportPolicy.Block), capability.policy)
+        assertTrue(capability.requestToken > firstToken)
+        assertEquals(OutputSpec(1280, 720, 30), h.declaration.queriedSpecs.last())
+        assertEquals(R.string.capability_status_unverified_block, capabilityNoticeOf(capability)?.text)
+    }
+
+    @Test
+    fun rapidSpecSwitchKeepsOnlyLatestResult() = modelTest { h ->
+        advanceUntilIdle()
+        h.declaration.manual = true
+
+        h.model.onEvent(EditorUiEvent.StyleChanged(h.model.uiState.value.style.copy(size = VideoSize.LANDSCAPE_MEDIUM)))
+        runCurrent()
+        h.model.onEvent(EditorUiEvent.StyleChanged(h.model.uiState.value.style.copy(size = VideoSize.LANDSCAPE_SMALL)))
+        runCurrent()
+
+        assertEquals(2, h.declaration.requests.size)
+        assertEquals(OutputSpec(1280, 720, 30), h.declaration.requests[0].first)
+        assertEquals(OutputSpec(960, 540, 30), h.declaration.requests[1].first)
+
+        h.declaration.requests[1].second.complete(CapabilityQueryResult.Supported(listOf(encoderA)))
+        runCurrent()
+        val latest = h.model.uiState.value.capability
+        assertEquals(OutputSpec(960, 540, 30), latest.spec)
+        assertEquals(CapabilityQueryResult.Supported(listOf(encoderA)), latest.declaration)
+        assertFalse(latest.loading)
+
+        h.declaration.requests[0].second.complete(CapabilityQueryResult.Unsupported)
+        advanceUntilIdle()
+        assertEquals(latest, h.model.uiState.value.capability)
+    }
+
+    @Test
+    fun cancelledRequestDoesNotPublishAfterViewModelCleared() = modelTest { h ->
+        advanceUntilIdle()
+        h.declaration.manual = true
+        h.model.onEvent(EditorUiEvent.StyleChanged(h.model.uiState.value.style.copy(size = VideoSize.LANDSCAPE_MEDIUM)))
+        runCurrent()
+        assertEquals(1, h.declaration.requests.size)
+        val before = h.model.uiState.value.capability
+        assertTrue(before.loading)
+
+        h.model.viewModelScope.cancel()
+        advanceUntilIdle()
+        h.declaration.requests[0].second.complete(CapabilityQueryResult.Supported(listOf(encoderA)))
+        advanceUntilIdle()
+
+        assertEquals(before, h.model.uiState.value.capability)
+    }
+
+    @Test
+    fun unsupportedPrecedesNonReadyEnvironment() = modelTest(
+        collector = ControllableEnvironmentCollector().apply {
+            next = DeviceEnvironmentCollection(device, EnvironmentResolution.Pending)
+        },
+        declaration = ControllableDeclarationQuery().apply {
+            auto = { CapabilityQueryResult.Unsupported }
+        },
+    ) { h ->
+        advanceUntilIdle()
+
+        val pendingCapability = h.model.uiState.value.capability
+        assertEquals(EnvironmentResolution.Pending, pendingCapability.environment)
+        assertEquals(CapabilityQueryResult.Unsupported, pendingCapability.declaration)
+        assertEquals(CapabilityState.Unsupported, pendingCapability.capabilityState)
+        assertEquals(ExportPolicyResolution.Resolved(ExportPolicy.Block), pendingCapability.policy)
+        assertEquals(R.string.capability_status_unsupported, capabilityNoticeOf(pendingCapability)?.text)
+
+        h.collector.next = DeviceEnvironmentCollection(device, EnvironmentResolution.Incomplete)
+        h.model.refreshCapabilityEnvironment()
+        advanceUntilIdle()
+
+        val incompleteCapability = h.model.uiState.value.capability
+        assertEquals(EnvironmentResolution.Incomplete, incompleteCapability.environment)
+        assertEquals(ExportPolicyResolution.Resolved(ExportPolicy.Block), incompleteCapability.policy)
+        assertEquals(R.string.capability_status_unsupported, capabilityNoticeOf(incompleteCapability)?.text)
+    }
+
+    @Test
+    fun incompleteEnvironmentWithQueryFailedIsNotPresentedAsUnsupported() = modelTest(
+        collector = ControllableEnvironmentCollector().apply {
+            next = DeviceEnvironmentCollection(device, EnvironmentResolution.Incomplete)
+        },
+        declaration = ControllableDeclarationQuery().apply {
+            auto = { CapabilityQueryResult.QueryFailed }
+        },
+    ) { h ->
+        advanceUntilIdle()
+
+        val capability = h.model.uiState.value.capability
+        assertEquals(CapabilityQueryResult.QueryFailed, capability.declaration)
+        assertNotEquals(CapabilityQueryResult.Unsupported, capability.declaration)
+        assertEquals(CapabilityState.QueryFailed, capability.capabilityState)
+        assertEquals(ExportPolicyResolution.Resolved(ExportPolicy.Block), capability.policy)
+        val notice = capabilityNoticeOf(capability)
+        assertEquals(R.string.capability_status_environment_incomplete, notice?.text)
+        assertNotEquals(R.string.capability_status_unsupported, notice?.text)
+    }
+
+    @Test
+    fun pendingEnvironmentWithQueryFailedResolvesThenDecide() = modelTest(
+        collector = ControllableEnvironmentCollector().apply {
+            next = DeviceEnvironmentCollection(device, EnvironmentResolution.Pending)
+        },
+        declaration = ControllableDeclarationQuery().apply {
+            auto = { CapabilityQueryResult.QueryFailed }
+        },
+    ) { h ->
+        advanceUntilIdle()
+
+        val capability = h.model.uiState.value.capability
+        assertEquals(CapabilityQueryResult.QueryFailed, capability.declaration)
+        assertEquals(ExportPolicyResolution.Resolved(ExportPolicy.ResolveThenDecide), capability.policy)
+        assertEquals(R.string.capability_status_resolve_then_decide, capabilityNoticeOf(capability)?.text)
+    }
+
+    @Test
+    fun readyEnvironmentWithQueryFailedAllowsWithWarningAt30AndFpsGateAt24() = modelTest(
+        declaration = ControllableDeclarationQuery().apply {
+            auto = { CapabilityQueryResult.QueryFailed }
+        },
+    ) { h ->
+        advanceUntilIdle()
+
+        val capability = h.model.uiState.value.capability
+        assertEquals(CapabilityQueryResult.QueryFailed, capability.declaration)
+        assertEquals(CapabilityState.QueryFailed, capability.capabilityState)
+        assertEquals(ExportPolicyResolution.Resolved(ExportPolicy.AllowWithWarning), capability.policy)
+        val notice = capabilityNoticeOf(capability)
+        assertEquals(R.string.capability_status_query_failed_warning, notice?.text)
+        assertNotEquals(R.string.capability_status_unsupported, notice?.text)
+
+        h.preferences.saveFrameRate(24)
+        advanceUntilIdle()
+
+        val fpsGate = h.model.uiState.value.capability
+        assertEquals(OutputSpec(1920, 1080, 24), fpsGate.spec)
+        assertEquals(ExportPolicyResolution.Resolved(ExportPolicy.Block), fpsGate.policy)
+        assertEquals(R.string.capability_status_fps_gate, capabilityNoticeOf(fpsGate)?.text)
+        assertNotEquals(R.string.capability_status_unsupported, capabilityNoticeOf(fpsGate)?.text)
+    }
+
+    @Test
+    fun environmentChangeInvalidatesOldCacheAndSameEnvironmentReusesCache() = modelTest { h ->
+        advanceUntilIdle()
+        val initialCalls = h.declaration.calls
+        val initialCollects = h.collector.calls
+
+        h.model.refreshCapabilityEnvironment()
+        advanceUntilIdle()
+        assertEquals(initialCollects + 1, h.collector.calls)
+        assertEquals(initialCalls, h.declaration.calls)
+
+        h.collector.next = readyCollection(encoderB)
+        h.model.refreshCapabilityEnvironment()
+        advanceUntilIdle()
+        assertEquals(EnvironmentResolution.Ready(fingerprint(encoderB)), h.model.uiState.value.capability.environment)
+        assertEquals(initialCalls + 1, h.declaration.calls)
+
+        h.collector.next = readyCollection(encoderA)
+        h.model.refreshCapabilityEnvironment()
+        advanceUntilIdle()
+        // A → B 时环境变化已清空两层缓存，切回 A 必须重新查询而不是复用旧 A。
+        assertEquals(initialCalls + 2, h.declaration.calls)
+        assertEquals(EnvironmentResolution.Ready(fingerprint(encoderA)), h.model.uiState.value.capability.environment)
+    }
+
+    @Test
+    fun environmentChangeDuringRequestDoesNotPublishOldResult() = modelTest { h ->
+        advanceUntilIdle()
+        h.declaration.manual = true
+        h.model.onEvent(EditorUiEvent.StyleChanged(h.model.uiState.value.style.copy(size = VideoSize.LANDSCAPE_MEDIUM)))
+        runCurrent()
+        assertEquals(1, h.declaration.requests.size)
+
+        h.collector.next = readyCollection(encoderB)
+        h.model.refreshCapabilityEnvironment()
+        runCurrent()
+        assertEquals(2, h.declaration.requests.size)
+
+        h.declaration.requests[1].second.complete(CapabilityQueryResult.Supported(listOf(encoderA)))
+        runCurrent()
+        h.declaration.requests[0].second.complete(CapabilityQueryResult.Unsupported)
+        advanceUntilIdle()
+
+        val capability = h.model.uiState.value.capability
+        assertEquals(EnvironmentResolution.Ready(fingerprint(encoderB)), capability.environment)
+        assertEquals(CapabilityQueryResult.Supported(listOf(encoderA)), capability.declaration)
+        assertEquals(CapabilityState.Unverified, capability.capabilityState)
+        assertNotEquals(CapabilityState.Unsupported, capability.capabilityState)
+        assertEquals(OutputSpec(1280, 720, 30), capability.spec)
+        println("env=${capability.environment}")
+    }
+
+    @Test
+    fun registryChangeOnlyInvalidatesVerificationAndReusesDeclarationCache() = modelTest(
+        registrySource = MutableRegistrySource(
+            registryWith(
+                VerifiedOutputRecord(
+                    device = device,
+                    environment = fingerprint(),
+                    encoder = encoderA,
+                    spec = OutputSpec(1280, 720, 30),
+                    mode = ExportMode.PureDanmu,
+                    evidenceRef = "evidence-1",
+                    verifiedAtUtc = "2026-12-15T00:00:00Z",
+                ),
+            ),
+        ),
+        projectDraft = draft(),
+    ) { h ->
+        advanceUntilIdle()
+        val verified = h.model.uiState.value.capability
+        assertEquals(OutputSpec(1280, 720, 30), verified.spec)
+        assertEquals(CapabilityState.Available, verified.capabilityState)
+        assertEquals(ExportPolicyResolution.Resolved(ExportPolicy.Allow), verified.policy)
+        assertTrue(verified.verifiedMatch is VerifiedMatchResult.Matched)
+        assertEquals(R.string.capability_status_verified_available, capabilityNoticeOf(verified)?.text)
+        val declarationCalls = h.declaration.calls
+
+        h.registrySource.currentSnapshot = emptyRegistry()
+        h.model.refreshCapabilityEnvironment()
+        advanceUntilIdle()
+
+        val afterRegistryChange = h.model.uiState.value.capability
+        assertEquals(OutputSpec(1280, 720, 30), afterRegistryChange.spec)
+        assertEquals(CapabilityState.Unverified, afterRegistryChange.capabilityState)
+        assertEquals(ExportPolicyResolution.Resolved(ExportPolicy.Block), afterRegistryChange.policy)
+        assertEquals(VerifiedMatchResult.NotMatched, afterRegistryChange.verifiedMatch)
+        assertEquals(R.string.capability_status_unverified_block, capabilityNoticeOf(afterRegistryChange)?.text)
+        // 环境未变：第一层声明缓存复用，只重新查找第二层验证记录。
+        assertEquals(declarationCalls, h.declaration.calls)
+    }
+
+    private class Harness(
+        val model: EditorViewModel,
+        val collector: ControllableEnvironmentCollector,
+        val declaration: ControllableDeclarationQuery,
+        val registrySource: MutableRegistrySource,
+        val preferences: TestPreferences,
+        val drafts: TestDrafts,
+    )
+
+    private class ControllableEnvironmentCollector : DeviceEnvironmentCollector {
+        var next: DeviceEnvironmentCollection = DeviceEnvironmentCollection(
+            DeviceIdentity("HUAWEI", "NOH-AN00", 31),
+            EnvironmentResolution.Ready(
+                DeviceEnvironmentFingerprint(
+                    buildFingerprint = "fingerprint",
+                    avcEncoders = listOf(EncoderIdentity("OMX.hisi.video.encoder.avc", hardwareAccelerated = true)),
+                    media3Version = "1.11.1",
+                    pipelineVersion = 1,
+                ),
+            ),
+        )
+        var gate: CompletableDeferred<Unit>? = null
+        var calls = 0
+        override suspend fun collect(): DeviceEnvironmentCollection {
+            calls++
+            gate?.await()
+            return next
+        }
+    }
+
+    private class ControllableDeclarationQuery : DeclarationCapabilityQuery {
+        var auto: (OutputSpec) -> CapabilityQueryResult = {
+            CapabilityQueryResult.Supported(listOf(EncoderIdentity("OMX.hisi.video.encoder.avc", hardwareAccelerated = true)))
+        }
+        var manual = false
+        var calls = 0
+        val queriedSpecs = mutableListOf<OutputSpec>()
+        val requests = mutableListOf<Pair<OutputSpec, CompletableDeferred<CapabilityQueryResult>>>()
+        override suspend fun query(spec: OutputSpec): CapabilityQueryResult {
+            calls++
+            queriedSpecs += spec
+            if (!manual) return auto(spec)
+            val deferred = CompletableDeferred<CapabilityQueryResult>()
+            requests += spec to deferred
+            return deferred.await()
+        }
+    }
+
+    private class MutableRegistrySource(override var currentSnapshot: VerifiedOutputRegistry) : RegistryVersionSource
+
+    private class TestPreferences : AppPreferencesRepository {
+        override val preferences = MutableStateFlow(AppPreferences())
+        override suspend fun saveAppearance(appearance: Appearance) {
+            preferences.update { it.copy(appearance = appearance) }
+        }
+        override suspend fun saveFrameRate(frameRateFps: Int) {
+            preferences.update { it.copy(output = it.output.copy(frameRateFps = frameRateFps)) }
+        }
+        override suspend fun saveExportFolder(folder: String) {
+            preferences.update { it.copy(output = it.output.copy(folder = folder)) }
+        }
+        override suspend fun loadDefaults() = ProjectDefaults()
+        override suspend fun updateDefaults(update: (ProjectDefaults) -> ProjectDefaults) = update(ProjectDefaults())
+    }
+
+    private class TestDrafts(private val draft: ProjectDraft?) : ProjectDrafts {
+        override suspend fun restore(): ProjectDraft? = draft
+        override suspend fun replace(draft: ProjectDraft) = Unit
+        override suspend fun rename(id: String, name: String) = Unit
+        override suspend fun delete(id: String) = Unit
+        override suspend fun updateStyle(id: String, style: VideoStyle, range: ExportRange?) = Unit
+        override suspend fun updateVideo(id: String, videoSourceId: String?) = Unit
+        override suspend fun updatePosition(id: String, positionUs: Long) = Unit
+        override suspend fun updateExportMode(id: String, mode: ExportMode) = Unit
+    }
+
+    private object TestComments : CommentRepository {
+        override suspend fun load(source: CommentSource, onProgress: (ImportProgress) -> Unit): ImportedComments =
+            ImportedComments("样例", LrcDocument(listOf(Comment(1_000, "甲", "你好")), emptyList()))
+    }
+
+    private object TestRecent : RecentImports {
+        override suspend fun list(): List<RecentImport> = emptyList()
+        override suspend fun remember(entry: RecentImport, editedAt: Long): List<RecentImport> = emptyList()
+        override suspend fun touch(source: CommentSource, editedAt: Long, aspectLabel: String?): List<RecentImport> = emptyList()
+        override suspend fun rename(source: CommentSource, name: String): List<RecentImport> = emptyList()
+        override suspend fun remove(source: CommentSource): List<RecentImport> = emptyList()
+    }
+
+    private class TestExports : ExportRepository {
+        override val state = MutableStateFlow<ExportState>(ExportState.Idle)
+        override suspend fun restore() = Unit
+        override suspend fun submit(plan: com.pockt48.lrc_to_cc_video.domain.model.ExportPlan) = Unit
+        override fun cancel(id: String) = Unit
+    }
+
+    private object TestVideos : VideoAssets {
+        override suspend fun import(uri: String, onProgress: (ImportVideoProgress) -> Unit) = error("unused")
+        override suspend fun reauthorize(id: String, uri: String, onProgress: (ImportVideoProgress) -> Unit) = error("unused")
+        override suspend fun verify(id: String) = null
+        override suspend fun remove(id: String) = Unit
+        override suspend fun thumbnail(id: String, maxSidePx: Int): ByteArray? = null
+        override suspend fun lease(id: String) = null
+        override suspend fun adopt(file: java.io.File, displayName: String, sourceId: String) = error("unused")
+    }
+
+    private object TestReplayDownloads : ReplayDownloads {
+        override val state = MutableStateFlow<ReplayDownloadState>(ReplayDownloadState.Idle)
+        override fun downloadable(address: String) = false
+        override fun taskId(address: String): String? = null
+        override suspend fun resolve(address: String): ReplayMediaSource = error("unused")
+        override suspend fun submit(source: ReplayMediaSource) = Unit
+        override fun cancel(id: String) = Unit
+        override suspend fun discard(id: String) = Unit
+        override suspend fun restore() = Unit
+    }
+}
