@@ -9,6 +9,10 @@ pluginManagement {
         }
         maven("https://maven.aliyun.com/repository/central")
         maven("https://maven.aliyun.com/repository/gradle-plugin")
+        // 镜像未收录的版本（如 KSP 2.3.15）回退到官方仓库，保证 CI 干净环境可解析。
+        google()
+        mavenCentral()
+        gradlePluginPortal()
     }
 }
 plugins {
@@ -42,6 +46,9 @@ dependencyResolutionManagement {
         }
         maven("https://maven.aliyun.com/repository/google")
         maven("https://maven.aliyun.com/repository/central")
+        // 镜像缺失依赖时回退到官方仓库，保证 CI 干净环境可解析。
+        google()
+        mavenCentral()
     }
 }
 
