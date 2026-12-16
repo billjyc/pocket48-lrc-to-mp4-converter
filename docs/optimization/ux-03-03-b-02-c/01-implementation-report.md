@@ -301,3 +301,89 @@ docs/optimization/ux-03-03-b-02-c/ （含两份报告与 evidence/01-16）
 - 当前分支 `main`；HEAD 仍为 `be24497d8e549a4ffccb83464dc4999aabe14859`（未 commit/push/merge）。
 - `git diff --stat -- app`：**19 files changed, 822 insertions(+), 113 deletions(-)**；未跟踪新增 `ExportWarningAuthority.kt`、`evidence/review-fix-01`～`11`。
 - `git diff --check`：无输出。
+
+---
+
+# 复核问题修复（第二轮，基线 a5af4ac）
+
+- 复核基线：`HEAD = a5af4ac82e557890dfa8ab5a8e4bd7fb9d2eaeef`（与 origin/main 一致；被审修复提交 `bfc40d8`；工作区干净）。
+- 复核结论：FAIL；C-R02 已关闭；C-R01/C-R03 仍存在 P1/P2 缺口，并要求恢复被弱化的回归断言。
+
+## 1. P1（C-R01/C-R03）：执行层接受任务前的 TOCTOU 与令牌消费
+
+### 根因
+
+`ExportCoordinator.submit` 在初步校验之后仍经过 `engines.read()`、背景图复制、`journal.write()` 等挂起点，恢复后直接发布 `Working` 并启动服务，未在最终窗口重新校验能力令牌/警告确认；`warningAuthority.consume(...)` 返回值被忽略。取消/失效/撤销确认仍可能启动导出或留下未回滚日志/资源。
+
+### 修复结果（`ExportCoordinator.kt` L108–L236、`ExportJournal.kt` L74–L80）
+
+- 外层 `try/finally` 从 `acquireLease` 前开始，统一覆盖租约获取、等待导出锁、准备、日志写入与任务接受；失败/取消在 `NonCancellable` 中归还租约、回滚日志、删除背景副本。
+- 在全部可能挂起的准备工作（`engines.read()`、背景图复制、`journal.write()`）完成后、发布 `work`/`Working`/`startService` 之前，**无挂起点原子地**：
+  1. 校验 `capabilityCoordinator.isCurrent(resolution.token)`；
+  2. `warningAuthority.consume(confirmation, binding)` 并检查布尔结果；
+  3. 再次校验能力令牌；
+  4. `currentCoroutineContext().ensureActive()`；
+  5. 才设置 `work`、`accepted=true`、发布 `Working` 并启动服务。
+- 日志写入前保存原记录 `previousJournal`；未接受时恢复原记录（原为空则 `ExportJournal.clear()` 删除日志），随后恢复失败状态不再残留 active 记录。
+- `ExportJournal` 变为可继承并新增 `clear()`，仅用于回滚与确定性测试验证；不改变生产读写格式与 Registry 序列化。
+
+## 2. P2（C-R03）：等待导出锁/取消时的租约泄漏
+
+### 修复结果
+
+- `lease` 获取与 `mutex.withLock` 等待纳入同一外层 `try/finally`；`acquireLease` 使用 `NonCancellable + IO` 避免取得租约后因取消丢失引用；清理阶段使用 `NonCancellable`，确保协程取消时仍归还租约。
+- `restore()` 增加 `restored` 快速路径（`@Volatile` + 双检锁），已恢复后不再阻塞于导出锁，使后续提交可到达“已取得租约等待锁”的窗口且不引入额外行为变化。
+
+## 3. P2（C-R01）：失败/权限路径未撤销确认令牌
+
+### 修复结果（`EditorViewModel.kt` L103、L502–L506、L860–L880、L966–L992、L1054、L1072–L1078、L1102、L1132、L1494）
+
+- 新增 `activeConfirmationToken` 跟踪已签发但尚未消费/提交的确认令牌；`clearPendingExport()`/`failExport()` 同时撤销 pending 与 active 令牌并清空 `permissionToLaunch`。
+- `PermissionLaunchFailed` 改为调用 `failExport(...)`，撤销令牌。
+- `onPermissionReturned` 在权限拒绝/快照失效时先保留 `pendingPermission` 再 `failExport`，确保令牌可被撤销；成功路径保留令牌到提交层。
+- `confirmExportWarning` 签发令牌后立即登记 active；随后 `advanceExport` 被拒/抛异常由 `failExport` 撤销；`advanceExport` 判定旧令牌失效时同步清理 active。
+- `submitSnapshot` finally 撤销并清理 active；`dismissExportWarning` 与 `onCleared` 统一走 `clearPendingExport()`。
+- `ExportWarningAuthority` 新增 `activeCount` 诊断字段用于断言令牌无残留。
+
+## 4. P3：恢复被弱化的回归断言
+
+- `EditorViewModelTest.supersededGateRequestDoesNotAuthorizeExport`：
+  - `FakeEnvironmentCollector` 新增一次性 `gateNext`，精确控制 ViewModel 失效联动刷新停在环境采集，仅导出前校验发起手动查询；
+  - 断言恢复为 `assertEquals(1, declaration.requests.size)`，并在完成后再次断言仍为 1，验证失效重查不产生多余门禁请求。
+
+## 5. P2：重复失效误伤新签发授权
+
+### 修复结果
+
+- `EditorViewModel` 失效监听在重新刷新前清空 `collectedEnvironment` / `lastRegistryVersion`；`scheduleCapabilityRefresh` 在采集前记录 `coordinator.invalidations.value`，若采集期间已发生全局失效（epoch 变化）则不再重复调用 `invalidateEnvironment()/invalidateRegistryVersion()`。
+- `ExportAuthorizationEvaluator` 同样在 `collect()` 前记录失效 epoch，避免发现环境变化后重复全局失效误伤其他消费者刚签发的新令牌。
+- 新增 `exportEvaluatorEnvironmentInvalidationDoesNotDoubleInvalidateDuringAutoRefresh` 覆盖“评估器发现变化 → ViewModel 自动刷新”交叉时序，断言 epoch 仅递增 1。
+
+## 6. 第二轮修改文件
+
+- 生产：`ExportCoordinator.kt`、`ExportJournal.kt`、`EditorViewModel.kt`、`ExportAuthorizationEvaluator.kt`、`ExportWarningAuthority.kt`（新增 `activeCount`）
+- 测试：`EditorViewModelTest.kt`、`ExportCoordinatorGateTest.kt`、新增 `domain/policy/ExportWarningAuthorityTest.kt`
+- 证据：`docs/optimization/ux-03-03-b-02-c/evidence/review-round2-01`～`07`（设备序列号脱敏；未覆盖既有目录）
+
+## 7. 第二轮测试结果
+
+- JVM：**517/517 PASS**（上一轮 510 + 新增 7），0 失败 0 跳过。
+  - 新增 `ExportWarningAuthorityTest`（2）：令牌绑定计划/授权上下文与一次消费；环境/Registry/计划变化不匹配与显式撤销。
+  - 新增 `EditorViewModelTest`（5）：`permissionLaunchFailureRevokesWarningConfirmation`、`storagePermissionDenialRevokesWarningConfirmation`、`snapshotChangeAfterWarningConfirmRevokesIssuedToken`、`deniedAuthorizationAfterWarningConfirmRevokesIssuedToken`、`exportEvaluatorEnvironmentInvalidationDoesNotDoubleInvalidateDuringAutoRefresh`。
+  - 恢复 `supersededGateRequestDoesNotAuthorizeExport` 精确请求数断言。
+- 构建与 Lint：`:app:testDebugUnitTest`、`:app:assembleDebug`、`:app:assembleDebugAndroidTest`、`:app:lintDebug` 全部 BUILD SUCCESSFUL；Lint 111 既有 warning、0 error。
+- 真机 NOH-AN00 定向测试：7 轮 **30** 次执行全部通过（详见验收报告第二轮章节）。
+
+## 8. 第二轮 Git Diff 统计
+
+- 分支 `main`；HEAD 仍为 `a5af4ac82e557890dfa8ab5a8e4bd7fb9d2eaeef`（未 commit/push/merge）。
+- `git diff --stat -- app`：**7 files changed, 523 insertions(+), 139 deletions(-)**；未跟踪新增 `ExportWarningAuthorityTest.kt`、`evidence/review-round2-01`～`07`。
+- `git diff --check`：无输出。
+- 未修改冻结策略矩阵、Registry 序列化/黄金向量、Media3/Legacy/FFmpeg/生产编码器、编码器选择、音视频同步。
+
+## 9. 第二轮未验证事项
+
+- API 28 真机、其它设备矩阵仍 NOT TESTED。
+- `ExportCoordinatorEngineTest` 其余长用例本轮仍未执行，仅定向回归 `compositionSubmitRejectsUnavailableAssetAtEarliestStage` 与 `legacyEngineCompletesFullExport`。
+- 警告弹窗视觉未单独 Compose 断言；确认/取消/失效/撤销逻辑由 JVM + 真机 Coordinator 门禁测试覆盖。
+- 非法历史 FPS 长期恢复策略、`QueryFailed/NotQueried + Matched` 等仍保持 PENDING。

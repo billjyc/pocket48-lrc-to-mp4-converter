@@ -1,0 +1,2 @@
+
+REDACTED_DEVICE31Äÿ÷»*	arm64-v8a*armeabi-v7a*armeabi2HUAWEI:REDACTED_DEVICERNOH-AN00

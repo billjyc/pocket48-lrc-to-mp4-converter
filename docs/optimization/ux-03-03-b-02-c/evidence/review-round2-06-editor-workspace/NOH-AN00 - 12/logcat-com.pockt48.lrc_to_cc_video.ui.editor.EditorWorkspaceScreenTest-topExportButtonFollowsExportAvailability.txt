@@ -1,0 +1,1717 @@
+12-16 13:17:44.463  8149  8179 I TestRunner: started: topExportButtonFollowsExportAvailability(com.pockt48.lrc_to_cc_video.ui.editor.EditorWorkspaceScreenTest)
+12-16 13:17:44.463  1697  4930 E ActivityTaskManager: ensureVisibilityAndConfig starting:ActivityRecord{53596f3 u0 com.huawei.android.launcher/.unihome.UniHomeLauncher t5}, kept:true
+12-16 13:17:44.463  2719  3066 D RfollieService: handleForeGroundAppChange not ForeGround APP compName com.pockt48.lrc_to_cc_video.debug.test
+12-16 13:17:44.463 32272 32594 I CAWARENESS_34475_AbilityContext: [1797398264807] deliver {dataId=100000007, mode=0} to 8 receivers
+12-16 13:17:44.463  2719  3066 D ForegroundDataOpt: is APK changed:true uid:10774 mBgLimitLevel:0
+12-16 13:17:44.463  1697  4940 I DeviceIdentifiers: udid has been read success, return!
+12-16 13:17:44.463  1697  4930 E ActivityTaskManager: ensureVisibilityAndConfig end next:ActivityRecord{53596f3 u0 com.huawei.android.launcher/.unihome.UniHomeLauncher t5}
+12-16 13:17:44.463 32272  7967 I CAWARENESS_34475_AbilityContext: [1797398264807] deliver {dataId=100000258, mode=0} to null
+12-16 13:17:44.463  2719  3066 I highSpeedRailCacheEngine: handleMessage2130771985
+12-16 13:17:44.463  2719  3066 I OllieFeatureManager: DollieChr EVENT_OLLIE_ACTIVITY_CHANGED
+12-16 13:17:44.463  2719  3066 I OllieMsgCenter: publishEvt=2134966274
+12-16 13:17:44.463  2719  3066 I OllieMsgCenter: publishEvt=2135097350
+12-16 13:17:44.463  2719  3066 I ForegroundDataOpt: mCurUid changed to 10774
+12-16 13:17:44.464  2719  3066 I AppStallManager: OllieInternalEvtConsts.EVENT_APPINFO_ACTION_UID_STATE_CHANGED
+12-16 13:17:44.464  2719  5050 I Collector: HandleRawWifiInfo: flag:0, netId:0!
+12-16 13:17:44.464  2719  5050 I Collector: HandleRawWifiInfo: flag:0, netId:0!
+12-16 13:17:44.464  2719  5050 I Collector: HandleRawWifiInfo: flag:0, netId:0!
+12-16 13:17:44.464  5782  5782 I InputMethodService: removeImeSurface window.hide
+12-16 13:17:44.465  2772  3339 I MMKV    : <MMKV.cpp:1170::sync> MMKV::sync, SyncFlag = 0
+12-16 13:17:44.467  2756  3317 I LifecycleTransaction: activityCallbacks TopResumedActivityChangeItem{onTop=true}
+12-16 13:17:44.468  8149  8179 D IdlingRegistry: Registering idling resources: [androidx.compose.ui.test.EspressoLink@d7947ea]
+12-16 13:17:44.468  8277  8277 I InsetsSourceConsumer: ViewUI_insets mSourceControl is null notifyControlRevoked type: 0
+12-16 13:17:44.469  2756  3317 I LifecycleTransaction: activityCallbacks ActivityConfigurationChange{config={1.0 ?mcc?mnc [zh_US_#Hans,en_US] ldltr sw448dp w448dp h884dp 480dpi nrml long hdr widecg port night finger -keyb/v/h -nav/h winConfig={ mBounds=Rect(0, 0 - 1344, 2772) mAppBounds=Rect(0, 120 - 1344, 2772) mMaxBounds=Rect(0, 0 - 1344, 2772) mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=home mAlwaysOnTop=undefined mRotation=ROTATION_0 mPopOverMode=0} suim:1 extflag:8 s.14 fontWeightAdjustment=0}}
+12-16 13:17:44.469   816  8387 I resolv  : resolv_getaddrinfo: explore_fqdn(): ai_family=0 ai_socktype=1 ai_protocol=6
+12-16 13:17:44.470   816  8389 I resolv  : doQuery: netid: 122 pid: 31084 uid: 10031 type: A
+12-16 13:17:44.470   816  8389 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0xb4000070ff694900
+12-16 13:17:44.470   816  8388 I resolv  : doQuery: netid: 122 pid: 31084 uid: 10031 type: AAAA
+12-16 13:17:44.470   816  8388 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0xb4000070fba77f00
+12-16 13:17:44.472  2719  3066 D DsduChr : uid=10774, isTrafficFree=false, isUsingFreeTraffic=false
+12-16 13:17:44.472  1697  2283 I HwWifiNearFindUtils: isExistFloatingWindows, result.size() = 1
+12-16 13:17:44.472 32272 32594 W CAWARENESS_34475_ThreadPool: thread pool abilityThreadPoll(50) label:ride_code_ability is running, add to queue 6/1/7
+12-16 13:17:44.472 32272 32594 W CAWARENESS_34475_ThreadPool: thread pool abilityThreadPoll(50) label:ability_appusage_filter is running, add to queue 8/2/10
+12-16 13:17:44.472  1697  2283 I WifiScanLog: Key#50: start new Scan by --HwWifiNearFindScanner.startWifiScan 
+12-16 13:17:44.472  2756  3317 I LifecycleTransaction: lifecycleStateRequest ResumeActivityItem{procState=5,updateProcState=true,isForward=false}
+12-16 13:17:44.472  1697  2283 I HwWifiNearFindScanner: startwifiscan: main chip begin
+12-16 13:17:44.472 32272  8331 W CAWARENESS_34475_ThreadPool: thread pool abilityThreadPoll(50) label:ride_code_ability is running, add to map 7/1/9
+12-16 13:17:44.472  2756  3317 I LifecycleTransaction: activityCallbacks ActivityConfigurationChange{config={1.0 ?mcc?mnc [zh_US_#Hans,en_US] ldltr sw448dp w448dp h884dp 480dpi nrml long hdr widecg port night finger -keyb/v/h -nav/h winConfig={ mBounds=Rect(0, 0 - 1344, 2772) mAppBounds=Rect(0, 120 - 1344, 2772) mMaxBounds=Rect(0, 0 - 1344, 2772) mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=home mAlwaysOnTop=undefined mRotation=ROTATION_0 mPopOverMode=0} suim:1 extflag:8 s.14 fontWeightAdjustment=0}}
+12-16 13:17:44.472 32272  8331 W CAWARENESS_34475_ThreadPool: thread pool abilityThreadPoll(50) label:ability_appusage_filter is running, add to map 7/1/9
+12-16 13:17:44.472 32272  7970 W CAWARENESS_34475_TemplateUtil: getAppTemplateByVersionCode: param is null
+12-16 13:17:44.473  1697  2295 D HwConnectivityManagerImpl: getNetworkPolicyFlag flagStr null
+12-16 13:17:44.473 32272  7970 I CAWARENESS_34475_PageCaptureAbility: handleActivityChangedEvent: no need to capture
+12-16 13:17:44.473  2756  4569 I LifecycleTransaction: activityCallbacks ActivityConfigurationChange{config={1.0 ?mcc?mnc [zh_US_#Hans,en_US] ldltr sw448dp w448dp h884dp 480dpi nrml long hdr widecg port night finger -keyb/v/h -nav/h winConfig={ mBounds=Rect(0, 0 - 1344, 2772) mAppBounds=Rect(0, 120 - 1344, 2772) mMaxBounds=Rect(0, 0 - 1344, 2772) mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=home mAlwaysOnTop=undefined mRotation=ROTATION_0 mPopOverMode=0} suim:1 extflag:8 s.14 fontWeightAdjustment=0}}
+12-16 13:17:44.473 32272  8008 I CAWARENESS_34475_RideCodeConfig: isEnterRideCodePage: start
+12-16 13:17:44.473 32272  8008 W CAWARENESS_34475_TrafficCodeProcessor: rideCodeComponentName is empty.
+12-16 13:17:44.473  2756  2756 I libsoftbus: SetTrafficClass appName=com.huawei.android.launcher prio=0
+12-16 13:17:44.473  2756  2756 I ApplicationHelper: onActivityStarted: switch to foreground com.huawei.android.launcher ret=0
+12-16 13:17:44.473  2719  5692 D QosAppStateCache: addForegroundApp. apps:[]
+12-16 13:17:44.473  2756  2756 I InstantView: This activity started. onShow called, instanceId=8
+12-16 13:17:44.473  2719  5692 D Hicom_WifiQosManager: no need check wifi type
+12-16 13:17:44.473  2719  5692 D Hicom_Router_QosAccOperation: stop heartbeat.
+12-16 13:17:44.473  2756  2756 I InstantView: This activity started. onShow called, instanceId=9
+12-16 13:17:44.473  8149  8179 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-16 13:17:44.473 32272  7967 I CAWARENESS_34475_AbilityContext: [1797398264807] no such subscribe
+12-16 13:17:44.474  2756  3061 I DMInner : DM_DeviceManager:getTrustedDeviceList
+12-16 13:17:44.474  2756  2756 I HwViewRootImpl: Add sceneId 3 topId: 0
+12-16 13:17:44.474   922   922 I Layer   : *#4850: destroyed
+12-16 13:17:44.475   922  4715 I Layer   : Task=1233689#4881: created
+12-16 13:17:44.475  2719 29604 D DM_DmPermissionManager: com.huawei.hwddmp.servicebus.BIND_SERVICE check passed!
+12-16 13:17:44.475  2719 29604 I DM_DmPermissionManager: hasPermission uid: 10082
+12-16 13:17:44.476  2719 29604 I DM_DmAccessService: getTrustedDeviceList com.huawei.android.launcher
+12-16 13:17:44.476  2719 29604 I DM_DeviceStateManager: getTrustedDeviceList pkg : com.huawei.android.launcher
+12-16 13:17:44.476  2719 29604 I DM_DeviceFilterUtils: filterTrustedDevices : host = com.huawei.android.launcher, target = com.huawei.android.launcher, total = 0, extras = Bundle[{sortType=0, targetPkgName=com.huawei.android.launcher}]
+12-16 13:17:44.476  2719 29604 I DM_DeviceStateManager: getTrustedDeviceList : trusted / total = 0 / 0
+12-16 13:17:44.476  2719 29604 I DM_DmAccessService: getTrustedDeviceList extras:Bundle[{sortType=0, targetPkgName=com.huawei.android.launcher}]
+12-16 13:17:44.476  2756  2756 D HwLauncher: Model loadWidgetsAfterUserUnlockIfNeeded, sLoadWidgetOnResume is false!
+12-16 13:17:44.476   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.476   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.476  1697  4929 I SensorService: disable begin
+12-16 13:17:44.476  1697  4929 I SensorService: disable activate begin
+12-16 13:17:44.477  1697  4929 I SensorService: SensorDevice::activate: ident=0xb40000702b8f3fc0, handle=0x00000000, enabled=0, count=1
+12-16 13:17:44.477  1697  4929 I SensorService: disable index=0
+12-16 13:17:44.477  1697  4929 I SensorService: disable numActiveClients size is zero
+12-16 13:17:44.477 32272  8018 I CAWARENESS_34475_RecentAppChangeFence: lastReport com.pockt48.lrc_to_cc_video.debug.test, packageName is com.huawei.android.launcher
+12-16 13:17:44.477  1403  1403 I Sensors@1.2-impl: activate-0 enabled-0 fwkOals-1 camOals-0 fwkOcolor-1 camOcolor-0 fwkOtof-0 camOtof-0
+12-16 13:17:44.477  1403  1403 I Sensors@1.2-impl: IsOpenNeedUpdate: service: 1697, sensor: 0, open: 0, openCnt: 1
+12-16 13:17:44.477  1403  1403 I Sensors@1.2-impl: SetTotalOpenCnt: sensor: 0 has been close, erase it's map
+12-16 13:17:44.477  1403  1403 I Sensors@1.2-impl: EraseSensorConfig: sensor: 0
+12-16 13:17:44.477  1403  1403 I Sensors@1.2-impl: EraseSensorConfig: erase the config of sensorId: 0
+12-16 13:17:44.477  1403  1403 I Sensors@1.2-impl: SetTotalOpenCnt: erase the config of sensorId: 0
+12-16 13:17:44.477  1403  1403 I SensorHub: Activate, handle: 0, enabled:0, err: 0
+12-16 13:17:44.478  1403  1403 I SensorHub: SetAccConvertCoff, kernel sensor lib ver is 15
+12-16 13:17:44.478  1403  1403 I SensorHub: accConvertCoff = 1000.000000
+12-16 13:17:44.478  1697  4929 I SensorService: disableSensor handle:0, packageName:com.huawei.android.launcher.quickstep.util.RecentOrientationChangeListener
+12-16 13:17:44.478  1697  4929 I SensorService: disable activate end
+12-16 13:17:44.478  1697  4929 I SensorService: disable end
+12-16 13:17:44.479  2756  8086 D HwLauncher: AbilityFormUtil isVisible: false, parent = {LauncherAbilityFormInfo: id=351 formId=57595550918975686 title=小艺建议 FormLayout=2 intent=Intent { act=android.intent.action.VIEW cmp=com.huawei.ohos.suggestion/.xiaoyirecommender.XiaoyiRecAbility (has extras) } CellIndex:Container:2536, ScreenId:3, ScreenIndex:-1, Cell(0, 1) Spans(2, 2) com.huawei.android.launcher.abilityform.AbilityFormHostView{ee24321 VFE....L. ......ID 0,0-524,538 #7f0a001d app:id/ability_form_host_view}} is not in current screen
+12-16 13:17:44.479  2756  2756 D HwLauncher: RecentsView onWindowVisibilityChanged executed invalid
+12-16 13:17:44.479  1697  4200 I SensorService: ~SensorEventConnection begin
+12-16 13:17:44.479  1697  4200 I SensorService: cleanupConnection begin
+12-16 13:17:44.479  1697  4200 I SensorService: 5 active sensors
+12-16 13:17:44.480  1697  4200 I SensorService: cleanupConnection end
+12-16 13:17:44.480  1697  4200 I SensorService: ~SensorEventConnection end
+12-16 13:17:44.480  1697  1891 W libprocessgroup: Failed to open /dev/stune/background/cgroup.procs: No such file or directory
+12-16 13:17:44.480  1697  1891 W libprocessgroup: ExecuteForProcess failed for aggregate profile: No such file or directory
+12-16 13:17:44.480 32272  7945 I CAWARENESS_34475_AbilityScheduler: query {dataId=100000250, mode=0} from ability_multi_dimension_capture
+12-16 13:17:44.481   922  4715 I Layer   : com.huawei.android.launcher/com.huawei.android.launcher.unihome.UniHomeLauncher#4882: created
+12-16 13:17:44.481  2740  2998 I ScenarioService: multiScreenVisibleApps: 0:com.huawei.android.launcher#com.pockt48.lrc_to_cc_video.debug.test:10082#10774
+12-16 13:17:44.481  2740  2998 I PGServer: report state:15 event type:1 pid:-1 uid:-1 pkg:0:com.huawei.android.launcher#com.pockt48.lrc_to_cc_video.debug.test:10082#10774 to pid: 2740
+12-16 13:17:44.481   816   816 I OemNetd : setChrAppUid(10, 10082)
+12-16 13:17:44.481  2740  2998 D ApsPgPlug: APK: onStateChanged stateType: 15, pkg:0:com.huawei.android.launcher#com.pockt48.lrc_to_cc_video.debug.test:10082#10774
+12-16 13:17:44.481  2740  2998 I PF_API_JNI: ACCKIT_APS_NotifyInfo 3: com.huawei.android.launcher#com.pockt48.lrc_to_cc_video.debug.test
+12-16 13:17:44.482   919   943 I libdisplayservice: onTransact: before OnTransactForPfMsg code id=10
+12-16 13:17:44.482   919   943 I libdisplayservice: record aps notify 3: com.huawei.android.launcher#com.pockt48.lrc_to_cc_video.debug.test
+12-16 13:17:44.482   919   943 I libdisplayservice: onTransact: after OnTransactForPfMsg code id=10, ret = 0
+12-16 13:17:44.482  1373  1373 I AGPService: aps-info: focus pkgName - com.huawei.android.launcher, with 1 more apps
+12-16 13:17:44.482  1373  1373 I AGPService: aps-info: visible pkgName 0 - com.pockt48.lrc_to_cc_video.debug.test
+12-16 13:17:44.482  1373  1373 I AGPService: aps-info: all package uid 10082#10774
+12-16 13:17:44.482  1373  1373 I AGPService: current settingConfigId - 2
+12-16 13:17:44.482  1373  1373 E AGPService: FrameRateManager: iaware strange app type: -1
+12-16 13:17:44.482  1373  1373 E AGPService: FrameRateManager: iaware strange app type: -1
+12-16 13:17:44.482  1373  1373 I AGPService: FrameRateManager:[HandleMultiContainStrategy] Contain Strategy: dynamicCode 0, isFactor 0, min 90, max 90, down 90, idle 90
+12-16 13:17:44.482  1373  1373 I AGPService: FrameRateManager: aps-info: new pkgName - com.huawei.android.launcher, type - 28
+12-16 13:17:44.482  1373  1373 I AGPService: GpuPolicyManager: m_currentPkgName - com.huawei.android.launcher
+12-16 13:17:44.482   922  4715 I SurfaceFlingerEx: agp set pkg info, status 1
+12-16 13:17:44.482  1373  1452 I AGPService: FrameRateManager:[CheckAnimationTimeOut] timeout animation check Before 0, After 0
+12-16 13:17:44.482  1373  1452 I AGPService: FrameRateManager:[HandleFrameRateRefresh] currPkgName: com.huawei.android.launcher, strategyCode 3: dynamicCode 0, isFactor 0, min 90, max 90, down 90, idle 90
+12-16 13:17:44.482  1373  1452 I AGPService: FrameRateManager:[HandleForceVoteFps] forceFps: 60, forceVotes 0 , highFps: 0, highVotes: 
+12-16 13:17:44.482  1373  1452 D AGPService: FrameRateManager:[GetUiAnimationData] not support LTPO2.0
+12-16 13:17:44.482  1373  1452 I AGPService: DisableDynamicThread
+12-16 13:17:44.482  1373  1452 D AGPService: FrameRateManager:[HandleAppFrameRateRefresh] under forceState scene and final fps: 60
+12-16 13:17:44.482  1373  1452 D AGPService: Bp<- displayGetFps
+12-16 13:17:44.482   900   900 D HW_DISPLAY_TEST: display_get_fps: Get FPS successful
+12-16 13:17:44.483   900   900 D HW_DISPLAY_TEST: display_get_fps: open file /sys/class/graphics/fb0/lcd_fps_scence:current_fps:60;default_fps:60;support_fps_list:60,90;product_panel_num:1;current_panel_id:0;panel_id:0;panel_type:LTPS;support_fps:60,90
+12-16 13:17:44.483   900   900 D HW_DISPLAY_TEST:  success
+12-16 13:17:44.483  1373  1452 I AGPService: display get fps - current_fps:60;default_fps:60;support_fps_list:60,90;product_panel_num:1;current_panel_id:0;panel_id:0;panel_type:LTPS;support_fps:60,90
+12-16 13:17:44.483  2740  2998 I ScenarioService: app run front pkg: com.huawei.android.launcher
+12-16 13:17:44.483  2740  2998 D ScenarioService: front pkg : com.huawei.android.launcher launcher: true
+12-16 13:17:44.483  2740  2998 I AppsUsage: scnOff: false FgAPP: com.huawei.android.launcher BgAPP: com.pockt48.lrc_to_cc_video.debug.test
+12-16 13:17:44.483  1373  1452 D AGPService: FrameRefreshThread: set refreshrate - 60
+12-16 13:17:44.483  1373  1459 I AGPService: FrameRateManager:[SetActiveConfigByFps] reset Pkg isSurface, AnimFps -1, fps to sf 60
+12-16 13:17:44.483   922  4715 D surfaceflinger: getRefreshRateFromFps: get target refresh rate fps 60
+12-16 13:17:44.483   922  4715 I SurfaceFlinger: changeRefreshRate: new mode 2, fps 60, active display 0
+12-16 13:17:44.483   922  4715 D DisplayDevice: setDesiredActiveMode({id=2, hwcId=0, width=1344, height=2772, refreshRate=60.00fps, dpiX=461.32, dpiY=457.20, group=-1}) on display 0
+12-16 13:17:44.483   922  4715 I DisplayDevice: setDesiredActiveMode: already at the desired mode 2
+12-16 13:17:44.484  2756  8086 D HwLauncher: AbilityFormUtil isVisible: false, parent = {LauncherAbilityFormInfo: id=2537 formId=57595550896061945 title=小艺建议 FormLayout=2 intent=Intent { cmp=com.huawei.ohos.suggestion/.xiaoyirecommender.XiaoyiRecAbility (has extras) } CellIndex:Container:2536, ScreenId:3, ScreenIndex:-1, Cell(0, 0) Spans(2, 2) com.huawei.android.launcher.abilityform.AbilityFormHostView{c847693 VFE....L. ......ID 0,0-524,538 #7f0a001d app:id/ability_form_host_view}} is not in current screen
+12-16 13:17:44.484  1373  1459 I AGPService: FrameRateManager: set active config - fps 60 pkgName  isSurface 1
+12-16 13:17:44.484  1373  1459 I AGPService: FrameRefreshThread: [CheckRefreshRateSuccess]: fps 60
+12-16 13:17:44.484  1697  2235 W AwareLog: SchedLevelBoost: onFgActivitiesChanged config not set!
+12-16 13:17:44.484   900   900 D HW_DISPLAY_TEST: display_set_fps: display_set_fps:3
+12-16 13:17:44.484   900   900 D HW_DISPLAY_TEST: get_oled_type: panel info is blmax:10000,blmin:1,blmax_nit_actual:0,blmax_nit_standard:0,lcdtype:AMOLED,bl_type: ,oled_type:LTPS
+12-16 13:17:44.484   900   900 D HW_DISPLAY_TEST: get_oled_type: lcd type is LTPS
+12-16 13:17:44.484  1373  1459 D AGPService: Bp<- displayGetFps
+12-16 13:17:44.484   900   900 D HW_DISPLAY_TEST: display_get_fps: Get FPS successful
+12-16 13:17:44.484  1697  2258 I GestureNavManager: FocusWindowBottom Options = 0x0, isDisabled = false
+12-16 13:17:44.484 24111 24111 I wpa_supplicant: nl80211: Drv Event 33 (NL80211_CMD_TRIGGER_SCAN) received for wlan0
+12-16 13:17:44.485 24111 24111 I wpa_supplicant: wlan0: External program started a scan
+12-16 13:17:44.485  1697  2235 W Process : Unable to open /proc/-1/status
+12-16 13:17:44.485  1697  4200 I HwSwingMotionGestureHub: current app:com.huawei.android.launcher,appType:28
+12-16 13:17:44.485 32272  8008 W CAWARENESS_34475_StationNameHelper: package name not alipay
+12-16 13:17:44.485   922  4715 D SurfaceFlingerEx: RoundCornerDisplay: receive surface status = 4
+12-16 13:17:44.485   922  4715 I RoundCornerDisplay: [OnSurfaceStatusChanged]hidestatus is not changed: new = 0, old = 0
+12-16 13:17:44.485   922  4715 I RoundCornerDisplay: [OnSurfaceStatusChanged]sideRegionStatus is not changed: sideRegionStatus = 1, m_sideRegionMode = 0
+12-16 13:17:44.485  2740  3558 I PG_ash  : front pkg : com.huawei.android.launcher
+12-16 13:17:44.485  2740  4099 I PGServer: report state:10000 event type:2 pid:0 uid:0 pkg:com.pockt48.lrc_to_cc_video.debug.test to pid: 2719
+12-16 13:17:44.485  2740  3558 I PG_ash  : Visible app changed pkg : com.huawei.android.launcher, visible: true
+12-16 13:17:44.486  2740  4099 I PGServer: report state:10000 event type:2 pid:0 uid:0 pkg:com.pockt48.lrc_to_cc_video.debug.test to pid: 1697
+12-16 13:17:44.486  2740  4099 I PGServer: report state:10000 event type:2 pid:0 uid:0 pkg:com.pockt48.lrc_to_cc_video.debug.test to pid: 2740
+12-16 13:17:44.486  2740  4099 D ApsPgPlug: APK: onStateChanged stateType: 10000, pkg:com.pockt48.lrc_to_cc_video.debug.test
+12-16 13:17:44.486   922  4715 I Layer   : Surface(name=720c74e StatusBar)/@0x1d4b32c - animation-leash of insets_animation#4883: created
+12-16 13:17:44.486  2740  4099 I SceneReceiver: state type: 10000 eventType:2 pid:0 uid:0 pkg:com.pockt48.lrc_to_cc_video.debug.test
+12-16 13:17:44.486  2740  4099 I PGServer: report state:10010 event type:1 pid:0 uid:0 pkg:com.huawei.android.launcher to pid: 2719
+12-16 13:17:44.486  8149  8149 I RmeSchedManager: init Rme, version is: v1.0
+12-16 13:17:44.486  2740  4099 I PGServer: report state:10010 event type:1 pid:0 uid:0 pkg:com.huawei.android.launcher to pid: 1697
+12-16 13:17:44.486  2740  4099 I PGServer: report state:10010 event type:1 pid:0 uid:0 pkg:com.huawei.android.launcher to pid: 2740
+12-16 13:17:44.486  2740  4099 D ApsPgPlug: APK: onStateChanged stateType: 10010, pkg:com.huawei.android.launcher
+12-16 13:17:44.486  2740  4099 I SceneReceiver: state type: 10010 eventType:1 pid:0 uid:0 pkg:com.huawei.android.launcher
+12-16 13:17:44.486  2719  3066 D DollieActivityManagerAdapter: [UidStateChanged]  uid:10774 uidState:18
+12-16 13:17:44.486  2719  3066 E DollieAdapterService: notifyActivityState pkg:com.pockt48.lrc_to_cc_video.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity state:18 fg:false mUid:10774
+12-16 13:17:44.486  1697  4934 I Restriction_RestrictionDispatcher: registerRestrictionAppListener: RESTRICTED_MALICIOUS_APP callingUid: 10082
+12-16 13:17:44.487  1697  4200 D ZrHung.AppEyeFocusWindow: FocusWindowErrorScene cancelCheckFreezeScreen
+12-16 13:17:44.487  1697  4200 D ZrHung.AppEyeTransparentWindow: TransparentWindow mHungConfigStatus = 0,mHungConfigEnable = 1
+12-16 13:17:44.487  2719  4162 D Hicom_Monitor: handleAppForeground not support app :com.huawei.android.launcher
+12-16 13:17:44.487  2462  2462 I ShellTaskOrganizer: onTaskVanished taskId: 1233689
+12-16 13:17:44.488  2756  2756 I ViewRootImpl[UniHomeLauncher]: ViewUI_traversal has MSG_DELAY_DESTROY_BLAST_BUFFER create surface
+12-16 13:17:44.488  2756  2756 D InsetsSourceConsumer: ViewUI_insets setControl -> ITYPE_STATUS_BAR on com.huawei.android.launcher/com.huawei.android.launcher.unihome.UniHomeLauncher
+12-16 13:17:44.488  2756  2756 D InsetsSourceConsumer: ViewUI_insets setControl mType:0, requestedVisible:true, getLeash:null, needAnimation:false, mIsAnimationPending:false, getRootViewTitle:com.huawei.android.launcher/com.huawei.android.launcher.unihome.UniHomeLauncher
+12-16 13:17:44.488  1697  1863 D HwPhoneWindowManager: Transact:setSystemUIColor to status bar service
+12-16 13:17:44.488  2756  2756 I WallpaperManager: setWallpaperOffsetSteps xStep = 0.5, yStep = 1.0
+12-16 13:17:44.489  1697  1891 W libprocessgroup: Failed to open /dev/stune/top-app/cgroup.procs: No such file or directory
+12-16 13:17:44.489  1697  1891 W libprocessgroup: ExecuteForProcess failed for aggregate profile: No such file or directory
+12-16 13:17:44.489  1697  4929 W system_server: Failed to UpdateQosForCgroupInner, tid=0, policy=10
+12-16 13:17:44.489  2740  3558 I ApplistMgr: health notify , current front pkg : com.huawei.android.launcher, last front pkg : com.pockt48.lrc_to_cc_video.debug.test
+12-16 13:17:44.489  2740  2998 I SensorState: sensor:0 name:accelerometer enable:false uid:10082
+12-16 13:17:44.489  2740  2998 I SensorState: sensor stop, total history time:18673320
+12-16 13:17:44.489  2740  2998 I SensorState: removeSensor,mHandles:{}
+12-16 13:17:44.489  2740  2998 I PGServer: report state:4 event type:2 pid:0 uid:10082 pkg:null to pid: 1697
+12-16 13:17:44.490   922   922 I Layer   : [*#4854] reparent null
+12-16 13:17:44.490   922   922 I Layer   : [*#4853] reparent null
+12-16 13:17:44.491   922   922 I Layer   : [*#4881] reparent null
+12-16 13:17:44.491  1112  1352 I aptouch_daemon: begin, cmd[0], flag[16]
+12-16 13:17:44.491  1112  1352 I aptouch_daemon: Excute:86: cmd=power_time, param=
+12-16 13:17:44.491  1112  1352 I aptouch_daemon: get_cmd, power_time
+12-16 13:17:44.491   922   922 I Layer   : *#4881: destroyed
+12-16 13:17:44.491  1112  1352 I aptouch_daemon: excute_cmd_end, cmd: power_time.
+12-16 13:17:44.491   922   922 I Layer   : *#4823: destroyed
+12-16 13:17:44.491   902   902 I aptouch_daemon: ret = ap:core:active:970706+idle:25790157#side:active:0+idle:0#
+12-16 13:17:44.492  2740  3558 I PG_ash  : launcher call intelligent
+12-16 13:17:44.492  8277  8277 I WindowManager: trimMemory level: 20
+12-16 13:17:44.492 32351 32351 I HiBoard_22.0.6.304_LauncherOverlayService: onCreate
+12-16 13:17:44.492   900   900 D HW_DISPLAY_TEST: display_get_fps: open file /sys/class/graphics/fb0/lcd_fps_scence:current_fps:60;default_fps:60;support_fps_list:60,90;product_panel_num:1;current_panel_id:0;panel_id:0;panel_type:LTPS;support_fps:60,90
+12-16 13:17:44.492   900   900 D HW_DISPLAY_TEST:  success
+12-16 13:17:44.492   922   922 I Layer   : *#4854: destroyed
+12-16 13:17:44.492  1697  4929 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@6525929
+12-16 13:17:44.493   918  2319 D AudioPolicyService: getUidState(10774) cacheIter->second.first, return cacheIter->second.second(2)
+12-16 13:17:44.493   918  2319 D AudioPolicyService: getUidState(10282) cacheIter->second.first, return cacheIter->second.second(5)
+12-16 13:17:44.494   918  2319 D AudioPolicyService: getUidState(10087) cacheIter->second.first, return cacheIter->second.second(5)
+12-16 13:17:44.494   918  2319 D AudioPolicyService: getUidState(10082) cacheIter->second.first, return cacheIter->second.second(5)
+12-16 13:17:44.494  1373  1459 I AGPService: display get fps - current_fps:60;default_fps:60;support_fps_list:60,90;product_panel_num:1;current_panel_id:0;panel_id:0;panel_type:LTPS;support_fps:60,90
+12-16 13:17:44.494  1373  1459 I AGPService: FrameRefreshThread: set refreshrate finished, tryRefreshCount = 0, lcdFps = 60
+12-16 13:17:44.494   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.494   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.495  1373  1459 D AGPService: FrameRateManager: NotifyPackageUpdatedToITouch: currPkgName - com.huawei.android.launcher, type - 28, lcdFps - 60
+12-16 13:17:44.495   918  2319 D AudioPolicyService: getUidState(10072) cacheIter->second.first, return cacheIter->second.second(5)
+12-16 13:17:44.495 32351 32351 I HiBoard_22.0.6.304_Utils: isLauncherSupportSpecificFeature: isSupport: true
+12-16 13:17:44.495 32351 32351 I HiBoard_22.0.6.304_WorkspaceManager: initServiceOnCreate mIsWindowAttached true, mIsLauncherSupportHiBoardRtl: true
+12-16 13:17:44.495 32351 32351 I HiBoard_22.0.6.304_ScreenUiUtils: getScreenWidth screenWidth = 1344
+12-16 13:17:44.495  1373  1459 D ITouchService: itouch OneFrameInfo check OneFrameSence in RefreshRateConfig 0
+12-16 13:17:44.495  1373  1459 E ITouchService: itouch OneFrameDetect instance is nullptr or oneFrameSwitch is not change
+12-16 13:17:44.495 32351 32351 I HiBoard_22.0.6.304_WorkspaceManager: getScreenWidth width = 1344, orientation = 1
+12-16 13:17:44.495   918   918 D AudioPolicyService: getUidState(10033) cacheIter->second.first, return cacheIter->second.second(19)
+12-16 13:17:44.495 32351 32351 I HiBoard_22.0.6.304_ScreenUiUtils: getScreenHeight screenHeight = 2772
+12-16 13:17:44.495 32351 32351 I HiBoard_22.0.6.304_ScreenUiUtils: getScreenWidth screenWidth = 1344
+12-16 13:17:44.495 32351 32351 I HiBoard_22.0.6.304_WorkspaceManager: registerHiBoardSwitchObserver registered, ignore
+12-16 13:17:44.495  1697  4937 I HwBastetService: current len less then 0, need return!
+12-16 13:17:44.495  1697  4937 I HwBastetService: current len less then 0, need return!
+12-16 13:17:44.495 32351 32351 I HiBoard_22.0.6.304_LauncherOverlayService: onBind
+12-16 13:17:44.496  2740  2768 I PGServer: checkPkgType. calling pkg: android
+12-16 13:17:44.496  2756  2756 I RmeSchedManager: init Rme, version is: v1.0
+12-16 13:17:44.496  2756  2756 I HwViewRootImpl: removeInvalidNode all the node in jank list is out of time
+12-16 13:17:44.496  2756  2756 I HwViewRootImpl: remove sceneId 3 topId: 0
+12-16 13:17:44.496  2756  2756 I HwViewRootImpl: Add sceneId 10 topId: 0
+12-16 13:17:44.497  2756  3012 E hwPS_RestrictionAdapter: getMaliciousAppInfos: failed to getAllRestrictionApps: 1
+12-16 13:17:44.497  1697  2810 I HWRME LIBHWRME_CLIENT: ResMngMmEvent interface arg 0, 10773
+12-16 13:17:44.497  2719  3066 E HwPacketFilterBypass: sendRequestToKernel SOCKET_CLOSE_DETECT_UID_DEL [10774]
+12-16 13:17:44.497  2719  3066 I HwPacketFilterBypass: handleActivityUidStateChanged uid:10774 -1 foreground:0
+12-16 13:17:44.497  2719  3066 I HwPacketFilterBypass: isAllowSendSmartCureToChr false, no exceptions occur, dropCnt:0
+12-16 13:17:44.497  2719  3066 I HwPacketFilterBypass: no exceptions occur, dropCnt:0
+12-16 13:17:44.497  2719  3066 I HwPacketFilterBypass: isAllowSendDataDropChr false, no exceptions occur
+12-16 13:17:44.498  1697  7125 I [SECURITY]: [HPS][DEFAULT][PopupActivityEventMonitor]: processActivityEvent: uid=10773, packageName=com.pockt48.lrc_to_cc_video.debug, activityOriginalStartResult=2047, hwInterceptionMask=0, validMaskLength=14
+12-16 13:17:44.498  1697  7125 I [SECURITY]: [HPS][DEFAULT][PopupActivityEventMonitor]: processOnActivityLaunchedEvent originalResult : 2047, windowType : 0
+12-16 13:17:44.498  2740  2768 I KStateManager: send binder call message, called pid:32351, calling pid:[1697]
+12-16 13:17:44.498  1697  7125 I [SECURITY]: [HPS][DEFAULT][PopupActivityEventMonitor]: processOnActivityLaunchedEvent originalResult : 2047, windowType : 0
+12-16 13:17:44.498  1697  7125 I [SECURITY]: [HPS][DEFAULT][PopupActivityEventMonitor]: processOnActivityLaunchedEvent originalResult : 2047, windowType : 0
+12-16 13:17:44.499  1697  4929 D WifiEnhanceManagerUtil: call reportChrEnhanceEvent
+12-16 13:17:44.499  1697  4929 I HwWifiChrEnhanceService: reportChrEnhanceEvent 909001021
+12-16 13:17:44.499  1697  4929 I HwWifiScanChr: updateChrCount, appName:com.huawei.appmarket, key:serviceLimit
+12-16 13:17:44.499  1697  7125 I [SECURITY]: [HPS][DEFAULT][PopupActivityEventMonitor]: processActivityEvent: uid=10773, packageName=com.pockt48.lrc_to_cc_video.debug, activityOriginalStartResult=2047, hwInterceptionMask=0, validMaskLength=12
+12-16 13:17:44.499  1697  7125 I [SECURITY]: [HPS][DEFAULT][PopupActivityEventMonitor]: processOnActivityLaunchedEvent originalResult : 2047, windowType : 0
+12-16 13:17:44.499  1697  7125 I [SECURITY]: [HPS][DEFAULT][PopupActivityEventMonitor]: processOnActivityLaunchedEvent originalResult : 2047, windowType : 0
+12-16 13:17:44.499  1697  7125 I [SECURITY]: [HPS][DEFAULT][PopupActivityEventMonitor]: processOnActivityLaunchedEvent originalResult : 2047, windowType : 0
+12-16 13:17:44.499  2719  3066 I NetPredictEngine: ObserveState processMessage 11
+12-16 13:17:44.499  2719  3066 I NetPredictEngine: Parent processMessage 11
+12-16 13:17:44.499  2719  3066 I OllieMsgCenter: publishEvt=2130771969
+12-16 13:17:44.499  2756  3017 I Bitmap  : source bitmap colorspace: sRGB IEC61966-2.1
+12-16 13:17:44.500  1697  1891 W libprocessgroup: Failed to open /dev/stune/top-app/cgroup.procs: No such file or directory
+12-16 13:17:44.500  1697  1891 W libprocessgroup: ExecuteForProcess failed for aggregate profile: No such file or directory
+12-16 13:17:44.500  1697  4929 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@6525929
+12-16 13:17:44.501   922  1023 I Layer   : Task=1233691#4884: created
+12-16 13:17:44.501  2740  2998 I ScenarioService: app start speedup : com.pockt48.lrc_to_cc_video.debug
+12-16 13:17:44.501  1697  1750 D wifiserviceimpl: netmask =16777215
+12-16 13:17:44.502  1697  2810 I ActivityTaskManager: taskAppearedReady mTaskOrganizer: android.window.ITaskOrganizer$Stub$Proxy@9d0af6mDeferTaskAppear: falsemCreatedByOrganizer: falsemSurfaceControl: Surface(name=Task=1233691)/@0x7a94ab5hasbeenVis: falsetask: Task{4d6254a #1233691 type=standard ?? U=0 visible=false mode=fullscreen translucent=true sz=0}
+12-16 13:17:44.502 31084  3643 W Settings: Setting adb_enabled has moved from android.provider.Settings.Secure to android.provider.Settings.Global.
+12-16 13:17:44.502  1697  1879 I HmCameraWhiteListUtils: getDownloadCfgFile dir:/system/emui/base/thirdappfilter/third_app_filter.xml
+12-16 13:17:44.503 31084  3643 I FormalHASDK: HAImpl==> onEvent. tag:_default_config_tag, type:1, eventId:url_request
+12-16 13:17:44.503   922  1023 I Layer   : ActivityRecord{389459f u0 com.pockt48.lrc_to_cc_video.debug/androidx.activity.ComponentActivity t1233691}#4885: created
+12-16 13:17:44.504  2756  2806 I LifecycleTransaction: activityCallbacks TopResumedActivityChangeItem{onTop=false}
+12-16 13:17:44.505  2756  2806 I LifecycleTransaction: lifecycleStateRequest PauseActivityItem{finished=false,userLeaving=true,configChanges=0,dontReport=false}
+12-16 13:17:44.506  2719  3066 I AppDynamicRtt: getAppRttSlowThreshold rtt is smaller than 2 * means, rttSlowThreshold:0, means:40
+12-16 13:17:44.506  2719  3066 I OllieMsgCenter: publishEvt=2134966274
+12-16 13:17:44.506  1697  4929 D HwConnectivityManagerImpl: startappqoednscollection action =1timer =1000
+12-16 13:17:44.506  2719  3066 I AppStallManager: OllieInternalEvtConsts.EVENT_APPINFO_ACTION_UID_STATE_CHANGED
+12-16 13:17:44.507   922   922 I Layer   : [*#4876] reparent null
+12-16 13:17:44.508   922   922 I Layer   : *#4876: destroyed
+12-16 13:17:44.510   922   922 I BufferLayer: preparePerFrameCompositionState: com.pockt48.lrc_to_cc_video.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity#4874: first buffer updated to LayerFE. frame=1
+12-16 13:17:44.510  2756  2756 D InsetsSourceConsumer: ViewUI_insets setControl -> ITYPE_STATUS_BAR on com.huawei.android.launcher/com.huawei.android.launcher.unihome.UniHomeLauncher
+12-16 13:17:44.510  2756  2756 D InsetsSourceConsumer: ViewUI_insets setControl mType:0, requestedVisible:true, getLeash:Surface(name=Surface(name=720c74e StatusBar)/@0x1d4b32c - animation-leash of insets_animation)/@0xe3dcece, needAnimation:false, mIsAnimationPending:false, getRootViewTitle:com.huawei.android.launcher/com.huawei.android.launcher.unihome.UniHomeLauncher
+12-16 13:17:44.510  1697  4937 I FocusResolver: window 52c0af3 com.huawei.android.launcher/com.huawei.android.launcher.unihome.UniHomeLauncher is focusable even if it is not visible.
+12-16 13:17:44.510  1697  4937 I FocusResolver: setFocusedWindow 52c0af3 com.huawei.android.launcher/com.huawei.android.launcher.unihome.UniHomeLauncher on display 0, result:OK
+12-16 13:17:44.510  1697  4937 I FocusResolver: Focus entered window 52c0af3 com.huawei.android.launcher/com.huawei.android.launcher.unihome.UniHomeLauncher in display 0, reason:setFocusedWindow
+12-16 13:17:44.510  2756  3017 D HwLauncher: Themes initResource shadowColor = 0 ,colorDate = -11381672 ,colorWeek = -16098825
+12-16 13:17:44.511   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.511   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.511  2756  2756 I HwViewRootImpl: remove sceneId 10 topId: 0
+12-16 13:17:44.511  1697  2810 I SensorService: createSensorEventConnection begin
+12-16 13:17:44.511  1697  2810 I SensorService: SensorEventConnection begin
+12-16 13:17:44.512  1697  2810 W ServiceManager: Permission failure: android.permission.HIGH_SAMPLING_RATE_SENSORS from uid=10082 pid=2756
+12-16 13:17:44.512  1697  2810 I SensorService: Warning: app missing HIGH_SAMPLING_RATE_SENSORS permission, package is: com.huawei.android.launcher 
+12-16 13:17:44.512  1697  2810 I SensorService: SensorEventConnection end
+12-16 13:17:44.512  1697  2810 I SensorService: createSensorEventConnection end
+12-16 13:17:44.512  2756  3013 D SensorManager: 0xb400006fb1392220 addFd fd=179
+12-16 13:17:44.512  1697  2810 W ServiceManager: Permission failure: android.permission.HIGH_SAMPLING_RATE_SENSORS from uid=10082 pid=2756
+12-16 13:17:44.512  1697  2810 I SensorService: Warning: app missing HIGH_SAMPLING_RATE_SENSORS permission, package is: com.huawei.android.launcher 
+12-16 13:17:44.512  1697  2810 I SensorService: enable begin
+12-16 13:17:44.512  1697  2810 I SensorService: isPermissionEnabled opPackageName: com.huawei.android.launcher, sensorType: 1, callingUid:10082
+12-16 13:17:44.513  2740  3558 I AppFastHibernation: rev exception for visible pkg: com.pockt48.lrc_to_cc_video.debug
+12-16 13:17:44.514  1697  2810 I SensorService: isPermissionEnabled opPackageName: com.huawei.android.launcher, sensorType: 1, callingUid:10082
+12-16 13:17:44.514  1697  1879 I HmCameraWhiteListUtils: other function may be added to the xml later, parse it here
+12-16 13:17:44.514  1697  2810 I SensorService: batch begin
+12-16 13:17:44.515  1403  1403 E Sensors@1.2-impl: Sensors::batch: sensorHandle: 0, samplingPeriodNs: 200000000, maxReportLatencyNs: 0
+12-16 13:17:44.515  1403  1403 I Sensors@1.2-impl: IsConfigParamNeedUpdate: service: 1697, sensor: 0, first set config, create it
+12-16 13:17:44.515  1403  1403 I Sensors@1.2-impl: SetReportConfig: the sensor not find, create it
+12-16 13:17:44.515  1403  1403 I Sensors@1.2-impl: GetSensorConfig: sensor: 0, Can't get param
+12-16 13:17:44.515  1403  1403 I Sensors@1.2-impl: GetSensorConfig: sensor: 0, Can't get param
+12-16 13:17:44.515  1403  1403 I Sensors@1.2-impl: JudgeOptimizeConfig: sensor: 0, oldPeriod: 0, initPeroid: 200000000
+12-16 13:17:44.515  1403  1403 I Sensors@1.2-impl: SetOptimizeConfig: sensor: 0 first setconfig, create it
+12-16 13:17:44.515  1403  1403 I Sensors@1.2-impl: GetSampleFifoConfig: sensor: 0, period: 200000000, reportDelay: 0
+12-16 13:17:44.515  1403  1403 I SensorHub: batch called handle:0 sampleNs:200000000 latencyNs:0
+12-16 13:17:44.515  1403  1403 I SensorHub: in Batch, handle = 0, flags = 0, periodNs = 200000000, timeout = 0
+12-16 13:17:44.515  1697  4937 E WMGatewayProxy: reportFocusedAppChanged: window manager gateway is not available.
+12-16 13:17:44.515  1697  2810 I SensorService: batch end
+12-16 13:17:44.515  1697  2810 I SensorService: enableSensor handle:0, packageName:com.huawei.android.launcher.quickstep.util.RecentOrientationChangeListener, rate=200000000
+12-16 13:17:44.515  1697  2810 I SensorService: enable activate begin
+12-16 13:17:44.515  1697  2810 I SensorService: SensorDevice::activate: ident=0xb400006f7b65e6c0, handle=0x00000000, enabled=1, count=1
+12-16 13:17:44.515  1697  2810 I SensorService: enable index=0
+12-16 13:17:44.515  1403  1403 I Sensors@1.2-impl: activate-0 enabled-1 fwkOals-1 camOals-0 fwkOcolor-1 camOcolor-0 fwkOtof-0 camOtof-0
+12-16 13:17:44.515  1403  1403 I Sensors@1.2-impl: GetTotalOpenCnt: The sensor haven't open
+12-16 13:17:44.515  1403  1403 I Sensors@1.2-impl: IsOpenNeedUpdate: service: 1697, sensor: 0, open: 1, openCnt: 0
+12-16 13:17:44.515  1403  1403 I SensorHub: Activate, handle: 0, enabled:1, err: 0
+12-16 13:17:44.515  1697  2810 I SensorService: enable activate end
+12-16 13:17:44.515  1697  2810 I SensorService: enable end
+12-16 13:17:44.516  2740  2998 I ScenarioService: app run front pkg: com.pockt48.lrc_to_cc_video.debug
+12-16 13:17:44.516  2740  2998 D ScenarioService: front pkg : com.pockt48.lrc_to_cc_video.debug launcher: false
+12-16 13:17:44.516  2740  2998 D ScenarioService: new above launcher front pkgs: [com.pockt48.lrc_to_cc_video.debug]
+12-16 13:17:44.516  2740  2998 I AppsUsage: scnOff: false FgAPP: com.pockt48.lrc_to_cc_video.debug BgAPP: com.huawei.android.launcher
+12-16 13:17:44.516   922  4715 I Layer   : Surface(name=720c74e StatusBar)/@0x1d4b32c - animation-leash of insets_animation#4886: created
+12-16 13:17:44.516  8149  8163 I LifecycleTransaction: activityCallbacks LaunchActivityItem{intent=Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10008000 cmp=com.pockt48.lrc_to_cc_video.debug/androidx.activity.ComponentActivity },ident=59327903,info=ActivityInfo{7f489b7 androidx.activity.ComponentActivity},curConfig={1.0 ?mcc?mnc [zh_US_#Hans,en_US] ldltr sw448dp w448dp h884dp 480dpi nrml long hdr widecg port night finger -keyb/v/h -nav/h winConfig={ mBounds=Rect(0, 0 - 1344, 2772) mAppBounds=Rect(0, 120 - 1344, 2772) mMaxBounds=Rect(0, 0 - 1344, 2772) mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0 mPopOverMode=0} suim:1 extflag:8 s.719 fontWeightAdjustment=0},overrideConfig={1.0 ?mcc?mnc [zh_US_#Hans,en_US] ldltr sw448dp w448dp h884dp 480dpi nrml long hdr widecg port night finger -keyb/v/h -nav/h winConfig={ mBounds=Rect(0, 0 - 1344, 2772) mAppBounds=Rect(0, 120 - 1344, 2772) mMaxBounds=Rect(0, 0 - 1344, 2772) mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=standard mAlwaysOnTop=undefined mRotation=ROTATION_0 mPopOverMode=0} suim:1 extflag:8 s.1 fontWeightAdjustment=0},referrer=com.pockt48.lrc_to_cc_video.debug,procState=4,state=null,persistentState=null,pendingResults=null,pendingNewIntents=null,options=null,profilerInfo=null,assistToken=android.os.BinderProxy@f9e9524,rotationAdj=null,shareableActivityToken=android.os.BinderProxy@5cea88d}
+12-16 13:17:44.516  2740  3558 I PG_ash  : front pkg : com.pockt48.lrc_to_cc_video.debug
+12-16 13:17:44.516  2740  3558 I PG_ash  : Visible app changed pkg : com.pockt48.lrc_to_cc_video.debug, visible: true
+12-16 13:17:44.516  2740  3558 I ApplistMgr: health notify , current front pkg : com.pockt48.lrc_to_cc_video.debug, last front pkg : com.huawei.android.launcher
+12-16 13:17:44.516  8149  8163 I LifecycleTransaction: lifecycleStateRequest ResumeActivityItem{procState=-1,updateProcState=false,isForward=true}
+12-16 13:17:44.517  8149  8163 I LifecycleTransaction: activityCallbacks TopResumedActivityChangeItem{onTop=true}
+12-16 13:17:44.517  2740  4099 I PGServer: report state:10010 event type:2 pid:0 uid:0 pkg:com.huawei.android.launcher to pid: 2719
+12-16 13:17:44.517  8149  8149 I HwViewRootImpl: Add sceneId 2 topId: 0
+12-16 13:17:44.517  2740  4099 I PGServer: report state:10010 event type:2 pid:0 uid:0 pkg:com.huawei.android.launcher to pid: 1697
+12-16 13:17:44.517  2740  4099 I PGServer: report state:10010 event type:2 pid:0 uid:0 pkg:com.huawei.android.launcher to pid: 2740
+12-16 13:17:44.517  2740  4099 D ApsPgPlug: APK: onStateChanged stateType: 10010, pkg:com.huawei.android.launcher
+12-16 13:17:44.517 24111 24111 I wpa_supplicant: RTM_NEWLINK: ifi_index=40 ifname=wlan0 wext ifi_family=0 ifi_flags=0x11043 ([UP][RUNNING][LOWER_UP])
+12-16 13:17:44.517 24111 24111 I wpa_supplicant: nl80211: Drv Event 34 (NL80211_CMD_NEW_SCAN_RESULTS) received for wlan0
+12-16 13:17:44.517 24111 24111 I wpa_supplicant: nl80211: Scan probed for SSID ''
+12-16 13:17:44.517 24111 24111 I wpa_supplicant: nl80211: Scan included frequencies: 2437
+12-16 13:17:44.517  2740  4099 I SceneReceiver: state type: 10010 eventType:2 pid:0 uid:0 pkg:com.huawei.android.launcher
+12-16 13:17:44.517  2740  4099 I PGServer: report state:10000 event type:1 pid:0 uid:0 pkg:com.pockt48.lrc_to_cc_video.debug to pid: 2719
+12-16 13:17:44.517  2740  4099 I PGServer: report state:10000 event type:1 pid:0 uid:0 pkg:com.pockt48.lrc_to_cc_video.debug to pid: 1697
+12-16 13:17:44.517  2740  4099 I PGServer: report state:10000 event type:1 pid:0 uid:0 pkg:com.pockt48.lrc_to_cc_video.debug to pid: 2740
+12-16 13:17:44.517  2740  4099 D ApsPgPlug: APK: onStateChanged stateType: 10000, pkg:com.pockt48.lrc_to_cc_video.debug
+12-16 13:17:44.518  2740  4099 I SceneReceiver: state type: 10000 eventType:1 pid:0 uid:0 pkg:com.pockt48.lrc_to_cc_video.debug
+12-16 13:17:44.518  1697  3026 D Tethering: interfaceStatusChanged wlan0, true
+12-16 13:17:44.518  2926  3284 I SoftBusLnn: nlmsg_type: 16
+12-16 13:17:44.518  2926  3284 W SoftBusLnn: wlan0:link status changed, type:2
+12-16 13:17:44.518  2926  3284 I SoftBusLnn: get LocalIp =.200
+12-16 13:17:44.518  2740  2768 I PGServer: checkPkgType. calling pkg: android
+12-16 13:17:44.518  1697  4937 D ZrHung.AppEyeFocusWindow: FocusWindowErrorScene CheckFreezeScreen
+12-16 13:17:44.518  1697  1862 I EthernetTracker: interfaceLinkStateChanged, iface: wlan0, up: true
+12-16 13:17:44.517  8149  8149 I HwViewRootImpl: Add sceneId 9 topId: 2
+12-16 13:17:44.519  1697  4929 I WifiNl80211Manager: Scan result ready event
+12-16 13:17:44.519  1697  4929 D WifiNative: Scan result ready event
+12-16 13:17:44.519  2719  3066 D DollieActivityManagerAdapter: [Paused] pid:8277 uid:10774 ComponentInfo{com.pockt48.lrc_to_cc_video.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity} uidState:18
+12-16 13:17:44.519 24111 24111 I wpa_supplicant: nl80211: Received scan results (4 BSSes)
+12-16 13:17:44.519 24111 24111 I wpa_supplicant: nl80211: Scan results indicate BSS status with 22:**:**:**:fe:d9 as associated
+12-16 13:17:44.519 24111 24111 I wpa_supplicant: BSS: last_scan_res_used=4/32
+12-16 13:17:44.519 24111 24111 I wpa_supplicant: wlan0: New scan results available (own=0 ext=1)
+12-16 13:17:44.520 24111 24111 I wpa_supplicant: nl80211: Received scan results (4 BSSes)
+12-16 13:17:44.520  2719 29604 D Hicom_Monitor: ActivityNotifier not support:com.pockt48.lrc_to_cc_video.debug.test
+12-16 13:17:44.520 24111 24111 I wpa_supplicant: BSS: last_scan_res_used=4/32
+12-16 13:17:44.520 24111 24111 I wpa_supplicant: chba0: New scan results available (own=0 ext=1)
+12-16 13:17:44.520  1697  2287 W HwInformationElementUtilEx: the information elements's length is invalid
+12-16 13:17:44.520  1697  2287 D HwInformationElementUtilEx: element:253
+12-16 13:17:44.520 24111 24111 I wpa_supplicant: nl80211: Received scan results (4 BSSes)
+12-16 13:17:44.520  1697  2287 I WifiNative: hilinkTag:0 ssid is: 80477F4B2C
+12-16 13:17:44.520 24111 24111 I wpa_supplicant: BSS: last_scan_res_used=4/32
+12-16 13:17:44.520 24111 24111 I wpa_supplicant: p2p0: New scan results available (own=0 ext=1)
+12-16 13:17:44.520  1697  2287 W HwInformationElementUtilEx: the information elements's length is invalid
+12-16 13:17:44.520  1697  2287 D HwInformationElementUtilEx: element:249
+12-16 13:17:44.520  1697  2287 I WifiNative: hilinkTag:4 ssid is: 80477F4B2C
+12-16 13:17:44.521  1697  2287 D ScanResultRecords: getHiLinkAp: bssid is not match
+12-16 13:17:44.521   816   816 I netd    : interfaceGetCfg(wlan0) -> {InterfaceConfigurationParcel{ifName: wlan0, hwAddr: **:**:**:**:**:**, ipv4Addr: **.**.**.**, prefixLength: 24, flags: [up, broadcast, running, multicast]}} <0.24ms>
+12-16 13:17:44.521  1697  2287 W HwInformationElementUtilEx: the information elements's length is invalid
+12-16 13:17:44.521  1697  2287 D HwInformationElementUtilEx: element:253
+12-16 13:17:44.521  1697  2287 I WifiNative: hilinkTag:0 ssid is: HU49649D2D
+12-16 13:17:44.523  1112  1352 I aptouch_daemon: begin, cmd[0], flag[16]
+12-16 13:17:44.523  1112  1352 I aptouch_daemon: Excute:86: cmd=power_time, param=
+12-16 13:17:44.523  2740  2998 I SensorState: sensor:0 name:accelerometer enable:true uid:10082
+12-16 13:17:44.523  2740  2998 I PGServer: report state:4 event type:1 pid:0 uid:10082 pkg:null to pid: 1697
+12-16 13:17:44.523  1112  1352 I aptouch_daemon: get_cmd, power_time
+12-16 13:17:44.523  1112  1352 I aptouch_daemon: excute_cmd_end, cmd: power_time.
+12-16 13:17:44.523  2740  2998 I SensorState: addSensor,mHandles:{0=1}
+12-16 13:17:44.523  2740  2998 I ScenarioService: app focus change from: com.huawei.android.launcher to:com.pockt48.lrc_to_cc_video.debug
+12-16 13:17:44.523   902   902 I aptouch_daemon: ret = ap:core:active:970706+idle:25790157#side:active:0+idle:0#
+12-16 13:17:44.524  1697  1866 I DecorView[debug]: pkgName:com.pockt48.lrc_to_cc_video.debug old windowMode:0 new windoMode:1, isFixedSize:false, isStackNeedCaptionView:true
+12-16 13:17:44.524   922   922 I Layer   : [*#4883] reparent null
+12-16 13:17:44.524  2756  2756 I WallpaperManager: setWallpaperOffsetSteps xStep = 0.5, yStep = 1.0
+12-16 13:17:44.525  2756  2756 I InputMethodManager: set currentRootView to : android.view.ViewRootImpl@4faca63
+12-16 13:17:44.525  1697  1866 D MouseWheelSynthesizer: mMoveStepInDp: 64, mMoveStepInPixel: 192, mUpTimeDelayed: 100
+12-16 13:17:44.525  1697  1866 D ViewRootImpl: ViewUI ViewRootImpl mIsInProductivePCDisplay: false
+12-16 13:17:44.526  2756  2756 I InputMethodManager: Starting input: reason=WINDOW_FOCUS_GAIN
+12-16 13:17:44.526  2756  2756 I InputMethodManager: startInputOrWindowGainedFocusAsync startInputReason:1
+12-16 13:17:44.526  2756  2756 I InsetsSourceConsumer: ViewUI_insets mSourceControl is null notifyControlRevoked type: 0
+12-16 13:17:44.526   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.527   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.527   922  4715 D SurfaceFlingerEx: RoundCornerDisplay: receive surface status = 4
+12-16 13:17:44.527   922  4715 I RoundCornerDisplay: [OnSurfaceStatusChanged]hidestatus is not changed: new = 0, old = 0
+12-16 13:17:44.527   922  4715 I RoundCornerDisplay: [OnSurfaceStatusChanged]sideRegionStatus is not changed: sideRegionStatus = 1, m_sideRegionMode = 0
+12-16 13:17:44.527   922  4715 I Layer   : aa8c687 Splash Screen com.pockt48.lrc_to_cc_video.debug#4887: created
+12-16 13:17:44.529  2756  2756 D HwLauncher: CalenderDynamicUpdater setHasUpdateSuccess, success: true
+12-16 13:17:44.529  1697  1866 I InsetsController: ViewUI_insets updateState new source: InsetsSource: {mType=ITYPE_STATUS_BAR, mFrame=[0,0][1344,120], mVisible=true}
+12-16 13:17:44.529  1697  1866 I InsetsController: ViewUI_insets updateState new source: InsetsSource: {mType=ITYPE_NAVIGATION_BAR, mFrame=[0,0][0,0], mVisible=false}
+12-16 13:17:44.529  1697  1866 D InputEventReceiver: dispatchInputInterval 0
+12-16 13:17:44.529  2756  2756 D HwLauncher: CalenderDynamicUpdater setHasUpdateSuccess, success: true
+12-16 13:17:44.529  1697  4929 E HwInputMethodManagerUtils: focusedWindow or attrs is null
+12-16 13:17:44.529  1697  1866 I HwSoraManager: SORA is disabled for Splash Screen com.pockt48.lrc_to_cc_video.debug
+12-16 13:17:44.530  1697  4930 I FocusResolver: window 52c0af3 com.huawei.android.launcher/com.huawei.android.launcher.unihome.UniHomeLauncher is focusable even if it is not visible.
+12-16 13:17:44.530  1697  2258 I GestureNavManager: FocusWindowBottom Options = 0x0, isDisabled = false
+12-16 13:17:44.531  2756  2806 I LifecycleTransaction: lifecycleStateRequest StopActivityItem{showWindow=false,configChanges=0}
+12-16 13:17:44.534 31084 31336 I FormalHASDK: HAImpl==> onEvent. tag:_default_config_tag, type:1, eventId:907112013
+12-16 13:17:44.534  1697  2425 D OpenGLRenderer: disableOutlineDraw is true
+12-16 13:17:44.534  1400  1412 D AwareLog: iawared: WorkingsetProcessCommand subCmd = 350, userId=10773, pid=8149, com.pockt48.lrc_to_cc_video.debug/androidx.activity.ComponentActivity
+12-16 13:17:44.535  1400  1412 D AwareLog: iawared: WorkingsetSendPrereadMsg com.pockt48.lrc_to_cc_video.debug/androidx.activity.ComponentActivity
+12-16 13:17:44.535  1400  1412 D AwareLog: iawared: WorkingsetStart com.pockt48.lrc_to_cc_video.debug/androidx.activity.ComponentActivity in monitor0
+12-16 13:17:44.536  1697  2235 W AwareLog: AwareMem_FastRepairActionManager: send execute sucess, scene : 4
+12-16 13:17:44.537  8149  8149 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@64d5c45 in: PRE_ON_CREATE
+12-16 13:17:44.538 32351 32351 E HiBoard_22.0.6.304_LauncherOverlayService: onUnbind
+12-16 13:17:44.538 32351 32351 I HiBoard_22.0.6.304_SettingsUtil: isAgreeProtocolBefore: false
+12-16 13:17:44.538 32351 32351 I HiBoard_22.0.6.304_SettingsUtil: isUserProtocolAgreeState:false
+12-16 13:17:44.538 32351 32351 I HiBoard_22.0.6.304_WorkspaceManager: onServiceUnbind entering
+12-16 13:17:44.538 32351 32351 I HiBoard_22.0.6.304_WorkspaceManager: serviceUnbind
+12-16 13:17:44.538 32351 32351 I HiBoard_22.0.6.304_IntelligentConfigManager: restartProcessWhenUnbind, restartProcessWhenUnbind:false
+12-16 13:17:44.538  8149  8149 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-16 13:17:44.538 32351 32351 I HiBoard_22.0.6.304_LauncherOverlayService: onDestroy
+12-16 13:17:44.539  1697  1891 W libprocessgroup: Failed to open /dev/stune/foreground/cgroup.procs: No such file or directory
+12-16 13:17:44.539  1697  1891 W libprocessgroup: ExecuteForProcess failed for aggregate profile: No such file or directory
+12-16 13:17:44.540  2756  2756 I WallpaperManager: setWallpaperOffsetSteps xStep = 0.5, yStep = 1.0
+12-16 13:17:44.541 31084 31336 I HslPackageManager: Get Hsl Package Manager.
+12-16 13:17:44.541 31084 31336 I HslPackageManager: is Support Hsl false
+12-16 13:17:44.541   922   922 I Layer   : *#4883: destroyed
+12-16 13:17:44.541 31084 31101 E HiApp.AgGuard/SecurityControlManagerUtils: CORE_THREAD_POOL-0{393} isUnderSecurityControl packageName is empty!
+12-16 13:17:44.541  1697  1866 I DecorView: updateColorViewInt type:0 size: 120 color:ff757575 appColor:ff757575
+12-16 13:17:44.542   922  1023 I Layer   : Splash Screen com.pockt48.lrc_to_cc_video.debug#4888: created
+12-16 13:17:44.543   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.543   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.543  1697  4940 I FocusResolver: window 52c0af3 com.huawei.android.launcher/com.huawei.android.launcher.unihome.UniHomeLauncher is focusable even if it is not visible.
+12-16 13:17:44.543 31084 31336 I FormalHASDK: HAImpl==> onEvent. tag:_default_config_tag, type:0, eventId:1200300104
+12-16 13:17:44.545  2756  2756 I ViewRootImpl[UniHomeLauncher]: ViewUI_traversal delay destroy mBlastBufferQueue
+12-16 13:17:44.546  2756  2756 I libsoftbus: SetTrafficClass appName=com.huawei.android.launcher prio=1
+12-16 13:17:44.546  2756  2756 I ApplicationHelper: onActivityStopped: switch to background com.huawei.android.launcher ret=0
+12-16 13:17:44.546  2756  2756 I InstantView: This activity stopped. onHide called , instanceId = 8
+12-16 13:17:44.546  1697  1866 D BufferQueueCore: BufferQueueCore: mDebugHwFlow=0, mIsBufferQueueLogVSupport=0.
+12-16 13:17:44.546  2756  2756 I InstantView: This activity stopped. onHide called , instanceId = 9
+12-16 13:17:44.547  8149  8149 I DecorView[]: pkgName:com.pockt48.lrc_to_cc_video.debug old windowMode:0 new windoMode:1, isFixedSize:false, isStackNeedCaptionView:true
+12-16 13:17:44.547  2756  2911 I AbilityFormProxy-031: notifyFormsVisible come from aar
+12-16 13:17:44.547  2756  2756 D HwLauncher: Launcher Icon:44 Widget:3 Folder:7 Icon in folder:43 in drawer:0 abilityForms:4
+12-16 13:17:44.547  8149  8149 I RmeSchedManager: init Rme, version is: v1.0
+12-16 13:17:44.547  1697  2425 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-16 13:17:44.548  1697  4937 I Restriction_RestrictionDispatcher: unregisterRestrictionAppListener: callingUid: 10082
+12-16 13:17:44.550  1400  1412 D AwareLog: iawared: set /proc/1697/task/8396/static_vip vip
+12-16 13:17:44.551  8149  8149 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@64d5c45 in: CREATED
+12-16 13:17:44.551  1697  1891 W libprocessgroup: Failed to open /dev/stune/foreground/cgroup.procs: No such file or directory
+12-16 13:17:44.551  1697  1891 W libprocessgroup: ExecuteForProcess failed for aggregate profile: No such file or directory
+12-16 13:17:44.552  8149  8149 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=androidx.activity.ComponentActivity@64d5c45
+12-16 13:17:44.552  2756  3017 D HwLauncher: NotificationListener handleMessage what = 3, e = Disallowed call from unknown notification listener: android.service.notification.INotificationListener$Stub$Proxy@dd64795 class android.service.notification.INotificationListener$Stub$Proxy
+12-16 13:17:44.553  1697  1879 I HmCameraWhiteListUtils: getDownloadCfgFile dir:/system/emui/base/thirdappfilter/third_app_filter.xml
+12-16 13:17:44.553  8149  8149 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@64d5c45 in: STARTED
+12-16 13:17:44.554  2756  3035 I DMInner : DM_DeviceManager:getTrustedDeviceList
+12-16 13:17:44.554  8149  8149 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=androidx.activity.ComponentActivity@64d5c45
+12-16 13:17:44.554  2719 29604 D DM_DmPermissionManager: com.huawei.hwddmp.servicebus.BIND_SERVICE check passed!
+12-16 13:17:44.554  2719 29604 I DM_DmPermissionManager: hasPermission uid: 10082
+12-16 13:17:44.554  1697  1891 W libprocessgroup: Failed to open /dev/stune/top-app/cgroup.procs: No such file or directory
+12-16 13:17:44.554  1697  1891 W libprocessgroup: ExecuteForProcess failed for aggregate profile: No such file or directory
+12-16 13:17:44.554  2719 29604 I DM_DmAccessService: getTrustedDeviceList com.huawei.android.launcher
+12-16 13:17:44.554  2719 29604 I DM_DeviceStateManager: getTrustedDeviceList pkg : com.huawei.android.launcher
+12-16 13:17:44.554  2719 29604 I DM_DeviceFilterUtils: filterTrustedDevices : host = com.huawei.android.launcher, target = com.huawei.android.launcher, total = 0, extras = Bundle[{sortType=0, targetPkgName=com.huawei.android.launcher}]
+12-16 13:17:44.554  2719 29604 I DM_DeviceStateManager: getTrustedDeviceList : trusted / total = 0 / 0
+12-16 13:17:44.554  2719 29604 I DM_DmAccessService: getTrustedDeviceList extras:Bundle[{sortType=0, targetPkgName=com.huawei.android.launcher}]
+12-16 13:17:44.556  8149  8149 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@64d5c45 in: RESUMED
+12-16 13:17:44.556  2756  2911 I AbilityFormProxy-031: notifyFormsUpdateEnabled come from aar
+12-16 13:17:44.556  8149  8149 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=androidx.activity.ComponentActivity@64d5c45
+12-16 13:17:44.557   922   922 I BufferStateLayer: setBuffer: Splash Screen com.pockt48.lrc_to_cc_video.debug#4888: first buffer comes.
+12-16 13:17:44.558  1697  1866 I ActivityTaskManager: taskAppearedReady mTaskOrganizer: android.window.ITaskOrganizer$Stub$Proxy@9d0af6mDeferTaskAppear: falsemCreatedByOrganizer: falsemSurfaceControl: Surface(name=Task=1233691)/@0x7a94ab5hasbeenVis: truetask: Task{4d6254a #1233691 type=standard A=10773:com.pockt48.lrc_to_cc_video.debug U=0 visible=true mode=fullscreen translucent=false sz=1}
+12-16 13:17:44.558  2756  2756 D HwLauncher: RecentsView onWindowVisibilityChanged executed invalid
+12-16 13:17:44.558  2756  2756 I ViewRootImpl[UniHomeLauncher]: ViewUI_traversal destroyHardwareResources delay destroy render
+12-16 13:17:44.558   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.558   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.559  1697  1866 I ActivityTaskManager: taskAppearedReady mTaskOrganizer: android.window.ITaskOrganizer$Stub$Proxy@9d0af6mDeferTaskAppear: falsemCreatedByOrganizer: falsemSurfaceControl: Surface(name=Task=1233691)/@0x7a94ab5hasbeenVis: truetask: Task{4d6254a #1233691 type=standard A=10773:com.pockt48.lrc_to_cc_video.debug U=0 visible=true mode=fullscreen translucent=false sz=1}
+12-16 13:17:44.559  2462  2462 I ShellTaskOrganizer: Task appeared taskId: 1233691
+12-16 13:17:44.561  1697  4935 I FocusResolver: Lost focus window in display 0
+12-16 13:17:44.561   922  1023 I Layer   : Surface(name=Task=1233691)/@0x7a94ab5 - animation-leash of app_transition#4889: created
+12-16 13:17:44.563  1697  2625 W AwareLog: SysLoadManager: check status do nothing
+12-16 13:17:44.563   918  2319 I EffectHvsController: SetGameModeForeground SetGameModeForeground isForeground 0
+12-16 13:17:44.564   922  1023 I Layer   : Surface(name=Task=1233690)/@0xdead127 - animation-leash of app_transition#4890: created
+12-16 13:17:44.564  2756  3230 D HwLauncher: LocalTaskList loadTasksInBackground:16 numTasks:16 currentUserId:0
+12-16 13:17:44.567   922  1023 I Layer   : Surface(name=720c74e StatusBar)/@0x1d4b32c - animation-leash of insets_animation#4891: created
+12-16 13:17:44.570  2740  2998 I ScenarioService: app is visible from system: com.pockt48.lrc_to_cc_video.debug.test
+12-16 13:17:44.570  2740  2998 I ScenarioService: app is visible from system: com.pockt48.lrc_to_cc_video.debug
+12-16 13:17:44.570  2740  2998 I ScenarioService: not same pkg need update from system
+12-16 13:17:44.572  8149  8149 D MouseWheelSynthesizer: mMoveStepInDp: 64, mMoveStepInPixel: 192, mUpTimeDelayed: 100
+12-16 13:17:44.573  8149  8149 D ViewRootImpl: ViewUI ViewRootImpl mIsInProductivePCDisplay: false
+12-16 13:17:44.574  1697  1867 D SurfaceControl: notifyExtremeAnimation(): sc = [Surface(name=Surface(name=Task=1233691)/@0x7a94ab5 - animation-leash of app_transition)/@0x9908d76]
+12-16 13:17:44.574   922   922 I Layer   : [*#4886] reparent null
+12-16 13:17:44.574   922  1023 D SurfaceFlingerEx: NotifyExtremeAnimation layer:Surface(name=Task=1233691)/@0x7a94ab5 - animation-leash of app_transition#4889 type:0 size:1016 time:59170106
+12-16 13:17:44.574   922  1023 I ExtremeAnimationCore: EaComposer start
+12-16 13:17:44.574  2756  2756 I ViewRootImpl[UniHomeLauncher]: ViewUI_traversal delay destroy mBlastBufferQueue
+12-16 13:17:44.574  2756  2756 I ViewRootImpl[UniHomeLauncher]: ViewUI_traversal has MSG_DELAY_DESTROY_BLAST_BUFFER and clean it
+12-16 13:17:44.574  2719  4162 D Hicom_Monitor: handleAppForeground not support app :com.pockt48.lrc_to_cc_video.debug
+12-16 13:17:44.574   816   816 I OemNetd : setChrAppUid(10, 10773)
+12-16 13:17:44.574  1697  1867 D SurfaceControl: notifyExtremeAnimation(): sc = [Surface(name=Surface(name=Task=1233690)/@0xdead127 - animation-leash of app_transition)/@0x5eb17e4]
+12-16 13:17:44.575   922   922 I Layer   : *#4886: destroyed
+12-16 13:17:44.575   922  1023 D SurfaceFlingerEx: NotifyExtremeAnimation layer:Surface(name=Task=1233690)/@0xdead127 - animation-leash of app_transition#4890 type:0 size:736 time:59170106
+12-16 13:17:44.575   922  1023 I ExtremeAnimationCore: EaComposer start
+12-16 13:17:44.576  1697  2258 I GestureNavManager: FocusWindowBottom Options = 0x0, isDisabled = false
+12-16 13:17:44.577   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.577   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.577   922  4715 I Layer   : 333ce50 com.pockt48.lrc_to_cc_video.debug/androidx.activity.ComponentActivity#4892: created
+12-16 13:17:44.578  1373  1373 D ITouchService: itouch currentPackageName = com.pockt48.lrc_to_cc_video.debug
+12-16 13:17:44.578  1373  1373 D ITouchService: itouch appType=-1 appState=1 gameMode=2
+12-16 13:17:44.578  1373  1373 D ITouchService: itouchReaderMonitor empty
+12-16 13:17:44.578  1373  1373 D ITouchService: g_itouch_reader_monitor Monitor::IsReaderMonitorEnable()=0
+12-16 13:17:44.578  1373  1373 D ITouchService: itouch getCurrentParmID tempPkg=com.pockt48.lrc_to_cc_video.xxx
+12-16 13:17:44.578  1373  1373 D ITouchService: itouch:app com.pockt48.lrc_to_cc_video.debug is  not game app
+12-16 13:17:44.578  1373  1373 D ITouchService: itouch:app com.pockt48.lrc_to_cc_video.debug is  not in StylusPenList
+12-16 13:17:44.578  1373  1373 D ITouchService: itouch:styluspen_switch is disable
+12-16 13:17:44.578  1373  1373 D ITouchService: itouch:currentAppTypeName =|UNKNOWN|
+12-16 13:17:44.578  1697  1866 D InsetsSourceConsumer: ViewUI_insets setControl -> ITYPE_STATUS_BAR on Splash Screen com.pockt48.lrc_to_cc_video.debug
+12-16 13:17:44.578  1697  1866 D InsetsSourceConsumer: ViewUI_insets setControl mType:0, requestedVisible:true, getLeash:Surface(name=Surface(name=720c74e StatusBar)/@0x1d4b32c - animation-leash of insets_animation)/@0xcd7d54e, needAnimation:false, mIsAnimationPending:false, getRootViewTitle:Splash Screen com.pockt48.lrc_to_cc_video.debug
+12-16 13:17:44.579  8149  8149 I InsetsController: ViewUI_insets updateState new source: InsetsSource: {mType=ITYPE_STATUS_BAR, mFrame=[0,0][1344,120], mVisible=true}
+12-16 13:17:44.579  8149  8149 I InsetsController: ViewUI_insets updateState new source: InsetsSource: {mType=ITYPE_NAVIGATION_BAR, mFrame=[0,0][0,0], mVisible=false}
+12-16 13:17:44.579  1697  2235 W AwareLog: SchedLevelBoost: onFgActivitiesChanged config not set!
+12-16 13:17:44.579  8149  8149 D InputEventReceiver: dispatchInputInterval 0
+12-16 13:17:44.580   918  2319 D AudioPolicyService: getUidState(10282) cacheIter->second.first, return cacheIter->second.second(3)
+12-16 13:17:44.581  2657  2673 I HSG_SecGuardDataMgr: insertSecEvent do clear top record startTime 1797311864560
+12-16 13:17:44.581  2657  2673 I HSG_SecEventDBOperate: Insert event: AgGuardUnknownAppEvent
+12-16 13:17:44.581  8149  8149 I HwSoraManager: SORA is disabled for androidx.activity.ComponentActivity
+12-16 13:17:44.582  8149  8205 D OpenGLRenderer: disableOutlineDraw is true
+12-16 13:17:44.582   918 18167 I EffectHvsController: SetGameModeForeground SetGameModeForeground isForeground 0
+12-16 13:17:44.583   918  2319 D AudioPolicyService: getUidState(10087) cacheIter->second.first, return cacheIter->second.second(3)
+12-16 13:17:44.583   918  2319 D AudioPolicyService: getUidState(10082) cacheIter->second.first, return cacheIter->second.second(2)
+12-16 13:17:44.584   918  2319 D AudioPolicyService: getUidState(10072) cacheIter->second.first, return cacheIter->second.second(3)
+12-16 13:17:44.584  1697  1879 I HmCameraWhiteListUtils: other function may be added to the xml later, parse it here
+12-16 13:17:44.584   918  2319 D AudioPolicyService: getUidState(10033) cacheIter->second.first, return cacheIter->second.second(3)
+12-16 13:17:44.584   918  2319 D AudioPolicyService: getUidState(10773) cacheIter->second.first, return cacheIter->second.second(4)
+12-16 13:17:44.585  1697  1890 I AbilityCoordinationManager: notifyTrimMemory memoryLevel:0
+12-16 13:17:44.586  2719  3066 D DollieActivityManagerAdapter: [Resumed] bg:true pid:2756 uid:10082 ComponentInfo{com.huawei.android.launcher/com.huawei.android.launcher.unihome.UniHomeLauncher}
+12-16 13:17:44.586  2719  3066 E DollieAdapterService: notifyActivityState pkg:com.huawei.android.launcher/com.huawei.android.launcher.unihome.UniHomeLauncher state:2 fg:true mUid:10082
+12-16 13:17:44.586 32272 32594 I CAWARENESS_34475_AppUsageManager: Repeat info, don't need publish
+12-16 13:17:44.586  2719  3066 I NrSmartCure: Speed sensitive app is not top Activity
+12-16 13:17:44.587  2719  3066 E NsaPowerConsumptionMonitor: getSpeedApkConfig fail,invalid params
+12-16 13:17:44.587  1697  1890 E AbilityGatewayManager: ability gateway is not available
+12-16 13:17:44.588  2719 29604 E DollieActivityManagerAdapter: HwActivityNotifierEx null uid
+12-16 13:17:44.588  1697  1891 W libprocessgroup: Failed to open /dev/stune/foreground/cgroup.procs: No such file or directory
+12-16 13:17:44.588  1697  1891 W libprocessgroup: ExecuteForProcess failed for aggregate profile: No such file or directory
+12-16 13:17:44.589  5614  5638 W ContentSensor_13.11.3.203_FrameworkRegistry: Unknown state is : showStartingWindow
+12-16 13:17:44.589  1697  1879 E WiFi_PRO_RecommendPortalController: mTopAppName: com.pockt48.lrc_to_cc_video.debug
+12-16 13:17:44.589  2719 29604 D Hicom_Monitor: AppSwitchNotifier not support app from:com.huawei.android.launcher, to:com.pockt48.lrc_to_cc_video.debug
+12-16 13:17:44.590  2719  4152 D Hicom_Monitor: ActivityNotifier not support:com.huawei.android.launcher
+12-16 13:17:44.590  2719  4152 D Hicom_Monitor: ActivityNotifier not support:com.pockt48.lrc_to_cc_video.debug
+12-16 13:17:44.590  1697  2810 D SurfaceControl: ExtremeAnimation Listener Wrapper OnAnimationStart
+12-16 13:17:44.590   922   922 I Layer   : [*#4870] reparent null
+12-16 13:17:44.590  1697  2810 I HwViewRootImpl: Add sceneId 94 topId: 0
+12-16 13:17:44.590   922   922 I Layer   : setFlags: *#4870 hide
+12-16 13:17:44.590  1697  4929 D SurfaceControl: ExtremeAnimation Listener Wrapper OnAnimationStart
+12-16 13:17:44.590   922   922 I Layer   : [*#4869] reparent null
+12-16 13:17:44.590  1697  2810 D SceneHelper: notifyState ltpo1.0 push currentPackageName=system_process ltpo10SceneState=3009 scene=TRANSIT_OLD_TASK_OPEN
+12-16 13:17:44.590   922   922 I Layer   : [*#4880] reparent null
+12-16 13:17:44.590  1697  4929 D SceneHelper: notifyState ltpo1.0 push currentPackageName=system_process ltpo10SceneState=3009 scene=TRANSIT_OLD_TASK_OPEN
+12-16 13:17:44.591   922   922 I Layer   : [*#4882] reparent null
+12-16 13:17:44.591  2719  3066 E HwPacketFilterBypass: sendRequestToKernel SOCKET_CLOSE_DETECT_UID_ADD [10082]
+12-16 13:17:44.591  2719  3066 I OllieMsgCenter: publishEvt=2135097351
+12-16 13:17:44.591  2719  3066 I NetPredictEngine: ObserveState processMessage 11
+12-16 13:17:44.591  2719  3066 I NetPredictEngine: Parent processMessage 11
+12-16 13:17:44.591  2719  3066 I NetPredictEngine: Parent: active app change, old packageName: com.pockt48.lrc_to_cc_video.debug.test, new packageName: com.huawei.android.launcher
+12-16 13:17:44.591  2719  3066 I OllieMsgCenter: publishEvt=2130771969
+12-16 13:17:44.591  2719  3066 I OllieMsgCenter: publishEvt=2130771985
+12-16 13:17:44.591   922   922 I Layer   : *#4880: destroyed
+12-16 13:17:44.591   922   922 I Layer   : *#4869: destroyed
+12-16 13:17:44.591  2719  3066 I SpeedTestNotifier: Speed test app is back Activity
+12-16 13:17:44.591  2740  8071 D ApsSceneManager: APS: APK: setSceneInfoInner start freezing scene for scene:TRANSIT_ACTIVITY
+12-16 13:17:44.592  2740  8071 I ApsSceneManager: APS: APK: setSceneInfoToAgp: scene:TRANSIT_OLD_TASK_OPEN, scnenCategory:TRANSIT_ACTIVITY, state:1
+12-16 13:17:44.592  2740  8071 I ApsBdata: cacheSceneInfo come scene: TRANSIT_OLD_TASK_OPEN, state: 1
+12-16 13:17:44.592  1373  1373 I AGPService: Bn-> aps-info: set scene info - scene: TRANSIT_OLD_TASK_OPEN, sceneCategory: TRANSIT_ACTIVITY, status: 1, priorityLevel: 0
+12-16 13:17:44.592  1373  1373 I AGPService: FrameRateManager:[UpdateSceneStatus] scene TRANSIT_OLD_TASK_OPEN and sceneCategory TRANSIT_ACTIVITY enter
+12-16 13:17:44.592  8149  8149 I DecorView: updateColorViewInt type:0 size: 120 color:ff757575 appColor:ff757575
+12-16 13:17:44.592  1373  1452 I AGPService: FrameRateManager:[CheckAnimationTimeOut] timeout animation check Before 0, After 0
+12-16 13:17:44.592  1373  1452 I AGPService: FrameRateManager:[HandleFrameRateRefresh] currPkgName: com.huawei.android.launcher, strategyCode 3: dynamicCode 0, isFactor 0, min 90, max 90, down 90, idle 90
+12-16 13:17:44.592  1373  1452 I AGPService: FrameRateManager:[HandleForceVoteFps] forceFps: 60, forceVotes 0 , highFps: 0, highVotes: 
+12-16 13:17:44.592  1373  1452 D AGPService: FrameRateManager:[GetUiAnimationData] not support LTPO2.0
+12-16 13:17:44.592  1373  1452 I AGPService: DisableDynamicThread
+12-16 13:17:44.592  1373  1452 D AGPService: FrameRateManager:[HandleAppFrameRateRefresh] under forceState scene and final fps: 60
+12-16 13:17:44.592  1373  1452 D AGPService: Bp<- displayGetFps
+12-16 13:17:44.592  2719  3066 D RfollieService: handleForeGroundAppChange not ForeGround APP compName com.huawei.android.launcher
+12-16 13:17:44.592  2719  3066 D ForegroundDataOpt: is APK changed:true uid:10082 mBgLimitLevel:0
+12-16 13:17:44.592  1697  1879 D HwWifiNearFindMonitor: isHomeApp = false
+12-16 13:17:44.592  2719  3066 I highSpeedRailCacheEngine: handleMessage2130771985
+12-16 13:17:44.592  2719  3066 I OllieFeatureManager: DollieChr EVENT_OLLIE_ACTIVITY_CHANGED
+12-16 13:17:44.592  1697  2283 D HwWifiNearFindArbitration: handleHomeActivityChanged, not in home launcher
+12-16 13:17:44.592  1697  2283 D HwWifiNearFindArbitration: checkWifiNearFindSwitch, arbitrationCond = 1
+12-16 13:17:44.592  2719  3066 I OllieMsgCenter: publishEvt=2134966274
+12-16 13:17:44.592   900   900 D HW_DISPLAY_TEST: display_get_fps: Get FPS successful
+12-16 13:17:44.592  1697  2283 I HwWifiNearFindArbitration: checkMainChipCondition
+12-16 13:17:44.592  2719  3066 I OllieMsgCenter: publishEvt=2135097350
+12-16 13:17:44.592  2719  3066 I ForegroundDataOpt: mCurUid changed to 10082
+12-16 13:17:44.592  1697  2283 D HwWifiNearFindScanner: remove period wifi scan messages
+12-16 13:17:44.592  1697  2283 D HwWifiNearFindScanner: remove period wifi scan messages(HomeScene)
+12-16 13:17:44.592  1697  2283 D HwWifiNearFindScanner: remove long distance wifi scan messages
+12-16 13:17:44.593  1697  2283 D HwWifiNearFindScanner: remove check wifi scan state messages
+12-16 13:17:44.593  2719  3066 I AppStallManager: OllieInternalEvtConsts.EVENT_APPINFO_ACTION_UID_STATE_CHANGED
+12-16 13:17:44.593  1697  2283 D HwWifiNearFindScanner: stop all kinds of wifi scan
+12-16 13:17:44.593   900   900 D HW_DISPLAY_TEST: display_get_fps: open file /sys/class/graphics/fb0/lcd_fps_scence:current_fps:60;default_fps:60;support_fps_list:60,90;product_panel_num:1;current_panel_id:0;panel_id:0;panel_type:LTPS;support_fps:60,90
+12-16 13:17:44.593   900   900 D HW_DISPLAY_TEST:  success
+12-16 13:17:44.593  1373  1452 I AGPService: display get fps - current_fps:60;default_fps:60;support_fps_list:60,90;product_panel_num:1;current_panel_id:0;panel_id:0;panel_type:LTPS;support_fps:60,90
+12-16 13:17:44.593  1373  1452 D AGPService: FrameRefreshThread: set refreshrate - 60
+12-16 13:17:44.593  2719  5692 D Hicom_QosController: handleForegroundAppChanged pkgName:com.pockt48.lrc_to_cc_video.debug, lastPkg:com.huawei.android.launcher
+12-16 13:17:44.593  1373  1459 I AGPService: FrameRateManager:[SetActiveConfigByFps] reset Pkg isSurface, AnimFps -1, fps to sf 60
+12-16 13:17:44.593   922  1023 D surfaceflinger: getRefreshRateFromFps: get target refresh rate fps 60
+12-16 13:17:44.593   922  1023 I SurfaceFlinger: changeRefreshRate: new mode 2, fps 60, active display 0
+12-16 13:17:44.593   922  1023 D DisplayDevice: setDesiredActiveMode({id=2, hwcId=0, width=1344, height=2772, refreshRate=60.00fps, dpiX=461.32, dpiY=457.20, group=-1}) on display 0
+12-16 13:17:44.593   922  1023 I DisplayDevice: setDesiredActiveMode: already at the desired mode 2
+12-16 13:17:44.593  1373  1459 I AGPService: FrameRateManager: set active config - fps 60 pkgName  isSurface 1
+12-16 13:17:44.594  1373  1459 I AGPService: FrameRefreshThread: [CheckRefreshRateSuccess]: fps 60
+12-16 13:17:44.594   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.594   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.594   922  1023 I Layer   : com.pockt48.lrc_to_cc_video.debug/androidx.activity.ComponentActivity#4893: created
+12-16 13:17:44.594  1374  3551 D DeferredProcess: DeferredProcessingService.cpp:137 NotifyAppSwitch() fromPkg: com.huawei.android.launcher, toPkg: com.pockt48.lrc_to_cc_video.debug
+12-16 13:17:44.594  1374  3551 I DeferredProcess: DeferredProcessingService.cpp:140 NotifyAppSwitch() multi stage capture not support
+12-16 13:17:44.595 32351 32351 I HiBoard_22.0.6.304_LauncherOverlayService: onCreate
+12-16 13:17:44.595 32351 32351 I HiBoard_22.0.6.304_Utils: isLauncherSupportSpecificFeature: isSupport: true
+12-16 13:17:44.595 32351 32351 I HiBoard_22.0.6.304_WorkspaceManager: initServiceOnCreate mIsWindowAttached true, mIsLauncherSupportHiBoardRtl: true
+12-16 13:17:44.595 32351 32351 I HiBoard_22.0.6.304_ScreenUiUtils: getScreenWidth screenWidth = 1344
+12-16 13:17:44.595 32351 32351 I HiBoard_22.0.6.304_WorkspaceManager: getScreenWidth width = 1344, orientation = 1
+12-16 13:17:44.595 32351 32351 I HiBoard_22.0.6.304_ScreenUiUtils: getScreenHeight screenHeight = 2772
+12-16 13:17:44.595 32351 32351 I HiBoard_22.0.6.304_ScreenUiUtils: getScreenWidth screenWidth = 1344
+12-16 13:17:44.595 32351 32351 I HiBoard_22.0.6.304_WorkspaceManager: registerHiBoardSwitchObserver registered, ignore
+12-16 13:17:44.595 32351 32351 I HiBoard_22.0.6.304_LauncherOverlayService: onBind
+12-16 13:17:44.596   922   922 I Layer   : *#4870: destroyed
+12-16 13:17:44.596  1400  1412 D AwareLog: iawared: fg_hl_ctl update fgUid=10082 g_isGame=0
+12-16 13:17:44.597  8149  8397 D HiTouch_PressGestureDetector: onAttached, package=com.pockt48.lrc_to_cc_video.debug, windowType=1, mIsHiTouchRestricted=false
+12-16 13:17:44.598   918 10696 D AudioPolicyService: getUidState(10033) cacheIter->second.first, return cacheIter->second.second(19)
+12-16 13:17:44.600  1697  2258 I GestureNavManager: FocusWindowBottom Options = 0x10, isDisabled = false
+12-16 13:17:44.600   907   907 D uniperf server: EnterActionProc DoParse failed, cmdId=13253
+12-16 13:17:44.600   907   907 D uniperf hal: do UniPerfEvent failed, cmdId=13253, ret=2
+12-16 13:17:44.600  1697  4940 I HwSwingMotionGestureHub: current app:com.pockt48.lrc_to_cc_video.debug,appType:-1
+12-16 13:17:44.600   900   900 D HW_DISPLAY_TEST: display_set_fps: display_set_fps:3
+12-16 13:17:44.600   922  1023 D SurfaceFlingerEx: RoundCornerDisplay: receive surface status = 4
+12-16 13:17:44.600   900   900 D HW_DISPLAY_TEST: get_oled_type: panel info is blmax:10000,blmin:1,blmax_nit_actual:0,blmax_nit_standard:0,lcdtype:AMOLED,bl_type: ,oled_type:LTPS
+12-16 13:17:44.600   900   900 D HW_DISPLAY_TEST: get_oled_type: lcd type is LTPS
+12-16 13:17:44.600   922  1023 I RoundCornerDisplay: [OnSurfaceStatusChanged]hidestatus is not changed: new = 0, old = 0
+12-16 13:17:44.600   922  1023 I RoundCornerDisplay: [OnSurfaceStatusChanged]sideRegionStatus is not changed: sideRegionStatus = 1, m_sideRegionMode = 0
+12-16 13:17:44.600  1373  1459 D AGPService: Bp<- displayGetFps
+12-16 13:17:44.600   900   900 D HW_DISPLAY_TEST: display_get_fps: Get FPS successful
+12-16 13:17:44.601   900   900 D HW_DISPLAY_TEST: display_get_fps: open file /sys/class/graphics/fb0/lcd_fps_scence:current_fps:60;default_fps:60;support_fps_list:60,90;product_panel_num:1;current_panel_id:0;panel_id:0;panel_type:LTPS;support_fps:60,90
+12-16 13:17:44.601   900   900 D HW_DISPLAY_TEST:  success
+12-16 13:17:44.601  1373  1459 I AGPService: display get fps - current_fps:60;default_fps:60;support_fps_list:60,90;product_panel_num:1;current_panel_id:0;panel_id:0;panel_type:LTPS;support_fps:60,90
+12-16 13:17:44.601  1373  1459 I AGPService: FrameRefreshThread: set refreshrate finished, tryRefreshCount = 0, lcdFps = 60
+12-16 13:17:44.601   922  1023 I Layer   : Surface(name=720c74e StatusBar)/@0x1d4b32c - animation-leash of insets_animation#4894: created
+12-16 13:17:44.601  1373  1459 D AGPService: FrameRateManager: NotifyPackageUpdatedToITouch: currPkgName - com.huawei.android.launcher, type - 28, lcdFps - 60
+12-16 13:17:44.601  1373  1459 D ITouchService: GameSceneManager: game scene not changed, set game mode returned
+12-16 13:17:44.601  1373  1459 D ITouchService: itouch OneFrameInfo check OneFrameSence in RefreshRateConfig 0
+12-16 13:17:44.601  1373  1459 E ITouchService: itouch OneFrameDetect instance is nullptr or oneFrameSwitch is not change
+12-16 13:17:44.601  2719  3066 D DsduChr : uid=10082, isTrafficFree=false, isUsingFreeTraffic=false
+12-16 13:17:44.602  1697  4940 D ZrHung.AppEyeFocusWindow: FocusWindowErrorScene cancelCheckFreezeScreen
+12-16 13:17:44.602  1697  4940 D ZrHung.AppEyeTransparentWindow: TransparentWindow mHungConfigStatus = 0,mHungConfigEnable = 1
+12-16 13:17:44.602  2772  3981 I HiAdKit.DC.PersistentMessageCenter:  notifyMessage com.huawei.hwid_app_switch_from_to_intent
+12-16 13:17:44.603  2772  3994 I HiAdKit.DC.ThirPromotionReceiver:  com.huawei.android.launcher in black list
+12-16 13:17:44.604  8149  8149 D BufferQueueCore: BufferQueueCore: mDebugHwFlow=0, mIsBufferQueueLogVSupport=0.
+12-16 13:17:44.604  2719  5692 D QosAppStateCache: addForegroundApp. apps:[]
+12-16 13:17:44.604  2719  5692 D Hicom_WifiQosManager: no need check wifi type
+12-16 13:17:44.604  2719  5692 D Hicom_Router_QosAccOperation: stop heartbeat.
+12-16 13:17:44.605  1697  1879 W ActivityManager: Sending non-protected broadcast com.huawei.android.wifi.GAME_ACTION from system 1697:system/1000 pkg android
+12-16 13:17:44.605  2719 29604 I HiBeckonService: current package: com.pockt48.lrc_to_cc_video.debug; appType is:-1
+12-16 13:17:44.605 32351 32366 I HiBoard_22.0.6.304_LauncherOverlayService: windowAttached
+12-16 13:17:44.605 32351 32366 I HiBoard_22.0.6.304_WorkspaceManager: overlayStatusChanged state 1
+12-16 13:17:44.605  8149  8149 D InsetsSourceConsumer: ViewUI_insets setControl -> ITYPE_STATUS_BAR on com.pockt48.lrc_to_cc_video.debug/androidx.activity.ComponentActivity
+12-16 13:17:44.605  8149  8149 D InsetsSourceConsumer: ViewUI_insets setControl mType:0, requestedVisible:true, getLeash:null, needAnimation:false, mIsAnimationPending:false, getRootViewTitle:com.pockt48.lrc_to_cc_video.debug/androidx.activity.ComponentActivity
+12-16 13:17:44.606  2756  2756 E HwLauncher: NegativeScreenClientCallBack  onServiceStateChanged overlayAttached = true mServiceState = 0
+12-16 13:17:44.606  2719 29604 I HiBeckonService: current package: com.pockt48.lrc_to_cc_video.debug; isShieldScenes=false
+12-16 13:17:44.606  2719 29604 I HiBeckonService: beckon mode switch isMsdpEnabled = true isShieldScenes = false; isCalling = false
+12-16 13:17:44.606  2719 29604 I HiBeckonService: beckon enable msdp
+12-16 13:17:44.606  2719 29604 I HiBeckonService: msdp has been enable
+12-16 13:17:44.607 32351 32351 I HiBoard_22.0.6.304_WorkspaceManager: handleMessage ATTACHWINDOW
+12-16 13:17:44.607  8149  8205 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-16 13:17:44.607 32351 32351 I HiBoard_22.0.6.304_WorkspaceManager: windowAttached mIsWindowAttached true
+12-16 13:17:44.607 32351 32351 I HiBoard_22.0.6.304_WorkspaceManager: windowAttached token is the same, no need init
+12-16 13:17:44.607  2719 29604 I AssController: getAssistantList func:Func_buoy
+12-16 13:17:44.608  1697  2374 I WiFi_PRO_WifiProStateMachine: current app com.pockt48.lrc_to_cc_video.debug, has changed
+12-16 13:17:44.608  1697  1880 D HwAppAssistantUtils: wcBuoyList: [WS_Music, WS_Video]
+12-16 13:17:44.608  1697  2374 I WiFi_PRO_WifiProStateMachine: not in RecommendWifi2CellState.
+12-16 13:17:44.608  1697  1866 I InsetsSourceConsumer: ViewUI_insets mSourceControl is null notifyControlRevoked type: 0
+12-16 13:17:44.609   922   922 I BufferLayer: preparePerFrameCompositionState: Splash Screen com.pockt48.lrc_to_cc_video.debug#4888: first buffer updated to LayerFE. frame=1
+12-16 13:17:44.609  2719  4152 I {AssistantService-13.0.1.300}_AssistantApkNotifier: registerHwActivityNotifier call fromPackage:com.huawei.android.launcher, toPackage:com.pockt48.lrc_to_cc_video.debug
+12-16 13:17:44.609  2719  4148 I AssController: getAssistantList func:Func_buoy
+12-16 13:17:44.609  1697  1879 I HwQoEJNI: SetTcpRecoverRule 0 OK of 10773
+12-16 13:17:44.610   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.610  2756  3230 D HwLauncher: LocalTaskList loadTasksInBackground:16 numTasks:16 currentUserId:0
+12-16 13:17:44.610   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.610  1400  1412 D AwareLog: iawared: set /proc/8149/task/8398/static_vip vip
+12-16 13:17:44.611  2719  5502 D {AssistantService-13.0.1.300}_AssistantApkNotifier: handleMessage app switch fromPackage:com.huawei.android.launcher, toPackage:com.pockt48.lrc_to_cc_video.debug
+12-16 13:17:44.611  1697  2287 I WifiScanLog: Total number of scan results: 4; filtered saved networks: 139175688266/80477F4B2C|fe:d9,5220,139175725000|
+12-16 13:17:44.611  2740  4535 I PGServer: getTopFrontApp. calling pkg: android
+12-16 13:17:44.612  1697  2288 E HwWifiNearFindScanner: processDeviceInfo, result is null
+12-16 13:17:44.612  1697  2287 D WifiScanningService: shouldSendScanResultsBroadcast:true. Not only WIFI_UID scans. isPendingScans:false
+12-16 13:17:44.612  2719  7625 I AssController: getAssistantList func:WS_Music
+12-16 13:17:44.613  1697  1863 D HwPhoneWindowManager: Transact:setSystemUIColor to status bar service
+12-16 13:17:44.613  1697  1880 D HwAppAssistantUtils: WS_Music: []
+12-16 13:17:44.614  1697  1879 I HmCameraWhiteListUtils: getDownloadCfgFile dir:/system/emui/base/thirdappfilter/third_app_filter.xml
+12-16 13:17:44.614  1697  2282 I WifiNl80211Manager: Noise: -84, Snr: 27, Chload: 712, rssi: -57, txBitrate: 1225, rxBitrate: 1921, frequency: 5220, UlDelay: 0, currentTxBytes: 11876496, currentTxPackets: 40249, currentTxFailed: 7, currentRxBytes: 31730088, currentRxPackets: 53793
+12-16 13:17:44.614  2719  4152 I AssController: getAssistantList func:WS_Video
+12-16 13:17:44.615  1697  1880 D HwAppAssistantUtils: WS_Video: []
+12-16 13:17:44.616  1697  2282 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@6525929
+12-16 13:17:44.616  1697  1880 I HwAppAssistantUtils: com.pockt48.lrc_to_cc_video.debug, isInGameSpace: false, isBuoyApp: false
+12-16 13:17:44.617  8149  8149 I HwViewRootImpl: remove sceneId 2 topId: 9
+12-16 13:17:44.617  8149  8149 I HwViewRootImpl: remove sceneId 9 topId: 0
+12-16 13:17:44.617  8149  8149 I HwViewRootImpl: Add sceneId 10 topId: 0
+12-16 13:17:44.617  2462  5175 D HwAppAssistantUtils: wcBuoyList: [WS_Music, WS_Video]
+12-16 13:17:44.617  1697  2235 E AwareLog: CpuProcessInherit: files null 
+12-16 13:17:44.617  1697  2235 W AwareLog: SchedLevelBoost: onFgActivitiesChanged config not set!
+12-16 13:17:44.617  1697  4929 I DeviceIdentifiers: udid has been read success, return!
+12-16 13:17:44.619  8149  8149 D InsetsSourceConsumer: ViewUI_insets setControl -> ITYPE_STATUS_BAR on com.pockt48.lrc_to_cc_video.debug/androidx.activity.ComponentActivity
+12-16 13:17:44.619  8149  8149 D InsetsSourceConsumer: ViewUI_insets setControl mType:0, requestedVisible:true, getLeash:Surface(name=Surface(name=720c74e StatusBar)/@0x1d4b32c - animation-leash of insets_animation)/@0x9875df9, needAnimation:false, mIsAnimationPending:false, getRootViewTitle:com.pockt48.lrc_to_cc_video.debug/androidx.activity.ComponentActivity
+12-16 13:17:44.620  2719  7625 I AssController: getAssistantList func:WS_Music
+12-16 13:17:44.621  2462  5175 D HwAppAssistantUtils: WS_Music: []
+12-16 13:17:44.621  2719  7625 I AssController: getAssistantList func:WS_Video
+12-16 13:17:44.621  2462  5175 D HwAppAssistantUtils: WS_Video: []
+12-16 13:17:44.621  2462  5175 I HwAppAssistantUtils: com.pockt48.lrc_to_cc_video.debug, isInGameSpace: false, isSupportBuoy: false
+12-16 13:17:44.621  2462  5175 I CapsuleManager: onAppSwitch package=com.pockt48.lrc_to_cc_video.debug, current=com.pockt48.lrc_to_cc_video.debug.test
+12-16 13:17:44.623   922   922 I Layer   : [*#4891] reparent null
+12-16 13:17:44.624   922   922 I BufferStateLayer: setBuffer: com.pockt48.lrc_to_cc_video.debug/androidx.activity.ComponentActivity#4893: first buffer comes.
+12-16 13:17:44.624   922   922 I Layer   : *#4891: destroyed
+12-16 13:17:44.626  1697  1862 I ActivityTaskManager: Displayed com.pockt48.lrc_to_cc_video.debug/androidx.activity.ComponentActivity: +128ms
+12-16 13:17:44.627  1697  4935 I FocusResolver: window 333ce50 com.pockt48.lrc_to_cc_video.debug/androidx.activity.ComponentActivity is focusable even if it is not visible.
+12-16 13:17:44.627   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.627  1697  4935 I FocusResolver: setFocusedWindow 333ce50 com.pockt48.lrc_to_cc_video.debug/androidx.activity.ComponentActivity on display 0, result:OK
+12-16 13:17:44.627   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.627  1697  4935 I FocusResolver: Focus entered window 333ce50 com.pockt48.lrc_to_cc_video.debug/androidx.activity.ComponentActivity in display 0, reason:setFocusedWindow
+12-16 13:17:44.628  1697  4937 I PowerManagerService-JNI: fingersense switch state:1
+12-16 13:17:44.628  1697  4937 I PowerManagerService-JNI: ignore fingersense switch state:0
+12-16 13:17:44.628  8149  8149 I ImeFocusController: ViewUI imeDisplayId:0 contextDisplayId:0
+12-16 13:17:44.628  8149  8149 I InputMethodManager: set currentRootView to : android.view.ViewRootImpl@4db113e
+12-16 13:17:44.629  8149  8149 I InputMethodManager: Starting input: reason=WINDOW_FOCUS_GAIN
+12-16 13:17:44.629  1697  4937 I HwInputMethodManagerUtils: focus window is:com.pockt48.lrc_to_cc_video.debug/androidx.activity.ComponentActivity
+12-16 13:17:44.630  1697  4937 I HwInputMethodManagerUtils: focus window is:com.pockt48.lrc_to_cc_video.debug/androidx.activity.ComponentActivity
+12-16 13:17:44.630  8149  8149 I InputMethodManager: Starting input: Bind resultString=SUCCESS_WITH_IME_SESSION
+12-16 13:17:44.631  1697  1866 I ImeFocusController: ViewUI imeDisplayId:0 contextDisplayId:0
+12-16 13:17:44.631  2756  3015 D HwLauncher: CommandConsumer isAvailable: launcher is not on resume status and pause status
+12-16 13:17:44.631   922  4715 I Layer   : Surface(name=ba8c6b5 InputMethod)/@0xc2878bb - animation-leash of insets_animation#4895: created
+12-16 13:17:44.631  1697  1879 I HmCameraWhiteListUtils: other function may be added to the xml later, parse it here
+12-16 13:17:44.631  2462  2462 I HwScreenRecorderTimer: updateCapsuleState isTransientShown=false isStatusBarWindowShown=true hasScreenRecorderTimer=false isPanelExpand=false
+12-16 13:17:44.632  2462  2462 D HwCapsuleCacheList: produceData []
+12-16 13:17:44.632  2462  2462 I HwCapsuleDataConsumer: onDataProduce isAnimatorRunning=false
+12-16 13:17:44.632  2719  3066 D DollieActivityManagerAdapter: [Paused] pid:2756 uid:10082 ComponentInfo{com.huawei.android.launcher/com.huawei.android.launcher.unihome.UniHomeLauncher} uidState:5
+12-16 13:17:44.632  2719  3066 E DollieAdapterService: notifyActivityState pkg:com.huawei.android.launcher/com.huawei.android.launcher.unihome.UniHomeLauncher state:5 fg:false mUid:10082
+12-16 13:17:44.632  2740  2998 I ScenarioService: refresh visibleApp:[com.pockt48.lrc_to_cc_video.debug]
+12-16 13:17:44.633  2719  7625 D Hicom_Monitor: ActivityNotifier not support:com.huawei.android.launcher
+12-16 13:17:44.633  2719  3066 E HwPacketFilterBypass: sendRequestToKernel SOCKET_CLOSE_DETECT_UID_DEL [10082]
+12-16 13:17:44.633  2719  3066 I NetPredictEngine: ObserveState processMessage 11
+12-16 13:17:44.633  2719  3066 I NetPredictEngine: Parent processMessage 11
+12-16 13:17:44.633  2719  3066 I OllieMsgCenter: publishEvt=2130771969
+12-16 13:17:44.633  2740  3558 I PG_ash  : com.pockt48.lrc_to_cc_video.debug.test become invisible
+12-16 13:17:44.633  2740  3558 I PG_ash  : Visible app changed pkg : com.pockt48.lrc_to_cc_video.debug.test, visible: false
+12-16 13:17:44.633  2740  3558 I PG_ash  : com.huawei.android.launcher become invisible
+12-16 13:17:44.633  2740  3558 I PG_ash  : Visible app changed pkg : com.huawei.android.launcher, visible: false
+12-16 13:17:44.633  2740  3558 I PG_ash  : request H pkgs: [com.huawei.search, com.huawei.android.totemweather, com.huawei.browser] reason: widget_invisible
+12-16 13:17:44.635  5782  5782 I IME-account: AccountImpl#isBduAccount:false, isThirdLogin:false, isLogin:false
+12-16 13:17:44.635  2719  3066 I OllieMsgCenter: publishEvt=2134966274
+12-16 13:17:44.635  2719  3066 I AppStallManager: OllieInternalEvtConsts.EVENT_APPINFO_ACTION_UID_STATE_CHANGED
+12-16 13:17:44.635  1697  1866 W InputManager-JNI: Input channel object 'aa8c687 Splash Screen com.pockt48.lrc_to_cc_video.debug (client)' was disposed without first being removed with the input manager!
+12-16 13:17:44.636   922  4715 I Layer   : Surface(name=aa8c687 Splash Screen com.pockt48.lrc_to_cc_video.debug)/@0x50b24e5 - animation-leash of window_animation#4896: created
+12-16 13:17:44.636  2740  2998 I ScenarioService: multiScreenVisibleApps: 0:com.pockt48.lrc_to_cc_video.debug:10773
+12-16 13:17:44.636  2740  2998 I PGServer: report state:15 event type:1 pid:-1 uid:-1 pkg:0:com.pockt48.lrc_to_cc_video.debug:10773 to pid: 2740
+12-16 13:17:44.636  2740  2998 D ApsPgPlug: APK: onStateChanged stateType: 15, pkg:0:com.pockt48.lrc_to_cc_video.debug:10773
+12-16 13:17:44.636  2740  2998 I PF_API_JNI: ACCKIT_APS_NotifyInfo 3: com.pockt48.lrc_to_cc_video.debug
+12-16 13:17:44.636  8149  8149 D InsetsSourceConsumer: ViewUI_insets setControl -> ITYPE_IME on com.pockt48.lrc_to_cc_video.debug/androidx.activity.ComponentActivity
+12-16 13:17:44.636   919   943 I libdisplayservice: onTransact: before OnTransactForPfMsg code id=10
+12-16 13:17:44.636   919   943 I libdisplayservice: record aps notify 3: com.pockt48.lrc_to_cc_video.debug
+12-16 13:17:44.636   919   943 I libdisplayservice: onTransact: after OnTransactForPfMsg code id=10, ret = 0
+12-16 13:17:44.640   922   922 I Layer   : [*#4879] reparent null
+12-16 13:17:44.641   922   922 I BufferLayer: preparePerFrameCompositionState: com.pockt48.lrc_to_cc_video.debug/androidx.activity.ComponentActivity#4893: first buffer updated to LayerFE. frame=1
+12-16 13:17:44.642   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.642   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.642  2462  2462 D HwColumnSystem: normal mode, mWidthPixel: 1296
+12-16 13:17:44.643  2756  3230 D HwLauncher: LocalTaskList loadTasksInBackground:3 numTasks:3 currentUserId:0
+12-16 13:17:44.644  2462  2462 I NotifSectionsManager: updateFirstAndLastViewsForAllSections, changed:false
+12-16 13:17:44.645  5782  5782 I ring_expand: final Global.screenW = 1344
+12-16 13:17:44.646  5782  5782 I HuaweiIME: SysInfo.getSysParam: orientation=1||config d=3.0,w=1344,h=2652||metrics d=3.0,w=1344,h=2652||sdk=31,bar_h=120||appScale=3.9,sysScale=3.0||isMultiWin=false,isPadMode=false, boardw=1344, boardH=833, candH=154, boardL=0, boardR=1288, ver=8.2.403.392, realW=1344, realH=2772, miniMapMode=0, boardPer100, isInLargeWinMode=false, displayId=0, cuid=F6F12B-575E03-2D813B-0359B6-EC302G-EE, inputWay0, keyboard=1, hardKeyboardHidden=2
+12-16 13:17:44.646  1697  1879 I HmCameraWhiteListUtils: getDownloadCfgFile dir:/system/emui/base/thirdappfilter/third_app_filter.xml
+12-16 13:17:44.648  5782  5782 I HuaweiIME: isPortrait-adjustOffset-r: 5
+12-16 13:17:44.648  1697  4875 I system_server: SWAP_CPU: get cpu number = 8
+12-16 13:17:44.648 31084 31336 I HslPackageManager: Get Hsl Package Manager.
+12-16 13:17:44.648  1697  4875 I system_server: SWAP_CPU: set affinity to 4-7 success
+12-16 13:17:44.648 31084 31336 I HslPackageManager: is Support Hsl false
+12-16 13:17:44.648  5782  5782 I HuaweiIME:  isNight : false
+12-16 13:17:44.648  1697  4875 I system_server: SWAP_CPU: get cpu number = 8
+12-16 13:17:44.648  1697  4875 I system_server: SWAP_CPU: set affinity to 0-7 success
+12-16 13:17:44.648  2462  2462 D StackScrollAlgorithm: liveRowList is empty
+12-16 13:17:44.649  5782  5782 E sug_info: checkMatch:com.pockt48.lrc_to_cc_video.debug_0_0_null
+12-16 13:17:44.649  5782  5782 E sug_info: true_true_true_true_false_true_true
+12-16 13:17:44.650  2462  2462 D HwCapsuleCacheList: consumeData []
+12-16 13:17:44.650  2462  2462 I HwStatusBarCapsuleHelper: onCapsuleDataUpdate isOverlay=true, mIsCapsuleLauncherAnimationStart=false
+12-16 13:17:44.650  2462  2462 I HwStatusBarCapsuleView: hide capsule
+12-16 13:17:44.650  2462  2462 I HwStatusBarCapsuleHelper: onCapsuleDataUpdate isOverlay=false, mIsCapsuleLauncherAnimationStart=false
+12-16 13:17:44.651  2462  2462 I HwStatusBarCapsuleView: hide capsule
+12-16 13:17:44.651  5782  5782 I InputMethodService: removeImeSurface window.hide
+12-16 13:17:44.651  2462  2462 D HwCapsuleCacheList: consumeData null
+12-16 13:17:44.652  1697  2378 I system_server: prelaunch: ServerRmeResourceCollectorGetNextListInternal start with timeshift 0
+12-16 13:17:44.652  1697  1879 I HmCameraWhiteListUtils: other function may be added to the xml later, parse it here
+12-16 13:17:44.653  1697  4930 I HwConnectivityServiceEx: set 1000, metered: false, value: false
+12-16 13:17:44.656 32272 32594 I CAWARENESS_34475_AppUsageManager: onEvent, packageName=com.pockt48.lrc_to_cc_video.debug, activityName=androidx.activity.ComponentActivity, moduleName=, uid=10773, cancelCompleteMiniProgram= false
+12-16 13:17:44.656  2719  7625 D Hicom_Monitor: ActivityNotifier not support:com.pockt48.lrc_to_cc_video.debug
+12-16 13:17:44.656  2719  3066 D DollieActivityManagerAdapter: [Resumed] bg:true pid:8149 uid:10773 ComponentInfo{com.pockt48.lrc_to_cc_video.debug/androidx.activity.ComponentActivity}
+12-16 13:17:44.656  2719  3066 E DollieAdapterService: notifyActivityState pkg:com.pockt48.lrc_to_cc_video.debug/androidx.activity.ComponentActivity state:2 fg:true mUid:10773
+12-16 13:17:44.656  2719  3066 I NrSmartCure: Speed sensitive app is not top Activity
+12-16 13:17:44.656  2719  3066 E NsaPowerConsumptionMonitor: getSpeedApkConfig fail,invalid params
+12-16 13:17:44.658  2719  3066 I ConnCureStateMonitor: handleMessage: msg[2]
+12-16 13:17:44.658  2719  3066 E HwPacketFilterBypass: sendRequestToKernel SOCKET_CLOSE_DETECT_UID_ADD [10773]
+12-16 13:17:44.658  2719  3066 I HwPacketFilterBypass: handleActivityUidStateChanged uid:10773 -1 foreground:1
+12-16 13:17:44.658 32272 32594 I CAWARENESS_34475_AbilityContext: [1797398265002] deliver {dataId=100000006, mode=0} to 4 receivers
+12-16 13:17:44.658  2719  3066 I OllieMsgCenter: publishEvt=2135097351
+12-16 13:17:44.658 32272 32594 I CAWARENESS_34475_AbilityContext: [1797398265002] deliver {dataId=100000007, mode=0} to 8 receivers
+12-16 13:17:44.658 32272 32594 W CAWARENESS_34475_ThreadPool: thread pool abilityThreadPoll(50) label:capture_ability is running, add to queue 4/1/5
+12-16 13:17:44.658 32272 32594 W CAWARENESS_34475_ThreadPool: thread pool abilityThreadPoll(50) label:ride_code_ability is running, add to queue 7/2/9
+12-16 13:17:44.658 32272 32594 W CAWARENESS_34475_ThreadPool: thread pool abilityThreadPoll(50) label:ability_appusage_filter is running, add to queue 9/3/12
+12-16 13:17:44.659   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.659   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.659 32272  8181 I CAWARENESS_34475_AbilityContext: [1797398265002] deliver {dataId=100000258, mode=0} to null
+12-16 13:17:44.659  1697  4929 D wifiserviceimpl: netmask =16777215
+12-16 13:17:44.659 32272  8181 W CAWARENESS_34475_ThreadPool: thread pool abilityThreadPoll(50) label:capture_ability is running, add to map 9/1/12
+12-16 13:17:44.659  1400  1412 D AwareLog: iawared: fg_hl_ctl update fgUid=10773 g_isGame=0
+12-16 13:17:44.659 32272  8181 W CAWARENESS_34475_ThreadPool: thread pool abilityThreadPoll(50) label:ride_code_ability is running, add to map 9/1/12
+12-16 13:17:44.659 32272  8181 I CAWARENESS_34475_AbilityScheduler: query {dataId=100000250, mode=0} from ability_multi_dimension_capture
+12-16 13:17:44.660 32272  8183 I CAWARENESS_34475_RideCodeConfig: isEnterRideCodePage: start
+12-16 13:17:44.660 32272  8187 W CAWARENESS_34475_TemplateUtil: getAppTemplateByVersionCode: param is null
+12-16 13:17:44.660 32272  8183 W CAWARENESS_34475_TrafficCodeProcessor: rideCodeComponentName is empty.
+12-16 13:17:44.660 32272  8186 I CAWARENESS_34475_RecentAppChangeFence: lastReport com.huawei.android.launcher, packageName is com.pockt48.lrc_to_cc_video.debug
+12-16 13:17:44.660 32272  8187 I CAWARENESS_34475_PageCaptureAbility: handleActivityChangedEvent: no need to capture
+12-16 13:17:44.660 32272  8183 I CAWARENESS_34475_AbilityContext: [1797398265002] no such subscribe
+12-16 13:17:44.660 32272  8187 W CAWARENESS_34475_StationNameHelper: package name not alipay
+12-16 13:17:44.662 31084 31336 I FormalHASDK: HAImpl==> onEvent. tag:_default_config_tag, type:0, eventId:1200300102
+12-16 13:17:44.662  1697  4930 I DeviceIdentifiers: udid has been read success, return!
+12-16 13:17:44.662 31084 31336 I HslPackageManager: Get Hsl Package Manager.
+12-16 13:17:44.662 31084 31336 I HslPackageManager: is Support Hsl false
+12-16 13:17:44.662 31084 31336 I HslPackageManager: Get Hsl Package Manager.
+12-16 13:17:44.662 31084 31336 I HslPackageManager: is Support Hsl false
+12-16 13:17:44.664  2719  3066 I NetPredictEngine: ObserveState processMessage 11
+12-16 13:17:44.664  2719  3066 I NetPredictEngine: Parent processMessage 11
+12-16 13:17:44.664  2719  3066 I NetPredictEngine: Parent: active app change, old packageName: com.huawei.android.launcher, new packageName: com.pockt48.lrc_to_cc_video.debug
+12-16 13:17:44.665  2719  3066 I OllieMsgCenter: publishEvt=2130771969
+12-16 13:17:44.665  2719  3066 I OllieMsgCenter: publishEvt=2130771985
+12-16 13:17:44.665  1697  4929 D HwConnectivityManagerImpl: startappqoednscollection action =0timer =1000
+12-16 13:17:44.665  2719  5050 I Collector: HandleRawWifiInfo: flag:0, netId:0!
+12-16 13:17:44.665  2719  5050 I Collector: HandleRawWifiInfo: flag:0, netId:0!
+12-16 13:17:44.665  2719  5050 I Collector: HandleRawWifiInfo: flag:0, netId:0!
+12-16 13:17:44.665  2719  3066 I SpeedTestNotifier: Speed test app is back Activity
+12-16 13:17:44.667  2719  3066 D RfollieService: handleForeGroundAppChange not ForeGround APP compName com.pockt48.lrc_to_cc_video.debug
+12-16 13:17:44.667  2719  3066 D ForegroundDataOpt: is APK changed:true uid:10773 mBgLimitLevel:0
+12-16 13:17:44.667  2719  3066 I highSpeedRailCacheEngine: handleMessage2130771985
+12-16 13:17:44.668  2719  3066 I OllieFeatureManager: DollieChr EVENT_OLLIE_ACTIVITY_CHANGED
+12-16 13:17:44.668  2719  3066 I OllieMsgCenter: publishEvt=2134966274
+12-16 13:17:44.668  2719  3066 I OllieMsgCenter: publishEvt=2135097350
+12-16 13:17:44.668  2719  3066 I ForegroundDataOpt: mCurUid changed to 10773
+12-16 13:17:44.668  2719  3066 I AppStallManager: OllieInternalEvtConsts.EVENT_APPINFO_ACTION_UID_STATE_CHANGED
+12-16 13:17:44.669  2719  3066 D DsduChr : uid=10773, isTrafficFree=false, isUsingFreeTraffic=false
+12-16 13:17:44.674  1697  2423 I Bitmap  : source bitmap colorspace: sRGB IEC61966-2.1
+12-16 13:17:44.674  2740  2998 I ScenarioService: multiScreenVisibleApps: 0:com.pockt48.lrc_to_cc_video.debug:10773
+12-16 13:17:44.674  2740  2998 I PGServer: report state:15 event type:1 pid:-1 uid:-1 pkg:0:com.pockt48.lrc_to_cc_video.debug:10773 to pid: 2740
+12-16 13:17:44.674  2740  2998 D ApsPgPlug: APK: onStateChanged stateType: 15, pkg:0:com.pockt48.lrc_to_cc_video.debug:10773
+12-16 13:17:44.674 31084 31336 I HslPackageManager: Get Hsl Package Manager.
+12-16 13:17:44.674 31084 31336 I HslPackageManager: is Support Hsl false
+12-16 13:17:44.674 31084 31336 I HslPackageManager: Get Hsl Package Manager.
+12-16 13:17:44.674 31084 31336 I HslPackageManager: is Support Hsl false
+12-16 13:17:44.675   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.675   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.678 31084 31336 E hwPS_RestrictionAdapter: getMaliciousAppInfos: failed to getAllRestrictionApps: 3
+12-16 13:17:44.679  1697  1891 W libprocessgroup: Failed to open /dev/stune/background/cgroup.procs: No such file or directory
+12-16 13:17:44.679  1697  1891 W libprocessgroup: ExecuteForProcess failed for aggregate profile: No such file or directory
+12-16 13:17:44.681  1697  2378 I system_server: com.pockt48.lrc_to_cc_video.debug.test
+12-16 13:17:44.681  1697  2378 I system_server: com.pockt48.lrc_to_cc_video.debug
+12-16 13:17:44.681  1697  2378 I system_server: com.huawei.notepad
+12-16 13:17:44.681  1697  2378 I system_server: com.android.documentsui
+12-16 13:17:44.681  1697  2378 I system_server: com.jaguarlandrover.rangerover.app.cn
+12-16 13:17:44.681  1697  2378 I system_server: com.android.settings
+12-16 13:17:44.681  1697  2378 I system_server: com.lemon.lv
+12-16 13:17:44.681  1697  2378 I system_server: com.android.permissioncontroller
+12-16 13:17:44.681  1697  2378 I system_server: cc.kafuu.bilidownload
+12-16 13:17:44.681  1697  2378 I system_server: com.jlr.landrover.incontrolremote.ch.debug
+12-16 13:17:44.681  1697  2378 I system_server: com.huawei.audioaccessorymanager
+12-16 13:17:44.681  1697  2378 I system_server: com.huawei.browser
+12-16 13:17:44.682  1697  2378 I system_server: com.android.mms
+12-16 13:17:44.682  1697  2378 I system_server: com.android.incallui
+12-16 13:17:44.682  1697  2378 I system_server: com.jaguarlandrover.rangerover.app.cn.debug
+12-16 13:17:44.682  1697  2378 I system_server: com.huawei.himovie.local
+12-16 13:17:44.682  1697  2378 I system_server: com.jlr.landrover.incontrolremote.ch.appstore
+12-16 13:17:44.682  1697  2378 I system_server: com.huawei.photos
+12-16 13:17:44.682  1697  2378 I system_server: com.huawei.securitymgr
+12-16 13:17:44.682  1697  2378 I system_server: com.huawei.systemserver
+12-16 13:17:44.682  1697  2378 I system_server: com.huawei.android.pushagent
+12-16 13:17:44.682   918 10696 D AudioPolicyService: getUidState(10031) cacheIter->second.first, return cacheIter->second.second(5)
+12-16 13:17:44.682  1697  2378 I system_server: com.android.systemui
+12-16 13:17:44.682  1697  2378 I system_server: com.taobao.taobao
+12-16 13:17:44.682  1697  2378 I system_server: com.tencent.mm
+12-16 13:17:44.682  1697  2378 I system_server: com.jaguarlandrover.rangerover.app
+12-16 13:17:44.682  1697  2378 I system_server: com.pockt48.lrc_to_cc_video
+12-16 13:17:44.682  1697  2378 I system_server: com.huawei.appmarket
+12-16 13:17:44.682  1697  2378 I system_server: com.huawei.hwid
+12-16 13:17:44.682  1697  2378 I system_server: com.android.packageinstaller
+12-16 13:17:44.682  1697  2378 I system_server: com.bjbyhd.screenreader_huawei
+12-16 13:17:44.686  1697  2235 W Process : Unable to open /proc/-1/status
+12-16 13:17:44.687  8277  8277 I RmeSchedManager: init Rme, version is: v1.0
+12-16 13:17:44.691   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.691   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.695 31084 32092 I HslPackageManager: Get Hsl Package Manager.
+12-16 13:17:44.695 31084 32092 I HslPackageManager: is Support Hsl false
+12-16 13:17:44.696 31084 32092 I HslPackageManager: Get Hsl Package Manager.
+12-16 13:17:44.696 31084 32092 I HslPackageManager: is Support Hsl false
+12-16 13:17:44.696 31084 32092 I HslPackageManager: Get Hsl Package Manager.
+12-16 13:17:44.696 31084 32092 I HslPackageManager: is Support Hsl false
+12-16 13:17:44.696 31084 32092 I HslPackageManager: Get Hsl Package Manager.
+12-16 13:17:44.696 31084 32092 I HslPackageManager: is Support Hsl false
+12-16 13:17:44.696 31084 32092 I HslPackageManager: Get Hsl Package Manager.
+12-16 13:17:44.696 31084 32092 I HslPackageManager: is Support Hsl false
+12-16 13:17:44.696 31084 32092 I HslPackageManager: Get Hsl Package Manager.
+12-16 13:17:44.696 31084 32092 I HslPackageManager: is Support Hsl false
+12-16 13:17:44.696 31084 32092 I HslPackageManager: Get Hsl Package Manager.
+12-16 13:17:44.696 31084 32092 I HslPackageManager: is Support Hsl false
+12-16 13:17:44.696 31084 32092 I HslPackageManager: Get Hsl Package Manager.
+12-16 13:17:44.696 31084 32092 I HslPackageManager: is Support Hsl false
+12-16 13:17:44.696 31084 32092 I HslPackageManager: Get Hsl Package Manager.
+12-16 13:17:44.696 31084 32092 I HslPackageManager: is Support Hsl false
+12-16 13:17:44.696 31084 32092 I HslPackageManager: Get Hsl Package Manager.
+12-16 13:17:44.696 31084 32092 I HslPackageManager: is Support Hsl false
+12-16 13:17:44.708   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.708   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.724   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.724   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.726 31084 31101 E HiApp.AgGuard/PureEnhancedStateManager: FACardServiceUtil-0{434} get pure enhanced mode is error: pure_enhanced_mode_state
+12-16 13:17:44.730 31084 31101 W HiApp.PackageKit: FACardServiceUtil-0{434} not found: com.huawei.harmonyupdater
+12-16 13:17:44.731 31084 31101 E HiApp.AgGuard/AgGuardPackageUtil: FACardServiceUtil-0{434} not found package info
+12-16 13:17:44.733 31084 31101 W HiApp.PackageKit: FACardServiceUtil-0{434} not found: com.huawei.harmonyupdater
+12-16 13:17:44.733 31084 31101 W HiApp.AgGuard/FACardServiceUtil: FACardServiceUtil-0{434} calling packageName sign not match
+12-16 13:17:44.734 31084 31101 W HiApp.AgGuard/FACardServiceUtil: FACardServiceUtil-0{434} it's not HW Brand or Harmony system or sign not match
+12-16 13:17:44.741   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.741   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.755   922   922 I Layer   : [*#4888] reparent null
+12-16 13:17:44.756   922   922 I Layer   : [*#4887] reparent null
+12-16 13:17:44.756   922   922 I Layer   : [*#4896] reparent null
+12-16 13:17:44.756   922   922 I Layer   : setFlags: *#4888 hide
+12-16 13:17:44.756   922   922 I Layer   : *#4896: destroyed
+12-16 13:17:44.756   922   922 I Layer   : *#4887: destroyed
+12-16 13:17:44.759   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.759   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.761  1697  1891 W libprocessgroup: Failed to open /dev/stune/background/cgroup.procs: No such file or directory
+12-16 13:17:44.761  1697  1891 W libprocessgroup: ExecuteForProcess failed for aggregate profile: No such file or directory
+12-16 13:17:44.762   922   922 I Layer   : *#4888: destroyed
+12-16 13:17:44.763   918 10696 D AudioPolicyService: getUidState(10087) cacheIter->second.first, return cacheIter->second.second(5)
+12-16 13:17:44.775   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.775   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.790   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.790   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.807   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.807   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.819  2719  3066 I ConnCureStateMonitor: handleMessage: msg[4]
+12-16 13:17:44.824  2719  3066 I ConnCureStateMonitor: canPerformConnCure: network is not in service.
+12-16 13:17:44.824  2719  3066 D ConnCureConfigUtil: isCaredApp: input = com.pockt48.lrc_to_cc_video.debug
+12-16 13:17:44.824  2719  3066 I ConnCureStateMonitor: isCaredApp:false,isAllowed:true,isDataEnabled:true
+12-16 13:17:44.824   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.824   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.839  2756  2756 D HwLauncher: MultiDevicesTaskCenterReporterUtils getRemoteDevicesTypesString remoteDevicesList is empty.
+12-16 13:17:44.840   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.840   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.840  2756  2911 D HwLauncher: AbilityReleaseAndRestoreUtil restoreAbilityFormWithAbilityFormList restoreList isEmpty !
+12-16 13:17:44.855   922   922 I Layer   : [*#4878] reparent null
+12-16 13:17:44.855   922   922 I Layer   : *#4878: destroyed
+12-16 13:17:44.858   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.858   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.865  4669  4713 I qvs-i   : Destroy handle: -5476376664656708352
+12-16 13:17:44.866  4669  4713 I CloudHttpClient: shutdown called. id:106668465 cost:1
+12-16 13:17:44.874   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.874   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.884  1697  4929 I HwSfpPolicyManager: getLabel: the input parameter context is null!
+12-16 13:17:44.884  1697  4929 D iudf_xattr: Begin GetLabel.
+12-16 13:17:44.886  1697  4929 D fbe_sdp_common: GetRealPath: real path is: /data/system/trustspace.xml.
+12-16 13:17:44.886  1697  4929 D fbe_sdp_common: IsFilePath: it's a file
+12-16 13:17:44.887  1697  4929 D fbe_sdp_common: GetValueFromXattr: the value of xattr is  and length is 0.
+12-16 13:17:44.887  1697  4929 E fbe_sdp_common: GetValueFromXattr: the process has no access to this attribute.
+12-16 13:17:44.887  1697  4929 E fbe_sdp_label: GetLabelAndPolicy: getxattr failed!
+12-16 13:17:44.887  1697  4929 E iudf_xattr: Call native method getLabelAndPolicy failed, ret is: -12
+12-16 13:17:44.888  4669  8381 I CloudHttpClient: shutdown called. id:127633868 cost:678
+12-16 13:17:44.889  1697  4929 I HwSfpPolicyManager: setLabelInner: the input parameter context is null!
+12-16 13:17:44.889  1697  4929 D iudf_xattr: Begin SetLabel.
+12-16 13:17:44.891  1697  4929 D fbe_sdp_common: GetRealPath: real path is: /data/system/trustspace.xml.
+12-16 13:17:44.891  1697  4929 D fbe_sdp_common: IsFilePath: it's a file
+12-16 13:17:44.891  1697  4929 D fbe_sdp_common: IsFilePath: it's a file
+12-16 13:17:44.891  1697  4929 D fbe_sdp_label: GetContextValue: file is an DE file.
+12-16 13:17:44.891  1697  4929 D fbe_sdp_common: CheckSetLabelToXattr: The xattr key=user.securitylevel, value=, ret=-1, errno=61
+12-16 13:17:44.891  1697  4929 I fbe_sdp_label: SetLabelAndPolicyInner: begin to check and set policy!
+12-16 13:17:44.891  1697  4929 I fbe_sdp_label: SetPolicyWithCheck: no need to set policy!
+12-16 13:17:44.891  1697  4929 D fbe_sdp_common: TransSecurityLevelToXattrValue: xattrValue = s1
+12-16 13:17:44.891  1697  4929 I fbe_sdp_common: SetLabelToXattr: setxattr succ!
+12-16 13:17:44.891  1697  4929 I fbe_sdp_label: SetLabelAndPolicyInner: set policy and label success!
+12-16 13:17:44.891  1697  4929 I fbe_sdp_label: SetLabelAndPolicy: SetLabel success!
+12-16 13:17:44.892   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.892   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.892  1697  4929 I HwSfpPolicyManager: eventId : 992740301, result code : 0
+12-16 13:17:44.892  1697  4929 E HwSfpPolicyManager: The context is null!
+12-16 13:17:44.892  1697  4929 I HwSfpPolicyUtil: setLabel, result is: 0
+12-16 13:17:44.895  1697  4929 I SEAPP_S_PolicyCore: set runtime policy: pureModeBlockPolicy
+12-16 13:17:44.899  1697  4929 I SEAPP_S_PolicyCore: onPolicyChanged: call back count= 4
+12-16 13:17:44.900 31591 31725 D SEAPP_C_SecurityProfileManager: setPolicy: response=Response{code=200, message='OK', result=Bundle[{}]}
+12-16 13:17:44.900  1697  7933 I [SECURITY]: [HPS][DEFAULT][PolicyManagerAdapter]: onPolicyReplaced: pureModeBlockPolicy
+12-16 13:17:44.908   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.908   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.917  4669  4713 D QihooCloudClient: setOption: countryCode = CN
+12-16 13:17:44.918  4669  4713 D QihooCloudClient: setOption: chipType = kirin9000
+12-16 13:17:44.924   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.924   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.940   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.940   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.957   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.957   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.973   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.973   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.989   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:44.990   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.006   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.006   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.021  8149  8406 D ProfileInstaller: Installing profile for com.pockt48.lrc_to_cc_video.debug
+12-16 13:17:45.023   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.023   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.028   816   874 I libnetd_resolv: ApiCount[0, 0, 0, 254, 0, 0, 0, 6, 0, 0, 1360, 56, 596, 293, 68, 105, 103, 0, 1643, 16322, 4]
+12-16 13:17:45.039   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.040   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.055   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.055   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.059  1697  2282 I TrafficMonitor: update:rxPkts:40,txPkts:48,rxBytes:22223,txBytes:8791
+12-16 13:17:45.059  1697  2282 I TrafficMonitor: no expired. level:2
+12-16 13:17:45.059  1697  2282 I TrafficMonitor: gettimer:interval=2000
+12-16 13:17:45.059  1697  2282 I TrafficMonitor: during_ms:2001,period_ms:2000
+12-16 13:17:45.059  1697  2282 I TrafficMonitor: count:112,rx_sum:40,tx_sum:48,rxBytes:22223,during_ms:2001,rx_speed:11105.947026486758,tx_speed:4393.303348325838,rto:0.8333333333333334
+12-16 13:17:45.059  1697  2282 I HuaweiWifiWatchdogStateMachine: Get speed information rx_speed = 11105 ,tx_speed = 4393 ,isSpeedOk = false ,mBestSpeedInPeriod = 11105
+12-16 13:17:45.072   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.072   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.089   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.089   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.103  1697  4930 D SurfaceControl: ExtremeAnimation Listener Wrapper OnAnimationEnd
+12-16 13:17:45.104  1697  4930 I HwViewRootImpl: remove sceneId 94 topId: 0
+12-16 13:17:45.104  1697  4200 D SurfaceControl: ExtremeAnimation Listener Wrapper OnAnimationEnd
+12-16 13:17:45.104  1697  4929 I system_server: oneway function results for code 2 on binder at 0xb400006ed6ea7180 will be dropped but finished with status UNKNOWN_TRANSACTION
+12-16 13:17:45.104  1697  4200 D SceneHelper: notifyState ltpo1.0 push currentPackageName=system_process ltpo10SceneState=3010 scene=TRANSIT_OLD_TASK_OPEN
+12-16 13:17:45.104  1697  4935 I system_server: oneway function results for code 2 on binder at 0xb400006ed6ea71e0 will be dropped but finished with status UNKNOWN_TRANSACTION
+12-16 13:17:45.104  1697  4930 D SceneHelper: notifyState ltpo1.0 push currentPackageName=system_process ltpo10SceneState=3010 scene=TRANSIT_OLD_TASK_OPEN
+12-16 13:17:45.107  2740  8071 I ApsAGPAdapter: APS: APK: setStringInfoToAgpByScene scene = exit
+12-16 13:17:45.108  2740  8071 D ApsSceneManager: APS: APK: clearWaitQueue
+12-16 13:17:45.108  1373  1373 I AGPService: aps-info: focus pkgName - com.pockt48.lrc_to_cc_video.debug, with 0 more apps
+12-16 13:17:45.109  1373  1373 I AGPService: aps-info: all package uid 10773
+12-16 13:17:45.109  1373  1373 I AGPService: current settingConfigId - 2
+12-16 13:17:45.109  1373  1373 E AGPService: FrameRateManager: iaware strange app type: -1
+12-16 13:17:45.110  1373  1373 I AGPService: FrameRateManager: aps-info: new pkgName - com.pockt48.lrc_to_cc_video.debug, type - -1
+12-16 13:17:45.110   922  1023 I SurfaceFlingerEx: agp set pkg info, status 1
+12-16 13:17:45.110  1373  1373 I AGPService: GpuPolicyManager: m_currentPkgName - com.pockt48.lrc_to_cc_video.debug
+12-16 13:17:45.110  1373  1452 I AGPService: FrameRateManager:[CheckAnimationTimeOut] timeout animation check Before 0, After 0
+12-16 13:17:45.110  1373  1452 I AGPService: FrameRateManager:[HandleFrameRateRefresh] currPkgName: com.pockt48.lrc_to_cc_video.debug, strategyCode 2: dynamicCode 0, isFactor 0, min 60, max 60, down 60, idle 60
+12-16 13:17:45.110  1373  1452 I AGPService: FrameRateManager:[HandleForceVoteFps] forceFps: 60, forceVotes 0 , highFps: 0, highVotes: 
+12-16 13:17:45.110  1373  1452 D AGPService: FrameRateManager:[GetUiAnimationData] not support LTPO2.0
+12-16 13:17:45.110  1373  1452 I AGPService: DisableDynamicThread
+12-16 13:17:45.110  1373  1452 D AGPService: FrameRateManager:[HandleAppFrameRateRefresh] under forceState scene and final fps: 60
+12-16 13:17:45.110  1373  1452 D AGPService: Bp<- displayGetFps
+12-16 13:17:45.111   900   900 D HW_DISPLAY_TEST: display_get_fps: Get FPS successful
+12-16 13:17:45.111   900   900 D HW_DISPLAY_TEST: display_get_fps: open file /sys/class/graphics/fb0/lcd_fps_scence:current_fps:60;default_fps:60;support_fps_list:60,90;product_panel_num:1;current_panel_id:0;panel_id:0;panel_type:LTPS;support_fps:60,90
+12-16 13:17:45.111   900   900 D HW_DISPLAY_TEST:  success
+12-16 13:17:45.112  1373  1452 I AGPService: display get fps - current_fps:60;default_fps:60;support_fps_list:60,90;product_panel_num:1;current_panel_id:0;panel_id:0;panel_type:LTPS;support_fps:60,90
+12-16 13:17:45.112  1373  1452 D AGPService: FrameRefreshThread: set refreshrate - 60
+12-16 13:17:45.112  1373  1459 I AGPService: FrameRateManager:[SetActiveConfigByFps] reset Pkg isSurface, AnimFps -1, fps to sf 60
+12-16 13:17:45.112   922  1023 D surfaceflinger: getRefreshRateFromFps: get target refresh rate fps 60
+12-16 13:17:45.112   922  1023 I SurfaceFlinger: changeRefreshRate: new mode 2, fps 60, active display 0
+12-16 13:17:45.112   922  1023 D DisplayDevice: setDesiredActiveMode({id=2, hwcId=0, width=1344, height=2772, refreshRate=60.00fps, dpiX=461.32, dpiY=457.20, group=-1}) on display 0
+12-16 13:17:45.112   922  1023 I DisplayDevice: setDesiredActiveMode: already at the desired mode 2
+12-16 13:17:45.112  1373  1459 I AGPService: FrameRateManager: set active config - fps 60 pkgName  isSurface 1
+12-16 13:17:45.112  1373  1459 I AGPService: FrameRefreshThread: [CheckRefreshRateSuccess]: fps 60
+12-16 13:17:45.113   900   900 D HW_DISPLAY_TEST: display_set_fps: display_set_fps:3
+12-16 13:17:45.113   900   900 D HW_DISPLAY_TEST: get_oled_type: panel info is blmax:10000,blmin:1,blmax_nit_actual:0,blmax_nit_standard:0,lcdtype:AMOLED,bl_type: ,oled_type:LTPS
+12-16 13:17:45.113   900   900 D HW_DISPLAY_TEST: get_oled_type: lcd type is LTPS
+12-16 13:17:45.114  1373  1459 D AGPService: Bp<- displayGetFps
+12-16 13:17:45.114   900   900 D HW_DISPLAY_TEST: display_get_fps: Get FPS successful
+12-16 13:17:45.114   900   900 D HW_DISPLAY_TEST: display_get_fps: open file /sys/class/graphics/fb0/lcd_fps_scence:current_fps:60;default_fps:60;support_fps_list:60,90;product_panel_num:1;current_panel_id:0;panel_id:0;panel_type:LTPS;support_fps:60,90
+12-16 13:17:45.114   900   900 D HW_DISPLAY_TEST:  success
+12-16 13:17:45.115  1373  1459 I AGPService: display get fps - current_fps:60;default_fps:60;support_fps_list:60,90;product_panel_num:1;current_panel_id:0;panel_id:0;panel_type:LTPS;support_fps:60,90
+12-16 13:17:45.115  1373  1459 I AGPService: FrameRefreshThread: set refreshrate finished, tryRefreshCount = 0, lcdFps = 60
+12-16 13:17:45.116  8277  8297 I LifecycleTransaction: lifecycleStateRequest DestroyActivityItem{finished=true,mConfigChanges=0}
+12-16 13:17:45.116  1373  1459 E AGPService: FrameRateManager: iaware strange app type: -1
+12-16 13:17:45.116  1373  1459 D AGPService: FrameRateManager: NotifyPackageUpdatedToITouch: currPkgName - com.pockt48.lrc_to_cc_video.debug, type - -1, lcdFps - 60
+12-16 13:17:45.118  1373  1459 D ITouchService: itouch OneFrameInfo check OneFrameSence in RefreshRateConfig 0
+12-16 13:17:45.118  1373  1459 E ITouchService: itouch OneFrameDetect instance is nullptr or oneFrameSwitch is not change
+12-16 13:17:45.123   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.123   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.127  1400  1412 D AwareLog: iawared: WorkingsetProcessCommand subCmd = 351, userId=10773, pid=8149, com.pockt48.lrc_to_cc_video.debug/androidx.activity.ComponentActivity
+12-16 13:17:45.127  1400  1412 D AwareLog: iawared: WorkingsetPause com.pockt48.lrc_to_cc_video.debug/androidx.activity.ComponentActivity
+12-16 13:17:45.128  4669  4713 I qvs-i   : Destroy handle: -5476376664656708352
+12-16 13:17:45.138   922   922 I Layer   : [*#4890] reparent null
+12-16 13:17:45.138   922   922 I SurfaceFlinger: setClientStateLocked: DelAnimationInfo layer Surface(name=Task=1233690)/@0xdead127 - animation-leash of app_transition#4890
+12-16 13:17:45.138   922   922 I Layer   : [*#4889] reparent null
+12-16 13:17:45.138   922   922 I SurfaceFlinger: setClientStateLocked: DelAnimationInfo layer Surface(name=Task=1233691)/@0x7a94ab5 - animation-leash of app_transition#4889
+12-16 13:17:45.138   922   922 I Layer   : setFlags: *#4874 hide
+12-16 13:17:45.138  1697  2423 V Bitmap  : Bitmap copy from HARDWARE to ARGB_8888
+12-16 13:17:45.140   922   922 I Layer   : *#4890: destroyed
+12-16 13:17:45.140   922   922 I Layer   : *#4889: destroyed
+12-16 13:17:45.143   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.143   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.150  1373  1373 D ITouchService: itouch currentPackageName = com.pockt48.lrc_to_cc_video.debug.test
+12-16 13:17:45.150  1373  1373 D ITouchService: itouch appType=-1 appState=0 gameMode=2
+12-16 13:17:45.150  1373  1373 D ITouchService: itouchReaderMonitor empty
+12-16 13:17:45.150  1373  1373 D ITouchService: g_itouch_reader_monitor Monitor::IsReaderMonitorEnable()=0
+12-16 13:17:45.150  1373  1373 D ITouchService: itouch getCurrentParmID tempPkg=com.pockt48.lrc_to_cc_video.debug.xxx
+12-16 13:17:45.150  1373  1373 D ITouchService: itouch:app com.pockt48.lrc_to_cc_video.debug.test is  not game app
+12-16 13:17:45.150  1373  1373 D ITouchService: itouch:app com.pockt48.lrc_to_cc_video.debug.test is  not in StylusPenList
+12-16 13:17:45.150  1373  1373 D ITouchService: itouch:styluspen_switch is disable
+12-16 13:17:45.150  1373  1373 D ITouchService: itouch:currentAppTypeName =|UNKNOWN|
+12-16 13:17:45.152  8149  8149 W ViewGroup: ViewUI is dispatching child view at this moment, child:androidx.compose.ui.platform.AndroidComposeView{1f3034a VFED..... ......I. 0,0-0,0 aid=1073741824}, index:0
+12-16 13:17:45.154  1697  2235 E AwareLog: CpuProcessInherit: files null 
+12-16 13:17:45.154  1697  2235 W AwareLog: SchedLevelBoost: onFgActivitiesChanged config not set!
+12-16 13:17:45.155  2756  2756 D HwLauncher: RecentsView onWindowVisibilityChanged executed invalid
+12-16 13:17:45.156  2756  2756 I ViewRootImpl[UniHomeLauncher]: ViewUI_traversal destroyHardwareResources delay destroy render
+12-16 13:17:45.156   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.156   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.163  2756  2756 I ViewRootImpl[UniHomeLauncher]: ViewUI_traversal delay destroy mBlastBufferQueue
+12-16 13:17:45.163  2756  2756 I ViewRootImpl[UniHomeLauncher]: ViewUI_traversal has MSG_DELAY_DESTROY_BLAST_BUFFER and clean it
+12-16 13:17:45.181  8277  8277 I InputMethodManager: setNextServedViewLocked in view is null
+12-16 13:17:45.183  8277  8277 I InputMethodManager: FINISH INPUT: mServedView = :DecorView@e346cd4[InstrumentationActivityInvoker$EmptyActivity],focus=false,windowFocus=false,autofillUiShowing=false,window=android.view.ViewRootImpl$W@5731e7d,displayId=0,temporaryDetach=false,hasImeFocus=true
+12-16 13:17:45.184  8277  8277 I InputMethodManager: getServedView is DecorView@e346cd4[InstrumentationActivityInvoker$EmptyActivity]
+12-16 13:17:45.184  8277  8277 I InputMethodManager: setServedViewLocked in view is null
+12-16 13:17:45.184  8277  8277 I InputMethodManager: set currentRootView to : null
+12-16 13:17:45.186  1697  4937 W InputManager-JNI: Input channel object 'e97ce7 com.pockt48.lrc_to_cc_video.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-16 13:17:45.188   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.188   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.197   922  1023 I Layer   : Task=1233690#4897: created
+12-16 13:17:45.202  2462  2462 I ShellTaskOrganizer: onTaskVanished taskId: 1233690
+12-16 13:17:45.203   922   922 I Layer   : [*#4874] reparent null
+12-16 13:17:45.203   922   922 I Layer   : [*#4873] reparent null
+12-16 13:17:45.203   922   922 I Layer   : [*#4868] reparent null
+12-16 13:17:45.203   922   922 I Layer   : [*#4867] reparent null
+12-16 13:17:45.203   922   922 I Layer   : [*#4897] reparent null
+12-16 13:17:45.204   922   922 I Layer   : *#4897: destroyed
+12-16 13:17:45.204   922   922 I Layer   : *#4874: destroyed
+12-16 13:17:45.205   922   922 I Layer   : *#4873: destroyed
+12-16 13:17:45.205   922   922 I Layer   : *#4868: destroyed
+12-16 13:17:45.207   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.207   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.232  1697  2423 I Bitmap  : source bitmap colorspace: sRGB IEC61966-2.1
+12-16 13:17:45.259  8149  8149 I DecorView: updateColorViewInt type:0 size: 120 color:ff757575 appColor:ff757575
+12-16 13:17:45.283  1437  1636 W ScreemCommon: ProcessEntry, not beta version or commercial log off
+12-16 13:17:45.304   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.304   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.354   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.354   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.371   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.371   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.386   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.386   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.399  1400  1412 W AwareLog: iawared: ChangePropertyContent open /proc/1697/task/8384/static_vip fail errno(2)!
+12-16 13:17:45.403   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.403   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.419   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.419   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.436   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.436   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.441  1697  1883 I system_server: [SuspendGCController] restore footprint = 109MB
+12-16 13:17:45.442  2719  3066 I HwPacketFilterBypass: isBypassAllowed not allowed reason: DATA_OFF
+12-16 13:17:45.442  2756  2910 I ndroid.launche: [SuspendGCController] restore footprint = 15MB
+12-16 13:17:45.442  2719  3066 I HwPacketFilterBypass: kernelAddTrackUid uid:10774 allowed:false
+12-16 13:17:45.452   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.452   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.456  1400  1412 W AwareLog: iawared: ChangePropertyContent open /proc/8277/task/8386/static_vip fail errno(2)!
+12-16 13:17:45.470   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.470   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.485   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.485   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.502   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.502   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.518   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.519   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.535   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.535   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.552   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.552   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.568   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.568   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.585   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.585   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.600  1400  1412 W AwareLog: iawared: ChangePropertyContent open /proc/1697/task/8396/static_vip fail errno(2)!
+12-16 13:17:45.601   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.601   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.612  1697  2349 I HwBackgroundDexOptServiceEx: configPidProcess pid: -1
+12-16 13:17:45.618   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.618   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.634   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.635   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.657  5614  6391 W ContentSensor_13.11.3.203_ContentSensorService: mEventListener is null 
+12-16 13:17:45.659  2719  3066 I HwPacketFilterBypass: isBypassAllowed not allowed reason: DATA_OFF
+12-16 13:17:45.659  2719  3066 I HwPacketFilterBypass: kernelAddTrackUid uid:10773 allowed:false
+12-16 13:17:45.661  1400  1412 W AwareLog: iawared: ChangePropertyContent open /proc/8149/task/8398/static_vip fail errno(2)!
+12-16 13:17:45.663 32272  8219 I CAWARENESS_34475_AbilityContext: [1797398269244] deliver {dataId=1001000011, mode=0} to 1 receivers
+12-16 13:17:45.668   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.668   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.684   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.684   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.686  2719  5050 I Booster_Qoe: Ada,index:8,NisPsSlow:0,NProba:309,rsrp(rssi):-40,rsrq(noise):-60,rtt(chload):200,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-16 13:17:45.686  2719  5050 I Booster_Qoe: Ada,index:2,NisPsSlow:0,NProba:309,rsrp(rssi):-40,rsrq(noise):-60,rtt(chload):200,BFH(uldelay):0,BFC(rtt):22 Real:0,0,22,0,0
+12-16 13:17:45.690  1697  2374 I WiFi_PRO_WifiProStateMachine: APP_SERVICE_QOE_NOTIFY Qoe info 10773,4,0,309,1,2,4,0,309,0,0,10,10,0,0,0,0 CID 2 mMasterWifiRssi 0 mMasterCardAmbr 1048576 mSlaveCardAmbr 1048576
+12-16 13:17:45.690  1697  2374 I HwWifiProServiceProxy: ctrlHwWifiNetwork pkgName: WIFIPRO_SERVICE interfaceId: 9
+12-16 13:17:45.690  1697  2374 I WiFi_PRO_WifiProStateMachine: isWifi2WifiProcess = false, mIsNeedIgnoreQoeUpdate = false, mIsAppInBlacklist = false, mIsAppInBlacklistFullScreen = false, mIsWiFiNoInternet false, screen on = true, full screen = false, isLandscapeMode = false, mNotifyWifiLinkPoorReason = -1
+12-16 13:17:45.690  1697  2374 I WiFi_PRO_WifiProStateMachine: mChannelQoeBadCnt = 0, mAppQoeBadCnt = 0, mNetworkSlowReason = 0, mNetworkSlowChannelBadCnt = 0
+12-16 13:17:45.690  1697  2374 E WiFi_PROHumanFactorRecommend: isEconomicTrafficUser, invalid slotId=-1
+12-16 13:17:45.698  1697  4940 I HWRME LIBHWRME_CLIENT: ResMngMmEvent interface arg 0, 10774
+12-16 13:17:45.700  1697  7125 I [SECURITY]: [HPS][DEFAULT][PopupActivityEventMonitor]: processActivityEvent: uid=10773, packageName=com.pockt48.lrc_to_cc_video.debug, activityOriginalStartResult=7, hwInterceptionMask=0, validMaskLength=4
+12-16 13:17:45.700  1697  7125 I [SECURITY]: [HPS][DEFAULT][PopupActivityEventMonitor]: processOnActivityLaunchedEvent originalResult : 7, windowType : 0
+12-16 13:17:45.700  1697  7125 I [SECURITY]: [HPS][DEFAULT][PopupActivityEventMonitor]: processOnActivityLaunchedEvent originalResult : 7, windowType : 0
+12-16 13:17:45.700  1697  7125 I [SECURITY]: [HPS][DEFAULT][PopupActivityEventMonitor]: processOnActivityLaunchedEvent originalResult : 7, windowType : 0
+12-16 13:17:45.701   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.701   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.705  2740  2998 I ScenarioService: app start speedup : com.pockt48.lrc_to_cc_video.debug.test
+12-16 13:17:45.710   922  1023 I Layer   : Task=1233692#4898: created
+12-16 13:17:45.712  1697  4940 I ActivityTaskManager: taskAppearedReady mTaskOrganizer: android.window.ITaskOrganizer$Stub$Proxy@9d0af6mDeferTaskAppear: falsemCreatedByOrganizer: falsemSurfaceControl: Surface(name=Task=1233692)/@0x8091c3bhasbeenVis: falsetask: Task{31d2f58 #1233692 type=standard ?? U=0 visible=false mode=fullscreen translucent=true sz=0}
+12-16 13:17:45.714   922  1023 I Layer   : ActivityRecord{59cf2ca u0 com.pockt48.lrc_to_cc_video.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity t1233692}#4899: created
+12-16 13:17:45.715  1400  1412 D AwareLog: iawared: WorkingsetProcessCommand subCmd = 352, userId=10773, pid=8149, com.pockt48.lrc_to_cc_video.debug/androidx.activity.ComponentActivity
+12-16 13:17:45.716  1400  1412 D AwareLog: iawared: WorkingsetStop com.pockt48.lrc_to_cc_video.debug/androidx.activity.ComponentActivity
+12-16 13:17:45.718  8149  8165 I LifecycleTransaction: activityCallbacks TopResumedActivityChangeItem{onTop=false}
+12-16 13:17:45.719   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.719   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.721  8149  8165 I LifecycleTransaction: lifecycleStateRequest PauseActivityItem{finished=false,userLeaving=true,configChanges=0,dontReport=false}
+12-16 13:17:45.721  2719  4148 E DollieActivityManagerAdapter: HwActivityNotifierEx null uid
+12-16 13:17:45.722  2719  4152 D Hicom_Monitor: ActivityNotifier not support:com.pockt48.lrc_to_cc_video.debug.test
+12-16 13:17:45.722  5614  5638 W ContentSensor_13.11.3.203_FrameworkRegistry: Unknown state is : showStartingWindow
+12-16 13:17:45.730  8149  8149 I HwViewRootImpl: remove sceneId 10 topId: 0
+12-16 13:17:45.732  8149  8149 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@64d5c45 in: PAUSED
+12-16 13:17:45.733  8149  8149 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=androidx.activity.ComponentActivity@64d5c45
+12-16 13:17:45.734  1697  1890 I AbilityCoordinationManager: notifyTrimMemory memoryLevel:0
+12-16 13:17:45.736  1697  1890 E AbilityGatewayManager: ability gateway is not available
+12-16 13:17:45.736   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.736   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.738  2740  3558 I AppFastHibernation: rev exception for visible pkg: com.pockt48.lrc_to_cc_video.debug.test
+12-16 13:17:45.739  1697  2171 E WMGatewayProxy: reportFocusedAppChanged: window manager gateway is not available.
+12-16 13:17:45.740  1697  1879 E WiFi_PRO_RecommendPortalController: mTopAppName: com.pockt48.lrc_to_cc_video.debug.test
+12-16 13:17:45.740  2719  7625 D Hicom_Monitor: AppSwitchNotifier not support app from:com.pockt48.lrc_to_cc_video.debug, to:com.pockt48.lrc_to_cc_video.debug.test
+12-16 13:17:45.740  1697  1879 D HwWifiNearFindMonitor: isHomeApp = false
+12-16 13:17:45.740  1697  2283 D HwWifiNearFindArbitration: handleHomeActivityChanged, not in home launcher
+12-16 13:17:45.740  1697  2283 D HwWifiNearFindArbitration: checkWifiNearFindSwitch, arbitrationCond = 1
+12-16 13:17:45.740  1697  2283 I HwWifiNearFindArbitration: checkMainChipCondition
+12-16 13:17:45.740  1697  2283 D HwWifiNearFindScanner: remove period wifi scan messages
+12-16 13:17:45.740  1697  2283 D HwWifiNearFindScanner: remove period wifi scan messages(HomeScene)
+12-16 13:17:45.740  1697  2283 D HwWifiNearFindScanner: remove long distance wifi scan messages
+12-16 13:17:45.740  1697  2283 D HwWifiNearFindScanner: remove check wifi scan state messages
+12-16 13:17:45.740  1697  2283 D HwWifiNearFindScanner: stop all kinds of wifi scan
+12-16 13:17:45.741  1374  3551 D DeferredProcess: DeferredProcessingService.cpp:137 NotifyAppSwitch() fromPkg: com.pockt48.lrc_to_cc_video.debug, toPkg: com.pockt48.lrc_to_cc_video.debug.test
+12-16 13:17:45.741  1374  3551 I DeferredProcess: DeferredProcessingService.cpp:140 NotifyAppSwitch() multi stage capture not support
+12-16 13:17:45.742  1697  1879 W ActivityManager: Sending non-protected broadcast com.huawei.android.wifi.GAME_ACTION from system 1697:system/1000 pkg android
+12-16 13:17:45.742  2719  5692 D Hicom_QosController: handleForegroundAppChanged pkgName:com.pockt48.lrc_to_cc_video.debug.test, lastPkg:com.pockt48.lrc_to_cc_video.debug
+12-16 13:17:45.742  1697  2171 D ZrHung.AppEyeFocusWindow: FocusWindowErrorScene CheckFreezeScreen
+12-16 13:17:45.743  2719  4152 I AssController: getAssistantList func:Func_buoy
+12-16 13:17:45.743  1697  1880 D HwAppAssistantUtils: wcBuoyList: [WS_Music, WS_Video]
+12-16 13:17:45.743  2772  3981 I HiAdKit.DC.PersistentMessageCenter:  notifyMessage com.huawei.hwid_app_switch_from_to_intent
+12-16 13:17:45.743  2719  4152 I AssController: getAssistantList func:WS_Music
+12-16 13:17:45.743  1697  1880 D HwAppAssistantUtils: WS_Music: []
+12-16 13:17:45.744  2719  4152 I AssController: getAssistantList func:WS_Video
+12-16 13:17:45.744  1697  1880 D HwAppAssistantUtils: WS_Video: []
+12-16 13:17:45.744  1697  1880 I HwAppAssistantUtils: com.pockt48.lrc_to_cc_video.debug.test, isInGameSpace: false, isBuoyApp: false
+12-16 13:17:45.744  2719  4152 I AssController: getAssistantList func:Func_buoy
+12-16 13:17:45.744  2462  5175 D HwAppAssistantUtils: wcBuoyList: [WS_Music, WS_Video]
+12-16 13:17:45.744  2719  4152 I AssController: getAssistantList func:WS_Music
+12-16 13:17:45.745  2462  5175 D HwAppAssistantUtils: WS_Music: []
+12-16 13:17:45.745  2719  4152 I AssController: getAssistantList func:WS_Video
+12-16 13:17:45.745  2462  5175 D HwAppAssistantUtils: WS_Video: []
+12-16 13:17:45.745  2719  4152 I {AssistantService-13.0.1.300}_AssistantApkNotifier: registerHwActivityNotifier call fromPackage:com.pockt48.lrc_to_cc_video.debug, toPackage:com.pockt48.lrc_to_cc_video.debug.test
+12-16 13:17:45.745  2719  5502 D {AssistantService-13.0.1.300}_AssistantApkNotifier: handleMessage app switch fromPackage:com.pockt48.lrc_to_cc_video.debug, toPackage:com.pockt48.lrc_to_cc_video.debug.test
+12-16 13:17:45.745  2462  5175 I HwAppAssistantUtils: com.pockt48.lrc_to_cc_video.debug.test, isInGameSpace: false, isSupportBuoy: false
+12-16 13:17:45.746  2462  5175 I CapsuleManager: onAppSwitch package=com.pockt48.lrc_to_cc_video.debug.test, current=com.pockt48.lrc_to_cc_video.debug
+12-16 13:17:45.746  1697  1879 I HwQoEJNI: SetTcpRecoverRule 0 OK of 10774
+12-16 13:17:45.747  1697  2374 I WiFi_PRO_WifiProStateMachine: current app com.pockt48.lrc_to_cc_video.debug.test, has changed
+12-16 13:17:45.747  1697  2374 I WiFi_PRO_WifiProStateMachine: not in RecommendWifi2CellState.
+12-16 13:17:45.747  2719  7625 I HiBeckonService: current package: com.pockt48.lrc_to_cc_video.debug.test; appType is:-1
+12-16 13:17:45.749  1697  1866 I DecorView[test]: pkgName:com.pockt48.lrc_to_cc_video.debug.test old windowMode:0 new windoMode:1, isFixedSize:false, isStackNeedCaptionView:true
+12-16 13:17:45.749  2719  7625 I HiBeckonService: current package: com.pockt48.lrc_to_cc_video.debug.test; isShieldScenes=false
+12-16 13:17:45.749  1697  2171 I DeviceIdentifiers: udid has been read success, return!
+12-16 13:17:45.749  2719  7625 I HiBeckonService: beckon mode switch isMsdpEnabled = true isShieldScenes = false; isCalling = false
+12-16 13:17:45.749  2719  7625 I HiBeckonService: beckon enable msdp
+12-16 13:17:45.749  2719  7625 I HiBeckonService: msdp has been enable
+12-16 13:17:45.749  2772  3994 I HiAdKit.DC.CommonSystemUtil:  isDeviceProvisioned: true
+12-16 13:17:45.750  2740  2998 I ScenarioService: refresh visibleApp:[com.pockt48.lrc_to_cc_video.debug.test, com.pockt48.lrc_to_cc_video.debug]
+12-16 13:17:45.751  1697  1891 W libprocessgroup: Failed to open /dev/stune/top-app/cgroup.procs: No such file or directory
+12-16 13:17:45.751  1697  1891 W libprocessgroup: ExecuteForProcess failed for aggregate profile: No such file or directory
+12-16 13:17:45.751  8277  8297 I LifecycleTransaction: activityCallbacks LaunchActivityItem{intent=Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10000000 cmp=com.pockt48.lrc_to_cc_video.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity },ident=94171850,info=ActivityInfo{584c9c3 androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity},curConfig={1.0 ?mcc?mnc [zh_US_#Hans,en_US] ldltr sw448dp w448dp h884dp 480dpi nrml long hdr widecg port night finger -keyb/v/h -nav/h winConfig={ mBounds=Rect(0, 0 - 1344, 2772) mAppBounds=Rect(0, 120 - 1344, 2772) mMaxBounds=Rect(0, 0 - 1344, 2772) mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0 mPopOverMode=0} suim:1 extflag:8 s.719 fontWeightAdjustment=0},overrideConfig={1.0 ?mcc?mnc [zh_US_#Hans,en_US] ldltr sw448dp w448dp h884dp 480dpi nrml long hdr widecg port night finger -keyb/v/h -nav/h winConfig={ mBounds=Rect(0, 0 - 1344, 2772) mAppBounds=Rect(0, 120 - 1344, 2772) mMaxBounds=Rect(0, 0 - 1344, 2772) mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=standard mAlwaysOnTop=undefined mRotation=ROTATION_0 mPopOverMode=0} suim:1 extflag:8 s.1 fontWeightAdjustment=0},referrer=com.pockt48.lrc_to_cc_video.debug,procState=18,state=null,persistentState=null,pendingResults=null,pendingNewIntents=null,options=null,profilerInfo=null,assistToken=android.os.BinderProxy@ed58240,rotationAdj=null,shareableActivityToken=android.os.BinderProxy@c182579}
+12-16 13:17:45.751  2462  2462 I HwScreenRecorderTimer: updateCapsuleState isTransientShown=false isStatusBarWindowShown=true hasScreenRecorderTimer=false isPanelExpand=false
+12-16 13:17:45.751  2462  2462 D HwCapsuleCacheList: produceData []
+12-16 13:17:45.751  2462  2462 I HwCapsuleDataConsumer: onDataProduce isAnimatorRunning=false
+12-16 13:17:45.752  8277  8297 I LifecycleTransaction: lifecycleStateRequest ResumeActivityItem{procState=-1,updateProcState=false,isForward=true}
+12-16 13:17:45.752   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.752   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.752  1697  1866 D MouseWheelSynthesizer: mMoveStepInDp: 64, mMoveStepInPixel: 192, mUpTimeDelayed: 100
+12-16 13:17:45.753  1697  1866 D ViewRootImpl: ViewUI ViewRootImpl mIsInProductivePCDisplay: false
+12-16 13:17:45.754  8277  8277 I HwViewRootImpl: Add sceneId 2 topId: 0
+12-16 13:17:45.754  8277  8277 I HwViewRootImpl: Add sceneId 9 topId: 2
+12-16 13:17:45.755  8277  8297 I LifecycleTransaction: activityCallbacks TopResumedActivityChangeItem{onTop=true}
+12-16 13:17:45.755  1697  1879 I HmCameraWhiteListUtils: getDownloadCfgFile dir:/system/emui/base/thirdappfilter/third_app_filter.xml
+12-16 13:17:45.756   922  1023 D SurfaceFlingerEx: RoundCornerDisplay: receive surface status = 4
+12-16 13:17:45.756  2772  3994 I HiAdKit.DC.ACREntry:  oobe: false
+12-16 13:17:45.756   922  1023 I RoundCornerDisplay: [OnSurfaceStatusChanged]hidestatus is not changed: new = 0, old = 0
+12-16 13:17:45.756   922  1023 I RoundCornerDisplay: [OnSurfaceStatusChanged]sideRegionStatus is not changed: sideRegionStatus = 1, m_sideRegionMode = 0
+12-16 13:17:45.756  2740  4535 I PGServer: getTopFrontApp. calling pkg: android
+12-16 13:17:45.756   922  1023 I Layer   : d671e88 Splash Screen com.pockt48.lrc_to_cc_video.debug.test#4900: created
+12-16 13:17:45.757  2772  5499 I HwMSDPMovementManager: getCurrentMovement type 0
+12-16 13:17:45.757  2772  3339 I HiAdKit.DC.AppDataCollectionProvider:  execute cmd: 5
+12-16 13:17:45.757  2772  3339 I HiAdKit.DC.AppDataCollectionManager:  report third
+12-16 13:17:45.758  2772  3339 W fwkit_kims: [fwkit KIMSServiceController.java:61] Can't find the specific package.
+12-16 13:17:45.758  2772  3339 I HiAdKit.DC.AppDataCollectionManager:  aop is true
+12-16 13:17:45.758  1112  1352 I aptouch_daemon: begin, cmd[0], flag[16]
+12-16 13:17:45.758  1112  1352 I aptouch_daemon: Excute:86: cmd=power_time, param=
+12-16 13:17:45.758  1112  1352 I aptouch_daemon: get_cmd, power_time
+12-16 13:17:45.759  1112  1352 I aptouch_daemon: excute_cmd_end, cmd: power_time.
+12-16 13:17:45.759   902   902 I aptouch_daemon: ret = ap:core:active:970706+idle:25790157#side:active:0+idle:0#
+12-16 13:17:45.759  2772  3339 I MMKV    : <MMKV.cpp:1170::sync> MMKV::sync, SyncFlag = 0
+12-16 13:17:45.759   877   898 I ArHal   : (ArDataGetState:1476):id[2]
+12-16 13:17:45.759   918 10696 D AudioPolicyService: getUidState(10774) cacheIter->second.first, return cacheIter->second.second(18)
+12-16 13:17:45.759  1697  1866 I InsetsController: ViewUI_insets updateState new source: InsetsSource: {mType=ITYPE_STATUS_BAR, mFrame=[0,0][1344,120], mVisible=true}
+12-16 13:17:45.759  1697  1866 I InsetsController: ViewUI_insets updateState new source: InsetsSource: {mType=ITYPE_NAVIGATION_BAR, mFrame=[0,0][0,0], mVisible=false}
+12-16 13:17:45.760  1697  1866 D InputEventReceiver: dispatchInputInterval 0
+12-16 13:17:45.760  3318  3380 I HiAdKit.PpsCoreService.Cmd:  isCmdAllowAccess rom: true permitRegion: 1
+12-16 13:17:45.761  3318  3380 I HiAdKit.PpsCoreService.Cmd:  call method: reportConsent
+12-16 13:17:45.761  3318  3380 I HiAdKit.PpsCoreService.Cmd:  callerPkg: com.huawei.hwid
+12-16 13:17:45.761  1697  1866 I HwSoraManager: SORA is disabled for Splash Screen com.pockt48.lrc_to_cc_video.debug.test
+12-16 13:17:45.761  2740  3558 I PG_ash  : com.pockt48.lrc_to_cc_video.debug.test become visible
+12-16 13:17:45.761  2740  3558 I PG_ash  : Visible app changed pkg : com.pockt48.lrc_to_cc_video.debug.test, visible: true
+12-16 13:17:45.762  2740  3558 I PG_ash  : request H pkgs: [com.huawei.search, com.huawei.android.totemweather, com.huawei.browser] reason: widget_invisible
+12-16 13:17:45.762  2462  2462 D HwColumnSystem: normal mode, mWidthPixel: 1296
+12-16 13:17:45.762  2719  5692 D QosAppStateCache: addForegroundApp. apps:[]
+12-16 13:17:45.762  1697  1879 I HmCameraWhiteListUtils: other function may be added to the xml later, parse it here
+12-16 13:17:45.763  2719  5692 D Hicom_WifiQosManager: no need check wifi type
+12-16 13:17:45.763  2719  5692 D Hicom_Router_QosAccOperation: stop heartbeat.
+12-16 13:17:45.763  1697  1891 W libprocessgroup: Failed to open /dev/stune/foreground/cgroup.procs: No such file or directory
+12-16 13:17:45.763  1697  1891 W libprocessgroup: ExecuteForProcess failed for aggregate profile: No such file or directory
+12-16 13:17:45.764  2719  3066 D DollieActivityManagerAdapter: [Paused] pid:8149 uid:10773 ComponentInfo{com.pockt48.lrc_to_cc_video.debug/androidx.activity.ComponentActivity} uidState:2
+12-16 13:17:45.764  2719  7625 D Hicom_Monitor: ActivityNotifier not support:com.pockt48.lrc_to_cc_video.debug
+12-16 13:17:45.765  2740  2998 I ScenarioService: app run front pkg: com.pockt48.lrc_to_cc_video.debug.test
+12-16 13:17:45.765  2740  2998 D ScenarioService: front pkg : com.pockt48.lrc_to_cc_video.debug.test launcher: false
+12-16 13:17:45.765  2740  2998 D ScenarioService: new above launcher front pkgs: [com.pockt48.lrc_to_cc_video.debug, com.pockt48.lrc_to_cc_video.debug.test]
+12-16 13:17:45.765  2740  2998 I AppsUsage: scnOff: false FgAPP: com.pockt48.lrc_to_cc_video.debug.test BgAPP: com.pockt48.lrc_to_cc_video.debug
+12-16 13:17:45.765  2740  3558 I PG_ash  : front pkg : com.pockt48.lrc_to_cc_video.debug.test
+12-16 13:17:45.765  2740  3558 I PG_ash  : Visible app changed pkg : com.pockt48.lrc_to_cc_video.debug.test, visible: true
+12-16 13:17:45.765  2740  3558 I ApplistMgr: health notify , current front pkg : com.pockt48.lrc_to_cc_video.debug.test, last front pkg : com.pockt48.lrc_to_cc_video.debug
+12-16 13:17:45.765  2740  4099 I PGServer: report state:10000 event type:2 pid:0 uid:0 pkg:com.pockt48.lrc_to_cc_video.debug to pid: 2719
+12-16 13:17:45.766  2740  4099 I PGServer: report state:10000 event type:2 pid:0 uid:0 pkg:com.pockt48.lrc_to_cc_video.debug to pid: 1697
+12-16 13:17:45.766  2740  4099 I PGServer: report state:10000 event type:2 pid:0 uid:0 pkg:com.pockt48.lrc_to_cc_video.debug to pid: 2740
+12-16 13:17:45.766  2740  4099 D ApsPgPlug: APK: onStateChanged stateType: 10000, pkg:com.pockt48.lrc_to_cc_video.debug
+12-16 13:17:45.766  2740  4099 I SceneReceiver: state type: 10000 eventType:2 pid:0 uid:0 pkg:com.pockt48.lrc_to_cc_video.debug
+12-16 13:17:45.766  2740  4099 I PGServer: report state:10000 event type:1 pid:0 uid:0 pkg:com.pockt48.lrc_to_cc_video.debug.test to pid: 2719
+12-16 13:17:45.766  2740  4099 I PGServer: report state:10000 event type:1 pid:0 uid:0 pkg:com.pockt48.lrc_to_cc_video.debug.test to pid: 1697
+12-16 13:17:45.766  2740  4099 I PGServer: report state:10000 event type:1 pid:0 uid:0 pkg:com.pockt48.lrc_to_cc_video.debug.test to pid: 2740
+12-16 13:17:45.766  2740  4099 D ApsPgPlug: APK: onStateChanged stateType: 10000, pkg:com.pockt48.lrc_to_cc_video.debug.test
+12-16 13:17:45.766  1697  2425 D OpenGLRenderer: disableOutlineDraw is true
+12-16 13:17:45.766  2740  4099 I SceneReceiver: state type: 10000 eventType:1 pid:0 uid:0 pkg:com.pockt48.lrc_to_cc_video.debug.test
+12-16 13:17:45.766   922   922 I Layer   : *#4875: destroyed
+12-16 13:17:45.767   816   816 I OemNetd : setChrAppUid(10, 10774)
+12-16 13:17:45.767   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.768   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.768  2740  2768 I PGServer: checkPkgType. calling pkg: android
+12-16 13:17:45.768  1373  1373 D ITouchService: itouch currentPackageName = com.pockt48.lrc_to_cc_video.debug.test
+12-16 13:17:45.769  1373  1373 D ITouchService: itouch appType=-1 appState=1 gameMode=2
+12-16 13:17:45.769  1373  1373 D ITouchService: itouchReaderMonitor empty
+12-16 13:17:45.769  1373  1373 D ITouchService: g_itouch_reader_monitor Monitor::IsReaderMonitorEnable()=0
+12-16 13:17:45.769  1373  1373 D ITouchService: itouch getCurrentParmID tempPkg=com.pockt48.lrc_to_cc_video.debug.xxx
+12-16 13:17:45.769  1373  1373 D ITouchService: itouch:app com.pockt48.lrc_to_cc_video.debug.test is  not game app
+12-16 13:17:45.769  1373  1373 D ITouchService: itouch:app com.pockt48.lrc_to_cc_video.debug.test is  not in StylusPenList
+12-16 13:17:45.769  1373  1373 D ITouchService: itouch:styluspen_switch is disable
+12-16 13:17:45.769  1373  1373 D ITouchService: itouch:currentAppTypeName =|UNKNOWN|
+12-16 13:17:45.769  2719  4162 D Hicom_Monitor: handleAppForeground not support app :com.pockt48.lrc_to_cc_video.debug.test
+12-16 13:17:45.770  5614  5638 W ContentSensor_13.11.3.203_ContentSensorService: mEventListener is null 
+12-16 13:17:45.771  2740  2998 I ScenarioService: app focus change from: com.pockt48.lrc_to_cc_video.debug to:com.pockt48.lrc_to_cc_video.debug.test
+12-16 13:17:45.771  1697  1866 I DecorView: updateColorViewInt type:0 size: 120 color:ff000000 appColor:ff000000
+12-16 13:17:45.772  2756  3230 D HwLauncher: LocalTaskList loadTasksInBackground:16 numTasks:16 currentUserId:0
+12-16 13:17:45.772   918 10696 I EffectHvsController: SetGameModeForeground SetGameModeForeground isForeground 0
+12-16 13:17:45.772  1697  4875 I system_server: SWAP_CPU: get cpu number = 8
+12-16 13:17:45.772  1697  4875 I system_server: SWAP_CPU: set affinity to 4-7 success
+12-16 13:17:45.773   922  1023 I Layer   : Splash Screen com.pockt48.lrc_to_cc_video.debug.test#4901: created
+12-16 13:17:45.773  2462  2462 I NotifSectionsManager: updateFirstAndLastViewsForAllSections, changed:false
+12-16 13:17:45.773  1697  4875 I system_server: SWAP_CPU: get cpu number = 8
+12-16 13:17:45.773  1697  4875 I system_server: SWAP_CPU: set affinity to 0-7 success
+12-16 13:17:45.775  2462  2462 D StackScrollAlgorithm: liveRowList is empty
+12-16 13:17:45.777  2462  2462 D HwCapsuleCacheList: consumeData []
+12-16 13:17:45.777  2462  2462 I HwStatusBarCapsuleHelper: onCapsuleDataUpdate isOverlay=true, mIsCapsuleLauncherAnimationStart=false
+12-16 13:17:45.777  2462  2462 I HwStatusBarCapsuleView: hide capsule
+12-16 13:17:45.777  2462  2462 I HwStatusBarCapsuleHelper: onCapsuleDataUpdate isOverlay=false, mIsCapsuleLauncherAnimationStart=false
+12-16 13:17:45.777  2462  2462 I HwStatusBarCapsuleView: hide capsule
+12-16 13:17:45.777  2462  2462 D HwCapsuleCacheList: consumeData null
+12-16 13:17:45.778  1697  2235 W AwareLog: SchedLevelBoost: onFgActivitiesChanged config not set!
+12-16 13:17:45.779  1697  2378 I system_server: prelaunch: ServerRmeResourceCollectorGetNextListInternal start with timeshift 0
+12-16 13:17:45.782  1697  1866 D BufferQueueCore: BufferQueueCore: mDebugHwFlow=0, mIsBufferQueueLogVSupport=0.
+12-16 13:17:45.783  8277  8277 I DecorView[]: pkgName:com.pockt48.lrc_to_cc_video.debug.test old windowMode:0 new windoMode:1, isFixedSize:false, isStackNeedCaptionView:true
+12-16 13:17:45.783  1697  2425 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-16 13:17:45.783  8277  8277 I RmeSchedManager: init Rme, version is: v1.0
+12-16 13:17:45.784  1400  1412 D AwareLog: iawared: set /proc/1697/task/8409/static_vip vip
+12-16 13:17:45.785  1697  4940 I FocusResolver: Lost focus window in display 0
+12-16 13:17:45.785   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.785   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.792  1697  1866 I HwViewRootImpl: removeInvalidNode all the node in jank list is out of time
+12-16 13:17:45.793  8277  8277 D MouseWheelSynthesizer: mMoveStepInDp: 64, mMoveStepInPixel: 192, mUpTimeDelayed: 100
+12-16 13:17:45.794  8277  8277 D ViewRootImpl: ViewUI ViewRootImpl mIsInProductivePCDisplay: false
+12-16 13:17:45.797  1697  1866 I ActivityTaskManager: taskAppearedReady mTaskOrganizer: android.window.ITaskOrganizer$Stub$Proxy@9d0af6mDeferTaskAppear: falsemCreatedByOrganizer: falsemSurfaceControl: Surface(name=Task=1233692)/@0x8091c3bhasbeenVis: truetask: Task{31d2f58 #1233692 type=standard A=10774:com.pockt48.lrc_to_cc_video.debug.test U=0 visible=true mode=fullscreen translucent=false sz=1}
+12-16 13:17:45.798  1697  1866 I ActivityTaskManager: taskAppearedReady mTaskOrganizer: android.window.ITaskOrganizer$Stub$Proxy@9d0af6mDeferTaskAppear: falsemCreatedByOrganizer: falsemSurfaceControl: Surface(name=Task=1233692)/@0x8091c3bhasbeenVis: truetask: Task{31d2f58 #1233692 type=standard A=10774:com.pockt48.lrc_to_cc_video.debug.test U=0 visible=true mode=fullscreen translucent=false sz=1}
+12-16 13:17:45.799  2462  2462 I ShellTaskOrganizer: Task appeared taskId: 1233692
+12-16 13:17:45.799   922   922 I BufferStateLayer: setBuffer: Splash Screen com.pockt48.lrc_to_cc_video.debug.test#4901: first buffer comes.
+12-16 13:17:45.800  2740  2998 I ScenarioService: app is visible from system: com.pockt48.lrc_to_cc_video.debug
+12-16 13:17:45.800  2740  2998 I ScenarioService: app is visible from system: com.pockt48.lrc_to_cc_video.debug.test
+12-16 13:17:45.800  2740  2998 I ScenarioService: not same pkg need update from system
+12-16 13:17:45.801   922  1023 I SurfaceFlinger: captureLayers: started, pid 1697, uid 1000
+12-16 13:17:45.801   922  1023 I SurfaceFlinger: hasCaptureBlackoutContentPermission: pid 1697, uid 1000, checkPermissionResult is true
+12-16 13:17:45.802   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.803   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.806   922  1023 I SurfaceFlinger: hasCaptureBlackoutContentPermission: pid 1697, uid 1000, checkPermissionResult is true
+12-16 13:17:45.806   922  1023 I SurfaceFlinger: captureLayers: end, status 0
+12-16 13:17:45.806   922   922 I Layer   : Screenshot Parent#4902: created
+12-16 13:17:45.809   922   922 I Layer   : *#4902: destroyed
+12-16 13:17:45.814  2740  3482 I AppFastHibernation: fast unF_Z process uid: 10141 pkg: com.huawei.health
+12-16 13:17:45.814  2740  3482 I AppFastHibernation: fast unF_Z process uid: 10143 pkg: com.huawei.notepad
+12-16 13:17:45.814  2740  3482 I AppFastHibernation: fast unF_Z process uid: 10179 pkg: com.huawei.ohos.suggestion
+12-16 13:17:45.815   922  1023 I Layer   : Surface(name=720c74e StatusBar)/@0x1d4b32c - animation-leash of insets_animation#4903: created
+12-16 13:17:45.817  1697  2378 I system_server: com.pockt48.lrc_to_cc_video.debug
+12-16 13:17:45.817  1697  2378 I system_server: com.pockt48.lrc_to_cc_video.debug.test
+12-16 13:17:45.817  1697  2378 I system_server: com.android.settings
+12-16 13:17:45.817  1697  2378 I system_server: com.huawei.notepad
+12-16 13:17:45.817  1697  2378 I system_server: com.jaguarlandrover.rangerover.app.cn
+12-16 13:17:45.817  1697  2378 I system_server: com.lemon.lv
+12-16 13:17:45.817  1697  2378 I system_server: com.android.permissioncontroller
+12-16 13:17:45.817  1697  2378 I system_server: cc.kafuu.bilidownload
+12-16 13:17:45.817  1697  2378 I system_server: com.android.documentsui
+12-16 13:17:45.817  1697  2378 I system_server: com.jlr.landrover.incontrolremote.ch.debug
+12-16 13:17:45.817  1697  2378 I system_server: com.huawei.audioaccessorymanager
+12-16 13:17:45.817  1697  2378 I system_server: com.android.incallui
+12-16 13:17:45.817  1697  2378 I system_server: com.jaguarlandrover.rangerover.app.cn.debug
+12-16 13:17:45.817  1697  2378 I system_server: com.huawei.browser
+12-16 13:17:45.817  1697  2378 I system_server: com.huawei.himovie.local
+12-16 13:17:45.817  1697  2378 I system_server: com.huawei.photos
+12-16 13:17:45.817  1697  2378 I system_server: com.jlr.landrover.incontrolremote.ch.appstore
+12-16 13:17:45.817  1697  2378 I system_server: com.huawei.securitymgr
+12-16 13:17:45.817  1697  2378 I system_server: com.huawei.contacts
+12-16 13:17:45.817  1697  2378 I system_server: com.huawei.android.pushagent
+12-16 13:17:45.817  1697  2378 I system_server: com.huawei.hidisk
+12-16 13:17:45.817  1697  2378 I system_server: com.huawei.camera
+12-16 13:17:45.817  1697  2378 I system_server: com.android.mms
+12-16 13:17:45.817  1697  2378 I system_server: com.huawei.hwid
+12-16 13:17:45.817  1697  2378 I system_server: com.huawei.android.internal.app
+12-16 13:17:45.817  1697  2378 I system_server: com.huawei.systemserver
+12-16 13:17:45.817  1697  2378 I system_server: com.taobao.taobao
+12-16 13:17:45.817  1697  2378 I system_server: com.tencent.mm
+12-16 13:17:45.817  1697  2378 I system_server: com.jaguarlandrover.rangerover.app
+12-16 13:17:45.817  1697  2378 I system_server: com.huawei.systemmanager
+12-16 13:17:45.818   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.818   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.818   922  1023 I Layer   : 3787385 com.pockt48.lrc_to_cc_video.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity#4904: created
+12-16 13:17:45.820  8277  8277 I InsetsController: ViewUI_insets updateState new source: InsetsSource: {mType=ITYPE_STATUS_BAR, mFrame=[0,0][1344,120], mVisible=true}
+12-16 13:17:45.820  8277  8277 I InsetsController: ViewUI_insets updateState new source: InsetsSource: {mType=ITYPE_NAVIGATION_BAR, mFrame=[0,0][0,0], mVisible=false}
+12-16 13:17:45.821  8277  8277 D InputEventReceiver: dispatchInputInterval 0
+12-16 13:17:45.823  1697  1866 D InsetsSourceConsumer: ViewUI_insets setControl -> ITYPE_STATUS_BAR on Splash Screen com.pockt48.lrc_to_cc_video.debug.test
+12-16 13:17:45.823  1697  1866 D InsetsSourceConsumer: ViewUI_insets setControl mType:0, requestedVisible:true, getLeash:Surface(name=Surface(name=720c74e StatusBar)/@0x1d4b32c - animation-leash of insets_animation)/@0x9eb7a0b, needAnimation:false, mIsAnimationPending:false, getRootViewTitle:Splash Screen com.pockt48.lrc_to_cc_video.debug.test
+12-16 13:17:45.823  8277  8277 I HwSoraManager: SORA is disabled for androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity
+12-16 13:17:45.825  8277  8277 I DecorView: updateColorViewInt type:0 size: 120 color:ff000000 appColor:ff000000
+12-16 13:17:45.825  8149  8149 I InsetsSourceConsumer: ViewUI_insets mSourceControl is null notifyControlRevoked type: 0
+12-16 13:17:45.826  1697  2423 V Bitmap  : Bitmap copy from HARDWARE to ARGB_8888
+12-16 13:17:45.828   922  4715 I Layer   : com.pockt48.lrc_to_cc_video.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity#4905: created
+12-16 13:17:45.828  8277  8410 D HiTouch_PressGestureDetector: onAttached, package=com.pockt48.lrc_to_cc_video.debug.test, windowType=1, mIsHiTouchRestricted=false
+12-16 13:17:45.834   922   922 I Layer   : [*#4894] reparent null
+12-16 13:17:45.834   922   922 I Layer   : setFlags: *#4893 hide
+12-16 13:17:45.836  8149  8205 D OpenGLRenderer: endAllActiveAnimators on 0xb400006fb8b1fe00 (UnprojectedRipple) with handle 0xb400006fc1f36820
+12-16 13:17:45.837  1697  2258 I GestureNavManager: FocusWindowBottom Options = 0x10, isDisabled = false
+12-16 13:17:45.837  1697  4930 I HwSwingMotionGestureHub: current app:com.pockt48.lrc_to_cc_video.debug.test,appType:-1
+12-16 13:17:45.837   907   907 D uniperf server: EnterActionProc DoParse failed, cmdId=13253
+12-16 13:17:45.839   907   907 D uniperf hal: do UniPerfEvent failed, cmdId=13253, ret=2
+12-16 13:17:45.840   922   922 I BufferLayer: preparePerFrameCompositionState: Splash Screen com.pockt48.lrc_to_cc_video.debug.test#4901: first buffer updated to LayerFE. frame=1
+12-16 13:17:45.840   922  4715 D SurfaceFlingerEx: RoundCornerDisplay: receive surface status = 4
+12-16 13:17:45.840   922  4715 I RoundCornerDisplay: [OnSurfaceStatusChanged]hidestatus is not changed: new = 0, old = 0
+12-16 13:17:45.840   922  4715 I RoundCornerDisplay: [OnSurfaceStatusChanged]sideRegionStatus is not changed: sideRegionStatus = 1, m_sideRegionMode = 0
+12-16 13:17:45.840  1697  1863 D HwPhoneWindowManager: Transact:setSystemUIColor to status bar service
+12-16 13:17:45.841   922  4715 I Layer   : Surface(name=720c74e StatusBar)/@0x1d4b32c - animation-leash of insets_animation#4906: created
+12-16 13:17:45.842   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.842   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.842  1697  4930 D ZrHung.AppEyeFocusWindow: FocusWindowErrorScene cancelCheckFreezeScreen
+12-16 13:17:45.842  1697  4930 D ZrHung.AppEyeTransparentWindow: TransparentWindow mHungConfigStatus = 0,mHungConfigEnable = 1
+12-16 13:17:45.844  8277  8277 D BufferQueueCore: BufferQueueCore: mDebugHwFlow=0, mIsBufferQueueLogVSupport=0.
+12-16 13:17:45.846  8277  8277 D InsetsSourceConsumer: ViewUI_insets setControl -> ITYPE_STATUS_BAR on com.pockt48.lrc_to_cc_video.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity
+12-16 13:17:45.846  8277  8277 D InsetsSourceConsumer: ViewUI_insets setControl mType:0, requestedVisible:true, getLeash:null, needAnimation:false, mIsAnimationPending:false, getRootViewTitle:com.pockt48.lrc_to_cc_video.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity
+12-16 13:17:45.848  8277  8299 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-16 13:17:45.849   922   922 I Layer   : [*#4903] reparent null
+12-16 13:17:45.853   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.853   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.851  1400  1412 D AwareLog: iawared: set /proc/8277/task/8411/static_vip vip
+12-16 13:17:45.861  1697  1866 I InsetsSourceConsumer: ViewUI_insets mSourceControl is null notifyControlRevoked type: 0
+12-16 13:17:45.864  8149  8165 I LifecycleTransaction: lifecycleStateRequest DestroyActivityItem{finished=true,mConfigChanges=0}
+12-16 13:17:45.864  8149  8149 D RtgSchedIpcFile: setCommandByIoctl failed ret:-1, cmdid:22, errno:103
+12-16 13:17:45.866   922   922 I Layer   : *#4903: destroyed
+12-16 13:17:45.867  8149  8149 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@64d5c45 in: STOPPED
+12-16 13:17:45.869  1697  2171 I FocusResolver: window 3787385 com.pockt48.lrc_to_cc_video.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity is focusable even if it is not visible.
+12-16 13:17:45.869  1697  2171 I FocusResolver: setFocusedWindow 3787385 com.pockt48.lrc_to_cc_video.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity on display 0, result:OK
+12-16 13:17:45.869   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.869   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.869  8149  8149 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=androidx.activity.ComponentActivity@64d5c45
+12-16 13:17:45.870  8277  8277 I HwViewRootImpl: remove sceneId 2 topId: 9
+12-16 13:17:45.870  8277  8277 I HwViewRootImpl: remove sceneId 9 topId: 0
+12-16 13:17:45.870  8277  8277 I HwViewRootImpl: Add sceneId 10 topId: 0
+12-16 13:17:45.870  1697  2171 I FocusResolver: Focus entered window 3787385 com.pockt48.lrc_to_cc_video.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity in display 0, reason:setFocusedWindow
+12-16 13:17:45.872  8277  8299 D OpenGLRenderer: disableOutlineDraw is true
+12-16 13:17:45.876  1697  2235 E AwareLog: CpuProcessInherit: files null 
+12-16 13:17:45.876  1697  2235 W AwareLog: SchedLevelBoost: onFgActivitiesChanged config not set!
+12-16 13:17:45.877  1373  1373 D ITouchService: itouch currentPackageName = com.pockt48.lrc_to_cc_video.debug
+12-16 13:17:45.877  1373  1373 D ITouchService: itouch appType=-1 appState=0 gameMode=2
+12-16 13:17:45.877  1373  1373 D ITouchService: itouchReaderMonitor empty
+12-16 13:17:45.877  1373  1373 D ITouchService: g_itouch_reader_monitor Monitor::IsReaderMonitorEnable()=0
+12-16 13:17:45.878  1373  1373 D ITouchService: itouch getCurrentParmID tempPkg=com.pockt48.lrc_to_cc_video.xxx
+12-16 13:17:45.878  1373  1373 D ITouchService: itouch:app com.pockt48.lrc_to_cc_video.debug is  not game app
+12-16 13:17:45.878  1373  1373 D ITouchService: itouch:app com.pockt48.lrc_to_cc_video.debug is  not in StylusPenList
+12-16 13:17:45.878  1373  1373 D ITouchService: itouch:styluspen_switch is disable
+12-16 13:17:45.878  1373  1373 D ITouchService: itouch:currentAppTypeName =|UNKNOWN|
+12-16 13:17:45.880  1697  1879 I HmCameraWhiteListUtils: getDownloadCfgFile dir:/system/emui/base/thirdappfilter/third_app_filter.xml
+12-16 13:17:45.882   922   922 I BufferStateLayer: setBuffer: com.pockt48.lrc_to_cc_video.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity#4905: first buffer comes.
+12-16 13:17:45.883  8149  8149 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@64d5c45 in: DESTROYED
+12-16 13:17:45.883  1697  1866 I ImeFocusController: ViewUI imeDisplayId:0 contextDisplayId:0
+12-16 13:17:45.883  8149  8149 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-16 13:17:45.882   918 10696 D AudioPolicyService: getUidState(10773) cacheIter->second.first, return cacheIter->second.second(2)
+12-16 13:17:45.884  8149  8149 I InputMethodManager: setNextServedViewLocked in view is null
+12-16 13:17:45.884  8149  8149 I InputMethodManager: FINISH INPUT: mServedView = :DecorView@3a2ec11[ComponentActivity],focus=false,windowFocus=false,autofillUiShowing=false,window=android.view.ViewRootImpl$W@671e176,displayId=0,temporaryDetach=false,hasImeFocus=true
+12-16 13:17:45.884  8149  8149 I InputMethodManager: getServedView is DecorView@3a2ec11[ComponentActivity]
+12-16 13:17:45.884  8149  8149 I InputMethodManager: setServedViewLocked in view is null
+12-16 13:17:45.884  8149  8149 I InputMethodManager: set currentRootView to : null
+12-16 13:17:45.885   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.885   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.885  2719  3066 D DollieActivityManagerAdapter: [UidStateChanged]  uid:10773 uidState:4
+12-16 13:17:45.885  2719  3066 E DollieAdapterService: notifyActivityState pkg:com.pockt48.lrc_to_cc_video.debug/androidx.activity.ComponentActivity state:4 fg:false mUid:10773
+12-16 13:17:45.888  2719  3066 E HwPacketFilterBypass: sendRequestToKernel SOCKET_CLOSE_DETECT_UID_DEL [10773]
+12-16 13:17:45.888  2719  3066 I HwPacketFilterBypass: handleActivityUidStateChanged uid:10773 -1 foreground:0
+12-16 13:17:45.888  2719  3066 I HwPacketFilterBypass: isAllowSendSmartCureToChr false, no exceptions occur, dropCnt:0
+12-16 13:17:45.888  2719  3066 I HwPacketFilterBypass: no exceptions occur, dropCnt:0
+12-16 13:17:45.888  2719  3066 I HwPacketFilterBypass: isAllowSendDataDropChr false, no exceptions occur
+12-16 13:17:45.888  2719  3066 I NetPredictEngine: ObserveState processMessage 11
+12-16 13:17:45.888  2719  3066 I NetPredictEngine: Parent processMessage 11
+12-16 13:17:45.888  2719  3066 I OllieMsgCenter: publishEvt=2130771969
+12-16 13:17:45.888  1437  1636 E Parcel  : Reading a NULL string not supported here.
+12-16 13:17:45.889  1697  4937 D wifiserviceimpl: netmask =16777215
+12-16 13:17:45.890  8277  8292 I LifecycleTransaction: activityCallbacks TopResumedActivityChangeItem{onTop=false}
+12-16 13:17:45.891  1697  2171 E WMGatewayProxy: reportFocusedAppChanged: window manager gateway is not available.
+12-16 13:17:45.891  2756  2756 I RmeSchedManager: init Rme, version is: v1.0
+12-16 13:17:45.893  1697  1862 I ActivityTaskManager: Displayed com.pockt48.lrc_to_cc_video.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity: +182ms
+12-16 13:17:45.894   922  4715 I Layer   : Surface(name=720c74e StatusBar)/@0x1d4b32c - animation-leash of insets_animation#4907: created
+12-16 13:17:45.894  2719  3066 I AppDynamicRtt: getAppRttSlowThreshold rtt is smaller than 2 * means, rttSlowThreshold:0, means:40
+12-16 13:17:45.895  2719  3066 I OllieMsgCenter: publishEvt=2134966274
+12-16 13:17:45.895  2719  3066 I AppStallManager: OllieInternalEvtConsts.EVENT_APPINFO_ACTION_UID_STATE_CHANGED
+12-16 13:17:45.895  1697  4937 D HwConnectivityManagerImpl: startappqoednscollection action =1timer =1000
+12-16 13:17:45.896  1697  2171 D ZrHung.AppEyeFocusWindow: FocusWindowErrorScene CheckFreezeScreen
+12-16 13:17:45.897   922  4715 I SurfaceFlinger: captureLayers: started, pid 1697, uid 1000
+12-16 13:17:45.897   922  4715 I SurfaceFlinger: hasCaptureBlackoutContentPermission: pid 1697, uid 1000, checkPermissionResult is true
+12-16 13:17:45.902  1697  1879 I HmCameraWhiteListUtils: other function may be added to the xml later, parse it here
+12-16 13:17:45.902   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.902   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 13:17:45.904  2719  4152 D Hicom_Monitor: ActivityNotifier not support:com.pockt48.lrc_to_cc_video.debug.test
+12-16 13:17:45.905 32272 32594 I CAWARENESS_34475_AppUsageManager: onEvent, packageName=com.pockt48.lrc_to_cc_video.debug.test, activityName=androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity, moduleName=, uid=10774, cancelCompleteMiniProgram= false
+12-16 13:17:45.905  2719  3066 D DollieActivityManagerAdapter: [Resumed] bg:true pid:8277 uid:10774 ComponentInfo{com.pockt48.lrc_to_cc_video.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity}
+12-16 13:17:45.905  2719  3066 E DollieAdapterService: notifyActivityState pkg:com.pockt48.lrc_to_cc_video.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity state:2 fg:true mUid:10774
+12-16 13:17:45.906  1697  1883 I system_server: [SuspendGCController] suspend footprint = 486MB
+12-16 13:17:45.906  2719  3066 I NrSmartCure: Speed sensitive app is not top Activity
+12-16 13:17:45.906  2719  3066 E NsaPowerConsumptionMonitor: getSpeedApkConfig fail,invalid params
+12-16 13:17:45.906  2756  2910 I ndroid.launche: [SuspendGCController] suspend footprint = 364MB
+12-16 13:17:45.906   922  4715 I SurfaceFlinger: hasCaptureBlackoutContentPermission: pid 1697, uid 1000, checkPermissionResult is true
+12-16 13:17:45.906   922  4715 I SurfaceFlinger: captureLayers: end, status 0
+12-16 13:17:45.906   922   922 I Layer   : Screenshot Parent#4908: created
+12-16 13:17:45.906  2719  4152 D Hicom_Monitor: AppSwitchNotifier not support app from:com.pockt48.lrc_to_cc_video.debug.test, to:com.huawei.android.launcher
+12-16 13:17:45.906  1697  1879 E WiFi_PRO_RecommendPortalController: mTopAppName: com.huawei.android.launcher
+12-16 13:17:45.907  1697  1879 D HwWifiNearFindMonitor: isHomeApp = true
+12-16 13:17:45.907  1697  2283 D HwWifiNearFindArbitration: handleHomeActivityChanged, is in home launcher
+12-16 13:17:45.907  1697  2283 D HwWifiNearFindArbitration: checkWifiNearFindSwitch, arbitrationCond = 0
+12-16 13:17:45.907  1697  2283 I HwWifiNearFindArbitration: checkMainChipCondition
+12-16 13:17:45.907  1697  2283 D HwWifiNearFindScanner: remove check wifi scan state messages
+12-16 13:17:45.907  1697  2283 D HwWifiNearFindScanner: main chip start scan, the interval is: 1500
+12-16 13:17:45.907  1697  2283 D HwWifiNearFindScanner: remove long distance wifi scan messages
+12-16 13:17:45.907  1697  2283 D HwWifiNearFindScanner: remove period wifi scan messages
+12-16 13:17:45.907  1697  2283 D HwWifiNearFindScanner: remove period wifi scan messages(HomeScene)
+12-16 13:17:45.907  2719  5692 D Hicom_QosController: handleForegroundAppChanged pkgName:com.huawei.android.launcher, lastPkg:com.pockt48.lrc_to_cc_video.debug.test
+12-16 13:17:45.907 32272 32594 I CAWARENESS_34475_AbilityContext: [1797398266251] deliver {dataId=100000006, mode=0} to 4 receivers
+12-16 13:17:45.908 32272 32594 I CAWARENESS_34475_AbilityContext: [1797398266252] deliver {dataId=100000007, mode=0} to 8 receivers
+12-16 13:17:45.908 32272 32594 W CAWARENESS_34475_ThreadPool: thread pool abilityThreadPoll(50) label:capture_ability is running, add to queue 4/1/5
+12-16 13:17:45.908 32272 32594 W CAWARENESS_34475_ThreadPool: thread pool abilityThreadPoll(50) label:ride_code_ability is running, add to queue 7/2/9
+12-16 13:17:45.909 32272 32594 W CAWARENESS_34475_ThreadPool: thread pool abilityThreadPoll(50) label:ability_appusage_filter is running, add to queue 9/3/12
+12-16 13:17:45.909  1374  3551 D DeferredProcess: DeferredProcessingService.cpp:137 NotifyAppSwitch() fromPkg: com.pockt48.lrc_to_cc_video.debug.test, toPkg: com.huawei.android.launcher
+12-16 13:17:45.909  1374  3551 I DeferredProcess: DeferredProcessingService.cpp:140 NotifyAppSwitch() multi stage capture not support
+12-16 13:17:45.909  1697  1879 W ActivityManager: Sending non-protected broadcast com.huawei.android.wifi.GAME_ACTION from system 1697:system/1000 pkg android
+12-16 13:17:45.909   922   922 I Layer   : *#4908: destroyed
+12-16 13:17:45.909  2719  4152 I HiBeckonService: current package: com.huawei.android.launcher; appType is:28
+12-16 13:17:45.910  2719  4152 I HiBeckonService: current package: com.huawei.android.launcher; isShieldScenes=false
+12-16 13:17:45.910  2719  4152 I HiBeckonService: beckon mode switch isMsdpEnabled = true isShieldScenes = false; isCalling = false
+12-16 13:17:45.910  2719  4152 I HiBeckonService: beckon enable msdp
+12-16 13:17:45.910  2719  4152 I HiBeckonService: msdp has been enable
+12-16 13:17:45.911  2719  4152 I AssController: getAssistantList func:Func_buoy
+12-16 13:17:45.911  1697  1880 D HwAppAssistantUtils: wcBuoyList: [WS_Music, WS_Video]
+12-16 13:17:45.911  2719  4152 I AssController: getAssistantList func:WS_Music
+12-16 13:17:45.911  1697  1880 D HwAppAssistantUtils: WS_Music: []
+12-16 13:17:45.911  2719  4152 I AssController: getAssistantList func:WS_Video
+12-16 13:17:45.911  1697  1880 D HwAppAssistantUtils: WS_Video: []
+12-16 13:17:45.911  1697  1880 I HwAppAssistantUtils: com.huawei.android.launcher, isInGameSpace: false, isBuoyApp: false
+12-16 13:17:45.911  2772  3981 I HiAdKit.DC.PersistentMessageCenter:  notifyMessage com.huawei.hwid_app_switch_from_to_intent
+12-16 13:17:45.911  2719  4152 I AssController: getAssistantList func:Func_buoy
+12-16 13:17:45.911 32272  8182 W CAWARENESS_34475_ThreadPool: thread pool abilityThreadPoll(50) label:capture_ability is running, add to map 8/1/11
+12-16 13:17:45.911  1400  1412 D AwareLog: iawared: fg_hl_ctl update fgUid=10774 g_isGame=0
+12-16 13:17:45.912  2462 20918 D HwAppAssistantUtils: wcBuoyList: [WS_Music, WS_Video]
+12-16 13:17:45.912  2719  4152 I AssController: getAssistantList func:WS_Music
+12-16 13:17:45.912  2462 20918 D HwAppAssistantUtils: WS_Music: []
+12-16 13:17:45.912 32272  8182 W CAWARENESS_34475_ThreadPool: thread pool abilityThreadPoll(50) label:ride_code_ability is running, add to map 8/1/11
+12-16 13:17:45.912  2719  4152 I AssController: getAssistantList func:WS_Video
+12-16 13:17:45.912  2719  3066 I ConnCureStateMonitor: handleMessage: msg[2]
+12-16 13:17:45.912  2462 20918 D HwAppAssistantUtils: WS_Video: []
+12-16 13:17:45.912 32272  8182 W CAWARENESS_34475_ThreadPool: thread pool abilityThreadPoll(50) label:ability_appusage_filter is running, add to map 8/1/11
+12-16 13:17:45.912  2719  3066 E HwPacketFilterBypass: sendRequestToKernel SOCKET_CLOSE_DETECT_UID_ADD [10774]
+12-16 13:17:45.912  2462 20918 I HwAppAssistantUtils: com.huawei.android.launcher, isInGameSpace: false, isSupportBuoy: false
+12-16 13:17:45.912  2462 20918 I CapsuleManager: onAppSwitch package=com.huawei.android.launcher, current=com.pockt48.lrc_to_cc_video.debug.test
+12-16 13:17:45.912  2719  3066 I HwPacketFilterBypass: handleActivityUidStateChanged uid:10774 -1 foreground:1
+12-16 13:17:45.912 32272  8224 W CAWARENESS_34475_TemplateUtil: getAppTemplateByVersionCode: param is null
+12-16 13:17:45.912 32272  8182 I CAWARENESS_34475_RideCodeConfig: isEnterRideCodePage: start
+12-16 13:17:45.912 32272  8224 I CAWARENESS_34475_PageCaptureAbility: handleActivityChangedEvent: no need to capture
+12-16 13:17:45.912  2719  3066 I OllieMsgCenter: publishEvt=2135097351
+12-16 13:17:45.912 32272  8182 W CAWARENESS_34475_TrafficCodeProcessor: rideCodeComponentName is empty.
+12-16 13:17:45.913 32272  8182 W CAWARENESS_34475_StationNameHelper: package name not alipay
+12-16 13:17:45.913  1697  4929 D wifiserviceimpl: netmask =16777215
+12-16 13:17:45.914 32272  8221 I CAWARENESS_34475_AbilityContext: [1797398266251] deliver {dataId=100000258, mode=0} to null
+12-16 13:17:45.915  8277  8292 I LifecycleTransaction: lifecycleStateRequest PauseActivityItem{finished=true,userLeaving=false,configChanges=0,dontReport=false}
+12-16 13:17:45.915 32272  8221 I CAWARENESS_34475_RecentAppChangeFence: lastReport com.pockt48.lrc_to_cc_video.debug, packageName is com.pockt48.lrc_to_cc_video.debug.test
+12-16 13:17:45.915 32272  8329 I CAWARENESS_34475_AbilityContext: [1797398266252] no such subscribe
+12-16 13:17:45.917  1697  2374 I WiFi_PRO_WifiProStateMachine: current app com.huawei.android.launcher, has changed
+12-16 13:17:45.917  1697  2374 I WiFi_PRO_WifiProStateMachine: not in RecommendWifi2CellState.
+12-16 13:17:45.917  2719  4152 I {AssistantService-13.0.1.300}_AssistantApkNotifier: registerHwActivityNotifier call fromPackage:com.pockt48.lrc_to_cc_video.debug.test, toPackage:com.huawei.android.launcher
+12-16 13:17:45.917  2719  5502 D {AssistantService-13.0.1.300}_AssistantApkNotifier: handleMessage app switch fromPackage:com.pockt48.lrc_to_cc_video.debug.test, toPackage:com.huawei.android.launcher
+12-16 13:17:45.918  1697  1879 I HwQoEJNI: SetTcpRecoverRule 0 OK of 10082
+12-16 13:17:45.918  1697  2810 I DeviceIdentifiers: udid has been read success, return!
+12-16 13:17:45.918   922  4715 I Layer   : Surface(name=86697aa com.android.systemui.HwImageWallpaper)/@0x56ba4b9 - animation-leash of window_animation#4909: created
+12-16 13:17:45.920  2772  3994 I HiAdKit.DC.CommonSystemUtil:  isDeviceProvisioned: true
+12-16 13:17:45.920 32272 32594 I CAWARENESS_34475_AppUsageManager: onEvent, packageName=com.huawei.android.launcher, activityName=com.huawei.android.launcher.unihome.UniHomeLauncher, moduleName=, uid=10082, cancelCompleteMiniProgram= false
+12-16 13:17:45.921  4669  4713 I CloudHttpClient: shutdown called. id:64645364 cost:793
+12-16 13:17:45.921  8277  8277 D InsetsSourceConsumer: ViewUI_insets setControl -> ITYPE_STATUS_BAR on com.pockt48.lrc_to_cc_video.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity
+12-16 13:17:45.921  1697  4934 W InputManager-JNI: Input channel object '333ce50 com.pockt48.lrc_to_cc_video.debug/androidx.activity.ComponentActivity (client)' was disposed without first being removed with the input manager!
+12-16 13:17:45.922  8277  8277 D InsetsSourceConsumer: ViewUI_insets setControl mType:0, requestedVisible:true, getLeash:Surface(name=Surface(name=720c74e StatusBar)/@0x1d4b32c - animation-leash of insets_animation)/@0x119976e, needAnimation:false, mIsAnimationPending:false, getRootViewTitle:com.pockt48.lrc_to_cc_video.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity
+12-16 13:17:45.922  2772  3994 I HiAdKit.DC.ACREntry:  oobe: false
+12-16 13:17:45.922  8277  8277 I ImeFocusController: ViewUI imeDisplayId:0 contextDisplayId:0
+12-16 13:17:45.922  8277  8277 I InputMethodManager: set currentRootView to : android.view.ViewRootImpl@11d2e0f
+12-16 13:17:45.922  1697  2810 W system_server: Failed to UpdateQosForCgroupInner, tid=0, policy=10
+12-16 13:17:45.923   922  1023 I Layer   : Surface(name=ba8c6b5 InputMethod)/@0xc2878bb - animation-leash of insets_animation#4910: created
+12-16 13:17:45.923  2772  3339 I HiAdKit.DC.AppDataCollectionProvider:  execute cmd: 5
+12-16 13:17:45.923  8277  8277 I InputMethodManager: Starting input: reason=WINDOW_FOCUS_GAIN
+12-16 13:17:45.923  2772  3339 I HiAdKit.DC.AppDataCollectionManager:  report third
+12-16 13:17:45.923  1697  4940 I DeviceIdentifiers: udid has been read success, return!
+12-16 13:17:45.923  2772  3339 W fwkit_kims: [fwkit KIMSServiceController.java:61] Can't find the specific package.
+12-16 13:17:45.923  2772  3339 I HiAdKit.DC.AppDataCollectionManager:  aop is true
+12-16 13:17:45.924  1697  2810 E HwInputMethodManagerUtils: focusedWindow or attrs is null
+12-16 13:17:45.924  1697  1891 W libprocessgroup: Failed to open /dev/stune/top-app/cgroup.procs: No such file or directory
+12-16 13:17:45.924  1697  1891 W libprocessgroup: ExecuteForProcess failed for aggregate profile: No such file or directory
+12-16 13:17:45.924 32272 32594 I CAWARENESS_34475_AbilityContext: [1797398266268] deliver {dataId=100000006, mode=0} to 4 receivers
+12-16 13:17:45.924  2772  3339 I MMKV    : <MMKV.cpp:1170::sync> MMKV::sync, SyncFlag = 0
+12-16 13:17:45.924 32272 32594 W CAWARENESS_34475_ThreadPool: thread pool abilityThreadPoll(50) label:ability_multi_dimension_capture is running, add to queue 2/1/3
+12-16 13:17:45.925 32272  7949 W CAWARENESS_34475_ThreadPool: thread pool abilityThreadPoll(50) label:ability_multi_dimension_capture is running, add to map 2/1/3
+12-16 13:17:45.925   918 10696 D AudioPolicyService: getUidState(10282) cacheIter->second.first, return cacheIter->second.second(5)
+12-16 13:17:45.925   816   816 I OemNetd : setChrAppUid(10, 10082)
+12-16 13:17:45.925   918 10696 D AudioPolicyService: getUidState(10082) cacheIter->second.first, return cacheIter->second.second(5)
+12-16 13:17:45.926  3318  5531 I HiAdKit.PpsCoreService.Cmd:  isCmdAllowAccess rom: true permitRegion: 1
+12-16 13:17:45.926  3318  5531 I HiAdKit.PpsCoreService.Cmd:  call method: reportConsent
+12-16 13:17:45.926  3318  5531 I HiAdKit.PpsCoreService.Cmd:  callerPkg: com.huawei.hwid
+12-16 13:17:45.926   918 10696 D AudioPolicyService: getUidState(10072) cacheIter->second.first, return cacheIter->second.second(5)
+12-16 13:17:45.926  2719  4162 D Hicom_Monitor: handleAppForeground not support app :com.huawei.android.launcher
+12-16 13:17:45.926   918 10696 D AudioPolicyService: getUidState(10033) cacheIter->second.first, return cacheIter->second.second(5)
+12-16 13:17:45.927 32272  8336 I CAWARENESS_34475_AbilityContext: [1797398266268] deliver {dataId=100000258, mode=0} to null
+12-16 13:17:45.928  2719  3066 I NetPredictEngine: ObserveState processMessage 11
+12-16 13:17:45.928  2719  3066 I NetPredictEngine: Parent processMessage 11
+12-16 13:17:45.928  2719  3066 I NetPredictEngine: Parent: active app change, old packageName: com.pockt48.lrc_to_cc_video.debug, new packageName: com.pockt48.lrc_to_cc_video.debug.test
+12-16 13:17:45.928  2719  3066 I OllieMsgCenter: publishEvt=2130771969
+12-16 13:17:45.928 32272 32594 I CAWARENESS_34475_AbilityContext: [1797398266272] deliver {dataId=100000007, mode=0} to 8 receivers
+12-16 13:17:45.928  2719  3066 I OllieMsgCenter: publishEvt=2130771985
+12-16 13:17:45.928  1697  4932 D HwConnectivityManagerImpl: startappqoednscollection action =0timer =1000
+12-16 13:17:45.928 32272 32594 W CAWARENESS_34475_ThreadPool: thread pool abilityThreadPoll(50) label:ride_code_ability is running, add to queue 6/1/8
+12-16 13:17:45.928  2719  3066 I SpeedTestNotifier: Speed test app is back Activity
+12-16 13:17:45.928 32272 32594 W CAWARENESS_34475_ThreadPool: thread pool abilityThreadPoll(50) label:ability_appusage_filter is running, add to queue 8/2/11
+12-16 13:17:45.928  2719  5050 I Collector: HandleRawWifiInfo: flag:0, netId:0!
+12-16 13:17:45.928  2719  5050 I Collector: HandleRawWifiInfo: flag:0, netId:0!
+12-16 13:17:45.928  2719  5050 I Collector: HandleRawWifiInfo: flag:0, netId:0!
+12-16 13:17:45.928 32272  8337 W CAWARENESS_34475_ThreadPool: thread pool abilityThreadPoll(50) label:ride_code_ability is running, add to map 7/1/10
+12-16 13:17:45.928 32272  8216 I CAWARENESS_34475_RideCodeConfig: isEnterRideCodePage: start
+12-16 13:17:45.928 32272  8337 W CAWARENESS_34475_ThreadPool: thread pool abilityThreadPoll(50) label:ability_appusage_filter is running, add to map 7/1/10
+12-16 13:17:45.928 32272  7946 W CAWARENESS_34475_TemplateUtil: getAppTemplateByVersionCode: param is null
+12-16 13:17:45.928 32272  8216 W CAWARENESS_34475_TrafficCodeProcessor: rideCodeComponentName is empty.
+12-16 13:17:45.929 32272  7946 I CAWARENESS_34475_PageCaptureAbility: handleActivityChangedEvent: no need to capture
+12-16 13:17:45.929 32272  8331 I CAWARENESS_34475_RecentAppChangeFence: lastReport com.pockt48.lrc_to_cc_video.debug.test, packageName is com.huawei.android.launcher
+12-16 13:17:45.929 32272  8336 I CAWARENESS_34475_AbilityContext: [1797398266272] no such subscribe
+12-16 13:17:45.929 32272  8216 W CAWARENESS_34475_StationNameHelper: package name not alipay
+12-16 13:17:45.929  8277  8277 I InputMethodManager: Starting input: Bind resultString=ERROR_NOT_IME_TARGET_WINDOW
+12-16 13:17:45.929  1697  1866 W InputManager-JNI: Input channel object 'd671e88 Splash Screen com.pockt48.lrc_to_cc_video.debug.test (client)' was disposed without first being removed with the input manager!
+12-16 13:17:45.929 32272  8218 I CAWARENESS_34475_AbilityScheduler: query {dataId=100000250, mode=0} from ability_multi_dimension_capture
+12-16 13:17:45.930   922  1023 I Layer   : Surface(name=d671e88 Splash Screen com.pockt48.lrc_to_cc_video.debug.test)/@0xe0d6019 - animation-leash of window_animation#4911: created
+12-16 13:17:45.930  8149  8149 D RtgSchedIpcFile: setCommandByIoctl failed ret:-1, cmdid:23, errno:103
+12-16 13:17:45.931  1697  1891 W libprocessgroup: Failed to open /dev/stune/top-app/cgroup.procs: No such file or directory
+12-16 13:17:45.931  1697  1891 W libprocessgroup: ExecuteForProcess failed for aggregate profile: No such file or directory
+12-16 13:17:45.931  2719  3066 D RfollieService: handleForeGroundAppChange not ForeGround APP compName com.pockt48.lrc_to_cc_video.debug.test
+12-16 13:17:45.931  2719  3066 D ForegroundDataOpt: is APK changed:true uid:10774 mBgLimitLevel:0
+12-16 13:17:45.931  2719  3066 I highSpeedRailCacheEngine: handleMessage2130771985
+12-16 13:17:45.931  2719  3066 I OllieFeatureManager: DollieChr EVENT_OLLIE_ACTIVITY_CHANGED
+12-16 13:17:45.931  2719  3066 I OllieMsgCenter: publishEvt=2134966274
+12-16 13:17:45.931  2719  3066 I OllieMsgCenter: publishEvt=2135097350
+12-16 13:17:45.931  2719  3066 I ForegroundDataOpt: mCurUid changed to 10774
+12-16 13:17:45.931  2719  3066 I AppStallManager: OllieInternalEvtConsts.EVENT_APPINFO_ACTION_UID_STATE_CHANGED
+12-16 13:17:45.932  2719  3066 D DsduChr : uid=10774, isTrafficFree=false, isUsingFreeTraffic=false
+12-16 13:17:45.932   922   922 I Layer   : [*#4906] reparent null
+12-16 13:17:45.932   922   922 I Layer   : [*#4893] reparent null
+12-16 13:17:45.933   922   922 I Layer   : [*#4895] reparent null
+12-16 13:17:45.933  8149  8179 D IdlingRegistry: Unregistering idling resources: [androidx.compose.ui.test.EspressoLink@d7947ea]
+12-16 13:17:45.933  8277  8277 I HwViewRootImpl: remove sceneId 10 topId: 0
+12-16 13:17:45.933   922   922 I Layer   : [*#4892] reparent null
+12-16 13:17:45.933   918  2320 I EffectHvsController: SetGameModeForeground SetGameModeForeground isForeground 0
+12-16 13:17:45.933  2740  2998 I ScenarioService: refresh visibleApp:[com.huawei.android.launcher, com.pockt48.lrc_to_cc_video.debug.test]
+12-16 13:17:45.933  2740  2998 I ScenarioService: default launcher onResume when app onPause: [com.huawei.android.launcher, com.pockt48.lrc_to_cc_video.debug.test]
+12-16 13:17:45.933   922   922 I Layer   : *#4892: destroyed
+12-16 13:17:45.933  2740  3558 I PG_ash  : com.huawei.android.launcher become visible
+12-16 13:17:45.933  2740  3558 I PG_ash  : Visible app changed pkg : com.huawei.android.launcher, visible: true
+12-16 13:17:45.933  2740  3558 I PG_ash  : com.pockt48.lrc_to_cc_video.debug become invisible
+12-16 13:17:45.933  2740  3558 I PG_ash  : Visible app changed pkg : com.pockt48.lrc_to_cc_video.debug, visible: false
+12-16 13:17:45.934  8149  8179 I TestRunner: finished: topExportButtonFollowsExportAvailability(com.pockt48.lrc_to_cc_video.ui.editor.EditorWorkspaceScreenTest)

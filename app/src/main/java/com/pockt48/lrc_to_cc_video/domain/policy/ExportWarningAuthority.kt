@@ -94,6 +94,9 @@ internal class ExportWarningAuthority {
         synchronized(lock) { active.remove(token) }
     }
 
+    /** 当前未消费/未撤销的确认数量（诊断与测试断言用）。 */
+    val activeCount: Int get() = synchronized(lock) { active.size }
+
     private companion object {
         const val MAX_ACTIVE = 64
     }

@@ -216,3 +216,74 @@
 3. 警告弹窗的 Compose 视觉/交互未单独断言；确认/取消/失效逻辑由 ViewModel JVM 测试与 Coordinator 真机门禁测试覆盖，UI 回归使用既有工作区/能力界面测试。
 4. 非法历史 FPS 的长期恢复策略、`QueryFailed/NotQueried + Matched` 等继续 PENDING，未裁决。
 5. 并发结论基于确定性 JVM 测试、实际多线程测试与同步令牌/绑定校验，不声称形式化证明。
+
+---
+
+# 复核问题修复验证（第二轮，基线 a5af4ac）
+
+- 复核基线：`HEAD = a5af4ac82e557890dfa8ab5a8e4bd7fb9d2eaeef`（与 origin/main 一致；被审修复提交 `bfc40d8`）。
+- 结论：复核 P1/P2/P3 问题已修复并补充确定性测试；JVM **517/517**、构建与 Lint 通过；NOH-AN00 真机 7 轮 30 次执行全部通过。
+
+## 1. 构建与静态检查
+
+| 命令 | 结果 |
+|---|---|
+| `./gradlew :app:testDebugUnitTest` | BUILD SUCCESSFUL；**517** 项，0 失败 0 错误 0 跳过（上一轮 510 + 新增 7） |
+| `./gradlew :app:assembleDebug` | BUILD SUCCESSFUL |
+| `./gradlew :app:assembleDebugAndroidTest` | BUILD SUCCESSFUL |
+| `./gradlew :app:lintDebug` | BUILD SUCCESSFUL；111 既有 warning，0 error |
+
+## 2. 第二轮新增/恢复的测试
+
+- 新增 `domain/policy/ExportWarningAuthorityTest`（2）：令牌计划+授权上下文绑定/一次消费/变化失效/撤销与 `activeCount`。
+- 新增 `EditorViewModelTest`（5）：
+  - `permissionLaunchFailureRevokesWarningConfirmation`（权限启动失败撤销确认令牌）
+  - `storagePermissionDenialRevokesWarningConfirmation`（存储权限拒绝撤销确认令牌）
+  - `snapshotChangeAfterWarningConfirmRevokesIssuedToken`（确认后快照失效撤销令牌）
+  - `deniedAuthorizationAfterWarningConfirmRevokesIssuedToken`（确认签发后紧接授权被拒撤销令牌）
+  - `exportEvaluatorEnvironmentInvalidationDoesNotDoubleInvalidateDuringAutoRefresh`（评估器失效后自动刷新不二次全局失效）
+- 恢复精确断言：`supersededGateRequestDoesNotAuthorizeExport` 使用一次性 `gateNext` 控制自动刷新，断言 `assertEquals(1, declaration.requests.size)`（完成前后均为 1），不再使用 `isNotEmpty()` 弱化。
+- 真机新增 `ExportCoordinatorGateTest` 用例（3）：
+  - `consumedWarningTokenDuringJournalWriteRejectsAndRollsBackJournal`（日志写入后、接受前警告令牌被消费 → 拒绝、回滚日志、无服务/Working、令牌不残留）
+  - `capabilityInvalidatedDuringJournalWriteRejectsRollsBackAndReleasesLease`（日志写入后能力失效 → 拒绝、回滚日志、归还租约）
+  - `cancellingWhileWaitingForExportLockReleasesAcquiredLease`（已获取租约等待导出锁时取消 → 归还租约、不启动服务）
+
+## 3. 真机定向验证证据（NOH-AN00 / Android 12 / API 31）
+
+| 轮次（`evidence/`） | 测试/目标 | 用例 | 结果 |
+|---|---|---:|---|
+| `review-round2-01-export-gate/` | `ExportCoordinatorGateTest`（共 14 项，含 3 项新增） | 14 | PASS |
+| `review-round2-02-engine-reject/` | `ExportCoordinatorEngineTest#compositionSubmitRejectsUnavailableAssetAtEarliestStage` | 1 | PASS |
+| `review-round2-03-engine-export/` | `ExportCoordinatorEngineTest#legacyEngineCompletesFullExport` | 1 | PASS |
+| `review-round2-04-hilt-injection/` | `CapabilityHiltInjectionTest` | 2 | PASS |
+| `review-round2-05-frame-rate-persistence/` | `ProjectFrameRateViewModelPersistenceTest` | 4 | PASS |
+| `review-round2-06-editor-workspace/` | `EditorWorkspaceScreenTest` | 6 | PASS |
+| `review-round2-07-editor-capability-ui/` | `EditorCapabilityUiTest` | 2 | PASS |
+
+合计 7 轮、**30** 次用例执行，0 失败；XML 与 logcat 已脱敏为 `REDACTED_DEVICE`，未覆盖既有证据目录。（说明：首轮执行 GateTest 时因旧测试夹具占锁死锁超时，未归档；已修正测试并完整通过 14 项后归档。）
+
+## 4. 复核问题逐项关闭
+
+| 复核发现 | 结果 | 证据 |
+|---|---|---|
+| P1 取消授权后执行层仍可能接受任务（TOCTOU） | PASS | `ExportCoordinator.submit` 在所有挂起准备完成后无挂起点重新校验能力令牌 + `consume` 警告令牌并检查结果 + 再次校验 + `ensureActive`；失败回滚日志/背景/租约；真机 3 个窗口用例 |
+| P2 等待导出锁取消泄漏素材租约 | PASS | 外层 finally 覆盖 acquireLease 与 mutex 等待，清理 NonCancellable；`cancellingWhileWaitingForExportLockReleasesAcquiredLease` 验证 |
+| P2 失败/权限路径未撤销旧确认令牌 | PASS | `activeConfirmationToken` + `clearPendingExport/failExport` 统一撤销；5 项新增 JVM 测试与 `activeCount` 断言 |
+| P3 既有回归断言被弱化 | PASS | 恢复 `assertEquals(1, declaration.requests.size)` 精确断言并增加完成前后双重校验 |
+| P2 重复失效误伤新签发授权 | PASS | 评估器/ViewModel 采集前记录 invalidation epoch，已全局失效时不再重复失效；监听刷新前清空旧环境基线；交叉时序测试断言 epoch 仅 +1 |
+| C-R02 | 保持已关闭 | 本轮未改动冻结帧率校验逻辑，510 项既有回归 + 新增全部通过 |
+
+## 5. 第二轮变更与 Git Diff
+
+- 分支 `main`；HEAD `a5af4ac82e557890dfa8ab5a8e4bd7fb9d2eaeef`（未 commit/push/merge）。
+- `git diff --stat -- app`：**7 files changed, 523 insertions(+), 139 deletions(-)**；未跟踪新增 `ExportWarningAuthorityTest.kt` 与 `evidence/review-round2-01`～`07`。
+- `git diff --check`：无输出。
+- 修改文件：`ExportCoordinator.kt`、`ExportJournal.kt`、`EditorViewModel.kt`、`ExportAuthorizationEvaluator.kt`、`ExportWarningAuthority.kt`、`EditorViewModelTest.kt`、`ExportCoordinatorGateTest.kt`、新增 `ExportWarningAuthorityTest.kt`。
+- 未修改：`ExportPolicyResolver` 冻结矩阵、Registry 序列化/黄金向量、Media3/Legacy/FFmpeg/GL/生产编码器、编码器选择、音视频同步、纯弹幕回退、Gradle/Manifest/applicationId/签名配置。
+
+## 6. 第二轮未验证事项
+
+1. API 28 真机（N07）与其它设备矩阵仍 NOT TESTED。
+2. `ExportCoordinatorEngineTest` 其余长用例（取消超时、通知进度、熄屏、重复提交、资源循环、进程中断恢复）本轮未执行。
+3. 警告弹窗视觉未单独 Compose 断言；确认/取消/撤销/失效逻辑由 JVM + 真机 Coordinator 门禁测试覆盖。
+4. 非法历史 FPS 长期恢复策略、`QueryFailed/NotQueried + Matched` 等仍保持 PENDING。

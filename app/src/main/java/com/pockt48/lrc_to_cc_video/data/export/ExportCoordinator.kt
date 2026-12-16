@@ -40,6 +40,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -74,8 +76,8 @@ internal class ExportCoordinator @Inject constructor(
     private val mutex = Mutex()
     private val status = MutableStateFlow<ExportState>(ExportState.Idle)
     val state = status.asStateFlow()
-    private var restored = false
     @Volatile private var work: Work? = null
+    @Volatile private var restored = false
 
     private data class Work(
         val id: String,
@@ -84,20 +86,23 @@ internal class ExportCoordinator @Inject constructor(
         val lease: VideoLease? = null,
     )
 
-    suspend fun restore() = mutex.withLock {
-        if (restored) return@withLock
-        val previous = withContext(Dispatchers.IO) {
-            images.prepareDrafts()
-            if (work == null) images.sweep("task-", emptySet())
-            val record = journal.read() ?: return@withContext ExportState.Idle
-            deleteTemporaryFile(record.id)
-            if (record.status != "active") return@withContext record.terminalState()
-            val recovered = if (record.bytes > 0) gallery.recover(record) else ExportState.Interrupted(record.id)
-            saveTerminal(record.id, recovered)
-            recovered
+    suspend fun restore() {
+        if (restored) return
+        mutex.withLock {
+            if (restored) return@withLock
+            val previous = withContext(Dispatchers.IO) {
+                images.prepareDrafts()
+                if (work == null) images.sweep("task-", emptySet())
+                val record = journal.read() ?: return@withContext ExportState.Idle
+                deleteTemporaryFile(record.id)
+                if (record.status != "active") return@withContext record.terminalState()
+                val recovered = if (record.bytes > 0) gallery.recover(record) else ExportState.Interrupted(record.id)
+                saveTerminal(record.id, recovered)
+                recovered
+            }
+            status.update { previous }
+            restored = true
         }
-        status.update { previous }
-        restored = true
     }
 
     suspend fun submit(plan: ExportPlan, startService: (String) -> Unit) {
@@ -126,18 +131,19 @@ internal class ExportCoordinator @Inject constructor(
             throw IllegalStateException("当前规格需要确认导出警告，请重新确认后再导出")
         }
         restore()
-        // 合成要先锁定素材：解析访问有效性并占住私有副本，避免运行中被清理或替换。
-        val lease = acquireLease(plan)
-        mutex.withLock {
-            if (work != null) {
-                lease?.release()
-                return@withLock
-            }
-            var accepted = false
-            var imageId: String? = null
-            val picture = plan.style.customBackground
-            try {
-                // 校验通过后到真正接受任务前再次确认令牌与警告确认仍有效，避免过期结果授权执行。
+        val picture = plan.style.customBackground
+        var lease: VideoLease? = null
+        var previousJournal: ExportJournal.Record? = null
+        var journalWritten = false
+        var imageId: String? = null
+        var accepted = false
+        try {
+            // 合成要先锁定素材：解析访问有效性并占住私有副本，避免运行中被清理或替换。
+            // 含获取租约与等待导出锁在内的所有失败/取消路径都由外层 finally 归还资源。
+            lease = acquireLease(plan)
+            mutex.withLock {
+                if (work != null) return@withLock
+                // 初步快速校验；最终原子校验放在全部挂起准备工作完成后、发布任务/启动服务前。
                 if (!capabilityCoordinator.isCurrent(resolution.token)) {
                     throw IllegalStateException("设备能力策略已过期，请重试")
                 }
@@ -159,32 +165,52 @@ internal class ExportCoordinator @Inject constructor(
                     val image = images.copy(picture.image, imageId)
                     plan.copy(style = plan.style.copy(customBackground = picture.copy(image = image)))
                 }
-                withContext(NonCancellable + Dispatchers.Main.immediate) {
+                previousJournal = withContext(Dispatchers.IO) { journal.read() }
+                withContext(NonCancellable) {
                     withContext(Dispatchers.IO) { journal.write(record) }
-                    work = Work(id, snapshot, engineFor(kind, plan), lease)
-                    accepted = true
-                    if (binding != null) {
-                        // 令牌一次消费；即使后续启动服务失败也不得复用旧确认。
-                        warningAuthority.consume(plan.warningConfirmationToken, binding)
-                    }
-                    status.update {
-                        ExportState.Working(id, stage = ExportStage.Preparing, size = plan.style.size, durationMs = plan.durationMs,
-                            frameRateFps = plan.frameRateFps, templateName = picture?.let { it.name ?: "自定义背景" },
-                            projectName = plan.projectName, clip = plan.clip.takeUnless { plan.fullProject })
-                    }
-                    try {
-                        startService(id)
-                    } catch (error: Exception) {
-                        Log.e(TAG, "Could not start export $id", error)
-                        finishLocked(id, ExportState.Failed(id, "无法启动后台生成：${error.localizedMessage.orEmpty()}"))
+                }
+                journalWritten = true
+                // 全部可能挂起的准备工作完成后，原子地重新校验能力令牌并消费警告确认令牌（中间无挂起点）。
+                if (!capabilityCoordinator.isCurrent(resolution.token)) {
+                    throw IllegalStateException("设备能力策略已过期，请重试")
+                }
+                if (binding != null) {
+                    val confirmation = plan.warningConfirmationToken
+                    if (!warningAuthority.consume(confirmation, binding)) {
+                        throw IllegalStateException("警告确认已失效，请重新确认后再导出")
                     }
                 }
-            } finally {
-                if (!accepted) {
+                if (!capabilityCoordinator.isCurrent(resolution.token)) {
+                    throw IllegalStateException("设备能力策略已过期，请重试")
+                }
+                currentCoroutineContext().ensureActive()
+                work = Work(id, snapshot, engineFor(kind, plan), lease)
+                accepted = true
+                status.update {
+                    ExportState.Working(id, stage = ExportStage.Preparing, size = plan.style.size, durationMs = plan.durationMs,
+                        frameRateFps = plan.frameRateFps, templateName = picture?.let { it.name ?: "自定义背景" },
+                        projectName = plan.projectName, clip = plan.clip.takeUnless { plan.fullProject })
+                }
+                try {
+                    startService(id)
+                } catch (error: Exception) {
+                    Log.e(TAG, "Could not start export $id", error)
+                    finishLocked(id, ExportState.Failed(id, "无法启动后台生成：${error.localizedMessage.orEmpty()}"))
+                }
+            }
+        } finally {
+            if (!accepted) {
+                withContext(NonCancellable) {
                     lease?.release()
+                    if (journalWritten) {
+                        val previous = previousJournal
+                        withContext(Dispatchers.IO) {
+                            if (previous == null) journal.clear() else journal.write(previous)
+                        }
+                    }
                     if (picture != null && imageId != null) {
                         val cleanupId = imageId
-                        withContext(NonCancellable + Dispatchers.IO) { images.delete(cleanupId) }
+                        withContext(Dispatchers.IO) { images.delete(cleanupId) }
                     }
                 }
             }
@@ -198,10 +224,10 @@ internal class ExportCoordinator @Inject constructor(
     private suspend fun acquireLease(plan: ExportPlan): VideoLease? {
         if (!plan.composition) return null
         val asset = plan.video ?: throw IllegalStateException("缺少可用的视频素材，无法导出完整合成")
-        val lease = withContext(Dispatchers.IO) { assets.lease(asset.id) }
+        val lease = withContext(NonCancellable + Dispatchers.IO) { assets.lease(asset.id) }
             ?: throw IllegalStateException("视频素材已从素材库移除，请重新导入后再导出")
         if (!lease.available) {
-            lease.release()
+            withContext(NonCancellable) { lease.release() }
             throw IllegalStateException("视频素材已失效，请重新导入后再导出")
         }
         return lease

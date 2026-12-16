@@ -43,13 +43,17 @@ internal class ExportAuthorizationEvaluator(
         if (spec.fps !in OutputPresets.FRAME_RATES) {
             return ExportAuthorization.Denied("输出帧率无效，请重新选择帧率后再导出")
         }
+        val invalidationEpochBeforeCollect = coordinator.invalidations.value
         val collection = environmentCollector.collect()
         val registryVersion = coordinator.currentRegistryVersion()
         val previousEnvironment = lastEnvironment
-        if (previousEnvironment != null && previousEnvironment != collection) {
-            coordinator.invalidateEnvironment()
-        } else if (lastRegistryVersion != null && lastRegistryVersion != registryVersion) {
-            coordinator.invalidateRegistryVersion()
+        val alreadyInvalidated = coordinator.invalidations.value != invalidationEpochBeforeCollect
+        if (!alreadyInvalidated) {
+            if (previousEnvironment != null && previousEnvironment != collection) {
+                coordinator.invalidateEnvironment()
+            } else if (lastRegistryVersion != null && lastRegistryVersion != registryVersion) {
+                coordinator.invalidateRegistryVersion()
+            }
         }
         lastEnvironment = collection
         lastRegistryVersion = registryVersion

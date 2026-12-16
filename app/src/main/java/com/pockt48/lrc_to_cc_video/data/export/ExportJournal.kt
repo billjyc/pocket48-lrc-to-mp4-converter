@@ -17,7 +17,7 @@ import javax.inject.Singleton
 import org.json.JSONObject
 
 @Singleton
-internal class ExportJournal @Inject constructor(@ApplicationContext context: Context) {
+internal open class ExportJournal @Inject constructor(@ApplicationContext context: Context) {
     private val file = AtomicFile(File(context.noBackupFilesDir, "last_export.json"))
 
     data class Record(
@@ -71,7 +71,12 @@ internal class ExportJournal @Inject constructor(@ApplicationContext context: Co
         )
     }
 
-    fun write(record: Record) {
+    /** 清除日志（用于未接受任务时的回滚）。 */
+    open fun clear() {
+        file.delete()
+    }
+
+    open fun write(record: Record) {
         val data = JSONObject()
             .put("id", record.id)
             .put("status", record.status)

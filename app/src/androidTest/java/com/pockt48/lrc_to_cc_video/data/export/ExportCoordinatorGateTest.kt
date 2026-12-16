@@ -44,6 +44,8 @@ import com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets
 import com.pockt48.lrc_to_cc_video.domain.repository.VideoLease
 import java.io.File
 import java.util.UUID
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -81,6 +83,7 @@ class ExportCoordinatorGateTest {
         declaration: CapabilityQueryResult,
         environment: EnvironmentResolution = ready,
         registry: VerifiedOutputRegistry = emptyRegistry(),
+        useHookedJournal: Boolean = false,
     ): Fixture {
         val directory = File(target.cacheDir, "gate-test-${UUID.randomUUID()}")
         directory.mkdirs()
@@ -90,7 +93,7 @@ class ExportCoordinatorGateTest {
             override fun getFilesDir() = File(directory, "files").apply { mkdirs() }
             override fun getApplicationContext(): Context = this
         }
-        val journal = ExportJournal(context)
+        val journal: ExportJournal = if (useHookedJournal) HookedJournal(context) else ExportJournal(context)
         val assets = CountingAssets()
         val warningAuthority = ExportWarningAuthority()
         val collector = FakeCollector(DeviceEnvironmentCollection(device, environment))
@@ -127,9 +130,10 @@ class ExportCoordinatorGateTest {
         declaration: CapabilityQueryResult,
         environment: EnvironmentResolution = ready,
         registry: VerifiedOutputRegistry = emptyRegistry(),
+        useHookedJournal: Boolean = false,
         block: (Fixture) -> Unit,
     ) {
-        val f = fixture(declaration, environment, registry)
+        val f = fixture(declaration, environment, registry, useHookedJournal)
         try {
             block(f)
         } finally {
@@ -369,7 +373,7 @@ class ExportCoordinatorGateTest {
     ) { f ->
         val plan = compositionPlan()
         f.assets.leaseAsset = plan.video
-        f.assets.onLease = { f.capabilityCoordinator.invalidateEnvironment() }
+        f.assets.onLease = { _ -> f.capabilityCoordinator.invalidateEnvironment() }
 
         val error = assertThrows(IllegalStateException::class.java) {
             runBlocking { f.coordinator.submit(plan) { f.startedService = it } }
@@ -382,6 +386,110 @@ class ExportCoordinatorGateTest {
         assertNull(f.journal.read())
         assertFalse(f.coordinator.state.value is ExportState.Working)
         assertNoArtifacts(f)
+    }
+
+    @Test
+    fun consumedWarningTokenDuringJournalWriteRejectsAndRollsBackJournal() = withFixture(
+        declaration = CapabilityQueryResult.Supported(listOf(encoder)),
+        useHookedJournal = true,
+    ) { f ->
+        val base = plan()
+        val evaluator = ExportAuthorizationEvaluator(
+            f.capabilityCoordinator, f.collector, f.declaration, scope = Any(),
+        )
+        val authorized = runBlocking { evaluator.authorize(customSpec, ExportMode.PureDanmu) }
+        authorized as ExportAuthorization.Authorized
+        val binding = ExportExecutionBinding.of(base, authorized.authorizationContext)
+        val token = f.warningAuthority.issue(binding)
+        // 校验之后、接受之前的挂起窗口内令牌被其他提交消费。
+        (f.journal as HookedJournal).onAfterWrite = {
+            assertTrue(f.warningAuthority.consume(token, binding))
+        }
+
+        val error = assertThrows(IllegalStateException::class.java) {
+            runBlocking { f.coordinator.submit(base.copy(warningConfirmationToken = token)) { f.startedService = it } }
+        }
+
+        assertEquals("警告确认已失效，请重新确认后再导出", error.message)
+        assertNull(f.startedService)
+        assertNull("失败时必须回滚已写入的导出日志", f.journal.read())
+        assertFalse(f.coordinator.state.value is ExportState.Working)
+        assertEquals(0, f.warningAuthority.activeCount)
+        assertNoArtifacts(f)
+    }
+
+    @Test
+    fun capabilityInvalidatedDuringJournalWriteRejectsRollsBackAndReleasesLease() = withFixture(
+        declaration = CapabilityQueryResult.Supported(listOf(encoder)),
+        registry = verifiedRegistry(customSpec, ExportMode.Composition),
+        useHookedJournal = true,
+    ) { f ->
+        val plan = compositionPlan()
+        f.assets.leaseAsset = plan.video
+        (f.journal as HookedJournal).onAfterWrite = {
+            runBlocking { f.capabilityCoordinator.invalidateEnvironment() }
+        }
+
+        val error = assertThrows(IllegalStateException::class.java) {
+            runBlocking { f.coordinator.submit(plan) { f.startedService = it } }
+        }
+
+        assertEquals("设备能力策略已过期，请重试", error.message)
+        assertNull(f.startedService)
+        assertNull("校验窗口失效时必须回滚导出日志", f.journal.read())
+        assertEquals(1, f.assets.leaseCalls)
+        assertEquals("校验窗口失效时必须归还素材租约", 1, f.assets.releaseCalls)
+        assertFalse(f.coordinator.state.value is ExportState.Working)
+        assertNoArtifacts(f)
+    }
+
+    @Test
+    fun cancellingWhileWaitingForExportLockReleasesAcquiredLease() = withFixture(
+        declaration = CapabilityQueryResult.Supported(listOf(encoder)),
+        registry = verifiedRegistryFor(
+            customSpec to ExportMode.PureDanmu,
+            customSpec to ExportMode.Composition,
+        ),
+        useHookedJournal = true,
+    ) { f ->
+        val composition = compositionPlan()
+        f.assets.leaseAsset = composition.video
+        val journal = f.journal as HookedJournal
+
+        // 先接受一个纯弹幕任务；随后用其 complete 写终态日志时占住导出锁。
+        runBlocking { f.coordinator.submit(plan()) { f.startedService = it } }
+        val firstId = checkNotNull(f.startedService)
+        f.startedService = null
+
+        val completeEntered = java.util.concurrent.CompletableFuture<Unit>()
+        val releaseComplete = java.util.concurrent.CompletableFuture<Unit>()
+        journal.onBeforeWrite = {
+            completeEntered.complete(Unit)
+            releaseComplete.join()
+        }
+        val secondLeaseAcquired = java.util.concurrent.CompletableFuture<Unit>()
+        f.assets.onLease = { index ->
+            if (index == 1) secondLeaseAcquired.complete(Unit)
+        }
+
+        runBlocking {
+            val completing = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).async {
+                f.coordinator.complete(firstId, ExportState.Cancelled(firstId))
+            }
+            completeEntered.join()
+            val second = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).async {
+                runCatching { f.coordinator.submit(composition) { f.startedService = it } }
+            }
+            secondLeaseAcquired.join()
+            Thread.sleep(50)
+            second.cancelAndJoin()
+
+            org.junit.Assert.assertNull("被取消的第二提交不得启动服务", f.startedService)
+            assertEquals("等待导出锁期间取消必须归还已获取的素材租约", 1, f.assets.releaseCalls)
+
+            releaseComplete.complete(Unit)
+            completing.await()
+        }
     }
 
     private fun assertNoArtifacts(f: Fixture) {
@@ -430,6 +538,19 @@ class ExportCoordinatorGateTest {
         ),
     )
 
+    private class HookedJournal(context: Context) : ExportJournal(context) {
+        var onBeforeWrite: (() -> Unit)? = null
+        var onAfterWrite: (() -> Unit)? = null
+
+        override fun write(record: Record) {
+            onBeforeWrite?.invoke()
+            super.write(record)
+            val hook = onAfterWrite
+            onAfterWrite = null
+            hook?.invoke()
+        }
+    }
+
     private class MutableRegistrySource(override var currentSnapshot: VerifiedOutputRegistry) : RegistryVersionSource
 
     private class FakeCollector(var next: DeviceEnvironmentCollection) : DeviceEnvironmentCollector {
@@ -446,9 +567,10 @@ class ExportCoordinatorGateTest {
 
     private class CountingAssets : VideoAssets {
         var leaseCalls = 0
+        var releaseCalls = 0
         var released = false
         var leaseAsset: VideoAsset? = null
-        var onLease: (suspend () -> Unit)? = null
+        var onLease: (suspend (Int) -> Unit)? = null
 
         override suspend fun import(uri: String, onProgress: (ImportVideoProgress) -> Unit): VideoAsset = error("unused")
         override suspend fun reauthorize(id: String, uri: String, onProgress: (ImportVideoProgress) -> Unit): VideoAsset =
@@ -460,9 +582,12 @@ class ExportCoordinatorGateTest {
         override suspend fun adopt(file: File, displayName: String, sourceId: String): VideoAsset = error("unused")
         override suspend fun lease(id: String): VideoLease? {
             leaseCalls++
-            onLease?.invoke()
+            onLease?.invoke(leaseCalls)
             val asset = leaseAsset ?: return null
-            return VideoLease(asset) { released = true }
+            return VideoLease(asset) {
+                releaseCalls++
+                released = true
+            }
         }
     }
 
@@ -484,17 +609,22 @@ class ExportCoordinatorGateTest {
             return result.registry
         }
 
-        fun verifiedRegistry(spec: OutputSpec, mode: ExportMode): VerifiedOutputRegistry {
-            val record = VerifiedOutputRecord(
-                device = device,
-                environment = fingerprint,
-                encoder = encoder,
-                spec = spec,
-                mode = mode,
-                evidenceRef = "gate-fixture-1",
-                verifiedAtUtc = "2026-12-15T00:00:00Z",
-            )
-            val result = VerifiedOutputRegistry.build(1, listOf(record))
+        fun verifiedRegistry(spec: OutputSpec, mode: ExportMode): VerifiedOutputRegistry =
+            verifiedRegistryFor(spec to mode)
+
+        fun verifiedRegistryFor(vararg entries: Pair<OutputSpec, ExportMode>): VerifiedOutputRegistry {
+            val records = entries.mapIndexed { index, (spec, mode) ->
+                VerifiedOutputRecord(
+                    device = device,
+                    environment = fingerprint,
+                    encoder = encoder,
+                    spec = spec,
+                    mode = mode,
+                    evidenceRef = "gate-fixture-${index + 1}",
+                    verifiedAtUtc = "2026-12-15T00:00:00Z",
+                )
+            }
+            val result = VerifiedOutputRegistry.build(1, records)
             check(result is RegistryBuildResult.Success) { "fixture build failed: $result" }
             return result.registry
         }

@@ -99,6 +99,8 @@ internal class EditorViewModel @Inject constructor(
     private var savedPositionUs: Long? = null
     private var pendingWarning: PendingWarning? = null
     private var pendingPermission: PendingPermission? = null
+    /** 当前已签发但尚未被确认/提交消费的警告确认令牌；失败、取消、权限拒绝或快照失效时撤销。 */
+    private var activeConfirmationToken: String? = null
     private var timelineWork: Job? = null
     private var activeSource: CommentSource? = null
     private var projectBaseline = VideoStyle()
@@ -258,6 +260,10 @@ internal class EditorViewModel @Inject constructor(
                 val capability = state.value.capability
                 val token = capability.requestToken
                 if (token != 0L && !capabilityCoordinator.isCurrent(token)) {
+                    // 全局失效已清空/作废旧环境基线；清空本地基线避免刷新时再次全局失效，
+                    // 误伤其他消费者（如导出前评估器）刚签发的新令牌。
+                    collectedEnvironment = null
+                    lastRegistryVersion = null
                     scheduleCapabilityRefresh(collectEnvironment = true)
                 }
             }
@@ -311,6 +317,7 @@ internal class EditorViewModel @Inject constructor(
             try {
                 var collect = shouldCollect
                 while (isActive) {
+                    val invalidationEpochBeforeCollect = capabilityCoordinator.invalidations.value
                     val collected = if (collect || collectedEnvironment == null) {
                         environmentCollector.collect()
                     } else {
@@ -319,10 +326,14 @@ internal class EditorViewModel @Inject constructor(
                     if (!isCurrentCapability(request)) return@launch
                     val previousEnvironment = collectedEnvironment
                     val currentRegistryVersion = capabilityCoordinator.currentRegistryVersion()
-                    if (previousEnvironment != null && previousEnvironment != collected) {
-                        capabilityCoordinator.invalidateEnvironment()
-                    } else if (lastRegistryVersion != null && lastRegistryVersion != currentRegistryVersion) {
-                        capabilityCoordinator.invalidateRegistryVersion()
+                    val alreadyInvalidated =
+                        capabilityCoordinator.invalidations.value != invalidationEpochBeforeCollect
+                    if (!alreadyInvalidated) {
+                        if (previousEnvironment != null && previousEnvironment != collected) {
+                            capabilityCoordinator.invalidateEnvironment()
+                        } else if (lastRegistryVersion != null && lastRegistryVersion != currentRegistryVersion) {
+                            capabilityCoordinator.invalidateRegistryVersion()
+                        }
                     }
                     collectedEnvironment = collected
                     lastRegistryVersion = currentRegistryVersion
@@ -490,11 +501,7 @@ internal class EditorViewModel @Inject constructor(
             EditorUiEvent.DismissExportWarning -> dismissExportWarning()
             is EditorUiEvent.PermissionLaunchFailed -> {
                 if (pendingPermission?.permission == event.permission) {
-                    pendingPermission = null
-                    pendingWarning = null
-                    state.update {
-                        it.copy(awaitingPermission = false, pendingExportWarning = false, permissionToLaunch = null, exportError = "无法打开权限请求，请重试")
-                    }
+                    failExport("无法打开权限请求，请重试")
                 }
             }
             is EditorUiEvent.CancelExport -> exports.cancel(event.id)
@@ -853,6 +860,8 @@ internal class EditorViewModel @Inject constructor(
     private fun clearPendingExport() {
         pendingWarning?.snapshot?.confirmationToken?.let(warningAuthority::revoke)
         pendingPermission?.snapshot?.confirmationToken?.let(warningAuthority::revoke)
+        activeConfirmationToken?.let(warningAuthority::revoke)
+        activeConfirmationToken = null
         pendingWarning = null
         pendingPermission = null
     }
@@ -864,6 +873,7 @@ internal class EditorViewModel @Inject constructor(
                 submitting = false,
                 awaitingPermission = false,
                 pendingExportWarning = false,
+                permissionToLaunch = null,
                 exportError = message,
             )
         }
@@ -955,7 +965,10 @@ internal class EditorViewModel @Inject constructor(
                     }
                     if (!validConfirmation) {
                         // 旧确认缺失或因环境/Registry/策略/计划变化失效：撤销旧令牌并要求重新确认。
-                        if (token != null) warningAuthority.revoke(token)
+                        if (token != null) {
+                            warningAuthority.revoke(token)
+                            if (activeConfirmationToken == token) activeConfirmationToken = null
+                        }
                         pendingWarning = PendingWarning(
                             snapshot = snapshot.copy(confirmationToken = null),
                             permission = permission,
@@ -973,6 +986,7 @@ internal class EditorViewModel @Inject constructor(
                     }
                 }
                 if (permission != null) {
+                    snapshot.confirmationToken?.let { activeConfirmationToken = it }
                     pendingPermission = PendingPermission(permission, snapshot)
                     state.update {
                         it.copy(
@@ -1037,6 +1051,7 @@ internal class EditorViewModel @Inject constructor(
                             val token = warningAuthority.issue(
                                 ExportExecutionBinding.of(plan, authorization.authorizationContext),
                             )
+                            activeConfirmationToken = token
                             snapshot.copy(confirmationToken = token)
                         } else {
                             snapshot
@@ -1056,7 +1071,7 @@ internal class EditorViewModel @Inject constructor(
 
     private fun dismissExportWarning() {
         if (pendingWarning == null) return
-        pendingWarning = null
+        clearPendingExport()
         state.update {
             it.copy(
                 submitting = false,
@@ -1076,7 +1091,6 @@ internal class EditorViewModel @Inject constructor(
         val pending = pendingPermission?.takeIf {
             it.permission == event.permission && state.value.permissionToLaunch == null
         } ?: return
-        pendingPermission = null
         if (event.permission == ExportPermission.Storage && !event.granted) {
             failExport("Android 9 需要存储权限才能保存到相册")
             return
@@ -1085,6 +1099,8 @@ internal class EditorViewModel @Inject constructor(
             failExport("项目或导出设置已变更，请重新导出")
             return
         }
+        pending.snapshot.confirmationToken?.let { activeConfirmationToken = it }
+        pendingPermission = null
         state.update { it.copy(awaitingPermission = false, submitting = true, exportError = null) }
         launchAdvanceExport(pending.snapshot, permission = null)
     }
@@ -1113,6 +1129,7 @@ internal class EditorViewModel @Inject constructor(
             } finally {
                 // 令牌交付执行层后不再在本层保留（成功时由执行层消费，失败/取消时撤销防复用）。
                 snapshot.confirmationToken?.let(warningAuthority::revoke)
+                if (activeConfirmationToken == snapshot.confirmationToken) activeConfirmationToken = null
                 state.update {
                     it.copy(
                         submitting = false,
@@ -1475,6 +1492,7 @@ internal class EditorViewModel @Inject constructor(
     )
 
     override fun onCleared() {
+        clearPendingExport()
         // 释放本 ViewModel 在共享协调器中的消费者作用域，避免旧结果与作用域追踪残留。
         capabilityCoordinator.releaseScope(capabilityScope)
         capabilityCoordinator.releaseScope(exportGateScope)

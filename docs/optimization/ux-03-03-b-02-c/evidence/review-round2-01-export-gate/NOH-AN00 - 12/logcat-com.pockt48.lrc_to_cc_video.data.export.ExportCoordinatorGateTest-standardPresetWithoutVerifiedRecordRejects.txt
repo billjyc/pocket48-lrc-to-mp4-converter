@@ -1,0 +1,4 @@
+12-16 13:16:06.634  5048  5280 I TestRunner: started: standardPresetWithoutVerifiedRecordRejects(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 13:16:06.635  1697  4479 W [SECURITY]: [HPS][DEFAULT][PopupBackgroundWindowPermission]: drop this update for invalid policy: impersonate-others-notification
+12-16 13:16:06.638  1697  4118 I SEAPP_S_PolicyCore: set runtime policy: instrumentation-immortal
+12-16 13:16:06.640  5048  5280 I TestRunner: finished: standardPresetWithoutVerifiedRecordRejects(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)

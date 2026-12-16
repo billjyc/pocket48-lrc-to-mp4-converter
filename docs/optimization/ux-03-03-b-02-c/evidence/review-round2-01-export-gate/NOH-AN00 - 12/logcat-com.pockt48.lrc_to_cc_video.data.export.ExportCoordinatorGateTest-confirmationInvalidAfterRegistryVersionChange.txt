@@ -1,0 +1,7 @@
+12-16 13:16:06.456  5048  5280 I TestRunner: started: confirmationInvalidAfterRegistryVersionChange(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 13:16:06.457  1697  4118 I SEAPP_S_PolicyCore: onPolicyChanged: call back count= 4
+12-16 13:16:06.458  1697  4118 I SEAPP_S_PolicyCore: onRulesChanged: call back count= 4
+12-16 13:16:06.458  1697  4477 I [SECURITY]: [HPS][DEFAULT][PolicyManagerAdapter]: onPolicyReplaced: contact-provider-immortal-exempt
+12-16 13:16:06.458 31084 31717 D SEAPP_C_SecurityProfileManager: setPolicy: response=Response{code=200, message='OK', result=Bundle[{}]}
+12-16 13:16:06.460  1697  4479 W [SECURITY]: [HPS][DEFAULT][PopupBackgroundWindowPermission]: drop this update for invalid policy: contact-provider-immortal-exempt
+12-16 13:16:06.461  5048  5280 I TestRunner: finished: confirmationInvalidAfterRegistryVersionChange(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)

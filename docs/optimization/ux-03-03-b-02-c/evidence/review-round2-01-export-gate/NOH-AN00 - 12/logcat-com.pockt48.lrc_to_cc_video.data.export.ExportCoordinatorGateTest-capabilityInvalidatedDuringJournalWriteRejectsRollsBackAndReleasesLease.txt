@@ -1,0 +1,7 @@
+12-16 13:16:06.574  5048  5280 I TestRunner: started: capabilityInvalidatedDuringJournalWriteRejectsRollsBackAndReleasesLease(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 13:16:06.594  1697  4941 I SEAPP_S_PolicyCore: onPolicyChanged: call back count= 4
+12-16 13:16:06.594  1697  4941 I SEAPP_S_PolicyCore: onRulesChanged: call back count= 4
+12-16 13:16:06.595 31084 31717 D SEAPP_C_SecurityProfileManager: setPolicy: response=Response{code=200, message='OK', result=Bundle[{}]}
+12-16 13:16:06.595  1697  4477 I [SECURITY]: [HPS][DEFAULT][PolicyManagerAdapter]: onPolicyReplaced: hiding-navigation-bar
+12-16 13:16:06.596  1697  4479 W [SECURITY]: [HPS][DEFAULT][PopupBackgroundWindowPermission]: drop this update for invalid policy: hiding-navigation-bar
+12-16 13:16:06.599  5048  5280 I TestRunner: finished: capabilityInvalidatedDuringJournalWriteRejectsRollsBackAndReleasesLease(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
