@@ -2,7 +2,7 @@
 
 - 基线 Commit：`98a9cd7e31d22d446b84f2be8209aafd86957269`
 - 修复 Commit：`5bc7297`
-- 范围：仅集中修复，不新增 Phase/B-05、不改 UI、不改 Verified Registry、不改 CFG/VFR 或帧率容差阈值、不重构 Legacy/Media3 引擎。
+- 范围：仅集中修复，不新增 Phase/B-05、不改 UI、不改 Verified Registry、不改 CFR/VFR 或帧率容差阈值、不重构 Legacy/Media3 引擎。
 
 ## 修改范围
 
