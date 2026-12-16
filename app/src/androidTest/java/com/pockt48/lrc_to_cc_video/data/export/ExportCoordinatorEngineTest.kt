@@ -298,7 +298,7 @@ class ExportCoordinatorEngineTest {
             capabilityEntry.declarationCapabilityQuery(),
             capabilityEntry.capabilityQueryCoordinator(),
             entry.exportWarningAuthority(),
-            FfmpegEngine(),
+            ExportArtifactVerifier(FfmpegEngine()),
         )
         runBlocking { coordinator.restore() }
         val state = coordinator.state.value
@@ -622,7 +622,7 @@ class ExportCoordinatorEngineTest {
         capabilityEntry.declarationCapabilityQuery(),
         capabilityEntry.capabilityQueryCoordinator(),
         entry.exportWarningAuthority(),
-        FfmpegEngine(),
+        ExportArtifactVerifier(FfmpegEngine()),
     )
 
     /** 这些用例只导出纯弹幕，不读素材，因此素材仓库一律拒绝。 */

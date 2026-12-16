@@ -1,0 +1,9 @@
+--------- beginning of main
+12-16 17:07:53.096 24002 24022 I ExportCoordinator: stage=Initializing task=20261216-170753-076-f09340be-2e36-4514-9d38-af8f8f29dcdd atMs=0
+12-16 17:07:53.197 24002 24024 I Mp4Exporter: Encoding with requested=OMX.hisi.video.encoder.avc actual=OMX.hisi.video.encoder.avc: 1280x480 at 30 FPS
+12-16 17:07:53.287 24002 24026 I ExportCoordinator: stage=Encoding task=20261216-170753-076-f09340be-2e36-4514-9d38-af8f8f29dcdd atMs=191
+12-16 17:07:53.434 24002 24022 I ExportCoordinator: stage=Finalizing task=20261216-170753-076-f09340be-2e36-4514-9d38-af8f8f29dcdd atMs=337
+12-16 17:07:53.434 24002 24022 I ExportCoordinator: encoderCapture task=20261216-170753-076-f09340be-2e36-4514-9d38-af8f8f29dcdd path=A requested=OMX.hisi.video.encoder.avc actualVideo=OMX.hisi.video.encoder.avc actualAudio=null source=legacy MediaCodec instance getName() in Mp4Exporter
+12-16 17:07:53.810 24002 24022 I ExportCoordinator: artifactVerification task=20261216-170753-076-f09340be-2e36-4514-9d38-af8f8f29dcdd passed=true containerPassed=true decodePassed=true timedOut=false expectedFrames=30 actualFrames=30 missingFrames=0 extraFrames=0 firstPtsUs=0 lastPtsUs=966666 averageFps=30.00002068966944 targetDurationUs=1000000 actualDurationUs=1000000 durationDeltaUs=0 frameRateTolerancePolicy=PENDING failures=[]
+12-16 17:07:53.818 24002 24022 I ExportCoordinator: stage=Saving task=20261216-170753-076-f09340be-2e36-4514-9d38-af8f8f29dcdd atMs=721
+12-16 17:07:53.958 24002 24022 I ExportCoordinator: stage=Done task=20261216-170753-076-f09340be-2e36-4514-9d38-af8f8f29dcdd atMs=861

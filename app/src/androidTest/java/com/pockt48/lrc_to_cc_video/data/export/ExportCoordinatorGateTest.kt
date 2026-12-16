@@ -2,6 +2,8 @@ package com.pockt48.lrc_to_cc_video.data.export
 
 import android.content.Context
 import android.content.ContextWrapper
+import android.net.Uri
+import android.provider.MediaStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.pockt48.lrc_to_cc_video.data.export.engine.LegacyExportEngine
@@ -22,6 +24,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.DeviceIdentity
 import com.pockt48.lrc_to_cc_video.domain.model.EncoderIdentity
 import com.pockt48.lrc_to_cc_video.domain.model.EnvironmentResolution
 import com.pockt48.lrc_to_cc_video.domain.model.ExportClip
+import com.pockt48.lrc_to_cc_video.domain.model.ExportEngineKind
 import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
@@ -48,6 +51,7 @@ import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
@@ -55,9 +59,11 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -80,6 +86,7 @@ class ExportCoordinatorGateTest {
         val warningAuthority: ExportWarningAuthority,
         val capabilityCoordinator: CapabilityQueryCoordinator,
         val directory: File,
+        val context: Context,
     ) {
         var startedService: String? = null
     }
@@ -89,6 +96,8 @@ class ExportCoordinatorGateTest {
         environment: EnvironmentResolution = ready,
         registry: VerifiedOutputRegistry = emptyRegistry(),
         useHookedJournal: Boolean = false,
+        artifactVerifier: ExportArtifactVerifier = ExportArtifactVerifier(FfmpegEngine()),
+        legacyEngine: LegacyExportEngine = LegacyExportEngine(),
     ): Fixture {
         val directory = File(target.cacheDir, "gate-test-${UUID.randomUUID()}")
         directory.mkdirs()
@@ -117,18 +126,18 @@ class ExportCoordinatorGateTest {
             works = MediaStoreVideos(context),
             images = BackgroundImageFiles(context),
             engines = ExportEngineSwitch(context),
-            legacyEngine = LegacyExportEngine(),
+            legacyEngine = legacyEngine,
             media3Engine = Media3ExportEngine(context),
             assets = assets,
             environmentCollector = collector,
             declarationQuery = declarationFake,
             capabilityCoordinator = coordinator,
             warningAuthority = warningAuthority,
-            ffmpeg = FfmpegEngine(),
+            artifactVerifier = artifactVerifier,
         )
         return Fixture(
             exportCoordinator, journal, assets, collector, declarationFake, registrySource,
-            warningAuthority, coordinator, directory,
+            warningAuthority, coordinator, directory, context,
         )
     }
 
@@ -137,9 +146,11 @@ class ExportCoordinatorGateTest {
         environment: EnvironmentResolution = ready,
         registry: VerifiedOutputRegistry = emptyRegistry(),
         useHookedJournal: Boolean = false,
+        artifactVerifier: ExportArtifactVerifier = ExportArtifactVerifier(FfmpegEngine()),
+        legacyEngine: LegacyExportEngine = LegacyExportEngine(),
         block: (Fixture) -> Unit,
     ) {
-        val f = fixture(declaration, environment, registry, useHookedJournal)
+        val f = fixture(declaration, environment, registry, useHookedJournal, artifactVerifier, legacyEngine)
         try {
             block(f)
         } finally {
@@ -659,6 +670,135 @@ class ExportCoordinatorGateTest {
         assertNull(f.journal.read())
         assertFalse(f.coordinator.state.value is ExportState.Working)
         assertNoArtifacts(f)
+    }
+
+    @Test
+    fun artifactVerificationFailureDoesNotPublishOrLeaveTemporaryFile() = withFixture(
+        declaration = CapabilityQueryResult.Supported(listOf(encoder)),
+        artifactVerifier = FailingArtifactVerifier(),
+    ) { f ->
+        runBlocking { ExportEngineSwitch(f.context).write(ExportEngineKind.Legacy) }
+        val plan = plan().copy(clip = ExportClip(0, 1_000_000, true, 30))
+        runBlocking { f.coordinator.submit(confirmedPlan(f, plan)) { f.startedService = it } }
+        val id = checkNotNull(f.startedService)
+        val name = checkNotNull(f.journal.read()?.outputName)
+        val failure = runBlocking {
+            runCatching { f.coordinator.encodeAndPublish(id, Job()) {} }.exceptionOrNull()
+        }
+        assertTrue("应因产物验证失败：${failure?.message}", failure?.message.orEmpty().contains("产物验证失败"))
+        assertNotEquals("验证失败不得写入成功日志", "saved", f.journal.read()?.status)
+        assertEquals("验证失败不得记录已发布字节数", 0L, f.journal.read()?.bytes)
+        assertFalse("验证失败必须清理临时文件", File(f.directory, "cache/comments-$id.mp4").exists())
+        assertEquals("验证失败不得写入相册", 0, publishedCount(f.context, name))
+        assertFalse(f.coordinator.state.value is ExportState.Saved)
+        runBlocking { f.coordinator.complete(id, ExportState.Failed(id, "产物验证失败")) }
+        assertEquals("终态应为失败而非成功", "failed", f.journal.read()?.status)
+        assertEquals("终态仍不得写入相册", 0, publishedCount(f.context, name))
+    }
+
+    @Test
+    fun encoderIdentityMismatchDoesNotPublishOrLeaveTemporaryFile() = withFixture(
+        declaration = CapabilityQueryResult.Supported(listOf(encoder)),
+        registry = verifiedRegistry(customSpec, ExportMode.PureDanmu),
+        legacyEngine = MismatchedCaptureLegacyEngine(),
+    ) { f ->
+        runBlocking { ExportEngineSwitch(f.context).write(ExportEngineKind.Legacy) }
+        val plan = plan().copy(clip = ExportClip(0, 1_000_000, true, 30))
+        runBlocking { f.coordinator.submit(plan) { f.startedService = it } }
+        val id = checkNotNull(f.startedService)
+        val name = checkNotNull(f.journal.read()?.outputName)
+        val failure = runBlocking {
+            runCatching { f.coordinator.encodeAndPublish(id, Job()) {} }.exceptionOrNull()
+        }
+        assertTrue("应因编码器身份核验失败：${failure?.message}", failure?.message.orEmpty().contains("编码器身份验证失败"))
+        assertNotEquals("编码器核验失败不得写入成功日志", "saved", f.journal.read()?.status)
+        assertEquals("编码器核验失败不得记录已发布字节数", 0L, f.journal.read()?.bytes)
+        assertFalse("编码器核验失败必须清理临时文件", File(f.directory, "cache/comments-$id.mp4").exists())
+        assertEquals("编码器核验失败不得写入相册", 0, publishedCount(f.context, name))
+        assertFalse(f.coordinator.state.value is ExportState.Saved)
+        runBlocking { f.coordinator.complete(id, ExportState.Failed(id, "编码器身份验证失败")) }
+        assertEquals("failed", f.journal.read()?.status)
+        assertEquals(0, publishedCount(f.context, name))
+    }
+
+    @Test
+    fun legacyPathAExportsWithMatchingVerifiedEncoderAndPublishesAfterVerification() = withFixture(
+        declaration = CapabilityQueryResult.Supported(listOf(encoder)),
+        registry = verifiedRegistry(customSpec, ExportMode.PureDanmu),
+    ) { f ->
+        val hasFixtureEncoder = scanAvcSurfaceEncoders().encoders.any { it.info.name == encoder.codecName }
+        assumeTrue("设备不存在夹具编码器 ${encoder.codecName}", hasFixtureEncoder)
+        runBlocking { ExportEngineSwitch(f.context).write(ExportEngineKind.Legacy) }
+        val plan = plan().copy(clip = ExportClip(0, 1_000_000, true, 30))
+        runBlocking { f.coordinator.submit(plan) { f.startedService = it } }
+        val id = checkNotNull(f.startedService)
+        val result = runBlocking { f.coordinator.encodeAndPublish(id, Job()) {} }
+        assertTrue("路径 A Legacy 应通过核验并保存：$result", result is ExportState.Saved)
+        runBlocking { f.coordinator.complete(id, result) }
+        val saved = result as ExportState.Saved
+        try {
+            assertEquals("saved", f.journal.read()?.status)
+            assertEquals(ExportEngineKind.Legacy, f.journal.read()?.engine)
+            assertTrue("已发布文件应可读取", f.context.contentResolver.openInputStream(Uri.parse(saved.uri)) != null)
+            assertFalse("发布后临时文件必须清理", File(f.directory, "cache/comments-$id.mp4").exists())
+        } finally {
+            f.context.contentResolver.delete(Uri.parse(saved.uri), null, null)
+        }
+    }
+
+    private suspend fun confirmedPlan(f: Fixture, plan: ExportPlan): ExportPlan {
+        val spec = OutputSpec(plan.style.size.width, plan.style.size.height, plan.frameRateFps)
+        val evaluator = ExportAuthorizationEvaluator(f.capabilityCoordinator, f.collector, f.declaration, scope = Any())
+        val authorized = evaluator.authorize(spec, plan.mode) as ExportAuthorization.Authorized
+        return if (authorized.warningRequired) {
+            val binding = ExportExecutionBinding.of(plan, authorized.authorizationContext)
+            plan.copy(warningConfirmationToken = f.warningAuthority.issue(binding))
+        } else {
+            plan
+        }
+    }
+
+    private fun publishedCount(context: Context, name: String): Int =
+        context.contentResolver.query(
+            MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+            arrayOf(MediaStore.Video.Media._ID),
+            "${MediaStore.Video.Media.DISPLAY_NAME} = ?",
+            arrayOf(name),
+            null,
+        )?.use { it.count } ?: 0
+
+    private class FailingArtifactVerifier : ExportArtifactVerifier(FfmpegEngine()) {
+        override suspend fun verify(
+            file: File,
+            plan: ExportPlan,
+            spec: OutputSpec,
+            decodeTimeoutMs: Long?,
+        ): ExportArtifactVerifier.Result = ExportArtifactVerifier.Result(
+            containerPassed = false,
+            decodePassed = false,
+            failures = listOf("forced-artifact-failure"),
+            returnCode = 0,
+            decodeErrorLogs = emptyList(),
+        )
+    }
+
+    private class MismatchedCaptureLegacyEngine : LegacyExportEngine() {
+        override suspend fun encode(
+            file: File,
+            plan: ExportPlan,
+            images: BackgroundImageFiles?,
+            encoderControl: ExportEncoderControl,
+            onProgress: (Int) -> Unit,
+        ): ExportEncoderCapture {
+            file.writeBytes(ByteArray(32))
+            return ExportEncoderCapture(
+                taskId = encoderControl.taskId,
+                requestedCodecName = encoderControl.expectedCodecName,
+                capturedVideoCodecName = "different.actual.codec",
+                capturedAudioCodecName = null,
+                captureSource = "mismatch-fixture",
+            )
+        }
     }
 
     private fun assertNoArtifacts(f: Fixture) {

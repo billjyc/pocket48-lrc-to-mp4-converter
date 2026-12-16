@@ -8,8 +8,13 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
 import java.io.File
 import javax.inject.Inject
 
-/** 现有自研管线，行为与 Phase 9 完全一致；本引擎不自带 Media3 编码器捕获。 */
-internal class LegacyExportEngine @Inject constructor() : ExportEngine {
+/**
+ * 现有自研管线，行为与 Phase 9 完全一致。
+ *
+ * 集中修复 #19：复用 [Mp4Exporter] 已创建的 [android.media.MediaCodec] 实例捕获实际编码器名，
+ * 并绑定当前任务 ID；路径 A 额外限定已验证编码器，路径 B 只记录实际身份。
+ */
+internal open class LegacyExportEngine @Inject constructor() : ExportEngine {
     override suspend fun encode(
         file: File,
         plan: ExportPlan,
@@ -17,15 +22,23 @@ internal class LegacyExportEngine @Inject constructor() : ExportEngine {
         encoderControl: ExportEncoderControl,
         onProgress: (Int) -> Unit,
     ): ExportEncoderCapture {
-        Mp4Exporter.encode(file, plan, images, onProgress)
-        // 自研 MediaCodec 管线不暴露 Media3 Codec.getName()，实际编码器身份按“未捕获”如实记录。
-        // 路径 A（已验证编码器核验）在 Legacy 引擎下会因此 Fail Closed，不会错误放行。
+        val actualCodecName = Mp4Exporter.encode(
+            file,
+            plan,
+            images,
+            encoderControl.expectedCodecName,
+            onProgress,
+        )
         return ExportEncoderCapture(
             taskId = encoderControl.taskId,
             requestedCodecName = encoderControl.expectedCodecName,
-            capturedVideoCodecName = null,
+            capturedVideoCodecName = actualCodecName,
             capturedAudioCodecName = null,
-            captureSource = "legacy MediaCodec (no Codec.getName() capture)",
+            captureSource = CAPTURE_SOURCE,
         )
+    }
+
+    private companion object {
+        const val CAPTURE_SOURCE = "legacy MediaCodec instance getName() in Mp4Exporter"
     }
 }

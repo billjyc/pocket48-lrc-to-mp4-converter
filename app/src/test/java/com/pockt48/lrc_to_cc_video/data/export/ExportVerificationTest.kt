@@ -79,4 +79,65 @@ class ExportVerificationTest {
         assertEquals(0, clean.duplicateTimestampCount)
         assertEquals(0, clean.nonMonotonicCount)
     }
+
+    @Test
+    fun ptsInspectorReportsFrameRateIntervalAndDurationObservationsWithPolicyPending() {
+        // 30 FPS、2 秒实际导出（60 帧），对照 4 秒目标（120 帧）。
+        val pts = List(60) { index -> index * 1_000_000L / 30 }
+        val stats = ExportArtifactVerifier.PtsInspector.inspect(
+            ptsUs = pts,
+            expectedFrameCount = 120,
+            targetDurationUs = 4_000_000L,
+            actualDurationUs = 2_000_000L,
+        )
+        assertEquals(60, stats.sampleCount)
+        assertEquals(0L, stats.firstPtsUs)
+        assertEquals(pts.last(), stats.lastPtsUs)
+        assertEquals(pts.last(), stats.spanUs)
+        assertEquals(30.0, stats.averageFps!!, 0.05)
+        assertTrue(stats.minIntervalUs!! in 33_333L..33_334L)
+        assertTrue(stats.maxIntervalUs!! in 33_333L..33_334L)
+        assertEquals(
+            "PTS 间隔分布应覆盖全部帧间隔",
+            pts.size - 1,
+            stats.intervalDistributionUs.values.sum(),
+        )
+        assertTrue(stats.intervalDistributionUs.keys.all { it in 33_333L..33_334L })
+        assertEquals(120L, stats.expectedFrameCount)
+        assertEquals(60L, stats.actualFrameCount)
+        assertEquals(60L, stats.missingFrameCount)
+        assertEquals(0L, stats.extraFrameCount)
+        assertEquals(4_000_000L, stats.targetDurationUs)
+        assertEquals(2_000_000L, stats.actualDurationUs)
+        assertEquals(-2_000_000L, stats.durationDeltaUs)
+        assertEquals("PENDING", stats.frameRateTolerancePolicy)
+        assertTrue(stats.strictlyIncreasing)
+    }
+
+    @Test
+    fun ptsInspectorReportsExtraFramesAndEmptySamplesWithoutInventingThresholds() {
+        val long = ExportArtifactVerifier.PtsInspector.inspect(
+            ptsUs = listOf(0L, 33_333L, 66_666L, 100_000L),
+            expectedFrameCount = 2,
+            targetDurationUs = 100_000L,
+            actualDurationUs = 200_000L,
+        )
+        assertEquals(4L, long.actualFrameCount)
+        assertEquals(0L, long.missingFrameCount)
+        assertEquals(2L, long.extraFrameCount)
+        assertEquals(100_000L, long.durationDeltaUs)
+        assertEquals("PENDING", long.frameRateTolerancePolicy)
+
+        val empty = ExportArtifactVerifier.PtsInspector.inspect(
+            ptsUs = emptyList(),
+            expectedFrameCount = 60,
+            targetDurationUs = 2_000_000L,
+            actualDurationUs = null,
+        )
+        assertEquals(0L, empty.actualFrameCount)
+        assertEquals(60L, empty.missingFrameCount)
+        assertEquals(0L, empty.extraFrameCount)
+        assertEquals(null, empty.averageFps)
+        assertEquals("PENDING", empty.frameRateTolerancePolicy)
+    }
 }

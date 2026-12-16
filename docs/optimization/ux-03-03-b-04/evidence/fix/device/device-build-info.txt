@@ -1,0 +1,14 @@
+采集时间: 2026-12-16 (Asia/Shanghai)
+设备厂商: HUAWEI
+设备型号: NOH-AN00
+Android 版本: 12
+API Level: 31
+系统构建号: NOH-AN00 4.2.0.196(C00E182R6P6)
+修复基线 Commit: 98a9cd7e31d22d446b84f2be8209aafd86957269
+APK SHA-256: e02fbd5be2ee072b092292d6015d74493f086f265e26901918f5d57c267e4ded
+Test APK SHA-256: a11352b7a0d152d81bef6f75d78a065f013920ac34bde00c57323c9b572914ef
+增量任务 ID（Legacy 路径 A 导出）: 20261216-170753-076-f09340be-2e36-4514-9d38-af8f8f29dcdd
+测试输入: 1280x480 / 30 FPS / 1s / PureDanmu / Legacy 引擎 / 已验证编码器 OMX.hisi.video.encoder.avc
+实际产物观测: expectedFrames=30 actualFrames=30 missingFrames=0 extraFrames=0 firstPtsUs=0 lastPtsUs=966666 averageFps=30.00002068966944 targetDurationUs=1000000 actualDurationUs=1000000 durationDeltaUs=0 frameRateTolerancePolicy=PENDING containerPassed=true decodePassed=true failures=[]
+临时文件清理: 发布后 cache/comments-<taskId>.mp4 不存在（测试断言）
+目标真机测试日志: evidence/fix/device/legacy-path-a-task-log.txt

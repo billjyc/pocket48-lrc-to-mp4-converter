@@ -7,7 +7,6 @@ import com.pockt48.lrc_to_cc_video.data.export.engine.ExportEngine
 import com.pockt48.lrc_to_cc_video.data.export.engine.LegacyExportEngine
 import com.pockt48.lrc_to_cc_video.data.export.engine.Media3ExportEngine
 import com.pockt48.lrc_to_cc_video.data.image.BackgroundImageFiles
-import com.pockt48.lrc_to_cc_video.data.replay.ffmpeg.FfmpegEngine
 import com.pockt48.lrc_to_cc_video.data.settings.ExportEngineSwitch
 import com.pockt48.lrc_to_cc_video.domain.cache.CapabilityQueryCoordinator
 import com.pockt48.lrc_to_cc_video.domain.model.ExportAudioTrack
@@ -44,7 +43,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -67,7 +65,7 @@ internal class ExportCoordinator @Inject constructor(
     private val declarationQuery: DeclarationCapabilityQuery,
     private val capabilityCoordinator: CapabilityQueryCoordinator,
     private val warningAuthority: ExportWarningAuthority,
-    private val ffmpeg: FfmpegEngine,
+    private val artifactVerifier: ExportArtifactVerifier,
 ) {
     private val gateScope = Any()
     private val exportGate = ExportAuthorizationEvaluator(
@@ -76,7 +74,6 @@ internal class ExportCoordinator @Inject constructor(
         declarationQuery = declarationQuery,
         scope = gateScope,
     )
-    private val artifactVerifier = ExportArtifactVerifier(ffmpeg)
     private val mutex = Mutex()
     private val status = MutableStateFlow<ExportState>(ExportState.Idle)
     val state = status.asStateFlow()
@@ -301,7 +298,15 @@ internal class ExportCoordinator @Inject constructor(
             job.ensureActive()
             logStage(ExportStage.Finalizing)
             updateProgress(id, 99, ExportStage.Finalizing)
-            // B-04 发布前门禁：编码器身份核验（路径 A）+ 产物验证（容器/音轨/FFmpeg 完整解码）。
+            // 路径 A（Allow）核验实际编码器身份；路径 B（AllowWithWarning）只受控记录实际编码器，不认定 VERIFIED。
+            val encoderPath = if (active.encoderControl.expectedCodecName != null) "A" else "B"
+            Log.i(
+                TAG,
+                "encoderCapture task=$id path=$encoderPath requested=${capture.requestedCodecName} " +
+                    "actualVideo=${capture.capturedVideoCodecName} actualAudio=${capture.capturedAudioCodecName} " +
+                    "source=${capture.captureSource}",
+            )
+            // B-04 发布前门禁：编码器身份核验（路径 A）+ 产物验证（容器/音轨/帧率统计/FFmpeg 完整解码）。
             // 任一不通过即 Fail Closed，不写 bytes、不发布相册，最终由 finally 清理临时文件。
             val encoderFailures = ExportEncoderVerification.verify(active.encoderControl, capture)
             if (encoderFailures.isNotEmpty()) {
@@ -309,6 +314,18 @@ internal class ExportCoordinator @Inject constructor(
             }
             val spec = OutputSpec(active.plan.style.size.width, active.plan.style.size.height, active.plan.frameRateFps)
             val verification = artifactVerifier.verify(file, active.plan, spec)
+            val stats = verification.ptsStats
+            Log.i(
+                TAG,
+                "artifactVerification task=$id passed=${verification.passed} containerPassed=${verification.containerPassed} " +
+                    "decodePassed=${verification.decodePassed} timedOut=${verification.timedOut} " +
+                    "expectedFrames=${stats?.expectedFrameCount} actualFrames=${stats?.actualFrameCount} " +
+                    "missingFrames=${stats?.missingFrameCount} extraFrames=${stats?.extraFrameCount} " +
+                    "firstPtsUs=${stats?.firstPtsUs} lastPtsUs=${stats?.lastPtsUs} " +
+                    "averageFps=${stats?.averageFps} targetDurationUs=${stats?.targetDurationUs} " +
+                    "actualDurationUs=${stats?.actualDurationUs} durationDeltaUs=${stats?.durationDeltaUs} " +
+                    "frameRateTolerancePolicy=${verification.frameRateTolerancePolicy} failures=${verification.failures}",
+            )
             if (!verification.passed) {
                 throw IllegalStateException("产物验证失败：${verification.failures.joinToString("；")}")
             }

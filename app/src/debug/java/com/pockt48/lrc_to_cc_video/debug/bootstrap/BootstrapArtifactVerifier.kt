@@ -338,7 +338,8 @@ internal class BootstrapArtifactVerifier(
         timeoutMs: Long,
         onDecodeStarted: suspend (List<String>) -> Unit,
     ): BootstrapDecodeCheck {
-        val command = listOf("-v", "error", "-i", file.absolutePath, "-f", "null", "-")
+        // Issue #12：加入 -xerror 并配合 BootstrapDecodeCheck.passed 的错误日志检查，避免可恢复解码错误被放行。
+        val command = listOf("-v", "error", "-xerror", "-i", file.absolutePath, "-f", "null", "-")
         onDecodeStarted(command)
         val cancellation = AtomicReference<FfmpegEngine.CancellationReport?>(null)
         val started = System.nanoTime()

@@ -8,21 +8,31 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
 import com.pockt48.lrc_to_cc_video.domain.model.OutputSpec
 import java.io.File
 import java.nio.ByteBuffer
+import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+
+/** CFR/VFR 产品语义与帧率容差阈值按冻结契约保持 PENDING，本层不自行设定阈值。 */
+internal const val FRAME_RATE_TOLERANCE_POLICY = "PENDING"
 
 /**
- * 生产发布前产物验证（B-04），复用 B-02.5 Bootstrap 已验证的机制，但落地到正式导出链路：
+ * 生产发布前产物验证（B-04 + 集中修复 #18/#12），复用 B-02.5 Bootstrap 已验证的机制：
  *
- * 1. [MediaExtractor] 容器/轨道/MIME/宽高/全 sample 扫描/时长/音轨一致性检查；
- * 2. 设备端 FFmpeg 完整解码 `-v error -xerror -i <file> -f null -`（非 `-c copy` 流复制）；
- * 3. 任何容器/解码失败都 Fail Closed，只有全部通过才允许 [GalleryPublisher.publish]。
+ * 1. [MediaExtractor] 容器/轨道/MIME/宽高/全 sample 扫描/音轨一致性检查；
+ * 2. 视频 sample 与 PTS 结构化统计：平均 FPS、间隔分布、预期/实际帧数与缺帧观测、
+ *    首尾 PTS、目标/实际时长（CFR/VFR 语义与帧率容差阈值保持 PENDING，只记录不判定）；
+ * 3. 设备端 FFmpeg 完整解码 `-v error -xerror -i <file> -f null -`（非 `-c copy` 流复制）；
+ * 4. 只对已冻结的确定性不变量 Fail Closed：容器结构、MIME/宽高、样本可读非空、
+ *    PTS 重复/非单调、时长缺失或早于最后 sample、预期帧数不符（缺帧/多帧）；
+ * 5. 任何容器/解码/超时/取消失败都 Fail Closed，只有全部通过才允许 [GalleryPublisher.publish]。
  *
  * Issue #12：完整解码不得仅凭退出码放行。通过 `-xerror` 让解码错误以非零退出码暴露，
  * 并同时检查 `-v error` 下捕获到的错误级日志（干净解码应为空），双保险避免可恢复解码错误被误放行。
  */
-internal class ExportArtifactVerifier(
+internal open class ExportArtifactVerifier @Inject constructor(
     private val ffmpeg: FfmpegEngine,
 ) {
     data class Result(
@@ -31,13 +41,21 @@ internal class ExportArtifactVerifier(
         val failures: List<String>,
         val returnCode: Int?,
         val decodeErrorLogs: List<String>,
+        val ptsStats: PtsStats? = null,
+        val timedOut: Boolean = false,
+        val frameRateTolerancePolicy: String = FRAME_RATE_TOLERANCE_POLICY,
     ) {
         val passed: Boolean get() = containerPassed && decodePassed
     }
 
-    suspend fun verify(file: File, plan: ExportPlan, spec: OutputSpec): Result {
+    open suspend fun verify(
+        file: File,
+        plan: ExportPlan,
+        spec: OutputSpec,
+        decodeTimeoutMs: Long? = null,
+    ): Result {
         val container = inspectContainer(file, plan, spec)
-        val decode = decodeFully(file)
+        val decode = decodeFully(file, decodeTimeoutMs)
         val failures = container.failures + if (decode.passed) emptyList() else listOf(decode.failure)
         return Result(
             containerPassed = container.passed,
@@ -45,21 +63,35 @@ internal class ExportArtifactVerifier(
             failures = failures,
             returnCode = decode.returnCode,
             decodeErrorLogs = decode.errorLogs,
+            ptsStats = container.ptsStats,
+            timedOut = decode.timedOut,
         )
     }
 
     suspend fun inspectContainer(file: File, plan: ExportPlan, spec: OutputSpec): ContainerResult =
         withContext(Dispatchers.IO) {
             val expectedAudio = expectedAudio(plan)
+            val expectedFrameCount = plan.frameCount
+            val targetDurationUs = plan.clip.durationUs
             if (!file.isFile || file.length() <= 0L) {
-                return@withContext ContainerResult(passed = false, failures = listOf("file-missing-or-empty"))
+                return@withContext ContainerResult(
+                    passed = false,
+                    failures = listOf("file-missing-or-empty"),
+                    expectedFrameCount = expectedFrameCount,
+                    targetDurationUs = targetDurationUs,
+                )
             }
             val extractor = MediaExtractor()
             try {
                 try {
                     extractor.setDataSource(file.absolutePath)
                 } catch (error: Exception) {
-                    return@withContext ContainerResult(passed = false, failures = listOf("container-open-failed"))
+                    return@withContext ContainerResult(
+                        passed = false,
+                        failures = listOf("container-open-failed"),
+                        expectedFrameCount = expectedFrameCount,
+                        targetDurationUs = targetDurationUs,
+                    )
                 }
                 val failures = mutableListOf<String>()
                 val videoTracks = mutableListOf<Int>()
@@ -74,27 +106,43 @@ internal class ExportArtifactVerifier(
                 if (videoTracks.size != 1) failures += "video-track-count:${videoTracks.size}"
 
                 var ptsStats: PtsStats? = null
+                var actualDurationUs: Long? = null
                 if (videoTracks.isNotEmpty()) {
                     val format = extractor.getTrackFormat(videoTracks.first())
                     val mime = format.getString(MediaFormat.KEY_MIME)
                     val width = format.optionalInt(MediaFormat.KEY_WIDTH)
                     val height = format.optionalInt(MediaFormat.KEY_HEIGHT)
                     val durationUs = format.optionalLong(MediaFormat.KEY_DURATION)
+                    actualDurationUs = durationUs
                     if (mime != MediaFormat.MIMETYPE_VIDEO_AVC) failures += "video-mime-mismatch:$mime"
                     if (width != spec.width) failures += "video-width-mismatch:${width ?: "missing"}:expected=${spec.width}"
                     if (height != spec.height) failures += "video-height-mismatch:${height ?: "missing"}:expected=${spec.height}"
-                    val expectedDurationUs = plan.clip.durationUs
                     if (durationUs == null || durationUs <= 0L) {
                         failures += "video-duration-missing"
-                    } else if (expectedDurationUs > 0L && durationUs < expectedDurationUs / 2) {
-                        failures += "video-duration-too-short:$durationUs:expected=$expectedDurationUs"
                     }
                     try {
                         val scan = scanTrack(extractor, videoTracks.first())
                         if (scan.sampleCount == 0) failures += "video-samples-empty"
-                        ptsStats = PtsInspector.inspect(scan.ptsUs)
-                        if (ptsStats.duplicateTimestampCount > 0) failures += "pts-duplicate-timestamps"
-                        if (ptsStats.nonMonotonicCount > 0) failures += "pts-non-monotonic"
+                        val stats = PtsInspector.inspect(
+                            ptsUs = scan.ptsUs,
+                            expectedFrameCount = expectedFrameCount,
+                            targetDurationUs = targetDurationUs,
+                            actualDurationUs = durationUs,
+                        )
+                        ptsStats = stats
+                        if (stats.duplicateTimestampCount > 0) failures += "pts-duplicate-timestamps"
+                        if (stats.nonMonotonicCount > 0) failures += "pts-non-monotonic"
+                        val lastPts = stats.lastPtsUs
+                        if (durationUs != null && durationUs > 0L && lastPts != null && durationUs < lastPts) {
+                            failures += "video-duration-before-last-pts:$durationUs:lastPts=$lastPts"
+                        }
+                        // 预期帧数来自冻结的 ExportClip.frameCount，缺帧/多帧属于确定性不变量；
+                        // 帧率/间隔/时长的偏差观测保持 PENDING，不在此判定阈值。
+                        if (scan.sampleCount > 0 && scan.sampleCount.toLong() != expectedFrameCount) {
+                            failures += "video-frame-count-mismatch:actual=${scan.sampleCount}" +
+                                ":expected=$expectedFrameCount:missing=${stats.missingFrameCount}" +
+                                ":extra=${stats.extraFrameCount}"
+                        }
                     } catch (error: Exception) {
                         failures += "video-sample-read-failed:${error.message.orEmpty()}"
                     }
@@ -118,25 +166,56 @@ internal class ExportArtifactVerifier(
                         failures += "audio-mime-mismatch"
                     }
                 }
-                ContainerResult(passed = failures.isEmpty(), failures = failures)
+                val stats = ptsStats
+                ContainerResult(
+                    passed = failures.isEmpty(),
+                    failures = failures,
+                    ptsStats = stats,
+                    expectedFrameCount = expectedFrameCount,
+                    targetDurationUs = targetDurationUs,
+                    actualDurationUs = actualDurationUs,
+                    actualFrameCount = stats?.actualFrameCount ?: 0L,
+                    missingFrameCount = stats?.missingFrameCount,
+                    extraFrameCount = stats?.extraFrameCount,
+                )
             } catch (error: Exception) {
-                ContainerResult(passed = false, failures = listOf("container-inspection-failed:${error.message.orEmpty()}"))
+                ContainerResult(
+                    passed = false,
+                    failures = listOf("container-inspection-failed:${error.message.orEmpty()}"),
+                    expectedFrameCount = expectedFrameCount,
+                    targetDurationUs = targetDurationUs,
+                )
             } finally {
                 extractor.release()
             }
         }
 
-    private suspend fun decodeFully(file: File): DecodeResult {
+    private suspend fun decodeFully(file: File, timeoutMs: Long?): DecodeResult {
         // Issue #12：加入 -xerror，让解码错误以非零退出码暴露；同时检查 -v error 下捕获的错误级日志。
         val command = listOf("-v", "error", "-xerror", "-i", file.absolutePath, "-f", "null", "-")
+        val startedAt = System.nanoTime()
         return try {
-            val outcome = ffmpeg.execute(command)
+            val outcome = if (timeoutMs != null) {
+                withTimeout(timeoutMs) { ffmpeg.execute(command) }
+            } else {
+                ffmpeg.execute(command)
+            }
             DecodeResult(
                 succeeded = outcome.succeeded,
                 cancelled = outcome.cancelled,
+                timedOut = false,
                 returnCode = outcome.returnCodeValue,
                 elapsedMs = outcome.elapsedMs,
                 errorLogs = outcome.tailLogs.filter { it.isNotBlank() },
+            )
+        } catch (timeout: TimeoutCancellationException) {
+            DecodeResult(
+                succeeded = false,
+                cancelled = false,
+                timedOut = true,
+                returnCode = null,
+                elapsedMs = (System.nanoTime() - startedAt) / 1_000_000,
+                errorLogs = listOf("decode-timeout:${timeoutMs}ms"),
             )
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -144,8 +223,9 @@ internal class ExportArtifactVerifier(
             DecodeResult(
                 succeeded = false,
                 cancelled = false,
+                timedOut = false,
                 returnCode = null,
-                elapsedMs = 0L,
+                elapsedMs = (System.nanoTime() - startedAt) / 1_000_000,
                 errorLogs = listOf("decode-execution-error:${error.message.orEmpty()}"),
             )
         }
@@ -194,17 +274,27 @@ internal class ExportArtifactVerifier(
     data class ContainerResult(
         val passed: Boolean,
         val failures: List<String>,
+        val ptsStats: PtsStats? = null,
+        val expectedFrameCount: Long? = null,
+        val targetDurationUs: Long? = null,
+        val actualDurationUs: Long? = null,
+        val actualFrameCount: Long = 0L,
+        val missingFrameCount: Long? = null,
+        val extraFrameCount: Long? = null,
+        val frameRateTolerancePolicy: String = FRAME_RATE_TOLERANCE_POLICY,
     )
 
     data class DecodeResult(
         val succeeded: Boolean,
         val cancelled: Boolean,
+        val timedOut: Boolean,
         val returnCode: Int?,
         val elapsedMs: Long,
         val errorLogs: List<String>,
     ) {
-        val passed: Boolean get() = ExportDecodeEvaluator.passed(succeeded, cancelled, errorLogs)
+        val passed: Boolean get() = !timedOut && ExportDecodeEvaluator.passed(succeeded, cancelled, errorLogs)
         val failure: String get() = when {
+            timedOut -> "ffmpeg-decode-timeout"
             cancelled -> "ffmpeg-decode-cancelled"
             errorLogs.isNotEmpty() -> "ffmpeg-decode-errors:${errorLogs.takeLast(3).joinToString(" | ")}"
             else -> "ffmpeg-decode-failed:return-code=$returnCode"
@@ -213,12 +303,63 @@ internal class ExportArtifactVerifier(
 
     data class PtsStats(
         val sampleCount: Int,
+        val firstPtsUs: Long?,
+        val lastPtsUs: Long?,
+        val spanUs: Long,
+        val averageFps: Double?,
+        val minIntervalUs: Long?,
+        val maxIntervalUs: Long?,
+        val meanIntervalUs: Double?,
+        val intervalDistributionUs: Map<Long, Int>,
         val duplicateTimestampCount: Int,
         val nonMonotonicCount: Int,
+        val strictlyIncreasing: Boolean,
+        val expectedFrameCount: Long?,
+        val actualFrameCount: Long,
+        val missingFrameCount: Long?,
+        val extraFrameCount: Long?,
+        val targetDurationUs: Long?,
+        val actualDurationUs: Long?,
+        val durationDeltaUs: Long?,
+        /** CFR/VFR 产品语义与容差阈值按既有契约保持 PENDING，本阶段不定义通过阈值。 */
+        val frameRateTolerancePolicy: String = FRAME_RATE_TOLERANCE_POLICY,
     )
 
     object PtsInspector {
-        fun inspect(ptsUs: List<Long>): PtsStats {
+        fun inspect(
+            ptsUs: List<Long>,
+            expectedFrameCount: Long? = null,
+            targetDurationUs: Long? = null,
+            actualDurationUs: Long? = null,
+        ): PtsStats {
+            val durationDeltaUs = if (targetDurationUs != null && actualDurationUs != null) {
+                actualDurationUs - targetDurationUs
+            } else {
+                null
+            }
+            if (ptsUs.isEmpty()) {
+                return PtsStats(
+                    sampleCount = 0,
+                    firstPtsUs = null,
+                    lastPtsUs = null,
+                    spanUs = 0,
+                    averageFps = null,
+                    minIntervalUs = null,
+                    maxIntervalUs = null,
+                    meanIntervalUs = null,
+                    intervalDistributionUs = emptyMap(),
+                    duplicateTimestampCount = 0,
+                    nonMonotonicCount = 0,
+                    strictlyIncreasing = false,
+                    expectedFrameCount = expectedFrameCount,
+                    actualFrameCount = 0L,
+                    missingFrameCount = expectedFrameCount,
+                    extraFrameCount = expectedFrameCount?.let { 0L },
+                    targetDurationUs = targetDurationUs,
+                    actualDurationUs = actualDurationUs,
+                    durationDeltaUs = durationDeltaUs,
+                )
+            }
             val seen = HashSet<Long>()
             var duplicates = 0
             var nonMonotonic = 0
@@ -226,10 +367,40 @@ internal class ExportArtifactVerifier(
                 if (!seen.add(ptsUs[index])) duplicates++
                 if (index > 0 && ptsUs[index] < ptsUs[index - 1]) nonMonotonic++
             }
+            val first = ptsUs.first()
+            val last = ptsUs.last()
+            val span = if (ptsUs.size >= 2) last - first else 0L
+            val intervals = if (ptsUs.size >= 2) {
+                ptsUs.zipWithNext { previous, next -> next - previous }
+            } else {
+                emptyList()
+            }
+            val averageFps = if (span > 0 && ptsUs.size >= 2) {
+                (ptsUs.size - 1) * 1_000_000.0 / span
+            } else {
+                null
+            }
+            val actualFrameCount = ptsUs.size.toLong()
             return PtsStats(
                 sampleCount = ptsUs.size,
+                firstPtsUs = first,
+                lastPtsUs = last,
+                spanUs = span,
+                averageFps = averageFps,
+                minIntervalUs = intervals.minOrNull(),
+                maxIntervalUs = intervals.maxOrNull(),
+                meanIntervalUs = intervals.takeIf { it.isNotEmpty() }?.average(),
+                intervalDistributionUs = intervals.groupingBy { it }.eachCount().toSortedMap(),
                 duplicateTimestampCount = duplicates,
                 nonMonotonicCount = nonMonotonic,
+                strictlyIncreasing = duplicates == 0 && nonMonotonic == 0,
+                expectedFrameCount = expectedFrameCount,
+                actualFrameCount = actualFrameCount,
+                missingFrameCount = expectedFrameCount?.let { (it - actualFrameCount).coerceAtLeast(0) },
+                extraFrameCount = expectedFrameCount?.let { (actualFrameCount - it).coerceAtLeast(0) },
+                targetDurationUs = targetDurationUs,
+                actualDurationUs = actualDurationUs,
+                durationDeltaUs = durationDeltaUs,
             )
         }
     }

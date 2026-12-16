@@ -1,0 +1,14 @@
+--------- beginning of main
+12-16 17:07:26.387 23597 23617 I ExportCoordinator: stage=Initializing task=20261216-170726-364-c515bd1c-037c-4ec9-9e79-4a03b841e643 atMs=0
+12-16 17:07:26.389 23597 23617 I ExportCoordinator: stage=Finalizing task=20261216-170726-364-c515bd1c-037c-4ec9-9e79-4a03b841e643 atMs=1
+12-16 17:07:26.389 23597 23617 I ExportCoordinator: encoderCapture task=20261216-170726-364-c515bd1c-037c-4ec9-9e79-4a03b841e643 path=A requested=OMX.hisi.video.encoder.avc actualVideo=different.actual.codec actualAudio=null source=mismatch-fixture
+12-16 17:07:26.965 23597 23619 I Mp4Exporter: Encoding with requested=OMX.hisi.video.encoder.avc actual=OMX.hisi.video.encoder.avc: 1280x480 at 30 FPS
+12-16 17:07:28.493 23597 23728 I EncoderCaptureFactory: taskId= capturedVideoEncoder=OMX.hisi.video.encoder.avc format=video/avc 1280x720
+12-16 17:07:29.653 23597 23621 I Mp4Exporter: Encoding with requested=OMX.hisi.video.encoder.avc actual=OMX.hisi.video.encoder.avc: 1280x480 at 30 FPS
+12-16 17:07:30.955 23597 23621 I Mp4Exporter: Encoding with requested=OMX.hisi.video.encoder.avc actual=OMX.hisi.video.encoder.avc: 1280x480 at 30 FPS
+12-16 17:07:31.646 23597 23621 I Mp4Exporter: Encoding with requested=OMX.hisi.video.encoder.avc actual=OMX.hisi.video.encoder.avc: 1280x480 at 30 FPS
+12-16 17:07:32.395 23597 23621 I Mp4Exporter: Encoding with requested=OMX.hisi.video.encoder.avc actual=OMX.hisi.video.encoder.avc: 1280x480 at 30 FPS
+12-16 17:07:33.130 23597 23933 I EncoderCaptureFactory: taskId=capture-task capturedVideoEncoder=OMX.hisi.video.encoder.avc format=video/avc 1280x480
+12-16 17:07:33.739 23597 23946 I EncoderCaptureFactory: taskId=media3-task-b capturedVideoEncoder=OMX.hisi.video.encoder.avc format=video/avc 1280x480
+12-16 17:07:34.170 23597 23621 I Mp4Exporter: Encoding with requested=OMX.hisi.video.encoder.avc actual=OMX.hisi.video.encoder.avc: 1280x480 at 30 FPS
+12-16 17:07:34.559 23597 23621 I Mp4Exporter: Encoding with requested=OMX.hisi.video.encoder.avc actual=OMX.hisi.video.encoder.avc: 1280x480 at 30 FPS

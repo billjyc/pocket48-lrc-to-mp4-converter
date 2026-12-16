@@ -1,0 +1,10 @@
+
+com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest:....................
+com.pockt48.lrc_to_cc_video.data.export.ExportArtifactVerifierTest:........
+com.pockt48.lrc_to_cc_video.data.export.ExportEncoderCaptureTest:......
+
+Time: 10.983
+
+OK (34 tests)
+
+

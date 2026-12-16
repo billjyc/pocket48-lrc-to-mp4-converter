@@ -28,17 +28,34 @@ import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
 
 internal object Mp4Exporter {
-    suspend fun encode(file: File, plan: ExportPlan, onProgress: (Int) -> Unit) =
-        encode(file, plan, null, onProgress)
+    suspend fun encode(file: File, plan: ExportPlan, onProgress: (Int) -> Unit) {
+        encode(file, plan, null, null, onProgress)
+    }
 
-    suspend fun encode(file: File, plan: ExportPlan, images: BackgroundImageFiles?, onProgress: (Int) -> Unit) =
-        withContext(Dispatchers.IO) { encodeOnWorker(file, plan, images, onProgress) }
+    suspend fun encode(file: File, plan: ExportPlan, images: BackgroundImageFiles?, onProgress: (Int) -> Unit) {
+        encode(file, plan, images, null, onProgress)
+    }
+
+    /**
+     * 编码并返回实际使用的视频编码器名（来自已创建 [MediaCodec] 实例的 `getName()`）。
+     * [expectedCodecName] 非空时为路径 A：只允许该编码器，不匹配候选时直接失败，不静默回退。
+     */
+    internal suspend fun encode(
+        file: File,
+        plan: ExportPlan,
+        images: BackgroundImageFiles?,
+        expectedCodecName: String?,
+        onProgress: (Int) -> Unit,
+    ): String = withContext(Dispatchers.IO) { encodeOnWorker(file, plan, images, expectedCodecName, onProgress) }
 
     private suspend fun encodeOnWorker(
-        file: File, plan: ExportPlan, images: BackgroundImageFiles?, onProgress: (Int) -> Unit,
-    ) {
+        file: File, plan: ExportPlan, images: BackgroundImageFiles?,
+        expectedCodecName: String?, onProgress: (Int) -> Unit,
+    ): String {
         checkWorkingSpace(file)
-        val (codec, input) = createEncoder(plan)
+        val selected = createEncoder(plan, expectedCodecName)
+        val codec = selected.codec
+        val input = selected.surface
         withCleanup(codec::release) {
             withCleanup(input::release) {
                 supervisorScope {
@@ -71,6 +88,7 @@ internal object Mp4Exporter {
                 }
             }
         }
+        return selected.codecName
     }
 
     private fun render(
@@ -215,7 +233,13 @@ internal object Mp4Exporter {
         check(directory.usableSpace >= 16L * 1024 * 1024) { "编码缓存空间不足，请释放存储空间后重试" }
     }
 
-    private fun createEncoder(plan: ExportPlan): Pair<MediaCodec, Surface> {
+    private data class SelectedEncoder(
+        val codec: MediaCodec,
+        val surface: Surface,
+        val codecName: String,
+    )
+
+    private fun createEncoder(plan: ExportPlan, expectedCodecName: String?): SelectedEncoder {
         val style = plan.style
         val width = style.size.width
         val height = style.size.height
@@ -231,10 +255,20 @@ internal object Mp4Exporter {
             setInteger(MediaFormat.KEY_COLOR_TRANSFER, MediaFormat.COLOR_TRANSFER_SDR_VIDEO)
             if (Build.VERSION.SDK_INT >= 29) setInteger(MediaFormat.KEY_MAX_B_FRAMES, 0)
         }
-        val failure = IllegalStateException("设备无法编码 ${style.size} / ${fps} FPS 的 H.264 视频")
-        val candidates = avcSurfaceEncoders().filter { it.supports(width, height, fps) }
+        val failure = if (expectedCodecName != null) {
+            IllegalStateException("设备无法使用已验证编码器 $expectedCodecName 编码 ${style.size} / $fps FPS 的 H.264 视频")
+        } else {
+            IllegalStateException("设备无法编码 ${style.size} / $fps FPS 的 H.264 视频")
+        }
+        val eligible = avcSurfaceEncoders().filter { it.supports(width, height, fps) }
             .map { it.info }
             .sortedBy { Build.VERSION.SDK_INT >= 29 && !it.isHardwareAccelerated }
+        // 路径 A 只保留已验证编码器，候选为空或启动失败时 Fail Closed，不回退到其他编码器。
+        val candidates = if (expectedCodecName != null) {
+            eligible.filter { it.name == expectedCodecName }
+        } else {
+            eligible
+        }
         for (candidate in candidates) {
             var codec: MediaCodec? = null
             var surface: Surface? = null
@@ -243,8 +277,9 @@ internal object Mp4Exporter {
                 codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
                 surface = codec.createInputSurface()
                 codec.start()
-                Log.i(TAG, "Encoding with ${candidate.name}: ${width}x${height} at $fps FPS")
-                return codec to surface
+                val actualName = codec.name
+                Log.i(TAG, "Encoding with requested=${candidate.name} actual=$actualName: ${width}x${height} at $fps FPS")
+                return SelectedEncoder(codec, surface, actualName)
             } catch (error: Throwable) {
                 tryCleanup(error) { surface?.release() }
                 tryCleanup(error) { codec?.release() }

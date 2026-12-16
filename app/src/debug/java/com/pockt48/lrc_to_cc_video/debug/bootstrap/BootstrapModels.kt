@@ -380,7 +380,9 @@ internal data class BootstrapDecodeCheck(
     val tailLogs: List<String>,
     val error: String?,
 ) {
-    val passed: Boolean get() = succeeded && !timedOut && !cancelled && returnCode == 0
+    // Issue #12：不得仅凭退出码放行；`-v error` 下出现错误级日志即判失败。
+    val passed: Boolean
+        get() = succeeded && !timedOut && !cancelled && returnCode == 0 && tailLogs.none { it.isNotBlank() }
 
     fun toJson(): JSONObject = JSONObject().apply {
         put("command", JSONArray(command))
