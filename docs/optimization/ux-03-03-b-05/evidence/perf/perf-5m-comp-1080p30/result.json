@@ -1,0 +1,577 @@
+{
+  "schemaVersion": 1,
+  "kind": "muke-b05-acceptance-cell",
+  "taskId": "perf-5m-comp-1080p30",
+  "generatedAtUtc": "2026-12-16T11:04:41.727165Z",
+  "status": "PASS",
+  "stage": "publish",
+  "error": null,
+  "input": {
+    "spec": {
+      "width": 1920,
+      "height": 1080,
+      "fps": 30
+    },
+    "mode": "Composition",
+    "engine": "Media3",
+    "path": "B",
+    "durationMs": 300000,
+    "startUs": 0,
+    "keepAudio": true,
+    "timelineComments": 150,
+    "expectedFrames": 9000,
+    "sourceFile": "long_30m.mp4",
+    "sourceBytes": 3718639
+  },
+  "device": {
+    "manufacturer": "vivo",
+    "model": "V2463A",
+    "androidApi": 37
+  },
+  "environmentResolution": "Ready",
+  "environment": {
+    "buildFingerprint": "vivo\/PD2463\/PD2463:17\/CP2A.260605.016_V000L1\/261119012143:user\/release-keys",
+    "avcEncoders": [
+      {
+        "codecName": "OMX.google.h264.encoder",
+        "hardwareAccelerated": false
+      },
+      {
+        "codecName": "OMX.qcom.video.encoder.avc",
+        "hardwareAccelerated": true
+      },
+      {
+        "codecName": "c2.android.avc.encoder",
+        "hardwareAccelerated": false
+      },
+      {
+        "codecName": "c2.qti.avc.encoder",
+        "hardwareAccelerated": true
+      }
+    ],
+    "media3Version": "1.11.1",
+    "pipelineVersion": 1
+  },
+  "declarationQuery": "Supported(OMX.google.h264.encoder:false,OMX.qcom.video.encoder.avc:true,c2.android.avc.encoder:false,c2.qti.avc.encoder:true)",
+  "candidateAvcEncoders": [
+    {
+      "codecName": "c2.qti.avc.encoder",
+      "hardwareAccelerated": true
+    },
+    {
+      "codecName": "c2.android.avc.encoder",
+      "hardwareAccelerated": false
+    },
+    {
+      "codecName": "OMX.qcom.video.encoder.avc",
+      "hardwareAccelerated": true
+    },
+    {
+      "codecName": "OMX.google.h264.encoder",
+      "hardwareAccelerated": false
+    }
+  ],
+  "encoder": {
+    "path": "B",
+    "expected": null,
+    "capturedVideo": "c2.qti.avc.encoder",
+    "capturedAudio": null,
+    "captureSource": "media3 Codec.getName() via production CapturingEncoderFactory",
+    "captureTaskId": "perf-5m-comp-1080p30",
+    "actual": {
+      "codecName": "c2.qti.avc.encoder",
+      "hardwareAccelerated": true
+    },
+    "verificationFailures": []
+  },
+  "timingsMs": {
+    "encode": 28708,
+    "extractorScan": 2726,
+    "ffmpegFullDecode": 7035,
+    "galleryPublish": 62,
+    "pipelineWall": 38566
+  },
+  "artifact": {
+    "bytes": 34587679,
+    "sha256": "22bbd3a35096f15356779e914ae7f2edc3f08ed49f05ed4eae1eb53fdfedb350",
+    "archivedArtifact": null
+  },
+  "container": {
+    "passed": true,
+    "failures": [],
+    "expectedFrames": 9000,
+    "actualFrames": 9000,
+    "missingFrames": 0,
+    "extraFrames": 0,
+    "targetDurationUs": 300000000,
+    "actualDurationUs": 300000000,
+    "ptsStats": {
+      "sampleCount": 9000,
+      "firstPtsUs": 0,
+      "lastPtsUs": 299966655,
+      "spanUs": 299966655,
+      "averageFps": 30.000001166796356,
+      "minIntervalUs": 33322,
+      "maxIntervalUs": 33345,
+      "meanIntervalUs": 33333.332036892985,
+      "intervalDistributionUs": {
+        "33322": 171,
+        "33333": 5829,
+        "33334": 2829,
+        "33345": 170
+      },
+      "duplicateTimestampCount": 0,
+      "nonMonotonicCount": 0,
+      "strictlyIncreasing": true,
+      "expectedFrameCount": 9000,
+      "actualFrameCount": 9000,
+      "missingFrameCount": 0,
+      "extraFrameCount": 0,
+      "targetDurationUs": 300000000,
+      "actualDurationUs": 300000000,
+      "durationDeltaUs": 0,
+      "frameRateTolerancePolicy": "PENDING"
+    },
+    "frameRateTolerancePolicy": "PENDING"
+  },
+  "decode": {
+    "command": [
+      "-v",
+      "error",
+      "-xerror",
+      "-i",
+      "<artifact>",
+      "-f",
+      "null",
+      "-"
+    ],
+    "passed": true,
+    "returnCode": 0,
+    "elapsedMs": 7033,
+    "reportedVideoFrames": 9000,
+    "reportedMediaDurationUs": 299966667,
+    "errorLogs": [],
+    "error": null
+  },
+  "publish": {
+    "elapsedMs": 62,
+    "saved": true,
+    "readable": true,
+    "galleryDeleteRows": 1,
+    "folder": "直播弹幕"
+  },
+  "cleanup": {
+    "tempFile": "cache\/comments-perf-5m-comp-1080p30.mp4",
+    "deleted": true,
+    "existsAfter": false
+  },
+  "memory": {
+    "baselinePssKb": 82350,
+    "peakPssKb": 283475,
+    "samples": [
+      {
+        "label": "baseline",
+        "elapsedMs": 0,
+        "pssKb": 82350,
+        "fd": 117,
+        "threads": 20,
+        "thermalStatus": 0,
+        "batteryTempC": 32.4
+      },
+      {
+        "label": "running",
+        "elapsedMs": 1034,
+        "pssKb": 204353,
+        "fd": 396,
+        "threads": 49,
+        "thermalStatus": 0,
+        "batteryTempC": 32.4
+      },
+      {
+        "label": "running",
+        "elapsedMs": 2073,
+        "pssKb": 248778,
+        "fd": 451,
+        "threads": 67,
+        "thermalStatus": 0,
+        "batteryTempC": 32.4
+      },
+      {
+        "label": "running",
+        "elapsedMs": 3107,
+        "pssKb": 245943,
+        "fd": 469,
+        "threads": 68,
+        "thermalStatus": 0,
+        "batteryTempC": 32.4
+      },
+      {
+        "label": "running",
+        "elapsedMs": 4134,
+        "pssKb": 270146,
+        "fd": 484,
+        "threads": 69,
+        "thermalStatus": 0,
+        "batteryTempC": 32.4
+      },
+      {
+        "label": "running",
+        "elapsedMs": 5174,
+        "pssKb": 228290,
+        "fd": 472,
+        "threads": 69,
+        "thermalStatus": 0,
+        "batteryTempC": 32.4
+      },
+      {
+        "label": "running",
+        "elapsedMs": 6213,
+        "pssKb": 264286,
+        "fd": 471,
+        "threads": 69,
+        "thermalStatus": 0,
+        "batteryTempC": 32.4
+      },
+      {
+        "label": "running",
+        "elapsedMs": 7252,
+        "pssKb": 232076,
+        "fd": 480,
+        "threads": 69,
+        "thermalStatus": 0,
+        "batteryTempC": 32.4
+      },
+      {
+        "label": "running",
+        "elapsedMs": 8291,
+        "pssKb": 261024,
+        "fd": 468,
+        "threads": 69,
+        "thermalStatus": 0,
+        "batteryTempC": 32.4
+      },
+      {
+        "label": "running",
+        "elapsedMs": 9331,
+        "pssKb": 231794,
+        "fd": 433,
+        "threads": 69,
+        "thermalStatus": 0,
+        "batteryTempC": 32.4
+      },
+      {
+        "label": "running",
+        "elapsedMs": 10367,
+        "pssKb": 262722,
+        "fd": 475,
+        "threads": 69,
+        "thermalStatus": 0,
+        "batteryTempC": 32.4
+      },
+      {
+        "label": "running",
+        "elapsedMs": 11409,
+        "pssKb": 234748,
+        "fd": 442,
+        "threads": 69,
+        "thermalStatus": 0,
+        "batteryTempC": 32.4
+      },
+      {
+        "label": "running",
+        "elapsedMs": 12451,
+        "pssKb": 263780,
+        "fd": 479,
+        "threads": 69,
+        "thermalStatus": 0,
+        "batteryTempC": 32.4
+      },
+      {
+        "label": "running",
+        "elapsedMs": 13493,
+        "pssKb": 244302,
+        "fd": 456,
+        "threads": 69,
+        "thermalStatus": 0,
+        "batteryTempC": 32.4
+      },
+      {
+        "label": "running",
+        "elapsedMs": 14535,
+        "pssKb": 279438,
+        "fd": 473,
+        "threads": 69,
+        "thermalStatus": 0,
+        "batteryTempC": 32.4
+      },
+      {
+        "label": "running",
+        "elapsedMs": 15575,
+        "pssKb": 257946,
+        "fd": 463,
+        "threads": 69,
+        "thermalStatus": 0,
+        "batteryTempC": 32.4
+      },
+      {
+        "label": "running",
+        "elapsedMs": 16616,
+        "pssKb": 235834,
+        "fd": 489,
+        "threads": 69,
+        "thermalStatus": 0,
+        "batteryTempC": 32.4
+      },
+      {
+        "label": "running",
+        "elapsedMs": 17657,
+        "pssKb": 275756,
+        "fd": 490,
+        "threads": 69,
+        "thermalStatus": 0,
+        "batteryTempC": 32.4
+      },
+      {
+        "label": "running",
+        "elapsedMs": 18699,
+        "pssKb": 256140,
+        "fd": 466,
+        "threads": 69,
+        "thermalStatus": 0,
+        "batteryTempC": 32.4
+      },
+      {
+        "label": "running",
+        "elapsedMs": 19740,
+        "pssKb": 239807,
+        "fd": 464,
+        "threads": 69,
+        "thermalStatus": 0,
+        "batteryTempC": 32.4
+      },
+      {
+        "label": "running",
+        "elapsedMs": 20781,
+        "pssKb": 276805,
+        "fd": 492,
+        "threads": 69,
+        "thermalStatus": 0,
+        "batteryTempC": 32.4
+      },
+      {
+        "label": "running",
+        "elapsedMs": 21822,
+        "pssKb": 269459,
+        "fd": 451,
+        "threads": 69,
+        "thermalStatus": 1,
+        "batteryTempC": 32.4
+      },
+      {
+        "label": "running",
+        "elapsedMs": 22864,
+        "pssKb": 254319,
+        "fd": 486,
+        "threads": 69,
+        "thermalStatus": 1,
+        "batteryTempC": 32.4
+      },
+      {
+        "label": "running",
+        "elapsedMs": 23904,
+        "pssKb": 246255,
+        "fd": 489,
+        "threads": 69,
+        "thermalStatus": 1,
+        "batteryTempC": 32.4
+      },
+      {
+        "label": "running",
+        "elapsedMs": 24946,
+        "pssKb": 236871,
+        "fd": 468,
+        "threads": 69,
+        "thermalStatus": 1,
+        "batteryTempC": 32.4
+      },
+      {
+        "label": "running",
+        "elapsedMs": 25991,
+        "pssKb": 283475,
+        "fd": 475,
+        "threads": 69,
+        "thermalStatus": 1,
+        "batteryTempC": 32.4
+      },
+      {
+        "label": "running",
+        "elapsedMs": 27034,
+        "pssKb": 273613,
+        "fd": 475,
+        "threads": 69,
+        "thermalStatus": 1,
+        "batteryTempC": 32.4
+      },
+      {
+        "label": "running",
+        "elapsedMs": 28074,
+        "pssKb": 272659,
+        "fd": 482,
+        "threads": 69,
+        "thermalStatus": 1,
+        "batteryTempC": 32.4
+      },
+      {
+        "label": "running",
+        "elapsedMs": 29118,
+        "pssKb": 176200,
+        "fd": 204,
+        "threads": 53,
+        "thermalStatus": 1,
+        "batteryTempC": 33.4
+      },
+      {
+        "label": "running",
+        "elapsedMs": 30158,
+        "pssKb": 177012,
+        "fd": 201,
+        "threads": 53,
+        "thermalStatus": 1,
+        "batteryTempC": 33.4
+      },
+      {
+        "label": "running",
+        "elapsedMs": 31200,
+        "pssKb": 177348,
+        "fd": 201,
+        "threads": 53,
+        "thermalStatus": 1,
+        "batteryTempC": 33.4
+      },
+      {
+        "label": "running",
+        "elapsedMs": 32242,
+        "pssKb": 270414,
+        "fd": 200,
+        "threads": 82,
+        "thermalStatus": 1,
+        "batteryTempC": 33.4
+      },
+      {
+        "label": "running",
+        "elapsedMs": 33286,
+        "pssKb": 270390,
+        "fd": 200,
+        "threads": 82,
+        "thermalStatus": 1,
+        "batteryTempC": 33.4
+      },
+      {
+        "label": "running",
+        "elapsedMs": 34330,
+        "pssKb": 274310,
+        "fd": 200,
+        "threads": 82,
+        "thermalStatus": 1,
+        "batteryTempC": 33.4
+      },
+      {
+        "label": "running",
+        "elapsedMs": 35372,
+        "pssKb": 274406,
+        "fd": 200,
+        "threads": 82,
+        "thermalStatus": 1,
+        "batteryTempC": 33.4
+      },
+      {
+        "label": "running",
+        "elapsedMs": 36415,
+        "pssKb": 274557,
+        "fd": 200,
+        "threads": 82,
+        "thermalStatus": 1,
+        "batteryTempC": 33.4
+      },
+      {
+        "label": "running",
+        "elapsedMs": 37469,
+        "pssKb": 274613,
+        "fd": 200,
+        "threads": 82,
+        "thermalStatus": 1,
+        "batteryTempC": 33.4
+      },
+      {
+        "label": "running",
+        "elapsedMs": 38513,
+        "pssKb": 241285,
+        "fd": 199,
+        "threads": 54,
+        "thermalStatus": 1,
+        "batteryTempC": 33.4
+      },
+      {
+        "label": "end",
+        "elapsedMs": 38598,
+        "pssKb": 241511,
+        "fd": 200,
+        "threads": 54,
+        "thermalStatus": 1,
+        "batteryTempC": 33.4
+      }
+    ]
+  },
+  "batteryTempC": 33.4,
+  "thermalStatus": 1,
+  "candidateRegistryRecord": {
+    "schemaVersion": 1,
+    "kind": "muke-b05-candidate-verified-output-record",
+    "status": "PENDING_HUMAN_REVIEW",
+    "verified": false,
+    "taskId": "perf-5m-comp-1080p30",
+    "note": "候选记录仅供人工审核，未写入正式 VerifiedOutputRegistry；不得自动认定 VERIFIED。",
+    "record": {
+      "device": {
+        "manufacturer": "vivo",
+        "model": "V2463A",
+        "androidApi": 37
+      },
+      "environment": {
+        "buildFingerprint": "vivo\/PD2463\/PD2463:17\/CP2A.260605.016_V000L1\/261119012143:user\/release-keys",
+        "avcEncoders": [
+          {
+            "codecName": "OMX.google.h264.encoder",
+            "hardwareAccelerated": false
+          },
+          {
+            "codecName": "OMX.qcom.video.encoder.avc",
+            "hardwareAccelerated": true
+          },
+          {
+            "codecName": "c2.android.avc.encoder",
+            "hardwareAccelerated": false
+          },
+          {
+            "codecName": "c2.qti.avc.encoder",
+            "hardwareAccelerated": true
+          }
+        ],
+        "media3Version": "1.11.1",
+        "pipelineVersion": 1
+      },
+      "encoder": {
+        "codecName": "c2.qti.avc.encoder",
+        "hardwareAccelerated": true
+      },
+      "spec": {
+        "width": 1920,
+        "height": 1080,
+        "fps": 30
+      },
+      "mode": "Composition",
+      "evidenceRef": "docs\/optimization\/ux-03-03-b-05\/evidence\/perf\/perf-5m-comp-1080p30\/result.json",
+      "verifiedAtUtc": "2026-12-16T11:04:41.728145Z"
+    }
+  }
+}

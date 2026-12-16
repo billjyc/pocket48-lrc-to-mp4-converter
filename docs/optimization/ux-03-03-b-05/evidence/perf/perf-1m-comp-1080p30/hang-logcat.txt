@@ -1,0 +1,20 @@
+12-16 18:43:16.322 I/EncoderCaptureFactory(29586): taskId=perf-1m-comp-1080p30 capturedVideoEncoder=c2.qti.avc.encoder format=video/avc 1920x1080
+12-16 18:43:16.324 I/_cc_video.debug(29586): [LayerV4l2StateWatcher] init, enabled=0
+12-16 18:43:16.356 W/_cc_video.debug(29586): AIBinder_linkToDeath is being called with a non-null cookie and no onUnlink callback set. Use AIBinder_DeathRecipient_setOnUnlinked to manage the lifetime of the cookie. This will become an abort.
+12-16 18:43:17.095 I/_cc_video.debug(29586): key_suspend: WaitForThreadCritical
+12-16 18:43:17.109 I/_cc_video.debug(29586): key_suspend: WaitForThreadCritical
+12-16 18:43:17.123 I/_cc_video.debug(29586): Background concurrent copying GC freed 35MB AllocSpace bytes, 615(70MB) LOS objects, 49% free, 21MB(18MB_240KB)/42MB, 2, itvl 2.001s, cpu 35.370ms, paused 79us,44us total 36.710ms
+12-16 18:43:17.952 I/_cc_video.debug(29586): key_suspend: WaitForThreadCritical
+12-16 18:43:17.960 I/_cc_video.debug(29586): key_suspend: WaitForThreadCritical
+12-16 18:43:17.963 I/_cc_video.debug(29586): Background young concurrent copying GC freed 14MB AllocSpace bytes, 22(6940KB) LOS objects, 52% free, 20MB(17MB_240KB)/42MB, 2, itvl 865.949ms, cpu 10.236ms, paused 109us,53us total 10.629ms
+12-16 18:43:18.812 I/_cc_video.debug(29586): key_suspend: WaitForThreadCritical
+12-16 18:43:18.822 I/_cc_video.debug(29586): key_suspend: WaitForThreadCritical
+12-16 18:43:18.824 I/_cc_video.debug(29586): Background concurrent copying GC freed 14MB AllocSpace bytes, 39(7128KB) LOS objects, 49% free, 20MB(17MB_240KB)/40MB, 2, itvl 848.144ms, cpu 23.599ms, paused 97us,101us total 24.115ms
+12-16 18:43:19.573 I/_cc_video.debug(29586): key_suspend: WaitForThreadCritical
+12-16 18:43:19.583 I/_cc_video.debug(29586): key_suspend: WaitForThreadCritical
+12-16 18:43:19.586 I/_cc_video.debug(29586): Background young concurrent copying GC freed 13MB AllocSpace bytes, 65(6784KB) LOS objects, 49% free, 20MB(17MB_240KB)/40MB, 2, itvl 772.125ms, cpu 13.549ms, paused 85us,61us total 14.029ms
+12-16 18:43:20.239 I/_cc_video.debug(29586): key_suspend: WaitForThreadCritical
+12-16 18:43:20.249 I/_cc_video.debug(29586): key_suspend: WaitForThreadCritical
+12-16 18:43:20.252 I/_cc_video.debug(29586): Background concurrent copying GC freed 12MB AllocSpace bytes, 122(7808KB) LOS objects, 49% free, 20MB(17MB_240KB)/41MB, 2, itvl 654.733ms, cpu 24.010ms, paused 79us,45us total 24.916ms
+12-16 18:53:03.603 I/adbd    ( 4990): adbd service requested 'shell,v2,TERM=dumb:export ANDROID_LOG_TAGS=''; exec logcat '-d' '--pid=29586' '-v' 'time''
+12-16 18:53:03.603 E/adbd    ( 4990): service_to_fd shell,v2,TERM=dumb:export ANDROID_LOG_TAGS=''; exec logcat '-d' '--pid=29586' '-v' 'time'

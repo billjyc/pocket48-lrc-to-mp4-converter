@@ -1,0 +1,7 @@
+Starting: Intent { cmp=com.pockt48.lrc_to_cc_video.debug/com.pockt48.lrc_to_cc_video.MainActivity }
+Status: ok
+LaunchState: WARM
+Activity: com.pockt48.lrc_to_cc_video.debug/com.pockt48.lrc_to_cc_video.MainActivity
+TotalTime: 962
+WaitTime: 967
+Complete

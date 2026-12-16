@@ -1,0 +1,383 @@
+{
+  "schemaVersion": 1,
+  "kind": "muke-b05-acceptance-cell",
+  "taskId": "noh-perf-1m-comp-720p30",
+  "generatedAtUtc": "2026-12-16T11:26:15.468Z",
+  "status": "PASS",
+  "stage": "publish",
+  "error": null,
+  "input": {
+    "spec": {
+      "width": 1280,
+      "height": 720,
+      "fps": 30
+    },
+    "mode": "Composition",
+    "engine": "Media3",
+    "path": "B",
+    "durationMs": 60000,
+    "startUs": 0,
+    "keepAudio": true,
+    "timelineComments": 30,
+    "expectedFrames": 1800,
+    "sourceFile": "long_30m.mp4",
+    "sourceBytes": 3718639
+  },
+  "device": {
+    "manufacturer": "HUAWEI",
+    "model": "NOH-AN00",
+    "androidApi": 31
+  },
+  "environmentResolution": "Ready",
+  "environment": {
+    "buildFingerprint": "HUAWEI\/NOH-AN00\/HWNOH:12\/HUAWEINOH-AN00\/104.2.0.196C00:user\/release-keys",
+    "avcEncoders": [
+      {
+        "codecName": "OMX.google.h264.encoder",
+        "hardwareAccelerated": false
+      },
+      {
+        "codecName": "OMX.hisi.video.encoder.avc",
+        "hardwareAccelerated": true
+      },
+      {
+        "codecName": "c2.android.avc.encoder",
+        "hardwareAccelerated": false
+      }
+    ],
+    "media3Version": "1.11.1",
+    "pipelineVersion": 1
+  },
+  "declarationQuery": "Supported(OMX.google.h264.encoder:false,OMX.hisi.video.encoder.avc:true,c2.android.avc.encoder:false)",
+  "candidateAvcEncoders": [
+    {
+      "codecName": "OMX.hisi.video.encoder.avc",
+      "hardwareAccelerated": true
+    },
+    {
+      "codecName": "c2.android.avc.encoder",
+      "hardwareAccelerated": false
+    },
+    {
+      "codecName": "OMX.google.h264.encoder",
+      "hardwareAccelerated": false
+    }
+  ],
+  "encoder": {
+    "path": "B",
+    "expected": null,
+    "capturedVideo": "OMX.hisi.video.encoder.avc",
+    "capturedAudio": null,
+    "captureSource": "media3 Codec.getName() via production CapturingEncoderFactory",
+    "captureTaskId": "noh-perf-1m-comp-720p30",
+    "actual": {
+      "codecName": "OMX.hisi.video.encoder.avc",
+      "hardwareAccelerated": true
+    },
+    "verificationFailures": []
+  },
+  "timingsMs": {
+    "encode": 15659,
+    "extractorScan": 1056,
+    "ffmpegFullDecode": 2040,
+    "galleryPublish": 162,
+    "pipelineWall": 18986
+  },
+  "artifact": {
+    "bytes": 5210569,
+    "sha256": "89f8e2bab206b12922ba006abd4fff2b34b20be84932f815a793c715baa361e8",
+    "archivedArtifact": null
+  },
+  "container": {
+    "passed": true,
+    "failures": [],
+    "expectedFrames": 1800,
+    "actualFrames": 1800,
+    "missingFrames": 0,
+    "extraFrames": 0,
+    "targetDurationUs": 60000000,
+    "actualDurationUs": 60000000,
+    "ptsStats": {
+      "sampleCount": 1800,
+      "firstPtsUs": 0,
+      "lastPtsUs": 59966666,
+      "spanUs": 59966666,
+      "averageFps": 30.000000333518624,
+      "minIntervalUs": 33333,
+      "maxIntervalUs": 33334,
+      "meanIntervalUs": 33333.332962757086,
+      "intervalDistributionUs": {
+        "33333": 1200,
+        "33334": 599
+      },
+      "duplicateTimestampCount": 0,
+      "nonMonotonicCount": 0,
+      "strictlyIncreasing": true,
+      "expectedFrameCount": 1800,
+      "actualFrameCount": 1800,
+      "missingFrameCount": 0,
+      "extraFrameCount": 0,
+      "targetDurationUs": 60000000,
+      "actualDurationUs": 60000000,
+      "durationDeltaUs": 0,
+      "frameRateTolerancePolicy": "PENDING"
+    },
+    "frameRateTolerancePolicy": "PENDING"
+  },
+  "decode": {
+    "command": [
+      "-v",
+      "error",
+      "-xerror",
+      "-i",
+      "<artifact>",
+      "-f",
+      "null",
+      "-"
+    ],
+    "passed": true,
+    "returnCode": 0,
+    "elapsedMs": 2030,
+    "reportedVideoFrames": 1800,
+    "reportedMediaDurationUs": 59966667,
+    "errorLogs": [],
+    "error": null
+  },
+  "publish": {
+    "elapsedMs": 162,
+    "saved": true,
+    "readable": true,
+    "galleryDeleteRows": 1,
+    "folder": "直播弹幕"
+  },
+  "cleanup": {
+    "tempFile": "cache\/comments-noh-perf-1m-comp-720p30.mp4",
+    "deleted": true,
+    "existsAfter": false
+  },
+  "memory": {
+    "baselinePssKb": 72641,
+    "peakPssKb": 252043,
+    "samples": [
+      {
+        "label": "baseline",
+        "elapsedMs": 0,
+        "pssKb": 72641,
+        "fd": 107,
+        "threads": 25,
+        "thermalStatus": 0,
+        "batteryTempC": 27
+      },
+      {
+        "label": "running",
+        "elapsedMs": 1064,
+        "pssKb": 183494,
+        "fd": 168,
+        "threads": 53,
+        "thermalStatus": 0,
+        "batteryTempC": 27
+      },
+      {
+        "label": "running",
+        "elapsedMs": 2186,
+        "pssKb": 252043,
+        "fd": 198,
+        "threads": 60,
+        "thermalStatus": 0,
+        "batteryTempC": 27
+      },
+      {
+        "label": "running",
+        "elapsedMs": 3258,
+        "pssKb": 220847,
+        "fd": 200,
+        "threads": 60,
+        "thermalStatus": 0,
+        "batteryTempC": 27
+      },
+      {
+        "label": "running",
+        "elapsedMs": 4316,
+        "pssKb": 236340,
+        "fd": 201,
+        "threads": 56,
+        "thermalStatus": 0,
+        "batteryTempC": 27
+      },
+      {
+        "label": "running",
+        "elapsedMs": 5382,
+        "pssKb": 220973,
+        "fd": 200,
+        "threads": 56,
+        "thermalStatus": 0,
+        "batteryTempC": 27
+      },
+      {
+        "label": "running",
+        "elapsedMs": 6459,
+        "pssKb": 226874,
+        "fd": 201,
+        "threads": 56,
+        "thermalStatus": 0,
+        "batteryTempC": 27
+      },
+      {
+        "label": "running",
+        "elapsedMs": 7535,
+        "pssKb": 218290,
+        "fd": 200,
+        "threads": 56,
+        "thermalStatus": 0,
+        "batteryTempC": 27
+      },
+      {
+        "label": "running",
+        "elapsedMs": 8599,
+        "pssKb": 228674,
+        "fd": 201,
+        "threads": 56,
+        "thermalStatus": 0,
+        "batteryTempC": 27
+      },
+      {
+        "label": "running",
+        "elapsedMs": 9677,
+        "pssKb": 224658,
+        "fd": 200,
+        "threads": 55,
+        "thermalStatus": 0,
+        "batteryTempC": 27
+      },
+      {
+        "label": "running",
+        "elapsedMs": 10757,
+        "pssKb": 216710,
+        "fd": 201,
+        "threads": 55,
+        "thermalStatus": 0,
+        "batteryTempC": 27
+      },
+      {
+        "label": "running",
+        "elapsedMs": 11836,
+        "pssKb": 226371,
+        "fd": 200,
+        "threads": 55,
+        "thermalStatus": 0,
+        "batteryTempC": 27
+      },
+      {
+        "label": "running",
+        "elapsedMs": 12911,
+        "pssKb": 218159,
+        "fd": 201,
+        "threads": 55,
+        "thermalStatus": 0,
+        "batteryTempC": 27
+      },
+      {
+        "label": "running",
+        "elapsedMs": 13986,
+        "pssKb": 232455,
+        "fd": 203,
+        "threads": 55,
+        "thermalStatus": 0,
+        "batteryTempC": 27
+      },
+      {
+        "label": "running",
+        "elapsedMs": 15050,
+        "pssKb": 223307,
+        "fd": 204,
+        "threads": 55,
+        "thermalStatus": 0,
+        "batteryTempC": 27
+      },
+      {
+        "label": "running",
+        "elapsedMs": 16125,
+        "pssKb": 157915,
+        "fd": 153,
+        "threads": 42,
+        "thermalStatus": 0,
+        "batteryTempC": 27
+      },
+      {
+        "label": "running",
+        "elapsedMs": 17230,
+        "pssKb": 169783,
+        "fd": 149,
+        "threads": 71,
+        "thermalStatus": 0,
+        "batteryTempC": 27
+      },
+      {
+        "label": "running",
+        "elapsedMs": 18298,
+        "pssKb": 173111,
+        "fd": 149,
+        "threads": 71,
+        "thermalStatus": 0,
+        "batteryTempC": 27
+      },
+      {
+        "label": "end",
+        "elapsedMs": 19018,
+        "pssKb": 173272,
+        "fd": 149,
+        "threads": 43,
+        "thermalStatus": 0,
+        "batteryTempC": 27
+      }
+    ]
+  },
+  "batteryTempC": 27,
+  "thermalStatus": 0,
+  "candidateRegistryRecord": {
+    "schemaVersion": 1,
+    "kind": "muke-b05-candidate-verified-output-record",
+    "status": "PENDING_HUMAN_REVIEW",
+    "verified": false,
+    "taskId": "noh-perf-1m-comp-720p30",
+    "note": "候选记录仅供人工审核，未写入正式 VerifiedOutputRegistry；不得自动认定 VERIFIED。",
+    "record": {
+      "device": {
+        "manufacturer": "HUAWEI",
+        "model": "NOH-AN00",
+        "androidApi": 31
+      },
+      "environment": {
+        "buildFingerprint": "HUAWEI\/NOH-AN00\/HWNOH:12\/HUAWEINOH-AN00\/104.2.0.196C00:user\/release-keys",
+        "avcEncoders": [
+          {
+            "codecName": "OMX.google.h264.encoder",
+            "hardwareAccelerated": false
+          },
+          {
+            "codecName": "OMX.hisi.video.encoder.avc",
+            "hardwareAccelerated": true
+          },
+          {
+            "codecName": "c2.android.avc.encoder",
+            "hardwareAccelerated": false
+          }
+        ],
+        "media3Version": "1.11.1",
+        "pipelineVersion": 1
+      },
+      "encoder": {
+        "codecName": "OMX.hisi.video.encoder.avc",
+        "hardwareAccelerated": true
+      },
+      "spec": {
+        "width": 1280,
+        "height": 720,
+        "fps": 30
+      },
+      "mode": "Composition",
+      "evidenceRef": "docs\/optimization\/ux-03-03-b-05\/evidence\/perf\/noh-perf-1m-comp-720p30\/result.json",
+      "verifiedAtUtc": "2026-12-16T11:26:15.472Z"
+    }
+  }
+}

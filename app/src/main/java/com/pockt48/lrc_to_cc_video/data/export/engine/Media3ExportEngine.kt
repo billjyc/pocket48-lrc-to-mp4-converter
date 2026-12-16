@@ -38,6 +38,7 @@ import androidx.media3.transformer.Transformer
 import com.pockt48.lrc_to_cc_video.data.export.CommentRenderer
 import com.pockt48.lrc_to_cc_video.data.export.ExportEncoderCapture
 import com.pockt48.lrc_to_cc_video.data.export.ExportEncoderControl
+import com.pockt48.lrc_to_cc_video.data.export.scanAvcSurfaceEncoders
 import com.pockt48.lrc_to_cc_video.data.image.BackgroundImageFiles
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
 import com.pockt48.lrc_to_cc_video.domain.model.PixelBounds
@@ -110,12 +111,16 @@ internal class Media3ExportEngine @Inject constructor(
             val renderer = CommentRenderer(plan.timeline, style, region.width, region.height)
             val overlay = DanmuOverlay(renderer, region, plan.clip.startUs)
                 .apply { setCanvasSize(style.size.width, style.size.height) }
+            val outputDurationMs = (plan.presentationEndUs + 999) / 1_000
             val edited = EditedMediaItem.Builder(
                 MediaItem.Builder()
                     .setUri(Uri.fromFile(source))
-                    .setImageDurationMs(plan.durationMs)
+                    .setImageDurationMs(outputDurationMs)
                     .build(),
             )
+                // 按计划帧数的结束时间驱动图片输入；只用 durationMs 时 Media3 会按
+                // round(duration * fps) 少生成非整秒裁剪的末帧（N1）。
+                .setDurationUs(plan.presentationEndUs)
                 .setFrameRate(plan.frameRateFps)
                 .setEffects(
                     Effects(
@@ -133,6 +138,7 @@ internal class Media3ExportEngine @Inject constructor(
                 .build()
             run(
                 file = file,
+                plan = plan,
                 overlay = overlay,
                 totalUs = plan.durationMs.coerceAtLeast(1) * 1_000L,
                 composition = false,
@@ -215,6 +221,7 @@ internal class Media3ExportEngine @Inject constructor(
             )
             run(
                 file = file,
+                plan = plan,
                 overlay = overlay,
                 totalUs = compositionPlan.durationUs,
                 composition = true,
@@ -232,6 +239,7 @@ internal class Media3ExportEngine @Inject constructor(
 
     private suspend fun run(
         file: File,
+        plan: ExportPlan,
         overlay: DanmuOverlay,
         totalUs: Long,
         composition: Boolean,
@@ -242,8 +250,13 @@ internal class Media3ExportEngine @Inject constructor(
         start: (Transformer) -> Unit,
     ) {
         val main = Dispatchers.Main.immediate
+        val eligibleEncoderNames = if (encoderControl.expectedCodecName == null) {
+            withContext(Dispatchers.IO) { eligibleVideoEncoderNames(plan) }
+        } else {
+            null
+        }
         val transformer = withContext(main) {
-            transformer(composition, encoderControl, videoCaptured, audioCaptured)
+            transformer(composition, encoderControl, eligibleEncoderNames, videoCaptured, audioCaptured)
         }
         try {
             coroutineScope {
@@ -295,11 +308,13 @@ internal class Media3ExportEngine @Inject constructor(
      * 让不支持的请求以 `ERROR_CODE_ENCODER_INIT_FAILED` 失败而不是交付非预期成片。
      *
      * B-04：路径 A 通过 [EncoderCaptureFactory.requestedVideoEncoderSelector] 限定已验证编码器；
-     * 路径 B 维持受控默认选择。两者均包装捕获工厂记录 `Codec.getName()`。
+     * 路径 B 通过精确规格可用的编码器集合限定候选（硬件优先），避免 Media3 默认选择落到
+     * 不支持精确规格、被自动对齐改尺寸的编码器（N2）。两者均包装捕获工厂记录 `Codec.getName()`。
      */
     private fun transformer(
         composition: Boolean,
         encoderControl: ExportEncoderControl,
+        eligibleEncoderNames: List<String>?,
         videoCaptured: AtomicReference<String?>,
         audioCaptured: AtomicReference<String?>,
     ): Transformer {
@@ -319,16 +334,34 @@ internal class Media3ExportEngine @Inject constructor(
                 )
             }
         }
-        encoderControl.expectedCodecName?.let { verified ->
+        val verified = encoderControl.expectedCodecName
+        if (verified != null) {
             factoryBuilder.setVideoEncoderSelector(
                 EncoderCaptureFactory.requestedVideoEncoderSelector(verified),
             )
+            factoryBuilder.setEnableFormatFallback(false)
+        } else if (eligibleEncoderNames != null) {
+            factoryBuilder.setVideoEncoderSelector(
+                EncoderCaptureFactory.allowedVideoEncoderSelector(eligibleEncoderNames),
+            )
+            factoryBuilder.setEnableFormatFallback(false)
         }
         val delegate = factoryBuilder.build()
         builder.setEncoderFactory(
             EncoderCaptureFactory.capturing(delegate, encoderControl.taskId, videoCaptured, audioCaptured),
         )
         return builder.build()
+    }
+
+    /** 路径 B 的受控候选：与 Legacy 同口径，只保留精确支持请求宽/高/FPS 的编码器，硬件优先。 */
+    private fun eligibleVideoEncoderNames(plan: ExportPlan): List<String> {
+        val width = plan.style.size.width
+        val height = plan.style.size.height
+        val fps = plan.frameRateFps
+        return scanAvcSurfaceEncoders().encoders
+            .filter { it.supports(width, height, fps) }
+            .sortedBy { Build.VERSION.SDK_INT >= 29 && !it.info.isHardwareAccelerated }
+            .map { it.info.name }
     }
 
     private fun composition(
@@ -340,9 +373,11 @@ internal class Media3ExportEngine @Inject constructor(
         fun canvasImage() = EditedMediaItem.Builder(
             MediaItem.Builder()
                 .setUri(background)
-                .setImageDurationMs(plan.durationMs)
+                .setImageDurationMs(plan.outputDurationMs)
                 .build(),
         )
+            // 时钟/图片输入必须覆盖完整计划帧数，避免非整秒裁剪时 Media3 少生成末帧。
+            .setDurationUs(plan.presentationEndUs)
             .setFrameRate(plan.frameRateFps)
             .setEffects(
                 Effects(

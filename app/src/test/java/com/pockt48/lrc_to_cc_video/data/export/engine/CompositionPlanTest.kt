@@ -125,6 +125,33 @@ class CompositionPlanTest {
     }
 
     @Test
+    fun mediaClockDurationCoversAllPlannedFramesForNonIntegerTrim() {
+        // 650ms→1651ms（1001ms）：计划 31 帧，末帧 PTS=1,000,000us < durationUs。
+        // Media3 图片时钟按 round(durationMs*fps/1000) 生成帧，只用 1001ms 会得到 30 帧。
+        val trimmed = CompositionPlan.of(
+            clip = ExportClip(650_000, 1_651_000, keepContext = true, frameRateFps = 30),
+            style = VideoStyle(size = VideoSize.LANDSCAPE_MEDIUM),
+            metadata = portrait,
+            videoStartUs = 0,
+        )
+        assertEquals(1_001_000L, trimmed.durationUs)
+        assertEquals(1_001L, trimmed.durationMs)
+        assertEquals(31L, trimmed.frameCount)
+        assertEquals(1_033_333L, trimmed.presentationEndUs)
+        assertEquals(1_034L, trimmed.outputDurationMs)
+
+        val exact = CompositionPlan.of(
+            clip = ExportClip(0, 3_000_000, keepContext = true, frameRateFps = 30),
+            style = VideoStyle(size = VideoSize.LANDSCAPE_MEDIUM),
+            metadata = portrait,
+            videoStartUs = 0,
+        )
+        assertEquals(90L, exact.frameCount)
+        assertEquals(3_000_000L, exact.presentationEndUs)
+        assertEquals(3_000L, exact.outputDurationMs)
+    }
+
+    @Test
     fun keepsAudioOnlyForAacSourcesWhenTheStyleAllowsIt() {
         val clip = ExportClip(0, 3_000_000, keepContext = true)
         fun plan(style: VideoStyle, meta: VideoMetadata) =

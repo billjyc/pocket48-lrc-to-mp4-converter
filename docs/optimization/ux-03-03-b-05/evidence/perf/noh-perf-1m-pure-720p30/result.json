@@ -1,0 +1,347 @@
+{
+  "schemaVersion": 1,
+  "kind": "muke-b05-acceptance-cell",
+  "taskId": "noh-perf-1m-pure-720p30",
+  "generatedAtUtc": "2026-12-16T11:26:34.198Z",
+  "status": "PASS",
+  "stage": "publish",
+  "error": null,
+  "input": {
+    "spec": {
+      "width": 1280,
+      "height": 720,
+      "fps": 30
+    },
+    "mode": "PureDanmu",
+    "engine": "Media3",
+    "path": "B",
+    "durationMs": 60000,
+    "startUs": 0,
+    "keepAudio": true,
+    "timelineComments": 30,
+    "expectedFrames": 1800,
+    "sourceFile": null,
+    "sourceBytes": null
+  },
+  "device": {
+    "manufacturer": "HUAWEI",
+    "model": "NOH-AN00",
+    "androidApi": 31
+  },
+  "environmentResolution": "Ready",
+  "environment": {
+    "buildFingerprint": "HUAWEI\/NOH-AN00\/HWNOH:12\/HUAWEINOH-AN00\/104.2.0.196C00:user\/release-keys",
+    "avcEncoders": [
+      {
+        "codecName": "OMX.google.h264.encoder",
+        "hardwareAccelerated": false
+      },
+      {
+        "codecName": "OMX.hisi.video.encoder.avc",
+        "hardwareAccelerated": true
+      },
+      {
+        "codecName": "c2.android.avc.encoder",
+        "hardwareAccelerated": false
+      }
+    ],
+    "media3Version": "1.11.1",
+    "pipelineVersion": 1
+  },
+  "declarationQuery": "Supported(OMX.google.h264.encoder:false,OMX.hisi.video.encoder.avc:true,c2.android.avc.encoder:false)",
+  "candidateAvcEncoders": [
+    {
+      "codecName": "OMX.hisi.video.encoder.avc",
+      "hardwareAccelerated": true
+    },
+    {
+      "codecName": "c2.android.avc.encoder",
+      "hardwareAccelerated": false
+    },
+    {
+      "codecName": "OMX.google.h264.encoder",
+      "hardwareAccelerated": false
+    }
+  ],
+  "encoder": {
+    "path": "B",
+    "expected": null,
+    "capturedVideo": "OMX.hisi.video.encoder.avc",
+    "capturedAudio": null,
+    "captureSource": "media3 Codec.getName() via production CapturingEncoderFactory",
+    "captureTaskId": "noh-perf-1m-pure-720p30",
+    "actual": {
+      "codecName": "OMX.hisi.video.encoder.avc",
+      "hardwareAccelerated": true
+    },
+    "verificationFailures": []
+  },
+  "timingsMs": {
+    "encode": 11800,
+    "extractorScan": 636,
+    "ffmpegFullDecode": 1799,
+    "galleryPublish": 146,
+    "pipelineWall": 14465
+  },
+  "artifact": {
+    "bytes": 5172517,
+    "sha256": "bd5a5e2118fc8383e4b8e3e8a9b8baac386e7e2dd6f0c64eff7675d336d0d013",
+    "archivedArtifact": null
+  },
+  "container": {
+    "passed": true,
+    "failures": [],
+    "expectedFrames": 1800,
+    "actualFrames": 1800,
+    "missingFrames": 0,
+    "extraFrames": 0,
+    "targetDurationUs": 60000000,
+    "actualDurationUs": 60000000,
+    "ptsStats": {
+      "sampleCount": 1800,
+      "firstPtsUs": 0,
+      "lastPtsUs": 59966666,
+      "spanUs": 59966666,
+      "averageFps": 30.000000333518624,
+      "minIntervalUs": 33333,
+      "maxIntervalUs": 33334,
+      "meanIntervalUs": 33333.332962757086,
+      "intervalDistributionUs": {
+        "33333": 1200,
+        "33334": 599
+      },
+      "duplicateTimestampCount": 0,
+      "nonMonotonicCount": 0,
+      "strictlyIncreasing": true,
+      "expectedFrameCount": 1800,
+      "actualFrameCount": 1800,
+      "missingFrameCount": 0,
+      "extraFrameCount": 0,
+      "targetDurationUs": 60000000,
+      "actualDurationUs": 60000000,
+      "durationDeltaUs": 0,
+      "frameRateTolerancePolicy": "PENDING"
+    },
+    "frameRateTolerancePolicy": "PENDING"
+  },
+  "decode": {
+    "command": [
+      "-v",
+      "error",
+      "-xerror",
+      "-i",
+      "<artifact>",
+      "-f",
+      "null",
+      "-"
+    ],
+    "passed": true,
+    "returnCode": 0,
+    "elapsedMs": 1789,
+    "reportedVideoFrames": 1800,
+    "reportedMediaDurationUs": 59966667,
+    "errorLogs": [],
+    "error": null
+  },
+  "publish": {
+    "elapsedMs": 146,
+    "saved": true,
+    "readable": true,
+    "galleryDeleteRows": 1,
+    "folder": "直播弹幕"
+  },
+  "cleanup": {
+    "tempFile": "cache\/comments-noh-perf-1m-pure-720p30.mp4",
+    "deleted": true,
+    "existsAfter": false
+  },
+  "memory": {
+    "baselinePssKb": 73753,
+    "peakPssKb": 155567,
+    "samples": [
+      {
+        "label": "baseline",
+        "elapsedMs": 0,
+        "pssKb": 73753,
+        "fd": 107,
+        "threads": 25,
+        "thermalStatus": 0,
+        "batteryTempC": 27
+      },
+      {
+        "label": "running",
+        "elapsedMs": 1078,
+        "pssKb": 126138,
+        "fd": 139,
+        "threads": 44,
+        "thermalStatus": 0,
+        "batteryTempC": 27
+      },
+      {
+        "label": "running",
+        "elapsedMs": 2155,
+        "pssKb": 141657,
+        "fd": 162,
+        "threads": 51,
+        "thermalStatus": 0,
+        "batteryTempC": 27
+      },
+      {
+        "label": "running",
+        "elapsedMs": 3219,
+        "pssKb": 155567,
+        "fd": 173,
+        "threads": 52,
+        "thermalStatus": 0,
+        "batteryTempC": 27
+      },
+      {
+        "label": "running",
+        "elapsedMs": 4342,
+        "pssKb": 145464,
+        "fd": 174,
+        "threads": 48,
+        "thermalStatus": 0,
+        "batteryTempC": 27
+      },
+      {
+        "label": "running",
+        "elapsedMs": 5420,
+        "pssKb": 142069,
+        "fd": 175,
+        "threads": 48,
+        "thermalStatus": 0,
+        "batteryTempC": 27
+      },
+      {
+        "label": "running",
+        "elapsedMs": 6499,
+        "pssKb": 143921,
+        "fd": 173,
+        "threads": 48,
+        "thermalStatus": 0,
+        "batteryTempC": 27
+      },
+      {
+        "label": "running",
+        "elapsedMs": 7577,
+        "pssKb": 144894,
+        "fd": 173,
+        "threads": 48,
+        "thermalStatus": 0,
+        "batteryTempC": 27
+      },
+      {
+        "label": "running",
+        "elapsedMs": 8657,
+        "pssKb": 146727,
+        "fd": 173,
+        "threads": 48,
+        "thermalStatus": 0,
+        "batteryTempC": 27
+      },
+      {
+        "label": "running",
+        "elapsedMs": 9732,
+        "pssKb": 144000,
+        "fd": 171,
+        "threads": 47,
+        "thermalStatus": 0,
+        "batteryTempC": 27
+      },
+      {
+        "label": "running",
+        "elapsedMs": 10812,
+        "pssKb": 146237,
+        "fd": 171,
+        "threads": 47,
+        "thermalStatus": 0,
+        "batteryTempC": 27
+      },
+      {
+        "label": "running",
+        "elapsedMs": 11893,
+        "pssKb": 131720,
+        "fd": 151,
+        "threads": 41,
+        "thermalStatus": 0,
+        "batteryTempC": 27
+      },
+      {
+        "label": "running",
+        "elapsedMs": 13012,
+        "pssKb": 152654,
+        "fd": 147,
+        "threads": 62,
+        "thermalStatus": 0,
+        "batteryTempC": 27
+      },
+      {
+        "label": "running",
+        "elapsedMs": 14070,
+        "pssKb": 153546,
+        "fd": 146,
+        "threads": 43,
+        "thermalStatus": 0,
+        "batteryTempC": 27
+      },
+      {
+        "label": "end",
+        "elapsedMs": 14498,
+        "pssKb": 153904,
+        "fd": 147,
+        "threads": 42,
+        "thermalStatus": 0,
+        "batteryTempC": 27
+      }
+    ]
+  },
+  "batteryTempC": 27,
+  "thermalStatus": 0,
+  "candidateRegistryRecord": {
+    "schemaVersion": 1,
+    "kind": "muke-b05-candidate-verified-output-record",
+    "status": "PENDING_HUMAN_REVIEW",
+    "verified": false,
+    "taskId": "noh-perf-1m-pure-720p30",
+    "note": "候选记录仅供人工审核，未写入正式 VerifiedOutputRegistry；不得自动认定 VERIFIED。",
+    "record": {
+      "device": {
+        "manufacturer": "HUAWEI",
+        "model": "NOH-AN00",
+        "androidApi": 31
+      },
+      "environment": {
+        "buildFingerprint": "HUAWEI\/NOH-AN00\/HWNOH:12\/HUAWEINOH-AN00\/104.2.0.196C00:user\/release-keys",
+        "avcEncoders": [
+          {
+            "codecName": "OMX.google.h264.encoder",
+            "hardwareAccelerated": false
+          },
+          {
+            "codecName": "OMX.hisi.video.encoder.avc",
+            "hardwareAccelerated": true
+          },
+          {
+            "codecName": "c2.android.avc.encoder",
+            "hardwareAccelerated": false
+          }
+        ],
+        "media3Version": "1.11.1",
+        "pipelineVersion": 1
+      },
+      "encoder": {
+        "codecName": "OMX.hisi.video.encoder.avc",
+        "hardwareAccelerated": true
+      },
+      "spec": {
+        "width": 1280,
+        "height": 720,
+        "fps": 30
+      },
+      "mode": "PureDanmu",
+      "evidenceRef": "docs\/optimization\/ux-03-03-b-05\/evidence\/perf\/noh-perf-1m-pure-720p30\/result.json",
+      "verifiedAtUtc": "2026-12-16T11:26:34.201Z"
+    }
+  }
+}

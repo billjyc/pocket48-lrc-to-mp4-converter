@@ -1,0 +1,1115 @@
+{
+  "schemaVersion": 1,
+  "kind": "muke-b05-candidate-registry-records",
+  "generatedAtUtc": "2026-12-16T11:28:09.319473+00:00",
+  "baselineCommit": "1d2c6cc0f997591e3a66541df85d33d593ee2792",
+  "formalRegistryModified": false,
+  "note": "全部为 UX-03-03-B-05 设备验收生成的候选 Registry 记录，仅等待人工审核；未写入正式 VerifiedOutputRegistry，不得自动视为 VERIFIED。CFR/VFR 容差决策保持 PENDING。",
+  "rejectedOrUnavailable": [
+    {
+      "device": "HUAWEI/NOH-AN00",
+      "spec": "854x480@30",
+      "mode": "PureDanmu",
+      "status": "FAIL",
+      "reason": "Media3 实际选择 OMX.hisi 输出 856x480，生产 inspectContainer 报 video-width-mismatch:856:expected=854；未生成候选",
+      "evidenceRef": "docs/optimization/ux-03-03-b-05/evidence/perf/noh-media3-pure-480p30-pathB/result.json"
+    },
+    {
+      "device": "vivo/V2463A, HUAWEI/NOH-AN00",
+      "spec": "650ms→1651ms (1001ms) @30fps",
+      "mode": "PureDanmu & Composition",
+      "status": "FAIL",
+      "reason": "Media3 实际输出 30 帧，plan.frameCount=31；video-frame-count-mismatch:actual=30:expected=31:missing=1:extra=0；Legacy 输出 31 帧通过。未生成候选",
+      "evidenceRef": "docs/optimization/ux-03-03-b-05/evidence/perf/media3-pure-trim-nonint-720p30-pathB/result.json; docs/optimization/ux-03-03-b-05/evidence/perf/noh-media3-pure-trim-nonint-720p30-pathB/result.json"
+    },
+    {
+      "device": "OPPO PGFM10",
+      "spec": "all",
+      "mode": "all",
+      "status": "NOT TESTED",
+      "reason": "设备未连接"
+    },
+    {
+      "device": "Pixel emulator",
+      "spec": "UI 逻辑回归",
+      "mode": "all",
+      "status": "NOT TESTED",
+      "reason": "本轮模拟器未启动成功；逻辑回归改由 NOH-AN00 完成"
+    }
+  ],
+  "candidates": [
+    {
+      "candidateId": "V2463A-1280x720@30-PureDanmu",
+      "scope": "primary_30fps",
+      "recommendedForInitialBatch": true,
+      "reviewStatus": "PENDING_HUMAN_REVIEW",
+      "verified": false,
+      "rationale": "720p@30 主测组合；路径 A 指定 c2.qti 硬件编码器身份核验，另有 Legacy 与 1 分钟证据",
+      "record": {
+        "device": {
+          "manufacturer": "vivo",
+          "model": "V2463A",
+          "androidApi": 37
+        },
+        "environment": {
+          "buildFingerprint": "vivo/PD2463/PD2463:17/CP2A.260605.016_V000L1/261119012143:user/release-keys",
+          "avcEncoders": [
+            {
+              "codecName": "OMX.google.h264.encoder",
+              "hardwareAccelerated": false
+            },
+            {
+              "codecName": "OMX.qcom.video.encoder.avc",
+              "hardwareAccelerated": true
+            },
+            {
+              "codecName": "c2.android.avc.encoder",
+              "hardwareAccelerated": false
+            },
+            {
+              "codecName": "c2.qti.avc.encoder",
+              "hardwareAccelerated": true
+            }
+          ],
+          "media3Version": "1.11.1",
+          "pipelineVersion": 1
+        },
+        "encoder": {
+          "codecName": "c2.qti.avc.encoder",
+          "hardwareAccelerated": true
+        },
+        "spec": {
+          "width": 1280,
+          "height": 720,
+          "fps": 30
+        },
+        "mode": "PureDanmu",
+        "evidenceRef": "docs/optimization/ux-03-03-b-05/evidence/perf/media3-pure-720p30-pathA/result.json",
+        "verifiedAtUtc": "2026-12-16T10:41:43.564318Z"
+      },
+      "additionalEvidenceRefs": [
+        "docs/optimization/ux-03-03-b-05/evidence/perf/legacy-pure-720p30-pathA/result.json",
+        "docs/optimization/ux-03-03-b-05/evidence/perf/perf-1m-pure-720p30/result.json"
+      ],
+      "verificationSnapshot": {
+        "chosenCell": "media3-pure-720p30-pathA",
+        "status": "PASS",
+        "artifactBytes": 436346,
+        "artifactSha256": "267cfe999d8d21d303489a1d0d524a307dd446ceb264dc24f2dc59bce0ecb710",
+        "actualFrames": 90,
+        "expectedFrames": 90,
+        "actualDurationUs": 3000000,
+        "targetDurationUs": 3000000,
+        "ptsStatsSummary": {
+          "sampleCount": 90,
+          "firstPtsUs": 0,
+          "lastPtsUs": 2966666,
+          "duplicateTimestampCount": 0,
+          "nonMonotonicCount": 0,
+          "strictlyIncreasing": true,
+          "intervalDistributionUs": {
+            "33333": 60,
+            "33334": 29
+          }
+        },
+        "ffmpegFullDecodePassed": true,
+        "galleryPublishReadable": true,
+        "tempCleanupDeleted": true,
+        "frameRateTolerancePolicy": "PENDING"
+      }
+    },
+    {
+      "candidateId": "V2463A-1280x720@30-Composition",
+      "scope": "primary_30fps",
+      "recommendedForInitialBatch": true,
+      "reviewStatus": "PENDING_HUMAN_REVIEW",
+      "verified": false,
+      "rationale": "720p@30 主测组合；路径 A + 1/5/30 分钟真实合成与相册发布证据",
+      "record": {
+        "device": {
+          "manufacturer": "vivo",
+          "model": "V2463A",
+          "androidApi": 37
+        },
+        "environment": {
+          "buildFingerprint": "vivo/PD2463/PD2463:17/CP2A.260605.016_V000L1/261119012143:user/release-keys",
+          "avcEncoders": [
+            {
+              "codecName": "OMX.google.h264.encoder",
+              "hardwareAccelerated": false
+            },
+            {
+              "codecName": "OMX.qcom.video.encoder.avc",
+              "hardwareAccelerated": true
+            },
+            {
+              "codecName": "c2.android.avc.encoder",
+              "hardwareAccelerated": false
+            },
+            {
+              "codecName": "c2.qti.avc.encoder",
+              "hardwareAccelerated": true
+            }
+          ],
+          "media3Version": "1.11.1",
+          "pipelineVersion": 1
+        },
+        "encoder": {
+          "codecName": "c2.qti.avc.encoder",
+          "hardwareAccelerated": true
+        },
+        "spec": {
+          "width": 1280,
+          "height": 720,
+          "fps": 30
+        },
+        "mode": "Composition",
+        "evidenceRef": "docs/optimization/ux-03-03-b-05/evidence/perf/media3-comp-720p30-pathA/result.json",
+        "verifiedAtUtc": "2026-12-16T10:41:45.868957Z"
+      },
+      "additionalEvidenceRefs": [
+        "docs/optimization/ux-03-03-b-05/evidence/perf/media3-comp-720p30-audio-pathB/result.json",
+        "docs/optimization/ux-03-03-b-05/evidence/perf/perf-1m-comp-720p30/result.json",
+        "docs/optimization/ux-03-03-b-05/evidence/perf/perf-5m-comp-720p30/result.json",
+        "docs/optimization/ux-03-03-b-05/evidence/perf/perf-30m-comp-720p30/result.json"
+      ],
+      "verificationSnapshot": {
+        "chosenCell": "media3-comp-720p30-pathA",
+        "status": "PASS",
+        "artifactBytes": 423985,
+        "artifactSha256": "29c08ef34147d7239de314227f9950abc8221c7e8f5507cbc0f7dc3ac948c64b",
+        "actualFrames": 60,
+        "expectedFrames": 60,
+        "actualDurationUs": 2000000,
+        "targetDurationUs": 2000000,
+        "ptsStatsSummary": {
+          "sampleCount": 60,
+          "firstPtsUs": 0,
+          "lastPtsUs": 1966666,
+          "duplicateTimestampCount": 0,
+          "nonMonotonicCount": 0,
+          "strictlyIncreasing": true,
+          "intervalDistributionUs": {
+            "33333": 40,
+            "33334": 19
+          }
+        },
+        "ffmpegFullDecodePassed": true,
+        "galleryPublishReadable": true,
+        "tempCleanupDeleted": true,
+        "frameRateTolerancePolicy": "PENDING"
+      }
+    },
+    {
+      "candidateId": "V2463A-1920x1080@30-PureDanmu",
+      "scope": "primary_30fps",
+      "recommendedForInitialBatch": true,
+      "reviewStatus": "PENDING_HUMAN_REVIEW",
+      "verified": false,
+      "rationale": "1080p@30 主测组合；路径 B 实际编码器记录 + 1 分钟证据",
+      "record": {
+        "device": {
+          "manufacturer": "vivo",
+          "model": "V2463A",
+          "androidApi": 37
+        },
+        "environment": {
+          "buildFingerprint": "vivo/PD2463/PD2463:17/CP2A.260605.016_V000L1/261119012143:user/release-keys",
+          "avcEncoders": [
+            {
+              "codecName": "OMX.google.h264.encoder",
+              "hardwareAccelerated": false
+            },
+            {
+              "codecName": "OMX.qcom.video.encoder.avc",
+              "hardwareAccelerated": true
+            },
+            {
+              "codecName": "c2.android.avc.encoder",
+              "hardwareAccelerated": false
+            },
+            {
+              "codecName": "c2.qti.avc.encoder",
+              "hardwareAccelerated": true
+            }
+          ],
+          "media3Version": "1.11.1",
+          "pipelineVersion": 1
+        },
+        "encoder": {
+          "codecName": "c2.qti.avc.encoder",
+          "hardwareAccelerated": true
+        },
+        "spec": {
+          "width": 1920,
+          "height": 1080,
+          "fps": 30
+        },
+        "mode": "PureDanmu",
+        "evidenceRef": "docs/optimization/ux-03-03-b-05/evidence/perf/media3-pure-1080p30-pathB/result.json",
+        "verifiedAtUtc": "2026-12-16T10:41:48.054557Z"
+      },
+      "additionalEvidenceRefs": [
+        "docs/optimization/ux-03-03-b-05/evidence/perf/perf-1m-pure-1080p30-r3/result.json"
+      ],
+      "verificationSnapshot": {
+        "chosenCell": "media3-pure-1080p30-pathB",
+        "status": "PASS",
+        "artifactBytes": 440120,
+        "artifactSha256": "af70fcf896aa6024a14aca997101176c3a7e63b8494030a58173e19a6d39977b",
+        "actualFrames": 60,
+        "expectedFrames": 60,
+        "actualDurationUs": 2000000,
+        "targetDurationUs": 2000000,
+        "ptsStatsSummary": {
+          "sampleCount": 60,
+          "firstPtsUs": 0,
+          "lastPtsUs": 1966666,
+          "duplicateTimestampCount": 0,
+          "nonMonotonicCount": 0,
+          "strictlyIncreasing": true,
+          "intervalDistributionUs": {
+            "33333": 40,
+            "33334": 19
+          }
+        },
+        "ffmpegFullDecodePassed": true,
+        "galleryPublishReadable": true,
+        "tempCleanupDeleted": true,
+        "frameRateTolerancePolicy": "PENDING"
+      }
+    },
+    {
+      "candidateId": "V2463A-1920x1080@30-Composition",
+      "scope": "primary_30fps",
+      "recommendedForInitialBatch": true,
+      "reviewStatus": "PENDING_HUMAN_REVIEW",
+      "verified": false,
+      "rationale": "1080p@30 主测组合；1/5/30 分钟真实合成与相册发布证据",
+      "record": {
+        "device": {
+          "manufacturer": "vivo",
+          "model": "V2463A",
+          "androidApi": 37
+        },
+        "environment": {
+          "buildFingerprint": "vivo/PD2463/PD2463:17/CP2A.260605.016_V000L1/261119012143:user/release-keys",
+          "avcEncoders": [
+            {
+              "codecName": "OMX.google.h264.encoder",
+              "hardwareAccelerated": false
+            },
+            {
+              "codecName": "OMX.qcom.video.encoder.avc",
+              "hardwareAccelerated": true
+            },
+            {
+              "codecName": "c2.android.avc.encoder",
+              "hardwareAccelerated": false
+            },
+            {
+              "codecName": "c2.qti.avc.encoder",
+              "hardwareAccelerated": true
+            }
+          ],
+          "media3Version": "1.11.1",
+          "pipelineVersion": 1
+        },
+        "encoder": {
+          "codecName": "c2.qti.avc.encoder",
+          "hardwareAccelerated": true
+        },
+        "spec": {
+          "width": 1920,
+          "height": 1080,
+          "fps": 30
+        },
+        "mode": "Composition",
+        "evidenceRef": "docs/optimization/ux-03-03-b-05/evidence/perf/media3-comp-1080p30-audio-pathB/result.json",
+        "verifiedAtUtc": "2026-12-16T10:41:55.056032Z"
+      },
+      "additionalEvidenceRefs": [
+        "docs/optimization/ux-03-03-b-05/evidence/perf/perf-1m-comp-1080p30-r3/result.json",
+        "docs/optimization/ux-03-03-b-05/evidence/perf/perf-5m-comp-1080p30/result.json",
+        "docs/optimization/ux-03-03-b-05/evidence/perf/perf-30m-comp-1080p30/result.json"
+      ],
+      "verificationSnapshot": {
+        "chosenCell": "media3-comp-1080p30-audio-pathB",
+        "status": "PASS",
+        "artifactBytes": 437492,
+        "artifactSha256": "d7ec04c1c4759d654033374e472ab796b22180de6e2156c2a74b37bd2b188de1",
+        "actualFrames": 60,
+        "expectedFrames": 60,
+        "actualDurationUs": 2000000,
+        "targetDurationUs": 2000000,
+        "ptsStatsSummary": {
+          "sampleCount": 60,
+          "firstPtsUs": 0,
+          "lastPtsUs": 1966666,
+          "duplicateTimestampCount": 0,
+          "nonMonotonicCount": 0,
+          "strictlyIncreasing": true,
+          "intervalDistributionUs": {
+            "33333": 40,
+            "33334": 19
+          }
+        },
+        "ffmpegFullDecodePassed": true,
+        "galleryPublishReadable": true,
+        "tempCleanupDeleted": true,
+        "frameRateTolerancePolicy": "PENDING"
+      }
+    },
+    {
+      "candidateId": "V2463A-854x480@30-PureDanmu",
+      "scope": "supplemental",
+      "recommendedForInitialBatch": false,
+      "reviewStatus": "PENDING_HUMAN_REVIEW",
+      "verified": false,
+      "rationale": "iQOO c2.qti 实际输出 854x480 通过验证；补充候选",
+      "record": {
+        "device": {
+          "manufacturer": "vivo",
+          "model": "V2463A",
+          "androidApi": 37
+        },
+        "environment": {
+          "buildFingerprint": "vivo/PD2463/PD2463:17/CP2A.260605.016_V000L1/261119012143:user/release-keys",
+          "avcEncoders": [
+            {
+              "codecName": "OMX.google.h264.encoder",
+              "hardwareAccelerated": false
+            },
+            {
+              "codecName": "OMX.qcom.video.encoder.avc",
+              "hardwareAccelerated": true
+            },
+            {
+              "codecName": "c2.android.avc.encoder",
+              "hardwareAccelerated": false
+            },
+            {
+              "codecName": "c2.qti.avc.encoder",
+              "hardwareAccelerated": true
+            }
+          ],
+          "media3Version": "1.11.1",
+          "pipelineVersion": 1
+        },
+        "encoder": {
+          "codecName": "c2.qti.avc.encoder",
+          "hardwareAccelerated": true
+        },
+        "spec": {
+          "width": 854,
+          "height": 480,
+          "fps": 30
+        },
+        "mode": "PureDanmu",
+        "evidenceRef": "docs/optimization/ux-03-03-b-05/evidence/perf/media3-pure-480p30-pathB/result.json",
+        "verifiedAtUtc": "2026-12-16T10:41:57.070620Z"
+      },
+      "additionalEvidenceRefs": [],
+      "verificationSnapshot": {
+        "chosenCell": "media3-pure-480p30-pathB",
+        "status": "PASS",
+        "artifactBytes": 417188,
+        "artifactSha256": "320935e43d46d12a4f47713949c60323a5647227b9871d3e8790304766f7b44b",
+        "actualFrames": 60,
+        "expectedFrames": 60,
+        "actualDurationUs": 2000000,
+        "targetDurationUs": 2000000,
+        "ptsStatsSummary": {
+          "sampleCount": 60,
+          "firstPtsUs": 0,
+          "lastPtsUs": 1966666,
+          "duplicateTimestampCount": 0,
+          "nonMonotonicCount": 0,
+          "strictlyIncreasing": true,
+          "intervalDistributionUs": {
+            "33333": 40,
+            "33334": 19
+          }
+        },
+        "ffmpegFullDecodePassed": true,
+        "galleryPublishReadable": true,
+        "tempCleanupDeleted": true,
+        "frameRateTolerancePolicy": "PENDING"
+      }
+    },
+    {
+      "candidateId": "V2463A-1280x720@50-PureDanmu",
+      "scope": "supplemental",
+      "recommendedForInitialBatch": false,
+      "reviewStatus": "PENDING_HUMAN_REVIEW",
+      "verified": false,
+      "rationale": "50 FPS 补充覆盖，仅 2 秒产物证据，待人工决定是否纳入首批",
+      "record": {
+        "device": {
+          "manufacturer": "vivo",
+          "model": "V2463A",
+          "androidApi": 37
+        },
+        "environment": {
+          "buildFingerprint": "vivo/PD2463/PD2463:17/CP2A.260605.016_V000L1/261119012143:user/release-keys",
+          "avcEncoders": [
+            {
+              "codecName": "OMX.google.h264.encoder",
+              "hardwareAccelerated": false
+            },
+            {
+              "codecName": "OMX.qcom.video.encoder.avc",
+              "hardwareAccelerated": true
+            },
+            {
+              "codecName": "c2.android.avc.encoder",
+              "hardwareAccelerated": false
+            },
+            {
+              "codecName": "c2.qti.avc.encoder",
+              "hardwareAccelerated": true
+            }
+          ],
+          "media3Version": "1.11.1",
+          "pipelineVersion": 1
+        },
+        "encoder": {
+          "codecName": "c2.qti.avc.encoder",
+          "hardwareAccelerated": true
+        },
+        "spec": {
+          "width": 1280,
+          "height": 720,
+          "fps": 50
+        },
+        "mode": "PureDanmu",
+        "evidenceRef": "docs/optimization/ux-03-03-b-05/evidence/perf/media3-pure-720p50-pathB/result.json",
+        "verifiedAtUtc": "2026-12-16T10:41:59.200237Z"
+      },
+      "additionalEvidenceRefs": [],
+      "verificationSnapshot": {
+        "chosenCell": "media3-pure-720p50-pathB",
+        "status": "PASS",
+        "artifactBytes": 445933,
+        "artifactSha256": "206e85b88947186182cee0d358bd641438ebe1a9083e75cafa6221cff6f4cac3",
+        "actualFrames": 100,
+        "expectedFrames": 100,
+        "actualDurationUs": 2000000,
+        "targetDurationUs": 2000000,
+        "ptsStatsSummary": {
+          "sampleCount": 100,
+          "firstPtsUs": 0,
+          "lastPtsUs": 1980000,
+          "duplicateTimestampCount": 0,
+          "nonMonotonicCount": 0,
+          "strictlyIncreasing": true,
+          "intervalDistributionUs": {
+            "20000": 99
+          }
+        },
+        "ffmpegFullDecodePassed": true,
+        "galleryPublishReadable": true,
+        "tempCleanupDeleted": true,
+        "frameRateTolerancePolicy": "PENDING"
+      }
+    },
+    {
+      "candidateId": "V2463A-1280x720@60-PureDanmu",
+      "scope": "supplemental",
+      "recommendedForInitialBatch": false,
+      "reviewStatus": "PENDING_HUMAN_REVIEW",
+      "verified": false,
+      "rationale": "60 FPS 补充覆盖，仅 2 秒产物证据，待人工决定是否纳入首批",
+      "record": {
+        "device": {
+          "manufacturer": "vivo",
+          "model": "V2463A",
+          "androidApi": 37
+        },
+        "environment": {
+          "buildFingerprint": "vivo/PD2463/PD2463:17/CP2A.260605.016_V000L1/261119012143:user/release-keys",
+          "avcEncoders": [
+            {
+              "codecName": "OMX.google.h264.encoder",
+              "hardwareAccelerated": false
+            },
+            {
+              "codecName": "OMX.qcom.video.encoder.avc",
+              "hardwareAccelerated": true
+            },
+            {
+              "codecName": "c2.android.avc.encoder",
+              "hardwareAccelerated": false
+            },
+            {
+              "codecName": "c2.qti.avc.encoder",
+              "hardwareAccelerated": true
+            }
+          ],
+          "media3Version": "1.11.1",
+          "pipelineVersion": 1
+        },
+        "encoder": {
+          "codecName": "c2.qti.avc.encoder",
+          "hardwareAccelerated": true
+        },
+        "spec": {
+          "width": 1280,
+          "height": 720,
+          "fps": 60
+        },
+        "mode": "PureDanmu",
+        "evidenceRef": "docs/optimization/ux-03-03-b-05/evidence/perf/media3-pure-720p60-pathB/result.json",
+        "verifiedAtUtc": "2026-12-16T10:42:01.336054Z"
+      },
+      "additionalEvidenceRefs": [],
+      "verificationSnapshot": {
+        "chosenCell": "media3-pure-720p60-pathB",
+        "status": "PASS",
+        "artifactBytes": 445807,
+        "artifactSha256": "d3e8f4292726658e69a92716aa947837560d0c1c1ab2ac6ed7e820973c5fdb9c",
+        "actualFrames": 120,
+        "expectedFrames": 120,
+        "actualDurationUs": 2000000,
+        "targetDurationUs": 2000000,
+        "ptsStatsSummary": {
+          "sampleCount": 120,
+          "firstPtsUs": 0,
+          "lastPtsUs": 1983333,
+          "duplicateTimestampCount": 0,
+          "nonMonotonicCount": 0,
+          "strictlyIncreasing": true,
+          "intervalDistributionUs": {
+            "16666": 40,
+            "16667": 79
+          }
+        },
+        "ffmpegFullDecodePassed": true,
+        "galleryPublishReadable": true,
+        "tempCleanupDeleted": true,
+        "frameRateTolerancePolicy": "PENDING"
+      }
+    },
+    {
+      "candidateId": "V2463A-1280x720@60-Composition",
+      "scope": "supplemental",
+      "recommendedForInitialBatch": false,
+      "reviewStatus": "PENDING_HUMAN_REVIEW",
+      "verified": false,
+      "rationale": "60 FPS 合成补充覆盖，仅 2 秒产物证据，待人工决定是否纳入首批",
+      "record": {
+        "device": {
+          "manufacturer": "vivo",
+          "model": "V2463A",
+          "androidApi": 37
+        },
+        "environment": {
+          "buildFingerprint": "vivo/PD2463/PD2463:17/CP2A.260605.016_V000L1/261119012143:user/release-keys",
+          "avcEncoders": [
+            {
+              "codecName": "OMX.google.h264.encoder",
+              "hardwareAccelerated": false
+            },
+            {
+              "codecName": "OMX.qcom.video.encoder.avc",
+              "hardwareAccelerated": true
+            },
+            {
+              "codecName": "c2.android.avc.encoder",
+              "hardwareAccelerated": false
+            },
+            {
+              "codecName": "c2.qti.avc.encoder",
+              "hardwareAccelerated": true
+            }
+          ],
+          "media3Version": "1.11.1",
+          "pipelineVersion": 1
+        },
+        "encoder": {
+          "codecName": "c2.qti.avc.encoder",
+          "hardwareAccelerated": true
+        },
+        "spec": {
+          "width": 1280,
+          "height": 720,
+          "fps": 60
+        },
+        "mode": "Composition",
+        "evidenceRef": "docs/optimization/ux-03-03-b-05/evidence/perf/media3-comp-720p60-pathB/result.json",
+        "verifiedAtUtc": "2026-12-16T10:42:03.711827Z"
+      },
+      "additionalEvidenceRefs": [],
+      "verificationSnapshot": {
+        "chosenCell": "media3-comp-720p60-pathB",
+        "status": "PASS",
+        "artifactBytes": 437459,
+        "artifactSha256": "cb38cc02f1c156a0f1361872d4f8f76a9aeeb6935764d25c51738a396b24f316",
+        "actualFrames": 120,
+        "expectedFrames": 120,
+        "actualDurationUs": 2000000,
+        "targetDurationUs": 2000000,
+        "ptsStatsSummary": {
+          "sampleCount": 120,
+          "firstPtsUs": 0,
+          "lastPtsUs": 1983333,
+          "duplicateTimestampCount": 0,
+          "nonMonotonicCount": 0,
+          "strictlyIncreasing": true,
+          "intervalDistributionUs": {
+            "16666": 40,
+            "16667": 79
+          }
+        },
+        "ffmpegFullDecodePassed": true,
+        "galleryPublishReadable": true,
+        "tempCleanupDeleted": true,
+        "frameRateTolerancePolicy": "PENDING"
+      }
+    },
+    {
+      "candidateId": "NOH-AN00-1280x720@30-PureDanmu",
+      "scope": "primary_30fps",
+      "recommendedForInitialBatch": true,
+      "reviewStatus": "PENDING_HUMAN_REVIEW",
+      "verified": false,
+      "rationale": "720p@30 主测组合；路径 A 指定 OMX.hisi 硬件编码器身份核验 + 1 分钟证据",
+      "record": {
+        "device": {
+          "manufacturer": "HUAWEI",
+          "model": "NOH-AN00",
+          "androidApi": 31
+        },
+        "environment": {
+          "buildFingerprint": "HUAWEI/NOH-AN00/HWNOH:12/HUAWEINOH-AN00/104.2.0.196C00:user/release-keys",
+          "avcEncoders": [
+            {
+              "codecName": "OMX.google.h264.encoder",
+              "hardwareAccelerated": false
+            },
+            {
+              "codecName": "OMX.hisi.video.encoder.avc",
+              "hardwareAccelerated": true
+            },
+            {
+              "codecName": "c2.android.avc.encoder",
+              "hardwareAccelerated": false
+            }
+          ],
+          "media3Version": "1.11.1",
+          "pipelineVersion": 1
+        },
+        "encoder": {
+          "codecName": "OMX.hisi.video.encoder.avc",
+          "hardwareAccelerated": true
+        },
+        "spec": {
+          "width": 1280,
+          "height": 720,
+          "fps": 30
+        },
+        "mode": "PureDanmu",
+        "evidenceRef": "docs/optimization/ux-03-03-b-05/evidence/perf/noh-media3-pure-720p30-pathA/result.json",
+        "verifiedAtUtc": "2026-12-16T11:23:41.976Z"
+      },
+      "additionalEvidenceRefs": [
+        "docs/optimization/ux-03-03-b-05/evidence/perf/noh-legacy-pure-720p30-pathA/result.json",
+        "docs/optimization/ux-03-03-b-05/evidence/perf/noh-perf-1m-pure-720p30/result.json"
+      ],
+      "verificationSnapshot": {
+        "chosenCell": "noh-media3-pure-720p30-pathA",
+        "status": "PASS",
+        "artifactBytes": 433234,
+        "artifactSha256": "6ba9e57e9054cc0f66750e89a4a60cf8e9a63735b71ecaf3c44ca791878e74ab",
+        "actualFrames": 90,
+        "expectedFrames": 90,
+        "actualDurationUs": 3000000,
+        "targetDurationUs": 3000000,
+        "ptsStatsSummary": {
+          "sampleCount": 90,
+          "firstPtsUs": 0,
+          "lastPtsUs": 2966666,
+          "duplicateTimestampCount": 0,
+          "nonMonotonicCount": 0,
+          "strictlyIncreasing": true,
+          "intervalDistributionUs": {
+            "33333": 60,
+            "33334": 29
+          }
+        },
+        "ffmpegFullDecodePassed": true,
+        "galleryPublishReadable": true,
+        "tempCleanupDeleted": true,
+        "frameRateTolerancePolicy": "PENDING"
+      }
+    },
+    {
+      "candidateId": "NOH-AN00-1280x720@30-Composition",
+      "scope": "primary_30fps",
+      "recommendedForInitialBatch": true,
+      "reviewStatus": "PENDING_HUMAN_REVIEW",
+      "verified": false,
+      "rationale": "720p@30 主测组合；路径 A + 有/无音轨 + 1 分钟证据",
+      "record": {
+        "device": {
+          "manufacturer": "HUAWEI",
+          "model": "NOH-AN00",
+          "androidApi": 31
+        },
+        "environment": {
+          "buildFingerprint": "HUAWEI/NOH-AN00/HWNOH:12/HUAWEINOH-AN00/104.2.0.196C00:user/release-keys",
+          "avcEncoders": [
+            {
+              "codecName": "OMX.google.h264.encoder",
+              "hardwareAccelerated": false
+            },
+            {
+              "codecName": "OMX.hisi.video.encoder.avc",
+              "hardwareAccelerated": true
+            },
+            {
+              "codecName": "c2.android.avc.encoder",
+              "hardwareAccelerated": false
+            }
+          ],
+          "media3Version": "1.11.1",
+          "pipelineVersion": 1
+        },
+        "encoder": {
+          "codecName": "OMX.hisi.video.encoder.avc",
+          "hardwareAccelerated": true
+        },
+        "spec": {
+          "width": 1280,
+          "height": 720,
+          "fps": 30
+        },
+        "mode": "Composition",
+        "evidenceRef": "docs/optimization/ux-03-03-b-05/evidence/perf/noh-media3-comp-720p30-pathA/result.json",
+        "verifiedAtUtc": "2026-12-16T11:24:10.147Z"
+      },
+      "additionalEvidenceRefs": [
+        "docs/optimization/ux-03-03-b-05/evidence/perf/noh-media3-comp-720p30-audio-pathB/result.json",
+        "docs/optimization/ux-03-03-b-05/evidence/perf/noh-media3-comp-720p30-noaudio-pathB/result.json",
+        "docs/optimization/ux-03-03-b-05/evidence/perf/noh-perf-1m-comp-720p30/result.json"
+      ],
+      "verificationSnapshot": {
+        "chosenCell": "noh-media3-comp-720p30-pathA",
+        "status": "PASS",
+        "artifactBytes": 424075,
+        "artifactSha256": "175136b2033c452198fdf10b7d84dad57ec10accdfc179b8efc17181ae1efc95",
+        "actualFrames": 60,
+        "expectedFrames": 60,
+        "actualDurationUs": 2000000,
+        "targetDurationUs": 2000000,
+        "ptsStatsSummary": {
+          "sampleCount": 60,
+          "firstPtsUs": 0,
+          "lastPtsUs": 1966666,
+          "duplicateTimestampCount": 0,
+          "nonMonotonicCount": 0,
+          "strictlyIncreasing": true,
+          "intervalDistributionUs": {
+            "33333": 40,
+            "33334": 19
+          }
+        },
+        "ffmpegFullDecodePassed": true,
+        "galleryPublishReadable": true,
+        "tempCleanupDeleted": true,
+        "frameRateTolerancePolicy": "PENDING"
+      }
+    },
+    {
+      "candidateId": "NOH-AN00-1920x1080@30-PureDanmu",
+      "scope": "primary_30fps",
+      "recommendedForInitialBatch": true,
+      "reviewStatus": "PENDING_HUMAN_REVIEW",
+      "verified": false,
+      "rationale": "1080p@30 主测组合；路径 B 实际编码器记录",
+      "record": {
+        "device": {
+          "manufacturer": "HUAWEI",
+          "model": "NOH-AN00",
+          "androidApi": 31
+        },
+        "environment": {
+          "buildFingerprint": "HUAWEI/NOH-AN00/HWNOH:12/HUAWEINOH-AN00/104.2.0.196C00:user/release-keys",
+          "avcEncoders": [
+            {
+              "codecName": "OMX.google.h264.encoder",
+              "hardwareAccelerated": false
+            },
+            {
+              "codecName": "OMX.hisi.video.encoder.avc",
+              "hardwareAccelerated": true
+            },
+            {
+              "codecName": "c2.android.avc.encoder",
+              "hardwareAccelerated": false
+            }
+          ],
+          "media3Version": "1.11.1",
+          "pipelineVersion": 1
+        },
+        "encoder": {
+          "codecName": "OMX.hisi.video.encoder.avc",
+          "hardwareAccelerated": true
+        },
+        "spec": {
+          "width": 1920,
+          "height": 1080,
+          "fps": 30
+        },
+        "mode": "PureDanmu",
+        "evidenceRef": "docs/optimization/ux-03-03-b-05/evidence/perf/noh-media3-pure-1080p30-pathB/result.json",
+        "verifiedAtUtc": "2026-12-16T11:23:55.342Z"
+      },
+      "additionalEvidenceRefs": [],
+      "verificationSnapshot": {
+        "chosenCell": "noh-media3-pure-1080p30-pathB",
+        "status": "PASS",
+        "artifactBytes": 441885,
+        "artifactSha256": "b490efa6851e455d8b4cd87239e7602c4df188b029fbc9a0810692413437f8ab",
+        "actualFrames": 60,
+        "expectedFrames": 60,
+        "actualDurationUs": 2000000,
+        "targetDurationUs": 2000000,
+        "ptsStatsSummary": {
+          "sampleCount": 60,
+          "firstPtsUs": 0,
+          "lastPtsUs": 1966666,
+          "duplicateTimestampCount": 0,
+          "nonMonotonicCount": 0,
+          "strictlyIncreasing": true,
+          "intervalDistributionUs": {
+            "33333": 40,
+            "33334": 19
+          }
+        },
+        "ffmpegFullDecodePassed": true,
+        "galleryPublishReadable": true,
+        "tempCleanupDeleted": true,
+        "frameRateTolerancePolicy": "PENDING"
+      }
+    },
+    {
+      "candidateId": "NOH-AN00-1920x1080@30-Composition",
+      "scope": "primary_30fps",
+      "recommendedForInitialBatch": true,
+      "reviewStatus": "PENDING_HUMAN_REVIEW",
+      "verified": false,
+      "rationale": "1080p@30 主测组合；有音轨合成",
+      "record": {
+        "device": {
+          "manufacturer": "HUAWEI",
+          "model": "NOH-AN00",
+          "androidApi": 31
+        },
+        "environment": {
+          "buildFingerprint": "HUAWEI/NOH-AN00/HWNOH:12/HUAWEINOH-AN00/104.2.0.196C00:user/release-keys",
+          "avcEncoders": [
+            {
+              "codecName": "OMX.google.h264.encoder",
+              "hardwareAccelerated": false
+            },
+            {
+              "codecName": "OMX.hisi.video.encoder.avc",
+              "hardwareAccelerated": true
+            },
+            {
+              "codecName": "c2.android.avc.encoder",
+              "hardwareAccelerated": false
+            }
+          ],
+          "media3Version": "1.11.1",
+          "pipelineVersion": 1
+        },
+        "encoder": {
+          "codecName": "OMX.hisi.video.encoder.avc",
+          "hardwareAccelerated": true
+        },
+        "spec": {
+          "width": 1920,
+          "height": 1080,
+          "fps": 30
+        },
+        "mode": "Composition",
+        "evidenceRef": "docs/optimization/ux-03-03-b-05/evidence/perf/noh-media3-comp-1080p30-audio-pathB/result.json",
+        "verifiedAtUtc": "2026-12-16T11:24:17.752Z"
+      },
+      "additionalEvidenceRefs": [],
+      "verificationSnapshot": {
+        "chosenCell": "noh-media3-comp-1080p30-audio-pathB",
+        "status": "PASS",
+        "artifactBytes": 440008,
+        "artifactSha256": "067dbf0b0622a1bdf257303d5313d6e3e90f9ad4ddb3bbb588cce925b611c92f",
+        "actualFrames": 60,
+        "expectedFrames": 60,
+        "actualDurationUs": 2000000,
+        "targetDurationUs": 2000000,
+        "ptsStatsSummary": {
+          "sampleCount": 60,
+          "firstPtsUs": 0,
+          "lastPtsUs": 1966666,
+          "duplicateTimestampCount": 0,
+          "nonMonotonicCount": 0,
+          "strictlyIncreasing": true,
+          "intervalDistributionUs": {
+            "33333": 40,
+            "33334": 19
+          }
+        },
+        "ffmpegFullDecodePassed": true,
+        "galleryPublishReadable": true,
+        "tempCleanupDeleted": true,
+        "frameRateTolerancePolicy": "PENDING"
+      }
+    },
+    {
+      "candidateId": "NOH-AN00-1280x720@50-PureDanmu",
+      "scope": "supplemental",
+      "recommendedForInitialBatch": false,
+      "reviewStatus": "PENDING_HUMAN_REVIEW",
+      "verified": false,
+      "rationale": "50 FPS 补充覆盖，仅 2 秒产物证据，待人工决定是否纳入首批",
+      "record": {
+        "device": {
+          "manufacturer": "HUAWEI",
+          "model": "NOH-AN00",
+          "androidApi": 31
+        },
+        "environment": {
+          "buildFingerprint": "HUAWEI/NOH-AN00/HWNOH:12/HUAWEINOH-AN00/104.2.0.196C00:user/release-keys",
+          "avcEncoders": [
+            {
+              "codecName": "OMX.google.h264.encoder",
+              "hardwareAccelerated": false
+            },
+            {
+              "codecName": "OMX.hisi.video.encoder.avc",
+              "hardwareAccelerated": true
+            },
+            {
+              "codecName": "c2.android.avc.encoder",
+              "hardwareAccelerated": false
+            }
+          ],
+          "media3Version": "1.11.1",
+          "pipelineVersion": 1
+        },
+        "encoder": {
+          "codecName": "OMX.hisi.video.encoder.avc",
+          "hardwareAccelerated": true
+        },
+        "spec": {
+          "width": 1280,
+          "height": 720,
+          "fps": 50
+        },
+        "mode": "PureDanmu",
+        "evidenceRef": "docs/optimization/ux-03-03-b-05/evidence/perf/noh-media3-pure-720p50-pathB/result.json",
+        "verifiedAtUtc": "2026-12-16T11:24:32.731Z"
+      },
+      "additionalEvidenceRefs": [],
+      "verificationSnapshot": {
+        "chosenCell": "noh-media3-pure-720p50-pathB",
+        "status": "PASS",
+        "artifactBytes": 443577,
+        "artifactSha256": "64dd3ff4b30225eb83c97d8205f9fe476f98966150392600c25fe605c5758364",
+        "actualFrames": 100,
+        "expectedFrames": 100,
+        "actualDurationUs": 2000000,
+        "targetDurationUs": 2000000,
+        "ptsStatsSummary": {
+          "sampleCount": 100,
+          "firstPtsUs": 0,
+          "lastPtsUs": 1980000,
+          "duplicateTimestampCount": 0,
+          "nonMonotonicCount": 0,
+          "strictlyIncreasing": true,
+          "intervalDistributionUs": {
+            "20000": 99
+          }
+        },
+        "ffmpegFullDecodePassed": true,
+        "galleryPublishReadable": true,
+        "tempCleanupDeleted": true,
+        "frameRateTolerancePolicy": "PENDING"
+      }
+    },
+    {
+      "candidateId": "NOH-AN00-1280x720@60-PureDanmu",
+      "scope": "supplemental",
+      "recommendedForInitialBatch": false,
+      "reviewStatus": "PENDING_HUMAN_REVIEW",
+      "verified": false,
+      "rationale": "60 FPS 补充覆盖，仅 2 秒产物证据，待人工决定是否纳入首批",
+      "record": {
+        "device": {
+          "manufacturer": "HUAWEI",
+          "model": "NOH-AN00",
+          "androidApi": 31
+        },
+        "environment": {
+          "buildFingerprint": "HUAWEI/NOH-AN00/HWNOH:12/HUAWEINOH-AN00/104.2.0.196C00:user/release-keys",
+          "avcEncoders": [
+            {
+              "codecName": "OMX.google.h264.encoder",
+              "hardwareAccelerated": false
+            },
+            {
+              "codecName": "OMX.hisi.video.encoder.avc",
+              "hardwareAccelerated": true
+            },
+            {
+              "codecName": "c2.android.avc.encoder",
+              "hardwareAccelerated": false
+            }
+          ],
+          "media3Version": "1.11.1",
+          "pipelineVersion": 1
+        },
+        "encoder": {
+          "codecName": "OMX.hisi.video.encoder.avc",
+          "hardwareAccelerated": true
+        },
+        "spec": {
+          "width": 1280,
+          "height": 720,
+          "fps": 60
+        },
+        "mode": "PureDanmu",
+        "evidenceRef": "docs/optimization/ux-03-03-b-05/evidence/perf/noh-media3-pure-720p60-pathB/result.json",
+        "verifiedAtUtc": "2026-12-16T11:24:39.167Z"
+      },
+      "additionalEvidenceRefs": [],
+      "verificationSnapshot": {
+        "chosenCell": "noh-media3-pure-720p60-pathB",
+        "status": "PASS",
+        "artifactBytes": 438569,
+        "artifactSha256": "a20d432a0f4070fcf66c35fe84863fe30266ea50de109db28bc39b188e104c49",
+        "actualFrames": 120,
+        "expectedFrames": 120,
+        "actualDurationUs": 2000000,
+        "targetDurationUs": 2000000,
+        "ptsStatsSummary": {
+          "sampleCount": 120,
+          "firstPtsUs": 0,
+          "lastPtsUs": 1983333,
+          "duplicateTimestampCount": 0,
+          "nonMonotonicCount": 0,
+          "strictlyIncreasing": true,
+          "intervalDistributionUs": {
+            "16666": 40,
+            "16667": 79
+          }
+        },
+        "ffmpegFullDecodePassed": true,
+        "galleryPublishReadable": true,
+        "tempCleanupDeleted": true,
+        "frameRateTolerancePolicy": "PENDING"
+      }
+    }
+  ]
+}

@@ -1,0 +1,139 @@
+Starting a Gradle Daemon (subsequent builds will be faster)
+Reusing configuration cache.
+> Task :app:generateDebugAndroidTestAssets UP-TO-DATE
+> Task :app:preBuild UP-TO-DATE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:generateDebugBuildConfig
+> Task :app:generateDebugResources
+> Task :app:mapDebugSourceSetPaths
+> Task :app:javaPreCompileDebugUnitTest
+> Task :app:javaPreCompileDebug
+> Task :app:desugarDebugFileDependencies
+> Task :app:extractDeepLinksDebug
+> Task :app:mergeDebugJniLibFolders
+> Task :app:validateSigningDebug
+> Task :app:writeDebugAppMetadata
+> Task :app:writeDebugSigningConfigVersions
+> Task :app:preDebugAndroidTestBuild SKIPPED
+> Task :app:packageDebugResources
+> Task :app:generateDebugAndroidTestResources
+> Task :app:packageDebugAndroidTestResources
+> Task :app:processDebugAndroidTestNavigationResources
+> Task :app:parseDebugAndroidTestLocalResources
+> Task :app:generateDebugAndroidTestRFile
+> Task :app:javaPreCompileDebugAndroidTest
+> Task :app:processDebugNavigationResources
+> Task :app:mergeDebugAssets
+> Task :app:compileDebugNavigationResources
+> Task :app:mergeDebugAndroidTestAssets
+> Task :app:checkDebugAarMetadata
+> Task :app:compressDebugAssets
+> Task :app:parseDebugLocalResources
+> Task :app:compressDebugAndroidTestAssets
+> Task :app:desugarDebugAndroidTestFileDependencies
+> Task :app:checkDebugAndroidTestDuplicateClasses
+> Task :app:generateDebugRFile
+> Task :app:checkDebugAndroidTestAarMetadata
+> Task :app:checkDebugDuplicateClasses
+> Task :app:mergeDebugAndroidTestManifest
+> Task :app:mergeLibDexDebugAndroidTest
+> Task :app:processDebugAndroidTestManifest
+> Task :app:generateDebugAndroidTestBuildConfig
+> Task :app:mergeLibDexDebug
+> Task :app:mapDebugAndroidTestSourceSetPaths
+> Task :app:compileDebugAndroidTestNavigationResources
+> Task :app:mergeDebugAndroidTestJniLibFolders
+> Task :app:validateSigningDebugAndroidTest
+> Task :app:writeDebugAndroidTestSigningConfigVersions
+> Task :app:extractProguardFiles
+> Task :app:processDebugMainManifest
+> Task :app:mergeDebugNativeLibs
+> Task :app:mergeDebugAndroidTestNativeLibs NO-SOURCE
+> Task :app:stripDebugAndroidTestDebugSymbols NO-SOURCE
+> Task :app:processDebugManifest
+> Task :app:processDebugManifestForPackage
+> Task :app:mergeDebugAndroidTestResources
+> Task :app:stripDebugDebugSymbols
+> Task :app:mergeDebugResources
+> Task :app:generateDebugGlobalSynthetics
+> Task :app:generateDebugAndroidTestGlobalSynthetics
+> Task :app:processDebugAndroidTestResources
+> Task :app:mergeExtDexDebugAndroidTest
+> Task :app:processDebugResources
+> Task :app:mergeExtDexDebug
+> Task :app:kspDebugKotlin
+> Task :app:compileDebugKotlin
+w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/data/export/Mp4Exporter.kt:138:35 Condition is always 'true'.
+w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/data/replay/ReplayDownloadJournal.kt:22:5 Redundant annotation target 'param'.
+w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/data/settings/AppPreferencesStore.kt:25:5 Redundant annotation target 'param'.
+w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/data/settings/ExportEngineSwitch.kt:18:5 Redundant annotation target 'param'.
+w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/data/settings/ProjectDraftStore.kt:72:5 Redundant annotation target 'param'.
+w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/editor/ImportScreen.kt:155:55 Unnecessary safe call on a non-null receiver of type 'LrcDocument'.
+
+> Task :app:processDebugJavaRes
+> Task :app:mergeDebugJavaResource
+> Task :app:compileDebugJavaWithJavac
+> Task :app:hiltSyncDebug
+> Task :app:hiltAggregateDepsDebug
+> Task :app:generateDebugLintReportModel
+> Task :app:hiltJavaCompileDebug
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:kspDebugAndroidTestKotlin
+> Task :app:kspDebugUnitTestKotlin
+> Task :app:generateDebugUnitTestLintModel
+> Task :app:generateDebugAndroidTestLintModel
+> Task :app:transformDebugClassesWithAsm
+> Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:lintAnalyzeDebug
+> Task :app:dexBuilderDebug
+> Task :app:mergeProjectDexDebug
+> Task :app:lintAnalyzeDebugAndroidTest
+> Task :app:lintAnalyzeDebugUnitTest
+> Task :app:compileDebugAndroidTestKotlin
+> Task :app:compileDebugUnitTestKotlin
+> Task :app:packageDebug
+> Task :app:assembleDebug
+> Task :app:createDebugApkListingFileRedirect
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:hiltSyncDebugUnitTest
+> Task :app:processDebugUnitTestJavaRes
+> Task :app:hiltAggregateDepsDebugUnitTest
+> Task :app:hiltJavaCompileDebugUnitTest NO-SOURCE
+> Task :app:transformDebugUnitTestClassesWithAsm
+> Task :app:testDebugUnitTest
+
+> Task :app:compileDebugAndroidTestKotlin
+w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/androidTest/java/com/pockt48/lrc_to_cc_video/data/export/B05AcceptanceTest.kt:259:44 Unnecessary non-null assertion (!!) on a non-null receiver of type 'FfmpegEngine.Outcome'.
+w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/androidTest/java/com/pockt48/lrc_to_cc_video/data/export/B05AcceptanceTest.kt:261:30 Unnecessary non-null assertion (!!) on a non-null receiver of type 'FfmpegEngine.Outcome'.
+w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/androidTest/java/com/pockt48/lrc_to_cc_video/data/export/B05AcceptanceTest.kt:262:30 Unnecessary non-null assertion (!!) on a non-null receiver of type 'FfmpegEngine.Outcome'.
+w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/androidTest/java/com/pockt48/lrc_to_cc_video/data/export/ExportCoordinatorGateTest.kt:736:52 Check for instance is always 'true'.
+w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/androidTest/java/com/pockt48/lrc_to_cc_video/data/export/ExportCoordinatorGateTest.kt:738:28 No cast needed.
+w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/androidTest/java/com/pockt48/lrc_to_cc_video/diagnostics/RotationDiagnosticTest.kt:82:9 Only safe (?.) or non-null asserted (!!.) calls are allowed on a nullable receiver of type 'Any?'.
+w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/androidTest/java/com/pockt48/lrc_to_cc_video/experiment/TransformerReplaySmokeTest.kt:88:65 Unnecessary non-null assertion (!!) on a non-null receiver of type 'TransformerReplaySmokeTest.TrackInfo'.
+
+> Task :app:processDebugAndroidTestJavaRes
+> Task :app:mergeDebugAndroidTestJavaResource
+> Task :app:compileDebugAndroidTestJavaWithJavac
+> Task :app:hiltSyncDebugAndroidTest
+> Task :app:hiltAggregateDepsDebugAndroidTest
+> Task :app:hiltJavaCompileDebugAndroidTest NO-SOURCE
+> Task :app:transformDebugAndroidTestClassesWithAsm
+> Task :app:dexBuilderDebugAndroidTest
+> Task :app:mergeProjectDexDebugAndroidTest
+> Task :app:packageDebugAndroidTest
+> Task :app:assembleDebugAndroidTest
+> Task :app:createDebugAndroidTestApkListingFileRedirect
+
+> Task :app:lintReportDebug
+Wrote HTML report to file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/build/reports/lint-results-debug.html
+Wrote SARIF report to file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/build/reports/lint-results-debug.sarif
+
+> Task :app:lintDebug
+
+BUILD SUCCESSFUL in 4m 1s
+95 actionable tasks: 95 executed
+Configuration cache entry reused.

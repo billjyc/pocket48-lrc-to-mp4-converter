@@ -1,0 +1,278 @@
+{
+  "schemaVersion": 1,
+  "kind": "muke-b05-acceptance-cell",
+  "taskId": "perf-1m-legacy-pure-720p30",
+  "generatedAtUtc": "2026-12-16T10:43:14.484960Z",
+  "status": "PASS",
+  "stage": "publish",
+  "error": null,
+  "input": {
+    "spec": {
+      "width": 1280,
+      "height": 720,
+      "fps": 30
+    },
+    "mode": "PureDanmu",
+    "engine": "Legacy",
+    "path": "B",
+    "durationMs": 60000,
+    "startUs": 0,
+    "keepAudio": true,
+    "timelineComments": 30,
+    "expectedFrames": 1800,
+    "sourceFile": null,
+    "sourceBytes": null
+  },
+  "device": {
+    "manufacturer": "vivo",
+    "model": "V2463A",
+    "androidApi": 37
+  },
+  "environmentResolution": "Ready",
+  "environment": {
+    "buildFingerprint": "vivo\/PD2463\/PD2463:17\/CP2A.260605.016_V000L1\/261119012143:user\/release-keys",
+    "avcEncoders": [
+      {
+        "codecName": "OMX.google.h264.encoder",
+        "hardwareAccelerated": false
+      },
+      {
+        "codecName": "OMX.qcom.video.encoder.avc",
+        "hardwareAccelerated": true
+      },
+      {
+        "codecName": "c2.android.avc.encoder",
+        "hardwareAccelerated": false
+      },
+      {
+        "codecName": "c2.qti.avc.encoder",
+        "hardwareAccelerated": true
+      }
+    ],
+    "media3Version": "1.11.1",
+    "pipelineVersion": 1
+  },
+  "declarationQuery": "Supported(OMX.google.h264.encoder:false,OMX.qcom.video.encoder.avc:true,c2.android.avc.encoder:false,c2.qti.avc.encoder:true)",
+  "candidateAvcEncoders": [
+    {
+      "codecName": "c2.qti.avc.encoder",
+      "hardwareAccelerated": true
+    },
+    {
+      "codecName": "c2.android.avc.encoder",
+      "hardwareAccelerated": false
+    },
+    {
+      "codecName": "OMX.qcom.video.encoder.avc",
+      "hardwareAccelerated": true
+    },
+    {
+      "codecName": "OMX.google.h264.encoder",
+      "hardwareAccelerated": false
+    }
+  ],
+  "encoder": {
+    "path": "B",
+    "expected": null,
+    "capturedVideo": "c2.qti.avc.encoder",
+    "capturedAudio": null,
+    "captureSource": "legacy MediaCodec instance getName() in Mp4Exporter",
+    "captureTaskId": "perf-1m-legacy-pure-720p30",
+    "actual": {
+      "codecName": "c2.qti.avc.encoder",
+      "hardwareAccelerated": true
+    },
+    "verificationFailures": []
+  },
+  "timingsMs": {
+    "encode": 4145,
+    "extractorScan": 65,
+    "ffmpegFullDecode": 768,
+    "galleryPublish": 45,
+    "pipelineWall": 5062
+  },
+  "artifact": {
+    "bytes": 3153690,
+    "sha256": "49626857c52ad574e400a5bb756187898bf4ff5a20891f17d40110586dc9572a",
+    "archivedArtifact": null
+  },
+  "container": {
+    "passed": true,
+    "failures": [],
+    "expectedFrames": 1800,
+    "actualFrames": 1800,
+    "missingFrames": 0,
+    "extraFrames": 0,
+    "targetDurationUs": 60000000,
+    "actualDurationUs": 60000000,
+    "ptsStats": {
+      "sampleCount": 1800,
+      "firstPtsUs": 0,
+      "lastPtsUs": 59966666,
+      "spanUs": 59966666,
+      "averageFps": 30.000000333518624,
+      "minIntervalUs": 33333,
+      "maxIntervalUs": 33334,
+      "meanIntervalUs": 33333.332962757086,
+      "intervalDistributionUs": {
+        "33333": 1200,
+        "33334": 599
+      },
+      "duplicateTimestampCount": 0,
+      "nonMonotonicCount": 0,
+      "strictlyIncreasing": true,
+      "expectedFrameCount": 1800,
+      "actualFrameCount": 1800,
+      "missingFrameCount": 0,
+      "extraFrameCount": 0,
+      "targetDurationUs": 60000000,
+      "actualDurationUs": 60000000,
+      "durationDeltaUs": 0,
+      "frameRateTolerancePolicy": "PENDING"
+    },
+    "frameRateTolerancePolicy": "PENDING"
+  },
+  "decode": {
+    "command": [
+      "-v",
+      "error",
+      "-xerror",
+      "-i",
+      "<artifact>",
+      "-f",
+      "null",
+      "-"
+    ],
+    "passed": true,
+    "returnCode": 0,
+    "elapsedMs": 765,
+    "reportedVideoFrames": 1800,
+    "reportedMediaDurationUs": 59966667,
+    "errorLogs": [],
+    "error": null
+  },
+  "publish": {
+    "elapsedMs": 45,
+    "saved": true,
+    "readable": true,
+    "galleryDeleteRows": 1,
+    "folder": "直播弹幕"
+  },
+  "cleanup": {
+    "tempFile": "cache\/comments-perf-1m-legacy-pure-720p30.mp4",
+    "deleted": true,
+    "existsAfter": false
+  },
+  "memory": {
+    "baselinePssKb": 81273,
+    "peakPssKb": 121167,
+    "samples": [
+      {
+        "label": "baseline",
+        "elapsedMs": 0,
+        "pssKb": 81273,
+        "fd": 117,
+        "threads": 20,
+        "thermalStatus": 0,
+        "batteryTempC": 31.1
+      },
+      {
+        "label": "running",
+        "elapsedMs": 1035,
+        "pssKb": 120418,
+        "fd": 226,
+        "threads": 36,
+        "thermalStatus": 0,
+        "batteryTempC": 31.1
+      },
+      {
+        "label": "running",
+        "elapsedMs": 2085,
+        "pssKb": 120921,
+        "fd": 220,
+        "threads": 36,
+        "thermalStatus": 0,
+        "batteryTempC": 31.1
+      },
+      {
+        "label": "running",
+        "elapsedMs": 3139,
+        "pssKb": 121167,
+        "fd": 226,
+        "threads": 36,
+        "thermalStatus": 0,
+        "batteryTempC": 31.1
+      },
+      {
+        "label": "running",
+        "elapsedMs": 4186,
+        "pssKb": 100141,
+        "fd": 129,
+        "threads": 31,
+        "thermalStatus": 0,
+        "batteryTempC": 31.1
+      },
+      {
+        "label": "end",
+        "elapsedMs": 5067,
+        "pssKb": 120259,
+        "fd": 125,
+        "threads": 32,
+        "thermalStatus": 0,
+        "batteryTempC": 31.1
+      }
+    ]
+  },
+  "batteryTempC": 31.1,
+  "thermalStatus": 0,
+  "candidateRegistryRecord": {
+    "schemaVersion": 1,
+    "kind": "muke-b05-candidate-verified-output-record",
+    "status": "PENDING_HUMAN_REVIEW",
+    "verified": false,
+    "taskId": "perf-1m-legacy-pure-720p30",
+    "note": "候选记录仅供人工审核，未写入正式 VerifiedOutputRegistry；不得自动认定 VERIFIED。",
+    "record": {
+      "device": {
+        "manufacturer": "vivo",
+        "model": "V2463A",
+        "androidApi": 37
+      },
+      "environment": {
+        "buildFingerprint": "vivo\/PD2463\/PD2463:17\/CP2A.260605.016_V000L1\/261119012143:user\/release-keys",
+        "avcEncoders": [
+          {
+            "codecName": "OMX.google.h264.encoder",
+            "hardwareAccelerated": false
+          },
+          {
+            "codecName": "OMX.qcom.video.encoder.avc",
+            "hardwareAccelerated": true
+          },
+          {
+            "codecName": "c2.android.avc.encoder",
+            "hardwareAccelerated": false
+          },
+          {
+            "codecName": "c2.qti.avc.encoder",
+            "hardwareAccelerated": true
+          }
+        ],
+        "media3Version": "1.11.1",
+        "pipelineVersion": 1
+      },
+      "encoder": {
+        "codecName": "c2.qti.avc.encoder",
+        "hardwareAccelerated": true
+      },
+      "spec": {
+        "width": 1280,
+        "height": 720,
+        "fps": 30
+      },
+      "mode": "PureDanmu",
+      "evidenceRef": "docs\/optimization\/ux-03-03-b-05\/evidence\/perf\/perf-1m-legacy-pure-720p30\/result.json",
+      "verifiedAtUtc": "2026-12-16T10:43:14.487817Z"
+    }
+  }
+}

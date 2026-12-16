@@ -1,0 +1,239 @@
+{
+  "schemaVersion": 1,
+  "kind": "muke-b05-acceptance-cell",
+  "taskId": "fix-noh-legacy-pure-720p30",
+  "generatedAtUtc": "2026-12-16T14:41:41.582Z",
+  "status": "PASS",
+  "stage": "publish",
+  "error": null,
+  "input": {
+    "spec": {
+      "width": 1280,
+      "height": 720,
+      "fps": 30
+    },
+    "mode": "PureDanmu",
+    "engine": "Legacy",
+    "path": "B",
+    "durationMs": 3000,
+    "startUs": 0,
+    "keepAudio": true,
+    "timelineComments": 1,
+    "expectedFrames": 90,
+    "sourceFile": null,
+    "sourceBytes": null
+  },
+  "device": {
+    "manufacturer": "HUAWEI",
+    "model": "NOH-AN00",
+    "androidApi": 31
+  },
+  "environmentResolution": "Ready",
+  "environment": {
+    "buildFingerprint": "HUAWEI\/NOH-AN00\/HWNOH:12\/HUAWEINOH-AN00\/104.2.0.196C00:user\/release-keys",
+    "avcEncoders": [
+      {
+        "codecName": "OMX.google.h264.encoder",
+        "hardwareAccelerated": false
+      },
+      {
+        "codecName": "OMX.hisi.video.encoder.avc",
+        "hardwareAccelerated": true
+      },
+      {
+        "codecName": "c2.android.avc.encoder",
+        "hardwareAccelerated": false
+      }
+    ],
+    "media3Version": "1.11.1",
+    "pipelineVersion": 1
+  },
+  "declarationQuery": "Supported(OMX.google.h264.encoder:false,OMX.hisi.video.encoder.avc:true,c2.android.avc.encoder:false)",
+  "candidateAvcEncoders": [
+    {
+      "codecName": "OMX.hisi.video.encoder.avc",
+      "hardwareAccelerated": true
+    },
+    {
+      "codecName": "c2.android.avc.encoder",
+      "hardwareAccelerated": false
+    },
+    {
+      "codecName": "OMX.google.h264.encoder",
+      "hardwareAccelerated": false
+    }
+  ],
+  "encoder": {
+    "path": "B",
+    "expected": null,
+    "capturedVideo": "OMX.hisi.video.encoder.avc",
+    "capturedAudio": null,
+    "captureSource": "legacy MediaCodec instance getName() in Mp4Exporter",
+    "captureTaskId": "fix-noh-legacy-pure-720p30",
+    "actual": {
+      "codecName": "OMX.hisi.video.encoder.avc",
+      "hardwareAccelerated": true
+    },
+    "verificationFailures": []
+  },
+  "timingsMs": {
+    "encode": 753,
+    "extractorScan": 71,
+    "ffmpegFullDecode": 313,
+    "galleryPublish": 153,
+    "pipelineWall": 1382
+  },
+  "artifact": {
+    "bytes": 33233,
+    "sha256": "86c7af1372e1ebc918ec6059708135f7579c1e01544f77138b217bad186f466c",
+    "archivedArtifact": null
+  },
+  "container": {
+    "passed": true,
+    "failures": [],
+    "expectedFrames": 90,
+    "actualFrames": 90,
+    "missingFrames": 0,
+    "extraFrames": 0,
+    "targetDurationUs": 3000000,
+    "actualDurationUs": 3000000,
+    "ptsStats": {
+      "sampleCount": 90,
+      "firstPtsUs": 0,
+      "lastPtsUs": 2966666,
+      "spanUs": 2966666,
+      "averageFps": 30.00000674157455,
+      "minIntervalUs": 33333,
+      "maxIntervalUs": 33334,
+      "meanIntervalUs": 33333.32584269663,
+      "intervalDistributionUs": {
+        "33333": 60,
+        "33334": 29
+      },
+      "duplicateTimestampCount": 0,
+      "nonMonotonicCount": 0,
+      "strictlyIncreasing": true,
+      "expectedFrameCount": 90,
+      "actualFrameCount": 90,
+      "missingFrameCount": 0,
+      "extraFrameCount": 0,
+      "targetDurationUs": 3000000,
+      "actualDurationUs": 3000000,
+      "durationDeltaUs": 0,
+      "frameRateTolerancePolicy": "PENDING"
+    },
+    "frameRateTolerancePolicy": "PENDING"
+  },
+  "decode": {
+    "command": [
+      "-v",
+      "error",
+      "-xerror",
+      "-i",
+      "<artifact>",
+      "-f",
+      "null",
+      "-"
+    ],
+    "passed": true,
+    "returnCode": 0,
+    "elapsedMs": 307,
+    "reportedVideoFrames": 90,
+    "reportedMediaDurationUs": 2966667,
+    "errorLogs": [],
+    "error": null
+  },
+  "publish": {
+    "elapsedMs": 153,
+    "saved": true,
+    "readable": true,
+    "galleryDeleteRows": 1,
+    "folder": "直播弹幕"
+  },
+  "cleanup": {
+    "tempFile": "cache\/comments-fix-noh-legacy-pure-720p30.mp4",
+    "deleted": true,
+    "existsAfter": false
+  },
+  "memory": {
+    "baselinePssKb": 76555,
+    "peakPssKb": 138325,
+    "samples": [
+      {
+        "label": "baseline",
+        "elapsedMs": 1,
+        "pssKb": 76555,
+        "fd": 107,
+        "threads": 25,
+        "thermalStatus": 0,
+        "batteryTempC": 27
+      },
+      {
+        "label": "running",
+        "elapsedMs": 1082,
+        "pssKb": 138325,
+        "fd": 114,
+        "threads": 39,
+        "thermalStatus": 0,
+        "batteryTempC": 27
+      },
+      {
+        "label": "end",
+        "elapsedMs": 1405,
+        "pssKb": 87937,
+        "fd": 125,
+        "threads": 40,
+        "thermalStatus": 0,
+        "batteryTempC": 27
+      }
+    ]
+  },
+  "batteryTempC": 27,
+  "thermalStatus": 0,
+  "candidateRegistryRecord": {
+    "schemaVersion": 1,
+    "kind": "muke-b05-candidate-verified-output-record",
+    "status": "PENDING_HUMAN_REVIEW",
+    "verified": false,
+    "taskId": "fix-noh-legacy-pure-720p30",
+    "note": "候选记录仅供人工审核，未写入正式 VerifiedOutputRegistry；不得自动认定 VERIFIED。",
+    "record": {
+      "device": {
+        "manufacturer": "HUAWEI",
+        "model": "NOH-AN00",
+        "androidApi": 31
+      },
+      "environment": {
+        "buildFingerprint": "HUAWEI\/NOH-AN00\/HWNOH:12\/HUAWEINOH-AN00\/104.2.0.196C00:user\/release-keys",
+        "avcEncoders": [
+          {
+            "codecName": "OMX.google.h264.encoder",
+            "hardwareAccelerated": false
+          },
+          {
+            "codecName": "OMX.hisi.video.encoder.avc",
+            "hardwareAccelerated": true
+          },
+          {
+            "codecName": "c2.android.avc.encoder",
+            "hardwareAccelerated": false
+          }
+        ],
+        "media3Version": "1.11.1",
+        "pipelineVersion": 1
+      },
+      "encoder": {
+        "codecName": "OMX.hisi.video.encoder.avc",
+        "hardwareAccelerated": true
+      },
+      "spec": {
+        "width": 1280,
+        "height": 720,
+        "fps": 30
+      },
+      "mode": "PureDanmu",
+      "evidenceRef": "docs\/optimization\/ux-03-03-b-05\/evidence\/perf\/fix-noh-legacy-pure-720p30\/result.json",
+      "verifiedAtUtc": "2026-12-16T14:41:41.586Z"
+    }
+  }
+}

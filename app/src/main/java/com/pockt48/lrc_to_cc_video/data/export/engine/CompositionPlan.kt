@@ -61,6 +61,15 @@ internal data class CompositionPlan(
 
     val durationMs get() = (durationUs + 999) / 1_000
 
+    /** 与 [ExportClip.frameCount] 相同的输出帧数口径。 */
+    val frameCount get() = (durationUs * frameRateFps + 999_999) / 1_000_000
+
+    /** 最后一帧之后的输出结束时间，Media3 时钟时长必须覆盖它，否则会少一帧。 */
+    val presentationEndUs get() = frameCount * 1_000_000 / frameRateFps
+
+    /** Media3 图片输入以毫秒声明时长；向上取整到能覆盖 [presentationEndUs] 的毫秒数。 */
+    val outputDurationMs get() = (presentationEndUs + 999) / 1_000
+
     companion object {
         /**
          * @param videoStartUs 已按 G3 规则确定的视频解码起点（非零起点时前移 ≥500ms 取前一同步帧）。

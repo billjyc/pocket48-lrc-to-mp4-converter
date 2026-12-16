@@ -1,0 +1,39 @@
+
+com.pockt48.lrc_to_cc_video.data.export.B05AcceptanceTest:
+Error in runExportCell(com.pockt48.lrc_to_cc_video.data.export.B05AcceptanceTest):
+java.lang.AssertionError: 容器验证失败：[video-frame-count-mismatch:actual=30:expected=31:missing=1:extra=0]
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.pockt48.lrc_to_cc_video.data.export.B05AcceptanceTest$runExportCell$1.invokeSuspend(B05AcceptanceTest.kt:439)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at com.pockt48.lrc_to_cc_video.data.export.B05AcceptanceTest.runExportCell(B05AcceptanceTest.kt:78)
+
+
+Time: 3.461
+There was 1 failure:
+1) runExportCell(com.pockt48.lrc_to_cc_video.data.export.B05AcceptanceTest)
+java.lang.AssertionError: 容器验证失败：[video-frame-count-mismatch:actual=30:expected=31:missing=1:extra=0]
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.pockt48.lrc_to_cc_video.data.export.B05AcceptanceTest$runExportCell$1.invokeSuspend(B05AcceptanceTest.kt:439)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at com.pockt48.lrc_to_cc_video.data.export.B05AcceptanceTest.runExportCell(B05AcceptanceTest.kt:78)
+
+FAILURES!!!
+Tests run: 1,  Failures: 1
+
+

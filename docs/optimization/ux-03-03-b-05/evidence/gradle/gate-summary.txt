@@ -1,0 +1,13 @@
+Baseline commit: 1d2c6cc0f997591e3a66541df85d33d593ee2792
+Branch: main
+Working tree: 基线之上新增 B-05 仪器化取证用例 B05AcceptanceTest.kt 与 docs/optimization/ux-03-03-b-05/ 证据/报告（未提交）
+Gradle command: ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug --rerun-tasks
+Result: BUILD SUCCESSFUL in 4m 1s (95 actionable tasks: 95 executed, 2026-12-16 final rerun)
+JVM tests: 545 tests, 0 failures, 0 errors, 0 skipped (75 XML files)
+Lint: 0 errors, 110 warnings, 1 hint (app/build/reports/lint-results-debug.txt)
+Debug APK SHA-256: aa2fea44f0cede6f49cd112b16c5856ad8d1be781b31e2d725270702db19c9bb
+Device-tested AndroidTest APK SHA-256: 02cb8d8c74363f6ae65d8f2818437fc885a9f62c5304ec4e5fc89910f7713bc4
+Final-gate rebuilt AndroidTest APK SHA-256: 2828ce7b42638e6765d73dc535faf6108f1d765f72ee849c59d60553f86dfc8c
+Final gate raw log: docs/optimization/ux-03-03-b-05/evidence/gradle/gradle-final-rerun.log
+Initial gate raw log (same commit before adding B05AcceptanceTest.kt): docs/optimization/ux-03-03-b-05/evidence/gradle/gradle-jvm-build-lint-rerun.log
+GitHub Actions: run 49770190696 completed/success on main@1d2c6cc (https://github.com/jiayicong/pocket48-lrc-to-mp4-converter/actions/runs/49770190696)

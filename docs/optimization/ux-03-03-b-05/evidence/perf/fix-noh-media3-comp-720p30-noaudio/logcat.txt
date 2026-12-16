@@ -1,0 +1,6 @@
+12-16 22:41:46.015 I/TestRunner(31297): run started: 1 tests
+12-16 22:41:46.017 I/TestRunner(31297): started: runExportCell(com.pockt48.lrc_to_cc_video.data.export.B05AcceptanceTest)
+12-16 22:41:47.111 I/EncoderCaptureFactory(31297): taskId=fix-noh-media3-comp-720p30-noaudio capturedVideoEncoder=OMX.hisi.video.encoder.avc format=video/avc 1280x720
+12-16 22:41:49.491 I/B05Acceptance(31297): B05_RESULT task=fix-noh-media3-comp-720p30-noaudio status=PASS encodeMs=2509 scanMs=93 decodeMs=310 publishMs=168 bytes=421800 actualEncoder=OMX.hisi.video.encoder.avc containerPassed=true decodePassed=true published=true cleanup=true failures=[] encoderFailures=[] error=null
+12-16 22:41:49.492 I/TestRunner(31297): finished: runExportCell(com.pockt48.lrc_to_cc_video.data.export.B05AcceptanceTest)
+12-16 22:41:50.459 I/TestRunner(31297): run finished: 1 tests, 0 failed, 0 ignored

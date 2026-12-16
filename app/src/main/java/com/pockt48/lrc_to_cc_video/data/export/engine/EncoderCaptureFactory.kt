@@ -17,7 +17,7 @@ import java.util.concurrent.atomic.AtomicReference
  * 生产编码器选择与身份捕获（B-04），复用 B-02.5 Bootstrap 已验证的 Media3 机制：
  *
  * - 路径 A：通过 [RequestedVideoEncoderSelector] 限定已验证编码器，关闭回退，避免静默降级；
- * - 路径 B：受控默认选择（保留既有关闭回退的合成策略），仅记录实际编码器；
+ * - 路径 B：通过 [AllowedVideoEncoderSelector] 限定在设备当前规格可用编码器集合内，仅记录实际编码器；
  * - [CapturingEncoderFactory] 包装 [Codec.EncoderFactory]，捕获 `Codec.getName()` 并绑定任务 ID。
  */
 @OptIn(markerClass = [UnstableApi::class])
@@ -34,6 +34,13 @@ internal object EncoderCaptureFactory {
     /** 仅返回目标编码器，不依赖系统枚举顺序，也不自动回退。 */
     fun requestedVideoEncoderSelector(codecName: String): EncoderSelector =
         RequestedVideoEncoderSelector(codecName)
+
+    /**
+     * 仅允许给定编码器列表，并严格保持调用方给定的优先顺序（硬件优先、同类型保持枚举顺序）。
+     * 列表为空时返回空候选，由 Media3 直接失败，避免回退到未声明或不支持精确规格的编码器。
+     */
+    fun allowedVideoEncoderSelector(allowedCodecNamesInOrder: List<String>): EncoderSelector =
+        AllowedVideoEncoderSelector(allowedCodecNamesInOrder)
 
     @OptIn(markerClass = [ExperimentalApi::class])
     private class CapturingEncoderFactory(
@@ -72,6 +79,18 @@ internal object EncoderCaptureFactory {
             ImmutableList.copyOf(
                 EncoderUtil.getSupportedEncoders(mimeType).filter { it.name == requestedCodecName },
             )
+    }
+
+    private class AllowedVideoEncoderSelector(
+        private val allowedCodecNamesInOrder: List<String>,
+    ) : EncoderSelector {
+        override fun selectEncoderInfos(mimeType: String): ImmutableList<MediaCodecInfo> {
+            if (allowedCodecNamesInOrder.isEmpty()) return ImmutableList.of()
+            val supported = EncoderUtil.getSupportedEncoders(mimeType).associateBy { it.name }
+            return ImmutableList.copyOf(
+                allowedCodecNamesInOrder.mapNotNull { supported[it] },
+            )
+        }
     }
 
     private const val TAG = "EncoderCaptureFactory"

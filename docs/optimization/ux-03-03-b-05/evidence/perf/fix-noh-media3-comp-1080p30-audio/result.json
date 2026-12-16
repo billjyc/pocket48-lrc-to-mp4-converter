@@ -1,0 +1,257 @@
+{
+  "schemaVersion": 1,
+  "kind": "muke-b05-acceptance-cell",
+  "taskId": "fix-noh-media3-comp-1080p30-audio",
+  "generatedAtUtc": "2026-12-16T14:41:20.903Z",
+  "status": "PASS",
+  "stage": "publish",
+  "error": null,
+  "input": {
+    "spec": {
+      "width": 1920,
+      "height": 1080,
+      "fps": 30
+    },
+    "mode": "Composition",
+    "engine": "Media3",
+    "path": "B",
+    "durationMs": 2000,
+    "startUs": 0,
+    "keepAudio": true,
+    "timelineComments": 1,
+    "expectedFrames": 60,
+    "sourceFile": "drift_30s.mp4",
+    "sourceBytes": 70379
+  },
+  "device": {
+    "manufacturer": "HUAWEI",
+    "model": "NOH-AN00",
+    "androidApi": 31
+  },
+  "environmentResolution": "Ready",
+  "environment": {
+    "buildFingerprint": "HUAWEI\/NOH-AN00\/HWNOH:12\/HUAWEINOH-AN00\/104.2.0.196C00:user\/release-keys",
+    "avcEncoders": [
+      {
+        "codecName": "OMX.google.h264.encoder",
+        "hardwareAccelerated": false
+      },
+      {
+        "codecName": "OMX.hisi.video.encoder.avc",
+        "hardwareAccelerated": true
+      },
+      {
+        "codecName": "c2.android.avc.encoder",
+        "hardwareAccelerated": false
+      }
+    ],
+    "media3Version": "1.11.1",
+    "pipelineVersion": 1
+  },
+  "declarationQuery": "Supported(OMX.google.h264.encoder:false,OMX.hisi.video.encoder.avc:true,c2.android.avc.encoder:false)",
+  "candidateAvcEncoders": [
+    {
+      "codecName": "OMX.hisi.video.encoder.avc",
+      "hardwareAccelerated": true
+    },
+    {
+      "codecName": "c2.android.avc.encoder",
+      "hardwareAccelerated": false
+    },
+    {
+      "codecName": "OMX.google.h264.encoder",
+      "hardwareAccelerated": false
+    }
+  ],
+  "encoder": {
+    "path": "B",
+    "expected": null,
+    "capturedVideo": "OMX.hisi.video.encoder.avc",
+    "capturedAudio": null,
+    "captureSource": "media3 Codec.getName() via production CapturingEncoderFactory",
+    "captureTaskId": "fix-noh-media3-comp-1080p30-audio",
+    "actual": {
+      "codecName": "OMX.hisi.video.encoder.avc",
+      "hardwareAccelerated": true
+    },
+    "verificationFailures": []
+  },
+  "timingsMs": {
+    "encode": 2907,
+    "extractorScan": 178,
+    "ffmpegFullDecode": 317,
+    "galleryPublish": 195,
+    "pipelineWall": 3662
+  },
+  "artifact": {
+    "bytes": 440008,
+    "sha256": "33d4f3ddc45d4f3405b6dab50ae6a61c5b459ade318dd8e4d9b44e530304cab6",
+    "archivedArtifact": null
+  },
+  "container": {
+    "passed": true,
+    "failures": [],
+    "expectedFrames": 60,
+    "actualFrames": 60,
+    "missingFrames": 0,
+    "extraFrames": 0,
+    "targetDurationUs": 2000000,
+    "actualDurationUs": 2000000,
+    "ptsStats": {
+      "sampleCount": 60,
+      "firstPtsUs": 0,
+      "lastPtsUs": 1966666,
+      "spanUs": 1966666,
+      "averageFps": 30.000010169494974,
+      "minIntervalUs": 33333,
+      "maxIntervalUs": 33334,
+      "meanIntervalUs": 33333.32203389831,
+      "intervalDistributionUs": {
+        "33333": 40,
+        "33334": 19
+      },
+      "duplicateTimestampCount": 0,
+      "nonMonotonicCount": 0,
+      "strictlyIncreasing": true,
+      "expectedFrameCount": 60,
+      "actualFrameCount": 60,
+      "missingFrameCount": 0,
+      "extraFrameCount": 0,
+      "targetDurationUs": 2000000,
+      "actualDurationUs": 2000000,
+      "durationDeltaUs": 0,
+      "frameRateTolerancePolicy": "PENDING"
+    },
+    "frameRateTolerancePolicy": "PENDING"
+  },
+  "decode": {
+    "command": [
+      "-v",
+      "error",
+      "-xerror",
+      "-i",
+      "<artifact>",
+      "-f",
+      "null",
+      "-"
+    ],
+    "passed": true,
+    "returnCode": 0,
+    "elapsedMs": 307,
+    "reportedVideoFrames": 60,
+    "reportedMediaDurationUs": 1973696,
+    "errorLogs": [],
+    "error": null
+  },
+  "publish": {
+    "elapsedMs": 195,
+    "saved": true,
+    "readable": true,
+    "galleryDeleteRows": 1,
+    "folder": "直播弹幕"
+  },
+  "cleanup": {
+    "tempFile": "cache\/comments-fix-noh-media3-comp-1080p30-audio.mp4",
+    "deleted": true,
+    "existsAfter": false
+  },
+  "memory": {
+    "baselinePssKb": 72535,
+    "peakPssKb": 259528,
+    "samples": [
+      {
+        "label": "baseline",
+        "elapsedMs": 0,
+        "pssKb": 72535,
+        "fd": 107,
+        "threads": 25,
+        "thermalStatus": 0,
+        "batteryTempC": 27
+      },
+      {
+        "label": "running",
+        "elapsedMs": 1057,
+        "pssKb": 245158,
+        "fd": 167,
+        "threads": 52,
+        "thermalStatus": 0,
+        "batteryTempC": 27
+      },
+      {
+        "label": "running",
+        "elapsedMs": 2124,
+        "pssKb": 259528,
+        "fd": 193,
+        "threads": 63,
+        "thermalStatus": 0,
+        "batteryTempC": 27
+      },
+      {
+        "label": "running",
+        "elapsedMs": 3218,
+        "pssKb": 224473,
+        "fd": 150,
+        "threads": 80,
+        "thermalStatus": 0,
+        "batteryTempC": 27
+      },
+      {
+        "label": "end",
+        "elapsedMs": 3686,
+        "pssKb": 219795,
+        "fd": 150,
+        "threads": 52,
+        "thermalStatus": 0,
+        "batteryTempC": 27
+      }
+    ]
+  },
+  "batteryTempC": 27,
+  "thermalStatus": 0,
+  "candidateRegistryRecord": {
+    "schemaVersion": 1,
+    "kind": "muke-b05-candidate-verified-output-record",
+    "status": "PENDING_HUMAN_REVIEW",
+    "verified": false,
+    "taskId": "fix-noh-media3-comp-1080p30-audio",
+    "note": "候选记录仅供人工审核，未写入正式 VerifiedOutputRegistry；不得自动认定 VERIFIED。",
+    "record": {
+      "device": {
+        "manufacturer": "HUAWEI",
+        "model": "NOH-AN00",
+        "androidApi": 31
+      },
+      "environment": {
+        "buildFingerprint": "HUAWEI\/NOH-AN00\/HWNOH:12\/HUAWEINOH-AN00\/104.2.0.196C00:user\/release-keys",
+        "avcEncoders": [
+          {
+            "codecName": "OMX.google.h264.encoder",
+            "hardwareAccelerated": false
+          },
+          {
+            "codecName": "OMX.hisi.video.encoder.avc",
+            "hardwareAccelerated": true
+          },
+          {
+            "codecName": "c2.android.avc.encoder",
+            "hardwareAccelerated": false
+          }
+        ],
+        "media3Version": "1.11.1",
+        "pipelineVersion": 1
+      },
+      "encoder": {
+        "codecName": "OMX.hisi.video.encoder.avc",
+        "hardwareAccelerated": true
+      },
+      "spec": {
+        "width": 1920,
+        "height": 1080,
+        "fps": 30
+      },
+      "mode": "Composition",
+      "evidenceRef": "docs\/optimization\/ux-03-03-b-05\/evidence\/perf\/fix-noh-media3-comp-1080p30-audio\/result.json",
+      "verifiedAtUtc": "2026-12-16T14:41:20.907Z"
+    }
+  }
+}
