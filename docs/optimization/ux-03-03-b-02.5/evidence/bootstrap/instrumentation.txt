@@ -1,0 +1,8 @@
+
+com.pockt48.lrc_to_cc_video.debug.bootstrap.BootstrapVerificationTest:.........
+
+Time: 13.595
+
+OK (9 tests)
+
+

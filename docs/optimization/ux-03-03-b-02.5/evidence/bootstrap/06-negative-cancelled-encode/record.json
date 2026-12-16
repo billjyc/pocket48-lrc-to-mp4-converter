@@ -1,0 +1,119 @@
+{
+  "schemaVersion": 1,
+  "kind": "muke-bootstrap-candidate",
+  "taskId": "bootstrap-cancelled-1797402064315-0",
+  "generatedAtUtc": "2026-12-16T06:21:04.523Z",
+  "status": "CANCELLED",
+  "failureStage": "encode",
+  "failures": [
+    "cancelled"
+  ],
+  "eligibilityReasons": [
+    "cancelled",
+    "actual-encoder-not-captured",
+    "encoder-capture-task-id-mismatch",
+    "encode-failed",
+    "output-missing-or-empty",
+    "container-verification-failed",
+    "pts-verification-failed",
+    "audio-track-mismatch",
+    "ffmpeg-decode-failed"
+  ],
+  "verified": false,
+  "humanReview": {
+    "status": "NOT_ELIGIBLE",
+    "reviewed": false,
+    "eligibleForVerifiedReview": false
+  },
+  "encoderIdentity": {
+    "requested": {
+      "codecName": "OMX.hisi.video.encoder.avc",
+      "hardwareAccelerated": true
+    },
+    "requestedNameInput": null,
+    "requestedSelectionReason": "DETERMINISTIC_DEFAULT",
+    "actual": null,
+    "actualCapture": null,
+    "verified": null,
+    "verifiedNote": "Bootstrap 不生成或提升 VERIFIED；须人工审核后随版本内置 Registry。"
+  },
+  "build": {
+    "gitHeadSha": "531f620ad051d52240ec6c8588b275ebf246f637",
+    "workingTreeDirty": true,
+    "apkSha256": "af88e197ceafd80c24519b1e674f0bcdc9e708ce8147dcbb15bf30d7e913c863",
+    "versionName": "1.0",
+    "versionCode": 1
+  },
+  "device": {
+    "manufacturer": "HUAWEI",
+    "model": "NOH-AN00",
+    "androidApi": 31
+  },
+  "environmentResolution": "Ready",
+  "environmentFingerprint": {
+    "buildFingerprint": "HUAWEI\/NOH-AN00\/HWNOH:12\/HUAWEINOH-AN00\/104.2.0.196C00:user\/release-keys",
+    "avcEncoders": [
+      {
+        "codecName": "OMX.google.h264.encoder",
+        "hardwareAccelerated": false
+      },
+      {
+        "codecName": "OMX.hisi.video.encoder.avc",
+        "hardwareAccelerated": true
+      },
+      {
+        "codecName": "c2.android.avc.encoder",
+        "hardwareAccelerated": false
+      }
+    ],
+    "media3Version": "1.11.1",
+    "pipelineVersion": 1
+  },
+  "media3Version": "1.11.1",
+  "pipelineVersion": 1,
+  "outputSpec": {
+    "width": 1280,
+    "height": 720,
+    "fps": 30
+  },
+  "mode": "PureDanmu",
+  "fixture": {
+    "fixtureId": "puredanmu-fixed-timeline-v1",
+    "clipDurationUs": 8000000,
+    "expectedFrameCount": 240,
+    "sourceFile": null,
+    "sourceSha256": null,
+    "sourceBytes": null,
+    "timelineComments": 3
+  },
+  "declarationQuery": "Supported(encoders=[OMX.google.h264.encoder:false, OMX.hisi.video.encoder.avc:true, c2.android.avc.encoder:false])",
+  "candidateEncoders": [
+    {
+      "codecName": "OMX.google.h264.encoder",
+      "hardwareAccelerated": false
+    },
+    {
+      "codecName": "OMX.hisi.video.encoder.avc",
+      "hardwareAccelerated": true
+    },
+    {
+      "codecName": "c2.android.avc.encoder",
+      "hardwareAccelerated": false
+    }
+  ],
+  "encode": null,
+  "artifact": null,
+  "fullDecode": null,
+  "ffmpegEnvironment": null,
+  "tempCleanup": {
+    "tempDirectory": "\/data\/user\/0\/com.pockt48.lrc_to_cc_video.debug\/cache\/bootstrap-temp\/bootstrap-cancelled-1797402064315-0",
+    "deleted": true,
+    "leftovers": [],
+    "succeeded": true
+  },
+  "notes": [
+    "Bootstrap 候选记录仅供人工审核，不生成、不自动提升 VERIFIED。",
+    "正式 VerifiedOutputRegistry 未被修改，本记录不会写入 Registry。",
+    "CFR\/VFR 产品语义与帧率容差阈值保持 PENDING，本记录不据此判定通过。"
+  ]
+}

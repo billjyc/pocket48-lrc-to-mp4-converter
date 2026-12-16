@@ -1,0 +1,209 @@
+{
+  "schemaVersion": 1,
+  "kind": "muke-bootstrap-candidate",
+  "taskId": "bootstrap-1920x1080@30-puredanmu-1797402057650-0",
+  "generatedAtUtc": "2026-12-16T06:20:57.889Z",
+  "status": "PENDING_HUMAN_REVIEW",
+  "failureStage": null,
+  "failures": [],
+  "eligibilityReasons": [],
+  "verified": false,
+  "humanReview": {
+    "status": "PENDING_HUMAN_REVIEW",
+    "reviewed": false,
+    "eligibleForVerifiedReview": true
+  },
+  "encoderIdentity": {
+    "requested": {
+      "codecName": "OMX.hisi.video.encoder.avc",
+      "hardwareAccelerated": true
+    },
+    "requestedNameInput": null,
+    "requestedSelectionReason": "DETERMINISTIC_DEFAULT",
+    "actual": {
+      "codecName": "OMX.hisi.video.encoder.avc",
+      "hardwareAccelerated": true
+    },
+    "actualCapture": {
+      "taskId": "bootstrap-1920x1080@30-puredanmu-1797402057650-0",
+      "requestedCodecName": "OMX.hisi.video.encoder.avc",
+      "capturedVideoCodecName": "OMX.hisi.video.encoder.avc",
+      "capturedAudioCodecName": null,
+      "captureSource": "media3 Codec.getName() via Bootstrap CapturingEncoderFactory (debug-only)"
+    },
+    "verified": null,
+    "verifiedNote": "Bootstrap 不生成或提升 VERIFIED；须人工审核后随版本内置 Registry。"
+  },
+  "build": {
+    "gitHeadSha": "531f620ad051d52240ec6c8588b275ebf246f637",
+    "workingTreeDirty": true,
+    "apkSha256": "af88e197ceafd80c24519b1e674f0bcdc9e708ce8147dcbb15bf30d7e913c863",
+    "versionName": "1.0",
+    "versionCode": 1
+  },
+  "device": {
+    "manufacturer": "HUAWEI",
+    "model": "NOH-AN00",
+    "androidApi": 31
+  },
+  "environmentResolution": "Ready",
+  "environmentFingerprint": {
+    "buildFingerprint": "HUAWEI\/NOH-AN00\/HWNOH:12\/HUAWEINOH-AN00\/104.2.0.196C00:user\/release-keys",
+    "avcEncoders": [
+      {
+        "codecName": "OMX.google.h264.encoder",
+        "hardwareAccelerated": false
+      },
+      {
+        "codecName": "OMX.hisi.video.encoder.avc",
+        "hardwareAccelerated": true
+      },
+      {
+        "codecName": "c2.android.avc.encoder",
+        "hardwareAccelerated": false
+      }
+    ],
+    "media3Version": "1.11.1",
+    "pipelineVersion": 1
+  },
+  "media3Version": "1.11.1",
+  "pipelineVersion": 1,
+  "outputSpec": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 30
+  },
+  "mode": "PureDanmu",
+  "fixture": {
+    "fixtureId": "puredanmu-fixed-timeline-v1",
+    "clipDurationUs": 1500000,
+    "expectedFrameCount": 45,
+    "sourceFile": null,
+    "sourceSha256": null,
+    "sourceBytes": null,
+    "timelineComments": 3
+  },
+  "declarationQuery": "Supported(encoders=[OMX.google.h264.encoder:false, OMX.hisi.video.encoder.avc:true, c2.android.avc.encoder:false])",
+  "candidateEncoders": [
+    {
+      "codecName": "OMX.google.h264.encoder",
+      "hardwareAccelerated": false
+    },
+    {
+      "codecName": "OMX.hisi.video.encoder.avc",
+      "hardwareAccelerated": true
+    },
+    {
+      "codecName": "c2.android.avc.encoder",
+      "hardwareAccelerated": false
+    }
+  ],
+  "encode": {
+    "elapsedMs": 1168,
+    "outputBytes": 554814,
+    "outputSha256": "de66dcd16f7772bd0b340d956864e8ecbb8033cdafbbb8ecc23ff1edda0662f1",
+    "archivedArtifactName": "artifact.mp4"
+  },
+  "artifact": {
+    "passed": true,
+    "containerPassed": true,
+    "ptsPassed": true,
+    "audioMatchesPlan": true,
+    "fileBytes": 554814,
+    "containerOpened": true,
+    "trackCount": 1,
+    "videoTrackCount": 1,
+    "audioTrackCount": 0,
+    "videoMime": "video\/avc",
+    "videoWidthPx": 1920,
+    "videoHeightPx": 1080,
+    "videoFormatFrameRate": 30,
+    "videoDurationUs": 1500000,
+    "videoSampleCount": 45,
+    "videoKeyFrameCount": 2,
+    "videoPts": {
+      "sampleCount": 45,
+      "firstPtsUs": 0,
+      "lastPtsUs": 1466666,
+      "spanUs": 1466666,
+      "averageFps": 30.000013636369836,
+      "minIntervalUs": 33333,
+      "maxIntervalUs": 33334,
+      "meanIntervalUs": 33333.318181818184,
+      "duplicateTimestampCount": 0,
+      "nonMonotonicCount": 0,
+      "strictlyIncreasing": true,
+      "frameRateTolerancePolicy": "PENDING"
+    },
+    "audioMime": null,
+    "audioSampleCount": 0,
+    "audioDurationUs": null,
+    "expectedAudio": "NONE",
+    "failures": [],
+    "error": null
+  },
+  "fullDecode": {
+    "command": [
+      "-v",
+      "error",
+      "-i",
+      "\/storage\/emulated\/0\/Android\/data\/com.pockt48.lrc_to_cc_video.debug\/files\/bootstrap-evidence\/bootstrap-1920x1080@30-puredanmu-1797402057650-0\/artifact.mp4",
+      "-f",
+      "null",
+      "-"
+    ],
+    "decodeMode": "full-decode-to-null",
+    "streamCopy": false,
+    "passed": true,
+    "succeeded": true,
+    "timedOut": false,
+    "cancelled": false,
+    "returnCode": 0,
+    "elapsedMs": 252,
+    "reportedVideoFrames": 45,
+    "reportedMediaDurationUs": 1466667,
+    "cancellationTerminated": null,
+    "cancellationLatencyMs": null,
+    "tailLogs": [],
+    "error": null
+  },
+  "ffmpegEnvironment": {
+    "executionHost": "on-device Android 31 (arm64-v8a,armeabi-v7a,armeabi)",
+    "dependency": "io.github.jamaismagic.ffmpeg:ffmpeg-kit-lts-min-16kb:6.1.4",
+    "abis": [
+      "arm64-v8a",
+      "armeabi-v7a",
+      "armeabi"
+    ],
+    "versionCommand": [
+      "-version"
+    ],
+    "versionSucceeded": true,
+    "versionReturnCode": 0,
+    "versionElapsedMs": 286,
+    "versionLines": [
+      "ffmpeg version n6.1.4",
+      " Copyright (c) 2000-2025 the FFmpeg developers",
+      "built with Android (13691557, +pgo, +bolt, +lto, +mlgo, based on r522817d) clang version 18.0.4 (https:\/\/android.googlesource.com\/toolchain\/llvm-project d8003a456d14a3deb8054cdaa529ffbf02d9b262)\n",
+      "configuration: --cross-prefix=aarch64-linux-android- --sysroot=\/home\/runner\/work\/ffmpeg-kit-16KB\/ffmpeg-kit-16KB\/.ndk\/android-ndk-r27d\/toolchains\/llvm\/prebuilt\/linux-x86_64\/sysroot --prefix=\/home\/runner\/work\/ffmpeg-kit-16KB\/ffmpeg-kit-16KB\/prebuilt\/android-arm64-lts\/ffmpeg --pkg-config=\/usr\/bin\/pkg-config --enable-version3 --arch=aarch64 --cpu=armv8-a --target-os=android --enable-neon --enable-asm --enable-inline-asm --ar=llvm-ar --cc=aarch64-linux-android23-clang --cxx=aarch64-linux-android23-clang++ --ranlib=llvm-ranlib --strip=llvm-strip --nm=llvm-nm --extra-libs='-L\/home\/runner\/work\/ffmpeg-kit-16KB\/ffmpeg-kit-16KB\/prebuilt\/android-arm64-lts\/cpu-features\/lib -lndk_compat ' --disable-autodetect --enable-cross-compile --enable-pic --enable-jni --enable-optimizations --enable-swscale --disable-static --enable-shared --enable-pthreads --enable-v4l2-m2m --disable-outdev=fbdev --disable-indev=fbdev --disable-indev=v4l2 --disable-outdev=v4l2 --disable-indev=vfwcap --disable-outdev=vfw --disable-indev=dshow --disable-outdev=dshow --disable-indev=lavfi --disable-indev=oss --disable-outdev=oss --enable-small --disable-xmm-clobber-test --disable-debug --enable-lto --disable-neon-clobber-test --disable-programs --disable-postproc --disable-doc --disable-htmlpages --disable-manpages --disable-podpages --disable-txtpages --disable-sndio --disable-schannel --disable-securetransport --disable-xlib --disable-cuda --disable-cuvid --disable-nvenc --disable-vaapi --disable-vdpau --disable-videotoolbox --disable-audiotoolbox --disable-appkit --disable-alsa --disable-cuda --disable-cuvid --disable-nvenc --disable-vaapi --disable-vdpau --disable-sdl2 --disable-openssl --enable-zlib --enable-mediacodec\n",
+      "libavutil      58. 29.100 \/ 58. 29.100\n",
+      "libavcodec     60. 31.102 \/ 60. 31.102\n",
+      "libavformat    60. 16.100 \/ 60. 16.100\n",
+      "libavdevice    60.  3.100 \/ 60.  3.100\n",
+      "libavfilter     9. 12.100 \/  9. 12.100\n",
+      "libswscale      7.  5.100 \/  7.  5.100\n",
+      "libswresample   4. 12.100 \/  4. 12.100\n"
+    ]
+  },
+  "tempCleanup": {
+    "tempDirectory": "\/data\/user\/0\/com.pockt48.lrc_to_cc_video.debug\/cache\/bootstrap-temp\/bootstrap-1920x1080@30-puredanmu-1797402057650-0",
+    "deleted": true,
+    "leftovers": [],
+    "succeeded": true
+  },
+  "notes": [
+    "Bootstrap 候选记录仅供人工审核，不生成、不自动提升 VERIFIED。",
+    "正式 VerifiedOutputRegistry 未被修改，本记录不会写入 Registry。",
+    "CFR\/VFR 产品语义与帧率容差阈值保持 PENDING，本记录不据此判定通过。"
+  ]
+}

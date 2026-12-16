@@ -1,0 +1,1482 @@
+--------- beginning of main
+12-16 14:21:37.192   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:37.192   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:37.305 26281 26281 D HiTraceC: entered HiTraceInit, Log Registered: 1
+12-16 14:21:37.309  2756  2756 I WallpaperManager: setWallpaperOffsetSteps xStep = 0.5, yStep = 1.0
+12-16 14:21:37.315 26281 26281 D appproc : Runtime type: ark runtime = 0
+12-16 14:21:37.315 26281 26281 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-16 14:21:37.315 26281 26281 D JniInvocation: ARK_RUNTIME (null)
+12-16 14:21:37.322 26281 26281 D HiTraceC: entered HiTraceInit, Log Registered: 1
+12-16 14:21:37.323 26281 26281 I app_process: HwDexFileLoaderInit mt_dexfile_loader_fn_ hw_mc.art.mt_dex_loader=1
+12-16 14:21:37.323 26281 26281 I app_process: HwDexFileLoaderInit mt_dexfile_loader_fn_ g_numThreads=4
+12-16 14:21:37.323 26281 26281 W app_process: [MemLeak.JavaTrack]: failed to dlopen libmemleak_tracker.so
+12-16 14:21:37.324 26281 26281 I AndroidRuntime: Using default boot image
+12-16 14:21:37.324 26281 26281 I AndroidRuntime: Leaving lock profiling enabled
+12-16 14:21:37.324 26281 26281 W libc    : Access denied finding property "odsign.verification.success"
+12-16 14:21:37.320 26281 26281 W app_process: type=1400 audit(0.0:368625): avc: denied { read } for name="u:object_r:odsign_prop:s0" dev="tmpfs" ino=455 scontext=u:r:shell:s0 tcontext=u:object_r:odsign_prop:s0 tclass=file permissive=0
+12-16 14:21:37.327 26281 26281 I app_process: HwCustType is 0
+12-16 14:21:37.327 26281 26281 E app_process: open file error
+12-16 14:21:37.327 26281 26281 I app_process: no cota live update cust policy found
+12-16 14:21:37.327 26281 26281 I app_process: GetCfgDirRealPolicyValue: custPolicyDirs: /system/emui/base:/system/emui/china:/vendor/etc:/odm/cust/all/cn:/odm/etc:/odm/hw_odm/NOH-AN00:/hw_product/etc:/hw_product/region_comm/china:/preas/china:/hw_product/hw_oem/NOH-AN00:/preload/NOH-AN00/all/cn:/cust/global:/cust/hw/cn:/version/cust/all/cn:/hw_product/special_cust/NOH-AN00/all/cn:/version/special_cust/NOH-AN00/all/cn:/cust/cotalite:/cust/ecota
+12-16 14:21:37.328 26281 26281 W app_process: ART APEX data files are untrusted.
+12-16 14:21:37.328 26281 26281 I app_process: Opt gc perf enable = 1
+12-16 14:21:37.328 26281 26281 I app_process: ScopedPromotePriority logging = 0
+12-16 14:21:37.342   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:37.342   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:37.381  1697  2376 I WifiNl80211Manager: Noise: -89, Snr: 24, Chload: 56, rssi: -54, txBitrate: 1225, rxBitrate: 1297, frequency: 5220, UlDelay: 0, currentTxBytes: 14659008, currentTxPackets: 49924, currentTxFailed: 7, currentRxBytes: 35714468, currentRxPackets: 69097
+12-16 14:21:37.382  1697  2376 D HuaweiWifiWatchdogStateMachine: nothing to do
+12-16 14:21:37.382  1697  2375 I WiFi_PRO: MSG_RETURN_AP_CURRY_RSSI rssi = -54
+12-16 14:21:37.382  1697  2375 I QosMonitor: queryRtt: rttType = 3
+12-16 14:21:37.382  1697  2374 I HwDualBandManager: handle2gApStrongWifiRssiChange
+12-16 14:21:37.382  1697  2376 I HuaweiWifiWatchdogStateMachine: POta txb txg rxg:0, 6, 0. Lr =0% Totpkt=6
+12-16 14:21:37.383  1697  2375 I QosMonitor: call ctrlHwWifiNetwork
+12-16 14:21:37.383  1697  2374 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@6525929
+12-16 14:21:37.384  1697  2375 I QosMonitor: postEventFromNative: msg=100,arg1=4,arg2=10
+12-16 14:21:37.384  1697  2375 I QosMonitor: call ctrlHwWifiNetwork
+12-16 14:21:37.384  1697  2375 I QosMonitor: postEventFromNative: msg=100,arg1=0,arg2=10
+12-16 14:21:37.385  1697  2375 I MQoS    : rtt=364,tcpTxPkts=82643,tcpRxPkts=46834
+12-16 14:21:37.385  1697  2376 I HuaweiWifiWatchdogStateMachine: PTcp RTT:0, rtt pkt=0, tcp_rx=0, tcp_tx=0, tcp_reTran=0, rtRate=0
+12-16 14:21:37.385  1697  2376 I HuaweiWifiWatchdogStateMachine: rssi bad, mrssi=-54 < TargetRssi=-61
+12-16 14:21:37.385  1697 13681 I HwConnectivityServiceEx: set 1000, metered: false, value: false
+12-16 14:21:37.385  1697  2376 I HuaweiWifiWatchdogStateMachine: start computeQosLevel tcpRtt = 0 ,rssi = -54 ,mBestSpeedInPeriod = 61
+12-16 14:21:37.385  1697  2376 I HuaweiWifiWatchdogStateMachine: smoothConsecutiveQosResults, currentQosLevel = 3
+12-16 14:21:37.385  1697  2375 I QosMonitor: resetRtt: rttType = 3
+12-16 14:21:37.385  1697  2375 I QosMonitor: call ctrlHwWifiNetwork
+12-16 14:21:37.387  1697 13681 I MQoS    : QOS_level:0(0),wifi-link;SIM error;use level-0
+12-16 14:21:37.425 26281 26281 W app_process: DexFile /hw_product/etc/jar/Mdm/hw_mdm_framework.jar is in boot class path but is not in a known location
+12-16 14:21:37.426 26281 26281 E app_process: GcSupervisor: libimonitor.so not found!!
+12-16 14:21:37.440 26281 26281 D app_process: Time zone APEX ICU file found: /apex/com.android.tzdata/etc/icu/icu_tzdata.dat
+12-16 14:21:37.440 26281 26281 D app_process: I18n APEX ICU file found: /system/usr/icu/icudt68l.dat
+12-16 14:21:37.448 26281 26281 I app_process: Reinit property: dalvik.vm.checkjni= false
+12-16 14:21:37.448 26281 26281 I app_process: ReInitProperties: persist.vm.debug.dumpapi= false
+12-16 14:21:37.452 26281 26281 I HwPartBasicPlatformFactory: add android.common.HwPartBasicPlatformFactoryImpl to memory.
+12-16 14:21:37.455 26281 26281 W libc    : Access denied finding property "ro.config.hw_curved_side_disp"
+12-16 14:21:37.452 26281 26281 W main    : type=1400 audit(0.0:368626): avc: denied { read } for name="u:object_r:curved_side_prop:s0" dev="tmpfs" ino=274 scontext=u:r:shell:s0 tcontext=u:object_r:curved_side_prop:s0 tclass=file permissive=0
+12-16 14:21:37.456   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:37.456   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:37.458 26281 26281 I HWSERVICES: hwnative_get_component_register:libdrmbitmap,JNI
+12-16 14:21:37.465 26281 26281 V HwFrameworkFactory: successes to get AllImpl object and return....
+12-16 14:21:37.465 26281 26281 E Zygote  : register_com_android_internal_os_Zygote result = 0
+12-16 14:21:37.466 26281 26281 I app_process: power log dlsym ok
+12-16 14:21:37.467 26281 26281 W libc    : Access denied finding property "ro.config.vol_steps"
+12-16 14:21:37.464 26281 26281 W main    : type=1400 audit(0.0:368627): avc: denied { read } for name="u:object_r:huawei_audio_public_read_prop:s0" dev="tmpfs" ino=364 scontext=u:r:shell:s0 tcontext=u:object_r:huawei_audio_public_read_prop:s0 tclass=file permissive=0
+--------- beginning of system
+12-16 14:21:37.469 26281 26281 D AndroidRuntime: Entered preForkInit.
+12-16 14:21:37.470 26281 26281 D AndroidRuntime: RuntimeInit: Starting tool
+12-16 14:21:37.470 26281 26281 D AndroidRuntime: Entered RuntimeInit!
+12-16 14:21:37.477 26281 26281 D AndroidRuntime: Calling main entry com.android.commands.am.Am
+12-16 14:21:37.483 26281 26281 W libc    : Access denied finding property "persist.arkinit.disable"
+12-16 14:21:37.480 26281 26281 W main    : type=1400 audit(0.0:368628): avc: denied { read } for name="u:object_r:arkinit_prop:s0" dev="tmpfs" ino=200 scontext=u:r:shell:s0 tcontext=u:object_r:arkinit_prop:s0 tclass=file permissive=0
+12-16 14:21:37.488  1697  4938 W ActivityManager: allow to startInstrumentation for callingPid: 26281, className: ComponentInfo{com.pockt48.lrc_to_cc_video.debug.test/androidx.test.runner.AndroidJUnitRunner}, because visibleWindow: false isCallerShell: true isAdbEnabled: true isStartInstrumentEnable true
+12-16 14:21:37.488  1697  4938 I ActivityManager: Force stopping com.pockt48.lrc_to_cc_video.debug appid=10811 user=0: start instr
+12-16 14:21:37.489  1697  4938 I ActivityManager: Start to clean task when force stop the app com.pockt48.lrc_to_cc_video.debug , reason:start instr
+12-16 14:21:37.489  1697  4938 V HwActivityTaskManagerServiceEx: no need to start app lock
+12-16 14:21:37.489  1697  4938 I BigFontUtils: adjustAppProcessConfiguration appInfo:com.pockt48.lrc_to_cc_video.debug
+12-16 14:21:37.489  1697  1865 V ActivityTaskManager: Activity idle: null
+12-16 14:21:37.491  2756  2785 I LifecycleTransaction: activityCallbacks ActivityConfigurationChange{config={1.0 ?mcc?mnc [zh_US_#Hans,en_US] ldltr sw448dp w448dp h884dp 480dpi nrml long hdr widecg port night finger -keyb/v/h -nav/h winConfig={ mBounds=Rect(0, 0 - 1344, 2772) mAppBounds=Rect(0, 120 - 1344, 2772) mMaxBounds=Rect(0, 0 - 1344, 2772) mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=home mAlwaysOnTop=undefined mRotation=ROTATION_0 mPopOverMode=0} suim:1 extflag:8 s.14 fontWeightAdjustment=0}}
+12-16 14:21:37.492  1697  4938 D CompatibilityChangeReporter: Compat change id reported: 135634846; UID 10811; state: DISABLED
+12-16 14:21:37.493  1697  4938 D CompatibilityChangeReporter: Compat change id reported: 177438394; UID 10811; state: DISABLED
+12-16 14:21:37.493  1697  4938 D CompatibilityChangeReporter: Compat change id reported: 135772972; UID 10811; state: DISABLED
+12-16 14:21:37.493  1697  4938 D CompatibilityChangeReporter: Compat change id reported: 135754954; UID 10811; state: ENABLED
+12-16 14:21:37.493  1697  4938 I ActivityManager: Posting procStart msg for 0:com.pockt48.lrc_to_cc_video.debug/u0a811
+12-16 14:21:37.493  1697  1886 I ActivityManager: startProcess: asking zygote to start proc ProcessRecord{2e34d22 0:com.pockt48.lrc_to_cc_video.debug/u0a811}
+12-16 14:21:37.493  1697  1886 D CompatibilityChangeReporter: Compat change id reported: 143937733; UID 10811; state: ENABLED
+12-16 14:21:37.494  1697  1886 W ActivityManager: Unknown package:com.google.android.gms
+12-16 14:21:37.494  1697  1886 W ActivityManager: Unknown package:com.huawei.hwid.tv
+12-16 14:21:37.494  1697  1886 W ActivityManager: Unknown package:com.huawei.hms
+12-16 14:21:37.494  1697  1886 I ZygoteProcess: Zygote use usap: false
+12-16 14:21:37.496   918  2320 D AudioPolicyService: getUidState(10811) !cacheIter->second.first, return PROCESS_STATE_UNKNOWN
+12-16 14:21:37.496   918  2320 D AudioPolicyService: getUidState(10811) !cacheIter->second.first, return PROCESS_STATE_UNKNOWN
+12-16 14:21:37.514   817   817 D Zygote  : Forked child process 26295
+12-16 14:21:37.515  1697  1886 I ActivityManager: Start proc 26295:com.pockt48.lrc_to_cc_video.debug/u0a811 for added application com.pockt48.lrc_to_cc_video.debug
+12-16 14:21:37.516  1697  1886 I SWAP_Scene: Entering notifySceneData notifySceneData. EventType:PROCESS_CREATE pkg:com.pockt48.lrc_to_cc_video.debug uid:10811 pid:26295 proc: activity:null
+12-16 14:21:37.517  1697  1886 I HwActivityManagerServiceEx: notifyProcessStatusChange::pkg:com.pockt48.lrc_to_cc_video.debug pid:26295 uid:10811
+12-16 14:21:37.520 26295 26295 I SELinux : system_file lable set found!!!!!
+12-16 14:21:37.520 26295 26295 I SELinux : value : u:object_r:system_data_file:s0
+12-16 14:21:37.520 26295 26295 I SELinux : path : /data/user
+12-16 14:21:37.520 26295 26295 I SELinux : system_file lable set found!!!!!
+12-16 14:21:37.520 26295 26295 I SELinux : value : u:object_r:system_data_file:s0
+12-16 14:21:37.520 26295 26295 I SELinux : path : /data/data
+12-16 14:21:37.520 26295 26295 I SELinux : system_file lable set found!!!!!
+12-16 14:21:37.520 26295 26295 I SELinux : value : u:object_r:system_data_file:s0
+12-16 14:21:37.520 26295 26295 I SELinux : path : /data/user_de/0
+12-16 14:21:37.520 26295 26295 I SELinux : system_file lable set found!!!!!
+12-16 14:21:37.520 26295 26295 I SELinux : value : u:object_r:system_data_file:s0
+12-16 14:21:37.520 26295 26295 I SELinux : path : /data/user_de
+12-16 14:21:37.520 26295 26295 W main    : type=1400 audit(0.0:368629): avc: denied { write } for name="tasks" dev="tmpfs" ino=1470 scontext=u:r:zygote:s0 tcontext=u:object_r:device:s0 tclass=file permissive=0 app=com.pockt48.lrc_to_cc_video.debug
+12-16 14:21:37.528 26295 26295 I _cc_video.debu: Late-enabling -Xcheck:jni
+12-16 14:21:37.561 26295 26295 I _cc_video.debu: Reinit property: dalvik.vm.checkjni= false
+12-16 14:21:37.561 26295 26295 I _cc_video.debu: ReInitProperties: persist.vm.debug.dumpapi= false
+12-16 14:21:37.568  5244  5264 I adbd    : jdwp connection from 26295
+12-16 14:21:37.569 26295 26295 I AndroidRuntime: RuntimeInit: Starting application from zygote
+12-16 14:21:37.570 26295 26295 D AndroidRuntime: Entered RuntimeInit!
+12-16 14:21:37.577 26295 26295 I AndroidRuntime: MethodAndArgsCaller run()
+12-16 14:21:37.586 24096 24100 I bms_behavior: runState = 1, cvStatus = 1 
+12-16 14:21:37.587 26295 26295 D ActivityThread: Attach thread to application
+12-16 14:21:37.589 24096 24100 E bms_file: file /sys/class/hw_power/charger/direct_charger_sc4/direct_charge_succ is invalid
+12-16 14:21:37.595  2756  2785 I LifecycleTransaction: activityCallbacks ActivityConfigurationChange{config={1.0 ?mcc?mnc [zh_US_#Hans,en_US] ldltr sw448dp w448dp h884dp 480dpi nrml long hdr widecg port night finger -keyb/v/h -nav/h winConfig={ mBounds=Rect(0, 0 - 1344, 2772) mAppBounds=Rect(0, 120 - 1344, 2772) mMaxBounds=Rect(0, 0 - 1344, 2772) mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=home mAlwaysOnTop=undefined mRotation=ROTATION_0 mPopOverMode=0} suim:1 extflag:8 s.14 fontWeightAdjustment=0}}
+12-16 14:21:37.596   918  2320 D AudioPolicyService: getUidState(10811) !cacheIter->second.first, return PROCESS_STATE_UNKNOWN
+12-16 14:21:37.598   918  2320 D AudioPolicyService: getUidState(10811) cacheIter->second.first, return cacheIter->second.second(-1)
+12-16 14:21:37.601 24096 24100 E bms_file: file /sys/class/hw_power/charger/direct_charger_sc4/direct_charge_succ is invalid
+12-16 14:21:37.608 26295 26295 D CompatibilityChangeReporter: Compat change id reported: 171979766; UID 10811; state: ENABLED
+12-16 14:21:37.611 26295 26310 I ActivityThread: Init compatible state: true
+12-16 14:21:37.612 26295 26310 D HwFrameworkSecurityPartsFactory: HwFrameworkSecurityPartsFactory in.
+12-16 14:21:37.612 26295 26310 I HwFrameworkSecurityPartsFactory: add HwFrameworkSecurityPartsFactory to memory.
+12-16 14:21:37.612 26295 26310 D BehaviorCollectManager: hook process for AI virus second
+12-16 14:21:37.614 26295 26310 I BehaviorCollectManager: bindAnalyzerService: huawei.android.security.IAppBehaviorDataAnalyzer$Stub$Proxy@ead8e7b pid:26295
+12-16 14:21:37.614 26295 26295 I Typeface: fontManager.getInitFontWeightScale:0.85
+12-16 14:21:37.614 24096 24100 E bms_file: file /sys/class/hw_power/charger/direct_charger_sc4/direct_charge_succ is invalid
+12-16 14:21:37.628 24096 24100 E bms_file: file /sys/class/hw_power/charger/direct_charger_sc4/direct_charge_succ is invalid
+12-16 14:21:37.629 24096 24100 E bms_file: file /sys/class/hw_power/charger/direct_charger_sc4/direct_charge_succ is invalid
+12-16 14:21:37.629 24096 24100 I bms_behavior: monitor interval count 2894, name: Battery
+12-16 14:21:37.652 26295 26295 W ActivityThread: Package uses different ABI(s) than its instrumentation: package[com.pockt48.lrc_to_cc_video.debug]: arm64-v8a, null instrumentation[com.pockt48.lrc_to_cc_video.debug.test]: null, null
+12-16 14:21:37.653 26295 26295 I LoadedApk: createSharedLibrariesLoaders::sharedLibraries is null
+12-16 14:21:37.676 26295 26295 W _cc_video.debu: OpenDexFilesFromOat: open oat file failed and fallback to load dex file from apk, package_name = com.pockt48.lrc_to_cc_video.debug version_code = 1 context = 0xb400007018b1b800 class_loader = dalvik.system.PathClassLoader/0x0();java.lang.BootClassLoader/0xb40000703e016140 class_loader_status = 0 dex_location = /data/app/~~d0dGLCYb9qT3RETASsiqfA==/com.pockt48.lrc_to_cc_video.debug.test-89LxDSAWQ1dX9LiKsUJw6A==/base.apk dex_location_writable = 0 oat_file_exists = 0 is_compressed_dex = 0 is_jank_perceptible = 1 is_process_on_top = 0 is_main_thread = 1 fallback_time = 22320833
+12-16 14:21:37.680  1697  2282 I TrafficMonitor: update:rxPkts:1,txPkts:1,rxBytes:72,txBytes:64
+12-16 14:21:37.680  1697  2282 I TrafficMonitor: gettimer:interval=2000
+12-16 14:21:37.867 26295 26295 W _cc_video.debu: OpenDexFilesFromOat: open oat file failed and fallback to load dex file from apk, package_name = com.pockt48.lrc_to_cc_video.debug version_code = 1 context = 0xb400007018b1b800 class_loader = dalvik.system.PathClassLoader/0x0();java.lang.BootClassLoader/0xb40000703e016140 class_loader_status = 0 dex_location = /data/app/~~5Qdq96VPqgh20Oe0VgRwAA==/com.pockt48.lrc_to_cc_video.debug-Bp7suwiLBbNzdheQxTpczQ==/base.apk dex_location_writable = 0 oat_file_exists = 0 is_compressed_dex = 0 is_jank_perceptible = 1 is_process_on_top = 0 is_main_thread = 1 fallback_time = 189834375
+12-16 14:21:37.883 26295 26295 V GraphicsEnvironment: ANGLE Developer option for 'com.pockt48.lrc_to_cc_video.debug' set to: 'default'
+12-16 14:21:37.883 26295 26295 V GraphicsEnvironment: Neither updatable production driver nor prerelease driver is supported.
+12-16 14:21:37.884 26295 26310 I HwApiCacheMangerEx: apicache path=/storage/emulated/0 state=mounted key=com.pockt48.lrc_to_cc_video.debug#10811#256
+12-16 14:21:37.884 26295 26310 I HwApiCacheMangerEx: need clear apicache,because volumes changed,oldCnt=0 newCnt=1
+12-16 14:21:37.885 26295 26295 I LoadedApk: createSharedLibrariesLoaders::sharedLibraries is null
+12-16 14:21:37.885 26295 26310 I HwApiCacheMangerEx: apicache path=/storage/emulated/0 state=mounted key=com.pockt48.lrc_to_cc_video.debug#10811#0
+12-16 14:21:37.886 26295 26310 I HwApiCacheMangerEx: need clear apicache,because volumes changed,oldCnt=1 newCnt=1
+12-16 14:21:37.901 26295 26295 W _cc_video.debu: OpenDexFilesFromOat: open oat file failed and fallback to load dex file from apk, package_name = com.pockt48.lrc_to_cc_video.debug version_code = 1 context = 0xb400007018b1b8f0 class_loader = dalvik.system.PathClassLoader/0x0();dalvik.system.PathClassLoader/0xb400007018b22a00(/data/app/~~d0dGLCYb9qT3RETASsiqfA==/com.pockt48.lrc_to_cc_video.debug.test-89LxDSAWQ1dX9LiKsUJw6A==/base.apk/0xb400007018b1ed40:+!classes2.dex/0xb400007018b1ec80:+!classes3.dex/0xb400007018b1ee00:+!classes4.dex/0xb400007018b1ef80:+!classes5.dex/0xb400007018b1f100:+!classes6.dex/0xb400007018b1f280:+!classes7.dex/0xb400007018b1f400:+!classes8.dex/0xb400007018b1f580:+!classes9.dex/0xb400007018b1f700:+!classes10.dex/0xb400007018b1f880:+!classes11.dex/0xb400007018b1fa00:+!classes12.dex/0xb400007018b1fb80:+!classes13.dex/0xb400007018b1fd00:/data/app/~~5Qdq96VPqgh20Oe0VgRwAA==/com.pockt48.lrc_to_cc_video.debug-Bp7suwiLBbNzdheQxTpczQ==/base.apk/0xb400007018b6a000:+!classes2.dex/0xb400007018b1fe80:+!classes3.dex/0xb400007018b6a0c0:+!classes4.dex/0xb400007018b6a240:+!classes5.dex/0xb400007018b6a3c0:+!classes6.dex/0xb400007018b6a540:+!classes7.dex/0xb400007018b6a6c0:+!classes8.dex/0xb400007018b6a840:+!classes9.dex/0xb400007018b6a9c0:+!classes10.dex/0xb400007018b6ab40:+!classes11.dex/0xb400007018b6acc0:+!classes12.dex/0xb400007018b6ae40:+!classes13.dex/0xb400007018b6afc0:+!classes14.dex/0xb400007018b6b140:+!classes15.dex/0xb400007018b6b2c0:+!classes16.dex/0xb400007018b6b440:+!classes17.dex/0xb400007018b6b5c0:+!classes18.dex/0xb400007018b6b740:+!classes19.dex/0xb400007018b6b8c0);java.lang.BootClassLoader/0xb40000703e016140 class_loader_status = 0 dex_location = /data/app/~~d0dGLCYb9qT3RETASsiqfA==/com.pockt48.lrc_to_cc_video.debug.test-89LxDSAWQ1dX9LiKsUJw6A==/base.apk dex_location_writable = 0 oat_file_exists = 0 is_compressed_dex = 0 is_jank_perceptible = 1 is_process_on_top = 0 is_main_thread = 1 fallback_time = 15403125
+12-16 14:21:38.073 26295 26295 W _cc_video.debu: OpenDexFilesFromOat: open oat file failed and fallback to load dex file from apk, package_name = com.pockt48.lrc_to_cc_video.debug version_code = 1 context = 0xb400007018b1b8f0 class_loader = dalvik.system.PathClassLoader/0x0();dalvik.system.PathClassLoader/0xb400007018b22a00(/data/app/~~d0dGLCYb9qT3RETASsiqfA==/com.pockt48.lrc_to_cc_video.debug.test-89LxDSAWQ1dX9LiKsUJw6A==/base.apk/0xb400007018b1ed40:+!classes2.dex/0xb400007018b1ec80:+!classes3.dex/0xb400007018b1ee00:+!classes4.dex/0xb400007018b1ef80:+!classes5.dex/0xb400007018b1f100:+!classes6.dex/0xb400007018b1f280:+!classes7.dex/0xb400007018b1f400:+!classes8.dex/0xb400007018b1f580:+!classes9.dex/0xb400007018b1f700:+!classes10.dex/0xb400007018b1f880:+!classes11.dex/0xb400007018b1fa00:+!classes12.dex/0xb400007018b1fb80:+!classes13.dex/0xb400007018b1fd00:/data/app/~~5Qdq96VPqgh20Oe0VgRwAA==/com.pockt48.lrc_to_cc_video.debug-Bp7suwiLBbNzdheQxTpczQ==/base.apk/0xb400007018b6a000:+!classes2.dex/0xb400007018b1fe80:+!classes3.dex/0xb400007018b6a0c0:+!classes4.dex/0xb400007018b6a240:+!classes5.dex/0xb400007018b6a3c0:+!classes6.dex/0xb400007018b6a540:+!classes7.dex/0xb400007018b6a6c0:+!classes8.dex/0xb400007018b6a840:+!classes9.dex/0xb400007018b6a9c0:+!classes10.dex/0xb400007018b6ab40:+!classes11.dex/0xb400007018b6acc0:+!classes12.dex/0xb400007018b6ae40:+!classes13.dex/0xb400007018b6afc0:+!classes14.dex/0xb400007018b6b140:+!classes15.dex/0xb400007018b6b2c0:+!classes16.dex/0xb400007018b6b440:+!classes17.dex/0xb400007018b6b5c0:+!classes18.dex/0xb400007018b6b740:+!classes19.dex/0xb400007018b6b8c0);java.lang.BootClassLoader/0xb40000703e016140 class_loader_status = 0 dex_location = /data/app/~~5Qdq96VPqgh20Oe0VgRwAA==/com.pockt48.lrc_to_cc_video.debug-Bp7suwiLBbNzdheQxTpczQ==/base.apk dex_location_writable = 0 oat_file_exists = 0 is_compressed_dex = 0 is_jank_perceptible = 1 is_process_on_top = 0 is_main_thread = 1 fallback_time = 171142188
+12-16 14:21:38.089 26295 26295 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: true
+12-16 14:21:38.090 26295 26295 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: true
+12-16 14:21:38.090 26295 26295 I AndroidJUnitRunner: newApplication com.pockt48.lrc_to_cc_video.CommentsApplication
+12-16 14:21:38.094 26295 26295 I HwViewStackScaleFactory: add android.view.HwViewStackScaleFactory@70e7f2d to memory.
+12-16 14:21:38.099 26295 26310 I AwareBitmapCacher: init processName:com.pockt48.lrc_to_cc_video.debug pid=26295 uid=10811
+12-16 14:21:38.100   922  5151 I EventThread: addSoftwareVsyncConnection: mCurrentRefreshRate is 0
+12-16 14:21:38.101 26295 26313 E AwareLog: AtomicFileUtils: readFileLines file not exist: android.util.AtomicFile@80e129
+12-16 14:21:38.116   922  1039 I VSyncReactor: still confirming period
+12-16 14:21:38.117  1697  4935 I ContentProviderHelper: publishContentProviders app: ProcessRecord{2e34d22 26295:com.pockt48.lrc_to_cc_video.debug/u0a811}, providers.size: 1
+12-16 14:21:38.118 26295 26295 I AndroidJUnitRunner: onCreate Bundle[mParcelledData.dataSize=228]
+12-16 14:21:38.118 26295 26295 D AndroidJUnitRunner: Use the raw file system for managing file I/O.
+12-16 14:21:38.126 26295 26295 V TestEventClient: No service name argument was given (testDiscoveryService, testRunEventService or orchestratorService)
+12-16 14:21:38.128 26295 26315 D AndroidJUnitRunner: onStart is called.
+12-16 14:21:38.133   922  1039 I VSyncPredictor: setPeriod: 16666666
+12-16 14:21:38.137 26295 26295 I HwTypeface: updateFont: scale=1.0
+12-16 14:21:38.137 26295 26295 I HwTypeface: size is 0, use default font family
+12-16 14:21:38.163 26295 26295 W FontFamily: updateFonts: mFonts is null for android.graphics.fonts.FontFamily@88275dc
+12-16 14:21:38.212 26295 26295 I ActivityThread: finishPreloaded preloadStatus 0
+12-16 14:21:38.212 26295 26295 I HwViewRootImpl: Add sceneId 1 topId: 0
+12-16 14:21:38.212 26295 26295 I ActivityThread: handleBindApplication cost: 605
+12-16 14:21:38.273 26295 26315 I TestRunner: run started: 1 tests
+12-16 14:21:38.275 26295 26315 I TestRunner: started: legacyEngineCompletesFullExport(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest)
+12-16 14:21:38.402  2756  2756 I WallpaperManager: setWallpaperOffsetSteps xStep = 0.5, yStep = 1.0
+12-16 14:21:38.410  1697  2187 I HwBatteryService: power_ui state= 1 mQuickChargeStatus=1
+12-16 14:21:38.410  1697  2187 I HwBatteryService: handleWirelessTxStatus
+12-16 14:21:38.410  1697  2187 I HwBatteryService: switch not open, return, mWirelessTxFlag : 0
+12-16 14:21:38.410  1697  2187 W HwBatteryService: need return. Invalid value: 0
+12-16 14:21:38.410  1697  2187 D HwBatteryService: setHwChargeTimeRemaining, time = -1 String time: 0
+12-16 14:21:38.411  1697  2187 I HwBatteryService: IS_WATCH : false
+12-16 14:21:38.419   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:38.419   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:38.420  1697  2511 I BatteryService: Processing new values: info={.chargerAcOnline = false, .chargerUsbOnline = true, .chargerWirelessOnline = false, .maxChargingCurrent = 500000, .maxChargingVoltage = 4471000, .batteryStatus = CHARGING, .batteryHealth = GOOD, .batteryPresent = true, .batteryLevel = 72, .batteryVoltage = 3972, .batteryTemperature = 270, .batteryCurrent = -147, .batteryCycleCount = 903, .batteryFullCharge = 3140, .batteryChargeCounter = 631000, .batteryTechnology = Li-poly}, mBatteryLevelCritical=false, mPlugType=2, batteryStatus=2
+12-16 14:21:38.421  1697  2511 E BatteryService: no autopoweroff in settings
+12-16 14:21:38.441  1697  4935 I WindowManager: addWindowToken: displayid:0 binder:android.os.Binder@e5bc95d token:WindowToken{f5d42d2 android.os.Binder@e5bc95d}
+12-16 14:21:38.443   922  5151 I Layer   : WindowToken{f5d42d2 android.os.Binder@e5bc95d}#5653: created
+12-16 14:21:38.445  1697  4935 I [SPMN]  : insert SECURE -- name = accessibility_enabled, package = android, user = 0, value = 1
+12-16 14:21:38.446  1697  4935 I AccessibilityManagerService: AMS updateAccessibilityButtonTargetsLocked 
+12-16 14:21:38.450  1697  4935 I PermissionManagerService: start grantRuntimePermission: com.pockt48.lrc_to_cc_video.debug (0). permission:android.permission.POST_NOTIFICATIONS calling uid:2000 calling pid:app_process
+12-16 14:21:38.452  2657  9665 I [SECURITY]: [A_DPMS][DEFAULT][PermissionExtendService]: notifyUidPermissionChanged() called with: uid = [10811]
+12-16 14:21:38.453  2657  9665 I [SECURITY]: [A_DPMS][DEFAULT][ObjectDevicePermissionManager]: notifyPermissionChanged: operation start with uid: 10811
+12-16 14:21:38.453   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:38.453   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:38.455  2740 31777 I KStateManager: send binder call message, called pid:2657, calling pid:[1697]
+12-16 14:21:38.461  1697 26321 I DistributedPermissionManagerImpl: Notify uid permission changed result: 0
+12-16 14:21:38.462  1697  1697 D BatterySaverPolicy: accessibility changed to true, updating policy.
+12-16 14:21:38.464  1697  1876 I PowerManagerService-JNI: fingersense switch state:1
+12-16 14:21:38.465  1697  1876 I PowerManagerService-JNI: ignore fingersense switch state:0
+12-16 14:21:38.469   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:38.469   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:38.483   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:38.483   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:38.545  2719  3066 E Booster_BoosterdDelegate: [bindService]bindService start
+12-16 14:21:38.546  2719  3066 E Booster_BoosterdDelegate: [getBoosterdNativeService]Failed to get boosterd native service
+12-16 14:21:38.546  2719  3066 E Booster_BoosterdDelegate: [bindService]mService is null
+12-16 14:21:38.546  2719  3066 I OllieMsgCenter: publishEvt=2135097353
+12-16 14:21:38.562  1392  1392 I MediaCodecList: Time check for MediaCodecList_getLocalInstance stuck issue mediaserver
+12-16 14:21:38.583 26295 26317 W AudioCapabilities: Unsupported mime audio/avs-3da
+12-16 14:21:38.585 26295 26317 W VideoCapabilities: Unsupported mime video/avs3
+12-16 14:21:38.588 26295 26317 W VideoCapabilities: Unrecognized profile/level 0/0 for video/mpeg2
+12-16 14:21:38.588 26295 26317 W VideoCapabilities: Unrecognized profile/level 0/2 for video/mpeg2
+12-16 14:21:38.588 26295 26317 W VideoCapabilities: Unrecognized profile/level 0/3 for video/mpeg2
+12-16 14:21:38.588 26295 26317 I VideoCapabilities: Unsupported profile 5 for video/mpeg2
+12-16 14:21:38.588 26295 26317 I VideoCapabilities: Unsupported profile 5 for video/mpeg2
+12-16 14:21:38.588 26295 26317 I VideoCapabilities: Unsupported profile 5 for video/mpeg2
+12-16 14:21:38.588 26295 26317 I VideoCapabilities: Unsupported profile 5 for video/mpeg2
+12-16 14:21:38.589 26295 26317 W VideoCapabilities: Unrecognized profile/level 1/32 for video/mp4v-es
+12-16 14:21:38.589 26295 26317 W VideoCapabilities: Unrecognized profile/level 32768/2 for video/mp4v-es
+12-16 14:21:38.589 26295 26317 W VideoCapabilities: Unrecognized profile/level 32768/64 for video/mp4v-es
+12-16 14:21:38.600   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:38.600   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:38.672  1697  4938 I ActivityManager: Background started FGS: Allowed [callingPackage: com.pockt48.lrc_to_cc_video.debug; callingUid: 10811; uidState: FGS ; intent: Intent { dat=comments-export:/20261216-142138-654-c2b13c25-3e47-48fb-ac21-868351c53540 cmp=com.pockt48.lrc_to_cc_video.debug/com.pockt48.lrc_to_cc_video.data.export.ExportService }; code:ACTIVITY_STARTER; tempAllowListReason:<null>; targetSdkVersion:37; callerTargetSdkVersion:37; startForegroundCount:0; bindFromPackage:null]
+12-16 14:21:38.675   918  2320 D AudioPolicyService: getUidState(10811) cacheIter->second.first, return cacheIter->second.second(4)
+12-16 14:21:38.693  1697  1885 I NotificationService: enqueueNotificationInternal: pkg=com.pockt48.lrc_to_cc_video.debug id=2048 notification=Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 actions=1 vis=PRIVATE), enqueue time: 143009895
+12-16 14:21:38.694  2740  2998 I AppBgModeMgr: pkg:com.pockt48.lrc_to_cc_video.debug fgService:com.pockt48.lrc_to_cc_video.debug/com.pockt48.lrc_to_cc_video.data.export.ExportService serviceType:1 start
+12-16 14:21:38.694  1697  1885 W HwNotificationManagerServiceEx: isBanNotification control information formats is invalid !
+12-16 14:21:38.694  1697  1885 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_POLICY_TYPE
+12-16 14:21:38.695 26295 26317 I ExportCoordinator: stage=Initializing task=20261216-142138-654-c2b13c25-3e47-48fb-ac21-868351c53540 atMs=1
+12-16 14:21:38.695  1697  1885 E SEAPP_C_SeAppPolicyManagerImpl: getPolicyType: ResponseParcel{code=400, message='cannot find seapp policy for policyName=unobtrusive-notification', result={}}
+12-16 14:21:38.695  1697  1885 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_POLICY_TYPE
+12-16 14:21:38.696  1697  1885 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_STRATEGY
+12-16 14:21:38.698  1697  1885 I ActivityManager: setForegroundNotification enqueue time low: 143009895, 143009895
+12-16 14:21:38.699  1697  1885 I NotificationService: enqueueNotificationInternal Channel Info : pkg=com.pockt48.lrc_to_cc_video.debug id=2048 importance =2, notification= Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 actions=1 vis=PRIVATE)
+12-16 14:21:38.699  1697  1885 I HwNotificationService: shouldBlockByMediaController : pkgName =com.pockt48.lrc_to_cc_video.debug,isCustomNotification =false,isMediaNotification =false
+12-16 14:21:38.700  1697  1885 I HwNotificationService: isNeedInterceptStart true, interceptionState:BACKGROUND, callerPkg:com.pockt48.lrc_to_cc_video.debug, uid:10811
+12-16 14:21:38.700  1697  1885 I ActivityManager: setForegroundNotification enqueue time low: 143009895, 143009895
+12-16 14:21:38.701  1697  1697 E NotificationService: post notification snooze, pkg is com.pockt48.lrc_to_cc_video.debug snooze time 0
+12-16 14:21:38.701  1697  1697 E NotificationService: post notification snooze, pkg is com.pockt48.lrc_to_cc_video.debug contextId null
+12-16 14:21:38.701 26295 26317 I MediaCodec: MediaCodec init
+12-16 14:21:38.701  1697  1697 I NotificationService: This notification is not used CallStyle
+12-16 14:21:38.702  1697  1697 I NotificationService: blockNotificationByPermission: appBanned=false,isSpecialNotification=false,isGroup=false
+12-16 14:21:38.703 26295 26324 I MediaCodec: kWhatInit processing is complete
+12-16 14:21:38.704  1697  1697 I HwNotificationDecisionCenter: getRemindDevice, isPhoneUsing=true, isHeadphoneAvailbale=false, isWatchAvailable=false, decision result=phone,record key=0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:38.706  1697  1697 I HwNotificationService: sbn is from push: false
+12-16 14:21:38.706 26295 26325 I OMXClient: IOmx service obtained
+12-16 14:21:38.706  1395 30258 I OMXStore: makeComponentInstance(OMX.hisi.video.encoder.avc) in android.hardwar process
+12-16 14:21:38.706  1395 30258 I ComponentCore: VIDEO:[OMX_GetHandle]:[109] name OMX.hisi.video.encoder.avc
+12-16 14:21:38.706  1395 30258 I ComponentCore: VIDEO:[OMX_GetHandle]:[110] we are running as 64 bit
+12-16 14:21:38.706  1395 30258 I ComponentInf: VIDEO:[ComponentInit]:[161] component name:OMX.hisi.video.encoder.avc
+12-16 14:21:38.707  1697  1697 I HwNotificationService: specialType is:floating_window_notification ,topFullscreen is:false,isRequestSingleLine :false,HWMULTIWIN_ENABLED is:true
+12-16 14:21:38.708  1697  1697 D HwNotificationService: mGameDndStatus is:false ,isGameDndSwitchOn is:false,isDeferLaunchActivity is:false
+12-16 14:21:38.709  1395 30258 I RecordEvent: VIDEO:[CreateRecordEvent]:[132] CreateRecordEvent success
+12-16 14:21:38.709  1395 30258 I OMXComponentEncoder: VIDEO:[Init]:[133] all encode module create success
+12-16 14:21:38.709 26295 26325 I ACodec  : In onAllocateComponent create component, codec name: OMX.hisi.video.encoder.avc
+12-16 14:21:38.710  1697  1697 I SWAP_Scene: Entering notifySceneData notifySceneData. EventType:NOTIFICATION_RECEIVED pkg:com.pockt48.lrc_to_cc_video.debug uid:10811 pid:2048 proc: activity:null
+12-16 14:21:38.711  2740  2998 I AppManager: app:com.pockt48.lrc_to_cc_video.debug Notification update time:143009915
+12-16 14:21:38.711  2740  2998 I AppManager: app : com.pockt48.lrc_to_cc_video.debug add Notification persist:true now Ids:{2048}
+12-16 14:21:38.711  2740  3558 I ApplistMgr: health connected device info: [-1,-1]
+12-16 14:21:38.712  2740  4099 I PGServer: report state:10040 event type:1 pid:0 uid:0 pkg:com.pockt48.lrc_to_cc_video.debug to pid: 1697
+12-16 14:21:38.712 26295 26317 I ServiceUtilities: GetPackageNameByUid packages size is 1, packages[0] com.pockt48.lrc_to_cc_video.debug, uid(10811)
+12-16 14:21:38.713  1391  1421 D iMonitor: create: 990942101
+12-16 14:21:38.713 26295 26317 I DE N DECC: D InitLogSwitch:94: isProductDebuggable=0, isDebugLogOn=0
+12-16 14:21:38.715 26295 26317 W DE N VideoEngine: IsAisrProcessorSupported:174: Failed to getEffectEx(DE_FEATURE_AISR,{DE_EFFECT_TYPE_ENABLE,com.pockt48.lrc_to_cc_video.debug},&status(.size()=1)) ret=-1
+12-16 14:21:38.716  1391  1421 I iMonitor: send: 990942101
+12-16 14:21:38.719  1697  1697 W NotificationHistory: Attempted to add notif for locked/gone/disabled user 0
+12-16 14:21:38.720 26295 26317 D CodecSeeding: Seed: codec OMX.hisi.video.encoder.avc, mediatype video/avc, overrideable 1
+12-16 14:21:38.720 26295 26317 D CodecProperties: setTuningValue(vq-target-bpp,0)
+12-16 14:21:38.720 26295 26317 D CodecProperties: setTuningValue(vq-target-bpp-1080p,1.90)
+12-16 14:21:38.720 26295 26317 D CodecProperties: setTuningValue(vq-target-bpp-720p,2.25)
+12-16 14:21:38.720 26295 26317 D CodecProperties: setTuningValue(vq-target-bpp-540p,2.65)
+12-16 14:21:38.720 26295 26317 D CodecProperties: setTuningValue(vq-target-bpp-480p,3.00)
+12-16 14:21:38.720 26295 26317 D CodecProperties: setTuningValue(vq-target-bpp-320x240,0)
+12-16 14:21:38.720 26295 26317 D CodecProperties: setTuningValue(vq-target-qpmax,-1)
+12-16 14:21:38.720 26295 26317 D CodecProperties: setTuningValue(vq-target-qpmax-1080p,45)
+12-16 14:21:38.720 26295 26317 D CodecProperties: setTuningValue(vq-target-qpmax-720p,43)
+12-16 14:21:38.720 26295 26317 D CodecProperties: setTuningValue(vq-target-qpmax-540p,42)
+12-16 14:21:38.720 26295 26317 D CodecProperties: setTuningValue(vq-target-qpmax-480p,38)
+12-16 14:21:38.720 26295 26317 D CodecProperties: setTuningValue(vq-bitrate-phaseout,1.75)
+12-16 14:21:38.720 26295 26317 D CodecProperties: setTuningValue(vq-boost-missing-qp,0.20)
+12-16 14:21:38.720 26295 26317 D CodecProperties: setFeatureValue(vendor-hisi-slice-num,0)
+12-16 14:21:38.720 26295 26317 D CodecProperties: setFeatureValue(_vq_eligible.device,1)
+12-16 14:21:38.721 26295 26317 D CodecProperties: setFeatureValue(_quality.target,1)
+12-16 14:21:38.721 26295 26317 D CodecSeeding: Seed: codec OMX.hisi.video.encoder.avc, mediatype video/avc, overrideable 0
+12-16 14:21:38.721 26295 26317 D MediaCodec: shapeMediaFormat: deltas(1): AMessage(what = 0x00000000) = {
+12-16 14:21:38.721 26295 26317 D MediaCodec:     int32_t android._encoding-quality-level = 0
+12-16 14:21:38.721 26295 26317 D MediaCodec:   }
+12-16 14:21:38.721 26295 26324 D MediaCodec: flushMediametrics
+12-16 14:21:38.723  1395 26327 I ParamConvertor: VIDEO:[SetComponentRole]:[1381] encoder format video_encoder.avc
+12-16 14:21:38.724  2462  2462 I NotificationListener: onNotificationPosted: StatusBarNotification(pkg=com.pockt48.lrc_to_cc_video.debug user=UserHandle{0} id=2048 tag=null key=0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811: Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x6a color=0x00000000 groupKey=ranker_group2048 actions=1 vis=PRIVATE)) important=2, post=1797402098698, when=1797402098690,showWhen=true, vis=0, userid=0, hasFullScreenIntent=false,style=null, liveType: 0, channelType: 3, isUseSmallIcon: false, isFSWithoutSmallIcon:false
+12-16 14:21:38.724  1395 26327 E ParamConvertor: VIDEO:[SetEnableNativeBuffers]:[1183] ParamConvertor.cpp:1183 check(param->nPortIndex != OMX_DirOutput) error
+12-16 14:21:38.724  1395 30258 E OMXNodeInstance: setParameter(0xb400007e2c851000:hisi.encoder.avc, OMX.google.android.index.enableAndroidNativeBuffers(0x7f000002): Input:0 en=0) ERROR: BadPortIndex(0x8000101b)
+12-16 14:21:38.725  1395 26327 E ParamConvertor: VIDEO:[SetAllocateNativeHandle]:[1235] ParamConvertor.cpp:1235 check(param->nPortIndex != OMX_DirOutput) error
+12-16 14:21:38.726  1395 30258 E OMXNodeInstance: setParameter(0xb400007e2c851000:hisi.encoder.avc, OMX.google.android.index.allocateNativeHandle(0x7f000008): Input:0 en=0) ERROR: BadPortIndex(0x8000101b)
+12-16 14:21:38.726  1697  1697 I ActivityManager: setForegroundNotification enqueue time low: 143009895, 143009895
+12-16 14:21:38.726  1395 26327 I ParamConvertor: VIDEO:[GetExtensionIndex]:[1135] omx extension [OMX.google.android.index.storeANWBufferInMetadata] is not support
+12-16 14:21:38.726  1437  1636 E ScreemCommon: perf_db# perf db has been closed
+12-16 14:21:38.728  1395 26327 I ParamConvertor: VIDEO:[SetMetaDataInBuffer]:[1226] portIndex=0, storeMetadataBuf=0
+12-16 14:21:38.730  1395 26327 I ParamConvertor: VIDEO:[SetEnableNativeBuffers]:[1186] portIndex(1), enable(0)
+12-16 14:21:38.731  1395 26327 E ParamConvertor: VIDEO:[SetAllocateNativeHandle]:[1236] ParamConvertor.cpp:1236 check(!param->bEnable) error
+12-16 14:21:38.731  1395 30258 E OMXNodeInstance: setParameter(0xb400007e2c851000:hisi.encoder.avc, OMX.google.android.index.allocateNativeHandle(0x7f000008): Output:1 en=0) ERROR: UnsupportedSetting(0x80001019)
+12-16 14:21:38.731  1395 26327 I ParamConvertor: VIDEO:[GetExtensionIndex]:[1135] omx extension [OMX.google.android.index.storeANWBufferInMetadata] is not support
+12-16 14:21:38.732  1395 26327 I ParamConvertor: VIDEO:[SetMetaDataInBuffer]:[1226] portIndex=1, storeMetadataBuf=0
+12-16 14:21:38.734  1395 26327 I ParamConvertor: VIDEO:[GetExtensionIndex]:[1135] omx extension [OMX.google.android.index.storeANWBufferInMetadata] is not support
+12-16 14:21:38.735  1395 26327 I ParamConvertor: VIDEO:[GetExtensionIndex]:[1135] omx extension [OMX.google.android.index.prepareForAdaptivePlayback] is not support
+12-16 14:21:38.735  1395 26327 I ParamConvertor: VIDEO:[GetExtensionIndex]:[1135] omx extension [OMX.google.android.index.configureVideoTunnelMode] is not support
+12-16 14:21:38.735  1395 26327 I ParamConvertor: VIDEO:[GetExtensionIndex]:[1135] omx extension [OMX.google.android.index.useAndroidNativeBuffer] is not support
+12-16 14:21:38.735  1395 26327 I ParamConvertor: VIDEO:[GetExtensionIndex]:[1135] omx extension [OMX.google.android.index.getAndroidNativeBufferUsage] is not support
+12-16 14:21:38.736  1395 26327 I ParamConvertor: VIDEO:[SetSceneMode]:[1175] scene mode [com.pockt48.lrc_to_cc_video.debug] is not support
+12-16 14:21:38.738 26295 26325 W OMXUtils: do not know color format 0x7f000789 = 2130708361
+12-16 14:21:38.739  1395 26327 I ParamConvertor: VIDEO:[SetPortDefinition]:[1649] port = 0, nBufferCountActual = 4
+12-16 14:21:38.739  1395 26327 I ParamConvertor: VIDEO:[SetPortDefinition]:[1657] nFrameWidth = 1280,nFrameHeight = 480,nStride = 1280
+12-16 14:21:38.739  1395 26327 I ParamConvertor: VIDEO:[PrintPortDefinition]:[26] ----- INPUT port definition -----
+12-16 14:21:38.739  1395 26327 I ParamConvertor: VIDEO:[PrintPortDefinition]:[27] bEnabled 1, bPopulated 0
+12-16 14:21:38.739  1395 26327 I ParamConvertor: VIDEO:[PrintPortDefinition]:[29] buffer: CountActual 4, CountMin 1, size 921600
+12-16 14:21:38.740  1395 26327 I ParamConvertor: VIDEO:[PrintPortDefinition]:[31] width 1280, height 480, framerate 1966080, bitrate 2457600, stride 1280, nSliceHeight 480
+12-16 14:21:38.740  1395 26327 I ParamConvertor: VIDEO:[PrintPortDefinition]:[33] eCompressionFormat 0(0), eColorFormat 2130708361(0x7f000789)
+12-16 14:21:38.740  1395 26327 I ParamConvertor: VIDEO:[PrintPortDefinition]:[34] ----------------------------------
+12-16 14:21:38.741  1395 26327 I ParamConvertor: VIDEO:[SetPortDefinition]:[1649] port = 1, nBufferCountActual = 5
+12-16 14:21:38.741  1395 26327 I ParamConvertor: VIDEO:[PrintPortDefinition]:[26] ----- OUTPUT port definition -----
+12-16 14:21:38.741  1395 26327 I ParamConvertor: VIDEO:[PrintPortDefinition]:[27] bEnabled 1, bPopulated 0
+12-16 14:21:38.741  1395 26327 I ParamConvertor: VIDEO:[PrintPortDefinition]:[29] buffer: CountActual 5, CountMin 1, size 921600
+12-16 14:21:38.741  1395 26327 I ParamConvertor: VIDEO:[PrintPortDefinition]:[31] width 1280, height 480, framerate 1966080, bitrate 30000000, stride 0, nSliceHeight 480
+12-16 14:21:38.741  1395 26327 I ParamConvertor: VIDEO:[PrintPortDefinition]:[33] eCompressionFormat 7(0x7), eColorFormat 0(0)
+12-16 14:21:38.742  1395 26327 I ParamConvertor: VIDEO:[PrintPortDefinition]:[34] ----------------------------------
+12-16 14:21:38.743 26295 26325 I ACodec  : setupAVCEncoderParameters with [profile: Baseline] [level: Level3]
+12-16 14:21:38.743  2462  2462 D InterruptionStateProvider: No bubble up: not allowed to bubble: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:38.743  2462  2462 I NotificationClickHandler: onPendingEntryAdded , key = 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, hasFullScreenIntent = false
+12-16 14:21:38.743  1395 26327 I ParamConvertor: VIDEO:[GetBitRate]:[1760] nTargetBitrate(2457600)
+12-16 14:21:38.743  2462  2462 D InterruptionStateProvider: No heads up: unimportant notification: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:38.744  1395 26327 I ParamConvertor: VIDEO:[SetBitRate]:[1832] eControlRate = 1, nTargetBitrate =2457600
+12-16 14:21:38.745  1395 26327 I ParamConvertor: VIDEO:[SetColorAspects]:[1321] mRange:2, mPrimaries:1, mTransfer:3, mMatrixCoeffs:1
+12-16 14:21:38.745  1395 26327 I ParamConvertor: VIDEO:[SetColorAspects]:[1333] mRange:2, mPrimaries:1, mTransfer:3, mMatrixCoeffs:1
+12-16 14:21:38.745  1395 26327 I ParamConvertor: VIDEO:[GetColorAspects]:[1361] mRange:2, mPrimaries:1, mTransfer:3, mMatrixCoeffs:1
+12-16 14:21:38.746 26295 26325 I ACodec  : [OMX.hisi.video.encoder.avc] got color aspects (R:2(Limited), P:1(BT709_5), M:1(BT709_5), T:3(SMPTE170M)) err=0(NO_ERROR)
+12-16 14:21:38.746  1395 26327 I ParamConvertor: VIDEO:[GetExtensionIndex]:[1135] omx extension [OMX.google.android.index.describeHDRStaticInfo] is not support
+12-16 14:21:38.746 26295 26325 I ACodec  : [OMX.hisi.video.encoder.avc] cannot encode HDR static metadata. Ignoring.
+12-16 14:21:38.746 26295 26325 I ACodec  : setupVideoEncoder succeeded
+12-16 14:21:38.747 26295 26325 W OMXUtils: do not know color format 0x7f000789 = 2130708361
+12-16 14:21:38.747  1395 26327 I ParamConvertor: VIDEO:[GetColorAspects]:[1361] mRange:2, mPrimaries:1, mTransfer:3, mMatrixCoeffs:1
+12-16 14:21:38.747 26295 26325 I ACodec  : [OMX.hisi.video.encoder.avc] got color aspects (R:2(Limited), P:1(BT709_5), M:1(BT709_5), T:3(SMPTE170M)) err=0(NO_ERROR)
+12-16 14:21:38.747  1395 26327 I ParamConvertor: VIDEO:[GetParam]:[643] index(1870659589) unsupported
+12-16 14:21:38.748  1395 30258 E OMXNodeInstance: getConfig(0xb400007e2c851000:hisi.encoder.avc, ConfigLatency(0x6f800005)) ERROR: UnsupportedIndex(0x8000101a)
+12-16 14:21:38.748  1395 26327 I ParamConvertor: VIDEO:[GetParam]:[643] index(1868562442) unsupported
+12-16 14:21:38.748  1395 30258 E OMXNodeInstance: getConfig(0xb400007e2c851000:hisi.encoder.avc, ConfigAndroidIntraRefresh(0x6f60000a)) ERROR: UnsupportedIndex(0x8000101a)
+12-16 14:21:38.748  1395 26327 I ParamConvertor: VIDEO:[GetParam]:[643] index(100663302) unsupported
+12-16 14:21:38.748  1395  1802 E OMXNodeInstance: getParameter(0xb400007e2c851000:hisi.encoder.avc, ParamVideoIntraRefresh(0x6000006)) ERROR: UnsupportedIndex(0x8000101a)
+12-16 14:21:38.749  1395  1802 D BufferQueueCore: BufferQueueCore: mDebugHwFlow=0, mIsBufferQueueLogVSupport=0.
+12-16 14:21:38.749  1395  1802 D GraphicBufferSource: mAsyncConsumeFrame is false
+12-16 14:21:38.749  1395 26327 I ParamConvertor: VIDEO:[SetColorAspects]:[1321] mRange:2, mPrimaries:1, mTransfer:3, mMatrixCoeffs:1
+12-16 14:21:38.749  1395 26327 I ParamConvertor: VIDEO:[SetColorAspects]:[1333] mRange:2, mPrimaries:1, mTransfer:3, mMatrixCoeffs:1
+12-16 14:21:38.750  1395 26327 I ParamConvertor: VIDEO:[GetColorAspects]:[1361] mRange:2, mPrimaries:1, mTransfer:3, mMatrixCoeffs:1
+12-16 14:21:38.750 26295 26325 I ACodec  : [OMX.hisi.video.encoder.avc] got color aspects (R:2(Limited), P:1(BT709_5), M:1(BT709_5), T:3(SMPTE170M)) err=0(NO_ERROR)
+12-16 14:21:38.750  1395 26327 I ParamConvertor: VIDEO:[GetColorAspects]:[1361] mRange:2, mPrimaries:1, mTransfer:3, mMatrixCoeffs:1
+12-16 14:21:38.750 26295 26325 I ACodec  : [OMX.hisi.video.encoder.avc] got color aspects (R:2(Limited), P:1(BT709_5), M:1(BT709_5), T:3(SMPTE170M)) err=0(NO_ERROR)
+12-16 14:21:38.750 26295 26325 I ACodec  : [OMX.hisi.video.encoder.avc] using color aspects (R:2(Limited), P:1(BT709_5), M:1(BT709_5), T:3(SMPTE170M)) and dataspace 0x104
+12-16 14:21:38.750  1395 26327 I ParamConvertor: VIDEO:[GetColorAspects]:[1361] mRange:2, mPrimaries:1, mTransfer:3, mMatrixCoeffs:1
+12-16 14:21:38.751 26295 26325 I ACodec  : [OMX.hisi.video.encoder.avc] got color aspects (R:2(Limited), P:1(BT709_5), M:1(BT709_5), T:3(SMPTE170M)) err=0(NO_ERROR)
+12-16 14:21:38.751  1395 26327 I ParamConvertor: VIDEO:[GetExtensionIndex]:[1135] omx extension [OMX.google.android.index.storeANWBufferInMetadata] is not support
+12-16 14:21:38.751  1395 26327 I ParamConvertor: VIDEO:[SetMetaDataInBuffer]:[1226] portIndex=0, storeMetadataBuf=1
+12-16 14:21:38.751  1395 26327 I ParamConvertor: VIDEO:[GetParam]:[643] index(1870659588) unsupported
+12-16 14:21:38.751  1395  1802 E OMXNodeInstance: getParameter(0xb400007e2c851000:hisi.encoder.avc, ParamConsumerUsageBits(0x6f800004)) ERROR: UnsupportedIndex(0x8000101a)
+12-16 14:21:38.751  1395  1802 D GraphicBufferSource: setting dataspace: 0x104, acquired=0
+12-16 14:21:38.752  1395  1802 W libc    : Access denied finding property "sys.hw_mc.video.codecdump"
+12-16 14:21:38.748  1395  1395 W HwBinder:1395_5: type=1400 audit(0.0:368630): avc: denied { read } for name="u:object_r:system_prop:s0" dev="tmpfs" ino=522 scontext=u:r:mediacodec:s0 tcontext=u:object_r:system_prop:s0 tclass=file permissive=0
+12-16 14:21:38.752  1395 26327 I ParamConvertor: VIDEO:[GetParam]:[643] index(1870659588) unsupported
+12-16 14:21:38.752  1395 30258 E OMXNodeInstance: getParameter(0xb400007e2c851000:hisi.encoder.avc, ParamConsumerUsageBits(0x6f800004)) ERROR: UnsupportedIndex(0x8000101a)
+12-16 14:21:38.752  1395  1802 D GraphicBufferSource: requesting color aspects (R:2(Limited), P:1(BT709_5), M:1(BT709_5), T:3(SMPTE170M))
+12-16 14:21:38.753 26295 26317 I MediaCodec: MediaCodec start
+12-16 14:21:38.754 26295 26325 I ACodec  : onStart
+12-16 14:21:38.754  1395  1802 I OMXComponentEncoder: VIDEO:[SendCommand]:[390] SendCommand, cmd(0), param(2)
+12-16 14:21:38.752  1395  1395 W enc_msg_t: type=1400 audit(0.0:368631): avc: denied { read } for name="soc_spec_set" dev="sysfs" ino=29768 scontext=u:r:mediacodec:s0 tcontext=u:object_r:sysfs:s0 tclass=file permissive=0
+12-16 14:21:38.754  1697  4938 D HwActivityTaskManagerServiceEx: getVisibleTasks() beginning running, callingPid = 2462 , callingUid = 10054
+12-16 14:21:38.754  1395 26327 I VENC    : VIDEO:[SetIsSupportCmdlist]:[1149] isSupportCmdlist 1
+12-16 14:21:38.754  1395 26327 I VENC    : VIDEO:[InitCtxWorkMode]:[1182] venc work in async mode
+12-16 14:21:38.755  1697  4938 D HwActivityTaskManagerServiceEx: getVisibleTasks add visible task to list, topActivity : ActivityRecord{53596f3 u0 com.huawei.android.launcher/.unihome.UniHomeLauncher t5}
+12-16 14:21:38.757  2462  2462 E NotificationContentView: updateSingleLinePinnedState: new=false;old=false, entry:0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:38.757  2462  2462 I NotifContentInflater: cancelContentViewFrees, key : 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, contentViews : 11
+12-16 14:21:38.757  1395 26327 I VENC    : VIDEO:[VencDrvEflOpenVedu]:[1225] create encode thread success
+12-16 14:21:38.757  1395 26327 I VENC    : VIDEO:[VencDrvEflOpenVedu]:[1235] create encode done thread success
+12-16 14:21:38.757  1395 26327 I VENC    : VIDEO:[VENC_DRV_Open]:[560] open venc firmware success, open count is 1
+12-16 14:21:38.757  1395 26327 I VENC    : VIDEO:[GetNarrowUnfRgbToYuvType]:[345] Primaries = 1
+12-16 14:21:38.757  1395 26327 I VENC    : VIDEO:[PrintVencChanInfo]:[498] pstAttr.width:1280
+12-16 14:21:38.757  1395 26327 I VENC    : VIDEO:[PrintVencChanInfo]:[499] pstAttr.height:480
+12-16 14:21:38.757  1395 26327 I VENC    : VIDEO:[PrintVencChanInfo]:[500] pstAttr.inputFrameRate:30
+12-16 14:21:38.757  1395 26327 I VENC    : VIDEO:[PrintVencChanInfo]:[501] pstAttr.captureFps:0
+12-16 14:21:38.757  1395 26327 I VENC    : VIDEO:[PrintVencChanInfo]:[502] pstAttr.gop:60
+12-16 14:21:38.757  1395 26327 I VENC    : VIDEO:[PrintVencChanInfo]:[503] pstAttr.targetBitRate:2457600
+12-16 14:21:38.758  1395 26327 I VENC    : VIDEO:[PrintVencChanInfo]:[504] pstAttr.targetQP:32
+12-16 14:21:38.758  1395 26327 I VENC    : VIDEO:[PrintVencChanInfo]:[505] pstAttr.targetFrameRate:30
+12-16 14:21:38.758  2462  5542 I HwNotificationEntry: loadLargeIcon: true
+12-16 14:21:38.758  1395 26327 I VENC    : VIDEO:[PrintVencChanInfo]:[506] pstAttr.bitDepth:8
+12-16 14:21:38.758  1395 26327 I VENC    : VIDEO:[PrintVencChanInfo]:[507] pstAttr.vencType:H264
+12-16 14:21:38.758  1395 26327 I VENC    : VIDEO:[PrintVencChanInfo]:[508] pstAttr.hdrEnable:0
+12-16 14:21:38.758  1395 26327 I VENC    : VIDEO:[PrintVencChanInfo]:[509] pstAttr.maxQp:51, pstAttr.minQp:0
+12-16 14:21:38.758  1395 26327 I VENC    : VIDEO:[PrintVencChanInfo]:[522] SceneMode:THIRDAPP, RateCtlMod:VBR
+12-16 14:21:38.758  2462  5542 I HwNotificationEntry: loadAppIcon use cache
+12-16 14:21:38.758  1395 26327 I VENC    : VIDEO:[RcAttrInitClassic]:[2260] enableLowBitrate: 0
+12-16 14:21:38.758  1395 26327 I VENC    : VIDEO:[VencSetMaxMinQP]:[1773] rcMaxQP:43, rcMinQP:12
+12-16 14:21:38.758  1395 26327 I VENC    : VIDEO:[PrintRcAttr]:[159] SceneMode:THIRDAPP, RateCtlMod:ABR
+12-16 14:21:38.758  1395 26327 I VENC    : VIDEO:[PrintRcAttr]:[162] ImgWidth:1280, ImgHeight:480, uBpp:13
+12-16 14:21:38.758  1395 26327 I VENC    : VIDEO:[PrintRcAttr]:[163] iFrameRate:30, Gop:60, iBitRate:2457600
+12-16 14:21:38.758  1395 26327 I VENC    : VIDEO:[VencDrvEflSetRgbToYuvCoeff]:[31] venc rgb to yuv type:1
+12-16 14:21:38.758  1395 26327 I VENC    : VIDEO:[VencDrvInitLongTermRefFrameNum]:[580] maxLTRNum 0, setLTRNum = 0,  longTermRefPicPresentFlag = 0
+12-16 14:21:38.758  1395 26327 I VENC    : VIDEO:[GetBufTotalSize]:[81] the total buffer size is 4030464
+12-16 14:21:38.759  2462  5542 I Bitmap  : source bitmap colorspace: sRGB IEC61966-2.1
+12-16 14:21:38.759  2462  5542 I HwNotificationEntry: loadAodIcon source:appIcon, key:0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:38.761  1395 26327 I VENC    : VIDEO:[VencDrvEflVencAttrInit]:[483] VencDrvEflVencAttrInit, gopMode = 0, setLTRFrameNum = 0
+12-16 14:21:38.761  1395 26327 I VENC    : VIDEO:[IncreaseLoads]:[174] increase loads
+12-16 14:21:38.761  1395 26327 I VENC    : VIDEO:[UpdatePowerMode]:[88] set power mode: core num is 1, power level is 0, need update is 1
+12-16 14:21:38.761  1395 26327 I VENC    : VIDEO:[VencDrvEflCreateVenc]:[914] create, sec venc 0, normal venc 1
+12-16 14:21:38.761  1395 26327 I VENC    : VIDEO:[VENC_DRV_CreateChn]:[624] Create Channel Success
+12-16 14:21:38.761  1395 26327 I ProcessorBase: VIDEO:[Create]:[21] create video processer:0
+12-16 14:21:38.773  2462  2462 D HwEntryBindHelper: setCustomBackground start.
+12-16 14:21:38.773  2462  2462 D HwEntryBindHelper: setCustomBackground end.
+12-16 14:21:38.778  1380  2205 W dubaid  : [SocTempRainflow.cpp] FormatTempData# Matrix index: 0, Point 1: 31.000000, Point 2: 33.000000, Value: 1.000000, range:2.000000, means:32.000000
+12-16 14:21:38.778  1380  2205 W dubaid  : [SocTempRainflow.cpp] FormatTempData# Matrix index: 1, Point 1: 31.000000, Point 2: 33.000000, Value: 1.000000, range:2.000000, means:32.000000
+12-16 14:21:38.778  1380  2205 W dubaid  : [SocTempRainflow.cpp] FormatTempData# Matrix index: 2, Point 1: 31.000000, Point 2: 33.000000, Value: 1.000000, range:2.000000, means:32.000000
+12-16 14:21:38.779  1395 26327 I StateInfo: VIDEO:[OnEvent]:[35] Loaded --> Idle
+12-16 14:21:38.779  1395 26327 I OMXComponentEncoder: VIDEO:[HandleEvent]:[816] OMXComponentEncoder::HandleEvent event(655371)
+12-16 14:21:38.779  1395 26327 I OMXComponentEncoder: VIDEO:[HandleEvent]:[830] NotifyClient state(2) done
+12-16 14:21:38.780  1395 26328 I OMXNodeInstance: state has changed to: 2
+12-16 14:21:38.780  1392  1392 W ResourceManagerService: Ignoring request to add new resource entry with value <= 0
+12-16 14:21:38.780 26295 26325 I ACodec  : send command to enter Executing state
+12-16 14:21:38.780  1395  1802 I OMXComponentEncoder: VIDEO:[SendCommand]:[390] SendCommand, cmd(0), param(3)
+12-16 14:21:38.780  1395 26327 I StateInfo: VIDEO:[OnEvent]:[120] Idle --> Executing
+12-16 14:21:38.780  1395 26327 I OMXComponentEncoder: VIDEO:[HandleEvent]:[816] OMXComponentEncoder::HandleEvent event(655371)
+12-16 14:21:38.780  1395 26327 I OMXComponentEncoder: VIDEO:[HandleEvent]:[830] NotifyClient state(3) done
+12-16 14:21:38.781  1395 26328 I OMXNodeInstance: state has changed to: 3
+12-16 14:21:38.781  1373  7355 I AGPService: AGP-3rd: set news video event - 1
+12-16 14:21:38.782  1395 26327 W ParamConvertor: VIDEO:[GetColorFormat]:[705] failed to map color format(2130708361), use COLOR_FormatYVU420SemiPlanar as default
+12-16 14:21:38.782  1395 26327 W ParamConvertor: VIDEO:[GetColorFormat]:[705] failed to map color format(2130708361), use COLOR_FormatYVU420SemiPlanar as default
+12-16 14:21:38.782  1395 26327 W ParamConvertor: VIDEO:[GetColorFormat]:[705] failed to map color format(2130708361), use COLOR_FormatYVU420SemiPlanar as default
+12-16 14:21:38.782  1395 26327 W ParamConvertor: VIDEO:[GetColorFormat]:[705] failed to map color format(2130708361), use COLOR_FormatYVU420SemiPlanar as default
+12-16 14:21:38.782  1395 26327 W ParamConvertor: VIDEO:[GetColorFormat]:[705] failed to map color format(2130708361), use COLOR_FormatYVU420SemiPlanar as default
+12-16 14:21:38.782  2740  2998 I DeviceStateService: app: com.pockt48.lrc_to_cc_video.debug pid: 26295 start mediacodec.
+12-16 14:21:38.783  2462  2462 D HwEntryBindHelper: setCustomBackground start.
+12-16 14:21:38.783  2462  2462 D HwEntryBindHelper: setCustomBackground end.
+12-16 14:21:38.783 26295 26317 I Mp4Exporter: Encoding with OMX.hisi.video.encoder.avc: 1280x480 at 30 FPS
+12-16 14:21:38.790  2462  2462 I HwNotificationActionList: refreshActionType: 0
+12-16 14:21:38.796 26295 26319 D MPEG4Writer: PreAllocation enabled
+12-16 14:21:38.797 26295 26317 I iGraphics: [0020080c] pn: com.pockt48.lrc_to_cc_video.debug, p: 26295
+12-16 14:21:38.797 26295 26317 I iGraphics: [0030080c] no spt app: com.pockt48.lrc_to_cc_video.debug
+12-16 14:21:38.798  2462  2462 W HwActivetableNotificationViewImpl: isHeadsup=false, headsupAndPanelshrink=false, 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, false
+12-16 14:21:38.800  2462  2462 I HwNotificationContentInflater: startInflateViews entry inflate finish: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, 11, false
+12-16 14:21:38.800  2462  2462 I NotificationEntryMgr: getBucketForEntry :packageName:com.pockt48.lrc_to_cc_video.debugtype:1
+12-16 14:21:38.813  2462  2462 D PluginInstanceManager: startListening
+12-16 14:21:38.813  2462  2816 D PluginInstanceManager: queryAll com.android.systemui.action.PLUGIN_NOTIFICATION_MENU_ROW
+12-16 14:21:38.814  2462  2816 D PluginInstanceManager: Found 0 plugins
+12-16 14:21:38.814  2462  2462 I ScrollLayout2: addContainerView 
+12-16 14:21:38.815  2462  2462 D PluginInstanceManager: stopListening
+12-16 14:21:38.816  2462  2462 D PluginInstanceManager: startListening
+12-16 14:21:38.816  2462  2816 D PluginInstanceManager: queryAll com.android.systemui.action.PLUGIN_NOTIFICATION_MENU_ROW
+12-16 14:21:38.816 26295 26317 I _cc_video.debu: package[com.pockt48.lrc_to_cc_video.debug] pid[26295] game[0]
+12-16 14:21:38.816  2462  2816 D PluginInstanceManager: Found 0 plugins
+12-16 14:21:38.817  2719  3066 I TrafficStatisticsBoosterPlugin: handleMessage, msg = 2
+12-16 14:21:38.822  2462  2462 D HwColumnSystem: normal mode, mWidthPixel: 1296
+12-16 14:21:38.825  2462  2462 D HwNotificationContentView: layoutChild childType[3], child == null
+12-16 14:21:38.825  2462  2462 D HwNotificationContentView: layoutChild childType[2], child == null
+12-16 14:21:38.825  2462  2462 D HwNotificationContentView: layoutChild childType[1], child == null
+12-16 14:21:38.825  2462  2462 D HwNotificationContentView: layoutChild childType[3], child == null
+12-16 14:21:38.826  2462  2462 D HwNotificationContentView: layoutChild childType[2], child == null
+12-16 14:21:38.826  2462  2462 D HwNotificationContentView: layoutChild childType[3], child == null
+12-16 14:21:38.826  2462  2462 D HwNotificationContentView: layoutChild childType[2], child == null
+12-16 14:21:38.827  2462  2462 I NotifSectionsManager: updateFirstAndLastViewsForAllSections, changed:true
+12-16 14:21:38.829  2462  2462 D StackScrollAlgorithm: liveRowList is empty
+12-16 14:21:38.833  2462  2462 D HwColumnSystem: normal mode, mWidthPixel: 1296
+12-16 14:21:38.833  2462  2462 D HwNotificationContentView: layoutChild childType[3], child == null
+12-16 14:21:38.833  2462  2462 D HwNotificationContentView: layoutChild childType[2], child == null
+12-16 14:21:38.833  2462  2462 D HwNotificationContentView: layoutChild childType[1], child == null
+12-16 14:21:38.833  2462  2462 D HwNotificationContentView: layoutChild childType[3], child == null
+12-16 14:21:38.833  2462  2462 D HwNotificationContentView: layoutChild childType[2], child == null
+12-16 14:21:38.834  2462  2462 I NotifSectionsManager: updateFirstAndLastViewsForAllSections, changed:false
+12-16 14:21:38.836  2462  2462 D StackScrollAlgorithm: liveRowList is empty
+12-16 14:21:38.863   540   540 I hwservicemanager: getTransport: Cannot find entry android.hardware.graphics.mapper@4.0::IMapper/default in either framework or device VINTF manifest.
+12-16 14:21:38.863 26295 26317 I Gralloc4: mapper 4.x is not supported
+12-16 14:21:38.864   540   540 I hwservicemanager: getTransport: Cannot find entry android.hardware.graphics.mapper@3.0::IMapper/default in either framework or device VINTF manifest.
+12-16 14:21:38.864 26295 26317 W Gralloc3: mapper 3.x is not supported
+12-16 14:21:38.870   922  5151 E HWComposer: getSupportedContentTypes: getSupportedContentTypes failed for display 0: Unsupported (8)
+12-16 14:21:38.870  1395  1802 I GraphicBufferSource: acquireBuffer from SF, mNumOutstandingAcquires: 1
+12-16 14:21:38.870  1395  1802 I GraphicBufferSource: fillCodecBuffer_l mSkipFramesBeforeNs: -1, mTimestampNs: 0
+12-16 14:21:38.870  1395  1802 D GraphicBufferSource: got buffer with new dataSpace #104
+12-16 14:21:38.871  1395 26327 I ParamConvertor: VIDEO:[GetColorAspects]:[1361] mRange:2, mPrimaries:1, mTransfer:3, mMatrixCoeffs:1
+12-16 14:21:38.871  1395  1802 D OMXNodeInstance: Codec resolved it to (R:2(??), P:1(??), M:1(??), T:3(??)) err=0(NO_ERROR)
+12-16 14:21:38.871  1395 26327 I ParamConvertor: VIDEO:[SetColorAspects]:[1321] mRange:2, mPrimaries:1, mTransfer:3, mMatrixCoeffs:1
+12-16 14:21:38.871  1395 26327 I ParamConvertor: VIDEO:[SetColorAspects]:[1333] mRange:2, mPrimaries:1, mTransfer:3, mMatrixCoeffs:1
+12-16 14:21:38.871  1395 26327 I ParamConvertor: VIDEO:[GetColorAspects]:[1361] mRange:2, mPrimaries:1, mTransfer:3, mMatrixCoeffs:1
+12-16 14:21:38.872  1395  1802 I GraphicBufferSource: input frame codecTimeUs: 0
+12-16 14:21:38.872 26295 26325 D ACodec  : dataspace changed to 0x10c10000 (R:2(Limited), P:1(BT709_5), M:1(BT709_5), T:3(SMPTE170M)) (R:2(Limited), S:1(BT709), T:3(SMPTE_170M))
+12-16 14:21:38.873  1395 26327 I VideoProcessor: VIDEO:[GetCurvedScreenDeviceParam]:[486] balckSideSize 28, displaySize 1288
+12-16 14:21:38.875  1395  1802 I GraphicBufferSource: acquireBuffer from SF, mNumOutstandingAcquires: 2
+12-16 14:21:38.875  1395  1802 I GraphicBufferSource: fillCodecBuffer_l mSkipFramesBeforeNs: -1, mTimestampNs: 33333000
+12-16 14:21:38.875  1395  1802 I GraphicBufferSource: input frame codecTimeUs: 33333
+12-16 14:21:38.877 26295 26319 W MPEG4Writer: getCodecSpecificDataFromInputFormatIfPossible copyCodecSpecificData
+12-16 14:21:38.878 26295 26319 D MPEG4Writer: It is common-motion, no need to set flag.
+12-16 14:21:38.878 26295 26319 D MPEG4Writer: fpathconf _PC_FILESIZEBITS:64
+12-16 14:21:38.878 26295 26319 D MPEG4Writer: File size limit set to 4503599627370495 bytes implicitly
+12-16 14:21:38.878 26295 26319 I MPEG4Writer: startWriterThread
+12-16 14:21:38.878  1395  1802 I GraphicBufferSource: acquireBuffer from SF, mNumOutstandingAcquires: 3
+12-16 14:21:38.878  1395  1802 I GraphicBufferSource: fillCodecBuffer_l mSkipFramesBeforeNs: -1, mTimestampNs: 66666000
+12-16 14:21:38.878  1395  1802 I GraphicBufferSource: input frame codecTimeUs: 66666
+12-16 14:21:38.878 26295 26346 I MPEG4Writer: ThreadWrapper: 0xb400006fc3466f00
+12-16 14:21:38.878 26295 26346 I MPEG4Writer: threadFunc
+12-16 14:21:38.878 26295 26346 I MPEG4Writer: threadFunc locked
+12-16 14:21:38.878 26295 26319 D MPEG4Writer: MP4WtrCtrlHlpLooper Started
+12-16 14:21:38.878 26295 26319 I MPEG4Writer: limits: 4503599627370495/0 bytes/us, bit rate: -1 bps and the estimated moov size 3192 bytes
+12-16 14:21:38.879 26295 26348 I MPEG4Writer: track threadEntry while enter, mDone: 0
+12-16 14:21:38.880  1395  1802 I GraphicBufferSource: acquireBuffer from SF, mNumOutstandingAcquires: 3
+12-16 14:21:38.880  1395  1802 I GraphicBufferSource: fillCodecBuffer_l mSkipFramesBeforeNs: -1, mTimestampNs: 100000000
+12-16 14:21:38.880  1395  1802 I GraphicBufferSource: input frame codecTimeUs: 100000
+12-16 14:21:38.882 26295 26348 I MPEG4Writer: setStartTimestampUs: 0
+12-16 14:21:38.882 26295 26348 I MPEG4Writer: Earliest track starting time: 0
+12-16 14:21:38.882 26295 26319 I ExportCoordinator: stage=Encoding task=20261216-142138-654-c2b13c25-3e47-48fb-ac21-868351c53540 atMs=188
+12-16 14:21:38.883  1395  1802 I GraphicBufferSource: acquireBuffer from SF, mNumOutstandingAcquires: 4
+12-16 14:21:38.883  1395  1802 I GraphicBufferSource: fillCodecBuffer_l mSkipFramesBeforeNs: -1, mTimestampNs: 133333000
+12-16 14:21:38.883  1395  1802 I GraphicBufferSource: input frame codecTimeUs: 133333
+12-16 14:21:38.898  1697  4938 I NotificationService: enqueueNotificationInternal: pkg=com.pockt48.lrc_to_cc_video.debug id=2048 notification=Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0xa color=0x00000000 actions=1 vis=PRIVATE), enqueue time: 143010099
+12-16 14:21:38.899  1697  4938 W HwNotificationManagerServiceEx: isBanNotification control information formats is invalid !
+12-16 14:21:38.899  1697  4938 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_POLICY_TYPE
+12-16 14:21:38.900  1697  4938 E SEAPP_C_SeAppPolicyManagerImpl: getPolicyType: ResponseParcel{code=400, message='cannot find seapp policy for policyName=unobtrusive-notification', result={}}
+12-16 14:21:38.900  1697  4938 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_POLICY_TYPE
+12-16 14:21:38.901  1697  4938 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_STRATEGY
+12-16 14:21:38.903  1697  4938 I NotificationService: enqueueNotificationInternal Channel Info : pkg=com.pockt48.lrc_to_cc_video.debug id=2048 importance =2, notification= Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 actions=1 vis=PRIVATE)
+12-16 14:21:38.903  1697  4938 I HwNotificationService: shouldBlockByMediaController : pkgName =com.pockt48.lrc_to_cc_video.debug,isCustomNotification =false,isMediaNotification =false
+12-16 14:21:38.905  1697  4938 I HwNotificationService: isNeedInterceptStart true, interceptionState:BACKGROUND, callerPkg:com.pockt48.lrc_to_cc_video.debug, uid:10811
+12-16 14:21:38.906  1697  1697 E NotificationService: post notification snooze, pkg is com.pockt48.lrc_to_cc_video.debug snooze time 0
+12-16 14:21:38.906  1697  1697 E NotificationService: post notification snooze, pkg is com.pockt48.lrc_to_cc_video.debug contextId null
+12-16 14:21:38.907  1697  1697 I NotificationService: This notification is not used CallStyle
+12-16 14:21:38.907  1697  1697 I NotificationService: blockNotificationByPermission: appBanned=false,isSpecialNotification=false,isGroup=false
+12-16 14:21:38.910  1697  1697 I HwNotificationDecisionCenter: getRemindDevice, isPhoneUsing=true, isHeadphoneAvailbale=false, isWatchAvailable=false, decision result=phone,record key=0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:38.911  1697  1697 I HwNotificationService: sbn is from push: false
+12-16 14:21:38.913  2740  2998 I ScenarioService: not landscape, do nothing
+12-16 14:21:38.915  1697  1697 I HwNotificationService: specialType is:floating_window_notification ,topFullscreen is:false,isRequestSingleLine :false,HWMULTIWIN_ENABLED is:true
+12-16 14:21:38.915  1697  1697 D HwNotificationService: mGameDndStatus is:false ,isGameDndSwitchOn is:false,isDeferLaunchActivity is:false
+12-16 14:21:38.923  1697  1697 I ActivityManager: setForegroundNotification enqueue time low: 143010099, 143010099
+12-16 14:21:38.923  2462  2462 I NotificationListener: onNotificationPosted: StatusBarNotification(pkg=com.pockt48.lrc_to_cc_video.debug user=UserHandle{0} id=2048 tag=null key=0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811: Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x6a color=0x00000000 groupKey=ranker_group2048 actions=1 vis=PRIVATE)) important=2, post=1797402098903, when=1797402098891,showWhen=true, vis=0, userid=0, hasFullScreenIntent=false,style=null, liveType: 0, channelType: 3, isUseSmallIcon: false, isFSWithoutSmallIcon:false
+12-16 14:21:38.934  2462  2462 D InterruptionStateProvider: No bubble up: not allowed to bubble: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:38.935  2462  2462 D InterruptionStateProvider: No heads up: unimportant notification: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:38.937  1395 26331 I VENC    : VIDEO:[VencRectifyBitrate]:[84] small frame cnt 11 large frame cnt 0
+12-16 14:21:38.948  1697  4938 I NotificationService: enqueueNotificationInternal: pkg=com.pockt48.lrc_to_cc_video.debug id=2048 notification=Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0xa color=0x00000000 actions=1 vis=PRIVATE), enqueue time: 143010150
+12-16 14:21:38.949  1697  4938 W HwNotificationManagerServiceEx: isBanNotification control information formats is invalid !
+12-16 14:21:38.949  1697  4938 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_POLICY_TYPE
+12-16 14:21:38.951  2462  2462 D HwColumnSystem: normal mode, mWidthPixel: 1296
+12-16 14:21:38.951  1697  4938 E SEAPP_C_SeAppPolicyManagerImpl: getPolicyType: ResponseParcel{code=400, message='cannot find seapp policy for policyName=unobtrusive-notification', result={}}
+12-16 14:21:38.951  1697  4938 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_POLICY_TYPE
+12-16 14:21:38.952  1697  4938 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_STRATEGY
+12-16 14:21:38.952  2462  2462 I NotifSectionsManager: updateFirstAndLastViewsForAllSections, changed:false
+12-16 14:21:38.955  1697  4938 I NotificationService: enqueueNotificationInternal Channel Info : pkg=com.pockt48.lrc_to_cc_video.debug id=2048 importance =2, notification= Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 actions=1 vis=PRIVATE)
+12-16 14:21:38.955  1697  4938 I HwNotificationService: shouldBlockByMediaController : pkgName =com.pockt48.lrc_to_cc_video.debug,isCustomNotification =false,isMediaNotification =false
+12-16 14:21:38.956  2462  2462 D StackScrollAlgorithm: liveRowList is empty
+12-16 14:21:38.957  1697  4938 I HwNotificationService: isNeedInterceptStart true, interceptionState:BACKGROUND, callerPkg:com.pockt48.lrc_to_cc_video.debug, uid:10811
+12-16 14:21:38.958  1697  1697 E NotificationService: post notification snooze, pkg is com.pockt48.lrc_to_cc_video.debug snooze time 0
+12-16 14:21:38.958  1697  1697 E NotificationService: post notification snooze, pkg is com.pockt48.lrc_to_cc_video.debug contextId null
+12-16 14:21:38.959  1697  1697 I NotificationService: This notification is not used CallStyle
+12-16 14:21:38.959  1697  1697 I NotificationService: blockNotificationByPermission: appBanned=false,isSpecialNotification=false,isGroup=false
+12-16 14:21:38.960  2462  2462 E NotificationContentView: updateSingleLinePinnedState: new=false;old=false, entry:0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:38.960  2462  2462 I NotifContentInflater: cancelContentViewFrees, key : 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, contentViews : 11
+12-16 14:21:38.962  1697  1697 I HwNotificationDecisionCenter: getRemindDevice, isPhoneUsing=true, isHeadphoneAvailbale=false, isWatchAvailable=false, decision result=phone,record key=0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:38.962  2462  5542 I HwNotificationEntry: loadLargeIcon: true
+12-16 14:21:38.963  2462  5542 I HwNotificationEntry: loadAppIcon use cache
+12-16 14:21:38.963  1697  1697 I HwNotificationService: sbn is from push: false
+12-16 14:21:38.964  2462  5542 I Bitmap  : source bitmap colorspace: sRGB IEC61966-2.1
+12-16 14:21:38.965  2462  5542 I HwNotificationEntry: loadAodIcon source:appIcon, key:0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:38.965  2462  2462 D HwEntryBindHelper: setCustomBackground start.
+12-16 14:21:38.965  2462  2462 D HwEntryBindHelper: setCustomBackground end.
+12-16 14:21:38.966  2462  2462 D HwEntryBindHelper: setCustomBackground start.
+12-16 14:21:38.966  2462  2462 D HwEntryBindHelper: setCustomBackground end.
+12-16 14:21:38.966  1697  1697 I HwNotificationService: specialType is:floating_window_notification ,topFullscreen is:false,isRequestSingleLine :false,HWMULTIWIN_ENABLED is:true
+12-16 14:21:38.966  1697  1697 D HwNotificationService: mGameDndStatus is:false ,isGameDndSwitchOn is:false,isDeferLaunchActivity is:false
+12-16 14:21:38.967  2462  2462 W HwActivetableNotificationViewImpl: isHeadsup=false, headsupAndPanelshrink=false, 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, false
+12-16 14:21:38.969  2462  2462 I HwNotificationContentInflater: startInflateViews entry inflate finish: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, 11, false
+12-16 14:21:38.979  1697  1697 I ActivityManager: setForegroundNotification enqueue time low: 143010150, 143010150
+12-16 14:21:38.981  2462  2462 D HwColumnSystem: normal mode, mWidthPixel: 1296
+12-16 14:21:38.981  2462  2462 D HwNotificationContentView: layoutChild childType[3], child == null
+12-16 14:21:38.982  2462  2462 D HwNotificationContentView: layoutChild childType[2], child == null
+12-16 14:21:38.982  2462  2462 I NotifSectionsManager: updateFirstAndLastViewsForAllSections, changed:false
+12-16 14:21:38.985  2462  2462 D StackScrollAlgorithm: liveRowList is empty
+12-16 14:21:38.987  1697  2282 I WifiNl80211Manager: Noise: -89, Snr: 24, Chload: 56, rssi: -53, txBitrate: 1225, rxBitrate: 1297, frequency: 5220, UlDelay: 0, currentTxBytes: 14659008, currentTxPackets: 49924, currentTxFailed: 7, currentRxBytes: 35714528, currentRxPackets: 69099
+12-16 14:21:38.987  2462  2462 I NotificationListener: onNotificationPosted: StatusBarNotification(pkg=com.pockt48.lrc_to_cc_video.debug user=UserHandle{0} id=2048 tag=null key=0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811: Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x6a color=0x00000000 groupKey=ranker_group2048 actions=1 vis=PRIVATE)) important=2, post=1797402098955, when=1797402098942,showWhen=true, vis=0, userid=0, hasFullScreenIntent=false,style=null, liveType: 0, channelType: 3, isUseSmallIcon: false, isFSWithoutSmallIcon:false
+12-16 14:21:38.990  1697  2282 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@6525929
+12-16 14:21:38.995  2462  2462 D InterruptionStateProvider: No bubble up: not allowed to bubble: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:38.995  2462  2462 D InterruptionStateProvider: No heads up: unimportant notification: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.000  1697  3102 I NotificationService: enqueueNotificationInternal: pkg=com.pockt48.lrc_to_cc_video.debug id=2048 notification=Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0xa color=0x00000000 actions=1 vis=PRIVATE), enqueue time: 143010202
+12-16 14:21:39.001  1697  3102 W HwNotificationManagerServiceEx: isBanNotification control information formats is invalid !
+12-16 14:21:39.001  1697  3102 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_POLICY_TYPE
+12-16 14:21:39.001  1697  3102 E SEAPP_C_SeAppPolicyManagerImpl: getPolicyType: ResponseParcel{code=400, message='cannot find seapp policy for policyName=unobtrusive-notification', result={}}
+12-16 14:21:39.002  1697  3102 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_POLICY_TYPE
+12-16 14:21:39.002  1697  3102 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_STRATEGY
+12-16 14:21:39.004  1697  3102 I NotificationService: enqueueNotificationInternal Channel Info : pkg=com.pockt48.lrc_to_cc_video.debug id=2048 importance =2, notification= Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 actions=1 vis=PRIVATE)
+12-16 14:21:39.005  1697  3102 I HwNotificationService: shouldBlockByMediaController : pkgName =com.pockt48.lrc_to_cc_video.debug,isCustomNotification =false,isMediaNotification =false
+12-16 14:21:39.005  2462  2462 D HwColumnSystem: normal mode, mWidthPixel: 1296
+12-16 14:21:39.006  1697  3102 I HwNotificationService: isNeedInterceptStart true, interceptionState:BACKGROUND, callerPkg:com.pockt48.lrc_to_cc_video.debug, uid:10811
+12-16 14:21:39.006  2462  2462 I NotifSectionsManager: updateFirstAndLastViewsForAllSections, changed:false
+12-16 14:21:39.007  1697  1697 E NotificationService: post notification snooze, pkg is com.pockt48.lrc_to_cc_video.debug snooze time 0
+12-16 14:21:39.007  1697  1697 E NotificationService: post notification snooze, pkg is com.pockt48.lrc_to_cc_video.debug contextId null
+12-16 14:21:39.007  1697  1697 I NotificationService: This notification is not used CallStyle
+12-16 14:21:39.007  1697  1697 I NotificationService: blockNotificationByPermission: appBanned=false,isSpecialNotification=false,isGroup=false
+12-16 14:21:39.008  1697  1697 I HwNotificationDecisionCenter: getRemindDevice, isPhoneUsing=true, isHeadphoneAvailbale=false, isWatchAvailable=false, decision result=phone,record key=0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.008  1697  1697 I HwNotificationService: sbn is from push: false
+12-16 14:21:39.008  2462  2462 D StackScrollAlgorithm: liveRowList is empty
+12-16 14:21:39.009  1697  1697 I HwNotificationService: specialType is:floating_window_notification ,topFullscreen is:false,isRequestSingleLine :false,HWMULTIWIN_ENABLED is:true
+12-16 14:21:39.009  1697  1697 D HwNotificationService: mGameDndStatus is:false ,isGameDndSwitchOn is:false,isDeferLaunchActivity is:false
+12-16 14:21:39.011  2462  2462 E NotificationContentView: updateSingleLinePinnedState: new=false;old=false, entry:0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.011  2462  2462 I NotifContentInflater: cancelContentViewFrees, key : 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, contentViews : 11
+12-16 14:21:39.011  1395 26331 I VENC    : VIDEO:[VencRectifyBitrate]:[84] small frame cnt 11 large frame cnt 0
+12-16 14:21:39.012  2462  5542 I HwNotificationEntry: loadLargeIcon: true
+12-16 14:21:39.012  2462  5542 I HwNotificationEntry: loadAppIcon use cache
+12-16 14:21:39.013  2462  5542 I Bitmap  : source bitmap colorspace: sRGB IEC61966-2.1
+12-16 14:21:39.013  2462  5542 I HwNotificationEntry: loadAodIcon source:appIcon, key:0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.014  2462  2462 D HwEntryBindHelper: setCustomBackground start.
+12-16 14:21:39.014  2462  2462 D HwEntryBindHelper: setCustomBackground end.
+12-16 14:21:39.015  2462  2462 D HwEntryBindHelper: setCustomBackground start.
+12-16 14:21:39.015  2462  2462 D HwEntryBindHelper: setCustomBackground end.
+12-16 14:21:39.016  2462  2462 W HwActivetableNotificationViewImpl: isHeadsup=false, headsupAndPanelshrink=false, 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, false
+12-16 14:21:39.017  2462  2462 I HwNotificationContentInflater: startInflateViews entry inflate finish: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, 11, false
+12-16 14:21:39.018  1697  1697 I ActivityManager: setForegroundNotification enqueue time low: 143010202, 143010202
+12-16 14:21:39.030  2462  2462 D HwColumnSystem: normal mode, mWidthPixel: 1296
+12-16 14:21:39.031   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:39.031  2462  2462 D HwNotificationContentView: layoutChild childType[3], child == null
+12-16 14:21:39.031   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:39.031  2462  2462 D HwNotificationContentView: layoutChild childType[2], child == null
+12-16 14:21:39.032  2462  2462 I NotifSectionsManager: updateFirstAndLastViewsForAllSections, changed:false
+12-16 14:21:39.035  2462  2462 D StackScrollAlgorithm: liveRowList is empty
+12-16 14:21:39.038  2462  2462 I NotificationListener: onNotificationPosted: StatusBarNotification(pkg=com.pockt48.lrc_to_cc_video.debug user=UserHandle{0} id=2048 tag=null key=0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811: Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x6a color=0x00000000 groupKey=ranker_group2048 actions=1 vis=PRIVATE)) important=2, post=1797402099004, when=1797402098996,showWhen=true, vis=0, userid=0, hasFullScreenIntent=false,style=null, liveType: 0, channelType: 3, isUseSmallIcon: false, isFSWithoutSmallIcon:false
+12-16 14:21:39.044  1697  4938 I NotificationService: enqueueNotificationInternal: pkg=com.pockt48.lrc_to_cc_video.debug id=2048 notification=Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0xa color=0x00000000 actions=1 vis=PRIVATE), enqueue time: 143010245
+12-16 14:21:39.044  1697  4938 W HwNotificationManagerServiceEx: isBanNotification control information formats is invalid !
+12-16 14:21:39.044  1697  4938 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_POLICY_TYPE
+12-16 14:21:39.046  1697  4938 E SEAPP_C_SeAppPolicyManagerImpl: getPolicyType: ResponseParcel{code=400, message='cannot find seapp policy for policyName=unobtrusive-notification', result={}}
+12-16 14:21:39.046  1697  4938 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_POLICY_TYPE
+12-16 14:21:39.047  1697  4938 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_STRATEGY
+12-16 14:21:39.047  2462  2462 D InterruptionStateProvider: No bubble up: not allowed to bubble: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.048  2462  2462 D InterruptionStateProvider: No heads up: unimportant notification: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.049  1697  4938 I NotificationService: enqueueNotificationInternal Channel Info : pkg=com.pockt48.lrc_to_cc_video.debug id=2048 importance =2, notification= Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 actions=1 vis=PRIVATE)
+12-16 14:21:39.049  1697  4938 I HwNotificationService: shouldBlockByMediaController : pkgName =com.pockt48.lrc_to_cc_video.debug,isCustomNotification =false,isMediaNotification =false
+12-16 14:21:39.050  1697  4938 I HwNotificationService: isNeedInterceptStart true, interceptionState:BACKGROUND, callerPkg:com.pockt48.lrc_to_cc_video.debug, uid:10811
+12-16 14:21:39.051  1697  1697 E NotificationService: post notification snooze, pkg is com.pockt48.lrc_to_cc_video.debug snooze time 0
+12-16 14:21:39.051  1697  1697 E NotificationService: post notification snooze, pkg is com.pockt48.lrc_to_cc_video.debug contextId null
+12-16 14:21:39.052  1697  1697 I NotificationService: This notification is not used CallStyle
+12-16 14:21:39.052  1697  1697 I NotificationService: blockNotificationByPermission: appBanned=false,isSpecialNotification=false,isGroup=false
+12-16 14:21:39.054  1697  1697 I HwNotificationDecisionCenter: getRemindDevice, isPhoneUsing=true, isHeadphoneAvailbale=false, isWatchAvailable=false, decision result=phone,record key=0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.055  1697  1697 I HwNotificationService: sbn is from push: false
+12-16 14:21:39.056  1697  1697 I HwNotificationService: specialType is:floating_window_notification ,topFullscreen is:false,isRequestSingleLine :false,HWMULTIWIN_ENABLED is:true
+12-16 14:21:39.056  1697  1697 D HwNotificationService: mGameDndStatus is:false ,isGameDndSwitchOn is:false,isDeferLaunchActivity is:false
+12-16 14:21:39.063  2462  2462 D HwColumnSystem: normal mode, mWidthPixel: 1296
+12-16 14:21:39.064  1697  1697 I ActivityManager: setForegroundNotification enqueue time low: 143010245, 143010245
+12-16 14:21:39.064  1395 26331 I VENC    : VIDEO:[VencRectifyBitrate]:[84] small frame cnt 11 large frame cnt 0
+12-16 14:21:39.065  2462  2462 I NotifSectionsManager: updateFirstAndLastViewsForAllSections, changed:false
+12-16 14:21:39.068  2462  2462 D StackScrollAlgorithm: liveRowList is empty
+12-16 14:21:39.071  2462  2462 E NotificationContentView: updateSingleLinePinnedState: new=false;old=false, entry:0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.071  2462  2462 I NotifContentInflater: cancelContentViewFrees, key : 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, contentViews : 11
+12-16 14:21:39.071  2462  2462 I NotificationListener: onNotificationPosted: StatusBarNotification(pkg=com.pockt48.lrc_to_cc_video.debug user=UserHandle{0} id=2048 tag=null key=0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811: Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x6a color=0x00000000 groupKey=ranker_group2048 actions=1 vis=PRIVATE)) important=2, post=1797402099049, when=1797402099037,showWhen=true, vis=0, userid=0, hasFullScreenIntent=false,style=null, liveType: 0, channelType: 3, isUseSmallIcon: false, isFSWithoutSmallIcon:false
+12-16 14:21:39.072  2462  5542 I HwNotificationEntry: loadLargeIcon: true
+12-16 14:21:39.072  2462  5542 I HwNotificationEntry: loadAppIcon use cache
+12-16 14:21:39.073  2462  5542 I Bitmap  : source bitmap colorspace: sRGB IEC61966-2.1
+12-16 14:21:39.073  2462  5542 I HwNotificationEntry: loadAodIcon source:appIcon, key:0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.080  2462  2462 D InterruptionStateProvider: No bubble up: not allowed to bubble: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.080  2462  2462 D InterruptionStateProvider: No heads up: unimportant notification: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.084  1697  3102 I NotificationService: enqueueNotificationInternal: pkg=com.pockt48.lrc_to_cc_video.debug id=2048 notification=Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0xa color=0x00000000 actions=1 vis=PRIVATE), enqueue time: 143010286
+12-16 14:21:39.085  1697  3102 W HwNotificationManagerServiceEx: isBanNotification control information formats is invalid !
+12-16 14:21:39.085  1697  3102 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_POLICY_TYPE
+12-16 14:21:39.086  1697  3102 E SEAPP_C_SeAppPolicyManagerImpl: getPolicyType: ResponseParcel{code=400, message='cannot find seapp policy for policyName=unobtrusive-notification', result={}}
+12-16 14:21:39.086  1697  3102 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_POLICY_TYPE
+12-16 14:21:39.086  1697  3102 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_STRATEGY
+12-16 14:21:39.088  1697  3102 I NotificationService: enqueueNotificationInternal Channel Info : pkg=com.pockt48.lrc_to_cc_video.debug id=2048 importance =2, notification= Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 actions=1 vis=PRIVATE)
+12-16 14:21:39.089  1697  3102 I HwNotificationService: shouldBlockByMediaController : pkgName =com.pockt48.lrc_to_cc_video.debug,isCustomNotification =false,isMediaNotification =false
+12-16 14:21:39.090  1697  3102 I HwNotificationService: isNeedInterceptStart true, interceptionState:BACKGROUND, callerPkg:com.pockt48.lrc_to_cc_video.debug, uid:10811
+12-16 14:21:39.090  1697  1697 E NotificationService: post notification snooze, pkg is com.pockt48.lrc_to_cc_video.debug snooze time 0
+12-16 14:21:39.091  2462  2462 D HwEntryBindHelper: setCustomBackground start.
+12-16 14:21:39.091  1697  1697 E NotificationService: post notification snooze, pkg is com.pockt48.lrc_to_cc_video.debug contextId null
+12-16 14:21:39.091  2462  2462 D HwEntryBindHelper: setCustomBackground end.
+12-16 14:21:39.091  2462  2462 D HwEntryBindHelper: setCustomBackground start.
+12-16 14:21:39.091  2462  2462 D HwEntryBindHelper: setCustomBackground end.
+12-16 14:21:39.091  1697  1697 I NotificationService: This notification is not used CallStyle
+12-16 14:21:39.091  1697  1697 I NotificationService: blockNotificationByPermission: appBanned=false,isSpecialNotification=false,isGroup=false
+12-16 14:21:39.092  2462  2462 W HwActivetableNotificationViewImpl: isHeadsup=false, headsupAndPanelshrink=false, 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, false
+12-16 14:21:39.093  1697  1697 I HwNotificationDecisionCenter: getRemindDevice, isPhoneUsing=true, isHeadphoneAvailbale=false, isWatchAvailable=false, decision result=phone,record key=0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.093  2462  2462 I HwNotificationContentInflater: startInflateViews entry inflate finish: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, 11, false
+12-16 14:21:39.094  1697  1697 I HwNotificationService: sbn is from push: false
+12-16 14:21:39.096  1697  1697 I HwNotificationService: specialType is:floating_window_notification ,topFullscreen is:false,isRequestSingleLine :false,HWMULTIWIN_ENABLED is:true
+12-16 14:21:39.096  1697  1697 D HwNotificationService: mGameDndStatus is:false ,isGameDndSwitchOn is:false,isDeferLaunchActivity is:false
+12-16 14:21:39.097  2462  2462 D HwColumnSystem: normal mode, mWidthPixel: 1296
+12-16 14:21:39.098  2462  2462 D HwNotificationContentView: layoutChild childType[3], child == null
+12-16 14:21:39.098  2462  2462 D HwNotificationContentView: layoutChild childType[2], child == null
+12-16 14:21:39.099  2462  2462 I NotifSectionsManager: updateFirstAndLastViewsForAllSections, changed:false
+12-16 14:21:39.102  2462  2462 D StackScrollAlgorithm: liveRowList is empty
+12-16 14:21:39.104  2462  2462 E NotificationContentView: updateSingleLinePinnedState: new=false;old=false, entry:0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.104  2462  2462 I NotifContentInflater: cancelContentViewFrees, key : 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, contentViews : 11
+12-16 14:21:39.105  2462  2462 I NotificationListener: onNotificationPosted: StatusBarNotification(pkg=com.pockt48.lrc_to_cc_video.debug user=UserHandle{0} id=2048 tag=null key=0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811: Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x6a color=0x00000000 groupKey=ranker_group2048 actions=1 vis=PRIVATE)) important=2, post=1797402099088, when=1797402099080,showWhen=true, vis=0, userid=0, hasFullScreenIntent=false,style=null, liveType: 0, channelType: 3, isUseSmallIcon: false, isFSWithoutSmallIcon:false
+12-16 14:21:39.105  1697  1697 I ActivityManager: setForegroundNotification enqueue time low: 143010286, 143010286
+12-16 14:21:39.106  2462  5542 I HwNotificationEntry: loadLargeIcon: true
+12-16 14:21:39.107  2462  5542 I HwNotificationEntry: loadAppIcon use cache
+12-16 14:21:39.108  2462  5542 I Bitmap  : source bitmap colorspace: sRGB IEC61966-2.1
+12-16 14:21:39.108  2462  5542 I HwNotificationEntry: loadAodIcon source:appIcon, key:0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.113  2462  2462 D InterruptionStateProvider: No bubble up: not allowed to bubble: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.113  2462  2462 D InterruptionStateProvider: No heads up: unimportant notification: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.114  1395 26331 I VENC    : VIDEO:[VencRectifyBitrate]:[84] small frame cnt 11 large frame cnt 0
+12-16 14:21:39.123  2462  2462 D HwEntryBindHelper: setCustomBackground start.
+12-16 14:21:39.123  2462  2462 D HwEntryBindHelper: setCustomBackground end.
+12-16 14:21:39.123  2462  2462 D HwEntryBindHelper: setCustomBackground start.
+12-16 14:21:39.123  2462  2462 D HwEntryBindHelper: setCustomBackground end.
+12-16 14:21:39.124  2462  2462 W HwActivetableNotificationViewImpl: isHeadsup=false, headsupAndPanelshrink=false, 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, false
+12-16 14:21:39.125  2462  2462 I HwNotificationContentInflater: startInflateViews entry inflate finish: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, 11, false
+12-16 14:21:39.126  1697  3102 I NotificationService: enqueueNotificationInternal: pkg=com.pockt48.lrc_to_cc_video.debug id=2048 notification=Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0xa color=0x00000000 actions=1 vis=PRIVATE), enqueue time: 143010328
+12-16 14:21:39.127  1697  3102 W HwNotificationManagerServiceEx: isBanNotification control information formats is invalid !
+12-16 14:21:39.127  1697  3102 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_POLICY_TYPE
+12-16 14:21:39.127  1697  3102 E SEAPP_C_SeAppPolicyManagerImpl: getPolicyType: ResponseParcel{code=400, message='cannot find seapp policy for policyName=unobtrusive-notification', result={}}
+12-16 14:21:39.128  1697  3102 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_POLICY_TYPE
+12-16 14:21:39.128  1697  3102 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_STRATEGY
+12-16 14:21:39.130  2462  2462 D HwColumnSystem: normal mode, mWidthPixel: 1296
+12-16 14:21:39.130  1697  3102 I NotificationService: enqueueNotificationInternal Channel Info : pkg=com.pockt48.lrc_to_cc_video.debug id=2048 importance =2, notification= Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 actions=1 vis=PRIVATE)
+12-16 14:21:39.130  1697  3102 I HwNotificationService: shouldBlockByMediaController : pkgName =com.pockt48.lrc_to_cc_video.debug,isCustomNotification =false,isMediaNotification =false
+12-16 14:21:39.131  2462  2462 D HwNotificationContentView: layoutChild childType[3], child == null
+12-16 14:21:39.131  2462  2462 D HwNotificationContentView: layoutChild childType[2], child == null
+12-16 14:21:39.131  1697  3102 I HwNotificationService: isNeedInterceptStart true, interceptionState:BACKGROUND, callerPkg:com.pockt48.lrc_to_cc_video.debug, uid:10811
+12-16 14:21:39.132  2462  2462 I NotifSectionsManager: updateFirstAndLastViewsForAllSections, changed:false
+12-16 14:21:39.132  1697  1697 E NotificationService: post notification snooze, pkg is com.pockt48.lrc_to_cc_video.debug snooze time 0
+12-16 14:21:39.132  1697  1697 E NotificationService: post notification snooze, pkg is com.pockt48.lrc_to_cc_video.debug contextId null
+12-16 14:21:39.134  1697  1697 I NotificationService: This notification is not used CallStyle
+12-16 14:21:39.134  1697  1697 I NotificationService: blockNotificationByPermission: appBanned=false,isSpecialNotification=false,isGroup=false
+12-16 14:21:39.134  2462  2462 D StackScrollAlgorithm: liveRowList is empty
+12-16 14:21:39.136  1697  1697 I HwNotificationDecisionCenter: getRemindDevice, isPhoneUsing=true, isHeadphoneAvailbale=false, isWatchAvailable=false, decision result=phone,record key=0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.136  1697  1697 I HwNotificationService: sbn is from push: false
+12-16 14:21:39.137  2462  2462 E NotificationContentView: updateSingleLinePinnedState: new=false;old=false, entry:0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.137  2462  2462 I NotifContentInflater: cancelContentViewFrees, key : 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, contentViews : 11
+12-16 14:21:39.138  2462  5542 I HwNotificationEntry: loadLargeIcon: true
+12-16 14:21:39.138  2462  5542 I HwNotificationEntry: loadAppIcon use cache
+12-16 14:21:39.139  1697  1697 I HwNotificationService: specialType is:floating_window_notification ,topFullscreen is:false,isRequestSingleLine :false,HWMULTIWIN_ENABLED is:true
+12-16 14:21:39.139  1697  1697 D HwNotificationService: mGameDndStatus is:false ,isGameDndSwitchOn is:false,isDeferLaunchActivity is:false
+12-16 14:21:39.139  2462  5542 I Bitmap  : source bitmap colorspace: sRGB IEC61966-2.1
+12-16 14:21:39.139  2462  5542 I HwNotificationEntry: loadAodIcon source:appIcon, key:0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.139  2462  2462 D HwEntryBindHelper: setCustomBackground start.
+12-16 14:21:39.140  2462  2462 D HwEntryBindHelper: setCustomBackground end.
+12-16 14:21:39.140  2462  2462 D HwEntryBindHelper: setCustomBackground start.
+12-16 14:21:39.140  2462  2462 D HwEntryBindHelper: setCustomBackground end.
+12-16 14:21:39.141  2462  2462 W HwActivetableNotificationViewImpl: isHeadsup=false, headsupAndPanelshrink=false, 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, false
+12-16 14:21:39.142  2462  2462 I HwNotificationContentInflater: startInflateViews entry inflate finish: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, 11, false
+12-16 14:21:39.146  2462  2462 D HwColumnSystem: normal mode, mWidthPixel: 1296
+12-16 14:21:39.147  2462  2462 D HwNotificationContentView: layoutChild childType[3], child == null
+12-16 14:21:39.147  2462  2462 D HwNotificationContentView: layoutChild childType[2], child == null
+12-16 14:21:39.147   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:39.147   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:39.147  2462  2462 I NotifSectionsManager: updateFirstAndLastViewsForAllSections, changed:false
+12-16 14:21:39.150  1697  1697 I ActivityManager: setForegroundNotification enqueue time low: 143010328, 143010328
+12-16 14:21:39.150  2462  2462 D StackScrollAlgorithm: liveRowList is empty
+12-16 14:21:39.153  2462  2462 I NotificationListener: onNotificationPosted: StatusBarNotification(pkg=com.pockt48.lrc_to_cc_video.debug user=UserHandle{0} id=2048 tag=null key=0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811: Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x6a color=0x00000000 groupKey=ranker_group2048 actions=1 vis=PRIVATE)) important=2, post=1797402099130, when=1797402099122,showWhen=true, vis=0, userid=0, hasFullScreenIntent=false,style=null, liveType: 0, channelType: 3, isUseSmallIcon: false, isFSWithoutSmallIcon:false
+12-16 14:21:39.161  2462  2462 D InterruptionStateProvider: No bubble up: not allowed to bubble: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.162  2462  2462 D InterruptionStateProvider: No heads up: unimportant notification: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.164  1395 26331 I VENC    : VIDEO:[VencRectifyBitrate]:[84] small frame cnt 11 large frame cnt 0
+12-16 14:21:39.170  1697  3102 I NotificationService: enqueueNotificationInternal: pkg=com.pockt48.lrc_to_cc_video.debug id=2048 notification=Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0xa color=0x00000000 actions=1 vis=PRIVATE), enqueue time: 143010371
+12-16 14:21:39.170  1697  3102 W HwNotificationManagerServiceEx: isBanNotification control information formats is invalid !
+12-16 14:21:39.170  1697  3102 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_POLICY_TYPE
+12-16 14:21:39.171  1697  3102 E SEAPP_C_SeAppPolicyManagerImpl: getPolicyType: ResponseParcel{code=400, message='cannot find seapp policy for policyName=unobtrusive-notification', result={}}
+12-16 14:21:39.171  1697  3102 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_POLICY_TYPE
+12-16 14:21:39.172  1697  3102 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_STRATEGY
+12-16 14:21:39.175  1697  3102 I NotificationService: enqueueNotificationInternal Channel Info : pkg=com.pockt48.lrc_to_cc_video.debug id=2048 importance =2, notification= Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 actions=1 vis=PRIVATE)
+12-16 14:21:39.175  1697  3102 I HwNotificationService: shouldBlockByMediaController : pkgName =com.pockt48.lrc_to_cc_video.debug,isCustomNotification =false,isMediaNotification =false
+12-16 14:21:39.176  1697  3102 I HwNotificationService: isNeedInterceptStart true, interceptionState:BACKGROUND, callerPkg:com.pockt48.lrc_to_cc_video.debug, uid:10811
+12-16 14:21:39.178  1697  1697 E NotificationService: post notification snooze, pkg is com.pockt48.lrc_to_cc_video.debug snooze time 0
+12-16 14:21:39.178  1697  1697 E NotificationService: post notification snooze, pkg is com.pockt48.lrc_to_cc_video.debug contextId null
+12-16 14:21:39.178  1697  1697 I NotificationService: This notification is not used CallStyle
+12-16 14:21:39.179  1697  1697 I NotificationService: blockNotificationByPermission: appBanned=false,isSpecialNotification=false,isGroup=false
+12-16 14:21:39.180  2462  2462 D HwColumnSystem: normal mode, mWidthPixel: 1296
+12-16 14:21:39.181  1697  1697 I HwNotificationDecisionCenter: getRemindDevice, isPhoneUsing=true, isHeadphoneAvailbale=false, isWatchAvailable=false, decision result=phone,record key=0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.182  2462  2462 I NotifSectionsManager: updateFirstAndLastViewsForAllSections, changed:false
+12-16 14:21:39.182  1697  1697 I HwNotificationService: sbn is from push: false
+12-16 14:21:39.185  1697  1697 I HwNotificationService: specialType is:floating_window_notification ,topFullscreen is:false,isRequestSingleLine :false,HWMULTIWIN_ENABLED is:true
+12-16 14:21:39.185  1697  1697 D HwNotificationService: mGameDndStatus is:false ,isGameDndSwitchOn is:false,isDeferLaunchActivity is:false
+12-16 14:21:39.186  2462  2462 D StackScrollAlgorithm: liveRowList is empty
+12-16 14:21:39.191  2462  2462 E NotificationContentView: updateSingleLinePinnedState: new=false;old=false, entry:0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.191  2462  2462 I NotifContentInflater: cancelContentViewFrees, key : 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, contentViews : 11
+12-16 14:21:39.193  2462  2462 I NotificationListener: onNotificationPosted: StatusBarNotification(pkg=com.pockt48.lrc_to_cc_video.debug user=UserHandle{0} id=2048 tag=null key=0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811: Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x6a color=0x00000000 groupKey=ranker_group2048 actions=1 vis=PRIVATE)) important=2, post=1797402099174, when=1797402099164,showWhen=true, vis=0, userid=0, hasFullScreenIntent=false,style=null, liveType: 0, channelType: 3, isUseSmallIcon: false, isFSWithoutSmallIcon:false
+12-16 14:21:39.193  2462  5542 I HwNotificationEntry: loadLargeIcon: true
+12-16 14:21:39.194  2462  5542 I HwNotificationEntry: loadAppIcon use cache
+12-16 14:21:39.195  2462  5542 I Bitmap  : source bitmap colorspace: sRGB IEC61966-2.1
+12-16 14:21:39.196  2462  5542 I HwNotificationEntry: loadAodIcon source:appIcon, key:0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.201  1697  1697 I ActivityManager: setForegroundNotification enqueue time low: 143010371, 143010371
+12-16 14:21:39.204  2462  2462 D InterruptionStateProvider: No bubble up: not allowed to bubble: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.205  2462  2462 D InterruptionStateProvider: No heads up: unimportant notification: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.215  2462  2462 D HwEntryBindHelper: setCustomBackground start.
+12-16 14:21:39.215  2462  2462 D HwEntryBindHelper: setCustomBackground end.
+12-16 14:21:39.216  2462  2462 D HwEntryBindHelper: setCustomBackground start.
+12-16 14:21:39.216  2462  2462 D HwEntryBindHelper: setCustomBackground end.
+12-16 14:21:39.217  2462  2462 W HwActivetableNotificationViewImpl: isHeadsup=false, headsupAndPanelshrink=false, 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, false
+12-16 14:21:39.218  1697  4938 I NotificationService: enqueueNotificationInternal: pkg=com.pockt48.lrc_to_cc_video.debug id=2048 notification=Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0xa color=0x00000000 actions=1 vis=PRIVATE), enqueue time: 143010419
+12-16 14:21:39.218  2462  2462 I HwNotificationContentInflater: startInflateViews entry inflate finish: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, 11, false
+12-16 14:21:39.218  1697  4938 W HwNotificationManagerServiceEx: isBanNotification control information formats is invalid !
+12-16 14:21:39.218  1697  4938 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_POLICY_TYPE
+12-16 14:21:39.219  2462  2462 D HwColumnSystem: normal mode, mWidthPixel: 1296
+12-16 14:21:39.219  1697  4938 E SEAPP_C_SeAppPolicyManagerImpl: getPolicyType: ResponseParcel{code=400, message='cannot find seapp policy for policyName=unobtrusive-notification', result={}}
+12-16 14:21:39.219  1697  4938 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_POLICY_TYPE
+12-16 14:21:39.220  2462  2462 D HwNotificationContentView: layoutChild childType[3], child == null
+12-16 14:21:39.220  2462  2462 D HwNotificationContentView: layoutChild childType[2], child == null
+12-16 14:21:39.220  1697  4938 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_STRATEGY
+12-16 14:21:39.221  2462  2462 I NotifSectionsManager: updateFirstAndLastViewsForAllSections, changed:false
+12-16 14:21:39.223  1697  4938 I NotificationService: enqueueNotificationInternal Channel Info : pkg=com.pockt48.lrc_to_cc_video.debug id=2048 importance =2, notification= Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 actions=1 vis=PRIVATE)
+12-16 14:21:39.223  1697  4938 I HwNotificationService: shouldBlockByMediaController : pkgName =com.pockt48.lrc_to_cc_video.debug,isCustomNotification =false,isMediaNotification =false
+12-16 14:21:39.223  2462  2462 D StackScrollAlgorithm: liveRowList is empty
+12-16 14:21:39.224  1697  4938 I HwNotificationService: isNeedInterceptStart true, interceptionState:BACKGROUND, callerPkg:com.pockt48.lrc_to_cc_video.debug, uid:10811
+12-16 14:21:39.225  1697  1697 E NotificationService: post notification snooze, pkg is com.pockt48.lrc_to_cc_video.debug snooze time 0
+12-16 14:21:39.225  1697  1697 E NotificationService: post notification snooze, pkg is com.pockt48.lrc_to_cc_video.debug contextId null
+12-16 14:21:39.226  2462  2462 E NotificationContentView: updateSingleLinePinnedState: new=false;old=false, entry:0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.226  2462  2462 I NotifContentInflater: cancelContentViewFrees, key : 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, contentViews : 11
+12-16 14:21:39.226  1697  1697 I NotificationService: This notification is not used CallStyle
+12-16 14:21:39.226  1697  1697 I NotificationService: blockNotificationByPermission: appBanned=false,isSpecialNotification=false,isGroup=false
+12-16 14:21:39.226  1395 26331 I VENC    : VIDEO:[VencRectifyBitrate]:[84] small frame cnt 11 large frame cnt 0
+12-16 14:21:39.227  2462  5542 I HwNotificationEntry: loadLargeIcon: true
+12-16 14:21:39.227  2462  5542 I HwNotificationEntry: loadAppIcon use cache
+12-16 14:21:39.228  1697  1697 I HwNotificationDecisionCenter: getRemindDevice, isPhoneUsing=true, isHeadphoneAvailbale=false, isWatchAvailable=false, decision result=phone,record key=0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.229  2462  5542 I Bitmap  : source bitmap colorspace: sRGB IEC61966-2.1
+12-16 14:21:39.229  1697  1697 I HwNotificationService: sbn is from push: false
+12-16 14:21:39.230  2462  5542 I HwNotificationEntry: loadAodIcon source:appIcon, key:0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.230  2462  2462 D HwEntryBindHelper: setCustomBackground start.
+12-16 14:21:39.230  2462  2462 D HwEntryBindHelper: setCustomBackground end.
+12-16 14:21:39.230  2462  2462 D HwEntryBindHelper: setCustomBackground start.
+12-16 14:21:39.230  2462  2462 D HwEntryBindHelper: setCustomBackground end.
+12-16 14:21:39.231  1697  1697 I HwNotificationService: specialType is:floating_window_notification ,topFullscreen is:false,isRequestSingleLine :false,HWMULTIWIN_ENABLED is:true
+12-16 14:21:39.231  2462  2462 W HwActivetableNotificationViewImpl: isHeadsup=false, headsupAndPanelshrink=false, 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, false
+12-16 14:21:39.231  1697  1697 D HwNotificationService: mGameDndStatus is:false ,isGameDndSwitchOn is:false,isDeferLaunchActivity is:false
+12-16 14:21:39.232  2462  2462 I HwNotificationContentInflater: startInflateViews entry inflate finish: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, 11, false
+12-16 14:21:39.239  1697  1697 I ActivityManager: setForegroundNotification enqueue time low: 143010419, 143010419
+12-16 14:21:39.246  2462  2462 D HwColumnSystem: normal mode, mWidthPixel: 1296
+12-16 14:21:39.247  2462  2462 D HwNotificationContentView: layoutChild childType[3], child == null
+12-16 14:21:39.247  2462  2462 D HwNotificationContentView: layoutChild childType[2], child == null
+12-16 14:21:39.247  2462  2462 I NotifSectionsManager: updateFirstAndLastViewsForAllSections, changed:false
+12-16 14:21:39.250  2462  2462 D StackScrollAlgorithm: liveRowList is empty
+12-16 14:21:39.252  2462  2462 I NotificationListener: onNotificationPosted: StatusBarNotification(pkg=com.pockt48.lrc_to_cc_video.debug user=UserHandle{0} id=2048 tag=null key=0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811: Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x6a color=0x00000000 groupKey=ranker_group2048 actions=1 vis=PRIVATE)) important=2, post=1797402099222, when=1797402099212,showWhen=true, vis=0, userid=0, hasFullScreenIntent=false,style=null, liveType: 0, channelType: 3, isUseSmallIcon: false, isFSWithoutSmallIcon:false
+12-16 14:21:39.259  2462  2462 D InterruptionStateProvider: No bubble up: not allowed to bubble: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.259  2462  2462 D InterruptionStateProvider: No heads up: unimportant notification: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.261  1697  3102 I NotificationService: enqueueNotificationInternal: pkg=com.pockt48.lrc_to_cc_video.debug id=2048 notification=Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0xa color=0x00000000 actions=1 vis=PRIVATE), enqueue time: 143010463
+12-16 14:21:39.261  1697  3102 W HwNotificationManagerServiceEx: isBanNotification control information formats is invalid !
+12-16 14:21:39.261  1697  3102 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_POLICY_TYPE
+12-16 14:21:39.262  1697  3102 E SEAPP_C_SeAppPolicyManagerImpl: getPolicyType: ResponseParcel{code=400, message='cannot find seapp policy for policyName=unobtrusive-notification', result={}}
+12-16 14:21:39.262  1697  3102 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_POLICY_TYPE
+12-16 14:21:39.263  1697  3102 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_STRATEGY
+12-16 14:21:39.265  1697  3102 I NotificationService: enqueueNotificationInternal Channel Info : pkg=com.pockt48.lrc_to_cc_video.debug id=2048 importance =2, notification= Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 actions=1 vis=PRIVATE)
+12-16 14:21:39.265  1697  3102 I HwNotificationService: shouldBlockByMediaController : pkgName =com.pockt48.lrc_to_cc_video.debug,isCustomNotification =false,isMediaNotification =false
+12-16 14:21:39.266  1697  3102 I HwNotificationService: isNeedInterceptStart true, interceptionState:BACKGROUND, callerPkg:com.pockt48.lrc_to_cc_video.debug, uid:10811
+12-16 14:21:39.267  1697  1697 E NotificationService: post notification snooze, pkg is com.pockt48.lrc_to_cc_video.debug snooze time 0
+12-16 14:21:39.267  1697  1697 E NotificationService: post notification snooze, pkg is com.pockt48.lrc_to_cc_video.debug contextId null
+12-16 14:21:39.268  1697  1697 I NotificationService: This notification is not used CallStyle
+12-16 14:21:39.268  1697  1697 I NotificationService: blockNotificationByPermission: appBanned=false,isSpecialNotification=false,isGroup=false
+12-16 14:21:39.269  2462  2462 D HwColumnSystem: normal mode, mWidthPixel: 1296
+12-16 14:21:39.270  1697  1697 I HwNotificationDecisionCenter: getRemindDevice, isPhoneUsing=true, isHeadphoneAvailbale=false, isWatchAvailable=false, decision result=phone,record key=0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.270  2462  2462 I NotifSectionsManager: updateFirstAndLastViewsForAllSections, changed:false
+12-16 14:21:39.271  1697  1697 I HwNotificationService: sbn is from push: false
+12-16 14:21:39.272  2462  2462 D StackScrollAlgorithm: liveRowList is empty
+12-16 14:21:39.273  1697  1697 I HwNotificationService: specialType is:floating_window_notification ,topFullscreen is:false,isRequestSingleLine :false,HWMULTIWIN_ENABLED is:true
+12-16 14:21:39.273  1697  1697 D HwNotificationService: mGameDndStatus is:false ,isGameDndSwitchOn is:false,isDeferLaunchActivity is:false
+12-16 14:21:39.275  2462  2462 E NotificationContentView: updateSingleLinePinnedState: new=false;old=false, entry:0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.275  2462  2462 I NotifContentInflater: cancelContentViewFrees, key : 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, contentViews : 11
+12-16 14:21:39.277  2462  5542 I HwNotificationEntry: loadLargeIcon: true
+12-16 14:21:39.277  2462  5542 I HwNotificationEntry: loadAppIcon use cache
+12-16 14:21:39.278  2462  5542 I Bitmap  : source bitmap colorspace: sRGB IEC61966-2.1
+12-16 14:21:39.278  2462  5542 I HwNotificationEntry: loadAodIcon source:appIcon, key:0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.278  2462  2462 D HwEntryBindHelper: setCustomBackground start.
+12-16 14:21:39.278  2462  2462 D HwEntryBindHelper: setCustomBackground end.
+12-16 14:21:39.278  2462  2462 D HwEntryBindHelper: setCustomBackground start.
+12-16 14:21:39.278  2462  2462 D HwEntryBindHelper: setCustomBackground end.
+12-16 14:21:39.279  2462  2462 W HwActivetableNotificationViewImpl: isHeadsup=false, headsupAndPanelshrink=false, 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, false
+12-16 14:21:39.280  2462  2462 I HwNotificationContentInflater: startInflateViews entry inflate finish: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, 11, false
+12-16 14:21:39.281  2462  2462 I NotificationListener: onNotificationPosted: StatusBarNotification(pkg=com.pockt48.lrc_to_cc_video.debug user=UserHandle{0} id=2048 tag=null key=0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811: Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x6a color=0x00000000 groupKey=ranker_group2048 actions=1 vis=PRIVATE)) important=2, post=1797402099264, when=1797402099256,showWhen=true, vis=0, userid=0, hasFullScreenIntent=false,style=null, liveType: 0, channelType: 3, isUseSmallIcon: false, isFSWithoutSmallIcon:false
+12-16 14:21:39.281  2462  2462 D HwColumnSystem: normal mode, mWidthPixel: 1296
+12-16 14:21:39.282  2462  2462 D HwNotificationContentView: layoutChild childType[3], child == null
+12-16 14:21:39.282  2462  2462 D HwNotificationContentView: layoutChild childType[2], child == null
+12-16 14:21:39.282  2462  2462 I NotifSectionsManager: updateFirstAndLastViewsForAllSections, changed:false
+12-16 14:21:39.282  1697  1697 I ActivityManager: setForegroundNotification enqueue time low: 143010463, 143010463
+12-16 14:21:39.284  2462  2462 D StackScrollAlgorithm: liveRowList is empty
+12-16 14:21:39.284  1395 26331 I VENC    : VIDEO:[VencRectifyBitrate]:[84] small frame cnt 11 large frame cnt 0
+12-16 14:21:39.293  2462  2462 D InterruptionStateProvider: No bubble up: not allowed to bubble: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.293  2462  2462 D InterruptionStateProvider: No heads up: unimportant notification: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.296  2756  2756 I WallpaperManager: setWallpaperOffsetSteps xStep = 0.5, yStep = 1.0
+12-16 14:21:39.300  1697  3102 I NotificationService: enqueueNotificationInternal: pkg=com.pockt48.lrc_to_cc_video.debug id=2048 notification=Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0xa color=0x00000000 actions=1 vis=PRIVATE), enqueue time: 143010502
+12-16 14:21:39.301  1697  3102 W HwNotificationManagerServiceEx: isBanNotification control information formats is invalid !
+12-16 14:21:39.301  1697  3102 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_POLICY_TYPE
+12-16 14:21:39.302  2462  2462 D HwColumnSystem: normal mode, mWidthPixel: 1296
+12-16 14:21:39.302  1697  3102 E SEAPP_C_SeAppPolicyManagerImpl: getPolicyType: ResponseParcel{code=400, message='cannot find seapp policy for policyName=unobtrusive-notification', result={}}
+12-16 14:21:39.302  1697  3102 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_POLICY_TYPE
+12-16 14:21:39.303  1697  3102 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_STRATEGY
+12-16 14:21:39.303  2462  2462 I NotifSectionsManager: updateFirstAndLastViewsForAllSections, changed:false
+12-16 14:21:39.305  2462  2462 D StackScrollAlgorithm: liveRowList is empty
+12-16 14:21:39.305  1697  3102 I NotificationService: enqueueNotificationInternal Channel Info : pkg=com.pockt48.lrc_to_cc_video.debug id=2048 importance =2, notification= Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 actions=1 vis=PRIVATE)
+12-16 14:21:39.305  1697  3102 I HwNotificationService: shouldBlockByMediaController : pkgName =com.pockt48.lrc_to_cc_video.debug,isCustomNotification =false,isMediaNotification =false
+12-16 14:21:39.306  1697  3102 I HwNotificationService: isNeedInterceptStart true, interceptionState:BACKGROUND, callerPkg:com.pockt48.lrc_to_cc_video.debug, uid:10811
+12-16 14:21:39.307  1697  1697 E NotificationService: post notification snooze, pkg is com.pockt48.lrc_to_cc_video.debug snooze time 0
+12-16 14:21:39.307  2462  2462 E NotificationContentView: updateSingleLinePinnedState: new=false;old=false, entry:0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.307  1697  1697 E NotificationService: post notification snooze, pkg is com.pockt48.lrc_to_cc_video.debug contextId null
+12-16 14:21:39.307  2462  2462 I NotifContentInflater: cancelContentViewFrees, key : 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, contentViews : 11
+12-16 14:21:39.307  1697  1697 I NotificationService: This notification is not used CallStyle
+12-16 14:21:39.307  1697  1697 I NotificationService: blockNotificationByPermission: appBanned=false,isSpecialNotification=false,isGroup=false
+12-16 14:21:39.308  2462  5542 I HwNotificationEntry: loadLargeIcon: true
+12-16 14:21:39.308  2462  5542 I HwNotificationEntry: loadAppIcon use cache
+12-16 14:21:39.310  2462  5542 I Bitmap  : source bitmap colorspace: sRGB IEC61966-2.1
+12-16 14:21:39.310  2462  5542 I HwNotificationEntry: loadAodIcon source:appIcon, key:0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.310  1697  1697 I HwNotificationDecisionCenter: getRemindDevice, isPhoneUsing=true, isHeadphoneAvailbale=false, isWatchAvailable=false, decision result=phone,record key=0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.310  2462  2462 D HwEntryBindHelper: setCustomBackground start.
+12-16 14:21:39.310  2462  2462 D HwEntryBindHelper: setCustomBackground end.
+12-16 14:21:39.311  2462  2462 D HwEntryBindHelper: setCustomBackground start.
+12-16 14:21:39.311  2462  2462 D HwEntryBindHelper: setCustomBackground end.
+12-16 14:21:39.311  1697  1697 I HwNotificationService: sbn is from push: false
+12-16 14:21:39.312  2462  2462 W HwActivetableNotificationViewImpl: isHeadsup=false, headsupAndPanelshrink=false, 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, false
+12-16 14:21:39.313  2462  2462 I HwNotificationContentInflater: startInflateViews entry inflate finish: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, 11, false
+12-16 14:21:39.313   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:39.313   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:39.313  2462  2462 D HwColumnSystem: normal mode, mWidthPixel: 1296
+12-16 14:21:39.314  1697  1697 I HwNotificationService: specialType is:floating_window_notification ,topFullscreen is:false,isRequestSingleLine :false,HWMULTIWIN_ENABLED is:true
+12-16 14:21:39.314  1697  1697 D HwNotificationService: mGameDndStatus is:false ,isGameDndSwitchOn is:false,isDeferLaunchActivity is:false
+12-16 14:21:39.314  2462  2462 D HwNotificationContentView: layoutChild childType[3], child == null
+12-16 14:21:39.314  2462  2462 D HwNotificationContentView: layoutChild childType[2], child == null
+12-16 14:21:39.314  2462  2462 I NotifSectionsManager: updateFirstAndLastViewsForAllSections, changed:false
+12-16 14:21:39.316  2462  2462 D StackScrollAlgorithm: liveRowList is empty
+12-16 14:21:39.318  2462  2462 I NotificationListener: onNotificationPosted: StatusBarNotification(pkg=com.pockt48.lrc_to_cc_video.debug user=UserHandle{0} id=2048 tag=null key=0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811: Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x6a color=0x00000000 groupKey=ranker_group2048 actions=1 vis=PRIVATE)) important=2, post=1797402099305, when=1797402099296,showWhen=true, vis=0, userid=0, hasFullScreenIntent=false,style=null, liveType: 0, channelType: 3, isUseSmallIcon: false, isFSWithoutSmallIcon:false
+12-16 14:21:39.320  1697  1697 I ActivityManager: setForegroundNotification enqueue time low: 143010502, 143010502
+12-16 14:21:39.325  2462  2462 D InterruptionStateProvider: No bubble up: not allowed to bubble: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.325  2462  2462 D InterruptionStateProvider: No heads up: unimportant notification: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.326   922  1039 I VSyncReactor: still confirming period
+12-16 14:21:39.333  2462  2462 D HwColumnSystem: normal mode, mWidthPixel: 1296
+12-16 14:21:39.334  1395 26331 I VENC    : VIDEO:[VencRectifyBitrate]:[84] small frame cnt 11 large frame cnt 0
+12-16 14:21:39.334  2462  2462 I NotifSectionsManager: updateFirstAndLastViewsForAllSections, changed:false
+12-16 14:21:39.336  2462  2462 D StackScrollAlgorithm: liveRowList is empty
+12-16 14:21:39.338  2462  2462 E NotificationContentView: updateSingleLinePinnedState: new=false;old=false, entry:0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.338  2462  2462 I NotifContentInflater: cancelContentViewFrees, key : 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, contentViews : 11
+12-16 14:21:39.339  2462  5542 I HwNotificationEntry: loadLargeIcon: true
+12-16 14:21:39.339  2462  5542 I HwNotificationEntry: loadAppIcon use cache
+12-16 14:21:39.340  2462  5542 I Bitmap  : source bitmap colorspace: sRGB IEC61966-2.1
+12-16 14:21:39.340  2462  5542 I HwNotificationEntry: loadAodIcon source:appIcon, key:0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.340  1697  3102 I NotificationService: enqueueNotificationInternal: pkg=com.pockt48.lrc_to_cc_video.debug id=2048 notification=Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0xa color=0x00000000 actions=1 vis=PRIVATE), enqueue time: 143010542
+12-16 14:21:39.341  2462  2462 D HwEntryBindHelper: setCustomBackground start.
+12-16 14:21:39.341  2462  2462 D HwEntryBindHelper: setCustomBackground end.
+12-16 14:21:39.341  1697  3102 W HwNotificationManagerServiceEx: isBanNotification control information formats is invalid !
+12-16 14:21:39.341  1697  3102 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_POLICY_TYPE
+12-16 14:21:39.341  2462  2462 D HwEntryBindHelper: setCustomBackground start.
+12-16 14:21:39.341  2462  2462 D HwEntryBindHelper: setCustomBackground end.
+12-16 14:21:39.342  1697  3102 E SEAPP_C_SeAppPolicyManagerImpl: getPolicyType: ResponseParcel{code=400, message='cannot find seapp policy for policyName=unobtrusive-notification', result={}}
+12-16 14:21:39.342  1697  3102 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_POLICY_TYPE
+12-16 14:21:39.342  2462  2462 W HwActivetableNotificationViewImpl: isHeadsup=false, headsupAndPanelshrink=false, 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, false
+12-16 14:21:39.343  1697  3102 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_STRATEGY
+12-16 14:21:39.343  2462  2462 I HwNotificationContentInflater: startInflateViews entry inflate finish: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, 11, false
+12-16 14:21:39.345  1697  3102 I NotificationService: enqueueNotificationInternal Channel Info : pkg=com.pockt48.lrc_to_cc_video.debug id=2048 importance =2, notification= Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 actions=1 vis=PRIVATE)
+12-16 14:21:39.345  1697  3102 I HwNotificationService: shouldBlockByMediaController : pkgName =com.pockt48.lrc_to_cc_video.debug,isCustomNotification =false,isMediaNotification =false
+12-16 14:21:39.346  1697  3102 I HwNotificationService: isNeedInterceptStart true, interceptionState:BACKGROUND, callerPkg:com.pockt48.lrc_to_cc_video.debug, uid:10811
+12-16 14:21:39.347  2462  2462 D HwColumnSystem: normal mode, mWidthPixel: 1296
+12-16 14:21:39.347  1697  1697 E NotificationService: post notification snooze, pkg is com.pockt48.lrc_to_cc_video.debug snooze time 0
+12-16 14:21:39.347  1697  1697 E NotificationService: post notification snooze, pkg is com.pockt48.lrc_to_cc_video.debug contextId null
+12-16 14:21:39.347  2462  2462 D HwNotificationContentView: layoutChild childType[3], child == null
+12-16 14:21:39.347  2462  2462 D HwNotificationContentView: layoutChild childType[2], child == null
+12-16 14:21:39.348  1697  1697 I NotificationService: This notification is not used CallStyle
+12-16 14:21:39.348  2462  2462 I NotifSectionsManager: updateFirstAndLastViewsForAllSections, changed:false
+12-16 14:21:39.348  1697  1697 I NotificationService: blockNotificationByPermission: appBanned=false,isSpecialNotification=false,isGroup=false
+12-16 14:21:39.349  1697  1697 I HwNotificationDecisionCenter: getRemindDevice, isPhoneUsing=true, isHeadphoneAvailbale=false, isWatchAvailable=false, decision result=phone,record key=0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.350  2462  2462 D StackScrollAlgorithm: liveRowList is empty
+12-16 14:21:39.350  1697  1697 I HwNotificationService: sbn is from push: false
+12-16 14:21:39.352  1697  1697 I HwNotificationService: specialType is:floating_window_notification ,topFullscreen is:false,isRequestSingleLine :false,HWMULTIWIN_ENABLED is:true
+12-16 14:21:39.352  1697  1697 D HwNotificationService: mGameDndStatus is:false ,isGameDndSwitchOn is:false,isDeferLaunchActivity is:false
+12-16 14:21:39.359  1697  1697 I ActivityManager: setForegroundNotification enqueue time low: 143010542, 143010542
+12-16 14:21:39.360  2462  2462 I NotificationListener: onNotificationPosted: StatusBarNotification(pkg=com.pockt48.lrc_to_cc_video.debug user=UserHandle{0} id=2048 tag=null key=0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811: Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x6a color=0x00000000 groupKey=ranker_group2048 actions=1 vis=PRIVATE)) important=2, post=1797402099345, when=1797402099336,showWhen=true, vis=0, userid=0, hasFullScreenIntent=false,style=null, liveType: 0, channelType: 3, isUseSmallIcon: false, isFSWithoutSmallIcon:false
+12-16 14:21:39.366  2462  2462 D InterruptionStateProvider: No bubble up: not allowed to bubble: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.367  2462  2462 D InterruptionStateProvider: No heads up: unimportant notification: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.379  2462  2462 D HwColumnSystem: normal mode, mWidthPixel: 1296
+12-16 14:21:39.380  2462  2462 I NotifSectionsManager: updateFirstAndLastViewsForAllSections, changed:false
+12-16 14:21:39.380  1697  3102 I NotificationService: enqueueNotificationInternal: pkg=com.pockt48.lrc_to_cc_video.debug id=2048 notification=Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0xa color=0x00000000 actions=1 vis=PRIVATE), enqueue time: 143010582
+12-16 14:21:39.381  1697  3102 W HwNotificationManagerServiceEx: isBanNotification control information formats is invalid !
+12-16 14:21:39.381  1697  3102 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_POLICY_TYPE
+12-16 14:21:39.381  1697  3102 E SEAPP_C_SeAppPolicyManagerImpl: getPolicyType: ResponseParcel{code=400, message='cannot find seapp policy for policyName=unobtrusive-notification', result={}}
+12-16 14:21:39.382  1697  3102 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_POLICY_TYPE
+12-16 14:21:39.382  1697  3102 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_STRATEGY
+12-16 14:21:39.382  2462  2462 D StackScrollAlgorithm: liveRowList is empty
+12-16 14:21:39.382  1395 26331 I VENC    : VIDEO:[VencRectifyBitrate]:[84] small frame cnt 11 large frame cnt 0
+12-16 14:21:39.384  1697  3102 I NotificationService: enqueueNotificationInternal Channel Info : pkg=com.pockt48.lrc_to_cc_video.debug id=2048 importance =2, notification= Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 actions=1 vis=PRIVATE)
+12-16 14:21:39.384  1697  3102 I HwNotificationService: shouldBlockByMediaController : pkgName =com.pockt48.lrc_to_cc_video.debug,isCustomNotification =false,isMediaNotification =false
+12-16 14:21:39.385  2462  2462 E NotificationContentView: updateSingleLinePinnedState: new=false;old=false, entry:0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.385  2462  2462 I NotifContentInflater: cancelContentViewFrees, key : 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, contentViews : 11
+12-16 14:21:39.385  2462  5542 I HwNotificationEntry: loadLargeIcon: true
+12-16 14:21:39.386  2462  5542 I HwNotificationEntry: loadAppIcon use cache
+12-16 14:21:39.386  1697  3102 I HwNotificationService: isNeedInterceptStart true, interceptionState:BACKGROUND, callerPkg:com.pockt48.lrc_to_cc_video.debug, uid:10811
+12-16 14:21:39.386  1697  1697 E NotificationService: post notification snooze, pkg is com.pockt48.lrc_to_cc_video.debug snooze time 0
+12-16 14:21:39.386  1697  1697 E NotificationService: post notification snooze, pkg is com.pockt48.lrc_to_cc_video.debug contextId null
+12-16 14:21:39.387  2462  5542 I Bitmap  : source bitmap colorspace: sRGB IEC61966-2.1
+12-16 14:21:39.387  1697  1697 I NotificationService: This notification is not used CallStyle
+12-16 14:21:39.387  1697  1697 I NotificationService: blockNotificationByPermission: appBanned=false,isSpecialNotification=false,isGroup=false
+12-16 14:21:39.387  2462  5542 I HwNotificationEntry: loadAodIcon source:appIcon, key:0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.387  2462  2462 D HwEntryBindHelper: setCustomBackground start.
+12-16 14:21:39.387  2462  2462 D HwEntryBindHelper: setCustomBackground end.
+12-16 14:21:39.388  2462  2462 D HwEntryBindHelper: setCustomBackground start.
+12-16 14:21:39.388  2462  2462 D HwEntryBindHelper: setCustomBackground end.
+12-16 14:21:39.389  2462  2462 W HwActivetableNotificationViewImpl: isHeadsup=false, headsupAndPanelshrink=false, 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, false
+12-16 14:21:39.389  1697  1697 I HwNotificationDecisionCenter: getRemindDevice, isPhoneUsing=true, isHeadphoneAvailbale=false, isWatchAvailable=false, decision result=phone,record key=0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.390  2462  2462 I HwNotificationContentInflater: startInflateViews entry inflate finish: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, 11, false
+12-16 14:21:39.390  1697  1697 I HwNotificationService: sbn is from push: false
+12-16 14:21:39.392  1697  1697 I HwNotificationService: specialType is:floating_window_notification ,topFullscreen is:false,isRequestSingleLine :false,HWMULTIWIN_ENABLED is:true
+12-16 14:21:39.392  1697  1697 D HwNotificationService: mGameDndStatus is:false ,isGameDndSwitchOn is:false,isDeferLaunchActivity is:false
+12-16 14:21:39.395  2462  2462 D HwColumnSystem: normal mode, mWidthPixel: 1296
+12-16 14:21:39.396  2462  2462 D HwNotificationContentView: layoutChild childType[3], child == null
+12-16 14:21:39.396  2462  2462 D HwNotificationContentView: layoutChild childType[2], child == null
+12-16 14:21:39.396  2462  2462 I NotifSectionsManager: updateFirstAndLastViewsForAllSections, changed:false
+12-16 14:21:39.398  2462  2462 D StackScrollAlgorithm: liveRowList is empty
+12-16 14:21:39.401  1697  1697 I ActivityManager: setForegroundNotification enqueue time low: 143010582, 143010582
+12-16 14:21:39.401  2462  2462 I NotificationListener: onNotificationPosted: StatusBarNotification(pkg=com.pockt48.lrc_to_cc_video.debug user=UserHandle{0} id=2048 tag=null key=0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811: Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x6a color=0x00000000 groupKey=ranker_group2048 actions=1 vis=PRIVATE)) important=2, post=1797402099384, when=1797402099376,showWhen=true, vis=0, userid=0, hasFullScreenIntent=false,style=null, liveType: 0, channelType: 3, isUseSmallIcon: false, isFSWithoutSmallIcon:false
+12-16 14:21:39.409  2462  2462 D InterruptionStateProvider: No bubble up: not allowed to bubble: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.409  2462  2462 D InterruptionStateProvider: No heads up: unimportant notification: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.418  2462  2462 D HwColumnSystem: normal mode, mWidthPixel: 1296
+12-16 14:21:39.419  2462  2462 I NotifSectionsManager: updateFirstAndLastViewsForAllSections, changed:false
+12-16 14:21:39.422  2462  2462 D StackScrollAlgorithm: liveRowList is empty
+12-16 14:21:39.424  2462  2462 E NotificationContentView: updateSingleLinePinnedState: new=false;old=false, entry:0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.424  2462  2462 I NotifContentInflater: cancelContentViewFrees, key : 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, contentViews : 11
+12-16 14:21:39.425  2462  5542 I HwNotificationEntry: loadLargeIcon: true
+12-16 14:21:39.425  2462  5542 I HwNotificationEntry: loadAppIcon use cache
+12-16 14:21:39.427  2462  5542 I Bitmap  : source bitmap colorspace: sRGB IEC61966-2.1
+12-16 14:21:39.428  2462  5542 I HwNotificationEntry: loadAodIcon source:appIcon, key:0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.428  2462  2462 D HwEntryBindHelper: setCustomBackground start.
+12-16 14:21:39.428  1697  4932 I NotificationService: enqueueNotificationInternal: pkg=com.pockt48.lrc_to_cc_video.debug id=2048 notification=Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0xa color=0x00000000 actions=1 vis=PRIVATE), enqueue time: 143010630
+12-16 14:21:39.428  2462  2462 D HwEntryBindHelper: setCustomBackground end.
+12-16 14:21:39.428  1697  4932 W HwNotificationManagerServiceEx: isBanNotification control information formats is invalid !
+12-16 14:21:39.429  1697  4932 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_POLICY_TYPE
+12-16 14:21:39.429  2462  2462 D HwEntryBindHelper: setCustomBackground start.
+12-16 14:21:39.429  2462  2462 D HwEntryBindHelper: setCustomBackground end.
+12-16 14:21:39.429   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:39.429   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:39.429  1697  4932 E SEAPP_C_SeAppPolicyManagerImpl: getPolicyType: ResponseParcel{code=400, message='cannot find seapp policy for policyName=unobtrusive-notification', result={}}
+12-16 14:21:39.429  1697  4932 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_POLICY_TYPE
+12-16 14:21:39.430  2462  2462 W HwActivetableNotificationViewImpl: isHeadsup=false, headsupAndPanelshrink=false, 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, false
+12-16 14:21:39.430  1697  4932 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_STRATEGY
+12-16 14:21:39.431  2462  2462 I HwNotificationContentInflater: startInflateViews entry inflate finish: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, 11, false
+12-16 14:21:39.433  1697  4932 I NotificationService: enqueueNotificationInternal Channel Info : pkg=com.pockt48.lrc_to_cc_video.debug id=2048 importance =2, notification= Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 actions=1 vis=PRIVATE)
+12-16 14:21:39.433  1697  4932 I HwNotificationService: shouldBlockByMediaController : pkgName =com.pockt48.lrc_to_cc_video.debug,isCustomNotification =false,isMediaNotification =false
+12-16 14:21:39.434  1697  4932 I HwNotificationService: isNeedInterceptStart true, interceptionState:BACKGROUND, callerPkg:com.pockt48.lrc_to_cc_video.debug, uid:10811
+12-16 14:21:39.435  1697  1697 E NotificationService: post notification snooze, pkg is com.pockt48.lrc_to_cc_video.debug snooze time 0
+12-16 14:21:39.435  1697  1697 E NotificationService: post notification snooze, pkg is com.pockt48.lrc_to_cc_video.debug contextId null
+12-16 14:21:39.436  1395 26331 I VENC    : VIDEO:[VencRectifyBitrate]:[84] small frame cnt 11 large frame cnt 0
+12-16 14:21:39.436  1697  1697 I NotificationService: This notification is not used CallStyle
+12-16 14:21:39.436  1697  1697 I NotificationService: blockNotificationByPermission: appBanned=false,isSpecialNotification=false,isGroup=false
+12-16 14:21:39.438  1697  1697 I HwNotificationDecisionCenter: getRemindDevice, isPhoneUsing=true, isHeadphoneAvailbale=false, isWatchAvailable=false, decision result=phone,record key=0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.439  1697  1697 I HwNotificationService: sbn is from push: false
+12-16 14:21:39.441  1697  1697 I HwNotificationService: specialType is:floating_window_notification ,topFullscreen is:false,isRequestSingleLine :false,HWMULTIWIN_ENABLED is:true
+12-16 14:21:39.441  1697  1697 D HwNotificationService: mGameDndStatus is:false ,isGameDndSwitchOn is:false,isDeferLaunchActivity is:false
+12-16 14:21:39.444  2462  2462 D HwColumnSystem: normal mode, mWidthPixel: 1296
+12-16 14:21:39.445  2462  2462 D HwNotificationContentView: layoutChild childType[3], child == null
+12-16 14:21:39.445  2462  2462 D HwNotificationContentView: layoutChild childType[2], child == null
+12-16 14:21:39.445  2462  2462 I NotifSectionsManager: updateFirstAndLastViewsForAllSections, changed:false
+12-16 14:21:39.448  2462  2462 D StackScrollAlgorithm: liveRowList is empty
+12-16 14:21:39.451  2462  2462 I NotificationListener: onNotificationPosted: StatusBarNotification(pkg=com.pockt48.lrc_to_cc_video.debug user=UserHandle{0} id=2048 tag=null key=0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811: Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x6a color=0x00000000 groupKey=ranker_group2048 actions=1 vis=PRIVATE)) important=2, post=1797402099432, when=1797402099423,showWhen=true, vis=0, userid=0, hasFullScreenIntent=false,style=null, liveType: 0, channelType: 3, isUseSmallIcon: false, isFSWithoutSmallIcon:false
+12-16 14:21:39.452  1697  1697 I ActivityManager: setForegroundNotification enqueue time low: 143010630, 143010630
+12-16 14:21:39.458  2462  2462 D InterruptionStateProvider: No bubble up: not allowed to bubble: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.458  2462  2462 D InterruptionStateProvider: No heads up: unimportant notification: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.469  2462  2462 D HwColumnSystem: normal mode, mWidthPixel: 1296
+12-16 14:21:39.470  2462  2462 I NotifSectionsManager: updateFirstAndLastViewsForAllSections, changed:false
+12-16 14:21:39.472  2462  2462 D StackScrollAlgorithm: liveRowList is empty
+12-16 14:21:39.475  2462  2462 E NotificationContentView: updateSingleLinePinnedState: new=false;old=false, entry:0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.475  2462  2462 I NotifContentInflater: cancelContentViewFrees, key : 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, contentViews : 11
+12-16 14:21:39.476  1697  4932 I NotificationService: enqueueNotificationInternal: pkg=com.pockt48.lrc_to_cc_video.debug id=2048 notification=Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0xa color=0x00000000 actions=1 vis=PRIVATE), enqueue time: 143010677
+12-16 14:21:39.476  2462  5542 I HwNotificationEntry: loadLargeIcon: true
+12-16 14:21:39.476  2462  5542 I HwNotificationEntry: loadAppIcon use cache
+12-16 14:21:39.476  1697  4932 W HwNotificationManagerServiceEx: isBanNotification control information formats is invalid !
+12-16 14:21:39.476  1697  4932 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_POLICY_TYPE
+12-16 14:21:39.478  1697  4932 E SEAPP_C_SeAppPolicyManagerImpl: getPolicyType: ResponseParcel{code=400, message='cannot find seapp policy for policyName=unobtrusive-notification', result={}}
+12-16 14:21:39.478  1697  4932 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_POLICY_TYPE
+12-16 14:21:39.479  2462  5542 I Bitmap  : source bitmap colorspace: sRGB IEC61966-2.1
+12-16 14:21:39.479  1697  4932 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_STRATEGY
+12-16 14:21:39.479  2462  5542 I HwNotificationEntry: loadAodIcon source:appIcon, key:0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.479  2462  2462 D HwEntryBindHelper: setCustomBackground start.
+12-16 14:21:39.479  2462  2462 D HwEntryBindHelper: setCustomBackground end.
+12-16 14:21:39.480  2462  2462 D HwEntryBindHelper: setCustomBackground start.
+12-16 14:21:39.480  2462  2462 D HwEntryBindHelper: setCustomBackground end.
+12-16 14:21:39.481  2462  2462 W HwActivetableNotificationViewImpl: isHeadsup=false, headsupAndPanelshrink=false, 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, false
+12-16 14:21:39.482  2462  2462 I HwNotificationContentInflater: startInflateViews entry inflate finish: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, 11, false
+12-16 14:21:39.482  1697  4932 I NotificationService: enqueueNotificationInternal Channel Info : pkg=com.pockt48.lrc_to_cc_video.debug id=2048 importance =2, notification= Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 actions=1 vis=PRIVATE)
+12-16 14:21:39.482  1697  4932 I HwNotificationService: shouldBlockByMediaController : pkgName =com.pockt48.lrc_to_cc_video.debug,isCustomNotification =false,isMediaNotification =false
+12-16 14:21:39.483  1697  4932 I HwNotificationService: isNeedInterceptStart true, interceptionState:BACKGROUND, callerPkg:com.pockt48.lrc_to_cc_video.debug, uid:10811
+12-16 14:21:39.484  1697  1697 E NotificationService: post notification snooze, pkg is com.pockt48.lrc_to_cc_video.debug snooze time 0
+12-16 14:21:39.484  1697  1697 E NotificationService: post notification snooze, pkg is com.pockt48.lrc_to_cc_video.debug contextId null
+12-16 14:21:39.484  1697  1697 I NotificationService: This notification is not used CallStyle
+12-16 14:21:39.485  1697  1697 I NotificationService: blockNotificationByPermission: appBanned=false,isSpecialNotification=false,isGroup=false
+12-16 14:21:39.486  1697  1697 I HwNotificationDecisionCenter: getRemindDevice, isPhoneUsing=true, isHeadphoneAvailbale=false, isWatchAvailable=false, decision result=phone,record key=0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.487  1697  1697 I HwNotificationService: sbn is from push: false
+12-16 14:21:39.489  1697  1697 I HwNotificationService: specialType is:floating_window_notification ,topFullscreen is:false,isRequestSingleLine :false,HWMULTIWIN_ENABLED is:true
+12-16 14:21:39.489  1697  1697 D HwNotificationService: mGameDndStatus is:false ,isGameDndSwitchOn is:false,isDeferLaunchActivity is:false
+12-16 14:21:39.493  1395 26331 I VENC    : VIDEO:[VencRectifyBitrate]:[84] small frame cnt 11 large frame cnt 0
+12-16 14:21:39.494  2462  2462 D HwColumnSystem: normal mode, mWidthPixel: 1296
+12-16 14:21:39.495  2462  2462 D HwNotificationContentView: layoutChild childType[3], child == null
+12-16 14:21:39.495  2462  2462 D HwNotificationContentView: layoutChild childType[2], child == null
+12-16 14:21:39.495  2462  2462 I NotifSectionsManager: updateFirstAndLastViewsForAllSections, changed:false
+12-16 14:21:39.498  1697  1697 I ActivityManager: setForegroundNotification enqueue time low: 143010677, 143010677
+12-16 14:21:39.498  2462  2462 D StackScrollAlgorithm: liveRowList is empty
+12-16 14:21:39.501  2462  2462 I NotificationListener: onNotificationPosted: StatusBarNotification(pkg=com.pockt48.lrc_to_cc_video.debug user=UserHandle{0} id=2048 tag=null key=0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811: Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x6a color=0x00000000 groupKey=ranker_group2048 actions=1 vis=PRIVATE)) important=2, post=1797402099482, when=1797402099468,showWhen=true, vis=0, userid=0, hasFullScreenIntent=false,style=null, liveType: 0, channelType: 3, isUseSmallIcon: false, isFSWithoutSmallIcon:false
+12-16 14:21:39.511  2462  2462 D InterruptionStateProvider: No bubble up: not allowed to bubble: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.511  2462  2462 D InterruptionStateProvider: No heads up: unimportant notification: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.517  1697  3102 I NotificationService: enqueueNotificationInternal: pkg=com.pockt48.lrc_to_cc_video.debug id=2048 notification=Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0xa color=0x00000000 actions=1 vis=PRIVATE), enqueue time: 143010719
+12-16 14:21:39.517  1697  3102 W HwNotificationManagerServiceEx: isBanNotification control information formats is invalid !
+12-16 14:21:39.517  1697  3102 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_POLICY_TYPE
+12-16 14:21:39.518  1697  3102 E SEAPP_C_SeAppPolicyManagerImpl: getPolicyType: ResponseParcel{code=400, message='cannot find seapp policy for policyName=unobtrusive-notification', result={}}
+12-16 14:21:39.518  1697  3102 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_POLICY_TYPE
+12-16 14:21:39.519  1697  3102 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_STRATEGY
+12-16 14:21:39.521  1697  3102 I NotificationService: enqueueNotificationInternal Channel Info : pkg=com.pockt48.lrc_to_cc_video.debug id=2048 importance =2, notification= Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 actions=1 vis=PRIVATE)
+12-16 14:21:39.522  1697  3102 I HwNotificationService: shouldBlockByMediaController : pkgName =com.pockt48.lrc_to_cc_video.debug,isCustomNotification =false,isMediaNotification =false
+12-16 14:21:39.523  1697  3102 I HwNotificationService: isNeedInterceptStart true, interceptionState:BACKGROUND, callerPkg:com.pockt48.lrc_to_cc_video.debug, uid:10811
+12-16 14:21:39.524  1697  1697 E NotificationService: post notification snooze, pkg is com.pockt48.lrc_to_cc_video.debug snooze time 0
+12-16 14:21:39.524  1697  1697 E NotificationService: post notification snooze, pkg is com.pockt48.lrc_to_cc_video.debug contextId null
+12-16 14:21:39.524  1697  1697 I NotificationService: This notification is not used CallStyle
+12-16 14:21:39.524  1697  1697 I NotificationService: blockNotificationByPermission: appBanned=false,isSpecialNotification=false,isGroup=false
+12-16 14:21:39.527  1697  1697 I HwNotificationDecisionCenter: getRemindDevice, isPhoneUsing=true, isHeadphoneAvailbale=false, isWatchAvailable=false, decision result=phone,record key=0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.527  2462  2462 D HwColumnSystem: normal mode, mWidthPixel: 1296
+12-16 14:21:39.528  1697  1697 I HwNotificationService: sbn is from push: false
+12-16 14:21:39.529  2462  2462 I NotifSectionsManager: updateFirstAndLastViewsForAllSections, changed:false
+12-16 14:21:39.530  1697  1697 I HwNotificationService: specialType is:floating_window_notification ,topFullscreen is:false,isRequestSingleLine :false,HWMULTIWIN_ENABLED is:true
+12-16 14:21:39.530  1697  1697 D HwNotificationService: mGameDndStatus is:false ,isGameDndSwitchOn is:false,isDeferLaunchActivity is:false
+12-16 14:21:39.531  2462  2462 D StackScrollAlgorithm: liveRowList is empty
+12-16 14:21:39.534  2462  2462 E NotificationContentView: updateSingleLinePinnedState: new=false;old=false, entry:0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.534  2462  2462 I NotifContentInflater: cancelContentViewFrees, key : 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, contentViews : 11
+12-16 14:21:39.537  2462  5542 I HwNotificationEntry: loadLargeIcon: true
+12-16 14:21:39.537  2462  5542 I HwNotificationEntry: loadAppIcon use cache
+12-16 14:21:39.538  2462  5542 I Bitmap  : source bitmap colorspace: sRGB IEC61966-2.1
+12-16 14:21:39.539  2462  5542 I HwNotificationEntry: loadAodIcon source:appIcon, key:0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.539  2462  2462 D HwEntryBindHelper: setCustomBackground start.
+12-16 14:21:39.539  2462  2462 D HwEntryBindHelper: setCustomBackground end.
+12-16 14:21:39.540  2462  2462 D HwEntryBindHelper: setCustomBackground start.
+12-16 14:21:39.540  2462  2462 D HwEntryBindHelper: setCustomBackground end.
+12-16 14:21:39.541  2462  2462 W HwActivetableNotificationViewImpl: isHeadsup=false, headsupAndPanelshrink=false, 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, false
+12-16 14:21:39.542  2462  2462 I HwNotificationContentInflater: startInflateViews entry inflate finish: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, 11, false
+12-16 14:21:39.543  1697  1697 I ActivityManager: setForegroundNotification enqueue time low: 143010719, 143010719
+12-16 14:21:39.544  2462  2462 D HwColumnSystem: normal mode, mWidthPixel: 1296
+12-16 14:21:39.544  2462  2462 D HwNotificationContentView: layoutChild childType[3], child == null
+12-16 14:21:39.545  2462  2462 D HwNotificationContentView: layoutChild childType[2], child == null
+12-16 14:21:39.545  2462  2462 I NotifSectionsManager: updateFirstAndLastViewsForAllSections, changed:false
+12-16 14:21:39.548  2462  2462 D StackScrollAlgorithm: liveRowList is empty
+12-16 14:21:39.551  2462  2462 I NotificationListener: onNotificationPosted: StatusBarNotification(pkg=com.pockt48.lrc_to_cc_video.debug user=UserHandle{0} id=2048 tag=null key=0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811: Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x6a color=0x00000000 groupKey=ranker_group2048 actions=1 vis=PRIVATE)) important=2, post=1797402099521, when=1797402099512,showWhen=true, vis=0, userid=0, hasFullScreenIntent=false,style=null, liveType: 0, channelType: 3, isUseSmallIcon: false, isFSWithoutSmallIcon:false
+12-16 14:21:39.552  1395 26331 I VENC    : VIDEO:[VencRectifyBitrate]:[84] small frame cnt 11 large frame cnt 0
+12-16 14:21:39.561  2462  2462 D InterruptionStateProvider: No bubble up: not allowed to bubble: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.561  2462  2462 D InterruptionStateProvider: No heads up: unimportant notification: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.572  1697  4932 I NotificationService: enqueueNotificationInternal: pkg=com.pockt48.lrc_to_cc_video.debug id=2048 notification=Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0xa color=0x00000000 actions=1 vis=PRIVATE), enqueue time: 143010773
+12-16 14:21:39.572  1697  4932 W HwNotificationManagerServiceEx: isBanNotification control information formats is invalid !
+12-16 14:21:39.572  1697  4932 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_POLICY_TYPE
+12-16 14:21:39.573  1697  4932 E SEAPP_C_SeAppPolicyManagerImpl: getPolicyType: ResponseParcel{code=400, message='cannot find seapp policy for policyName=unobtrusive-notification', result={}}
+12-16 14:21:39.573  1697  4932 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_POLICY_TYPE
+12-16 14:21:39.574  1697  4932 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_STRATEGY
+12-16 14:21:39.576  1697  4932 I NotificationService: enqueueNotificationInternal Channel Info : pkg=com.pockt48.lrc_to_cc_video.debug id=2048 importance =2, notification= Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 actions=1 vis=PRIVATE)
+12-16 14:21:39.577  1697  4932 I HwNotificationService: shouldBlockByMediaController : pkgName =com.pockt48.lrc_to_cc_video.debug,isCustomNotification =false,isMediaNotification =false
+12-16 14:21:39.577  2462  2462 D HwColumnSystem: normal mode, mWidthPixel: 1296
+12-16 14:21:39.578  1697  4932 I HwNotificationService: isNeedInterceptStart true, interceptionState:BACKGROUND, callerPkg:com.pockt48.lrc_to_cc_video.debug, uid:10811
+12-16 14:21:39.579  2462  2462 I NotifSectionsManager: updateFirstAndLastViewsForAllSections, changed:false
+12-16 14:21:39.579  1697  1697 E NotificationService: post notification snooze, pkg is com.pockt48.lrc_to_cc_video.debug snooze time 0
+12-16 14:21:39.579  1697  1697 E NotificationService: post notification snooze, pkg is com.pockt48.lrc_to_cc_video.debug contextId null
+12-16 14:21:39.580  1697  1697 I NotificationService: This notification is not used CallStyle
+12-16 14:21:39.580  1697  1697 I NotificationService: blockNotificationByPermission: appBanned=false,isSpecialNotification=false,isGroup=false
+12-16 14:21:39.582  2462  2462 D StackScrollAlgorithm: liveRowList is empty
+12-16 14:21:39.582  1697  1697 I HwNotificationDecisionCenter: getRemindDevice, isPhoneUsing=true, isHeadphoneAvailbale=false, isWatchAvailable=false, decision result=phone,record key=0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.583  1697  1697 I HwNotificationService: sbn is from push: false
+12-16 14:21:39.584  2462  2462 E NotificationContentView: updateSingleLinePinnedState: new=false;old=false, entry:0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.585  1697  1697 I HwNotificationService: specialType is:floating_window_notification ,topFullscreen is:false,isRequestSingleLine :false,HWMULTIWIN_ENABLED is:true
+12-16 14:21:39.585  2462  2462 I NotifContentInflater: cancelContentViewFrees, key : 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, contentViews : 11
+12-16 14:21:39.585  1697  1697 D HwNotificationService: mGameDndStatus is:false ,isGameDndSwitchOn is:false,isDeferLaunchActivity is:false
+12-16 14:21:39.585  2462  5542 I HwNotificationEntry: loadLargeIcon: true
+12-16 14:21:39.585  2462  5542 I HwNotificationEntry: loadAppIcon use cache
+12-16 14:21:39.586  2462  5542 I Bitmap  : source bitmap colorspace: sRGB IEC61966-2.1
+12-16 14:21:39.586  2462  5542 I HwNotificationEntry: loadAodIcon source:appIcon, key:0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.586  2462  2462 D HwEntryBindHelper: setCustomBackground start.
+12-16 14:21:39.586  2462  2462 D HwEntryBindHelper: setCustomBackground end.
+12-16 14:21:39.587  2462  2462 D HwEntryBindHelper: setCustomBackground start.
+12-16 14:21:39.587  2462  2462 D HwEntryBindHelper: setCustomBackground end.
+12-16 14:21:39.588  2462  2462 W HwActivetableNotificationViewImpl: isHeadsup=false, headsupAndPanelshrink=false, 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, false
+12-16 14:21:39.589  2462  2462 I HwNotificationContentInflater: startInflateViews entry inflate finish: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, 11, false
+12-16 14:21:39.594  2462  2462 D HwColumnSystem: normal mode, mWidthPixel: 1296
+12-16 14:21:39.594  1697  1697 I ActivityManager: setForegroundNotification enqueue time low: 143010773, 143010773
+12-16 14:21:39.594  2462  2462 D HwNotificationContentView: layoutChild childType[3], child == null
+12-16 14:21:39.595  2462  2462 D HwNotificationContentView: layoutChild childType[2], child == null
+12-16 14:21:39.595  2462  2462 I NotifSectionsManager: updateFirstAndLastViewsForAllSections, changed:false
+12-16 14:21:39.598  2462  2462 D StackScrollAlgorithm: liveRowList is empty
+12-16 14:21:39.601  2462  2462 I NotificationListener: onNotificationPosted: StatusBarNotification(pkg=com.pockt48.lrc_to_cc_video.debug user=UserHandle{0} id=2048 tag=null key=0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811: Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x6a color=0x00000000 groupKey=ranker_group2048 actions=1 vis=PRIVATE)) important=2, post=1797402099576, when=1797402099566,showWhen=true, vis=0, userid=0, hasFullScreenIntent=false,style=null, liveType: 0, channelType: 3, isUseSmallIcon: false, isFSWithoutSmallIcon:false
+12-16 14:21:39.605  1395 26331 I VENC    : VIDEO:[VencRectifyBitrate]:[84] small frame cnt 11 large frame cnt 0
+12-16 14:21:39.610  2462  2462 D InterruptionStateProvider: No bubble up: not allowed to bubble: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.611  2462  2462 D InterruptionStateProvider: No heads up: unimportant notification: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.612  1697  4932 I NotificationService: enqueueNotificationInternal: pkg=com.pockt48.lrc_to_cc_video.debug id=2048 notification=Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0xa color=0x00000000 actions=1 vis=PRIVATE), enqueue time: 143010814
+12-16 14:21:39.612  1697  4932 W HwNotificationManagerServiceEx: isBanNotification control information formats is invalid !
+12-16 14:21:39.613  1697  4932 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_POLICY_TYPE
+12-16 14:21:39.613  1697  4932 E SEAPP_C_SeAppPolicyManagerImpl: getPolicyType: ResponseParcel{code=400, message='cannot find seapp policy for policyName=unobtrusive-notification', result={}}
+12-16 14:21:39.613  1697  4932 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_POLICY_TYPE
+12-16 14:21:39.614  1697  4932 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_STRATEGY
+12-16 14:21:39.616  1697  4932 I NotificationService: enqueueNotificationInternal Channel Info : pkg=com.pockt48.lrc_to_cc_video.debug id=2048 importance =2, notification= Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 actions=1 vis=PRIVATE)
+12-16 14:21:39.616  1697  4932 I HwNotificationService: shouldBlockByMediaController : pkgName =com.pockt48.lrc_to_cc_video.debug,isCustomNotification =false,isMediaNotification =false
+12-16 14:21:39.617  1697  4932 E NotificationService: Package enqueue rate is 5.4988914. Shedding 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811. package=com.pockt48.lrc_to_cc_video.debug
+12-16 14:21:39.627  2462  2462 D HwColumnSystem: normal mode, mWidthPixel: 1296
+12-16 14:21:39.628  2462  2462 I NotifSectionsManager: updateFirstAndLastViewsForAllSections, changed:false
+12-16 14:21:39.630  2462  2462 D StackScrollAlgorithm: liveRowList is empty
+12-16 14:21:39.633  2462  2462 E NotificationContentView: updateSingleLinePinnedState: new=false;old=false, entry:0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.633  2462  2462 I NotifContentInflater: cancelContentViewFrees, key : 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, contentViews : 11
+12-16 14:21:39.634  2462  5542 I HwNotificationEntry: loadLargeIcon: true
+12-16 14:21:39.634  2462  5542 I HwNotificationEntry: loadAppIcon use cache
+12-16 14:21:39.635  2462  5542 I Bitmap  : source bitmap colorspace: sRGB IEC61966-2.1
+12-16 14:21:39.635  2462  5542 I HwNotificationEntry: loadAodIcon source:appIcon, key:0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.635  2462  2462 D HwEntryBindHelper: setCustomBackground start.
+12-16 14:21:39.636  2462  2462 D HwEntryBindHelper: setCustomBackground end.
+12-16 14:21:39.636  2462  2462 D HwEntryBindHelper: setCustomBackground start.
+12-16 14:21:39.636  2462  2462 D HwEntryBindHelper: setCustomBackground end.
+12-16 14:21:39.637  2462  2462 W HwActivetableNotificationViewImpl: isHeadsup=false, headsupAndPanelshrink=false, 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, false
+12-16 14:21:39.638  2462  2462 I HwNotificationContentInflater: startInflateViews entry inflate finish: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, 11, false
+12-16 14:21:39.643  2462  2462 D HwColumnSystem: normal mode, mWidthPixel: 1296
+12-16 14:21:39.644  2462  2462 D HwNotificationContentView: layoutChild childType[3], child == null
+12-16 14:21:39.644  2462  2462 D HwNotificationContentView: layoutChild childType[2], child == null
+12-16 14:21:39.644  2462  2462 I NotifSectionsManager: updateFirstAndLastViewsForAllSections, changed:false
+12-16 14:21:39.647  2462  2462 D StackScrollAlgorithm: liveRowList is empty
+12-16 14:21:39.652  1697  4932 I NotificationService: enqueueNotificationInternal: pkg=com.pockt48.lrc_to_cc_video.debug id=2048 notification=Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0xa color=0x00000000 actions=1 vis=PRIVATE), enqueue time: 143010854
+12-16 14:21:39.652  1395 26331 I VENC    : VIDEO:[VencRectifyBitrate]:[84] small frame cnt 11 large frame cnt 0
+12-16 14:21:39.653  1697  4932 W HwNotificationManagerServiceEx: isBanNotification control information formats is invalid !
+12-16 14:21:39.653  1697  4932 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_POLICY_TYPE
+12-16 14:21:39.654  1697  4932 E SEAPP_C_SeAppPolicyManagerImpl: getPolicyType: ResponseParcel{code=400, message='cannot find seapp policy for policyName=unobtrusive-notification', result={}}
+12-16 14:21:39.654  1697  4932 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_POLICY_TYPE
+12-16 14:21:39.654  1697  4932 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_STRATEGY
+12-16 14:21:39.657  1697  4932 I NotificationService: enqueueNotificationInternal Channel Info : pkg=com.pockt48.lrc_to_cc_video.debug id=2048 importance =2, notification= Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 actions=1 vis=PRIVATE)
+12-16 14:21:39.657  1697  4932 I HwNotificationService: shouldBlockByMediaController : pkgName =com.pockt48.lrc_to_cc_video.debug,isCustomNotification =false,isMediaNotification =false
+12-16 14:21:39.682  1697  2282 I TrafficMonitor: update:rxPkts:0,txPkts:0,rxBytes:0,txBytes:0
+12-16 14:21:39.682  1697  2282 I TrafficMonitor: gettimer:interval=2000
+12-16 14:21:39.694  1697  4932 I NotificationService: enqueueNotificationInternal: pkg=com.pockt48.lrc_to_cc_video.debug id=2048 notification=Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0xa color=0x00000000 actions=1 vis=PRIVATE), enqueue time: 143010895
+12-16 14:21:39.695  1697  4932 W HwNotificationManagerServiceEx: isBanNotification control information formats is invalid !
+12-16 14:21:39.695  1697  4932 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_POLICY_TYPE
+12-16 14:21:39.695  1697  4932 E SEAPP_C_SeAppPolicyManagerImpl: getPolicyType: ResponseParcel{code=400, message='cannot find seapp policy for policyName=unobtrusive-notification', result={}}
+12-16 14:21:39.696  1697  4932 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_POLICY_TYPE
+12-16 14:21:39.696  1697  4932 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_STRATEGY
+12-16 14:21:39.699  1697  4932 I NotificationService: enqueueNotificationInternal Channel Info : pkg=com.pockt48.lrc_to_cc_video.debug id=2048 importance =2, notification= Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 actions=1 vis=PRIVATE)
+12-16 14:21:39.700  1697  4932 I HwNotificationService: shouldBlockByMediaController : pkgName =com.pockt48.lrc_to_cc_video.debug,isCustomNotification =false,isMediaNotification =false
+12-16 14:21:39.706  1395 26331 I VENC    : VIDEO:[VencRectifyBitrate]:[84] small frame cnt 11 large frame cnt 0
+12-16 14:21:39.735 26295 26317 D HwGalleryCacheManagerImpl: mIsEffect:false
+12-16 14:21:39.738  1697  4932 I NotificationService: enqueueNotificationInternal: pkg=com.pockt48.lrc_to_cc_video.debug id=2048 notification=Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0xa color=0x00000000 actions=1 vis=PRIVATE), enqueue time: 143010939
+12-16 14:21:39.738  1697  4932 W HwNotificationManagerServiceEx: isBanNotification control information formats is invalid !
+12-16 14:21:39.738  1697  4932 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_POLICY_TYPE
+12-16 14:21:39.739  1395  1803 W GraphicBufferSource: released unpopulated slots: [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63]
+12-16 14:21:39.739  1697  4932 E SEAPP_C_SeAppPolicyManagerImpl: getPolicyType: ResponseParcel{code=400, message='cannot find seapp policy for policyName=unobtrusive-notification', result={}}
+12-16 14:21:39.739  1697  4932 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_POLICY_TYPE
+12-16 14:21:39.740  1697  4932 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_STRATEGY
+12-16 14:21:39.743  1697  4932 I NotificationService: enqueueNotificationInternal Channel Info : pkg=com.pockt48.lrc_to_cc_video.debug id=2048 importance =2, notification= Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 actions=1 vis=PRIVATE)
+12-16 14:21:39.743  1697  4932 I HwNotificationService: shouldBlockByMediaController : pkgName =com.pockt48.lrc_to_cc_video.debug,isCustomNotification =false,isMediaNotification =false
+12-16 14:21:39.744  1697  4932 I HwNotificationService: isNeedInterceptStart true, interceptionState:BACKGROUND, callerPkg:com.pockt48.lrc_to_cc_video.debug, uid:10811
+12-16 14:21:39.745  1697  1697 E NotificationService: post notification snooze, pkg is com.pockt48.lrc_to_cc_video.debug snooze time 0
+12-16 14:21:39.745  1697  1697 E NotificationService: post notification snooze, pkg is com.pockt48.lrc_to_cc_video.debug contextId null
+12-16 14:21:39.746  1697  1697 I NotificationService: This notification is not used CallStyle
+12-16 14:21:39.746  1697  1697 I NotificationService: blockNotificationByPermission: appBanned=false,isSpecialNotification=false,isGroup=false
+12-16 14:21:39.749  1697  1697 I HwNotificationDecisionCenter: getRemindDevice, isPhoneUsing=true, isHeadphoneAvailbale=false, isWatchAvailable=false, decision result=phone,record key=0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.750  1697  1697 I HwNotificationService: sbn is from push: false
+12-16 14:21:39.752  1697  1697 I HwNotificationService: specialType is:floating_window_notification ,topFullscreen is:false,isRequestSingleLine :false,HWMULTIWIN_ENABLED is:true
+12-16 14:21:39.753  1697  1697 D HwNotificationService: mGameDndStatus is:false ,isGameDndSwitchOn is:false,isDeferLaunchActivity is:false
+12-16 14:21:39.758  1395 26331 I VENC    : VIDEO:[Check]:[454] EOS frame buffer, back to user
+12-16 14:21:39.759  1395 26331 W VENC    : VIDEO:[VencDrvEflQueryChnX]:[1251] check failed ChnID:0 
+12-16 14:21:39.762  1697  1697 I ActivityManager: setForegroundNotification enqueue time low: 143010939, 143010939
+12-16 14:21:39.763  2462  2462 I NotificationListener: onNotificationPosted: StatusBarNotification(pkg=com.pockt48.lrc_to_cc_video.debug user=UserHandle{0} id=2048 tag=null key=0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811: Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x6a color=0x00000000 groupKey=ranker_group2048 actions=1 vis=PRIVATE)) important=2, post=1797402099742, when=1797402099732,showWhen=true, vis=0, userid=0, hasFullScreenIntent=false,style=null, liveType: 0, channelType: 3, isUseSmallIcon: false, isFSWithoutSmallIcon:false
+12-16 14:21:39.766 26295 26348 I MPEG4Writer: track threadEntry write buffer end
+12-16 14:21:39.766 26295 26319 I MPEG4Writer: stop
+12-16 14:21:39.766 26295 26348 V MediaWriter: Track event err/info msg:101, trackId:1, type:1000,val:0
+12-16 14:21:39.766 26295 26319 I MPEG4Writer: reset, stopSource: 1, waitForAnyPreviousCallToComplete: 1
+12-16 14:21:39.766 26295 26319 D MPEG4Writer: Video track stopping. Stop source
+12-16 14:21:39.767 26295 26348 I MPEG4Writer: Received total/0-length (180/0) buffers and encoded 180 frames. - Video
+12-16 14:21:39.767 26295 26319 D MPEG4Writer: Video track source stopping
+12-16 14:21:39.767 26295 26319 D MPEG4Writer: Video track source stopped
+12-16 14:21:39.767 26295 26319 D MPEG4Writer: Video track stopped. Status:0. Stop source
+12-16 14:21:39.767 26295 26319 I MPEG4Writer: Stopping writer thread
+12-16 14:21:39.767 26295 26319 I MPEG4Writer: Stopping writer thread locked.
+12-16 14:21:39.768 26295 26346 I MPEG4Writer: threadFunc run continue, chunk available or stop, mDone: 1
+12-16 14:21:39.768 26295 26346 I MPEG4Writer: writeAllChunks
+12-16 14:21:39.768 26295 26346 D MPEG4Writer: 0 chunks are written in the last batch
+12-16 14:21:39.768 26295 26346 I MPEG4Writer: threadFunc mOffset:116893, mMaxOffsetAppend:0
+12-16 14:21:39.768 26295 26319 I MPEG4Writer: WriterThread stopped. Status:0
+12-16 14:21:39.768 26295 26319 I MPEG4Writer: writeMoovBox start
+12-16 14:21:39.768 26295 26319 I MPEG4Writer: Adjust the moov start time from 0 us -> 0 us
+12-16 14:21:39.768 26295 26319 I MPEG4Writer: Video track writeTrackHeader start.
+12-16 14:21:39.768 26295 26319 I MPEG4Writer: Video track writeTrackHeader end.
+12-16 14:21:39.768 26295 26319 I MPEG4Writer: writeMoovBox end.
+12-16 14:21:39.769 26295 26319 I MPEG4Writer: MOOV atom was written to the file
+12-16 14:21:39.769 26295 26319 D MPEG4Writer: release()
+12-16 14:21:39.769 26295 26319 D MPEG4Writer: ftruncate mPreAllocateFileEndOffset:119057 mOffset:1535 mMdatEndOffset:116893 diff:2164
+12-16 14:21:39.772 26295 26319 D MPEG4Writer: final fsync() takes 2 ms, file size 116893
+12-16 14:21:39.772 26295 26319 D MPEG4Writer: MP4WtrCtrlHlpLooper stopped
+12-16 14:21:39.772 26295 26319 D MPEG4Writer: Top 5 write durations(microseconds): #1:232 #2:238 #3:241 #4:257 #5:346
+12-16 14:21:39.772 26295 26319 I MPEG4Writer: reset, stopSource: 1, waitForAnyPreviousCallToComplete: 1
+12-16 14:21:39.772 26295 26319 D MPEG4Writer: Video track stopping. Stop source
+12-16 14:21:39.772 26295 26319 E MPEG4Writer: Stop() called but track is not started or stopped
+12-16 14:21:39.773  2462  2462 D InterruptionStateProvider: No bubble up: not allowed to bubble: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.774  2462  2462 D InterruptionStateProvider: No heads up: unimportant notification: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.777 26295 26319 I MediaCodec: MediaCodec releaseAsync
+12-16 14:21:39.778 26295 26324 I ACodec  : ACodec initiateShutdown
+12-16 14:21:39.778 26295 26325 W ACodec  : forcing OMX state to Idle when received shutdown in ExecutingState
+12-16 14:21:39.778  1395  1803 I OMXComponentEncoder: VIDEO:[SendCommand]:[390] SendCommand, cmd(0), param(2)
+12-16 14:21:39.779 26295 26324 I MediaCodec: kWhatRelease or kWhatStop processing is complete.
+12-16 14:21:39.779  1395 26327 I VENC    : VIDEO:[FlushOutputBuffers]:[223] flush output port success
+12-16 14:21:39.779  1395 26327 I VENC    : VIDEO:[FlushInputBuffers]:[200] flush input port success
+12-16 14:21:39.779  1395 26327 I VENC    : VIDEO:[VencDrvEflStopVenc]:[1034] exit VencDrvEflStopVenc()
+12-16 14:21:39.779  1395 26327 I VENC    : VIDEO:[VENC_DRV_StopReceivePic]:[688] VENC_DRV_StopReceivePic, stop Chn 0 OK
+12-16 14:21:39.779  1395 26327 I VENC    : VIDEO:[VENC_DRV_EncStatics]:[670] Chn 0 reEncode frmCnt 0
+12-16 14:21:39.779  1395 26327 I StateInfo: VIDEO:[OnEvent]:[170] Executing --> Idle
+12-16 14:21:39.779  1395 26327 I OMXComponentEncoder: VIDEO:[HandleEvent]:[816] OMXComponentEncoder::HandleEvent event(655364)
+12-16 14:21:39.779  1395 26327 I OMXComponentEncoder: VIDEO:[HandleEvent]:[816] OMXComponentEncoder::HandleEvent event(655371)
+12-16 14:21:39.779  1395 26327 I OMXComponentEncoder: VIDEO:[HandleEvent]:[830] NotifyClient state(2) done
+12-16 14:21:39.779 26295 26319 I ExportCoordinator: stage=Finalizing task=20261216-142138-654-c2b13c25-3e47-48fb-ac21-868351c53540 atMs=1085
+12-16 14:21:39.779  1395 26328 I OMXNodeInstance: state has changed to: 2
+12-16 14:21:39.779  2740  2998 I DeviceStateService: app: com.pockt48.lrc_to_cc_video.debug pid: 26295 release mediacodec.
+12-16 14:21:39.780  1395  1803 I OMXComponentEncoder: VIDEO:[SendCommand]:[390] SendCommand, cmd(0), param(1)
+12-16 14:21:39.789  1395 26327 I VENC    : VIDEO:[DecreaseLoads]:[190] decrease loads
+12-16 14:21:39.789  1395 26327 I VENC    : VIDEO:[UpdatePowerMode]:[88] set power mode: core num is 1, power level is 0, need update is 0
+12-16 14:21:39.789  1395 26327 I DeviceBufferIon: VIDEO:[DeInit]:[46] ion device close success
+12-16 14:21:39.790  1395 26327 I VENC    : VIDEO:[VencDrvEflDestroyVenc]:[955] destroy, sec venc 0, normal venc 0
+12-16 14:21:39.793  1395 26327 I VENC    : VIDEO:[VENC_DRV_Close]:[587] close venc firmware success, open count is 0
+12-16 14:21:39.793  2462  2462 D HwColumnSystem: normal mode, mWidthPixel: 1296
+12-16 14:21:39.793  1395 26327 I StateInfo: VIDEO:[OnEvent]:[132] Idle --> Loaded
+12-16 14:21:39.793  1395 26327 I OMXComponentEncoder: VIDEO:[HandleEvent]:[816] OMXComponentEncoder::HandleEvent event(655371)
+12-16 14:21:39.793  1395 26327 I OMXComponentEncoder: VIDEO:[HandleEvent]:[830] NotifyClient state(1) done
+12-16 14:21:39.793  1395 26328 I OMXNodeInstance: state has changed to: 1
+12-16 14:21:39.794 26295 26319 I ExportCoordinator: stage=Saving task=20261216-142138-654-c2b13c25-3e47-48fb-ac21-868351c53540 atMs=1100
+12-16 14:21:39.795  2462  2462 I NotifSectionsManager: updateFirstAndLastViewsForAllSections, changed:false
+12-16 14:21:39.795  1395  1802 I RecordEvent: VIDEO:[ReleaseRecordEvent]:[176] ReleaseRecordEvent success
+12-16 14:21:39.796  1395  1802 I OMXComponentEncoder: VIDEO:[Deinit]:[156] all encode module destroy success
+12-16 14:21:39.796  1395  1802 I android.hardware.media.omxhwext@1.0-service: VIDEO:[DestroyOMXCodec]:[103] unload component dll
+12-16 14:21:39.797  1395  1802 I ComponentCore: VIDEO:[OMX_FreeHandle]:[185] unload (OMX.hisi.video.encoder.avc) success, component type : normal_enc, num : 0
+12-16 14:21:39.798 26295 26319 I HwApiCacheMangerEx: apicache path=/storage/emulated/0 state=mounted key=com.pockt48.lrc_to_cc_video.debug#10811#256
+12-16 14:21:39.798 26295 26319 I HwApiCacheMangerEx: need clear apicache,because volumes changed,oldCnt=1 newCnt=1
+12-16 14:21:39.799  2462  2462 D StackScrollAlgorithm: liveRowList is empty
+12-16 14:21:39.799 26295 26324 D MediaCodec: flushMediametrics
+12-16 14:21:39.800 26295 26324 I MediaCodec: mediacodec kWhatReleaseCompleted end
+12-16 14:21:39.800 26295 26324 D MediaCodec: flushMediametrics
+12-16 14:21:39.802  1437  1636 E ScreemCommon: perf_db# perf db has been closed
+12-16 14:21:39.802  2462  2462 E NotificationContentView: updateSingleLinePinnedState: new=false;old=false, entry:0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.802  2462  2462 I NotifContentInflater: cancelContentViewFrees, key : 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, contentViews : 11
+12-16 14:21:39.803  2462  5542 I HwNotificationEntry: loadLargeIcon: true
+12-16 14:21:39.803  2462  5542 I HwNotificationEntry: loadAppIcon use cache
+12-16 14:21:39.804 26295 26319 I StubController: system app validUid:10811, isFriend:false
+12-16 14:21:39.804  2462  5542 I Bitmap  : source bitmap colorspace: sRGB IEC61966-2.1
+12-16 14:21:39.805  2462  5542 I HwNotificationEntry: loadAodIcon source:appIcon, key:0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811
+12-16 14:21:39.805  2462  2462 D HwEntryBindHelper: setCustomBackground start.
+12-16 14:21:39.805  2462  2462 D HwEntryBindHelper: setCustomBackground end.
+12-16 14:21:39.806  1697  3102 I HwActivityManagerServiceEx: provider is prevented for not-prevent
+12-16 14:21:39.806  2462  2462 D HwEntryBindHelper: setCustomBackground start.
+12-16 14:21:39.806  2462  2462 D HwEntryBindHelper: setCustomBackground end.
+12-16 14:21:39.806  1697  3102 I ContentProviderHelper: Successfully start provider ContentProviderRecord{edc5e3e u0 com.android.providers.media.module/com.android.providers.media.MediaProvider} launchingApp=null caller pid= 26295
+12-16 14:21:39.807  2740  2998 E NumberUtils: Number Format err! str: 
+12-16 14:21:39.807  2462  2462 W HwActivetableNotificationViewImpl: isHeadsup=false, headsupAndPanelshrink=false, 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, false
+12-16 14:21:39.809  2462  2462 I HwNotificationContentInflater: startInflateViews entry inflate finish: 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, 11, false
+12-16 14:21:39.810  2462  2462 D HwColumnSystem: normal mode, mWidthPixel: 1296
+12-16 14:21:39.810  2462  2462 D HwNotificationContentView: layoutChild childType[3], child == null
+12-16 14:21:39.811  2462  2462 D HwNotificationContentView: layoutChild childType[2], child == null
+12-16 14:21:39.811  2462  2462 I NotifSectionsManager: updateFirstAndLastViewsForAllSections, changed:false
+12-16 14:21:39.814  1697  3102 D CompatibilityChangeReporter: Compat change id reported: 149924527; UID 10811; state: ENABLED
+12-16 14:21:39.815  2462  2462 D StackScrollAlgorithm: liveRowList is empty
+12-16 14:21:39.815  1697  3102 D CompatibilityChangeReporter: Compat change id reported: 132649864; UID 10811; state: DISABLED
+12-16 14:21:39.816  1697  3102 D CompatibilityChangeReporter: Compat change id reported: 182734110; UID 10811; state: ENABLED
+12-16 14:21:39.844  5708 31732 I ctaifs  : <com.pockt48.lrc_to_cc_video.debug>[com.pockt48.lrc_to_cc_video.debug][com.pockt48.lrc_to_cc_video.debug]:[openFile] openFile
+12-16 14:21:39.853  5708 31732 D MediaProvider: Open with FUSE. FilePath: /storage/emulated/0/Movies/直播弹幕/.pending-1798006899811-幕刻_20261216_142138_654_c2b13c25.mp4. Uid: 10811. Media Capabilities Uid: 0. ShouldRedact: false. ShouldTranscode: false
+12-16 14:21:39.874  1697  3102 I HwConnectivityServiceEx: set 1000, metered: false, value: false
+12-16 14:21:39.875  5708 31732 D MediaProvider: Moving /storage/emulated/0/Movies/直播弹幕/.pending-1798006899811-幕刻_20261216_142138_654_c2b13c25.mp4 to /storage/emulated/0/Movies/直播弹幕/幕刻_20261216_142138_654_c2b13c25.mp4
+12-16 14:21:39.878  1697  3102 D CompatibilityChangeReporter: Compat change id reported: 180326732; UID 10811; state: ENABLED
+12-16 14:21:39.889  5708 31732 V MediaStore: Examining volume emulated;0 with name external_primary and state mounted
+12-16 14:21:39.918  5708 31732 I ModernMediaScanner: max id 116857
+12-16 14:21:39.921  1392  1392 I MetadataRetrieverClient: PN=mediaserver, SN=StagefrightMetadataRetriever, CN=1, MU=10300
+12-16 14:21:39.923  1392  1392 D StagefrightMetadataRetriever: FileSource remote
+12-16 14:21:39.926  1390 27208 I MediaExtractorFactory: MediaExtractorFactory::CreateFromService (null), uid = 1013
+12-16 14:21:39.927  1437  1636 E ScreemCommon: perf_db# perf db has been closed
+12-16 14:21:39.933  1390 27208 I MPEG4Extractor: constructor
+12-16 14:21:39.933  1390 27208 I MediaExtractorFactory: Created an extractor 'MPEG4Extractor' with confidence 0.40
+12-16 14:21:39.933  1390 27208 D SampleTable: Time-to-sample table size : 16
+12-16 14:21:39.933  1390 27208 D SampleTable: Sample-to-chunk table nums : 1
+12-16 14:21:39.934  1390 27208 E Utils   : did not find width and/or height
+12-16 14:21:39.932  1392  1392 W mediaserver: type=1400 audit(0.0:368632): avc: denied { search } for name="5708" dev="proc" ino=2775365 scontext=u:r:mediaserver:s0 tcontext=u:r:mediaprovider_app:s0:c238,c256,c512,c768 tclass=dir permissive=0
+12-16 14:21:39.935  1392  1392 I ServiceUtilities: GetPackageNameByUid packages size is 1, packages[0] com.android.providers.media.module, uid(10238)
+12-16 14:21:39.936  1392  1392 I PtsAndIndexConversion: SetDataSource
+12-16 14:21:39.937  1392  1392 I PtsAndIndexConversion: get fileSize: 116893
+12-16 14:21:39.937  1391  1421 D iMonitor: create: 990942102
+12-16 14:21:39.939  1391  1421 I iMonitor: send: 990942102
+12-16 14:21:39.940  1390 27208 E Utils   : did not find width and/or height
+12-16 14:21:39.942  1390  1752 I MPEG4Extractor: destructor
+12-16 14:21:39.942  1392  1392 I MetadataRetrieverClient: PN=mediaserver, SN=StagefrightMetadataRetriever, CN=1, MU=10300
+12-16 14:21:39.942  1437  1636 E ScreemCommon: perf_db# perf db has been closed
+12-16 14:21:39.943  1392  1392 D StagefrightMetadataRetriever: FileSource remote
+12-16 14:21:39.945  1390  1752 I MediaExtractorFactory: MediaExtractorFactory::CreateFromService (null), uid = 1013
+12-16 14:21:39.947  1437  1636 E ScreemCommon: perf_db# perf db has been closed
+12-16 14:21:39.951  1390  1752 I MPEG4Extractor: constructor
+12-16 14:21:39.951  1390  1752 I MediaExtractorFactory: Created an extractor 'MPEG4Extractor' with confidence 0.40
+12-16 14:21:39.952  1390  1752 D SampleTable: Time-to-sample table size : 16
+12-16 14:21:39.952  1390  1752 D SampleTable: Sample-to-chunk table nums : 1
+12-16 14:21:39.952  1390  1752 E Utils   : did not find width and/or height
+12-16 14:21:39.948  1392  1392 W mediaserver: type=1400 audit(0.0:368633): avc: denied { search } for name="5708" dev="proc" ino=2775365 scontext=u:r:mediaserver:s0 tcontext=u:r:mediaprovider_app:s0:c238,c256,c512,c768 tclass=dir permissive=0
+12-16 14:21:39.953  1392  1392 I ServiceUtilities: GetPackageNameByUid packages size is 1, packages[0] com.android.providers.media.module, uid(10238)
+12-16 14:21:39.954  1392  1392 I PtsAndIndexConversion: SetDataSource
+12-16 14:21:39.954  1391  1421 D iMonitor: create: 990942102
+12-16 14:21:39.955  1392  1392 I PtsAndIndexConversion: get fileSize: 116893
+12-16 14:21:39.957  1391  1421 I iMonitor: send: 990942102
+12-16 14:21:39.957  1390  1752 E Utils   : did not find width and/or height
+12-16 14:21:39.966  1390  1752 I MPEG4Extractor: destructor
+12-16 14:21:39.972  1437  1636 E ScreemCommon: perf_db# perf db has been closed
+12-16 14:21:39.979 26295 26319 I ExportCoordinator: stage=Done task=20261216-142138-654-c2b13c25-3e47-48fb-ac21-868351c53540 atMs=1284
+12-16 14:21:39.983  1697  1697 I NotificationService: cancelNotificationLocked called,tell the app,reason = 8,sbn key = 0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811, false, true
+12-16 14:21:39.986   918  2320 D AudioPolicyService: getUidState(10811) cacheIter->second.first, return cacheIter->second.second(4)
+12-16 14:21:39.989  1697  1697 I AudioManager: getMode
+12-16 14:21:39.989  1697  1697 V AudioManager: getMode...
+12-16 14:21:39.989  1697  1697 I AudioManager: getMode end
+12-16 14:21:39.989  2740  2998 I PassThroughStats: pkg=com.pockt48.lrc_to_cc_video.debug service=com.pockt48.lrc_to_cc_video.debug/com.pockt48.lrc_to_cc_video.data.export.ExportService type=1 fg_duration=0 bg_duration=1296
+12-16 14:21:39.990  2740  2998 I AppBgModeMgr: pkg:com.pockt48.lrc_to_cc_video.debug fgService:com.pockt48.lrc_to_cc_video.debug/com.pockt48.lrc_to_cc_video.data.export.ExportService serviceType:1 stop, runningTime:1296 bgRunningTime:1296
+12-16 14:21:39.991  1697  1697 I SWAP_Scene: Entering notifySceneData notifySceneData. EventType:NOTIFICATION_RECEIVED pkg:com.pockt48.lrc_to_cc_video.debug uid:10811 pid:2048 proc: activity:null
+12-16 14:21:39.993  2462  2462 I NotificationListener: onNotificationRemoved: StatusBarNotification(pkg=com.pockt48.lrc_to_cc_video.debug user=UserHandle{0} id=2048 tag=null key=0|com.pockt48.lrc_to_cc_video.debug|2048|null|10811: Notification(channel=media_export shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x6a color=0x00000000 groupKey=ranker_group2048 actions=1 vis=PRIVATE)) reason: 8
+12-16 14:21:39.995  1697  1697 I SWAP_Scene: Entering notifySceneData notifySceneData. EventType:NOTIFICATION_RECEIVED pkg:com.pockt48.lrc_to_cc_video.debug uid:10811 pid:2048 proc: activity:null
+12-16 14:21:39.996  2740  2998 I AppManager: app:com.pockt48.lrc_to_cc_video.debug Notification update time:143011200
+12-16 14:21:39.996  2740  2998 I AppManager: app : com.pockt48.lrc_to_cc_video.debug remove Notification persist:true now Ids:{}
+12-16 14:21:39.997  2740  2998 I AppManager: app:com.pockt48.lrc_to_cc_video.debug Notification update time:143011200
+12-16 14:21:39.997  2740  2998 I AppManager: app : com.pockt48.lrc_to_cc_video.debug remove Notification persist:true now Ids:null
+12-16 14:21:39.999  1697  1697 I SWAP_Scene: Entering notifySceneData notifySceneData. EventType:NOTIFICATION_RECEIVED pkg:com.pockt48.lrc_to_cc_video.debug uid:10811 pid:2048 proc: activity:null
+12-16 14:21:40.001  1697  1697 I SWAP_Scene: Entering notifySceneData notifySceneData. EventType:NOTIFICATION_RECEIVED pkg:com.pockt48.lrc_to_cc_video.debug uid:10811 pid:2048 proc: activity:null
+12-16 14:21:40.002  1697  1697 I SWAP_Scene: Entering notifySceneData notifySceneData. EventType:NOTIFICATION_RECEIVED pkg:com.pockt48.lrc_to_cc_video.debug uid:10811 pid:2048 proc: activity:null
+12-16 14:21:40.004  1697  1697 I SWAP_Scene: Entering notifySceneData notifySceneData. EventType:NOTIFICATION_RECEIVED pkg:com.pockt48.lrc_to_cc_video.debug uid:10811 pid:2048 proc: activity:null
+12-16 14:21:40.004  1697  1697 I SWAP_Scene: Entering notifySceneData notifySceneData. EventType:NOTIFICATION_RECEIVED pkg:com.pockt48.lrc_to_cc_video.debug uid:10811 pid:2048 proc: activity:null
+12-16 14:21:40.006  2740  2998 I AppManager: app:com.pockt48.lrc_to_cc_video.debug Notification update time:143011210
+12-16 14:21:40.006  2740  2998 I AppManager: app : com.pockt48.lrc_to_cc_video.debug remove Notification persist:true now Ids:null
+12-16 14:21:40.006  2740  2998 I AppManager: app:com.pockt48.lrc_to_cc_video.debug Notification update time:143011210
+12-16 14:21:40.006  1697  1697 I SWAP_Scene: Entering notifySceneData notifySceneData. EventType:NOTIFICATION_RECEIVED pkg:com.pockt48.lrc_to_cc_video.debug uid:10811 pid:2048 proc: activity:null
+12-16 14:21:40.006  2740  2998 I AppManager: app : com.pockt48.lrc_to_cc_video.debug remove Notification persist:true now Ids:null
+12-16 14:21:40.006  2740  2998 I AppManager: app:com.pockt48.lrc_to_cc_video.debug Notification update time:143011210
+12-16 14:21:40.006  2740  2998 I AppManager: app : com.pockt48.lrc_to_cc_video.debug remove Notification persist:true now Ids:null
+12-16 14:21:40.007  2740  2998 I AppManager: app:com.pockt48.lrc_to_cc_video.debug Notification update time:143011210
+12-16 14:21:40.007  2740  2998 I AppManager: app : com.pockt48.lrc_to_cc_video.debug remove Notification persist:true now Ids:null
+12-16 14:21:40.007  2740  2998 I AppManager: app:com.pockt48.lrc_to_cc_video.debug Notification update time:143011210
+12-16 14:21:40.007  2740  2998 I AppManager: app : com.pockt48.lrc_to_cc_video.debug remove Notification persist:true now Ids:null
+12-16 14:21:40.009  2740  2998 I AppManager: app:com.pockt48.lrc_to_cc_video.debug Notification update time:143011212
+12-16 14:21:40.009  2740  2998 I AppManager: app : com.pockt48.lrc_to_cc_video.debug remove Notification persist:true now Ids:null
+12-16 14:21:40.076   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:40.076   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:40.082 26295 26315 I System.out: service legacy saved uri=content://media/external/video/media/116857 engine=Legacy
+12-16 14:21:40.097  5708 31732 I MediaProvider: controlDeleteMedia content://media/external/video/media/116857
+12-16 14:21:40.097  5708 31732 I MediaProvider: controlDeleteMedia id: 116857
+12-16 14:21:40.098  5708 31732 V MediaProvider: no control flag
+12-16 14:21:40.110  5708 31732 I MediaProvider: controlDeleteMedia end deleteType: -1 deleteCount: 1
+12-16 14:21:40.112  5708 31732 I MediaProvider: Deleted 0 0 0 0 0 0 0 0 items on external due to com.pockt48.lrc_to_cc_video.debug
+12-16 14:21:40.136 26295 26315 I TestRunner: finished: legacyEngineCompletesFullExport(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest)
+12-16 14:21:40.145 26295 26315 I TestRunner: run finished: 1 tests, 0 failed, 0 ignored
+12-16 14:21:40.160  1697  4942 I WindowManager: removeWindowToken: displayid:0 binder:android.os.Binder@e5bc95d token:WindowToken{f5d42d2 android.os.Binder@e5bc95d}
+12-16 14:21:40.162  1697  4942 I WindowManager: removeWindowToken: displayid:0 binder:android.os.Binder@e5bc95d token:null
+12-16 14:21:40.162  1697  4942 W WindowManager: removeWindowToken: Attempted to remove non-existing token: android.os.Binder@e5bc95d
+12-16 14:21:40.163  1697  4942 I [SPMN]  : insert SECURE -- name = accessibility_enabled, package = android, user = 0, value = 0
+12-16 14:21:40.164  1697  4942 I AccessibilityManagerService: AMS updateAccessibilityButtonTargetsLocked 
+12-16 14:21:40.165  1697  3102 I [SPMN]  : insert SYSTEM -- name = accelerometer_rotation, package = android, user = 0, value = 1
+12-16 14:21:40.165  1697  3102 I HwDisplayRotationEx: swingRotationForSensor desireRotation 0 swingRotation -2 sensorRotation -1 lastRotation 0
+12-16 14:21:40.165  1697  3102 I WindowManager: Deferring rotation, rotation not changed, rotation=0
+12-16 14:21:40.170  1697  1697 D BatterySaverPolicy: accessibility changed to false, updating policy.
+12-16 14:21:40.171  1697  1876 I PowerManagerService-JNI: fingersense switch state:1
+12-16 14:21:40.172  1697  1876 I PowerManagerService-JNI: ignore fingersense switch state:0
+12-16 14:21:40.173   922   922 I Layer   : [*#5653] reparent null
+12-16 14:21:40.174   922   922 I Layer   : *#5653: destroyed
+12-16 14:21:40.177   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:40.177   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:40.180  1697  4932 I ActivityManager: Force stopping com.pockt48.lrc_to_cc_video.debug appid=10811 user=0: finished inst
+12-16 14:21:40.181 26281 26281 D AndroidRuntime: Leaving RuntimeInit!
+12-16 14:21:40.181 26281 26281 D AndroidRuntime: Shutting down VM
+12-16 14:21:40.181   918  2320 D AudioPolicyService: getUidState(10811) cacheIter->second.first, return cacheIter->second.second(4)
+12-16 14:21:40.183   918  2320 D AudioPolicyService: getUidState(10811) !cacheIter->second.first, return PROCESS_STATE_UNKNOWN
+12-16 14:21:40.187  1697  4932 I ActivityManager: Killing 26295:com.pockt48.lrc_to_cc_video.debug/u0a811 (adj 0): stop com.pockt48.lrc_to_cc_video.debug due to finished inst
+12-16 14:21:40.189  1697  4932 D ActivityManager: cleanUpApplicationRecord app: 26295:com.pockt48.lrc_to_cc_video.debug/u0a811, bad: false, restarting: false, allowRestart: false
+12-16 14:21:40.189   922  1039 I VSyncReactor: still confirming period
+12-16 14:21:40.190  1697  2313 W HwAudioServiceEx: SoundEffectState bundle get reserved is invalid
+12-16 14:21:40.190  1697  2313 I HwAudioServiceEx: sendAppKilledIntentForKit, isKitPackageOnPause = false, isKitPackageKill = false, isKitPackageOnResume = false
+12-16 14:21:40.191   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:40.191   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:40.193  1697  4932 I ActivityManager: Start to clean task when force stop the app com.pockt48.lrc_to_cc_video.debug , reason:finished inst
+12-16 14:21:40.194  1697  4932 V HwActivityTaskManagerServiceEx: no need to start app lock
+12-16 14:21:40.195  1697  1879 I HwPowerManagerService: appdie release wakelock, pid = 26295, uid = 10811
+12-16 14:21:40.196  1697  1865 V ActivityTaskManager: Activity idle: null
+12-16 14:21:40.199  2719  6968 E HsmCoreServiceImpl: onTransact in code is: 102
+12-16 14:21:40.199  2719  6968 I MediaProcessHandler: processOp opType: 1, uid: 10811, pid: 26295
+12-16 14:21:40.199  2719  6968 W MediaProcessHandler: only the process it self can do this operation: 10811, 1000, 26295, 2891
+12-16 14:21:40.199  2719  6968 I MediaProcessHandler: executedCallBack opType: 1 mMediaStatusObservers.size=1
+12-16 14:21:40.199  1697  2235 W AwareLog: SchedLevelBoost: onProcessDied config not set!
+12-16 14:21:40.200  1697  1863 I SWAP_Scene: Entering notifySceneData notifySceneData. EventType:PROCESS_DIED pkg:com.pockt48.lrc_to_cc_video.debug uid:10811 pid:26295 proc: activity:null
+12-16 14:21:40.202  2756  2785 I LifecycleTransaction: activityCallbacks ActivityConfigurationChange{config={1.0 ?mcc?mnc [zh_US_#Hans,en_US] ldltr sw448dp w448dp h884dp 480dpi nrml long hdr widecg port night finger -keyb/v/h -nav/h winConfig={ mBounds=Rect(0, 0 - 1344, 2772) mAppBounds=Rect(0, 120 - 1344, 2772) mMaxBounds=Rect(0, 0 - 1344, 2772) mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=home mAlwaysOnTop=undefined mRotation=ROTATION_0 mPopOverMode=0} suim:1 extflag:8 s.14 fontWeightAdjustment=0}}
+12-16 14:21:40.202  1697  4875 I SWAP_Scene: This app was killed: com.pockt48.lrc_to_cc_video.debug
+12-16 14:21:40.209   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:40.209   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:40.225   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:40.225   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:40.226  1697  1888 I libprocessgroup: Successfully killed process cgroup uid 10811 pid 26295 in 37ms
+12-16 14:21:40.238  1697  4931 I ActivityManager: appDiedLocked: pid=26295, app=ProcessRecord{2e34d22 0:com.pockt48.lrc_to_cc_video.debug/u0a811}, fromBinderDied=true, reason=null
+12-16 14:21:40.238  1697  4931 V ActivityManager: Got obituary of 26295:com.pockt48.lrc_to_cc_video.debug
+12-16 14:21:40.239  1697  4931 W ActivityManager: Spurious death: diff, app=ProcessRecord{2e34d22 0:com.pockt48.lrc_to_cc_video.debug/u0a811}, curProc=null
+12-16 14:21:40.239   817   817 I Zygote  : Process 26295 exited due to signal 9 (Killed)
+12-16 14:21:40.341   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:40.341   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:40.407  2756  2756 I WallpaperManager: setWallpaperOffsetSteps xStep = 0.5, yStep = 1.0
+12-16 14:21:40.440   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:40.440   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:40.548  2719  3066 E Booster_BoosterdDelegate: [bindService]bindService start
+12-16 14:21:40.549  2719  3066 E Booster_BoosterdDelegate: [getBoosterdNativeService]Failed to get boosterd native service
+12-16 14:21:40.549  2719  3066 E Booster_BoosterdDelegate: [bindService]mService is null
+12-16 14:21:40.549  2719  3066 I OllieMsgCenter: publishEvt=2135097353
+12-16 14:21:40.555   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:40.556   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:40.679  1697  2282 I TrafficMonitor: expired arrive. level:-1
+12-16 14:21:40.679  1697  2282 I TrafficMonitor: during_ms:2002,period_ms:2000
+12-16 14:21:40.679  1697  2282 I TrafficMonitor: count:859,rx_sum:0,tx_sum:0,rxBytes:0,during_ms:2002,rx_speed:0.0,tx_speed:0.0,rto:0.0
+12-16 14:21:40.679  1697  2282 I HuaweiWifiWatchdogStateMachine: Get speed information rx_speed = 0 ,tx_speed = 0 ,isSpeedOk = false ,mBestSpeedInPeriod = 61
+12-16 14:21:40.693   893  1806 I audio_hw_usbaudio_ext: [get_extension_typec_parameters:189]: check show hires (false)

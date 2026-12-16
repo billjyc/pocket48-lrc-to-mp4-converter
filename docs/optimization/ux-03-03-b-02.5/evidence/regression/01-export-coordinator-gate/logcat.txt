@@ -1,0 +1,281 @@
+--------- beginning of main
+12-16 14:21:29.948  1697  2282 I WifiNl80211Manager: Noise: -89, Snr: 25, Chload: 56, rssi: -54, txBitrate: 1152, rxBitrate: 1297, frequency: 5220, UlDelay: 0, currentTxBytes: 14658694, currentTxPackets: 49921, currentTxFailed: 7, currentRxBytes: 35713114, currentRxPackets: 69083
+12-16 14:21:29.951  1697  2282 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@6525929
+12-16 14:21:29.966   816   839 I libnetd_resolv: ApiCount[0, 0, 0, 254, 0, 0, 0, 6, 0, 0, 1485, 57, 596, 319, 68, 118, 103, 0, 1771, 16738, 4]
+12-16 14:21:29.982   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:29.982   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:29.991 26230 26230 D HiTraceC: entered HiTraceInit, Log Registered: 1
+12-16 14:21:30.000 26230 26230 D appproc : Runtime type: ark runtime = 0
+12-16 14:21:30.000 26230 26230 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-16 14:21:30.000 26230 26230 D JniInvocation: ARK_RUNTIME (null)
+12-16 14:21:30.005 26230 26230 D HiTraceC: entered HiTraceInit, Log Registered: 1
+12-16 14:21:30.006 26230 26230 I app_process: HwDexFileLoaderInit mt_dexfile_loader_fn_ hw_mc.art.mt_dex_loader=1
+12-16 14:21:30.006 26230 26230 I app_process: HwDexFileLoaderInit mt_dexfile_loader_fn_ g_numThreads=4
+12-16 14:21:30.007 26230 26230 W app_process: [MemLeak.JavaTrack]: failed to dlopen libmemleak_tracker.so
+12-16 14:21:30.007 26230 26230 I AndroidRuntime: Using default boot image
+12-16 14:21:30.007 26230 26230 I AndroidRuntime: Leaving lock profiling enabled
+12-16 14:21:30.004 26230 26230 W app_process: type=1400 audit(0.0:368620): avc: denied { read } for name="u:object_r:odsign_prop:s0" dev="tmpfs" ino=455 scontext=u:r:shell:s0 tcontext=u:object_r:odsign_prop:s0 tclass=file permissive=0
+12-16 14:21:30.007 26230 26230 W libc    : Access denied finding property "odsign.verification.success"
+12-16 14:21:30.009 26230 26230 I app_process: HwCustType is 0
+12-16 14:21:30.009 26230 26230 E app_process: open file error
+12-16 14:21:30.009 26230 26230 I app_process: no cota live update cust policy found
+12-16 14:21:30.010 26230 26230 I app_process: GetCfgDirRealPolicyValue: custPolicyDirs: /system/emui/base:/system/emui/china:/vendor/etc:/odm/cust/all/cn:/odm/etc:/odm/hw_odm/NOH-AN00:/hw_product/etc:/hw_product/region_comm/china:/preas/china:/hw_product/hw_oem/NOH-AN00:/preload/NOH-AN00/all/cn:/cust/global:/cust/hw/cn:/version/cust/all/cn:/hw_product/special_cust/NOH-AN00/all/cn:/version/special_cust/NOH-AN00/all/cn:/cust/cotalite:/cust/ecota
+12-16 14:21:30.010 26230 26230 W app_process: ART APEX data files are untrusted.
+12-16 14:21:30.010 26230 26230 I app_process: Opt gc perf enable = 1
+12-16 14:21:30.010 26230 26230 I app_process: ScopedPromotePriority logging = 0
+12-16 14:21:30.097   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:30.097   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:30.101 26230 26230 W app_process: DexFile /hw_product/etc/jar/Mdm/hw_mdm_framework.jar is in boot class path but is not in a known location
+12-16 14:21:30.101 26230 26230 E app_process: GcSupervisor: libimonitor.so not found!!
+12-16 14:21:30.113 26230 26230 D app_process: Time zone APEX ICU file found: /apex/com.android.tzdata/etc/icu/icu_tzdata.dat
+12-16 14:21:30.113 26230 26230 D app_process: I18n APEX ICU file found: /system/usr/icu/icudt68l.dat
+12-16 14:21:30.121 26230 26230 I app_process: Reinit property: dalvik.vm.checkjni= false
+12-16 14:21:30.121 26230 26230 I app_process: ReInitProperties: persist.vm.debug.dumpapi= false
+12-16 14:21:30.125 26230 26230 I HwPartBasicPlatformFactory: add android.common.HwPartBasicPlatformFactoryImpl to memory.
+12-16 14:21:30.127 26230 26230 W libc    : Access denied finding property "ro.config.hw_curved_side_disp"
+12-16 14:21:30.124 26230 26230 W main    : type=1400 audit(0.0:368621): avc: denied { read } for name="u:object_r:curved_side_prop:s0" dev="tmpfs" ino=274 scontext=u:r:shell:s0 tcontext=u:object_r:curved_side_prop:s0 tclass=file permissive=0
+12-16 14:21:30.131 26230 26230 I HWSERVICES: hwnative_get_component_register:libdrmbitmap,JNI
+12-16 14:21:30.138 26230 26230 V HwFrameworkFactory: successes to get AllImpl object and return....
+12-16 14:21:30.138 26230 26230 E Zygote  : register_com_android_internal_os_Zygote result = 0
+12-16 14:21:30.138 26230 26230 I app_process: power log dlsym ok
+12-16 14:21:30.139 26230 26230 W libc    : Access denied finding property "ro.config.vol_steps"
+12-16 14:21:30.136 26230 26230 W main    : type=1400 audit(0.0:368622): avc: denied { read } for name="u:object_r:huawei_audio_public_read_prop:s0" dev="tmpfs" ino=364 scontext=u:r:shell:s0 tcontext=u:object_r:huawei_audio_public_read_prop:s0 tclass=file permissive=0
+--------- beginning of system
+12-16 14:21:30.142 26230 26230 D AndroidRuntime: Entered preForkInit.
+12-16 14:21:30.142 26230 26230 D AndroidRuntime: RuntimeInit: Starting tool
+12-16 14:21:30.142 26230 26230 D AndroidRuntime: Entered RuntimeInit!
+12-16 14:21:30.150 26230 26230 D AndroidRuntime: Calling main entry com.android.commands.am.Am
+12-16 14:21:30.155 26230 26230 W libc    : Access denied finding property "persist.arkinit.disable"
+12-16 14:21:30.152 26230 26230 W main    : type=1400 audit(0.0:368623): avc: denied { read } for name="u:object_r:arkinit_prop:s0" dev="tmpfs" ino=200 scontext=u:r:shell:s0 tcontext=u:object_r:arkinit_prop:s0 tclass=file permissive=0
+12-16 14:21:30.159  1697  4932 W ActivityManager: allow to startInstrumentation for callingPid: 26230, className: ComponentInfo{com.pockt48.lrc_to_cc_video.debug.test/androidx.test.runner.AndroidJUnitRunner}, because visibleWindow: false isCallerShell: true isAdbEnabled: true isStartInstrumentEnable true
+12-16 14:21:30.159  1697  4932 I ActivityManager: Force stopping com.pockt48.lrc_to_cc_video.debug appid=10811 user=0: start instr
+12-16 14:21:30.160  1697  4932 I ActivityManager: Start to clean task when force stop the app com.pockt48.lrc_to_cc_video.debug , reason:start instr
+12-16 14:21:30.160  1697  4932 V HwActivityTaskManagerServiceEx: no need to start app lock
+12-16 14:21:30.160  1697  4932 I BigFontUtils: adjustAppProcessConfiguration appInfo:com.pockt48.lrc_to_cc_video.debug
+12-16 14:21:30.160  1697  1865 V ActivityTaskManager: Activity idle: null
+12-16 14:21:30.161  2756  2785 I LifecycleTransaction: activityCallbacks ActivityConfigurationChange{config={1.0 ?mcc?mnc [zh_US_#Hans,en_US] ldltr sw448dp w448dp h884dp 480dpi nrml long hdr widecg port night finger -keyb/v/h -nav/h winConfig={ mBounds=Rect(0, 0 - 1344, 2772) mAppBounds=Rect(0, 120 - 1344, 2772) mMaxBounds=Rect(0, 0 - 1344, 2772) mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=home mAlwaysOnTop=undefined mRotation=ROTATION_0 mPopOverMode=0} suim:1 extflag:8 s.14 fontWeightAdjustment=0}}
+12-16 14:21:30.163  1697  4932 D CompatibilityChangeReporter: Compat change id reported: 135634846; UID 10811; state: DISABLED
+12-16 14:21:30.163  1697  4932 D CompatibilityChangeReporter: Compat change id reported: 177438394; UID 10811; state: DISABLED
+12-16 14:21:30.164  1697  4932 D CompatibilityChangeReporter: Compat change id reported: 135772972; UID 10811; state: DISABLED
+12-16 14:21:30.164  1697  4932 D CompatibilityChangeReporter: Compat change id reported: 135754954; UID 10811; state: ENABLED
+12-16 14:21:30.164  1697  4932 I ActivityManager: Posting procStart msg for 0:com.pockt48.lrc_to_cc_video.debug/u0a811
+12-16 14:21:30.164  1697  1886 I ActivityManager: startProcess: asking zygote to start proc ProcessRecord{26c3099 0:com.pockt48.lrc_to_cc_video.debug/u0a811}
+12-16 14:21:30.164  1697  1886 D CompatibilityChangeReporter: Compat change id reported: 143937733; UID 10811; state: ENABLED
+12-16 14:21:30.164  1697  1886 W ActivityManager: Unknown package:com.google.android.gms
+12-16 14:21:30.164  1697  1886 W ActivityManager: Unknown package:com.huawei.hwid.tv
+12-16 14:21:30.164  1697  1886 W ActivityManager: Unknown package:com.huawei.hms
+12-16 14:21:30.165  1697  1886 I ZygoteProcess: Zygote use usap: false
+12-16 14:21:30.166   918  2320 D AudioPolicyService: getUidState(10811) !cacheIter->second.first, return PROCESS_STATE_UNKNOWN
+12-16 14:21:30.167   918  2320 D AudioPolicyService: getUidState(10811) !cacheIter->second.first, return PROCESS_STATE_UNKNOWN
+12-16 14:21:30.184   817   817 D Zygote  : Forked child process 26245
+12-16 14:21:30.186  1697  1886 I ActivityManager: Start proc 26245:com.pockt48.lrc_to_cc_video.debug/u0a811 for added application com.pockt48.lrc_to_cc_video.debug
+12-16 14:21:30.187  1697  1886 I SWAP_Scene: Entering notifySceneData notifySceneData. EventType:PROCESS_CREATE pkg:com.pockt48.lrc_to_cc_video.debug uid:10811 pid:26245 proc: activity:null
+12-16 14:21:30.187  1697  1886 I HwActivityManagerServiceEx: notifyProcessStatusChange::pkg:com.pockt48.lrc_to_cc_video.debug pid:26245 uid:10811
+12-16 14:21:30.190 26245 26245 I SELinux : system_file lable set found!!!!!
+12-16 14:21:30.190 26245 26245 I SELinux : value : u:object_r:system_data_file:s0
+12-16 14:21:30.190 26245 26245 I SELinux : path : /data/user
+12-16 14:21:30.190 26245 26245 I SELinux : system_file lable set found!!!!!
+12-16 14:21:30.190 26245 26245 I SELinux : value : u:object_r:system_data_file:s0
+12-16 14:21:30.190 26245 26245 I SELinux : path : /data/data
+12-16 14:21:30.190 26245 26245 I SELinux : system_file lable set found!!!!!
+12-16 14:21:30.190 26245 26245 I SELinux : value : u:object_r:system_data_file:s0
+12-16 14:21:30.190 26245 26245 I SELinux : path : /data/user_de/0
+12-16 14:21:30.190 26245 26245 I SELinux : system_file lable set found!!!!!
+12-16 14:21:30.190 26245 26245 I SELinux : value : u:object_r:system_data_file:s0
+12-16 14:21:30.190 26245 26245 I SELinux : path : /data/user_de
+12-16 14:21:30.188 26245 26245 W main    : type=1400 audit(0.0:368624): avc: denied { write } for name="tasks" dev="tmpfs" ino=1470 scontext=u:r:zygote:s0 tcontext=u:object_r:device:s0 tclass=file permissive=0 app=com.pockt48.lrc_to_cc_video.debug
+12-16 14:21:30.198 26245 26245 I _cc_video.debu: Late-enabling -Xcheck:jni
+12-16 14:21:30.228 26245 26245 I _cc_video.debu: Reinit property: dalvik.vm.checkjni= false
+12-16 14:21:30.228 26245 26245 I _cc_video.debu: ReInitProperties: persist.vm.debug.dumpapi= false
+12-16 14:21:30.235  5244  5264 I adbd    : jdwp connection from 26245
+12-16 14:21:30.236 26245 26245 I AndroidRuntime: RuntimeInit: Starting application from zygote
+12-16 14:21:30.237 26245 26245 D AndroidRuntime: Entered RuntimeInit!
+12-16 14:21:30.244 26245 26245 I AndroidRuntime: MethodAndArgsCaller run()
+12-16 14:21:30.254 26245 26245 D ActivityThread: Attach thread to application
+12-16 14:21:30.261  1697  4932 D CompatibilityChangeReporter: Compat change id reported: 168419799; UID 10811; state: DISABLED
+12-16 14:21:30.263  2756  2785 I LifecycleTransaction: activityCallbacks ActivityConfigurationChange{config={1.0 ?mcc?mnc [zh_US_#Hans,en_US] ldltr sw448dp w448dp h884dp 480dpi nrml long hdr widecg port night finger -keyb/v/h -nav/h winConfig={ mBounds=Rect(0, 0 - 1344, 2772) mAppBounds=Rect(0, 120 - 1344, 2772) mMaxBounds=Rect(0, 0 - 1344, 2772) mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=home mAlwaysOnTop=undefined mRotation=ROTATION_0 mPopOverMode=0} suim:1 extflag:8 s.14 fontWeightAdjustment=0}}
+12-16 14:21:30.264   918  2320 D AudioPolicyService: getUidState(10811) !cacheIter->second.first, return PROCESS_STATE_UNKNOWN
+12-16 14:21:30.266   918  2320 D AudioPolicyService: getUidState(10811) cacheIter->second.first, return cacheIter->second.second(-1)
+12-16 14:21:30.278 26245 26245 D CompatibilityChangeReporter: Compat change id reported: 171979766; UID 10811; state: ENABLED
+12-16 14:21:30.281 26245 26260 I ActivityThread: Init compatible state: true
+12-16 14:21:30.282 26245 26260 D HwFrameworkSecurityPartsFactory: HwFrameworkSecurityPartsFactory in.
+12-16 14:21:30.282 26245 26260 I HwFrameworkSecurityPartsFactory: add HwFrameworkSecurityPartsFactory to memory.
+12-16 14:21:30.282 26245 26260 D BehaviorCollectManager: hook process for AI virus second
+12-16 14:21:30.284 26245 26260 I BehaviorCollectManager: bindAnalyzerService: huawei.android.security.IAppBehaviorDataAnalyzer$Stub$Proxy@ead8e7b pid:26245
+12-16 14:21:30.285 26245 26245 I Typeface: fontManager.getInitFontWeightScale:0.85
+12-16 14:21:30.324 26245 26245 W ActivityThread: Package uses different ABI(s) than its instrumentation: package[com.pockt48.lrc_to_cc_video.debug]: arm64-v8a, null instrumentation[com.pockt48.lrc_to_cc_video.debug.test]: null, null
+12-16 14:21:30.325 26245 26245 I LoadedApk: createSharedLibrariesLoaders::sharedLibraries is null
+12-16 14:21:30.350 26245 26245 W _cc_video.debu: OpenDexFilesFromOat: open oat file failed and fallback to load dex file from apk, package_name = com.pockt48.lrc_to_cc_video.debug version_code = 1 context = 0xb400007018b1b800 class_loader = dalvik.system.PathClassLoader/0x0();java.lang.BootClassLoader/0xb40000703e016140 class_loader_status = 0 dex_location = /data/app/~~d0dGLCYb9qT3RETASsiqfA==/com.pockt48.lrc_to_cc_video.debug.test-89LxDSAWQ1dX9LiKsUJw6A==/base.apk dex_location_writable = 0 oat_file_exists = 0 is_compressed_dex = 0 is_jank_perceptible = 1 is_process_on_top = 0 is_main_thread = 1 fallback_time = 24293229
+12-16 14:21:30.396  2756  2756 I WallpaperManager: setWallpaperOffsetSteps xStep = 0.5, yStep = 1.0
+12-16 14:21:30.414   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:30.414   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:30.426   922  1039 I VSyncReactor: still confirming period
+12-16 14:21:30.528   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:30.528   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:30.535  2719  3066 E Booster_BoosterdDelegate: [bindService]bindService start
+12-16 14:21:30.536  2719  3066 E Booster_BoosterdDelegate: [getBoosterdNativeService]Failed to get boosterd native service
+12-16 14:21:30.536  2719  3066 E Booster_BoosterdDelegate: [bindService]mService is null
+12-16 14:21:30.536  2719  3066 I OllieMsgCenter: publishEvt=2135097353
+12-16 14:21:30.550 26245 26245 W _cc_video.debu: OpenDexFilesFromOat: open oat file failed and fallback to load dex file from apk, package_name = com.pockt48.lrc_to_cc_video.debug version_code = 1 context = 0xb400007018b1b800 class_loader = dalvik.system.PathClassLoader/0x0();java.lang.BootClassLoader/0xb40000703e016140 class_loader_status = 0 dex_location = /data/app/~~5Qdq96VPqgh20Oe0VgRwAA==/com.pockt48.lrc_to_cc_video.debug-Bp7suwiLBbNzdheQxTpczQ==/base.apk dex_location_writable = 0 oat_file_exists = 0 is_compressed_dex = 0 is_jank_perceptible = 1 is_process_on_top = 0 is_main_thread = 1 fallback_time = 199074479
+12-16 14:21:30.568 26245 26245 V GraphicsEnvironment: ANGLE Developer option for 'com.pockt48.lrc_to_cc_video.debug' set to: 'default'
+12-16 14:21:30.568 26245 26245 V GraphicsEnvironment: Neither updatable production driver nor prerelease driver is supported.
+12-16 14:21:30.569 26245 26260 I HwApiCacheMangerEx: apicache path=/storage/emulated/0 state=mounted key=com.pockt48.lrc_to_cc_video.debug#10811#256
+12-16 14:21:30.570 26245 26260 I HwApiCacheMangerEx: need clear apicache,because volumes changed,oldCnt=0 newCnt=1
+12-16 14:21:30.570 26245 26245 I LoadedApk: createSharedLibrariesLoaders::sharedLibraries is null
+12-16 14:21:30.572 26245 26260 I HwApiCacheMangerEx: apicache path=/storage/emulated/0 state=mounted key=com.pockt48.lrc_to_cc_video.debug#10811#0
+12-16 14:21:30.572 26245 26260 I HwApiCacheMangerEx: need clear apicache,because volumes changed,oldCnt=1 newCnt=1
+12-16 14:21:30.586 26245 26245 W _cc_video.debu: OpenDexFilesFromOat: open oat file failed and fallback to load dex file from apk, package_name = com.pockt48.lrc_to_cc_video.debug version_code = 1 context = 0xb400007018b1b8f0 class_loader = dalvik.system.PathClassLoader/0x0();dalvik.system.PathClassLoader/0xb400007018b22a00(/data/app/~~d0dGLCYb9qT3RETASsiqfA==/com.pockt48.lrc_to_cc_video.debug.test-89LxDSAWQ1dX9LiKsUJw6A==/base.apk/0xb400007018b1ed40:+!classes2.dex/0xb400007018b1ec80:+!classes3.dex/0xb400007018b1ee00:+!classes4.dex/0xb400007018b1ef80:+!classes5.dex/0xb400007018b1f100:+!classes6.dex/0xb400007018b1f280:+!classes7.dex/0xb400007018b1f400:+!classes8.dex/0xb400007018b1f580:+!classes9.dex/0xb400007018b1f700:+!classes10.dex/0xb400007018b1f880:+!classes11.dex/0xb400007018b1fa00:+!classes12.dex/0xb400007018b1fb80:+!classes13.dex/0xb400007018b1fd00:/data/app/~~5Qdq96VPqgh20Oe0VgRwAA==/com.pockt48.lrc_to_cc_video.debug-Bp7suwiLBbNzdheQxTpczQ==/base.apk/0xb400007018b6b000:+!classes2.dex/0xb400007018b1fe80:+!classes3.dex/0xb400007018b6b0c0:+!classes4.dex/0xb400007018b6b240:+!classes5.dex/0xb400007018b6b3c0:+!classes6.dex/0xb400007018b6b540:+!classes7.dex/0xb400007018b6b6c0:+!classes8.dex/0xb400007018b6b840:+!classes9.dex/0xb400007018b6b9c0:+!classes10.dex/0xb400007018b6bb40:+!classes11.dex/0xb400007018b6bcc0:+!classes12.dex/0xb400007018b6be40:+!classes13.dex/0xb400007018b6bfc0:+!classes14.dex/0xb400007018b6c140:+!classes15.dex/0xb400007018b6c2c0:+!classes16.dex/0xb400007018b6c440:+!classes17.dex/0xb400007018b6c5c0:+!classes18.dex/0xb400007018b6c740:+!classes19.dex/0xb400007018b6c8c0);java.lang.BootClassLoader/0xb40000703e016140 class_loader_status = 0 dex_location = /data/app/~~d0dGLCYb9qT3RETASsiqfA==/com.pockt48.lrc_to_cc_video.debug.test-89LxDSAWQ1dX9LiKsUJw6A==/base.apk dex_location_writable = 0 oat_file_exists = 0 is_compressed_dex = 0 is_jank_perceptible = 1 is_process_on_top = 0 is_main_thread = 1 fallback_time = 15840624
+12-16 14:21:30.757 26245 26245 W _cc_video.debu: OpenDexFilesFromOat: open oat file failed and fallback to load dex file from apk, package_name = com.pockt48.lrc_to_cc_video.debug version_code = 1 context = 0xb400007018b1b8f0 class_loader = dalvik.system.PathClassLoader/0x0();dalvik.system.PathClassLoader/0xb400007018b22a00(/data/app/~~d0dGLCYb9qT3RETASsiqfA==/com.pockt48.lrc_to_cc_video.debug.test-89LxDSAWQ1dX9LiKsUJw6A==/base.apk/0xb400007018b1ed40:+!classes2.dex/0xb400007018b1ec80:+!classes3.dex/0xb400007018b1ee00:+!classes4.dex/0xb400007018b1ef80:+!classes5.dex/0xb400007018b1f100:+!classes6.dex/0xb400007018b1f280:+!classes7.dex/0xb400007018b1f400:+!classes8.dex/0xb400007018b1f580:+!classes9.dex/0xb400007018b1f700:+!classes10.dex/0xb400007018b1f880:+!classes11.dex/0xb400007018b1fa00:+!classes12.dex/0xb400007018b1fb80:+!classes13.dex/0xb400007018b1fd00:/data/app/~~5Qdq96VPqgh20Oe0VgRwAA==/com.pockt48.lrc_to_cc_video.debug-Bp7suwiLBbNzdheQxTpczQ==/base.apk/0xb400007018b6b000:+!classes2.dex/0xb400007018b1fe80:+!classes3.dex/0xb400007018b6b0c0:+!classes4.dex/0xb400007018b6b240:+!classes5.dex/0xb400007018b6b3c0:+!classes6.dex/0xb400007018b6b540:+!classes7.dex/0xb400007018b6b6c0:+!classes8.dex/0xb400007018b6b840:+!classes9.dex/0xb400007018b6b9c0:+!classes10.dex/0xb400007018b6bb40:+!classes11.dex/0xb400007018b6bcc0:+!classes12.dex/0xb400007018b6be40:+!classes13.dex/0xb400007018b6bfc0:+!classes14.dex/0xb400007018b6c140:+!classes15.dex/0xb400007018b6c2c0:+!classes16.dex/0xb400007018b6c440:+!classes17.dex/0xb400007018b6c5c0:+!classes18.dex/0xb400007018b6c740:+!classes19.dex/0xb400007018b6c8c0);java.lang.BootClassLoader/0xb40000703e016140 class_loader_status = 0 dex_location = /data/app/~~5Qdq96VPqgh20Oe0VgRwAA==/com.pockt48.lrc_to_cc_video.debug-Bp7suwiLBbNzdheQxTpczQ==/base.apk dex_location_writable = 0 oat_file_exists = 0 is_compressed_dex = 0 is_jank_perceptible = 1 is_process_on_top = 0 is_main_thread = 1 fallback_time = 170317708
+12-16 14:21:30.775 26245 26245 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: true
+12-16 14:21:30.776 26245 26245 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: true
+12-16 14:21:30.777 26245 26245 I AndroidJUnitRunner: newApplication com.pockt48.lrc_to_cc_video.CommentsApplication
+12-16 14:21:30.781 26245 26245 I HwViewStackScaleFactory: add android.view.HwViewStackScaleFactory@70e7f2d to memory.
+12-16 14:21:30.788 26245 26260 I AwareBitmapCacher: init processName:com.pockt48.lrc_to_cc_video.debug pid=26245 uid=10811
+12-16 14:21:30.789 26245 26263 E AwareLog: AtomicFileUtils: readFileLines file not exist: android.util.AtomicFile@80e129
+12-16 14:21:30.789   922  1022 I EventThread: addSoftwareVsyncConnection: mCurrentRefreshRate is 0
+12-16 14:21:30.815  1697  2810 I ContentProviderHelper: publishContentProviders app: ProcessRecord{26c3099 26245:com.pockt48.lrc_to_cc_video.debug/u0a811}, providers.size: 1
+12-16 14:21:30.816 26245 26245 I AndroidJUnitRunner: onCreate Bundle[mParcelledData.dataSize=160]
+12-16 14:21:30.816 26245 26245 D AndroidJUnitRunner: Use the raw file system for managing file I/O.
+12-16 14:21:30.824 26245 26245 V TestEventClient: No service name argument was given (testDiscoveryService, testRunEventService or orchestratorService)
+12-16 14:21:30.826 26245 26265 D AndroidJUnitRunner: onStart is called.
+12-16 14:21:30.835 26245 26245 I HwTypeface: updateFont: scale=1.0
+12-16 14:21:30.835 26245 26245 I HwTypeface: size is 0, use default font family
+12-16 14:21:30.859 26245 26245 W FontFamily: updateFonts: mFonts is null for android.graphics.fonts.FontFamily@88275dc
+12-16 14:21:30.909 26245 26245 I ActivityThread: finishPreloaded preloadStatus 0
+12-16 14:21:30.909 26245 26245 I HwViewRootImpl: Add sceneId 1 topId: 0
+12-16 14:21:30.909 26245 26245 I ActivityThread: handleBindApplication cost: 632
+12-16 14:21:30.971 26245 26265 I TestRunner: run started: 17 tests
+12-16 14:21:30.973 26245 26265 I TestRunner: started: unauthorizedProjectFrameRateRejectsBeforeEnvironmentCollection(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 14:21:31.076   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:31.076   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:31.095 26245 26265 I TestRunner: finished: unauthorizedProjectFrameRateRejectsBeforeEnvironmentCollection(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 14:21:31.099 26245 26265 I TestRunner: started: failedRollbackRestoresPreviousJournalWithoutOverwritingConcurrentTask(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 14:21:31.192   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:31.192   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:31.292  2756  2756 I WallpaperManager: setWallpaperOffsetSteps xStep = 0.5, yStep = 1.0
+12-16 14:21:31.309   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:31.309   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:31.321   922  1039 I VSyncReactor: still confirming period
+12-16 14:21:31.325 26245 26265 I TestRunner: finished: failedRollbackRestoresPreviousJournalWithoutOverwritingConcurrentTask(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 14:21:31.329 26245 26265 I TestRunner: started: illegalFrameRateOutsideFrozenPresetsRejectedAtExecutionLayer(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 14:21:31.342 26245 26265 I TestRunner: finished: illegalFrameRateOutsideFrozenPresetsRejectedAtExecutionLayer(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 14:21:31.345 26245 26265 I TestRunner: started: allowBecomingAllowWithWarningBeforeExecutionRejectsUnconfirmedPlan(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 14:21:31.356 26245 26265 I TestRunner: finished: allowBecomingAllowWithWarningBeforeExecutionRejectsUnconfirmedPlan(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 14:21:31.360 26245 26265 I TestRunner: started: consumedWarningTokenDuringJournalWriteRejectsAndRollsBackJournal(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 14:21:31.397 26245 26265 I TestRunner: finished: consumedWarningTokenDuringJournalWriteRejectsAndRollsBackJournal(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 14:21:31.400 26245 26265 I TestRunner: started: cancellingDuringLeaseAcquisitionReleasesOwnershipOnceReturned(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 14:21:31.423   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:31.423   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:31.483 26245 26265 I TestRunner: finished: cancellingDuringLeaseAcquisitionReleasesOwnershipOnceReturned(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 14:21:31.487 26245 26265 I TestRunner: started: confirmationInvalidAfterRegistryVersionChange(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 14:21:31.508 26245 26265 I TestRunner: finished: confirmationInvalidAfterRegistryVersionChange(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 14:21:31.511 26245 26265 I TestRunner: started: cancellingWhileWaitingForExportLockReleasesAcquiredLease(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 14:21:31.622 26245 26265 I TestRunner: finished: cancellingWhileWaitingForExportLockReleasesAcquiredLease(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 14:21:31.627 26245 26265 I TestRunner: started: failedRollbackDoesNotDeleteConcurrentTaskJournalWithoutPrevious(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 14:21:31.674  1697  2282 I TrafficMonitor: update:rxPkts:2,txPkts:1,rxBytes:479,txBytes:64
+12-16 14:21:31.674  1697  2282 I TrafficMonitor: gettimer:interval=2000
+12-16 14:21:31.776 26245 26265 I TestRunner: finished: failedRollbackDoesNotDeleteConcurrentTaskJournalWithoutPrevious(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 14:21:31.780 26245 26265 I TestRunner: started: fpsGateRejectsEvenWhenDeclarationSupported(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 14:21:31.803 26245 26265 I TestRunner: finished: fpsGateRejectsEvenWhenDeclarationSupported(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 14:21:31.807 26245 26265 I TestRunner: started: tokenInvalidBeforeAcceptanceReleasesLeaseAndDoesNotStartService(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 14:21:31.827 26245 26265 I TestRunner: finished: tokenInvalidBeforeAcceptanceReleasesLeaseAndDoesNotStartService(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 14:21:31.830 26245 26265 I TestRunner: started: allowWithWarningWithoutValidConfirmationRejectedBeforeSideEffects(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 14:21:31.846 26245 26265 I TestRunner: finished: allowWithWarningWithoutValidConfirmationRejectedBeforeSideEffects(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 14:21:31.848 26245 26265 I TestRunner: started: capabilityInvalidatedDuringJournalWriteRejectsRollsBackAndReleasesLease(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 14:21:31.888 26245 26265 I TestRunner: finished: capabilityInvalidatedDuringJournalWriteRejectsRollsBackAndReleasesLease(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 14:21:31.891 26245 26265 I TestRunner: started: validWarningConfirmationAllowsExecutionAndIsSingleUse(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 14:21:31.943 26245 26265 I TestRunner: finished: validWarningConfirmationAllowsExecutionAndIsSingleUse(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 14:21:31.947 26245 26265 I TestRunner: started: standardPresetWithoutVerifiedRecordRejects(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 14:21:31.962 26245 26265 I TestRunner: finished: standardPresetWithoutVerifiedRecordRejects(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 14:21:31.965 26245 26265 I TestRunner: started: confirmationInvalidAfterEnvironmentChange(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 14:21:31.982 26245 26265 I TestRunner: finished: confirmationInvalidAfterEnvironmentChange(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 14:21:31.985 26245 26265 I TestRunner: started: unsupportedDeclarationRejectsBeforeJournalLeaseOrServiceStart(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 14:21:31.998 26245 26265 I TestRunner: finished: unsupportedDeclarationRejectsBeforeJournalLeaseOrServiceStart(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 14:21:32.006 26245 26265 I TestRunner: run finished: 17 tests, 0 failed, 0 ignored
+12-16 14:21:32.020  1697  2810 I ActivityManager: Force stopping com.pockt48.lrc_to_cc_video.debug appid=10811 user=0: finished inst
+12-16 14:21:32.021  1697  2810 I ActivityManager: Killing 26245:com.pockt48.lrc_to_cc_video.debug/u0a811 (adj 0): stop com.pockt48.lrc_to_cc_video.debug due to finished inst
+12-16 14:21:32.021 26230 26230 D AndroidRuntime: Leaving RuntimeInit!
+12-16 14:21:32.022 26230 26230 D AndroidRuntime: Shutting down VM
+12-16 14:21:32.022   918  2320 D AudioPolicyService: getUidState(10811) cacheIter->second.first, return cacheIter->second.second(4)
+12-16 14:21:32.023  1697  2810 D ActivityManager: cleanUpApplicationRecord app: 26245:com.pockt48.lrc_to_cc_video.debug/u0a811, bad: false, restarting: false, allowRestart: false
+12-16 14:21:32.023   918  2320 D AudioPolicyService: getUidState(10811) !cacheIter->second.first, return PROCESS_STATE_UNKNOWN
+12-16 14:21:32.023  1697  2313 W HwAudioServiceEx: SoundEffectState bundle get reserved is invalid
+12-16 14:21:32.023  1697  2313 I HwAudioServiceEx: sendAppKilledIntentForKit, isKitPackageOnPause = false, isKitPackageKill = false, isKitPackageOnResume = false
+12-16 14:21:32.024  2772  5521 I HiAnalyticsKit: AppDieListener=> appRemove event is valid
+12-16 14:21:32.024  1697  1879 I HwPowerManagerService: appdie release wakelock, pid = 26245, uid = 10811
+12-16 14:21:32.026   629  7030 I keystore2: keystore2::security_level: keystore security_level create_operation caller_uid:10072
+12-16 14:21:32.026  1697  2810 I ActivityManager: Start to clean task when force stop the app com.pockt48.lrc_to_cc_video.debug , reason:finished inst
+12-16 14:21:32.027   629  7030 I keystore2: beginkeystore KeyMintDevice begin
+12-16 14:21:32.027  1697  2810 V HwActivityTaskManagerServiceEx: no need to start app lock
+12-16 14:21:32.027   631   631 I TEEKeyMaster: BeginKm start
+12-16 14:21:32.028   631   631 I TEEKeyMaster: Disable the enhanced crypto!
+12-16 14:21:32.029  1697  1865 V ActivityTaskManager: Activity idle: null
+12-16 14:21:32.030  1697  1863 I SWAP_Scene: Entering notifySceneData notifySceneData. EventType:PROCESS_DIED pkg:com.pockt48.lrc_to_cc_video.debug uid:10811 pid:26245 proc: activity:null
+12-16 14:21:32.030  1697  2235 W AwareLog: SchedLevelBoost: onProcessDied config not set!
+12-16 14:21:32.031  2756  2785 I LifecycleTransaction: activityCallbacks ActivityConfigurationChange{config={1.0 ?mcc?mnc [zh_US_#Hans,en_US] ldltr sw448dp w448dp h884dp 480dpi nrml long hdr widecg port night finger -keyb/v/h -nav/h winConfig={ mBounds=Rect(0, 0 - 1344, 2772) mAppBounds=Rect(0, 120 - 1344, 2772) mMaxBounds=Rect(0, 0 - 1344, 2772) mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=home mAlwaysOnTop=undefined mRotation=ROTATION_0 mPopOverMode=0} suim:1 extflag:8 s.14 fontWeightAdjustment=0}}
+12-16 14:21:32.031  2719  4148 E HsmCoreServiceImpl: onTransact in code is: 102
+12-16 14:21:32.031  1697  4875 I SWAP_Scene: This app was killed: com.pockt48.lrc_to_cc_video.debug
+12-16 14:21:32.032  2719  4148 I MediaProcessHandler: processOp opType: 1, uid: 10811, pid: 26245
+12-16 14:21:32.032  2719  4148 W MediaProcessHandler: only the process it self can do this operation: 10811, 1000, 26245, 2891
+12-16 14:21:32.032  2719  4148 I MediaProcessHandler: executedCallBack opType: 1 mMediaStatusObservers.size=1
+12-16 14:21:32.037   631   631 I TEEKeyMaster: out_params_buffer_len = 32
+12-16 14:21:32.037   631   631 I TEEKeyMaster: BeginKm success
+12-16 14:21:32.037   629  7030 I keystore2: beginkeystore KeyMintDevice begin end
+12-16 14:21:32.038   629  7030 I keystore2: updatekeystore KeyMintDevice update
+12-16 14:21:32.038   631   631 I TEEKeyMaster: UpdateKm start
+12-16 14:21:32.038   631   631 I TEEKeyMaster: Disable the enhanced crypto!
+12-16 14:21:32.042   631   631 I TEEKeyMaster: UpdateKm success
+12-16 14:21:32.042   629  7030 I keystore2: updatekeystore KeyMintDevice update end
+12-16 14:21:32.042   629  7030 I keystore2: finishkeystore KeyMintDevice finish
+12-16 14:21:32.043   631   631 I TEEKeyMaster: FinishKm start
+12-16 14:21:32.043   631   631 I TEEKeyMaster: Disable the enhanced crypto!
+12-16 14:21:32.045   631   631 I TEEKeyMaster: output data size=16
+12-16 14:21:32.045   631   631 I TEEKeyMaster: FinishKm success
+12-16 14:21:32.045   629  7030 I keystore2: finishkeystore KeyMintDevice finish end
+12-16 14:21:32.055  1697  1888 I libprocessgroup: Successfully killed process cgroup uid 10811 pid 26245 in 32ms
+12-16 14:21:32.058  1697  2810 I ActivityManager: appDiedLocked: pid=26245, app=ProcessRecord{26c3099 0:com.pockt48.lrc_to_cc_video.debug/u0a811}, fromBinderDied=true, reason=null
+12-16 14:21:32.058   629  7030 I keystore2: keystore2::security_level: keystore security_level create_operation caller_uid:10072
+12-16 14:21:32.058  1697  2810 V ActivityManager: Got obituary of 26245:com.pockt48.lrc_to_cc_video.debug
+12-16 14:21:32.058  1697  2810 W ActivityManager: Spurious death: diff, app=ProcessRecord{26c3099 0:com.pockt48.lrc_to_cc_video.debug/u0a811}, curProc=null
+12-16 14:21:32.059   629  7030 I keystore2: beginkeystore KeyMintDevice begin
+12-16 14:21:32.059   631   631 I TEEKeyMaster: BeginKm start
+12-16 14:21:32.059   631   631 I TEEKeyMaster: Disable the enhanced crypto!
+12-16 14:21:32.059   817   817 I Zygote  : Process 26245 exited due to signal 9 (Killed)
+12-16 14:21:32.063   631   631 I TEEKeyMaster: out_params_buffer_len = 4096
+12-16 14:21:32.063   631   631 I TEEKeyMaster: BeginKm success
+12-16 14:21:32.063   629  7030 I keystore2: beginkeystore KeyMintDevice begin end
+12-16 14:21:32.064   629  7030 I keystore2: updatekeystore KeyMintDevice update
+12-16 14:21:32.064   631   631 I TEEKeyMaster: UpdateKm start
+12-16 14:21:32.064   631   631 I TEEKeyMaster: Disable the enhanced crypto!
+12-16 14:21:32.066   631   631 I TEEKeyMaster: UpdateKm success
+12-16 14:21:32.067   629  7030 I keystore2: updatekeystore KeyMintDevice update end
+12-16 14:21:32.067   629  7030 I keystore2: finishkeystore KeyMintDevice finish
+12-16 14:21:32.067   631   631 I TEEKeyMaster: FinishKm start
+12-16 14:21:32.067   631   631 I TEEKeyMaster: Disable the enhanced crypto!
+12-16 14:21:32.069   631   631 I TEEKeyMaster: output data size=0
+12-16 14:21:32.069   631   631 I TEEKeyMaster: FinishKm success
+12-16 14:21:32.069   629  7030 I keystore2: finishkeystore KeyMintDevice finish end
+12-16 14:21:32.073  1697  2810 I DeviceIdentifiers: udid has been read success, return!
+12-16 14:21:32.074  2772  5521 I FormalHASDK: HAImpl==> onEvent. tag:Analytics_Kit_Tag, type:0, eventId:ak_302
+12-16 14:21:32.398   922  1039 I VSyncReactor: still confirming period
+12-16 14:21:32.408  2756  2756 I WallpaperManager: setWallpaperOffsetSteps xStep = 0.5, yStep = 1.0
+12-16 14:21:32.415   922  1039 I VSyncPredictor: setPeriod: 16666666
+12-16 14:21:32.435   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:32.435   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:32.525   893  1806 I audio_hw_usbaudio_ext: [get_extension_typec_parameters:189]: check show hires (false)
+12-16 14:21:32.529 24096 24100 I bms_behavior: runState = 1, cvStatus = 1 
+12-16 14:21:32.532 24096 24100 E bms_file: file /sys/class/hw_power/charger/direct_charger_sc4/direct_charge_succ is invalid
+12-16 14:21:32.537  2719  3066 E Booster_BoosterdDelegate: [bindService]bindService start
+12-16 14:21:32.538  2719  3066 E Booster_BoosterdDelegate: [getBoosterdNativeService]Failed to get boosterd native service
+12-16 14:21:32.539  2719  3066 E Booster_BoosterdDelegate: [bindService]mService is null
+12-16 14:21:32.539  2719  3066 I OllieMsgCenter: publishEvt=2135097353
+12-16 14:21:32.549 24096 24100 E bms_file: file /sys/class/hw_power/charger/direct_charger_sc4/direct_charge_succ is invalid
+12-16 14:21:32.550   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:32.550   881   939 W hwcomposer: CheckCldLayerValid:898: Invalid cld layer, discard it's capability!
+12-16 14:21:32.570 24096 24100 E bms_file: file /sys/class/hw_power/charger/direct_charger_sc4/direct_charge_succ is invalid
+12-16 14:21:32.585 24096 24100 E bms_file: file /sys/class/hw_power/charger/direct_charger_sc4/direct_charge_succ is invalid
+12-16 14:21:32.586 24096 24100 E bms_file: file /sys/class/hw_power/charger/direct_charger_sc4/direct_charge_succ is invalid
+12-16 14:21:32.586 24096 24100 I bms_behavior: monitor interval count 2893, name: Battery
+12-16 14:21:32.815  2719  3066 I TrafficStatisticsBoosterPlugin: handleMessage, msg = 2
+12-16 14:21:32.967  1697  2282 I WifiNl80211Manager: Noise: -89, Snr: 22, Chload: 67, rssi: -55, txBitrate: 1152, rxBitrate: 1297, frequency: 5220, UlDelay: 0, currentTxBytes: 14658906, currentTxPackets: 49923, currentTxFailed: 7, currentRxBytes: 35713747, currentRxPackets: 69089
+12-16 14:21:32.969  1697  2282 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@6525929
