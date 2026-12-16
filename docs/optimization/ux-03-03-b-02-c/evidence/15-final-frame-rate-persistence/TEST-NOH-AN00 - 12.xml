@@ -1,0 +1,12 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="4" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-16T03:43:10" hostname="localhost">
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.ProjectFrameRateViewModelPersistenceTest" tests="4" failures="0" errors="0" skipped="0" time="0.387" timestamp="2026-12-16T03:43:10" hostname="localhost">
+    <properties>
+      <property name="device" value="REDACTED_DEVICE" />
+    </properties>
+    <testcase name="sameSourceReimportPersistsFrameRateAndRebuildRestoresIt" classname="com.pockt48.lrc_to_cc_video.ui.editor.ProjectFrameRateViewModelPersistenceTest" time="0.183" />
+    <testcase name="restoredBusinessInvalidFrameRateStaysRawAndNeverEntersSpec" classname="com.pockt48.lrc_to_cc_video.ui.editor.ProjectFrameRateViewModelPersistenceTest" time="0.048" />
+    <testcase name="switchingToAnotherSourceDoesNotInheritOldProjectFrameRate" classname="com.pockt48.lrc_to_cc_video.ui.editor.ProjectFrameRateViewModelPersistenceTest" time="0.074" />
+    <testcase name="sameSourceReimportKeepsUninitializedNullAndDoesNotWriteDefault" classname="com.pockt48.lrc_to_cc_video.ui.editor.ProjectFrameRateViewModelPersistenceTest" time="0.082" />
+  </testsuite>
+</testsuites>

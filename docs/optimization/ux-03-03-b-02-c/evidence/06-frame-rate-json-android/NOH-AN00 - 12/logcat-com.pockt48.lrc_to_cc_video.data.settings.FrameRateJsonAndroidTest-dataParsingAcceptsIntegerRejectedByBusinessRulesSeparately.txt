@@ -1,0 +1,8 @@
+12-16 11:37:24.776 31311 31358 I TestRunner: started: dataParsingAcceptsIntegerRejectedByBusinessRulesSeparately(com.pockt48.lrc_to_cc_video.data.settings.FrameRateJsonAndroidTest)
+12-16 11:37:24.782  1697  2501 I SEAPP_S_PolicyCore: onPolicyChanged: call back count= 4
+12-16 11:37:24.782  1697  2501 I SEAPP_S_PolicyCore: onRulesChanged: call back count= 4
+12-16 11:37:24.782 27425 28012 D SEAPP_C_SecurityProfileManager: setPolicy: response=Response{code=200, message='OK', result=Bundle[{}]}
+12-16 11:37:24.782  1697 31146 I [SECURITY]: [HPS][DEFAULT][PolicyManagerAdapter]: onPolicyReplaced: hiding-navigation-bar
+12-16 11:37:24.785  1697 31153 W [SECURITY]: [HPS][DEFAULT][PopupBackgroundWindowPermission]: drop this update for invalid policy: hiding-navigation-bar
+12-16 11:37:24.789  1697  1750 I SEAPP_S_PolicyCore: set runtime policy: impersonate-others-notification
+12-16 11:37:24.789 31311 31358 I TestRunner: finished: dataParsingAcceptsIntegerRejectedByBusinessRulesSeparately(com.pockt48.lrc_to_cc_video.data.settings.FrameRateJsonAndroidTest)

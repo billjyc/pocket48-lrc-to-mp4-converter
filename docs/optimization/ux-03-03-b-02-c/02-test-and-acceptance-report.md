@@ -1,0 +1,133 @@
+# UX-03-03-B-02-C 测试与验收报告
+
+- 任务：UX-03-03-B-02-C（业务门禁与执行前校验）。
+- 开工基线：`main @ db54310a4a2a29581cd4c618e8b1ff6a0e95204e`（工作区干净；本轮未 commit/push/merge）。
+- 证据等级：EXECUTED（JVM/构建/Lint）；DEVICE（HUAWEI NOH-AN00 / Android 12 / API 31 真机定向 instrumentation）。
+- 结论：JVM 499/499、assembleDebug、assembleDebugAndroidTest、lintDebug 通过；Android 真机 16 轮 53 次用例执行全部通过，逐轮独立归档；冻结策略矩阵、Registry 契约与生产编码引擎未修改。
+
+## 1. JVM 单元测试（EXECUTED）
+
+| 命令 | 结果 |
+|---|---|
+| `./gradlew :app:testDebugUnitTest` | **BUILD SUCCESSFUL**；**499** 个测试，0 失败，0 错误，0 跳过 |
+| `./gradlew :app:assembleDebug` | **BUILD SUCCESSFUL**（含 Hilt 编译期图校验） |
+| `./gradlew :app:assembleDebugAndroidTest` | **BUILD SUCCESSFUL** |
+| `./gradlew :app:lintDebug` | **BUILD SUCCESSFUL**；111 条既有 warning（SARIF 统计 111 warning，0 error），与基线一致 |
+
+测试数量：B-02-B 基线 **460**；本轮新增 **39**，合计 **499**。既有 460 项未删除、未跳过、未弱化；受新门禁影响的既有编辑器测试仅同步了测试夹具（匹配当前策略的测试 Registry / 能力 request 上下文）与按新契约调整断言。
+
+### 本轮新增 JVM 测试（39 项）
+
+| 测试类 | 新增数 | 关键覆盖 |
+|---|---:|---|
+| `domain/policy/ExportPolicyGateTest` | 3 | 仅 Allow/AllowWithWarning 允许执行；仅 AllowWithWarning 需警告确认；Block/ResolveThenDecide/PendingDecision/null 拒绝；拒绝消息按 Unsupported→环境→24/25→通用优先级 |
+| `domain/policy/ExportAuthorizationEvaluatorTest` | 10 | Matched VERIFIED→Allow 无警告；自定义 Supported 未匹配→AllowWithWarning；QueryFailed+NotMatched 标准/自定义→AllowWithWarning（D-007/D-019）；Unsupported 前置硬禁止覆盖 Ready/Pending/Incomplete；24/25 FPS 门禁（Custom 不绕过、Matched 通过）；QueryFailed+Matched / Ambiguous→PendingDecision 拒绝；Pending/Incomplete/NotQueried 环境规则；失效令牌/Superseded 拒绝；环境变化不复用旧 VERIFIED；RegistryVersion 变化不复用旧验证 |
+| `ui/editor/EditorUiStateCapabilityGateTest` | 4 | 能力结果必须匹配当前 projectId/spec/mode；无 request 上下文或 Block 策略不启用；非法历史 FPS（29/0/-1/InvalidType）即使 Allow 策略也不授权，未初始化与合法值可授权；pendingExportWarning/awaitingPermission/submitting 属于 exportInProgress |
+| `ui/editor/EditorViewModelTest` | 19 | 直接 `Generate` 无法绕过 Block / Unsupported / 24/25 FPS 门禁 / PendingDecision / 非 Ready 环境；未解析时等待并在解析后提交；AllowWithWarning 取消不提交、确认后提交、确认后再请求权限；警告等待期间设置变化使确认失效；非法历史 FPS（29/InvalidType）回落不授权导出；权限等待期间样式/FPS/模式/区间变化中止旧快照；权限等待期间项目切换尝试被忽略；权限等待期间 Registry 变化或环境变化导致返回后重新校验拒绝；能力解析期间规格变化丢弃旧响应；Superseded 门禁请求不授权导出 |
+| `domain/cache/CapabilityQueryCoordinatorTest` | 1 | `releaseScope` 仅使其作用域在途结果 Superseded，另一消费者不受影响 |
+| `domain/cache/RequestGenerationTrackerTest` | 1 | 释放作用域后旧令牌失效、同作用域新令牌可用、其他作用域不受影响 |
+| `domain/usecase/PrepareExportUseCaseTest` | 1 | `frameRateAuthorized = false` 被拒绝，不生成可提交计划 |
+
+测试组对照（任务要求）：
+
+| 要求 | 结果 | 证据 |
+|---|---|---|
+| 全部冻结策略组合 | PASS | 既有 `ExportPolicyResolverTest` 全矩阵回归；新增 `ExportAuthorizationEvaluatorTest`、`ExportPolicyGateTest` 覆盖执行层解释 |
+| Generate 直接调用不能绕过门禁 | PASS | `EditorViewModelTest.directGenerateCannotBypassBlockPolicy` / `...UnsupportedPreGate` / `...FpsGateAt24And25EvenForCustomSpec` / `...RejectsPendingDecision` / `...RejectsNonReadyEnvironmentsByEnvironmentRules` |
+| 实际执行前再次校验 | PASS | ViewModel 权限返回/警告确认重新授权测试；`ExportCoordinatorGateTest` 独立校验；`ExportCoordinator.submit` 接受前二次令牌校验 |
+| 未解析及过期策略 | PASS | `generateWaitsForUnresolvedGateThenSubmitsAfterResolution`、`supersededGateRequestDoesNotAuthorizeExport`、评估器失效/过期测试 |
+| PendingDecision 不可执行 | PASS | 评估器与 ViewModel 测试（QueryFailed+Matched、Ambiguous） |
+| Unsupported 前置硬禁止 | PASS | 评估器 Ready/Pending/Incomplete + Unsupported；ViewModel 直接 Generate；Coordinator 拒绝不启服务 |
+| 24/25 FPS 门禁 | PASS | 评估器 + ViewModel Custom 24/25（含 QueryFailed）拒绝；Matched 通过 |
+| 历史与自定义规格策略 | PASS | Custom Supported 未匹配→AllowWithWarning；QueryFailed→AllowWithWarning；标准未验证→Block；历史/自定义状态同样经 resolver |
+| 警告确认及取消 | PASS | `allowWithWarningRequiresConfirmationAndCancelDoesNotSubmit`、`allowWithWarningConfirmThenRequestsPermissionBeforeSubmit`、`changingSettingsWhileWarningPendingAbortsConfirm` |
+| 权限等待期间项目或规格变化 | PASS | 样式/FPS/模式/区间变化中止；项目切换尝试被 `canImport`/导出进行中阻止；权限返回重新校验策略与快照 |
+| 旧令牌、乱序请求及 ABA | PASS | 既有 ABA/乱序/取消测试回归 + 新增 Superseded 门禁测试、作用域释放测试、规格变化丢弃旧响应 |
+| 多消费者作用域释放 | PASS | Tracker/Coordinator releaseScope 测试；`EditorViewModel.onCleared` 释放 `capabilityScope`/`exportGateScope` |
+| 门禁拒绝时不启动编码/不发布/不泄露资源 | PASS | `ExportCoordinatorGateTest` 断言无服务启动、无 journal 写入、无素材租约、无临时输出、状态不进入 Working |
+| 原有编辑器及生产导出适用范围回归 | PASS | 既有 460 项 JVM 回归通过；Android 编辑器/工作区/草稿/Hilt/能力/Registry 与两个真实导出路径定向用例通过 |
+
+## 2. Android 真机定向测试（DEVICE）
+
+设备环境：HUAWEI NOH-AN00、Android 12 / API 31；Media3 1.11.1 / pipelineVersion 1；设备序列号在报告与归档证据中统一脱敏为 `REDACTED_DEVICE`。
+
+| 轮次目录（`docs/optimization/ux-03-03-b-02-c/evidence/`） | 测试类 / 目标 | 用例数 | 结果 |
+|---|---|---:|---|
+| `01-export-coordinator-gate/` | `data.export.ExportCoordinatorGateTest`（新增） | 4 | PASS |
+| `02-editor-capability-ui/` | `ui.editor.EditorCapabilityUiTest` | 2 | PASS |
+| `03-editor-workspace-regression/` | `ui.editor.EditorWorkspaceScreenTest` | 6 | PASS |
+| `04-project-frame-rate-persistence/` | `ui.editor.ProjectFrameRateViewModelPersistenceTest` | 4 | PASS |
+| `05-hilt-injection/` | `di.CapabilityHiltInjectionTest` | 2 | PASS |
+| `06-frame-rate-json-android/` | `data.settings.FrameRateJsonAndroidTest` | 7 | PASS |
+| `07-draft-store-frame-rate/` | `data.settings.ProjectDraftStoreFrameRateTest` | 5 | PASS |
+| `08-draft-store-regression/` | `data.settings.ProjectDraftStoreTest` | 1 | PASS |
+| `09-android-capability-smoke/` | `data.capability.AndroidCapabilitySmokeTest` | 1 | PASS |
+| `10-registry-cross-platform/` | `domain.registry.RegistrySerializationCrossPlatformTest` | 5 | PASS |
+| `11-export-coordinator-engine-regression/` | `ExportCoordinatorEngineTest#compositionSubmitRejectsUnavailableAssetAtEarliestStage` | 1 | PASS |
+| `12-export-coordinator-engine-allow/` | `ExportCoordinatorEngineTest#legacyEngineCompletesFullExport` | 1 | PASS |
+| `13-final-editor-workspace/` | `EditorWorkspaceScreenTest`（最终代码复跑） | 6 | PASS |
+| `14-final-editor-capability-ui/` | `EditorCapabilityUiTest`（最终代码复跑） | 2 | PASS |
+| `15-final-frame-rate-persistence/` | `ProjectFrameRateViewModelPersistenceTest`（最终代码复跑） | 4 | PASS |
+| `16-final-hilt-injection/` | `CapabilityHiltInjectionTest`（最终代码复跑） | 2 | PASS |
+
+合计 16 轮、53 次用例执行，0 失败 0 跳过（不同测试用例 39 项；13–16 为最终代码对受影响 VM/UI/Hilt 路径的复跑）。每轮执行后立即归档 `TEST-NOH-AN00 - 12.xml` 与 `NOH-AN00 - 12/`（含每用例 logcat），未覆盖既有 XML。
+
+### 2.1 ExportCoordinatorGateTest 真机证据（4/4）
+
+1. `unsupportedDeclarationRejectsBeforeJournalLeaseOrServiceStart`：Pending 环境 + Unsupported → 拒绝（“设备明确不支持当前规格”），未启动服务、未创建 Working、未写 journal、未申请素材租约、无临时输出。
+2. `fpsGateRejectsEvenWhenDeclarationSupported`：Supported + 24fps（Custom）无匹配 VERIFIED → 拒绝（“当前帧率需通过设备验证后才能导出”），无副作用。
+3. `standardPresetWithoutVerifiedRecordRejects`：标准 720p@30 Supported 未匹配 → 拒绝（“当前规格暂不可导出”），无副作用。
+4. `unauthorizedProjectFrameRateRejectsBeforeEnvironmentCollection`：`frameRateAuthorized=false` 在环境采集前拒绝，collector 调用 0，无服务/日志/租约。
+
+### 2.2 真实导出路径回归
+
+- `ExportCoordinatorEngineTest#compositionSubmitRejectsUnavailableAssetAtEarliestStage`（真实 Hilt 容器 + 真实设备能力采集）：自定义规格 Supported 未匹配 → AllowWithWarning 通过能力门禁，随后在素材租约阶段按原逻辑以“素材”提示拒绝，不进入运行态、不留 active 记录 → 证明门禁与既有素材最早阶段拒绝顺序兼容。
+- `ExportCoordinatorEngineTest#legacyEngineCompletesFullExport`：真实前台服务完整导出成功并发布相册（AllowWithWarning 路径可执行），未修改 Legacy/Media3 编码实现。
+
+### 2.3 设备能力与草稿证据
+
+- `AndroidCapabilitySmokeTest`：环境 `Ready`，Media3 `1.11.1`，pipelineVersion `1`；AVC 编码器 `OMX.google.h264.encoder(false)` / `OMX.hisi.video.encoder.avc(true)` / `c2.android.avc.encoder(false)`；720p@30、1080p@30 → Supported；未执行编码/未写 Registry/未认定 VERIFIED。
+- `RegistrySerializationCrossPlatformTest`：5/5 黄金向量与字节一致，未修改序列化规范。
+- `ProjectFrameRateViewModelPersistenceTest`：真实草稿存储与 ViewModel 重建恢复 4/4；既有 `FrameRateJsonAndroidTest` 7/7、`ProjectDraftStoreFrameRateTest` 5/5、`ProjectDraftStoreTest` 1/1。
+- `EditorWorkspaceScreenTest` 6/6、`EditorCapabilityUiTest` 2/2、`CapabilityHiltInjectionTest` 2/2：顶栏导出状态/能力提示/工作区布局与 Hilt 共享协调器接线回归通过。
+
+## 3. 阶段验收矩阵
+
+| 验收项 | 结果 | 说明 |
+|---|---|---|
+| 顶栏导出状态与业务门禁一致 | PASS | `EditorUiState.capabilityPermitsExport` 校验 request 上下文、帧率授权与策略；`EditorCapabilityUiTest`/`EditorUiStateCapabilityGateTest` |
+| Generate 独立业务校验，不能仅依赖 UI | PASS | ViewModel 直接调用 Generate 全路径门禁测试 |
+| Allow / AllowWithWarning / Block / ResolveThenDecide / PendingDecision 边界 | PASS | 共用 `ExportPolicyGate`；仅前两者可执行且 AllowWithWarning 确认；其余拒绝 |
+| 权限等待/警告确认/项目、规格、模式变化快照一致 | PASS | `ExportSnapshot` + `isSnapshotCurrent`：权限等待变化中止、警告确认失效、项目切换被阻止、权限返回/确认重新授权 |
+| ExportCoordinator 执行前独立校验 | PASS | 真机 `ExportCoordinatorGateTest` 4/4 + 真实导出定向回归 2/2 |
+| 消费者作用域生命周期与旧结果 | PASS | `releaseScope`、ViewModel `onCleared`、令牌/快照校验与确定性测试 |
+| 非法历史 FPS 导出授权边界 | PASS | 回落不视为许可：UI/ViewModel/Plan/UseCase 四层防护；不写回不迁移 |
+| Unsupported 前置硬禁止与 24/25 FPS 门禁不可绕过 | PASS | 评估器/ViewModel/Coordinator 均经冻结 resolver；多入口测试 |
+| 不修改冻结策略矩阵/序列化/生产编码引擎 | PASS | 相关文件未修改；Registry 跨平台 5/5、真实 Legacy 导出成功 |
+| JVM 回归 | PASS | 499/499（基线 460 + 39） |
+| Android 定向与回归 | PASS | 16 轮 53 次执行全部通过 |
+| Debug/AndroidTest 构建 / Lint | PASS | 构建成功；Lint 111 既有 warning，0 error |
+| API 28 真机（N07） | NOT TESTED | 无 API 28 设备 |
+| 其它设备矩阵（PGFM10/iQOO/Pixel） | NOT TESTED | 本轮仅 NOH-AN00 连接 |
+| 完整 ExportCoordinatorEngineTest 长用例套件 | NOT TESTED | 本轮仅执行 2 个定向方法（拒绝与真实 Legacy 导出）；其余长用例/熄屏/取消/资源循环未执行 |
+| 警告弹窗视觉仪器化 | NOT TESTED | Dialog 接线已实现并编译；确认/取消逻辑由 ViewModel JVM 测试覆盖，未单独 Compose 断言弹窗 |
+| Bootstrap / VERIFIED 认证（B-02.5） | OUT OF SCOPE | 未执行；正式 Registry 保持合法空快照 |
+| B-03 输出规格浮层 / B-04 产物验证 / B-05 | OUT OF SCOPE | 未提前实施 |
+
+## 4. 未验证事项与遗留风险
+
+1. API 28 真机（N07）与多设备矩阵仍 NOT TESTED。
+2. `ExportCoordinatorEngineTest` 其余长用例（取消超时、重复提交、熄屏、通知进度、资源回收、进程中断）未在本轮执行；构造器与夹具已更新并通过编译，尚未获得本轮真机证据。
+3. 警告确认/取消的用户界面仅按现有 AlertDialog 模式接线，未新增视觉设计或独立 Compose 断言；视觉细节由 B-03 后续统一设计范围决定。
+4. 非法历史 FPS 的长期产品恢复策略仍为 PENDING：当前保留原始值与诊断、不进入有效规格、回落不授权导出、不写回不迁移；后续是否提示强制重选/清理待产品裁决。
+5. `QueryFailed + Matched` / `NotQueried + Matched` 等保持 `PendingDecision` 不可执行，未擅自确定最终策略。
+6. 并发仍以确定性 JVM 测试 + 实际多线程测试 + 同步令牌/快照校验为证据，不声称形式化证明。
+7. 既有 UNCONFIRMED 清单保留（真实编码器选择保证、FFmpeg 完整解码行为、Mp4Probe VFR 可靠性、pipelineVersion 影响范围、非 API 31 org.json 装箱等）。
+
+## 5. Git 审核证据
+
+- 分支 `main`；开工/当前 HEAD 均为 `db54310a4a2a29581cd4c618e8b1ff6a0e95204e`（未 commit/push/merge）。
+- 生产/测试源码 diff：`git diff --stat -- app` = 18 files changed, 935 insertions(+), 69 deletions(-)；全新未跟踪生产文件 2 个、测试文件 4 个、证据/报告目录 1 个（完整清单见 `01-implementation-report.md` §3、§6）。
+- `git diff --check`：无输出。
+- 未修改：`ExportPolicyResolver`、Registry 序列化/快照/黄金向量、Media3/FFmpeg/GL/MediaCodec 生产编码引擎、编码器选择、音视频同步、纯弹幕回退、`CompositionPlan`/`ExportEngine` 实现、Gradle/Manifest/applicationId/签名配置。
+- 证据脱敏：本轮证据目录 XML 与 logcat 中设备序列号均已替换为 `REDACTED_DEVICE`，未修改 Git 历史，未覆盖任何已有轮次 XML。

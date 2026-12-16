@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="2" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-16T03:36:05" hostname="localhost">
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.EditorCapabilityUiTest" tests="2" failures="0" errors="0" skipped="0" time="3.555" timestamp="2026-12-16T03:36:05" hostname="localhost">
+    <properties>
+      <property name="device" value="REDACTED_DEVICE" />
+    </properties>
+    <testcase name="outputSpecSwitchUpdatesLabelAndCapabilityNotice" classname="com.pockt48.lrc_to_cc_video.ui.editor.EditorCapabilityUiTest" time="1.879" />
+    <testcase name="capabilityNoticeAndExportButtonReflectPolicyWithoutMislabeling" classname="com.pockt48.lrc_to_cc_video.ui.editor.EditorCapabilityUiTest" time="1.676" />
+  </testsuite>
+</testsuites>

@@ -8,6 +8,7 @@ import com.pockt48.lrc_to_cc_video.data.export.engine.LegacyExportEngine
 import com.pockt48.lrc_to_cc_video.data.export.engine.Media3ExportEngine
 import com.pockt48.lrc_to_cc_video.data.image.BackgroundImageFiles
 import com.pockt48.lrc_to_cc_video.data.settings.ExportEngineSwitch
+import com.pockt48.lrc_to_cc_video.domain.cache.CapabilityQueryCoordinator
 import com.pockt48.lrc_to_cc_video.domain.model.ExportAudioTrack
 import com.pockt48.lrc_to_cc_video.domain.model.ExportBackground
 import com.pockt48.lrc_to_cc_video.domain.model.ExportEngineKind
@@ -15,6 +16,11 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
 import com.pockt48.lrc_to_cc_video.domain.model.ExportStage
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
+import com.pockt48.lrc_to_cc_video.domain.model.OutputSpec
+import com.pockt48.lrc_to_cc_video.domain.policy.ExportAuthorization
+import com.pockt48.lrc_to_cc_video.domain.policy.ExportAuthorizationEvaluator
+import com.pockt48.lrc_to_cc_video.domain.repository.DeclarationCapabilityQuery
+import com.pockt48.lrc_to_cc_video.domain.repository.DeviceEnvironmentCollector
 import com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets
 import com.pockt48.lrc_to_cc_video.domain.repository.VideoLease
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -50,7 +56,17 @@ internal class ExportCoordinator @Inject constructor(
     private val legacyEngine: LegacyExportEngine,
     private val media3Engine: Media3ExportEngine,
     private val assets: VideoAssets,
+    private val environmentCollector: DeviceEnvironmentCollector,
+    private val declarationQuery: DeclarationCapabilityQuery,
+    private val capabilityCoordinator: CapabilityQueryCoordinator,
 ) {
+    private val gateScope = Any()
+    private val exportGate = ExportAuthorizationEvaluator(
+        coordinator = capabilityCoordinator,
+        environmentCollector = environmentCollector,
+        declarationQuery = declarationQuery,
+        scope = gateScope,
+    )
     private val mutex = Mutex()
     private val status = MutableStateFlow<ExportState>(ExportState.Idle)
     val state = status.asStateFlow()
@@ -81,6 +97,17 @@ internal class ExportCoordinator @Inject constructor(
     }
 
     suspend fun submit(plan: ExportPlan, startService: (String) -> Unit) {
+        // 实际执行前独立校验：帧率授权边界 + 最新设备环境/Registry 下的策略决议。
+        // 门禁拒绝时不恢复/写入日志、不申请素材租约、不启动前台服务、不创建任务。
+        if (!plan.frameRateAuthorized) {
+            throw IllegalStateException("项目保存的输出帧率无效，请重新选择帧率后再导出")
+        }
+        val spec = OutputSpec(plan.style.size.width, plan.style.size.height, plan.frameRateFps)
+        val authorization = exportGate.authorize(spec, plan.mode)
+        val resolution = when (authorization) {
+            is ExportAuthorization.Authorized -> authorization.resolution
+            is ExportAuthorization.Denied -> throw IllegalStateException(authorization.message)
+        }
         restore()
         // 合成要先锁定素材：解析访问有效性并占住私有副本，避免运行中被清理或替换。
         val lease = acquireLease(plan)
@@ -88,6 +115,11 @@ internal class ExportCoordinator @Inject constructor(
             if (work != null) {
                 lease?.release()
                 return@withLock
+            }
+            // 校验通过后到真正接受任务前再次确认令牌仍有效，避免过期结果授权执行。
+            if (!capabilityCoordinator.isCurrent(resolution.token)) {
+                lease?.release()
+                throw IllegalStateException("设备能力策略已过期，请重试")
             }
             val timestamp = SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.ROOT).format(Date())
             val token = UUID.randomUUID().toString()

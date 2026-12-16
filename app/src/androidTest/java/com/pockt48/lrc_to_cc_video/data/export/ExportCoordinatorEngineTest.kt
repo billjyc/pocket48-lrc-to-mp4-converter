@@ -23,6 +23,7 @@ import com.pockt48.lrc_to_cc_video.data.export.engine.LegacyExportEngine
 import com.pockt48.lrc_to_cc_video.data.export.engine.Media3ExportEngine
 import com.pockt48.lrc_to_cc_video.data.image.BackgroundImageFiles
 import com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets
+import com.pockt48.lrc_to_cc_video.debug.DebugCapabilityEntryPoint
 import com.pockt48.lrc_to_cc_video.debug.DebugExportEntryPoint
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.DanmuTextStyle
@@ -72,6 +73,12 @@ class ExportCoordinatorEngineTest {
     }
     private val repository by lazy { entry.exportRepository() }
     private val switch by lazy { entry.engineSwitch() }
+    private val capabilityEntry by lazy {
+        EntryPointAccessors.fromApplication(
+            context.applicationContext,
+            DebugCapabilityEntryPoint::class.java,
+        )
+    }
 
     private var journalBackup: ByteArray? = null
     private var previousEngine: ExportEngineKind? = null
@@ -254,6 +261,9 @@ class ExportCoordinatorEngineTest {
             LegacyExportEngine(),
             Media3ExportEngine(context),
             NoAssets,
+            capabilityEntry.deviceEnvironmentCollector(),
+            capabilityEntry.declarationCapabilityQuery(),
+            capabilityEntry.capabilityQueryCoordinator(),
         )
         runBlocking { coordinator.restore() }
         val state = coordinator.state.value
@@ -573,6 +583,9 @@ class ExportCoordinatorEngineTest {
         LegacyExportEngine(),
         Media3ExportEngine(context),
         NoAssets,
+        capabilityEntry.deviceEnvironmentCollector(),
+        capabilityEntry.declarationCapabilityQuery(),
+        capabilityEntry.capabilityQueryCoordinator(),
     )
 
     /** 这些用例只导出纯弹幕，不读素材，因此素材仓库一律拒绝。 */
@@ -602,7 +615,7 @@ class ExportCoordinatorEngineTest {
             Comment(index * 2_000L + 300, "观众 ${index % 5}", "取消验证 Clip $index")
         }
         val style = VideoStyle(
-            size = VideoSize.LANDSCAPE_MEDIUM,
+            size = VideoSize.MEDIUM,
             background = 0xff00ff00.toInt(),
             text = DanmuTextStyle(nicknameColor = 0xffffffff.toInt(), messageColor = 0xff000000.toInt()),
         )

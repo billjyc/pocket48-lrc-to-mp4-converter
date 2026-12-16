@@ -93,6 +93,23 @@ class RequestGenerationTrackerTest {
         assertTrue(tracker.isCurrent(afterInvalidate))
     }
 
+    @Test
+    fun releasingScopeInvalidatesItsTokenAndRemovesTrackingRecord() {
+        val tracker = RequestGenerationTracker()
+        val scopeA = Any()
+        val scopeB = Any()
+        val a = tracker.begin(scopeA)
+        val b = tracker.begin(scopeB)
+
+        tracker.releaseScope(scopeA)
+
+        assertFalse(tracker.isCurrent(a))
+        assertTrue(tracker.isCurrent(b))
+        val nextA = tracker.begin(scopeA)
+        assertTrue(tracker.isCurrent(nextA))
+        assertTrue(tracker.isCurrent(b))
+    }
+
     private fun assertNotEqualTokens(left: Long, right: Long) {
         assertFalse(left == right)
     }

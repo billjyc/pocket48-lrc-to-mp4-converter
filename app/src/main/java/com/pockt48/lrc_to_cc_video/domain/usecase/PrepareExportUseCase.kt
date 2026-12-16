@@ -23,6 +23,8 @@ internal class PrepareExportUseCase @Inject constructor() {
         mode: ExportMode = ExportMode.defaultFor(video),
         /** 项目级帧率；未指定时沿用 output 中的既有设置。 */
         frameRateFps: Int = output.frameRateFps,
+        /** 项目保存的帧率是否有效/被授权；非法历史值回落不得自动获得导出许可。 */
+        frameRateAuthorized: Boolean = true,
     ): ExportPlan {
         val durationMs = style.duration(timeline)
         require(timeline.isNotEmpty()) { "请先导入可用的留言" }
@@ -36,6 +38,7 @@ internal class PrepareExportUseCase @Inject constructor() {
             "滚动时长或总时长无效"
         }
         require(frameRateFps > 0) { "输出帧率无效" }
+        require(frameRateAuthorized) { "项目保存的输出帧率无效，请重新选择帧率后再导出" }
         val clip = requireNotNull(range.resolve(durationMs * 1_000, frameRateFps)) { "导出区间无效，请调整起止时间" }
         require(clip.durationUs <= maxDurationMs * 1_000) { "单段视频最多 4 小时，请缩短导出区间" }
         // 完整合成在编码阶段才会发现「内容完全出画布」，这里提前给出可恢复提示。
@@ -48,6 +51,7 @@ internal class PrepareExportUseCase @Inject constructor() {
             outputFolder = output.folder,
             video = video,
             mode = mode,
+            frameRateAuthorized = frameRateAuthorized,
         )
     }
 

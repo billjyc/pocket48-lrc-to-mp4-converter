@@ -42,7 +42,7 @@ internal fun PreviewScreen(
                         stringResource(R.string.studio_generate),
                         onGenerate,
                         Modifier.fillMaxWidth(),
-                        enabled = state.canExport,
+                        enabled = state.canExport && state.capabilityPermitsExport,
                     )
                 }
             }

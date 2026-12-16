@@ -17,6 +17,19 @@ class PrepareExportUseCaseTest {
     private val prepare = PrepareExportUseCase()
 
     @Test
+    fun rejectsUnauthorizedProjectFrameRate() {
+        val error = assertThrows(IllegalArgumentException::class.java) {
+            prepare(
+                listOf(Comment(0, "", "你好")),
+                VideoStyle(),
+                frameRateFps = 30,
+                frameRateAuthorized = false,
+            )
+        }
+        org.junit.Assert.assertTrue(error.message.orEmpty().contains("帧率"))
+    }
+
+    @Test
     fun rejectsEmptyAndClippedTimelines() {
         assertThrows(IllegalArgumentException::class.java) { prepare(emptyList(), VideoStyle()) }
         assertThrows(IllegalArgumentException::class.java) {

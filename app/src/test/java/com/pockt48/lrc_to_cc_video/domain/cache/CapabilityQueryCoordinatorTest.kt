@@ -785,6 +785,30 @@ class CapabilityQueryCoordinatorTest {
     }
 
     @Test
+    fun releasingConsumerScopeSupersedesItsInFlightResultOnly() = runTest {
+        val coordinator = coordinator()
+        val scopeA = Any()
+        val scopeB = Any()
+        val deferredA = CompletableDeferred<CapabilityQueryResult>()
+        val deferredB = CompletableDeferred<CapabilityQueryResult>()
+
+        val consumerA = async {
+            resolve(coordinator, spec = spec720p30, scope = scopeA, queryDeclaration = { deferredA.await() })
+        }
+        val consumerB = async {
+            resolve(coordinator, spec = spec1080p30, scope = scopeB, queryDeclaration = { deferredB.await() })
+        }
+        runCurrent()
+        coordinator.releaseScope(scopeA)
+        deferredA.complete(CapabilityQueryResult.Supported(listOf(encoderA)))
+        deferredB.complete(CapabilityQueryResult.Supported(listOf(encoderA)))
+        runCurrent()
+
+        assertEquals(CapabilityResolution.Superseded, consumerA.await())
+        assertTrue(consumerB.await() is CapabilityResolution.Resolved)
+    }
+
+    @Test
     fun cancellingOneConsumerDoesNotCancelAnotherConsumersValidQuery() = runTest {
         val coordinator = coordinator()
         val deferredA = CompletableDeferred<CapabilityQueryResult>()

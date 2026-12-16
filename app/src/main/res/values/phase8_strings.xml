@@ -16,6 +16,9 @@
 %2$s · %3$s
 %4$s · H.264 MP4 · %5$d FPS\nMovies/%6$s</string>
     <string name="phase8_start_export">开始生成</string>
+    <string name="phase8_export_warning_title">导出警告</string>
+    <string name="phase8_export_warning_message">当前输出规格尚未通过设备验证，或设备能力查询失败，继续导出可能无法完成。是否仍要尝试导出？</string>
+    <string name="phase8_export_warning_continue">继续导出</string>
     <string name="phase8_all_works">全部</string>
     <string name="phase8_active_works">生成中</string>
     <string name="phase8_completed_works">已完成</string>

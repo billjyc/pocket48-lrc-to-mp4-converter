@@ -1,0 +1,2 @@
+12-16 11:35:38.914 28108 28222 I TestRunner: started: unsupportedDeclarationRejectsBeforeJournalLeaseOrServiceStart(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 11:35:38.919 28108 28222 I TestRunner: finished: unsupportedDeclarationRejectsBeforeJournalLeaseOrServiceStart(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)

@@ -1,0 +1,14 @@
+12-16 11:38:21.682  1054  1203 I TestRunner: started: unicodeValidMatchesJvmGoldenVectorAndCanonicalText(com.pockt48.lrc_to_cc_video.domain.registry.RegistrySerializationCrossPlatformTest)
+12-16 11:38:21.684 27425 27442 W HiApp.PackageKit: FACardServiceUtil-0{416} not found: com.huawei.harmonyupdater
+12-16 11:38:21.684  3318  3318 I HiAdKit.AppDownloadDelegate.main:  installReceiver.onReceive, action:android.intent.action.PACKAGE_ADDED, pkg: com.pockt48.lrc_to_cc_video.debug.test
+12-16 11:38:21.685 27425 27442 E HiApp.AgGuard/AgGuardPackageUtil: FACardServiceUtil-0{416} not found package info
+12-16 11:38:21.685 27425 27442 W HiApp.PackageKit: FACardServiceUtil-0{416} not found: com.huawei.harmonyupdater
+12-16 11:38:21.686 27425 27442 W HiApp.AgGuard/FACardServiceUtil: FACardServiceUtil-0{416} calling packageName sign not match
+12-16 11:38:21.686 27425 27442 W HiApp.AgGuard/FACardServiceUtil: FACardServiceUtil-0{416} it's not HW Brand or Harmony system or sign not match
+12-16 11:38:21.689  1697  3300 I SEAPP_S_PolicyCore: onPolicyChanged: call back count= 4
+12-16 11:38:21.689  1697  3300 I SEAPP_S_PolicyCore: onRulesChanged: call back count= 4
+12-16 11:38:21.689 27425 28012 D SEAPP_C_SecurityProfileManager: setPolicy: response=Response{code=200, message='OK', result=Bundle[{}]}
+12-16 11:38:21.689  1697   534 I [SECURITY]: [HPS][DEFAULT][PolicyManagerAdapter]: onPolicyReplaced: forbidden-hide-launcher-icon
+12-16 11:38:21.691  1697   535 W [SECURITY]: [HPS][DEFAULT][PopupBackgroundWindowPermission]: drop this update for invalid policy: forbidden-hide-launcher-icon
+12-16 11:38:21.696 27425 28012 D SEAPP_C_SecurityProfileManager: removePolicy: response=Response{code=400, message='no policy present with policy name:forbidden-screenshot', result=Bundle[{}]}
+12-16 11:38:21.698  1054  1203 I TestRunner: finished: unicodeValidMatchesJvmGoldenVectorAndCanonicalText(com.pockt48.lrc_to_cc_video.domain.registry.RegistrySerializationCrossPlatformTest)

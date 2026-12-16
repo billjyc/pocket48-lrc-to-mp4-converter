@@ -1,0 +1,9 @@
+12-16 11:35:38.755 28108 28222 I TestRunner: started: unauthorizedProjectFrameRateRejectsBeforeEnvironmentCollection(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 11:35:38.774 24096 24100 I bms_behavior: runState = 1, cvStatus = 1 
+12-16 11:35:38.776 24096 24100 E bms_file: file /sys/class/hw_power/charger/direct_charger_sc4/direct_charge_succ is invalid
+12-16 11:35:38.788 24096 24100 E bms_file: file /sys/class/hw_power/charger/direct_charger_sc4/direct_charge_succ is invalid
+12-16 11:35:38.801 24096 24100 E bms_file: file /sys/class/hw_power/charger/direct_charger_sc4/direct_charge_succ is invalid
+12-16 11:35:38.812 24096 24100 E bms_file: file /sys/class/hw_power/charger/direct_charger_sc4/direct_charge_succ is invalid
+12-16 11:35:38.812 24096 24100 E bms_file: file /sys/class/hw_power/charger/direct_charger_sc4/direct_charge_succ is invalid
+12-16 11:35:38.812 24096 24100 I bms_behavior: monitor interval count 923, name: Battery
+12-16 11:35:38.867 28108 28222 I TestRunner: finished: unauthorizedProjectFrameRateRejectsBeforeEnvironmentCollection(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)

@@ -30,10 +30,12 @@ import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
+import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPolicy
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPolicyResolution
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
+import com.pockt48.lrc_to_cc_video.domain.model.OutputSpec
 import com.pockt48.lrc_to_cc_video.domain.model.NormalizedRect
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
@@ -92,12 +94,18 @@ class EditorWorkspaceScreenTest {
     private fun initialState() = listOf(Comment(1_000, "甲", "演示")).let { timeline ->
         EditorUiState(
             ready = true,
+            projectId = "workspace-test",
             timeline = timeline,
             document = LrcDocument(timeline, emptyList()),
             style = VideoStyle(durationMs = 10_000),
             exportRange = ExportRange(startUs = 1_000_000L, endUs = 8_000_000L),
-            // UI 回归夹具：显式提供已解析策略，导出按钮启用不再依赖未解析默认状态。
+            // UI 回归夹具：显式提供与当前规格/模式一致且已解析的 Allow 策略。
             capability = EditorCapabilityState(
+                projectId = "workspace-test",
+                request = EditorCapabilityRequest(
+                    "workspace-test", 1L, OutputSpec(1280, 480, 30), ExportMode.PureDanmu,
+                ),
+                spec = OutputSpec(1280, 480, 30),
                 policy = ExportPolicyResolution.Resolved(ExportPolicy.Allow),
             ),
         )
@@ -343,9 +351,16 @@ class EditorWorkspaceScreenTest {
 
             // 长项目名称与较大的自定义尺寸文案不会挤压顶栏控件。
             compose.runOnIdle {
+                val spec = OutputSpec(1920, 1440, 30)
                 editor.value = editor.value.copy(
                     sourceName = "这是一个非常非常长的直播回放项目名称用于验证顶栏省略显示效果",
                     style = editor.value.style.copy(size = VideoFrameSize.Custom(1920, 1440)),
+                    capability = EditorCapabilityState(
+                        projectId = "workspace-test",
+                        request = EditorCapabilityRequest("workspace-test", 2L, spec, ExportMode.PureDanmu),
+                        spec = spec,
+                        policy = ExportPolicyResolution.Resolved(ExportPolicy.Allow),
+                    ),
                 )
             }
             compose.waitForIdle()

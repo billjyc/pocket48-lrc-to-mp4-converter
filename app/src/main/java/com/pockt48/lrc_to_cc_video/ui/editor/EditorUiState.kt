@@ -79,6 +79,8 @@ internal data class EditorUiState(
     val preparingTimeline: Boolean = false,
     val awaitingPermission: Boolean = false,
     val permissionToLaunch: ExportPermission? = null,
+    /** AllowWithWarning 策略下等待用户确认导出警告。 */
+    val pendingExportWarning: Boolean = false,
     val submitting: Boolean = false,
     val export: ExportState = ExportState.Idle,
 ) {
@@ -107,11 +109,31 @@ internal data class EditorUiState(
             ?: output.frameRateFps
     /** 当前项目输出规格（分辨率来自样式，帧率来自项目级配置/兼容回落）。 */
     val outputSpec get() = OutputSpec(style.size.width, style.size.height, effectiveFrameRateFps)
-    /** UI 层是否允许点击导出：由领域策略决议翻译，业务层执行前仍会再次校验。 */
-    val capabilityPermitsExport get() = editorCapabilityPermitsExport(capability)
+    /**
+     * 项目帧率是否可授权导出：合法显式 FPS 与未初始化（沿用既有兼容路径，迁移/默认仍 PENDING）可授权；
+     * 类型非法或业务非法的历史 FPS 即使安全回落也不得视为导出许可。
+     */
+    val frameRateAuthorizedForExport: Boolean
+        get() = projectFrameRateStatus == ProjectFrameRateStatus.Valid ||
+            projectFrameRateStatus == ProjectFrameRateStatus.Uninitialized
+
+    /** 已解析能力结果必须对应当前项目、规格与模式，避免旧快照短暂放行。 */
+    val capabilityAppliesToCurrentState: Boolean
+        get() {
+            val request = capability.request ?: return false
+            return request.projectId == projectId &&
+                request.spec == outputSpec &&
+                request.mode == effectiveExportMode
+        }
+
+    /** UI 层是否允许点击导出：由领域策略决议翻译并校验快照一致性；业务层执行前仍会再次校验。 */
+    val capabilityPermitsExport: Boolean
+        get() = frameRateAuthorizedForExport &&
+            capabilityAppliesToCurrentState &&
+            editorCapabilityPermitsExport(capability)
     val clip get() = exportRange.resolve(durationUs, effectiveFrameRateFps)
     val formValid get() = !offsetError && !durationError
-    val exportInProgress get() = export is ExportState.Working || awaitingPermission || submitting
+    val exportInProgress get() = export is ExportState.Working || awaitingPermission || submitting || pendingExportWarning
     val canImport get() = ready && !loading && !updatingProject && !exportInProgress
 
     /** 素材未失效时才允许选择完整合成。 */
@@ -177,6 +199,8 @@ internal sealed interface EditorUiEvent {
     data class Generate(val permission: ExportPermission?) : EditorUiEvent
     data class PermissionReturned(val permission: ExportPermission, val granted: Boolean) : EditorUiEvent
     data class PermissionLaunchFailed(val permission: ExportPermission) : EditorUiEvent
+    data object ConfirmExportWarning : EditorUiEvent
+    data object DismissExportWarning : EditorUiEvent
     data class CancelExport(val id: String) : EditorUiEvent
     data object PickVideo : EditorUiEvent
     data class VideoPicked(val uri: String) : EditorUiEvent

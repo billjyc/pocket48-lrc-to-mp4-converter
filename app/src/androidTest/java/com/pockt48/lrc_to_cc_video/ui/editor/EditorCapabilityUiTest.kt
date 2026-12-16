@@ -18,6 +18,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.CapabilityState
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.DeviceEnvironmentFingerprint
 import com.pockt48.lrc_to_cc_video.domain.model.EnvironmentResolution
+import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPolicy
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPolicyResolution
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
@@ -39,6 +40,7 @@ class EditorCapabilityUiTest {
         val timeline = listOf(Comment(1_000, "甲", "演示"))
         return EditorUiState(
             ready = true,
+            projectId = "ui-test-project",
             timeline = timeline,
             document = LrcDocument(timeline, emptyList()),
             style = VideoStyle(size = size, durationMs = 10_000),
@@ -88,6 +90,8 @@ class EditorCapabilityUiTest {
         capabilityState: CapabilityState,
         policy: ExportPolicyResolution,
     ) = EditorCapabilityState(
+        projectId = "ui-test-project",
+        request = EditorCapabilityRequest("ui-test-project", 1L, spec, ExportMode.PureDanmu),
         spec = spec,
         environment = EnvironmentResolution.Ready(
             DeviceEnvironmentFingerprint("fingerprint", emptyList(), "1.11.1", 1),

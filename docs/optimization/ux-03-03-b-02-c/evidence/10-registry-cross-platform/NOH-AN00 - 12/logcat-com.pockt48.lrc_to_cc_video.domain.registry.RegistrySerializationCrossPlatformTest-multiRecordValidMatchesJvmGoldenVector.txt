@@ -1,0 +1,2 @@
+12-16 11:38:21.713  1054  1203 I TestRunner: started: multiRecordValidMatchesJvmGoldenVector(com.pockt48.lrc_to_cc_video.domain.registry.RegistrySerializationCrossPlatformTest)
+12-16 11:38:21.720  1054  1203 I TestRunner: finished: multiRecordValidMatchesJvmGoldenVector(com.pockt48.lrc_to_cc_video.domain.registry.RegistrySerializationCrossPlatformTest)

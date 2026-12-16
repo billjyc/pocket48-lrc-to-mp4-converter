@@ -1,0 +1,7 @@
+12-16 11:37:24.800 31311 31358 I TestRunner: started: validFrameRateRoundTripsThroughAndroidOrgJsonText(com.pockt48.lrc_to_cc_video.data.settings.FrameRateJsonAndroidTest)
+12-16 11:37:24.802 31311 31358 I B02BFpsRuntime: roundtrip fps=24 runtimeType=java.lang.Integer
+12-16 11:37:24.802 31311 31358 I B02BFpsRuntime: roundtrip fps=25 runtimeType=java.lang.Integer
+12-16 11:37:24.802 31311 31358 I B02BFpsRuntime: roundtrip fps=30 runtimeType=java.lang.Integer
+12-16 11:37:24.803 31311 31358 I B02BFpsRuntime: roundtrip fps=50 runtimeType=java.lang.Integer
+12-16 11:37:24.803 31311 31358 I B02BFpsRuntime: roundtrip fps=60 runtimeType=java.lang.Integer
+12-16 11:37:24.803 31311 31358 I TestRunner: finished: validFrameRateRoundTripsThroughAndroidOrgJsonText(com.pockt48.lrc_to_cc_video.data.settings.FrameRateJsonAndroidTest)

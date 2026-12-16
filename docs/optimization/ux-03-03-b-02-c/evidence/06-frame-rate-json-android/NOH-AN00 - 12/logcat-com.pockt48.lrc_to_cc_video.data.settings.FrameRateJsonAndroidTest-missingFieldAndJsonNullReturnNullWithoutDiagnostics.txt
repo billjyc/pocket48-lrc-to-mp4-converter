@@ -1,0 +1,4 @@
+12-16 11:37:24.766 31311 31358 I TestRunner: started: missingFieldAndJsonNullReturnNullWithoutDiagnostics(com.pockt48.lrc_to_cc_video.data.settings.FrameRateJsonAndroidTest)
+12-16 11:37:24.774 31311 31358 I B02BFpsRuntime: json-null runtimeType=JSONObject.NULL
+12-16 11:37:24.774 31311 31358 I System.out: B02BFpsRuntime json-null=JSONObject.NULL
+12-16 11:37:24.774 31311 31358 I TestRunner: finished: missingFieldAndJsonNullReturnNullWithoutDiagnostics(com.pockt48.lrc_to_cc_video.data.settings.FrameRateJsonAndroidTest)

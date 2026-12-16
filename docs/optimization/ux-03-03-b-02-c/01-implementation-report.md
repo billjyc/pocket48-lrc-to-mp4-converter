@@ -1,0 +1,208 @@
+# UX-03-03-B-02-C 实施报告
+
+- 任务：UX-03-03-B-02-C（业务门禁与执行前校验）。
+- 开工基线：`main @ db54310a4a2a29581cd4c618e8b1ff6a0e95204e`（工作区干净；B-02-B 复验结论 PASS WITH NOTES）。
+- 契约依据：`docs/optimization/ux-03-03-b/06-r2.1.1-errata-rev2.2.md`（Rev.2.2 Final Patch 3）、已批准 Registry 稳定序列化规范、R2.1.1 未被补丁覆盖条款、B-02-B 最新实施/验收报告。
+- 结论：本阶段范围已完成；JVM 499/499、assembleDebug、assembleDebugAndroidTest、lintDebug（111 既有 warning、0 error）通过；真机 NOH-AN00 定向测试（16 轮、53 次用例执行）全部通过并逐轮归档，详见 `02-test-and-acceptance-report.md`。
+
+## 1. 实施目标与范围
+
+1. 顶栏导出状态与业务门禁的一致性：UI 启用条件同时校验策略、请求上下文与当前项目/规格/模式一致性，以及项目帧率授权边界。
+2. `EditorViewModel` 的 `Generate` 独立业务校验：不依赖 UI 按钮；直接调用 `Generate` 也必须经过独立能力/策略校验。
+3. 处理 `Allow / AllowWithWarning / Block / ResolveThenDecide / PendingDecision` 的执行边界：仅 Allow 与 AllowWithWarning 可执行；AllowWithWarning 需用户显式确认；其余一律拒绝。
+4. 权限等待、警告确认、项目切换、规格切换、模式变化期间的导出快照一致性校验。
+5. `ExportCoordinator` 实际执行前独立能力与策略校验：直接调用 `ExportRepository.submit` / `ExportCoordinator.submit` 也无法绕过。
+6. 关闭 B-02-B 遗留的消费者作用域生命周期与旧结果使用风险（作用域释放 + 快照/令牌校验）。
+7. 明确非法历史 FPS 的安全恢复与导出授权边界：兼容回落不视为导出许可，不写回、不迁移。
+8. 所有导出入口无法绕过 Unsupported 前置硬禁止、24/25 FPS 门禁与完整策略矩阵。
+
+## 2. 实际实现
+
+### 2.1 共用策略门禁（复用 ExportPolicyResolver，无第二套矩阵）
+
+- 新增 `domain/policy/ExportPolicyGate.kt`：
+  - `permitsExecution(policy)`：仅 `Resolved(Allow)` 与 `Resolved(AllowWithWarning)` 允许进入实际执行；`Block`、`ResolveThenDecide`、`PendingDecision`、未解析（null）均拒绝；
+  - `requiresWarning(policy)`：仅 `Resolved(AllowWithWarning)` 需要警告确认；
+  - `denialMessage(...)`：按 Unsupported 前置硬禁止 → 环境状态 → 24/25 FPS 门禁 → 通用拒绝/待决给出明确提示，不重复实现矩阵。
+- `CapabilityPresentation.editorCapabilityPermitsExport` 改为复用 `ExportPolicyGate.permitsExecution`，保证 UI 与业务门禁解释一致。
+- 冻结的 `ExportPolicyResolver` 规则、`CapabilityQueryResult`/`CapabilityState`/`VerifiedMatchResult`/`ExportPolicyResolution` 模型与 Registry 序列化均未修改。
+
+### 2.2 独立能力与策略校验器
+
+- 新增 `domain/policy/ExportAuthorizationEvaluator.kt`（`ExportAuthorization.Authorized / Denied`）：
+  - 每次评估重新调用 `DeviceEnvironmentCollector.collect()` 采集当前设备环境，并读取 `CapabilityQueryCoordinator.currentRegistryVersion()` 当前 Registry 快照；
+  - 检测环境变化 → `invalidateEnvironment()`（两层缓存失效）；检测 RegistryVersion 变化 → `invalidateRegistryVersion()`（仅验证层失效）；
+  - 通过既有 `CapabilityQueryCoordinator.resolve(...)`（复用两层缓存、VerifiedRecordLookup、ExportPolicyResolver）得到最新决议；`Superseded` 或发布前令牌不再有效均返回 `Denied("设备能力策略已过期，请重试")`；
+  - 基于 `SpecCategoryClassifier` 精确使用 `width/height/fps/mode` 与 `ExportPolicyGate` 判定授权及是否需警告；
+  - 按消费者 `scope` 使用独立请求令牌，旧环境/旧 Registry/旧请求结果不能授权当前导出。
+
+### 2.3 EditorViewModel Generate 与执行边界
+
+- `EditorViewModel.kt`（L852–L1050）将导出流程改为显式快照 + 状态机：
+  - `ExportSnapshot` 固化 `projectId / spec(width,height,fps) / mode / style / exportRange / output / timeline / video / sourceName / frameRateAuthorized / warningConfirmed`；
+  - `requestExport(permission)`：独立校验结构可用性、`frameRateAuthorizedForExport` 与 `exportInProgress`；直接调用 `Generate` 也进入完整校验，不依赖 UI 按钮；
+  - `advanceExport(snapshot, permission)`：调用 `ExportAuthorizationEvaluator.authorize`；每次恢复/确认后都重新采集环境与解析策略；
+    - `Block` / `ResolveThenDecide` / `PendingDecision` / 过期未解析 → `Denied`，写入 `exportError`，不创建计划、不申请权限、不提交、不写日志、不启动服务；
+    - `Allow` → 无需警告，按需请求权限或提交；
+    - `AllowWithWarning` 且尚未确认 → `state.pendingExportWarning = true`，等待用户确认或取消；
+  - `confirmExportWarning()`：确认前校验快照仍与当前状态一致并重新授权（策略可能已变化）；确认后按需进入权限等待或提交；
+  - `dismissExportWarning()`：清除警告等待状态，不提交、不请求权限；
+  - `onPermissionReturned`：权限返回时再次校验快照一致性并重新授权；权限等待期间项目/规格/FPS/模式/样式/区间/输出设置/时间线/素材发生变化则拒绝旧快照并给出“项目或导出设置已变更，请重新导出”；
+  - `submitSnapshot`：从同一快照构建计划，构建前后再次校验快照一致性；`PrepareExportUseCase` 接收 `frameRateFps` 与 `frameRateAuthorized`；
+  - 异常保护：授权过程异常转换为 `exportError`，不崩溃、不遗留提交中状态；
+  - `exportInProgress` 纳入 `pendingExportWarning`，警告等待/权限等待/提交中均阻止重复 Generate 与项目切换/导入。
+- `EditorUiState.kt`：
+  - 新增 `pendingExportWarning`；
+  - `frameRateAuthorizedForExport`：合法显式 FPS 与未初始化（沿用既有兼容路径）可授权；类型非法/业务非法的历史 FPS 即使回落也不得获得导出许可；
+  - `capabilityAppliesToCurrentState`：能力结果必须携带匹配当前 `projectId / outputSpec / effectiveExportMode` 的不可变 `request` 上下文，否则 UI 不启用导出；
+  - `capabilityPermitsExport = frameRateAuthorizedForExport && capabilityAppliesToCurrentState && editorCapabilityPermitsExport(capability)`。
+- UI（不新增 B-03 浮层、不重做页面）：
+  - `EditorScreen.kt` 在 `state.pendingExportWarning` 时复用现有 AlertDialog 风格显示警告确认/取消，分别派发 `ConfirmExportWarning` / `DismissExportWarning`；
+  - `PreviewScreen.kt` 底部生成按钮同样使用 `state.capabilityPermitsExport`；
+  - 新增 3 条警告文案资源（`phase8_export_warning_title/message/continue`）。
+- 新建入口/历史策略/24/25/FPS/模式：
+  - 策略矩阵全部由 `ExportPolicyResolver` 产出；`Block` 覆盖 Unsupported 前置硬禁止、环境 Pending/Incomplete、标准预设 Supported 未验证、QueryFailed+Matched/NotQueried+Matched/Ambiguous 的 `PendingDecision` 等；
+  - `AllowWithWarning` 覆盖 QueryFailed+NotMatched（D-007/D-019）、历史/自定义 Supported 未验证（PD-6）等，但必须经用户确认且经过执行前再校验；
+  - 24/25 FPS：仅在对应规格存在匹配 VERIFIED 记录时通过门禁，仍需进入通用矩阵；`Custom` 入口不绕过；
+  - 非 Ready 环境 `Pending` + `Unsupported` → `Block`，优先于 `ResolveThenDecide`。
+
+### 2.4 ExportCoordinator 执行前独立校验
+
+- `ExportCoordinator.kt`（L49–L140）：
+  - 构造注入现有 `DeviceEnvironmentCollector`、`DeclarationCapabilityQuery`、`CapabilityQueryCoordinator`（沿用正式 Hilt 单例与 Registry 数据源），使用独立消费者 scope 构造 `ExportAuthorizationEvaluator`；
+  - `submit(plan, startService)` 第一行校验 `plan.frameRateAuthorized`；随后以 `OutputSpec(plan.style.width, height, plan.frameRateFps)` 与 `plan.mode` 执行独立策略授权；
+  - `Denied` / 过期结果直接抛出明确错误，发生在 `restore()`、素材租约、导出日志写入、临时文件/背景图复制、任务创建与 `startService` 之前 → 不启动编码、不发布产物、不泄漏素材租约/背景图/临时文件；
+  - 校验通过后到接受任务前再次检查 `capabilityCoordinator.isCurrent(token)`，令牌过期则释放租约并拒绝，不写任务；
+  - `AllowWithWarning` 在 Coordinator 层允许执行（用户警告确认由 UI/ViewModel 在提交前完成）；`Allow` 允许执行；其他全部拒绝。
+- `PrepareExportUseCase.kt` / `ExportPlan.kt`：Plan 增加 `frameRateAuthorized: Boolean = true`，UseCase 拒绝 `frameRateAuthorized = false`（“项目保存的输出帧率无效，请重新选择帧率后再导出”），非法历史 FPS 的回落值不会生成可提交计划。
+- 未修改编码引擎（Legacy/Media3）、Media3/FFmpeg/GL、编码器选择、音视频同步、纯弹幕回退与相册发布实现。
+
+### 2.5 消费者作用域生命周期与旧结果风险（B-02-B 遗留）
+
+- `RequestGenerationTracker.kt`：新增 `releaseScope(scope)`，移除该消费者最新令牌与追踪记录，使其在途令牌立即失效；不同消费者作用域仍互不失效；`invalidate()` 仍全局失效。
+- `CapabilityQueryCoordinator.kt`：新增 `releaseScope(scope)` 透传给追踪器。
+- `EditorViewModel.kt`：`capabilityScope`（UI 能力刷新）与 `exportGateScope`（导出前校验）为独立消费者作用域；`onCleared()` 释放两个作用域，避免 ViewModel 生命周期结束后残留追踪记录或在途旧结果。
+- 结果接收校验覆盖：当前项目、请求代际、`OutputSpec`、`ExportMode`、业务/帧率授权状态与协调器令牌；`Superseded` 不视为成功；未解析/过期策略不展示为允许执行。
+- 保留两层缓存 Key 结构与冻结 Registry 契约不变。
+
+## 3. 修改文件清单
+
+### 新增生产文件（未跟踪）
+
+- `app/src/main/java/com/pockt48/lrc_to_cc_video/domain/policy/ExportPolicyGate.kt`
+- `app/src/main/java/com/pockt48/lrc_to_cc_video/domain/policy/ExportAuthorizationEvaluator.kt`
+
+### 修改生产文件
+
+- `app/src/main/java/com/pockt48/lrc_to_cc_video/data/export/ExportCoordinator.kt`
+- `app/src/main/java/com/pockt48/lrc_to_cc_video/domain/cache/CapabilityQueryCoordinator.kt`
+- `app/src/main/java/com/pockt48/lrc_to_cc_video/domain/cache/RequestGenerationTracker.kt`
+- `app/src/main/java/com/pockt48/lrc_to_cc_video/domain/model/ExportPlan.kt`
+- `app/src/main/java/com/pockt48/lrc_to_cc_video/domain/usecase/PrepareExportUseCase.kt`
+- `app/src/main/java/com/pockt48/lrc_to_cc_video/ui/editor/CapabilityPresentation.kt`
+- `app/src/main/java/com/pockt48/lrc_to_cc_video/ui/editor/EditorScreen.kt`
+- `app/src/main/java/com/pockt48/lrc_to_cc_video/ui/editor/EditorUiState.kt`
+- `app/src/main/java/com/pockt48/lrc_to_cc_video/ui/editor/EditorViewModel.kt`
+- `app/src/main/java/com/pockt48/lrc_to_cc_video/ui/editor/PreviewScreen.kt`
+- `app/src/main/res/values/phase8_strings.xml`
+
+### 新增测试（未跟踪）
+
+- `app/src/test/java/com/pockt48/lrc_to_cc_video/domain/policy/ExportPolicyGateTest.kt`
+- `app/src/test/java/com/pockt48/lrc_to_cc_video/domain/policy/ExportAuthorizationEvaluatorTest.kt`
+- `app/src/test/java/com/pockt48/lrc_to_cc_video/ui/editor/EditorUiStateCapabilityGateTest.kt`
+- `app/src/androidTest/java/com/pockt48/lrc_to_cc_video/data/export/ExportCoordinatorGateTest.kt`
+
+### 修改测试
+
+- `app/src/test/java/com/pockt48/lrc_to_cc_video/domain/cache/CapabilityQueryCoordinatorTest.kt`
+- `app/src/test/java/com/pockt48/lrc_to_cc_video/domain/cache/RequestGenerationTrackerTest.kt`
+- `app/src/test/java/com/pockt48/lrc_to_cc_video/domain/usecase/PrepareExportUseCaseTest.kt`
+- `app/src/test/java/com/pockt48/lrc_to_cc_video/ui/editor/EditorViewModelTest.kt`
+- `app/src/androidTest/java/com/pockt48/lrc_to_cc_video/data/export/ExportCoordinatorEngineTest.kt`（构造器补充正式能力依赖；longPlan 使用自定义尺寸以符合新门禁）
+- `app/src/androidTest/java/com/pockt48/lrc_to_cc_video/ui/editor/EditorCapabilityUiTest.kt`（能力夹具补齐 request 上下文）
+- `app/src/androidTest/java/com/pockt48/lrc_to_cc_video/ui/editor/EditorWorkspaceScreenTest.kt`（能力夹具补齐 request 上下文；规格变化时同步更新夹具）
+
+### 证据
+
+- `docs/optimization/ux-03-03-b-02-c/evidence/01-*` ～ `16-*`（每轮 XML + logcat，设备序列号已脱敏为 `REDACTED_DEVICE`，未覆盖任何已有轮次）。
+
+## 4. 冻结契约符合性
+
+| 契约/要求 | 实施证据 |
+|---|---|
+| 复用 `CapabilityQueryCoordinator`、`ExportPolicyResolver`、正式 Registry | `ExportAuthorizationEvaluator` 仅调用既有 coordinator/declaration query；UI 与业务共用 `ExportPolicyGate` |
+| 不修改冻结策略矩阵与序列化规范 | `ExportPolicyResolver`、Registry 序列化/金色向量/Registry 数据源未改；Registry 跨平台 5/5 真机通过 |
+| Unsupported 前置硬禁止优先于环境与匹配状态 | `ExportPolicyResolver` 顺序未改；`ExportPolicyGate.denialMessage` 先判 Unsupported；评估器与 Coordinator 均走 resolver |
+| 24/25 FPS 硬门禁；Custom 不绕过 | 评估器/ViewModel/Coordinator 统一以精确 spec fps 判定；测试覆盖 24/25 未匹配拒绝、已匹配通过 |
+| PendingDecision 不可执行、未解析/过期不可执行 | `ExportPolicyGate.permitsExecution` 仅 Allow/AllowWithWarning；`Superseded`/过期令牌/未解析均拒绝 |
+| AllowWithWarning 警告确认与取消 | `pendingExportWarning` 状态 + `ConfirmExportWarning`/`DismissExportWarning`；确认前再校验，取消不提交 |
+| 权限等待/警告确认期间快照一致性 | `ExportSnapshot` + `isSnapshotCurrent`（项目、spec、mode、style、range、output、timeline、video、sourceName、帧率授权）；权限返回/警告确认重新校验与授权 |
+| ExportCoordinator 独立执行前校验 | `ExportCoordinator.submit` 先校验帧率授权与策略；拒绝发生在日志/租约/临时文件/服务启动之前；接受前再次校验令牌 |
+| 非法历史 FPS 边界 | `frameRateAuthorizedForExport` + `ExportPlan.frameRateAuthorized` + `PrepareExportUseCase` 拒绝；回落不视为导出许可，不写回、不迁移 |
+| 消费者作用域生命周期与旧结果 | `releaseScope` + ViewModel `onCleared` 释放；旧请求/ABA/乱序/环境/Registry 变化不授权当前导出 |
+| 不提前实现 B-03/B-04/B-02.5/B-05 | 未新增输出规格浮层、未实现编码器捕获/产物验证/编码认证；正式 Registry 仍为空快照 |
+| 不修改生产编码引擎/编码器选择/音视频同步/纯弹幕回退 | 相关文件未修改 |
+
+## 5. 保留的 PENDING / UNCONFIRMED / 未验证
+
+- PENDING（未裁决）：PD-1 后续（旧项目 FPS 迁移、新项目默认 FPS、设置页默认 FPS 保留与否）；业务非法/类型非法历史 FPS 的长期恢复策略（当前保留原值+诊断并安全回落但不授权导出）；`QueryFailed/NotQueried + Matched` 的最终产品策略（保持 `PendingDecision`）；CFR/VFR 容差、Bootstrap 交互、EncoderIdentity 扩展、Ambiguous 人工裁决流程等。
+- UNCONFIRMED：保持既有清单（真机编码器身份/选择保证、FFmpeg 完整解码行为、Mp4Probe VFR 可靠性、pipelineVersion 影响范围、其他 Android 版本 org.json 装箱等）。
+- NOT TESTED：API 28 真机（N07）；其他设备矩阵；完整 `ExportCoordinatorEngineTest` 长用例套件（本轮仅定向执行两个方法）；警告弹窗视觉未单独 Compose 仪器化断言（ViewModel 确认/取消行为与工作区 UI 回归已测）。
+
+## 6. Git 审核证据
+
+### 6.1 开工基线
+
+```text
+$ git branch --show-current
+main
+$ git rev-parse HEAD
+db54310a4a2a29581cd4c618e8b1ff6a0e95204e
+$ git status --short
+（空，工作区干净）
+$ git diff --stat
+（空）
+$ git diff --check
+（空）
+```
+
+### 6.2 当前状态（未 commit/push/merge）
+
+- 分支：`main`；当前 HEAD 仍为 `db54310a4a2a29581cd4c618e8b1ff6a0e95204e`。
+- `git diff --check`：无输出。
+- `git diff --stat -- app`：
+
+```text
+ .../data/export/ExportCoordinatorEngineTest.kt     |  15 +-
+ .../ui/editor/EditorCapabilityUiTest.kt            |   4 +
+ .../ui/editor/EditorWorkspaceScreenTest.kt         |  17 +-
+ .../data/export/ExportCoordinator.kt               |  32 ++
+ .../domain/cache/CapabilityQueryCoordinator.kt     |   5 +
+ .../domain/cache/RequestGenerationTracker.kt       |   7 +
+ .../lrc_to_cc_video/domain/model/ExportPlan.kt     |   2 +
+ .../domain/usecase/PrepareExportUseCase.kt         |   4 +
+ .../ui/editor/CapabilityPresentation.kt            |  10 +-
+ .../lrc_to_cc_video/ui/editor/EditorScreen.kt      |  17 +
+ .../lrc_to_cc_video/ui/editor/EditorUiState.kt     |  30 +-
+ .../lrc_to_cc_video/ui/editor/EditorViewModel.kt   | 283 +++++++++--
+ .../lrc_to_cc_video/ui/editor/PreviewScreen.kt     |   2 +-
+ app/src/main/res/values/phase8_strings.xml         |   3 +
+ .../domain/cache/CapabilityQueryCoordinatorTest.kt |  24 +
+ .../domain/cache/RequestGenerationTrackerTest.kt   |  17 +
+ .../domain/usecase/PrepareExportUseCaseTest.kt     |  13 +
+ .../ui/editor/EditorViewModelTest.kt               | 519 ++++++++++++++++++++-
+ 18 files changed, 935 insertions(+), 69 deletions(-)
+```
+
+未跟踪新增完整清单：
+
+```text
+app/src/androidTest/java/com/pockt48/lrc_to_cc_video/data/export/ExportCoordinatorGateTest.kt
+app/src/main/java/com/pockt48/lrc_to_cc_video/domain/policy/ExportAuthorizationEvaluator.kt
+app/src/main/java/com/pockt48/lrc_to_cc_video/domain/policy/ExportPolicyGate.kt
+app/src/test/java/com/pockt48/lrc_to_cc_video/domain/policy/ExportAuthorizationEvaluatorTest.kt
+app/src/test/java/com/pockt48/lrc_to_cc_video/domain/policy/ExportPolicyGateTest.kt
+app/src/test/java/com/pockt48/lrc_to_cc_video/ui/editor/EditorUiStateCapabilityGateTest.kt
+docs/optimization/ux-03-03-b-02-c/ （含两份报告与 evidence/01-16）
+```

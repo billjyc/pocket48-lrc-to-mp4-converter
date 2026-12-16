@@ -41,6 +41,13 @@ internal class RequestGenerationTracker {
         tokens.clear()
     }
 
+    /** 释放消费者作用域：使其在途令牌立即过期并移除追踪记录，避免生命周期结束后残留。 */
+    fun releaseScope(scope: Any) {
+        synchronized(lock) {
+            latestByScope.remove(scope)?.let { tokens.remove(it.id) }
+        }
+    }
+
     fun isCurrent(token: Long): Boolean = synchronized(lock) {
         val record = tokens[token] ?: return false
         val latest = latestByScope[record.scope] ?: return false

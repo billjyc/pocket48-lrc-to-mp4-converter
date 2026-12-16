@@ -56,6 +56,11 @@ internal class CapabilityQueryCoordinator(
         }
     }
 
+    /** 消费者生命周期结束：释放其令牌作用域，使该消费者在途结果全部过期。 */
+    fun releaseScope(scope: Any) {
+        tracker.releaseScope(scope)
+    }
+
     suspend fun resolve(
         device: DeviceIdentity,
         environment: EnvironmentResolution,

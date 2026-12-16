@@ -6,13 +6,15 @@ import androidx.lifecycle.viewModelScope
 import com.pockt48.lrc_to_cc_video.BuildConfig
 import com.pockt48.lrc_to_cc_video.domain.cache.CapabilityQueryCoordinator
 import com.pockt48.lrc_to_cc_video.domain.cache.CapabilityResolution
+import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.DeviceEnvironmentCollection
 import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
-import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.exportTimelineDensity
 import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
+import com.pockt48.lrc_to_cc_video.domain.model.OutputPreferences
 import com.pockt48.lrc_to_cc_video.domain.model.OutputPresets
+import com.pockt48.lrc_to_cc_video.domain.model.OutputSpec
 import com.pockt48.lrc_to_cc_video.domain.model.RegistryVersion
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadState
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayMediaSource
@@ -22,6 +24,8 @@ import com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
+import com.pockt48.lrc_to_cc_video.domain.policy.ExportAuthorization
+import com.pockt48.lrc_to_cc_video.domain.policy.ExportAuthorizationEvaluator
 import com.pockt48.lrc_to_cc_video.domain.policy.SpecCategoryClassifier
 import com.pockt48.lrc_to_cc_video.domain.repository.AppPreferencesRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentRepository
@@ -88,7 +92,8 @@ internal class EditorViewModel @Inject constructor(
     private var lastReplayDownload: ReplayDownloadState = ReplayDownloadState.Idle
     private var currentReplayTaskId: String? = null
     private var savedPositionUs: Long? = null
-    private var approval: PendingApproval? = null
+    private var pendingWarning: PendingWarning? = null
+    private var pendingPermission: PendingPermission? = null
     private var timelineWork: Job? = null
     private var activeSource: CommentSource? = null
     private var projectBaseline = VideoStyle()
@@ -103,10 +108,35 @@ internal class EditorViewModel @Inject constructor(
     private var lastRegistryVersion: RegistryVersion? = null
     /** 本 ViewModel 作为独立消费者在共享协调器中的请求令牌作用域。 */
     private val capabilityScope = Any()
+    /** 导出前独立校验使用独立令牌作用域，避免与 UI 能力刷新互相失效。 */
+    private val exportGateScope = Any()
+    private val exportGate = ExportAuthorizationEvaluator(
+        coordinator = capabilityCoordinator,
+        environmentCollector = environmentCollector,
+        declarationQuery = declarationQuery,
+        scope = exportGateScope,
+    )
 
     private data class StyleEdit(val draftId: String, val style: VideoStyle, val range: ExportRange)
 
-    private data class PendingApproval(val permission: ExportPermission, val plan: ExportPlan)
+    /** 导出快照：权限等待/警告确认/实际提交都必须与当前编辑器状态保持一致。 */
+    private data class ExportSnapshot(
+        val projectId: String?,
+        val spec: OutputSpec,
+        val mode: ExportMode,
+        val style: VideoStyle,
+        val exportRange: ExportRange,
+        val output: OutputPreferences,
+        val timeline: List<Comment>,
+        val video: VideoAsset?,
+        val sourceName: String,
+        val frameRateAuthorized: Boolean,
+        val warningConfirmed: Boolean = false,
+    )
+
+    private data class PendingWarning(val snapshot: ExportSnapshot, val permission: ExportPermission?)
+
+    private data class PendingPermission(val permission: ExportPermission, val snapshot: ExportSnapshot)
 
     /** 能力查询触发上下文：项目身份 + 当前项目实际输出规格 + 生效导出模式。 */
     private data class CapabilityTrigger(
@@ -437,11 +467,14 @@ internal class EditorViewModel @Inject constructor(
             }
             is EditorUiEvent.Generate -> requestExport(event.permission)
             is EditorUiEvent.PermissionReturned -> onPermissionReturned(event)
+            EditorUiEvent.ConfirmExportWarning -> confirmExportWarning()
+            EditorUiEvent.DismissExportWarning -> dismissExportWarning()
             is EditorUiEvent.PermissionLaunchFailed -> {
-                if (approval?.permission == event.permission) {
-                    approval = null
+                if (pendingPermission?.permission == event.permission) {
+                    pendingPermission = null
+                    pendingWarning = null
                     state.update {
-                        it.copy(awaitingPermission = false, permissionToLaunch = null, exportError = "无法打开权限请求，请重试")
+                        it.copy(awaitingPermission = false, pendingExportWarning = false, permissionToLaunch = null, exportError = "无法打开权限请求，请重试")
                     }
                 }
             }
@@ -768,42 +801,163 @@ internal class EditorViewModel @Inject constructor(
     private fun EditorUiState.videoConflict(range: ExportRange, asset: VideoAsset?): Boolean =
         videoRangeConflict(range, asset?.metadata?.durationUs)
 
+    /** 从当前状态固化导出快照；实际规格、模式、项目与设置都在快照中固定。 */
+    private fun exportSnapshotOf(state: EditorUiState, warningConfirmed: Boolean = false) = ExportSnapshot(
+        projectId = state.projectId,
+        spec = state.outputSpec,
+        mode = state.effectiveExportMode,
+        style = state.style,
+        exportRange = state.exportRange,
+        output = state.output,
+        timeline = state.timeline,
+        video = state.video,
+        sourceName = state.sourceName,
+        frameRateAuthorized = state.frameRateAuthorizedForExport,
+        warningConfirmed = warningConfirmed,
+    )
+
+    /** 快照一致性校验：项目、规格（含分辨率/FPS）、模式、样式、区间、输出设置、时间线与素材均未变化。 */
+    private fun isSnapshotCurrent(snapshot: ExportSnapshot): Boolean {
+        val current = state.value
+        return current.projectId == snapshot.projectId &&
+            current.outputSpec == snapshot.spec &&
+            current.effectiveFrameRateFps == snapshot.spec.fps &&
+            current.effectiveExportMode == snapshot.mode &&
+            current.style == snapshot.style &&
+            current.exportRange == snapshot.exportRange &&
+            current.output == snapshot.output &&
+            current.timeline == snapshot.timeline &&
+            current.video == snapshot.video &&
+            current.sourceName == snapshot.sourceName &&
+            current.frameRateAuthorizedForExport == snapshot.frameRateAuthorized
+    }
+
+    private fun clearPendingExport() {
+        pendingWarning = null
+        pendingPermission = null
+    }
+
+    private fun failExport(message: String) {
+        clearPendingExport()
+        state.update {
+            it.copy(
+                submitting = false,
+                awaitingPermission = false,
+                pendingExportWarning = false,
+                exportError = message,
+            )
+        }
+    }
+
     private fun requestExport(permission: ExportPermission?) {
         val current = state.value
-        if (!current.canExport) return
-        state.update { it.copy(submitting = true, exportError = null) }
+        // 业务门禁独立于 UI 按钮：结构校验 + 帧率授权 + 独立能力/策略校验，禁止仅依赖 UI。
+        if (!current.canExport || current.exportInProgress) return
+        if (!current.frameRateAuthorizedForExport) {
+            state.update { it.copy(exportError = "项目保存的输出帧率无效，请重新选择帧率后再导出") }
+            return
+        }
+        clearPendingExport()
+        val snapshot = exportSnapshotOf(current)
+        state.update {
+            it.copy(
+                submitting = true,
+                awaitingPermission = false,
+                pendingExportWarning = false,
+                permissionToLaunch = null,
+                exportError = null,
+            )
+        }
+        launchAdvanceExport(snapshot, permission)
+    }
+
+    private fun launchAdvanceExport(snapshot: ExportSnapshot, permission: ExportPermission?) {
         viewModelScope.launch {
-            val plan = try {
-                withContext(cpuDispatcher) {
-                    prepareExport(
-                        timeline = current.timeline,
-                        style = current.style,
-                        range = current.exportRange,
-                        output = current.output,
-                        video = current.video,
-                        mode = current.effectiveExportMode,
-                        frameRateFps = current.effectiveFrameRateFps,
-                    ).copy(projectName = current.sourceName.takeUnless(String::isBlank))
-                }
+            try {
+                advanceExport(snapshot, permission)
             } catch (cancelled: CancellationException) {
                 state.update { it.copy(submitting = false) }
                 throw cancelled
-            } catch (invalid: IllegalArgumentException) {
-                state.update { it.copy(submitting = false, exportError = invalid.message ?: "导出参数无效") }
-                return@launch
             } catch (error: Exception) {
-                Log.e(TAG, "Could not prepare export", error)
-                state.update { it.copy(submitting = false, exportError = "无法准备导出，请重试") }
-                return@launch
+                Log.w(TAG, "Could not authorize export", error)
+                failExport("无法校验导出条件，请重试")
             }
-            if (permission == null) {
-                submit(plan)
-            } else {
-                approval = PendingApproval(permission, plan)
-                state.update {
-                    it.copy(submitting = false, awaitingPermission = true, permissionToLaunch = permission)
+        }
+    }
+
+    /**
+     * 授权推进：每次进入都由 [exportGate] 重新采集环境并解析策略，不信任旧策略或旧令牌。
+     * AllowWithWarning 需先取得警告确认；需要系统权限时等待返回后再次校验快照与策略。
+     */
+    private suspend fun advanceExport(snapshot: ExportSnapshot, permission: ExportPermission?) {
+        val authorization = exportGate.authorize(snapshot.spec, snapshot.mode)
+        if (!isSnapshotCurrent(snapshot)) {
+            failExport("项目或导出设置已变更，请重新导出")
+            return
+        }
+        when (authorization) {
+            is ExportAuthorization.Denied -> failExport(authorization.message)
+            is ExportAuthorization.Authorized -> {
+                val warningRequired = authorization.warningRequired && !snapshot.warningConfirmed
+                if (warningRequired) {
+                    pendingWarning = PendingWarning(snapshot, permission)
+                    state.update {
+                        it.copy(
+                            submitting = false,
+                            awaitingPermission = false,
+                            pendingExportWarning = true,
+                            exportError = null,
+                        )
+                    }
+                    return
                 }
+                if (permission != null) {
+                    pendingPermission = PendingPermission(permission, snapshot)
+                    state.update {
+                        it.copy(
+                            submitting = false,
+                            awaitingPermission = true,
+                            pendingExportWarning = false,
+                            permissionToLaunch = permission,
+                            exportError = null,
+                        )
+                    }
+                    return
+                }
+                submitSnapshot(snapshot)
             }
+        }
+    }
+
+    private fun confirmExportWarning() {
+        val pending = pendingWarning ?: return
+        pendingWarning = null
+        val snapshot = pending.snapshot.copy(warningConfirmed = true)
+        if (!isSnapshotCurrent(snapshot)) {
+            failExport("项目或导出设置已变更，请重新导出")
+            return
+        }
+        state.update {
+            it.copy(
+                submitting = true,
+                awaitingPermission = false,
+                pendingExportWarning = false,
+                exportError = null,
+            )
+        }
+        launchAdvanceExport(snapshot, pending.permission)
+    }
+
+    private fun dismissExportWarning() {
+        if (pendingWarning == null) return
+        pendingWarning = null
+        state.update {
+            it.copy(
+                submitting = false,
+                awaitingPermission = false,
+                pendingExportWarning = false,
+                exportError = null,
+            )
         }
     }
 
@@ -813,27 +967,63 @@ internal class EditorViewModel @Inject constructor(
         }.permissionToLaunch == permission
 
     private fun onPermissionReturned(event: EditorUiEvent.PermissionReturned) {
-        val pending = approval?.takeIf { it.permission == event.permission && state.value.permissionToLaunch == null } ?: return
-        approval = null
+        val pending = pendingPermission?.takeIf {
+            it.permission == event.permission && state.value.permissionToLaunch == null
+        } ?: return
+        pendingPermission = null
         if (event.permission == ExportPermission.Storage && !event.granted) {
-            state.update { it.copy(awaitingPermission = false, exportError = "Android 9 需要存储权限才能保存到相册") }
-        } else {
-            submit(pending.plan)
+            failExport("Android 9 需要存储权限才能保存到相册")
+            return
         }
+        if (!isSnapshotCurrent(pending.snapshot)) {
+            failExport("项目或导出设置已变更，请重新导出")
+            return
+        }
+        state.update { it.copy(awaitingPermission = false, submitting = true, exportError = null) }
+        launchAdvanceExport(pending.snapshot, permission = null)
     }
 
-    private fun submit(plan: ExportPlan) {
-        state.update { it.copy(submitting = true, awaitingPermission = false, exportError = null) }
+    private fun submitSnapshot(snapshot: ExportSnapshot) {
         viewModelScope.launch {
             try {
+                if (!isSnapshotCurrent(snapshot)) {
+                    failExport("项目或导出设置已变更，请重新导出")
+                    return@launch
+                }
+                val plan = withContext(cpuDispatcher) {
+                    prepareExport(
+                        timeline = snapshot.timeline,
+                        style = snapshot.style,
+                        range = snapshot.exportRange,
+                        output = snapshot.output,
+                        video = snapshot.video,
+                        mode = snapshot.mode,
+                        frameRateFps = snapshot.spec.fps,
+                        frameRateAuthorized = snapshot.frameRateAuthorized,
+                    ).copy(projectName = snapshot.sourceName.takeUnless(String::isBlank))
+                }
+                if (!isSnapshotCurrent(snapshot)) {
+                    failExport("项目或导出设置已变更，请重新导出")
+                    return@launch
+                }
                 exports.submit(plan)
             } catch (cancelled: CancellationException) {
+                state.update { it.copy(submitting = false) }
                 throw cancelled
+            } catch (invalid: IllegalArgumentException) {
+                state.update { it.copy(submitting = false, exportError = invalid.message ?: "导出参数无效") }
             } catch (error: Exception) {
                 Log.e(TAG, "Could not submit export", error)
                 state.update { it.copy(exportError = error.localizedMessage ?: "无法启动导出") }
             } finally {
-                state.update { it.copy(submitting = false, export = exports.state.value) }
+                state.update {
+                    it.copy(
+                        submitting = false,
+                        awaitingPermission = false,
+                        pendingExportWarning = false,
+                        export = exports.state.value,
+                    )
+                }
             }
         }
     }
@@ -864,6 +1054,7 @@ internal class EditorViewModel @Inject constructor(
         val current = state.value
         val id = draftId ?: return
         if (!current.canImport) return
+        clearPendingExport()
         val replayTaskId = currentReplayTaskId
 
         updateProject("无法删除项目，请重试") {
@@ -898,6 +1089,10 @@ internal class EditorViewModel @Inject constructor(
                     linkError = false,
                     importError = null,
                     exportError = null,
+                    awaitingPermission = false,
+                    permissionToLaunch = null,
+                    pendingExportWarning = false,
+                    submitting = false,
                     video = null,
                     exportMode = ExportMode.PureDanmu,
                     projectId = null,
@@ -975,6 +1170,7 @@ internal class EditorViewModel @Inject constructor(
                 val title = replay?.title?.takeIf(String::isNotBlank)
                 val projectName = if (newProject) customName ?: title ?: imported.name else current.sourceName
                 state.update { it.copy(committingImport = true) }
+                clearPendingExport()
                 // 同来源重新导入保留当前项目 FPS；新项目保持未初始化（null），不继承旧项目也不写默认值。
                 var nextProjectId = current.projectId
                 var nextFrameRateFps = current.frameRateFps
@@ -1180,6 +1376,13 @@ internal class EditorViewModel @Inject constructor(
         offsetError = false,
         durationError = false,
     )
+
+    override fun onCleared() {
+        // 释放本 ViewModel 在共享协调器中的消费者作用域，避免旧结果与作用域追踪残留。
+        capabilityCoordinator.releaseScope(capabilityScope)
+        capabilityCoordinator.releaseScope(exportGateScope)
+        super.onCleared()
+    }
 
     private companion object {
         const val TAG = "EditorViewModel"

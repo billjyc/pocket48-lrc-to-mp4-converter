@@ -1,0 +1,13 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="5" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-16T03:38:21" hostname="localhost">
+  <testsuite name="com.pockt48.lrc_to_cc_video.domain.registry.RegistrySerializationCrossPlatformTest" tests="5" failures="0" errors="0" skipped="0" time="0.002" timestamp="2026-12-16T03:38:21" hostname="localhost">
+    <properties>
+      <property name="device" value="REDACTED_DEVICE" />
+    </properties>
+    <testcase name="unicodeValidMatchesJvmGoldenVectorAndCanonicalText" classname="com.pockt48.lrc_to_cc_video.domain.registry.RegistrySerializationCrossPlatformTest" time="0.001" />
+    <testcase name="emptyRegistryMatchesJvmGoldenVector" classname="com.pockt48.lrc_to_cc_video.domain.registry.RegistrySerializationCrossPlatformTest" time="0.000" />
+    <testcase name="literalNullAndSchemaVersionDifferAsApproved" classname="com.pockt48.lrc_to_cc_video.domain.registry.RegistrySerializationCrossPlatformTest" time="0.000" />
+    <testcase name="singleRecordMatchesJvmGoldenVector" classname="com.pockt48.lrc_to_cc_video.domain.registry.RegistrySerializationCrossPlatformTest" time="0.001" />
+    <testcase name="multiRecordValidMatchesJvmGoldenVector" classname="com.pockt48.lrc_to_cc_video.domain.registry.RegistrySerializationCrossPlatformTest" time="0.000" />
+  </testsuite>
+</testsuites>
