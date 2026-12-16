@@ -14,6 +14,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
@@ -320,6 +321,33 @@ class OutputSpecOverlayTest {
         compose.onNodeWithTag("output-capability-notice").assertTextEquals("正在查询设备编码能力…")
         compose.onNodeWithTag("output-fps-24").assertIsNotEnabled()
         compose.onNodeWithTag("output-fps-25").assertIsNotEnabled()
+    }
+
+    @Test
+    fun projectSwitchResetsOverlayTransientStateAndReadsNewProjectFps() {
+        val first = OutputSpecOverlayFixtures.state(
+            size = VideoSize.LANDSCAPE_MEDIUM,
+            frameRateFps = 30,
+        )
+        val editor = mutableStateOf(first)
+        showWorkspace(editor)
+        openOverlay()
+        compose.onNodeWithText("高级设置").performClick()
+        compose.onNodeWithTag("output-custom-width").assertExists()
+
+        // 模拟项目切换：浮层临时展开态与输入必须重置，并读取新项目实际 FPS。
+        compose.runOnIdle {
+            editor.value = OutputSpecOverlayFixtures.state(
+                size = VideoSize.LANDSCAPE_MEDIUM,
+                frameRateFps = 60,
+            ).copy(projectId = "another-project")
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag("output-custom-width").assertDoesNotExist()
+        compose.onNodeWithTag("output-spec-summary-value").assertTextEquals("1280×720 · 60 fps")
+        compose.onNodeWithTag("output-fps-60").assertIsEnabled().assertIsSelected()
+        compose.onNodeWithTag("output-fps-30").assertIsNotSelected()
     }
 
     @Test

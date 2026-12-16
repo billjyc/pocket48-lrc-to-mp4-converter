@@ -42,6 +42,7 @@ import com.pockt48.lrc_to_cc_video.domain.repository.ImportProgress
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportVideoProgress
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportedComments
 import com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft
+import com.pockt48.lrc_to_cc_video.domain.repository.ProjectDrafts
 import com.pockt48.lrc_to_cc_video.domain.repository.RecentImport
 import com.pockt48.lrc_to_cc_video.domain.repository.RecentImports
 import com.pockt48.lrc_to_cc_video.domain.repository.ReplayDownloads
@@ -59,6 +60,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -91,7 +93,7 @@ class ProjectFrameRateViewModelPersistenceTest {
     }
 
     private fun createModel(
-        store: ProjectDraftStore,
+        store: ProjectDrafts,
         prefs: FixturePreferences = FixturePreferences(),
     ): EditorViewModel {
         val coordinator = CapabilityQueryCoordinator(
@@ -421,6 +423,57 @@ class ProjectFrameRateViewModelPersistenceTest {
             assertEquals("迁移结果必须落盘", 30, persisted.frameRateFps)
         } finally {
             model.viewModelScope.cancel()
+        }
+    }
+
+    @Test
+    fun migrationPersistenceFailureKeepsRecoveredValueAndNextRestorePersistsOnce() = withFixture { newStore, _ ->
+        val store = newStore()
+        val draftId = UUID.randomUUID().toString()
+        runBlocking {
+            store.replace(
+                ProjectDraft(
+                    id = draftId,
+                    imported = imported("迁移写入失败项目"),
+                    style = VideoStyle(),
+                    source = CommentSource.File("content://migration-failure"),
+                    frameRateFps = null,
+                ),
+            )
+        }
+        val failing = object : ProjectDrafts by store {
+            override suspend fun updateFrameRate(id: String, frameRateFps: Int?) {
+                throw java.io.IOException("simulated migration write failure")
+            }
+        }
+        val first = createModel(failing, FixturePreferences(legacyFrameRate = 25))
+        try {
+            await(message = "restore draft with failing migration write") {
+                val state = first.uiState.value
+                state.ready && state.document != null
+            }
+            val state = first.uiState.value
+            assertEquals("内存状态保留已恢复的合法帧率", 25, state.frameRateFps)
+            assertEquals(25, state.effectiveFrameRateFps)
+            assertEquals("无法保存项目帧率", state.settingsError)
+            assertNull("写入失败时磁盘草稿仍未迁移", checkNotNull(runBlocking { newStore().restore() }).frameRateFps)
+        } finally {
+            first.viewModelScope.cancel()
+        }
+
+        val second = createModel(newStore(), FixturePreferences(legacyFrameRate = 25))
+        try {
+            await(message = "next restore retries migration") {
+                val state = second.uiState.value
+                state.ready && state.document != null
+            }
+            assertEquals(25, second.uiState.value.frameRateFps)
+            assertNull(second.uiState.value.settingsError)
+            await(message = "migration write succeeds on next restore") {
+                runBlocking { newStore().restore() }?.frameRateFps == 25
+            }
+        } finally {
+            second.viewModelScope.cancel()
         }
     }
 
