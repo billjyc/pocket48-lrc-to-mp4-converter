@@ -5,7 +5,7 @@
 ## 现在开发，只读这些入口
 
 1. [当前状态](management/CURRENT_STATUS.md)：先确定已完成事项和证据等级。
-2. [当前任务 B-02.5 / GitHub Issue #3](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/3#issuecomment-7761052401)：本轮范围、禁止事项及验收。
+2. 当前 M1：[B-02.5 / Issue #3](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/3#issuecomment-7761380064) 与 [B-03 / Issue #4](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/4#issuecomment-7761377798)：独立任务可并行，范围、禁止事项及验收见各 Issue。
 3. [协作规范](management/AGENT_HANDOFF.md)：实施、测试、交付。
 4. [工程与决策索引](management/PROJECT_CONTEXT.md)：只在任务需要时阅读对应权威契约。
 
@@ -39,4 +39,4 @@
 
 ## 精简规则
 
-新任务优先更新 Issue 和现有管理文档。阶段默认最多两份实施报告；验收后归档，冻结契约原路径不变。避免平行编写同一阶段的设计/总结/验收副本。旧文件迁移记录必须能定位原始提交，测试与构建依赖先核查。此次整理不改生产、测试、构建或正式契约；不是全量历史链接检查。
+新任务优先更新 Issue 和现有管理文档。常规任务一份简要交付记录，复杂阶段最多两份实施报告；验收后归档，冻结契约原路径不变。避免平行编写同一阶段的设计/总结/验收副本。旧文件迁移记录必须能定位原始提交，测试与构建依赖先核查。此次整理不改生产、测试、构建或正式契约；不是全量历史链接检查。
