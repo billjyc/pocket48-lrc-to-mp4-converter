@@ -8,6 +8,7 @@ import org.junit.Test
 class OutputSpecLabelTest {
     @Test
     fun showsShortLabelOnlyForStandardLandscapeSizes() {
+        assertEquals("480p", outputSpecLabel(VideoFrameSize.Custom(854, 480)))
         assertEquals("720p", outputSpecLabel(VideoSize.LANDSCAPE_MEDIUM))
         assertEquals("1080p", outputSpecLabel(VideoSize.LANDSCAPE_LARGE))
     }

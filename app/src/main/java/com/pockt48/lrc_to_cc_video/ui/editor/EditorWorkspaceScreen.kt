@@ -1,12 +1,14 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
 import android.graphics.Bitmap
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -119,10 +121,11 @@ private enum class PanelHeight(@param:StringRes val label: Int) {
     Collapsed(R.string.workbench_collapsed), Normal(R.string.workbench_regular), Expanded(R.string.workbench_expanded),
 }
 
-/** 顶栏输出规格文案：仅 16:9 横屏标准档使用简称，其余真实尺寸全部明示，避免误标为 1080p。 */
-internal fun outputSpecLabel(size: VideoFrameSize): String = when (size) {
-    VideoSize.LANDSCAPE_MEDIUM -> "720p"
-    VideoSize.LANDSCAPE_LARGE -> "1080p"
+/** 顶栏输出规格文案：仅冻结契约标准档使用简称（480p 按 D-003 使用 854×480），其余真实尺寸全部明示。 */
+internal fun outputSpecLabel(size: VideoFrameSize): String = when {
+    size == VideoFrameSize.Custom(854, 480) -> "480p"
+    size == VideoSize.LANDSCAPE_MEDIUM -> "720p"
+    size == VideoSize.LANDSCAPE_LARGE -> "1080p"
     else -> "${size.width}×${size.height}"
 }
 
@@ -150,6 +153,7 @@ internal fun EditorWorkspaceScreen(
     var timeTab by rememberSaveable { mutableStateOf(TimeTab.Range) }
     var height by rememberSaveable { mutableStateOf(PanelHeight.Normal) }
     var showSolidRegion by rememberSaveable(state.importRevision) { mutableStateOf(false) }
+    var showOutputOverlay by rememberSaveable { mutableStateOf(false) }
     var showMenu by rememberSaveable { mutableStateOf(false) }
     var confirmReset by rememberSaveable { mutableStateOf(false) }
     var confirmApplyDefaults by rememberSaveable { mutableStateOf(false) }
@@ -158,6 +162,7 @@ internal fun EditorWorkspaceScreen(
     val style = state.style
     val picture = style.customBackground
     LaunchedEffect(picture?.image, style.size) { onOutputRequest(style) }
+    BackHandler(enabled = showOutputOverlay) { showOutputOverlay = false }
 
     if (showSolidRegion) {
         SolidRegionScreen(style, onBack = { showSolidRegion = false }, onApply = { region ->
@@ -213,13 +218,9 @@ internal fun EditorWorkspaceScreen(
                             })
                         }
                     }
-                    // 输出规格入口：UX-03-03-A 复用现有「画面 → 比例」输出配置，完整覆盖浮层留待 UX-03-03-B。
+                    // 输出规格入口：展开顶栏下方覆盖式浮层；不挤压预览，再次点击收起。
                     Surface(
-                        onClick = {
-                            tool = EditorTool.Canvas
-                            canvasTab = CanvasTab.Ratio
-                            if (height == PanelHeight.Collapsed) height = PanelHeight.Normal
-                        },
+                        onClick = { showOutputOverlay = !showOutputOverlay },
                         shape = MaterialTheme.shapes.medium,
                         color = Color.Transparent,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
@@ -245,7 +246,10 @@ internal fun EditorWorkspaceScreen(
                         }
                     }
                     Button(
-                        onClick = onGenerate,
+                        onClick = {
+                            showOutputOverlay = false
+                            onGenerate()
+                        },
                         enabled = state.canExport && supportedSelection && state.capabilityPermitsExport,
                         modifier = Modifier.heightIn(min = WorkspaceSpacing.touch)
                             .testTag("editor-top-export")
@@ -270,6 +274,7 @@ internal fun EditorWorkspaceScreen(
                     HorizontalDivider()
                     EditorTools(tool) {
                         tool = it
+                        showOutputOverlay = false
                         if (height == PanelHeight.Collapsed) height = PanelHeight.Normal
                     }
                 }
@@ -389,6 +394,28 @@ internal fun EditorWorkspaceScreen(
                         inspector(Modifier.fillMaxWidth().weight(1f))
                     }
                 }
+            }
+            if (showOutputOverlay) {
+                val scrimInteraction = remember { MutableInteractionSource() }
+                // 遮罩与浮层都位于内容区域内：不覆盖顶栏，不挤压预览布局，点击外部只收起浮层。
+                Box(
+                    Modifier.matchParentSize()
+                        .testTag("output-spec-scrim")
+                        .background(Color.Black.copy(alpha = 0.32f))
+                        .clickable(
+                            interactionSource = scrimInteraction,
+                            indication = null,
+                            onClick = { showOutputOverlay = false },
+                        ),
+                )
+                OutputSpecOverlay(
+                    state = state,
+                    onEvent = onEvent,
+                    modifier = Modifier.align(Alignment.TopCenter)
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .fillMaxWidth()
+                        .heightIn(max = (viewport - 16.dp).coerceAtLeast(120.dp)),
+                )
             }
         }
     }

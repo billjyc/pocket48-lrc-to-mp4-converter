@@ -258,7 +258,7 @@ internal fun OutputTool(
 
 /** 保留原声开关。素材无音轨时禁用并说明原因，不当作错误处理。 */
 @Composable
-private fun KeepAudioRow(checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+internal fun KeepAudioRow(checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth()
             .heightIn(min = 52.dp)

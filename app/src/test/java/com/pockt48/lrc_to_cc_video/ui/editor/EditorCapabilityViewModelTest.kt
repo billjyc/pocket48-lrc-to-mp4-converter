@@ -33,6 +33,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.VerifiedOutputRecord
 import com.pockt48.lrc_to_cc_video.domain.model.VerifiedOutputRegistry
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess
+import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoMetadata
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
@@ -529,6 +530,42 @@ class EditorCapabilityViewModelTest {
         assertEquals(listOf("restored" to 60), h.drafts.frameRates)
         assertNotEquals("restored", next.projectId)
         assertEquals(next.projectId, next.capability.projectId)
+    }
+
+    @Test
+    fun selecting480pAnd50FpsUpdatesExactSpecQueryAndPersistsProjectFrameRate() = modelTest(
+        projectDraft = draft(style = VideoStyle(size = VideoSize.MEDIUM)),
+    ) { h ->
+        advanceUntilIdle()
+
+        h.model.onEvent(
+            EditorUiEvent.StyleChanged(
+                h.model.uiState.value.style.copy(size = VideoFrameSize.Custom(854, 480)),
+            ),
+        )
+        advanceUntilIdle()
+        val afterResolution = h.model.uiState.value
+        assertEquals(VideoFrameSize.Custom(854, 480), afterResolution.style.size)
+        assertEquals(OutputSpec(854, 480, 30), afterResolution.outputSpec)
+        assertEquals(OutputSpec(854, 480, 30), afterResolution.capability.spec)
+        assertEquals(OutputSpec(854, 480, 30), afterResolution.capability.request?.spec)
+        assertEquals(OutputSpec(854, 480, 30), h.declaration.queriedSpecs.last())
+        assertEquals(
+            listOf("restored" to VideoFrameSize.Custom(854, 480)),
+            h.drafts.styles.map { it.first to it.second.size },
+        )
+
+        h.model.onEvent(EditorUiEvent.FrameRateChanged(50))
+        advanceUntilIdle()
+        val afterFps = h.model.uiState.value
+        assertEquals(50, afterFps.frameRateFps)
+        assertEquals(50, afterFps.effectiveFrameRateFps)
+        assertEquals(OutputSpec(854, 480, 50), afterFps.outputSpec)
+        assertEquals(OutputSpec(854, 480, 50), afterFps.capability.spec)
+        assertEquals(OutputSpec(854, 480, 50), afterFps.capability.request?.spec)
+        assertEquals(OutputSpec(854, 480, 50), h.declaration.queriedSpecs.last())
+        assertEquals(listOf("restored" to 50), h.drafts.frameRates)
+        assertTrue(afterFps.capabilityAppliesToCurrentState)
     }
 
     @Test
@@ -1085,6 +1122,7 @@ class EditorCapabilityViewModelTest {
 
     private class TestDrafts(private val draft: ProjectDraft?) : ProjectDrafts {
         val frameRates = mutableListOf<Pair<String, Int?>>()
+        val styles = mutableListOf<Pair<String, VideoStyle>>()
         val replaced = mutableListOf<ProjectDraft>()
         override suspend fun restore(): ProjectDraft? = draft
         override suspend fun replace(draft: ProjectDraft) {
@@ -1092,7 +1130,9 @@ class EditorCapabilityViewModelTest {
         }
         override suspend fun rename(id: String, name: String) = Unit
         override suspend fun delete(id: String) = Unit
-        override suspend fun updateStyle(id: String, style: VideoStyle, range: ExportRange?) = Unit
+        override suspend fun updateStyle(id: String, style: VideoStyle, range: ExportRange?) {
+            styles += id to style
+        }
         override suspend fun updateVideo(id: String, videoSourceId: String?) = Unit
         override suspend fun updatePosition(id: String, positionUs: Long) = Unit
         override suspend fun updateExportMode(id: String, mode: ExportMode) = Unit

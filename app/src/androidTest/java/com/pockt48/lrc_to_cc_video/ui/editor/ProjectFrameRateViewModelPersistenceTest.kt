@@ -29,6 +29,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.OutputSpec
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectDefaults
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadState
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayMediaSource
+import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.policy.ExportWarningAuthority
 import com.pockt48.lrc_to_cc_video.domain.repository.AppPreferencesRepository
@@ -177,6 +178,76 @@ class ProjectFrameRateViewModelPersistenceTest {
             assertEquals(60, restored.outputSpec.fps)
             assertEquals(60, restored.capability.spec?.fps)
             assertEquals(60, restored.capability.request?.spec?.fps)
+        } finally {
+            rebuilt.viewModelScope.cancel()
+        }
+    }
+
+    @Test
+    fun b03OutputSelectionPersistsResolutionAndProjectFrameRate() = withFixture { newStore, _ ->
+        val store = newStore()
+        val source = CommentSource.File("content://b03-selection")
+        val draftId = UUID.randomUUID().toString()
+        runBlocking {
+            store.replace(
+                ProjectDraft(
+                    id = draftId,
+                    imported = imported("项目B03"),
+                    style = VideoStyle(),
+                    source = source,
+                    frameRateFps = null,
+                ),
+            )
+        }
+        val model = createModel(store)
+        try {
+            await(message = "restore B03 draft") {
+                val state = model.uiState.value
+                state.ready && state.document != null
+            }
+            model.onEvent(
+                EditorUiEvent.StyleChanged(
+                    model.uiState.value.style.copy(size = VideoFrameSize.Custom(854, 480)),
+                ),
+            )
+            model.onEvent(EditorUiEvent.FrameRateChanged(50))
+            await(message = "persist resolution and 50fps") {
+                val state = model.uiState.value
+                state.style.size == VideoFrameSize.Custom(854, 480) &&
+                    state.frameRateFps == 50 && !state.capability.loading &&
+                    state.capability.spec == OutputSpec(854, 480, 50)
+            }
+            val state = model.uiState.value
+            assertEquals(OutputSpec(854, 480, 50), state.outputSpec)
+            assertEquals(OutputSpec(854, 480, 50), state.capability.request?.spec)
+            assertEquals(50, state.effectiveFrameRateFps)
+            assertTrue(state.capabilityAppliesToCurrentState)
+            var persisted: ProjectDraft? = null
+            await(message = "persist resolution and 50fps to disk") {
+                persisted = runBlocking { newStore().restore() }
+                persisted?.style?.size == VideoFrameSize.Custom(854, 480) &&
+                    persisted?.frameRateFps == 50
+            }
+            val saved = checkNotNull(persisted)
+            assertEquals(VideoFrameSize.Custom(854, 480), saved.style.size)
+            assertEquals(50, saved.frameRateFps)
+        } finally {
+            model.viewModelScope.cancel()
+        }
+
+        val rebuilt = createModel(newStore())
+        try {
+            await(message = "rebuild restore B03 selection") {
+                val state = rebuilt.uiState.value
+                state.ready && state.document != null && !state.capability.loading &&
+                    state.capability.request?.spec != null
+            }
+            val restored = rebuilt.uiState.value
+            assertEquals(VideoFrameSize.Custom(854, 480), restored.style.size)
+            assertEquals(50, restored.frameRateFps)
+            assertEquals(OutputSpec(854, 480, 50), restored.outputSpec)
+            assertEquals(OutputSpec(854, 480, 50), restored.capability.spec)
+            assertEquals(OutputSpec(854, 480, 50), restored.capability.request?.spec)
         } finally {
             rebuilt.viewModelScope.cancel()
         }

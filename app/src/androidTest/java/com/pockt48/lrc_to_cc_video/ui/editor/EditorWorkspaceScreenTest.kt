@@ -371,7 +371,7 @@ class EditorWorkspaceScreenTest {
     }
 
     @Test
-    fun topOutputSpecReadsRealProjectStateAndOpensExistingOutputControls() {
+    fun topOutputSpecReadsRealProjectStateAndOpensOutputOverlayWithoutSideEffects() {
         val editor = mutableStateOf(initialState())
         val playback = EditorPlayback(mutableLongStateOf(1_700_000L))
         showWorkspace(editor, playback) {}
@@ -382,9 +382,19 @@ class EditorWorkspaceScreenTest {
 
         compose.runOnIdle { playback.toggle(editor.value.durationUs) }
         val beforeStyle = editor.value.style
-        // 点击顶栏输出规格入口复用现有画面 → 比例输出配置，不伪造空浮层。
+        // 点击顶栏输出规格入口打开覆盖式浮层，不挤压预览、不修改项目配置。
         compose.onNodeWithTag("editor-output-spec").performClick()
-        compose.onNodeWithText("画面比例").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("output-spec-overlay").assertExists()
+        compose.onNodeWithTag("output-spec-summary-value").assertTextEquals("1280×480 · 30 fps")
+        compose.onNodeWithText("画面比例").assertDoesNotExist()
+        compose.runOnIdle {
+            assertTrue(playback.playing)
+            assertEquals(1_700_000L, playback.timeUs())
+            assertEquals(beforeStyle, editor.value.style)
+        }
+        // 再次点击顶栏入口收起浮层，仍无配置副作用。
+        compose.onNodeWithTag("editor-output-spec").performClick()
+        compose.onNodeWithTag("output-spec-overlay").assertDoesNotExist()
         compose.runOnIdle {
             assertTrue(playback.playing)
             assertEquals(1_700_000L, playback.timeUs())
@@ -407,12 +417,12 @@ class EditorWorkspaceScreenTest {
         compose.waitForIdle()
         compose.onNodeWithTag("editor-output-spec").assertTextEquals("1600×900")
 
-        // 面板折叠时点击输出规格入口仍能恢复可用配置面板。
+        // 面板折叠时点击输出规格入口仍可打开浮层，且不改变已折叠面板与播放状态。
         compose.onNodeWithContentDescription("调整参数面板高度").performClick().performClick()
         compose.onNodeWithTag("editor-parameters").assertDoesNotExist()
         compose.onNodeWithTag("editor-output-spec").performClick()
-        compose.onNodeWithTag("editor-parameters").assertExists()
-        compose.onNodeWithText("画面比例").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("output-spec-overlay").assertExists()
+        compose.onNodeWithTag("editor-parameters").assertDoesNotExist()
         compose.runOnIdle {
             assertTrue(playback.playing)
             assertEquals(1_700_000L, playback.timeUs())

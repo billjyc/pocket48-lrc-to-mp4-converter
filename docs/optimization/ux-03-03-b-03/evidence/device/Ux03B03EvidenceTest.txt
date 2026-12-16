@@ -1,0 +1,8 @@
+
+com.pockt48.lrc_to_cc_video.ui.editor.Ux03B03EvidenceTest:.......
+
+Time: 11.647
+
+OK (7 tests)
+
+
