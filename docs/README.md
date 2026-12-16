@@ -5,7 +5,7 @@
 ## 现在开发，只读这些入口
 
 1. [当前状态](management/CURRENT_STATUS.md)：先确定已完成事项和证据等级。
-2. 当前：UX-03-04 已阶段验收 PASS WITH NOTES；下一任务 [UX-03-05 #28](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/28) → UX-04 → UX-05 验收 → P1 [AI-01 #25](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/25) / [AI-02 #26](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/26) → [AI-03 #27](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/27)。UX-05 前不启动 AI（含 Mock）；正式发布门禁不变。[路线图](management/ROADMAP.md)。
+2. 当前：UX-03-04 / UX-03-05 已阶段验收 PASS WITH NOTES；下一任务 [UX-04 #30](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/30) → UX-05 验收 → P1 [AI-01 #25](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/25) / [AI-02 #26](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/26) → [AI-03 #27](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/27)。UX-05 前不启动 AI（含 Mock）；正式发布门禁不变。[路线图](management/ROADMAP.md)。
 3. [协作规范](management/AGENT_HANDOFF.md)：实施、测试、交付。
 4. [工程与决策索引](management/PROJECT_CONTEXT.md)：只在任务需要时阅读对应权威契约。
 
