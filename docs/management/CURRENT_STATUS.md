@@ -30,8 +30,11 @@
 ## UX-03-04：PASS WITH NOTES（源码审查 + CI，设备摘要）
 2026-12-17 项目所有者确认完成。实现 ea86eb7，合并构建 7201af3，报告 bbc261a3。审查变更：项目 FPS 合法值优先、旧全局合法值次之、默认 30；新项目 30；设置页删除全局 FPS 写入口并保留兼容读取；浮层内部临时状态按项目 ID 隔离；未改媒体引擎/正式 Registry。CI [49837077932](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/actions/runs/49837077932) 实际成功。报告 554 JVM、NOH-AN00 Android 12 定向 30 次（8 类）通过，只有摘要，未独立执行真机或检查原始 XML。iQOO 未测，冷启动、迁移写入失败/恢复、项目切换浮层与真实媒体联合回归转 #28；设置重复入口仅审计，转 UX-05，不自行改产品语义。无已确认阻塞缺陷；非正式发布验收。[报告](../optimization/ux-03-04/01-implementation-and-acceptance-report.md)。
 
+## UX-03-05：PASS WITH NOTES（#28 已关闭）
+2026-12-17：ee57b345 仅测试代码，d953f962 仅报告/证据；未修改生产代码、媒体引擎或 Registry。实际核验 14 份原始 XML，NOH-AN00 92/92 无失败、错误或跳过；[CI 49846899872](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/actions/runs/49846899872) 成功，554 JVM 为报告统计，Gradle 原始日志 BUILD SUCCESSFUL。迁移异常/恢复和浮层切换夹具通过，冷启动记录为新建 30→60→force-stop→重启恢复 60，未独立复跑。迁移测试没有显式计数重复写入；iQOO 最终构建 NOT TESTED，人工音画/末帧、相册与剪映、发布矩阵保留 #5，不认定 VERIFIED。无阻塞缺陷；[报告](../optimization/ux-03-05/01-joint-acceptance-report.md)。
+
 ## 下一任务
-[UX-03-05 #28](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/28)：集中联合回归，复用已有证据，不重复整个 B-05 矩阵。
+[UX-04 #30](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/30)：按原设计审计已存在的样式、背景、比例、布局、时间面板及共享控件，补缺口而非重写，完成后 UX-05。
 
 **用户最新排期：AI 前端保持 P1，但 UX-05 阶段验收完成后才启动（含协议/Mock）。** UX-03-05 → UX-04 → UX-05 → AI-01 #25 / AI-02 #26 → AI-03 #27。启动后 Mock 可并行；真实联调与媒体门禁不变。
 
