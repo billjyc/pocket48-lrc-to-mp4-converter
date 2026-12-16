@@ -341,3 +341,50 @@
 2. `ExportCoordinatorEngineTest` 其余长用例（取消超时、通知进度、熄屏、重复提交、资源循环、进程中断恢复）本轮未执行。
 3. 警告弹窗视觉未单独 Compose 断言；本轮未改动其逻辑。
 4. 非法历史 FPS 长期恢复策略、`QueryFailed/NotQueried + Matched` 等仍保持 PENDING。
+
+---
+
+# C-R04 复验补丁验证（环境采集失效竞态）
+
+- 基线：`HEAD = a57a984115bd373366bcaad170e880f1db705062`（当前 HEAD 不变；未 commit/push/merge）。
+- 结论：采集期间全局失效竞态已修复；JVM 519/519、构建与 Lint 通过；NOH-AN00 真机受影响回归全部通过。
+
+## 1. 结果
+
+| 项目 | 结果 |
+|---|---|
+| `./gradlew :app:testDebugUnitTest` | BUILD SUCCESSFUL；**519** 项，0 失败 0 错误 0 跳过（保留 517 + 新增 2） |
+| `./gradlew :app:assembleDebug` | BUILD SUCCESSFUL |
+| `./gradlew :app:assembleDebugAndroidTest` | BUILD SUCCESSFUL |
+| `./gradlew :app:lintDebug` | BUILD SUCCESSFUL；111 既有 warning，0 error |
+| NOH-AN00 真机 `ExportCoordinatorGateTest` | 17/17 PASS（`evidence/review-round4-01-export-gate/`） |
+| NOH-AN00 `ExportCoordinatorEngineTest#legacyEngineCompletesFullExport` | 1/1 PASS（`review-round4-02-engine-export/`） |
+| NOH-AN00 `CapabilityHiltInjectionTest` | 2/2 PASS（`review-round4-03-hilt-injection/`） |
+| NOH-AN00 `ProjectFrameRateViewModelPersistenceTest` | 4/4 PASS（`review-round4-04-frame-rate-persistence/`） |
+| NOH-AN00 `EditorWorkspaceScreenTest` | 6/6 PASS（`review-round4-05-editor-workspace/`） |
+
+真机合计 5 轮 30 次执行全部通过；XML/logcat 设备序列号脱敏为 `REDACTED_DEVICE`，未覆盖既有证据。
+
+## 2. 新增确定性测试
+
+- `ExportAuthorizationEvaluatorTest.epochChangeDuringCollectDiscardsStaleEnvironmentAndDenies`：
+  - Registry 对旧环境为 Allow；`collect()` 内部调用 `invalidateEnvironment()` 并返回失效前环境；
+  - 断言结果必须为 `Denied("设备能力策略已过期，请重试")`，绝不签出 `Authorized`；collect 调用 1 次（直接拒绝）。
+- `EditorCapabilityViewModelTest.environmentInvalidationDuringRefreshCollectDiscardsStaleSnapshotAndRequeries`：
+  - 初始 Allow 能力已发布；刷新采集期间 `collect` 内部触发全局失效并返回旧环境，下一次采集返回新环境；
+  - 断言丢弃旧快照并重新采集（collect 调用 +2），最终发布新环境的 Block 策略、`capabilityPermitsExport=false`，不重新发布旧环境 Allow。
+
+## 3. 变更与 Git Diff
+
+- 分支 `main`；HEAD `a57a984115bd373366bcaad170e880f1db705062`（未 commit/push/merge）。
+- `git diff --stat -- app`：4 files changed, 154 insertions(+), 14 deletions(-)（`ExportAuthorizationEvaluator.kt`、`EditorViewModel.kt`、`ExportAuthorizationEvaluatorTest.kt`、`EditorCapabilityViewModelTest.kt`）。
+- `git diff --check`：无输出。
+- 未跟踪新增：`evidence/review-round4-01`～`05`。
+- 未修改冻结策略矩阵、正式 Registry、媒体编码引擎、警告确认体系与 B-03/B-04 范围。
+
+## 4. 未验证事项
+
+1. API 28 真机与其它设备矩阵仍 NOT TESTED。
+2. `ExportCoordinatorEngineTest` 其余长用例本轮未执行。
+3. 警告弹窗视觉未单独 Compose 断言；本轮未改动其逻辑。
+4. 非法历史 FPS 长期恢复策略、`QueryFailed/NotQueried + Matched` 等仍保持 PENDING。

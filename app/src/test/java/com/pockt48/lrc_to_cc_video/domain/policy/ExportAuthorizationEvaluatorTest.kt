@@ -79,7 +79,7 @@ class ExportAuthorizationEvaluatorTest {
 
     private fun evaluator(
         coordinator: CapabilityQueryCoordinator,
-        collector: FakeCollector = FakeCollector(readyCollection),
+        collector: DeviceEnvironmentCollector = FakeCollector(readyCollection),
         declaration: FakeDeclaration = FakeDeclaration(CapabilityQueryResult.Supported(listOf(encoderA))),
     ) = ExportAuthorizationEvaluator(coordinator, collector, declaration, scope = Any())
 
@@ -93,6 +93,27 @@ class ExportAuthorizationEvaluatorTest {
             assertEquals("输出帧率无效，请重新选择帧率后再导出", (outcome as ExportAuthorization.Denied).message)
         }
         assertEquals(0, collector.calls)
+    }
+
+    @Test
+    fun epochChangeDuringCollectDiscardsStaleEnvironmentAndDenies() = runTest {
+        // 旧环境存在匹配 VERIFIED 记录；若误用旧快照会得到 Allow。
+        val coordinator = coordinator(registry(record(spec)))
+        var collectCalls = 0
+        val collector = object : DeviceEnvironmentCollector {
+            override suspend fun collect(): DeviceEnvironmentCollection {
+                collectCalls++
+                // 采集期间其他消费者触发全局失效，但本次采集仍返回失效前环境。
+                coordinator.invalidateEnvironment()
+                return readyCollection
+            }
+        }
+
+        val outcome = evaluator(coordinator, collector).authorize(spec, ExportMode.Composition)
+
+        assertTrue("失效期间采集的旧环境不得签出 Authorized", outcome is ExportAuthorization.Denied)
+        assertEquals("设备能力策略已过期，请重试", (outcome as ExportAuthorization.Denied).message)
+        assertEquals(1, collectCalls)
     }
 
     @Test

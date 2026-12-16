@@ -1,0 +1,2 @@
+12-16 14:01:47.085 20064 20178 I TestRunner: started: tokenInvalidBeforeAcceptanceReleasesLeaseAndDoesNotStartService(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 14:01:47.099 20064 20178 I TestRunner: finished: tokenInvalidBeforeAcceptanceReleasesLeaseAndDoesNotStartService(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)

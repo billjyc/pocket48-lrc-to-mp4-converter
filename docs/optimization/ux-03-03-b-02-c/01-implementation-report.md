@@ -444,3 +444,23 @@ docs/optimization/ux-03-03-b-02-c/ （含两份报告与 evidence/01-16）
 - `ExportCoordinatorEngineTest` 其余长用例（取消超时、通知、熄屏、重复提交、资源循环、进程中断）本轮未执行。
 - 警告弹窗视觉未单独 Compose 断言；本轮未改动其逻辑。
 - 非法历史 FPS 长期恢复策略、`QueryFailed/NotQueried + Matched` 等继续 PENDING。
+
+---
+
+# C-R04 复验补丁：环境采集期间全局失效竞态
+
+- 基线：`HEAD = a57a984115bd373366bcaad170e880f1db705062`（工作区干净；未 commit/push/merge）。
+- 根因：`ExportAuthorizationEvaluator` 与 `EditorViewModel.scheduleCapabilityRefresh` 在 `collect()` 前记录失效 epoch，但采集后仅跳过自身失效处理，仍使用可能来自失效前环境的采集结果调用 resolve/发布；且 resolve 后签发的 scope 令牌在失效之后有效，导致旧环境可签出 Authorized。
+- 修复：
+  1. `ExportAuthorizationEvaluator.authorize`：采集后若 `coordinator.invalidations.value` 变化，立即丢弃快照、清空本地环境/版本基线并返回 `Denied("设备能力策略已过期，请重试")`；自身失效后再次校验 epoch 精确 +1，避免外部失效交错；resolve 后再次校验 epoch，变化则拒绝并清空基线。
+  2. `EditorViewModel.scheduleCapabilityRefresh`：采集期间 epoch 变化时丢弃快照、清空 `collectedEnvironment`/`lastRegistryVersion` 并重新采集（最多 3 次，超限进入不可执行错误状态）；自身失效后记录 `resolutionEpoch`，resolve 返回后若 epoch 变化则丢弃结果并重新采集，不发布旧环境能力/策略。
+  3. 保留第二轮 `invalidate` 监听与失效 epoch 单次递增逻辑，避免重复失效误伤新令牌。
+- 新增确定性测试：
+  - `ExportAuthorizationEvaluatorTest.epochChangeDuringCollectDiscardsStaleEnvironmentAndDenies`：旧环境 Registry Allow；`collect()` 内部调用 `invalidateEnvironment()` 且返回旧环境；断言不得返回 Authorized，结果为 `Denied("设备能力策略已过期，请重试")`。
+  - `EditorCapabilityViewModelTest.environmentInvalidationDuringRefreshCollectDiscardsStaleSnapshotAndRequeries`：刷新采集期间全局失效并返回旧环境；断言丢弃旧快照并重新采集一次（collect 调用 +2）、最终发布新环境 Block 结果而非旧环境 Allow，且 `capabilityPermitsExport=false`。
+- 验证结果：
+  - `:app:testDebugUnitTest`：**519/519 PASS**（保留 517 项 + 新增 2 项），0 失败 0 跳过。
+  - `:app:assembleDebug` / `:app:assembleDebugAndroidTest` / `:app:lintDebug`：BUILD SUCCESSFUL；Lint 111 既有 warning、0 error。
+  - NOH-AN00 真机：`ExportCoordinatorGateTest` 17/17、`ExportCoordinatorEngineTest#legacyEngineCompletesFullExport` 1/1、`CapabilityHiltInjectionTest` 2/2、`ProjectFrameRateViewModelPersistenceTest` 4/4、`EditorWorkspaceScreenTest` 6/6 全部通过（`evidence/review-round4-01`～`05`，已脱敏）。
+- Git Diff：4 files changed, 154 insertions(+), 14 deletions(-)（`ExportAuthorizationEvaluator.kt`、`EditorViewModel.kt`、`ExportAuthorizationEvaluatorTest.kt`、`EditorCapabilityViewModelTest.kt`）；`git diff --check` 无输出。
+- 未验证事项：同前（API 28/其它设备矩阵、Engine 其余长用例、警告弹窗视觉、PENDING 产品策略）。

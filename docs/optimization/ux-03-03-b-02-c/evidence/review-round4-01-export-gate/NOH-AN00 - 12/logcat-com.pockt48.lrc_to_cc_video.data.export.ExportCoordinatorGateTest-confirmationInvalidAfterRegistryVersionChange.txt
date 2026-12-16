@@ -1,0 +1,6 @@
+12-16 14:01:46.852 20064 20178 I TestRunner: started: confirmationInvalidAfterRegistryVersionChange(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 14:01:46.855  1697  2295 D HwConnectivityManagerImpl: getNetworkPolicyFlag flagStr null
+12-16 14:01:46.857 13357 19755 W Settings: Setting adb_enabled has moved from android.provider.Settings.Secure to android.provider.Settings.Global.
+12-16 14:01:46.857 13357 19755 I FormalHASDK: HAImpl==> onEvent. tag:_default_config_tag, type:1, eventId:url_request
+12-16 14:01:46.862  1697  2514 I SEAPP_S_PolicyCore: onPolicyChanged: call back count= 4
+12-16 14:01:46.862 20064 20178 I TestRunner: finished: confirmationInvalidAfterRegistryVersionChange(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)

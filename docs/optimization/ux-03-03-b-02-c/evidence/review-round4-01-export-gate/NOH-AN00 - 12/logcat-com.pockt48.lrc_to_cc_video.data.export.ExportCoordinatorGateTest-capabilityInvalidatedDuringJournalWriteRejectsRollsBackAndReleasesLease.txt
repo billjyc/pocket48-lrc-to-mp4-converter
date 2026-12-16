@@ -1,0 +1,2 @@
+12-16 14:01:47.117 20064 20178 I TestRunner: started: capabilityInvalidatedDuringJournalWriteRejectsRollsBackAndReleasesLease(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 14:01:47.149 20064 20178 I TestRunner: finished: capabilityInvalidatedDuringJournalWriteRejectsRollsBackAndReleasesLease(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)

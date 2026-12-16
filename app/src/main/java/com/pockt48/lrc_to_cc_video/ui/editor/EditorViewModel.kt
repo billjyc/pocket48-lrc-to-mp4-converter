@@ -316,6 +316,7 @@ internal class EditorViewModel @Inject constructor(
         capabilityJob = viewModelScope.launch {
             try {
                 var collect = shouldCollect
+                var invalidatedCollectAttempts = 0
                 while (isActive) {
                     val invalidationEpochBeforeCollect = capabilityCoordinator.invalidations.value
                     val collected = if (collect || collectedEnvironment == null) {
@@ -324,20 +325,41 @@ internal class EditorViewModel @Inject constructor(
                         collectedEnvironment ?: environmentCollector.collect()
                     }
                     if (!isCurrentCapability(request)) return@launch
+                    if (capabilityCoordinator.invalidations.value != invalidationEpochBeforeCollect) {
+                        // 采集期间发生全局失效：丢弃该快照并重新采集，避免把失效前环境结果重新发布。
+                        // 清空本地环境/版本基线，避免重采后再次全局失效误伤其他消费者新令牌。
+                        collectedEnvironment = null
+                        lastRegistryVersion = null
+                        collect = true
+                        if (++invalidatedCollectAttempts >= MAX_INVALIDATED_COLLECT_ATTEMPTS) {
+                            state.update {
+                                it.copy(
+                                    capability = EditorCapabilityState(
+                                        projectId = request.projectId,
+                                        request = request,
+                                        spec = request.spec,
+                                        environment = it.capability.environment,
+                                        loading = false,
+                                        error = "无法读取设备能力信息",
+                                    ),
+                                )
+                            }
+                            return@launch
+                        }
+                        continue
+                    }
+                    invalidatedCollectAttempts = 0
                     val previousEnvironment = collectedEnvironment
                     val currentRegistryVersion = capabilityCoordinator.currentRegistryVersion()
-                    val alreadyInvalidated =
-                        capabilityCoordinator.invalidations.value != invalidationEpochBeforeCollect
-                    if (!alreadyInvalidated) {
-                        if (previousEnvironment != null && previousEnvironment != collected) {
-                            capabilityCoordinator.invalidateEnvironment()
-                        } else if (lastRegistryVersion != null && lastRegistryVersion != currentRegistryVersion) {
-                            capabilityCoordinator.invalidateRegistryVersion()
-                        }
+                    if (previousEnvironment != null && previousEnvironment != collected) {
+                        capabilityCoordinator.invalidateEnvironment()
+                    } else if (lastRegistryVersion != null && lastRegistryVersion != currentRegistryVersion) {
+                        capabilityCoordinator.invalidateRegistryVersion()
                     }
                     collectedEnvironment = collected
                     lastRegistryVersion = currentRegistryVersion
                     if (!isCurrentCapability(request)) return@launch
+                    val resolutionEpoch = capabilityCoordinator.invalidations.value
 
                     val resolution = capabilityCoordinator.resolve(
                         device = collected.device,
@@ -350,6 +372,28 @@ internal class EditorViewModel @Inject constructor(
                         scope = capabilityScope,
                     )
                     if (!isCurrentCapability(request)) return@launch
+                    if (capabilityCoordinator.invalidations.value != resolutionEpoch) {
+                        // 解析期间发生全局失效：丢弃本次结果并重新采集，不发布旧环境结果。
+                        collectedEnvironment = null
+                        lastRegistryVersion = null
+                        collect = true
+                        if (++invalidatedCollectAttempts >= MAX_INVALIDATED_COLLECT_ATTEMPTS) {
+                            state.update {
+                                it.copy(
+                                    capability = EditorCapabilityState(
+                                        projectId = request.projectId,
+                                        request = request,
+                                        spec = request.spec,
+                                        environment = it.capability.environment,
+                                        loading = false,
+                                        error = "无法读取设备能力信息",
+                                    ),
+                                )
+                            }
+                            return@launch
+                        }
+                        continue
+                    }
                     val resolvedToken = (resolution as? CapabilityResolution.Resolved)?.token
                     val superseded = resolution is CapabilityResolution.Superseded ||
                         resolvedToken == null ||
@@ -1501,6 +1545,7 @@ internal class EditorViewModel @Inject constructor(
 
     private companion object {
         const val TAG = "EditorViewModel"
+        const val MAX_INVALIDATED_COLLECT_ATTEMPTS = 3
     }
 }
 

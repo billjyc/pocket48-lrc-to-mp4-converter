@@ -1,0 +1,14 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="6" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-16T06:03:06" hostname="localhost">
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.EditorWorkspaceScreenTest" tests="6" failures="0" errors="0" skipped="0" time="17.986" timestamp="2026-12-16T06:03:06" hostname="localhost">
+    <properties>
+      <property name="device" value="REDACTED_DEVICE" />
+    </properties>
+    <testcase name="topOutputSpecReadsRealProjectStateAndOpensExistingOutputControls" classname="com.pockt48.lrc_to_cc_video.ui.editor.EditorWorkspaceScreenTest" time="3.221" />
+    <testcase name="presetAndTextTargetCardsKeepEqualHeightWithoutLayoutShift" classname="com.pockt48.lrc_to_cc_video.ui.editor.EditorWorkspaceScreenTest" time="1.697" />
+    <testcase name="topExportButtonFollowsExportAvailability" classname="com.pockt48.lrc_to_cc_video.ui.editor.EditorWorkspaceScreenTest" time="1.517" />
+    <testcase name="fourToolsOwnContentRememberTabsAndPreservePlayback" classname="com.pockt48.lrc_to_cc_video.ui.editor.EditorWorkspaceScreenTest" time="4.927" />
+    <testcase name="projectMenuKeepsAllActionsAfterEntryMigration" classname="com.pockt48.lrc_to_cc_video.ui.editor.EditorWorkspaceScreenTest" time="2.305" />
+    <testcase name="secondaryTabsStayReachableAt360And390DpWithLargeFont" classname="com.pockt48.lrc_to_cc_video.ui.editor.EditorWorkspaceScreenTest" time="4.319" />
+  </testsuite>
+</testsuites>

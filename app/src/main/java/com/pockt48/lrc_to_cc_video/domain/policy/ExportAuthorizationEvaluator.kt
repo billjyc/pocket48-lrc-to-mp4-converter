@@ -45,15 +45,32 @@ internal class ExportAuthorizationEvaluator(
         }
         val invalidationEpochBeforeCollect = coordinator.invalidations.value
         val collection = environmentCollector.collect()
+        val invalidationEpochAfterCollect = coordinator.invalidations.value
+        if (invalidationEpochAfterCollect != invalidationEpochBeforeCollect) {
+            // 采集期间发生全局失效：本次快照可能来自失效前环境，直接丢弃并拒绝，不得基于旧环境签发授权。
+            lastEnvironment = null
+            lastRegistryVersion = null
+            return ExportAuthorization.Denied("设备能力策略已过期，请重试")
+        }
         val registryVersion = coordinator.currentRegistryVersion()
         val previousEnvironment = lastEnvironment
-        val alreadyInvalidated = coordinator.invalidations.value != invalidationEpochBeforeCollect
-        if (!alreadyInvalidated) {
-            if (previousEnvironment != null && previousEnvironment != collection) {
+        val invalidatedBySelf = when {
+            previousEnvironment != null && previousEnvironment != collection -> {
                 coordinator.invalidateEnvironment()
-            } else if (lastRegistryVersion != null && lastRegistryVersion != registryVersion) {
-                coordinator.invalidateRegistryVersion()
+                true
             }
+            lastRegistryVersion != null && lastRegistryVersion != registryVersion -> {
+                coordinator.invalidateRegistryVersion()
+                true
+            }
+            else -> false
+        }
+        val resolutionEpoch = coordinator.invalidations.value
+        if (resolutionEpoch != invalidationEpochAfterCollect + (if (invalidatedBySelf) 1 else 0)) {
+            // 与本评估自身失效交错的外部失效：丢弃本次快照，避免使用失效前环境。
+            lastEnvironment = null
+            lastRegistryVersion = null
+            return ExportAuthorization.Denied("设备能力策略已过期，请重试")
         }
         lastEnvironment = collection
         lastRegistryVersion = registryVersion
@@ -68,6 +85,11 @@ internal class ExportAuthorizationEvaluator(
             queryDeclarationWithoutEnvironment = { _, querySpec -> declarationQuery.query(querySpec) },
             scope = scope,
         )
+        if (coordinator.invalidations.value != resolutionEpoch) {
+            lastEnvironment = null
+            lastRegistryVersion = null
+            return ExportAuthorization.Denied("设备能力策略已过期，请重试")
+        }
         if (resolution !is CapabilityResolution.Resolved) {
             return ExportAuthorization.Denied("设备能力策略已过期，请重试")
         }

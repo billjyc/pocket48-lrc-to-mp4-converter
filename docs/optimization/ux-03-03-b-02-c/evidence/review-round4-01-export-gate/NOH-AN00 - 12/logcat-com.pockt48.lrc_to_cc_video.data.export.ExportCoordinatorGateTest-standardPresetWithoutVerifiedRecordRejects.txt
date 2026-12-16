@@ -1,0 +1,2 @@
+12-16 14:01:47.193 20064 20178 I TestRunner: started: standardPresetWithoutVerifiedRecordRejects(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 14:01:47.201 20064 20178 I TestRunner: finished: standardPresetWithoutVerifiedRecordRejects(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)

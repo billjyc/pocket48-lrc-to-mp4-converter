@@ -965,6 +965,55 @@ class EditorCapabilityViewModelTest {
         assertTrue(h.model.uiState.value.capabilityPermitsExport)
     }
 
+    @Test
+    fun environmentInvalidationDuringRefreshCollectDiscardsStaleSnapshotAndRequeries() = modelTest(
+        projectDraft = draft(),
+        registrySource = MutableRegistrySource(
+            registryWith(verifiedRecord(OutputSpec(1280, 720, 30))),
+        ),
+    ) { h ->
+        advanceUntilIdle()
+        assertEquals(
+            ExportPolicyResolution.Resolved(ExportPolicy.Allow),
+            h.model.uiState.value.capability.policy,
+        )
+        val callsBeforeRefresh = h.collector.calls
+        val changedEnvironment = DeviceEnvironmentCollection(
+            DeviceIdentity("HUAWEI", "NOH-AN00", 31),
+            EnvironmentResolution.Ready(
+                DeviceEnvironmentFingerprint("changed-refresh", listOf(encoderA), "1.11.1", 1),
+            ),
+        )
+        var invalidatedOnce = false
+        h.collector.onCollect = {
+            if (!invalidatedOnce) {
+                invalidatedOnce = true
+                // collect 内部发生全局失效；本次调用返回的仍是失效前捕获的旧环境。
+                h.coordinator.invalidateEnvironment()
+                // 下次重新采集将返回新环境。
+                h.collector.next = changedEnvironment
+            }
+        }
+
+        h.model.refreshCapabilityEnvironment()
+        advanceUntilIdle()
+
+        assertEquals("采集期间失效必须丢弃旧快照并重新采集一次", 2, h.collector.calls - callsBeforeRefresh)
+        val capability = h.model.uiState.value.capability
+        assertEquals(
+            EnvironmentResolution.Ready(
+                DeviceEnvironmentFingerprint("changed-refresh", listOf(encoderA), "1.11.1", 1),
+            ),
+            capability.environment,
+        )
+        assertEquals(
+            "不得把失效前环境 Allow 结果重新发布",
+            ExportPolicyResolution.Resolved(ExportPolicy.Block),
+            capability.policy,
+        )
+        assertFalse(h.model.uiState.value.capabilityPermitsExport)
+    }
+
     private class Harness(
         val model: EditorViewModel,
         val collector: ControllableEnvironmentCollector,
@@ -988,11 +1037,14 @@ class EditorCapabilityViewModelTest {
             ),
         )
         var gate: CompletableDeferred<Unit>? = null
+        var onCollect: (suspend (Int) -> Unit)? = null
         var calls = 0
         override suspend fun collect(): DeviceEnvironmentCollection {
             calls++
             gate?.await()
-            return next
+            val snapshot = next
+            onCollect?.invoke(calls)
+            return snapshot
         }
     }
 

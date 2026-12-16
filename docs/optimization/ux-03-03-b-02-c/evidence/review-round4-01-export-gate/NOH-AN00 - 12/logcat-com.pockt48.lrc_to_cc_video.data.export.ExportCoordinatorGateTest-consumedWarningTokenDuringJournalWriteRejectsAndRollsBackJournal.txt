@@ -1,0 +1,11 @@
+12-16 14:01:46.751 20064 20178 I TestRunner: started: consumedWarningTokenDuringJournalWriteRejectsAndRollsBackJournal(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
+12-16 14:01:46.755  1697  4931 I SEAPP_S_PolicyCore: onPolicyChanged: call back count= 4
+12-16 14:01:46.755  1697  4931 I SEAPP_S_PolicyCore: onRulesChanged: call back count= 4
+12-16 14:01:46.755  1697 19636 I [SECURITY]: [HPS][DEFAULT][PolicyManagerAdapter]: onPolicyReplaced: misleading-shortcut-menu
+12-16 14:01:46.757  1697 19654 W [SECURITY]: [HPS][DEFAULT][PopupBackgroundWindowPermission]: drop this update for invalid policy: misleading-shortcut-menu
+12-16 14:01:46.757 13357 14040 D SEAPP_C_SecurityProfileManager: setPolicy: response=Response{code=200, message='OK', result=Bundle[{}]}
+12-16 14:01:46.760 13357 13697 I HslPackageManager: Get Hsl Package Manager.
+12-16 14:01:46.760 13357 13697 I HslPackageManager: is Support Hsl false
+12-16 14:01:46.763  1697  2514 I SEAPP_S_PolicyCore: set runtime policy: shielding-gesture-area
+12-16 14:01:46.765 13357 13697 I NK_RealHttpClient: ApkObtainTask-0|httpclient.g|93|request: ConnectTimeout:, ConcurrentConnectDelay:，request firstIpv6ClientConcurrentConnectDelay：httpclient: ConnectTimeout:6000, ConcurrentConnectDelay:500，httpclient firstIpv6ClientConcurrentConnectDelay：250
+12-16 14:01:46.775 20064 20178 I TestRunner: finished: consumedWarningTokenDuringJournalWriteRejectsAndRollsBackJournal(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest)
