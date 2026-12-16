@@ -51,6 +51,24 @@
 - 记录了 device、API、编码器列表、环境指纹来源（Build.FINGERPRINT、Media3 1.11.1、pipelineVersion 1）与查询结果。
 - 该 smoke 未执行编码、未写入 Registry、未认定为 Bootstrap。
 
+### 3.3 追加真机验证（HUAWEI NOH-AN00 / API 31）
+
+- 设备：`HUAWEI / NOH-AN00`，API 31（Android 12），序列号 `PQY5T20B19007228`。
+- 命令与结果：
+  - `./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.pockt48.lrc_to_cc_video.domain.registry.RegistrySerializationCrossPlatformTest` → 5/5 通过（BUILD SUCCESSFUL）。
+  - `./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.pockt48.lrc_to_cc_video.data.capability.AndroidCapabilitySmokeTest` → 1/1 通过（BUILD SUCCESSFUL）。
+- 环境采集：`Ready`，`pipelineVersion=1`，`media3Version=1.11.1`；
+  `buildFingerprint=HUAWEI/NOH-AN00/HWNOH:12/HUAWEINOH-AN00/104.2.0.196C00:user/release-keys`；
+  AVC 编码器：
+  - `OMX.google.h264.encoder`（硬件 false）
+  - `OMX.hisi.video.encoder.avc`（硬件 true）
+  - `c2.android.avc.encoder`（软件 false）
+- 声明查询结果：
+  - `720p@30` → `Supported([OMX.google.h264.encoder(false), OMX.hisi.video.encoder.avc(true), c2.android.avc.encoder(false)])`
+  - `1080p@30` → `Supported([OMX.google.h264.encoder(false), OMX.hisi.video.encoder.avc(true), c2.android.avc.encoder(false)])`
+- 日志证据：`app/build/outputs/androidTest-results/connected/debug/NOH-AN00 - 12/logcat-...AndroidCapabilitySmokeTest...txt`（tag `B02ASmoke`）。
+- 该 smoke 未执行编码、未写入 Registry、未认定为 Bootstrap。
+
 ## 4. Git 前后状态与完整变更范围
 
 由于采用 commit + 未跟踪文件模式，`git diff HEAD` 仅覆盖已跟踪改动；以下同时列出完整未跟踪清单。
