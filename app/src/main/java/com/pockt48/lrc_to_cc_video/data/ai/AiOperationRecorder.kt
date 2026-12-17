@@ -23,14 +23,14 @@ internal data class AiOperationTicket(
 
 /**
  * 幂等键与请求快照的记录器（Default 与 Fake Repository 共用）：
- * - 请求发送前先落库 Pending 记录；记录不可读或损坏时抛出 [IOException] fail closed；
+ * - 请求发送前落库 Pending，并在实际发送前持久化 dispatched 标记；进程死亡/取消后由
+ *   下一次准备识别为不确定结果，禁止自动生成新键重发；
+ * - 不确定远端结果（网络、5xx、401、响应解析失败、idempotency_conflict 等）持久化
+ *   uncertain 标记，跨进程重启后同键确定性失败仍不丢弃原键；
  * - 同 key 并发请求跟踪在途次数：任一在途请求未结束前不丢弃 Pending 记录；
- * - 不确定远端结果的失败（网络、5xx、401、2xx 响应解析失败、idempotency_conflict 等）
- *   标记该 key 为不确定，后续同 key 的确定性失败也不会自动丢弃原幂等键；
- * - 成功写回即使遇到记录缺失也会通过 CAS 重建 Succeeded 记录，避免成功日志丢失；
- * - 所有成功/失败写回都校验 ticket 的键、请求快照与操作标识，迟到响应不得覆盖或删除较新记录；
- * - 已成功状态不得被同一请求的迟到失败回退；
- * - 确定性 4xx 业务失败仅在无并发在途、无不确定记录且记录仍为当前 Pending 时移除。
+ * - 成功写回即使记录缺失也通过 CAS 重建 Succeeded 记录；
+ * - 所有成功/失败写回校验当前 ticket 与当前记录；迟到响应不得覆盖或删除较新记录；
+ * - 已成功状态不得被同一请求的迟到失败回退。
  */
 internal class AiOperationRecorder(
     private val journal: AiOperationJournal,
@@ -66,14 +66,30 @@ internal class AiOperationRecorder(
                         existing.matches(kind, operationId, requestSnapshot) &&
                         (existing.state == AiOperationState.Pending || kind in REPLAYABLE_AFTER_SUCCESS)
                     ) {
-                        if (existing.state == AiOperationState.Succeeded) clearUncertain(flightKey)
+                        var effective = existing
+                        if (
+                            existing.state == AiOperationState.Pending &&
+                            existing.dispatched &&
+                            !hasActive(flightKey)
+                        ) {
+                            // 上一进程/已取消尝试尚未收到结果：转为持久不确定记录。
+                            val promoted = existing.copy(
+                                uncertain = true,
+                                dispatched = false,
+                                updatedAtMs = clock(),
+                            )
+                            if (!journal.compareAndSet(scope, journalKey, existing, promoted)) continue
+                            markUncertain(flightKey)
+                            effective = promoted
+                        }
+                        if (effective.state == AiOperationState.Succeeded) clearUncertain(flightKey)
                         return issueTicket(
                             scope = scope,
                             journalKey = journalKey,
                             operationId = operationId,
                             kind = kind,
-                            idempotencyKey = existing.idempotencyKey,
-                            requestSnapshot = existing.requestSnapshot,
+                            idempotencyKey = effective.idempotencyKey,
+                            requestSnapshot = effective.requestSnapshot,
                             reused = true,
                         )
                     }
@@ -118,6 +134,44 @@ internal class AiOperationRecorder(
         throw IOException("幂等记录并发更新失败")
     }
 
+    /** 在真正发送远端变更请求前持久化 dispatched 标记；日志不可读或被较新记录替换时 fail closed。 */
+    suspend fun dispatched(scope: AiAccountScope, ticket: AiOperationTicket) {
+        val flightKey = flightKey(scope, ticket.journalKey)
+        var attempt = 0
+        while (attempt < MAX_CAS_ATTEMPTS) {
+            attempt++
+            when (val loaded = journal.load(scope, ticket.journalKey)) {
+                is AiJournalLoadResult.Unreadable ->
+                    throw IOException("幂等记录不可读：${loaded.reason}")
+
+                AiJournalLoadResult.Missing -> {
+                    val record = AiOperationRecord(
+                        operationId = ticket.operationId,
+                        kind = ticket.kind,
+                        idempotencyKey = ticket.idempotencyKey,
+                        requestSnapshot = ticket.requestSnapshot,
+                        state = AiOperationState.Pending,
+                        jobId = null,
+                        updatedAtMs = clock(),
+                        uncertain = isUncertain(flightKey),
+                        dispatched = true,
+                    )
+                    if (journal.compareAndSet(scope, ticket.journalKey, null, record)) return
+                }
+
+                is AiJournalLoadResult.Found -> {
+                    val current = loaded.record
+                    if (!current.matches(ticket)) throw IOException("幂等记录已被较新操作替换")
+                    if (current.state == AiOperationState.Succeeded) return
+                    if (current.dispatched) return
+                    val updated = current.copy(dispatched = true, updatedAtMs = clock())
+                    if (journal.compareAndSet(scope, ticket.journalKey, current, updated)) return
+                }
+            }
+        }
+        throw IOException("幂等记录并发更新失败")
+    }
+
     suspend fun succeeded(scope: AiAccountScope, ticket: AiOperationTicket, jobId: String?) {
         val flightKey = flightKey(scope, ticket.journalKey)
         try {
@@ -138,6 +192,8 @@ internal class AiOperationRecorder(
                             state = AiOperationState.Succeeded,
                             jobId = jobId,
                             updatedAtMs = clock(),
+                            uncertain = false,
+                            dispatched = false,
                         )
                         if (journal.compareAndSet(scope, ticket.journalKey, null, record)) {
                             clearUncertain(flightKey)
@@ -149,6 +205,18 @@ internal class AiOperationRecorder(
                         val current = loaded.record
                         if (!current.matches(ticket)) return
                         if (current.state == AiOperationState.Succeeded) {
+                            if (current.uncertain || current.dispatched) {
+                                val cleared = current.copy(
+                                    uncertain = false,
+                                    dispatched = false,
+                                    updatedAtMs = clock(),
+                                )
+                                if (journal.compareAndSet(scope, ticket.journalKey, current, cleared)) {
+                                    clearUncertain(flightKey)
+                                    return
+                                }
+                                continue
+                            }
                             if (jobId != null && current.jobId == null) {
                                 val updated = current.copy(jobId = jobId, updatedAtMs = clock())
                                 if (journal.compareAndSet(scope, ticket.journalKey, current, updated)) {
@@ -164,6 +232,8 @@ internal class AiOperationRecorder(
                             state = AiOperationState.Succeeded,
                             jobId = jobId ?: current.jobId,
                             updatedAtMs = clock(),
+                            uncertain = false,
+                            dispatched = false,
                         )
                         if (journal.compareAndSet(scope, ticket.journalKey, current, updated)) {
                             clearUncertain(flightKey)
@@ -186,16 +256,14 @@ internal class AiOperationRecorder(
         val hadOthers = removeActive(flightKey, ticket.attemptId)
         if (!shouldResolve(failure)) {
             markUncertain(flightKey)
+            persistUncertain(scope, ticket, flightKey)
             return
         }
         if (hadOthers) {
             // 同一幂等键仍有其他在途请求：保留 Pending，由其成功或最后失败决定记录。
             return
         }
-        if (isUncertain(flightKey)) {
-            // 此前同键请求存在不确定远端结果，不得自动丢弃原幂等键。
-            return
-        }
+        if (isUncertain(flightKey)) return
         try {
             var attempt = 0
             while (attempt < MAX_CAS_ATTEMPTS) {
@@ -210,6 +278,7 @@ internal class AiOperationRecorder(
                         val current = loaded.record
                         if (!current.matches(ticket)) return
                         if (current.state == AiOperationState.Succeeded) return
+                        if (current.uncertain) return
                         if (journal.compareAndSet(scope, ticket.journalKey, current, null)) return
                     }
                 }
@@ -228,6 +297,55 @@ internal class AiOperationRecorder(
         if (uncertain) markUncertain(flightKey)
     }
 
+    private suspend fun persistUncertain(
+        scope: AiAccountScope,
+        ticket: AiOperationTicket,
+        flightKey: String,
+    ) {
+        try {
+            var attempt = 0
+            while (attempt < MAX_CAS_ATTEMPTS) {
+                attempt++
+                when (val loaded = journal.load(scope, ticket.journalKey)) {
+                    is AiJournalLoadResult.Unreadable ->
+                        throw IOException("幂等记录不可读：${loaded.reason}")
+
+                    AiJournalLoadResult.Missing -> {
+                        val record = AiOperationRecord(
+                            operationId = ticket.operationId,
+                            kind = ticket.kind,
+                            idempotencyKey = ticket.idempotencyKey,
+                            requestSnapshot = ticket.requestSnapshot,
+                            state = AiOperationState.Pending,
+                            jobId = null,
+                            updatedAtMs = clock(),
+                            uncertain = true,
+                            dispatched = false,
+                        )
+                        if (journal.compareAndSet(scope, ticket.journalKey, null, record)) return
+                    }
+
+                    is AiJournalLoadResult.Found -> {
+                        val current = loaded.record
+                        if (!current.matches(ticket)) return
+                        if (current.state == AiOperationState.Succeeded) return
+                        if (current.uncertain && !current.dispatched) return
+                        val updated = current.copy(
+                            uncertain = true,
+                            dispatched = false,
+                            updatedAtMs = clock(),
+                        )
+                        if (journal.compareAndSet(scope, ticket.journalKey, current, updated)) return
+                    }
+                }
+            }
+            throw IOException("幂等记录并发更新失败")
+        } catch (error: IOException) {
+            markUncertain(flightKey)
+            throw error
+        }
+    }
+
     private fun pendingRecord(
         operationId: String,
         kind: AiOperationKind,
@@ -241,6 +359,8 @@ internal class AiOperationRecorder(
         state = AiOperationState.Pending,
         jobId = null,
         updatedAtMs = clock(),
+        uncertain = false,
+        dispatched = false,
     )
 
     private fun issueTicket(
@@ -279,6 +399,10 @@ internal class AiOperationRecorder(
             if (!others) activeAttempts.remove(flightKey)
             others
         }
+    }
+
+    private fun hasActive(flightKey: String): Boolean = synchronized(flightLock) {
+        activeAttempts[flightKey]?.isNotEmpty() == true
     }
 
     private fun markUncertain(flightKey: String) {

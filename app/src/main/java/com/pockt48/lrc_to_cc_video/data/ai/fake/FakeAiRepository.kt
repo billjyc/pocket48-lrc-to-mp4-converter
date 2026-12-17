@@ -736,6 +736,12 @@ internal class FakeAiRepository(
         var recorded = false
         try {
             if (!isSessionCurrent(auth)) return AiCallResult.Failure(AiFailure.SessionChanged)
+            val dispatchFailure = markDispatched(auth.scope, ticket)
+            if (dispatchFailure != null) return AiCallResult.Failure(dispatchFailure)
+            if (!isSessionCurrent(auth)) {
+                operations.abandon(auth.scope, ticket, uncertain = false)
+                return AiCallResult.Failure(AiFailure.SessionChanged)
+            }
             sent = true
             val result = call()
             if (result is AiCallResult.Failure) {
@@ -748,6 +754,18 @@ internal class FakeAiRepository(
             return outcome.result
         } finally {
             if (!recorded) operations.abandon(auth.scope, ticket, uncertain = sent)
+        }
+    }
+
+    private suspend fun markDispatched(
+        scope: AiAccountScope,
+        ticket: AiOperationTicket,
+    ): AiFailure? = operationMutex.withLock {
+        try {
+            operations.dispatched(scope, ticket)
+            null
+        } catch (error: IOException) {
+            AiFailure.LocalStorage("幂等记录写入失败")
         }
     }
 

@@ -885,6 +885,8 @@ internal object AiJsonCodec {
             .put("state", record.state.name)
             .put("job_id", record.jobId ?: JSONObject.NULL)
             .put("updated_at_ms", record.updatedAtMs)
+            .put("uncertain", record.uncertain)
+            .put("dispatched", record.dispatched)
             .toString()
     }
 
@@ -892,7 +894,8 @@ internal object AiJsonCodec {
         val obj = AiJson.parseObject(json)
         AiJson.checkKeys(
             obj,
-            setOf("operation_id", "kind", "idempotency_key", "request_snapshot", "state", "job_id", "updated_at_ms"),
+            required = setOf("operation_id", "kind", "idempotency_key", "request_snapshot", "state", "job_id", "updated_at_ms"),
+            optional = setOf("uncertain", "dispatched"),
         )
         val key = AiJson.string(obj, "idempotency_key")
         if (!isValidIdempotencyKey(key)) throw AiContractException("idempotency_key 非法")
@@ -910,6 +913,8 @@ internal object AiJsonCodec {
             state = state,
             jobId = AiJson.nullableString(obj, "job_id"),
             updatedAtMs = AiJson.long(obj, "updated_at_ms"),
+            uncertain = if (obj.has("uncertain")) AiJson.boolean(obj, "uncertain") else false,
+            dispatched = if (obj.has("dispatched")) AiJson.boolean(obj, "dispatched") else false,
         )
     }
 

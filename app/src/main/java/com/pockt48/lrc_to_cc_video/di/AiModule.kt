@@ -2,6 +2,9 @@ package com.pockt48.lrc_to_cc_video.di
 
 import android.content.Context
 import com.pockt48.lrc_to_cc_video.data.ai.DefaultAiRepository
+import com.pockt48.lrc_to_cc_video.data.ai.audio.AiAudioDigester
+import com.pockt48.lrc_to_cc_video.data.ai.audio.MediaExtractorAudioExtractor
+import com.pockt48.lrc_to_cc_video.data.ai.audio.MessageDigestAiAudioDigester
 import com.pockt48.lrc_to_cc_video.data.ai.auth.AiCredentialFileStore
 import com.pockt48.lrc_to_cc_video.data.ai.auth.AndroidKeystoreAiCredentialCipher
 import com.pockt48.lrc_to_cc_video.data.ai.remote.AiHttpTransport
@@ -12,10 +15,17 @@ import com.pockt48.lrc_to_cc_video.data.ai.remote.HttpAiOssClient
 import com.pockt48.lrc_to_cc_video.data.ai.remote.OkHttpAiHttpTransport
 import com.pockt48.lrc_to_cc_video.data.ai.store.FileAiOperationJournal
 import com.pockt48.lrc_to_cc_video.data.ai.store.FileAiSnapshotStore
+import com.pockt48.lrc_to_cc_video.data.ai.upload.AiAudioUploadCoordinator
+import com.pockt48.lrc_to_cc_video.data.ai.upload.AiUploadFiles
+import com.pockt48.lrc_to_cc_video.data.ai.upload.AiUploadTaskStore
+import com.pockt48.lrc_to_cc_video.data.ai.upload.FileAiUploadTaskStore
+import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiAudioExtractor
+import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiAudioUploads
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiCredentialStore
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiOperationJournal
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiRepository
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiSnapshotStore
+import com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -26,7 +36,9 @@ import java.io.File
 import javax.inject.Named
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import okhttp3.OkHttpClient
 
 /**
@@ -38,6 +50,12 @@ import okhttp3.OkHttpClient
 internal abstract class AiModule {
     @Binds
     abstract fun aiMobileApi(implementation: HttpAiMobileApi): com.pockt48.lrc_to_cc_video.data.ai.remote.AiMobileApi
+
+    @Binds
+    abstract fun aiAudioExtractor(implementation: MediaExtractorAudioExtractor): AiAudioExtractor
+
+    @Binds
+    abstract fun aiAudioDigester(implementation: MessageDigestAiAudioDigester): AiAudioDigester
 
     companion object {
         @Provides
@@ -112,6 +130,54 @@ internal abstract class AiModule {
             credentials = credentials,
             snapshots = snapshots,
             journal = journal,
+        )
+
+        @Provides
+        @Singleton
+        @Named("aiTaskScope")
+        fun aiTaskScope(@Named("ai") io: CoroutineDispatcher): CoroutineScope =
+            CoroutineScope(SupervisorJob() + io)
+
+        @Provides
+        @Singleton
+        fun aiUploadFiles(
+            @ApplicationContext context: Context,
+            @Named("ai") io: CoroutineDispatcher,
+        ): AiUploadFiles = AiUploadFiles(
+            rootDirectory = File(context.noBackupFilesDir, "ai/uploads"),
+            ioDispatcher = io,
+        )
+
+        @Provides
+        @Singleton
+        fun aiUploadTaskStore(
+            @ApplicationContext context: Context,
+            @Named("ai") io: CoroutineDispatcher,
+        ): AiUploadTaskStore = FileAiUploadTaskStore(
+            rootDirectory = File(context.noBackupFilesDir, "ai/upload-tasks"),
+            ioDispatcher = io,
+        )
+
+        @Provides
+        @Singleton
+        fun aiAudioUploads(
+            assets: VideoAssets,
+            extractor: AiAudioExtractor,
+            digester: AiAudioDigester,
+            repository: AiRepository,
+            ossClient: AiOssClient,
+            taskStore: AiUploadTaskStore,
+            files: AiUploadFiles,
+            @Named("aiTaskScope") taskScope: CoroutineScope,
+        ): AiAudioUploads = AiAudioUploadCoordinator(
+            assets = assets,
+            extractor = extractor,
+            digester = digester,
+            repository = repository,
+            ossClient = ossClient,
+            taskStore = taskStore,
+            files = files,
+            taskScope = taskScope,
         )
     }
 }

@@ -25,4 +25,8 @@ internal data class AiOperationRecord(
     val state: AiOperationState,
     val jobId: String?,
     val updatedAtMs: Long,
+    /** 远端结果不确定（网络失败/idempotency_conflict 等），持久化后跨进程仍禁止自动丢弃原键。 */
+    val uncertain: Boolean = false,
+    /** 已写入日志并即将/已经发送远端请求；进程在响应前终止时据此恢复为 uncertain。 */
+    val dispatched: Boolean = false,
 )
