@@ -95,11 +95,27 @@ internal interface AiSnapshotStore {
     suspend fun save(scope: AiAccountScope, snapshot: AiJobSnapshot)
 }
 
+internal sealed interface AiJournalLoadResult {
+    data class Found(val record: AiOperationRecord) : AiJournalLoadResult
+
+    data object Missing : AiJournalLoadResult
+
+    /** 读取失败或文件损坏；调用方不得据此生成新幂等键重发不确定操作。 */
+    data class Unreadable(val reason: String) : AiJournalLoadResult
+}
+
 /** 按账号隔离的幂等操作日志。 */
 internal interface AiOperationJournal {
-    suspend fun load(scope: AiAccountScope, journalKey: String): AiOperationRecord?
+    suspend fun load(scope: AiAccountScope, journalKey: String): AiJournalLoadResult
 
-    suspend fun save(scope: AiAccountScope, journalKey: String, record: AiOperationRecord)
-
-    suspend fun remove(scope: AiAccountScope, journalKey: String)
+    /**
+     * 原子 CAS：仅当当前记录与 [expected] 完全一致（`null` 表示记录不存在）时，
+     * 替换为 [replacement]（`null` 表示删除）。当前记录不可读、不匹配返回 false。
+     */
+    suspend fun compareAndSet(
+        scope: AiAccountScope,
+        journalKey: String,
+        expected: AiOperationRecord?,
+        replacement: AiOperationRecord?,
+    ): Boolean
 }

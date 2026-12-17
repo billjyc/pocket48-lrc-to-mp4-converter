@@ -10,6 +10,8 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiOperationRecord
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiOperationState
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiSourceIdentity
 import com.pockt48.lrc_to_cc_video.domain.ai.model.StoredAiCredentials
+import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiJournalLoadResult
+import java.io.File
 import java.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
@@ -93,7 +95,7 @@ class AiLocalStoresTest {
     }
 
     @Test
-    fun operationJournalPersistsLoadsRemovesAndIgnoresCorruptRecords() = runTest {
+    fun operationJournalPersistsCasAndDistinguishesMissingFromUnreadable() = runTest {
         val root = tempFolder.newFolder("operations")
         val journal = FileAiOperationJournal(root, Dispatchers.Unconfined)
         val record = AiOperationRecord(
@@ -105,22 +107,34 @@ class AiLocalStoresTest {
             jobId = null,
             updatedAtMs = 10L,
         )
-        assertNull(journal.load(demoScope, "CreateJob:op-1"))
-        journal.save(demoScope, "CreateJob:op-1", record)
-        assertEquals(record, journal.load(demoScope, "CreateJob:op-1"))
-        assertNull(journal.load(otherScope, "CreateJob:op-1"))
+        assertEquals(AiJournalLoadResult.Missing, journal.load(demoScope, "CreateJob:op-1"))
+        assertTrue(journal.compareAndSet(demoScope, "CreateJob:op-1", null, record))
+        assertFalse(journal.compareAndSet(demoScope, "CreateJob:op-1", null, record))
+        assertEquals(AiJournalLoadResult.Found(record), journal.load(demoScope, "CreateJob:op-1"))
+        assertEquals(AiJournalLoadResult.Missing, journal.load(otherScope, "CreateJob:op-1"))
 
-        journal.save(demoScope, "CreateJob:op-2", record.copy(operationId = "op-2", idempotencyKey = "key-2"))
-        assertEquals("key-1", journal.load(demoScope, "CreateJob:op-1")?.idempotencyKey)
-        assertEquals("key-2", journal.load(demoScope, "CreateJob:op-2")?.idempotencyKey)
+        val updated = record.copy(state = AiOperationState.Succeeded, jobId = "job_demo", updatedAtMs = 20L)
+        assertFalse(journal.compareAndSet(demoScope, "CreateJob:op-1", record.copy(updatedAtMs = 99L), updated))
+        assertTrue(journal.compareAndSet(demoScope, "CreateJob:op-1", record, updated))
+        assertEquals(AiJournalLoadResult.Found(updated), journal.load(demoScope, "CreateJob:op-1"))
 
-        journal.remove(demoScope, "CreateJob:op-1")
-        assertNull(journal.load(demoScope, "CreateJob:op-1"))
-        assertEquals("key-2", journal.load(demoScope, "CreateJob:op-2")?.idempotencyKey)
+        val record2 = record.copy(operationId = "op-2", idempotencyKey = "key-2")
+        assertTrue(journal.compareAndSet(demoScope, "CreateJob:op-2", null, record2))
+        assertTrue(journal.compareAndSet(demoScope, "CreateJob:op-1", updated, null))
+        assertEquals(AiJournalLoadResult.Missing, journal.load(demoScope, "CreateJob:op-1"))
+        assertEquals("key-2", (journal.load(demoScope, "CreateJob:op-2") as AiJournalLoadResult.Found).record.idempotencyKey)
 
         val someFile = root.walkTopDown().first { it.isFile }
         someFile.writeText("corrupt")
-        assertNull(journal.load(demoScope, "CreateJob:op-2"))
+        assertTrue(journal.load(demoScope, "CreateJob:op-2") is AiJournalLoadResult.Unreadable)
+        assertFalse(journal.compareAndSet(demoScope, "CreateJob:op-2", record2, record2.copy(updatedAtMs = 30L)))
+
+        // 路径被目录占用等读取失败同样不允许当作 Missing 覆盖。
+        val unreadableKey = "CreateJob:op-dir"
+        val scopeDir = File(root, sha256Hex(demoScope.key())).apply { mkdirs() }
+        File(scopeDir, "${sha256Hex(unreadableKey)}.json").mkdirs()
+        assertTrue(journal.load(demoScope, unreadableKey) is AiJournalLoadResult.Unreadable)
+        assertFalse(journal.compareAndSet(demoScope, unreadableKey, null, record.copy(operationId = "op-dir")))
     }
 
     private class ReverseCipher : AiCredentialCipher {

@@ -5,6 +5,7 @@ import com.pockt48.lrc_to_cc_video.data.ai.contract.AiJsonCodec
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAccountScope
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobSnapshot
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiOperationRecord
+import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiJournalLoadResult
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiOperationJournal
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiSnapshotStore
 import java.io.File
@@ -62,37 +63,45 @@ internal class FileAiOperationJournal(
 ) : AiOperationJournal {
     private val mutex = Mutex()
 
-    override suspend fun load(scope: AiAccountScope, journalKey: String): AiOperationRecord? =
+    override suspend fun load(scope: AiAccountScope, journalKey: String): AiJournalLoadResult =
         withContext(ioDispatcher) {
-            val file = fileFor(scope, journalKey)
-            if (!file.isFile) return@withContext null
-            val text = try {
-                file.readText(Charsets.UTF_8)
-            } catch (error: IOException) {
-                return@withContext null
-            }
-            try {
-                AiJsonCodec.decodeOperationRecord(text)
-            } catch (error: AiContractException) {
-                // 损坏记录按缺失处理，由调用方生成新幂等键；不会发送与旧记录不一致的请求。
-                null
-            }
+            read(fileFor(scope, journalKey))
         }
 
-    override suspend fun save(scope: AiAccountScope, journalKey: String, record: AiOperationRecord) {
-        val file = fileFor(scope, journalKey)
-        val encoded = AiJsonCodec.encodeOperationRecord(record).toByteArray(Charsets.UTF_8)
-        withContext(ioDispatcher) {
-            mutex.withLock { writeAtomic(file, encoded) }
+    override suspend fun compareAndSet(
+        scope: AiAccountScope,
+        journalKey: String,
+        expected: AiOperationRecord?,
+        replacement: AiOperationRecord?,
+    ): Boolean = withContext(ioDispatcher) {
+        mutex.withLock {
+            val file = fileFor(scope, journalKey)
+            val current = when (val loaded = read(file)) {
+                AiJournalLoadResult.Missing -> null
+                is AiJournalLoadResult.Found -> loaded.record
+                is AiJournalLoadResult.Unreadable -> return@withLock false
+            }
+            if (current != expected) return@withLock false
+            if (replacement == null) {
+                if (file.exists() && !file.delete()) throw IOException("幂等记录删除失败")
+            } else {
+                val encoded = AiJsonCodec.encodeOperationRecord(replacement).toByteArray(Charsets.UTF_8)
+                writeAtomic(file, encoded)
+            }
+            true
         }
     }
 
-    override suspend fun remove(scope: AiAccountScope, journalKey: String) {
-        val file = fileFor(scope, journalKey)
-        withContext(ioDispatcher) {
-            mutex.withLock {
-                if (file.exists() && !file.delete()) throw IOException("幂等记录删除失败")
-            }
+    private fun read(file: File): AiJournalLoadResult {
+        if (!file.exists()) return AiJournalLoadResult.Missing
+        if (!file.isFile) return AiJournalLoadResult.Unreadable("记录路径不是普通文件")
+        return try {
+            val text = file.readText(Charsets.UTF_8)
+            AiJournalLoadResult.Found(AiJsonCodec.decodeOperationRecord(text))
+        } catch (error: IOException) {
+            AiJournalLoadResult.Unreadable("记录读取失败")
+        } catch (error: AiContractException) {
+            AiJournalLoadResult.Unreadable("记录内容损坏")
         }
     }
 

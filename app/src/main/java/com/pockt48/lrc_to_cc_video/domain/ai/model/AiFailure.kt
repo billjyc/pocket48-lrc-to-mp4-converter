@@ -36,6 +36,9 @@ internal sealed interface AiFailure {
     /** 当前 capabilities 不允许该操作。 */
     data class CapabilityDisabled(val capability: String) : AiFailure
 
+    /** 挂起操作完成前会话已切换/失效，旧会话结果不得交付给当前界面。 */
+    data object SessionChanged : AiFailure
+
     /** 本地快照或幂等日志读写失败。 */
     data class LocalStorage(val message: String) : AiFailure
 }

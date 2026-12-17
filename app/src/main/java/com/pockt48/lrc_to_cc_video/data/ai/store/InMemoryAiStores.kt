@@ -5,6 +5,7 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobSnapshot
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiOperationRecord
 import com.pockt48.lrc_to_cc_video.domain.ai.model.StoredAiCredentials
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiCredentialStore
+import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiJournalLoadResult
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiOperationJournal
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiSnapshotStore
 import kotlinx.coroutines.sync.Mutex
@@ -48,16 +49,26 @@ internal class InMemoryAiOperationJournal : AiOperationJournal {
     private val mutex = Mutex()
     private val records = HashMap<Pair<String, String>, AiOperationRecord>()
 
-    override suspend fun load(scope: AiAccountScope, journalKey: String): AiOperationRecord? = mutex.withLock {
-        records[scope.key() to journalKey]
+    override suspend fun load(scope: AiAccountScope, journalKey: String): AiJournalLoadResult = mutex.withLock {
+        val record = records[scope.key() to journalKey]
+        if (record == null) AiJournalLoadResult.Missing else AiJournalLoadResult.Found(record)
     }
 
-    override suspend fun save(scope: AiAccountScope, journalKey: String, record: AiOperationRecord) {
-        mutex.withLock { records[scope.key() to journalKey] = record }
-    }
-
-    override suspend fun remove(scope: AiAccountScope, journalKey: String) {
-        mutex.withLock { records.remove(scope.key() to journalKey) }
+    override suspend fun compareAndSet(
+        scope: AiAccountScope,
+        journalKey: String,
+        expected: AiOperationRecord?,
+        replacement: AiOperationRecord?,
+    ): Boolean = mutex.withLock {
+        val key = scope.key() to journalKey
+        val current = records[key]
+        if (current != expected) return@withLock false
+        if (replacement == null) {
+            records.remove(key)
+        } else {
+            records[key] = replacement
+        }
+        true
     }
 
     /** 测试观察用：读取某账号范围全部操作记录。 */

@@ -36,6 +36,7 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiVerifiedUpload
 import com.pockt48.lrc_to_cc_video.domain.ai.model.StoredAiCredentials
 import com.pockt48.lrc_to_cc_video.domain.ai.model.normalizeAiAccount
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiRepository
+import java.io.IOException
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -47,6 +48,7 @@ import kotlinx.coroutines.sync.withLock
  *
  * 登录后读取 Status/Result：总结可读、高光失败；retryJob 后返回 StatusV2/ResultV2，
  * 版本从 1 前进到 2。所有快照与幂等记录按账号隔离，logout 后不跨账号可见。
+ * 会话代次、能力快照绑定、陈旧状态返回与幂等 CAS 语义与 DefaultAiRepository 保持一致。
  * 不发起任何真实网络请求，也不用于生产真实任务展示。
  */
 internal class FakeAiRepository(
@@ -74,21 +76,38 @@ internal class FakeAiRepository(
 
     private var serverCapabilities: AiCapabilities? = initialCapabilities
     private var activeToken: String? = null
+    private var sessionEpoch = 0L
+    private var authActionSeq = 0L
     private var highlightsRetried = false
 
+    private data class AuthContext(
+        val scope: AiAccountScope,
+        val token: String,
+        val epoch: Long,
+        val capabilities: AiCapabilitiesState,
+    )
+
+    private data class SnapshotScope(
+        val scope: AiAccountScope,
+        val epoch: Long,
+    )
+
+    private sealed interface LoginCommit {
+        data object Stale : LoginCommit
+        data class Committed(val context: AuthContext) : LoginCommit
+    }
+
     override suspend fun restoreSession() {
-        val stored = credentialStore.load()
         stateMutex.withLock {
-            if (stored == null) {
-                activeToken = null
-                sessionState.value = AiSessionState.LoggedOut
-                capabilitiesState.value = AiCapabilitiesState.Disabled
-                return@withLock
-            }
+            authActionSeq++
+            val stored = credentialStore.load()
+            activeToken = null
+            sessionState.value = AiSessionState.LoggedOut
+            capabilitiesState.value = AiCapabilitiesState.Disabled
+            sessionEpoch++
+            if (stored == null) return@withLock
             if (stored.expiresAtMs <= clock()) {
-                activeToken = null
                 sessionState.value = AiSessionState.Expired(stored.scope, stored.expiresAtMs)
-                capabilitiesState.value = AiCapabilitiesState.Disabled
                 credentialStore.clear()
                 return@withLock
             }
@@ -108,8 +127,13 @@ internal class FakeAiRepository(
         } catch (error: AiContractException) {
             return AiCallResult.Failure(AiFailure.InvalidRequest(error.message ?: "登录参数非法"))
         }
+        val attempt = stateMutex.withLock {
+            authActionSeq++
+            authActionSeq
+        }
         val account = normalizeAiAccount(username)
         if (account.isEmpty() || users[account] != password) {
+            if (!isLoginAttemptCurrent(attempt)) return AiCallResult.Failure(AiFailure.SessionChanged)
             return AiCallResult.Failure(
                 AiFailure.Api(
                     401,
@@ -120,34 +144,55 @@ internal class FakeAiRepository(
         val scope = AiAccountScope(server, account)
         val expiresAtMs = clock() + DAY_MS
         val token = "fake-token-$account"
-        credentialStore.save(StoredAiCredentials(scope, token, expiresAtMs))
-        stateMutex.withLock {
-            activeToken = token
-            sessionState.value = AiSessionState.Active(scope, expiresAtMs)
-            capabilitiesState.value = AiCapabilitiesState(serverCapabilities)
+        val commit = stateMutex.withLock {
+            if (authActionSeq != attempt) {
+                LoginCommit.Stale
+            } else {
+                credentialStore.save(StoredAiCredentials(scope, token, expiresAtMs))
+                activeToken = token
+                capabilitiesState.value = AiCapabilitiesState(serverCapabilities)
+                sessionState.value = AiSessionState.Active(scope, expiresAtMs)
+                sessionEpoch++
+                LoginCommit.Committed(
+                    AuthContext(scope, token, sessionEpoch, capabilitiesState.value),
+                )
+            }
         }
-        return AiCallResult.Success(AiSessionState.Active(scope, expiresAtMs))
+        val auth = when (commit) {
+            LoginCommit.Stale -> return AiCallResult.Failure(AiFailure.SessionChanged)
+            is LoginCommit.Committed -> commit.context
+        }
+        return stateMutex.withLock {
+            val state = sessionState.value
+            if (isSessionCurrentLocked(auth) && state is AiSessionState.Active) {
+                AiCallResult.Success(state)
+            } else {
+                AiCallResult.Failure(AiFailure.SessionChanged)
+            }
+        }
     }
 
     override suspend fun logout(): AiCallResult<Unit> {
-        credentialStore.clear()
         stateMutex.withLock {
+            authActionSeq++
             activeToken = null
             sessionState.value = AiSessionState.LoggedOut
             capabilitiesState.value = AiCapabilitiesState.Disabled
+            sessionEpoch++
+            credentialStore.clear()
         }
         return AiCallResult.Success(Unit)
     }
 
     override suspend fun refreshCapabilities(): AiCallResult<AiCapabilities> {
-        val scope = when (val active = activeScope()) {
+        val auth = when (val active = activeContext()) {
             is AiCallResult.Failure -> return active
             is AiCallResult.Success -> active.value
         }
         val current = serverCapabilities
         if (current == null) {
             stateMutex.withLock {
-                if (sessionState.value.scopeOrNull == scope) {
+                if (isSessionCurrentLocked(auth)) {
                     capabilitiesState.value = AiCapabilitiesState.Disabled
                 }
             }
@@ -155,12 +200,15 @@ internal class FakeAiRepository(
                 AiFailure.Api(503, fakeError("capabilities_unavailable", "能力信息不可用", retryable = true)),
             )
         }
-        stateMutex.withLock {
-            if (sessionState.value.scopeOrNull == scope) {
+        val applied = stateMutex.withLock {
+            if (!isSessionCurrentLocked(auth)) {
+                false
+            } else {
                 capabilitiesState.value = AiCapabilitiesState(current)
+                true
             }
         }
-        return AiCallResult.Success(current)
+        return if (applied) AiCallResult.Success(current) else AiCallResult.Failure(AiFailure.SessionChanged)
     }
 
     override suspend fun declareAudioUpload(
@@ -168,24 +216,24 @@ internal class FakeAiRepository(
         declare: AiAudioDeclare,
     ): AiCallResult<AiUploadGrant> {
         if (operationId.isBlank()) return AiCallResult.Failure(AiFailure.InvalidRequest("操作标识为空"))
-        return authorizedCall { scope ->
-            val gate = capabilitiesState.value.gate
+        return authorizedCall { auth ->
+            val gate = auth.capabilities.gate
             if (!gate.canUpload) return@authorizedCall AiCallResult.Failure(AiFailure.CapabilityDisabled("upload"))
             val body = try {
                 AiJsonCodec.encodeDeclare(declare)
             } catch (error: AiContractException) {
                 return@authorizedCall AiCallResult.Failure(AiFailure.InvalidRequest(error.message ?: "上传声明非法"))
             }
-            val ticket = prepareOperation(scope, operationId, AiOperationKind.UploadGrant, body)
+            val ticket = prepareOperation(auth.scope, operationId, AiOperationKind.UploadGrant, body)
             if (ticket is AiCallResult.Failure) return@authorizedCall ticket
-            operations.succeeded(scope, (ticket as AiCallResult.Success).value, null)
+            operations.succeeded(auth.scope, (ticket as AiCallResult.Success).value, null)
             AiCallResult.Success(examples.grant)
         }
     }
 
     override suspend fun completeAudioUpload(uploadId: String): AiCallResult<AiVerifiedUpload> =
-        authorizedCall {
-            if (!capabilitiesState.value.gate.canUpload) {
+        authorizedCall { auth ->
+            if (!auth.capabilities.gate.canUpload) {
                 return@authorizedCall AiCallResult.Failure(AiFailure.CapabilityDisabled("upload"))
             }
             AiCallResult.Success(examples.verified)
@@ -199,10 +247,10 @@ internal class FakeAiRepository(
         request: AiCreateJobRequest,
     ): AiCallResult<AiJobStatus> {
         if (operationId.isBlank()) return AiCallResult.Failure(AiFailure.InvalidRequest("操作标识为空"))
-        return authorizedCall { scope ->
-            val gate = capabilitiesState.value.gate
+        return authorizedCall { auth ->
+            val gate = auth.capabilities.gate
             if (!gate.canAnalyze) return@authorizedCall AiCallResult.Failure(AiFailure.CapabilityDisabled("analysis"))
-            val caps = capabilitiesState.value.capabilities
+            val caps = auth.capabilities.capabilities
                 ?: return@authorizedCall AiCallResult.Failure(AiFailure.CapabilityDisabled("analysis"))
             if (request.options.highlights && !gate.canRequestHighlights) {
                 return@authorizedCall AiCallResult.Failure(AiFailure.CapabilityDisabled("highlights"))
@@ -224,33 +272,35 @@ internal class FakeAiRepository(
             if (body.toByteArray(Charsets.UTF_8).size > caps.maxJsonBytes) {
                 return@authorizedCall AiCallResult.Failure(AiFailure.InvalidRequest("请求体超过 max_json_bytes"))
             }
-            val ticket = prepareOperation(scope, operationId, AiOperationKind.CreateJob, body)
+            val ticket = prepareOperation(auth.scope, operationId, AiOperationKind.CreateJob, body)
             if (ticket is AiCallResult.Failure) return@authorizedCall ticket
             val operation = (ticket as AiCallResult.Success).value
             val status = examples.status
-            applyStatus(scope, status, AiSourceIdentity.from(request.source), expectedJobId = null)
-            operations.succeeded(scope, operation, status.jobId)
-            AiCallResult.Success(status)
+            val applied = applyStatus(auth.scope, status, AiSourceIdentity.from(request.source), expectedJobId = null)
+            if (applied is AiCallResult.Failure) return@authorizedCall applied
+            val latest = (applied as AiCallResult.Success).value
+            operations.succeeded(auth.scope, operation, latest.jobId)
+            AiCallResult.Success(latest.status)
         }
     }
 
     override suspend fun retryJob(jobId: String): AiCallResult<AiJobStatus> {
         if (jobId.isBlank()) return AiCallResult.Failure(AiFailure.InvalidRequest("任务 ID 为空"))
-        return authorizedCall { scope ->
-            if (!capabilitiesState.value.gate.canAnalyze) {
+        return authorizedCall { auth ->
+            if (!auth.capabilities.gate.canAnalyze) {
                 return@authorizedCall AiCallResult.Failure(AiFailure.CapabilityDisabled("analysis"))
             }
             if (jobId != examples.status.jobId) {
                 return@authorizedCall AiCallResult.Failure(AiFailure.Api(404, fakeError("not_found", "任务不存在", false)))
             }
-            val ticket = prepareOperation(scope, jobId, AiOperationKind.RetryJob, "")
+            val ticket = prepareOperation(auth.scope, jobId, AiOperationKind.RetryJob, "")
             if (ticket is AiCallResult.Failure) return@authorizedCall ticket
             val operation = (ticket as AiCallResult.Success).value
             val current = currentStatus()
             val error = current.error
             if (highlightsRetried || current.status.isTerminal && error?.retryable != true) {
                 operations.failed(
-                    scope,
+                    auth.scope,
                     operation,
                     AiFailure.Api(409, fakeError(AiErrorCodes.TerminalState, "任务已结束", false)),
                 )
@@ -260,7 +310,7 @@ internal class FakeAiRepository(
             }
             if (error == null || !error.retryable) {
                 operations.failed(
-                    scope,
+                    auth.scope,
                     operation,
                     AiFailure.Api(409, fakeError(AiErrorCodes.NotRetryable, "任务不可重试", false)),
                 )
@@ -270,25 +320,27 @@ internal class FakeAiRepository(
             }
             highlightsRetried = true
             val status = examples.statusV2
-            applyStatus(scope, status, expectedSource = null, expectedJobId = jobId)
-            operations.succeeded(scope, operation, jobId)
-            AiCallResult.Success(status)
+            val applied = applyStatus(auth.scope, status, expectedSource = null, expectedJobId = jobId)
+            if (applied is AiCallResult.Failure) return@authorizedCall applied
+            val latest = (applied as AiCallResult.Success).value
+            operations.succeeded(auth.scope, operation, latest.jobId)
+            AiCallResult.Success(latest.status)
         }
     }
 
     override suspend fun cancelJob(jobId: String): AiCallResult<AiJobStatus> {
         if (jobId.isBlank()) return AiCallResult.Failure(AiFailure.InvalidRequest("任务 ID 为空"))
-        return authorizedCall { scope ->
+        return authorizedCall { auth ->
             if (jobId != examples.status.jobId) {
                 return@authorizedCall AiCallResult.Failure(AiFailure.Api(404, fakeError("not_found", "任务不存在", false)))
             }
-            val ticket = prepareOperation(scope, jobId, AiOperationKind.CancelJob, "")
+            val ticket = prepareOperation(auth.scope, jobId, AiOperationKind.CancelJob, "")
             if (ticket is AiCallResult.Failure) return@authorizedCall ticket
             val operation = (ticket as AiCallResult.Success).value
             val current = currentStatus()
             if (current.status.isTerminal) {
                 operations.failed(
-                    scope,
+                    auth.scope,
                     operation,
                     AiFailure.Api(409, fakeError(AiErrorCodes.TerminalState, "任务已结束", false)),
                 )
@@ -302,9 +354,11 @@ internal class FakeAiRepository(
                 progress = null,
                 error = null,
             )
-            applyStatus(scope, cancelled, expectedSource = null, expectedJobId = jobId)
-            operations.succeeded(scope, operation, jobId)
-            AiCallResult.Success(cancelled)
+            val applied = applyStatus(auth.scope, cancelled, expectedSource = null, expectedJobId = jobId)
+            if (applied is AiCallResult.Failure) return@authorizedCall applied
+            val latest = (applied as AiCallResult.Success).value
+            operations.succeeded(auth.scope, operation, latest.jobId)
+            AiCallResult.Success(latest.status)
         }
     }
 
@@ -316,12 +370,12 @@ internal class FakeAiRepository(
         if (jobId.isBlank() || operationId.isBlank()) {
             return AiCallResult.Failure(AiFailure.InvalidRequest("任务或操作标识为空"))
         }
-        return authorizedCall { scope ->
-            val gate = capabilitiesState.value.gate
+        return authorizedCall { auth ->
+            val gate = auth.capabilities.gate
             if (!gate.canReanalyzeHighlights) {
                 return@authorizedCall AiCallResult.Failure(AiFailure.CapabilityDisabled("highlight_reanalysis"))
             }
-            val caps = capabilitiesState.value.capabilities
+            val caps = auth.capabilities.capabilities
                 ?: return@authorizedCall AiCallResult.Failure(AiFailure.CapabilityDisabled("highlight_reanalysis"))
             val preferences = request.preferences
             if (
@@ -353,13 +407,13 @@ internal class FakeAiRepository(
             if (body.toByteArray(Charsets.UTF_8).size > caps.maxJsonBytes) {
                 return@authorizedCall AiCallResult.Failure(AiFailure.InvalidRequest("请求体超过 max_json_bytes"))
             }
-            val ticket = prepareOperation(scope, operationId, AiOperationKind.ReanalyzeHighlights, body)
+            val ticket = prepareOperation(auth.scope, operationId, AiOperationKind.ReanalyzeHighlights, body)
             if (ticket is AiCallResult.Failure) return@authorizedCall ticket
             val operation = (ticket as AiCallResult.Success).value
             val currentVersion = currentResult().resultVersion
             if (request.baseResultVersion != currentVersion) {
                 operations.failed(
-                    scope,
+                    auth.scope,
                     operation,
                     AiFailure.Api(409, fakeError(AiErrorCodes.VersionConflict, "结果版本已变化", false)),
                 )
@@ -369,28 +423,38 @@ internal class FakeAiRepository(
             }
             highlightsRetried = true
             val status = examples.statusV2
-            applyStatus(scope, status, expectedSource = null, expectedJobId = jobId)
-            operations.succeeded(scope, operation, jobId)
-            AiCallResult.Success(status)
+            val applied = applyStatus(auth.scope, status, expectedSource = null, expectedJobId = jobId)
+            if (applied is AiCallResult.Failure) return@authorizedCall applied
+            val latest = (applied as AiCallResult.Success).value
+            operations.succeeded(auth.scope, operation, latest.jobId)
+            AiCallResult.Success(latest.status)
         }
     }
 
     override suspend fun jobSnapshot(jobId: String): AiJobSnapshot? {
         if (jobId.isBlank()) return null
-        val scope = sessionState.value.scopeOrNull ?: return null
-        return snapshotStore.load(scope, jobId)
+        val request = stateMutex.withLock {
+            val state = sessionState.value
+            val scope = state.scopeOrNull ?: return@withLock null
+            SnapshotScope(scope, sessionEpoch)
+        } ?: return null
+        val snapshot = snapshotStore.load(request.scope, jobId)
+        val stillCurrent = stateMutex.withLock {
+            sessionEpoch == request.epoch && sessionState.value.scopeOrNull == request.scope
+        }
+        return if (stillCurrent) snapshot else null
     }
 
     override suspend fun syncJob(jobId: String): AiCallResult<AiJobSnapshot> {
         if (jobId.isBlank()) return AiCallResult.Failure(AiFailure.InvalidRequest("任务 ID 为空"))
-        return authorizedCall { scope ->
+        return authorizedCall { auth ->
             if (jobId != examples.status.jobId) {
                 return@authorizedCall AiCallResult.Failure(AiFailure.Api(404, fakeError("not_found", "任务不存在", false)))
             }
             val status = currentStatus()
             var statusOutcome: AiStatusApplyResult? = null
             snapshotMutex.withLock {
-                val existing = snapshotStore.load(scope, jobId)
+                val existing = snapshotStore.load(auth.scope, jobId)
                 val applied = AiJobSnapshotRules.applyStatus(
                     existing = existing,
                     status = status,
@@ -398,7 +462,7 @@ internal class FakeAiRepository(
                     nowMs = clock(),
                 )
                 if (applied is AiStatusApplyResult.Accepted) {
-                    snapshotStore.save(scope, applied.snapshot)
+                    snapshotStore.save(auth.scope, applied.snapshot)
                 }
                 statusOutcome = applied
             }
@@ -415,10 +479,10 @@ internal class FakeAiRepository(
             val result = currentResult()
             var resultOutcome: AiResultApplyResult? = null
             snapshotMutex.withLock {
-                val stored = snapshotStore.load(scope, jobId) ?: latest
+                val stored = snapshotStore.load(auth.scope, jobId) ?: latest
                 val applied = AiJobSnapshotRules.applyResult(stored, result, clock())
                 if (applied is AiResultApplyResult.Accepted) {
-                    snapshotStore.save(scope, applied.snapshot)
+                    snapshotStore.save(auth.scope, applied.snapshot)
                 }
                 resultOutcome = applied
             }
@@ -436,12 +500,14 @@ internal class FakeAiRepository(
     /** 重置演示场景，便于重复执行离线验收。 */
     suspend fun reset() {
         stateMutex.withLock {
+            authActionSeq++
             activeToken = null
             sessionState.value = AiSessionState.LoggedOut
             capabilitiesState.value = AiCapabilitiesState.Disabled
+            sessionEpoch++
             highlightsRetried = false
+            credentialStore.clear()
         }
-        credentialStore.clear()
         snapshotStore.clear()
         journal.clear()
     }
@@ -456,21 +522,32 @@ internal class FakeAiRepository(
         status: AiJobStatus,
         expectedSource: AiSourceIdentity?,
         expectedJobId: String?,
-    ) {
-        if (expectedJobId != null && status.jobId != expectedJobId) return
-        snapshotMutex.withLock {
+    ): AiCallResult<AiJobSnapshot> {
+        if (expectedJobId != null && status.jobId != expectedJobId) {
+            return AiCallResult.Failure(AiFailure.InvalidResponse("任务 ID 不一致"))
+        }
+        return snapshotMutex.withLock {
             val existing = snapshotStore.load(scope, status.jobId)
-            val applied = AiJobSnapshotRules.applyStatus(
-                existing = existing,
-                status = status,
-                expectedSource = expectedSource,
-                nowMs = clock(),
-            )
-            if (applied is AiStatusApplyResult.Accepted) snapshotStore.save(scope, applied.snapshot)
+            when (
+                val applied = AiJobSnapshotRules.applyStatus(
+                    existing = existing,
+                    status = status,
+                    expectedSource = expectedSource,
+                    nowMs = clock(),
+                )
+            ) {
+                is AiStatusApplyResult.Accepted -> {
+                    snapshotStore.save(scope, applied.snapshot)
+                    AiCallResult.Success(applied.snapshot)
+                }
+                is AiStatusApplyResult.Stale -> AiCallResult.Success(applied.snapshot)
+                is AiStatusApplyResult.Rejected ->
+                    AiCallResult.Failure(AiFailure.InvalidResponse(applied.reason))
+            }
         }
     }
 
-    private suspend fun activeScope(): AiCallResult<AiAccountScope> = stateMutex.withLock {
+    private suspend fun activeContext(): AiCallResult<AuthContext> = stateMutex.withLock {
         when (val state = sessionState.value) {
             AiSessionState.LoggedOut, is AiSessionState.Expired ->
                 AiCallResult.Failure(AiFailure.NotAuthenticated)
@@ -481,23 +558,67 @@ internal class FakeAiRepository(
                         activeToken = null
                         sessionState.value = AiSessionState.Expired(state.scope, state.expiresAtMs)
                         capabilitiesState.value = AiCapabilitiesState.Disabled
+                        sessionEpoch++
                         credentialStore.clear()
                         AiCallResult.Failure(AiFailure.NotAuthenticated)
                     }
-                    else -> AiCallResult.Success(state.scope)
+                    else -> AiCallResult.Success(
+                        AuthContext(state.scope, token, sessionEpoch, capabilitiesState.value),
+                    )
                 }
             }
         }
     }
 
+    private suspend fun isSessionCurrent(auth: AuthContext): Boolean = stateMutex.withLock {
+        isSessionCurrentLocked(auth)
+    }
+
+    private fun isSessionCurrentLocked(auth: AuthContext): Boolean {
+        val state = sessionState.value
+        return sessionEpoch == auth.epoch &&
+            state is AiSessionState.Active &&
+            state.scope == auth.scope &&
+            activeToken == auth.token
+    }
+
+    private suspend fun isLoginAttemptCurrent(attempt: Long): Boolean =
+        stateMutex.withLock { authActionSeq == attempt }
+
     private suspend fun <T> authorizedCall(
-        block: suspend (AiAccountScope) -> AiCallResult<T>,
+        block: suspend (AuthContext) -> AiCallResult<T>,
     ): AiCallResult<T> {
-        val scope = when (val active = activeScope()) {
+        val auth = when (val active = activeContext()) {
             is AiCallResult.Failure -> return active
             is AiCallResult.Success -> active.value
         }
-        return block(scope)
+        val result = block(auth)
+        val current = isSessionCurrent(auth)
+        if (result is AiCallResult.Failure) {
+            val failure = result.failure
+            if (failure is AiFailure.Api && failure.status == 401) {
+                if (!current) return AiCallResult.Failure(AiFailure.SessionChanged)
+                expireCurrent(auth)
+                return result
+            }
+            return if (current) result else AiCallResult.Failure(AiFailure.SessionChanged)
+        }
+        return if (current) result else AiCallResult.Failure(AiFailure.SessionChanged)
+    }
+
+    private suspend fun expireCurrent(auth: AuthContext) {
+        stateMutex.withLock {
+            if (isSessionCurrentLocked(auth)) {
+                val state = sessionState.value
+                if (state is AiSessionState.Active) {
+                    activeToken = null
+                    sessionState.value = AiSessionState.Expired(state.scope, state.expiresAtMs)
+                    capabilitiesState.value = AiCapabilitiesState.Disabled
+                    sessionEpoch++
+                    credentialStore.clear()
+                }
+            }
+        }
     }
 
     private suspend fun prepareOperation(
@@ -506,7 +627,11 @@ internal class FakeAiRepository(
         kind: AiOperationKind,
         requestSnapshot: String,
     ): AiCallResult<AiOperationTicket> = operationMutex.withLock {
-        AiCallResult.Success(operations.prepare(scope, operationId, kind, requestSnapshot))
+        try {
+            AiCallResult.Success(operations.prepare(scope, operationId, kind, requestSnapshot))
+        } catch (error: IOException) {
+            AiCallResult.Failure(AiFailure.LocalStorage("幂等记录写入失败"))
+        }
     }
 
     private fun fakeError(code: String, message: String, retryable: Boolean): AiErrorInfo =
