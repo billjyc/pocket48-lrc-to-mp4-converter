@@ -5,6 +5,8 @@ import com.pockt48.lrc_to_cc_video.BuildConfig
 import com.pockt48.lrc_to_cc_video.data.ai.AiTestFixtures
 import com.pockt48.lrc_to_cc_video.data.ai.fake.FakeAiAudioUploads
 import com.pockt48.lrc_to_cc_video.data.ai.fake.FakeAiRepository
+import com.pockt48.lrc_to_cc_video.data.ai.fake.FakeAiUploadStore
+import com.pockt48.lrc_to_cc_video.data.ai.store.InMemoryAiReanalysisGuardStore
 import com.pockt48.lrc_to_cc_video.di.AiBackend
 import com.pockt48.lrc_to_cc_video.di.aiBackendFor
 import com.pockt48.lrc_to_cc_video.domain.ai.AiEvidenceMode
@@ -20,6 +22,7 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateJobRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmaku
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmakuItem
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmakuSnapshot
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiErrorCodes
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiErrorInfo
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiFailure
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiHighlightCategory
@@ -73,18 +76,26 @@ class AiWorkspaceViewModelTest {
     private val examples = AiTestFixtures.examples()
     private val serverInput = "https://api.example.com"
     private val recorded = mutableListOf<Boolean>()
+    private val resumedTaskIds = mutableListOf<String>()
+    private val restoreCalls = mutableListOf<Unit>()
     private val lateRepo = LateSyncRepository()
     private val gatedRepo = GatedSyncRepository()
+    private val gatedSnapshotRepo = GatedSnapshotRepository()
     private val paidRepo = PaidScanRepository()
+    private var operationCounter = 0
+    private val nextOperationId: () -> String = { "op-${++operationCounter}" }
 
     private class Harness(
         val vm: AiWorkspaceViewModel,
         val baseRepository: FakeAiRepository,
+        val baseUploads: FakeAiAudioUploads,
         val uploads: AiAudioUploads,
         val assets: FakeVideoAssets,
         val runtime: AiRuntimeConfig,
         val now: LongArray,
         val savedState: SavedStateHandle,
+        val uploadStore: FakeAiUploadStore,
+        val guardStore: InMemoryAiReanalysisGuardStore,
         val dispose: () -> Unit,
     )
 
@@ -97,6 +108,11 @@ class AiWorkspaceViewModelTest {
         wrapRepository: (AiRepository) -> AiRepository = { it },
         wrapUploads: (AiAudioUploads) -> AiAudioUploads = { it },
         existingRepository: FakeAiRepository? = null,
+        uploadStore: FakeAiUploadStore = FakeAiUploadStore(),
+        guardStore: InMemoryAiReanalysisGuardStore = InMemoryAiReanalysisGuardStore(),
+        assets: FakeVideoAssets = FakeVideoAssets(),
+        fakeMode: Boolean = true,
+        productionEnabled: Boolean = false,
     ): Harness {
         val now = longArrayOf(AiTestFixtures.BASE_TIME_MS)
         val baseRepository = existingRepository ?: FakeAiRepository(
@@ -112,12 +128,13 @@ class AiWorkspaceViewModelTest {
             scope = backgroundScope,
             stepDelayMs = stepDelayMs,
             keyGenerator = sequenceIds("task-1", "task-2", "task-3"),
+            store = uploadStore,
         )
         val uploads = wrapUploads(baseUploads)
-        val assets = FakeVideoAssets()
         val replay = FakeReplayDownloads()
         val runtime = AiRuntimeConfig(
-            fakeMode = true,
+            fakeMode = fakeMode,
+            productionEnabled = productionEnabled,
             danmakuSnapshot = if (withDanmaku) {
                 AiDanmakuSnapshot(
                     label = "示例弹幕快照（Fake 数据）",
@@ -128,7 +145,7 @@ class AiWorkspaceViewModelTest {
                 )
             } else null,
             fakeCloudStageDelayMs = fakeCloudDelayMs,
-            newOperationId = sequenceIds("op-1", "op-2", "op-3", "op-4", "op-5", "op-6", "op-7", "op-8", "op-9"),
+            newOperationId = nextOperationId,
         )
         val vm = AiWorkspaceViewModel(
             repository = repository,
@@ -137,8 +154,12 @@ class AiWorkspaceViewModelTest {
             replayDownloads = replay,
             runtime = runtime,
             savedState = savedState,
+            reanalysisGuards = guardStore,
         )
-        return Harness(vm, baseRepository, uploads, assets, runtime, now, savedState) {
+        return Harness(
+            vm, baseRepository, baseUploads, uploads, assets, runtime, now, savedState,
+            uploadStore, guardStore,
+        ) {
             // ViewModels 在测试中由调度器回收，无需显式清理。
         }
     }
@@ -146,8 +167,11 @@ class AiWorkspaceViewModelTest {
     @Test
     fun fakeBackendIsDebugOnlyAndReleaseSelectionNeverEnablesFake() {
         assertTrue(BuildConfig.AI_USE_FAKE)
-        assertEquals(AiBackend.Fake, aiBackendFor(true))
-        assertEquals(AiBackend.Production, aiBackendFor(false))
+        assertFalse(BuildConfig.AI_PRODUCTION_ENABLED)
+        assertEquals(AiBackend.Fake, aiBackendFor(useFake = true, productionEnabled = false))
+        assertEquals(AiBackend.Fake, aiBackendFor(useFake = true, productionEnabled = true))
+        assertEquals(AiBackend.Production, aiBackendFor(useFake = false, productionEnabled = true))
+        assertEquals(AiBackend.Disabled, aiBackendFor(useFake = false, productionEnabled = false))
     }
 
     // 1. 未登录时普通创作可用，AI 流程只引导登录且不会上传或创建任务。
@@ -473,9 +497,10 @@ class AiWorkspaceViewModelTest {
         assertFalse(afterPaid.reanalysis.paidConfirmationVisible)
         assertEquals(2L, afterPaid.job.resultVersion)
 
-        // 重新推荐失败时保留旧结果。
+        // 重新推荐明确失败时保留旧结果。
         h.vm.onEvent(AiEvent.OpenReanalysis)
-        paid.failNext = AiFailure.Api(500, AiErrorInfo("server_error", "服务暂时不可用", true, "req"))
+        settle()
+        paid.failNext = AiFailure.Api(422, AiErrorInfo("invalid_analysis_request", "请求参数不被接受", false, "req"))
         h.vm.onEvent(AiEvent.SubmitReanalysis)
         settle()
         val failed = h.vm.uiState.value
@@ -636,6 +661,394 @@ class AiWorkspaceViewModelTest {
         assertTrue(h.uploads.states.value.isEmpty())
     }
 
+    // ---- #44 defect fixes ----
+
+    @Test
+    fun serviceDisabledGateBlocksEventsWithoutNetworkOrImport() = exerciseCustom(
+        fakeMode = false,
+        productionEnabled = false,
+        wrapUploads = { RecordingUploads(it, recorded, resumedTaskIds, restoreCalls) },
+    ) { h ->
+        val initial = h.vm.uiState.value
+        assertFalse(initial.serviceEnabled)
+        assertNull(initial.screen)
+        h.vm.onEvent(AiEvent.VideoPicked("content://video/main", AiPickPurpose.Source))
+        h.vm.onEvent(AiEvent.LinkSubmitted("https://h5.48.cn/?id=1"))
+        h.vm.onEvent(AiEvent.OpenLogin)
+        h.vm.onEvent(AiEvent.StartLogin)
+        h.vm.onEvent(AiEvent.SourceConfirmed)
+        h.vm.onEvent(AiEvent.ConfirmAnalysis)
+        h.vm.onEvent(AiEvent.OpenReanalysis)
+        settle()
+        val blocked = h.vm.uiState.value
+        assertEquals(AiScreen.Blocked, blocked.screen)
+        assertFalse(blocked.serviceEnabled)
+        assertEquals(0, h.assets.importCalls)
+        assertEquals(AiSessionState.LoggedOut, h.baseRepository.session.value)
+        assertTrue(recorded.isEmpty())
+        assertTrue(h.uploads.states.value.isEmpty())
+        assertNull(blocked.job.result)
+        h.vm.onEvent(AiEvent.Back)
+        assertNull(h.vm.uiState.value.screen)
+    }
+
+    @Test
+    fun interruptedUploadRestoresWithoutJobIdAndResumesSameTaskAfterRecreation() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val store = FakeAiUploadStore()
+            val guards = InMemoryAiReanalysisGuardStore()
+            val saved = SavedStateHandle()
+            val first = newHarness(
+                stepDelayMs = 50L,
+                savedState = saved,
+                uploadStore = store,
+                guardStore = guards,
+                wrapUploads = { RecordingUploads(it, recorded, resumedTaskIds, restoreCalls) },
+            )
+            settle()
+            first.vm.onEvent(AiEvent.VideoPicked("content://video/main", AiPickPurpose.Source))
+            settle()
+            login(first.vm, "demo", "example")
+            first.vm.onEvent(AiEvent.SourceConfirmed)
+            first.vm.onEvent(AiEvent.ToggleAgreement)
+            first.vm.onEvent(AiEvent.ConfirmAnalysis)
+            runCurrent()
+            assertEquals(AiScreen.Transfer, first.vm.uiState.value.screen)
+            assertEquals("task-1", first.vm.uiState.value.job.uploadTaskId)
+            assertNull(first.vm.uiState.value.job.jobId)
+            first.baseUploads.abortWorkForTest()
+            runCurrent()
+
+            val second = newHarness(
+                stepDelayMs = 50L,
+                savedState = saved,
+                existingRepository = first.baseRepository,
+                uploadStore = store,
+                guardStore = guards,
+                assets = first.assets,
+                wrapUploads = { RecordingUploads(it, recorded, resumedTaskIds, restoreCalls) },
+            )
+            settle()
+            val restored = second.vm.uiState.value
+            assertEquals(AiScreen.Transfer, restored.screen)
+            assertEquals("task-1", restored.job.uploadTaskId)
+            assertNull(restored.job.jobId)
+            assertTrue(restored.job.uploadTask is AiUploadTaskState.Interrupted)
+            assertTrue((restored.job.uploadTask as AiUploadTaskState.Interrupted).recoverable)
+            assertEquals("asset-1", restored.source.asset?.id)
+            assertTrue(restoreCalls.isNotEmpty())
+            assertTrue(resumedTaskIds.isEmpty())
+
+            second.vm.onEvent(AiEvent.RetryLocalUpload)
+            settle()
+            val resumed = second.vm.uiState.value
+            assertEquals(AiScreen.Partial, resumed.screen)
+            assertEquals("task-1", resumed.job.uploadTaskId)
+            assertEquals("job_demo", resumed.job.jobId)
+            assertTrue(resumed.job.uploadTask is AiUploadTaskState.Completed)
+            assertEquals(listOf("task-1"), resumedTaskIds)
+            assertEquals(listOf(false), recorded)
+            assertEquals(setOf("job_demo"), store.createdJobs)
+            val keys = store.createKeysByTask.getValue("task-1")
+            assertEquals(1, keys.distinct().size)
+            assertEquals(1, second.uploads.states.value.size)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun unknownCreateOutcomeRestoresAndResumesWithoutDuplicateCreation() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val store = FakeAiUploadStore()
+            val guards = InMemoryAiReanalysisGuardStore()
+            val saved = SavedStateHandle()
+            val first = newHarness(
+                savedState = saved,
+                uploadStore = store,
+                guardStore = guards,
+            )
+            settle()
+            first.baseUploads.unknownCreateOnce = true
+            first.vm.onEvent(AiEvent.VideoPicked("content://video/main", AiPickPurpose.Source))
+            settle()
+            login(first.vm, "demo", "example")
+            first.vm.onEvent(AiEvent.SourceConfirmed)
+            first.vm.onEvent(AiEvent.ToggleAgreement)
+            first.vm.onEvent(AiEvent.ConfirmAnalysis)
+            settle()
+            val unknown = first.vm.uiState.value
+            assertEquals(AiScreen.Transfer, unknown.screen)
+            assertNull(unknown.job.jobId)
+            val interrupted = unknown.job.uploadTask as AiUploadTaskState.Interrupted
+            assertEquals("task-1", interrupted.taskId)
+            assertEquals(com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudioUploadStage.CreatingJob, interrupted.stage)
+            assertTrue(interrupted.recoverable)
+            assertTrue(store.createdJobs.isEmpty())
+            assertEquals(1, store.createKeysByTask.getValue("task-1").size)
+            assertEquals(1, first.uploads.states.value.size)
+
+            val second = newHarness(
+                savedState = saved,
+                existingRepository = first.baseRepository,
+                uploadStore = store,
+                guardStore = guards,
+                assets = first.assets,
+            )
+            settle()
+            val restored = second.vm.uiState.value
+            assertEquals(AiScreen.Transfer, restored.screen)
+            assertEquals("task-1", restored.job.uploadTaskId)
+            assertNull(restored.job.jobId)
+            val restoredTask = restored.job.uploadTask as AiUploadTaskState.Interrupted
+            assertEquals(
+                com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudioUploadStage.CreatingJob,
+                restoredTask.stage,
+            )
+            assertTrue(restoredTask.recoverable)
+            assertTrue(store.createdJobs.isEmpty())
+            assertEquals(1, second.uploads.states.value.size)
+
+            second.vm.onEvent(AiEvent.RetryLocalUpload)
+            settle()
+            val done = second.vm.uiState.value
+            assertEquals(AiScreen.Partial, done.screen)
+            assertEquals("task-1", done.job.uploadTaskId)
+            assertEquals("job_demo", done.job.jobId)
+            assertEquals(setOf("job_demo"), store.createdJobs)
+            val keys = store.createKeysByTask.getValue("task-1")
+            assertEquals(2, keys.size)
+            assertEquals(1, keys.distinct().size)
+            assertEquals(1, second.uploads.states.value.size)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun nonRetryableUploadFailureDoesNotAutoSubmitNewTask() = exerciseCustom(
+        wrapUploads = { RecordingUploads(it, recorded, resumedTaskIds, restoreCalls) },
+    ) { h ->
+        h.vm.onEvent(AiEvent.VideoPicked("content://video/main", AiPickPurpose.Source))
+        settle()
+        login(h.vm, "demo", "example")
+        h.vm.onEvent(AiEvent.SourceConfirmed)
+        h.vm.onEvent(AiEvent.ToggleAgreement)
+        h.baseUploads.nonRetryableFailOnceAtStage =
+            com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudioUploadStage.Uploading
+        h.vm.onEvent(AiEvent.ConfirmAnalysis)
+        settle()
+        val failed = h.vm.uiState.value
+        assertEquals(AiScreen.Transfer, failed.screen)
+        val task = failed.job.uploadTask as AiUploadTaskState.Failed
+        assertFalse(task.retryable)
+        assertNull(failed.job.jobId)
+        h.vm.onEvent(AiEvent.RetryLocalUpload)
+        settle()
+        val after = h.vm.uiState.value
+        assertEquals(AiScreen.Transfer, after.screen)
+        assertTrue(after.job.actionMessage?.contains("不可重试") == true)
+        assertEquals(listOf(false), recorded)
+        assertTrue(resumedTaskIds.isEmpty())
+        assertEquals(1, h.uploads.states.value.size)
+        assertNull(after.job.jobId)
+    }
+
+    @Test
+    fun unknownReanalysisOutcomeProtectsAcrossExitReentryAndRecreation() = exerciseCustom(
+        wrapRepository = { delegate -> paidRepo.attach(delegate) },
+    ) { first ->
+        reachResults(first, withDanmaku = true)
+        first.vm.onEvent(AiEvent.OpenReanalysis)
+        settle()
+        paidRepo.failNext = AiFailure.Api(
+            409,
+            AiErrorInfo(AiErrorCodes.HighlightOutcomeUnknown, "高光结果未知", true, "req_unknown"),
+        )
+        first.vm.onEvent(AiEvent.SubmitReanalysis)
+        settle()
+        val guarded = first.vm.uiState.value
+        assertEquals(AiScreen.Reanalysis, guarded.screen)
+        assertTrue(guarded.reanalysis.outcomeProtected)
+        assertFalse(guarded.reanalysis.proceedConfirmationRequired)
+        assertNotNull(guarded.reanalysis.message)
+        assertEquals(2L, guarded.job.resultVersion)
+        assertEquals("回应观众", guarded.job.result?.highlights?.single()?.title)
+        assertEquals(1, paidRepo.calls.size)
+        val firstCall = paidRepo.calls.single()
+        val storedGuard = first.guardStore.load(
+            AiAccountScope.of(AiTestFixtures.server, "demo"),
+            "job_demo",
+        )
+        assertEquals(firstCall.operationId, storedGuard?.operationId)
+        assertTrue(storedGuard?.uncertain == true)
+
+        // 退出重进：加载保留的保护记录，不能新建操作 ID 或直接提交。
+        first.vm.onEvent(AiEvent.Back)
+        assertEquals(AiScreen.Results, first.vm.uiState.value.screen)
+        first.vm.onEvent(AiEvent.OpenReanalysis)
+        settle()
+        val reopened = first.vm.uiState.value
+        assertEquals(AiScreen.Reanalysis, reopened.screen)
+        assertTrue(reopened.reanalysis.outcomeProtected)
+        first.vm.onEvent(AiEvent.SubmitReanalysis)
+        settle()
+        assertEquals(1, paidRepo.calls.size)
+        assertEquals(2L, first.vm.uiState.value.job.resultVersion)
+
+        // 进程重建：新 ViewModel + 同一持久保护记录，仍不可绕过保护。
+        val second = newHarness(
+            savedState = first.savedState,
+            existingRepository = first.baseRepository,
+            uploadStore = first.uploadStore,
+            guardStore = first.guardStore,
+            assets = first.assets,
+            wrapRepository = { delegate -> paidRepo.attach(delegate) },
+        )
+        settle()
+        assertEquals(AiScreen.Results, second.vm.uiState.value.screen)
+        second.vm.onEvent(AiEvent.OpenReanalysis)
+        settle()
+        val rebuilt = second.vm.uiState.value
+        assertEquals(AiScreen.Reanalysis, rebuilt.screen)
+        assertTrue(rebuilt.reanalysis.outcomeProtected)
+        assertEquals(2L, rebuilt.job.resultVersion)
+        second.vm.onEvent(AiEvent.SubmitReanalysis)
+        settle()
+        assertEquals(1, paidRepo.calls.size)
+
+        // 优先核验远端结果：未发现新版本时保持保护并要求明确确认。
+        second.vm.onEvent(AiEvent.VerifyReanalysisOutcome)
+        settle()
+        val verified = second.vm.uiState.value
+        assertTrue(verified.reanalysis.outcomeProtected)
+        assertTrue(verified.reanalysis.proceedConfirmationRequired)
+        assertFalse(verified.reanalysis.verifyingOutcome)
+        assertEquals(1, paidRepo.calls.size)
+        assertEquals(2L, verified.job.resultVersion)
+        assertEquals("回应观众", verified.job.result?.highlights?.single()?.title)
+
+        second.vm.onEvent(AiEvent.SubmitReanalysis)
+        settle()
+        assertEquals(1, paidRepo.calls.size)
+
+        second.vm.onEvent(AiEvent.ConfirmProceedAfterUnknown)
+        settle()
+        val confirmed = second.vm.uiState.value
+        assertFalse(confirmed.reanalysis.outcomeProtected)
+        assertFalse(confirmed.reanalysis.proceedConfirmationRequired)
+        assertEquals(1, paidRepo.calls.size)
+
+        second.vm.onEvent(AiEvent.SubmitReanalysis)
+        settle()
+        assertEquals(2, paidRepo.calls.size)
+        assertFalse(paidRepo.calls.last().operationId == firstCall.operationId)
+        assertFalse(paidRepo.calls.last().request.allowPaidScan)
+        assertEquals(AiScreen.Results, second.vm.uiState.value.screen)
+        assertEquals(2L, second.vm.uiState.value.job.resultVersion)
+        assertNull(first.guardStore.load(AiAccountScope.of(AiTestFixtures.server, "demo"), "job_demo"))
+    }
+
+    @Test
+    fun verificationFindingNewResultVersionClearsReanalysisGuard() = exerciseCustom(
+        wrapRepository = { delegate -> paidRepo.attach(delegate) },
+    ) { h ->
+        reachResults(h, withDanmaku = true)
+        h.vm.onEvent(AiEvent.OpenReanalysis)
+        settle()
+        paidRepo.failNext = AiFailure.Api(
+            409,
+            AiErrorInfo(AiErrorCodes.RemoteMayBill, "远端可能已计费", true, "req_bill"),
+        )
+        h.vm.onEvent(AiEvent.SubmitReanalysis)
+        settle()
+        assertTrue(h.vm.uiState.value.reanalysis.outcomeProtected)
+
+        val resultV3 = examples.resultV2.copy(
+            resultVersion = 3L,
+            highlights = examples.resultV2.highlights.map { it.copy(title = "新版本高光") },
+        )
+        val statusV3 = examples.statusV2.copy(revision = 13L, resultVersion = 3L)
+        paidRepo.overrideNextSync = AiJobSnapshot(
+            jobId = "job_demo",
+            status = statusV3,
+            source = null,
+            result = resultV3,
+            resultVersion = 3L,
+            resultSyncPending = false,
+            updatedAtMs = 1_800_000_000_000L,
+        )
+        h.vm.onEvent(AiEvent.VerifyReanalysisOutcome)
+        settle()
+        val verified = h.vm.uiState.value
+        assertEquals(AiScreen.Results, verified.screen)
+        assertEquals(3L, verified.job.resultVersion)
+        assertEquals("新版本高光", verified.job.result?.highlights?.single()?.title)
+        assertFalse(verified.reanalysis.outcomeProtected)
+        assertEquals(1, paidRepo.calls.size)
+        assertNull(h.guardStore.load(AiAccountScope.of(AiTestFixtures.server, "demo"), "job_demo"))
+    }
+
+    @Test
+    fun activeToActiveAccountSwitchDiscardsLateRestoreResponseAndKeepsAccountsIsolated() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val first = newHarness()
+            settle()
+            first.vm.onEvent(AiEvent.VideoPicked("content://video/main", AiPickPurpose.Source))
+            settle()
+            login(first.vm, "demo", "example")
+            reachResultsOn(first)
+            assertEquals(AiScreen.Results, first.vm.uiState.value.screen)
+            val capturedA = first.baseRepository.jobSnapshot("job_demo")!!
+
+            val gate = CompletableDeferred<AiJobSnapshot>()
+            val entered = CompletableDeferred<Unit>()
+            gatedSnapshotRepo.snapshotGate = gate
+            gatedSnapshotRepo.snapshotEntered = entered
+            val second = newHarness(
+                savedState = first.savedState,
+                existingRepository = first.baseRepository,
+                uploadStore = first.uploadStore,
+                guardStore = first.guardStore,
+                assets = first.assets,
+                wrapRepository = { delegate -> gatedSnapshotRepo.attach(delegate) },
+            )
+            repeat(20) {
+                runCurrent()
+                if (entered.isCompleted) return@repeat
+            }
+            assertTrue(entered.isCompleted)
+
+            // Active(A) -> Active(B) 直接切换，旧账号迟到恢复响应不得污染新账号。
+            first.baseRepository.login(AiTestFixtures.server, "other", "secret").requireSuccess()
+            settle()
+            assertEquals("other", second.vm.uiState.value.activeScope?.account)
+            assertNull(second.vm.uiState.value.job.jobId)
+            assertNull(second.vm.uiState.value.job.result)
+
+            gate.complete(capturedA)
+            settle()
+            val afterLate = second.vm.uiState.value
+            assertEquals("other", afterLate.activeScope?.account)
+            assertNull(afterLate.job.jobId)
+            assertNull(afterLate.job.result)
+            assertNull(afterLate.job.uploadTaskId)
+
+            // A -> B -> A：切回 A 后仍不显示 B 的数据，且不会自动展示 B 的缓存。
+            first.baseRepository.login(AiTestFixtures.server, "demo", "example").requireSuccess()
+            settle()
+            val backToA = second.vm.uiState.value
+            assertEquals("demo", backToA.activeScope?.account)
+            assertNull(backToA.job.jobId)
+            assertNull(backToA.job.result)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     // ---- helpers ----
 
     private fun TestScope.settle() {
@@ -663,6 +1076,10 @@ class AiWorkspaceViewModelTest {
         wrapUploads: (AiAudioUploads) -> AiAudioUploads = { it },
         savedState: SavedStateHandle = SavedStateHandle(),
         existingRepository: FakeAiRepository? = null,
+        uploadStore: FakeAiUploadStore = FakeAiUploadStore(),
+        guardStore: InMemoryAiReanalysisGuardStore = InMemoryAiReanalysisGuardStore(),
+        fakeMode: Boolean = true,
+        productionEnabled: Boolean = false,
         block: suspend TestScope.(Harness) -> Unit,
     ) = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
@@ -675,6 +1092,10 @@ class AiWorkspaceViewModelTest {
                 wrapRepository = wrapRepository,
                 wrapUploads = wrapUploads,
                 existingRepository = existingRepository,
+                uploadStore = uploadStore,
+                guardStore = guardStore,
+                fakeMode = fakeMode,
+                productionEnabled = productionEnabled,
             )
             settle()
             block(h)
@@ -737,10 +1158,22 @@ class AiWorkspaceViewModelTest {
     private class RecordingUploads(
         private val delegate: AiAudioUploads,
         private val recorded: MutableList<Boolean> = mutableListOf(),
+        private val resumed: MutableList<String> = mutableListOf(),
+        private val restored: MutableList<Unit> = mutableListOf(),
     ) : AiAudioUploads by delegate {
         override suspend fun submit(request: AiAudioUploadRequest, forceNew: Boolean): AiUploadTaskStart {
             recorded += forceNew
             return delegate.submit(request, forceNew)
+        }
+
+        override suspend fun resume(taskId: String): Boolean {
+            resumed += taskId
+            return delegate.resume(taskId)
+        }
+
+        override suspend fun restore(): List<AiUploadTaskState> {
+            restored += Unit
+            return delegate.restore()
         }
     }
 
@@ -761,6 +1194,8 @@ class AiWorkspaceViewModelTest {
 
     private class GatedSyncRepository {
         var gate: CompletableDeferred<AiCallResult<AiJobSnapshot>>? = null
+        var nextJobSnapshot: CompletableDeferred<AiJobSnapshot>? = null
+        var snapshotEntered: CompletableDeferred<Unit>? = null
 
         fun attach(delegate: AiRepository): AiRepository = object : AiRepository by delegate {
             override suspend fun syncJob(jobId: String): AiCallResult<AiJobSnapshot> {
@@ -771,6 +1206,34 @@ class AiWorkspaceViewModelTest {
                 }
                 return delegate.syncJob(jobId)
             }
+
+            override suspend fun jobSnapshot(jobId: String): AiJobSnapshot? {
+                val entered = snapshotEntered
+                val pending = nextJobSnapshot
+                if (pending != null) {
+                    entered?.complete(Unit)
+                    nextJobSnapshot = null
+                    return pending.await()
+                }
+                return delegate.jobSnapshot(jobId)
+            }
+        }
+    }
+
+    private class GatedSnapshotRepository {
+        var snapshotEntered: CompletableDeferred<Unit>? = null
+        var snapshotGate: CompletableDeferred<AiJobSnapshot>? = null
+
+        fun attach(delegate: AiRepository): AiRepository = object : AiRepository by delegate {
+            override suspend fun jobSnapshot(jobId: String): AiJobSnapshot? {
+                val pending = snapshotGate
+                if (pending != null) {
+                    snapshotGate = null
+                    snapshotEntered?.complete(Unit)
+                    return pending.await()
+                }
+                return delegate.jobSnapshot(jobId)
+            }
         }
     }
 
@@ -779,8 +1242,18 @@ class AiWorkspaceViewModelTest {
         val calls = mutableListOf<Call>()
         var requirePaidWhenNotAllowed = false
         var failNext: AiFailure? = null
+        var overrideNextSync: AiJobSnapshot? = null
 
         fun attach(delegate: AiRepository): AiRepository = object : AiRepository by delegate {
+            override suspend fun syncJob(jobId: String): AiCallResult<AiJobSnapshot> {
+                val override = overrideNextSync
+                if (override != null) {
+                    overrideNextSync = null
+                    return AiCallResult.Success(override)
+                }
+                return delegate.syncJob(jobId)
+            }
+
             override suspend fun reanalyzeHighlights(
                 jobId: String,
                 operationId: String,
@@ -823,8 +1296,10 @@ class AiWorkspaceViewModelTest {
         val unavailable = mutableSetOf<String>()
         var nextFingerprint: String? = null
         var nextHasAudio = true
+        var importCalls = 0
 
         override suspend fun import(uri: String, onProgress: (ImportVideoProgress) -> Unit): VideoAsset {
+            importCalls += 1
             onProgress(ImportVideoProgress.Inspecting)
             counter += 1
             val id = "asset-$counter"
@@ -876,5 +1351,5 @@ class AiWorkspaceViewModelTest {
         }
     }
 
-    private fun <T> AiCallResult<T>.value(): T = (this as AiCallResult.Success).value
+    private fun <T> AiCallResult<T>.requireSuccess(): T = (this as AiCallResult.Success).value
 }

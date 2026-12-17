@@ -59,8 +59,14 @@ class FakeAiAudioUploadsTest {
         val first = uploads.submit(request) as AiUploadTaskStart.Started
         val duplicate = uploads.submit(request) as AiUploadTaskStart.Started
         assertEquals(first.taskId, duplicate.taskId)
+        val activeForceNew = uploads.submit(request, forceNew = true) as AiUploadTaskStart.Started
+        assertEquals(first.taskId, activeForceNew.taskId)
+        advanceTimeBy(1_000L)
+        runCurrent()
+        assertTrue(uploads.states.value[first.taskId] is AiUploadTaskState.Completed)
         val explicit = uploads.submit(request, forceNew = true) as AiUploadTaskStart.Started
         assertNotEquals(first.taskId, explicit.taskId)
+        advanceTimeBy(1_000L)
         runCurrent()
         assertEquals(setOf(first.taskId, explicit.taskId), uploads.states.value.keys)
     }
@@ -193,11 +199,129 @@ class FakeAiAudioUploadsTest {
         val restored = uploads.restore()
         assertEquals(1, restored.size)
         assertTrue(restored.single() is AiUploadTaskState.Working)
-        assertFalse(uploads.resume("task-1"))
+        assertTrue(uploads.resume("task-1"))
         repository.logout().requireSuccess()
         runCurrent()
         assertTrue(uploads.restore().isEmpty())
         assertFalse(uploads.resume("task-1"))
+    }
+
+    @Test
+    fun interruptedTaskRestoreResumeReusesSameTaskAndCreateKey() = runTest {
+        val repository = repository()
+        repository.login(AiTestFixtures.server, "demo", "example").requireSuccess()
+        val store = FakeAiUploadStore()
+        val first = FakeAiAudioUploads(
+            repository = repository,
+            scope = backgroundScope,
+            stepDelayMs = 10L,
+            keyGenerator = sequenceIds("task-1", "task-2"),
+            store = store,
+        )
+        first.submit(request)
+        advanceTimeBy(11L)
+        runCurrent()
+        first.abortWorkForTest()
+        runCurrent()
+        advanceTimeBy(1_000L)
+        runCurrent()
+        assertTrue(first.states.value["task-1"] is AiUploadTaskState.Working)
+
+        val second = FakeAiAudioUploads(
+            repository = repository,
+            scope = backgroundScope,
+            stepDelayMs = 10L,
+            keyGenerator = sequenceIds("task-9"),
+            store = store,
+        )
+        val restored = second.restore()
+        assertEquals(1, restored.size)
+        val interrupted = restored.single() as AiUploadTaskState.Interrupted
+        assertEquals("task-1", interrupted.taskId)
+        assertTrue(interrupted.recoverable)
+
+        assertTrue(second.resume("task-1"))
+        advanceTimeBy(1_000L)
+        runCurrent()
+        assertEquals(AiUploadTaskState.Completed("task-1", "job_demo"), second.states.value["task-1"])
+        assertEquals(1, second.states.value.size)
+        assertEquals(setOf("job_demo"), store.createdJobs)
+        val keys = store.createKeysByTask.getValue("task-1")
+        assertEquals(1, keys.distinct().size)
+        assertTrue(keys.isNotEmpty())
+    }
+
+    @Test
+    fun unknownCreateOutcomeBlocksResubmitAndResumesWithSameKey() = runTest {
+        val repository = repository()
+        repository.login(AiTestFixtures.server, "demo", "example").requireSuccess()
+        val store = FakeAiUploadStore()
+        val uploads = FakeAiAudioUploads(
+            repository = repository,
+            scope = backgroundScope,
+            stepDelayMs = 10L,
+            keyGenerator = sequenceIds("task-1", "task-2"),
+            store = store,
+        )
+        uploads.unknownCreateOnce = true
+        uploads.submit(request)
+        advanceTimeBy(1_000L)
+        runCurrent()
+        val pending = uploads.states.value["task-1"]
+        assertTrue(pending is AiUploadTaskState.Interrupted)
+        assertEquals(AiAudioUploadStage.CreatingJob, (pending as AiUploadTaskState.Interrupted).stage)
+        assertTrue(pending.recoverable)
+        assertTrue(store.createdJobs.isEmpty())
+        val firstKey = store.createKeysByTask.getValue("task-1").single()
+
+        val duplicate = uploads.submit(request) as AiUploadTaskStart.Started
+        assertEquals("task-1", duplicate.taskId)
+        val forced = uploads.submit(request, forceNew = true) as AiUploadTaskStart.Started
+        assertEquals("task-1", forced.taskId)
+        val otherRequest = request.copy(assetId = "asset-other")
+        val rejected = uploads.submit(otherRequest, forceNew = true) as AiUploadTaskStart.Rejected
+        assertEquals("create_pending_verification", rejected.error.code)
+        advanceTimeBy(1_000L)
+        runCurrent()
+        assertEquals(1, store.createKeysByTask.getValue("task-1").size)
+
+        assertTrue(uploads.resume("task-1"))
+        advanceTimeBy(1_000L)
+        runCurrent()
+        val completed = uploads.states.value["task-1"] as AiUploadTaskState.Completed
+        assertEquals("job_demo", completed.jobId)
+        assertEquals(setOf("job_demo"), store.createdJobs)
+        val keys = store.createKeysByTask.getValue("task-1")
+        assertEquals(2, keys.size)
+        assertEquals(firstKey, keys.last())
+        assertEquals(1, keys.distinct().size)
+        assertEquals(1, uploads.states.value.size)
+    }
+
+    @Test
+    fun nonRetryableFailureCannotResumeAndCompletedOrCancelledCannotResume() = runTest {
+        val repository = repository()
+        repository.login(AiTestFixtures.server, "demo", "example").requireSuccess()
+        val uploads = FakeAiAudioUploads(
+            repository = repository,
+            scope = backgroundScope,
+            stepDelayMs = 10L,
+            keyGenerator = sequenceIds("task-1", "task-2"),
+        )
+        uploads.nonRetryableFailOnceAtStage = AiAudioUploadStage.Uploading
+        uploads.submit(request)
+        advanceTimeBy(1_000L)
+        runCurrent()
+        val failed = uploads.states.value["task-1"] as AiUploadTaskState.Failed
+        assertFalse(failed.retryable)
+        assertFalse(uploads.resume("task-1"))
+
+        val second = uploads.submit(request, forceNew = true) as AiUploadTaskStart.Started
+        assertEquals("task-2", second.taskId)
+        advanceTimeBy(1_000L)
+        runCurrent()
+        assertTrue(uploads.states.value["task-2"] is AiUploadTaskState.Completed)
+        assertFalse(uploads.resume("task-2"))
     }
 
     private fun repository(): FakeAiRepository = FakeAiRepository(

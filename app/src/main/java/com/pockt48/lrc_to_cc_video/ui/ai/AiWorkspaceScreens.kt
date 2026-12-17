@@ -526,20 +526,44 @@ internal fun AiTransferScreen(
                 if (task is AiUploadTaskState.Failed) {
                     AiNotice(
                         title = "无法完成本地处理",
-                        text = task.error.message,
+                        text = task.error.message + if (task.retryable) {
+                            "。已保留原任务，可恢复原任务继续，不会新建付费任务。"
+                        } else {
+                            "。该失败不可重试，请返回重新选择素材发起分析。"
+                        },
                         tone = AiNoticeTone.Error,
                     ) { if (task.retryable) {
-                        TextButton(onClick = { onEvent(AiEvent.RetryLocalUpload) }) { Text("重试") }
+                        TextButton(onClick = { onEvent(AiEvent.RetryLocalUpload) }) { Text("重试恢复") }
                     } }
                 }
-                if (task is AiUploadTaskState.Cancelled || task is AiUploadTaskState.Interrupted) {
+                if (task is AiUploadTaskState.Interrupted) {
                     AiNotice(
-                        title = "本地任务已停止",
-                        text = "源视频没有被修改。可重新提交本次分析，或返回创作页。",
+                        title = "上传任务已中断",
+                        text = if (task.recoverable) {
+                            "已保留原任务与幂等身份；恢复后将复用原任务继续，不会自动创建新的付费任务。"
+                        } else {
+                            "任务已中断且当前素材不可用，请返回重新选择素材发起分析。"
+                        },
                         tone = AiNoticeTone.Warning,
-                    ) {
+                    ) { if (task.recoverable) {
+                        TextButton(onClick = { onEvent(AiEvent.RetryLocalUpload) }) { Text("恢复上传") }
+                    } }
+                }
+                if (task is AiUploadTaskState.Cancelled) {
+                    AiNotice(
+                        title = "本地上传已取消",
+                        text = if (state.job.request != null) {
+                            "源视频没有被修改。可重新提交本次分析，或返回创作页。"
+                        } else {
+                            "原任务已取消且参数未恢复，请返回重新选择素材发起分析。"
+                        },
+                        tone = AiNoticeTone.Warning,
+                    ) { if (state.job.request != null) {
                         TextButton(onClick = { onEvent(AiEvent.RetryLocalUpload) }) { Text("重新提交") }
-                    }
+                    } }
+                }
+                state.job.actionMessage?.let { message ->
+                    AiNotice(message, tone = AiNoticeTone.Error)
                 }
                 if (state.consent.error != null) {
                     AiNotice(state.consent.error, tone = AiNoticeTone.Error)
@@ -789,8 +813,10 @@ internal fun AiBlockedScreen(
             ) {
                 AiEmptyState(
                     symbol = "!",
-                    title = "暂时无法启动 AI 分析",
-                    message = when {
+                    title = if (state.serviceEnabled) "暂时无法启动 AI 分析" else "AI 服务尚未启用",
+                    message = if (!state.serviceEnabled) {
+                        "当前构建未开启正式 AI 服务；未获得启用授权前不会发起任何真实 AI 网络或付费请求。普通弹幕创作仍可使用。"
+                    } else when {
                         state.session is AiSessionState.Active && state.capabilities.capabilities == null ->
                             "服务能力信息不可用，无法确认上传与分析能力是否开放。普通弹幕创作仍可使用。"
                         state.session is AiSessionState.Active && !state.gate.canUpload && !state.gate.canAnalyze ->
@@ -798,10 +824,18 @@ internal fun AiBlockedScreen(
                         else -> "服务器未开放 AI 分析所需能力，相关入口已禁用。普通弹幕创作仍可使用。"
                     },
                 ) {
-                    AiSecondaryButton("检查服务设置", onOpenSettings, Modifier.fillMaxWidth())
+                    if (state.serviceEnabled) {
+                        AiSecondaryButton("检查服务设置", onOpenSettings, Modifier.fillMaxWidth())
+                    }
                     AiPrimaryButton("返回普通创作", { onEvent(AiEvent.Back) }, Modifier.fillMaxWidth())
                 }
-                AiNotice("能力缺失时不会请求高光重排、取消云端任务或上传弹幕；本地创作入口保持独立可用。")
+                AiNotice(
+                    if (state.serviceEnabled) {
+                        "能力缺失时不会请求高光重排、取消云端任务或上传弹幕；本地创作入口保持独立可用。"
+                    } else {
+                        "普通创作、草稿、模板与作品不受影响；普通创作不需要登录 AI 服务。"
+                    },
+                )
             }
         }
     }
@@ -876,8 +910,12 @@ internal fun AiReanalysisScreen(
 ) {
     val reanalysis = state.reanalysis
     val result = state.job.result
-    val budgetEnabled = state.gate.canChooseReviewBudget && !reanalysis.submitting
+    val outcomeLocked = reanalysis.outcomeProtected || reanalysis.proceedConfirmationRequired
+    val budgetEnabled = state.gate.canChooseReviewBudget && !reanalysis.submitting &&
+        !outcomeLocked && !reanalysis.verifyingOutcome
     val canReuse = canReuseDanmakuOnReanalysis(state)
+    val submitEnabled = result != null && !reanalysis.submitting && state.gate.canReanalyzeHighlights &&
+        !outcomeLocked && !reanalysis.verifyingOutcome
     WorkspaceScaffold(
         title = "调整高光偏好",
         onBack = { onEvent(AiEvent.Back) },
@@ -893,8 +931,8 @@ internal fun AiReanalysisScreen(
                 AiPrimaryButton(
                     "重新推荐",
                     { onEvent(AiEvent.SubmitReanalysis) },
-                    Modifier.weight(1f),
-                    enabled = result != null && !reanalysis.submitting && state.gate.canReanalyzeHighlights,
+                    Modifier.weight(1f).testTag("ai-reanalysis-submit"),
+                    enabled = submitEnabled,
                     loading = reanalysis.submitting,
                 )
             }
@@ -906,10 +944,32 @@ internal fun AiReanalysisScreen(
                     .padding(horizontal = inset, vertical = AiPagePadding),
                 verticalArrangement = Arrangement.spacedBy(AiCardSpacing),
             ) {
-                AiNotice(
-                    title = "保留当前结果",
-                    text = "基于版本 ${result?.resultVersion ?: 0} 修改推荐偏好，不会自动重新分析；新结果成功前旧结果始终保留。",
-                )
+                if (outcomeLocked || reanalysis.verifyingOutcome) {
+                    AiNotice(
+                        title = "上次重新推荐结果待核验",
+                        text = reanalysis.message
+                            ?: "远端结果未知，可能已产生费用；已保留原结果与操作记录，请先核验云端结果，暂不能发起新的重新推荐。",
+                        tone = AiNoticeTone.Warning,
+                    ) {
+                        TextButton(
+                            onClick = { onEvent(AiEvent.VerifyReanalysisOutcome) },
+                            enabled = !reanalysis.verifyingOutcome && !reanalysis.submitting,
+                            modifier = Modifier.testTag("ai-reanalysis-verify"),
+                        ) { Text(if (reanalysis.verifyingOutcome) "正在核验…" else "核验云端结果") }
+                        if (reanalysis.proceedConfirmationRequired) {
+                            TextButton(
+                                onClick = { onEvent(AiEvent.ConfirmProceedAfterUnknown) },
+                                enabled = !reanalysis.verifyingOutcome && !reanalysis.submitting,
+                                modifier = Modifier.testTag("ai-reanalysis-confirm-proceed"),
+                            ) { Text("确认发起新操作") }
+                        }
+                    }
+                } else {
+                    AiNotice(
+                        title = "保留当前结果",
+                        text = "基于版本 ${result?.resultVersion ?: 0} 修改推荐偏好，不会自动重新分析；新结果成功前旧结果始终保留。",
+                    )
+                }
                 AiCard {
                     Text("审核时长", style = MaterialTheme.typography.titleMedium)
                     androidx.compose.foundation.layout.FlowRow(
@@ -987,7 +1047,7 @@ internal fun AiReanalysisScreen(
                             onClick = {
                                 onEvent(AiEvent.SelectEvidenceMode(com.pockt48.lrc_to_cc_video.domain.ai.AiEvidenceMode.Reuse))
                             },
-                            enabled = canReuse && !reanalysis.submitting,
+                            enabled = canReuse && !reanalysis.submitting && !outcomeLocked && !reanalysis.verifyingOutcome,
                             modifier = Modifier.testTag("ai-evidence-reuse"),
                         )
                         AiChip(
@@ -996,7 +1056,7 @@ internal fun AiReanalysisScreen(
                             onClick = {
                                 onEvent(AiEvent.SelectEvidenceMode(com.pockt48.lrc_to_cc_video.domain.ai.AiEvidenceMode.None))
                             },
-                            enabled = !reanalysis.submitting,
+                            enabled = !reanalysis.submitting && !outcomeLocked && !reanalysis.verifyingOutcome,
                             modifier = Modifier.testTag("ai-evidence-none"),
                         )
                     }
@@ -1012,7 +1072,7 @@ internal fun AiReanalysisScreen(
                 if (reanalysis.error != null) {
                     AiNotice(reanalysis.error, tone = AiNoticeTone.Error)
                 }
-                if (reanalysis.message != null) {
+                if (reanalysis.message != null && !outcomeLocked && !reanalysis.verifyingOutcome) {
                     AiNotice(reanalysis.message, tone = AiNoticeTone.Warning)
                 }
                 if (state.fakeMode) {

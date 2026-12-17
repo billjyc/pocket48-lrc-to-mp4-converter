@@ -160,7 +160,7 @@ internal object AiSteps {
                 }
                 task is AiUploadTaskState.Failed && index == currentIndex -> task.error.message
                 task is AiUploadTaskState.Cancelled && index == currentIndex -> "已取消本地上传"
-                task is AiUploadTaskState.Interrupted && index == currentIndex -> "任务中断，可恢复或重新提交"
+                task is AiUploadTaskState.Interrupted && index == currentIndex -> "任务中断，可恢复原任务"
                 status == AiStepStatus.Done -> "已完成"
                 status == AiStepStatus.Active -> "处理中"
                 status == AiStepStatus.Cancelled -> "已取消"
@@ -242,18 +242,24 @@ internal object AiHomePresentation {
     /** 首页任务卡摘要；未登录返回 null（展示登录入口而不是旧账号缓存）。 */
     fun taskSummary(state: AiWorkspaceUiState): String? {
         if (state.activeScope == null) return null
-        return when {
-            state.job.uploadTask is AiUploadTaskState.Working -> "正在处理音频"
-            state.job.offline && state.job.result != null -> "离线缓存"
-            state.job.status?.status == AiJobState.PartialFailed -> "部分完成 · 高光待重试"
-            state.job.status?.status == AiJobState.Failed -> "分析失败"
-            state.job.status?.status == AiJobState.Cancelled -> "已取消"
-            state.job.status?.status == AiJobState.Completed -> "分析已完成"
-            state.job.fakeSimulation != null -> "正在分析"
-            state.job.snapshot != null && state.job.result != null -> "已有分析结果"
-            state.job.jobId != null -> "正在分析"
-            state.source.asset != null -> "待确认素材"
-            else -> null
+        return when (val upload = state.job.uploadTask) {
+            is AiUploadTaskState.Working -> "正在处理音频"
+            is AiUploadTaskState.Interrupted -> if (upload.recoverable) "上传已中断 · 可恢复" else "上传已中断"
+            is AiUploadTaskState.Failed -> if (upload.retryable) "上传失败 · 可重试恢复" else "上传失败"
+            is AiUploadTaskState.Cancelled -> "已取消上传"
+            else -> when {
+                state.job.offline && state.job.result != null -> "离线缓存"
+                state.job.status?.status == AiJobState.PartialFailed -> "部分完成 · 高光待重试"
+                state.job.status?.status == AiJobState.Failed -> "分析失败"
+                state.job.status?.status == AiJobState.Cancelled -> "已取消"
+                state.job.status?.status == AiJobState.Completed -> "分析已完成"
+                state.job.fakeSimulation != null -> "正在分析"
+                state.job.snapshot != null && state.job.result != null -> "已有分析结果"
+                upload is AiUploadTaskState.Completed -> "任务已完成 · 待恢复同步"
+                state.job.jobId != null -> if (upload == null) "任务待恢复同步" else "正在分析"
+                state.source.asset != null -> "待确认素材"
+                else -> null
+            }
         }
     }
 
@@ -261,6 +267,7 @@ internal object AiHomePresentation {
         state.source.asset?.metadata?.displayName ?: "直播回放"
 
     fun resumeScreen(state: AiWorkspaceUiState): AiScreen {
+        if (!state.serviceEnabled) return AiScreen.Blocked
         val session = state.session
         if (session is com.pockt48.lrc_to_cc_video.domain.ai.model.AiSessionState.Expired && state.hasJobState) {
             return AiScreen.Expired
@@ -270,8 +277,9 @@ internal object AiHomePresentation {
         }
         if (!state.gate.canAnalyze) return AiScreen.Blocked
         val status = state.job.status?.status
+        val upload = state.job.uploadTask
         return when {
-            state.job.uploadTask is AiUploadTaskState.Working -> AiScreen.Transfer
+            upload != null && upload !is AiUploadTaskState.Completed -> AiScreen.Transfer
             status == AiJobState.PartialFailed || status == AiJobState.Failed || status == AiJobState.Cancelled ->
                 AiScreen.Partial
             status == AiJobState.Completed || (state.job.result != null && status?.isTerminal == true) ->

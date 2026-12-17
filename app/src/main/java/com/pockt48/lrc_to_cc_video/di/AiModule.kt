@@ -3,6 +3,8 @@ package com.pockt48.lrc_to_cc_video.di
 import android.content.Context
 import com.pockt48.lrc_to_cc_video.BuildConfig
 import com.pockt48.lrc_to_cc_video.data.ai.DefaultAiRepository
+import com.pockt48.lrc_to_cc_video.data.ai.DisabledAiAudioUploads
+import com.pockt48.lrc_to_cc_video.data.ai.DisabledAiRepository
 import com.pockt48.lrc_to_cc_video.data.ai.fake.FakeAiAudioUploads
 import com.pockt48.lrc_to_cc_video.data.ai.fake.FakeAiRepository
 import com.pockt48.lrc_to_cc_video.data.ai.audio.AiAudioDigester
@@ -12,11 +14,14 @@ import com.pockt48.lrc_to_cc_video.data.ai.auth.AiCredentialFileStore
 import com.pockt48.lrc_to_cc_video.data.ai.auth.AndroidKeystoreAiCredentialCipher
 import com.pockt48.lrc_to_cc_video.data.ai.remote.AiHttpTransport
 import com.pockt48.lrc_to_cc_video.data.ai.remote.AiHttpClients
+import com.pockt48.lrc_to_cc_video.data.ai.remote.AiMobileApi
 import com.pockt48.lrc_to_cc_video.data.ai.remote.AiOssClient
+import com.pockt48.lrc_to_cc_video.data.ai.remote.GatedAiMobileApi
 import com.pockt48.lrc_to_cc_video.data.ai.remote.HttpAiMobileApi
 import com.pockt48.lrc_to_cc_video.data.ai.remote.HttpAiOssClient
 import com.pockt48.lrc_to_cc_video.data.ai.remote.OkHttpAiHttpTransport
 import com.pockt48.lrc_to_cc_video.data.ai.store.FileAiOperationJournal
+import com.pockt48.lrc_to_cc_video.data.ai.store.FileAiReanalysisGuardStore
 import com.pockt48.lrc_to_cc_video.data.ai.store.FileAiSnapshotStore
 import com.pockt48.lrc_to_cc_video.data.ai.upload.AiAudioUploadCoordinator
 import com.pockt48.lrc_to_cc_video.data.ai.upload.AiUploadFiles
@@ -26,6 +31,7 @@ import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiAudioExtractor
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiAudioUploads
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiCredentialStore
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiOperationJournal
+import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiReanalysisGuardStore
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiRepository
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiSnapshotStore
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmaku
@@ -56,15 +62,20 @@ import okhttp3.OkHttpClient
 @InstallIn(SingletonComponent::class)
 internal abstract class AiModule {
     @Binds
-    abstract fun aiMobileApi(implementation: HttpAiMobileApi): com.pockt48.lrc_to_cc_video.data.ai.remote.AiMobileApi
-
-    @Binds
     abstract fun aiAudioExtractor(implementation: MediaExtractorAudioExtractor): AiAudioExtractor
 
     @Binds
     abstract fun aiAudioDigester(implementation: MessageDigestAiAudioDigester): AiAudioDigester
 
     companion object {
+        private fun backend(): AiBackend =
+            aiBackendFor(BuildConfig.AI_USE_FAKE, BuildConfig.AI_PRODUCTION_ENABLED)
+
+        @Provides
+        @Singleton
+        fun aiMobileApi(implementation: HttpAiMobileApi): AiMobileApi =
+            // 真实网络调用边界：仅正式门禁开启时放行到 HTTP 实现。
+            GatedAiMobileApi(implementation, allowed = backend() == AiBackend.Production)
         @Provides
         @Singleton
         @Named("ai")
@@ -127,15 +138,25 @@ internal abstract class AiModule {
 
         @Provides
         @Singleton
+        fun aiReanalysisGuardStore(
+            @ApplicationContext context: Context,
+            @Named("ai") io: CoroutineDispatcher,
+        ): AiReanalysisGuardStore = FileAiReanalysisGuardStore(
+            rootDirectory = File(context.noBackupFilesDir, "ai/reanalysis-guards"),
+            ioDispatcher = io,
+        )
+
+        @Provides
+        @Singleton
         fun aiRepository(
             @ApplicationContext context: Context,
-            api: com.pockt48.lrc_to_cc_video.data.ai.remote.AiMobileApi,
+            api: AiMobileApi,
             credentials: AiCredentialStore,
             snapshots: AiSnapshotStore,
             journal: AiOperationJournal,
-        ): AiRepository = when (aiBackendFor(BuildConfig.AI_USE_FAKE)) {
+        ): AiRepository = when (backend()) {
             AiBackend.Fake -> {
-                // 仅 Debug（AI_USE_FAKE=true）读取调试样例；Release 固定走真实 Repository。
+                // 仅 Debug（AI_USE_FAKE=true）读取调试样例。
                 val json = context.assets.open("phase11-examples.json")
                     .bufferedReader(Charsets.UTF_8).use { it.readText() }
                 FakeAiRepository.fromJson(json)
@@ -146,11 +167,13 @@ internal abstract class AiModule {
                 snapshots = snapshots,
                 journal = journal,
             )
+            // Release 默认门禁关闭：不构造真实 Repository/协调器，避免任何真实 AI 调用。
+            AiBackend.Disabled -> DisabledAiRepository()
         }
 
         @Provides
         @Singleton
-        fun aiRuntimeConfig(): AiRuntimeConfig = when (aiBackendFor(BuildConfig.AI_USE_FAKE)) {
+        fun aiRuntimeConfig(): AiRuntimeConfig = when (backend()) {
             AiBackend.Fake -> AiRuntimeConfig(
                 fakeMode = true,
                 danmakuSnapshot = AiDanmakuSnapshot(
@@ -161,7 +184,8 @@ internal abstract class AiModule {
                     ),
                 ),
             )
-            AiBackend.Production -> AiRuntimeConfig(fakeMode = false, danmakuSnapshot = null)
+            AiBackend.Production -> AiRuntimeConfig(fakeMode = false, productionEnabled = true, danmakuSnapshot = null)
+            AiBackend.Disabled -> AiRuntimeConfig(fakeMode = false, productionEnabled = false, danmakuSnapshot = null)
         }
 
         @Provides
@@ -201,7 +225,7 @@ internal abstract class AiModule {
             taskStore: AiUploadTaskStore,
             files: AiUploadFiles,
             @Named("aiTaskScope") taskScope: CoroutineScope,
-        ): AiAudioUploads = when (aiBackendFor(BuildConfig.AI_USE_FAKE)) {
+        ): AiAudioUploads = when (backend()) {
             AiBackend.Fake -> FakeAiAudioUploads(repository = repository, scope = taskScope)
             AiBackend.Production -> AiAudioUploadCoordinator(
                 assets = assets,
@@ -213,6 +237,7 @@ internal abstract class AiModule {
                 files = files,
                 taskScope = taskScope,
             )
+            AiBackend.Disabled -> DisabledAiAudioUploads()
         }
     }
 }

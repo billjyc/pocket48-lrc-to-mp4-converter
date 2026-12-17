@@ -175,11 +175,13 @@ internal object AiTestStates {
         fakeMode: Boolean = true,
         danmakuSnapshot: AiDanmakuSnapshot? = fakeDa2makuSnapshot,
         loggedIn: Boolean = true,
+        serviceEnabled: Boolean = true,
     ): AiWorkspaceUiState = AiWorkspaceUiState(
         screen = screen,
         session = if (loggedIn) AiSessionState.Active(demoScope, 1_900_000_000_000L) else AiSessionState.LoggedOut,
         capabilities = if (loggedIn) AiCapabilitiesState(capabilities) else AiCapabilitiesState.Disabled,
         fakeMode = fakeMode,
+        serviceEnabled = serviceEnabled,
         danmakuSnapshot = danmakuSnapshot,
         login = AiLoginUi(serverInput = server.baseUrl, username = "demo", password = ""),
         source = AiSourceUi(asset = asset),
@@ -271,6 +273,10 @@ internal object AiTestStates {
     fun reanalysisState(
         paidVisible: Boolean = false,
         capabilityState: AiCapabilitiesState = AiCapabilitiesState(capabilities),
+        outcomeProtected: Boolean = false,
+        proceedRequired: Boolean = false,
+        verifying: Boolean = false,
+        message: String? = null,
     ): AiWorkspaceUiState = resultsState(
         screen = AiScreen.Reanalysis,
         capabilities = capabilityState,
@@ -281,8 +287,30 @@ internal object AiTestStates {
             avoid = listOf(AiHighlightCategory.Humor),
             evidenceMode = AiEvidenceMode.Reuse,
             paidConfirmationVisible = paidVisible,
+            outcomeProtected = outcomeProtected,
+            verifyingOutcome = verifying,
+            proceedConfirmationRequired = proceedRequired,
+            message = message,
         ),
     )
+
+    fun interruptedTransferState(): AiWorkspaceUiState = baseState(screen = AiScreen.Transfer).copy(
+        job = AiJobUi(
+            request = request,
+            uploadTaskId = "task-1",
+            uploadTask = AiUploadTaskState.Interrupted(
+                taskId = "task-1",
+                stage = AiAudioUploadStage.Uploading,
+                recoverable = true,
+            ),
+        ),
+    )
+
+    fun serviceDisabledBlockedState(): AiWorkspaceUiState = baseState(
+        screen = AiScreen.Blocked,
+        loggedIn = false,
+        serviceEnabled = false,
+    ).copy(capabilities = AiCapabilitiesState.Disabled)
 
     fun previewState(
         missing: Boolean = false,

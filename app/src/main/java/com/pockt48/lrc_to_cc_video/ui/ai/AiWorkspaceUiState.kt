@@ -120,6 +120,11 @@ internal data class AiReanalysisUi(
     val error: String? = null,
     val message: String? = null,
     val paidConfirmationVisible: Boolean = false,
+    /** 上次重新推荐结果未知/可能已计费：禁止直接提交新的推荐请求，必须先核验远端结果。 */
+    val outcomeProtected: Boolean = false,
+    val verifyingOutcome: Boolean = false,
+    /** 核验后未发现新版本、等待用户明确确认才可解锁新的付费候选请求。 */
+    val proceedConfirmationRequired: Boolean = false,
 ) {
     val preferences: AiPreferences
         get() = AiPreferences(reviewBudget = budget, prefer = prefer, avoid = avoid)
@@ -147,6 +152,8 @@ internal data class AiWorkspaceUiState(
     val session: AiSessionState = AiSessionState.LoggedOut,
     val capabilities: AiCapabilitiesState = AiCapabilitiesState.Disabled,
     val fakeMode: Boolean = false,
+    /** 正式 AI 服务门禁 + Fake 开关的综合结果；默认 true 仅用于测试夹具构造，VM 按运行时配置初始化。 */
+    val serviceEnabled: Boolean = true,
     val danmakuSnapshot: AiDanmakuSnapshot? = null,
     val login: AiLoginUi = AiLoginUi(),
     val source: AiSourceUi = AiSourceUi(),
@@ -245,6 +252,12 @@ internal sealed interface AiEvent {
     data object ConfirmPaidReanalysis : AiEvent
 
     data object DismissPaidReanalysis : AiEvent
+
+    /** 核验上次未知结果的远端状态/结果（不发起新的重新推荐）。 */
+    data object VerifyReanalysisOutcome : AiEvent
+
+    /** 核验无新版本后，用户明确确认仍要发起新的推荐操作。 */
+    data object ConfirmProceedAfterUnknown : AiEvent
 
     data object Logout : AiEvent
 

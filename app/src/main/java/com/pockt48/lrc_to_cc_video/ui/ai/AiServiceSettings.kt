@@ -37,7 +37,7 @@ internal fun AiServiceSettingsSection(
                 onValueChange = { onEvent(AiEvent.ServerAddressChanged(it)) },
                 modifier = Modifier.fillMaxWidth().testTag("ai-settings-server"),
                 singleLine = true,
-                enabled = !state.login.submitting,
+                enabled = state.serviceEnabled && !state.login.submitting,
                 label = { Text("服务地址") },
                 placeholder = { Text("https://你的服务器域名") },
                 supportingText = {
@@ -78,12 +78,14 @@ internal fun AiServiceSettingsSection(
                     is AiSessionState.Expired -> {
                         TextButton(
                             onClick = { onEvent(AiEvent.OpenLogin) },
+                            enabled = state.serviceEnabled,
                             modifier = Modifier.testTag("ai-settings-relogin"),
                         ) { Text("重新登录") }
                     }
                     AiSessionState.LoggedOut -> {
                         TextButton(
                             onClick = { onEvent(AiEvent.OpenLogin) },
+                            enabled = state.serviceEnabled,
                             modifier = Modifier.testTag("ai-settings-login"),
                         ) { Text("登录") }
                     }
@@ -116,6 +118,12 @@ internal fun AiServiceSettingsSection(
                 "断网时可查看同账号已缓存结果；刷新失败不会清除当前结果。",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (!state.serviceEnabled) {
+            AiNotice(
+                "正式 AI 服务尚未获得启用授权：当前不会发起任何真实登录、上传或分析请求；普通创作不受影响。",
+                tone = AiNoticeTone.Warning,
             )
         }
         AiNotice("OSS 长期密钥和 AI API Key 由服务器管理，不在客户端输入或保存。")

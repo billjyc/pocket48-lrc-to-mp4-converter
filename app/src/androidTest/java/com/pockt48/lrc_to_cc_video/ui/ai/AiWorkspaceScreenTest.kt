@@ -83,6 +83,9 @@ class AiWorkspaceScreenTest {
         compose.waitForIdle()
         compose.onNodeWithText("登录分析服务").assertExists()
         compose.onNodeWithText("使用 pocket48-summarizer 的网站账号。普通创作不需要登录。").assertExists()
+        // 先在无键盘遮挡时验证可退出 AI 流程继续普通创作。
+        compose.onNodeWithText("暂不登录，继续普通创作").performClick()
+        assertTrue(events.contains(AiEvent.Back))
         compose.onNodeWithTag("ai-login-server").performTextReplacement("https://analysis.example.com")
         compose.onNodeWithTag("ai-login-username").performTextReplacement("viewer")
         compose.onNodeWithTag("ai-login-password").performTextReplacement("example")
@@ -91,8 +94,6 @@ class AiWorkspaceScreenTest {
         assertTrue(events.contains(AiEvent.UsernameChanged("viewer")))
         assertTrue(events.contains(AiEvent.PasswordChanged("example")))
         assertTrue(events.contains(AiEvent.StartLogin))
-        compose.onNodeWithText("暂不登录，继续普通创作").performClick()
-        assertTrue(events.contains(AiEvent.Back))
     }
 
     @Test
@@ -388,8 +389,93 @@ class AiWorkspaceScreenTest {
         state.value = AiTestStates.uploadFailedState()
         compose.waitForIdle()
         compose.onNodeWithText("本地处理失败").assertExists()
-        compose.onNodeWithText("重试").performScrollTo().performClick()
+        compose.onNodeWithText("重试恢复").performScrollTo().performClick()
         assertTrue(events.contains(AiEvent.RetryLocalUpload))
+
+        state.value = AiTestStates.interruptedTransferState()
+        compose.waitForIdle()
+        compose.onNodeWithText("上传任务已中断").assertExists()
+        compose.onNodeWithText("恢复上传").performScrollTo().performClick()
+        assertTrue(events.contains(AiEvent.RetryLocalUpload))
+    }
+
+    @Test
+    fun disabledServiceDisablesHomeEntryAndExplainsBlockedState() {
+        val events = mutableListOf<AiEvent>()
+        val state = mutableStateOf(
+            AiTestStates.baseState(loggedIn = false, serviceEnabled = false),
+        )
+        compose.setContent {
+            LrcToCcVideoTheme(darkTheme = true) {
+                Box(Modifier.fillMaxSize().testTag("ai-test-root")) {
+                    if (state.value.screen == null) {
+                        AiHomeHeroCard(
+                            state = state.value,
+                            onEvent = { events += it },
+                            onPickVideo = {},
+                        )
+                    } else {
+                        AiWorkspaceScreen(
+                            state = state.value,
+                            onEvent = { events += it },
+                            onPickVideo = {},
+                            onOpenSettings = {},
+                        )
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("＋ 粘贴直播链接").assertIsNotEnabled()
+        compose.onNodeWithText("导入本地视频").assertIsNotEnabled()
+        compose.onNodeWithText(
+            "正式 AI 服务尚未获得启用授权，AI 分析入口已停用；未授权前不会发起真实 AI 网络请求。普通创作仍可使用。",
+        ).assertExists()
+
+        state.value = AiTestStates.serviceDisabledBlockedState()
+        compose.waitForIdle()
+        compose.onNodeWithText("AI 服务尚未启用").assertExists()
+        compose.onNodeWithText("检查服务设置").assertDoesNotExist()
+        compose.onNodeWithText("返回普通创作").performClick()
+        assertTrue(events.contains(AiEvent.Back))
+    }
+
+    @Test
+    fun reanalysisOutcomeGuardDisablesSubmitAndOffersVerifyAndExplicitConfirm() {
+        val events = mutableListOf<AiEvent>()
+        val state = mutableStateOf(
+            AiTestStates.reanalysisState(
+                outcomeProtected = true,
+                message = "远端结果未知，可能已产生费用；已保留原结果与操作记录，请先核验云端结果，暂不能发起新的重新推荐。",
+            ),
+        )
+        compose.setContent {
+            LrcToCcVideoTheme(darkTheme = true) {
+                AiWorkspaceScreen(
+                    state = state.value,
+                    onEvent = { events += it },
+                    onPickVideo = {},
+                    onOpenSettings = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("上次重新推荐结果待核验").assertExists()
+        compose.onNodeWithTag("ai-reanalysis-submit").assertIsNotEnabled()
+        compose.onNodeWithTag("ai-budget-standard").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag("ai-reanalysis-verify").performClick()
+        assertTrue(events.contains(AiEvent.VerifyReanalysisOutcome))
+        compose.onNodeWithTag("ai-reanalysis-confirm-proceed").assertDoesNotExist()
+
+        state.value = AiTestStates.reanalysisState(
+            outcomeProtected = true,
+            proceedRequired = true,
+            message = "云端未返回新的结果版本。继续发起新的推荐可能新增费用，需要你明确确认。",
+        )
+        compose.waitForIdle()
+        compose.onNodeWithTag("ai-reanalysis-submit").assertIsNotEnabled()
+        compose.onNodeWithTag("ai-reanalysis-confirm-proceed").performClick()
+        assertTrue(events.contains(AiEvent.ConfirmProceedAfterUnknown))
     }
 
     @Test

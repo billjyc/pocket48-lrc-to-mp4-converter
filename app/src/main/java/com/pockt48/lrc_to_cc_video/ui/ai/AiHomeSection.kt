@@ -71,6 +71,7 @@ internal fun AiHomeHeroCard(
             )
             Button(
                 onClick = { showLink = true },
+                enabled = state.serviceEnabled,
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(min = WorkspaceSpacing.action),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -79,9 +80,17 @@ internal fun AiHomeHeroCard(
             ) { Text("＋ 粘贴直播链接") }
             OutlinedButton(
                 onClick = onPickVideo,
+                enabled = state.serviceEnabled,
                 modifier = Modifier.fillMaxWidth().heightIn(min = WorkspaceSpacing.action),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
             ) { Text("导入本地视频", color = MaterialTheme.colorScheme.onPrimaryContainer) }
+            if (!state.serviceEnabled) {
+                Text(
+                    "正式 AI 服务尚未获得启用授权，AI 分析入口已停用；未授权前不会发起真实 AI 网络请求。普通创作仍可使用。",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = .78f),
+                )
+            }
             if (state.fakeMode) {
                 Text(
                     "当前为 Fake 调试环境，AI 分析流程使用离线样例；普通创作不受影响。",
@@ -140,6 +149,19 @@ internal fun AiHomeTasksSection(
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.small)) {
         AiSectionTitle("分析任务")
         when {
+            !state.serviceEnabled -> {
+                AiCard(Modifier.testTag("ai-home-service-disabled")) {
+                    Text(
+                        "正式 AI 服务尚未启用",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        "AI 分析入口已停用，不会发起真实网络或付费请求。普通弹幕创作不受影响。",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             session is AiSessionState.Active && summary != null -> {
                 AiCard(
                     modifier = Modifier.testTag("ai-home-task"),
