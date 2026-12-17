@@ -74,6 +74,10 @@ class EditorWorkspaceScreenTest {
                         is EditorUiEvent.TextStyleChanged -> editor.value = old.copy(style = old.style.copy(text = event.value))
                         is EditorUiEvent.StyleChanged -> editor.value = old.copy(style = event.value)
                         is EditorUiEvent.ExportRangeChanged -> editor.value = old.copy(exportRange = event.value)
+                        is EditorUiEvent.OffsetChanged -> editor.value = old.copy(
+                            style = old.style.copy(offsetMs = (event.input.toDouble() * 1_000).toInt()),
+                            offsetInput = event.input,
+                        )
                         else -> Unit
                     }
                 },
@@ -111,6 +115,47 @@ class EditorWorkspaceScreenTest {
         )
     }
 
+    @Test
+    fun ux04TimePanelSetsRangeFromPlayheadSelectsAllAndResetsOffset() {
+        val editor = mutableStateOf(initialState())
+        val playback = EditorPlayback(mutableLongStateOf(2_345_678L))
+        showWorkspace(editor, playback) {}
+        compose.onNodeWithTag("editor-tool-Time").performClick()
+        compose.onNodeWithText("将当前位置设为起点").performScrollTo().performClick()
+        compose.runOnIdle {
+            // 当前位置按毫秒向下取整，终点保持不变。
+            assertEquals(ExportRange(startUs = 2_345_000L, endUs = 8_000_000L), editor.value.exportRange)
+        }
+        compose.runOnIdle { playback.seek(6_789_012L) }
+        compose.onNodeWithText("将当前位置设为终点").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(6_789_000L, editor.value.exportRange.endUs) }
+        compose.onNodeWithText("选择全部").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(ExportRange(), editor.value.exportRange) }
+        compose.onNodeWithTag("editor-secondary-tab-时间同步").performClick()
+        compose.onNodeWithTag("offset-reset").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText("+1s").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(1_000, editor.value.style.offsetMs) }
+        compose.onNodeWithTag("offset-reset").performScrollTo().assertIsEnabled().performClick()
+        compose.runOnIdle {
+            assertEquals(0, editor.value.style.offsetMs)
+            assertEquals(ExportRange(), editor.value.exportRange)
+        }
+    }
+    @Test
+    fun ux04StylePresetAndRatioChangesDoNotTouchUnrelatedFields() {
+        val editor = mutableStateOf(initialState())
+        val playback = EditorPlayback(mutableLongStateOf(0L))
+        showWorkspace(editor, playback) {}
+        val before = editor.value.style
+        compose.onNodeWithText("暖金奶油").performScrollTo().performClick()
+        compose.runOnIdle {
+            val after = editor.value.style
+            assertEquals(before.copy(text = after.text), after)
+            assertEquals(before.text.fontSizePx, after.text.fontSizePx)
+            assertEquals(before.text.family, after.text.family)
+            assertEquals(ExportRange(startUs = 1_000_000L, endUs = 8_000_000L), editor.value.exportRange)
+        }
+    }
     @Test
     fun fourToolsOwnContentRememberTabsAndPreservePlayback() {
         val editor = mutableStateOf(initialState())

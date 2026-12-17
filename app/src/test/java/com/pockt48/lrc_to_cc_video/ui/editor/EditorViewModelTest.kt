@@ -272,6 +272,21 @@ class EditorViewModelTest {
     }
 
     @Test
+    fun offsetIsAppliedOnceToTheSourceTimelineAndResetRestoresIt() = exercise { model, _ ->
+        model.openFileFixture("content://sample")
+        advanceUntilIdle()
+        val original = model.uiState.value.timeline.single().timeMs
+        model.onEvent(EditorUiEvent.OffsetChanged("1"))
+        advanceUntilIdle()
+        model.onEvent(EditorUiEvent.OffsetChanged("1"))
+        advanceUntilIdle()
+        assertEquals(original + 1_000L, model.uiState.value.timeline.single().timeMs)
+        model.onEvent(EditorUiEvent.OffsetChanged("0"))
+        advanceUntilIdle()
+        assertEquals(original, model.uiState.value.timeline.single().timeMs)
+        assertEquals(0, model.uiState.value.style.offsetMs)
+    }
+    @Test
     fun globalDefaultsApplyOnlyOnNewSourceAndBecomeTheProjectResetValue() {
         val prefs = FakePreferences()
         exercise(prefs) { model, _ ->

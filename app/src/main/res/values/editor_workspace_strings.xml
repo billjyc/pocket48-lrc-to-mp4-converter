@@ -129,6 +129,7 @@
     <string name="video_audio_title">原声</string>
     <string name="video_audio_keep">保留原声</string>
     <string name="video_audio_missing">该视频没有音轨，原声不可用。</string>
+    <string name="workbench_offset_reset">重置偏移为 0</string>
     <string name="workbench_offset_step_back">−%1$s</string>
     <string name="workbench_offset_step_forward">+%1$s</string>
     <string name="video_format_pending_title">当前格式的合成支持待验证</string>
