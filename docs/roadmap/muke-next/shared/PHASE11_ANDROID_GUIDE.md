@@ -2,6 +2,16 @@
 
 2026-12-13 · 对应 pocket48-summarizer 的 11.1–11.4 实现。本文供 Android 开发和联调使用，客户端尚未实现。页面行为与本地存储方案是开发建议，接口字段以随附快照为准，实际部署能力以登录后的 capabilities 为准。
 
+## 2026-12-17 · 启动基线及并行实施边界
+
+UX-05 #31/#33 已关闭，AI-01 [#25](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/25) / AI-02 [#26](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/26) 基础实施 READY。已核对后端 main `f53bd3ba570a8fcf0a174ce4a7838fff3eea18be`，移动 API、schema、repository/worker 与高光模块在仓库存在；随附 OpenAPI rc.3 与后端快照 blob `dc371242b9240ef058e287b0aca5efb0eab4dbd6` 完全相同。尚未确认真实部署、实际 capability 开关或付费联调，不推断生产已可用。
+
+- **先共享最小契约**：由 AI-01 独占 mobile DTO、业务 API/OSS 分离、Domain Repository 接口及 Fake fixture 适配层；以 OpenAPI 和 phase11-examples 为准。建议放入独立 AI 包，遵循既有 Kotlin/Hilt/StateFlow 结构；不重复实现网络/状态模型。AI-02 读取同一接口，不重复修改公共文件；公共契约先交付并 review 后再并行。未选定新的持久化库、后台机制等不可逆技术决策，实施前核实现有组件并说明最小选型。
+- **AI-01**：独立分支，以本地可读 VideoAsset 为首条路径，复用 `VideoAssets` 登记、verify/lease 及释放隔离；后续复用 `ReplayDownloads` 回放入口，不新造下载器；提取完整 AAC/M4A、计算摘要、声明、直传、核验、创建任务、恢复/取消；Fake/local HTTP 验证先行。业务 API 走 Bearer，OSS 独立无业务授权、无重定向。现有 OkHttp 在回放链路已使用；不共享含认证的客户端/拦截器。后台任务不依附 Compose 页面。真实云联调须另外获服务地址/账户/权限/费用批准。
+- **AI-02**：在公共契约可用后，可独立分支基于 Fake Repository 实现工作台状态、总结/高光/弹幕页、版本单调和离线缓存；页面方案基于现行主题及草图，新增导航和高保真布局须产品确认。保留创作/作品/设置及普通创作独立；不得把 mock 显示为真实任务。不请求不存在的列表/分页或历史版本接口。
+- **首切片验收**：登录/能力禁用、Fake 任务 partial_failed + 可读总结、重试到版本 2、迟到旧状态不覆盖、同账号同键恢复、切账号隔离；项目原有功能回归。第二切片验证本地音频及可控 PUT/complete/幂等任务创建（不调用真实云）。
+- **后续门禁**：D2 #36 在 AI 高光实际进入项目剪辑前验收（默认保护当前项目时间，主动覆盖才允许）；AI-03 #27 仍依赖 AI-01/02 与媒体/产物门禁；D3 #37 后续统一任务中心，AI 基础只保留必要身份/状态/恢复及幂等，不扩建历史数据库；D1 #35 留 UX-06。无自动付费、生产开关、Registry 或发布动作。
+
 ## 先跑通一个离线场景
 
 1. 打开 [11.5 工作台需求](../requirements/Phase11.5_AI_Workspace.md) 和 [高光草图](../ui/screens/12-highlights.png)。用 Fake Repository 读取 [模拟数据](phase11-examples.json)。顶层键用于选择样例，HTTP 请求和响应只取对应键的值。
