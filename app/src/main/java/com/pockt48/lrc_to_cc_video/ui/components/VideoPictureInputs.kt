@@ -9,7 +9,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
@@ -23,10 +25,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -121,43 +128,62 @@ internal fun CustomColorButton(color: Int, enabled: Boolean, label: Int = R.stri
     if (editing) WorkspaceColorDialog(color, label, onDismiss = { editing = false }, onSelect = onSelect)
 }
 
+/**
+ * 统一自定义颜色弹窗：HSV 色板、色相条、RGB 滑条与 HEX 输入共享同一份颜色状态。
+ * 取消或点击弹窗外不提交；非法 HEX 时应用按钮禁用，色板保留最后一个合法颜色。
+ */
 @Composable
 internal fun WorkspaceColorDialog(
     color: Int,
     @StringRes label: Int,
     onDismiss: () -> Unit,
     recentColors: List<Int> = emptyList(),
-    showHexInitially: Boolean = false,
     onSelect: (Int) -> Unit,
 ) {
-    var input by rememberSaveable { mutableStateOf(formatRgbColor(color)) }
-    var showHex by rememberSaveable { mutableStateOf(showHexInitially) }
+    var current by rememberSaveable { mutableIntStateOf(color or 0xff000000.toInt()) }
+    var hsv by rememberSaveable { mutableStateOf(rgbToHsv(current)) }
+    var input by rememberSaveable { mutableStateOf(formatRgbColor(current)) }
     val parsed = parseRgbColor(input)
-    val active = parsed ?: color
+    val setRgb = { value: Int ->
+        current = value
+        hsv = rgbToHsv(value, hsv[0])
+        input = formatRgbColor(value)
+    }
+    val setHsv = { hue: Float, saturation: Float, brightness: Float ->
+        hsv = floatArrayOf(hue, saturation, brightness)
+        current = hsvToRgb(hue, saturation, brightness)
+        input = formatRgbColor(current)
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.imePadding(),
+        properties = DialogProperties(decorFitsSystemWindows = false),
         title = { Text(stringResource(label)) },
         text = {
-            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ColorSample(active)
-                RgbSliders(active) { input = formatRgbColor(it) }
-                TextButton(onClick = {
-                    if (showHex && parsed == null) input = formatRgbColor(active)
-                    showHex = !showHex
-                }) {
-                    Text(stringResource(if (showHex) R.string.studio_hide_hex else R.string.studio_show_hex))
-                }
-                if (showHex) {
-                    OutlinedTextField(input, { input = it }, Modifier.fillMaxWidth(), singleLine = true,
+                SaturationValuePanel(hsv[0], hsv[1], hsv[2], { s, v -> setHsv(hsv[0], s, v) })
+                HueBar(hsv[0], { hue -> setHsv(hue, hsv[1], hsv[2]) })
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+                    Box(Modifier.padding(top = 8.dp).size(48.dp).background(Color(current), MaterialTheme.shapes.medium)
+                        .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.medium)
+                        .testTag("color-picker-preview"))
+                    OutlinedTextField(input, {
+                        input = it
+                        parseRgbColor(it)?.let { valid ->
+                            current = valid
+                            hsv = rgbToHsv(valid, hsv[0])
+                        }
+                    }, Modifier.weight(1f).testTag("color-picker-hex"), singleLine = true,
                         label = { Text(stringResource(R.string.studio_hex)) }, isError = parsed == null,
                         supportingText = {
                             if (parsed == null) Text(stringResource(R.string.workspace_invalid_color))
                         })
                 }
+                RgbSliders(current, setRgb)
                 if (recentColors.isNotEmpty()) {
                     Text(stringResource(R.string.style_recent_colors))
-                    StyleSwatches(recentColors, active, true, onPick = { input = formatRgbColor(it) })
+                    StyleSwatches(recentColors, current, true, onPick = setRgb)
                 }
             }
         },

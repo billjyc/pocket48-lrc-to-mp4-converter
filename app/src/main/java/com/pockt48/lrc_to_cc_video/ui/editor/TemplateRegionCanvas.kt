@@ -57,7 +57,8 @@ internal fun TemplateRegionCanvas(
     modifier: Modifier = Modifier,
 ) {
     RegionCanvas(image.width, image.height, bitmap, Color.Black, region,
-        stringResource(R.string.template_region_canvas), onRegion, modifier, browse, resetZoom)
+        stringResource(R.string.template_region_canvas), onRegion, modifier, browse, resetZoom,
+        accent = com.pockt48.lrc_to_cc_video.ui.theme.ViewerAccent)
 }
 
 @Composable

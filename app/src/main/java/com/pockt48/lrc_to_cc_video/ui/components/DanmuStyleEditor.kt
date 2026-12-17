@@ -195,7 +195,7 @@ internal fun DanmuStyleEditor(
     if (exactSize) FontSizeDialog(style.fontSizePx, { exactSize = false }) { onStyleChange(style.copy(fontSizePx = it)) }
     colorPicker?.let { destination ->
         WorkspaceColorDialog(destination.color(style), destination.pickerLabel, { colorPicker = null },
-            recentColors.toList(), showHexInitially = true) { setColor(destination, it) }
+            recentColors.toList()) { setColor(destination, it) }
     }
 }
 

@@ -100,7 +100,7 @@ private enum class EditorTool(@param:StringRes val title: Int, val glyph: Glyph)
     Time(R.string.workbench_time, Glyph.Time),
 }
 
-private enum class StyleTab(@param:StringRes val label: Int) {
+internal enum class StyleTab(@param:StringRes val label: Int) {
     Presets(R.string.workbench_style_presets),
     Font(R.string.workbench_style_font),
     Color(R.string.workbench_style_color),

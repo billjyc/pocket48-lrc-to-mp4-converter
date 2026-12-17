@@ -58,7 +58,7 @@ class CustomTemplateEditorScreenTest {
         selection.performTouchInput { swipe(center, center + Offset(width * .07f, 0f)) }
         compose.runOnIdle { assertNotEquals(NormalizedRect.Default, state.value.background?.region) }
 
-        compose.onNodeWithText("效果预览").performScrollTo().performClick()
+        compose.onNodeWithText("预览").performClick()
         selection.assertDoesNotExist()
         compose.onNodeWithText("播放").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("导入 LRC 后即可预览真实弹幕。").assertExists()

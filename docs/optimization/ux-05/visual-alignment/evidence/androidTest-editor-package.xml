@@ -1,0 +1,208 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="95" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-17T09:23:24" hostname="localhost">
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.CustomTemplateEditorScreenTest" tests="1" failures="0" errors="0" skipped="0" time="2.297" timestamp="2026-12-17T09:23:24" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="movingTheRegionUpdatesStateAndPreviewHidesSelectionControls" classname="com.pockt48.lrc_to_cc_video.ui.editor.CustomTemplateEditorScreenTest" time="2.297" />
+  </testsuite>
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.EditorCapabilityUiTest" tests="2" failures="0" errors="0" skipped="0" time="2.823" timestamp="2026-12-17T09:23:24" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="outputSpecSwitchUpdatesLabelAndCapabilityNotice" classname="com.pockt48.lrc_to_cc_video.ui.editor.EditorCapabilityUiTest" time="1.554" />
+    <testcase name="capabilityNoticeAndExportButtonReflectPolicyWithoutMislabeling" classname="com.pockt48.lrc_to_cc_video.ui.editor.EditorCapabilityUiTest" time="1.269" />
+  </testsuite>
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.EditorVideoRegionWalkthroughTest" tests="6" failures="0" errors="0" skipped="0" time="8.924" timestamp="2026-12-17T09:23:24" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="draggingPausesPlaybackAndResumesOnRelease" classname="com.pockt48.lrc_to_cc_video.ui.editor.EditorVideoRegionWalkthroughTest" time="1.632" />
+    <testcase name="rapidDragThenSwitchFitModeCommitsImmediately" classname="com.pockt48.lrc_to_cc_video.ui.editor.EditorVideoRegionWalkthroughTest" time="1.595" />
+    <testcase name="rapidDragThenExportPlanUsesTheLatestCommittedRegion" classname="com.pockt48.lrc_to_cc_video.ui.editor.EditorVideoRegionWalkthroughTest" time="1.235" />
+    <testcase name="restoredDraftRegionIsTheBaseForFurtherEdits" classname="com.pockt48.lrc_to_cc_video.ui.editor.EditorVideoRegionWalkthroughTest" time="1.288" />
+    <testcase name="fullscreenEditingKeepsRegionAndPlaybackPositionOnReturn" classname="com.pockt48.lrc_to_cc_video.ui.editor.EditorVideoRegionWalkthroughTest" time="1.924" />
+    <testcase name="switchingToolsKeepsTheVideoEditableOnTheCanvas" classname="com.pockt48.lrc_to_cc_video.ui.editor.EditorVideoRegionWalkthroughTest" time="1.250" />
+  </testsuite>
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.EditorWorkspaceScreenTest" tests="8" failures="0" errors="0" skipped="0" time="19.654" timestamp="2026-12-17T09:23:24" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="presetAndTextTargetCardsKeepEqualHeightWithoutLayoutShift" classname="com.pockt48.lrc_to_cc_video.ui.editor.EditorWorkspaceScreenTest" time="1.452" />
+    <testcase name="ux04TimePanelSetsRangeFromPlayheadSelectsAllAndResetsOffset" classname="com.pockt48.lrc_to_cc_video.ui.editor.EditorWorkspaceScreenTest" time="2.423" />
+    <testcase name="topExportButtonFollowsExportAvailability" classname="com.pockt48.lrc_to_cc_video.ui.editor.EditorWorkspaceScreenTest" time="1.324" />
+    <testcase name="fourToolsOwnContentRememberTabsAndPreservePlayback" classname="com.pockt48.lrc_to_cc_video.ui.editor.EditorWorkspaceScreenTest" time="4.519" />
+    <testcase name="projectMenuKeepsAllActionsAfterEntryMigration" classname="com.pockt48.lrc_to_cc_video.ui.editor.EditorWorkspaceScreenTest" time="1.959" />
+    <testcase name="topOutputSpecReadsRealProjectStateAndOpensOutputOverlayWithoutSideEffects" classname="com.pockt48.lrc_to_cc_video.ui.editor.EditorWorkspaceScreenTest" time="2.087" />
+    <testcase name="ux04StylePresetAndRatioChangesDoNotTouchUnrelatedFields" classname="com.pockt48.lrc_to_cc_video.ui.editor.EditorWorkspaceScreenTest" time="1.513" />
+    <testcase name="secondaryTabsStayReachableAt360And390DpWithLargeFont" classname="com.pockt48.lrc_to_cc_video.ui.editor.EditorWorkspaceScreenTest" time="4.377" />
+  </testsuite>
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.ExportRangeControlsTest" tests="2" failures="0" errors="0" skipped="0" time="3.825" timestamp="2026-12-17T09:23:24" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="narrowPanelStacksEndpointsAtLargeFontScale" classname="com.pockt48.lrc_to_cc_video.ui.editor.ExportRangeControlsTest" time="0.731" />
+    <testcase name="preciseRangeSupportsValidationAndPreviewsFromItsExactStart" classname="com.pockt48.lrc_to_cc_video.ui.editor.ExportRangeControlsTest" time="3.094" />
+  </testsuite>
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.ImportScreenAccessibilityTest" tests="3" failures="0" errors="0" skipped="0" time="6.562" timestamp="2026-12-17T09:23:24" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="everyClickableNodeOnHomeHasASpokenLabel" classname="com.pockt48.lrc_to_cc_video.ui.editor.ImportScreenAccessibilityTest" time="2.765" />
+    <testcase name="importSheetKeepsPrimaryActionInsideTheWindow" classname="com.pockt48.lrc_to_cc_video.ui.editor.ImportScreenAccessibilityTest" time="1.298" />
+    <testcase name="recentProjectRowSpeaksItsNameAndEditMetaAsOneItem" classname="com.pockt48.lrc_to_cc_video.ui.editor.ImportScreenAccessibilityTest" time="2.499" />
+  </testsuite>
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.ImportScreenTest" tests="3" failures="0" errors="0" skipped="0" time="12.764" timestamp="2026-12-17T09:23:24" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="recentProjectMenuRenamesAndDeletesTheSelectedRow" classname="com.pockt48.lrc_to_cc_video.ui.editor.ImportScreenTest" time="9.472" />
+    <testcase name="creationUsesOnlyLinksAndTemplatesAreReachedFromHome" classname="com.pockt48.lrc_to_cc_video.ui.editor.ImportScreenTest" time="1.604" />
+    <testcase name="pastingAnInvalidLinkDisplaysAnErrorOnTheForm" classname="com.pockt48.lrc_to_cc_video.ui.editor.ImportScreenTest" time="1.688" />
+  </testsuite>
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.MyTemplatesScreenTest" tests="1" failures="0" errors="0" skipped="0" time="1.784" timestamp="2026-12-17T09:23:24" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="narrowLayoutKeepsAllActionsLegibleAndClickableWithLargeText" classname="com.pockt48.lrc_to_cc_video.ui.editor.MyTemplatesScreenTest" time="1.784" />
+  </testsuite>
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.OutputSpecOverlayTest" tests="10" failures="0" errors="0" skipped="0" time="17.329" timestamp="2026-12-17T09:23:24" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="verified24FpsFixtureEnablesOnlyVerifiedCurrentOption" classname="com.pockt48.lrc_to_cc_video.ui.editor.OutputSpecOverlayTest" time="1.087" />
+    <testcase name="resolutionSliderDragCommitsOnceOnRelease" classname="com.pockt48.lrc_to_cc_video.ui.editor.OutputSpecOverlayTest" time="1.480" />
+    <testcase name="fiveCapabilityStatesLoadingPendingAndStaleBindingAreDisplayed" classname="com.pockt48.lrc_to_cc_video.ui.editor.OutputSpecOverlayTest" time="1.924" />
+    <testcase name="projectSwitchResetsOverlayTransientStateAndReadsNewProjectFps" classname="com.pockt48.lrc_to_cc_video.ui.editor.OutputSpecOverlayTest" time="1.380" />
+    <testcase name="customDimensionsRequireAspectConfirmationAndCancelHasNoSideEffects" classname="com.pockt48.lrc_to_cc_video.ui.editor.OutputSpecOverlayTest" time="3.919" />
+    <testcase name="exportModeAndKeepAudioRemainAvailableInOverlay" classname="com.pockt48.lrc_to_cc_video.ui.editor.OutputSpecOverlayTest" time="1.428" />
+    <testcase name="fpsSelectionUpdatesExactProjectFrameRateAndDisables24And25" classname="com.pockt48.lrc_to_cc_video.ui.editor.OutputSpecOverlayTest" time="1.129" />
+    <testcase name="aspectChangeRequiresConfirmationAndCancelLeavesConfigurationUntouched" classname="com.pockt48.lrc_to_cc_video.ui.editor.OutputSpecOverlayTest" time="2.097" />
+    <testcase name="topSpecEntryOpensAndClosesOverlayWithoutProjectSideEffects" classname="com.pockt48.lrc_to_cc_video.ui.editor.OutputSpecOverlayTest" time="1.576" />
+    <testcase name="overlayRemainsUsableAt360DpLargeFontInLightTheme" classname="com.pockt48.lrc_to_cc_video.ui.editor.OutputSpecOverlayTest" time="1.309" />
+  </testsuite>
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.ProjectFrameRateViewModelPersistenceTest" tests="8" failures="0" errors="0" skipped="0" time="0.677" timestamp="2026-12-17T09:23:24" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="b03OutputSelectionPersistsResolutionAndProjectFrameRate" classname="com.pockt48.lrc_to_cc_video.ui.editor.ProjectFrameRateViewModelPersistenceTest" time="0.101" />
+    <testcase name="sameSourceReimportPersistsFrameRateAndRebuildRestoresIt" classname="com.pockt48.lrc_to_cc_video.ui.editor.ProjectFrameRateViewModelPersistenceTest" time="0.103" />
+    <testcase name="switchingToAnotherSourceDoesNotInheritOldProjectFrameRate" classname="com.pockt48.lrc_to_cc_video.ui.editor.ProjectFrameRateViewModelPersistenceTest" time="0.074" />
+    <testcase name="legacyDraftMissingFrameRateMigratesTo30PersistsAndSurvivesReimport" classname="com.pockt48.lrc_to_cc_video.ui.editor.ProjectFrameRateViewModelPersistenceTest" time="0.079" />
+    <testcase name="restoredBusinessInvalidFrameRateMigratesTo30AndPersists" classname="com.pockt48.lrc_to_cc_video.ui.editor.ProjectFrameRateViewModelPersistenceTest" time="0.054" />
+    <testcase name="legacyDraftInheritsLegacyGlobalFrameRateOnceAndIsNotOverwrittenLater" classname="com.pockt48.lrc_to_cc_video.ui.editor.ProjectFrameRateViewModelPersistenceTest" time="0.079" />
+    <testcase name="restoredValid24And25ProjectsKeepSavedValuesAndRespectExportGate" classname="com.pockt48.lrc_to_cc_video.ui.editor.ProjectFrameRateViewModelPersistenceTest" time="0.118" />
+    <testcase name="migrationPersistenceFailureKeepsRecoveredValueAndNextRestorePersistsOnce" classname="com.pockt48.lrc_to_cc_video.ui.editor.ProjectFrameRateViewModelPersistenceTest" time="0.069" />
+  </testsuite>
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.RenderTaskScreenTest" tests="1" failures="0" errors="0" skipped="0" time="0.981" timestamp="2026-12-17T09:23:24" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="renderPageKeepsScreenOnAndRestoresItWhenLeaving" classname="com.pockt48.lrc_to_cc_video.ui.editor.RenderTaskScreenTest" time="0.981" />
+  </testsuite>
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.Ux02EvidenceTest" tests="6" failures="0" errors="0" skipped="0" time="6.030" timestamp="2026-12-17T09:23:24" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="unselectedVideoShowsNoEditingChrome" classname="com.pockt48.lrc_to_cc_video.ui.editor.Ux02EvidenceTest" time="0.844" />
+    <testcase name="overflowingSelectionIsClippedByTheCanvas" classname="com.pockt48.lrc_to_cc_video.ui.editor.Ux02EvidenceTest" time="0.973" />
+    <testcase name="draggingMovesTheSelectionFrame" classname="com.pockt48.lrc_to_cc_video.ui.editor.Ux02EvidenceTest" time="1.032" />
+    <testcase name="fitAndCropActionsStayVisibleWhileSelected" classname="com.pockt48.lrc_to_cc_video.ui.editor.Ux02EvidenceTest" time="0.830" />
+    <testcase name="selectedVideoShowsFrameAndHandles" classname="com.pockt48.lrc_to_cc_video.ui.editor.Ux02EvidenceTest" time="1.373" />
+    <testcase name="pinchingShrinksTheSelectionFrame" classname="com.pockt48.lrc_to_cc_video.ui.editor.Ux02EvidenceTest" time="0.978" />
+  </testsuite>
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.Ux02IdentityBaselineTest" tests="1" failures="0" errors="0" skipped="0" time="2.267" timestamp="2026-12-17T09:23:24" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="recordsIdentityBaselineForWideAndNarrowViews" classname="com.pockt48.lrc_to_cc_video.ui.editor.Ux02IdentityBaselineTest" time="2.267" />
+  </testsuite>
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.Ux02MatrixPixelTest" tests="1" failures="0" errors="0" skipped="0" time="4.893" timestamp="2026-12-17T09:23:24" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="previewMatrixMatchesExportGeometryForFourGroups" classname="com.pockt48.lrc_to_cc_video.ui.editor.Ux02MatrixPixelTest" time="4.893" />
+  </testsuite>
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.Ux02PreviewParityTest" tests="1" failures="0" errors="0" skipped="0" time="21.469" timestamp="2026-12-17T09:23:24" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="captureFourParitySnapshots" classname="com.pockt48.lrc_to_cc_video.ui.editor.Ux02PreviewParityTest" time="21.469" />
+  </testsuite>
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.Ux02RotatedPreviewTest" tests="9" failures="0" errors="0" skipped="0" time="26.664" timestamp="2026-12-17T09:23:24" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="rotatedSourceCropClipsRegionOverflowingTheLeft" classname="com.pockt48.lrc_to_cc_video.ui.editor.Ux02RotatedPreviewTest" time="3.152" />
+    <testcase name="rotatedSourceCropPreviewClipsToRegion" classname="com.pockt48.lrc_to_cc_video.ui.editor.Ux02RotatedPreviewTest" time="2.946" />
+    <testcase name="rotated270SourcePreviewMatchesExportGeometry" classname="com.pockt48.lrc_to_cc_video.ui.editor.Ux02RotatedPreviewTest" time="2.607" />
+    <testcase name="recordsRotatedIdentityBaseline" classname="com.pockt48.lrc_to_cc_video.ui.editor.Ux02RotatedPreviewTest" time="2.941" />
+    <testcase name="rotated180SourcePreviewMatchesExportGeometry" classname="com.pockt48.lrc_to_cc_video.ui.editor.Ux02RotatedPreviewTest" time="2.524" />
+    <testcase name="rotatedSourceCropClipsRegionOverflowingTheRight" classname="com.pockt48.lrc_to_cc_video.ui.editor.Ux02RotatedPreviewTest" time="3.568" />
+    <testcase name="rotatedSourcePreviewMatchesExportGeometry" classname="com.pockt48.lrc_to_cc_video.ui.editor.Ux02RotatedPreviewTest" time="2.618" />
+    <testcase name="rotatedSourceCropClipsRegionOverflowingTheBottom" classname="com.pockt48.lrc_to_cc_video.ui.editor.Ux02RotatedPreviewTest" time="3.125" />
+    <testcase name="rotatedSourceCropClipsRegionOverflowingTheTop" classname="com.pockt48.lrc_to_cc_video.ui.editor.Ux02RotatedPreviewTest" time="3.183" />
+  </testsuite>
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.Ux03B03EvidenceTest" tests="7" failures="0" errors="0" skipped="0" time="9.316" timestamp="2026-12-17T09:23:24" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="pendingDecisionState" classname="com.pockt48.lrc_to_cc_video.ui.editor.Ux03B03EvidenceTest" time="1.307" />
+    <testcase name="aspectChangeConfirmationDialog" classname="com.pockt48.lrc_to_cc_video.ui.editor.Ux03B03EvidenceTest" time="1.380" />
+    <testcase name="unverifiedBlockState" classname="com.pockt48.lrc_to_cc_video.ui.editor.Ux03B03EvidenceTest" time="1.337" />
+    <testcase name="queryFailedWarningState" classname="com.pockt48.lrc_to_cc_video.ui.editor.Ux03B03EvidenceTest" time="1.349" />
+    <testcase name="verifiedAvailableState" classname="com.pockt48.lrc_to_cc_video.ui.editor.Ux03B03EvidenceTest" time="1.336" />
+    <testcase name="loadingState" classname="com.pockt48.lrc_to_cc_video.ui.editor.Ux03B03EvidenceTest" time="1.315" />
+    <testcase name="lightThemeLargeFontNarrowScreen" classname="com.pockt48.lrc_to_cc_video.ui.editor.Ux03B03EvidenceTest" time="1.292" />
+  </testsuite>
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.VideoAssetPanelTest" tests="9" failures="0" errors="0" skipped="0" time="7.234" timestamp="2026-12-17T09:23:24" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="copyingStateShowsProgressAndCancels" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoAssetPanelTest" time="0.723" />
+    <testcase name="rangeConflictBannerSwitchesToTheTimeTool" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoAssetPanelTest" time="0.882" />
+    <testcase name="assetCardShowsRealMetadataAndActions" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoAssetPanelTest" time="0.982" />
+    <testcase name="emptyStateOffersTheImportAction" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoAssetPanelTest" time="0.751" />
+    <testcase name="importErrorIsSurfacedOnThePanel" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoAssetPanelTest" time="0.720" />
+    <testcase name="unsupportedFormatShowsThePendingCompositionNotice" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoAssetPanelTest" time="0.683" />
+    <testcase name="silentVideoKeepsTheAudioToggleUnavailable" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoAssetPanelTest" time="0.888" />
+    <testcase name="displayControlsChangeFitModeAndAudio" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoAssetPanelTest" time="0.758" />
+    <testcase name="unavailableAssetOffersReauthorization" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoAssetPanelTest" time="0.847" />
+  </testsuite>
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.VideoRegionEditorOverlayTest" tests="2" failures="0" errors="0" skipped="0" time="1.460" timestamp="2026-12-17T09:23:24" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="tappingOutsideTheRegionDeselects" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoRegionEditorOverlayTest" time="0.771" />
+    <testcase name="tappingInsideTheRegionSelectsIt" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoRegionEditorOverlayTest" time="0.689" />
+  </testsuite>
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.VideoRegionGestureTest" tests="9" failures="0" errors="0" skipped="0" time="7.667" timestamp="2026-12-17T09:23:24" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="cancellingAGestureKeepsASingleConsistentCommit" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoRegionGestureTest" time="0.931" />
+    <testcase name="draggingTheBottomRightHandleResizesFromTheOppositeCorner" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoRegionGestureTest" time="0.833" />
+    <testcase name="pinchingInwardsScalesDownAndKeepsTheCentroid" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoRegionGestureTest" time="0.828" />
+    <testcase name="draggingNearTheCanvasEdgeSnapsToTheBorder" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoRegionGestureTest" time="0.791" />
+    <testcase name="draggingBeyondTheCanvasKeepsAReachableEdgeAndClampsToIt" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoRegionGestureTest" time="0.726" />
+    <testcase name="switchingFromOneFingerToTwoFingersStopsPanning" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoRegionGestureTest" time="0.843" />
+    <testcase name="panIsNotAmplifiedByTheNumberOfMoveEvents" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoRegionGestureTest" time="0.888" />
+    <testcase name="pinchingOutwardsScalesUpAroundTheGestureCentroid" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoRegionGestureTest" time="1.115" />
+    <testcase name="draggingInsideTheRegionPansWithoutChangingItsSize" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoRegionGestureTest" time="0.712" />
+  </testsuite>
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.VideoRegionWarningTest" tests="4" failures="0" errors="0" skipped="0" time="2.856" timestamp="2026-12-17T09:23:24" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="healthyRegionShowsNoWarning" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoRegionWarningTest" time="0.627" />
+    <testcase name="restoreFullFrameInvokesCallback" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoRegionWarningTest" time="0.826" />
+    <testcase name="thinBottomStripShowsWarningAndKeepDismissesIt" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoRegionWarningTest" time="0.745" />
+    <testcase name="restoreActionResetsRegionAndFitMode" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoRegionWarningTest" time="0.658" />
+  </testsuite>
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.VideoSelectionBarTest" tests="1" failures="0" errors="0" skipped="0" time="1.263" timestamp="2026-12-17T09:23:24" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="switchesFitModeResetsAndDeselects" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoSelectionBarTest" time="1.263" />
+  </testsuite>
+</testsuites>

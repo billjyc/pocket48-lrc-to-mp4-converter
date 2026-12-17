@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -37,7 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.pockt48.lrc_to_cc_video.R
@@ -47,9 +48,10 @@ import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.ui.components.Choices
 import com.pockt48.lrc_to_cc_video.ui.components.DanmuStyleEditor
-import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceFooter
+import com.pockt48.lrc_to_cc_video.ui.components.DanmuStyleSection
+import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceSecondaryTabs
+import com.pockt48.lrc_to_cc_video.ui.editor.StyleTab
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceMessage
-import com.pockt48.lrc_to_cc_video.ui.components.WorkspacePrimaryButton
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceScaffold
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceWidth
 import com.pockt48.lrc_to_cc_video.ui.editor.Glyph
@@ -82,6 +84,7 @@ internal fun DefaultStyleScreen(
     var leaveAfterSave by rememberSaveable { mutableStateOf(false) }
     var saveRequested by rememberSaveable { mutableStateOf(false) }
     var showActions by rememberSaveable { mutableStateOf(false) }
+    var styleTab by rememberSaveable { mutableStateOf(StyleTab.Presets) }
     val restore = { model.changeText(DanmuTextStyle()) }
     val save = {
         saveRequested = true
@@ -116,35 +119,26 @@ internal fun DefaultStyleScreen(
         title = stringResource(R.string.phase8_default_style),
         onBack = requestBack,
         actions = {
-            if (LocalDensity.current.fontScale <= 1.3f) {
-                TextButton(onClick = restore, enabled = enabled) { Text(stringResource(R.string.style_restore_factory)) }
-            } else Box {
+            TextButton(onClick = save, enabled = enabled && dirty && !saving) {
+                Text(stringResource(R.string.workspace_save_action), fontWeight = FontWeight.SemiBold)
+            }
+            Box {
                 IconButton(onClick = { showActions = true }, enabled = enabled) {
-                    WorkspaceGlyph(Glyph.More, stringResource(R.string.style_restore_factory))
+                    WorkspaceGlyph(Glyph.More, stringResource(R.string.workspace_more_actions))
                 }
                 DropdownMenu(showActions, onDismissRequest = { showActions = false }) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.style_restore_factory)) }, onClick = {
                         showActions = false
                         restore()
                     })
+                    DropdownMenuItem(text = { Text(stringResource(android.R.string.cancel)) }, onClick = {
+                        showActions = false
+                        requestBack()
+                    })
                 }
             }
         },
-        bottomBar = {
-            WorkspaceFooter {
-                Column {
-                    SnackbarHost(snackbar)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = requestBack, enabled = !saving) {
-                            Text(stringResource(android.R.string.cancel))
-                        }
-                        WorkspacePrimaryButton(stringResource(R.string.style_save_defaults),
-                            save, Modifier.weight(1f), enabled && dirty)
-                    }
-                }
-            }
-        },
+        bottomBar = { SnackbarHost(snackbar, Modifier.navigationBarsPadding()) },
     ) { padding ->
         WorkspaceWidth(Modifier.padding(padding).imePadding()) { inset ->
             BoxWithConstraints(Modifier.fillMaxWidth().fillMaxHeight().padding(horizontal = inset)) {
@@ -166,8 +160,16 @@ internal fun DefaultStyleScreen(
                     if (state.status == PreferencesStatus.SaveFailed) {
                         WorkspaceMessage(stringResource(R.string.workspace_preferences_save_failed), error = true)
                     }
-                    DanmuStyleEditor(state.defaults.text, model::changeText, Modifier.weight(1f, fill = false)
-                        .verticalScroll(rememberScrollState()), enabled)
+                    WorkspaceSecondaryTabs(StyleTab.entries, styleTab, { stringResource(it.label) }, { styleTab = it })
+                    DanmuStyleEditor(
+                        state.defaults.text, model::changeText,
+                        Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), enabled,
+                        section = when (styleTab) {
+                            StyleTab.Presets -> DanmuStyleSection.Presets
+                            StyleTab.Font -> DanmuStyleSection.Font
+                            StyleTab.Color -> DanmuStyleSection.Color
+                        },
+                    )
                 }
             }
         }
