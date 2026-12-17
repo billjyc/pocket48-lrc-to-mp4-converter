@@ -13,6 +13,16 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.text.font.FontWeight
+import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceChoiceChip
+import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceFooter
+import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceSecondaryTabs
+import com.pockt48.lrc_to_cc_video.ui.theme.WorkspaceSpacing
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -70,6 +80,8 @@ internal fun CustomTemplateEditorScreen(
 ) {
     val background = state.background
     var mode by rememberSaveable(background?.image?.id) { mutableStateOf(TemplateCanvasMode.Region) }
+    var tab by rememberSaveable(background?.image?.id) { mutableStateOf(TemplateEditorTab.Region) }
+    var saveMenu by rememberSaveable { mutableStateOf(false) }
     var resetZoom by rememberSaveable { mutableIntStateOf(0) }
     var precision by rememberSaveable { mutableStateOf(false) }
     var otherSizes by rememberSaveable { mutableStateOf(false) }
@@ -95,8 +107,10 @@ internal fun CustomTemplateEditorScreen(
         rememberSaveable(background?.image?.id) { mutableLongStateOf(-1) }
     }
     val back = {
-        if (mode == TemplateCanvasMode.Preview) mode = TemplateCanvasMode.Region
-        else if (!state.working) {
+        if (mode == TemplateCanvasMode.Preview) {
+            mode = TemplateCanvasMode.Region
+            tab = TemplateEditorTab.Region
+        } else if (!state.working) {
             if (state.dirty) confirmDiscard = true else {
                 onEvent(CustomTemplateEvent.Discard)
                 onClose()
@@ -114,8 +128,32 @@ internal fun CustomTemplateEditorScreen(
         title = stringResource(R.string.template_title),
         onBack = back,
         actions = {
-            TextButton(onClick = { confirmApply = true }, enabled = state.canApply) {
-                Text(stringResource(R.string.template_complete))
+            TextButton(onClick = { saveAsNew = false; nameDialog = true }, enabled = state.canApply,
+                modifier = Modifier.testTag("template-save")) {
+                Text(stringResource(R.string.workspace_save_action), fontWeight = FontWeight.SemiBold)
+            }
+            Box {
+                IconButton(onClick = { saveMenu = true }, enabled = !state.working) {
+                    WorkspaceGlyph(Glyph.More, stringResource(R.string.workspace_more_actions))
+                }
+                DropdownMenu(saveMenu, onDismissRequest = { saveMenu = false }) {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.template_save)) }, enabled = state.canApply,
+                        onClick = { saveMenu = false; saveAsNew = false; nameDialog = true })
+                    if (state.editingId != null) {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.ux05_template_save_as)) },
+                            enabled = state.canApply, modifier = Modifier.testTag("template-save-as"),
+                            onClick = { saveMenu = false; saveAsNew = true; nameDialog = true })
+                    }
+                }
+            }
+        },
+        bottomBar = {
+            WorkspaceFooter {
+                OutlinedButton(onClick = { confirmApply = true }, enabled = state.canApply,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = WorkspaceSpacing.action).testTag("template-apply"),
+                    shape = MaterialTheme.shapes.medium) {
+                    Text(stringResource(R.string.template_apply_action))
+                }
             }
         },
     ) { padding ->
@@ -147,6 +185,18 @@ internal fun CustomTemplateEditorScreen(
                         }
                     }
                 }
+                val tabsRow: @Composable () -> Unit = {
+                    if (background != null && !state.imageMissing && !state.working) {
+                        WorkspaceSecondaryTabs(TemplateEditorTab.entries, tab, { stringResource(it.label) }, {
+                            tab = it
+                            mode = when {
+                                it == TemplateEditorTab.Preview -> TemplateCanvasMode.Preview
+                                mode == TemplateCanvasMode.Preview -> TemplateCanvasMode.Region
+                                else -> mode
+                            }
+                        })
+                    }
+                }
                 val controls: @Composable (Modifier) -> Unit = { modifier ->
                     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (state.working) WorkspaceMessage(stringResource(R.string.template_working))
@@ -157,23 +207,20 @@ internal fun CustomTemplateEditorScreen(
                         if (mode == TemplateCanvasMode.Preview && previewTimeline.isEmpty()) {
                             WorkspaceMessage(stringResource(R.string.template_no_lrc))
                         }
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = onPick, enabled = !state.working) {
-                                Text(stringResource(if (background == null) R.string.template_choose_image else R.string.template_replace_image))
-                            }
-                            if (background != null && !state.imageMissing && !state.working) {
-                                if (mode == TemplateCanvasMode.Preview) {
-                                    TextButton(onClick = { mode = TemplateCanvasMode.Region }) {
-                                        Text(stringResource(R.string.template_back_to_region))
-                                    }
-                                } else {
-                                    FilterChip(mode == TemplateCanvasMode.Region, { mode = TemplateCanvasMode.Region },
-                                        label = { Text(stringResource(R.string.template_region_mode)) })
-                                    FilterChip(mode == TemplateCanvasMode.Browse, { mode = TemplateCanvasMode.Browse },
-                                        label = { Text(stringResource(R.string.template_pan)) })
-                                    TextButton(onClick = { resetZoom++ }) {
-                                        Text(stringResource(R.string.template_reset_zoom))
-                                    }
+                        val editable = background != null && !state.imageMissing && !state.working
+                        if (layout == TemplateLayout.SideBySide) tabsRow()
+                        if (background == null || state.imageMissing || tab == TemplateEditorTab.Region) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = onPick, enabled = !state.working,
+                                    modifier = Modifier.heightIn(min = WorkspaceSpacing.touch)) {
+                                    Text(stringResource(if (background == null) R.string.template_choose_image else R.string.template_replace_image))
+                                }
+                                if (editable) {
+                                    WorkspaceChoiceChip(mode == TemplateCanvasMode.Region, true,
+                                        { mode = TemplateCanvasMode.Region }, { Text(stringResource(R.string.template_region_mode)) })
+                                    WorkspaceChoiceChip(mode == TemplateCanvasMode.Browse, true,
+                                        { mode = TemplateCanvasMode.Browse }, { Text(stringResource(R.string.template_pan)) })
+                                    TextButton(onClick = { resetZoom++ }) { Text(stringResource(R.string.template_reset_zoom)) }
                                     TextButton(onClick = { onEvent(CustomTemplateEvent.RegionChanged(NormalizedRect.Default)) }) {
                                         Text(stringResource(R.string.template_reset_region))
                                     }
@@ -181,24 +228,12 @@ internal fun CustomTemplateEditorScreen(
                                         onEvent(CustomTemplateEvent.ClearAdjustmentError)
                                         precision = true
                                     }) { Text(stringResource(R.string.template_precision)) }
-                                    TextButton(onClick = { mode = TemplateCanvasMode.Preview }) {
-                                        Text(stringResource(R.string.template_preview))
-                                    }
-                                }
-                                OutlinedButton(onClick = { saveAsNew = false; nameDialog = true }, enabled = state.canApply) {
-                                    Text(stringResource(R.string.template_save))
-                                }
-                                if (state.editingId != null) {
-                                    OutlinedButton(onClick = { saveAsNew = true; nameDialog = true }, enabled = state.canApply,
-                                        modifier = Modifier.testTag("template-save-as")) {
-                                        Text(stringResource(R.string.ux05_template_save_as))
-                                    }
                                 }
                             }
-                        }
-                        if (background != null && !state.imageMissing && !state.working && mode != TemplateCanvasMode.Preview) {
-                            WorkspaceMessage(stringResource(if (mode == TemplateCanvasMode.Browse) R.string.template_pan_hint
+                            if (editable) WorkspaceMessage(stringResource(if (mode == TemplateCanvasMode.Browse) R.string.template_pan_hint
                                 else R.string.template_selection_hint))
+                        }
+                        if (editable && tab == TemplateEditorTab.Spec) {
                             if (showOutputSettings) {
                                 if (state.sizes.isNotEmpty()) {
                                     Choices(R.string.template_output_size, state.sizes, state.style.size, { it.toString() }) {
@@ -208,8 +243,8 @@ internal fun CustomTemplateEditorScreen(
                                     WorkspaceMessage(stringResource(R.string.template_no_size))
                                 }
                                 if (state.sizes.isNotEmpty()) {
-                                    FilterChip(otherSizes, { otherSizes = !otherSizes },
-                                        label = { Text(stringResource(R.string.template_other_sizes)) })
+                                    WorkspaceChoiceChip(otherSizes, true, { otherSizes = !otherSizes },
+                                        { Text(stringResource(R.string.template_other_sizes)) })
                                 }
                                 if (otherSizes || state.sizes.isEmpty()) {
                                     VideoDimensions(state.style.size) {
@@ -218,8 +253,8 @@ internal fun CustomTemplateEditorScreen(
                                 }
                             }
                             WorkspaceMessage(stringResource(R.string.template_fit_hint))
-                            FilterChip(styleExpanded, { styleExpanded = !styleExpanded },
-                                label = { Text(stringResource(R.string.studio_text_motion)) })
+                            WorkspaceChoiceChip(styleExpanded, true, { styleExpanded = !styleExpanded },
+                                { Text(stringResource(R.string.studio_text_motion)) })
                             if (styleExpanded) TemplateStyleControls(state, onEvent)
                         }
                     }
@@ -232,6 +267,7 @@ internal fun CustomTemplateEditorScreen(
                 } else {
                     Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        tabsRow()
                         canvas(Modifier)
                         controls(Modifier)
                     }
@@ -293,6 +329,10 @@ private fun TemplateStyleControls(state: CustomTemplateUiState, onEvent: (Custom
 internal enum class TemplateEditorAction { Region, Pick, Save }
 
 private enum class TemplateCanvasMode { Region, Browse, Preview }
+
+private enum class TemplateEditorTab(@param:androidx.annotation.StringRes val label: Int) {
+    Region(R.string.template_tab_region), Spec(R.string.template_tab_spec), Preview(R.string.template_tab_preview),
+}
 private enum class TemplateLayout { SideBySide, Stacked }
 
 @Composable

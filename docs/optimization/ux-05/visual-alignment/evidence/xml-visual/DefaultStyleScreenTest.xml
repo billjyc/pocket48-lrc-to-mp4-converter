@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="2" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-17T12:20:56" hostname="localhost">
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.settings.DefaultStyleScreenTest" tests="2" failures="0" errors="0" skipped="0" time="7.959" timestamp="2026-12-17T12:20:56" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="tabsKeepPresetFontAndColorChangesConsistentUntilExplicitSave" classname="com.pockt48.lrc_to_cc_video.ui.settings.DefaultStyleScreenTest" time="5.914" />
+    <testcase name="lightThemeNarrowScreenKeepsTabsAndControlsReachable" classname="com.pockt48.lrc_to_cc_video.ui.settings.DefaultStyleScreenTest" time="2.045" />
+  </testsuite>
+</testsuites>

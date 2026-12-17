@@ -47,6 +47,59 @@ class CustomTemplateViewModelTest {
     }
 
     @Test
+    fun saveAndSaveAsReopenPersistedConfigurations() = exercise { model, _ ->
+        model.onEvent(CustomTemplateEvent.Refresh)
+        advanceUntilIdle()
+        model.onEvent(CustomTemplateEvent.Open(ORIGINAL_ID, use = false))
+        advanceUntilIdle()
+        val editedRegion = NormalizedRect(0.2f, 0.25f, 0.7f, 0.75f)
+        model.onEvent(CustomTemplateEvent.RegionChanged(editedRegion))
+        model.onEvent(CustomTemplateEvent.TimingChanged("1.5", "9"))
+        advanceUntilIdle()
+        model.onEvent(CustomTemplateEvent.Save("保存后"))
+        advanceUntilIdle()
+
+        // 重新打开原模板：保存的选区与时间仍在。
+        model.onEvent(CustomTemplateEvent.Refresh)
+        advanceUntilIdle()
+        model.onEvent(CustomTemplateEvent.Open(ORIGINAL_ID, use = false))
+        advanceUntilIdle()
+        val reopened = model.uiState.value
+        assertEquals("保存后", reopened.background?.name)
+        assertEquals(editedRegion, reopened.background?.region)
+        assertEquals(1_500, reopened.style.offsetMs)
+        assertEquals(9_000, reopened.style.durationMs)
+
+        // 修改后另存为：原模板不变，副本保存新的配置。
+        val copyRegion = NormalizedRect(0.05f, 0.05f, 0.45f, 0.45f)
+        model.onEvent(CustomTemplateEvent.RegionChanged(copyRegion))
+        model.onEvent(CustomTemplateEvent.TimingChanged("0.5", "12"))
+        advanceUntilIdle()
+        model.onEvent(CustomTemplateEvent.Save("副本", asNew = true))
+        advanceUntilIdle()
+        val copyId = checkNotNull(model.uiState.value.editingId)
+        assertNotEquals(ORIGINAL_ID, copyId)
+
+        model.onEvent(CustomTemplateEvent.Refresh)
+        advanceUntilIdle()
+        model.onEvent(CustomTemplateEvent.Open(ORIGINAL_ID, use = false))
+        advanceUntilIdle()
+        val originalReopened = model.uiState.value
+        assertEquals("保存后", originalReopened.background?.name)
+        assertEquals(editedRegion, originalReopened.background?.region)
+        assertEquals(1_500, originalReopened.style.offsetMs)
+        assertEquals(9_000, originalReopened.style.durationMs)
+
+        model.onEvent(CustomTemplateEvent.Open(copyId, use = false))
+        advanceUntilIdle()
+        val copyReopened = model.uiState.value
+        assertEquals("副本", copyReopened.background?.name)
+        assertEquals(copyRegion, copyReopened.background?.region)
+        assertEquals(500, copyReopened.style.offsetMs)
+        assertEquals(12_000, copyReopened.style.durationMs)
+    }
+
+    @Test
     fun plainSaveOverwritesTheEditedTemplate() = exercise { model, repository ->
         model.onEvent(CustomTemplateEvent.Refresh)
         advanceUntilIdle()

@@ -9,6 +9,7 @@ import android.provider.MediaStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.pockt48.lrc_to_cc_video.data.image.BackgroundImageFiles
+import com.pockt48.lrc_to_cc_video.domain.model.BackgroundImage
 import com.pockt48.lrc_to_cc_video.domain.model.CustomBackground
 import com.pockt48.lrc_to_cc_video.domain.model.DanmuTextStyle
 import com.pockt48.lrc_to_cc_video.domain.model.NormalizedRect
@@ -119,6 +120,80 @@ class CustomTemplateStoreTest {
             assertTrue(store.list().single().missingImage)
         } finally {
             if (originalPresent) resolver.delete(uri, null, null)
+            privateDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun saveAndSaveAsTemplatesReloadWithTheirConfigurations() = runBlocking {
+        val target = InstrumentationRegistry.getInstrumentation().targetContext
+        val privateDir = File(target.cacheDir, "template-reopen-test-${UUID.randomUUID()}").apply { mkdirs() }
+        val context = object : ContextWrapper(target) {
+            override fun getNoBackupFilesDir() = privateDir
+        }
+        try {
+            val files = BackgroundImageFiles(context)
+            val store = CustomTemplateStore(context, files)
+            val imageDir = File(privateDir, "background-images").apply { mkdirs() }
+            val sourceImage = BackgroundImage("task-${UUID.randomUUID()}", 1280, 720)
+            File(imageDir, sourceImage.id).writeBytes(byteArrayOf(1, 2, 3, 4))
+            val originalRegion = NormalizedRect(0.1f, 0.2f, 0.8f, 0.7f)
+            val originalStyle = VideoStyle(
+                size = VideoSize.LANDSCAPE_MEDIUM,
+                offsetMs = 500,
+                durationMs = 9_000,
+                customBackground = CustomBackground(sourceImage, originalRegion, "原模板"),
+            )
+            val saved = store.save(null, "原模板", originalStyle)
+            val reopened = store.open(saved.id, use = false)
+            assertEquals(originalRegion, reopened.customBackground?.region)
+            assertEquals(VideoSize.LANDSCAPE_MEDIUM, reopened.size)
+            assertEquals(500, reopened.offsetMs)
+            assertEquals(9_000, reopened.durationMs)
+
+            val updatedRegion = NormalizedRect(0.2f, 0.25f, 0.7f, 0.75f)
+            val updated = store.save(
+                saved.id,
+                "保存后",
+                reopened.copy(
+                    size = VideoSize.LANDSCAPE_LARGE,
+                    offsetMs = 1_500,
+                    durationMs = 12_000,
+                    customBackground = reopened.customBackground?.copy(region = updatedRegion),
+                ),
+            )
+            val updatedReopened = store.open(updated.id, use = false)
+            assertEquals("保存后", updatedReopened.customBackground?.name)
+            assertEquals(updatedRegion, updatedReopened.customBackground?.region)
+            assertEquals(VideoSize.LANDSCAPE_LARGE, updatedReopened.size)
+            assertEquals(1_500, updatedReopened.offsetMs)
+            assertEquals(12_000, updatedReopened.durationMs)
+
+            val copyRegion = NormalizedRect(0.05f, 0.05f, 0.45f, 0.45f)
+            val copy = store.save(
+                null,
+                "保存后 副本",
+                updatedReopened.copy(
+                    offsetMs = 800,
+                    customBackground = updatedReopened.customBackground?.copy(region = copyRegion),
+                ),
+            )
+            assertTrue(copy.id != saved.id)
+            val originalAfterCopy = store.open(saved.id, use = false)
+            assertEquals("保存后", originalAfterCopy.customBackground?.name)
+            assertEquals(updatedRegion, originalAfterCopy.customBackground?.region)
+            assertEquals(VideoSize.LANDSCAPE_LARGE, originalAfterCopy.size)
+            assertEquals(1_500, originalAfterCopy.offsetMs)
+            assertEquals(12_000, originalAfterCopy.durationMs)
+
+            val copyReopened = store.open(copy.id, use = false)
+            assertEquals("保存后 副本", copyReopened.customBackground?.name)
+            assertEquals(copyRegion, copyReopened.customBackground?.region)
+            assertEquals(VideoSize.LANDSCAPE_LARGE, copyReopened.size)
+            assertEquals(800, copyReopened.offsetMs)
+            assertEquals(12_000, copyReopened.durationMs)
+            assertEquals(setOf("保存后", "保存后 副本"), store.list().map { it.name }.toSet())
+        } finally {
             privateDir.deleteRecursively()
         }
     }

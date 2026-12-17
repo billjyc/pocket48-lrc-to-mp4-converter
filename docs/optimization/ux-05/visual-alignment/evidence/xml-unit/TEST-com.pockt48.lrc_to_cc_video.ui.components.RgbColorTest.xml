@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.pockt48.lrc_to_cc_video.ui.components.RgbColorTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-17T12:15:43.562Z" hostname="jiayicongdeMacBook-Pro.local" time="0.001">
+  <properties/>
+  <testcase name="grayscaleKeepsTheProvidedHue" classname="com.pockt48.lrc_to_cc_video.ui.components.RgbColorTest" time="0.001"/>
+  <testcase name="invalidHexIsRejected" classname="com.pockt48.lrc_to_cc_video.ui.components.RgbColorTest" time="0.0"/>
+  <testcase name="hsvMapsKnownColors" classname="com.pockt48.lrc_to_cc_video.ui.components.RgbColorTest" time="0.0"/>
+  <testcase name="hsvRoundTripKeepsEveryPrimaryAndSecondaryColor" classname="com.pockt48.lrc_to_cc_video.ui.components.RgbColorTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

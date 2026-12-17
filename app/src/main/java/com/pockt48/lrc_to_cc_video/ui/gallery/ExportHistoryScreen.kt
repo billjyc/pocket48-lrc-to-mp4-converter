@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,8 +25,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -60,6 +60,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import com.pockt48.lrc_to_cc_video.domain.model.GalleryVideo
+import com.pockt48.lrc_to_cc_video.ui.components.Choices
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceMessage
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceScaffold
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceWidth
@@ -113,13 +114,9 @@ internal fun ExportHistoryScreen(
                 item {
                     OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), singleLine = true,
                         label = { Text(stringResource(R.string.phase8_search_works)) })
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        WorkFilter.entries.forEach {
-                            FilterChip(selected = filter == it, onClick = { filter = it },
-                                label = { Text(stringResource(it.title)) },
-                                leadingIcon = if (filter == it) ({ WorkspaceGlyph(Glyph.Check, null, Modifier.size(16.dp)) }) else null)
-                        }
-                    }
+                    Spacer(Modifier.height(WorkspaceSpacing.small))
+                    Choices(R.string.phase8_works, WorkFilter.entries, filter, { stringResource(it.title) },
+                        showLabel = false) { filter = it }
                 }
                 if ((filter == WorkFilter.All && task != ExportState.Idle && task !is ExportState.Saved) ||
                     (filter == WorkFilter.Active && task is ExportState.Working)) {
@@ -167,7 +164,6 @@ internal fun ExportHistoryScreen(
                         onOpen = { onOpen(video) },
                         onShare = { shareError = !openVideo(context, video, share = true) },
                         onAction = { pending = video to it })
-                    HorizontalDivider()
                 }
                 if (grouped) item(key = "incomplete-header") {
                     WorkSectionHeader(stringResource(R.string.ux05_incomplete_section), incomplete.size,
@@ -179,7 +175,6 @@ internal fun ExportHistoryScreen(
                         onOpen = { onOpen(video) },
                         onShare = { shareError = !openVideo(context, video, share = true) },
                         onAction = { pending = video to it })
-                    HorizontalDivider()
                 }
             }
         }
@@ -230,15 +225,19 @@ private fun HistoryVideo(
     val context = LocalContext.current
     var expanded by remember { mutableStateOf(false) }
     val openLabel = stringResource(R.string.phase8_play_work, video.title)
-    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        VideoThumbnail(video, model, Modifier.width(98.dp).heightIn(min = 52.dp), compact = true,
+    Surface(Modifier.fillMaxWidth().testTag("works-card"), shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainer) {
+    Row(Modifier.fillMaxWidth().padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 2.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        VideoThumbnail(video, model, Modifier.width(112.dp).heightIn(min = 60.dp), compact = true,
             onPlay = onOpen.takeIf { video.available && !deleting }, playLabel = openLabel)
         Column(Modifier.weight(1f)) {
             Text(video.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             WorkspaceMessage(DateUtils.formatDateTime(context, video.createdAtMs,
                 DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME))
-            WorkspaceMessage(if (video.available) videoSpecs(video) else stringResource(R.string.workspace_video_missing))
+            if (video.available) WorkspaceMessage(videoSpecs(video)) else Text(
+                stringResource(R.string.workspace_video_missing), style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.error)
         }
         Box {
             val menuLabel = stringResource(R.string.phase8_work_actions)
@@ -257,6 +256,7 @@ private fun HistoryVideo(
                     onClick = { expanded = false; onAction(WorkAction.Delete) })
             }
         }
+    }
     }
 }
 
