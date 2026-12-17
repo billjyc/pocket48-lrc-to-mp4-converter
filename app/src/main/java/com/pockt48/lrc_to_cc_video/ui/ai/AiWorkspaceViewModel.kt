@@ -1,0 +1,1763 @@
+package com.pockt48.lrc_to_cc_video.ui.ai
+
+import android.util.Log
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.pockt48.lrc_to_cc_video.domain.ai.AiDanmakuRules
+import com.pockt48.lrc_to_cc_video.domain.ai.AiEvidenceMode
+import com.pockt48.lrc_to_cc_video.domain.ai.AiHighlightRules
+import com.pockt48.lrc_to_cc_video.domain.ai.AiPreferenceRules
+import com.pockt48.lrc_to_cc_video.domain.ai.AiResultRules
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAccountScope
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudioUploadRequest
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCallResult
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateOptions
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmaku
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiErrorCodes
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiFailure
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobSnapshot
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobState
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobStatus
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiModuleState
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReanalysisRequest
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiSessionState
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiServiceAddress
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadTaskError
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadTaskStart
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadTaskState
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiRuntimeConfig
+import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiAudioUploads
+import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiRepository
+import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadState
+import com.pockt48.lrc_to_cc_video.domain.model.SharedLink
+import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
+import com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets
+import com.pockt48.lrc_to_cc_video.domain.repository.ReplayDownloads
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+@HiltViewModel
+internal class AiWorkspaceViewModel @Inject constructor(
+    private val repository: AiRepository,
+    private val uploads: AiAudioUploads,
+    private val assets: VideoAssets,
+    private val replayDownloads: ReplayDownloads,
+    private val runtime: AiRuntimeConfig,
+    private val savedState: SavedStateHandle,
+) : ViewModel() {
+    private val mutableState = MutableStateFlow(
+        AiWorkspaceUiState(
+            fakeMode = runtime.fakeMode,
+            danmakuSnapshot = runtime.danmakuSnapshot,
+            reanalysis = AiReanalysisUi(evidenceMode = defaultEvidenceMode()),
+        ),
+    )
+    val uiState: StateFlow<AiWorkspaceUiState> = mutableState.asStateFlow()
+
+    private var scopeEpoch = 0L
+    private var activeScope: AiAccountScope? = null
+    private var returnAfterLogin: AiReturnTarget = AiReturnTarget.Source
+    private var pendingLinkTaskId: String? = null
+    private var linkedAssetFingerprint: String? = null
+    private var resultSourceFingerprint: String? = null
+    private var lastRequest: AiAudioUploadRequest? = null
+    private var lastTaskId: String? = null
+    private var fakeSimulationJob: Job? = null
+    private var pollJob: Job? = null
+    private var sourceJob: Job? = null
+    private var foreground = false
+    private var reanalysisOperationId: String? = null
+    private var pendingReanalysisRequest: AiReanalysisRequest? = null
+
+    private data class ActionContext(val epoch: Long, val scope: AiAccountScope)
+
+    init {
+        viewModelScope.launch {
+            repository.session.collect { applySession(it) }
+        }
+        viewModelScope.launch {
+            repository.capabilities.collect { capabilities ->
+                mutableState.update { current ->
+                    val gateDisabled = capabilities.gate.canAnalyze.not() &&
+                        current.session is AiSessionState.Active
+                    val nextScreen = if (gateDisabled && (current.screen == AiScreen.Source || current.screen == AiScreen.Consent)) {
+                        AiScreen.Blocked
+                    } else {
+                        current.screen
+                    }
+                    current.copy(capabilities = capabilities, screen = nextScreen)
+                }
+            }
+        }
+        viewModelScope.launch {
+            uploads.states.collect { states -> onUploadStates(states) }
+        }
+        viewModelScope.launch {
+            replayDownloads.state.collect { state -> onReplayState(state) }
+        }
+        viewModelScope.launch {
+            restoreSessionAndSavedJob()
+        }
+    }
+
+    fun onEvent(event: AiEvent) {
+        when (event) {
+            AiEvent.Back -> handleBack()
+            is AiEvent.VideoPicked -> {
+                when (event.purpose) {
+                    AiPickPurpose.Source -> importSource(event.uri)
+                    AiPickPurpose.Relink -> relinkSource(event.uri)
+                }
+            }
+            is AiEvent.LinkSubmitted -> startLinkDownload(event.raw)
+            is AiEvent.ServerAddressChanged -> mutableState.update {
+                it.copy(login = it.login.copy(serverInput = event.value, error = null))
+            }
+            is AiEvent.UsernameChanged -> mutableState.update {
+                it.copy(login = it.login.copy(username = event.value, error = null))
+            }
+            is AiEvent.PasswordChanged -> mutableState.update {
+                it.copy(login = it.login.copy(password = event.value, error = null))
+            }
+            AiEvent.StartLogin -> startLogin()
+            AiEvent.OpenLogin -> {
+                returnAfterLogin = if (mutableState.value.session is AiSessionState.Expired &&
+                    mutableState.value.hasJobState
+                ) AiReturnTarget.ResumeJob else AiReturnTarget.Source
+                mutableState.update {
+                    it.copy(
+                        screen = AiScreen.Login,
+                        login = it.login.copy(
+                            submitting = false,
+                            error = null,
+                            password = "",
+                            serverInput = it.login.serverInput.ifBlank {
+                                it.session.scopeOrNull?.server?.baseUrl.orEmpty()
+                            },
+                            username = it.login.username.ifBlank {
+                                it.session.scopeOrNull?.account.orEmpty()
+                            },
+                        ),
+                    )
+                }
+            }
+            AiEvent.SourceConfirmed -> confirmSource()
+            AiEvent.ToggleAgreement -> {
+                val current = mutableState.value
+                if (current.screen != AiScreen.Consent || current.consent.submitting) return
+                mutableState.update {
+                    it.copy(consent = it.consent.copy(agreed = !it.consent.agreed, error = null))
+                }
+            }
+            AiEvent.ToggleDanmakuUpload -> toggleDanmakuUpload()
+            AiEvent.ConfirmAnalysis -> confirmAnalysis()
+            AiEvent.ConfirmNewAnalysis -> {
+                val current = mutableState.value
+                if (current.consent.showNewAnalysisDialog && current.consent.agreed) {
+                    mutableState.update { it.copy(consent = it.consent.copy(showNewAnalysisDialog = false)) }
+                    submitCurrentRequest(forceNew = true)
+                }
+            }
+            AiEvent.ReuseExistingAnalysis -> {
+                val current = mutableState.value
+                if (current.consent.showNewAnalysisDialog && current.consent.agreed) {
+                    mutableState.update { it.copy(consent = it.consent.copy(showNewAnalysisDialog = false)) }
+                    submitCurrentRequest(forceNew = false)
+                }
+            }
+            AiEvent.DismissNewAnalysisDialog -> mutableState.update {
+                it.copy(consent = it.consent.copy(showNewAnalysisDialog = false))
+            }
+            AiEvent.CancelLocalUpload -> cancelLocalUpload()
+            AiEvent.RetryLocalUpload -> retryLocalUpload()
+            AiEvent.LeaveToHome -> mutableState.update { it.copy(screen = null) }
+            AiEvent.ResumeTask -> mutableState.update { it.copy(screen = AiHomePresentation.resumeScreen(it)) }
+            AiEvent.SyncJob -> syncCurrentJob()
+            AiEvent.RetryHighlights -> retryHighlights()
+            AiEvent.RequestCancelJob -> {
+                val current = mutableState.value
+                if (current.job.jobId != null && current.job.isTerminal.not()) {
+                    mutableState.update { it.copy(job = it.job.copy(showCancelDialog = true)) }
+                }
+            }
+            AiEvent.ConfirmCancelJob -> confirmCancelJob()
+            AiEvent.DismissCancelDialog -> mutableState.update {
+                it.copy(job = it.job.copy(showCancelDialog = false))
+            }
+            AiEvent.FakeFinishPartial -> fakeFinishSimulation()
+            AiEvent.OpenResultsFromPartial -> openResultsFromPartial()
+            is AiEvent.SelectTab -> {
+                if (mutableState.value.screen == AiScreen.Results) {
+                    mutableState.update { it.copy(results = it.results.copy(tab = event.tab)) }
+                }
+            }
+            is AiEvent.SelectSort -> mutableState.update {
+                it.copy(results = it.results.copy(sort = event.sort))
+            }
+            is AiEvent.SelectFilter -> mutableState.update {
+                it.copy(results = it.results.copy(filterCategory = event.categoryKey))
+            }
+            is AiEvent.PreviewHighlight -> previewHighlight(event.id)
+            is AiEvent.PreviewChapter -> previewChapter(event.index)
+            AiEvent.OpenReanalysis -> openReanalysis()
+            AiEvent.RelinkSource -> relinkSourceFailureIfPickerExpected()
+            is AiEvent.SelectBudget -> {
+                val current = mutableState.value
+                if (current.screen != AiScreen.Reanalysis || current.reanalysis.submitting) return
+                if (!current.gate.canChooseReviewBudget) return
+                if (current.reanalysis.budget == event.budget) return
+                mutableState.update {
+                    it.copy(reanalysis = it.reanalysis.copy(budget = event.budget, error = null, message = null))
+                }
+                reanalysisOperationId = runtime.newOperationId()
+            }
+            is AiEvent.CycleCategory -> {
+                val current = mutableState.value
+                if (current.screen != AiScreen.Reanalysis || current.reanalysis.submitting) return
+                if (!current.gate.canChooseReviewBudget) return
+                val next = AiPreferenceRules.cycle(current.reanalysis.preferences, event.category)
+                mutableState.update {
+                    it.copy(
+                        reanalysis = it.reanalysis.copy(
+                            prefer = next.prefer,
+                            avoid = next.avoid,
+                            error = null,
+                            message = null,
+                        ),
+                    )
+                }
+                reanalysisOperationId = runtime.newOperationId()
+            }
+            is AiEvent.SelectEvidenceMode -> {
+                val current = mutableState.value
+                if (current.screen != AiScreen.Reanalysis || current.reanalysis.submitting) return
+                if (event.mode == AiEvidenceMode.Reuse && !canReuseDanmaku(current)) return
+                mutableState.update {
+                    it.copy(reanalysis = it.reanalysis.copy(evidenceMode = event.mode, error = null, message = null))
+                }
+                reanalysisOperationId = runtime.newOperationId()
+            }
+            AiEvent.SubmitReanalysis -> submitReanalysis()
+            AiEvent.ConfirmPaidReanalysis -> confirmPaidReanalysis()
+            AiEvent.DismissPaidReanalysis -> {
+                if (mutableState.value.reanalysis.submitting) return
+                mutableState.update {
+                    it.copy(
+                        reanalysis = it.reanalysis.copy(
+                            paidConfirmationVisible = false,
+                            message = "已取消付费扫描，保留当前结果",
+                            error = null,
+                        ),
+                    )
+                }
+            }
+            AiEvent.Logout -> logout()
+            AiEvent.ToggleSimulatedOffline -> toggleSimulatedOffline()
+        }
+    }
+
+    fun onForeground(visible: Boolean) {
+        if (foreground == visible) return
+        foreground = visible
+        if (!visible) {
+            pollJob?.cancel()
+            pollJob = null
+            return
+        }
+        val current = mutableState.value
+        val jobId = current.job.jobId ?: return
+        if (current.screen == AiScreen.Running && current.job.status?.status?.isTerminal != true &&
+            current.job.fakeSimulation == null && current.job.simulatedOffline.not()
+        ) {
+            val context = currentContext() ?: return
+            viewModelScope.launch { syncJobInternal(context, jobId) }
+            schedulePoll(context, jobId)
+        }
+    }
+
+    // ---- Session / identity ----
+
+    private fun currentContext(): ActionContext? {
+        val scope = activeScope ?: return null
+        if ((mutableState.value.session as? AiSessionState.Active)?.scope != scope) return null
+        return ActionContext(scopeEpoch, scope)
+    }
+
+    private fun isCurrent(context: ActionContext): Boolean =
+        context.epoch == scopeEpoch && activeScope == context.scope &&
+            (mutableState.value.session as? AiSessionState.Active)?.scope == context.scope
+
+    private fun applySession(newSession: AiSessionState) {
+        val previous = mutableState.value.session
+        if (previous == newSession) return
+        val newActiveScope = (newSession as? AiSessionState.Active)?.scope
+        // 只有「同账号恢复」才保留任务与结果；新账号、退出或不同账号一律清除。
+        val keepState = when (newSession) {
+            is AiSessionState.Active -> activeScope != null && activeScope == newActiveScope
+            is AiSessionState.Expired -> activeScope != null && activeScope == newSession.scope
+            AiSessionState.LoggedOut -> false
+        }
+        if (!keepState) {
+            // 首次从持久会话恢复（LoggedOut → Active 且当前无可见任务）时不清 SavedState，
+            // 供随后的 restoreSavedJob 恢复上次任务；退出或切换账号才彻底清除。
+            val clearSaved = !(newSession is AiSessionState.Active && previous is AiSessionState.LoggedOut &&
+                !mutableState.value.hasJobState)
+            resetAccountVisibleState(clearSaved)
+            activeScope = newActiveScope
+        }
+        if (previous::class != newSession::class) {
+            scopeEpoch++
+        }
+        mutableState.update { current ->
+            var screen = current.screen
+            if (newSession is AiSessionState.LoggedOut && screen != null && screen != AiScreen.Login) {
+                screen = null
+            }
+            if (newSession is AiSessionState.Expired && current.hasJobState && current.screen != null) {
+                screen = AiScreen.Expired
+            }
+            val scope = newSession.scopeOrNull
+            current.copy(
+                session = newSession,
+                screen = screen,
+                capabilities = repository.capabilities.value,
+                login = current.login.copy(
+                    serverInput = scope?.server?.baseUrl ?: current.login.serverInput,
+                    username = scope?.account ?: current.login.username,
+                    password = if (newSession is AiSessionState.LoggedOut) "" else current.login.password,
+                    submitting = if (newSession is AiSessionState.Active) false else current.login.submitting,
+                ),
+            )
+        }
+    }
+
+    private fun resetAccountVisibleState(clearSaved: Boolean = true) {
+        fakeSimulationJob?.cancel()
+        fakeSimulationJob = null
+        pollJob?.cancel()
+        pollJob = null
+        sourceJob?.cancel()
+        pendingLinkTaskId = null
+        linkedAssetFingerprint = null
+        resultSourceFingerprint = null
+        lastRequest = null
+        lastTaskId = null
+        reanalysisOperationId = null
+        pendingReanalysisRequest = null
+        if (clearSaved) clearSavedJob()
+        mutableState.update {
+            it.copy(
+                job = AiJobUi(),
+                results = AiResultsUi(),
+                reanalysis = AiReanalysisUi(evidenceMode = defaultEvidenceMode()),
+                preview = AiPreviewUi(),
+                consent = AiConsentUi(),
+            )
+        }
+    }
+
+    private suspend fun restoreSessionAndSavedJob() {
+        try {
+            repository.restoreSession()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w(TAG, "Could not restore AI session", error)
+        }
+        val session = repository.session.value
+        applySession(session)
+        if (session is AiSessionState.Active) {
+            try {
+                repository.refreshCapabilities()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not refresh AI capabilities", error)
+            }
+            mutableState.update { it.copy(capabilities = repository.capabilities.value) }
+            applySession(repository.session.value)
+            restoreSavedJob(session.scope)
+        }
+    }
+
+    // ---- Source material ----
+
+    private fun startLinkDownload(raw: String) {
+        val address = SharedLink.urlIn(raw) ?: raw.trim()
+        if (!replayDownloads.downloadable(address)) {
+            mutableState.update {
+                it.copy(
+                    screen = AiScreen.Source,
+                    source = AiSourceUi(error = "请输入有效的口袋48成员直播回放链接"),
+                )
+            }
+            return
+        }
+        sourceJob?.cancel()
+        pendingLinkTaskId = replayDownloads.taskId(address)
+        mutableState.update {
+            it.copy(
+                screen = AiScreen.Source,
+                source = AiSourceUi(loading = AiSourceLoad.ResolvingLink),
+                consent = AiConsentUi(),
+            )
+        }
+        val epoch = scopeEpoch
+        sourceJob = viewModelScope.launch {
+            try {
+                val media = replayDownloads.resolve(address)
+                if (epoch != scopeEpoch) return@launch
+                replayDownloads.submit(media)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                if (epoch != scopeEpoch) return@launch
+                Log.w(TAG, "Could not resolve replay link", error)
+                mutableState.update {
+                    it.copy(
+                        source = it.source.copy(
+                            loading = null,
+                            error = error.message?.takeIf { msg -> msg.isNotBlank() } ?: "无法解析直播链接，请稍后重试",
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    private fun onReplayState(state: ReplayDownloadState) {
+        val taskId = pendingLinkTaskId ?: return
+        val stateTaskId = when (state) {
+            ReplayDownloadState.Idle -> null
+            is ReplayDownloadState.Working -> state.id
+            is ReplayDownloadState.Saved -> state.id
+            is ReplayDownloadState.Failed -> state.id
+            is ReplayDownloadState.Cancelled -> state.id
+            is ReplayDownloadState.Interrupted -> state.id
+        }
+        if (stateTaskId != taskId) return
+        val epoch = scopeEpoch
+        when (state) {
+            is ReplayDownloadState.Working -> {
+                mutableState.update {
+                    if (it.screen == AiScreen.Source) {
+                        it.copy(source = it.source.copy(loading = AiSourceLoad.Downloading(state.progress), error = null))
+                    } else it
+                }
+            }
+            is ReplayDownloadState.Saved -> {
+                pendingLinkTaskId = null
+                viewModelScope.launch { adoptDownloadedAsset(state.assetId, epoch) }
+            }
+            is ReplayDownloadState.Failed -> {
+                pendingLinkTaskId = null
+                mutableState.update {
+                    it.copy(source = it.source.copy(loading = null, error = state.message))
+                }
+            }
+            is ReplayDownloadState.Cancelled -> {
+                pendingLinkTaskId = null
+                mutableState.update {
+                    it.copy(source = it.source.copy(loading = null, error = "已取消回放下载"))
+                }
+            }
+            is ReplayDownloadState.Interrupted -> {
+                pendingLinkTaskId = null
+                mutableState.update {
+                    it.copy(source = it.source.copy(loading = null, error = "回放下载已中断，请重新粘贴链接"))
+                }
+            }
+            ReplayDownloadState.Idle -> Unit
+        }
+    }
+
+    private suspend fun adoptDownloadedAsset(assetId: String, epoch: Long) {
+        val asset = try {
+            assets.verify(assetId)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w(TAG, "Could not verify downloaded replay", error)
+            null
+        }
+        if (epoch != scopeEpoch) return
+        if (asset == null || !asset.available) {
+            mutableState.update {
+                it.copy(source = it.source.copy(loading = null, error = "未找到已下载的回放素材"))
+            }
+            return
+        }
+        applySelectedAsset(asset, fromReplay = true)
+    }
+
+    private fun importSource(uri: String) {
+        sourceJob?.cancel()
+        mutableState.update {
+            it.copy(
+                screen = AiScreen.Source,
+                source = it.source.copy(
+                    loading = AiSourceLoad.Importing(com.pockt48.lrc_to_cc_video.domain.repository.ImportVideoProgress.Inspecting),
+                    error = null,
+                ),
+                consent = AiConsentUi(),
+            )
+        }
+        val epoch = scopeEpoch
+        sourceJob = viewModelScope.launch {
+            try {
+                val asset = assets.import(uri) { progress ->
+                    if (epoch == scopeEpoch) {
+                        mutableState.update {
+                            if (it.screen == AiScreen.Source) {
+                                it.copy(source = it.source.copy(loading = AiSourceLoad.Importing(progress)))
+                            } else it
+                        }
+                    }
+                }
+                if (epoch != scopeEpoch) return@launch
+                if (!asset.available) {
+                    mutableState.update {
+                        it.copy(source = it.source.copy(loading = null, asset = null, error = "素材不可读，请检查权限或重新选择"))
+                    }
+                    return@launch
+                }
+                applySelectedAsset(asset, fromReplay = false)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                if (epoch != scopeEpoch) return@launch
+                Log.w(TAG, "Could not import AI source video", error)
+                mutableState.update {
+                    it.copy(source = it.source.copy(loading = null, asset = null, error = "无法读取所选视频，请重新选择"))
+                }
+            }
+        }
+    }
+
+    private fun applySelectedAsset(asset: VideoAsset, fromReplay: Boolean) {
+        // 更换/重新选择素材视为新流程：旧任务结果与授权状态不沿用，避免跨素材串台。
+        fakeSimulationJob?.cancel()
+        pollJob?.cancel()
+        linkedAssetFingerprint = asset.fingerprint
+        resultSourceFingerprint = null
+        lastRequest = null
+        lastTaskId = null
+        reanalysisOperationId = null
+        pendingReanalysisRequest = null
+        clearSavedJob()
+        mutableState.update {
+            it.copy(
+                screen = AiScreen.Source,
+                source = AiSourceUi(asset = asset, fromReplay = fromReplay, error = null),
+                consent = AiConsentUi(),
+                job = AiJobUi(),
+                results = AiResultsUi(),
+                reanalysis = AiReanalysisUi(evidenceMode = defaultEvidenceMode()),
+                preview = AiPreviewUi(),
+            )
+        }
+        routeAfterMaterialReady()
+    }
+
+    private fun routeAfterMaterialReady() {
+        val current = mutableState.value
+        when (val session = current.session) {
+            is AiSessionState.Active -> {
+                if (current.gate.canAnalyze) {
+                    mutableState.update { it.copy(screen = AiScreen.Source) }
+                } else {
+                    mutableState.update { it.copy(screen = AiScreen.Blocked) }
+                }
+            }
+            is AiSessionState.Expired -> {
+                returnAfterLogin = AiReturnTarget.ResumeJob.takeIf { current.hasJobState } ?: AiReturnTarget.Source
+                mutableState.update {
+                    it.copy(
+                        screen = if (it.hasJobState) AiScreen.Expired else AiScreen.Login,
+                        login = it.login.copy(
+                            serverInput = session.scope.server.baseUrl,
+                            username = session.scope.account,
+                            password = "",
+                            error = null,
+                        ),
+                    )
+                }
+            }
+            AiSessionState.LoggedOut -> {
+                returnAfterLogin = AiReturnTarget.Source
+                mutableState.update { it.copy(screen = AiScreen.Login, login = it.login.copy(error = null)) }
+            }
+        }
+    }
+
+    private fun confirmSource() {
+        val current = mutableState.value
+        if (current.screen != AiScreen.Source) return
+        if (!current.source.readyForConsent) {
+            val message = when {
+                current.source.asset == null -> "请先选择本地视频或回放"
+                !current.source.asset.available -> "素材不可读，请重新选择"
+                else -> "该视频没有音轨，无法进行 AI 分析"
+            }
+            mutableState.update { it.copy(source = it.source.copy(error = message)) }
+            return
+        }
+        val session = current.session
+        if (session !is AiSessionState.Active) {
+            returnAfterLogin = AiReturnTarget.Source
+            mutableState.update { it.copy(screen = AiScreen.Login) }
+            return
+        }
+        if (!current.gate.canAnalyze) {
+            mutableState.update { it.copy(screen = AiScreen.Blocked) }
+            return
+        }
+        mutableState.update {
+            it.copy(screen = AiScreen.Consent, consent = AiConsentUi())
+        }
+    }
+
+    // ---- Consent ----
+
+    private fun toggleDanmakuUpload() {
+        val current = mutableState.value
+        if (current.screen != AiScreen.Consent || current.consent.submitting) return
+        if (!canUploadDanmaku(current)) return
+        mutableState.update {
+            it.copy(consent = it.consent.copy(uploadDanmaku = !it.consent.uploadDanmaku, error = null))
+        }
+    }
+
+    private fun canUploadDanmaku(state: AiWorkspaceUiState): Boolean {
+        val snapshot = runtime.danmakuSnapshot ?: return false
+        val asset = state.source.asset ?: return false
+        if (snapshot.danmaku.items.isEmpty()) return false
+        if (!state.gate.canSubmitInlineDanmaku) return false
+        return AiDanmakuRules.summarize(snapshot.danmaku, durationMsOf(asset)).submittedCount > 0
+    }
+
+    private fun durationMsOf(asset: VideoAsset): Long =
+        asset.metadata.durationUs.coerceAtLeast(0L) / 1_000L
+
+    private fun buildRequest(state: AiWorkspaceUiState): AiAudioUploadRequest? {
+        val asset = state.source.asset ?: return null
+        val snapshot = runtime.danmakuSnapshot
+        val danmaku = if (state.consent.uploadDanmaku && snapshot != null && canUploadDanmaku(state)) {
+            snapshot.danmaku
+        } else {
+            AiDanmaku.None
+        }
+        val options = AiCreateOptions(language = "zh", highlights = state.gate.canRequestHighlights)
+        return AiAudioUploadRequest(assetId = asset.id, danmaku = danmaku, options = options)
+    }
+
+    private fun confirmAnalysis() {
+        val current = mutableState.value
+        if (current.screen != AiScreen.Consent || current.consent.submitting) return
+        if (!current.consent.agreed) {
+            mutableState.update {
+                it.copy(consent = it.consent.copy(error = "请先确认同意本次上传与分析"))
+            }
+            return
+        }
+        val session = current.session
+        if (session !is AiSessionState.Active) {
+            returnAfterLogin = AiReturnTarget.Source
+            mutableState.update { it.copy(screen = AiScreen.Login) }
+            return
+        }
+        if (!current.gate.canAnalyze) {
+            mutableState.update { it.copy(screen = AiScreen.Blocked) }
+            return
+        }
+        if (!current.source.readyForConsent) {
+            mutableState.update { it.copy(consent = it.consent.copy(error = "素材不可用或没有音轨，请返回重新选择")) }
+            return
+        }
+        val request = buildRequest(current) ?: return
+        val existingTask = lastTaskId
+        val hasExistingAnalysis = existingTask != null && lastRequest == request &&
+            (current.job.status != null || current.job.uploadTask is AiUploadTaskState.Completed)
+        if (hasExistingAnalysis) {
+            // 已有同参数任务：需要用户明确确认后才可使用 forceNew = true 发起新分析。
+            mutableState.update { it.copy(consent = it.consent.copy(showNewAnalysisDialog = true, error = null)) }
+            return
+        }
+        submitUpload(request, forceNew = false)
+    }
+
+    private fun submitCurrentRequest(forceNew: Boolean) {
+        val current = mutableState.value
+        if (!current.consent.agreed || current.consent.submitting) return
+        val request = buildRequest(current) ?: return
+        submitUpload(request, forceNew)
+    }
+
+    private fun submitUpload(request: AiAudioUploadRequest, forceNew: Boolean) {
+        val context = currentContext()
+        if (context == null) {
+            mutableState.update { it.copy(screen = AiScreen.Login) }
+            return
+        }
+        mutableState.update { it.copy(consent = it.consent.copy(submitting = true, error = null)) }
+        viewModelScope.launch {
+            val start = try {
+                uploads.submit(request, forceNew)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not submit AI audio upload", error)
+                AiUploadTaskStart.Rejected(
+                    AiUploadTaskError(
+                        code = "submit_failed",
+                        message = error.message?.takeIf { it.isNotBlank() } ?: "提交分析任务失败，请重试",
+                        retryable = true,
+                    ),
+                )
+            }
+            if (!isCurrent(context)) return@launch
+            when (start) {
+                is AiUploadTaskStart.Started -> {
+                    lastRequest = request
+                    lastTaskId = start.taskId
+                    fakeSimulationJob?.cancel()
+                    fakeSimulationJob = null
+                    pollJob?.cancel()
+                    pollJob = null
+                    val asset = mutableState.value.source.asset
+                    linkedAssetFingerprint = asset?.fingerprint ?: linkedAssetFingerprint
+                    mutableState.update {
+                        it.copy(
+                            screen = AiScreen.Transfer,
+                            consent = it.consent.copy(submitting = false, error = null, showNewAnalysisDialog = false),
+                            job = AiJobUi(
+                                request = request,
+                                uploadTaskId = start.taskId,
+                                uploadTask = start.state,
+                            ),
+                            results = AiResultsUi(),
+                            reanalysis = AiReanalysisUi(evidenceMode = evidenceModeFor(request)),
+                            preview = AiPreviewUi(),
+                        )
+                    }
+                    persistJobIdentity()
+                    if (start.state is AiUploadTaskState.Completed) {
+                        beginJob(context, start.taskId, start.state.jobId)
+                    }
+                }
+                is AiUploadTaskStart.Rejected -> {
+                    mutableState.update {
+                        it.copy(
+                            consent = it.consent.copy(submitting = false, error = start.error.message),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun evidenceModeFor(request: AiAudioUploadRequest): AiEvidenceMode = when (val danmaku = request.danmaku) {
+        is AiDanmaku.Inline -> if (danmaku.items.isNotEmpty()) AiEvidenceMode.Reuse else AiEvidenceMode.None
+        else -> AiEvidenceMode.None
+    }
+
+    private fun defaultEvidenceMode(): AiEvidenceMode = AiEvidenceMode.None
+
+    private fun cancelLocalUpload() {
+        val taskId = mutableState.value.job.uploadTaskId ?: return
+        viewModelScope.launch {
+            try {
+                uploads.cancel(taskId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not cancel fake upload task", error)
+            }
+        }
+    }
+
+    private fun retryLocalUpload() {
+        val request = lastRequest ?: mutableState.value.job.request ?: return
+        val current = mutableState.value
+        if (current.consent.submitting) return
+        submitCurrentRequestFromRetry(request)
+    }
+
+    private fun submitCurrentRequestFromRetry(request: AiAudioUploadRequest) {
+        val context = currentContext() ?: return
+        mutableState.update { it.copy(consent = it.consent.copy(submitting = true, error = null)) }
+        viewModelScope.launch {
+            val start = try {
+                uploads.submit(request, forceNew = false)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                AiUploadTaskStart.Rejected(AiUploadTaskError("submit_failed", "提交分析任务失败，请重试", true))
+            }
+            if (!isCurrent(context)) return@launch
+            when (start) {
+                is AiUploadTaskStart.Started -> {
+                    lastRequest = request
+                    lastTaskId = start.taskId
+                    mutableState.update {
+                        it.copy(
+                            screen = AiScreen.Transfer,
+                            consent = it.consent.copy(submitting = false, error = null),
+                            job = AiJobUi(request = request, uploadTaskId = start.taskId, uploadTask = start.state),
+                            preview = AiPreviewUi(),
+                        )
+                    }
+                    persistJobIdentity()
+                    if (start.state is AiUploadTaskState.Completed) {
+                        beginJob(context, start.taskId, start.state.jobId)
+                    }
+                }
+                is AiUploadTaskStart.Rejected -> {
+                    mutableState.update {
+                        it.copy(
+                            screen = AiScreen.Transfer,
+                            consent = it.consent.copy(submitting = false, error = start.error.message),
+                            job = it.job.copy(actionMessage = start.error.message),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun onUploadStates(states: Map<String, AiUploadTaskState>) {
+        val current = mutableState.value
+        val taskId = current.job.uploadTaskId ?: return
+        val task = states[taskId] ?: return
+        mutableState.update { state ->
+            if (state.job.uploadTaskId != taskId) state
+            else state.copy(job = state.job.copy(uploadTask = task))
+        }
+        if (task is AiUploadTaskState.Completed) {
+            val context = currentContext() ?: return
+            if (mutableState.value.job.jobId == null) {
+                beginJob(context, taskId, task.jobId)
+            }
+        }
+    }
+
+    private fun beginJob(context: ActionContext, taskId: String, jobId: String) {
+        if (!isCurrent(context)) return
+        mutableState.update {
+            if (it.job.uploadTaskId != taskId) it
+            else it.copy(
+                // 用户离开 AI 页面时保持首页不变，后台任务继续推进，仅更新任务状态。
+                screen = if (it.screen == AiScreen.Transfer || it.screen == AiScreen.Running) AiScreen.Running else it.screen,
+                job = it.job.copy(
+                    jobId = jobId,
+                    status = null,
+                    snapshot = null,
+                    result = null,
+                    revision = 0L,
+                    resultVersion = 0L,
+                    syncError = null,
+                    offline = false,
+                    retrying = false,
+                    cancelling = false,
+                    actionMessage = null,
+                    showCancelDialog = false,
+                    fakeSimulation = null,
+                ),
+                results = AiResultsUi(),
+            )
+        }
+        persistJobIdentity()
+        if (runtime.fakeMode) {
+            startFakeCloudSimulation(context, jobId)
+        } else {
+            viewModelScope.launch { syncJobInternal(context, jobId) }
+        }
+    }
+
+    private fun startFakeCloudSimulation(context: ActionContext, jobId: String) {
+        fakeSimulationJob?.cancel()
+        val phases = listOf(
+            AiCloudPhase.Transcribing,
+            AiCloudPhase.Summarizing,
+            AiCloudPhase.Highlighting,
+            AiCloudPhase.Syncing,
+        )
+        mutableState.update { state ->
+            if (state.job.jobId != jobId) state
+            else state.copy(job = state.job.copy(fakeSimulation = AiFakeCloudSimulation(phases, 0)))
+        }
+        fakeSimulationJob = viewModelScope.launch {
+            for (index in phases.indices) {
+                delay(runtime.fakeCloudStageDelayMs)
+                if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return@launch
+                if (index < phases.size - 1) {
+                    val next = index + 1
+                    mutableState.update { state ->
+                        if (state.job.jobId != jobId) state
+                        else state.copy(job = state.job.copy(fakeSimulation = AiFakeCloudSimulation(phases, next)))
+                    }
+                }
+            }
+            syncJobInternal(context, jobId)
+        }
+    }
+
+    private fun fakeFinishSimulation() {
+        if (!runtime.fakeMode) return
+        val context = currentContext() ?: return
+        val jobId = mutableState.value.job.jobId ?: return
+        fakeSimulationJob?.cancel()
+        fakeSimulationJob = null
+        viewModelScope.launch { syncJobInternal(context, jobId) }
+    }
+
+    // ---- Job sync / results ----
+
+    private fun syncCurrentJob() {
+        val context = currentContext() ?: return
+        val jobId = mutableState.value.job.jobId ?: return
+        viewModelScope.launch { syncJobInternal(context, jobId) }
+    }
+
+    private suspend fun syncJobInternal(context: ActionContext, jobId: String) {
+        if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return
+        if (mutableState.value.job.simulatedOffline) {
+            handleSyncFailure(context, jobId, AiFailure.Network("当前处于模拟离线状态"))
+            return
+        }
+        val result = try {
+            repository.syncJob(jobId)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w(TAG, "Could not sync AI job", error)
+            AiCallResult.Failure(AiFailure.Network(error.message ?: "同步失败"))
+        }
+        if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return
+        when (result) {
+            is AiCallResult.Success -> applySnapshot(context, jobId, result.value)
+            is AiCallResult.Failure -> handleSyncFailure(context, jobId, result.failure)
+        }
+    }
+
+    private fun applySnapshot(context: ActionContext, jobId: String, snapshot: AiJobSnapshot) {
+        if (!isCurrent(context)) return
+        val current = mutableState.value
+        if (current.job.jobId != jobId) return
+        if (snapshot.status.jobId != jobId) return
+        val existing = current.job
+        // 单调约束：旧响应迟到不得回退状态或结果。
+        if (snapshot.status.revision < existing.revision) return
+        if (snapshot.latestResultVersion < existing.resultVersion && existing.result != null) return
+        val result = snapshot.result ?: existing.result
+        if (result != null && result.jobId != jobId) return
+        val resultVersion = maxOf(snapshot.latestResultVersion, existing.resultVersion)
+        val versionAdvanced = resultVersion > existing.resultVersion
+        val status = snapshot.status
+        snapshot.source?.sourceFingerprint?.let { resultSourceFingerprint = it }
+        resultSourceFingerprint = result?.sourceFingerprint ?: resultSourceFingerprint
+        val terminal = status.status.isTerminal
+        var nextScreen = current.screen
+        var results = current.results
+        if (terminal) {
+            fakeSimulationJob?.cancel()
+            fakeSimulationJob = null
+            pollJob?.cancel()
+            pollJob = null
+            // 用户停留在首页（screen == null）时只更新任务状态，不自动跳转子流程。
+            if (current.screen != null) {
+                when (status.status) {
+                    AiJobState.PartialFailed, AiJobState.Failed, AiJobState.Cancelled -> {
+                        nextScreen = if (current.screen == AiScreen.Results) AiScreen.Results else AiScreen.Partial
+                    }
+                    AiJobState.Completed -> {
+                        nextScreen = AiScreen.Results
+                        results = results.copy(
+                            tab = defaultResultTab(status, result),
+                            filterCategory = if (versionAdvanced) null else results.filterCategory,
+                        )
+                    }
+                    else -> Unit
+                }
+            } else if (status.status == AiJobState.Completed) {
+                results = results.copy(
+                    tab = defaultResultTab(status, result),
+                    filterCategory = if (versionAdvanced) null else results.filterCategory,
+                )
+            }
+        } else {
+            if (current.screen == AiScreen.Transfer) nextScreen = AiScreen.Running
+            if (nextScreen == AiScreen.Running) schedulePoll(context, jobId)
+        }
+        mutableState.update { state ->
+            if (state.job.jobId != jobId) state
+            else state.copy(
+                screen = nextScreen,
+                results = results,
+                job = state.job.copy(
+                    status = status,
+                    snapshot = snapshot,
+                    result = result,
+                    revision = maxOf(state.job.revision, status.revision),
+                    resultVersion = resultVersion,
+                    syncError = null,
+                    offline = false,
+                    actionMessage = null,
+                    fakeSimulation = if (terminal) null else state.job.fakeSimulation,
+                ),
+            )
+        }
+        persistJobIdentity()
+    }
+
+    private fun defaultResultTab(status: AiJobStatus, result: com.pockt48.lrc_to_cc_video.domain.ai.model.AiAnalysisResult?): AiResultTab {
+        if (result == null) return AiResultTab.Summary
+        val highlightsCompleted = result.modules.highlights == AiModuleState.Completed ||
+            status.modules.highlights == AiModuleState.Completed
+        return if (highlightsCompleted) AiResultTab.Highlights else AiResultTab.Summary
+    }
+
+    private fun handleSyncFailure(context: ActionContext, jobId: String, failure: AiFailure) {
+        if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return
+        if (failure is AiFailure.SessionChanged) return
+        if (failure is AiFailure.NotAuthenticated || (failure is AiFailure.Api && failure.status == 401)) {
+            applySession(repository.session.value)
+            return
+        }
+        val message = failureMessage(failure)
+        val hasCachedResult = mutableState.value.job.result != null
+        mutableState.update { state ->
+            if (state.job.jobId != jobId) state
+            else state.copy(
+                job = state.job.copy(
+                    syncError = message,
+                    offline = hasCachedResult,
+                    actionMessage = if (hasCachedResult) null else message,
+                    fakeSimulation = if (hasCachedResult) null else state.job.fakeSimulation,
+                ),
+            )
+        }
+    }
+
+    private fun schedulePoll(context: ActionContext, jobId: String) {
+        if (!foreground) return
+        pollJob?.cancel()
+        pollJob = viewModelScope.launch {
+            while (isActive) {
+                delay(POLL_INTERVAL_MS)
+                if (!foreground || !isCurrent(context) || mutableState.value.job.jobId != jobId) return@launch
+                if (mutableState.value.job.fakeSimulation != null) continue
+                syncJobInternal(context, jobId)
+                if (mutableState.value.job.status?.status?.isTerminal == true) return@launch
+            }
+        }
+    }
+
+    private fun retryHighlights() {
+        val current = mutableState.value
+        if (current.job.retrying) return
+        val jobId = current.job.jobId ?: return
+        if (!current.gate.canAnalyze) return
+        val retryable = current.job.status?.error?.retryable == true
+        if (!retryable) return
+        val context = currentContext() ?: return
+        mutableState.update { it.copy(job = it.job.copy(retrying = true, actionMessage = null)) }
+        viewModelScope.launch {
+            val result = try {
+                repository.retryJob(jobId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                AiCallResult.Failure(AiFailure.Network(error.message ?: "重试失败"))
+            }
+            if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return@launch
+            when (result) {
+                is AiCallResult.Success -> {
+                    mutableState.update { it.copy(job = it.job.copy(retrying = false)) }
+                    syncJobInternal(context, jobId)
+                }
+                is AiCallResult.Failure -> {
+                    if (result.failure is AiFailure.NotAuthenticated ||
+                        (result.failure is AiFailure.Api && result.failure.status == 401)
+                    ) {
+                        mutableState.update { it.copy(job = it.job.copy(retrying = false)) }
+                        applySession(repository.session.value)
+                    } else {
+                        mutableState.update {
+                            it.copy(job = it.job.copy(retrying = false, actionMessage = failureMessage(result.failure)))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun confirmCancelJob() {
+        val current = mutableState.value
+        if (current.job.cancelling) return
+        val jobId = current.job.jobId ?: return
+        val context = currentContext() ?: return
+        mutableState.update {
+            it.copy(job = it.job.copy(showCancelDialog = false, cancelling = true, actionMessage = null))
+        }
+        viewModelScope.launch {
+            val result = try {
+                repository.cancelJob(jobId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                AiCallResult.Failure(AiFailure.Network(error.message ?: "取消失败"))
+            }
+            if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return@launch
+            when (result) {
+                is AiCallResult.Success -> {
+                    mutableState.update { it.copy(job = it.job.copy(cancelling = false)) }
+                    syncJobInternal(context, jobId)
+                }
+                is AiCallResult.Failure -> {
+                    if (result.failure is AiFailure.NotAuthenticated ||
+                        (result.failure is AiFailure.Api && result.failure.status == 401)
+                    ) {
+                        mutableState.update { it.copy(job = it.job.copy(cancelling = false)) }
+                        applySession(repository.session.value)
+                    } else {
+                        mutableState.update {
+                            it.copy(job = it.job.copy(cancelling = false, actionMessage = failureMessage(result.failure)))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun openResultsFromPartial() {
+        val current = mutableState.value
+        if (current.job.result == null) return
+        val hasHighlights = current.job.result.highlights.isNotEmpty() &&
+            current.job.result.modules.highlights == AiModuleState.Completed
+        mutableState.update {
+            it.copy(
+                screen = AiScreen.Results,
+                results = it.results.copy(
+                    tab = if (hasHighlights) AiResultTab.Highlights else AiResultTab.Summary,
+                    filterCategory = null,
+                ),
+            )
+        }
+    }
+
+    // ---- Preview ----
+
+    private fun previewHighlight(id: String) {
+        val current = mutableState.value
+        val result = current.job.result ?: return
+        val highlight = result.highlights.firstOrNull { it.id == id } ?: return
+        if (!AiHighlightRules.isPlayable(highlight, result.durationMs)) {
+            mutableState.update { it.copy(job = it.job.copy(actionMessage = "该时间范围无效，无法定位原片")) }
+            return
+        }
+        openPreview(AiPreviewTarget(highlight.title, highlight.startMs, highlight.endMs, highlightId = highlight.id))
+    }
+
+    private fun previewChapter(index: Int) {
+        val current = mutableState.value
+        val result = current.job.result ?: return
+        val chapter = result.summary.chapters.getOrNull(index) ?: return
+        if (!AiHighlightRules.isPlayable(chapter, result.durationMs)) {
+            mutableState.update { it.copy(job = it.job.copy(actionMessage = "章节时间范围无效，无法定位原片")) }
+            return
+        }
+        openPreview(AiPreviewTarget(chapter.title, chapter.startMs, chapter.endMs, chapterIndex = index))
+    }
+
+    private fun openPreview(target: AiPreviewTarget) {
+        if (activeScope == null) return
+        mutableState.update {
+            it.copy(
+                screen = AiScreen.Preview,
+                preview = AiPreviewUi(target = target, prepared = false),
+            )
+        }
+        val epoch = scopeEpoch
+        viewModelScope.launch {
+            val asset = mutableState.value.source.asset
+            if (asset == null) {
+                updatePreviewMissing(epoch, target, "未关联原片，仅可查看分析结果")
+                return@launch
+            }
+            val verified = try {
+                assets.verify(asset.id)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not verify AI source asset", error)
+                null
+            }
+            if (epoch != scopeEpoch) return@launch
+            val current = mutableState.value
+            if (current.preview.target != target) return@launch
+            when {
+                verified == null || !verified.available ->
+                    updatePreviewMissing(epoch, target, "原片暂时不可用，仍可阅读已缓存结果；重新关联后才能定位")
+                linkedAssetFingerprint != null && verified.fingerprint != linkedAssetFingerprint ->
+                    updatePreviewMissing(epoch, target, "原片指纹与关联记录不一致，无法定位")
+                else -> mutableState.update {
+                    it.copy(
+                        source = it.source.copy(asset = verified),
+                        preview = it.preview.copy(
+                            prepared = true,
+                            sourceMissing = false,
+                            missingReason = null,
+                            relinkError = null,
+                            relinking = false,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    private fun updatePreviewMissing(epoch: Long, target: AiPreviewTarget, reason: String) {
+        if (epoch != scopeEpoch) return
+        mutableState.update { state ->
+            if (state.preview.target != target) state
+            else state.copy(
+                preview = state.preview.copy(
+                    prepared = true,
+                    sourceMissing = true,
+                    missingReason = reason,
+                    relinking = false,
+                ),
+            )
+        }
+    }
+
+    private fun relinkSourceFailureIfPickerExpected() {
+        mutableState.update { it.copy(preview = it.preview.copy(relinkError = null)) }
+    }
+
+    private fun relinkSource(uri: String) {
+        val current = mutableState.value
+        if (current.screen != AiScreen.Preview) return
+        val epoch = scopeEpoch
+        mutableState.update { it.copy(preview = it.preview.copy(relinking = true, relinkError = null)) }
+        viewModelScope.launch {
+            val imported = try {
+                assets.import(uri)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not import relinked source", error)
+                null
+            }
+            if (epoch != scopeEpoch) return@launch
+            if (imported == null || !imported.available) {
+                mutableState.update {
+                    it.copy(preview = it.preview.copy(relinking = false, relinkError = "无法读取所选原片，请重试"))
+                }
+                return@launch
+            }
+            val expected = linkedAssetFingerprint
+            val matches = expected != null && imported.fingerprint == expected
+            if (!matches) {
+                mutableState.update {
+                    it.copy(
+                        preview = it.preview.copy(
+                            relinking = false,
+                            sourceMissing = true,
+                            relinkError = "原片指纹不匹配，无法关联；已缓存的分析结果仍可阅读",
+                        ),
+                    )
+                }
+                return@launch
+            }
+            linkedAssetFingerprint = imported.fingerprint
+            mutableState.update {
+                it.copy(
+                    source = it.source.copy(asset = imported),
+                    preview = it.preview.copy(
+                        relinking = false,
+                        prepared = true,
+                        sourceMissing = false,
+                        missingReason = null,
+                        relinkError = null,
+                    ),
+                )
+            }
+        }
+    }
+
+    // ---- Reanalysis ----
+
+    private fun canReuseDanmaku(state: AiWorkspaceUiState): Boolean {
+        val request = state.job.request ?: return false
+        val inline = request.danmaku as? AiDanmaku.Inline ?: return false
+        val duration = state.job.result?.durationMs ?: state.source.asset?.let(::durationMsOf) ?: return false
+        if (inline.items.isEmpty()) return false
+        return AiDanmakuRules.summarize(inline, duration).hasValidData
+    }
+
+    private fun openReanalysis() {
+        val current = mutableState.value
+        val result = current.job.result
+        if (!AiResultRules.canReanalyze(current.gate.canReanalyzeHighlights, result)) return
+        val canReuse = canReuseDanmaku(current)
+        reanalysisOperationId = runtime.newOperationId()
+        pendingReanalysisRequest = null
+        mutableState.update {
+            it.copy(
+                screen = AiScreen.Reanalysis,
+                reanalysis = AiReanalysisUi(
+                    evidenceMode = if (canReuse) AiEvidenceMode.Reuse else AiEvidenceMode.None,
+                ),
+            )
+        }
+    }
+
+    private fun submitReanalysis() {
+        val current = mutableState.value
+        if (current.screen != AiScreen.Reanalysis || current.reanalysis.submitting) return
+        val jobId = current.job.jobId ?: return
+        val result = current.job.result ?: return
+        if (!current.gate.canReanalyzeHighlights) return
+        val preferences = if (current.gate.canChooseReviewBudget) {
+            current.reanalysis.preferences
+        } else {
+            com.pockt48.lrc_to_cc_video.domain.ai.model.AiPreferences()
+        }
+        val danmaku = when (current.reanalysis.evidenceMode) {
+            AiEvidenceMode.Reuse -> if (canReuseDanmaku(current)) AiDanmaku.Reuse else AiDanmaku.None
+            AiEvidenceMode.None -> AiDanmaku.None
+        }
+        val request = AiReanalysisRequest(
+            baseResultVersion = result.resultVersion,
+            preferences = preferences,
+            danmaku = danmaku,
+            allowPaidScan = false,
+        )
+        val operation = reanalysisOperationId ?: runtime.newOperationId().also { reanalysisOperationId = it }
+        launchReanalysis(jobId, request, operation)
+    }
+
+    private fun confirmPaidReanalysis() {
+        val current = mutableState.value
+        if (!current.reanalysis.paidConfirmationVisible || current.reanalysis.submitting) return
+        val previous = pendingReanalysisRequest ?: return
+        val jobId = current.job.jobId ?: return
+        val newRequest = previous.copy(allowPaidScan = true)
+        val newOperation = runtime.newOperationId()
+        reanalysisOperationId = newOperation
+        launchReanalysis(jobId, newRequest, newOperation)
+    }
+
+    private fun launchReanalysis(jobId: String, request: AiReanalysisRequest, operation: String) {
+        val context = currentContext() ?: return
+        pendingReanalysisRequest = request
+        mutableState.update {
+            it.copy(
+                reanalysis = it.reanalysis.copy(
+                    submitting = true,
+                    error = null,
+                    message = null,
+                    paidConfirmationVisible = false,
+                ),
+            )
+        }
+        viewModelScope.launch {
+            val result = try {
+                repository.reanalyzeHighlights(jobId, operation, request)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                AiCallResult.Failure(AiFailure.Network(error.message ?: "重新推荐失败"))
+            }
+            if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return@launch
+            when (result) {
+                is AiCallResult.Success -> {
+                    mutableState.update {
+                        it.copy(
+                            screen = AiScreen.Results,
+                            reanalysis = it.reanalysis.copy(submitting = false, error = null, message = null),
+                            results = it.results.copy(tab = AiResultTab.Highlights),
+                        )
+                    }
+                    syncJobInternal(context, jobId)
+                }
+                is AiCallResult.Failure -> handleReanalysisFailure(context, jobId, result.failure)
+            }
+        }
+    }
+
+    private fun handleReanalysisFailure(context: ActionContext, jobId: String, failure: AiFailure) {
+        if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return
+        if (failure is AiFailure.SessionChanged) return
+        if (failure is AiFailure.NotAuthenticated || (failure is AiFailure.Api && failure.status == 401)) {
+            mutableState.update { it.copy(reanalysis = it.reanalysis.copy(submitting = false)) }
+            applySession(repository.session.value)
+            return
+        }
+        val api = failure as? AiFailure.Api
+        val code = api?.error?.code
+        when {
+            ApiFailureCode.matches(failure, AiResultRules.PAID_SCAN_REQUIRED) -> {
+                // 未付费确认前绝不自动重发；保留旧结果。
+                mutableState.update {
+                    it.copy(
+                        reanalysis = it.reanalysis.copy(
+                            submitting = false,
+                            paidConfirmationVisible = true,
+                            error = null,
+                            message = null,
+                        ),
+                    )
+                }
+            }
+            code == AiErrorCodes.VersionConflict -> {
+                mutableState.update {
+                    it.copy(
+                        reanalysis = it.reanalysis.copy(
+                            submitting = false,
+                            error = "结果版本已变化，已刷新最新结果，请重新确认后提交",
+                        ),
+                    )
+                }
+                viewModelScope.launch { syncJobInternal(context, jobId) }
+            }
+            code == AiErrorCodes.EvidenceExpired -> {
+                mutableState.update {
+                    it.copy(
+                        reanalysis = it.reanalysis.copy(
+                            submitting = false,
+                            error = "分析证据已过期，请改为不使用弹幕或重新发起分析",
+                        ),
+                    )
+                }
+            }
+            code == AiErrorCodes.HighlightOutcomeUnknown || code == AiErrorCodes.RemoteMayBill -> {
+                mutableState.update {
+                    it.copy(
+                        reanalysis = it.reanalysis.copy(
+                            submitting = false,
+                            error = "远端结果未知，可能已产生新费用；请先核对最新结果，避免重复提交",
+                        ),
+                    )
+                }
+            }
+            else -> {
+                mutableState.update {
+                    it.copy(
+                        reanalysis = it.reanalysis.copy(
+                            submitting = false,
+                            error = failureMessage(failure),
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    // ---- Back / settings ----
+
+    private fun handleBack() {
+        val current = mutableState.value
+        val next = when (current.screen) {
+            AiScreen.Login -> null
+            AiScreen.Source -> null
+            AiScreen.Consent -> AiScreen.Source
+            AiScreen.Transfer -> null
+            AiScreen.Running -> null
+            AiScreen.Partial -> null
+            AiScreen.Results -> null
+            AiScreen.Reanalysis -> AiScreen.Results
+            AiScreen.Preview -> AiScreen.Results
+            AiScreen.Blocked -> null
+            AiScreen.Expired -> null
+            null -> null
+        }
+        mutableState.update {
+            it.copy(
+                screen = next,
+                preview = if (next != AiScreen.Preview && current.screen == AiScreen.Preview) AiPreviewUi() else it.preview,
+            )
+        }
+    }
+
+    private fun startLogin() {
+        val login = mutableState.value.login
+        if (login.submitting) return
+        val server = AiServiceAddress.parse(login.serverInput)
+        if (server == null) {
+            mutableState.update { it.copy(login = it.login.copy(error = "请输入有效的 HTTPS 服务地址")) }
+            return
+        }
+        val username = login.username.trim()
+        if (username.isEmpty()) {
+            mutableState.update { it.copy(login = it.login.copy(error = "请输入用户名")) }
+            return
+        }
+        if (login.password.isEmpty()) {
+            mutableState.update { it.copy(login = it.login.copy(error = "请输入密码")) }
+            return
+        }
+        mutableState.update { it.copy(login = it.login.copy(submitting = true, error = null)) }
+        viewModelScope.launch {
+            val result = try {
+                repository.login(server, username, login.password)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                AiCallResult.Failure(AiFailure.Network(error.message ?: "登录失败"))
+            }
+            when (result) {
+                is AiCallResult.Success -> {
+                    applySession(repository.session.value)
+                    try {
+                        repository.refreshCapabilities()
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        Log.w(TAG, "Could not refresh AI capabilities after login", error)
+                    }
+                    mutableState.update { it.copy(capabilities = repository.capabilities.value) }
+                    applySession(repository.session.value)
+                    val after = mutableState.value
+                    if (after.session !is AiSessionState.Active) {
+                        mutableState.update {
+                            it.copy(login = it.login.copy(submitting = false, error = "登录状态已变化，请重新登录"))
+                        }
+                        return@launch
+                    }
+                    mutableState.update {
+                        it.copy(
+                            login = it.login.copy(
+                                serverInput = server.baseUrl,
+                                password = "",
+                                submitting = false,
+                                error = null,
+                            ),
+                        )
+                    }
+                    if (!after.gate.canAnalyze) {
+                        mutableState.update { it.copy(screen = AiScreen.Blocked) }
+                    } else {
+                        routeAfterLogin()
+                    }
+                }
+                is AiCallResult.Failure -> {
+                    mutableState.update {
+                        it.copy(
+                            login = it.login.copy(
+                                submitting = false,
+                                error = failureMessage(result.failure),
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun routeAfterLogin() {
+        val current = mutableState.value
+        val target = returnAfterLogin
+        returnAfterLogin = AiReturnTarget.Source
+        if (target == AiReturnTarget.ResumeJob && current.job.jobId != null) {
+            resumeExistingJob()
+            return
+        }
+        if (current.source.asset == null) {
+            mutableState.update { it.copy(screen = null) }
+            return
+        }
+        mutableState.update {
+            it.copy(screen = if (it.gate.canAnalyze) AiScreen.Source else AiScreen.Blocked)
+        }
+    }
+
+    private fun resumeExistingJob() {
+        val current = mutableState.value
+        val jobId = current.job.jobId ?: return
+        val context = currentContext() ?: return
+        mutableState.update { it.copy(screen = AiScreen.Running) }
+        viewModelScope.launch {
+            val cached = try {
+                repository.jobSnapshot(jobId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                null
+            }
+            if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return@launch
+            if (cached != null) {
+                applySnapshot(context, jobId, cached)
+            }
+            val screen = mutableState.value.screen
+            if (screen == AiScreen.Running || screen == AiScreen.Partial || screen == AiScreen.Results) {
+                if (mutableState.value.job.status?.status?.isTerminal == false ||
+                    mutableState.value.job.status == null
+                ) {
+                    syncJobInternal(context, jobId)
+                }
+            }
+        }
+    }
+
+    private fun logout() {
+        viewModelScope.launch {
+            try {
+                repository.logout()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not log out AI service", error)
+            }
+            applySession(repository.session.value)
+            if (mutableState.value.session !is AiSessionState.LoggedOut) {
+                applySession(AiSessionState.LoggedOut)
+            }
+        }
+    }
+
+    private fun toggleSimulatedOffline() {
+        if (!runtime.fakeMode) return
+        val current = mutableState.value
+        if (current.job.result == null) return
+        val next = !current.job.simulatedOffline
+        mutableState.update {
+            it.copy(
+                job = it.job.copy(
+                    simulatedOffline = next,
+                    offline = next,
+                    syncError = if (next) "当前离线，显示上次成功同步的结果" else null,
+                ),
+            )
+        }
+    }
+
+    // ---- Persistence (process recreation) ----
+
+    private fun persistJobIdentity() {
+        val current = mutableState.value
+        val scope = current.activeScope ?: return
+        savedState[KEY_SERVER] = scope.server.baseUrl
+        savedState[KEY_ACCOUNT] = scope.account
+        savedState[KEY_JOB_ID] = current.job.jobId
+        savedState[KEY_TASK_ID] = current.job.uploadTaskId
+        savedState[KEY_ASSET_ID] = current.source.asset?.id
+        savedState[KEY_ASSET_FP] = linkedAssetFingerprint
+        savedState[KEY_RESULT_FP] = resultSourceFingerprint
+    }
+
+    private fun clearSavedJob() {
+        savedState.remove<String>(KEY_JOB_ID)
+        savedState.remove<String>(KEY_TASK_ID)
+        savedState.remove<String>(KEY_ASSET_ID)
+        savedState.remove<String>(KEY_ASSET_FP)
+        savedState.remove<String>(KEY_RESULT_FP)
+    }
+
+    private suspend fun restoreSavedJob(scope: AiAccountScope) {
+        val server = savedState.get<String>(KEY_SERVER)
+        val account = savedState.get<String>(KEY_ACCOUNT)
+        if (server != scope.server.baseUrl || account != scope.account) return
+        val jobId = savedState.get<String>(KEY_JOB_ID) ?: return
+        linkedAssetFingerprint = savedState.get(KEY_ASSET_FP)
+        resultSourceFingerprint = savedState.get(KEY_RESULT_FP)
+        val assetId = savedState.get<String>(KEY_ASSET_ID)
+        val asset = if (assetId != null) {
+            try {
+                assets.verify(assetId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                null
+            }
+        } else null
+        val snapshot = try {
+            repository.jobSnapshot(jobId)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            null
+        }
+        if (snapshot == null) return
+        mutableState.update {
+            it.copy(
+                source = it.source.copy(asset = asset),
+                job = AiJobUi(
+                    uploadTaskId = savedState.get(KEY_TASK_ID),
+                    jobId = jobId,
+                    status = snapshot.status,
+                    snapshot = snapshot,
+                    result = snapshot.result,
+                    revision = snapshot.status.revision,
+                    resultVersion = snapshot.latestResultVersion,
+                    offline = true,
+                    syncError = "已恢复上次任务记录",
+                ),
+            )
+        }
+        if (snapshot.status.status.isTerminal) {
+            mutableState.update {
+                it.copy(
+                    screen = if (snapshot.status.status == AiJobState.Completed) AiScreen.Results else AiScreen.Partial,
+                    results = it.results.copy(
+                        tab = defaultResultTab(snapshot.status, snapshot.result),
+                    ),
+                )
+            }
+        }
+    }
+
+    private fun failureMessage(failure: AiFailure): String = when (failure) {
+        is AiFailure.Api -> when (failure.error.code) {
+            AiErrorCodes.InvalidCredentials -> "用户名或密码错误"
+            AiErrorCodes.AuthenticationRequired -> "登录已失效，请重新登录"
+            AiErrorCodes.RateLimited -> "请求过于频繁，请稍后重试"
+            AiErrorCodes.UploadExpired -> "上传授权已过期，请重新上传"
+            AiErrorCodes.ReuploadRequired -> "需要重新上传音频"
+            AiErrorCodes.EvidenceExpired -> "分析证据已过期"
+            AiErrorCodes.VersionConflict -> "结果版本已变化，请刷新后重新确认"
+            AiErrorCodes.HighlightOutcomeUnknown, AiErrorCodes.RemoteMayBill ->
+                "远端结果未知，可能已产生新费用，请先核对最新结果"
+            AiErrorCodes.NotRetryable -> "当前操作不可重试"
+            AiErrorCodes.TerminalState -> "任务已结束，无法执行该操作"
+            AiErrorCodes.LoginLocked -> "登录尝试过多，请稍后再试"
+            else -> failure.error.message.ifBlank { "服务返回错误（${failure.status}）" }
+        }
+        is AiFailure.Network -> failure.message.ifBlank { "网络异常，请检查连接后重试" }
+        is AiFailure.InvalidResponse -> "服务返回数据异常"
+        is AiFailure.InvalidRequest -> failure.message
+        AiFailure.NotAuthenticated -> "登录已失效，请重新登录"
+        is AiFailure.CapabilityDisabled -> "当前服务未开放该能力"
+        AiFailure.SessionChanged -> "登录状态已变化，请重试"
+        is AiFailure.LocalStorage -> "本地存储异常：${failure.message}"
+    }
+
+    private object ApiFailureCode {
+        fun matches(failure: AiFailure, code: String): Boolean =
+            failure is AiFailure.Api && failure.error.code == code
+    }
+
+    companion object {
+        private const val TAG = "AiWorkspaceViewModel"
+        private const val POLL_INTERVAL_MS = 3_000L
+        private const val KEY_SERVER = "ai_server"
+        private const val KEY_ACCOUNT = "ai_account"
+        private const val KEY_JOB_ID = "ai_job_id"
+        private const val KEY_TASK_ID = "ai_task_id"
+        private const val KEY_ASSET_ID = "ai_asset_id"
+        private const val KEY_ASSET_FP = "ai_asset_fp"
+        private const val KEY_RESULT_FP = "ai_result_fp"
+    }
+}

@@ -25,8 +25,12 @@ android {
         debug {
             // 允许与手机上已安装的正式签名包共存，便于真机仪器化测试。
             applicationIdSuffix = ".debug"
+            // AI-02：仅 Debug 构建允许使用离线 Fake 分析与模拟上传状态。
+            buildConfigField("boolean", "AI_USE_FAKE", "true")
         }
         release {
+            // AI-02：正式构建固定使用真实 Repository/上传协调器，不启用 Fake 数据。
+            buildConfigField("boolean", "AI_USE_FAKE", "false")
             optimization {
                 enable = true
                 // 只重打包 androidx。kotlin/kotlinx 曾一并划入重打包范围，导致

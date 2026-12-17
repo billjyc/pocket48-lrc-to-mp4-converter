@@ -70,6 +70,10 @@ import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceMessage
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspacePrimaryButton
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceScaffold
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceWidth
+import com.pockt48.lrc_to_cc_video.ui.ai.AiEvent
+import com.pockt48.lrc_to_cc_video.ui.ai.AiHomeHeroCard
+import com.pockt48.lrc_to_cc_video.ui.ai.AiHomeTasksSection
+import com.pockt48.lrc_to_cc_video.ui.ai.AiWorkspaceUiState
 import com.pockt48.lrc_to_cc_video.ui.theme.WorkspaceSpacing
 import kotlinx.coroutines.launch
 
@@ -88,6 +92,9 @@ internal fun ImportScreen(
     templates: List<CustomVideoTemplate>,
     onApplyTemplate: (String) -> Unit,
     loadImage: suspend (BackgroundImage, Int) -> Bitmap,
+    aiState: AiWorkspaceUiState? = null,
+    onAiEvent: (AiEvent) -> Unit = {},
+    onPickAiVideo: () -> Unit = {},
 ) {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
@@ -119,10 +126,21 @@ internal fun ImportScreen(
         WorkspaceWidth(modifier.fillMaxSize().padding(padding)) { inset ->
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                    .padding(horizontal = inset, vertical = WorkspaceSpacing.large),
+                    .padding(horizontal = inset, vertical = WorkspaceSpacing.large)
+                    .testTag("workspace-home-content"),
                 verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.medium),
             ) {
+                if (aiState != null) {
+                    AiHomeHeroCard(
+                        state = aiState,
+                        onEvent = onAiEvent,
+                        onPickVideo = onPickAiVideo,
+                    )
+                }
                 StartCreationCard(enabled = state.canImport, onClick = { openedRevision = state.importRevision })
+                if (aiState != null) {
+                    AiHomeTasksSection(state = aiState, onEvent = onAiEvent)
+                }
                 if (state.loading && !showImport) {
                     ImportIndicator(state.importProgress)
                     TextButton(onClick = { onEvent(EditorUiEvent.CancelImport) }, enabled = !state.committingImport) {

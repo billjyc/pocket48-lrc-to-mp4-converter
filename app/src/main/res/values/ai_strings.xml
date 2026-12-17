@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ai_service_title">AI 服务</string>
+    <string name="ai_service_address">AI 服务地址与账号</string>
+</resources>

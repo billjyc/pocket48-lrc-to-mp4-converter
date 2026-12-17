@@ -22,6 +22,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.Appearance
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.DanmuTextStyle
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import com.pockt48.lrc_to_cc_video.ui.ai.AiWorkspaceViewModel
 import com.pockt48.lrc_to_cc_video.ui.editor.EditorScreen
 import com.pockt48.lrc_to_cc_video.ui.editor.EditorViewModel
 import com.pockt48.lrc_to_cc_video.ui.editor.PreviewFrame
@@ -41,6 +42,7 @@ class MainActivity : ComponentActivity() {
     @Inject internal lateinit var videoPlayer: com.pockt48.lrc_to_cc_video.ui.editor.VideoPlayer
     private val gallery by viewModels<GalleryViewModel>()
     private val appSettings by viewModels<AppSettingsViewModel>()
+    private val aiWorkspace by viewModels<AiWorkspaceViewModel>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         setTheme(R.style.Theme_LrcToCcVideo)
@@ -61,7 +63,7 @@ class MainActivity : ComponentActivity() {
             }
             LrcToCcVideoTheme(darkTheme = dark) {
                 EditorScreen(model, gallery, appSettings, versionName, ::createPreview, templates, images::preview,
-                    videos::thumbnail, ::createStyleSample, videoPlayer = videoPlayer)
+                    videos::thumbnail, ::createStyleSample, videoPlayer = videoPlayer, aiWorkspace = aiWorkspace)
             }
         }
     }

@@ -1,7 +1,10 @@
 package com.pockt48.lrc_to_cc_video.di
 
 import android.content.Context
+import com.pockt48.lrc_to_cc_video.BuildConfig
 import com.pockt48.lrc_to_cc_video.data.ai.DefaultAiRepository
+import com.pockt48.lrc_to_cc_video.data.ai.fake.FakeAiAudioUploads
+import com.pockt48.lrc_to_cc_video.data.ai.fake.FakeAiRepository
 import com.pockt48.lrc_to_cc_video.data.ai.audio.AiAudioDigester
 import com.pockt48.lrc_to_cc_video.data.ai.audio.MediaExtractorAudioExtractor
 import com.pockt48.lrc_to_cc_video.data.ai.audio.MessageDigestAiAudioDigester
@@ -25,6 +28,10 @@ import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiCredentialStore
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiOperationJournal
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiRepository
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiSnapshotStore
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmaku
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmakuItem
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmakuSnapshot
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiRuntimeConfig
 import com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets
 import dagger.Binds
 import dagger.Module
@@ -121,16 +128,41 @@ internal abstract class AiModule {
         @Provides
         @Singleton
         fun aiRepository(
+            @ApplicationContext context: Context,
             api: com.pockt48.lrc_to_cc_video.data.ai.remote.AiMobileApi,
             credentials: AiCredentialStore,
             snapshots: AiSnapshotStore,
             journal: AiOperationJournal,
-        ): AiRepository = DefaultAiRepository(
-            api = api,
-            credentials = credentials,
-            snapshots = snapshots,
-            journal = journal,
-        )
+        ): AiRepository = when (aiBackendFor(BuildConfig.AI_USE_FAKE)) {
+            AiBackend.Fake -> {
+                // 仅 Debug（AI_USE_FAKE=true）读取调试样例；Release 固定走真实 Repository。
+                val json = context.assets.open("phase11-examples.json")
+                    .bufferedReader(Charsets.UTF_8).use { it.readText() }
+                FakeAiRepository.fromJson(json)
+            }
+            AiBackend.Production -> DefaultAiRepository(
+                api = api,
+                credentials = credentials,
+                snapshots = snapshots,
+                journal = journal,
+            )
+        }
+
+        @Provides
+        @Singleton
+        fun aiRuntimeConfig(): AiRuntimeConfig = when (aiBackendFor(BuildConfig.AI_USE_FAKE)) {
+            AiBackend.Fake -> AiRuntimeConfig(
+                fakeMode = true,
+                danmakuSnapshot = AiDanmakuSnapshot(
+                    label = "示例弹幕快照（Fake 数据）",
+                    danmaku = AiDanmaku.Inline(
+                        offsetMs = -200L,
+                        items = listOf(AiDanmakuItem(id = "d1", timeMs = 12_200L, nickname = "示例", text = "好听")),
+                    ),
+                ),
+            )
+            AiBackend.Production -> AiRuntimeConfig(fakeMode = false, danmakuSnapshot = null)
+        }
 
         @Provides
         @Singleton
@@ -169,15 +201,18 @@ internal abstract class AiModule {
             taskStore: AiUploadTaskStore,
             files: AiUploadFiles,
             @Named("aiTaskScope") taskScope: CoroutineScope,
-        ): AiAudioUploads = AiAudioUploadCoordinator(
-            assets = assets,
-            extractor = extractor,
-            digester = digester,
-            repository = repository,
-            ossClient = ossClient,
-            taskStore = taskStore,
-            files = files,
-            taskScope = taskScope,
-        )
+        ): AiAudioUploads = when (aiBackendFor(BuildConfig.AI_USE_FAKE)) {
+            AiBackend.Fake -> FakeAiAudioUploads(repository = repository, scope = taskScope)
+            AiBackend.Production -> AiAudioUploadCoordinator(
+                assets = assets,
+                extractor = extractor,
+                digester = digester,
+                repository = repository,
+                ossClient = ossClient,
+                taskStore = taskStore,
+                files = files,
+                taskScope = taskScope,
+            )
+        }
     }
 }

@@ -48,6 +48,9 @@ import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceScaffold
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceWidth
 import com.pockt48.lrc_to_cc_video.ui.components.backgroundLabel
 import com.pockt48.lrc_to_cc_video.ui.components.DanmuPalette
+import com.pockt48.lrc_to_cc_video.ui.ai.AiEvent
+import com.pockt48.lrc_to_cc_video.ui.ai.AiServiceSettingsSection
+import com.pockt48.lrc_to_cc_video.ui.ai.AiWorkspaceUiState
 import com.pockt48.lrc_to_cc_video.ui.editor.PreviewPainter
 import com.pockt48.lrc_to_cc_video.ui.theme.WorkspaceSpacing
 
@@ -57,6 +60,7 @@ internal enum class SettingsPage(val label: Int) {
     Picture(R.string.phase8_default_picture),
     Export(R.string.phase8_default_export),
     Storage(R.string.phase8_storage_management),
+    AiService(R.string.ai_service_address),
     Guide(R.string.phase8_guide),
     About(R.string.phase8_about),
 }
@@ -77,6 +81,8 @@ internal fun AppSettingsScreen(
     section: SettingsPage? = null,
     onBack: () -> Unit = {},
     createStyleSample: ((List<Comment>, VideoStyle) -> PreviewPainter)? = null,
+    aiState: AiWorkspaceUiState? = null,
+    onAiEvent: (AiEvent) -> Unit = {},
 ) {
     val state by model.uiState.collectAsStateWithLifecycle()
     if (section == SettingsPage.TextStyle) {
@@ -132,6 +138,11 @@ internal fun AppSettingsScreen(
                             saved.size.toString())) { onSection(SettingsPage.Export) }
                         SettingsRow(R.string.phase8_storage_management, stringResource(R.string.workspace_folder_value,
                             state.output.folder)) { onSection(SettingsPage.Storage) }
+                        GroupTitle(R.string.ai_service_title, separate = true)
+                        SettingsRow(
+                            R.string.ai_service_address,
+                            aiStatusSummary(aiState),
+                        ) { onSection(SettingsPage.AiService) }
                         GroupTitle(R.string.phase8_support, separate = true)
                         SettingsRow(R.string.phase8_guide, null) { onSection(SettingsPage.Guide) }
                         SettingsRow(R.string.phase8_about, stringResource(R.string.workspace_app_version, versionName)) { onSection(SettingsPage.About) }
@@ -174,6 +185,13 @@ internal fun AppSettingsScreen(
                         )
                         WorkspaceMessage(stringResource(R.string.phase8_cache_info))
                         TextButton(onClick = { confirmClear = true }, enabled = state.canEdit) { Text(stringResource(R.string.phase8_clear_covers)) }
+                    }
+                    SettingsPage.AiService -> {
+                        if (aiState != null) {
+                            AiServiceSettingsSection(aiState, onAiEvent)
+                        } else {
+                            WorkspaceMessage(stringResource(R.string.ai_service_address))
+                        }
                     }
                     SettingsPage.Guide -> BackgroundGuide()
                     SettingsPage.About -> {
@@ -242,6 +260,12 @@ private fun appearanceLabel(value: Appearance) = when (value) {
     Appearance.System -> R.string.workspace_follow_system
     Appearance.Light -> R.string.workspace_light
     Appearance.Dark -> R.string.workspace_dark
+}
+
+private fun aiStatusSummary(state: AiWorkspaceUiState?): String? = when (val session = state?.session) {
+    is com.pockt48.lrc_to_cc_video.domain.ai.model.AiSessionState.Active -> "已登录 · ${session.scope.account}"
+    is com.pockt48.lrc_to_cc_video.domain.ai.model.AiSessionState.Expired -> "登录已过期"
+    com.pockt48.lrc_to_cc_video.domain.ai.model.AiSessionState.LoggedOut, null -> "未登录"
 }
 
 @Composable
