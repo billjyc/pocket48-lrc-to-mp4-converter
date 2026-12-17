@@ -1,0 +1,235 @@
+package com.pockt48.lrc_to_cc_video.data.ai.remote
+
+import com.pockt48.lrc_to_cc_video.data.ai.AiTestFixtures
+import com.pockt48.lrc_to_cc_video.data.ai.contract.AiJsonCodec
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCallResult
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiErrorCodes
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiFailure
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLoginRequest
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiServiceAddress
+import java.io.IOException
+import kotlinx.coroutines.test.runTest
+import okhttp3.Request
+import okio.Buffer
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class HttpAiMobileApiTest {
+    private val examples = AiTestFixtures.examples()
+    private val rawExamples = JSONObject(AiTestFixtures.examplesJson())
+    private val transport = RecordingTransport()
+    private val api = HttpAiMobileApi(transport)
+    private val server: AiServiceAddress = AiTestFixtures.server
+
+    @Test
+    fun buildsLoginRequestWithExactJsonAndNoAuth() = runTest {
+        transport.responder = { AiHttpResponse(200, """{"access_token":"t-1","token_type":"Bearer","expires_at_ms":1234}""") }
+        val result = api.login(server, AiLoginRequest("demo", "example"))
+        assertEquals("t-1", result.requireSuccess().accessToken)
+        assertEquals(1234L, result.requireSuccess().expiresAtMs)
+
+        val request = transport.requests.single()
+        assertEquals("POST", request.method)
+        assertEquals("https://api.example.com/api/mobile/v1/auth/login", request.url.toString())
+        assertNull(request.header("Authorization"))
+        assertNull(request.header("Idempotency-Key"))
+        assertTrue(request.header("Content-Type").orEmpty().startsWith("application/json"))
+        val body = request.bodyText()
+        assertEquals(AiJsonCodec.encodeLogin(AiLoginRequest("demo", "example")), body)
+        assertEquals(setOf("username", "password"), JSONObject(body).keys().asSequence().toSet())
+        assertEquals("demo", JSONObject(body).getString("username"))
+        assertEquals("example", JSONObject(body).getString("password"))
+    }
+
+    @Test
+    fun capabilitiesUsesBearerAndGetWithoutBody() = runTest {
+        transport.responder = { AiHttpResponse(200, rawExamples.getJSONObject("Capabilities").toString()) }
+        val caps = api.capabilities(server, "token-1").requireSuccess()
+        assertTrue(caps.analysisEnabled)
+        assertEquals(4, caps.features.size)
+        val request = transport.requests.single()
+        assertEquals("GET", request.method)
+        assertEquals("https://api.example.com/api/mobile/v1/capabilities", request.url.toString())
+        assertEquals("Bearer token-1", request.header("Authorization"))
+        assertNull(request.body)
+    }
+
+    @Test
+    fun declareUploadSendsIdempotencyHeaderAndExactDeclareBody() = runTest {
+        transport.responder = { AiHttpResponse(200, rawExamples.getJSONObject("Grant").toString()) }
+        val grant = api.declareAudioUpload(server, "token-1", "key-1", examples.declare).requireSuccess()
+        assertEquals("up_demo", grant.uploadId)
+        assertEquals("PUT", grant.method)
+        val request = transport.requests.single()
+        assertEquals("POST", request.method)
+        assertEquals("https://api.example.com/api/mobile/v1/uploads/audio", request.url.toString())
+        assertEquals("Bearer token-1", request.header("Authorization"))
+        assertEquals("key-1", request.header("Idempotency-Key"))
+        assertEquals(AiJsonCodec.encodeDeclare(examples.declare), request.bodyText())
+        assertEquals(
+            setOf("format", "mime", "codec", "sample_rate_hz", "channels", "size_bytes", "duration_ms", "audio_sha256", "content_md5"),
+            JSONObject(request.bodyText()).keys().asSequence().toSet(),
+        )
+
+        val invalid = api.declareAudioUpload(server, "token-1", "bad key", examples.declare)
+        assertEquals(AiFailure.InvalidRequest("Idempotency-Key 非法"), invalid.requireFailure())
+        assertEquals(1, transport.requests.size)
+    }
+
+    @Test
+    fun createJobAndNoBodyEndpointsFollowContract() = runTest {
+        transport.responder = { request ->
+            when {
+                request.url.encodedPath.endsWith("/analysis-jobs") ->
+                    AiHttpResponse(202, rawExamples.getJSONObject("Status").toString())
+                request.url.encodedPath.endsWith("/analysis-jobs/job_demo/retry") ->
+                    AiHttpResponse(202, rawExamples.getJSONObject("StatusV2").toString())
+                request.url.encodedPath.endsWith("/analysis-jobs/job_demo/cancel") ->
+                    AiHttpResponse(202, rawExamples.getJSONObject("StatusV2").toString())
+                request.url.encodedPath.endsWith("/analysis-jobs/job_demo/result") ->
+                    AiHttpResponse(200, rawExamples.getJSONObject("ResultV2").toString())
+                request.url.encodedPath.endsWith("/analysis-jobs/job_demo") ->
+                    AiHttpResponse(200, rawExamples.getJSONObject("Status").toString())
+                request.url.encodedPath.endsWith("/complete") ->
+                    AiHttpResponse(200, rawExamples.getJSONObject("Verified").toString())
+                request.url.encodedPath.endsWith("/auth/logout") ->
+                    AiHttpResponse(204, "ignored body")
+                request.url.encodedPath.endsWith("/uploads/audio/up_demo") ->
+                    AiHttpResponse(204, null)
+                else -> error("unexpected ${request.url}")
+            }
+        }
+
+        val create = api.createAnalysisJob(server, "token-1", "key-create", examples.create).requireSuccess()
+        assertEquals("job_demo", create.jobId)
+        val createRequest = transport.requests[0]
+        assertEquals("POST", createRequest.method)
+        assertEquals("key-create", createRequest.header("Idempotency-Key"))
+        assertEquals(AiJsonCodec.encodeCreateJob(examples.create), createRequest.bodyText())
+        assertEquals(
+            setOf("schema_version", "upload_id", "source", "audio", "danmaku", "options"),
+            JSONObject(createRequest.bodyText()).keys().asSequence().toSet(),
+        )
+
+        assertEquals("job_demo", api.jobStatus(server, "token-1", "job_demo").requireSuccess().jobId)
+        val statusRequest = transport.requests[1]
+        assertEquals("GET", statusRequest.method)
+        assertEquals("Bearer token-1", statusRequest.header("Authorization"))
+        assertNull(statusRequest.body)
+
+        assertEquals(2L, api.jobResult(server, "token-1", "job_demo").requireSuccess().resultVersion)
+        val resultRequest = transport.requests[2]
+        assertEquals("GET", resultRequest.method)
+        assertEquals("https://api.example.com/api/mobile/v1/analysis-jobs/job_demo/result", resultRequest.url.toString())
+
+        val retried = api.retryJob(server, "token-1", "job_demo", "key-retry").requireSuccess()
+        assertEquals(12L, retried.revision)
+        val retryRequest = transport.requests[3]
+        assertEquals("POST", retryRequest.method)
+        assertEquals("key-retry", retryRequest.header("Idempotency-Key"))
+        assertEquals("", retryRequest.bodyText())
+        assertEquals(0L, retryRequest.body?.contentLength())
+
+        assertEquals(12L, api.cancelJob(server, "token-1", "job_demo", "key-cancel").requireSuccess().revision)
+        assertEquals("key-cancel", transport.requests[4].header("Idempotency-Key"))
+        assertEquals("", transport.requests[4].bodyText())
+
+        assertEquals("verified", api.completeAudioUpload(server, "token-1", "up_demo").requireSuccess().status)
+        val completeRequest = transport.requests[5]
+        assertEquals("POST", completeRequest.method)
+        assertEquals("https://api.example.com/api/mobile/v1/uploads/audio/up_demo/complete", completeRequest.url.toString())
+        assertEquals("", completeRequest.bodyText())
+        assertNull(completeRequest.header("Idempotency-Key"))
+
+        assertTrue(api.discardAudioUpload(server, "token-1", "up_demo") is AiCallResult.Success)
+        val discardRequest = transport.requests[6]
+        assertEquals("DELETE", discardRequest.method)
+        assertEquals("https://api.example.com/api/mobile/v1/uploads/audio/up_demo", discardRequest.url.toString())
+
+        assertTrue(api.logout(server, "token-1") is AiCallResult.Success)
+        val logoutRequest = transport.requests[7]
+        assertEquals("POST", logoutRequest.method)
+        assertEquals("https://api.example.com/api/mobile/v1/auth/logout", logoutRequest.url.toString())
+        assertEquals("", logoutRequest.bodyText())
+    }
+
+    @Test
+    fun reanalyzeAcceptsBoth200And202Status() = runTest {
+        transport.responder = { AiHttpResponse(200, rawExamples.getJSONObject("StatusV2").toString()) }
+        assertEquals(2L, api.reanalyzeHighlights(server, "token", "job_demo", "key-1", examples.reanalysis).requireSuccess().resultVersion)
+        transport.responder = { AiHttpResponse(202, rawExamples.getJSONObject("StatusV2").toString()) }
+        assertEquals(2L, api.reanalyzeHighlights(server, "token", "job_demo", "key-2", examples.reanalysis).requireSuccess().resultVersion)
+        val request = transport.requests.first()
+        assertEquals("POST", request.method)
+        assertEquals("https://api.example.com/api/mobile/v1/analysis-jobs/job_demo/highlight-runs", request.url.toString())
+        assertEquals("key-1", request.header("Idempotency-Key"))
+        assertEquals(AiJsonCodec.encodeReanalysis(examples.reanalysis), request.bodyText())
+    }
+
+    @Test
+    fun mapsErrorResponsesAndInvalidBodiesStrictly() = runTest {
+        transport.responder = { AiHttpResponse(409, rawExamples.getJSONObject("Failure").toString()) }
+        val conflict = api.retryJob(server, "token", "job_demo", "key-1").requireFailure() as AiFailure.Api
+        assertEquals(409, conflict.status)
+        assertEquals(AiErrorCodes.IdempotencyConflict, conflict.error.code)
+        assertEquals("请求内容已改变", conflict.error.message)
+        assertFalse(conflict.error.retryable)
+        assertEquals("req_2", conflict.error.requestId)
+
+        transport.responder = { AiHttpResponse(500, "not json") }
+        val invalidError = api.capabilities(server, "token").requireFailure() as AiFailure.InvalidResponse
+        assertEquals(500, invalidError.httpStatus)
+        assertTrue(invalidError.message.contains("500"))
+
+        transport.responder = { AiHttpResponse(200, "not json") }
+        assertTrue(api.capabilities(server, "token").requireFailure() is AiFailure.InvalidResponse)
+
+        transport.responder = { AiHttpResponse(201, rawExamples.getJSONObject("Status").toString()) }
+        val unexpected = api.createAnalysisJob(server, "token", "key", examples.create).requireFailure()
+        assertTrue(unexpected is AiFailure.InvalidResponse)
+
+        transport.responder = { throw IOException("connection reset") }
+        val network = api.jobStatus(server, "token", "job_demo").requireFailure() as AiFailure.Network
+        assertEquals("网络请求失败", network.message)
+        assertFalse(network.message.contains("token"))
+
+        transport.responder = { AiHttpResponse(200, """{"access_token":"t","token_type":"Bearer","expires_at_ms":1,"extra":1}""") }
+        assertTrue(api.login(server, AiLoginRequest("demo", "example")).requireFailure() is AiFailure.InvalidResponse)
+    }
+
+    @Test
+    fun serverAddressWithPrefixIsJoinedOnlyOnce() = runTest {
+        val prefixed = requireNotNull(AiServiceAddress.parse("https://api.example.com/api/mobile/v1/"))
+        transport.responder = { AiHttpResponse(200, rawExamples.getJSONObject("Capabilities").toString()) }
+        api.capabilities(prefixed, "token").requireSuccess()
+        assertEquals(
+            "https://api.example.com/api/mobile/v1/capabilities",
+            transport.requests.single().url.toString(),
+        )
+    }
+
+    private fun Request.bodyText(): String {
+        val body = body ?: return ""
+        val buffer = Buffer()
+        body.writeTo(buffer)
+        return buffer.readUtf8()
+    }
+
+    private fun <T> AiCallResult<T>.requireSuccess(): T = (this as AiCallResult.Success).value
+
+    private fun <T> AiCallResult<T>.requireFailure(): AiFailure = (this as AiCallResult.Failure).failure
+}
+
+private class RecordingTransport : AiHttpTransport {
+    val requests = mutableListOf<Request>()
+    var responder: (Request) -> AiHttpResponse = { error("responder not configured") }
+
+    override suspend fun execute(request: Request): AiHttpResponse {
+        requests += request
+        return responder(request)
+    }
+}
