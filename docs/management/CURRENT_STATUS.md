@@ -36,18 +36,18 @@
 ## UX-04：PASS WITH NOTES（#30 已关闭）
 实现 63179d12，证据 35f3cdf8；[CI #74](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/actions/runs/49999676642) 成功。偏移重置复用既有事件；UX-05 联合补齐比例真实切换、非法偏移恢复、NOH 定向非零起点/偏移两模式导出。剩余发布证据由 #5 追踪，不等同正式发布。
 
-## UX-05：PASS WITH NOTES（开发证据通过，待所有者决策）
+## UX-05：PASS WITH NOTES（开发与视觉证据通过，待 PR 合并）
 截至 2026-12-17，main 7782d6c0，生产实现 08bae22a。[报告](../optimization/ux-05/01-implementation-and-acceptance-report.md)、[CI #75](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/actions/runs/50007738734) 成功、[阶段 #31](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/31) OPEN。作品失效记录分组、模板另存为使用独立模板 ID 与图片副本；无媒体引擎、格式或 Registry 改动。实际审查 8 份设备 XML 18/18、2 份 JVM XML 78/78；全量 558 JVM、Lint 0 error/105 warning 为实施报告统计。NOH-AN00 两模式 720p30 非零起点与偏移，90 帧/3s，提交容器、ffprobe、抽帧记录；只证明定向引擎与采样间隔，不等同生产 Coordinator/相册发布或标记级音画同步。未独立复跑设备、Gradle、解码或查看全部截图。iQOO、真实项目模板应用、实际作品任务状态流程、作品/模板 360dp、横屏、TalkBack、相册/剪映人工检查仍由 #5 追踪。正式 Registry 不变。
 
-D1 默认画面/导出重复 size 入口；D2 完整模板应用的时间覆盖语义与设计冲突；D3 多条失败/取消历史持久化：产品决策待所有者确认，不擅自改变。建议 D1/D3 后移，D2 明确保留默认时间并允许主动应用模板时间；是否本轮实施或后移由所有者批准。非阻塞不启动重复审查。
+2026-12-17 所有者已批准 D1–D3，详见 [决策索引](PROJECT_CONTEXT.md#ux-05-产品决策2026-12-17批准)。D1 [#35](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/35) UX-06；D2 [#36](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/36) AI 剪辑联动前验收；D3 [#37](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/37) AI 基础后规划统一任务中心。均不阻塞 UX-05 或 AI-01/02 基础实施，尚未实施。
 
-## UX-05 补充视觉走查（FAIL）
-用户提出高保真稿与截图差异后，实际检查全部 21 张 UX-05 真机截图，并抽查 19 张历史阶段截图；与设计及后续冻结契约对照，确认模板编辑结构/保存职责、默认样式分区、模板库空态/卡片、HSV 色板、作品选择语义等 P1 视觉差异。详见 [视觉走查](../optimization/ux-05/02-visual-walkthrough.md)、[#33](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/33)。此前源码功能与 CI 审核 PASS WITH NOTES 保留；视觉验收 FAIL，未重新执行真机；不视为媒体链路失败。建议单次收口已确认的 P1 UI 缺陷，D1–D3 仍待用户批准，其他非阻塞项 UX-06。
+## UX-05 补充视觉走查与复验
+用户提出高保真稿与截图差异后，实际检查全部 21 张 UX-05 真机截图，并抽查 19 张历史阶段截图；与设计及后续冻结契约对照，确认模板编辑结构/保存职责、默认样式分区、模板库空态/卡片、HSV 色板、作品选择语义等 P1 视觉差异。详见 [视觉走查](../optimization/ux-05/02-visual-walkthrough.md)、[#33](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/33)。此前源码功能与 CI 审核 PASS WITH NOTES 保留；视觉验收 FAIL，未重新执行真机；不视为媒体链路失败。初验 FAIL 为历史记录；随后 6179542 视觉整改、79d4d0e 补充验收，源码与 26 张原截图、9 张明确标记的夹具图均已审，8 份设备 XML 23/23、2 份 JVM XML 7/7，均零失败/错误/跳过；全量 563 JVM 为报告统计。CI #76/#77 成功，复审 PASS WITH NOTES。未独立真机重跑，真实任务运行、iQOO、系统级窄屏/横屏、TalkBack 与发布验收仍未验证，#5 独立。
 
 ## 下一任务
-UX-05 #31 保持 OPEN：建议 #33 的 P1 视觉收口、所有者确认 D1–D3 后关闭；通过后直接 AI-01 #25、AI-02 #26，UX-06 非阻塞工作后移。
+UX-05 #31/#33 保持 OPEN：视觉复审与产品决策门禁已满足，[PR #34](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/pull/34) 待所有者批准合并；[CI #77](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/actions/runs/50052534229) success。合并后完成阶段关闭，不再开启重复视觉整改。
 
-**用户最新排期：AI 前端保持 P1，但 UX-05 阶段验收完成后才启动（含协议/Mock）。** UX-03-05 → UX-04 → UX-05 → AI-01 #25 / AI-02 #26 → AI-03 #27。启动后 Mock 可并行；真实联调与媒体门禁不变。
+**用户最新排期：AI 前端保持 P1，但 UX-05 阶段验收完成后才启动（含协议/Mock）。** UX-03-05 → UX-04 → UX-05（待合并关闭）→ AI-01 #25 / AI-02 #26；D2 #36 与基础 AI 可独立排期，但必须在 AI-03 #27 实际剪辑联动之前验收。D3 #37 后续统一任务中心，D1 #35 后移 UX-06。启动后 Mock 可并行；真实联调与媒体门禁不变。
 
 后端 [pocket48-summarizer@f53bd3b](https://github.com/billjyc/pocket48-summarizer/commit/f53bd3ba570a8fcf0a174ce4a7838fff3eea18be) 已实现 11.1–11.4 后端主体并有隔离真实云测试记录；生产部署、实际 capabilities、人工高光质量及真实 Android 联调尚待确认。前端直接使用 `docs/roadmap/muke-next/shared/PHASE11_ANDROID_GUIDE.md`，禁止重写后端、自动付费或启用生产开关。UX-04/05 按既有范围完成，UX-06 非阻塞工作后移，涉及阻塞的 UI 和发布证据仍按原门禁执行。正式发布依旧禁止自动批准。
 
