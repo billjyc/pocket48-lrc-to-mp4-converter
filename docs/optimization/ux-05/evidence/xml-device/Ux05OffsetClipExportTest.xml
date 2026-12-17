@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="2" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-17T08:01:38" hostname="localhost">
+  <testsuite name="com.pockt48.lrc_to_cc_video.data.export.engine.Ux05OffsetClipExportTest" tests="2" failures="0" errors="0" skipped="0" time="6.265" timestamp="2026-12-17T08:01:38" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="pureDanmuAppliesOffsetOnceAtNonZeroStart" classname="com.pockt48.lrc_to_cc_video.data.export.engine.Ux05OffsetClipExportTest" time="2.819" />
+    <testcase name="compositionAppliesOffsetOnceAtNonZeroStart" classname="com.pockt48.lrc_to_cc_video.data.export.engine.Ux05OffsetClipExportTest" time="3.446" />
+  </testsuite>
+</testsuites>

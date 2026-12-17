@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="1" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-17T07:30:17" hostname="localhost">
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.CustomTemplateEditorScreenTest" tests="1" failures="0" errors="0" skipped="0" time="2.553" timestamp="2026-12-17T07:30:17" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="movingTheRegionUpdatesStateAndPreviewHidesSelectionControls" classname="com.pockt48.lrc_to_cc_video.ui.editor.CustomTemplateEditorScreenTest" time="2.553" />
+  </testsuite>
+</testsuites>

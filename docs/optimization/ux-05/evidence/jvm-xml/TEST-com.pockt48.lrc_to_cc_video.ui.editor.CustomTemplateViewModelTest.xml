@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.CustomTemplateViewModelTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-17T07:27:16.467Z" hostname="JLR1CNXM3M9W4" time="0.015">
+  <properties/>
+  <testcase name="plainSaveOverwritesTheEditedTemplate" classname="com.pockt48.lrc_to_cc_video.ui.editor.CustomTemplateViewModelTest" time="0.011"/>
+  <testcase name="saveAsNewKeepsTheOriginalTemplateAndEditsTheCopyAfterwards" classname="com.pockt48.lrc_to_cc_video.ui.editor.CustomTemplateViewModelTest" time="0.004"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
