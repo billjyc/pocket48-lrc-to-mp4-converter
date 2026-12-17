@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="2" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-17T06:33:22" hostname="localhost">
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.ExportRangeControlsTest" tests="2" failures="0" errors="0" skipped="0" time="12.953" timestamp="2026-12-17T06:33:22" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="narrowPanelStacksEndpointsAtLargeFontScale" classname="com.pockt48.lrc_to_cc_video.ui.editor.ExportRangeControlsTest" time="3.806" />
+    <testcase name="preciseRangeSupportsValidationAndPreviewsFromItsExactStart" classname="com.pockt48.lrc_to_cc_video.ui.editor.ExportRangeControlsTest" time="9.147" />
+  </testsuite>
+</testsuites>

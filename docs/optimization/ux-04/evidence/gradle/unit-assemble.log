@@ -1,0 +1,128 @@
+Starting a Gradle Daemon (subsequent builds will be faster)
+Calculating task graph as configuration cache cannot be reused because JVM has changed.
+
+> Configure project :app
+w: file:///Users/yjia7/AndroidStudioProjects/pocket48-lrc-to-mp4-converter/app/build.gradle.kts:55:41: 'fun srcDir(srcDir: Any): Any' is deprecated. Use `directories` mutable set instead.
+
+> Task :app:generateDebugAndroidTestAssets UP-TO-DATE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:extractDeepLinksDebug
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:generateDebugResources
+> Task :app:generateDebugBuildConfig
+> Task :app:mapDebugSourceSetPaths
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :app:javaPreCompileDebugUnitTest
+> Task :app:javaPreCompileDebug
+> Task :app:packageDebugResources
+> Task :app:desugarDebugFileDependencies
+> Task :app:mergeDebugJniLibFolders
+> Task :app:generateDebugGlobalSynthetics
+> Task :app:validateSigningDebug
+> Task :app:writeDebugAppMetadata
+> Task :app:writeDebugSigningConfigVersions
+> Task :app:preDebugAndroidTestBuild SKIPPED
+> Task :app:mergeDebugAssets
+> Task :app:compressDebugAssets
+> Task :app:generateDebugAndroidTestResources
+> Task :app:packageDebugAndroidTestResources
+> Task :app:processDebugAndroidTestNavigationResources
+> Task :app:processDebugNavigationResources
+> Task :app:checkDebugAarMetadata
+> Task :app:parseDebugAndroidTestLocalResources
+> Task :app:generateDebugAndroidTestRFile
+> Task :app:javaPreCompileDebugAndroidTest
+> Task :app:parseDebugLocalResources
+> Task :app:generateDebugRFile
+> Task :app:compileDebugNavigationResources
+> Task :app:generateDebugAndroidTestGlobalSynthetics
+> Task :app:mergeDebugNativeLibs
+> Task :app:mergeDebugAndroidTestManifest
+> Task :app:processDebugAndroidTestManifest
+> Task :app:generateDebugAndroidTestBuildConfig
+> Task :app:desugarDebugAndroidTestFileDependencies
+> Task :app:processDebugMainManifest
+> Task :app:processDebugManifest
+> Task :app:mergeDebugAndroidTestAssets
+> Task :app:checkDebugAndroidTestAarMetadata
+> Task :app:mapDebugAndroidTestSourceSetPaths
+> Task :app:processDebugManifestForPackage
+> Task :app:checkDebugAndroidTestDuplicateClasses
+> Task :app:checkDebugDuplicateClasses
+> Task :app:compileDebugAndroidTestNavigationResources
+> Task :app:compressDebugAndroidTestAssets
+> Task :app:mergeLibDexDebug
+> Task :app:mergeDebugAndroidTestJniLibFolders
+> Task :app:mergeLibDexDebugAndroidTest
+> Task :app:validateSigningDebugAndroidTest
+> Task :app:writeDebugAndroidTestSigningConfigVersions
+> Task :app:stripDebugDebugSymbols
+> Task :app:mergeDebugAndroidTestNativeLibs NO-SOURCE
+> Task :app:stripDebugAndroidTestDebugSymbols NO-SOURCE
+> Task :app:mergeDebugResources
+> Task :app:mergeDebugAndroidTestResources
+> Task :app:processDebugAndroidTestResources
+> Task :app:processDebugResources
+> Task :app:kspDebugKotlin
+> Task :app:mergeExtDexDebugAndroidTest
+> Task :app:mergeExtDexDebug
+> Task :app:compileDebugKotlin
+w: file:///Users/yjia7/AndroidStudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/data/export/Mp4Exporter.kt:138:35 Condition is always 'true'.
+w: file:///Users/yjia7/AndroidStudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/data/replay/ReplayDownloadJournal.kt:22:5 Redundant annotation target 'param'.
+w: file:///Users/yjia7/AndroidStudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/data/settings/ExportEngineSwitch.kt:18:5 Redundant annotation target 'param'.
+w: file:///Users/yjia7/AndroidStudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/data/settings/ProjectDraftStore.kt:72:5 Redundant annotation target 'param'.
+w: file:///Users/yjia7/AndroidStudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/editor/ImportScreen.kt:155:55 Unnecessary safe call on a non-null receiver of type 'LrcDocument'.
+
+> Task :app:processDebugJavaRes
+> Task :app:mergeDebugJavaResource
+> Task :app:compileDebugJavaWithJavac
+> Task :app:hiltSyncDebug
+> Task :app:hiltAggregateDepsDebug
+> Task :app:hiltJavaCompileDebug
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:kspDebugUnitTestKotlin
+> Task :app:kspDebugAndroidTestKotlin
+> Task :app:transformDebugClassesWithAsm
+> Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:compileDebugUnitTestKotlin
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:hiltSyncDebugUnitTest
+> Task :app:processDebugUnitTestJavaRes
+> Task :app:hiltAggregateDepsDebugUnitTest
+> Task :app:hiltJavaCompileDebugUnitTest NO-SOURCE
+
+> Task :app:compileDebugAndroidTestKotlin
+w: file:///Users/yjia7/AndroidStudioProjects/pocket48-lrc-to-mp4-converter/app/src/androidTest/java/com/pockt48/lrc_to_cc_video/data/export/B05AcceptanceTest.kt:259:44 Unnecessary non-null assertion (!!) on a non-null receiver of type 'FfmpegEngine.Outcome'.
+w: file:///Users/yjia7/AndroidStudioProjects/pocket48-lrc-to-mp4-converter/app/src/androidTest/java/com/pockt48/lrc_to_cc_video/data/export/B05AcceptanceTest.kt:261:30 Unnecessary non-null assertion (!!) on a non-null receiver of type 'FfmpegEngine.Outcome'.
+w: file:///Users/yjia7/AndroidStudioProjects/pocket48-lrc-to-mp4-converter/app/src/androidTest/java/com/pockt48/lrc_to_cc_video/data/export/B05AcceptanceTest.kt:262:30 Unnecessary non-null assertion (!!) on a non-null receiver of type 'FfmpegEngine.Outcome'.
+w: file:///Users/yjia7/AndroidStudioProjects/pocket48-lrc-to-mp4-converter/app/src/androidTest/java/com/pockt48/lrc_to_cc_video/data/export/ExportCoordinatorGateTest.kt:736:52 Check for instance is always 'true'.
+w: file:///Users/yjia7/AndroidStudioProjects/pocket48-lrc-to-mp4-converter/app/src/androidTest/java/com/pockt48/lrc_to_cc_video/data/export/ExportCoordinatorGateTest.kt:738:28 No cast needed.
+w: file:///Users/yjia7/AndroidStudioProjects/pocket48-lrc-to-mp4-converter/app/src/androidTest/java/com/pockt48/lrc_to_cc_video/diagnostics/RotationDiagnosticTest.kt:82:9 Only safe (?.) or non-null asserted (!!.) calls are allowed on a nullable receiver of type 'Any?'.
+w: file:///Users/yjia7/AndroidStudioProjects/pocket48-lrc-to-mp4-converter/app/src/androidTest/java/com/pockt48/lrc_to_cc_video/experiment/TransformerReplaySmokeTest.kt:88:65 Unnecessary non-null assertion (!!) on a non-null receiver of type 'TransformerReplaySmokeTest.TrackInfo'.
+
+> Task :app:transformDebugUnitTestClassesWithAsm
+> Task :app:processDebugAndroidTestJavaRes
+> Task :app:mergeDebugAndroidTestJavaResource
+> Task :app:compileDebugAndroidTestJavaWithJavac
+> Task :app:hiltSyncDebugAndroidTest
+> Task :app:dexBuilderDebug
+> Task :app:hiltAggregateDepsDebugAndroidTest
+> Task :app:hiltJavaCompileDebugAndroidTest NO-SOURCE
+> Task :app:mergeProjectDexDebug
+> Task :app:transformDebugAndroidTestClassesWithAsm
+> Task :app:packageDebug
+> Task :app:createDebugApkListingFileRedirect
+> Task :app:assembleDebug
+> Task :app:testDebugUnitTest
+> Task :app:dexBuilderDebugAndroidTest
+> Task :app:mergeProjectDexDebugAndroidTest
+> Task :app:packageDebugAndroidTest
+> Task :app:assembleDebugAndroidTest
+> Task :app:createDebugAndroidTestApkListingFileRedirect
+
+BUILD SUCCESSFUL in 3m 34s
+86 actionable tasks: 86 executed
+Configuration cache entry stored.
