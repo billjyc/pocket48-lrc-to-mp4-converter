@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="1" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-17T12:19:14" hostname="localhost">
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.components.DanmuStyleEditorTest" tests="1" failures="0" errors="0" skipped="0" time="3.598" timestamp="2026-12-17T12:19:14" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="messageControlsKeepNicknameFormattingAndRejectUnconfirmedHex" classname="com.pockt48.lrc_to_cc_video.ui.components.DanmuStyleEditorTest" time="3.598" />
+  </testsuite>
+</testsuites>

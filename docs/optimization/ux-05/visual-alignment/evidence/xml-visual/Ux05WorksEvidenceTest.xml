@@ -1,0 +1,12 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="4" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-17T12:19:55" hostname="localhost">
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.gallery.Ux05WorksEvidenceTest" tests="4" failures="0" errors="0" skipped="0" time="7.438" timestamp="2026-12-17T12:19:55" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="worksPageWithActualRunningStateFixture" classname="com.pockt48.lrc_to_cc_video.ui.gallery.Ux05WorksEvidenceTest" time="3.262" />
+    <testcase name="worksPageWithDataFixture" classname="com.pockt48.lrc_to_cc_video.ui.gallery.Ux05WorksEvidenceTest" time="1.664" />
+    <testcase name="worksPageLightThemeNarrowFixture" classname="com.pockt48.lrc_to_cc_video.ui.gallery.Ux05WorksEvidenceTest" time="1.233" />
+    <testcase name="worksPageWithInvalidRecordFixture" classname="com.pockt48.lrc_to_cc_video.ui.gallery.Ux05WorksEvidenceTest" time="1.279" />
+  </testsuite>
+</testsuites>

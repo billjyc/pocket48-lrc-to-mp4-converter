@@ -1,0 +1,13 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="5" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-17T12:18:44" hostname="localhost">
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.components.WorkspaceColorDialogTest" tests="5" failures="0" errors="0" skipped="0" time="9.152" timestamp="2026-12-17T12:18:44" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="rgbSlidersUpdateHexAndHsvState" classname="com.pockt48.lrc_to_cc_video.ui.components.WorkspaceColorDialogTest" time="2.132" />
+    <testcase name="lightThemeLargeFontKeepsHsvRgbAndHexControlsUsable" classname="com.pockt48.lrc_to_cc_video.ui.components.WorkspaceColorDialogTest" time="1.445" />
+    <testcase name="hexInputUpdatesHsvStateAndRgbSliders" classname="com.pockt48.lrc_to_cc_video.ui.components.WorkspaceColorDialogTest" time="2.066" />
+    <testcase name="hueBarAndSvPanelUpdateHexRgbSlidersAndAppliedColor" classname="com.pockt48.lrc_to_cc_video.ui.components.WorkspaceColorDialogTest" time="1.301" />
+    <testcase name="invalidHexCannotBeAppliedAndCancelCommitsNothing" classname="com.pockt48.lrc_to_cc_video.ui.components.WorkspaceColorDialogTest" time="2.208" />
+  </testsuite>
+</testsuites>

@@ -1,0 +1,12 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="4" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-17T12:20:16" hostname="localhost">
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.CustomTemplateEditorScreenTest" tests="4" failures="0" errors="0" skipped="0" time="7.708" timestamp="2026-12-17T12:20:16" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="lightThemeNarrowScreenKeepsTabsAndPrimaryActionsReachable" classname="com.pockt48.lrc_to_cc_video.ui.editor.CustomTemplateEditorScreenTest" time="2.266" />
+    <testcase name="saveAndSaveAsDialogsEmitRequestedNameAndScope" classname="com.pockt48.lrc_to_cc_video.ui.editor.CustomTemplateEditorScreenTest" time="2.525" />
+    <testcase name="switchingTabsKeepsConfiguredRegionSizeAndTiming" classname="com.pockt48.lrc_to_cc_video.ui.editor.CustomTemplateEditorScreenTest" time="1.739" />
+    <testcase name="movingTheRegionUpdatesStateAndPreviewHidesSelectionControls" classname="com.pockt48.lrc_to_cc_video.ui.editor.CustomTemplateEditorScreenTest" time="1.178" />
+  </testsuite>
+</testsuites>
