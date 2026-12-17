@@ -214,10 +214,11 @@ class AiAudioUploadHttpChainTest {
         assertEquals(1, ossTransport.requests.size)
         assertArrayEquals(AUDIO_BYTES, uploadedBodies.single())
         assertFalse(ossTransport.requests.single().url.toString().contains("api/mobile/v1"))
-        assertEquals(AiUploadTaskPhase.Completed, taskStore.load(
+        val chainRecord = (taskStore.load(
             com.pockt48.lrc_to_cc_video.domain.ai.model.AiAccountScope.of(server, "demo"),
             "task-chain",
-        )?.phase)
+        ) as AiUploadTaskLoadResult.Found).record
+        assertEquals(AiUploadTaskPhase.Completed, chainRecord.phase)
     }
 
     private fun sha256Hex(bytes: ByteArray): String =

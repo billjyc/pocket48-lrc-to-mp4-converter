@@ -1,6 +1,8 @@
 package com.pockt48.lrc_to_cc_video.data.ai.upload
 
 import com.pockt48.lrc_to_cc_video.data.ai.audio.AiAudioDigester
+import com.pockt48.lrc_to_cc_video.data.ai.contract.AiContractException
+import com.pockt48.lrc_to_cc_video.data.ai.contract.AiJsonCodec
 import com.pockt48.lrc_to_cc_video.data.ai.remote.AiOssClient
 import com.pockt48.lrc_to_cc_video.data.ai.remote.AiOssPutOutcome
 import com.pockt48.lrc_to_cc_video.domain.ai.AiAudioProfileRules
@@ -39,13 +41,17 @@ import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -70,9 +76,33 @@ internal class AiAudioUploadCoordinator(
     override val states: StateFlow<Map<String, AiUploadTaskState>> = _states
 
     private val flows = HashMap<String, MutableStateFlow<AiUploadTaskState?>>()
-    private val activeJobs = HashMap<String, Job>()
-    private val cancelRequested = HashSet<String>()
+    private val activeJobs = HashMap<TaskKey, Job>()
+    private val cancelRequested = HashSet<TaskKey>()
     private val metaLock = Any()
+    private val taskMutex = Mutex()
+    private var visibleScope: AiAccountScope? = repository.session.value.scopeOrNull
+
+    private data class TaskKey(
+        val scope: AiAccountScope,
+        val taskId: String,
+    )
+
+    init {
+        // Unconfined + UNDISPATCHED 保证登录切换/退出时公开状态同步清空。
+        taskScope.launch(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) {
+            repository.session.collect { state ->
+                val nextScope = state.scopeOrNull
+                synchronized(metaLock) {
+                    if (nextScope != visibleScope) {
+                        visibleScope = nextScope
+                        _states.value = emptyMap()
+                        flows.values.forEach { flow -> flow.value = null }
+                        flows.clear()
+                    }
+                }
+            }
+        }
+    }
 
     private sealed interface VerifyOutcome {
         data class Success(val record: AiUploadTaskRecord) : VerifyOutcome
@@ -96,7 +126,10 @@ internal class AiAudioUploadCoordinator(
         flows.getOrPut(taskId) { MutableStateFlow(_states.value[taskId]) }
     }
 
-    override suspend fun submit(request: AiAudioUploadRequest): AiUploadTaskStart {
+    override suspend fun submit(
+        request: AiAudioUploadRequest,
+        forceNew: Boolean,
+    ): AiUploadTaskStart {
         val scope = activeScope()
             ?: return AiUploadTaskStart.Rejected(
                 AiUploadTaskError("authentication_required", "请先登录 AI 服务", retryable = true),
@@ -138,193 +171,285 @@ internal class AiAudioUploadCoordinator(
         } catch (error: Exception) {
             null
         }
-        if (asset == null || !asset.available) {
-            return AiUploadTaskStart.Rejected(
-                AiUploadTaskError("source_unavailable", "原片不可用，请重新关联素材", retryable = false),
-            )
-        }
-        val sourceDurationMs = microsecondsToMilliseconds(asset.metadata.durationUs)
-        if (sourceDurationMs <= 0 || sourceDurationMs > MAX_SOURCE_DURATION_MS) {
-            return AiUploadTaskStart.Rejected(
-                AiUploadTaskError("source_unavailable", "原片时长无效或超过分析上限", retryable = false),
-            )
-        }
-        val existing = try {
-            taskStore.list(scope)
-        } catch (error: IOException) {
-            return AiUploadTaskStart.Rejected(
-                AiUploadTaskError("local_io", "读取本地任务记录失败", retryable = true),
-            )
-        }.firstOrNull { record ->
-            record.assetId == request.assetId &&
-                record.sourceFingerprint == asset.fingerprint &&
-                record.request == request &&
-                record.phase != AiUploadTaskPhase.Cancelled &&
-                !(record.phase == AiUploadTaskPhase.Failed && !record.errorRetryable)
-        }
-        if (existing != null) {
-            val active = synchronized(metaLock) { activeJobs[existing.taskId]?.isActive == true }
-            val state = if (active) {
-                _states.value[existing.taskId] ?: AiUploadTaskState.Working(
-                    existing.taskId,
-                    suggestedStage(existing),
+        val availableAsset = asset?.takeIf { it.available }
+        return taskMutex.withLock {
+            if (activeScope() != scope) {
+                return@withLock AiUploadTaskStart.Rejected(
+                    AiUploadTaskError("session_changed", "账号或登录状态已变化", retryable = true),
                 )
-            } else {
-                stateForRecord(scope, existing).also(::publish)
             }
-            return AiUploadTaskStart.Started(existing.taskId, state)
-        }
+            val records = when (val listed = taskStore.list(scope)) {
+                is AiUploadTaskListResult.Unreadable -> return@withLock AiUploadTaskStart.Rejected(
+                    AiUploadTaskError(
+                        "local_io",
+                        "读取本地任务记录失败或记录损坏，请先修复后再试",
+                        retryable = true,
+                    ),
+                )
+                is AiUploadTaskListResult.Loaded -> listed.records
+            }
+            fun matchesRequest(record: AiUploadTaskRecord): Boolean =
+                record.assetId == request.assetId &&
+                    record.request == request &&
+                    (availableAsset == null || record.sourceFingerprint == availableAsset.fingerprint)
 
-        val taskId = taskIdGenerator()
-        val record = AiUploadTaskRecord(
-            taskId = taskId,
-            assetId = request.assetId,
-            sourceId = asset.id,
-            sourceFingerprint = asset.fingerprint,
-            sourceDurationMs = sourceDurationMs,
-            sourceUri = sourceUri(asset.access),
-            request = request,
-            phase = AiUploadTaskPhase.Extracting,
-            updatedAtMs = clock(),
-        )
-        if (!persist(scope, record)) {
-            return AiUploadTaskStart.Rejected(
-                AiUploadTaskError("local_io", "无法保存本地任务记录", retryable = true),
+            val unresolved = records.firstOrNull { it.isUnresolvedCreate() }
+            if (unresolved != null) {
+                if (matchesRequest(unresolved)) {
+                    val state = existingStateFor(scope, unresolved)
+                    publish(scope, state)
+                    return@withLock AiUploadTaskStart.Started(unresolved.taskId, state)
+                }
+                return@withLock AiUploadTaskStart.Rejected(
+                    AiUploadTaskError(
+                        "create_pending_verification",
+                        "存在等待核验的分析任务，请先恢复核验原任务",
+                        retryable = true,
+                    ),
+                )
+            }
+            val sameRequest = records.filter(::matchesRequest)
+            val activeSame = sameRequest.firstOrNull { isActiveJob(scope, it.taskId) }
+            if (activeSame != null) {
+                val state = existingStateFor(scope, activeSame)
+                return@withLock AiUploadTaskStart.Started(activeSame.taskId, state)
+            }
+            val reusable = if (!forceNew) {
+                sameRequest.firstOrNull { it.phase != AiUploadTaskPhase.Cancelled }
+            } else {
+                sameRequest.firstOrNull { record ->
+                    record.phase != AiUploadTaskPhase.Completed &&
+                        record.phase != AiUploadTaskPhase.Cancelled &&
+                        !(record.phase == AiUploadTaskPhase.Failed && !record.errorRetryable)
+                }
+            }
+            if (reusable != null) {
+                val state = existingStateFor(scope, reusable)
+                publish(scope, state)
+                return@withLock AiUploadTaskStart.Started(reusable.taskId, state)
+            }
+            if (availableAsset == null) {
+                return@withLock AiUploadTaskStart.Rejected(
+                    AiUploadTaskError("source_unavailable", "原片不可用，请重新关联素材", retryable = false),
+                )
+            }
+            val sourceDurationMs = microsecondsToMilliseconds(availableAsset.metadata.durationUs)
+            if (sourceDurationMs <= 0 || sourceDurationMs > MAX_SOURCE_DURATION_MS) {
+                return@withLock AiUploadTaskStart.Rejected(
+                    AiUploadTaskError("source_unavailable", "原片时长无效或超过分析上限", retryable = false),
+                )
+            }
+            val taskId = taskIdGenerator()
+            val record = AiUploadTaskRecord(
+                taskId = taskId,
+                assetId = request.assetId,
+                sourceId = availableAsset.id,
+                sourceFingerprint = availableAsset.fingerprint,
+                sourceDurationMs = sourceDurationMs,
+                sourceUri = sourceUri(availableAsset.access),
+                request = request,
+                phase = AiUploadTaskPhase.Extracting,
+                updatedAtMs = clock(),
             )
+            if (!persist(scope, record)) {
+                return@withLock AiUploadTaskStart.Rejected(
+                    AiUploadTaskError("local_io", "无法保存本地任务记录", retryable = true),
+                )
+            }
+            val state = AiUploadTaskState.Working(taskId, AiAudioUploadStage.Extracting)
+            publish(scope, state)
+            launchTask(scope, taskId)
+            AiUploadTaskStart.Started(taskId, state)
         }
-        val state = AiUploadTaskState.Working(taskId, AiAudioUploadStage.Extracting)
-        publish(state)
-        launchTask(scope, taskId)
-        return AiUploadTaskStart.Started(taskId, state)
     }
 
-    override suspend fun restore(): List<AiUploadTaskState> {
-        val scope = repository.session.value.scopeOrNull ?: return emptyList()
-        val records = try {
-            taskStore.list(scope)
-        } catch (error: IOException) {
-            return emptyList()
+    override suspend fun restore(): List<AiUploadTaskState> = taskMutex.withLock {
+        val scope = repository.session.value.scopeOrNull ?: return@withLock emptyList()
+        val records = when (val listed = taskStore.list(scope)) {
+            is AiUploadTaskListResult.Unreadable -> return@withLock emptyList()
+            is AiUploadTaskListResult.Loaded -> listed.records
         }.sortedBy { it.updatedAtMs }
+        if (repository.session.value.scopeOrNull != scope) return@withLock emptyList()
         val restored = mutableListOf<AiUploadTaskState>()
         for (record in records) {
-            val active = synchronized(metaLock) { activeJobs[record.taskId]?.isActive == true }
-            if (active) {
-                _states.value[record.taskId]?.let { restored += it }
-                continue
+            val effective = if (
+                record.jobId != null &&
+                record.phase != AiUploadTaskPhase.Completed &&
+                !isActiveJob(scope, record.taskId)
+            ) {
+                val completed = record.copy(phase = AiUploadTaskPhase.Completed, updatedAtMs = clock())
+                persist(scope, completed)
+                completed
+            } else {
+                record
             }
-            val state = stateForRecord(scope, record)
-            publish(state)
+            val state = existingStateFor(scope, effective)
+            publish(scope, state)
             restored += state
         }
-        return restored
+        restored
     }
 
     override suspend fun resume(taskId: String): Boolean {
         val scope = activeScope() ?: return false
-        val record = try {
-            taskStore.load(scope, taskId)
-        } catch (error: IOException) {
-            null
-        } ?: return false
-        if (record.phase == AiUploadTaskPhase.Completed || record.phase == AiUploadTaskPhase.Cancelled) return false
-        if (record.phase == AiUploadTaskPhase.Failed && !record.errorRetryable) return false
-        val alreadyActive = synchronized(metaLock) { activeJobs[taskId]?.isActive == true }
-        if (alreadyActive) return true
-        val resumed = record.copy(
-            phase = resumptionPhase(record),
-            errorCode = null,
-            errorMessage = null,
-            errorRetryable = false,
-            errorRequestId = null,
-            updatedAtMs = clock(),
-        )
-        if (!persist(scope, resumed)) return false
-        val state = AiUploadTaskState.Working(taskId, suggestedStage(resumed))
-        publish(state)
-        launchTask(scope, taskId)
-        return true
+        return taskMutex.withLock {
+            if (activeScope() != scope) return@withLock false
+            val record = when (val loaded = taskStore.load(scope, taskId)) {
+                is AiUploadTaskLoadResult.Found -> loaded.record
+                AiUploadTaskLoadResult.Missing,
+                is AiUploadTaskLoadResult.Unreadable,
+                -> return@withLock false
+            }
+            val key = TaskKey(scope, taskId)
+            if (synchronized(metaLock) { activeJobs[key]?.isActive == true }) return@withLock true
+            if (record.jobId != null) {
+                if (record.phase == AiUploadTaskPhase.Completed) return@withLock false
+                val completed = record.copy(phase = AiUploadTaskPhase.Completed, updatedAtMs = clock())
+                if (!persist(scope, completed)) return@withLock false
+                awaitCleanupTaskFiles(scope, taskId)
+                publish(scope, AiUploadTaskState.Completed(taskId, record.jobId))
+                return@withLock true
+            }
+            if (record.phase == AiUploadTaskPhase.Completed || record.phase == AiUploadTaskPhase.Cancelled) {
+                return@withLock false
+            }
+            if (record.phase == AiUploadTaskPhase.Failed && !record.errorRetryable) return@withLock false
+            val resumed = record.copy(
+                phase = resumptionPhase(record),
+                errorCode = null,
+                errorMessage = null,
+                errorRetryable = false,
+                errorRequestId = null,
+                updatedAtMs = clock(),
+            )
+            if (!persist(scope, resumed)) return@withLock false
+            val state = AiUploadTaskState.Working(taskId, suggestedStage(resumed))
+            publish(scope, state)
+            launchTask(scope, taskId)
+            true
+        }
     }
 
     override suspend fun cancel(taskId: String) {
-        val job = synchronized(metaLock) {
-            cancelRequested.add(taskId)
-            activeJobs[taskId]
-        }
-        if (job != null && job.isActive) {
-            job.cancel(CancellationException("用户取消上传任务"))
-            job.join()
-            val stillPending = synchronized(metaLock) { cancelRequested.remove(taskId) }
-            if (stillPending) {
-                val scope = activeScope() ?: repository.session.value.scopeOrNull ?: return
-                finalizeCancelWithoutJob(scope, taskId)
+        val scope = repository.session.value.scopeOrNull ?: return
+        val key = TaskKey(scope, taskId)
+        var activeJob: Job? = null
+        taskMutex.withLock {
+            if (repository.session.value.scopeOrNull != scope) return@withLock
+            val record = when (val loaded = taskStore.load(scope, taskId)) {
+                is AiUploadTaskLoadResult.Found -> loaded.record
+                AiUploadTaskLoadResult.Missing,
+                is AiUploadTaskLoadResult.Unreadable,
+                -> return@withLock
             }
-            return
+            if (record.phase == AiUploadTaskPhase.Completed || record.phase == AiUploadTaskPhase.Cancelled) {
+                return@withLock
+            }
+            val job = synchronized(metaLock) { activeJobs[key] }
+            if (job != null && job.isActive) {
+                synchronized(metaLock) { cancelRequested.add(key) }
+                activeJob = job
+            } else if (record.isUnresolvedCreate()) {
+                publish(
+                    scope,
+                    AiUploadTaskState.Interrupted(taskId, AiAudioUploadStage.CreatingJob, recoverable = true),
+                )
+                return@withLock
+            } else {
+                awaitFinalizeCancelledLocked(scope, taskId, record)
+            }
         }
-        val scope = activeScope() ?: repository.session.value.scopeOrNull
-        if (scope == null) {
-            synchronized(metaLock) { cancelRequested.remove(taskId) }
-            return
+        val job = activeJob ?: return
+        job.cancel(CancellationException("用户取消上传任务"))
+        job.join()
+        taskMutex.withLock {
+            val pendingFallback = synchronized(metaLock) { cancelRequested.remove(key) }
+            if (!pendingFallback) return@withLock
+            if (repository.session.value.scopeOrNull != scope) return@withLock
+            val latest = when (val loaded = taskStore.load(scope, taskId)) {
+                is AiUploadTaskLoadResult.Found -> loaded.record
+                else -> return@withLock
+            }
+            if (latest.phase == AiUploadTaskPhase.Completed || latest.phase == AiUploadTaskPhase.Cancelled) {
+                return@withLock
+            }
+            if (latest.isUnresolvedCreate()) {
+                publish(
+                    scope,
+                    AiUploadTaskState.Interrupted(taskId, AiAudioUploadStage.CreatingJob, recoverable = true),
+                )
+                return@withLock
+            }
+            awaitFinalizeCancelledLocked(scope, taskId, latest)
         }
-        val record = try {
-            taskStore.load(scope, taskId)
-        } catch (error: IOException) {
-            null
-        }
-        if (record == null) {
-            synchronized(metaLock) { cancelRequested.remove(taskId) }
-            return
-        }
-        if (record.phase == AiUploadTaskPhase.Completed || record.phase == AiUploadTaskPhase.Cancelled) {
-            synchronized(metaLock) { cancelRequested.remove(taskId) }
-            return
-        }
-        finalizeCancelWithoutJob(scope, taskId, record)
-        synchronized(metaLock) { cancelRequested.remove(taskId) }
     }
 
-    private suspend fun finalizeCancelWithoutJob(
+    /** 调用方已持有 taskMutex。 */
+    private suspend fun awaitFinalizeCancelledLocked(
         scope: AiAccountScope,
         taskId: String,
-        existing: AiUploadTaskRecord? = null,
+        record: AiUploadTaskRecord,
     ) {
-        val record = existing ?: try {
-            taskStore.load(scope, taskId)
-        } catch (error: IOException) {
-            null
-        } ?: return
         val cancelled = record.copy(phase = AiUploadTaskPhase.Cancelled, updatedAtMs = clock())
         persist(scope, cancelled)
+        awaitCleanupTaskFiles(scope, taskId)
+        publish(scope, AiUploadTaskState.Cancelled(taskId))
+    }
+
+    private suspend fun awaitCleanupTaskFiles(scope: AiAccountScope, taskId: String) {
         withContext(NonCancellable) {
             runCatching { files.deleteTaskFiles(scope, taskId) }
         }
-        publish(AiUploadTaskState.Cancelled(taskId))
+    }
+
+    private suspend fun existingStateFor(scope: AiAccountScope, record: AiUploadTaskRecord): AiUploadTaskState {
+        if (isActiveJob(scope, record.taskId)) {
+            _states.value[record.taskId]?.let { return it }
+            return AiUploadTaskState.Working(record.taskId, suggestedStage(record))
+        }
+        return stateForRecord(scope, record)
     }
 
     private fun launchTask(scope: AiAccountScope, taskId: String) {
+        val key = TaskKey(scope, taskId)
         val job = taskScope.launch(start = CoroutineStart.LAZY) {
             val self = coroutineContext[Job]
             try {
                 runTask(scope, taskId)
             } finally {
                 synchronized(metaLock) {
-                    if (activeJobs[taskId] === self) activeJobs.remove(taskId)
+                    if (activeJobs[key] === self) activeJobs.remove(key)
                 }
             }
         }
         synchronized(metaLock) {
-            activeJobs[taskId] = job
+            if (activeJobs[key]?.isActive == true) {
+                job.cancel()
+                return
+            }
+            activeJobs[key] = job
         }
         job.start()
     }
 
     private suspend fun runTask(scope: AiAccountScope, taskId: String) {
-        var record = try {
-            taskStore.load(scope, taskId)
-        } catch (error: IOException) {
-            null
-        } ?: return
+        var record = when (val loaded = taskStore.load(scope, taskId)) {
+            is AiUploadTaskLoadResult.Found -> loaded.record
+            AiUploadTaskLoadResult.Missing,
+            is AiUploadTaskLoadResult.Unreadable,
+            -> return
+        }
         var sentCreate = false
         try {
+            if (record.jobId != null) {
+                val completed = record.copy(phase = AiUploadTaskPhase.Completed, updatedAtMs = clock())
+                if (record.phase != AiUploadTaskPhase.Completed) persist(scope, completed)
+                awaitCleanupTaskFiles(scope, taskId)
+                if (repository.session.value.scopeOrNull == scope) {
+                    publish(scope, AiUploadTaskState.Completed(taskId, record.jobId))
+                }
+                return
+            }
             val session = repository.session.value
             if (session !is AiSessionState.Active || session.scope != scope) {
                 return failTask(
@@ -336,9 +461,10 @@ internal class AiAudioUploadCoordinator(
             val capabilityState = repository.capabilities.value
             val gate = capabilityState.gate
             if (!gate.canUpload || !gate.canAnalyze) {
+                val retryable = record.verified || record.isUnresolvedCreate()
                 return failTask(
                     scope, taskId, record, suggestedStage(record),
-                    AiUploadTaskError("capability_disabled", "当前服务未开启音频上传或分析", false),
+                    AiUploadTaskError("capability_disabled", "当前服务未开启音频上传或分析", retryable),
                     deleteFiles = false,
                 )
             }
@@ -357,13 +483,14 @@ internal class AiAudioUploadCoordinator(
                 )
             }
 
+            if (!record.verified) {
             val audioFile = files.audioFile(scope, taskId, record.sourceFingerprint)
             val audioMeta = record.audio
             val cacheUsable = audioMeta != null &&
                 audioFile.isFile &&
                 audioFile.length() == audioMeta.declare.sizeBytes
             if (!cacheUsable) {
-                publish(AiUploadTaskState.Working(taskId, AiAudioUploadStage.Extracting))
+                publish(scope, AiUploadTaskState.Working(taskId, AiAudioUploadStage.Extracting))
                 record = record.copy(phase = AiUploadTaskPhase.Extracting, audio = null, updatedAtMs = clock())
                 if (!persist(scope, record)) {
                     return failTask(
@@ -398,6 +525,7 @@ internal class AiAudioUploadCoordinator(
                     val extracted = try {
                         extractor.extract(lease.asset, audioFile) { progress ->
                             publish(
+                                scope,
                                 AiUploadTaskState.Working(
                                     taskId,
                                     AiAudioUploadStage.Extracting,
@@ -421,7 +549,7 @@ internal class AiAudioUploadCoordinator(
                             deleteFiles = true,
                         )
                     }
-                    publish(AiUploadTaskState.Working(taskId, AiAudioUploadStage.Hashing))
+                    publish(scope, AiUploadTaskState.Working(taskId, AiAudioUploadStage.Hashing))
                     val digests = try {
                         digester.digest(audioFile)
                     } catch (error: IOException) {
@@ -497,7 +625,7 @@ internal class AiAudioUploadCoordinator(
                     }
                 }
                 if (!record.verified) {
-                    publish(AiUploadTaskState.Working(taskId, AiAudioUploadStage.Declaring))
+                    publish(scope, AiUploadTaskState.Working(taskId, AiAudioUploadStage.Declaring))
                     record = record.copy(phase = AiUploadTaskPhase.Declaring, updatedAtMs = clock())
                     if (!persist(scope, record)) {
                         return failTask(
@@ -587,96 +715,148 @@ internal class AiAudioUploadCoordinator(
                 }
             }
 
-            if (record.jobId == null) {
-                val createRequest = buildCreateRequest(record)
-                if (createRequest == null) {
-                    return failTask(
-                        scope, taskId, record, AiAudioUploadStage.CreatingJob,
-                        AiUploadTaskError("local_io", "任务请求数据不完整", true),
-                        deleteFiles = false,
-                    )
-                }
-                publish(AiUploadTaskState.Working(taskId, AiAudioUploadStage.CreatingJob))
-                record = record.copy(phase = AiUploadTaskPhase.CreatingJob, updatedAtMs = clock())
-                if (!persist(scope, record)) {
-                    return failTask(
-                        scope, taskId, record, AiAudioUploadStage.CreatingJob,
-                        AiUploadTaskError("local_io", "无法保存任务记录", true),
-                        deleteFiles = false,
-                    )
-                }
-                sessionError(scope)?.let { error ->
-                    return failTask(
-                        scope, taskId, record, AiAudioUploadStage.CreatingJob, error,
-                        deleteFiles = false,
-                    )
-                }
-                sentCreate = true
-                when (val createResult = repository.createJob(createOperationId(taskId), createRequest)) {
-                    is AiCallResult.Failure -> {
-                        val mapped = mapFailure(createResult.failure)
-                        return failTask(
-                            scope, taskId, record, AiAudioUploadStage.CreatingJob,
-                            mapped,
-                            deleteFiles = !mapped.retryable,
-                        )
+            }
+
+            val createRequest: AiCreateJobRequest
+            val createSnapshot: String
+            val persistedSnapshot = record.createRequestSnapshot
+            if (persistedSnapshot != null) {
+                createRequest = try {
+                    val decoded = AiJsonCodec.decodeCreateJob(persistedSnapshot)
+                    if (AiJsonCodec.encodeCreateJob(decoded) != persistedSnapshot) {
+                        return failClosedCreatePayload(scope, taskId, record)
                     }
-                    is AiCallResult.Success -> {
-                        val jobId = createResult.value.jobId
-                        record = record.copy(
-                            phase = AiUploadTaskPhase.Completed,
-                            jobId = jobId,
-                            errorCode = null,
-                            errorMessage = null,
-                            errorRetryable = false,
-                            errorRequestId = null,
+                    decoded
+                } catch (error: AiContractException) {
+                    return failClosedCreatePayload(scope, taskId, record)
+                }
+                createSnapshot = persistedSnapshot
+            } else {
+                val built = buildCreateRequest(record)
+                    ?: return failClosedCreatePayload(scope, taskId, record)
+                createSnapshot = try {
+                    AiJsonCodec.encodeCreateJob(built)
+                } catch (error: AiContractException) {
+                    return failClosedCreatePayload(scope, taskId, record)
+                }
+                createRequest = built
+            }
+            sessionError(scope)?.let { error ->
+                return failTask(
+                    scope, taskId, record, AiAudioUploadStage.CreatingJob, error,
+                    deleteFiles = false,
+                )
+            }
+            publish(scope, AiUploadTaskState.Working(taskId, AiAudioUploadStage.CreatingJob))
+            val prepared = record.copy(
+                phase = AiUploadTaskPhase.CreatingJob,
+                createAttempted = true,
+                createRequestSnapshot = createSnapshot,
+                createOutcomeUnknown = true,
+                errorCode = null,
+                errorMessage = null,
+                errorRetryable = false,
+                errorRequestId = null,
+                updatedAtMs = clock(),
+            )
+            record = prepared
+            if (!persist(scope, prepared)) {
+                return failTask(
+                    scope, taskId, prepared, AiAudioUploadStage.CreatingJob,
+                    AiUploadTaskError("local_io", "无法保存任务记录", true),
+                    deleteFiles = false,
+                )
+            }
+            sentCreate = true
+            when (val createResult = repository.createJob(createOperationId(taskId), createRequest)) {
+                is AiCallResult.Failure -> {
+                    val mapped = mapFailure(createResult.failure)
+                    if (isCreateOutcomeAmbiguous(createResult.failure)) {
+                        val pending = prepared.copy(
+                            phase = AiUploadTaskPhase.NeedsVerification,
+                            createOutcomeUnknown = true,
+                            errorCode = mapped.code,
+                            errorMessage = mapped.message,
+                            errorRetryable = true,
+                            errorRequestId = mapped.requestId,
                             updatedAtMs = clock(),
                         )
-                        if (!persist(scope, record)) {
-                            return failTask(
-                                scope, taskId, record, AiAudioUploadStage.CreatingJob,
-                                AiUploadTaskError("local_io", "任务状态保存失败", true),
-                                deleteFiles = false,
-                            )
-                        }
-                        withContext(NonCancellable) {
-                            runCatching { files.deleteTaskFiles(scope, taskId) }
-                        }
-                        publish(AiUploadTaskState.Completed(taskId, jobId))
+                        record = pending
+                        persist(scope, pending)
+                        awaitCleanupTaskFiles(scope, taskId)
+                        publish(
+                            scope,
+                            AiUploadTaskState.Interrupted(taskId, AiAudioUploadStage.CreatingJob, recoverable = true),
+                        )
+                        return
                     }
+                    record = prepared.copy(createOutcomeUnknown = false)
+                    return failTask(
+                        scope, taskId, record, AiAudioUploadStage.CreatingJob,
+                        mapped,
+                        deleteFiles = !mapped.retryable,
+                    )
                 }
-            } else {
-                record = record.copy(phase = AiUploadTaskPhase.Completed, updatedAtMs = clock())
-                persist(scope, record)
-                withContext(NonCancellable) {
-                    runCatching { files.deleteTaskFiles(scope, taskId) }
+                is AiCallResult.Success -> {
+                    val jobId = createResult.value.jobId
+                    val completed = prepared.copy(
+                        phase = AiUploadTaskPhase.Completed,
+                        jobId = jobId,
+                        createOutcomeUnknown = false,
+                        errorCode = null,
+                        errorMessage = null,
+                        errorRetryable = false,
+                        errorRequestId = null,
+                        updatedAtMs = clock(),
+                    )
+                    record = completed
+                    if (!persist(scope, completed)) {
+                        return failTask(
+                            scope, taskId, completed, AiAudioUploadStage.CreatingJob,
+                            AiUploadTaskError("local_io", "任务状态保存失败", true),
+                            deleteFiles = false,
+                        )
+                    }
+                    awaitCleanupTaskFiles(scope, taskId)
+                    publish(scope, AiUploadTaskState.Completed(taskId, jobId))
                 }
-                publish(AiUploadTaskState.Completed(taskId, record.jobId!!))
             }
         } catch (cancelled: CancellationException) {
-            val userCancel = synchronized(metaLock) { cancelRequested.remove(taskId) }
+            val key = TaskKey(scope, taskId)
+            val userCancel = synchronized(metaLock) { cancelRequested.remove(key) }
             if (userCancel) {
-                if (sentCreate) {
-                    // 远端创建请求结果未知：不得显示已取消，保留记录供同键恢复核验。
-                    val interrupted = record.copy(
+                val latest = when (val loaded = taskStore.load(scope, taskId)) {
+                    is AiUploadTaskLoadResult.Found -> loaded.record
+                    else -> record
+                }
+                val unresolvedCreate = sentCreate ||
+                    latest.createOutcomeUnknown ||
+                    latest.phase == AiUploadTaskPhase.CreatingJob ||
+                    latest.phase == AiUploadTaskPhase.NeedsVerification
+                if (unresolvedCreate) {
+                    val interrupted = latest.copy(
                         phase = AiUploadTaskPhase.Interrupted,
+                        createOutcomeUnknown = true,
                         updatedAtMs = clock(),
                     )
                     withContext(NonCancellable) {
                         runCatching { persist(scope, interrupted) }
                         runCatching { files.deleteTaskFiles(scope, taskId) }
                     }
-                    publish(AiUploadTaskState.Interrupted(taskId, AiAudioUploadStage.CreatingJob, recoverable = true))
+                    publish(
+                        scope,
+                        AiUploadTaskState.Interrupted(taskId, AiAudioUploadStage.CreatingJob, recoverable = true),
+                    )
                 } else {
                     withContext(NonCancellable) {
-                        val cancelledRecord = record.copy(
+                        val cancelledRecord = latest.copy(
                             phase = AiUploadTaskPhase.Cancelled,
                             updatedAtMs = clock(),
                         )
                         runCatching { persist(scope, cancelledRecord) }
                         runCatching { files.deleteTaskFiles(scope, taskId) }
                     }
-                    publish(AiUploadTaskState.Cancelled(taskId))
+                    publish(scope, AiUploadTaskState.Cancelled(taskId))
                 }
                 throw cancelled
             }
@@ -727,9 +907,10 @@ internal class AiAudioUploadCoordinator(
                     AiUploadTaskError("local_io", "无法保存任务记录", true),
                 )
             }
-            publish(AiUploadTaskState.Working(taskId, AiAudioUploadStage.Uploading, 0L, grant.sizeBytes))
+            publish(scope, AiUploadTaskState.Working(taskId, AiAudioUploadStage.Uploading, 0L, grant.sizeBytes))
             val outcome = ossClient.put(grant, audioFile) { uploadedBytes ->
                 publish(
+                    scope,
                     AiUploadTaskState.Working(
                         taskId,
                         AiAudioUploadStage.Uploading,
@@ -806,7 +987,7 @@ internal class AiAudioUploadCoordinator(
         sessionError(scope)?.let { error ->
             return VerifyOutcome.Failure(record, error)
         }
-        publish(AiUploadTaskState.Working(taskId, AiAudioUploadStage.Verifying))
+        publish(scope, AiUploadTaskState.Working(taskId, AiAudioUploadStage.Verifying))
         return when (val result = repository.completeAudioUpload(uploadId)) {
             is AiCallResult.Failure -> {
                 val failure = result.failure
@@ -890,15 +1071,20 @@ internal class AiAudioUploadCoordinator(
                 runCatching { files.deleteTaskFiles(scope, taskId) }
             }
         }
-        publish(AiUploadTaskState.Failed(taskId, error, error.retryable, stage))
+        publish(scope, AiUploadTaskState.Failed(taskId, error, error.retryable, stage))
     }
 
     private suspend fun stateForRecord(scope: AiAccountScope, record: AiUploadTaskRecord): AiUploadTaskState {
+        record.jobId?.let { return AiUploadTaskState.Completed(record.taskId, it) }
         val stage = suggestedStage(record)
         return when (record.phase) {
-            AiUploadTaskPhase.Completed -> record.jobId?.let { AiUploadTaskState.Completed(record.taskId, it) }
-                ?: AiUploadTaskState.Interrupted(record.taskId, stage, recoverable = true)
+            AiUploadTaskPhase.Completed -> AiUploadTaskState.Interrupted(record.taskId, stage, recoverable = true)
             AiUploadTaskPhase.Cancelled -> AiUploadTaskState.Cancelled(record.taskId)
+            AiUploadTaskPhase.NeedsVerification -> AiUploadTaskState.Interrupted(
+                taskId = record.taskId,
+                stage = AiAudioUploadStage.CreatingJob,
+                recoverable = true,
+            )
             AiUploadTaskPhase.Failed -> AiUploadTaskState.Failed(
                 taskId = record.taskId,
                 error = AiUploadTaskError(
@@ -919,7 +1105,7 @@ internal class AiAudioUploadCoordinator(
     }
 
     private suspend fun isRecoverable(scope: AiAccountScope, record: AiUploadTaskRecord): Boolean {
-        if (record.verified || record.uploadId != null || record.jobId != null) return true
+        if (record.jobId != null || record.verified || record.createOutcomeUnknown || record.uploadId != null) return true
         if (record.audio != null && files.audioFile(scope, record.taskId, record.sourceFingerprint).isFile) return true
         return try {
             assets.verify(record.assetId)?.available == true
@@ -930,17 +1116,62 @@ internal class AiAudioUploadCoordinator(
 
     private fun suggestedStage(record: AiUploadTaskRecord): AiAudioUploadStage = when {
         record.jobId != null -> AiAudioUploadStage.CreatingJob
-        record.verified -> AiAudioUploadStage.CreatingJob
+        record.verified || record.createOutcomeUnknown -> AiAudioUploadStage.CreatingJob
+        record.phase == AiUploadTaskPhase.CreatingJob || record.phase == AiUploadTaskPhase.NeedsVerification ->
+            AiAudioUploadStage.CreatingJob
         record.uploadId != null || record.uploadAttempted -> AiAudioUploadStage.Uploading
         record.audio != null -> AiAudioUploadStage.Declaring
         else -> AiAudioUploadStage.Extracting
     }
 
     private fun resumptionPhase(record: AiUploadTaskRecord): AiUploadTaskPhase = when {
-        record.verified -> AiUploadTaskPhase.CreatingJob
+        record.jobId != null -> AiUploadTaskPhase.Completed
+        record.verified || record.phase == AiUploadTaskPhase.NeedsVerification -> AiUploadTaskPhase.CreatingJob
         record.audio == null -> AiUploadTaskPhase.Extracting
         record.uploadId != null -> AiUploadTaskPhase.Uploading
         else -> AiUploadTaskPhase.Declaring
+    }
+
+    private fun AiUploadTaskRecord.isUnresolvedCreate(): Boolean =
+        jobId == null && (
+            createOutcomeUnknown ||
+                phase == AiUploadTaskPhase.NeedsVerification ||
+                phase == AiUploadTaskPhase.CreatingJob ||
+                (phase == AiUploadTaskPhase.Interrupted && createAttempted)
+            )
+
+    private fun isCreateOutcomeAmbiguous(failure: AiFailure): Boolean = when (failure) {
+        is AiFailure.Network,
+        is AiFailure.InvalidResponse,
+        AiFailure.NotAuthenticated,
+        AiFailure.SessionChanged,
+        is AiFailure.LocalStorage,
+        -> true
+        is AiFailure.Api -> {
+            val status = failure.status
+            status == 401 || status == 408 || status == 409 || status == 429 ||
+                status >= 500 || failure.error.retryable
+        }
+        is AiFailure.InvalidRequest, is AiFailure.CapabilityDisabled -> false
+    }
+
+    private suspend fun failClosedCreatePayload(
+        scope: AiAccountScope,
+        taskId: String,
+        record: AiUploadTaskRecord,
+    ) {
+        failTask(
+            scope = scope,
+            taskId = taskId,
+            record = record.copy(createOutcomeUnknown = true),
+            stage = AiAudioUploadStage.CreatingJob,
+            error = AiUploadTaskError(
+                code = "create_payload_invalid",
+                message = "原始创建请求快照缺失或损坏，已停止自动重发以避免重复计费",
+                retryable = false,
+            ),
+            deleteFiles = false,
+        )
     }
 
     private fun buildCreateRequest(record: AiUploadTaskRecord): AiCreateJobRequest? {
@@ -1085,13 +1316,19 @@ internal class AiAudioUploadCoordinator(
         }
     }
 
-    private fun publish(state: AiUploadTaskState) {
-        _states.update { it + (state.taskId to state) }
-        val flow = synchronized(metaLock) {
-            flows.getOrPut(state.taskId) { MutableStateFlow(null) }
+    private fun publish(scope: AiAccountScope, state: AiUploadTaskState) {
+        val current = repository.session.value.scopeOrNull
+        if (scope != current) return
+        synchronized(metaLock) {
+            if (visibleScope != scope) return
+            _states.update { it + (state.taskId to state) }
+            val flow = flows.getOrPut(state.taskId) { MutableStateFlow(null) }
+            flow.value = state
         }
-        flow.value = state
     }
+
+    private fun isActiveJob(scope: AiAccountScope, taskId: String): Boolean =
+        synchronized(metaLock) { activeJobs[TaskKey(scope, taskId)]?.isActive == true }
 
     private companion object {
         const val MAX_SOURCE_DURATION_MS = 18_000_000L

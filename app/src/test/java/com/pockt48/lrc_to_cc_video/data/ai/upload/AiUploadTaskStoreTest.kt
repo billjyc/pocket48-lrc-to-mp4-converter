@@ -1,6 +1,8 @@
 package com.pockt48.lrc_to_cc_video.data.ai.upload
 
 import com.pockt48.lrc_to_cc_video.data.ai.AiTestFixtures
+import com.pockt48.lrc_to_cc_video.data.ai.store.key
+import com.pockt48.lrc_to_cc_video.data.ai.store.sha256Hex
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAccountScope
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudioUploadRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateOptions
@@ -46,6 +48,9 @@ class AiUploadTaskStoreTest {
             uploadAttempted = true,
             verified = true,
             bindUntilMs = 1800085500000L,
+            createAttempted = true,
+            createRequestSnapshot = "{\"schema_version\":1}",
+            createOutcomeUnknown = true,
             jobId = null,
             errorCode = null,
             errorMessage = null,
@@ -66,6 +71,7 @@ class AiUploadTaskStoreTest {
         val failed = record("task-2", AiUploadTaskPhase.Failed).copy(
             verified = false,
             bindUntilMs = null,
+            createOutcomeUnknown = false,
             errorCode = "upload_expired",
             errorMessage = "上传授权已过期",
             errorRetryable = true,
@@ -81,44 +87,74 @@ class AiUploadTaskStoreTest {
             uploadAttempted = false,
             bindUntilMs = null,
             sourceUri = null,
+            createAttempted = false,
+            createRequestSnapshot = null,
+            createOutcomeUnknown = false,
         )
         assertEquals(noDanmaku, AiUploadTaskCodec.decode(AiUploadTaskCodec.encode(noDanmaku)))
     }
 
     @Test
-    fun fileStoreIsolatesAccountsPersistsListsAndSkipsCorruptRecords() = runTest {
+    fun fileStoreIsolatesAccountsAndDistinguishesMissingFromUnreadable() = runTest {
         val root = tempFolder.newFolder("upload-tasks")
         val store = FileAiUploadTaskStore(root, Dispatchers.Unconfined)
-        assertTrue(store.list(demoScope).isEmpty())
-        assertNull(store.load(demoScope, "task-1"))
+        assertEquals(AiUploadTaskListResult.Loaded(emptyList()), store.list(demoScope))
+        assertEquals(AiUploadTaskLoadResult.Missing, store.load(demoScope, "task-1"))
 
         store.save(demoScope, record())
         store.save(demoScope, record("task-2", AiUploadTaskPhase.CreatingJob))
-        assertEquals(record(), store.load(demoScope, "task-1"))
-        assertNull(store.load(otherScope, "task-1"))
-        assertEquals(2, store.list(demoScope).size)
-        assertTrue(store.list(otherScope).isEmpty())
+        val loaded = store.load(demoScope, "task-1")
+        assertEquals(AiUploadTaskLoadResult.Found(record()), loaded)
+        assertEquals(AiUploadTaskLoadResult.Missing, store.load(otherScope, "task-1"))
+        assertEquals(2, (store.list(demoScope) as AiUploadTaskListResult.Loaded).records.size)
+        assertEquals(AiUploadTaskListResult.Loaded(emptyList()), store.list(otherScope))
         assertFalse(root.walkTopDown().any { it.name == "demo" || it.name == "other" })
 
         val files = root.walkTopDown().filter { it.isFile }.toList()
         assertEquals(2, files.size)
         files.first().writeText("corrupt")
-        assertEquals(1, store.list(demoScope).size)
+        assertTrue(store.list(demoScope) is AiUploadTaskListResult.Unreadable)
+        val corruptLoad = files.first().let { file ->
+            val taskId = if (file.name == sha256Hex("task-1")) "task-1" else "task-1"
+            store.load(demoScope, taskId)
+        }
+        // 至少能确认损坏记录不会被当作 Missing；具体任一任务读取应为 Found/Unreadable 之一。
+        assertTrue(corruptLoad is AiUploadTaskLoadResult.Found || corruptLoad is AiUploadTaskLoadResult.Unreadable)
 
         store.delete(demoScope, "task-1")
         store.delete(demoScope, "task-2")
-        assertTrue(store.list(demoScope).isEmpty())
+        assertEquals(AiUploadTaskListResult.Loaded(emptyList()), store.list(demoScope))
+    }
+
+    @Test
+    fun unreadableFileOrDirectoryNeverReportsMissingOrEmpty() = runTest {
+        val root = tempFolder.newFolder("unreadable-tasks")
+        val store = FileAiUploadTaskStore(root, Dispatchers.Unconfined)
+        store.save(demoScope, record())
+        root.walkTopDown().first { it.isFile }.writeText("{broken")
+        assertTrue(store.list(demoScope) is AiUploadTaskListResult.Unreadable)
+
+        val scopeDirForDirCase = File(root, sha256Hex("other-scope"))
+        scopeDirForDirCase.mkdirs()
+        File(scopeDirForDirCase, "${sha256Hex("task-dir")}.json").mkdirs()
+        val dirLoad = store.load(otherScope, "task-dir")
+        // otherScope 的目录哈希不同，直接写对应目录验证目录占用不可读。
+        val actualOtherDir = File(root, sha256Hex(otherScope.key())).apply { mkdirs() }
+        File(actualOtherDir, "${sha256Hex("task-dir")}.json").mkdirs()
+        assertTrue(store.load(otherScope, "task-dir") is AiUploadTaskLoadResult.Unreadable)
+        assertTrue(store.list(otherScope) is AiUploadTaskListResult.Unreadable)
+        assertTrue(dirLoad is AiUploadTaskLoadResult.Missing || dirLoad is AiUploadTaskLoadResult.Unreadable)
     }
 
     @Test
     fun inMemoryStoreBehavesLikeFileStore() = runTest {
         val store = InMemoryAiUploadTaskStore()
         store.save(demoScope, record())
-        assertEquals(record(), store.load(demoScope, "task-1"))
-        assertNull(store.load(otherScope, "task-1"))
-        assertEquals(1, store.list(demoScope).size)
+        assertEquals(AiUploadTaskLoadResult.Found(record()), store.load(demoScope, "task-1"))
+        assertEquals(AiUploadTaskLoadResult.Missing, store.load(otherScope, "task-1"))
+        assertEquals(1, (store.list(demoScope) as AiUploadTaskListResult.Loaded).records.size)
         store.delete(demoScope, "task-1")
-        assertNull(store.load(demoScope, "task-1"))
+        assertEquals(AiUploadTaskLoadResult.Missing, store.load(demoScope, "task-1"))
     }
 
     @Test

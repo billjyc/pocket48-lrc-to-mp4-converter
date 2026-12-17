@@ -35,6 +35,9 @@ internal object AiUploadTaskCodec {
             .put("upload_attempted", record.uploadAttempted)
             .put("verified", record.verified)
             .put("bind_until_ms", record.bindUntilMs ?: JSONObject.NULL)
+            .put("create_attempted", record.createAttempted)
+            .put("create_request_snapshot", record.createRequestSnapshot ?: JSONObject.NULL)
+            .put("create_outcome_unknown", record.createOutcomeUnknown)
             .put("job_id", record.jobId ?: JSONObject.NULL)
             .put("error_code", record.errorCode ?: JSONObject.NULL)
             .put("error_message", record.errorMessage ?: JSONObject.NULL)
@@ -48,7 +51,7 @@ internal object AiUploadTaskCodec {
         val obj = AiJson.parseObject(json)
         AiJson.checkKeys(
             obj,
-            setOf(
+            required = setOf(
                 "task_version",
                 "task_id",
                 "asset_id",
@@ -71,6 +74,7 @@ internal object AiUploadTaskCodec {
                 "error_request_id",
                 "updated_at_ms",
             ),
+            optional = setOf("create_attempted", "create_request_snapshot", "create_outcome_unknown"),
         )
         if (AiJson.int(obj, "task_version") != VERSION) {
             throw AiContractException("task_version 不受支持")
@@ -103,6 +107,17 @@ internal object AiUploadTaskCodec {
             uploadAttempted = AiJson.boolean(obj, "upload_attempted"),
             verified = AiJson.boolean(obj, "verified"),
             bindUntilMs = AiJson.nullableLong(obj, "bind_until_ms"),
+            createAttempted = if (obj.has("create_attempted")) AiJson.boolean(obj, "create_attempted") else false,
+            createRequestSnapshot = if (obj.has("create_request_snapshot")) {
+                AiJson.nullableString(obj, "create_request_snapshot")
+            } else {
+                null
+            },
+            createOutcomeUnknown = if (obj.has("create_outcome_unknown")) {
+                AiJson.boolean(obj, "create_outcome_unknown")
+            } else {
+                false
+            },
             jobId = AiJson.nullableString(obj, "job_id")?.also {
                 AiJson.requireLength(it, 1, 128, "job_id")
             },

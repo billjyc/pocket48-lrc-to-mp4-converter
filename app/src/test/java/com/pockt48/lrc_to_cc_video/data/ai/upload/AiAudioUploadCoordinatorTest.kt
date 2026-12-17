@@ -2,6 +2,7 @@ package com.pockt48.lrc_to_cc_video.data.ai.upload
 
 import com.pockt48.lrc_to_cc_video.data.ai.AiTestFixtures
 import com.pockt48.lrc_to_cc_video.data.ai.DefaultAiRepository
+import com.pockt48.lrc_to_cc_video.data.ai.contract.AiJsonCodec
 import com.pockt48.lrc_to_cc_video.data.ai.ScriptedAiMobileApi
 import com.pockt48.lrc_to_cc_video.data.ai.audio.AiAudioDigester
 import com.pockt48.lrc_to_cc_video.data.ai.audio.AiAudioDigests
@@ -35,7 +36,9 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiServiceAddress
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiSessionState
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadGrant
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadTaskPhase
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadTaskRecord
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadTaskStart
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadTaskAudio
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadTaskState
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiAudioExtractor
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiOperationJournal
@@ -63,6 +66,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -95,6 +99,16 @@ class AiAudioUploadCoordinatorTest {
         val declaredSizeRef: LongArray,
     ) {
         val declaredSize: Long get() = declaredSizeRef[0]
+
+        suspend fun record(scope: AiAccountScope, taskId: String): AiUploadTaskRecord? = when (val loaded = taskStore.load(scope, taskId)) {
+            is AiUploadTaskLoadResult.Found -> loaded.record
+            else -> null
+        }
+
+        suspend fun records(scope: AiAccountScope): List<AiUploadTaskRecord> = when (val loaded = taskStore.list(scope)) {
+            is AiUploadTaskListResult.Loaded -> loaded.records
+            else -> emptyList()
+        }
 
         fun audioFile(scope: AiAccountScope, taskId: String): File {
             val asset = assets.asset!!
@@ -204,8 +218,12 @@ class AiAudioUploadCoordinatorTest {
         options = AiCreateOptions("zh", highlights),
     )
 
-    private suspend fun TestScope.startAndWait(h: Harness, request: AiAudioUploadRequest = uploadRequest()): String {
-        val result = h.coordinator.submit(request)
+    private suspend fun TestScope.startAndWait(
+        h: Harness,
+        request: AiAudioUploadRequest = uploadRequest(),
+        forceNew: Boolean = false,
+    ): String {
+        val result = h.coordinator.submit(request, forceNew)
         assertTrue("submit rejected: $result", result is AiUploadTaskStart.Started)
         val taskId = (result as AiUploadTaskStart.Started).taskId
         testScheduler.advanceUntilIdle()
@@ -266,7 +284,7 @@ class AiAudioUploadCoordinatorTest {
         assertEquals(examples.create.danmaku, createCall.request.danmaku)
         assertEquals(AiCreateOptions("zh", true), createCall.request.options)
 
-        val record = h.taskStore.load(demoScope, taskId)!!
+        val record = h.record(demoScope, taskId)!!
         assertEquals(AiUploadTaskPhase.Completed, record.phase)
         assertEquals("job_demo", record.jobId)
         assertEquals("up_demo", record.uploadId)
@@ -318,7 +336,7 @@ class AiAudioUploadCoordinatorTest {
         h.extractor.behavior = { _, _, _ ->
             throw AiAudioExtractionException(AiAudioExtractionErrorCode.CorruptSource, "文件损坏")
         }
-        val corruptTask = startAndWait(h)
+        val corruptTask = startAndWait(h, forceNew = true)
         assertEquals(
             "corrupt_source",
             (h.coordinator.observe(corruptTask).value as AiUploadTaskState.Failed).error.code,
@@ -327,7 +345,7 @@ class AiAudioUploadCoordinatorTest {
         h.extractor.behavior = { _, _, _ ->
             throw AiAudioExtractionException(AiAudioExtractionErrorCode.InsufficientStorage, "存储不足")
         }
-        val storageTask = startAndWait(h)
+        val storageTask = startAndWait(h, forceNew = true)
         val storage = h.coordinator.observe(storageTask).value as AiUploadTaskState.Failed
         assertEquals("insufficient_storage", storage.error.code)
         assertTrue(storage.retryable)
@@ -344,7 +362,7 @@ class AiAudioUploadCoordinatorTest {
         val rejected = h.coordinator.submit(uploadRequest())
         assertTrue(rejected is AiUploadTaskStart.Rejected)
         assertEquals("source_unavailable", (rejected as AiUploadTaskStart.Rejected).error.code)
-        assertTrue(h.taskStore.list(demoScope).isEmpty())
+        assertTrue(h.records(demoScope).isEmpty())
         assertTrue(h.extractor.calls.isEmpty())
     }
 
@@ -428,7 +446,7 @@ class AiAudioUploadCoordinatorTest {
         assertTrue(failed.retryable)
         assertTrue(h.oss.calls.isEmpty())
         assertEquals(1, h.api.declareCalls.size)
-        val record = h.taskStore.load(demoScope, taskId)!!
+        val record = h.record(demoScope, taskId)!!
         assertEquals(2, record.declareAttempt)
         assertNull(record.uploadId)
         assertTrue(h.audioFile(demoScope, taskId).exists())
@@ -460,7 +478,7 @@ class AiAudioUploadCoordinatorTest {
         assertEquals("upload_bind_expired", failed.error.code)
         assertTrue(failed.retryable)
         assertTrue(h.api.createCalls.isEmpty())
-        val record = h.taskStore.load(demoScope, taskId)!!
+        val record = h.record(demoScope, taskId)!!
         assertEquals(2, record.declareAttempt)
         assertFalse(record.verified)
         assertTrue(h.audioFile(demoScope, taskId).exists())
@@ -529,7 +547,7 @@ class AiAudioUploadCoordinatorTest {
         assertTrue(h.api.createCalls.isEmpty())
         assertFalse(h.audioFile(demoScope, taskId).exists())
         assertFalse(h.coordinator.resume(taskId))
-        val record = h.taskStore.load(demoScope, taskId)!!
+        val record = h.record(demoScope, taskId)!!
         assertEquals(AiUploadTaskPhase.Failed, record.phase)
         assertFalse(record.errorRetryable)
     }
@@ -591,7 +609,7 @@ class AiAudioUploadCoordinatorTest {
         assertFalse(audioFile.exists())
         assertTrue(h.assets.asset?.available == true)
         assertTrue(h.api.createCalls.isEmpty())
-        assertEquals(AiUploadTaskPhase.Cancelled, h.taskStore.load(demoScope, taskId)?.phase)
+        assertEquals(AiUploadTaskPhase.Cancelled, h.record(demoScope, taskId)?.phase)
     }
 
     @Test
@@ -614,7 +632,7 @@ class AiAudioUploadCoordinatorTest {
         assertTrue(interrupted is AiUploadTaskState.Interrupted)
         assertEquals(AiAudioUploadStage.CreatingJob, (interrupted as AiUploadTaskState.Interrupted).stage)
         assertTrue(interrupted.recoverable)
-        assertEquals(AiUploadTaskPhase.Interrupted, h.taskStore.load(demoScope, taskId)?.phase)
+        assertEquals(AiUploadTaskPhase.Interrupted, h.record(demoScope, taskId)?.phase)
         val journalAfterCancel = h.journal
         assertTrue(journalAfterCancel is InMemoryAiOperationJournal)
         assertTrue((journalAfterCancel as InMemoryAiOperationJournal).recordsFor(demoScope).isNotEmpty())
@@ -626,8 +644,10 @@ class AiAudioUploadCoordinatorTest {
         }
         assertTrue(h.coordinator.resume(taskId))
         testScheduler.advanceUntilIdle()
-        val failed = h.coordinator.observe(taskId).value as AiUploadTaskState.Failed
-        assertEquals(AiErrorCodes.TerminalState, failed.error.code)
+        val pendingVerification = h.coordinator.observe(taskId).value
+        assertTrue(pendingVerification is AiUploadTaskState.Interrupted)
+        assertEquals(AiUploadTaskPhase.NeedsVerification, h.record(demoScope, taskId)?.phase)
+        assertTrue(h.record(demoScope, taskId)?.createOutcomeUnknown == true)
         assertEquals(2, h.api.createCalls.size)
         assertEquals(createKey, h.api.createCalls.last().idempotencyKey)
         val records = (journalAfterCancel as InMemoryAiOperationJournal).recordsFor(demoScope)
@@ -658,12 +678,15 @@ class AiAudioUploadCoordinatorTest {
         assertEquals(bobScope, (h.repository.session.value as AiSessionState.Active).scope)
         gate.complete(Unit)
         testScheduler.advanceUntilIdle()
-        val failed = h.coordinator.observe(taskId).value as AiUploadTaskState.Failed
-        assertEquals("session_changed", failed.error.code)
-        assertTrue(failed.retryable)
+        // 旧账号迟到结果只写入原账号持久记录，不发布到新账号公开状态。
+        assertNull(h.coordinator.observe(taskId).value)
+        assertTrue(h.coordinator.states.value.isEmpty())
+        val failedRecord = h.record(demoScope, taskId)!!
+        assertEquals("session_changed", failedRecord.errorCode)
+        assertTrue(failedRecord.errorRetryable)
         assertTrue(h.api.completeCalls.isEmpty())
         assertTrue(h.api.createCalls.isEmpty())
-        assertNull(h.taskStore.load(bobScope, taskId))
+        assertNull(h.record(bobScope, taskId))
 
         login(h, "demo")
         assertTrue(h.coordinator.resume(taskId))
@@ -709,7 +732,7 @@ class AiAudioUploadCoordinatorTest {
         // 模拟进程在远端创建响应前退出：任务作用域终止而非用户取消。
         process1Scope.cancel()
         testScheduler.advanceUntilIdle()
-        val storedBefore = fileStore.load(demoScope, taskId)!!
+        val storedBefore = ((fileStore.load(demoScope, taskId) as AiUploadTaskLoadResult.Found).record)
         assertEquals(AiUploadTaskPhase.CreatingJob, storedBefore.phase)
         assertNull(storedBefore.jobId)
 
@@ -733,9 +756,8 @@ class AiAudioUploadCoordinatorTest {
         assertTrue(restored.any { it is AiUploadTaskState.Interrupted && it.taskId == taskId })
         assertTrue(h2.coordinator.resume(taskId))
         testScheduler.advanceUntilIdle()
-        val failed = h2.coordinator.observe(taskId).value as AiUploadTaskState.Failed
-        assertEquals(AiErrorCodes.TerminalState, failed.error.code)
-        assertFalse(failed.retryable)
+        val pendingVerification = h2.coordinator.observe(taskId).value
+        assertTrue(pendingVerification is AiUploadTaskState.Interrupted)
         assertEquals(1, api2.createCalls.size)
         assertEquals(persistedKey, api2.createCalls.single().idempotencyKey)
         val persistedAfter = fileJournal.load(
@@ -747,7 +769,22 @@ class AiAudioUploadCoordinatorTest {
         assertEquals(persistedKey, record.idempotencyKey)
         assertEquals(AiOperationState.Pending, record.state)
         assertTrue(record.uncertain)
-        assertEquals(AiUploadTaskPhase.Failed, fileStore.load(demoScope, taskId)?.phase)
+        val taskAfter = (fileStore.load(demoScope, taskId) as AiUploadTaskLoadResult.Found).record
+        assertEquals(AiUploadTaskPhase.NeedsVerification, taskAfter.phase)
+        assertTrue(taskAfter.createOutcomeUnknown)
+
+        // 即使显式要求新分析，也不得绕过待核验任务生成新任务/新幂等键。
+        val resubmit = h2.coordinator.submit(uploadRequest(), forceNew = true)
+        assertTrue(resubmit is AiUploadTaskStart.Started)
+        assertEquals(taskId, (resubmit as AiUploadTaskStart.Started).taskId)
+        assertEquals(1, api2.createCalls.size)
+
+        // 再次恢复仍复用同一幂等操作与原键。
+        assertTrue(h2.coordinator.resume(taskId))
+        testScheduler.advanceUntilIdle()
+        assertEquals(2, api2.createCalls.size)
+        assertEquals(persistedKey, api2.createCalls.last().idempotencyKey)
+        assertTrue(h2.coordinator.observe(taskId).value is AiUploadTaskState.Interrupted)
     }
 
 
@@ -779,6 +816,357 @@ class AiAudioUploadCoordinatorTest {
         testScheduler.advanceUntilIdle()
         assertEquals(AiUploadTaskState.Completed(id, "job_demo"), h.coordinator.observe(id).value)
         assertEquals(1, h.api.createCalls.size)
+    }
+
+
+    @Test
+    fun concurrentSameRequestSubmitGatedOnStoreListCreatesOnlyOneTask() = runTest {
+        val gated = GatedUploadTaskStore(InMemoryAiUploadTaskStore())
+        val h = newHarness(taskStore = gated)
+        login(h)
+        val listGate = CompletableDeferred<Unit>()
+        gated.listGate = listGate
+        val first = async { h.coordinator.submit(uploadRequest()) }
+        withTimeout(2000) { gated.listEntered.await() }
+        val second = async { h.coordinator.submit(uploadRequest()) }
+        testScheduler.runCurrent()
+        listGate.complete(Unit)
+        testScheduler.advanceUntilIdle()
+        val firstStart = first.await() as AiUploadTaskStart.Started
+        val secondStart = second.await() as AiUploadTaskStart.Started
+        assertEquals(firstStart.taskId, secondStart.taskId)
+        assertEquals(1, h.records(demoScope).size)
+        assertEquals(1, h.extractor.calls.size)
+        assertEquals(1, h.api.declareCalls.size)
+        assertEquals(1, h.oss.calls.size)
+        assertEquals(1, h.api.createCalls.size)
+    }
+
+    @Test
+    fun concurrentSameRequestSubmitGatedOnStoreSaveCreatesOnlyOneTask() = runTest {
+        val gated = GatedUploadTaskStore(InMemoryAiUploadTaskStore())
+        val h = newHarness(taskStore = gated)
+        login(h)
+        val saveGate = CompletableDeferred<Unit>()
+        gated.saveGate = saveGate
+        gated.saveEntered = CompletableDeferred()
+        val first = async { h.coordinator.submit(uploadRequest()) }
+        withTimeout(2000) { gated.saveEntered!!.await() }
+        val second = async { h.coordinator.submit(uploadRequest()) }
+        testScheduler.runCurrent()
+        saveGate.complete(Unit)
+        testScheduler.advanceUntilIdle()
+        val firstStart = first.await() as AiUploadTaskStart.Started
+        val secondStart = second.await() as AiUploadTaskStart.Started
+        assertEquals(firstStart.taskId, secondStart.taskId)
+        assertEquals(1, h.records(demoScope).size)
+        assertEquals(1, h.extractor.calls.size)
+        assertEquals(1, h.api.createCalls.size)
+    }
+
+    @Test
+    fun concurrentResumeStartsSingleWorker() = runTest {
+        val gated = GatedUploadTaskStore(InMemoryAiUploadTaskStore())
+        val h = newHarness(taskStore = gated)
+        login(h)
+        var declareAttempts = 0
+        val declareGate = CompletableDeferred<Unit>()
+        val defaultDeclare = h.api.onDeclare
+        h.api.onDeclare = { s, t, k, declare ->
+            declareAttempts++
+            if (declareAttempts == 1) {
+                AiCallResult.Failure(AiFailure.Network("offline"))
+            } else {
+                declareGate.await()
+                defaultDeclare(s, t, k, declare)
+            }
+        }
+        val taskId = startAndWait(h)
+        val failed = h.coordinator.observe(taskId).value as AiUploadTaskState.Failed
+        assertTrue(failed.retryable)
+        assertEquals(1, h.extractor.calls.size)
+        assertEquals(1, h.api.declareCalls.size)
+
+        val saveGate = CompletableDeferred<Unit>()
+        gated.saveGate = saveGate
+        gated.saveEntered = CompletableDeferred()
+        val first = async { h.coordinator.resume(taskId) }
+        withTimeout(2000) { gated.saveEntered!!.await() }
+        val second = async { h.coordinator.resume(taskId) }
+        testScheduler.runCurrent()
+        saveGate.complete(Unit)
+        testScheduler.runCurrent()
+        assertTrue(first.await())
+        assertTrue(second.await())
+        declareGate.complete(Unit)
+        testScheduler.advanceUntilIdle()
+        assertEquals(AiUploadTaskState.Completed(taskId, "job_demo"), h.coordinator.observe(taskId).value)
+        assertEquals(1, h.extractor.calls.size)
+        assertEquals(2, h.api.declareCalls.size)
+        assertEquals(1, h.oss.calls.size)
+        assertEquals(1, h.api.createCalls.size)
+    }
+
+    @Test
+    fun differentAccountTaskVisibilityAndLogoutAreIsolatedImmediately() = runTest {
+        val h = newHarness()
+        login(h, "demo")
+        val taskId = startAndWait(h)
+        assertTrue(h.coordinator.states.value.containsKey(taskId))
+        assertTrue(h.coordinator.observe(taskId).value is AiUploadTaskState.Completed)
+
+        login(h, "bob")
+        assertTrue(h.coordinator.states.value.isEmpty())
+        assertNull(h.coordinator.observe(taskId).value)
+        assertTrue(h.coordinator.restore().isEmpty())
+        assertFalse(h.coordinator.resume(taskId))
+        h.coordinator.cancel(taskId)
+        assertEquals(
+            AiUploadTaskState.Completed(taskId, "job_demo"),
+            h.record(demoScope, taskId)?.let { AiUploadTaskState.Completed(taskId, it.jobId!!) },
+        )
+
+        login(h, "demo")
+        val restored = h.coordinator.restore()
+        assertEquals(listOf<AiUploadTaskState>(AiUploadTaskState.Completed(taskId, "job_demo")), restored)
+        assertEquals(AiUploadTaskState.Completed(taskId, "job_demo"), h.coordinator.observe(taskId).value)
+
+        assertTrue(h.repository.logout() is AiCallResult.Success)
+        assertTrue(h.coordinator.states.value.isEmpty())
+        assertNull(h.coordinator.observe(taskId).value)
+    }
+
+    @Test
+    fun newAccountCannotCancelOldAccountActiveTask() = runTest {
+        val h = newHarness()
+        login(h, "demo")
+        val gate = CompletableDeferred<Unit>()
+        h.oss.behavior = { _, _, _ ->
+            gate.await()
+            AiOssPutOutcome.Uploaded
+        }
+        val started = h.coordinator.submit(uploadRequest())
+        val taskId = (started as AiUploadTaskStart.Started).taskId
+        withTimeout(2000) {
+            while (h.oss.calls.isEmpty()) {
+                testScheduler.runCurrent()
+                yield()
+            }
+        }
+        login(h, "bob")
+        h.coordinator.cancel(taskId)
+        gate.complete(Unit)
+        testScheduler.advanceUntilIdle()
+        val oldRecord = h.record(demoScope, taskId)!!
+        assertEquals(AiUploadTaskPhase.Failed, oldRecord.phase)
+        assertEquals("session_changed", oldRecord.errorCode)
+        assertTrue(h.coordinator.states.value.isEmpty())
+        assertNull(h.record(bobScope, taskId))
+        assertTrue(h.api.createCalls.isEmpty())
+    }
+
+    @Test
+    fun cancelAfterCreateSentRecoversWithoutSourceOrAudio() = runTest {
+        val h = newHarness()
+        login(h)
+        val gate = CompletableDeferred<AiCallResult<AiJobStatus>>()
+        h.api.onCreate = { _, _, _, _ -> gate.await() }
+        val started = h.coordinator.submit(uploadRequest())
+        val taskId = (started as AiUploadTaskStart.Started).taskId
+        withTimeout(2000) {
+            while (h.api.createCalls.isEmpty()) {
+                testScheduler.runCurrent()
+                yield()
+            }
+        }
+        val createKey = h.api.createCalls.single().idempotencyKey
+        val originalRequest = h.api.createCalls.single().request
+        cancelAndSettle(h, taskId)
+        assertTrue(h.coordinator.observe(taskId).value is AiUploadTaskState.Interrupted)
+        val cancelledRecord = h.record(demoScope, taskId)!!
+        assertEquals(AiUploadTaskPhase.Interrupted, cancelledRecord.phase)
+        assertTrue(cancelledRecord.createOutcomeUnknown)
+        assertTrue(cancelledRecord.createAttempted)
+        assertNotNull(cancelledRecord.createRequestSnapshot)
+
+        // 原片与本地音频均不可用，仍应使用持久化的创建请求和原幂等键恢复。
+        val audioFile = h.audioFile(demoScope, taskId)
+        h.assets.asset = null
+        h.files.deleteTaskFiles(demoScope, taskId)
+        assertFalse(audioFile.exists())
+        h.api.onCreate = { _, _, _, _ ->
+            AiCallResult.Success(examples.status.copy(jobId = "job_demo"))
+        }
+        assertTrue(h.coordinator.resume(taskId))
+        testScheduler.advanceUntilIdle()
+        assertEquals(AiUploadTaskState.Completed(taskId, "job_demo"), h.coordinator.observe(taskId).value)
+        assertEquals(1, h.extractor.calls.size)
+        assertEquals(1, h.oss.calls.size)
+        assertEquals(1, h.api.completeCalls.size)
+        assertEquals(2, h.api.createCalls.size)
+        assertEquals(createKey, h.api.createCalls.last().idempotencyKey)
+        assertEquals(originalRequest, h.api.createCalls.last().request)
+        assertEquals(AiJsonCodec.encodeCreateJob(originalRequest), h.record(demoScope, taskId)?.createRequestSnapshot)
+    }
+
+    @Test
+    fun knownJobIdRestoresWithoutExtractingOrCreating() = runTest {
+        val h = newHarness()
+        login(h)
+        val request = uploadRequest()
+        val record = AiUploadTaskRecord(
+            taskId = "task-known",
+            assetId = "local_demo",
+            sourceId = "local_demo",
+            sourceFingerprint = "demo-fingerprint",
+            sourceDurationMs = 901000L,
+            sourceUri = null,
+            request = request,
+            phase = AiUploadTaskPhase.CreatingJob,
+            audio = AiUploadTaskAudio(examples.declare, audioOffsetMs = 1000L),
+            uploadId = "up_demo",
+            uploadAttempted = true,
+            verified = true,
+            createAttempted = true,
+            createOutcomeUnknown = true,
+            jobId = "job_known",
+            updatedAtMs = 1L,
+        )
+        h.taskStore.save(demoScope, record)
+        h.assets.asset = null
+        h.files.deleteTaskFiles(demoScope, "task-known")
+
+        val restored = h.coordinator.restore()
+        assertEquals(listOf<AiUploadTaskState>(AiUploadTaskState.Completed("task-known", "job_known")), restored)
+        assertEquals(AiUploadTaskPhase.Completed, h.record(demoScope, "task-known")?.phase)
+        assertEquals(AiUploadTaskState.Completed("task-known", "job_known"), h.coordinator.observe("task-known").value)
+        assertTrue(h.extractor.calls.isEmpty())
+        assertTrue(h.api.declareCalls.isEmpty())
+        assertTrue(h.api.completeCalls.isEmpty())
+        assertTrue(h.oss.calls.isEmpty())
+        assertTrue(h.api.createCalls.isEmpty())
+
+        // 原片仍不可用时，重复提交也只能恢复已有 jobId，不得新建任务。
+        val resubmit = h.coordinator.submit(request) as AiUploadTaskStart.Started
+        assertEquals("task-known", resubmit.taskId)
+        assertEquals(AiUploadTaskState.Completed("task-known", "job_known"), resubmit.state)
+        assertTrue(h.api.createCalls.isEmpty())
+
+        h.taskStore.save(demoScope, record.copy(taskId = "task-known-resume", jobId = "job_known_2"))
+        assertTrue(h.coordinator.resume("task-known-resume"))
+        assertEquals(
+            AiUploadTaskState.Completed("task-known-resume", "job_known_2"),
+            h.coordinator.observe("task-known-resume").value,
+        )
+        assertTrue(h.extractor.calls.isEmpty())
+        assertTrue(h.api.createCalls.isEmpty())
+    }
+
+    @Test
+    fun corruptTaskRecordBlocksDuplicateCreationAndRecovery() = runTest {
+        val root = tempFolder.newFolder("corrupt-coordinator")
+        val fileStore = FileAiUploadTaskStore(File(root, "tasks"), Dispatchers.Unconfined)
+        val h = newHarness(taskStore = fileStore, root = root)
+        login(h)
+        val taskId = startAndWait(h)
+        assertEquals(1, h.api.createCalls.size)
+        val recordFile = File(root, "tasks").walkTopDown().first { it.isFile }
+        recordFile.writeText("{corrupt")
+        val extractorCalls = h.extractor.calls.size
+        val declareCalls = h.api.declareCalls.size
+        val createCalls = h.api.createCalls.size
+
+        val rejected = h.coordinator.submit(uploadRequest(), forceNew = true)
+        assertTrue(rejected is AiUploadTaskStart.Rejected)
+        assertEquals("local_io", (rejected as AiUploadTaskStart.Rejected).error.code)
+        assertFalse(h.coordinator.resume(taskId))
+        assertTrue(h.coordinator.restore().isEmpty())
+        assertEquals(extractorCalls, h.extractor.calls.size)
+        assertEquals(declareCalls, h.api.declareCalls.size)
+        assertEquals(createCalls, h.api.createCalls.size)
+        assertEquals("{corrupt", recordFile.readText())
+    }
+
+    @Test
+    fun explicitNewAnalysisRequiresForceNewAndCreatesNewOperation() = runTest {
+        val h = newHarness()
+        login(h)
+        val firstTask = startAndWait(h)
+        assertEquals(1, h.api.createCalls.size)
+        val firstKey = h.api.createCalls.single().idempotencyKey
+
+        val duplicate = h.coordinator.submit(uploadRequest()) as AiUploadTaskStart.Started
+        assertEquals(firstTask, duplicate.taskId)
+        assertEquals(AiUploadTaskState.Completed(firstTask, "job_demo"), duplicate.state)
+        assertEquals(1, h.api.createCalls.size)
+
+        val explicit = h.coordinator.submit(uploadRequest(), forceNew = true) as AiUploadTaskStart.Started
+        assertNotEquals(firstTask, explicit.taskId)
+        testScheduler.advanceUntilIdle()
+        assertEquals(AiUploadTaskState.Completed(explicit.taskId, "job_demo"), h.coordinator.observe(explicit.taskId).value)
+        assertEquals(2, h.extractor.calls.size)
+        assertEquals(2, h.api.declareCalls.size)
+        assertEquals(2, h.api.createCalls.size)
+        assertTrue(firstKey != h.api.createCalls.last().idempotencyKey)
+        assertEquals(2, h.records(demoScope).size)
+    }
+
+    @Test
+    fun definiteCreateFailureDefaultsToExistingTaskAndForceNewCreatesNewAnalysis() = runTest {
+        val h = newHarness()
+        login(h)
+        h.api.onCreate = { _, _, _, _ ->
+            AiCallResult.Failure(
+                AiFailure.Api(422, AiErrorInfo("unsupported_feature", "不支持该功能", false, "req_422")),
+            )
+        }
+        val firstTask = startAndWait(h)
+        val failed = h.coordinator.observe(firstTask).value as AiUploadTaskState.Failed
+        assertEquals("unsupported_feature", failed.error.code)
+        assertFalse(failed.retryable)
+        val record = h.record(demoScope, firstTask)!!
+        assertEquals(AiUploadTaskPhase.Failed, record.phase)
+        assertFalse(record.createOutcomeUnknown)
+        assertEquals(1, h.api.createCalls.size)
+
+        val resubmit = h.coordinator.submit(uploadRequest()) as AiUploadTaskStart.Started
+        assertEquals(firstTask, resubmit.taskId)
+        assertEquals(1, h.api.createCalls.size)
+
+        val explicit = h.coordinator.submit(uploadRequest(), forceNew = true) as AiUploadTaskStart.Started
+        assertNotEquals(firstTask, explicit.taskId)
+        testScheduler.advanceUntilIdle()
+        assertEquals(2, h.api.createCalls.size)
+        assertTrue(h.api.createCalls[0].idempotencyKey != h.api.createCalls[1].idempotencyKey)
+    }
+
+    @Test
+    fun unknownCreateOutcomeBlocksResubmitAndResumesWithSameKey() = runTest {
+        val h = newHarness()
+        login(h)
+        h.api.onCreate = { _, _, _, _ -> AiCallResult.Failure(AiFailure.Network("timeout")) }
+        val taskId = startAndWait(h)
+        assertTrue(h.coordinator.observe(taskId).value is AiUploadTaskState.Interrupted)
+        val record = h.record(demoScope, taskId)!!
+        assertEquals(AiUploadTaskPhase.NeedsVerification, record.phase)
+        assertTrue(record.createOutcomeUnknown)
+        assertEquals(1, h.api.createCalls.size)
+        val createKey = h.api.createCalls.single().idempotencyKey
+
+        val resubmit = h.coordinator.submit(uploadRequest(), forceNew = true) as AiUploadTaskStart.Started
+        assertEquals(taskId, resubmit.taskId)
+        assertEquals(1, h.api.createCalls.size)
+
+        h.api.onCreate = { _, _, _, _ ->
+            AiCallResult.Success(examples.status.copy(jobId = "job_demo"))
+        }
+        assertTrue(h.coordinator.resume(taskId))
+        testScheduler.advanceUntilIdle()
+        assertEquals(AiUploadTaskState.Completed(taskId, "job_demo"), h.coordinator.observe(taskId).value)
+        assertEquals(2, h.api.createCalls.size)
+        assertEquals(createKey, h.api.createCalls.last().idempotencyKey)
+        assertEquals(1, h.extractor.calls.size)
+        assertEquals(1, h.oss.calls.size)
     }
 
     private suspend fun writeAudio(
@@ -913,4 +1301,36 @@ class AiAudioUploadCoordinatorTest {
     private companion object {
         val TEST_AUDIO_BYTES = ByteArray(64) { index -> (index + 1).toByte() }
     }
+    private class GatedUploadTaskStore(private val delegate: AiUploadTaskStore) : AiUploadTaskStore {
+        var listGate: CompletableDeferred<Unit>? = null
+        var saveGate: CompletableDeferred<Unit>? = null
+        val listEntered = CompletableDeferred<Unit>()
+        var saveEntered: CompletableDeferred<Unit>? = null
+
+        override suspend fun save(scope: AiAccountScope, record: AiUploadTaskRecord) {
+            val gate = saveGate
+            if (gate != null) {
+                saveEntered?.complete(Unit)
+                gate.await()
+            }
+            delegate.save(scope, record)
+        }
+
+        override suspend fun load(scope: AiAccountScope, taskId: String): AiUploadTaskLoadResult =
+            delegate.load(scope, taskId)
+
+        override suspend fun list(scope: AiAccountScope): AiUploadTaskListResult {
+            val gate = listGate
+            if (gate != null) {
+                listEntered.complete(Unit)
+                gate.await()
+            }
+            return delegate.list(scope)
+        }
+
+        override suspend fun delete(scope: AiAccountScope, taskId: String) {
+            delegate.delete(scope, taskId)
+        }
+    }
+
 }

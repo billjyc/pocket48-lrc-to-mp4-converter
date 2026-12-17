@@ -27,6 +27,7 @@ internal enum class AiUploadTaskPhase(val wireValue: String) {
     Uploading("uploading"),
     Verified("verified"),
     CreatingJob("creating_job"),
+    NeedsVerification("needs_verification"),
     Interrupted("interrupted"),
     Completed("completed"),
     Failed("failed"),
@@ -59,6 +60,12 @@ internal data class AiUploadTaskRecord(
     val uploadAttempted: Boolean = false,
     val verified: Boolean = false,
     val bindUntilMs: Long? = null,
+    /** 已实际发出创建请求（或已持久化准备发送），用于未知结果恢复与禁止绕过。 */
+    val createAttempted: Boolean = false,
+    /** 冻结的原始 Create 请求 JSON，恢复时优先原样使用并复用同一幂等操作。 */
+    val createRequestSnapshot: String? = null,
+    /** 创建请求结果未知，需要同键核验，不得自动生成新任务或新键。 */
+    val createOutcomeUnknown: Boolean = false,
     val jobId: String? = null,
     val errorCode: String? = null,
     val errorMessage: String? = null,

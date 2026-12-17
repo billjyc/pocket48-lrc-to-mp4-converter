@@ -14,7 +14,11 @@ internal interface AiAudioUploads {
 
     fun observe(taskId: String): StateFlow<AiUploadTaskState?>
 
-    suspend fun submit(request: AiAudioUploadRequest): AiUploadTaskStart
+    /**
+     * 默认按账号+素材指纹+请求快照去重并阻止绕过未确认任务；
+     * 仅在用户明确确认新分析时传入 [forceNew] = true（仍不得绕过待核验的创建结果）。
+     */
+    suspend fun submit(request: AiAudioUploadRequest, forceNew: Boolean = false): AiUploadTaskStart
 
     suspend fun restore(): List<AiUploadTaskState>
 
