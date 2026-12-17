@@ -1,7 +1,7 @@
 # 项目背景与边界
 
 ## 产品
-幕刻 · Danmu Studio，Android 本地直播留言视频工具。核心是将带时间戳的留言渲染成 MP4，供剪映使用；支持纯弹幕和与直播视频合成方向。以已批准需求及实际工程为准，不主动扩展成通用剪辑软件。已提出的 AI 高光方向（手机下载/提取音频，服务端 ASR 与 LLM，手机后续剪辑）仅规划，未核实实现；不在 UX-03 当前任务。
+幕刻 · Danmu Studio，Android 本地直播留言视频工具。核心是将带时间戳的留言渲染成 MP4，供剪映使用；支持纯弹幕和与直播视频合成方向。以已批准需求及实际工程为准，不主动扩展成通用剪辑软件。已提出的 AI 高光方向（手机下载/提取音频，服务端 ASR 与 LLM，手机后续剪辑）后端主体已实现，Android 尚待 UX-05 合并关闭后启动；真实部署及联调以 CURRENT_STATUS 与实际 capabilities 为准。
 
 ## 已核对的工程事实
 - 仓库 billjyc/pocket48-lrc-to-mp4-converter，main 基线 0d86fdab5857a720a0c465ce0671aaa171571a25。
@@ -24,3 +24,15 @@
 关键索引：Unsupported 前置→环境→防御性匹配→24/25→通用矩阵；PendingDecision 不可执行；五态 CapabilityState 不等同最终权限；两层缓存键隔离；Bootstrap 不自动更新正式 Registry；兼容路径不认定 VERIFIED。
 
 发现冲突时引用条款、记录事实和影响，ChatGPT 提出最小修订，用户批准涉及已冻结规则的改变。管理文档不能自行覆盖契约。
+
+
+### UX-05 产品决策（2026-12-17 批准）
+来源：项目所有者明确确认，[#31](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/31)。状态 DECIDED，未实施；不阻塞 UX-05 收口，保持 AI-01/02 启动门禁。
+
+| ID | 已批准规则 | 任务与时机 |
+|---|---|---|
+| D1 | 默认画面统一背景、比例、分辨率及自定义尺寸；默认导出仅摘要与跳转，其他已有导出设置保留；单一 `ProjectDefaults.size`；不恢复全局 FPS，不影响既有项目。 | [#35](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/35)，UX-06 |
+| D2 | 完整应用模板默认保留项目导出区间与弹幕偏移；仅主动选择应用模板时间才覆盖，默认每次不勾选。快速应用保持原语义；旧模板字段、存储兼容与现有非时间作用域不变。 | [#36](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/36)，AI 高光进入剪辑工作台前验收；不阻塞 AI-01/02 基础实施 |
+| D3 | AI 基础后建设统一任务中心，区分作品资产与任务过程、本地和云端各自权威状态；不在 UX-05 单独新增失败/取消历史存储。保留必要任务身份、状态、结果引用、恢复/幂等；具体存储、保留策略、入口另行确认。 | [#37](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/37)，非阻塞后续规划 |
+
+以上仅改变明确批准的产品规则与排期，不授权改媒体引擎、正式 Registry、生产开关、付费调用、合并或发布；历史设计及验收报告保留原证据。
