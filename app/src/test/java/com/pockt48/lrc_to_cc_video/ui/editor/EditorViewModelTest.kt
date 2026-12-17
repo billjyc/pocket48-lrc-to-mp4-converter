@@ -287,6 +287,25 @@ class EditorViewModelTest {
         assertEquals(0, model.uiState.value.style.offsetMs)
     }
     @Test
+    fun invalidOffsetInputKeepsTheLastValidOffsetAndResetRecovers() = exercise { model, _ ->
+        model.openFileFixture("content://sample")
+        advanceUntilIdle()
+        val original = model.uiState.value.timeline.single().timeMs
+        model.onEvent(EditorUiEvent.OffsetChanged("2"))
+        advanceUntilIdle()
+        model.onEvent(EditorUiEvent.OffsetChanged("abc"))
+        advanceUntilIdle()
+        assertTrue(model.uiState.value.offsetError)
+        assertEquals(2_000, model.uiState.value.style.offsetMs)
+        assertEquals(original + 2_000L, model.uiState.value.timeline.single().timeMs)
+        // 重置按钮发送 "0"：错误清除，时间线回到原始时间。
+        model.onEvent(EditorUiEvent.OffsetChanged("0"))
+        advanceUntilIdle()
+        assertFalse(model.uiState.value.offsetError)
+        assertEquals(0, model.uiState.value.style.offsetMs)
+        assertEquals(original, model.uiState.value.timeline.single().timeMs)
+    }
+    @Test
     fun globalDefaultsApplyOnlyOnNewSourceAndBecomeTheProjectResetValue() {
         val prefs = FakePreferences()
         exercise(prefs) { model, _ ->

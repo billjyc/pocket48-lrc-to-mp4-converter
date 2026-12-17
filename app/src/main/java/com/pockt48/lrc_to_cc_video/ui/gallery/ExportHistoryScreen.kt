@@ -47,7 +47,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -154,7 +156,25 @@ internal fun ExportHistoryScreen(
                         }
                     }
                 }
-                items(visible, key = GalleryVideo::uri) { video ->
+                // 已完成作品在前；文件失效的记录单独归入“未完成记录”，保留记录不自动删除。
+                val (completed, incomplete) = visible.partition(GalleryVideo::available)
+                val grouped = filter == WorkFilter.All && incomplete.isNotEmpty()
+                if (grouped && completed.isNotEmpty()) item(key = "completed-header") {
+                    WorkSectionHeader(stringResource(R.string.ux05_completed_section), completed.size)
+                }
+                items(completed, key = GalleryVideo::uri) { video ->
+                    HistoryVideo(video, model, state.deletingUri == video.uri,
+                        onOpen = { onOpen(video) },
+                        onShare = { shareError = !openVideo(context, video, share = true) },
+                        onAction = { pending = video to it })
+                    HorizontalDivider()
+                }
+                if (grouped) item(key = "incomplete-header") {
+                    WorkSectionHeader(stringResource(R.string.ux05_incomplete_section), incomplete.size,
+                        Modifier.testTag("works-incomplete-section"))
+                    WorkspaceMessage(stringResource(R.string.ux05_incomplete_hint))
+                }
+                items(incomplete, key = GalleryVideo::uri) { video ->
                     HistoryVideo(video, model, state.deletingUri == video.uri,
                         onOpen = { onOpen(video) },
                         onShare = { shareError = !openVideo(context, video, share = true) },
@@ -191,6 +211,14 @@ internal fun ExportHistoryScreen(
                 }) { Text(stringResource(confirm)) }
             },
         )
+    }
+}
+
+@Composable
+private fun WorkSectionHeader(title: String, count: Int, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        WorkspaceMessage(stringResource(R.string.ux05_section_count, count))
     }
 }
 

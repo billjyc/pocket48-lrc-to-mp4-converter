@@ -71,7 +71,8 @@ internal sealed interface CustomTemplateEvent {
     data class StyleChanged(val style: VideoStyle) : CustomTemplateEvent
     data class Adjust(val fields: List<String>, val pixels: Boolean) : CustomTemplateEvent
     data class TimingChanged(val offset: String, val duration: String) : CustomTemplateEvent
-    data class Save(val name: String) : CustomTemplateEvent
+    /** [asNew] 为 true 时另存为新模板，原模板保持不变。 */
+    data class Save(val name: String, val asNew: Boolean = false) : CustomTemplateEvent
     data class Rename(val id: String, val name: String) : CustomTemplateEvent
     data class Duplicate(val id: String, val name: String) : CustomTemplateEvent
     data class Delete(val id: String) : CustomTemplateEvent
@@ -160,7 +161,7 @@ internal class CustomTemplateViewModel @Inject constructor(
                 val current = state.value
                 val picture = current.background ?: return@runOperation
                 if (current.imageMissing || current.timingError) return@runOperation
-                val entry = repository.save(current.editingId, event.name, current.style)
+                val entry = repository.save(current.editingId.takeUnless { event.asNew }, event.name, current.style)
                 val style = current.style.copy(customBackground = picture.copy(name = entry.name))
                 initialStyle = style
                 state.update { it.copy(style = style, editingId = entry.id, dirty = false, savedName = entry.name) }

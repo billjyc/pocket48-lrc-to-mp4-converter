@@ -36,6 +36,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -74,6 +75,7 @@ internal fun CustomTemplateEditorScreen(
     var otherSizes by rememberSaveable { mutableStateOf(false) }
     var styleExpanded by rememberSaveable { mutableStateOf(false) }
     var nameDialog by rememberSaveable { mutableStateOf(false) }
+    var saveAsNew by rememberSaveable { mutableStateOf(false) }
     var confirmApply by rememberSaveable { mutableStateOf(false) }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(initialAction, state.working) {
@@ -183,8 +185,14 @@ internal fun CustomTemplateEditorScreen(
                                         Text(stringResource(R.string.template_preview))
                                     }
                                 }
-                                OutlinedButton(onClick = { nameDialog = true }, enabled = state.canApply) {
+                                OutlinedButton(onClick = { saveAsNew = false; nameDialog = true }, enabled = state.canApply) {
                                     Text(stringResource(R.string.template_save))
+                                }
+                                if (state.editingId != null) {
+                                    OutlinedButton(onClick = { saveAsNew = true; nameDialog = true }, enabled = state.canApply,
+                                        modifier = Modifier.testTag("template-save-as")) {
+                                        Text(stringResource(R.string.ux05_template_save_as))
+                                    }
                                 }
                             }
                         }
@@ -237,8 +245,11 @@ internal fun CustomTemplateEditorScreen(
         })
     }
     if (nameDialog) {
-        TemplateNameDialog(R.string.template_save, background?.name.orEmpty(), { nameDialog = false }) {
-            onEvent(CustomTemplateEvent.Save(it))
+        val initialName = if (saveAsNew) stringResource(R.string.template_copy_name, background?.name.orEmpty())
+            else background?.name.orEmpty()
+        TemplateNameDialog(if (saveAsNew) R.string.ux05_template_save_as else R.string.template_save, initialName,
+            { nameDialog = false }) {
+            onEvent(CustomTemplateEvent.Save(it, asNew = saveAsNew))
             nameDialog = false
         }
     }

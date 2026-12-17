@@ -55,6 +55,7 @@ class EditorWorkspaceScreenTest {
         playback: EditorPlayback,
         onTemplate: (TemplateEditorAction) -> Unit = {},
         onSaveDefaults: (() -> Unit)? = null,
+        outputChoices: WorkspaceOutput = WorkspaceOutput(null, VideoSize.MEDIUM, emptyList(), setOf(VideoSize.MEDIUM)),
         onGenerate: () -> Unit,
     ) {
         compose.setContent {
@@ -86,7 +87,7 @@ class EditorWorkspaceScreenTest {
                 onLibrary = {},
                 loadImage = { _, _ -> error("Unexpected image request") },
                 loadVideoThumbnail = { _, _ -> null },
-                outputChoices = WorkspaceOutput(null, VideoSize.MEDIUM, emptyList(), setOf(VideoSize.MEDIUM)),
+                outputChoices = outputChoices,
                 onOutputRequest = {},
                 onGenerate = onGenerate,
                 onFullscreen = {},
@@ -143,17 +144,35 @@ class EditorWorkspaceScreenTest {
     }
     @Test
     fun ux04StylePresetAndRatioChangesDoNotTouchUnrelatedFields() {
-        val editor = mutableStateOf(initialState())
+        val editor = mutableStateOf(initialState().let {
+            it.copy(style = it.style.copy(offsetMs = 1_500, solidRegion = NormalizedRect(0.1f, 0.2f, 0.9f, 0.8f)))
+        })
         val playback = EditorPlayback(mutableLongStateOf(0L))
-        showWorkspace(editor, playback) {}
+        val supported = VideoSize.entries.toSet()
+        showWorkspace(editor, playback,
+            outputChoices = WorkspaceOutput(null, VideoSize.MEDIUM, emptyList(), supported)) {}
         val before = editor.value.style
+        val range = editor.value.exportRange
+        // 样式预设：只替换文字配色。
         compose.onNodeWithText("暖金奶油").performScrollTo().performClick()
         compose.runOnIdle {
             val after = editor.value.style
             assertEquals(before.copy(text = after.text), after)
-            assertEquals(before.text.fontSizePx, after.text.fontSizePx)
-            assertEquals(before.text.family, after.text.family)
-            assertEquals(ExportRange(startUs = 1_000_000L, endUs = 8_000_000L), editor.value.exportRange)
+            assertEquals(before.text.copy(nicknameColor = after.text.nicknameColor, messageColor = after.text.messageColor), after.text)
+            assertEquals(range, editor.value.exportRange)
+        }
+        // 画面比例：实际切换到 16:9，只改变输出尺寸。
+        val afterPreset = editor.value.style
+        compose.onNodeWithTag("editor-tool-Canvas").performClick()
+        compose.onNodeWithTag("editor-secondary-tab-比例").performClick()
+        compose.onNodeWithText("16:9").performScrollTo().performClick()
+        compose.runOnIdle {
+            val after = editor.value.style
+            assertEquals(com.pockt48.lrc_to_cc_video.domain.model.VideoAspect.Landscape, (after.size as VideoSize).aspect)
+            assertNotEquals(afterPreset.size, after.size)
+            assertEquals(afterPreset.copy(size = after.size), after)
+            assertEquals(1_500, after.offsetMs)
+            assertEquals(range, editor.value.exportRange)
         }
     }
     @Test

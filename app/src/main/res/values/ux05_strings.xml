@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ux05_completed_section">已完成作品</string>
+    <string name="ux05_incomplete_section">未完成记录</string>
+    <string name="ux05_incomplete_hint">文件已移除或失效的记录单独列出，不会自动删除。可在菜单中移除记录。</string>
+    <string name="ux05_section_count">%1$d 项</string>
+    <string name="ux05_template_save_as">另存为新模板</string>
+</resources>
