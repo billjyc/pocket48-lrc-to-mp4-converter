@@ -16,8 +16,10 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiErrorCodes
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiErrorInfo
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiFailure
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobStatus
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiOperationRecord
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiOperationState
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiSessionState
+import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiJournalLoadResult
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiOperationJournal
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
@@ -367,6 +369,205 @@ class AiSessionJournalAndConsistencyTest {
         assertEquals("h1", snapshot.result?.highlights?.single()?.id)
     }
 
+    @Test
+    fun sameKeyFailureBeforeSuccessStillRecordsSucceededAndReusesKey() = runTest {
+        loginAccount("demo")
+        val gates = mutableListOf<CompletableDeferred<AiCallResult<AiJobStatus>>>()
+        api.onCreate = { _, _, _, _ ->
+            val gate = CompletableDeferred<AiCallResult<AiJobStatus>>()
+            gates += gate
+            gate.await()
+        }
+        val first = async { repository.createJob("op-same", examples.create) }
+        awaitUntil { api.createCalls.size == 1 }
+        val second = async { repository.createJob("op-same", examples.create) }
+        awaitUntil { api.createCalls.size == 2 }
+        assertEquals(setOf("key-1"), api.createCalls.map { it.idempotencyKey }.toSet())
+
+        gates[0].complete(
+            AiCallResult.Failure(
+                AiFailure.Api(
+                    409,
+                    AiErrorInfo(AiErrorCodes.TerminalState, "任务已结束", false, "req_terminal"),
+                ),
+            ),
+        )
+        assertEquals(409, (first.await().requireFailure() as AiFailure.Api).status)
+        val afterFailure = journal.recordsFor(demoScope).single()
+        assertEquals("key-1", afterFailure.idempotencyKey)
+        assertEquals(AiOperationState.Pending, afterFailure.state)
+
+        gates[1].complete(AiCallResult.Success(examples.status))
+        assertTrue(second.await() is AiCallResult.Success)
+        val succeeded = journal.recordsFor(demoScope).single()
+        assertEquals("key-1", succeeded.idempotencyKey)
+        assertEquals(AiOperationState.Succeeded, succeeded.state)
+        assertEquals("job_demo", succeeded.jobId)
+
+        // 成功后再次执行相同操作仍安全复用原键。
+        api.onCreate = { _, _, _, _ -> AiCallResult.Success(examples.status) }
+        assertTrue(repository.createJob("op-same", examples.create) is AiCallResult.Success)
+        assertEquals("key-1", api.createCalls.last().idempotencyKey)
+        assertEquals("key-1", journal.recordsFor(demoScope).single().idempotencyKey)
+    }
+
+    @Test
+    fun idempotencyConflictDoesNotDiscardOriginalKeyAndBlocksNewKey() = runTest {
+        loginAccount("demo")
+        api.onCreate = { _, _, _, _ ->
+            AiCallResult.Failure(
+                AiFailure.Api(
+                    409,
+                    AiErrorInfo(AiErrorCodes.IdempotencyConflict, "请求内容已改变", false, "req_conflict"),
+                ),
+            )
+        }
+        val first = repository.createJob("op-conflict", examples.create)
+        assertEquals(AiErrorCodes.IdempotencyConflict, (first.requireFailure() as AiFailure.Api).error.code)
+        val record = journal.recordsFor(demoScope).single()
+        assertEquals("key-1", record.idempotencyKey)
+        assertEquals(AiOperationState.Pending, record.state)
+
+        assertEquals(
+            AiErrorCodes.IdempotencyConflict,
+            (repository.createJob("op-conflict", examples.create).requireFailure() as AiFailure.Api).error.code,
+        )
+        assertEquals(listOf("key-1", "key-1"), api.createCalls.map { it.idempotencyKey })
+
+        api.onCreate = { _, _, _, _ -> AiCallResult.Success(examples.status) }
+        assertTrue(repository.createJob("op-conflict", examples.create) is AiCallResult.Success)
+        assertEquals("key-1", api.createCalls.last().idempotencyKey)
+        assertEquals(AiOperationState.Succeeded, journal.recordsFor(demoScope).single().state)
+    }
+
+    @Test
+    fun uncertainFailurePreventsSameKeyDefinitiveFailureFromDiscardingRecord() = runTest {
+        loginAccount("demo")
+        val gates = mutableListOf<CompletableDeferred<AiCallResult<AiJobStatus>>>()
+        api.onCreate = { _, _, _, _ ->
+            val gate = CompletableDeferred<AiCallResult<AiJobStatus>>()
+            gates += gate
+            gate.await()
+        }
+        val first = async { repository.createJob("op-uncertain", examples.create) }
+        awaitUntil { api.createCalls.size == 1 }
+        val second = async { repository.createJob("op-uncertain", examples.create) }
+        awaitUntil { api.createCalls.size == 2 }
+
+        gates[0].complete(AiCallResult.Failure(AiFailure.Network("超时")))
+        assertTrue(first.await().requireFailure() is AiFailure.Network)
+        gates[1].complete(
+            AiCallResult.Failure(
+                AiFailure.Api(
+                    409,
+                    AiErrorInfo(AiErrorCodes.TerminalState, "任务已结束", false, "req_terminal"),
+                ),
+            ),
+        )
+        assertTrue(second.await().requireFailure() is AiFailure.Api)
+        val record = journal.recordsFor(demoScope).single()
+        assertEquals("key-1", record.idempotencyKey)
+        assertEquals(AiOperationState.Pending, record.state)
+    }
+
+    @Test
+    fun accountSwitchDuringJournalWritePreventsOldAccountRemoteRequest() = runTest {
+        val inner = InMemoryAiOperationJournal()
+        val gated = GatedJournal(inner)
+        val gate = CompletableDeferred<Unit>()
+        gated.casGate = gate
+        gated.gatePredicate = { _, replacement -> replacement?.state == AiOperationState.Pending }
+        val gatedRepository = newRepository(gated)
+        assertTrue(gatedRepository.login(AiTestFixtures.server, "demo", "pw") is AiCallResult.Success)
+
+        val pending = async { gatedRepository.createJob("op-gated", examples.create) }
+        withTimeout(2000) { gated.casEntered.await() }
+        val bob = gatedRepository.login(AiTestFixtures.server, "bob", "pw")
+        assertTrue(bob is AiCallResult.Success)
+        gate.complete(Unit)
+
+        assertEquals(AiFailure.SessionChanged, pending.await().requireFailure())
+        assertTrue(api.createCalls.isEmpty())
+        assertEquals("token-bob", credentials.load()?.accessToken)
+        assertEquals(bobScope, (gatedRepository.session.value as AiSessionState.Active).scope)
+    }
+
+    @Test
+    fun logoutDuringJournalWritePreventsOldAccountRemoteRequest() = runTest {
+        val inner = InMemoryAiOperationJournal()
+        val gated = GatedJournal(inner)
+        val gate = CompletableDeferred<Unit>()
+        gated.casGate = gate
+        gated.gatePredicate = { _, replacement -> replacement?.state == AiOperationState.Pending }
+        val gatedRepository = newRepository(gated)
+        assertTrue(gatedRepository.login(AiTestFixtures.server, "demo", "pw") is AiCallResult.Success)
+
+        val pending = async { gatedRepository.createJob("op-gated", examples.create) }
+        withTimeout(2000) { gated.casEntered.await() }
+        assertTrue(gatedRepository.logout() is AiCallResult.Success)
+        gate.complete(Unit)
+
+        assertEquals(AiFailure.SessionChanged, pending.await().requireFailure())
+        assertTrue(api.createCalls.isEmpty())
+        assertEquals(AiSessionState.LoggedOut, gatedRepository.session.value)
+        assertNull(credentials.load())
+    }
+
+    @Test
+    fun statusMergeInterleavedWithJournalWriteReturnsLatestRevisionForCreate() = runTest {
+        val inner = InMemoryAiOperationJournal()
+        val gated = GatedJournal(inner)
+        val gate = CompletableDeferred<Unit>()
+        gated.casGate = gate
+        gated.gatePredicate = { _, replacement -> replacement?.state == AiOperationState.Succeeded }
+        val gatedRepository = newRepository(gated)
+        assertTrue(gatedRepository.login(AiTestFixtures.server, "demo", "pw") is AiCallResult.Success)
+
+        val pendingCreate = async { gatedRepository.createJob("op-interleave", examples.create) }
+        withTimeout(2000) { gated.casEntered.await() }
+
+        api.onStatus = { _, _, _ -> AiCallResult.Success(examples.statusV2) }
+        api.onResult = { _, _, _ -> AiCallResult.Success(examples.resultV2) }
+        val synced = gatedRepository.syncJob("job_demo").requireSuccess()
+        assertEquals(12L, synced.status.revision)
+        assertEquals(2L, synced.resultVersion)
+
+        gate.complete(Unit)
+        val created = pendingCreate.await().requireSuccess()
+        assertEquals(12L, created.revision)
+        assertEquals(2L, created.resultVersion)
+        assertEquals(12L, gatedRepository.jobSnapshot("job_demo")!!.status.revision)
+        assertEquals(AiOperationState.Succeeded, inner.recordsFor(demoScope).single().state)
+    }
+
+    @Test
+    fun statusMergeInterleavedWithJournalWriteReturnsLatestRevisionForRetry() = runTest {
+        val inner = InMemoryAiOperationJournal()
+        val gated = GatedJournal(inner)
+        val gate = CompletableDeferred<Unit>()
+        gated.casGate = gate
+        gated.gatePredicate = { _, replacement -> replacement?.state == AiOperationState.Succeeded }
+        val gatedRepository = newRepository(gated)
+        assertTrue(gatedRepository.login(AiTestFixtures.server, "demo", "pw") is AiCallResult.Success)
+
+        api.onRetry = { _, _, _, _ -> AiCallResult.Success(examples.status) }
+        val pendingRetry = async { gatedRepository.retryJob("job_demo") }
+        withTimeout(2000) { gated.casEntered.await() }
+
+        api.onStatus = { _, _, _ -> AiCallResult.Success(examples.statusV2) }
+        api.onResult = { _, _, _ -> AiCallResult.Success(examples.resultV2) }
+        val synced = gatedRepository.syncJob("job_demo").requireSuccess()
+        assertEquals(12L, synced.status.revision)
+        assertEquals(2L, synced.resultVersion)
+
+        gate.complete(Unit)
+        val retried = pendingRetry.await().requireSuccess()
+        assertEquals(12L, retried.revision)
+        assertEquals(2L, retried.resultVersion)
+        assertEquals(12L, gatedRepository.jobSnapshot("job_demo")!!.status.revision)
+        assertEquals(AiOperationState.Succeeded, inner.recordsFor(demoScope).single().state)
+    }
+
     private suspend fun awaitUntil(condition: () -> Boolean) {
         withTimeout(2000) {
             while (!condition()) yield()
@@ -376,4 +577,26 @@ class AiSessionJournalAndConsistencyTest {
     private fun <T> AiCallResult<T>.requireSuccess(): T = (this as AiCallResult.Success).value
 
     private fun <T> AiCallResult<T>.requireFailure(): AiFailure = (this as AiCallResult.Failure).failure
+
+    private class GatedJournal(private val delegate: AiOperationJournal) : AiOperationJournal {
+        var gatePredicate: (AiOperationRecord?, AiOperationRecord?) -> Boolean = { _, _ -> false }
+        val casEntered = CompletableDeferred<Unit>()
+        var casGate: CompletableDeferred<Unit>? = null
+
+        override suspend fun load(scope: AiAccountScope, journalKey: String): AiJournalLoadResult =
+            delegate.load(scope, journalKey)
+
+        override suspend fun compareAndSet(
+            scope: AiAccountScope,
+            journalKey: String,
+            expected: AiOperationRecord?,
+            replacement: AiOperationRecord?,
+        ): Boolean {
+            if (gatePredicate(expected, replacement)) {
+                casEntered.complete(Unit)
+                casGate?.await()
+            }
+            return delegate.compareAndSet(scope, journalKey, expected, replacement)
+        }
+    }
 }

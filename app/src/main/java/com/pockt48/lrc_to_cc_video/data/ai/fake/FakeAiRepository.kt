@@ -97,6 +97,11 @@ internal class FakeAiRepository(
         data class Committed(val context: AuthContext) : LoginCommit
     }
 
+    private data class MutationOutcome<T>(
+        val result: AiCallResult<T>,
+        val recorded: Boolean,
+    )
+
     override suspend fun restoreSession() {
         stateMutex.withLock {
             authActionSeq++
@@ -226,8 +231,23 @@ internal class FakeAiRepository(
             }
             val ticket = prepareOperation(auth.scope, operationId, AiOperationKind.UploadGrant, body)
             if (ticket is AiCallResult.Failure) return@authorizedCall ticket
-            operations.succeeded(auth.scope, (ticket as AiCallResult.Success).value, null)
-            AiCallResult.Success(examples.grant)
+            val operation = (ticket as AiCallResult.Success).value
+            executeMutation(
+                auth = auth,
+                ticket = operation,
+                call = { AiCallResult.Success(examples.grant) },
+                onSuccess = { grant ->
+                    val recordFailure = markOperationSucceeded(auth.scope, operation, jobId = null)
+                    MutationOutcome(
+                        result = if (recordFailure != null) {
+                            AiCallResult.Failure(recordFailure)
+                        } else {
+                            AiCallResult.Success(grant)
+                        },
+                        recorded = true,
+                    )
+                },
+            )
         }
     }
 
@@ -275,12 +295,35 @@ internal class FakeAiRepository(
             val ticket = prepareOperation(auth.scope, operationId, AiOperationKind.CreateJob, body)
             if (ticket is AiCallResult.Failure) return@authorizedCall ticket
             val operation = (ticket as AiCallResult.Success).value
-            val status = examples.status
-            val applied = applyStatus(auth.scope, status, AiSourceIdentity.from(request.source), expectedJobId = null)
-            if (applied is AiCallResult.Failure) return@authorizedCall applied
-            val latest = (applied as AiCallResult.Success).value
-            operations.succeeded(auth.scope, operation, latest.jobId)
-            AiCallResult.Success(latest.status)
+            executeMutation(
+                auth = auth,
+                ticket = operation,
+                call = { AiCallResult.Success(examples.status) },
+                onSuccess = { status ->
+                    val applied = applyStatus(
+                        auth.scope,
+                        status,
+                        AiSourceIdentity.from(request.source),
+                        expectedJobId = null,
+                    )
+                    if (applied is AiCallResult.Failure) {
+                        MutationOutcome(applied, recorded = false)
+                    } else {
+                        val merged = (applied as AiCallResult.Success).value
+                        val recordFailure = markOperationSucceeded(auth.scope, operation, merged.jobId)
+                        if (recordFailure != null) {
+                            MutationOutcome(AiCallResult.Failure(recordFailure), recorded = true)
+                        } else {
+                            MutationOutcome(
+                                result = AiCallResult.Success(
+                                    latestTrustedStatus(auth.scope, merged.jobId, merged.status),
+                                ),
+                                recorded = true,
+                            )
+                        }
+                    }
+                },
+            )
         }
     }
 
@@ -296,35 +339,49 @@ internal class FakeAiRepository(
             val ticket = prepareOperation(auth.scope, jobId, AiOperationKind.RetryJob, "")
             if (ticket is AiCallResult.Failure) return@authorizedCall ticket
             val operation = (ticket as AiCallResult.Success).value
-            val current = currentStatus()
-            val error = current.error
-            if (highlightsRetried || current.status.isTerminal && error?.retryable != true) {
-                operations.failed(
-                    auth.scope,
-                    operation,
-                    AiFailure.Api(409, fakeError(AiErrorCodes.TerminalState, "任务已结束", false)),
-                )
-                return@authorizedCall AiCallResult.Failure(
-                    AiFailure.Api(409, fakeError(AiErrorCodes.TerminalState, "任务已结束", false)),
-                )
-            }
-            if (error == null || !error.retryable) {
-                operations.failed(
-                    auth.scope,
-                    operation,
-                    AiFailure.Api(409, fakeError(AiErrorCodes.NotRetryable, "任务不可重试", false)),
-                )
-                return@authorizedCall AiCallResult.Failure(
-                    AiFailure.Api(409, fakeError(AiErrorCodes.NotRetryable, "任务不可重试", false)),
-                )
-            }
-            highlightsRetried = true
-            val status = examples.statusV2
-            val applied = applyStatus(auth.scope, status, expectedSource = null, expectedJobId = jobId)
-            if (applied is AiCallResult.Failure) return@authorizedCall applied
-            val latest = (applied as AiCallResult.Success).value
-            operations.succeeded(auth.scope, operation, latest.jobId)
-            AiCallResult.Success(latest.status)
+            executeMutation(
+                auth = auth,
+                ticket = operation,
+                call = {
+                    val current = currentStatus()
+                    val error = current.error
+                    when {
+                        highlightsRetried || current.status.isTerminal && error?.retryable != true ->
+                            AiCallResult.Failure(
+                                AiFailure.Api(409, fakeError(AiErrorCodes.TerminalState, "任务已结束", false)),
+                            )
+
+                        error == null || !error.retryable ->
+                            AiCallResult.Failure(
+                                AiFailure.Api(409, fakeError(AiErrorCodes.NotRetryable, "任务不可重试", false)),
+                            )
+
+                        else -> {
+                            highlightsRetried = true
+                            AiCallResult.Success(examples.statusV2)
+                        }
+                    }
+                },
+                onSuccess = { status ->
+                    val applied = applyStatus(auth.scope, status, expectedSource = null, expectedJobId = jobId)
+                    if (applied is AiCallResult.Failure) {
+                        MutationOutcome(applied, recorded = false)
+                    } else {
+                        val merged = (applied as AiCallResult.Success).value
+                        val recordFailure = markOperationSucceeded(auth.scope, operation, merged.jobId)
+                        if (recordFailure != null) {
+                            MutationOutcome(AiCallResult.Failure(recordFailure), recorded = true)
+                        } else {
+                            MutationOutcome(
+                                result = AiCallResult.Success(
+                                    latestTrustedStatus(auth.scope, merged.jobId, merged.status),
+                                ),
+                                recorded = true,
+                            )
+                        }
+                    }
+                },
+            )
         }
     }
 
@@ -337,28 +394,46 @@ internal class FakeAiRepository(
             val ticket = prepareOperation(auth.scope, jobId, AiOperationKind.CancelJob, "")
             if (ticket is AiCallResult.Failure) return@authorizedCall ticket
             val operation = (ticket as AiCallResult.Success).value
-            val current = currentStatus()
-            if (current.status.isTerminal) {
-                operations.failed(
-                    auth.scope,
-                    operation,
-                    AiFailure.Api(409, fakeError(AiErrorCodes.TerminalState, "任务已结束", false)),
-                )
-                return@authorizedCall AiCallResult.Failure(
-                    AiFailure.Api(409, fakeError(AiErrorCodes.TerminalState, "任务已结束", false)),
-                )
-            }
-            val cancelled = current.copy(
-                status = AiJobState.Cancelled,
-                revision = current.revision + 1,
-                progress = null,
-                error = null,
+            executeMutation(
+                auth = auth,
+                ticket = operation,
+                call = {
+                    val current = currentStatus()
+                    if (current.status.isTerminal) {
+                        AiCallResult.Failure(
+                            AiFailure.Api(409, fakeError(AiErrorCodes.TerminalState, "任务已结束", false)),
+                        )
+                    } else {
+                        AiCallResult.Success(
+                            current.copy(
+                                status = AiJobState.Cancelled,
+                                revision = current.revision + 1,
+                                progress = null,
+                                error = null,
+                            ),
+                        )
+                    }
+                },
+                onSuccess = { cancelled ->
+                    val applied = applyStatus(auth.scope, cancelled, expectedSource = null, expectedJobId = jobId)
+                    if (applied is AiCallResult.Failure) {
+                        MutationOutcome(applied, recorded = false)
+                    } else {
+                        val merged = (applied as AiCallResult.Success).value
+                        val recordFailure = markOperationSucceeded(auth.scope, operation, merged.jobId)
+                        if (recordFailure != null) {
+                            MutationOutcome(AiCallResult.Failure(recordFailure), recorded = true)
+                        } else {
+                            MutationOutcome(
+                                result = AiCallResult.Success(
+                                    latestTrustedStatus(auth.scope, merged.jobId, merged.status),
+                                ),
+                                recorded = true,
+                            )
+                        }
+                    }
+                },
             )
-            val applied = applyStatus(auth.scope, cancelled, expectedSource = null, expectedJobId = jobId)
-            if (applied is AiCallResult.Failure) return@authorizedCall applied
-            val latest = (applied as AiCallResult.Success).value
-            operations.succeeded(auth.scope, operation, latest.jobId)
-            AiCallResult.Success(latest.status)
         }
     }
 
@@ -410,24 +485,40 @@ internal class FakeAiRepository(
             val ticket = prepareOperation(auth.scope, operationId, AiOperationKind.ReanalyzeHighlights, body)
             if (ticket is AiCallResult.Failure) return@authorizedCall ticket
             val operation = (ticket as AiCallResult.Success).value
-            val currentVersion = currentResult().resultVersion
-            if (request.baseResultVersion != currentVersion) {
-                operations.failed(
-                    auth.scope,
-                    operation,
-                    AiFailure.Api(409, fakeError(AiErrorCodes.VersionConflict, "结果版本已变化", false)),
-                )
-                return@authorizedCall AiCallResult.Failure(
-                    AiFailure.Api(409, fakeError(AiErrorCodes.VersionConflict, "结果版本已变化", false)),
-                )
-            }
-            highlightsRetried = true
-            val status = examples.statusV2
-            val applied = applyStatus(auth.scope, status, expectedSource = null, expectedJobId = jobId)
-            if (applied is AiCallResult.Failure) return@authorizedCall applied
-            val latest = (applied as AiCallResult.Success).value
-            operations.succeeded(auth.scope, operation, latest.jobId)
-            AiCallResult.Success(latest.status)
+            executeMutation(
+                auth = auth,
+                ticket = operation,
+                call = {
+                    val currentVersion = currentResult().resultVersion
+                    if (request.baseResultVersion != currentVersion) {
+                        AiCallResult.Failure(
+                            AiFailure.Api(409, fakeError(AiErrorCodes.VersionConflict, "结果版本已变化", false)),
+                        )
+                    } else {
+                        highlightsRetried = true
+                        AiCallResult.Success(examples.statusV2)
+                    }
+                },
+                onSuccess = { status ->
+                    val applied = applyStatus(auth.scope, status, expectedSource = null, expectedJobId = jobId)
+                    if (applied is AiCallResult.Failure) {
+                        MutationOutcome(applied, recorded = false)
+                    } else {
+                        val merged = (applied as AiCallResult.Success).value
+                        val recordFailure = markOperationSucceeded(auth.scope, operation, merged.jobId)
+                        if (recordFailure != null) {
+                            MutationOutcome(AiCallResult.Failure(recordFailure), recorded = true)
+                        } else {
+                            MutationOutcome(
+                                result = AiCallResult.Success(
+                                    latestTrustedStatus(auth.scope, merged.jobId, merged.status),
+                                ),
+                                recorded = true,
+                            )
+                        }
+                    }
+                },
+            )
         }
     }
 
@@ -476,6 +567,7 @@ internal class FakeAiRepository(
             if (!AiJobSnapshotRules.needsResultFetch(latest)) {
                 return@authorizedCall AiCallResult.Success(latest)
             }
+            if (!isSessionCurrent(auth)) return@authorizedCall AiCallResult.Failure(AiFailure.SessionChanged)
             val result = currentResult()
             var resultOutcome: AiResultApplyResult? = null
             snapshotMutex.withLock {
@@ -632,6 +724,65 @@ internal class FakeAiRepository(
         } catch (error: IOException) {
             AiCallResult.Failure(AiFailure.LocalStorage("幂等记录写入失败"))
         }
+    }
+
+    private suspend fun <T, R> executeMutation(
+        auth: AuthContext,
+        ticket: AiOperationTicket,
+        call: suspend () -> AiCallResult<T>,
+        onSuccess: suspend (T) -> MutationOutcome<R>,
+    ): AiCallResult<R> {
+        var sent = false
+        var recorded = false
+        try {
+            if (!isSessionCurrent(auth)) return AiCallResult.Failure(AiFailure.SessionChanged)
+            sent = true
+            val result = call()
+            if (result is AiCallResult.Failure) {
+                val recordedFailure = recordOperationFailure(auth.scope, ticket, result.failure)
+                recorded = true
+                return AiCallResult.Failure(recordedFailure ?: result.failure)
+            }
+            val outcome = onSuccess((result as AiCallResult.Success).value)
+            recorded = outcome.recorded
+            return outcome.result
+        } finally {
+            if (!recorded) operations.abandon(auth.scope, ticket, uncertain = sent)
+        }
+    }
+
+    private suspend fun recordOperationFailure(
+        scope: AiAccountScope,
+        ticket: AiOperationTicket,
+        failure: AiFailure,
+    ): AiFailure? = operationMutex.withLock {
+        try {
+            operations.failed(scope, ticket, failure)
+            null
+        } catch (error: IOException) {
+            AiFailure.LocalStorage("幂等记录更新失败")
+        }
+    }
+
+    private suspend fun markOperationSucceeded(
+        scope: AiAccountScope,
+        ticket: AiOperationTicket,
+        jobId: String?,
+    ): AiFailure? = operationMutex.withLock {
+        try {
+            operations.succeeded(scope, ticket, jobId)
+            null
+        } catch (error: IOException) {
+            AiFailure.LocalStorage("幂等记录写入失败")
+        }
+    }
+
+    private suspend fun latestTrustedStatus(
+        scope: AiAccountScope,
+        jobId: String,
+        fallback: AiJobStatus,
+    ): AiJobStatus = snapshotMutex.withLock {
+        snapshotStore.load(scope, jobId)?.status ?: fallback
     }
 
     private fun fakeError(code: String, message: String, retryable: Boolean): AiErrorInfo =
