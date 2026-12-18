@@ -1,79 +1,87 @@
-# G4 执行进度（交接记录）
+# G4 执行进度（当前状态）
 
-记录时间：2026-12-18 17:51 CST。所有者要求在此暂停，后续由所有者接手。本文件只记录事实与待办，不含凭据。
+更新时间：2026-12-18（CST）。本文件是当前交接入口；早期 G4 运行记录仅作为历史证据，不代表当前进程或实例仍存在。
 
-## 1. 已完成
+## 1. 当前阶段状态
 
-- G4-A 无付费准备完成，见 `G4-report.md`、`G4-sample-annotation.md`、`evidence/G4/`。
-- 所有者决定：沿用当前 OSS 凭据（主账号 AccessKey，接受风险）；豁免事前人工标注；费用上限 5 元；**G4-B 已放行**。
-- G3 账单已核对：合计 0.04 元，无遗留计费风险。
+| 阶段 | 状态 | 说明 |
+|---|---|---|
+| G4-A 无付费准备 | **PASS WITH NOTES** | 费用账本、API CLI 入口、隔离环境修复完成；Backend 修复提交见下文 |
+| G4-B 授权 | **PASS** | 项目所有者已明确批准 |
+| G4-B 前置检查 | **NOT TESTED** | 需 TRAE CN 在真实执行环境重新检查 |
+| G4-B 真实分析 | **AUTHORIZED / NOT STARTED** | 最多一个新 job、一次完整分析、新增累计费用不超过 CNY 5.00 |
+| G4-B 结果与真机验收 | **NOT TESTED** | 等真实执行后提交证据 |
+| G4-C 缓存与安全复验 | **NOT STARTED** | 不属于本次授权 |
 
-## 2. G4-B 当前状态
+## 2. 所有者已冻结的执行约束
 
-| 项 | 值 |
-|---|---|
-| 设备 | HUAWEI NOH-AN00，Android 12，aiInt（允许主机 127.0.0.1） |
-| 账号 | g3user（密码在 `/tmp/p48-g3/pw-g3user`，权限 600） |
-| 样本 | `/sdcard/DCIM/Camera/12min.mp4`，sha256 `e4d8939f…6381812`，732.405 s |
-| 后端 | `/tmp/p48-g3` 隔离实例，端口 18765，本机 HTTPS；后端代码 `d22c89b` |
-| 已启动进程 | API（`serve.py`）、worker（`pocket48_summarizer.worker_cli`）、费用守护（`g4guard.py`），**仍在运行** |
-| 守护阈值 | 新增 LLM 调用 > 20 次、或预留 token > 200,000、或 ASR 提交 > 1 次、或新任务 > 1 个时，向 worker 发 SIGINT |
-| 任务 | **唯一一个** G4 任务 `job_c5a949e5…`（完整 ID 见数据库），17:49:41 创建 |
-| 17:50:33 时进度 | ASR 已完成（提交 1 次）；归一化完成；总结进行中：3 个节点完成、1 个调用中；高光未开始；预留 token 30,975 |
+- 样本：设备上的 `12min.mp4`；SHA-256：`e4d8939f402772275cdc7adfd0d12e2e15a8486ae919ac30797d06c1e6381812`；大小 261,476,002 bytes；时长 732.405 s。
+- 设备基线：HUAWEI NOH-AN00 / Android 12 / API 31；执行时必须重新确认设备、系统、APK 和连接状态。
+- 模型：ASR `paraformer-v2`；LLM `qwen3.7-plus`。
+- 最多一个新 G4-B job；ASR 最多一次真实提交；最多一次端到端分析。
+- 本次新增费用上限 CNY 5.00；ASR、总结、高光共用 Backend migration 043 的同一全局账本。
+- 未知、超时、断连、5xx、usage 缺失、Worker 中断等一律冻结预算并停止；不自动重试、不换幂等键、不建第二个 job、不手工核销。
+- 沿用主账号 AccessKey 是所有者接受的安全例外；不得创建 RAM 用户或修改 Bucket/IAM/ACL。秘密只能存在于权限 0600 的本机文件中。
+- 豁免事前人工独立标注；只做事后单样本人工定性评价，不计算 Precision/Recall/F1 或宣称客观准确率。
+- 不授权生产部署、main 合并、发布、生产 Web 数据库操作、代码修改或 G4-C。
 
-### 执行中发生的情况
+## 3. 必须使用的代码基线
 
-1. 第一次点击「开始分析」时 `adb reverse` 已失效（手机重新连接后丢失），App 在「申请上传授权」一步报「网络请求失败」，服务端没有收到任何上传或任务请求，未产生费用。
-2. 恢复 `adb reverse` 后点击 App 的「重试恢复」，沿用同一个本地任务与同一幂等键，没有新建任务。之后上传、核验、创建任务、ASR 依次成功。
+Backend 仓库 `billjyc/pocket48-summarizer`：
 
-### 未做
+- 分支：`chore/ai-int-g0-prep`
+- 必须包含提交：`c72c00fe0019d98ad7ffa3cfd6087db1afc6edd0`
+- 修复内容：migration 043、统一 CNY 预算账本、调用前原子预留、unknown 冻结、重启恢复、fail-closed、标准 API CLI 导入修复。
+- API 与 Worker 必须使用同一个 Backend commit、同一隔离环境和同一 SQLite 账本。
+- 如果当前远端分支或实际部署实例不包含该提交，停止，不允许付费。
 
-- 后台 worker 会继续把这一个任务跑完（总结 → 高光）。没有停止它，因为中途停止会让在途模型调用变成「结果未知」。如需立即停止，见第 4 节。
-- 尚未查看结果、未做内容质量审核、未做原片定位、#53/#54 真机复验、G4-C 缓存与安全复验，也没有写入 `G4-report.md` 的 G4-B 部分。
+Android 仓库：`billjyc/pocket48-lrc-to-mp4-converter`。执行前记录实际分支、HEAD、工作区状态、aiInt APK 版本及 SHA-256；不得覆盖或丢弃用户改动。
 
-## 3. 接手步骤
+## 4. G4-B 执行前门禁（零付费）
 
-1. 查看任务是否结束（只读）：
+TRAE CN 必须逐项提供证据：
 
-```sh
-sqlite3 /tmp/p48-g3/data/mobile-g3.sqlite3 \
-  "select id,state,failed_stage,result_version from mobile_jobs order by created_ms desc limit 1"
-tail -3 /tmp/p48-g3/g4-guard.log
-```
+1. 不复用旧 `/tmp/p48-g3`、旧数据库、旧进程、旧端口或旧 `g4guard.py`；重新创建隔离实例。
+2. 独立目录/数据库/维护目录/端口/日志；目录 0700、秘密 env 0600；旧 Web 功能关闭；API 不隐式启动第二个 Worker。
+3. migration 043 已应用；预算账本恰有一行、limit=5,000,000 micros、guard_state=ok、pricing version 一致。
+4. 调用表为空，spent/reserved/unknown 均为 0，账本聚合一致；不得通过清空账本释放额度。
+5. `scripts/mobile-preflight.sh` 通过，无活动任务、租约、calling/unknown 调用。
+6. LLM 单次 billable output cap、ASR/LLM 单价和计费口径已核验；自动付费 retry 已禁用。
+7. 设备/aiInt/HTTPS 精确主机核验通过；样本大小、时长、SHA-256 与批准值一致。
+8. 主账号凭据仅在本机权限 0600 的秘密文件中；不输出、不提交、不截图。
+9. 不满足任一条件则停止并报告，禁止真实模型调用。
 
-2. 结束后检查不再有在途调用（应返回 0）：
+完整检查清单、执行步骤和停止条件见 `G4-B-execution-prompt.md`。
 
-```sh
-bash ~/PycharmProjects/pocket48-summarizer/scripts/mobile-preflight.sh /tmp/p48-g3/data/mobile-g3.sqlite3
-```
+## 5. 真实执行后的交付
 
-3. 在 App 中打开结果（首页「分析任务 → 查看」），按 `G4` 任务书第 6–8 节完成：结果展示、章节与高光定位、9:16 预览（#54）、返回与重启、真正停掉后端后的离线查看（#53，确认 18765 端口无监听）、g3other 账号隔离、原片重新关联。
-4. 缓存重排（G4-C）需要把 `MOBILE_HIGHLIGHT_REANALYSIS_ENABLED` 改为 true 并重启 API 与 worker；提交时必须保持 `allow_paid_scan=false`，若 App 弹出付费确认，选择不付费。
-5. 用量记录：
+提交 `G4-B-execution-report.md`，包含：
 
-```sh
-sqlite3 /tmp/p48-g3/data/mobile-g3.sqlite3 \
-  "select state,calls,usage_json from mobile_summary_nodes where job_id like 'job_c5a949e5%';
-   select state,attempt,reserved,usage_json from mobile_highlight_calls where job_id like 'job_c5a949e5%';"
-```
+- 设备、OS、APK、Android/Backend commit 和实际部署版本。
+- 隔离环境、migration 043、preflight、预算账本初始/最终快照。
+- 唯一 job 的创建、上传、ASR、总结、高光时间线与各阶段真实调用次数。
+- 供应商状态、ASR 时长、LLM usage、预留/实际费用；未出账费用标为 pending，不得记作 0。
+- 脱敏日志、关键截图、失败证据、原片定位与结果恢复证据。
+- 章节/高光的单样本事后人工定性评价。
+- OSS 本次任务对象范围与清理证据；不得操作其他前缀对象。
+- 结论 PASS / PASS WITH NOTES / FAIL / NOT TESTED，区分事实、声明、推断、未验证。
 
-6. 日志检查：`/tmp/p48-g3/g4-api.log`、`g4-worker.log` 中不应出现 `Signature=`、`OSSAccessKeyId=`、`Bearer `、密钥原文。
+任务完成后停止，等待 ChatGPT 审核；不得自行开始 G4-C、部署、合并或发布。
 
-## 4. 停止与清理
+## 6. 历史快照说明（不可作为当前运行状态）
 
-- 正常停止 worker：`pkill -INT -f pocket48_summarizer.worker_cli`（任务未结束时会留下 unknown 状态，不要手工改库或用核销工具解除）。
-- 停止 API：`pkill -f /tmp/p48-g3/serve.py`；停止守护：`pkill -f g4guard.py`。用 `lsof -nP -iTCP:18765 -sTCP:LISTEN` 确认已停。
-- 结束后把 `/tmp/p48-g3/.env` 中 `ALIYUN_ACCESS_KEY_ID`、`ALIYUN_ACCESS_KEY_SECRET`、`DASHSCOPE_API_KEY`、`LLM_API_KEY` 清空，分析与高光开关改回 false。
-- 测试音频对象由 worker 生命周期清理，不使用手工删除工具。
-- G4 前的数据库备份：`/tmp/p48-g3/data/mobile-g3.before-g4.sqlite3`。
+早期 `G4-progress.md` 曾记录 2026-12-18 17:51 的 `/tmp/p48-g3` 实例、旧 Backend `d22c89b`、旧 API/Worker/guard 进程及历史 job。后续 G4-A 最终核查明确：该临时实例、数据库、日志与进程已不存在；旧 G4 的最终任务状态无法恢复，但其费用已通过只读 BSS 核对，归属 qwen 实付约 ¥0.089864。
 
-## 5. 其他发现（待并入报告）
+因此：
+- 不要执行旧进度中的 pkill 命令，不要尝试连接旧数据库或旧端口。
+- 不要把旧 job 当作本次获批的 G4-B job。
+- 不要复用旧守护阈值替代 migration 043 的后端账本。
+- 不要删除历史 OSS 对象或清理 unknown 账目，除非有单独授权和可核验对象归属。
 
-- 设置页显示「服务能力：上传、分析、高光与重新推荐可用」，但服务端 features 只有 `inline_danmaku`、`highlights`，重新推荐实际未开启。文案可能不准确，P3，待复核。
-- 手机重新连接 USB 后 `adb reverse` 会丢失，联调前需重新执行 `adb reverse tcp:18765 tcp:18765`。
-- worker 启动时会访问 `h5.48.cn` 同步成员目录（Web 旧逻辑，返回 502），与移动分析无关。
+## 7. 最新证据索引
 
-## 6. 本地文件（不提交）
-
-- `/tmp/ev/G4/`：本轮截图（素材页、授权页、本地处理失败页）。
-- `/tmp/g4-sample/`：样本副本与标注辅助材料。
+- `G4-A-preparation-report.md`：G4-A 最终准备与 §12 阻塞修复记录。
+- `evidence/G4/g4a-blocker-fixes-evidence.md`：预算账本/API 入口/隔离环境修复证据。
+- `evidence/G4/g4-bss-daily-bill-verification.md`：历史费用只读 BSS 对账。
+- `G4-B-execution-prompt.md`：本次唯一有效的 G4-B 执行提示词。
+- `G4-report.md`：联合验收总报告与当前门禁。
