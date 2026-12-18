@@ -1,0 +1,19 @@
+captured_at_cst=2026-12-19T00:15:09+0800
+device_model=NOH-AN00
+android_release=12
+android_sdk=31
+build_id=NOH-AN00 4.2.0.196(C00E182R6P6)
+package=com.pockt48.lrc_to_cc_video.aiint
+versionName=versionName=1.0-aiint
+versionCode=versionCode=1minSdk=28targetSdk=37
+install_update_time=    firstInstallTime=2026-12-18 20:34:41     lastUpdateTime=2026-12-18 20:34:41 
+local_apk_sha256=51fa9df75e9a5178c7e018ed012ed19accd33c3332b8ae9fa6f92be66e986922
+installed_apk_sha256=51fa9df75e9a5178c7e018ed012ed19accd33c3332b8ae9fa6f92be66e986922
+apk_embedded_cert_sha256=8191b4b719a484893b3f7b96dc42c68aeab5b710baa8ada33ec162c317d36e39
+local_test_cert_sha256=8191b4b719a484893b3f7b96dc42c68aeab5b710baa8ada33ec162c317d36e39
+sample_size=261476002
+sample_sha256=e4d8939f402772275cdc7adfd0d12e2e15a8486ae919ac30797d06c1e6381812
+expected_sample_sha256=e4d8939f402772275cdc7adfd0d12e2e15a8486ae919ac30797d06c1e6381812
+adb_reverse=UsbFfs tcp:18770 tcp:18770  
+android_app_diff_since_e702fc5=0 lines
+android_main_head=a90db260cc77446deb82336db4221d4c7d447f83

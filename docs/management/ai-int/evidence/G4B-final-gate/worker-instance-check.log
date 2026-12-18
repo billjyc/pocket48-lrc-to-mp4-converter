@@ -1,0 +1,7 @@
+first_ready= /private/tmp/p48-g4b-paid-gate/worker-instance-check
+lock_exists= True
+second_exit= 1
+second_output_tail= ERROR:pocket48_summarizer.worker_cli:Worker startup failed: RuntimeError: Another MobileWorker instance is already running
+first_alive= True
+first_sigterm_exit= 0
+ready_removed= True

@@ -1,0 +1,20 @@
+=== preflight ===
+.............................................                            [100%]
+45 passed in 8.65s
+exit=0
+=== worker ===
+..............                                                           [100%]
+14 passed in 3.92s
+exit=0
+=== https ===
+...............                                                          [100%]
+15 passed, 1 warning in 1.63s
+exit=0
+=== paid safety+budget+recovery ===
+.................................................................        [100%]
+65 passed in 16.37s
+exit=0
+=== idempotency/queue ===
+...........                                                              [100%]
+11 passed, 46 deselected in 5.81s
+exit=0

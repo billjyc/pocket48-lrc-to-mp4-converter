@@ -1,0 +1,8 @@
+Backend main CI (2026-12-19 CST verification)
+url: https://github.com/billjyc/pocket48-summarizer/actions/runs/50331703392
+head_sha: 48a7264bfd7cdd5d396eafb8ddec5c043ff4840b
+event: push (main)
+conclusion: success
+created_at: 2026-12-18T15:53:55Z
+updated_at: 2026-12-18T15:56:21Z
+pytest: 722 passed, 2 warnings in 93.85s (Python 3.12.16)

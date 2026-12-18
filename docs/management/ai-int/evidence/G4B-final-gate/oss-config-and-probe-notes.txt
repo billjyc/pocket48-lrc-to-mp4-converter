@@ -1,0 +1,14 @@
+OSS read-only permission check (2026-12-19 CST)
+Bucket: pocket48-billjyc
+Region/endpoint: cn-beijing (https://oss-cn-beijing.aliyuncs.com; public endpoint configured same)
+Probe: tools/ai-int/g4_oss_scope_probe.py with a temporary 0600 secret file created from owner .env fields, deleted immediately after probe; no secret value printed or stored.
+Calls made (read-only): STS GetCallerIdentity; HEAD of random non-existent keys under mobile/v1/audio/, pocket48-summarizer/, pocket48-clips/, bucket root; ListObjectsV2 mobile prefix max_keys=1; GetBucketAcl; GetBucketInfo.
+No PutObject, no DeleteObject, no ACL/RAM modification, no object upload/download.
+Findings:
+- identity_type=Account, is_root_account=true, is_ram_user=false (main account AccessKey, not RAM user)
+- mobile/v1/audio/ HEAD allowed (404 no-such-key), ListObjects mobile prefix allowed (200)
+- pocket48-summarizer/ HEAD allowed, pocket48-clips/ HEAD allowed, bucket root HEAD allowed
+- GetBucketAcl allowed (200), GetBucketInfo allowed (200)
+- Put/Delete permission: NOT VERIFIED non-destructively (prohibited to write/delete); root account identity implies broad permissions, no RAM policy document exists for root.
+- Least privilege ("不具备不必要的 Web 数据访问权限"): FAIL — key can access Web-related prefixes and bucket ACL/info.
+- Historical owner decision (2026-12-18): accepted continuing to use current main-account AccessKey for G4, not counted as technical PASS.

@@ -1,0 +1,26 @@
+env_file= /tmp/p48-g4b-paid-gate/isolated/.env mode= 0o600
+root_mode= 0o700
+database_path= /tmp/p48-g4b-paid-gate/isolated/data/mobile-paid-gate.sqlite3
+database_mode= 0o644
+secret_fields_empty= {'aliyun_access_key_id': True, 'aliyun_access_key_secret': True, 'dashscope_api_key': True, 'llm_api_key': True}
+same_config_for_api_worker= /tmp/p48-g4b-paid-gate/isolated/data/mobile-paid-gate.sqlite3
+preflight_exit= 0
+preflight_stdout= mobile_jobs_active=0 mobile_jobs_leased=0 mobile_stages_in_flight_or_unknown=0 mobile_summary_nodes_calling_or_unknown=0 mobile_highlight_calls_calling_or_unknown=0 mobile_budget_calls_calling_or_unknown=0
+preflight_stderr= 
+migrations= 43
+has_043= True
+mobile_jobs= 0
+mobile_uploads= 0
+mobile_budget_calls= 0
+mobile_stages= 0
+mobile_summary_nodes= 0
+mobile_highlight_calls= 0
+ledger= {'id': 1, 'currency': 'CNY', 'limit_micros': 5000000, 'spent_micros': 0, 'reserved_micros': 0, 'unknown_micros': 0, 'guard_state': 'ok', 'pricing_version': 'cn-2026-12', 'updated_ms': 1797610272698}
+api_health= 200
+api_plain_http_capabilities= 403 https_required
+api_trusted_proxy_https_capabilities= 401 authentication_required
+api_stopped_rc= -15
+isolated_worker_exit= 1 ready_exists= False
+isolated_worker_output= ERROR:pocket48_summarizer.worker_cli:Worker startup failed: ConfigurationError: configuration_error
+prod_db_sha256= 240e43d955179c9481104ba6838d6754b28069c7070b8cbd0092fdf1a0849e2c
+prod_db_mtime_ns= 1797599238019152167

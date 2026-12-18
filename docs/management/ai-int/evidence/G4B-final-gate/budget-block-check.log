@@ -1,0 +1,9 @@
+backend_head=48a7264bfd7cdd5d396eafb8ddec5c043ff4840b
+asr_quote_micros= 1440000
+llm_summary_quote_micros= 32852
+reserve_1440000_1= ok
+reserve_1440000_2= ok
+reserve_1440000_3= ok
+reserve_1440000_4= budget_exceeded
+reserve_over_limit_single= budget_exceeded
+snapshot= {'id': 1, 'currency': 'CNY', 'limit_micros': 5000000, 'spent_micros': 0, 'reserved_micros': 4320000, 'unknown_micros': 0, 'guard_state': 'ok', 'pricing_version': 'cn-2026-12', 'updated_ms': 2}
