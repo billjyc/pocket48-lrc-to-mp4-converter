@@ -5,6 +5,11 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+// AI-02 正式服务门禁：独立于 Fake 开关，默认关闭；仅在获得正式联调授权时显式传入
+// -PaiProductionEnabled=true 才允许 Release 触发真实 AI 网络/付费操作。
+val aiProductionEnabled = (providers.gradleProperty("aiProductionEnabled").orNull ?: "false")
+    .equals("true", ignoreCase = true)
+
 android {
     namespace = "com.pockt48.lrc_to_cc_video"
     compileSdk {
@@ -25,8 +30,14 @@ android {
         debug {
             // 允许与手机上已安装的正式签名包共存，便于真机仪器化测试。
             applicationIdSuffix = ".debug"
+            // AI-02：仅 Debug 构建允许使用离线 Fake 分析与模拟上传状态。
+            buildConfigField("boolean", "AI_USE_FAKE", "true")
+            buildConfigField("boolean", "AI_PRODUCTION_ENABLED", "$aiProductionEnabled")
         }
         release {
+            // AI-02：正式构建固定不启用 Fake；真实 AI 网络链路由独立门禁控制，默认关闭。
+            buildConfigField("boolean", "AI_USE_FAKE", "false")
+            buildConfigField("boolean", "AI_PRODUCTION_ENABLED", "$aiProductionEnabled")
             optimization {
                 enable = true
                 // 只重打包 androidx。kotlin/kotlinx 曾一并划入重打包范围，导致

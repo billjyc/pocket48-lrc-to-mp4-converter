@@ -39,6 +39,10 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportAudioTrack
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.R
+import com.pockt48.lrc_to_cc_video.ui.ai.AiEvent
+import com.pockt48.lrc_to_cc_video.ui.ai.AiPickPurpose
+import com.pockt48.lrc_to_cc_video.ui.ai.AiWorkspaceScreen
+import com.pockt48.lrc_to_cc_video.ui.ai.AiWorkspaceViewModel
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceDestination
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceNavigation
 import com.pockt48.lrc_to_cc_video.ui.gallery.ExportHistoryScreen
@@ -48,13 +52,14 @@ import com.pockt48.lrc_to_cc_video.ui.settings.AppSettingsScreen
 import com.pockt48.lrc_to_cc_video.ui.settings.AppSettingsViewModel
 import com.pockt48.lrc_to_cc_video.ui.settings.PreferencesStatus
 import com.pockt48.lrc_to_cc_video.ui.settings.SettingsPage
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 
-private enum class WorkspacePage { Home, Style, Preview, Render, History, HistoryResult, Settings, SettingsSection, Templates, TemplateEditor }
+private enum class WorkspacePage { Home, Style, Preview, Render, History, HistoryResult, Settings, SettingsSection, Templates, TemplateEditor, Ai }
 
 @Composable
 internal fun EditorScreen(
@@ -68,11 +73,13 @@ internal fun EditorScreen(
     loadVideoThumbnail: suspend (String, Int) -> ByteArray?,
     createStyleSample: (List<Comment>, VideoStyle) -> PreviewPainter,
     videoPlayer: VideoPlayer? = null,
+    aiWorkspace: AiWorkspaceViewModel,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val state by model.uiState.collectAsStateWithLifecycle()
     val templateState by templates.uiState.collectAsStateWithLifecycle()
+    val aiState by aiWorkspace.uiState.collectAsStateWithLifecycle()
     var askedNotifications by rememberSaveable { mutableStateOf(false) }
 
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -80,6 +87,20 @@ internal fun EditorScreen(
     }
     val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         uri?.let { model.onEvent(EditorUiEvent.VideoPicked(it.toString())) }
+    }
+    var aiPickPurpose by rememberSaveable { mutableStateOf(AiPickPurpose.Source) }
+    val aiVideoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        uri?.let { aiWorkspace.onEvent(AiEvent.VideoPicked(it.toString(), aiPickPurpose)) }
+    }
+    val launchAiPicker: (AiPickPurpose) -> Unit = { purpose ->
+        aiPickPurpose = purpose
+        try {
+            aiVideoPicker.launch(
+                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly),
+            )
+        } catch (error: IllegalStateException) {
+            Log.w("EditorScreen", "Could not launch the AI video picker", error)
+        }
     }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         model.onEvent(EditorUiEvent.PermissionReturned(ExportPermission.Notifications, it))
@@ -141,6 +162,27 @@ internal fun EditorScreen(
     }
     val playback = androidx.compose.runtime.remember(previewPosition) { EditorPlayback(previewPosition) }
     var page by rememberSaveable { mutableStateOf(WorkspacePage.Home) }
+    LaunchedEffect(aiState.screen) {
+        if (aiState.screen != null && page != WorkspacePage.Ai) {
+            page = WorkspacePage.Ai
+        } else if (aiState.screen == null && page == WorkspacePage.Ai) {
+            page = WorkspacePage.Home
+        }
+    }
+    LaunchedEffect(page) {
+        if (page == WorkspacePage.Ai) {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                aiWorkspace.onForeground(true)
+                try {
+                    awaitCancellation()
+                } finally {
+                    aiWorkspace.onForeground(false)
+                }
+            }
+        } else {
+            aiWorkspace.onForeground(false)
+        }
+    }
     var handledImportRevision by rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
     LaunchedEffect(state.importRevision) {
         if (state.importRevision != handledImportRevision) {
@@ -228,14 +270,18 @@ internal fun EditorScreen(
         }
     }
     val back = {
-        page = when (page) {
-            WorkspacePage.Preview -> if (previewFromStyle && state.document != null) WorkspacePage.Style else WorkspacePage.Home
-            WorkspacePage.HistoryResult -> WorkspacePage.History
-            WorkspacePage.Render -> renderFrom
-            WorkspacePage.SettingsSection -> settingsFrom
-            WorkspacePage.Templates -> libraryFrom
-            WorkspacePage.TemplateEditor -> templateFrom
-            else -> WorkspacePage.Home
+        if (page == WorkspacePage.Ai) {
+            aiWorkspace.onEvent(AiEvent.Back)
+        } else {
+            page = when (page) {
+                WorkspacePage.Preview -> if (previewFromStyle && state.document != null) WorkspacePage.Style else WorkspacePage.Home
+                WorkspacePage.HistoryResult -> WorkspacePage.History
+                WorkspacePage.Render -> renderFrom
+                WorkspacePage.SettingsSection -> settingsFrom
+                WorkspacePage.Templates -> libraryFrom
+                WorkspacePage.TemplateEditor -> templateFrom
+                else -> WorkspacePage.Home
+            }
         }
     }
     BackHandler(enabled = page != WorkspacePage.Home && page != WorkspacePage.TemplateEditor, onBack = back)
@@ -345,7 +391,16 @@ internal fun EditorScreen(
             dismissButton = { TextButton(onClick = { confirmExport = false }) { Text(stringResource(android.R.string.cancel)) } },
         )
     }
-    if (page == WorkspacePage.Style && state.document != null) {
+    if (page == WorkspacePage.Ai) {
+        AiWorkspaceScreen(
+            state = aiState,
+            onEvent = aiWorkspace::onEvent,
+            onPickVideo = launchAiPicker,
+            onOpenSettings = { openSettings(SettingsPage.AiService) },
+            modifier = modifier,
+            videoPlayer = videoPlayer,
+        )
+    } else if (page == WorkspacePage.Style && state.document != null) {
         routeState.SaveableStateProvider(WorkspacePage.Style.name) {
             EditorWorkspaceScreen(state, createPreview, playback, model::onEvent, back,
                 onTemplate = { openTemplate(false, it) }, onLibrary = openLibrary, loadImage = loadImage,
@@ -372,7 +427,8 @@ internal fun EditorScreen(
     } else if (page == WorkspacePage.SettingsSection) {
         routeState.SaveableStateProvider("settings-${settingsSection.name}") {
             AppSettingsScreen(appSettings, versionName, navigation = {}, onSection = openSettings,
-                section = settingsSection, onBack = back, createStyleSample = createStyleSample)
+                section = settingsSection, onBack = back, createStyleSample = createStyleSample,
+                aiState = aiState, onAiEvent = aiWorkspace::onEvent)
         }
     } else if (page == WorkspacePage.Render) {
         val task = state.export
@@ -414,7 +470,8 @@ internal fun EditorScreen(
                     }, navigation = navigation, onStart = { page = WorkspacePage.Home },
                         task = state.export, onTask = showTask)
                 } else if (page == WorkspacePage.Settings) {
-                    AppSettingsScreen(appSettings, versionName, navigation, onSection = openSettings)
+                    AppSettingsScreen(appSettings, versionName, navigation, onSection = openSettings,
+                        aiState = aiState, onAiEvent = aiWorkspace::onEvent)
                 } else {
                     ImportScreen(
                         state = state,
@@ -428,6 +485,9 @@ internal fun EditorScreen(
                         onApplyTemplate = { templates.onEvent(CustomTemplateEvent.Open(it, use = true)) },
                         loadImage = loadImage,
                         navigation = navigation,
+                        aiState = aiState,
+                        onAiEvent = aiWorkspace::onEvent,
+                        onPickAiVideo = { launchAiPicker(AiPickPurpose.Source) },
                     )
                 }
             }
