@@ -748,6 +748,9 @@ internal class AiAudioUploadCoordinator(
                 )
             }
             publish(scope, AiUploadTaskState.Working(taskId, AiAudioUploadStage.CreatingJob))
+            // 此前的 Create 结果未知时，同键重试收到的任何明确错误（含 422）都不能证明原请求未执行，
+            // 必须沿用未知状态，直到同键成功或明确核验，不得自动解除保护。
+            val priorOutcomeUnknown = record.isUnresolvedCreate()
             val prepared = record.copy(
                 phase = AiUploadTaskPhase.CreatingJob,
                 createAttempted = true,
@@ -771,7 +774,7 @@ internal class AiAudioUploadCoordinator(
             when (val createResult = repository.createJob(createOperationId(taskId), createRequest)) {
                 is AiCallResult.Failure -> {
                     val mapped = mapFailure(createResult.failure)
-                    if (isCreateOutcomeAmbiguous(createResult.failure)) {
+                    if (priorOutcomeUnknown || isCreateOutcomeAmbiguous(createResult.failure)) {
                         val pending = prepared.copy(
                             phase = AiUploadTaskPhase.NeedsVerification,
                             createOutcomeUnknown = true,

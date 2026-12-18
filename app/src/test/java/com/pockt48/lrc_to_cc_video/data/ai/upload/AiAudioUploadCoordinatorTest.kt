@@ -1169,6 +1169,41 @@ class AiAudioUploadCoordinatorTest {
         assertEquals(1, h.oss.calls.size)
     }
 
+    @Test
+    fun unknownCreateThenDefinite422OnSameKeyKeepsProtectionAndForceNewCannotBypass() = runTest {
+        val h = newHarness()
+        login(h)
+        h.api.onCreate = { _, _, _, _ -> AiCallResult.Failure(AiFailure.Network("timeout")) }
+        val taskId = startAndWait(h)
+        assertTrue(h.record(demoScope, taskId)!!.createOutcomeUnknown)
+        val createKey = h.api.createCalls.single().idempotencyKey
+
+        h.api.onCreate = { _, _, _, _ ->
+            AiCallResult.Failure(
+                AiFailure.Api(422, AiErrorInfo("unsupported_feature", "不支持该功能", false, "req_422")),
+            )
+        }
+        assertTrue(h.coordinator.resume(taskId))
+        testScheduler.advanceUntilIdle()
+        assertEquals(2, h.api.createCalls.size)
+        assertEquals(createKey, h.api.createCalls.last().idempotencyKey)
+
+        val record = h.record(demoScope, taskId)!!
+        assertTrue("422 after unknown must not clear the unknown outcome", record.createOutcomeUnknown)
+        assertEquals(AiUploadTaskPhase.NeedsVerification, record.phase)
+        assertTrue(record.errorRetryable)
+        assertTrue(h.coordinator.observe(taskId).value is AiUploadTaskState.Interrupted)
+
+        val plain = h.coordinator.submit(uploadRequest()) as AiUploadTaskStart.Started
+        assertEquals(taskId, plain.taskId)
+        val forced = h.coordinator.submit(uploadRequest(), forceNew = true) as AiUploadTaskStart.Started
+        assertEquals(taskId, forced.taskId)
+        testScheduler.advanceUntilIdle()
+        assertEquals(1, h.records(demoScope).size)
+        assertEquals(2, h.api.createCalls.size)
+        assertEquals(1, h.extractor.calls.size)
+    }
+
     private suspend fun writeAudio(
         file: File,
         bytes: ByteArray = TEST_AUDIO_BYTES,

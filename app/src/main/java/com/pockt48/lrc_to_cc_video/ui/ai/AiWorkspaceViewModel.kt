@@ -1265,9 +1265,11 @@ internal class AiWorkspaceViewModel @Inject constructor(
         val resultVersion = maxOf(snapshot.latestResultVersion, existing.resultVersion)
         val versionAdvanced = resultVersion > existing.resultVersion
         val activeGuard = reanalysisGuard?.takeIf { it.jobId == jobId && it.uncertain }
-        val guardResolved = activeGuard != null && result != null &&
-            resultVersion > activeGuard.request.baseResultVersion
         val status = snapshot.status
+        // 仅当已核验到高于基线的新结果版本且任务处于终态时才视为已解决，避免中间态误清除保护。
+        val guardResolved = activeGuard != null && result != null &&
+            resultVersion > activeGuard.request.baseResultVersion &&
+            status.status.isTerminal
         snapshot.source?.sourceFingerprint?.let { resultSourceFingerprint = it }
         resultSourceFingerprint = result?.sourceFingerprint ?: resultSourceFingerprint
         val terminal = status.status.isTerminal
@@ -1335,9 +1337,9 @@ internal class AiWorkspaceViewModel @Inject constructor(
                 ),
             )
         }
-        if (guardResolved) {
+        if (guardResolved && activeGuard != null) {
             reanalysisGuard = null
-            viewModelScope.launch { clearReanalysisGuardPersisted(context.scope, jobId) }
+            viewModelScope.launch { clearReanalysisGuardPersisted(context.scope, jobId, activeGuard.operationId) }
         }
         persistJobIdentity()
     }
@@ -1817,11 +1819,14 @@ internal class AiWorkspaceViewModel @Inject constructor(
                             results = it.results.copy(tab = AiResultTab.Highlights),
                         )
                     }
-                    // 保留保护记录直到远端结果同步成功；同步失败时下次进入仍要求先核验。
-                    val synced = syncJobInternal(context, jobId)
+                    // 保护记录只在 applySnapshot 核验到新结果版本且任务终态后清除；
+                    // 同步失败、版本未前进或非终态时保留，下次进入仍要求先核验。
+                    syncJobInternal(context, jobId)
                     if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return@launch
-                    if (synced) {
-                        clearReanalysisGuard(context.scope, jobId, unlockMessage = null)
+                    if (reanalysisGuard?.takeIf { it.jobId == jobId && it.operationId == operation } != null) {
+                        mutableState.update {
+                            it.copy(reanalysis = it.reanalysis.copy(outcomeProtected = true, message = OUTCOME_PROTECTED_MESSAGE))
+                        }
                     }
                 }
                 is AiCallResult.Failure -> handleReanalysisFailure(context, jobId, result.failure)
@@ -1848,8 +1853,9 @@ internal class AiWorkspaceViewModel @Inject constructor(
     private suspend fun handleReanalysisFailure(context: ActionContext, jobId: String, failure: AiFailure) {
         if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return
         if (failure is AiFailure.NotAuthenticated || (failure is AiFailure.Api && failure.status == 401)) {
+            val operation = reanalysisGuard?.takeIf { it.jobId == jobId }?.operationId
             clearReanalysisGuardMemory(jobId)
-            clearReanalysisGuardPersisted(context.scope, jobId)
+            clearReanalysisGuardPersisted(context.scope, jobId, operation)
             mutableState.update { it.copy(reanalysis = it.reanalysis.copy(submitting = false)) }
             applySession(repository.session.value)
             return
@@ -1893,8 +1899,9 @@ internal class AiWorkspaceViewModel @Inject constructor(
             return
         }
         // 明确失败（未产生未知结果）：清除保护记录并保留旧结果。
+        val failedOperation = reanalysisGuard?.takeIf { it.jobId == jobId }?.operationId
         clearReanalysisGuardMemory(jobId)
-        clearReanalysisGuardPersisted(context.scope, jobId)
+        clearReanalysisGuardPersisted(context.scope, jobId, failedOperation)
         val code = (failure as? AiFailure.Api)?.error?.code
         when {
             ApiFailureCode.matches(failure, AiResultRules.PAID_SCAN_REQUIRED) -> {
@@ -1981,7 +1988,9 @@ internal class AiWorkspaceViewModel @Inject constructor(
                     applySnapshot(context, jobId, result.value)
                     if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return@launch
                     val latest = mutableState.value
-                    if (latest.job.resultVersion > guard.request.baseResultVersion) {
+                    if (latest.job.resultVersion > guard.request.baseResultVersion &&
+                        latest.job.status?.status?.isTerminal == true
+                    ) {
                         clearReanalysisGuard(context.scope, jobId, unlockMessage = null)
                         mutableState.update {
                             it.copy(
@@ -2063,9 +2072,11 @@ internal class AiWorkspaceViewModel @Inject constructor(
         }
     }
 
-    private suspend fun clearReanalysisGuardPersisted(scope: AiAccountScope, jobId: String) {
+    /** 按操作 ID 条件清除；[operationId] 为空（内存中无对应保护记录）时不删除持久记录，保持 fail-closed。 */
+    private suspend fun clearReanalysisGuardPersisted(scope: AiAccountScope, jobId: String, operationId: String?) {
+        if (operationId == null) return
         try {
-            reanalysisGuards.clear(scope, jobId)
+            reanalysisGuards.clearIfOperation(scope, jobId, operationId)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -2074,8 +2085,9 @@ internal class AiWorkspaceViewModel @Inject constructor(
     }
 
     private fun clearReanalysisGuard(scope: AiAccountScope, jobId: String, unlockMessage: String?) {
+        val operation = reanalysisGuard?.takeIf { it.jobId == jobId }?.operationId
         clearReanalysisGuardMemory(jobId, unlockMessage)
-        viewModelScope.launch { clearReanalysisGuardPersisted(scope, jobId) }
+        viewModelScope.launch { clearReanalysisGuardPersisted(scope, jobId, operation) }
     }
 
     private suspend fun loadReanalysisGuardFor(context: ActionContext, jobId: String) {

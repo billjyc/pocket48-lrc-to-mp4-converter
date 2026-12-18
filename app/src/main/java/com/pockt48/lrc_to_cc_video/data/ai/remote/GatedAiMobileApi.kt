@@ -20,22 +20,35 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiVerifiedUpload
  *
  * [allowed] 仅在独立正式服务开关开启时为 true；关闭时所有方法直接返回
  * [AiFailure.CapabilityDisabled]，绝不触及底层 HTTP 实现。
+ * [allowedHost] 非空时（内部联调构建）只放行该主机，其他服务地址同样直接拒绝。
  */
 internal class GatedAiMobileApi(
     private val delegate: AiMobileApi,
     private val allowed: Boolean,
+    private val allowedHost: String? = null,
 ) : AiMobileApi {
+    private fun permits(server: AiServiceAddress): Boolean {
+        if (!allowed) return false
+        val expected = allowedHost?.takeIf { it.isNotBlank() } ?: return true
+        val host = try {
+            java.net.URI(server.baseUrl).host
+        } catch (error: java.net.URISyntaxException) {
+            null
+        }
+        return host != null && host.equals(expected, ignoreCase = true)
+    }
+
     private val disabled: AiCallResult.Failure
         get() = AiCallResult.Failure(AiFailure.CapabilityDisabled(DisabledAiRepository.CAPABILITY))
 
     override suspend fun login(server: AiServiceAddress, request: AiLoginRequest): AiCallResult<AiAccessToken> =
-        if (allowed) delegate.login(server, request) else disabled
+        if (permits(server)) delegate.login(server, request) else disabled
 
     override suspend fun logout(server: AiServiceAddress, accessToken: String): AiCallResult<Unit> =
-        if (allowed) delegate.logout(server, accessToken) else disabled
+        if (permits(server)) delegate.logout(server, accessToken) else disabled
 
     override suspend fun capabilities(server: AiServiceAddress, accessToken: String): AiCallResult<AiCapabilities> =
-        if (allowed) delegate.capabilities(server, accessToken) else disabled
+        if (permits(server)) delegate.capabilities(server, accessToken) else disabled
 
     override suspend fun declareAudioUpload(
         server: AiServiceAddress,
@@ -43,21 +56,21 @@ internal class GatedAiMobileApi(
         idempotencyKey: String,
         declare: AiAudioDeclare,
     ): AiCallResult<AiUploadGrant> =
-        if (allowed) delegate.declareAudioUpload(server, accessToken, idempotencyKey, declare) else disabled
+        if (permits(server)) delegate.declareAudioUpload(server, accessToken, idempotencyKey, declare) else disabled
 
     override suspend fun completeAudioUpload(
         server: AiServiceAddress,
         accessToken: String,
         uploadId: String,
     ): AiCallResult<AiVerifiedUpload> =
-        if (allowed) delegate.completeAudioUpload(server, accessToken, uploadId) else disabled
+        if (permits(server)) delegate.completeAudioUpload(server, accessToken, uploadId) else disabled
 
     override suspend fun discardAudioUpload(
         server: AiServiceAddress,
         accessToken: String,
         uploadId: String,
     ): AiCallResult<Unit> =
-        if (allowed) delegate.discardAudioUpload(server, accessToken, uploadId) else disabled
+        if (permits(server)) delegate.discardAudioUpload(server, accessToken, uploadId) else disabled
 
     override suspend fun createAnalysisJob(
         server: AiServiceAddress,
@@ -65,21 +78,21 @@ internal class GatedAiMobileApi(
         idempotencyKey: String,
         request: AiCreateJobRequest,
     ): AiCallResult<AiJobStatus> =
-        if (allowed) delegate.createAnalysisJob(server, accessToken, idempotencyKey, request) else disabled
+        if (permits(server)) delegate.createAnalysisJob(server, accessToken, idempotencyKey, request) else disabled
 
     override suspend fun jobStatus(
         server: AiServiceAddress,
         accessToken: String,
         jobId: String,
     ): AiCallResult<AiJobStatus> =
-        if (allowed) delegate.jobStatus(server, accessToken, jobId) else disabled
+        if (permits(server)) delegate.jobStatus(server, accessToken, jobId) else disabled
 
     override suspend fun jobResult(
         server: AiServiceAddress,
         accessToken: String,
         jobId: String,
     ): AiCallResult<AiAnalysisResult> =
-        if (allowed) delegate.jobResult(server, accessToken, jobId) else disabled
+        if (permits(server)) delegate.jobResult(server, accessToken, jobId) else disabled
 
     override suspend fun retryJob(
         server: AiServiceAddress,
@@ -87,7 +100,7 @@ internal class GatedAiMobileApi(
         jobId: String,
         idempotencyKey: String,
     ): AiCallResult<AiJobStatus> =
-        if (allowed) delegate.retryJob(server, accessToken, jobId, idempotencyKey) else disabled
+        if (permits(server)) delegate.retryJob(server, accessToken, jobId, idempotencyKey) else disabled
 
     override suspend fun cancelJob(
         server: AiServiceAddress,
@@ -95,7 +108,7 @@ internal class GatedAiMobileApi(
         jobId: String,
         idempotencyKey: String,
     ): AiCallResult<AiJobStatus> =
-        if (allowed) delegate.cancelJob(server, accessToken, jobId, idempotencyKey) else disabled
+        if (permits(server)) delegate.cancelJob(server, accessToken, jobId, idempotencyKey) else disabled
 
     override suspend fun reanalyzeHighlights(
         server: AiServiceAddress,
@@ -104,5 +117,5 @@ internal class GatedAiMobileApi(
         idempotencyKey: String,
         request: AiReanalysisRequest,
     ): AiCallResult<AiJobStatus> =
-        if (allowed) delegate.reanalyzeHighlights(server, accessToken, jobId, idempotencyKey, request) else disabled
+        if (permits(server)) delegate.reanalyzeHighlights(server, accessToken, jobId, idempotencyKey, request) else disabled
 }

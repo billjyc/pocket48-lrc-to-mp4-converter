@@ -58,6 +58,32 @@ class GatedAiMobileApiTest {
         assertEquals(1, delegate.calls)
     }
 
+    @Test
+    fun allowedHostLocksEveryCallToTheIntegrationHost() = runTest {
+        val delegate = CountingMobileApi()
+        val api = GatedAiMobileApi(delegate, allowed = true, allowedHost = "ai-int.example.com")
+        val inside = requireNotNull(AiServiceAddress.parse("https://AI-INT.example.com"))
+        val outside = requireNotNull(AiServiceAddress.parse("https://prod.example.com"))
+        val lookalike = requireNotNull(AiServiceAddress.parse("https://ai-int.example.com.evil.test"))
+        api.login(inside, AiLoginRequest("demo", "example"))
+        assertEquals(1, delegate.calls)
+        for (server in listOf(outside, lookalike)) {
+            val results = listOf(
+                api.login(server, AiLoginRequest("demo", "example")),
+                api.capabilities(server, "token"),
+                api.createAnalysisJob(server, "token", "key", examples.create),
+                api.reanalyzeHighlights(server, "token", "job_demo", "key", examples.reanalysis),
+            )
+            for (result in results) {
+                assertEquals(
+                    AiFailure.CapabilityDisabled("ai_service_disabled"),
+                    (result as AiCallResult.Failure).failure,
+                )
+            }
+        }
+        assertEquals(1, delegate.calls)
+    }
+
     private class CountingMobileApi : AiMobileApi {
         var calls = 0
 
