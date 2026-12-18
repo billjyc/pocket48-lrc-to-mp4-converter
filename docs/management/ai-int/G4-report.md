@@ -5,7 +5,7 @@
 | 范围 | 结论 |
 |---|---|
 | G4-A 无付费准备 | **PASS WITH NOTES**（费用账本/API入口/隔离环境修复已完成；保留主账号凭据安全例外与历史状态不可恢复说明） |
-| G4-B 真实执行 | **已获所有者授权，尚未执行**（最多一个完整任务；新增累计费用上限 CNY 5.00；未知调用不重试） |
+| G4-B 真实执行 | **FAIL（付费前置门禁阻断） / NOT TESTED**（真实调用 0；新增费用 ¥0；详见 `G4-B-preflight-blocker-report.md`） |
 | G4-C 缓存与安全复验 | 未开始（依赖 G4-B） |
 
 标记说明：**[事实]** 本次实际执行得到；**[声明]** 来自实施报告或前序文档；**[推断]** 基于事实的推理；**[未验证]**。
@@ -200,9 +200,9 @@
 |---|---|---|
 | G4-A | **PASS WITH NOTES** | 以 G4-A 修复证据与本节记录为准 |
 | G4-B 授权 | **PASS** | 所有者明确授权已取得 |
-| G4-B 环境/预算前置检查 | **NOT TESTED** | 现场核验 Backend commit、API/Worker 同版本、隔离环境、migration 043、账本为零、preflight、样本 hash、设备及模型配置 |
-| G4-B 真实任务 | **NOT STARTED** | 前置门禁全部通过后，最多一个 job |
+| G4-B 环境/预算前置检查 | **部分 PASS** | 现场核验 Backend commit、API/Worker 同版本、隔离环境、migration 043、账本为零、preflight、样本 hash、设备及模型配置 |
+| G4-B 真实任务 | **NOT TESTED / BLOCKED** | 前置门禁全部通过后，最多一个 job |
 | G4-B 结果/费用/真机证据 | **NOT TESTED** | 真实任务后按执行提示词完整归档；账单未出账标记 pending |
 | G4-C | **NOT STARTED** | G4-B 完成并经审核后另行安排，不包含在本次授权内 |
 
-执行步骤和逐项停止条件见 `G4-B-execution-prompt.md`。本文件状态更新不代表 G4-B 已执行或已 VERIFIED。
+2026-12-18 TRAE CN 实际执行在付费前置门禁停止：发现高光 429 与格式失败的自动付费重试路径；供应商单次计费硬上界亦未证明。ChatGPT 已只读复核 Backend `c72c00f` 相关源码，确认高光重试缺陷。真实调用 0、job 0、上传/OSS 0、新增费用 ¥0。详见 `G4-B-preflight-blocker-report.md` 与 Issue #56。原授权继续有效，但在独立修复和重新门禁通过前不得执行。
