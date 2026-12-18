@@ -1,0 +1,22 @@
+ .github/workflows/ci.yml                 |  60 +++++
+ deploy/README.md                         |  48 ++++
+ deploy/app.env.example                   |   5 +
+ deploy/mobile-integration.env.example    |   9 +-
+ docs/phase-11.2/README.md                |   2 +-
+ pyproject.toml                           |   1 +
+ scripts/mobile-preflight.sh              |  99 ++------
+ scripts/mobile_preflight.py              | 245 +++++++++++++++++++
+ src/pocket48_summarizer/app.py           |  20 +-
+ src/pocket48_summarizer/cli.py           |   3 +
+ src/pocket48_summarizer/config.py        |  79 ++++++-
+ src/pocket48_summarizer/db.py            |  27 ++-
+ src/pocket48_summarizer/mobile/api.py    |   5 +
+ src/pocket48_summarizer/mobile/worker.py |  77 +++++-
+ src/pocket48_summarizer/proxy.py         |  73 ++++++
+ src/pocket48_summarizer/services.py      |  16 +-
+ src/pocket48_summarizer/worker_cli.py    | 154 ++++++++++--
+ tests/test_mobile_preflight_wal.py       | 258 ++++++++++++++++++++
+ tests/test_mobile_worker_cli.py          | 323 +++++++++++++++++++++++++
+ tests/test_paid_call_safety.py           | 119 ++++++++--
+ tests/test_proxy_https.py                | 393 +++++++++++++++++++++++++++++++
+ 21 files changed, 1852 insertions(+), 164 deletions(-)

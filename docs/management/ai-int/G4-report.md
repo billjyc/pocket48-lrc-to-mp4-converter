@@ -5,8 +5,12 @@
 | 范围 | 结论 |
 |---|---|
 | G4-A 无付费准备 | **PASS WITH NOTES**（费用账本/API入口/隔离环境修复已完成；保留主账号凭据安全例外与历史状态不可恢复说明） |
-| G4-B 真实执行 | **FAIL（付费前置门禁阻断） / NOT TESTED**（真实调用 0；新增费用 ¥0；详见 `G4-B-preflight-blocker-report.md`） |
-| G4-C 缓存与安全复验 | 未开始（依赖 G4-B） |
+| G4-B 自动付费重试缺陷整改与复验 | **PASS**（PR #1 合入 Backend main `6321e42`；G4-C-R 独立复验 33 passed） |
+| G4-B 供应商计费上界 | **VERIFIED WITH NOTES**（官方文档核定最大输出/计费/`max_completion_tokens` 语义；10-token 容差原文未取得，保留保守 +10 预留） |
+| G4-B 真实执行 | **NOT TESTED / BLOCKED**（真实调用 0；新增费用 ¥0；未解锁，详见 `G4-B-preflight-blocker-report.md` 与 `G4-C-R-implementation-report.md`） |
+| G4-C 联合联调（零付费） | **PASS WITH NOTES**（已合入 main；3 个后端 Note 已在 G4-C-R 整改） |
+| G4-C-R 后端运行安全整改 | **PASS（待审）**（PR #2 OPEN，CI success；未合并 main） |
+| G4-C 真实缓存重排/真实业务验收 | **NOT STARTED / BLOCKED**（未授权，未启动） |
 
 标记说明：**[事实]** 本次实际执行得到；**[声明]** 来自实施报告或前序文档；**[推断]** 基于事实的推理；**[未验证]**。
 
@@ -206,3 +210,32 @@
 | G4-C | **NOT STARTED** | G4-B 完成并经审核后另行安排，不包含在本次授权内 |
 
 2026-12-18 TRAE CN 实际执行在付费前置门禁停止：发现高光 429 与格式失败的自动付费重试路径；供应商单次计费硬上界亦未证明。ChatGPT 已只读复核 Backend `c72c00f` 相关源码，确认高光重试缺陷。真实调用 0、job 0、上传/OSS 0、新增费用 ¥0。详见 `G4-B-preflight-blocker-report.md` 与 Issue #56。原授权继续有效，但在独立修复和重新门禁通过前不得执行。
+
+## 11. G4-C / G4-C-R 当前状态更新（2026-12-18）
+
+本节为当前最新状态，优先于 §10.3 的历史快照。
+
+### 11.1 G4-C 联合联调（零付费）
+
+- 结论：**PASS WITH NOTES**，证据已合入 Android main（PR #57，`G4-C-*.md` 与 `evidence/G4C/`）。
+- 固定 Backend Commit `19ff52bfffc104b8e8a3bc44d6944570a0937c2d`；设备 HUAWEI NOH-AN00 / Android 12 / API 31；APK SHA-256 `51fa9df7...6922`。
+- 实测通过：隔离 API/Health/Migration 043、HTTPS 终止代理与证书校验、明文 403/代理覆盖 XFP、Host 白名单、Token 鉴权/过期/重登、不存在任务的安全 404/503、独立 Worker 启动/重启/资源释放、Android 登录/错误 Host 拒绝/断网恢复、Provider 0 调用、预算账本不变、生产 DB SHA-256 不变。
+- 登记的 3 个后端问题（标准 Worker 入口、loopback 代理头信任、Preflight WAL 只读边界）已由 G4-C-R 整改。
+
+### 11.2 G4-C-R 后端整改（PASS，待审）
+
+- Backend 分支 `fix/ai-int-g4c-r-runtime-safety` @ `8617532b8455889609b6fd82e45a5e3c172bfa4f`（提交 `965af67` 整改、`3be0a1e` CI、`8617532` G4-C-R-BUGFIX-01）；PR #2：<https://github.com/billjyc/pocket48-summarizer/pull/2>（OPEN，未合并）。
+- G4CR-01 正式 MobileWorker 入口：**PASS**（`WORKER_MODE=all|web|mobile`、`pocket48-mobile-worker`、API 不启动 MobileWorker、单实例锁、ready/信号/意外退出/重启冻结）。
+- G4CR-02 HTTPS 反向代理信任边界：**PASS**（`TRUSTED_PROXY_IPS` 白名单、uvicorn `proxy_headers=False`、重复/多值头 fail closed、Host 禁止 `*`、Cookie Secure 测试、部署文档 §9）。
+- G4CR-03 SQLite WAL Preflight：**PASS**（`mode=ro` 单只读快照读取 WAL、不删 WAL/不 checkpoint、预算账本一致性/guard/calling-unknown、实例 schema 检查、锁定/损坏 fail closed；旧 G4-C 隔离库复验 exit 0 且主库哈希不变；部署文档 §10）。**G4-C-R-BUGFIX-01**：强制 `schema_migrations` 存在 043，仅 042/缺 043 数据库一律 exit 3 fail closed，不再通过缺少预算表放行；新增 7 个临时 SQLite 用例。
+- 付费安全复验：**PASS**（33 passed；新增语义失败与手动 retry/重启原 call key 用例；429/JSON/schema/语义/截断/timeout/5xx/usage 缺失/restart/lease/App 恢复均最多一次供应商请求；Web 原重试回归通过）。
+- 供应商计费核验：官方文档确认 `qwen3.7-plus` 最大输出 131072（思考/非思考）、最大思维链 262144；`max_completion_tokens` 限制思维链+回答且超限停止；思考 Token 按输出 Token 计费；北京输入≤256k 输出 8 元/百万 token；`65536` 是应用 ceiling 而非供应商硬上限。未检索到“+10 token 容差”官方原文，保留防御性预留并标 NOT VERIFIED。证据：`evidence/G4CR/vendor-billing-evidence.md`。
+- 测试与 CI：BUGFIX-01 后全量 **722 passed / 0 failed / 0 skipped / 2 warnings**（本地 86.50s）；此前基线 715 passed；GitHub Actions CI run `50328737085` **success**（715 passed）；BUGFIX-01 提交 `8617532` CI run `50330939619` **success**（2m25s，722 passed）；变更文件 Ruff 通过；compileall/node/bash/部署文件检查通过。
+- 零付费与安全：真实 ASR/LLM 0 次、新增费用 ¥0、无上传/OSS、生产 DB/配置未修改、未部署、未合并 main、G4-C 真实重排未启动。
+- 完整报告：`G4-C-R-implementation-report.md`；证据目录：`evidence/G4CR/`；进度：`G4-progress.md`。
+
+### 11.3 阻断状态判断
+
+- **G4-B 仍为 BLOCKED / NOT VERIFIED**：未执行真实分析、未完成 PR #2 合并后复验与所有者最终放行；不得宣称已解锁。
+- **G4-C 真实缓存重排/真实业务验收仍未开始、未获准启动**：等待 PR #2 审核合并、新隔离联调复验与所有者单独授权。
+- 生产迁移前置：部署新版本前需在 `/etc/pocket48-summarizer/app.env` 显式配置 `TRUSTED_PROXY_IPS=127.0.0.1` 与 `WORKER_MODE=all`（或显式 `web`）；本阶段未修改生产配置。

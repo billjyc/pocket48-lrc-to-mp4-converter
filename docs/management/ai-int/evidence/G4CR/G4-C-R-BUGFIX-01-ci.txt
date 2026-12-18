@@ -1,0 +1,4 @@
+url: https://github.com/billjyc/pocket48-summarizer/actions/runs/50330939619
+head_sha: 8617532b8455889609b6fd82e45a5e3c172bfa4f
+{"conclusion":"success","createdAt":"2026-12-18T15:49:52Z","displayTitle":"fix(ai-int): G4-C-R mobile worker entry, trusted proxy headers and WAL preflight","event":"pull_request","headSha":"8617532b8455889609b6fd82e45a5e3c172bfa4f","status":"completed","updatedAt":"2026-12-18T15:52:20Z","url":"https://github.com/billjyc/pocket48-summarizer/actions/runs/50330939619"}
+Test and validate	Run checks	2026-12-18T15:52:17.1747093Z 722 passed, 2 warnings in 104.72s (0:01:44)

@@ -1,0 +1,5 @@
+command: uvx ruff check <changed files>
+INFO add_decision: Id::<PubGrubPackage>(0) @ 0a0.dev0 without checking dependencies    
+INFO add_decision: Id::<PubGrubPackage>(1) @ 0.17.8 without checking dependencies    
+All checks passed!
+exit_code=0

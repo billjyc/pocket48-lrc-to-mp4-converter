@@ -1,0 +1,32 @@
+command: .venv/bin/python -m pytest -q
+backend_commit: 3be0a1e0b39b6a1ac8fdbdf71322800ff66efb01
+branch: fix/ai-int-g4c-r-runtime-safety
+worktree_status_porcelain:
+start_utc: 2026-12-18T15:38:36+0000
+start_cst: 2026-12-18T23:38:36+0800
+
+........................................................................ [ 10%]
+........................................................................ [ 20%]
+........................................................................ [ 30%]
+........................................................................ [ 40%]
+........................................................................ [ 50%]
+........................................................................ [ 60%]
+........................................................................ [ 70%]
+........................................................................ [ 80%]
+........................................................................ [ 90%]
+...................................................................      [100%]
+=============================== warnings summary ===============================
+.venv/lib/python3.14/site-packages/fastapi/testclient.py:1
+  /Users/jiayicong/PycharmProjects/pocket48-summarizer/.venv/lib/python3.14/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+tests/test_mobile.py::test_v4_offline
+  /Users/jiayicong/PycharmProjects/pocket48-summarizer/.venv/lib/python3.14/site-packages/oss2/auth.py:573: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now_datetime = datetime.utcnow()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+715 passed, 2 warnings in 89.24s (0:01:29)
+
+exit_code=0
+end_utc: 2026-12-18T15:40:06+0000
+end_cst: 2026-12-18T23:40:06+0800
