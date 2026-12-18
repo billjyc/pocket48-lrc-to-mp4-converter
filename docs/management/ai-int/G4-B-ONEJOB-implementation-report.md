@@ -12,7 +12,8 @@ Backend PR：<https://github.com/billjyc/pocket48-summarizer/pull/3>
 - **G4-B 一次性授权硬门禁实现完成**：Migration 044 持久化单行授权记录，状态机 `available → consumed` 与 `mobile_jobs` 生命周期分离；`MOBILE_SINGLE_JOB_GATE_ENABLED=true` 时在同一创建事务内原子消费，不同幂等键/新上传/终端状态/重启/删除 Job/修改 Job ID/重置幂等键均无法创建第二个 Job；缺失/损坏/不一致状态全部 FAIL CLOSED。
 - **预算账本保持 CNY 5.00 不变**；现有 Web 与其他移动端（门禁默认关闭）行为不变。
 - **测试**：新增 15 个门禁用例全部通过；费用安全定向回归 80 passed；完整 pytest **737 passed, 0 failed, 0 skipped, 2 warnings**（93.53s）；Ruff / format / compileall / bash 通过；CI（PR #3）结果见 §7。
-- 严格零付费：未调用真实 ASR/LLM、未创建真实任务、未上传 OSS、未修改生产数据库/配置、未修改 CNY 5.00、未重置历史预算、未修改 Android 生产代码、未部署/合并/发布。
+- 严格零付费：未调用真实 ASR/LLM、未创建真实任务、未上传 OSS、未修改生产配置、未修改 CNY 5.00、未重置历史预算、未修改 Android 生产代码、未部署/合并/发布。
+- **Incident（必须审核）**：测试导入 `pocket48_summarizer.app` 时，既有模块级 `app = create_app()`（`app.py:195`）在 Backend 仓库 cwd 读取 `.env` 并初始化 `./data/pocket48.sqlite3`，意外将 **Migration 044** 应用到本地生产 Web DB（仅新增 `mobile_g4b_authorization` 表 1 行 `available` 与 `schema_migrations` 044 记录；`mobile_budget`/`mobile_budget_calls` 仍 0 行，未创建/修改任务或上传；hash `240e43d9...` → `6c612aec...`，mtime `2026-12-19 00:21:57`）。发现后未再修改生产库；证据与根因：`evidence/G4B-ONEJOB/production-db-side-effect.txt`。该事件不涉及任何真实供应商调用或费用，但违反“不修改生产数据库”约束，需所有者决定是否清理并后续修复模块导入副作用。
 - 本实现解决 G4-B FINAL GATE 中“一次性任务无全局硬限制”缺口；**OSS 最小权限 FAIL 仍由独立最终门禁报告记录，G4-B 真实分析仍未启动，等待 ChatGPT 独立审核与所有者确认**。
 
 ## 1. 一次性授权机制设计说明
@@ -170,7 +171,8 @@ Android 仓库：本分支仅新增报告/证据文档，未修改 Android 生�
 
 - 源码：`config.py` +4、`mobile/api.py` +8/-?、`mobile/repository.py` +115 行级门禁逻辑；迁移 044；文档 19 行；新增测试 542 行；既有测试更新 6 行。
 - 完整 Diff：`evidence/G4B-ONEJOB/onejob.diff`（881 行）。
-- 未修改 Android 生产代码/导出链路/Registry；未修改生产配置/生产数据库；未修改 CNY 5.00 预算或历史账本。
+- 未修改 Android 生产代码/导出链路/Registry；未修改生产配置；未修改 CNY 5.00 预算或历史账本。
+- **生产数据库事件**：如 §0 所述，测试导入 `app.py` 模块级 `app = create_app()` 意外将 Migration 044 应用到本地生产 Web DB（仅增量 schema + 1 行 available 授权，业务/预算行未变；已停止进一步写入并保留证据）。根因与前后快照见 `evidence/G4B-ONEJOB/production-db-side-effect.txt`。
 
 ## 6. G4-B 费用安全回归报告
 
@@ -178,7 +180,7 @@ Android 仓库：本分支仅新增报告/证据文档，未修改 Android 生�
 - **预算账本不变**：仍为 CNY 5.00（5,000,000 micros）单行账本；不修改/清理/重置；`mobile_budget_cny > 5` 仍校验失败；`test_mobile_budget.py`、`test_paid_call_safety.py`、`test_highlight_recovery.py` 全部通过（定向回归 80 passed 中含 65 项既有付费安全/预算/恢复测试）。
 - **单次付费请求安全无回退**：`test_paid_call_safety.py` 33 passed；高光/总结每 call key 最多一次供应商请求；429/5xx/超时/JSON/schema/语义/截断/usage 缺失/Worker 重启/Lease 过期/App 恢复/手动恢复不重投。
 - **Web 与其他移动端功能**：门禁默认关闭，`test_mobile.py`、完整 737 passed 证明原有 Web/Mobile 行为无回归；隔离 profile 显式开启门禁并被测试断言。
-- **零付费约束**：所有新增测试使用临时 SQLite + Mock Store/Adapter，无真实 OSS/DashScope/LLM 凭据或请求；未创建真实任务、未上传、未修改生产 DB/配置、未部署/合并/发布。
+- **零付费约束**：所有新增测试使用临时 SQLite + Mock Store/Adapter，无真实 OSS/DashScope/LLM 凭据或请求；未创建真实任务、未上传、未部署/合并/发布；生产 DB 仅因 `app.py:195` 模块导入副作用被增量应用 Migration 044（详见 §0 Incident；无业务/预算数据变更、无费用产生）。
 - **与 G4-B FINAL GATE 关系**：本 PR 仅解决“一次性任务保护”缺口；G4-B FINAL GATE 中 **E OSS 权限 FAIL / NOT VERIFIED**（主账号 AccessKey 最小权限未满足、Put/Delete 未无破坏验证）仍为独立剩余阻塞项，需所有者/审核方明确处理；G4-B 真实分析仍未启动、未宣称真机/生产 VERIFIED。
 - **启用条件**：真实 G4-B 执行前必须使用包含 Migration 044 的全新隔离数据库（初始授权 `available` 且 `mobile_jobs=0`），并在隔离 `.env` 显式设置 `MOBILE_SINGLE_JOB_GATE_ENABLED=true`；`deploy/README.md` §11 已说明。
 
@@ -198,7 +200,8 @@ GitHub Actions PR #3（`fix/ai-int-g4b-one-job-hard-gate`）run `50338642017` **
 - `quality.log`：Ruff/format/compileall/bash 检查输出与退出码
 - `onejob.diff`：Backend 提交 `4418bed` 完整 Diff
 - `ci.txt`：PR #3 CI 运行结果（CI 完成后归档）
+- `production-db-side-effect.txt`：生产 Web DB 被模块导入副作用应用 Migration 044 的事件记录、前后哈希/时间线/根因与状态
 
 ## 9. 停止声明
 
-本阶段仅零付费实现与测试；未调用真实 ASR/LLM、未创建真实任务、未上传 OSS、未修改生产数据库/配置、未修改 CNY 5.00 预算、未重置历史预算、未修改 Android 生产代码、未部署/合并/发布。PR #3 等待 ChatGPT 独立审核与所有者确认。
+本阶段仅零付费实现与测试；未调用真实 ASR/LLM、未创建真实任务、未上传 OSS、未修改生产配置、未修改 CNY 5.00 预算、未重置历史预算、未修改 Android 生产代码、未部署/合并/发布。生产 Web DB 因既有 `app.py:195` 模块导入副作用被增量应用 Migration 044（详见 §0 Incident 与证据文件），发现后未再写入。PR #3 等待 ChatGPT 独立审核与所有者确认。
