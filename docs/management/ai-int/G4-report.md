@@ -9,7 +9,8 @@
 | G4-B 供应商计费上界 | **VERIFIED WITH NOTES**（官方文档核定最大输出/计费/`max_completion_tokens` 语义；10-token 容差原文未取得，保留保守 +10 预留） |
 | G4-B 真实执行 | **NOT TESTED / BLOCKED**（真实调用 0；新增费用 ¥0；未解锁，详见 `G4-B-preflight-blocker-report.md` 与 `G4-C-R-implementation-report.md`） |
 | G4-C 联合联调（零付费） | **PASS WITH NOTES**（已合入 main；3 个后端 Note 已在 G4-C-R 整改） |
-| G4-C-R 后端运行安全整改 | **PASS（待审）**（PR #2 OPEN，CI success；未合并 main） |
+| G4-C-R 后端运行安全整改 | **PASS（已合并）**（PR #2 合入 main `48a7264`；CI success） |
+| G4-C-R 合并后零付费复验 | **PASS WITH NOTES**（27/27 运行时检查、完整 722 passed、main CI success；VERIFY-F01 非阻塞日志问题；G4-B 仍 BLOCKED） |
 | G4-C 真实缓存重排/真实业务验收 | **NOT STARTED / BLOCKED**（未授权，未启动） |
 
 标记说明：**[事实]** 本次实际执行得到；**[声明]** 来自实施报告或前序文档；**[推断]** 基于事实的推理；**[未验证]**。
@@ -222,7 +223,7 @@
 - 实测通过：隔离 API/Health/Migration 043、HTTPS 终止代理与证书校验、明文 403/代理覆盖 XFP、Host 白名单、Token 鉴权/过期/重登、不存在任务的安全 404/503、独立 Worker 启动/重启/资源释放、Android 登录/错误 Host 拒绝/断网恢复、Provider 0 调用、预算账本不变、生产 DB SHA-256 不变。
 - 登记的 3 个后端问题（标准 Worker 入口、loopback 代理头信任、Preflight WAL 只读边界）已由 G4-C-R 整改。
 
-### 11.2 G4-C-R 后端整改（PASS，待审）
+### 11.2 G4-C-R 后端整改（历史快照：提交时 PR #2 尚未合并；当前合并与合并后复验见 §12）
 
 - Backend 分支 `fix/ai-int-g4c-r-runtime-safety` @ `8617532b8455889609b6fd82e45a5e3c172bfa4f`（提交 `965af67` 整改、`3be0a1e` CI、`8617532` G4-C-R-BUGFIX-01）；PR #2：<https://github.com/billjyc/pocket48-summarizer/pull/2>（OPEN，未合并）。
 - G4CR-01 正式 MobileWorker 入口：**PASS**（`WORKER_MODE=all|web|mobile`、`pocket48-mobile-worker`、API 不启动 MobileWorker、单实例锁、ready/信号/意外退出/重启冻结）。
@@ -236,6 +237,16 @@
 
 ### 11.3 阻断状态判断
 
-- **G4-B 仍为 BLOCKED / NOT VERIFIED**：未执行真实分析、未完成 PR #2 合并后复验与所有者最终放行；不得宣称已解锁。
-- **G4-C 真实缓存重排/真实业务验收仍未开始、未获准启动**：等待 PR #2 审核合并、新隔离联调复验与所有者单独授权。
+- **G4-B 仍为 BLOCKED / NOT VERIFIED**：合并后零付费复验已完成（见 §12，PASS WITH NOTES），但仍未执行真实分析、未获所有者最终放行；不得宣称已解锁。
+- **G4-C 真实缓存重排/真实业务验收仍未开始、未获准启动**：等待 G4-B 真实结果缓存、文档 PR #60 审核确认与所有者单独授权。
 - 生产迁移前置：部署新版本前需在 `/etc/pocket48-summarizer/app.env` 显式配置 `TRUSTED_PROXY_IPS=127.0.0.1` 与 `WORKER_MODE=all`（或显式 `web`）；本阶段未修改生产配置。
+
+## 12. G4-C-R 合并后零付费复验（2026-12-19，PASS WITH NOTES）
+
+- 基线：Backend main `48a7264bfd7cdd5d396eafb8ddec5c043ff4840b`（PR #2 合并，树与审核头 `8617532` 一致）；Android main `b445c4007af0aca940c8b26f26cd63e2d8f2b82e`（PR #59 已合并）；Backend 工作区干净，Android tracked 干净（既存未跟踪 `data/` 未触碰）。
+- 合并后 main CI：run `50331703392` success（722 passed in 93.85s）。
+- 独立运行时复验（临时 SQLite/目录/端口，Mock OSS/DashScope，无真实凭据）：**27/27 PASS**；G4CR-V01 数据库/Migration 043（042/缺 043/缺表/账本不一致/锁定/损坏/不可读 fail closed，043 正常、WAL 读取且不修改、不自动迁移）；G4CR-V02 Worker（专用入口、单实例、ready、SIGTERM/SIGINT、启动失败、重启 calling→unknown、API 不启动 Worker、同配置同库）；G4CR-V03 HTTPS（可信代理通过、直接 HTTP 阻断、重复头忽略、非法 Host 400、Cookie Secure、非可信伪造无效、默认不信任、uvicorn 隐式信任关闭）。
+- 门禁测试：Preflight 相关 45 passed、Worker 生命周期 14 passed、HTTPS 15 passed、付费安全 65 passed；完整 pytest **722 passed / 0 failed / 0 skipped / 2 warnings**（87.28s）；变更范围 Ruff 通过、compileall/bash/node 通过；全仓 Ruff 仍有 70 条历史基线告警（非本次引入）。
+- 新发现：VERIFY-F01（非阻塞：Worker 启动失败日志显示 `ConfigurationError: configuration_error` 隐藏具体原因；exit1/无 ready 正确）；V-Note-1（建议 043 精确匹配 `043_mobile_budget.sql`，当前无实际误放行路径）；供应商 10-token 容差仍 NOT VERIFIED。
+- 实际费用：真实 ASR/LLM/OSS 0 次、上传 0、真实任务 0、新增费用 **¥0**；生产 DB 前后 SHA-256 `240e43d9...9e2c` 且 mtime 不变。
+- 结论：**PASS WITH NOTES**；**G4-B 仍 BLOCKED / NOT VERIFIED**；**G4-C 真实缓存重排未启动**；未宣称真机/生产 VERIFIED；不自动合并/部署/发布。完整报告：`G4-C-R-merge-verification-report.md`；证据：`evidence/G4CR/verify/`。
