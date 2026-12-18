@@ -1,0 +1,357 @@
+{
+ "collected_at_date": "2026-12-18",
+ "environment": "single shared local profile (owner .env + data/pocket48.sqlite3), API https://127.0.0.1:18765 (ENABLE_WORKER=false), temporary mobile-only worker, temporary fail-closed guard at /tmp/p48-g4",
+ "job": {
+  "id": "job_9d247133059ae34d18956eed1ea1a618",
+  "owner_generated_user": "g4user",
+  "state": "completed",
+  "created_at_cst": "2026-12-18 20:37:38.148",
+  "updated_at_cst": "2026-12-18 20:39:42.054",
+  "result_version": 2,
+  "modules": {
+   "highlights": "completed",
+   "summary": "completed",
+   "transcript": "completed"
+  },
+  "warnings": [
+   "asr_may_be_inaccurate",
+   "channel_0_only"
+  ],
+  "failed_stage": null,
+  "error": null,
+  "elapsed_ms": 123906
+ },
+ "upload": [
+  {
+   "id": "up_a2c444b6977612836d6ede59803a2daa",
+   "state": "bound",
+   "size_bytes": 5256348,
+   "actual_bytes": 5256348,
+   "declaration": {
+    "audio_sha256": "ab231c69375788a03c04bbc97c2555daea62f02c69694f2805cf3a24360eb5a9",
+    "channels": 2,
+    "codec": "aac",
+    "content_md5": "b0Z6r2YAmMr1364UVffKvg==",
+    "duration_ms": 732334,
+    "format": "m4a",
+    "mime": "audio/mp4",
+    "sample_rate_hz": 44100,
+    "size_bytes": 5256348
+   },
+   "cleanup_after_ms": 1797597469768,
+   "grant_until_ms": 1797598356832
+  }
+ ],
+ "stages": [
+  {
+   "stage": "transcribing",
+   "attempt": 1,
+   "submit_state": "completed",
+   "started_at_cst": "2026-12-18 20:37:38.374",
+   "ended_at_cst": "2026-12-18 20:37:49.730",
+   "duration_ms": 11356,
+   "error_code": null,
+   "remote_id_present": true,
+   "remote_id_redacted": true,
+   "remote_read_until_ms": 1797619058641
+  },
+  {
+   "stage": "normalizing",
+   "attempt": 1,
+   "submit_state": "completed",
+   "started_at_cst": "2026-12-18 20:37:49.734",
+   "ended_at_cst": "2026-12-18 20:37:49.768",
+   "duration_ms": 34,
+   "error_code": null,
+   "remote_id_present": false,
+   "remote_id_redacted": true,
+   "remote_read_until_ms": null
+  },
+  {
+   "stage": "summarizing",
+   "attempt": 1,
+   "submit_state": "completed",
+   "started_at_cst": "2026-12-18 20:37:49.773",
+   "ended_at_cst": "2026-12-18 20:38:55.448",
+   "duration_ms": 65675,
+   "error_code": null,
+   "remote_id_present": false,
+   "remote_id_redacted": true,
+   "remote_read_until_ms": null
+  },
+  {
+   "stage": "highlighting",
+   "attempt": 1,
+   "submit_state": "completed",
+   "started_at_cst": "2026-12-18 20:38:55.454",
+   "ended_at_cst": "2026-12-18 20:39:42.054",
+   "duration_ms": 46600,
+   "error_code": null,
+   "remote_id_present": false,
+   "remote_id_redacted": true,
+   "remote_read_until_ms": null
+  }
+ ],
+ "plan": {
+  "reserved_calls": 4,
+  "reserved_tokens": 31158,
+  "segment_count": 80,
+  "raw_version": 1,
+  "transcript_version": 1,
+  "deadline_ms": 1797611858639,
+  "config": {
+   "asr_model": "paraformer-v2",
+   "channel": 0,
+   "endpoint": "3b4753d54cca6768a22343d06deb63a970e280930c25fb54430385e8363f2e9e",
+   "language": "zh",
+   "llm_endpoint": "8b2745bf62ffc25c22839cae7ccd329991f2d07fcd4fd9e86858f97809f05c05",
+   "llm_model": "qwen3.7-plus",
+   "normalization": 1,
+   "prompt_version": "mobile-summary-v1",
+   "region": "cn-beijing"
+  }
+ },
+ "summary_nodes": [
+  {
+   "level": 0,
+   "node_index": 0,
+   "state": "done",
+   "calls": 1,
+   "start_ms": 7280,
+   "end_ms": 359000,
+   "usage": {
+    "completion_tokens": 2403,
+    "prompt_tokens": 2190,
+    "total_tokens": 4593
+   }
+  },
+  {
+   "level": 0,
+   "node_index": 1,
+   "state": "done",
+   "calls": 1,
+   "start_ms": 361960,
+   "end_ms": 720520,
+   "usage": {
+    "completion_tokens": 2344,
+    "prompt_tokens": 1848,
+    "total_tokens": 4192
+   }
+  },
+  {
+   "level": 0,
+   "node_index": 2,
+   "state": "done",
+   "calls": 1,
+   "start_ms": 724160,
+   "end_ms": 729080,
+   "usage": {
+    "completion_tokens": 608,
+    "prompt_tokens": 168,
+    "total_tokens": 776
+   }
+  },
+  {
+   "level": 1,
+   "node_index": 0,
+   "state": "done",
+   "calls": 1,
+   "start_ms": 7280,
+   "end_ms": 729080,
+   "usage": {
+    "completion_tokens": 1574,
+    "prompt_tokens": 375,
+    "total_tokens": 1949
+   }
+  }
+ ],
+ "highlight_runs": [
+  {
+   "run_no": 1,
+   "base_version": 0,
+   "published_version": 2,
+   "paid": 1,
+   "created_ms": 1797597535468,
+   "rank_digest": "323f31baafd9225c1e1d9b008ce56bd7d390720378370e1e26d5a4310ae01ab2"
+  }
+ ],
+ "highlight_calls": [
+  {
+   "block_no": 0,
+   "attempt": 1,
+   "state": "done",
+   "reserved": 9330,
+   "started_ms": 1797597535493,
+   "ended_ms": 1797597582043,
+   "usage": {
+    "completion_tokens": 2826,
+    "prompt_tokens": 1709,
+    "total_tokens": 4535
+   }
+  },
+  {
+   "block_no": 1,
+   "attempt": 1,
+   "state": "done",
+   "reserved": 8524,
+   "started_ms": 1797597535495,
+   "ended_ms": 1797597577668,
+   "usage": {
+    "completion_tokens": 2549,
+    "prompt_tokens": 1471,
+    "total_tokens": 4020
+   }
+  }
+ ],
+ "highlight_diagnostics": [
+  {
+   "job_id": "job_9d247133059ae34d18956eed1ea1a618",
+   "scan_digest": "a1f4ed70d90729655c9927a55a781d0e95dc7533b998ed88390972c529a38507",
+   "block_no": 0,
+   "attempt": 1,
+   "http_status": 200,
+   "provider_request_id": "2706a183-868e-9fe9-a671-a91f4ac24c45",
+   "failure_code": null
+  },
+  {
+   "job_id": "job_9d247133059ae34d18956eed1ea1a618",
+   "scan_digest": "a1f4ed70d90729655c9927a55a781d0e95dc7533b998ed88390972c529a38507",
+   "block_no": 1,
+   "attempt": 1,
+   "http_status": 200,
+   "provider_request_id": "e81adca5-8040-90af-ad26-04ad4f301dc5",
+   "failure_code": null
+  }
+ ],
+ "result_summary": {
+  "job_id": "job_9d247133059ae34d18956eed1ea1a618",
+  "result_version": 2,
+  "duration_ms": 732405,
+  "chapters": [
+   {
+    "description": "主播抱怨头发断裂受损严重并担忧秃头，提及感冒逐渐好转。随后详细规划了明天的行程、穿搭、妆造及保暖准备，并安排了旅途中的休息与到店后的初步计划。",
+    "end_ms": 359000,
+    "start_ms": 7280,
+    "title": "头发受损担忧与行程规划"
+   },
+   {
+    "description": "主播分享寒冷天气及剧场低温状况，送上平安夜与圣诞节祝福。提及下播后的行李整理及去北京的保暖准备，吐槽新发型师导致的糟糕发型并坦言容貌焦虑，最后与观众轻松互动并道别。",
+    "end_ms": 720520,
+    "start_ms": 361960,
+    "title": "天气体验与发型吐槽"
+   },
+   {
+    "description": "直播接近尾声，主播与观众进行最后的道别，祝大家晚安并提醒观众早点休息。",
+    "end_ms": 729080,
+    "start_ms": 724160,
+    "title": "直播尾声与道别"
+   }
+  ],
+  "highlights": [
+   {
+    "category": "emotion",
+    "end_ms": 112488,
+    "evidence_danmaku_ids": [],
+    "evidence_excerpt": "我特别崩溃，我把这个我特别崩溃，我的头发已经断了，就是感觉不成样子了。",
+    "evidence_segment_ids": [
+     "s5",
+     "s6",
+     "s7",
+     "s8",
+     "s9",
+     "s10",
+     "s15",
+     "s16"
+    ],
+    "id": "h_125db1993a254b41a7a3c30843e4ef5a",
+    "needs_review": true,
+    "reason": "主播展示自己断裂的头发，表示发际线处的头发断得很短且脆弱，害怕自己会秃头。为此感到特别崩溃和难过，并提到让姐姐调低夹板温度以保护头发，决定要好好养头发。",
+    "score": 85,
+    "start_ms": 33665,
+    "title": "主播因头发断裂严重而崩溃难过"
+   },
+   {
+    "category": "humor",
+    "end_ms": 407890,
+    "evidence_danmaku_ids": [],
+    "evidence_excerpt": "哦他热情复活的时候，我忘记那个是我的趴了，而且我还打到我还打到了旁边的人，不小心打到了旁边的人，然后然后然后紧接着是我的趴，结果我忘记是我的趴了，我他们唱一半，我才突然间想起来，我就蹲地上，我立马就站起来，我在那我也没憋住。",
+    "evidence_segment_ids": [
+     "s45",
+     "s46",
+     "s47"
+    ],
+    "id": "h_ab09e6f2e9ce6abf68ad3ee5f6504cd5",
+    "needs_review": true,
+    "reason": "主播讲述在跳《热情复活》时忘记了自己的part，还不小心打到了旁边的人，等反应过来时已经唱了一半，只能蹲在地上又立马站起来，没憋住笑。",
+    "score": 85,
+    "start_ms": 370220,
+    "title": "跳舞忘part出糗"
+   },
+   {
+    "category": "opinion",
+    "end_ms": 434852,
+    "evidence_danmaku_ids": [],
+    "evidence_excerpt": "很冷，广州也好冷，我真的感觉今年广州比去年冷好多啊，我觉得去年没有这么冷，而且而且剧场现在还在开冷冷冷气，知道吗？",
+    "evidence_segment_ids": [
+     "s49",
+     "s50",
+     "s51"
+    ],
+    "id": "h_1936717c15b82640f643709b336d0138",
+    "needs_review": true,
+    "reason": "主播抱怨广州今年特别冷，且剧场还在开冷气，每天在后台都要被冷死，并询问北京的剧场是否会有暖气。",
+    "score": 58,
+    "start_ms": 408270,
+    "title": "抱怨剧场太冷及讨论暖气"
+   }
+  ],
+  "warnings": [
+   "asr_may_be_inaccurate",
+   "channel_0_only"
+  ],
+  "provenance": {
+   "asr_model": "paraformer-v2",
+   "llm_model": "qwen3.7-plus",
+   "prompt_version": "mobile-summary-v1"
+  },
+  "modules": {
+   "highlights": "completed",
+   "summary": "completed",
+   "transcript": "completed"
+  }
+ },
+ "reconciliations_count": 0,
+ "actions_count": 2,
+ "tokens_total": {
+  "summary_prompt": 4581,
+  "summary_completion": 6929,
+  "highlight_prompt": 3180,
+  "highlight_completion": 5375
+ },
+ "llm_call_count": 6,
+ "asr_submit_attempts": 1,
+ "post_run": {
+  "cleanup_check_cst": "2026-12-18 20:58:15-20:58:40",
+  "upload_state_after_cleanup": "deleted",
+  "delete_attempts": 1,
+  "worker_log_cleanup": "Mobile objects state=deleted after cleanup",
+  "oss_prefix_mobile_v1_audio_20261218_before_cleanup_at_2043_cst": {
+   "object_count": 2,
+   "total_bytes": 10512696,
+   "note": "one historical 17:49 object (upload up_d2f8d438feeb98ad8b03f555c33b9281) and one G4-B object (upload up_a2c444b6977612836d6ede59803a2daa)"
+  },
+  "oss_prefix_mobile_v1_audio_20261218_after_cleanup_at_2059_cst": {
+   "object_count": 0,
+   "total_bytes": 0
+  },
+  "oss_mobile_prefix_full_after_cleanup_at_2059_cst": {
+   "object_count": 0,
+   "total_bytes": 0
+  },
+  "note": "Only the G4-B worker cleanup ran; no manual OSS delete was issued by this session. The historical 17:49 residual object was present at 20:43 but is also absent after cleanup; the cause of its disappearance was not verified (possible bucket lifecycle or external cleanup).",
+  "processes_after_stop": "none; 127.0.0.1:18765 not listening",
+  "final_job_state": "completed",
+  "final_result_version": 2,
+  "additional_actions_after_completion": "no new mobile jobs (1), errors none, reconciliations 0; LLM calls unchanged 6; ASR submissions unchanged 1"
+ }
+}

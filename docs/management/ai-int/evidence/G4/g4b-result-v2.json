@@ -1,0 +1,104 @@
+{
+ "duration_ms": 732405,
+ "highlights": [
+  {
+   "category": "emotion",
+   "end_ms": 112488,
+   "evidence_danmaku_ids": [],
+   "evidence_excerpt": "我特别崩溃，我把这个我特别崩溃，我的头发已经断了，就是感觉不成样子了。",
+   "evidence_segment_ids": [
+    "s5",
+    "s6",
+    "s7",
+    "s8",
+    "s9",
+    "s10",
+    "s15",
+    "s16"
+   ],
+   "id": "h_125db1993a254b41a7a3c30843e4ef5a",
+   "needs_review": true,
+   "reason": "主播展示自己断裂的头发，表示发际线处的头发断得很短且脆弱，害怕自己会秃头。为此感到特别崩溃和难过，并提到让姐姐调低夹板温度以保护头发，决定要好好养头发。",
+   "score": 85,
+   "start_ms": 33665,
+   "title": "主播因头发断裂严重而崩溃难过"
+  },
+  {
+   "category": "humor",
+   "end_ms": 407890,
+   "evidence_danmaku_ids": [],
+   "evidence_excerpt": "哦他热情复活的时候，我忘记那个是我的趴了，而且我还打到我还打到了旁边的人，不小心打到了旁边的人，然后然后然后紧接着是我的趴，结果我忘记是我的趴了，我他们唱一半，我才突然间想起来，我就蹲地上，我立马就站起来，我在那我也没憋住。",
+   "evidence_segment_ids": [
+    "s45",
+    "s46",
+    "s47"
+   ],
+   "id": "h_ab09e6f2e9ce6abf68ad3ee5f6504cd5",
+   "needs_review": true,
+   "reason": "主播讲述在跳《热情复活》时忘记了自己的part，还不小心打到了旁边的人，等反应过来时已经唱了一半，只能蹲在地上又立马站起来，没憋住笑。",
+   "score": 85,
+   "start_ms": 370220,
+   "title": "跳舞忘part出糗"
+  },
+  {
+   "category": "opinion",
+   "end_ms": 434852,
+   "evidence_danmaku_ids": [],
+   "evidence_excerpt": "很冷，广州也好冷，我真的感觉今年广州比去年冷好多啊，我觉得去年没有这么冷，而且而且剧场现在还在开冷冷冷气，知道吗？",
+   "evidence_segment_ids": [
+    "s49",
+    "s50",
+    "s51"
+   ],
+   "id": "h_1936717c15b82640f643709b336d0138",
+   "needs_review": true,
+   "reason": "主播抱怨广州今年特别冷，且剧场还在开冷气，每天在后台都要被冷死，并询问北京的剧场是否会有暖气。",
+   "score": 58,
+   "start_ms": 408270,
+   "title": "抱怨剧场太冷及讨论暖气"
+  }
+ ],
+ "job_id": "job_9d247133059ae34d18956eed1ea1a618",
+ "modules": {
+  "highlights": "completed",
+  "summary": "completed",
+  "transcript": "completed"
+ },
+ "provenance": {
+  "asr_model": "paraformer-v2",
+  "llm_model": "qwen3.7-plus",
+  "prompt_version": "mobile-summary-v1"
+ },
+ "result_version": 2,
+ "schema_version": 1,
+ "source_fingerprint": "9ca3c1f1bc767287aa3dd38717dc0d14",
+ "source_id": "1ce5a154-d804-4323-b095-560e43eec769",
+ "summary": {
+  "chapters": [
+   {
+    "description": "主播抱怨头发断裂受损严重并担忧秃头，提及感冒逐渐好转。随后详细规划了明天的行程、穿搭、妆造及保暖准备，并安排了旅途中的休息与到店后的初步计划。",
+    "end_ms": 359000,
+    "start_ms": 7280,
+    "title": "头发受损担忧与行程规划"
+   },
+   {
+    "description": "主播分享寒冷天气及剧场低温状况，送上平安夜与圣诞节祝福。提及下播后的行李整理及去北京的保暖准备，吐槽新发型师导致的糟糕发型并坦言容貌焦虑，最后与观众轻松互动并道别。",
+    "end_ms": 720520,
+    "start_ms": 361960,
+    "title": "天气体验与发型吐槽"
+   },
+   {
+    "description": "直播接近尾声，主播与观众进行最后的道别，祝大家晚安并提醒观众早点休息。",
+    "end_ms": 729080,
+    "start_ms": 724160,
+    "title": "直播尾声与道别"
+   }
+  ],
+  "overview": "主播在直播中分享了近期感冒好转及寒冷天气的体验，并表达了对头发受损和发型的担忧与容貌焦虑。她详细规划了前往北京的行程、穿搭与保暖准备，并在平安夜和圣诞节向观众送上祝福，最后与观众互动道别。"
+ },
+ "time_base": "source_video_ms",
+ "warnings": [
+  "asr_may_be_inaccurate",
+  "channel_0_only"
+ ]
+}
