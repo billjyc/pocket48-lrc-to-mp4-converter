@@ -1,0 +1,2533 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+new file mode 100644
+index 0000000..db22cfe
+--- /dev/null
++++ b/.github/workflows/ci.yml
+@@ -0,0 +1,60 @@
++name: CI
++
++on:
++  pull_request:
++  push:
++    branches:
++      - main
++
++permissions:
++  contents: read
++
++jobs:
++  test:
++    name: Test and validate
++    runs-on: ubuntu-24.04
++    timeout-minutes: 20
++    steps:
++      - name: Check out
++        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
++
++      - name: Set up Python
++        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
++        with:
++          python-version: "3.12"
++          cache: pip
++          cache-dependency-path: requirements.lock
++
++      - name: Install dependencies
++        shell: bash
++        run: |
++          set -euo pipefail
++          sudo apt-get update
++          sudo apt-get install -y --allow-downgrades \
++            ffmpeg \
++            fontconfig \
++            fonts-lxgw-wenkai \
++            fonts-noto-cjk \
++            fonts-noto-color-emoji=2.042-1
++          python -m pip install --disable-pip-version-check -r requirements.lock
++          python -m pip install --disable-pip-version-check --no-deps .
++
++      - name: Run checks
++        shell: bash
++        run: |
++          set -euo pipefail
++          python scripts/verify-color-emoji.py
++          python -m pytest -q
++          python -m compileall -q src
++          node --check src/pocket48_summarizer/static/app.js
++          node --check src/pocket48_summarizer/static/i18n.js
++          node --check src/pocket48_summarizer/static/report.js
++          bash -n \
++            scripts/deploy-common.sh \
++            scripts/deploy-release.sh \
++            scripts/rollback-release.sh \
++            scripts/bootstrap-github-actions-deploy.sh \
++            scripts/github-actions-deploy-command.sh \
++            scripts/mobile-preflight.sh
++          test -f deploy/systemd/pocket48-voice-monitor.service
++          test -f deploy/room-voice-target.env
+diff --git a/deploy/README.md b/deploy/README.md
+index 658b0e2..5029104 100644
+--- a/deploy/README.md
++++ b/deploy/README.md
+@@ -208,3 +208,51 @@ sudo ls -lh /var/backups/pocket48-summarizer
+ ```
+ 
+ 备份保留 14 天。`active-slot` 和 `previous-slot` 位于 `/var/lib/pocket48-summarizer/deploy/`；Caddy 当前上游位于 `/etc/caddy/pocket48-upstream.caddy`。
++
++## 8. 移动 Worker 部署与运行
++
++`pocket48-worker` 默认 `WORKER_MODE=all`，保持生产原有行为：运行 Web `DurableWorker`、已启用的年报/翻牌 Worker，并在 `MOBILE_API_ENABLED=true` 且移动 OSS/适配器配置完整时同一进程启动 `MobileWorker`。可通过环境变量选择角色：
++
++| `WORKER_MODE` | 行为 | 配置要求 |
++|---|---|---|
++| `all`（默认） | Web `DurableWorker` + 已启用 Web 辅助 Worker + 已配置的 `MobileWorker` | 完整 Web 处理配置 |
++| `web` | 仅 Web `DurableWorker` 与辅助 Worker，不启动 `MobileWorker` | 完整 Web 处理配置 |
++| `mobile` | 仅 `MobileWorker`，不创建/不启动旧 Web `DurableWorker` | `MOBILE_API_ENABLED=true`、`AUTH_REQUIRED=true`、`MOBILE_OSS_VERIFIED=true` 及经校验的移动 OSS 配置；启用分析时另需有效的 DashScope/LLM 配置 |
++
++专用入口：`pocket48-mobile-worker`（或 `python -m pocket48_summarizer.worker_cli` 配合 `WORKER_MODE=mobile`）始终以移动独立模式启动。隔离联调配置 `deploy/mobile-integration.env.example` 已设置 `WORKER_MODE=mobile`。Worker 必须与 API 使用同一份 `.env`（相同 `DATA_DIR`/`DATABASE_NAME`/`MAINTENANCE_DIR`），两者都通过同一 `Settings` 与 `create_mobile_service` 装配，共享同一个 SQLite 数据库与预算账本。
++
++API 进程 `pocket48-summarizer` 永远不会启动 `MobileWorker`；即使 `ENABLE_WORKER=true`，API 也只启动旧 Web `DurableWorker`，移动分析只能由独立 Worker 进程执行，避免第二个处理实例。移动 Worker 缺少 OSS/分析配置、账本完整性校验失败或锁被占用时会启动失败、记录错误并以非零退出码结束，不会写入 ready 标记。
++
++生命周期与单实例约束：
++
++- 启动：初始化数据库迁移、装配移动服务、`budget.recover_after_restart` 冻结上次中断遗留的 `calling` 调用（已有 `remote_id` 的 ASR 提交仅继续轮询同一任务，不重新提交），随后启动清理循环与（启用分析时）任务循环。
++- 单实例：`MobileWorker.start()` 对 `MAINTENANCE_DIR/mobile-worker-instance.lock` 获取非阻塞排他 `flock`；同配置第二个实例立即失败（`Another MobileWorker instance is already running`，退出码 1），且不会覆盖/删除正在运行的 ready 标记。数据库 `mobile_slots` 租约继续保证同一时刻只有一个任务被领取。
++- Ready：仅在锁获取和 `worker.start()` 成功后原子写入 `MAINTENANCE_DIR/mobile-worker-ready`（内容为 release 工作目录），SIGINT/SIGTERM 正常退出、启动失败或后台任务意外退出时由本进程清理（仅删除内容匹配的标记）。Web Worker 继续使用 `worker-ready`。
++- 信号：SIGINT/SIGTERM 触发 `stop_event`，取消并等待后台任务、释放锁、清理 ready 后以 0 退出；后台循环任务意外结束由 `MobileWorker.wait()` 抛出错误，主进程清理后以 1 退出，适合 systemd `Restart=on-failure`。
++- 重启不重放：已写入 `mobile_budget_calls`/节点/块调用记录的付费请求不会再发；`calling` 预算调用在重启时转为 `unknown` 冻结，不自动释放或重新提交。
++
++## 9. HTTPS 反向代理安全配置
++
++- 默认 `APP_HOST=127.0.0.1`；非回环绑定必须同时设置 `ALLOW_REMOTE_BIND=true`。Client 不得直接公网访问 API 端口，生产只开放 Caddy 的 80/443。Worker 不监听任何端口。
++- API 入口以 `proxy_headers=False` 启动 uvicorn，关闭 uvicorn 对 `X-Forwarded-Proto`/`X-Forwarded-For` 的隐式信任；由 `TrustedProxyMiddleware` 按显式 `TRUSTED_PROXY_IPS` 白名单处理转发头。该配置为逗号分隔的 IP 或 CIDR（不带通配符；含 `/0` 或非法值会在配置校验阶段拒绝）。空值（默认）表示不信任任何转发头。
++- 只有连接对端地址命中 `TRUSTED_PROXY_IPS` 时：单个 `X-Forwarded-Proto: http|https` 才改变 ASGI 协议；重复 `X-Forwarded-Proto` 头、逗号拼接值或其他值一律忽略并保持连接本身协议。单个 `X-Forwarded-For` 头的最右有效 IP 会成为 `request.client`（用于移动登录限流）；非法值、重复头忽略。标准 `Forwarded` 头不被信任。
++- 移动 API 要求有效 HTTPS（`https_required`）。明文直连即使伪造 `X-Forwarded-Proto: https`，因对端不在白名单仍返回 `403 https_required`；可信代理缺失转发头时明文请求也返回 `403`。
++- 生产部署迁移：当前 Caddy 与本机 API 同机，`deploy/app.env.example` 已设置 `TRUSTED_PROXY_IPS=127.0.0.1`。升级到本版本前，必须先在 `/etc/pocket48-summarizer/app.env` 显式加入该值与 `WORKER_MODE=all`（或显式 `web`），否则真实客户端 IP 恢复与移动 HTTPS 判定会按未信任处理。禁止使用 `*` 或 `0.0.0.0/0`。
++- Host 校验：`TRUSTED_HOSTS` 为显式主机白名单，配置中出现 `*` 会被拒绝并导致启动失败；`Host: evil.example` 在任何代理头处理前返回 400。生产模板保留 `p48.ruokezhang.com,127.0.0.1,localhost`。
++- Cookie：`AUTH_REQUIRED=true` 且 `APP_HOST` 非回环时必须设置 `SESSION_COOKIE_SECURE=true`，否则配置校验失败。Web 登录的 session/CSRF Cookie 按 `SESSION_COOKIE_SECURE` 设置 `Secure`（session 另含 `HttpOnly`、`SameSite=Lax`）；本地回环开发可显式使用非 Secure。移动端使用 Bearer Token，不使用 Cookie。
++- TLS 证书校验：应用不提供关闭证书校验的开关；HTTPS 由生产 Caddy 或可信反代终止，必须使用有效证书。`/tmp` 本地自签测试证书仅用于隔离测试，不得用于生产。
++- 安全假设与残余风险：IP 白名单信任“来自该地址的本机进程”。API 端口必须只绑定回环并由本机可信反代访问；若同机存在不可信进程能直连 API 并伪造 `X-Forwarded-Proto`，需要改用独立代理源地址/网络命名空间或防火墙隔离。
++
++## 10. Mobile Preflight 与 WAL 一致性
++
++`scripts/mobile-preflight.sh` 是只读安全门禁（不重启、不改配置）；现由同目录 `scripts/mobile_preflight.py` 执行 SQLite 检查（优先使用 release `.venv/bin/python`，否则 `python3`，可用 `MOBILE_PREFLIGHT_PYTHON` 指定）。退出码：0 安全；2 存在活动任务、租约、未决付费调用或账本 fail_closed；3 数据库缺失/不可读/被锁/损坏/不是 Pocket48 数据库/预算账本不一致；64 参数错误；69 缺少 `python3`。
++
++WAL 与并发行为：
++
++- 使用 SQLite URI `mode=ro` 只读连接、`PRAGMA query_only=ON` 与 `BEGIN` 建立单一读快照，通过 SQLite 读取已提交的 WAL 帧，包含主库未 checkpoint 的数据；不删除 `-wal`/`-shm`，不强制 checkpoint，不把读取失败或数据库锁定当作 0。
++- 未提交事务中的活动任务不会出现在快照中（符合隔离语义）；已提交的活动任务在并发写入期间仍会被检测为不安全。`busy_timeout=2000ms`，锁超时或任何 SQLite 错误均按退出码 3 fail closed。
++- 在干净关闭的 WAL 数据库上只读打开可能在可写目录生成空的 `-shm/-wal` 侧文件（SQLite WAL 读取机制）；主数据库文件字节保持不变。`Database.initialize()` 已显式关闭迁移连接，使正常运行结束时可完成 checkpoint。
++- 检查范围：`mobile_jobs` 活动状态与未过期租约；`mobile_stages` 的 `submitting/submitted/unknown`；`mobile_summary_nodes` 与 `mobile_highlight_calls` 的 `calling/unknown`；迁移 043 后同时检查 `mobile_budget_calls` 的 `calling/unknown`。表不存在（早于对应迁移）时输出 `=absent` 而不计为活动。
++- 预算账本一致性：有 `mobile_budget`/`mobile_budget_calls` 表时要求两边同时存在；存在账本行时校验 `CNY`、正整数限额、非负计数及 `calling.reserved=ledger.reserved`、`unknown.reserved=ledger.unknown`、`settled.actual=ledger.spent`；不一致返回 3，`guard_state='ok'` 以外返回 2。只有迁移尚未产生账本行且没有任何调用记录时才视为安全（应用启动会创建并校验账本）；有调用但缺账本行返回 3。
++- 实例路径防误判：要求 `schema_migrations` 有记录且存在 `users` 核心表，否则按“不是初始化的 Pocket48 数据库/错误路径”返回 3。`--first-deploy` 仅接受缺失文件、空文件或未初始化空库，不会隐藏已有活动工作。
++- API 与 Worker 共享同一 WAL 数据库；连接先设置 `busy_timeout=10000` 再设置其他 PRAGMA，写入使用 `BEGIN IMMEDIATE`。部署/切换槽位前仍需保证服务空闲或按脚本退出码等待排空。
+diff --git a/deploy/app.env.example b/deploy/app.env.example
+index 344c7da..f502749 100644
+--- a/deploy/app.env.example
++++ b/deploy/app.env.example
+@@ -2,7 +2,12 @@ APP_HOST=127.0.0.1
+ APP_PORT=8000
+ ALLOW_REMOTE_BIND=false
+ TRUSTED_HOSTS=p48.ruokezhang.com,127.0.0.1,localhost
++# Caddy is the only trusted reverse proxy and connects from loopback. Requests
++# from any other source cannot set X-Forwarded-Proto to claim HTTPS.
++TRUSTED_PROXY_IPS=127.0.0.1
+ ENABLE_WORKER=false
++# "all" keeps the legacy Web DurableWorker and the mobile worker in pocket48-worker.
++WORKER_MODE=all
+ REPLAY_WATCH_MEMBER_ID=407126
+ ENABLE_CLIPPER=true
+ DATA_DIR=/var/lib/pocket48-summarizer
+diff --git a/deploy/mobile-integration.env.example b/deploy/mobile-integration.env.example
+index 6c74013..bccc0c3 100644
+--- a/deploy/mobile-integration.env.example
++++ b/deploy/mobile-integration.env.example
+@@ -15,13 +15,18 @@ APP_HOST=127.0.0.1
+ APP_PORT=18765
+ ALLOW_REMOTE_BIND=false
+ TRUSTED_HOSTS=127.0.0.1,localhost
++# Only this local TLS termination proxy may set X-Forwarded-Proto/X-Forwarded-For.
++# MUST be explicitly set to the proxy source address; never use "*" or 0.0.0.0/0.
++TRUSTED_PROXY_IPS=127.0.0.1
+ AUTH_REQUIRED=true
+ SESSION_COOKIE_SECURE=true
+ 
+ # Legacy Web features stay off in this instance. ENABLE_WORKER=false keeps the API process from
+-# starting any worker; the mobile worker runs only in the separate pocket48-worker process,
+-# which must load this same file. G1 needs the API only.
++# starting any worker; the mobile worker runs only in the separate pocket48-worker process
++# (WORKER_MODE=mobile, or the dedicated pocket48-mobile-worker entry), which must load this
++# same file. G1 needs the API only.
+ ENABLE_WORKER=false
++WORKER_MODE=mobile
+ ENABLE_CLIPPER=false
+ ENABLE_AI_COVERS=false
+ ANNUAL_REPORT_ENABLED=false
+diff --git a/docs/phase-11.2/README.md b/docs/phase-11.2/README.md
+index 09b3de9..188d563 100644
+--- a/docs/phase-11.2/README.md
++++ b/docs/phase-11.2/README.md
+@@ -12,7 +12,7 @@
+ | 已接入存储，无适配器，显式开放独立上传 | true | false | false |
+ | 已接入存储和有效分析适配器 | true | true | 跟随适配器 |
+ 
+-默认不开启独立上传。实桶验证与部署分别获得许可后，设置 AUTH_REQUIRED、MOBILE_API_ENABLED、MOBILE_OSS_VERIFIED 为 true，配置 MOBILE_OSS_REGION、私有 OSS 及 HTTPS，在联调环境额外开启 MOBILE_UPLOAD_ONLY_ENABLED。保持同库清理 Worker 运行。Web 内嵌模式需 ENABLE_WORKER=true。关闭独立上传开关只停止无分析适配器时的新授权，已有登记仍可核验或撤销。没有新增迁移。真实云端能力仍需通过 [OSS 门禁](../phase-11.1/README.md)。
++默认不开启独立上传。实桶验证与部署分别获得许可后，设置 AUTH_REQUIRED、MOBILE_API_ENABLED、MOBILE_OSS_VERIFIED 为 true，配置 MOBILE_OSS_REGION、私有 OSS 及 HTTPS，在联调环境额外开启 MOBILE_UPLOAD_ONLY_ENABLED。保持同库清理 Worker 运行（独立 `pocket48-worker` 设置 `WORKER_MODE=mobile`/`all`，或专用 `pocket48-mobile-worker`；API 进程不会启动 MobileWorker）。关闭独立上传开关只停止无分析适配器时的新授权，已有登记仍可核验或撤销。没有新增迁移。真实云端能力仍需通过 [OSS 门禁](../phase-11.1/README.md)。
+ 
+ 独立上传时 profiles 只代表传输接收范围。M4A、audio/mp4、AAC、44100 或 48000 Hz、单或双声道，单件上限 268435456 字节、18000000 毫秒。分析适配器上线后以新 profiles 为准，绑定前再次检查库中原声明。仅开放上传时，界面应明确告知用户本次不会分析。
+ 
+diff --git a/pyproject.toml b/pyproject.toml
+index c73e1c9..57bb207 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -31,6 +31,7 @@ test = [
+ [project.scripts]
+ pocket48-summarizer = "pocket48_summarizer.cli:main"
+ pocket48-worker = "pocket48_summarizer.worker_cli:main"
++pocket48-mobile-worker = "pocket48_summarizer.worker_cli:main_mobile"
+ pocket48-voice-monitor = "pocket48_summarizer.voice_monitor_cli:main"
+ pocket48-users = "pocket48_summarizer.manage:main"
+ 
+diff --git a/scripts/mobile-preflight.sh b/scripts/mobile-preflight.sh
+index 3799153..ed32555 100755
+--- a/scripts/mobile-preflight.sh
++++ b/scripts/mobile-preflight.sh
+@@ -5,89 +5,28 @@
+ # Usage: mobile-preflight.sh <sqlite-path> [--first-deploy]
+ #
+ # Exit codes (fail closed; this script never restarts or changes anything):
+-#   0   safe: no active mobile work, no in-flight or unknown remote calls
+-#   2   NOT SAFE: active jobs, leases, or in-flight/unknown ASR, summary or highlight calls
+-#   3   NOT SAFE: database missing at the expected path, unreadable, corrupt, or not a
+-#       Pocket48 database. Only an explicit --first-deploy accepts a missing/empty database.
++#   0   safe: no active mobile work, no in-flight or unknown remote calls,
++#       budget ledger consistent
++#   2   NOT SAFE: active jobs, leases, in-flight/unknown ASR/summary/highlight/budget
++#       calls, or budget guard fail_closed
++#   3   NOT SAFE: database missing at the expected path, unreadable, locked, corrupt,
++#       wrong Pocket48 database, or inconsistent budget ledger. Only an explicit
++#       --first-deploy accepts a missing/empty database.
+ #   64  usage error
+-#   69  sqlite3 is not installed
++#   69  python3 is not installed
+ set -uo pipefail
+ 
+-DATABASE=""
+-FIRST_DEPLOY=false
+-for arg in "$@"; do
+-  case "$arg" in
+-    --first-deploy) FIRST_DEPLOY=true ;;
+-    -*) echo "unknown option" >&2; exit 64 ;;
+-    *) if [[ -z "$DATABASE" ]]; then DATABASE="$arg"; else echo "usage error" >&2; exit 64; fi ;;
+-  esac
+-done
+-DATABASE="${DATABASE:-${DATABASE_PATH:-}}"
+-if [[ -z "$DATABASE" ]]; then
+-  echo "usage: mobile-preflight.sh <sqlite-path> [--first-deploy]" >&2
+-  exit 64
+-fi
+-command -v sqlite3 >/dev/null 2>&1 || { echo "NOT SAFE: sqlite3 not installed" >&2; exit 69; }
+-
+-unsafe() { echo "NOT SAFE: $1" >&2; exit 3; }
++SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ 
+-if [[ ! -e "$DATABASE" ]]; then
+-  if [[ "$FIRST_DEPLOY" == true ]]; then
+-    echo "first deploy: no database at the expected path; nothing to drain"
+-    exit 0
+-  fi
+-  unsafe "database not found at the expected path (use --first-deploy only for an explicit empty first deployment)"
++if [[ -n "${MOBILE_PREFLIGHT_PYTHON:-}" ]]; then
++  PYTHON="$MOBILE_PREFLIGHT_PYTHON"
++elif [[ -x "$SCRIPT_DIR/../.venv/bin/python" ]]; then
++  PYTHON="$SCRIPT_DIR/../.venv/bin/python"
++elif command -v python3 >/dev/null 2>&1; then
++  PYTHON="$(command -v python3)"
++else
++  echo "NOT SAFE: python3 is not installed" >&2
++  exit 69
+ fi
+-[[ -f "$DATABASE" && -r "$DATABASE" ]] || unsafe "database path is not a readable file"
+-
+-# Any sqlite error (corruption, permissions, locked) must fail closed rather than read as zero.
+-query() { sqlite3 -readonly -bail "$DATABASE" "$1" 2>/dev/null; }
+-count() {
+-  local out
+-  out="$(query "$1")" || return 1
+-  [[ "$out" =~ ^[0-9]+$ ]] || return 1
+-  printf '%s' "$out"
+-}
+-has_table() { count "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='$1';"; }
+-
+-integrity="$(query "PRAGMA quick_check;")" || unsafe "database unreadable or corrupt"
+-[[ "$integrity" == "ok" ]] || unsafe "database integrity check failed"
+ 
+-migrations="$(has_table schema_migrations)" || unsafe "database unreadable"
+-if [[ "$migrations" == "0" ]]; then
+-  if [[ "$FIRST_DEPLOY" == true ]]; then
+-    echo "first deploy: database file has no schema yet; nothing to drain"
+-    exit 0
+-  fi
+-  unsafe "file exists but is not an initialized Pocket48 database (wrong path?)"
+-fi
+-
+-now_ms="$(( $(date +%s) * 1000 ))"
+-total=0
+-report=""
+-# name | table | where-clause. Tables from migrations 038-041; a table that is genuinely absent
+-# means that migration has not run, so it cannot hold work.
+-checks=(
+-  "mobile_jobs_active|mobile_jobs|state IN ('queued','transcribing','normalizing','summarizing','highlighting','cancelling')"
+-  "mobile_jobs_leased|mobile_jobs|lease_until_ms > $now_ms"
+-  "mobile_stages_in_flight_or_unknown|mobile_stages|submit_state IN ('submitting','submitted','unknown')"
+-  "mobile_summary_nodes_calling_or_unknown|mobile_summary_nodes|state IN ('calling','unknown')"
+-  "mobile_highlight_calls_calling_or_unknown|mobile_highlight_calls|state IN ('calling','unknown')"
+-)
+-for entry in "${checks[@]}"; do
+-  IFS='|' read -r name table where <<<"$entry"
+-  present="$(has_table "$table")" || unsafe "database unreadable"
+-  if [[ "$present" == "0" ]]; then
+-    report+="$name=absent "
+-    continue
+-  fi
+-  value="$(count "SELECT COUNT(*) FROM $table WHERE $where;")" || unsafe "could not read $table"
+-  report+="$name=$value "
+-  total=$(( total + value ))
+-done
+-echo "${report% }"
+-if (( total != 0 )); then
+-  echo "NOT SAFE: wait for drain or resolve unknown calls; do not restart or switch slots" >&2
+-  exit 2
+-fi
+-exit 0
++exec "$PYTHON" "$SCRIPT_DIR/mobile_preflight.py" "$@"
+diff --git a/scripts/mobile_preflight.py b/scripts/mobile_preflight.py
+new file mode 100644
+index 0000000..f1a379c
+--- /dev/null
++++ b/scripts/mobile_preflight.py
+@@ -0,0 +1,245 @@
++"""Read-only safety gate for mobile AI work before restart, slot switch or deploy.
++
++Uses a SQLite read-only connection (URI mode=ro) with a single read snapshot so
++WAL content is observed consistently without checkpointing or deleting WAL
++files. Any unreadable, locked, corrupt or inconsistent database fails closed.
++"""
++
++from __future__ import annotations
++
++import os
++import sqlite3
++import sys
++import time
++from pathlib import Path
++
++EXIT_SAFE = 0
++EXIT_UNSAFE = 2
++EXIT_BAD_DB = 3
++EXIT_USAGE = 64
++
++
++def unsafe(message: str) -> None:
++    print(f"NOT SAFE: {message}", file=sys.stderr)
++    raise SystemExit(EXIT_BAD_DB)
++
++
++def parse_args(argv: list[str]) -> tuple[str, bool]:
++    database = ""
++    first_deploy = False
++    for arg in argv:
++        if arg == "--first-deploy":
++            first_deploy = True
++        elif arg.startswith("-"):
++            print("unknown option", file=sys.stderr)
++            raise SystemExit(EXIT_USAGE)
++        elif not database:
++            database = arg
++        else:
++            print("usage error", file=sys.stderr)
++            raise SystemExit(EXIT_USAGE)
++    database = database or os.environ.get("DATABASE_PATH", "")
++    if not database:
++        print(
++            "usage: mobile-preflight.sh <sqlite-path> [--first-deploy]",
++            file=sys.stderr,
++        )
++        raise SystemExit(EXIT_USAGE)
++    return database, first_deploy
++
++
++def run(database_path: str, first_deploy: bool) -> None:
++    path = Path(database_path)
++    if not path.exists():
++        if first_deploy:
++            print("first deploy: no database at the expected path; nothing to drain")
++            return
++        unsafe(
++            "database not found at the expected path (use --first-deploy only "
++            "for an explicit empty first deployment)"
++        )
++    if not path.is_file() or not os.access(path, os.R_OK):
++        unsafe("database path is not a readable file")
++    try:
++        size = path.stat().st_size
++    except OSError:
++        unsafe("database path is not a readable file")
++    if size == 0:
++        if first_deploy:
++            print("first deploy: database file has no schema yet; nothing to drain")
++            return
++        unsafe("file exists but is not an initialized Pocket48 database (wrong path?)")
++
++    connection: sqlite3.Connection | None = None
++    try:
++        connection = sqlite3.connect(
++            path.resolve().as_uri() + "?mode=ro",
++            uri=True,
++            timeout=2.0,
++            isolation_level=None,
++        )
++        connection.row_factory = sqlite3.Row
++        connection.execute("PRAGMA query_only = ON")
++        connection.execute("PRAGMA busy_timeout = 2000")
++        connection.execute("BEGIN")
++
++        integrity_rows = connection.execute("PRAGMA quick_check").fetchall()
++        if len(integrity_rows) != 1 or integrity_rows[0][0] != "ok":
++            unsafe("database integrity check failed")
++
++        def has_table(name: str) -> bool:
++            row = connection.execute(
++                "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?",
++                (name,),
++            ).fetchone()
++            return bool(row[0])
++
++        if not has_table("schema_migrations"):
++            if first_deploy:
++                print("first deploy: database file has no schema yet; nothing to drain")
++                return
++            unsafe(
++                "file exists but is not an initialized Pocket48 database (wrong path?)"
++            )
++        migrations = connection.execute(
++            "SELECT COUNT(*) FROM schema_migrations"
++        ).fetchone()[0]
++        if not migrations:
++            if first_deploy:
++                print("first deploy: database file has no schema yet; nothing to drain")
++                return
++            unsafe(
++                "file exists but is not an initialized Pocket48 database (wrong path?)"
++            )
++        if not has_table("users"):
++            unsafe(
++                "file exists but is not an initialized Pocket48 database (wrong path?)"
++            )
++
++        now_ms = time.time_ns() // 1_000_000
++        checks = (
++            (
++                "mobile_jobs_active",
++                "mobile_jobs",
++                (
++                    "state IN ('queued','transcribing','normalizing',"
++                    "'summarizing','highlighting','cancelling')"
++                ),
++                (),
++            ),
++            (
++                "mobile_jobs_leased",
++                "mobile_jobs",
++                "lease_until_ms > ?",
++                (now_ms,),
++            ),
++            (
++                "mobile_stages_in_flight_or_unknown",
++                "mobile_stages",
++                "submit_state IN ('submitting','submitted','unknown')",
++                (),
++            ),
++            (
++                "mobile_summary_nodes_calling_or_unknown",
++                "mobile_summary_nodes",
++                "state IN ('calling','unknown')",
++                (),
++            ),
++            (
++                "mobile_highlight_calls_calling_or_unknown",
++                "mobile_highlight_calls",
++                "state IN ('calling','unknown')",
++                (),
++            ),
++            (
++                "mobile_budget_calls_calling_or_unknown",
++                "mobile_budget_calls",
++                "state IN ('calling','unknown')",
++                (),
++            ),
++        )
++        total = 0
++        report: list[str] = []
++        for name, table, where, params in checks:
++            if not has_table(table):
++                report.append(f"{name}=absent")
++                continue
++            row = connection.execute(
++                f"SELECT COUNT(*) FROM {table} WHERE {where}", params
++            ).fetchone()
++            value = int(row[0])
++            report.append(f"{name}={value}")
++            total += value
++
++        budget_present = has_table("mobile_budget")
++        calls_present = has_table("mobile_budget_calls")
++        if budget_present != calls_present:
++            unsafe("budget ledger tables are incomplete")
++        guard_blocked = False
++        if budget_present:
++            ledger = connection.execute(
++                "SELECT * FROM mobile_budget WHERE id = 1"
++            ).fetchone()
++            call_count = connection.execute(
++                "SELECT COUNT(*) FROM mobile_budget_calls"
++            ).fetchone()[0]
++            if ledger is None:
++                if call_count:
++                    unsafe("budget ledger row is missing while calls exist")
++            else:
++                if (
++                    ledger["currency"] != "CNY"
++                    or ledger["limit_micros"] <= 0
++                    or ledger["spent_micros"] < 0
++                    or ledger["reserved_micros"] < 0
++                    or ledger["unknown_micros"] < 0
++                    or ledger["guard_state"] not in ("ok", "fail_closed")
++                ):
++                    unsafe("budget ledger is invalid")
++                sums = connection.execute(
++                    """SELECT
++                    coalesce(sum(CASE WHEN state='calling' THEN reserved_micros ELSE 0 END),0),
++                    coalesce(sum(CASE WHEN state='unknown' THEN reserved_micros ELSE 0 END),0),
++                    coalesce(sum(CASE WHEN state='settled' THEN actual_micros ELSE 0 END),0)
++                    FROM mobile_budget_calls"""
++                ).fetchone()
++                if (
++                    sums[0] != ledger["reserved_micros"]
++                    or sums[1] != ledger["unknown_micros"]
++                    or sums[2] != ledger["spent_micros"]
++                ):
++                    unsafe("budget ledger is inconsistent with calls")
++                guard_blocked = ledger["guard_state"] != "ok"
++
++        print(" ".join(report))
++        if guard_blocked:
++            print(
++                "NOT SAFE: budget guard is fail_closed; resolve before restart",
++                file=sys.stderr,
++            )
++            raise SystemExit(EXIT_UNSAFE)
++        if total != 0:
++            print(
++                "NOT SAFE: wait for drain or resolve unknown calls; "
++                "do not restart or switch slots",
++                file=sys.stderr,
++            )
++            raise SystemExit(EXIT_UNSAFE)
++    except sqlite3.Error:
++        unsafe("database unreadable or corrupt")
++    finally:
++        if connection is not None:
++            try:
++                connection.execute("ROLLBACK")
++            except sqlite3.Error:
++                pass
++            connection.close()
++
++
++def main() -> None:
++    database, first_deploy = parse_args(sys.argv[1:])
++    run(database, first_deploy)
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/src/pocket48_summarizer/app.py b/src/pocket48_summarizer/app.py
+index 3ddaa2c..cca597f 100644
+--- a/src/pocket48_summarizer/app.py
++++ b/src/pocket48_summarizer/app.py
+@@ -4,25 +4,26 @@ import logging
+ from contextlib import asynccontextmanager
+ 
+ from fastapi import FastAPI, Request
+-from fastapi.responses import JSONResponse, RedirectResponse
+ from fastapi.middleware.trustedhost import TrustedHostMiddleware
++from fastapi.responses import JSONResponse, RedirectResponse
+ from fastapi.staticfiles import StaticFiles
+ from fastapi.templating import Jinja2Templates
+ 
++from .annual_report import AnnualReportRepository
++from .auth import AuthRepository, AuthService
+ from .clients.member_catalog import MemberCatalogClient
+ from .clients.oss_store import OSSStore
+ from .clients.seedream import SeedreamClient
+ from .config import Settings
+-from .annual_report import AnnualReportRepository
+-from .flip_report import FlipLoginService, FlipReportRepository
+-from .auth import AuthRepository, AuthService
+ from .db import Database
+ from .errors import AppError
++from .flip_report import FlipLoginService, FlipReportRepository
+ from .glossary import MemberCatalogService
+-from .media.clips import VideoClipService
+ from .media.ai_covers import AICoverService
++from .media.clips import VideoClipService
+ from .media.hls import HLSInspector
+ from .mobile.api import mobile_app
++from .proxy import TrustedProxyMiddleware
+ from .repository import JobRepository
+ from .room_voice_admin import RoomVoiceAdminService
+ from .routes import router
+@@ -94,8 +95,9 @@ def create_app(
+         if services.flip_report_worker:
+             await services.flip_report_worker.start()
+         try:
+-            if settings.mobile_api_enabled and settings.enable_worker:
+-                await services.start_mobile()
++            # MobileWorker is never started in the API process; it runs only in
++            # the dedicated worker entry so an API process cannot create a
++            # second processing instance.
+             yield
+         finally:
+             await services.close()
+@@ -105,6 +107,10 @@ def create_app(
+         version="0.1.0",
+         lifespan=lifespan,
+     )
++    app.add_middleware(
++        TrustedProxyMiddleware,
++        trusted_proxies=settings.trusted_proxy_networks,
++    )
+     app.add_middleware(
+         TrustedHostMiddleware,
+         allowed_hosts=settings.trusted_host_list,
+diff --git a/src/pocket48_summarizer/cli.py b/src/pocket48_summarizer/cli.py
+index 16d1ec6..863111f 100644
+--- a/src/pocket48_summarizer/cli.py
++++ b/src/pocket48_summarizer/cli.py
+@@ -18,6 +18,9 @@ def main() -> None:
+         port=settings.app_port,
+         limit_concurrency=settings.web_concurrency_limit,
+         log_level="info",
++        # Forwarded headers are applied by TrustedProxyMiddleware against the
++        # explicit TRUSTED_PROXY_IPS allowlist, not uvicorn's implicit default.
++        proxy_headers=False,
+     )
+ 
+ 
+diff --git a/src/pocket48_summarizer/config.py b/src/pocket48_summarizer/config.py
+index bc97ba6..e88738f 100644
+--- a/src/pocket48_summarizer/config.py
++++ b/src/pocket48_summarizer/config.py
+@@ -18,10 +18,31 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
+ 
+ from .errors import ConfigurationError
+ 
+-
+ VOICE_MONITOR_ID_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+ 
+ 
++def parse_trusted_proxy_networks(
++    value: str,
++) -> tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...]:
++    networks: list[ipaddress.IPv4Network | ipaddress.IPv6Network] = []
++    for part in value.split(","):
++        token = part.strip()
++        if not token:
++            continue
++        try:
++            network = ipaddress.ip_network(token, strict=False)
++        except ValueError as exc:
++            raise ValueError(
++                "TRUSTED_PROXY_IPS must contain only IP addresses or CIDR networks"
++            ) from exc
++        if network.prefixlen == 0:
++            raise ValueError(
++                "TRUSTED_PROXY_IPS must not trust every address"
++            )
++        networks.append(network)
++    return tuple(networks)
++
++
+ class AdditionalRoomVoiceTarget(BaseModel):
+     model_config = ConfigDict(extra="forbid", frozen=True)
+ 
+@@ -58,7 +79,7 @@ class AdditionalRoomVoiceTarget(BaseModel):
+         return value
+ 
+     @model_validator(mode="after")
+-    def validate_room_ids(self) -> "AdditionalRoomVoiceTarget":
++    def validate_room_ids(self) -> AdditionalRoomVoiceTarget:
+         if (self.channel_id is None) != (self.server_id is None):
+             raise ValueError(
+                 "additional room voice target channel_id and server_id "
+@@ -83,6 +104,14 @@ class Settings(BaseSettings):
+     app_release: str = "development"
+     allow_remote_bind: bool = False
+     trusted_hosts: str = "localhost,127.0.0.1,testserver"
++    # Comma-separated IP addresses or CIDR networks of reverse proxies whose
++    # X-Forwarded-Proto / X-Forwarded-For headers are trusted. Empty (default)
++    # trusts no forwarded header, so plain HTTP cannot claim to be HTTPS.
++    trusted_proxy_ips: str = ""
++    # Standalone worker role: "all" keeps the legacy Web worker and the mobile
++    # worker, "web" disables the mobile worker, "mobile" starts only MobileWorker
++    # without requiring legacy Web processing credentials.
++    worker_mode: Literal["all", "web", "mobile"] = "all"
+     enable_worker: bool = True
+     enable_clipper: bool = True
+     data_dir: Path = Path("./data")
+@@ -328,8 +357,16 @@ class Settings(BaseSettings):
+     # More flips than this need an admin, who generates without the limits.
+     flip_report_max_flips: int = Field(default=200, ge=1, le=5000)
+ 
++    @field_validator("trusted_proxy_ips")
++    @classmethod
++    def validate_trusted_proxy_ips(cls, value: str) -> str:
++        parse_trusted_proxy_networks(value)
++        return ",".join(
++            part.strip() for part in value.split(",") if part.strip()
++        )
++
+     @model_validator(mode="after")
+-    def validate_bind_address(self) -> "Settings":
++    def validate_bind_address(self) -> Settings:
+         if not VOICE_MONITOR_ID_RE.fullmatch(
+             self.pocket48_voice_monitor_id
+         ):
+@@ -416,12 +453,15 @@ class Settings(BaseSettings):
+                 "MOBILE_LLM_MAX_BILLABLE_OUTPUT_TOKENS must cover the configured "
+                 "LLM output limits"
+             )
+-        if self.auth_required and not self.session_cookie_secure:
+-            if self.app_host not in {"127.0.0.1", "localhost", "::1"}:
+-                raise ValueError(
+-                    "SESSION_COOKIE_SECURE must be true when authentication "
+-                    "is enabled outside localhost"
+-                )
++        if (
++            self.auth_required
++            and not self.session_cookie_secure
++            and self.app_host not in {"127.0.0.1", "localhost", "::1"}
++        ):
++            raise ValueError(
++                "SESSION_COOKIE_SECURE must be true when authentication "
++                "is enabled outside localhost"
++            )
+         if (
+             self.enable_ai_covers
+             and self.ark_api_key
+@@ -474,8 +514,16 @@ class Settings(BaseSettings):
+         ]
+         if not hosts:
+             raise ConfigurationError("TRUSTED_HOSTS 至少需要一个主机名")
++        if any(host == "*" for host in hosts):
++            raise ConfigurationError("TRUSTED_HOSTS 不允许通配符 *")
+         return hosts
+ 
++    @property
++    def trusted_proxy_networks(
++        self,
++    ) -> tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...]:
++        return parse_trusted_proxy_networks(self.trusted_proxy_ips)
++
+     @property
+     def pocket48_voice_stream_host_list(self) -> set[str]:
+         return {
+@@ -520,7 +568,7 @@ class Settings(BaseSettings):
+             return root / "room-voice-monitor-ready"
+         return root / f"room-voice-monitor-{self.pocket48_voice_monitor_id}-ready"
+ 
+-    def room_voice_monitor_settings(self) -> tuple["Settings", ...]:
++    def room_voice_monitor_settings(self) -> tuple[Settings, ...]:
+         primary = self.model_copy(
+             update={"pocket48_voice_monitor_id": "primary"}
+         )
+@@ -585,6 +633,17 @@ class Settings(BaseSettings):
+     def worker_ready_path(self) -> Path:
+         return (self.maintenance_dir or self.data_dir) / "worker-ready"
+ 
++    @property
++    def mobile_worker_ready_path(self) -> Path:
++        return (self.maintenance_dir or self.data_dir) / "mobile-worker-ready"
++
++    @property
++    def mobile_worker_lock_path(self) -> Path:
++        return (
++            (self.maintenance_dir or self.data_dir)
++            / "mobile-worker-instance.lock"
++        )
++
+     def prepare_directories(self) -> None:
+         self.data_dir.mkdir(parents=True, exist_ok=True)
+         self.temp_dir.mkdir(parents=True, exist_ok=True)
+diff --git a/src/pocket48_summarizer/db.py b/src/pocket48_summarizer/db.py
+index 4c81153..6e8e3f2 100644
+--- a/src/pocket48_summarizer/db.py
++++ b/src/pocket48_summarizer/db.py
+@@ -2,6 +2,7 @@ from __future__ import annotations
+ 
+ import fcntl
+ import sqlite3
++from contextlib import closing
+ from pathlib import Path
+ 
+ 
+@@ -12,9 +13,11 @@ class Database:
+     def connect(self) -> sqlite3.Connection:
+         connection = sqlite3.connect(self.path, timeout=10)
+         connection.row_factory = sqlite3.Row
++        # Set the busy handler before any PRAGMA that may need a lock so an
++        # API/Worker/preflight race waits instead of failing immediately.
++        connection.execute("PRAGMA busy_timeout = 10000")
+         connection.execute("PRAGMA foreign_keys = ON")
+         connection.execute("PRAGMA journal_mode = WAL")
+-        connection.execute("PRAGMA busy_timeout = 10000")
+         return connection
+ 
+     def initialize(self) -> None:
+@@ -29,14 +32,14 @@ class Database:
+ 
+     def _run_migrations(self) -> None:
+         migration_dir = Path(__file__).with_name("migrations")
+-        with self.connect() as connection:
++        with closing(self.connect()) as connection, connection:
+             connection.execute(
+                 """
+-                CREATE TABLE IF NOT EXISTS schema_migrations (
+-                    version TEXT PRIMARY KEY,
+-                    applied_at TEXT NOT NULL
+-                )
+-                """
++                    CREATE TABLE IF NOT EXISTS schema_migrations (
++                        version TEXT PRIMARY KEY,
++                        applied_at TEXT NOT NULL
++                    )
++                    """
+             )
+             applied = {
+                 row["version"]
+@@ -47,11 +50,13 @@ class Database:
+             for migration in sorted(migration_dir.glob("*.sql")):
+                 if migration.name in applied:
+                     continue
+-                connection.executescript(migration.read_text(encoding="utf-8"))
++                connection.executescript(
++                    migration.read_text(encoding="utf-8")
++                )
+                 connection.execute(
+                     """
+-                    INSERT INTO schema_migrations (version, applied_at)
+-                    VALUES (?, datetime('now'))
+-                    """,
++                        INSERT INTO schema_migrations (version, applied_at)
++                        VALUES (?, datetime('now'))
++                        """,
+                     (migration.name,),
+                 )
+diff --git a/src/pocket48_summarizer/mobile/api.py b/src/pocket48_summarizer/mobile/api.py
+index 7055ae9..cac8921 100644
+--- a/src/pocket48_summarizer/mobile/api.py
++++ b/src/pocket48_summarizer/mobile/api.py
+@@ -284,6 +284,11 @@ class MobileService:
+         }
+ 
+ 
++def create_mobile_service(settings: Settings, db: Database) -> MobileService:
++    """Single construction path shared by the API and the mobile worker entry."""
++    return MobileService(settings, db)
++
++
+ def mobile_app(service: MobileService, auth: AuthService):
+     app = FastAPI(
+         title="Pocket48 Mobile AI",
+diff --git a/src/pocket48_summarizer/mobile/worker.py b/src/pocket48_summarizer/mobile/worker.py
+index 2f0d973..df233c4 100644
+--- a/src/pocket48_summarizer/mobile/worker.py
++++ b/src/pocket48_summarizer/mobile/worker.py
+@@ -3,11 +3,13 @@
+ from __future__ import annotations
+ 
+ import asyncio
++import fcntl
+ import json
+ import logging
+ import secrets
+ import sqlite3
+ from contextlib import closing
++from pathlib import Path
+ from typing import Protocol
+ 
+ from pydantic import TypeAdapter, ValidationError
+@@ -172,22 +174,87 @@ class MobileWorker:
+         self.adapter = adapter
+         self.owner = secrets.token_hex(16)
+         self.tasks = []
++        self._lock_handle = None
+         budget.ensure(self.repo.db, settings, self.repo.clock())
+ 
++    def _acquire_instance_lock(self):
++        path: Path = self.settings.mobile_worker_lock_path
++        path.parent.mkdir(parents=True, exist_ok=True)
++        handle = path.open("a+", encoding="utf-8")
++        try:
++            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
++        except OSError as exc:
++            handle.close()
++            raise RuntimeError(
++                "Another MobileWorker instance is already running"
++            ) from exc
++        return handle
++
++    def _release_instance_lock(self):
++        handle = self._lock_handle
++        if handle is None:
++            return
++        self._lock_handle = None
++        try:
++            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
++        finally:
++            handle.close()
++
+     async def start(self):
+-        if not self.tasks:
++        if self.tasks:
++            return
++        lock = self._acquire_instance_lock()
++        try:
+             await asyncio.to_thread(
+                 budget.recover_after_restart, self.repo.db, self.repo.clock()
+             )
+-            self.tasks = [asyncio.create_task(self._loop(self.cleanup, 600))]
++            tasks = [
++                asyncio.create_task(
++                    self._loop(self.cleanup, 600),
++                    name="pocket48-mobile-cleanup",
++                )
++            ]
+             if self.adapter:
+-                self.tasks.append(asyncio.create_task(self._loop(self.run_one, 2)))
++                tasks.append(
++                    asyncio.create_task(
++                        self._loop(self.run_one, 2),
++                        name="pocket48-mobile-worker",
++                    )
++                )
++        except BaseException:
++            try:
++                fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
++            finally:
++                lock.close()
++            raise
++        self._lock_handle = lock
++        self.tasks = tasks
+ 
+     async def stop(self):
+-        for task in self.tasks:
++        tasks = list(self.tasks)
++        for task in tasks:
+             task.cancel()
+-        await asyncio.gather(*self.tasks, return_exceptions=True)
++        await asyncio.gather(*tasks, return_exceptions=True)
+         self.tasks.clear()
++        self._release_instance_lock()
++
++    async def wait(self):
++        if not self.tasks:
++            raise RuntimeError("Mobile worker has not been started")
++        done, _ = await asyncio.wait(
++            self.tasks, return_when=asyncio.FIRST_COMPLETED
++        )
++        for task in done:
++            if task.cancelled():
++                raise RuntimeError(
++                    "Mobile worker task was cancelled unexpectedly"
++                )
++            exception = task.exception()
++            if exception is not None:
++                raise RuntimeError(
++                    "Mobile worker task exited unexpectedly"
++                ) from exception
++        raise RuntimeError("Mobile worker task exited unexpectedly")
+ 
+     async def _loop(self, operation, idle):
+         while True:
+diff --git a/src/pocket48_summarizer/proxy.py b/src/pocket48_summarizer/proxy.py
+new file mode 100644
+index 0000000..1111f97
+--- /dev/null
++++ b/src/pocket48_summarizer/proxy.py
+@@ -0,0 +1,73 @@
++from __future__ import annotations
++
++import ipaddress
++from collections.abc import Iterable
++
++IPNetwork = ipaddress.IPv4Network | ipaddress.IPv6Network
++
++
++class TrustedProxyMiddleware:
++    """Apply X-Forwarded-* only from explicitly configured proxy addresses.
++
++    An untrusted peer can never change the ASGI scheme or client address with
++    request headers. A trusted proxy must send a single, unambiguous value;
++    duplicate or comma-joined values are ignored (fail closed to the transport
++    scheme).
++    """
++
++    def __init__(
++        self,
++        app,
++        *,
++        trusted_proxies: Iterable[IPNetwork] = (),
++    ) -> None:
++        self.app = app
++        self.trusted_proxies = tuple(trusted_proxies)
++
++    @staticmethod
++    def _peer_trusted(scope, networks: tuple[IPNetwork, ...]) -> bool:
++        if not networks:
++            return False
++        client = scope.get("client")
++        if not client:
++            return False
++        try:
++            address = ipaddress.ip_address(client[0])
++        except (ValueError, TypeError):
++            return False
++        return any(address in network for network in networks)
++
++    @staticmethod
++    def _header_values(scope, name: bytes) -> list[str]:
++        return [
++            value.decode("latin-1")
++            for key, value in scope.get("headers", [])
++            if key.lower() == name
++        ]
++
++    async def __call__(self, scope, receive, send):
++        if scope["type"] in ("http", "websocket") and self._peer_trusted(
++            scope, self.trusted_proxies
++        ):
++            updated = dict(scope)
++            proto_values = self._header_values(scope, b"x-forwarded-proto")
++            if len(proto_values) == 1:
++                proto = proto_values[0].strip().lower()
++                if proto in {"http", "https"}:
++                    updated["scheme"] = proto
++            forwarded_for = self._header_values(scope, b"x-forwarded-for")
++            if len(forwarded_for) == 1:
++                parts = [
++                    part.strip() for part in forwarded_for[0].split(",") if part.strip()
++                ]
++                if parts:
++                    try:
++                        host = str(ipaddress.ip_address(parts[-1]))
++                    except ValueError:
++                        pass
++                    else:
++                        client = scope.get("client")
++                        port = client[1] if client and len(client) > 1 else 0
++                        updated["client"] = (host, port)
++            scope = updated
++        await self.app(scope, receive, send)
+diff --git a/src/pocket48_summarizer/services.py b/src/pocket48_summarizer/services.py
+index 33b3930..6ed0c96 100644
+--- a/src/pocket48_summarizer/services.py
++++ b/src/pocket48_summarizer/services.py
+@@ -3,7 +3,6 @@ from __future__ import annotations
+ from dataclasses import dataclass
+ 
+ from .annual_report import AnnualReportRepository, AnnualReportWorker
+-from .flip_report import FlipReportRepository, FlipReportWorker, flip_reports_configured
+ from .auth import AuthService
+ from .clients.dashscope import DashScopeClient
+ from .clients.llm import OpenAICompatibleClient
+@@ -13,19 +12,20 @@ from .clients.oss_store import OSSStore
+ from .clients.pocket48 import Pocket48Client
+ from .clients.seedream import SeedreamClient
+ from .config import Settings
++from .flip_report import FlipReportRepository, FlipReportWorker, flip_reports_configured
+ from .glossary import MemberCatalogService
+-from .media.clips import VideoClipService
+ from .media.ai_covers import AICoverService
++from .media.clips import VideoClipService
+ from .media.ffmpeg import FFmpegRunner
+ from .media.hls import HLSInspector
+-from .mobile.api import MobileService
++from .mobile.api import MobileService, create_mobile_service
+ from .pipeline import ReplayPipeline
+ from .repository import JobRepository
++from .room_voice_messages import RoomVoiceMessageService
+ from .room_voice_processing import (
+     RoomVoiceProcessingService,
+     RoomVoiceSummaryRepository,
+ )
+-from .room_voice_messages import RoomVoiceMessageService
+ from .summarization.service import SummarizationService
+ from .translation import SubtitleTranslationService
+ from .vocabulary import VocabularyManager
+@@ -56,11 +56,9 @@ class ApplicationServices:
+ 
+     def configure_mobile(self, settings: Settings) -> None:
+         if settings.mobile_api_enabled and self.mobile is None:
+-            self.mobile = MobileService(settings, self.repository.database)
+-
+-    async def start_mobile(self) -> None:
+-        if self.mobile and self.mobile.worker:
+-            await self.mobile.worker.start()
++            self.mobile = create_mobile_service(
++                settings, self.repository.database
++            )
+ 
+     async def close(self) -> None:
+         if self.mobile and self.mobile.worker:
+diff --git a/src/pocket48_summarizer/worker_cli.py b/src/pocket48_summarizer/worker_cli.py
+index 4ef0dd2..764aa1f 100644
+--- a/src/pocket48_summarizer/worker_cli.py
++++ b/src/pocket48_summarizer/worker_cli.py
+@@ -8,12 +8,90 @@ from pathlib import Path
+ from . import logsafe
+ from .config import Settings
+ from .db import Database
++from .errors import ConfigurationError
++from .mobile.api import create_mobile_service
+ from .repository import JobRepository
+ from .services import build_services
+ 
++log = logging.getLogger(__name__)
+ 
+-async def run_worker(settings: Settings | None = None) -> None:
+-    settings = settings or Settings()
++
++def _write_ready(path: Path, value: str) -> None:
++    temporary = path.with_suffix(".tmp")
++    temporary.write_text(value, encoding="utf-8")
++    temporary.replace(path)
++
++
++def _remove_ready(path: Path, value: str) -> None:
++    try:
++        if path.read_text(encoding="utf-8") == value:
++            path.unlink(missing_ok=True)
++    except OSError:
++        pass
++
++
++async def _run_mobile_worker(settings: Settings) -> None:
++    """Run MobileWorker only, using the same configuration path as the API."""
++    if not settings.mobile_api_enabled:
++        raise ConfigurationError(
++            "MOBILE_API_ENABLED must be true to start the mobile worker"
++        )
++    settings.prepare_directories()
++    database = Database(settings.database_path)
++    database.initialize()
++    try:
++        service = create_mobile_service(settings, database)
++    except ValueError as exc:
++        raise ConfigurationError(
++            f"Invalid mobile worker configuration: {exc}"
++        ) from exc
++    worker = service.worker
++    if worker is None:
++        raise ConfigurationError(
++            "MobileWorker requires MOBILE_OSS_VERIFIED=true with verified OSS configuration"
++        )
++
++    stop_event = asyncio.Event()
++    loop = asyncio.get_running_loop()
++    for signum in (signal.SIGINT, signal.SIGTERM):
++        loop.add_signal_handler(signum, stop_event.set)
++
++    ready_path = settings.mobile_worker_ready_path
++    ready_value = str(Path.cwd().resolve())
++    ready_written = False
++    stop_waiter: asyncio.Task | None = None
++    worker_waiter: asyncio.Task | None = None
++    try:
++        await worker.start()
++        if not stop_event.is_set():
++            _write_ready(ready_path, ready_value)
++            ready_written = True
++            stop_waiter = asyncio.create_task(stop_event.wait())
++            worker_waiter = asyncio.create_task(worker.wait())
++            done, _ = await asyncio.wait(
++                {stop_waiter, worker_waiter},
++                return_when=asyncio.FIRST_COMPLETED,
++            )
++            if worker_waiter in done:
++                await worker_waiter
++                raise RuntimeError("MobileWorker task exited unexpectedly")
++    finally:
++        if ready_written:
++            _remove_ready(ready_path, ready_value)
++        await worker.stop()
++        for waiter in (stop_waiter, worker_waiter):
++            if waiter is not None and not waiter.done():
++                waiter.cancel()
++        pending = [
++            waiter
++            for waiter in (stop_waiter, worker_waiter)
++            if waiter is not None
++        ]
++        if pending:
++            await asyncio.gather(*pending, return_exceptions=True)
++
++
++async def _run_legacy_worker(settings: Settings, *, start_mobile: bool) -> None:
+     settings.prepare_directories()
+     database = Database(settings.database_path)
+     database.initialize()
+@@ -31,20 +109,24 @@ async def run_worker(settings: Settings | None = None) -> None:
+     for signum in (signal.SIGINT, signal.SIGTERM):
+         loop.add_signal_handler(signum, stop_event.set)
+ 
+-    services.configure_mobile(settings)
++    if start_mobile:
++        services.configure_mobile(settings)
+     await services.worker.start()
+-    await services.start_mobile()
++    if start_mobile and services.mobile and services.mobile.worker:
++        await services.mobile.worker.start()
+     if services.annual_report_worker is not None:
+         await services.annual_report_worker.start()
+     if services.flip_report_worker is not None:
+         await services.flip_report_worker.start()
+     ready_value = str(Path.cwd().resolve())
+-    ready_temporary = settings.worker_ready_path.with_suffix(".tmp")
+-    ready_temporary.write_text(ready_value, encoding="utf-8")
+-    ready_temporary.replace(settings.worker_ready_path)
+-    stop_waiter = asyncio.create_task(stop_event.wait())
+-    worker_waiter = asyncio.create_task(services.worker.wait())
++    ready_written = False
++    stop_waiter: asyncio.Task | None = None
++    worker_waiter: asyncio.Task | None = None
+     try:
++        _write_ready(settings.worker_ready_path, ready_value)
++        ready_written = True
++        stop_waiter = asyncio.create_task(stop_event.wait())
++        worker_waiter = asyncio.create_task(services.worker.wait())
+         done, _ = await asyncio.wait(
+             {stop_waiter, worker_waiter},
+             return_when=asyncio.FIRST_COMPLETED,
+@@ -53,28 +135,50 @@ async def run_worker(settings: Settings | None = None) -> None:
+             await worker_waiter
+             raise RuntimeError("Worker task exited unexpectedly")
+     finally:
+-        try:
+-            if (
+-                settings.worker_ready_path.read_text(encoding="utf-8")
+-                == ready_value
+-            ):
+-                settings.worker_ready_path.unlink(missing_ok=True)
+-        except OSError:
+-            pass
++        if ready_written:
++            _remove_ready(settings.worker_ready_path, ready_value)
+         await services.close()
+         for waiter in (stop_waiter, worker_waiter):
+-            if not waiter.done():
++            if waiter is not None and not waiter.done():
+                 waiter.cancel()
+-        await asyncio.gather(
+-            stop_waiter,
+-            worker_waiter,
+-            return_exceptions=True,
+-        )
++        pending = [
++            waiter
++            for waiter in (stop_waiter, worker_waiter)
++            if waiter is not None
++        ]
++        if pending:
++            await asyncio.gather(*pending, return_exceptions=True)
+ 
+ 
+-def main() -> None:
++async def run_worker(
++    settings: Settings | None = None, *, mode: str | None = None
++) -> None:
++    settings = settings or Settings()
++    selected = mode or settings.worker_mode
++    if selected == "mobile":
++        await _run_mobile_worker(settings)
++        return
++    await _run_legacy_worker(settings, start_mobile=selected == "all")
++
++
++def _execute(run) -> None:
+     logsafe.install(logging.INFO)
+-    asyncio.run(run_worker())
++    try:
++        asyncio.run(run())
++    except KeyboardInterrupt:
++        return
++    except Exception as exc:
++        detail = getattr(exc, "code", None) or str(exc) or "unknown error"
++        log.error("Worker startup failed: %s: %s", type(exc).__name__, detail)
++        raise SystemExit(1) from exc
++
++
++def main() -> None:
++    _execute(lambda: run_worker())
++
++
++def main_mobile() -> None:
++    _execute(lambda: run_worker(mode="mobile"))
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/tests/test_mobile_preflight_wal.py b/tests/test_mobile_preflight_wal.py
+new file mode 100644
+index 0000000..e3cf4df
+--- /dev/null
++++ b/tests/test_mobile_preflight_wal.py
+@@ -0,0 +1,258 @@
++from __future__ import annotations
++
++import shutil
++import sqlite3
++import subprocess
++import time
++from pathlib import Path
++
++from pocket48_summarizer.db import Database
++
++ROOT = Path(__file__).parents[1]
++PREFLIGHT = ROOT / "scripts" / "mobile-preflight.sh"
++
++
++def preflight(path: Path, *args: str) -> subprocess.CompletedProcess:
++    return subprocess.run(
++        ["bash", str(PREFLIGHT), str(path), *args],
++        capture_output=True,
++        text=True,
++        check=False,
++    )
++
++
++def migrated(tmp_path: Path, name: str = "mobile.sqlite3") -> Path:
++    path = tmp_path / "data" / name
++    Database(path).initialize()
++    return path
++
++
++def _insert_columns(c, table: str) -> list[str]:
++    return [row[1] for row in c.execute(f"PRAGMA table_info({table})")]
++
++
++def _job(c, state="transcribing", lease=None, jid="job_1"):
++    c.execute(
++        """INSERT INTO mobile_jobs(id,owner_id,upload_id,source_json,audio_json,options_json,
++        state,modules_json,created_ms,updated_ms,next_run_ms,lease_owner,lease_until_ms)
++        VALUES(?,?,?,?,?,?,?,?,1,1,1,?,?)""",
++        (
++            jid,
++            "u1",
++            "up_" + jid,
++            "{}",
++            "{}",
++            "{}",
++            state,
++            "{}",
++            "w" if lease else None,
++            lease,
++        ),
++    )
++
++
++def _ledger(c, *, spent=0, reserved=0, unknown=0, guard="ok"):
++    c.execute(
++        """INSERT INTO mobile_budget
++        (id,currency,limit_micros,spent_micros,reserved_micros,unknown_micros,
++         guard_state,pricing_version,updated_ms)
++        VALUES(1,'CNY',5000000,?,?,?,?,'cn-2026-12',1)""",
++        (spent, reserved, unknown, guard),
++    )
++
++
++def _budget_call(c, state, *, reserved=100, actual=None, key="summary:j1:v1:l0:n0:c1"):
++    c.execute(
++        """INSERT INTO mobile_budget_calls
++        (job_id,stage,call_key,state,reserved_micros,actual_micros,currency,
++         pricing_version,created_ms,updated_ms)
++        VALUES('job_1','summary',?,?,?,?,'CNY','cn-2026-12',1,1)""",
++        (key, state, reserved, actual),
++    )
++
++
++def test_preflight_reads_uncheckpointed_wal_frames_without_touching_wal(tmp_path):
++    path = migrated(tmp_path)
++    writer = sqlite3.connect(path)
++    try:
++        writer.execute("PRAGMA journal_mode=WAL")
++        writer.execute("PRAGMA wal_autocheckpoint=0")
++        _job(writer, "transcribing")
++        writer.commit()
++        wal = Path(str(path) + "-wal")
++        assert wal.exists() and wal.stat().st_size > 0
++        wal_before = wal.read_bytes()
++
++        result = preflight(path)
++        assert result.returncode == 2, result.stdout + result.stderr
++        assert "mobile_jobs_active=1" in result.stdout
++        assert "NOT SAFE" in result.stderr
++        assert wal.read_bytes() == wal_before
++    finally:
++        writer.close()
++
++
++def test_preflight_ignores_uncommitted_wal_changes(tmp_path):
++    path = migrated(tmp_path)
++    writer = sqlite3.connect(path)
++    try:
++        writer.execute("PRAGMA journal_mode=WAL")
++        writer.execute("PRAGMA wal_autocheckpoint=0")
++        writer.execute("BEGIN")
++        _job(writer, "summarizing")
++        assert preflight(path).returncode == 0
++        writer.commit()
++        result = preflight(path)
++        assert result.returncode == 2, result.stderr
++        assert "mobile_jobs_active=1" in result.stdout
++    finally:
++        writer.close()
++
++
++def test_preflight_reads_crash_style_wal_without_shm(tmp_path):
++    path = migrated(tmp_path)
++    writer = sqlite3.connect(path)
++    try:
++        writer.execute("PRAGMA journal_mode=WAL")
++        writer.execute("PRAGMA wal_autocheckpoint=0")
++        _job(writer, "highlighting")
++        writer.commit()
++        crash = tmp_path / "crash.sqlite3"
++        shutil.copyfile(path, crash)
++        shutil.copyfile(str(path) + "-wal", str(crash) + "-wal")
++        Path(str(crash) + "-shm").unlink(missing_ok=True)
++    finally:
++        writer.close()
++    result = preflight(crash)
++    assert result.returncode == 2, result.stdout + result.stderr
++    assert "mobile_jobs_active=1" in result.stdout
++
++
++def test_preflight_does_not_change_closed_database_bytes(tmp_path):
++    path = migrated(tmp_path)
++    Path(str(path) + "-wal").unlink(missing_ok=True)
++    Path(str(path) + "-shm").unlink(missing_ok=True)
++    before = path.read_bytes()
++    result = preflight(path)
++    assert result.returncode == 0, result.stdout + result.stderr
++    assert path.read_bytes() == before
++
++
++def test_preflight_concurrent_with_writer_never_reports_safe(tmp_path):
++    path = migrated(tmp_path)
++    writer = sqlite3.connect(path, isolation_level=None)
++    try:
++        writer.execute("PRAGMA journal_mode=WAL")
++        writer.execute("PRAGMA wal_autocheckpoint=0")
++        _job(writer, "transcribing")
++        for _ in range(10):
++            writer.execute(
++                "UPDATE mobile_jobs SET revision=revision+1 WHERE id='job_1'"
++            )
++            result = preflight(path)
++            assert result.returncode == 2, result.stdout + result.stderr
++            assert "mobile_jobs_active=1" in result.stdout
++    finally:
++        writer.close()
++
++
++def test_preflight_blocks_calling_or_unknown_budget_calls(tmp_path):
++    for state, ledger_kwargs in (
++        ("calling", {"reserved": 100}),
++        ("unknown", {"unknown": 100}),
++    ):
++        path = migrated(tmp_path / state)
++        connection = sqlite3.connect(path)
++        try:
++            _ledger(connection, **ledger_kwargs)
++            _budget_call(connection, state)
++            connection.commit()
++        finally:
++            connection.close()
++        result = preflight(path)
++        assert result.returncode == 2, result.stdout + result.stderr
++        assert "mobile_budget_calls_calling_or_unknown=1" in result.stdout
++
++
++def test_preflight_rejects_inconsistent_or_failed_closed_budget(tmp_path):
++    mismatch = migrated(tmp_path / "mismatch")
++    connection = sqlite3.connect(mismatch)
++    try:
++        _ledger(connection, reserved=0)
++        _budget_call(connection, "calling", reserved=100)
++        connection.commit()
++    finally:
++        connection.close()
++    result = preflight(mismatch)
++    assert result.returncode == 3
++    assert "inconsistent" in result.stderr
++
++    settled_mismatch = migrated(tmp_path / "settled")
++    connection = sqlite3.connect(settled_mismatch)
++    try:
++        _ledger(connection, spent=0)
++        _budget_call(connection, "settled", reserved=100, actual=50)
++        connection.commit()
++    finally:
++        connection.close()
++    assert preflight(settled_mismatch).returncode == 3
++
++    missing_row = migrated(tmp_path / "missing-row")
++    connection = sqlite3.connect(missing_row)
++    try:
++        _budget_call(connection, "calling", reserved=100)
++        connection.commit()
++    finally:
++        connection.close()
++    result = preflight(missing_row)
++    assert result.returncode == 3
++    assert "ledger row is missing" in result.stderr
++
++    guard = migrated(tmp_path / "guard")
++    connection = sqlite3.connect(guard)
++    try:
++        _ledger(connection, guard="fail_closed")
++        connection.commit()
++    finally:
++        connection.close()
++    result = preflight(guard)
++    assert result.returncode == 2
++    assert "fail_closed" in result.stderr
++
++
++def test_preflight_rejects_wrong_instance_schema(tmp_path):
++    wrong = tmp_path / "wrong.sqlite3"
++    connection = sqlite3.connect(wrong)
++    try:
++        connection.execute(
++            "CREATE TABLE schema_migrations(version TEXT PRIMARY KEY, applied_at TEXT NOT NULL)"
++        )
++        connection.execute(
++            "INSERT INTO schema_migrations VALUES('001_initial.sql','now')"
++        )
++        connection.execute("CREATE TABLE unrelated(x)")
++        connection.commit()
++    finally:
++        connection.close()
++    assert preflight(wrong).returncode == 3
++    assert preflight(wrong, "--first-deploy").returncode == 3
++
++
++def test_preflight_locked_database_fails_closed(tmp_path):
++    path = migrated(tmp_path)
++    locker = sqlite3.connect(path, isolation_level=None)
++    try:
++        locker.execute("PRAGMA journal_mode=DELETE")
++        locker.execute("BEGIN EXCLUSIVE")
++        started = time.monotonic()
++        result = preflight(path)
++        elapsed = time.monotonic() - started
++        assert result.returncode == 3, result.stdout + result.stderr
++        assert "NOT SAFE" in result.stderr
++        assert elapsed >= 1.0
++    finally:
++        try:
++            locker.execute("ROLLBACK")
++        except sqlite3.Error:
++            pass
++        locker.close()
+diff --git a/tests/test_mobile_worker_cli.py b/tests/test_mobile_worker_cli.py
+new file mode 100644
+index 0000000..5e4b5a5
+--- /dev/null
++++ b/tests/test_mobile_worker_cli.py
+@@ -0,0 +1,323 @@
++from __future__ import annotations
++
++import asyncio
++import os
++import signal
++import sqlite3
++import subprocess
++import sys
++import time
++from pathlib import Path
++from types import SimpleNamespace
++
++import pytest
++
++from pocket48_summarizer import worker_cli
++from pocket48_summarizer.config import Settings
++from pocket48_summarizer.db import Database
++from pocket48_summarizer.errors import ConfigurationError
++from pocket48_summarizer.mobile import budget
++from pocket48_summarizer.mobile.api import create_mobile_service
++from pocket48_summarizer.mobile.worker import MobileWorker
++from pocket48_summarizer.repository import JobRepository
++from pocket48_summarizer.services import ApplicationServices
++
++ROOT = Path(__file__).parents[1]
++
++
++def _mobile_settings(tmp_path, **overrides):
++    values = {
++        "_env_file": None,
++        "data_dir": tmp_path / "data",
++        "maintenance_dir": tmp_path / "run",
++        "ffmpeg_path": sys.executable,
++        "enable_worker": False,
++        "worker_mode": "mobile",
++        "mobile_api_enabled": True,
++        "auth_required": True,
++        "session_cookie_secure": True,
++        "mobile_oss_verified": True,
++        "mobile_oss_region": "cn-beijing",
++        "aliyun_access_key_id": "test-id",
++        "aliyun_access_key_secret": "test-secret",
++        "aliyun_oss_endpoint": "https://oss-cn-beijing.aliyuncs.com",
++        "aliyun_oss_public_endpoint": "https://oss-cn-beijing.aliyuncs.com",
++        "aliyun_oss_bucket": "test-bucket",
++        "mobile_analysis_enabled": False,
++        "mobile_highlights_enabled": False,
++    }
++    values.update(overrides)
++    return Settings(**values)
++
++
++def _database(settings):
++    settings.prepare_directories()
++    database = Database(settings.database_path)
++    database.initialize()
++    return database
++
++
++def test_mobile_service_uses_same_config_and_database_as_api(tmp_path):
++    settings = _mobile_settings(tmp_path)
++    database = _database(settings)
++    service = create_mobile_service(settings, database)
++    assert isinstance(service.worker, MobileWorker)
++    assert service.store is not None
++    assert service.worker.adapter is None
++    self_check = service.worker.repo.db.path
++    assert self_check == database.path == settings.database_path
++
++    services = ApplicationServices(repository=JobRepository(database))
++    services.configure_mobile(settings)
++    assert services.mobile is not None
++    assert services.mobile.settings == settings
++    assert services.mobile.repo.db.path == database.path
++    snap = budget.snapshot(database)
++    assert snap["ledger"]["currency"] == "CNY"
++    assert snap["ledger"]["limit_micros"] == 5_000_000
++    assert snap["ledger"]["spent_micros"] == 0
++    assert snap["calls"] == []
++
++
++@pytest.mark.asyncio
++async def test_mobile_worker_start_is_idempotent_and_single_instance(tmp_path):
++    settings = _mobile_settings(tmp_path)
++    database = _database(settings)
++    service = create_mobile_service(settings, database)
++    worker = service.worker
++    assert worker is not None
++
++    await worker.start()
++    tasks = list(worker.tasks)
++    assert len(tasks) == 1
++    assert settings.mobile_worker_lock_path.exists()
++    await worker.start()
++    assert worker.tasks == tasks
++
++    second_service = create_mobile_service(settings, database)
++    second = second_service.worker
++    assert second is not None
++    with pytest.raises(RuntimeError, match="already running"):
++        await second.start()
++    assert not second.tasks
++
++    await worker.stop()
++    assert not worker.tasks
++    # The lock is released, so a replacement instance can start.
++    await second.start()
++    assert second.tasks
++    await second.stop()
++    assert not second.tasks
++
++
++@pytest.mark.asyncio
++async def test_mobile_worker_wait_surfaces_unexpected_exit(tmp_path):
++    settings = _mobile_settings(tmp_path)
++    database = _database(settings)
++    service = create_mobile_service(settings, database)
++    worker = service.worker
++    assert worker is not None
++    await worker.start()
++    worker.tasks[0].cancel()
++    with pytest.raises(RuntimeError, match="unexpectedly"):
++        await asyncio.wait_for(worker.wait(), 2)
++    await worker.stop()
++
++
++@pytest.mark.asyncio
++async def test_mobile_worker_startup_failures_publish_no_ready_marker(tmp_path):
++    disabled = _mobile_settings(tmp_path / "disabled", mobile_api_enabled=False)
++    with pytest.raises(ConfigurationError, match="MOBILE_API_ENABLED"):
++        await worker_cli.run_worker(disabled, mode="mobile")
++    assert not disabled.mobile_worker_ready_path.exists()
++
++    unverified = _mobile_settings(tmp_path / "unverified", mobile_oss_verified=False)
++    with pytest.raises(ConfigurationError, match="MOBILE_OSS_VERIFIED"):
++        await worker_cli.run_worker(unverified, mode="mobile")
++    assert not unverified.mobile_worker_ready_path.exists()
++
++    broken = _mobile_settings(tmp_path / "broken", aliyun_oss_bucket=None)
++    with pytest.raises(ConfigurationError, match="Invalid mobile worker"):
++        await worker_cli.run_worker(broken, mode="mobile")
++    assert not broken.mobile_worker_ready_path.exists()
++
++
++@pytest.mark.asyncio
++async def test_mobile_worker_unexpected_exit_removes_ready_marker(
++    tmp_path, monkeypatch
++):
++    settings = _mobile_settings(tmp_path)
++
++    class FailingWorker:
++        def __init__(self):
++            self.started = False
++            self.stopped = False
++            self.tasks = []
++
++        async def start(self):
++            self.started = True
++
++        async def stop(self):
++            self.stopped = True
++
++        async def wait(self):
++            raise RuntimeError("mobile task died")
++
++    fake = FailingWorker()
++    monkeypatch.setattr(
++        worker_cli,
++        "create_mobile_service",
++        lambda settings, database: SimpleNamespace(worker=fake),
++    )
++    with pytest.raises(RuntimeError, match="mobile task died"):
++        await worker_cli.run_worker(settings, mode="mobile")
++    assert fake.started and fake.stopped
++    assert not settings.mobile_worker_ready_path.exists()
++
++
++def _write_profile(root: Path) -> dict[str, str]:
++    values = {
++        "APP_HOST": "127.0.0.1",
++        "APP_PORT": "18765",
++        "ENABLE_WORKER": "false",
++        "WORKER_MODE": "mobile",
++        "DATA_DIR": str(root / "data"),
++        "DATABASE_NAME": "mobile.sqlite3",
++        "MAINTENANCE_DIR": str(root / "run"),
++        "AUTH_REQUIRED": "true",
++        "SESSION_COOKIE_SECURE": "true",
++        "MOBILE_API_ENABLED": "true",
++        "MOBILE_OSS_VERIFIED": "true",
++        "MOBILE_OSS_REGION": "cn-beijing",
++        "ALIYUN_ACCESS_KEY_ID": "test-id",
++        "ALIYUN_ACCESS_KEY_SECRET": "test-secret",
++        "ALIYUN_OSS_ENDPOINT": "https://oss-cn-beijing.aliyuncs.com",
++        "ALIYUN_OSS_PUBLIC_ENDPOINT": "https://oss-cn-beijing.aliyuncs.com",
++        "ALIYUN_OSS_BUCKET": "test-bucket",
++    }
++    (root / ".env").write_text(
++        "\n".join(f"{key}={value}" for key, value in values.items()) + "\n",
++        encoding="utf-8",
++    )
++    return values
++
++
++def _process_env() -> dict[str, str]:
++    return {
++        "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
++        "HOME": os.environ.get("HOME", "/tmp"),
++        "PYTHONPATH": str(ROOT / "src"),
++        "PYTHONUNBUFFERED": "1",
++    }
++
++
++def _wait_ready(path: Path, process: subprocess.Popen, timeout=15) -> str:
++    deadline = time.monotonic() + timeout
++    while time.monotonic() < deadline:
++        if path.exists():
++            return path.read_text(encoding="utf-8")
++        if process.poll() is not None:
++            output = process.stdout.read() if process.stdout else ""
++            raise AssertionError(
++                f"worker exited early rc={process.returncode}: {output}"
++            )
++        time.sleep(0.05)
++    process.terminate()
++    output = process.communicate(timeout=5)[0]
++    raise AssertionError(f"ready marker timeout: {output}")
++
++
++def test_mobile_worker_process_ready_signals_restart_and_lock(tmp_path):
++    root = tmp_path / "instance"
++    root.mkdir()
++    values = _write_profile(root)
++    data_dir = Path(values["DATA_DIR"])
++    run_dir = Path(values["MAINTENANCE_DIR"])
++    ready = run_dir / "mobile-worker-ready"
++    lock = run_dir / "mobile-worker-instance.lock"
++    env = _process_env()
++
++    first = subprocess.Popen(
++        [sys.executable, "-m", "pocket48_summarizer.worker_cli"],
++        cwd=root,
++        env=env,
++        stdout=subprocess.PIPE,
++        stderr=subprocess.STDOUT,
++        text=True,
++    )
++    try:
++        assert _wait_ready(ready, first) == str(root.resolve())
++        assert first.poll() is None
++        assert lock.exists()
++
++        second = subprocess.Popen(
++            [sys.executable, "-m", "pocket48_summarizer.worker_cli"],
++            cwd=root,
++            env=env,
++            stdout=subprocess.PIPE,
++            stderr=subprocess.STDOUT,
++            text=True,
++        )
++        second_output, _ = second.communicate(timeout=15)
++        assert second.returncode != 0
++        assert "already running" in second_output
++        assert first.poll() is None
++        assert ready.read_text(encoding="utf-8") == str(root.resolve())
++
++        with sqlite3.connect(data_dir / "mobile.sqlite3") as c:
++            assert (
++                c.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0] == 43
++            )
++            assert c.execute("SELECT COUNT(*) FROM mobile_budget").fetchone()[0] == 1
++
++        first.terminate()
++        output, _ = first.communicate(timeout=15)
++        assert first.returncode == 0, output
++        assert not ready.exists()
++
++        # Seed an orphaned in-flight budget call; a restarted worker must freeze
++        # it instead of issuing a new paid request.
++        with sqlite3.connect(data_dir / "mobile.sqlite3") as c:
++            c.execute("PRAGMA journal_mode=WAL")
++            c.execute("UPDATE mobile_budget SET reserved_micros=100 WHERE id=1")
++            c.execute(
++                """INSERT INTO mobile_budget_calls
++                (job_id,stage,call_key,state,reserved_micros,actual_micros,
++                 currency,pricing_version,created_ms,updated_ms)
++                VALUES('job_recover','summary','summary:job_recover:v1:l0:n0:c1',
++                       'calling',100,NULL,'CNY','cn-2026-12',1,1)"""
++            )
++            c.commit()
++
++        third = subprocess.Popen(
++            [sys.executable, "-m", "pocket48_summarizer.worker_cli"],
++            cwd=root,
++            env=env,
++            stdout=subprocess.PIPE,
++            stderr=subprocess.STDOUT,
++            text=True,
++        )
++        try:
++            assert _wait_ready(ready, third) == str(root.resolve())
++            with sqlite3.connect(data_dir / "mobile.sqlite3") as c:
++                rows = c.execute(
++                    "SELECT state,actual_micros FROM mobile_budget_calls"
++                ).fetchall()
++                ledger = c.execute(
++                    "SELECT reserved_micros,unknown_micros,spent_micros "
++                    "FROM mobile_budget WHERE id=1"
++                ).fetchone()
++            assert rows == [("unknown", None)]
++            assert ledger == (0, 100, 0)
++            third.send_signal(signal.SIGINT)
++            output, _ = third.communicate(timeout=15)
++            assert third.returncode == 0, output
++            assert not ready.exists()
++        finally:
++            if third.poll() is None:
++                third.kill()
++                third.communicate(timeout=5)
++    finally:
++        if first.poll() is None:
++            first.kill()
++            first.communicate(timeout=5)
+diff --git a/tests/test_paid_call_safety.py b/tests/test_paid_call_safety.py
+index ac00a7a..4c53d06 100644
+--- a/tests/test_paid_call_safety.py
++++ b/tests/test_paid_call_safety.py
+@@ -303,6 +303,7 @@ async def _run(service, count=4):
+         ("429", "highlight_rate_limited", 429, "failed", "highlight_rate_limited"),
+         ("json", "highlight_invalid", 200, "failed", "highlight_invalid"),
+         ("schema", "highlight_invalid", 200, "failed", "highlight_invalid"),
++        ("semantic", "highlight_invalid", 200, "failed", "highlight_invalid"),
+         ("truncated", "highlight_invalid", 200, "failed", "highlight_invalid"),
+         ("timeout", "highlight_outcome_unknown", None, "unknown", "highlight_outcome_unknown"),
+         ("5xx", "highlight_outcome_unknown", 503, "unknown", "highlight_outcome_unknown"),
+@@ -311,7 +312,7 @@ async def _run(service, count=4):
+ async def test_highlight_failures_make_exactly_one_provider_request(
+     paid, mode, expected_code, expected_http, expected_state, expected_error
+ ):
+-    client, service, settings, provider, store, repository = paid
++    client, service, _settings, provider, _store, _repository = paid
+ 
+     async def responder(request, rows):
+         if mode == "429":
+@@ -320,6 +321,25 @@ async def test_highlight_failures_make_exactly_one_provider_request(
+             return _llm(request, "not-json")
+         if mode == "schema":
+             return _llm(request, {"events": [{"bad": 1}]})
++        if mode == "semantic":
++            main = next(r["id"] for r in rows if r.get("main"))
++            return _llm(
++                request,
++                {
++                    "events": [
++                        {
++                            "title": "问答",
++                            "category": "interaction",
++                            "reason": "回答",
++                            "refs": [main],
++                            "anchor": "missing-anchor",
++                            "has_setup": True,
++                            "has_outcome": True,
++                            "interest": 3,
++                        }
++                    ]
++                },
++            )
+         if mode == "truncated":
+             return _llm(request, "{}", finish_reason="length")
+         if mode == "timeout":
+@@ -355,7 +375,7 @@ async def test_highlight_failures_make_exactly_one_provider_request(
+     snap = _assert_budget_consistent(service.repo.db)
+     highlight_budget = [c for c in snap["calls"] if c["stage"] == "highlight"]
+     assert len(highlight_budget) == 1
+-    if mode in ("json", "schema", "truncated"):
++    if mode in ("json", "schema", "semantic", "truncated"):
+         # HTTP 200 with provider usage is a known failure whose actual cost is settled.
+         assert highlight_budget[0]["state"] == "settled"
+         assert snap["ledger"]["unknown_micros"] == 0
+@@ -372,6 +392,7 @@ async def test_highlight_failures_make_exactly_one_provider_request(
+         ("429", "summary_invalid", "failed", "summary_invalid"),
+         ("json", "summary_invalid", "failed", "summary_invalid"),
+         ("schema", "summary_invalid", "failed", "summary_invalid"),
++        ("semantic", "summary_invalid", "failed", "summary_invalid"),
+         ("truncated", "summary_invalid", "failed", "summary_invalid"),
+         ("timeout", "summary_outcome_unknown", "unknown", "summary_outcome_unknown"),
+         ("5xx", "summary_outcome_unknown", "unknown", "summary_outcome_unknown"),
+@@ -380,7 +401,7 @@ async def test_highlight_failures_make_exactly_one_provider_request(
+ async def test_summary_failures_make_exactly_one_provider_request(
+     paid, mode, expected_code, expected_state, expected_error
+ ):
+-    client, service, settings, provider, store, repository = paid
++    client, service, _settings, provider, _store, _repository = paid
+ 
+     async def responder(request, rows):
+         if mode == "429":
+@@ -389,6 +410,20 @@ async def test_summary_failures_make_exactly_one_provider_request(
+             return _llm(request, "not-json")
+         if mode == "schema":
+             return _llm(request, {"overview": "x"})
++        if mode == "semantic":
++            return _llm(
++                request,
++                {
++                    "overview": "概述",
++                    "chapters": [
++                        {
++                            "title": "介绍",
++                            "description": "示例",
++                            "evidence": ["missing-segment"],
++                        }
++                    ],
++                },
++            )
+         if mode == "truncated":
+             return _llm(request, "{}", finish_reason="length")
+         if mode == "timeout":
+@@ -413,7 +448,7 @@ async def test_summary_failures_make_exactly_one_provider_request(
+     snap = _assert_budget_consistent(service.repo.db)
+     summary_budget = [c for c in snap["calls"] if c["stage"] == "summary"]
+     assert len(summary_budget) == 1
+-    if mode in ("json", "schema", "truncated"):
++    if mode in ("json", "schema", "semantic", "truncated"):
+         assert summary_budget[0]["state"] == "settled"
+         assert snap["ledger"]["unknown_micros"] == 0
+         assert snap["ledger"]["spent_micros"] > 0
+@@ -424,7 +459,7 @@ async def test_summary_failures_make_exactly_one_provider_request(
+ 
+ 
+ async def test_parallel_partial_failure_drains_peers_caches_success_and_never_retries(paid):
+-    client, service, settings, provider, store, repository = paid
++    client, service, _settings, provider, _store, _repository = paid
+     provider.sentences = [
+         {"begin_time": 1000, "end_time": 1500, "text": "块0"},
+         {"begin_time": 370000, "end_time": 371000, "text": "块1"},
+@@ -495,7 +530,7 @@ async def test_parallel_partial_failure_drains_peers_caches_success_and_never_re
+ 
+ 
+ async def test_worker_restart_during_highlight_call_never_resends(paid):
+-    client, service, settings, provider, store, repository = paid
++    client, service, settings, provider, _store, _repository = paid
+     entered = asyncio.Event()
+     release = asyncio.Event()
+ 
+@@ -539,7 +574,7 @@ async def test_worker_restart_during_highlight_call_never_resends(paid):
+ 
+ 
+ async def test_lease_expiry_during_summary_call_never_resends(paid):
+-    client, service, settings, provider, store, repository = paid
++    client, service, settings, provider, _store, _repository = paid
+     entered = asyncio.Event()
+     release = asyncio.Event()
+ 
+@@ -584,7 +619,7 @@ async def test_lease_expiry_during_summary_call_never_resends(paid):
+ 
+ 
+ async def test_asr_poll_resume_and_duplicate_retry_never_resubmit(paid):
+-    client, service, settings, provider, store, repository = paid
++    client, service, _settings, provider, _store, _repository = paid
+     provider.remote_first_503 = True
+     path = await _create(client, service, highlights=False)
+     assert await service.worker.run_one()  # transcribing poll gets 503
+@@ -609,7 +644,7 @@ async def test_asr_poll_resume_and_duplicate_retry_never_resubmit(paid):
+ 
+ 
+ async def test_mobile_llm_requests_use_provider_enforced_max_completion_tokens(paid):
+-    client, service, settings, provider, store, repository = paid
++    client, service, _settings, provider, _store, _repository = paid
+     path = await _create(client, service, highlights=True)
+     await _run(service, 5)
+     assert (await client.get(path)).json()["status"] == "completed"
+@@ -657,7 +692,7 @@ def _highlight_answer(rows):
+ async def test_missing_or_invalid_usage_freezes_budget_and_never_resends(
+     paid, target, usage_mode
+ ):
+-    client, service, settings, provider, store, repository = paid
++    client, service, settings, provider, _store, _repository = paid
+ 
+     def usage_kwargs():
+         if usage_mode == "missing_usage":
+@@ -755,7 +790,7 @@ async def test_missing_or_invalid_usage_freezes_budget_and_never_resends(
+ 
+ @pytest.mark.parametrize("target", ["summary", "highlight"])
+ async def test_generic_transport_error_is_unknown_and_never_resends(paid, target):
+-    client, service, settings, provider, store, repository = paid
++    client, service, _settings, provider, _store, _repository = paid
+ 
+     async def failing(request, rows):
+         raise httpx.ConnectError("connection refused")
+@@ -800,7 +835,7 @@ async def test_generic_transport_error_is_unknown_and_never_resends(paid, target
+ 
+ 
+ async def test_asr_unknown_submit_without_remote_id_survives_restart_without_resubmit(paid):
+-    client, service, settings, provider, store, repository = paid
++    client, service, settings, provider, _store, _repository = paid
+     provider.transcription_error = httpx.ConnectError("connection refused")
+     clock = [service.repo.clock()]
+     service.repo.clock = lambda: clock[0]
+@@ -836,7 +871,7 @@ async def test_asr_unknown_submit_without_remote_id_survives_restart_without_res
+ 
+ 
+ async def test_asr_worker_restart_resumes_same_remote_task_without_new_submission(paid):
+-    client, service, settings, provider, store, repository = paid
++    client, service, settings, provider, _store, _repository = paid
+     original_handle = provider.handle
+     remote_entered = asyncio.Event()
+     remote_gets = 0
+@@ -889,7 +924,7 @@ async def test_asr_worker_restart_resumes_same_remote_task_without_new_submissio
+ 
+ 
+ async def test_app_recovery_and_duplicate_actions_do_not_issue_new_requests(paid):
+-    client, service, settings, provider, store, repository = paid
++    client, service, _settings, provider, _store, _repository = paid
+     path = await _create(client, service, highlights=True)
+     await _run(service, 5)
+     assert (await client.get(path)).json()["status"] == "completed"
+@@ -905,3 +940,59 @@ async def test_app_recovery_and_duplicate_actions_do_not_issue_new_requests(paid
+     assert (await client.post(path + "/retry", headers={"Idempotency-Key": "retry"})).status_code == 409
+     assert provider.calls == before
+     _assert_budget_consistent(service.repo.db)
++
++
++async def test_manual_retry_and_worker_recovery_reuse_original_call_keys(paid):
++    client, service, settings, provider, _store, _repository = paid
++
++    async def responder(request, rows):
++        return _llm(
++            request,
++            {
++                "overview": "概述",
++                "chapters": [
++                    {
++                        "title": "介绍",
++                        "description": "示例",
++                        "evidence": ["missing-segment"],
++                    }
++                ],
++            },
++        )
++
++    provider.summary_responder = responder
++    path = await _create(client, service, highlights=False)
++    job_id = path.rsplit("/", 1)[-1]
++    await _run(service, 4)
++    assert provider.transcriptions == 1 and provider.summaries == 1
++    with closing(service.repo.db.connect()) as db:
++        before = [
++            tuple(row)
++            for row in db.execute(
++                "SELECT call_key,state FROM mobile_budget_calls ORDER BY id"
++            )
++        ]
++    assert before == [
++        (f"asr:{job_id}:transcribing:1", "settled"),
++        (f"summary:{job_id}:v1:l0:n0:c1", "settled"),
++    ]
++    for key in ("retry-1", "retry-2", "retry-3"):
++        assert (
++            await client.post(
++                path + "/retry", headers={"Idempotency-Key": key}
++            )
++        ).status_code == 409
++    assert not await service.worker.run_one()
++    restarted = MobileWorker(
++        settings, service.repo, service.store, service.worker.adapter
++    )
++    assert not await restarted.run_one()
++    assert provider.transcriptions == 1 and provider.summaries == 1
++    with closing(service.repo.db.connect()) as db:
++        after = [
++            tuple(row)
++            for row in db.execute(
++                "SELECT call_key,state FROM mobile_budget_calls ORDER BY id"
++            )
++        ]
++    assert after == before
+diff --git a/tests/test_proxy_https.py b/tests/test_proxy_https.py
+new file mode 100644
+index 0000000..29b88d8
+--- /dev/null
++++ b/tests/test_proxy_https.py
+@@ -0,0 +1,393 @@
++from __future__ import annotations
++
++import sys
++from types import SimpleNamespace
++
++import httpx
++import pytest
++from fastapi.testclient import TestClient
++from pydantic import ValidationError
++
++from pocket48_summarizer import cli
++from pocket48_summarizer.app import create_app
++from pocket48_summarizer.auth import AuthRepository, hash_password
++from pocket48_summarizer.config import (
++    Settings,
++    parse_trusted_proxy_networks,
++)
++from pocket48_summarizer.db import Database
++from pocket48_summarizer.errors import ConfigurationError
++from pocket48_summarizer.mobile.api import MobileService
++from pocket48_summarizer.proxy import TrustedProxyMiddleware
++from pocket48_summarizer.repository import JobRepository
++from pocket48_summarizer.services import ApplicationServices
++
++BASE = "http://testserver/api/mobile/v1/"
++
++
++def _settings(tmp_path, **overrides):
++    values = {
++        "_env_file": None,
++        "data_dir": tmp_path,
++        "ffmpeg_path": sys.executable,
++        "enable_worker": False,
++        "mobile_api_enabled": True,
++        "auth_required": True,
++        "mobile_oss_verified": False,
++        "trusted_hosts": "testserver,127.0.0.1,localhost",
++        "trusted_proxy_ips": "10.0.0.1",
++    }
++    values.update(overrides)
++    return Settings(**values)
++
++
++def _repository(tmp_path, settings):
++    settings.prepare_directories()
++    database = Database(settings.database_path)
++    database.initialize()
++    return JobRepository(database)
++
++
++class _Store:
++    def sign(self, key, headers, seconds):
++        return "https://example.invalid/" + key
++
++    async def head(self, key):
++        return None
++
++    async def delete(self, key):
++        return None
++
++
++class _Adapter:
++    provenance = None
++    sample_rates = (44100,)
++    channels = (2,)
++    highlights = False
++
++    async def execute(self, stage, operation_id, inputs):
++        raise AssertionError("no provider calls in proxy tests")
++
++
++def _scope(client, headers=(), scheme="http"):
++    return {
++        "type": "http",
++        "method": "GET",
++        "path": "/api/mobile/v1/capabilities",
++        "scheme": scheme,
++        "client": client,
++        "server": ("testserver", 80),
++        "headers": [(key.lower().encode(), value.encode()) for key, value in headers],
++        "query_string": b"",
++    }
++
++
++async def _capture(scope, receive, send):
++    captured.append(scope)
++
++
++captured: list[dict] = []
++
++
++@pytest.fixture(autouse=True)
++def _clear_capture():
++    captured.clear()
++    yield
++    captured.clear()
++
++
++@pytest.mark.asyncio
++async def test_untrusted_peer_cannot_forge_scheme_or_client_address():
++    middleware = TrustedProxyMiddleware(
++        _capture,
++        trusted_proxies=parse_trusted_proxy_networks("10.0.0.1"),
++    )
++    await middleware(
++        _scope(
++            ("203.0.113.9", 4444),
++            [
++                ("X-Forwarded-Proto", "https"),
++                ("X-Forwarded-For", "198.51.100.7"),
++            ],
++        ),
++        None,
++        None,
++    )
++    assert captured[0]["scheme"] == "http"
++    assert captured[0]["client"] == ("203.0.113.9", 4444)
++
++
++@pytest.mark.asyncio
++async def test_trusted_proxy_without_headers_keeps_plain_http():
++    middleware = TrustedProxyMiddleware(
++        _capture,
++        trusted_proxies=parse_trusted_proxy_networks("10.0.0.1"),
++    )
++    await middleware(_scope(("10.0.0.1", 4444)), None, None)
++    assert captured[0]["scheme"] == "http"
++    assert captured[0]["client"] == ("10.0.0.1", 4444)
++
++
++@pytest.mark.asyncio
++async def test_trusted_proxy_applies_single_forwarded_headers():
++    middleware = TrustedProxyMiddleware(
++        _capture,
++        trusted_proxies=parse_trusted_proxy_networks("10.0.0.0/24,2001:db8::/32"),
++    )
++    await middleware(
++        _scope(
++            ("10.0.0.5", 4444),
++            [
++                ("X-Forwarded-Proto", "HTTPS"),
++                ("X-Forwarded-For", "198.51.100.7, 203.0.113.8"),
++            ],
++        ),
++        None,
++        None,
++    )
++    assert captured[0]["scheme"] == "https"
++    assert captured[0]["client"] == ("203.0.113.8", 4444)
++
++    await middleware(
++        _scope(
++            ("2001:db8::1", 4444),
++            [("X-Forwarded-Proto", "https")],
++        ),
++        None,
++        None,
++    )
++    assert captured[1]["scheme"] == "https"
++
++
++@pytest.mark.asyncio
++@pytest.mark.parametrize(
++    "values",
++    [
++        [("X-Forwarded-Proto", "https"), ("X-Forwarded-Proto", "https")],
++        [("X-Forwarded-Proto", "https, https")],
++        [("X-Forwarded-Proto", "https,http")],
++        [("X-Forwarded-Proto", "http")],
++        [("X-Forwarded-Proto", "ftp")],
++    ],
++)
++async def test_ambiguous_or_plain_forwarded_proto_is_ignored(values):
++    middleware = TrustedProxyMiddleware(
++        _capture,
++        trusted_proxies=parse_trusted_proxy_networks("10.0.0.1"),
++    )
++    await middleware(_scope(("10.0.0.1", 4444), values), None, None)
++    assert captured[0]["scheme"] == "http"
++
++
++@pytest.mark.asyncio
++async def test_invalid_or_duplicate_forwarded_for_is_ignored():
++    middleware = TrustedProxyMiddleware(
++        _capture,
++        trusted_proxies=parse_trusted_proxy_networks("10.0.0.1"),
++    )
++    for headers in (
++        [("X-Forwarded-For", "not-an-ip")],
++        [
++            ("X-Forwarded-For", "198.51.100.7"),
++            ("X-Forwarded-For", "198.51.100.8"),
++        ],
++    ):
++        captured.clear()
++        await middleware(
++            _scope(
++                ("10.0.0.1", 4444),
++                headers + [("X-Forwarded-Proto", "https")],
++            ),
++            None,
++            None,
++        )
++        assert captured[0]["scheme"] == "https"
++        assert captured[0]["client"] == ("10.0.0.1", 4444)
++
++
++@pytest.mark.asyncio
++async def test_mobile_https_accepts_only_trusted_proxy(tmp_path):
++    settings = _settings(tmp_path)
++    repository = _repository(tmp_path, settings)
++    app = create_app(settings, ApplicationServices(repository=repository))
++    trusted = httpx.ASGITransport(app=app, client=("10.0.0.1", 4444))
++    async with httpx.AsyncClient(transport=trusted, base_url=BASE) as client:
++        response = await client.get(
++            "capabilities", headers={"X-Forwarded-Proto": "https"}
++        )
++        assert response.status_code == 401
++        assert response.json()["error"]["code"] == "authentication_required"
++
++        assert (await client.get("capabilities")).status_code == 403
++
++        response = await client.get(
++            "capabilities",
++            headers=[
++                ("X-Forwarded-Proto", "https"),
++                ("X-Forwarded-Proto", "https"),
++            ],
++        )
++        assert response.status_code == 403
++        assert response.json()["error"]["code"] == "https_required"
++
++        response = await client.get(
++            "capabilities",
++            headers={"X-Forwarded-Proto": "https, http"},
++        )
++        assert response.status_code == 403
++
++    untrusted = httpx.ASGITransport(app=app, client=("203.0.113.9", 4444))
++    async with httpx.AsyncClient(transport=untrusted, base_url=BASE) as client:
++        response = await client.get(
++            "capabilities", headers={"X-Forwarded-Proto": "https"}
++        )
++        assert response.status_code == 403
++        assert response.json()["error"]["code"] == "https_required"
++
++    # Default settings trust no forwarded header at all.
++    default = _settings(tmp_path / "default", trusted_proxy_ips="")
++    default_repo = _repository(tmp_path / "default", default)
++    default_app = create_app(default, ApplicationServices(repository=default_repo))
++    async with httpx.AsyncClient(
++        transport=httpx.ASGITransport(app=default_app, client=("127.0.0.1", 4444)),
++        base_url=BASE,
++    ) as client:
++        response = await client.get(
++            "capabilities", headers={"X-Forwarded-Proto": "https"}
++        )
++        assert response.status_code == 403
++        assert response.json()["error"]["code"] == "https_required"
++
++
++@pytest.mark.asyncio
++async def test_wrong_host_is_rejected_even_through_trusted_proxy(tmp_path):
++    settings = _settings(tmp_path)
++    repository = _repository(tmp_path, settings)
++    app = create_app(settings, ApplicationServices(repository=repository))
++    async with httpx.AsyncClient(
++        transport=httpx.ASGITransport(app=app, client=("10.0.0.1", 4444)),
++        base_url=BASE,
++    ) as client:
++        response = await client.get(
++            "capabilities",
++            headers={
++                "Host": "evil.example",
++                "X-Forwarded-Proto": "https",
++            },
++        )
++        assert response.status_code == 400
++
++
++def test_proxy_and_host_settings_are_validated(tmp_path):
++    with pytest.raises(ValidationError):
++        _settings(tmp_path, trusted_proxy_ips="not-an-ip")
++    with pytest.raises(ValidationError):
++        _settings(tmp_path, trusted_proxy_ips="0.0.0.0/0")
++    with pytest.raises(ValidationError):
++        _settings(tmp_path, trusted_proxy_ips="::/0")
++    valid = _settings(tmp_path, trusted_proxy_ips=" 127.0.0.1, 10.0.0.0/8 ")
++    assert valid.trusted_proxy_ips == "127.0.0.1,10.0.0.0/8"
++    assert [str(network) for network in valid.trusted_proxy_networks] == [
++        "127.0.0.1/32",
++        "10.0.0.0/8",
++    ]
++    wildcard = _settings(tmp_path, trusted_hosts="*,localhost")
++    with pytest.raises(ConfigurationError):
++        _ = wildcard.trusted_host_list
++    with pytest.raises(ValidationError):
++        _settings(tmp_path, app_host="0.0.0.0")
++    bound = _settings(
++        tmp_path,
++        app_host="0.0.0.0",
++        allow_remote_bind=True,
++        session_cookie_secure=True,
++    )
++    assert bound.app_host == "0.0.0.0"
++
++
++def test_web_login_cookies_are_secure_when_configured(tmp_path):
++    settings = _settings(
++        tmp_path,
++        mobile_api_enabled=False,
++        auth_required=True,
++        session_cookie_secure=True,
++        mobile_oss_verified=False,
++    )
++    settings.prepare_directories()
++    database = Database(settings.database_path)
++    database.initialize()
++    repository = JobRepository(database)
++    AuthRepository(database).create_user(
++        "alice", "alice", hash_password("test-password-only"), is_admin=False
++    )
++    app = create_app(settings, ApplicationServices(repository=repository))
++    with TestClient(app) as client:
++        response = client.post(
++            "/login",
++            data={"username": "alice", "password": "test-password-only"},
++            follow_redirects=False,
++        )
++    assert response.status_code == 303
++    cookies = response.headers.get_list("set-cookie")
++    session = [item for item in cookies if item.startswith("p48_session=")]
++    csrf = [item for item in cookies if item.startswith("p48_csrf=")]
++    assert len(session) == 1 and "Secure" in session[0]
++    assert len(csrf) == 1 and "Secure" in csrf[0]
++
++    # Local development on loopback may explicitly use non-Secure cookies.
++    local = _settings(
++        tmp_path,
++        mobile_api_enabled=False,
++        auth_required=True,
++        session_cookie_secure=False,
++        app_host="127.0.0.1",
++    )
++    assert local.session_cookie_secure is False
++    with pytest.raises(ValidationError):
++        _settings(
++            tmp_path,
++            mobile_api_enabled=False,
++            auth_required=True,
++            session_cookie_secure=False,
++            app_host="0.0.0.0",
++            allow_remote_bind=True,
++        )
++
++
++def test_api_lifespan_never_starts_mobile_worker(tmp_path):
++    settings = _settings(tmp_path, enable_worker=True)
++    settings.prepare_directories()
++    database = Database(settings.database_path)
++    database.initialize()
++    repository = JobRepository(database)
++    service = MobileService(settings, database, _Store(), _Adapter())
++    assert service.worker is not None
++    services = ApplicationServices(repository=repository, mobile=service)
++    app = create_app(settings, services)
++    with TestClient(app):
++        assert service.worker.tasks == []
++        assert not settings.mobile_worker_lock_path.exists()
++        assert not settings.mobile_worker_ready_path.exists()
++    assert service.worker.tasks == []
++
++
++def test_cli_disables_uvicorn_implicit_proxy_headers(monkeypatch):
++    calls = {}
++    monkeypatch.setattr(
++        cli,
++        "Settings",
++        lambda: SimpleNamespace(
++            app_host="127.0.0.1",
++            app_port=8000,
++            web_concurrency_limit=200,
++        ),
++    )
++    monkeypatch.setattr(cli, "create_app", lambda settings: "APP")
++    monkeypatch.setattr(
++        cli.uvicorn,
++        "run",
++        lambda app, **kwargs: calls.update(app=app, **kwargs),
++    )
++    cli.main()
++    assert calls["app"] == "APP"
++    assert calls["proxy_headers"] is False
