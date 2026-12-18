@@ -10,6 +10,13 @@ plugins {
 val aiProductionEnabled = (providers.gradleProperty("aiProductionEnabled").orNull ?: "false")
     .equals("true", ignoreCase = true)
 
+// AI-INT 内部联调构建（aiInt）：独立 applicationId，Fake 关闭，真实服务门禁默认关闭。
+// 仅当显式传入 -PaiIntProductionEnabled=true 且 -PaiIntServerHost=<测试服务主机名> 时才放行真实网络调用，
+// 且只允许访问该主机。普通 Debug / Release 不受这两个属性影响。
+val aiIntServerHost = (providers.gradleProperty("aiIntServerHost").orNull ?: "").trim()
+require(aiIntServerHost.matches(Regex("[A-Za-z0-9.-]*"))) { "aiIntServerHost 只能是主机名" }
+val aiIntProductionEnabled = (providers.gradleProperty("aiIntProductionEnabled").orNull ?: "false")
+    .equals("true", ignoreCase = true) && aiIntServerHost.isNotEmpty()
 android {
     namespace = "com.pockt48.lrc_to_cc_video"
     compileSdk {
@@ -24,6 +31,8 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // 非空时真实 AI 网络调用仅允许访问该主机；仅 aiInt 构建会设置。
+        buildConfigField("String", "AI_ALLOWED_HOST", "\"\"")
     }
 
     buildTypes {
@@ -51,6 +60,19 @@ android {
                 abiFilters += listOf("arm64-v8a", "armeabi-v7a")
             }
         }
+        // AI-INT 内部联调构建：与 Debug、Release 隔离安装（.aiint）。禁止 Fake；默认不放行真实服务。
+        create("aiInt") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".aiint"
+            versionNameSuffix = "-aiint"
+            buildConfigField("boolean", "AI_USE_FAKE", "false")
+            buildConfigField("boolean", "AI_PRODUCTION_ENABLED", "$aiIntProductionEnabled")
+            buildConfigField("String", "AI_ALLOWED_HOST", "\"$aiIntServerHost\"")
+        }
+    }
+    testOptions {
+        // JVM 测试中 android.util.Log 返回默认值，便于覆盖带日志的失败分支。
+        unitTests.isReturnDefaultValues = true
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11

@@ -1,0 +1,94 @@
+{
+  "collected_at_date": "2026-12-18",
+  "source": "Android aiInt app private storage on NOH-AN00 (read-only via adb run-as); the server /tmp/p48-g3 instance, database and logs no longer exist",
+  "historical_g4_job": {
+    "job_id": "job_c5a949e59d4970dee4a56ff12d69e280",
+    "upload_id": "up_d2f8d438feeb98ad8b03f555c33b9281",
+    "local_task_id": "9d9adef8-be9a-489a-bf0a-d73f3fb38275",
+    "create_idempotency_key": "2acec98c-7e03-4b4c-8c2e-96a7384b108a",
+    "upload_declare_idempotency_key": "53615e24-f8e0-4ff9-a8b9-854495c964a2",
+    "created_at_cst": "2026-12-18 17:49:39.588",
+    "upload_verified_at_cst": "2026-12-18 17:49:39.592",
+    "upload_task_phase": "completed",
+    "upload_verified": true,
+    "source": {
+      "source_id": "0359c87c-2007-4891-89d4-920d8b73e125",
+      "source_fingerprint": "9ca3c1f1bc767287aa3dd38717dc0d14",
+      "duration_ms": 732405
+    },
+    "audio": {
+      "format": "m4a",
+      "mime": "audio/mp4",
+      "codec": "aac",
+      "sample_rate_hz": 44100,
+      "channels": 2,
+      "size_bytes": 5256348,
+      "duration_ms": 732334,
+      "audio_offset_ms": 0,
+      "audio_sha256": "8fa0b04373c69100cae3628bf20b9eb2a88ca138e6506cd07ba6bbb4f40d30bc"
+    },
+    "options": {
+      "language": "zh",
+      "highlights": true,
+      "danmaku_mode": "none"
+    },
+    "last_device_snapshot": {
+      "updated_at_cst": "2026-12-18 17:50:10.392",
+      "status": "summarizing",
+      "revision": 7,
+      "result_version": 0,
+      "modules": {
+        "transcript": "completed",
+        "summary": "running",
+        "highlights": "pending"
+      },
+      "warnings": ["asr_may_be_inaccurate", "channel_0_only"],
+      "error": null,
+      "result_present": false
+    }
+  },
+  "handover_record_claims": {
+    "source": "G4-progress.md @ 3f6c19e (2026-12-18 17:51 CST)",
+    "job_created_at_cst": "2026-12-18 17:49:41",
+    "progress_at_cst": "2026-12-18 17:50:33",
+    "asr": "completed, submitted once",
+    "summary": "3 nodes completed, 1 call in progress; highlights not started; reserved tokens 30,975",
+    "worker": "still running at handover time"
+  },
+  "oss_residual": {
+    "checked_at_date": "2026-12-18",
+    "method": "read-only ListObjectsV2 and HeadObject on prefix mobile/v1/audio/20261218/; no ACL, write or delete operations",
+    "object_count": 1,
+    "total_bytes": 5256348,
+    "last_modified_epoch_seconds": 1797587379,
+    "last_modified_cst": "2026-12-18 17:49:39",
+    "meta_upload_id_matches_g4_upload": true,
+    "meta_sha256_matches_g4_extracted_audio": true,
+    "content_type": "audio/mp4"
+  },
+  "g3_cached_results_on_device": [
+    {
+      "job_id": "job_16937646bcf10594502f978c7ea381d0",
+      "status": "completed",
+      "result_version": 2,
+      "updated_at_cst": "2026-12-18 17:20:03.967",
+      "has_result": true,
+      "highlights": 0
+    },
+    {
+      "job_id": "job_3ebb337fa017a580e8d1b10918bfdbbe",
+      "status": "failed",
+      "result_version": 0,
+      "updated_at_cst": "2026-12-18 14:23:15.702"
+    }
+  ],
+  "unknowns": [
+    "ASR provider task_id (not present on device; server DB gone)",
+    "ASR provider remote status and billed duration for this G4 submission",
+    "Summary final state and call/token usage",
+    "Highlight final state and call/token usage",
+    "Worker final logs and exit reason",
+    "Provider billing for G4 ASR/LLM",
+    "Whether the residual OSS audio object will be cleaned automatically without the lost test instance"
+  ]
+}

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 仅 aiInt 构建：额外信任本地联调用的临时自签名证书（127.0.0.1，经 adb reverse 访问）。
+     证书由 tools/ai-int/make-local-tls.sh 生成，私钥不入库。不放行明文流量。 -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/ai_int_local_cert" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

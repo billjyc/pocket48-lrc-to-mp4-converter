@@ -1,0 +1,16 @@
+db_uploads=13 states=['deleted', 'verified']
+  57195ed4 state=verified declared=733511 oss=absent
+  7a0a3d6a state=verified declared=733511 oss=absent
+  373535ff state=deleted declared=733511 oss=absent
+  f6e08bed state=deleted declared=732793 oss=absent
+  f0475822 state=deleted declared=734600 oss=absent
+  77171dce state=deleted declared=734222 oss=absent
+  4c56a065 state=deleted declared=733511 oss=absent
+  fdadd54c state=deleted declared=733511 oss=absent
+  fc9cdcd8 state=deleted declared=733511 oss=absent
+  d3381665 state=deleted declared=733511 oss=absent
+  f8a27ce5 state=deleted declared=733511 oss=absent
+  06154fdc state=deleted declared=733511 oss=absent
+  32d84bc1 state=deleted declared=733511 oss=absent
+objects_present_for_db_rows=0
+listed_under_prefix=0 unknown_to_db=0

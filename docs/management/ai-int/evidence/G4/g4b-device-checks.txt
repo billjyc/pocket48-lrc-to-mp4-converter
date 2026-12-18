@@ -1,0 +1,64 @@
+G4-B / G4-C Android device checks, 2026-12-18 20:35-20:52 CST
+Device: HUAWEI NOH-AN00, Android 12 (API 31), 1344x2772
+App: com.pockt48.lrc_to_cc_video.aiint, versionName 1.0-aiint, built for this run with
+  -PaiIntProductionEnabled=true -PaiIntServerHost=127.0.0.1 (APK sha256 51fa9df75e9a5178c7e018ed012ed19accd33c3332b8ae9fa6f92be66e986922)
+  The temporary TLS cert was placed in app/src/aiInt/res/raw/ai_int_local_cert.pem only for this build and
+  the tracked file was restored byte-identical (git status clean). Old aiInt data was backed up to
+  /tmp/p48-g4/aiint-old-data.tar before uninstall/install because the previous install used a different signing cert.
+
+Account: g4user (created in the single shared database; password only in /tmp/p48-g4/pw-g4user, mode 600)
+Second account for isolation: g4other (same database; password only in /tmp/p48-g4/pw-g4other, mode 600)
+
+== G4-B actual Android flow (one task only) ==
+1. Login https://127.0.0.1:18765 as g4user: POST /auth/login 200, capabilities 200 (upload/analysis/highlights enabled).
+2. Home -> 导入本地视频 -> system DocumentsUI -> select 12min.mp4 -> 确认素材 page
+   ("12min.mp4 / 12:12 · 540×960 / 相册视频 / AAC / 相册原文件").
+3. 下一步 -> 分析授权 page; checked "我已知晓并同意本次上传与分析"; tapped 开始分析.
+4. 准备音频 page: 提取完整音轨 -> 计算文件摘要 -> 申请上传授权 -> 直传私有 OSS -> 服务端核验 -> 创建分析任务.
+   API log: POST /uploads/audio 200, POST /uploads/audio/up_a2c444b6977612836d6ede59803a2daa/complete 200,
+   POST /analysis-jobs 202 (job_9d247133059ae34d18956eed1ea1a618), then status polling 200 until completed.
+5. Result page (online): title 12min.mp4, 结果版本 2, 已完成; 3 highlights; summary tab shows 3 chapters.
+6. Summary tab -> chapter 2 定位 -> preview page: "06:01 / 12:12", "定位起点 06:01",
+   "预览片段 06:01–12:00", "原片绝对时间 · 不再次叠加音频或弹幕偏移"; 9:16 video fits with side black bars, no stretch.
+7. Highlights tab -> first item 预览原片 -> preview page: "00:33 / 12:12", "定位起点 00:33",
+   "预览片段 00:33–01:52", 9:16 vertical display correct.
+8. Screenshots archived: g4b-result-highlights.png, g4b-summary-chapters.png,
+   g4b-preview-chapter2-0601.png, g4b-preview-highlight1-0033.png.
+
+== G4-C checks ==
+A. App force-stop + relaunch while backend online:
+   - Home: task card "直播回放 / 分析已完成 / 查看" (restored from local snapshot).
+   - Open 查看: cached result opens read-only but UI immediately shows "离线缓存 / 网络请求失败" and
+     "原片不可用，暂时无法定位。" even though API access log recorded GET status 200.
+   - Tap 重新同步: GET status 200; banner changes to "已完成" (online). No new /result request (cached version matched).
+   - Original video remains unavailable after restart and even after resync: all chapters show
+     "原片不可用，暂时无法定位。".
+   Screenshot: g4b-reopen-result-offline-banner.png.
+B. Re-select same 12min.mp4 from home after restart:
+   - Opens 确认素材 page again (new pending material); no automatic re-link to the completed task.
+   - Returned to home without proceeding; no upload/task created.
+C. Backend truly stopped (supervisor gracefully stopped; no 18765 listener), app force-stopped and relaunched:
+   - Home task card shows "离线缓存"; open 查看 succeeds read-only, shows full summary/highlights,
+     banner "离线缓存 / 网络请求失败 / 重新同步";
+     preview action shows "原片不可用，暂时无法定位；仍可阅读分析结果。"
+   - PASS for offline read-only; screenshot: g4b-offline-cached-result.png.
+D. Account switch isolation:
+   - API: login g4other -> GET /analysis-jobs/job_9d... = 404, GET /analysis-jobs/job_9d.../result = 404;
+     g4user -> both 200.
+   - App: logout g4user, login g4other -> home shows "暂无分析任务", no g4user cached result displayed.
+   - Login back g4user: immediate home showed "暂无分析任务" until app force-stop/relaunch, then task card
+     returned. (UI refresh observation; cache file remained under g4user scope.)
+E. Worker clean exit + recovery:
+   - SIGTERM to supervisor -> reason supervisor_stop_requested; API log "Shutting down / Application shutdown complete";
+     worker exited; no 18765 listener; no test processes.
+   - Restart supervisor -> API + worker up; guard metrics unchanged: jobs=1, asr_attempts=1, llm_calls=6,
+     reserved=49012, job completed rv2; no new model calls.
+   - Worker startup cleanup did not delete the bound upload immediately because its grant_until_ms + 5 min
+     window had not expired (cleanup_after_ms=1797597469768, grant_until_ms=1797598356832 -> eligible 20:57:36.832 CST).
+   - After the window expired, supervisor was gracefully stopped and restarted at 20:58:
+     worker startup cleanup marked upload up_a2c444b6977612836d6ede59803a2daa state=deleted (delete_attempts=1);
+     read-only OSS check at 20:59: mobile/v1/audio/20261218/ and full mobile/v1/audio/ prefix object_count=0.
+     The 17:49 historical object, present at 20:43, was also absent; no manual delete was issued by this session.
+F. Settings page observation: after returning online, AI 服务账号 page briefly displayed
+   "服务能力：上传或分析能力未开放，AI 入口不可用" although capabilities returned upload/analysis/highlights enabled.
+   P3 display inconsistency; did not block login or analysis.

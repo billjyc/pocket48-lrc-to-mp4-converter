@@ -1,0 +1,182 @@
+[
+ {
+  "scenario": "capabilities upload-only",
+  "result": "PASS",
+  "status": 200,
+  "upload": true,
+  "analysis": false,
+  "highlights": false,
+  "profiles": [
+   {
+    "format": "m4a",
+    "mime": "audio/mp4",
+    "codec": "aac",
+    "sample_rates_hz": [
+     44100,
+     48000
+    ],
+    "channels": [
+     1,
+     2
+    ],
+    "max_bytes": 268435456,
+    "max_duration_ms": 18000000
+   }
+  ]
+ },
+ {
+  "scenario": "normal s44100_mono.m4a",
+  "result": "PASS",
+  "rate": 44100,
+  "channels": 1,
+  "size_bytes": 733511,
+  "duration_ms": 60000,
+  "put_status": 200,
+  "put_seconds": 0.5,
+  "complete_status": 200,
+  "verified_size": 733511,
+  "checksum_scope": "oss_content_md5",
+  "complete_replay_identical": true,
+  "discard": 204,
+  "url_tag": "8528076f"
+ },
+ {
+  "scenario": "normal s44100_stereo.m4a",
+  "result": "PASS",
+  "rate": 44100,
+  "channels": 2,
+  "size_bytes": 732793,
+  "duration_ms": 60000,
+  "put_status": 200,
+  "put_seconds": 0.35,
+  "complete_status": 200,
+  "verified_size": 732793,
+  "checksum_scope": "oss_content_md5",
+  "complete_replay_identical": true,
+  "discard": 204,
+  "url_tag": "2b83bd5f"
+ },
+ {
+  "scenario": "normal s48000_mono.m4a",
+  "result": "PASS",
+  "rate": 48000,
+  "channels": 1,
+  "size_bytes": 734600,
+  "duration_ms": 60000,
+  "put_status": 200,
+  "put_seconds": 0.34,
+  "complete_status": 200,
+  "verified_size": 734600,
+  "checksum_scope": "oss_content_md5",
+  "complete_replay_identical": true,
+  "discard": 204,
+  "url_tag": "b29238b8"
+ },
+ {
+  "scenario": "normal s48000_stereo.m4a",
+  "result": "PASS",
+  "rate": 48000,
+  "channels": 2,
+  "size_bytes": 734222,
+  "duration_ms": 60000,
+  "put_status": 200,
+  "put_seconds": 0.36,
+  "complete_status": 200,
+  "verified_size": 734222,
+  "checksum_scope": "oss_content_md5",
+  "complete_replay_identical": true,
+  "discard": 204,
+  "url_tag": "ad6ad5f7"
+ },
+ {
+  "scenario": "duplicate declare same key",
+  "result": "PASS",
+  "s1": 200,
+  "s2": 200,
+  "same_upload": true
+ },
+ {
+  "scenario": "same key different body rejected",
+  "result": "PASS",
+  "status": 409,
+  "code": "idempotency_conflict"
+ },
+ {
+  "scenario": "unsupported sample rate",
+  "result": "PASS",
+  "status": 422,
+  "code": "unsupported_audio"
+ },
+ {
+  "scenario": "network loss mid PUT then resume",
+  "result": "PASS",
+  "bytes_sent_before_drop": 293404,
+  "complete_after_drop": 409,
+  "code": "upload_missing",
+  "retry_put": 200,
+  "retry_seconds": 0.33,
+  "complete_after_retry": 200
+ },
+ {
+  "scenario": "md5 mismatch rejected by OSS",
+  "result": "PASS",
+  "put_status": 400,
+  "oss_code": "InvalidDigest",
+  "complete_status": 409,
+  "code": "upload_missing"
+ },
+ {
+  "scenario": "size mismatch rejected by OSS",
+  "result": "PASS",
+  "put_status": 400,
+  "oss_code": "InvalidDigest",
+  "complete_status": 409,
+  "code": "upload_missing"
+ },
+ {
+  "scenario": "declared md5 for other content",
+  "result": "PASS",
+  "put_status": 400,
+  "oss_code": "InvalidDigest",
+  "complete_status": 409
+ },
+ {
+  "scenario": "other account cannot complete or discard",
+  "result": "PASS",
+  "complete": 404,
+  "discard": 404
+ },
+ {
+  "scenario": "analysis job creation refused",
+  "result": "PASS",
+  "status": 503,
+  "code": "worker_unavailable"
+ },
+ {
+  "scenario": "verified upload discarded by owner",
+  "result": "PASS"
+ },
+ {
+  "scenario": "signature expiry then re-declare",
+  "result": "PASS",
+  "expired_put": 403,
+  "oss_code": "AccessDenied",
+  "complete_after_expiry": 409,
+  "reissued": true,
+  "put_after_reissue": 200,
+  "complete_after_reissue": 200
+ },
+ {
+  "scenario": "discard before PUT",
+  "result": "PASS",
+  "discard": 204,
+  "late_put": 200,
+  "complete": 410
+ },
+ {
+  "scenario": "discard after PUT before complete",
+  "result": "PASS",
+  "discard": 204,
+  "complete": 410
+ }
+]

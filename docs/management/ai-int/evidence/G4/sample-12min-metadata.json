@@ -1,0 +1,15 @@
+{
+ "file": "/sdcard/DCIM/Camera/12min.mp4 (owner-provided test sample; not committed)",
+ "sha256": "e4d8939f402772275cdc7adfd0d12e2e15a8486ae919ac30797d06c1e6381812",
+ "sha256_device_equals_local_copy": true,
+ "size_bytes": 261476002,
+ "container": {"major_brand": "isom", "duration_s": 732.405, "start_time_s": 0.0, "bit_rate": 2856081},
+ "video": {"codec": "h264 High", "width": 540, "height": 960, "rotation": "none", "display_aspect": "9:16",
+           "r_frame_rate": "20/1", "avg_frame_rate": "2927800/146481 (~19.99, slightly variable)",
+           "time_base": "1/90000", "start_pts": 0, "duration_s": 732.405, "frames": 14639},
+ "audio": {"codec": "aac LC", "sample_rate_hz": 44100, "channels": 2, "layout": "stereo", "bit_rate": 55999,
+           "time_base": "1/44100", "start_pts": 0, "duration_s": 732.334},
+ "av_alignment": "both streams start at pts 0; audio ends 0.071 s before video",
+ "speech_estimate": {"method": "ffmpeg silencedetect noise=-35dB d=1.5s", "speech_segments": 52,
+                     "speech_seconds": 535.1, "longest_silence_s": 10.6}
+}

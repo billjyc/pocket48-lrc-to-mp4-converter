@@ -14,4 +14,20 @@ internal data class AiReanalysisGuard(
     val request: AiReanalysisRequest,
     val reasonCode: String,
     val uncertain: Boolean = true,
-)
+) {
+    /**
+     * 唯一的解除判定，供同步应用与核验两条路径共用。必须同时满足：
+     * 同一 job；任务已终态；服务端当前版本高于本保护记录的基线；本地已取得与该服务端版本一致的
+     * 完整结果（不是旧结果加新状态）；且完整结果没有待补拉（[resultSyncPending] 为 false）。
+     * 清除持久记录时另按 [operationId] 条件删除。
+     */
+    fun isResolvedBy(status: AiJobStatus, result: AiAnalysisResult?, resultSyncPending: Boolean): Boolean =
+        uncertain &&
+            result != null &&
+            status.jobId == jobId &&
+            result.jobId == jobId &&
+            status.status.isTerminal &&
+            !resultSyncPending &&
+            result.resultVersion > request.baseResultVersion &&
+            result.resultVersion == status.resultVersion
+}

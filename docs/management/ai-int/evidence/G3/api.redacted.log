@@ -1,0 +1,57 @@
+database_path /tmp/p48-g3/data/mobile-g3.sqlite3 port 18765
+INFO:     Started server process [32259]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on https://127.0.0.1:18765 (Press CTRL+C to quit)
+INFO:     127.0.0.1:49261 - "POST /api/mobile/v1/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49262 - "GET /api/mobile/v1/capabilities HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49333 - "GET /api/mobile/v1/capabilities HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:49598 - "POST /api/mobile/v1/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49598 - "GET /api/mobile/v1/capabilities HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49598 - "GET /api/mobile/v1/capabilities HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50102 - "POST /api/mobile/v1/uploads/audio HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50102 - "POST /api/mobile/v1/uploads/audio/up_d47aae0596d6e4f4e0ed0473b7466365/complete HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50102 - "POST /api/mobile/v1/analysis-jobs HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:50301 - "GET /api/mobile/v1/capabilities HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50301 - "GET /api/mobile/v1/capabilities HTTP/1.1" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for connections to close. (CTRL+C to force quit)
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [32259]
+database_path /tmp/p48-g3/data/mobile-g3.sqlite3 port 18765
+INFO:     Started server process [39094]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on https://127.0.0.1:18765 (Press CTRL+C to quit)
+INFO:     127.0.0.1:51657 - "POST /api/mobile/v1/uploads/audio HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51657 - "POST /api/mobile/v1/uploads/audio/up_ffedc67f20d66b2d5449c6ac5fb7139a/complete HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51657 - "POST /api/mobile/v1/analysis-jobs HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:51657 - "GET /api/mobile/v1/analysis-jobs/job_16937646bcf10594502f978c7ea381d0/result HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51657 - "GET /api/mobile/v1/analysis-jobs/job_16937646bcf10594502f978c7ea381d0/result HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54572 - "GET /api/mobile/v1/capabilities HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54572 - "GET /api/mobile/v1/capabilities HTTP/1.1" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for connections to close. (CTRL+C to force quit)
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [39094]
+database_path /tmp/p48-g3/data/mobile-g3.sqlite3 port 18765
+INFO:     Started server process [52163]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on https://127.0.0.1:18765 (Press CTRL+C to quit)
+INFO:     127.0.0.1:54716 - "GET /api/mobile/v1/capabilities HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54716 - "GET /api/mobile/v1/capabilities HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54882 - "POST /api/mobile/v1/auth/logout HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:55066 - "POST /api/mobile/v1/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55066 - "GET /api/mobile/v1/capabilities HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55066 - "GET /api/mobile/v1/capabilities HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55181 - "POST /api/mobile/v1/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55182 - "GET /api/mobile/v1/analysis-jobs/job_16937646bcf10594502f978c7ea381d0 HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:55183 - "GET /api/mobile/v1/analysis-jobs/job_16937646bcf10594502f978c7ea381d0/result HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:55184 - "POST /api/mobile/v1/auth/logout HTTP/1.1" 204 No Content
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [52163]

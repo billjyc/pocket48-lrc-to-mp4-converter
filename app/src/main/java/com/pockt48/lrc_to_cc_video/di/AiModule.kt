@@ -75,7 +75,11 @@ internal abstract class AiModule {
         @Singleton
         fun aiMobileApi(implementation: HttpAiMobileApi): AiMobileApi =
             // 真实网络调用边界：仅正式门禁开启时放行到 HTTP 实现。
-            GatedAiMobileApi(implementation, allowed = backend() == AiBackend.Production)
+            GatedAiMobileApi(
+                implementation,
+                allowed = backend() == AiBackend.Production,
+                allowedHost = BuildConfig.AI_ALLOWED_HOST.ifBlank { null },
+            )
         @Provides
         @Singleton
         @Named("ai")

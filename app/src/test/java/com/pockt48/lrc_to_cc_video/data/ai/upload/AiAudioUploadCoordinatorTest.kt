@@ -1169,6 +1169,64 @@ class AiAudioUploadCoordinatorTest {
         assertEquals(1, h.oss.calls.size)
     }
 
+    @Test
+    fun unknownCreateThenDefinite422OnSameKeyKeepsProtectionAndForceNewCannotBypass() = runTest {
+        val h = newHarness()
+        login(h)
+        h.api.onCreate = { _, _, _, _ -> AiCallResult.Failure(AiFailure.Network("timeout")) }
+        val taskId = startAndWait(h)
+        assertTrue(h.record(demoScope, taskId)!!.createOutcomeUnknown)
+        val createKey = h.api.createCalls.single().idempotencyKey
+
+        h.api.onCreate = { _, _, _, _ ->
+            AiCallResult.Failure(
+                AiFailure.Api(422, AiErrorInfo("unsupported_feature", "不支持该功能", false, "req_422")),
+            )
+        }
+        assertTrue(h.coordinator.resume(taskId))
+        testScheduler.advanceUntilIdle()
+        assertEquals(2, h.api.createCalls.size)
+        assertEquals(createKey, h.api.createCalls.last().idempotencyKey)
+
+        val record = h.record(demoScope, taskId)!!
+        assertTrue("422 after unknown must not clear the unknown outcome", record.createOutcomeUnknown)
+        assertEquals(AiUploadTaskPhase.NeedsVerification, record.phase)
+        assertTrue(record.errorRetryable)
+        assertTrue(h.coordinator.observe(taskId).value is AiUploadTaskState.Interrupted)
+
+        val plain = h.coordinator.submit(uploadRequest()) as AiUploadTaskStart.Started
+        assertEquals(taskId, plain.taskId)
+        val forced = h.coordinator.submit(uploadRequest(), forceNew = true) as AiUploadTaskStart.Started
+        assertEquals(taskId, forced.taskId)
+        testScheduler.advanceUntilIdle()
+        assertEquals(1, h.records(demoScope).size)
+        assertEquals(2, h.api.createCalls.size)
+        assertEquals(1, h.extractor.calls.size)
+    }
+
+    @Test
+    fun completeObjectMismatchFailsWithoutCreatingJobAndReplayDoesNotRePut() = runTest {
+        val h = newHarness()
+        login(h)
+        h.api.onComplete = { _, _, _ ->
+            AiCallResult.Failure(
+                AiFailure.Api(422, AiErrorInfo("object_mismatch", "对象与声明不一致", false, "req_mismatch")),
+            )
+        }
+        val taskId = startAndWait(h)
+        val failed = h.coordinator.observe(taskId).value as AiUploadTaskState.Failed
+        assertEquals("object_mismatch", failed.error.code)
+        assertTrue(h.api.createCalls.isEmpty())
+        assertFalse(h.audioFile(demoScope, taskId).exists())
+        val putsBefore = h.oss.calls.size
+        // 双击或重放提交只复用原任务，不会再次 PUT 或创建分析任务。
+        val replay = h.coordinator.submit(uploadRequest()) as AiUploadTaskStart.Started
+        assertEquals(taskId, replay.taskId)
+        testScheduler.advanceUntilIdle()
+        assertEquals(putsBefore, h.oss.calls.size)
+        assertTrue(h.api.createCalls.isEmpty())
+    }
+
     private suspend fun writeAudio(
         file: File,
         bytes: ByteArray = TEST_AUDIO_BYTES,

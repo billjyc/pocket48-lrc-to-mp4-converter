@@ -1,5 +1,6 @@
 package com.pockt48.lrc_to_cc_video.ui.ai
 
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilitiesState
 import androidx.lifecycle.SavedStateHandle
 import com.pockt48.lrc_to_cc_video.BuildConfig
 import com.pockt48.lrc_to_cc_video.data.ai.AiTestFixtures
@@ -29,7 +30,9 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiHighlightCategory
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobSnapshot
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobState
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobStatus
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReanalysisGuard
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReanalysisRequest
+import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiReanalysisGuardUnreadableException
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReviewBudget
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiRuntimeConfig
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiServiceAddress
@@ -496,6 +499,23 @@ class AiWorkspaceViewModelTest {
         assertEquals(AiScreen.Results, afterPaid.screen)
         assertFalse(afterPaid.reanalysis.paidConfirmationVisible)
         assertEquals(2L, afterPaid.job.resultVersion)
+        // Fake 成功响应后版本未前进：保护记录保留，需核验到更高版本且终态后才解除。
+        h.vm.onEvent(AiEvent.OpenReanalysis)
+        settle()
+        assertTrue(h.vm.uiState.value.reanalysis.outcomeProtected)
+        paid.overrideNextSync = AiJobSnapshot(
+            jobId = "job_demo",
+            status = examples.statusV2.copy(revision = 13L, resultVersion = 3L),
+            source = null,
+            result = examples.resultV2.copy(resultVersion = 3L),
+            resultVersion = 3L,
+            resultSyncPending = false,
+            updatedAtMs = 1_800_000_000_000L,
+        )
+        h.vm.onEvent(AiEvent.VerifyReanalysisOutcome)
+        settle()
+        assertEquals(AiScreen.Results, h.vm.uiState.value.screen)
+        assertFalse(h.vm.uiState.value.reanalysis.outcomeProtected)
 
         // 重新推荐明确失败时保留旧结果。
         h.vm.onEvent(AiEvent.OpenReanalysis)
@@ -506,7 +526,7 @@ class AiWorkspaceViewModelTest {
         val failed = h.vm.uiState.value
         assertEquals(AiScreen.Reanalysis, failed.screen)
         assertNotNull(failed.reanalysis.error)
-        assertEquals(2L, failed.job.resultVersion)
+        assertEquals(3L, failed.job.resultVersion)
         assertEquals("回应观众", failed.job.result?.highlights?.single()?.title)
     }
 
@@ -948,7 +968,11 @@ class AiWorkspaceViewModelTest {
         assertFalse(paidRepo.calls.last().request.allowPaidScan)
         assertEquals(AiScreen.Results, second.vm.uiState.value.screen)
         assertEquals(2L, second.vm.uiState.value.job.resultVersion)
-        assertNull(first.guardStore.load(AiAccountScope.of(AiTestFixtures.server, "demo"), "job_demo"))
+        // Fake 成功响应后版本未前进，保护记录按新操作 ID 保留。
+        assertEquals(
+            paidRepo.calls.last().operationId,
+            first.guardStore.load(AiAccountScope.of(AiTestFixtures.server, "demo"), "job_demo")?.operationId,
+        )
     }
 
     @Test
@@ -989,6 +1013,288 @@ class AiWorkspaceViewModelTest {
         assertFalse(verified.reanalysis.outcomeProtected)
         assertEquals(1, paidRepo.calls.size)
         assertNull(h.guardStore.load(AiAccountScope.of(AiTestFixtures.server, "demo"), "job_demo"))
+    }
+
+    @Test
+    fun successfulReanalysisWithoutNewResultVersionKeepsPersistedGuard() = exerciseCustom(
+        wrapRepository = { delegate -> paidRepo.attach(delegate) },
+    ) { h ->
+        reachResults(h, withDanmaku = true)
+        h.vm.onEvent(AiEvent.OpenReanalysis)
+        settle()
+        // 同步到的版本不高于基线版本：远端结果尚未核验，保护记录必须保留。
+        h.vm.onEvent(AiEvent.SubmitReanalysis)
+        settle()
+        assertEquals(1, paidRepo.calls.size)
+        val scope = AiAccountScope.of(AiTestFixtures.server, "demo")
+        val stored = h.guardStore.load(scope, "job_demo")
+        assertNotNull(stored)
+        assertEquals(paidRepo.calls.single().operationId, stored?.operationId)
+        assertTrue(h.vm.uiState.value.reanalysis.outcomeProtected)
+        h.vm.onEvent(AiEvent.Back)
+        h.vm.onEvent(AiEvent.OpenReanalysis)
+        settle()
+        assertTrue(h.vm.uiState.value.reanalysis.outcomeProtected)
+        h.vm.onEvent(AiEvent.SubmitReanalysis)
+        settle()
+        assertEquals(1, paidRepo.calls.size)
+    }
+
+    @Test
+    fun newerVersionOnNonTerminalJobDoesNotClearGuard() = exerciseCustom(
+        wrapRepository = { delegate -> paidRepo.attach(delegate) },
+    ) { h ->
+        reachResults(h, withDanmaku = true)
+        h.vm.onEvent(AiEvent.OpenReanalysis)
+        settle()
+        paidRepo.failNext = AiFailure.Api(
+            409,
+            AiErrorInfo(AiErrorCodes.RemoteMayBill, "远端可能已计费", true, "req_bill"),
+        )
+        h.vm.onEvent(AiEvent.SubmitReanalysis)
+        settle()
+        assertTrue(h.vm.uiState.value.reanalysis.outcomeProtected)
+        val resultV3 = examples.resultV2.copy(resultVersion = 3L)
+        paidRepo.overrideNextSync = AiJobSnapshot(
+            jobId = "job_demo",
+            status = examples.statusV2.copy(
+                status = AiJobState.Highlighting,
+                revision = 13L,
+                resultVersion = 3L,
+            ),
+            source = null,
+            result = resultV3,
+            resultVersion = 3L,
+            resultSyncPending = false,
+            updatedAtMs = 1_800_000_000_000L,
+        )
+        h.vm.onEvent(AiEvent.VerifyReanalysisOutcome)
+        settle()
+        val scope = AiAccountScope.of(AiTestFixtures.server, "demo")
+        assertNotNull(h.guardStore.load(scope, "job_demo"))
+        assertTrue(h.vm.uiState.value.reanalysis.outcomeProtected)
+        assertEquals(1, paidRepo.calls.size)
+    }
+
+    private fun pendingV3Snapshot(withResult: AiAnalysisResult?, pending: Boolean) = AiJobSnapshot(
+        jobId = "job_demo",
+        status = examples.statusV2.copy(revision = 13L, resultVersion = 3L),
+        source = null,
+        result = withResult,
+        resultVersion = 3L,
+        resultSyncPending = pending,
+        updatedAtMs = 1_800_000_000_000L,
+    )
+
+    @Test
+    fun oldFullResultV2WithTerminalStatusV3AndSyncPendingKeepsGuardOnVerify() = exerciseCustom(
+        wrapRepository = { delegate -> paidRepo.attach(delegate) },
+    ) { h ->
+        reachResults(h, withDanmaku = true)
+        h.vm.onEvent(AiEvent.OpenReanalysis)
+        settle()
+        paidRepo.failNext = AiFailure.Api(
+            409,
+            AiErrorInfo(AiErrorCodes.RemoteMayBill, "远端可能已计费", true, "req_bill"),
+        )
+        h.vm.onEvent(AiEvent.SubmitReanalysis)
+        settle()
+        val scope = AiAccountScope.of(AiTestFixtures.server, "demo")
+        val original = h.guardStore.load(scope, "job_demo")
+        assertNotNull(original)
+        // 旧完整结果 V2 + 服务端终态 V3 + 完整结果仍待同步。
+        paidRepo.overrideNextSync = pendingV3Snapshot(examples.resultV2, pending = true)
+        h.vm.onEvent(AiEvent.VerifyReanalysisOutcome)
+        settle()
+        val waiting = h.vm.uiState.value
+        assertEquals(AiScreen.Reanalysis, waiting.screen)
+        assertTrue(waiting.reanalysis.outcomeProtected)
+        assertFalse(waiting.reanalysis.proceedConfirmationRequired)
+        assertEquals(original, h.guardStore.load(scope, "job_demo"))
+        h.vm.onEvent(AiEvent.SubmitReanalysis)
+        settle()
+        assertEquals(1, paidRepo.calls.size)
+        // 完整 V3 结果取回且不再 pending 后才解除。
+        paidRepo.overrideNextSync = pendingV3Snapshot(examples.resultV2.copy(resultVersion = 3L), pending = false)
+        h.vm.onEvent(AiEvent.VerifyReanalysisOutcome)
+        settle()
+        assertEquals(AiScreen.Results, h.vm.uiState.value.screen)
+        assertFalse(h.vm.uiState.value.reanalysis.outcomeProtected)
+        assertNull(h.guardStore.load(scope, "job_demo"))
+    }
+
+    @Test
+    fun oldFullResultV2WithTerminalStatusV3AndSyncPendingKeepsGuardOnPlainSync() = exerciseCustom(
+        wrapRepository = { delegate -> paidRepo.attach(delegate) },
+    ) { h ->
+        reachResults(h, withDanmaku = true)
+        h.vm.onEvent(AiEvent.OpenReanalysis)
+        settle()
+        paidRepo.failNext = AiFailure.Api(
+            409,
+            AiErrorInfo(AiErrorCodes.RemoteMayBill, "远端可能已计费", true, "req_bill"),
+        )
+        h.vm.onEvent(AiEvent.SubmitReanalysis)
+        settle()
+        h.vm.onEvent(AiEvent.Back)
+        val scope = AiAccountScope.of(AiTestFixtures.server, "demo")
+        paidRepo.overrideNextSync = pendingV3Snapshot(examples.resultV2, pending = true)
+        h.vm.onEvent(AiEvent.SyncJob)
+        settle()
+        assertNotNull(h.guardStore.load(scope, "job_demo"))
+        h.vm.onEvent(AiEvent.OpenReanalysis)
+        settle()
+        assertTrue(h.vm.uiState.value.reanalysis.outcomeProtected)
+        assertEquals(1, paidRepo.calls.size)
+        // 服务端状态版本与本地完整结果版本不一致（V3 结果 + V4 状态）同样不解除。
+        paidRepo.overrideNextSync = pendingV3Snapshot(examples.resultV2.copy(resultVersion = 3L), pending = false)
+            .let { it.copy(status = it.status.copy(resultVersion = 4L), resultVersion = 4L) }
+        h.vm.onEvent(AiEvent.Back)
+        h.vm.onEvent(AiEvent.SyncJob)
+        settle()
+        assertNotNull(h.guardStore.load(scope, "job_demo"))
+    }
+
+    /** 断网：能力未知 + 同步失败；会话与本地缓存仍在。 */
+    private class OfflineRepository {
+        val capabilities = MutableStateFlow(AiCapabilitiesState.Disabled)
+        var offline = false
+        var syncCalls = 0
+        var reanalysisCalls = 0
+
+        fun attach(delegate: AiRepository): AiRepository = object : AiRepository by delegate {
+            override val capabilities: StateFlow<AiCapabilitiesState>
+                get() = if (offline) this@OfflineRepository.capabilities else delegate.capabilities
+
+            override suspend fun syncJob(jobId: String): AiCallResult<AiJobSnapshot> {
+                syncCalls += 1
+                return if (offline) AiCallResult.Failure(AiFailure.Network("offline")) else delegate.syncJob(jobId)
+            }
+
+            override suspend fun reanalyzeHighlights(
+                jobId: String,
+                operationId: String,
+                request: AiReanalysisRequest,
+            ): AiCallResult<AiJobStatus> {
+                reanalysisCalls += 1
+                return delegate.reanalyzeHighlights(jobId, operationId, request)
+            }
+        }
+    }
+
+    @Test
+    fun offlineCachedCompleteResultOpensReadOnlyAndNewAnalysisStaysGated() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val first = newHarness()
+            settle()
+            first.vm.onEvent(AiEvent.VideoPicked("content://video/main", AiPickPurpose.Source))
+            settle()
+            login(first.vm, "demo", "example")
+            reachResultsOn(first)
+            assertEquals(AiScreen.Results, first.vm.uiState.value.screen)
+            // 进程重建且断网：同服务同账号重新进入首页并点「查看」。
+            val net = OfflineRepository().apply { offline = true }
+            val second = newHarness(
+                savedState = first.savedState,
+                existingRepository = first.baseRepository,
+                uploadStore = first.uploadStore,
+                guardStore = first.guardStore,
+                assets = first.assets,
+                wrapRepository = { delegate -> net.attach(delegate) },
+            )
+            settle()
+            second.vm.onEvent(AiEvent.LeaveToHome)
+            settle()
+            assertFalse(second.vm.uiState.value.gate.canAnalyze)
+            second.vm.onEvent(AiEvent.ResumeTask)
+            settle()
+            val opened = second.vm.uiState.value
+            assertEquals(AiScreen.Results, opened.screen)
+            assertEquals("回应观众", opened.job.result?.highlights?.single()?.title)
+            assertTrue("同步失败后才标记离线缓存", opened.job.offline)
+            // 只读：重新推荐与新建分析仍受能力门禁。
+            second.vm.onEvent(AiEvent.OpenReanalysis)
+            settle()
+            assertFalse(second.vm.uiState.value.screen == AiScreen.Reanalysis)
+            assertEquals(0, net.reanalysisCalls)
+            second.vm.onEvent(AiEvent.LeaveToHome)
+            second.vm.onEvent(AiEvent.VideoPicked("content://video/other", AiPickPurpose.Source))
+            settle()
+            assertTrue(second.vm.uiState.value.screen != AiScreen.Consent)
+            // 退出登录后旧账号缓存不再可见。
+            second.vm.onEvent(AiEvent.Logout)
+            settle()
+            assertNull(second.vm.uiState.value.job.result)
+            second.vm.onEvent(AiEvent.ResumeTask)
+            settle()
+            assertEquals(AiScreen.Login, second.vm.uiState.value.screen)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun restoredResultIsNotLabelledOfflineWhenTheConfirmingSyncSucceeds() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val first = newHarness()
+            settle()
+            first.vm.onEvent(AiEvent.VideoPicked("content://video/main", AiPickPurpose.Source))
+            settle()
+            login(first.vm, "demo", "example")
+            reachResultsOn(first)
+            val net = OfflineRepository()
+            val second = newHarness(
+                savedState = first.savedState,
+                existingRepository = first.baseRepository,
+                uploadStore = first.uploadStore,
+                guardStore = first.guardStore,
+                assets = first.assets,
+                wrapRepository = { delegate -> net.attach(delegate) },
+            )
+            settle()
+            val restored = second.vm.uiState.value
+            assertEquals(AiScreen.Results, restored.screen)
+            assertTrue(net.syncCalls >= 1)
+            assertFalse(restored.job.offline)
+            assertFalse(AiHomePresentation.taskSummary(restored) == "离线缓存")
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun warningCodesAreShownAsChineseTextWithoutInternalIdentifiers() {
+        val text = AiWarningText.summary(
+            listOf("asr_may_be_inaccurate", "channel_0_only", "no_candidates", "review_budget_too_small", "danmaku_outside:3", "x_new_code"),
+        )!!
+        assertFalse(text.contains("asr_may_be_inaccurate") || text.contains("x_new_code") || text.contains("_"))
+        assertTrue(text.contains("3 条弹幕"))
+        assertTrue(text.contains("另有 1 条服务提示"))
+        assertNull(AiWarningText.summary(emptyList()))
+    }
+
+    @Test
+    fun unreadableGuardRecordFailsClosedWithoutNewOperationOrPaidRequest() {
+        val unreadable = object : InMemoryAiReanalysisGuardStore() {
+            override suspend fun load(scope: AiAccountScope, jobId: String): AiReanalysisGuard? =
+                throw AiReanalysisGuardUnreadableException("corrupt")
+        }
+        exerciseCustom(
+            guardStore = unreadable,
+            wrapRepository = { delegate -> paidRepo.attach(delegate) },
+        ) { h ->
+            reachResults(h, withDanmaku = true)
+            h.vm.onEvent(AiEvent.OpenReanalysis)
+            settle()
+            val ui = h.vm.uiState.value
+            assertEquals(AiScreen.Reanalysis, ui.screen)
+            assertTrue(ui.reanalysis.outcomeProtected)
+            h.vm.onEvent(AiEvent.SubmitReanalysis)
+            settle()
+            assertEquals(0, paidRepo.calls.size)
+        }
     }
 
     @Test

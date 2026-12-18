@@ -1,0 +1,10 @@
+gate=G1 (local isolated backend, real network over adb reverse + TLS)
+captured_date=2026-12-18
+device=HUAWEI NOH-AN00 (serial omitted)  android=12 (SDK 31)  build=NOH-AN00 4.2.0.196(C00E182R6P6)
+android_repo_sha=9a28d340888b4648dd881d95a12ea5fbbb7c7144
+backend_repo_sha=23d25ccde8d1c561d1c1c6c673f7e03e6df44b9f
+aiInt_apk_sha256=7e5f2b495da6f171e1ad9e6ab2b0998df9b846290d397c37afe54ae9011a535b
+aiInt_build=assembleAiInt -PaiIntProductionEnabled=true -PaiIntServerHost=127.0.0.1  (AI_USE_FAKE=false AI_PRODUCTION_ENABLED=true AI_ALLOWED_HOST=127.0.0.1)
+installed=com.pockt48.lrc_to_cc_video.aiint (1.0-aiint) and com.pockt48.lrc_to_cc_video.debug (1.0) side by side; formal package not installed on this device
+backend=profile deploy/mobile-integration.env.example -> DATA_DIR/MAINTENANCE_DIR under /tmp/p48-g1i, DATABASE_NAME=mobile-integration.sqlite3, port 18765, AUTH_REQUIRED, MOBILE_API_ENABLED only
+tls=self-signed 127.0.0.1 certificate (30 days), trusted only by the aiInt build via network_security_config; verification not disabled

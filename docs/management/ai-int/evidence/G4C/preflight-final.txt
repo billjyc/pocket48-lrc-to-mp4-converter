@@ -1,0 +1,29 @@
+# G4-C 最终 Preflight（只读安全门禁）记录 — 2026-12-18 23:0x CST
+
+## 1. 服务运行期间（已记录，隔离库被 API/Worker 打开时）
+mobile_jobs_active=0 mobile_jobs_leased=0 mobile_stages_in_flight_or_unknown=0 mobile_summary_nodes_calling_or_unknown=0 mobile_highlight_calls_calling_or_unknown=0
+preflight_exit=0
+
+## 2. 服务全部停止后的首次直接执行（仅文件、无 -shm/-wal）
+$ bash scripts/mobile-preflight.sh /tmp/p48-g4b-final-gate/data/mobile-g4b-final-gate.sqlite3
+NOT SAFE: database unreadable or corrupt
+preflight_exit=3
+说明：并非数据库损坏。PRAGMA quick_check=ok、migrations_total=43；脚本使用
+`sqlite3 -readonly`，隔离库为 WAL 模式且所有连接关闭后已移除 -wal/-shm，
+在只读连接无法创建 -shm 时 sqlite3 直接报错（fail closed）。已在隔离副本上复现。
+处理：先用 sqlite3 打开一次（生成 -shm/-wal，不修改业务数据）后重跑。
+
+## 3. 生成 -shm/-wal 后重跑（最终结果）
+$ sqlite3 /tmp/p48-g4b-final-gate/data/mobile-g4b-final-gate.sqlite3 "PRAGMA quick_check;"
+ok
+$ bash scripts/mobile-preflight.sh /tmp/p48-g4b-final-gate/data/mobile-g4b-final-gate.sqlite3
+mobile_jobs_active=0 mobile_jobs_leased=0 mobile_stages_in_flight_or_unknown=0 mobile_summary_nodes_calling_or_unknown=0 mobile_highlight_calls_calling_or_unknown=0
+preflight_exit=0
+
+## 4. 复核
+PRAGMA quick_check=ok
+migrations_total=43（含 043_mobile_budget.sql）
+mobile_jobs=0 mobile_uploads=0 mobile_budget_calls=0 mobile_stages=0 mobile_summary_nodes=0 mobile_highlight_calls=0
+mobile_budget：CNY / limit_micros=5000000 / spent=0 / reserved=0 / unknown=0 / guard_state=ok / pricing_version=cn-2026-12
+隔离库文件 SHA-256：eec3d8550e37a052cf75f11762eae2026c09392a90f8230f38aedcdcd6ffb05d
+生产 Web DB SHA-256：240e43d955179c9481104ba6838d6754b28069c7070b8cbd0092fdf1a0849e2c（与任务前一致）

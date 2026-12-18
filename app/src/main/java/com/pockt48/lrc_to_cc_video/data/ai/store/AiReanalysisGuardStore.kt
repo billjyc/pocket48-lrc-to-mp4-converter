@@ -8,8 +8,13 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReanalysisGuard
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReanalysisRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReviewBudget
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiReanalysisGuardStore
+import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiReanalysisGuardUnreadableException
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.UUID
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -22,7 +27,9 @@ import org.json.JSONObject
 
 /**
  * 文件实现的重新推荐保护记录存储：按「服务地址 + 账号」哈希分目录，
- * 跨页面退出与进程重建保持未确认操作身份；损坏记录按缺失处理但不会主动放行新请求之外的操作。
+ * 跨页面退出与进程重建保持未确认操作身份。记录损坏或不可读时 [load] 抛出
+ * [AiReanalysisGuardUnreadableException]（fail-closed），文件保持原样；写入使用临时文件
+ * 加原子替换，崩溃不会丢失旧记录。
  */
 internal class FileAiReanalysisGuardStore(
     private val rootDirectory: File,
@@ -31,14 +38,7 @@ internal class FileAiReanalysisGuardStore(
     private val mutex = Mutex()
 
     override suspend fun load(scope: AiAccountScope, jobId: String): AiReanalysisGuard? = withContext(ioDispatcher) {
-        val file = fileFor(scope, jobId)
-        if (!file.isFile) return@withContext null
-        val text = try {
-            file.readText(Charsets.UTF_8)
-        } catch (error: IOException) {
-            return@withContext null
-        }
-        decode(text, jobId)
+        mutex.withLock { readLocked(fileFor(scope, jobId), jobId) }
     }
 
     override suspend fun save(scope: AiAccountScope, guard: AiReanalysisGuard) {
@@ -46,14 +46,26 @@ internal class FileAiReanalysisGuardStore(
         val file = fileFor(scope, guard.jobId)
         withContext(ioDispatcher) {
             mutex.withLock {
-                file.parentFile?.mkdirs()
-                val temp = File(file.parentFile, "${file.name}.${UUID.randomUUID()}.tmp")
+                val parent = file.parentFile ?: throw IOException("Guard directory unavailable")
+                if (!parent.isDirectory && !parent.mkdirs() && !parent.isDirectory) {
+                    throw IOException("Could not create guard directory")
+                }
+                val temp = File(parent, "${file.name}.${UUID.randomUUID()}.tmp")
                 try {
-                    temp.writeBytes(encoded)
-                    if (file.exists()) file.delete()
-                    if (!temp.renameTo(file)) {
-                        temp.delete()
-                        file.writeBytes(encoded)
+                    FileOutputStream(temp).use { output ->
+                        output.write(encoded)
+                        output.flush()
+                        output.fd.sync()
+                    }
+                    try {
+                        Files.move(
+                            temp.toPath(),
+                            file.toPath(),
+                            StandardCopyOption.ATOMIC_MOVE,
+                            StandardCopyOption.REPLACE_EXISTING,
+                        )
+                    } catch (error: AtomicMoveNotSupportedException) {
+                        throw IOException("Atomic replace is not supported for guard file", error)
                     }
                 } catch (error: IOException) {
                     temp.delete()
@@ -63,13 +75,28 @@ internal class FileAiReanalysisGuardStore(
         }
     }
 
-    override suspend fun clear(scope: AiAccountScope, jobId: String) {
+    override suspend fun clearIfOperation(scope: AiAccountScope, jobId: String, operationId: String): Boolean =
         withContext(ioDispatcher) {
             mutex.withLock {
                 val file = fileFor(scope, jobId)
-                if (file.exists()) file.delete()
+                // 记录不可读时不删除：无法确认操作 ID，保持保护。
+                val current = readLocked(file, jobId) ?: return@withLock false
+                if (current.operationId != operationId) return@withLock false
+                if (!file.delete() && file.exists()) throw IOException("Could not delete guard file")
+                true
             }
         }
+
+    private fun readLocked(file: File, jobId: String): AiReanalysisGuard? {
+        if (!file.exists()) return null
+        if (!file.isFile) throw AiReanalysisGuardUnreadableException("Guard path is not a file")
+        val text = try {
+            file.readText(Charsets.UTF_8)
+        } catch (error: IOException) {
+            throw AiReanalysisGuardUnreadableException("Could not read guard file", error)
+        }
+        return decode(text, jobId)
+            ?: throw AiReanalysisGuardUnreadableException("Guard file is corrupt")
     }
 
     private fun fileFor(scope: AiAccountScope, jobId: String): File =
@@ -102,14 +129,14 @@ internal class FileAiReanalysisGuardStore(
         val jobId = obj.getString("job_id")
         if (jobId != expectedJobId) return null
         val operationId = obj.getString("operation_id")
-        val reasonCode = obj.optString("reason_code", "unknown")
-        val uncertain = obj.optBoolean("uncertain", true)
+        val reasonCode = obj.getString("reason_code")
+        val uncertain = obj.getBoolean("uncertain")
         val baseResultVersion = obj.getLong("base_result_version")
-        val budget = AiReviewBudget.fromWire(obj.getString("review_budget")) ?: AiReviewBudget.Standard
-        val prefer = decodeCategories(obj.optJSONArray("prefer"))
-        val avoid = decodeCategories(obj.optJSONArray("avoid"))
-        val danmakuMode = obj.optString("danmaku_mode", "none")
-        val allowPaidScan = obj.optBoolean("allow_paid_scan", false)
+        val budget = AiReviewBudget.fromWire(obj.getString("review_budget")) ?: return null
+        val prefer = decodeCategories(obj.getJSONArray("prefer")) ?: return null
+        val avoid = decodeCategories(obj.getJSONArray("avoid")) ?: return null
+        val danmakuMode = obj.getString("danmaku_mode")
+        val allowPaidScan = obj.getBoolean("allow_paid_scan")
         val danmaku = when (danmakuMode) {
             "reuse" -> AiDanmaku.Reuse
             "none" -> AiDanmaku.None
@@ -133,18 +160,17 @@ internal class FileAiReanalysisGuardStore(
         null
     }
 
-    private fun decodeCategories(array: JSONArray?): List<AiHighlightCategory> {
-        if (array == null) return emptyList()
+    private fun decodeCategories(array: JSONArray): List<AiHighlightCategory>? {
         val result = ArrayList<AiHighlightCategory>(array.length())
         for (i in 0 until array.length()) {
-            val category = AiHighlightCategory.fromWire(array.optString(i)) ?: continue
+            val category = AiHighlightCategory.fromWire(array.getString(i)) ?: return null
             if (category !in result) result += category
         }
         return result
     }
 }
 
-internal class InMemoryAiReanalysisGuardStore : AiReanalysisGuardStore {
+internal open class InMemoryAiReanalysisGuardStore : AiReanalysisGuardStore {
     private val mutex = Mutex()
     private val records = HashMap<Pair<String, String>, AiReanalysisGuard>()
 
@@ -156,7 +182,14 @@ internal class InMemoryAiReanalysisGuardStore : AiReanalysisGuardStore {
         mutex.withLock { records[scope.key() to guard.jobId] = guard }
     }
 
-    override suspend fun clear(scope: AiAccountScope, jobId: String) {
-        mutex.withLock { records.remove(scope.key() to jobId) }
-    }
+    override suspend fun clearIfOperation(scope: AiAccountScope, jobId: String, operationId: String): Boolean =
+        mutex.withLock {
+            val key = scope.key() to jobId
+            if (records[key]?.operationId == operationId) {
+                records.remove(key)
+                true
+            } else {
+                false
+            }
+        }
 }

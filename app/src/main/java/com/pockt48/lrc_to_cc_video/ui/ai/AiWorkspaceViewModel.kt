@@ -549,13 +549,15 @@ internal class AiWorkspaceViewModel @Inject constructor(
                     result = snapshot?.result,
                     revision = snapshot?.status?.revision ?: 0L,
                     resultVersion = snapshot?.latestResultVersion ?: 0L,
-                    offline = snapshot != null,
+                    // 未尝试同步前不标记「离线」；随后单次同步失败才标记离线缓存。
+                    offline = false,
                     syncError = if (snapshot != null) "已恢复上次任务记录" else null,
                 ),
             )
         }
         persistJobIdentity()
         loadReanalysisGuardFor(context, jobId)
+        confirmRestoredResult(context, jobId, snapshot)
     }
 
     private suspend fun applyRestoredCompletedTask(
@@ -588,13 +590,24 @@ internal class AiWorkspaceViewModel @Inject constructor(
                     result = snapshot?.result,
                     revision = snapshot?.status?.revision ?: 0L,
                     resultVersion = snapshot?.latestResultVersion ?: 0L,
-                    offline = snapshot != null,
+                    // 未尝试同步前不标记「离线」；随后单次同步失败才标记离线缓存。
+                    offline = false,
                     syncError = if (snapshot != null) "已恢复上次任务记录" else null,
                 ),
             )
         }
         persistJobIdentity()
         loadReanalysisGuardFor(context, jobId)
+        confirmRestoredResult(context, jobId, snapshot)
+    }
+
+    /** 已恢复终态缓存后做一次只读状态同步：成功则在线，失败由 handleSyncFailure 标记离线缓存。 */
+    private suspend fun confirmRestoredResult(context: ActionContext, jobId: String, snapshot: AiJobSnapshot?) {
+        if (snapshot?.result == null || snapshot.status.status.isTerminal.not()) return
+        if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return
+        // 会话事件可能已递增 epoch（同一账号）；用当前上下文，账号不同则 currentContext 不匹配直接跳过。
+        val now = currentContext()?.takeIf { it.scope == context.scope } ?: return
+        syncJobInternal(now, jobId)
     }
 
     // ---- Source material ----
@@ -1251,23 +1264,24 @@ internal class AiWorkspaceViewModel @Inject constructor(
         }
     }
 
-    private fun applySnapshot(context: ActionContext, jobId: String, snapshot: AiJobSnapshot) {
-        if (!isCurrent(context)) return
+    /** 返回本次快照是否应用并解除了重新推荐保护记录。 */
+    private fun applySnapshot(context: ActionContext, jobId: String, snapshot: AiJobSnapshot): Boolean {
+        if (!isCurrent(context)) return false
         val current = mutableState.value
-        if (current.job.jobId != jobId) return
-        if (snapshot.status.jobId != jobId) return
+        if (current.job.jobId != jobId) return false
+        if (snapshot.status.jobId != jobId) return false
         val existing = current.job
         // 单调约束：旧响应迟到不得回退状态或结果。
-        if (snapshot.status.revision < existing.revision) return
-        if (snapshot.latestResultVersion < existing.resultVersion && existing.result != null) return
+        if (snapshot.status.revision < existing.revision) return false
+        if (snapshot.latestResultVersion < existing.resultVersion && existing.result != null) return false
         val result = snapshot.result ?: existing.result
-        if (result != null && result.jobId != jobId) return
+        if (result != null && result.jobId != jobId) return false
         val resultVersion = maxOf(snapshot.latestResultVersion, existing.resultVersion)
         val versionAdvanced = resultVersion > existing.resultVersion
         val activeGuard = reanalysisGuard?.takeIf { it.jobId == jobId && it.uncertain }
-        val guardResolved = activeGuard != null && result != null &&
-            resultVersion > activeGuard.request.baseResultVersion
         val status = snapshot.status
+        // 与 verifyReanalysisOutcome 共用同一判定：完整结果版本、服务端状态版本、终态、非 pending 缺一不可。
+        val guardResolved = activeGuard?.isResolvedBy(status, result, snapshot.resultSyncPending) == true
         snapshot.source?.sourceFingerprint?.let { resultSourceFingerprint = it }
         resultSourceFingerprint = result?.sourceFingerprint ?: resultSourceFingerprint
         val terminal = status.status.isTerminal
@@ -1335,11 +1349,12 @@ internal class AiWorkspaceViewModel @Inject constructor(
                 ),
             )
         }
-        if (guardResolved) {
+        if (guardResolved && activeGuard != null) {
             reanalysisGuard = null
-            viewModelScope.launch { clearReanalysisGuardPersisted(context.scope, jobId) }
+            viewModelScope.launch { clearReanalysisGuardPersisted(context.scope, jobId, activeGuard.operationId) }
         }
         persistJobIdentity()
+        return guardResolved
     }
 
     private fun defaultResultTab(status: AiJobStatus, result: com.pockt48.lrc_to_cc_video.domain.ai.model.AiAnalysisResult?): AiResultTab {
@@ -1817,11 +1832,14 @@ internal class AiWorkspaceViewModel @Inject constructor(
                             results = it.results.copy(tab = AiResultTab.Highlights),
                         )
                     }
-                    // 保留保护记录直到远端结果同步成功；同步失败时下次进入仍要求先核验。
-                    val synced = syncJobInternal(context, jobId)
+                    // 保护记录只在 applySnapshot 核验到新结果版本且任务终态后清除；
+                    // 同步失败、版本未前进或非终态时保留，下次进入仍要求先核验。
+                    syncJobInternal(context, jobId)
                     if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return@launch
-                    if (synced) {
-                        clearReanalysisGuard(context.scope, jobId, unlockMessage = null)
+                    if (reanalysisGuard?.takeIf { it.jobId == jobId && it.operationId == operation } != null) {
+                        mutableState.update {
+                            it.copy(reanalysis = it.reanalysis.copy(outcomeProtected = true, message = OUTCOME_PROTECTED_MESSAGE))
+                        }
                     }
                 }
                 is AiCallResult.Failure -> handleReanalysisFailure(context, jobId, result.failure)
@@ -1848,8 +1866,9 @@ internal class AiWorkspaceViewModel @Inject constructor(
     private suspend fun handleReanalysisFailure(context: ActionContext, jobId: String, failure: AiFailure) {
         if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return
         if (failure is AiFailure.NotAuthenticated || (failure is AiFailure.Api && failure.status == 401)) {
+            val operation = reanalysisGuard?.takeIf { it.jobId == jobId }?.operationId
             clearReanalysisGuardMemory(jobId)
-            clearReanalysisGuardPersisted(context.scope, jobId)
+            clearReanalysisGuardPersisted(context.scope, jobId, operation)
             mutableState.update { it.copy(reanalysis = it.reanalysis.copy(submitting = false)) }
             applySession(repository.session.value)
             return
@@ -1893,8 +1912,9 @@ internal class AiWorkspaceViewModel @Inject constructor(
             return
         }
         // 明确失败（未产生未知结果）：清除保护记录并保留旧结果。
+        val failedOperation = reanalysisGuard?.takeIf { it.jobId == jobId }?.operationId
         clearReanalysisGuardMemory(jobId)
-        clearReanalysisGuardPersisted(context.scope, jobId)
+        clearReanalysisGuardPersisted(context.scope, jobId, failedOperation)
         val code = (failure as? AiFailure.Api)?.error?.code
         when {
             ApiFailureCode.matches(failure, AiResultRules.PAID_SCAN_REQUIRED) -> {
@@ -1978,10 +1998,11 @@ internal class AiWorkspaceViewModel @Inject constructor(
             if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return@launch
             when (result) {
                 is AiCallResult.Success -> {
-                    applySnapshot(context, jobId, result.value)
+                    // 与 applySnapshot 共用 AiReanalysisGuard.isResolvedBy；不再单独比较版本或终态。
+                    val resolved = applySnapshot(context, jobId, result.value)
                     if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return@launch
                     val latest = mutableState.value
-                    if (latest.job.resultVersion > guard.request.baseResultVersion) {
+                    if (resolved) {
                         clearReanalysisGuard(context.scope, jobId, unlockMessage = null)
                         mutableState.update {
                             it.copy(
@@ -1998,15 +2019,20 @@ internal class AiWorkspaceViewModel @Inject constructor(
                         }
                     } else {
                         val stillRunning = latest.job.status?.status?.isTerminal == false
+                        // 服务端状态已前进但本地尚未取得对应完整结果：继续等待，不提供「继续新推荐」。
+                        val resultPending = !stillRunning &&
+                            (latest.job.status?.resultVersion ?: 0L) > guard.request.baseResultVersion
                         mutableState.update {
                             it.copy(
                                 reanalysis = it.reanalysis.copy(
                                     verifyingOutcome = false,
                                     outcomeProtected = true,
-                                    proceedConfirmationRequired = !stillRunning,
+                                    proceedConfirmationRequired = !stillRunning && !resultPending,
                                     error = null,
                                     message = if (stillRunning) {
                                         "云端仍在处理，请稍后再次核验；核验前不会发起新的重新推荐。"
+                                    } else if (resultPending) {
+                                        "云端结果已更新，完整结果仍在同步，请稍后再次核验；核验前不会发起新的重新推荐。"
                                     } else {
                                         "云端未返回新的结果版本。继续发起新的推荐可能新增费用，需要你明确确认。"
                                     },
@@ -2063,9 +2089,11 @@ internal class AiWorkspaceViewModel @Inject constructor(
         }
     }
 
-    private suspend fun clearReanalysisGuardPersisted(scope: AiAccountScope, jobId: String) {
+    /** 按操作 ID 条件清除；[operationId] 为空（内存中无对应保护记录）时不删除持久记录，保持 fail-closed。 */
+    private suspend fun clearReanalysisGuardPersisted(scope: AiAccountScope, jobId: String, operationId: String?) {
+        if (operationId == null) return
         try {
-            reanalysisGuards.clear(scope, jobId)
+            reanalysisGuards.clearIfOperation(scope, jobId, operationId)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -2074,8 +2102,9 @@ internal class AiWorkspaceViewModel @Inject constructor(
     }
 
     private fun clearReanalysisGuard(scope: AiAccountScope, jobId: String, unlockMessage: String?) {
+        val operation = reanalysisGuard?.takeIf { it.jobId == jobId }?.operationId
         clearReanalysisGuardMemory(jobId, unlockMessage)
-        viewModelScope.launch { clearReanalysisGuardPersisted(scope, jobId) }
+        viewModelScope.launch { clearReanalysisGuardPersisted(scope, jobId, operation) }
     }
 
     private suspend fun loadReanalysisGuardFor(context: ActionContext, jobId: String) {
@@ -2250,10 +2279,15 @@ internal class AiWorkspaceViewModel @Inject constructor(
         val current = mutableState.value
         val next = AiHomePresentation.resumeScreen(current)
         mutableState.update { it.copy(screen = next) }
-        if (next != AiScreen.Running) return
+        if (next != AiScreen.Running && next != AiScreen.Results && next != AiScreen.Partial) return
         val jobId = current.job.jobId ?: return
-        if (current.job.fakeSimulation != null || current.job.status?.status?.isTerminal == true) return
+        if (current.job.fakeSimulation != null) return
         val context = currentContext() ?: return
+        if (current.job.status?.status?.isTerminal == true) {
+            // 终态缓存：一次只读同步确认在线/离线，不轮询、不触发任何付费操作。
+            if (current.job.result != null) viewModelScope.launch { syncJobInternal(context, jobId) }
+            return
+        }
         viewModelScope.launch { syncJobInternal(context, jobId) }
         schedulePoll(context, jobId)
     }

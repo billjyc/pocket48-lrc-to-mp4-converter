@@ -1,0 +1,23 @@
+$ openssl x509 -in cert.pem -noout -subject -issuer -dates -fingerprint -sha256 -ext subjectAltName
+subject=CN=127.0.0.1
+issuer=CN=127.0.0.1
+notBefore=Dec 18 12:32:26 2026 GMT
+notAfter=Jan 17 12:32:26 2027 GMT
+sha256 Fingerprint=A9:37:BC:31:F1:59:46:47:9A:02:4D:AE:9F:37:76:56:10:84:9D:DF:A8:2E:B3:B1:84:42:56:71:9D:9A:08:43
+X509v3 Subject Alternative Name: 
+    IP Address:127.0.0.1, DNS:localhost
+
+$ openssl verify -CAfile cert.pem cert.pem
+/tmp/p48-g4/tls/cert.pem: OK
+
+$ openssl x509 -in cert.pem -noout -checkip 127.0.0.1   # IP SAN 匹配
+IP 127.0.0.1 does match certificate
+
+$ openssl x509 -in cert.pem -noout -checkhost localhost   # DNS SAN 匹配（-checkhost 仅检查 DNS，不检查 IP）
+Hostname localhost does match certificate
+
+$ shasum -a 256 cert.pem
+8191b4b719a484893b3f7b96dc42c68aeab5b710baa8ada33ec162c317d36e39  /tmp/p48-g4/tls/cert.pem
+
+联调期间在线握手：openssl s_client -connect 127.0.0.1:18770 -CAfile cert.pem -verify_return_error → Verify return code: 0 (ok)
+APK 内置 res/raw/ai_int_local_cert.pem 与本证书文件 SHA-256 一致（8191b4b7...36e39）；httpx/android 均以该证书作为信任锚完成主机名校验。

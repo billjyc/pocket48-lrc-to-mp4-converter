@@ -1,0 +1,19 @@
+cleanup worker running; adapter=None
+INFO:pocket48_summarizer.mobile.worker:Mobile objects state=deleting count=11 bytes=8069703
+INFO:pocket48_summarizer.mobile.worker:Mobile objects state=issued count=1 bytes=733511
+INFO:pocket48_summarizer.mobile.worker:Mobile objects state=verified count=1 bytes=733511
+INFO:pocket48_summarizer.mobile.worker:Mobile objects state=deleting count=11 bytes=8069703
+INFO:pocket48_summarizer.mobile.worker:Mobile objects state=verified count=2 bytes=1467022
+INFO:pocket48_summarizer.mobile.worker:Mobile objects state=deleting count=11 bytes=8069703
+INFO:pocket48_summarizer.mobile.worker:Mobile objects state=verified count=2 bytes=1467022
+INFO:oss2.api:Start to delete object, bucket: pocket48-billjyc, key: mobile/v1/audio/20261218/3b6ffe80a010b6b330937c2f5eaec179
+INFO:oss2.api:Start to delete object, bucket: pocket48-billjyc, key: mobile/v1/audio/20261218/dd0b09a2fc67aa2d9b6fb61407fc4e66
+INFO:oss2.api:Start to delete object, bucket: pocket48-billjyc, key: mobile/v1/audio/20261218/a37333e1c3afd8b8bf954336bda7fa24
+INFO:oss2.api:Start to delete object, bucket: pocket48-billjyc, key: mobile/v1/audio/20261218/3d99fdfe53988f6887cff84c6726d70d
+INFO:oss2.api:Start to delete object, bucket: pocket48-billjyc, key: mobile/v1/audio/20261218/2de2edc38a4300596dfb687c7961034a
+INFO:oss2.api:Start to delete object, bucket: pocket48-billjyc, key: mobile/v1/audio/20261218/562899e6f361fd815b7ab6de60c35592
+INFO:oss2.api:Start to delete object, bucket: pocket48-billjyc, key: mobile/v1/audio/20261218/64692ee240224e3a876e9a535314b301
+INFO:oss2.api:Start to delete object, bucket: pocket48-billjyc, key: mobile/v1/audio/20261218/35563a41ca7a1cdc45f70f603f85e2be
+INFO:oss2.api:Start to delete object, bucket: pocket48-billjyc, key: mobile/v1/audio/20261218/da6d113ab9b6d95506780a2d7cb69c6c
+INFO:oss2.api:Start to delete object, bucket: pocket48-billjyc, key: mobile/v1/audio/20261218/79f442d7bd9c2db667e55321b9c7dd0f
+INFO:oss2.api:Start to delete object, bucket: pocket48-billjyc, key: mobile/v1/audio/20261218/80b1013ef6fcdb79354887e1c1b22991
