@@ -19,13 +19,14 @@
 ## 2. 最新执行事实（G4-C-R，TRAE CN）
 
 - Android：main `509c1eca9bc4d604ba01fe97f7b2101ee2c4a640`；文档分支 `docs/ai-int-g4c-r-remediation`；未修改 Android 生产代码。
-- Backend：main 基线 `6321e42844afde631bab2b0d712d01a305aa8fd3`；整改分支 `fix/ai-int-g4c-r-runtime-safety` @ `3be0a1e0b39b6a1ac8fdbdf71322800ff66efb01`（含 `965af673617f7f0ff8d70202510d1a5794bc67cc`）；PR <https://github.com/billjyc/pocket48-summarizer/pull/2>（OPEN / MERGEABLE，未合并）。
+- Backend：main 基线 `6321e42844afde631bab2b0d712d01a305aa8fd3`；整改分支 `fix/ai-int-g4c-r-runtime-safety` @ `8617532b8455889609b6fd82e45a5e3c172bfa4f`（含 `965af67` 整改、`3be0a1e` CI、`8617532` BUGFIX-01）；PR <https://github.com/billjyc/pocket48-summarizer/pull/2>（OPEN / MERGEABLE，未合并）。
 - G4CR-01：新增 `WORKER_MODE=all|web|mobile` 与 `pocket48-mobile-worker`；API 进程永不启动 `MobileWorker`；独立移动 Worker 使用同一配置/数据库/预算账本；维护目录单实例 `flock`；ready 仅真实启动后写入并清理；SIGINT/SIGTERM 优雅退出 0，启动失败/意外退出非零；重启冻结遗留 calling 调用。
 - G4CR-02：`TRUSTED_PROXY_IPS` 显式 IP/CIDR 白名单（默认空）；uvicorn `proxy_headers=False`；`TrustedProxyMiddleware` 仅信任白名单来源的单个转发头，重复/多值 fail closed；`TRUSTED_HOSTS` 禁止 `*`；Cookie Secure 行为有测试覆盖；示例配置与部署文档已更新。
 - G4CR-03：`mobile-preflight.sh` 委托 `mobile_preflight.py` 使用 `mode=ro` + `query_only` + 单一只读快照读取 WAL（不删 WAL、不强制 checkpoint）；新增预算账本一致性/guard/calling-unknown 与实例 schema 检查；`Database.initialize()` 显式关闭迁移连接、`busy_timeout` 前置；旧 G4-C 隔离库复验 exit 0 且主库哈希不变。
-- 测试：`715 passed, 0 failed, 0 skipped, 2 warnings`（89.24s，exit 0）；新增/受影响：`test_proxy_https.py` 15、`test_mobile_worker_cli.py` 6、`test_mobile_preflight_wal.py` 9、`test_paid_call_safety.py` 33。
-- 质量：变更文件 `ruff check` All checks passed；新增文件已 `ruff format`；`compileall`/`node --check`/`bash -n`/部署文件检查通过。
-- CI：GitHub Actions run `50328737085` **success**（Python 3.12.16，715 passed in 107.65s，pull_request）。
+- **G4-C-R-BUGFIX-01（commit `8617532`）**：Preflight 从 `schema_migrations` 强制校验 043 已应用；仅 042 旧库/缺 043 一律 exit 3 fail closed，禁止用缺少预算表推断预算为零；043 后账本表和一致性检查保留；无自动迁移。新增 7 个临时 SQLite 用例（042 阻断、缺 043 表缺失/存在阻断、043 标记但表缺失阻断、043 账本不一致阻断、043 正常通过、043 原有活动检查）。
+- 测试（BUGFIX-01 后）：`722 passed, 0 failed, 0 skipped, 2 warnings`（86.50s，exit 0）；`test_mobile_preflight_wal.py` 16 passed、`test_mobile_integration_profile.py` 29 passed；此前全套：`715 passed`。新增/受影响：`test_proxy_https.py` 15、`test_mobile_worker_cli.py` 6、`test_paid_call_safety.py` 33。
+- 质量：变更文件 `ruff check` All checks passed；新增/修改预检文件 `ruff format` 已执行；`compileall`/`node --check`/`bash -n`/部署文件检查通过。
+- CI：GitHub Actions run `50330939619` 对应 BUGFIX-01 提交 `8617532` **success**（2m25s，722 passed）；历史 run `50328737085` success（715 passed）。证据：`evidence/G4CR/G4-C-R-BUGFIX-01-ci.txt`。
 - 零付费与生产保护：真实 ASR/LLM 0 次、新增费用 ¥0、无上传/OSS 操作、生产 Web 数据库未连接/修改、未合并 main、未部署、未发布。
 - 完整报告：`docs/management/ai-int/G4-C-R-implementation-report.md`；证据：`docs/management/ai-int/evidence/G4CR/`。
 

@@ -10,10 +10,10 @@
 |---|---|
 | G4CR-01 正式 MobileWorker 启动入口 | **PASS** |
 | G4CR-02 HTTPS 反向代理信任边界 | **PASS** |
-| G4CR-03 SQLite WAL Preflight | **PASS** |
+| G4CR-03 SQLite WAL Preflight | **PASS**（含 G4-C-R-BUGFIX-01 强制 Migration 043） |
 | G4-B 单次付费请求安全复验 | **PASS**（Mock/Fake 33 用例；真实调用 0） |
 | 现有 Web 回归 | **PASS**（全量 715 passed） |
-| Backend 全量测试 | **PASS**（715 passed / 0 failed / 0 skipped / 2 warnings） |
+| Backend 全量测试 | **PASS**（BUGFIX-01 后 722 passed / 0 failed / 0 skipped / 2 warnings） |
 | Ruff（本次修改/新增文件） | **PASS**（All checks passed） |
 | CI | **PASS**（GitHub Actions run 50328737085，success，715 passed） |
 | 文档与 Issue | 本报告 + `G4-progress.md` + `G4-report.md` + Backend `deploy/README.md` §8–10 + Issue #56 更新 |
@@ -29,6 +29,7 @@
 - Backend 功能分支：`fix/ai-int-g4c-r-runtime-safety`
   - `965af673617f7f0ff8d70202510d1a5794bc67cc` — 运行安全整改与测试/文档
   - `3be0a1e0b39b6a1ac8fdbdf71322800ff66efb01` — PR CI 工作流
+  - `8617532b8455889609b6fd82e45a5e3c172bfa4f` — G4-C-R-BUGFIX-01 Preflight 强制 Migration 043
 - Backend PR：<https://github.com/billjyc/pocket48-summarizer/pull/2>（OPEN / MERGEABLE，未合并）
 - Android 仓库仅更新文档/证据分支 `docs/ai-int-g4c-r-remediation`；未修改 Android 生产代码。
 - 后端固定提交未被改写；本阶段从 main 新建分支开发。
@@ -109,6 +110,8 @@
 | `.venv/bin/python -m pytest -q tests/test_mobile_preflight_wal.py` | 9 passed |
 | `.venv/bin/python -m pytest -q tests/test_paid_call_safety.py` | 33 passed |
 | `.venv/bin/python -m pytest -q tests/test_mobile_integration_profile.py` | 29 passed |
+| `.venv/bin/python -m pytest -q tests/test_mobile_preflight_wal.py`（BUGFIX-01 后） | **16 passed** |
+| `.venv/bin/python -m pytest -q`（BUGFIX-01 后，commit `8617532`） | **722 passed, 0 failed, 0 skipped, 2 warnings（86.50s，exit 0）**；日志 `evidence/G4CR/G4-C-R-BUGFIX-01-pytest.log` |
 | `.venv/bin/python -m pytest -q tests/test_cli_entry.py` | 2 passed |
 | `.venv/bin/python -m pytest -q tests/test_worker.py` | 8 passed |
 | `uvx ruff check <本次修改/新增 14 个文件>` | **All checks passed**（exit 0）；日志 `evidence/G4CR/G4-C-R-ruff.log` |
@@ -118,7 +121,7 @@
 | `bash -n`（5 个部署脚本 + `scripts/mobile-preflight.sh`） | 通过 |
 | 部署文件存在性检查 | 通过 |
 | `bash scripts/mobile-preflight.sh /tmp/p48-g4b-final-gate/data/mobile-g4b-final-gate.sqlite3` | **exit 0**；输出含 `mobile_budget_calls_calling_or_unknown=0`；主库 SHA-256 保持 `eec3d855...ffb05d`（`evidence/G4CR/G4-C-R-preflight-g4c-db.log`） |
-| GitHub Actions CI | **success**：run `50328737085`，Python 3.12.16，**715 passed, 2 warnings in 107.65s**；含 deploy validate 等价检查（verify-color-emoji/compileall/node/bash/部署文件）；见 `evidence/G4CR/G4-C-R-ci.txt` |
+| GitHub Actions CI | **success**：run `50328737085`（715 passed）；BUGFIX-01 提交 `8617532` 的 CI run `50330939619` **success**（722 passed，2m25s，Python 3.12.16）；含 deploy validate 等价检查（verify-color-emoji/compileall/node/bash/部署文件）；见 `evidence/G4CR/G4-C-R-ci.txt`、`evidence/G4CR/G4-C-R-BUGFIX-01-ci.txt` |
 
 说明：仓库原有 Ruff 全量基线存在历史告警（与本轮无关），本轮仅保证本次修改/新增文件 0 告警；CI 工作流执行测试、格式基础检查与部署验证，不引入全量历史 lint 阻断。
 
@@ -217,3 +220,34 @@
 ## 13. 停止声明
 
 本阶段完成后立即停止，不合并 PR、不部署、不发布、不修改生产配置/数据库、不调用真实供应商、不启动 G4-C 真实重排；等待 ChatGPT 独立审核 PR #2、代码 Diff、日志与 CI 结果，以及项目所有者确认。
+
+## 14. G4-C-R-BUGFIX-01：Preflight 强制 Migration 043（2026-12-18）
+
+### 14.1 问题
+`scripts/mobile_preflight.py` 在 `mobile_budget` 与 `mobile_budget_calls` 均不存在时跳过预算账本检查，因此仅应用 Migration 042 的旧数据库可能返回 exit 0，违反当前 G4-B 费用安全门禁。
+
+### 14.2 修复方案（commit `8617532b8455889609b6fd82e45a5e3c172bfa4f`）
+- 从 `schema_migrations` 读取已应用版本，要求存在 `043` 或 `043_*` 记录（实际 `043_mobile_budget.sql`）；未应用时 `unsafe` 退出 **3（fail closed）**，不执行自动迁移。
+- 043 存在后强制 `mobile_budget` 与 `mobile_budget_calls` 表存在；缺任一表 exit 3，不再把缺失预算表推断为预算为零。
+- 043 之后的预算账本一致性检查完整保留：账本行缺失但存在调用 → exit 3；`CNY`/正限额/非负计数/`calling.reserved`/`unknown.reserved`/`settled.actual` 求和匹配；`guard_state='ok'` 以外继续 exit 2；`calling/unknown` 调用继续计入 exit 2。
+- 其他退出码语义不变：0 安全；2 活动/未决/guard fail_closed；3 数据库缺失/不可读/锁定/损坏/错误实例/缺 043/账本不一致；64 用法；69 缺少 Python。`--first-deploy` 仍仅放行缺失/空/未初始化库，不隐藏已有活动，也不放行已初始化但缺 043 的旧库。
+- 同步更新 `deploy/README.md` §10 说明；未修改生产数据库/配置，未调用真实供应商。
+
+### 14.3 新增测试（临时 SQLite，真实迁移 001–042 构造旧库）
+`tests/test_mobile_preflight_wal.py` 新增 7 个用例：
+1. `test_preflight_blocks_database_with_only_migration_042`：仅 042 旧库（无预算表）→ exit 3，含 `--first-deploy` 仍 exit 3。
+2. `test_preflight_blocks_missing_043_without_budget_tables`：缺 043 且预算表不存在 → exit 3。
+3. `test_preflight_blocks_missing_043_even_if_budget_tables_exist`：缺 043 但预算表/账本存在 → 仍 exit 3。
+4. `test_preflight_blocks_043_rows_without_budget_tables`：043 记录存在但预算表缺失 → exit 3。
+5. `test_preflight_with_043_blocks_inconsistent_ledger`：043 存在但账本不一致 → exit 3。
+6. `test_preflight_with_043_and_consistent_ledger_is_allowed`：043 存在且账本正常 → exit 0，输出预算调用计数 0。
+7. `test_preflight_with_043_runs_existing_active_job_checks`：043 存在时原有活动任务检查仍生效 → exit 2。
+
+### 14.4 验证结果
+- 相关测试：`tests/test_mobile_preflight_wal.py` **16 passed**（5.08s）；`tests/test_mobile_integration_profile.py` **29 passed**；合计 45 passed。
+- 完整测试（commit `8617532`）：**722 passed, 0 failed, 0 skipped, 2 warnings（86.50s，exit 0）**；日志 `evidence/G4CR/G4-C-R-BUGFIX-01-pytest.log`。
+- Ruff：`scripts/mobile_preflight.py`、`tests/test_mobile_preflight_wal.py` **All checks passed**；`ruff format` 已执行；`bash -n scripts/mobile-preflight.sh`、`python -m compileall -q src` 通过。
+- Git Diff：`deploy/README.md`、`scripts/mobile_preflight.py`、`tests/test_mobile_preflight_wal.py`（+167/-37）；完整 Diff `evidence/G4CR/G4-C-R-BUGFIX-01.diff`。
+- 旧 G4-C 隔离库（已含 043）复验：exit 0，预算调用计数 0（`evidence/G4CR/G4-C-R-BUGFIX-01-preflight-g4c-db.log`）。
+- CI：GitHub Actions run <https://github.com/billjyc/pocket48-summarizer/actions/runs/50330939619> **success**（2m25s；722 passed, 2 warnings in 104.72s；Python 3.12.16）；摘要 `evidence/G4CR/G4-C-R-BUGFIX-01-ci.txt`。
+- PR #2 分支已推送至 `8617532b8455889609b6fd82e45a5e3c172bfa4f`，未合并、未部署、未调用真实供应商；等待 ChatGPT 重新审核。

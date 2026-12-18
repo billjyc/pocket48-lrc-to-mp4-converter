@@ -224,13 +224,13 @@
 
 ### 11.2 G4-C-R 后端整改（PASS，待审）
 
-- Backend 分支 `fix/ai-int-g4c-r-runtime-safety` @ `3be0a1e0b39b6a1ac8fdbdf71322800ff66efb01`（代码提交 `965af673617f7f0ff8d70202510d1a5794bc67cc`）；PR #2：<https://github.com/billjyc/pocket48-summarizer/pull/2>（OPEN，未合并）。
+- Backend 分支 `fix/ai-int-g4c-r-runtime-safety` @ `8617532b8455889609b6fd82e45a5e3c172bfa4f`（提交 `965af67` 整改、`3be0a1e` CI、`8617532` G4-C-R-BUGFIX-01）；PR #2：<https://github.com/billjyc/pocket48-summarizer/pull/2>（OPEN，未合并）。
 - G4CR-01 正式 MobileWorker 入口：**PASS**（`WORKER_MODE=all|web|mobile`、`pocket48-mobile-worker`、API 不启动 MobileWorker、单实例锁、ready/信号/意外退出/重启冻结）。
 - G4CR-02 HTTPS 反向代理信任边界：**PASS**（`TRUSTED_PROXY_IPS` 白名单、uvicorn `proxy_headers=False`、重复/多值头 fail closed、Host 禁止 `*`、Cookie Secure 测试、部署文档 §9）。
-- G4CR-03 SQLite WAL Preflight：**PASS**（`mode=ro` 单只读快照读取 WAL、不删 WAL/不 checkpoint、预算账本一致性/guard/calling-unknown、实例 schema 检查、锁定/损坏 fail closed；旧 G4-C 隔离库复验 exit 0 且主库哈希不变；部署文档 §10）。
+- G4CR-03 SQLite WAL Preflight：**PASS**（`mode=ro` 单只读快照读取 WAL、不删 WAL/不 checkpoint、预算账本一致性/guard/calling-unknown、实例 schema 检查、锁定/损坏 fail closed；旧 G4-C 隔离库复验 exit 0 且主库哈希不变；部署文档 §10）。**G4-C-R-BUGFIX-01**：强制 `schema_migrations` 存在 043，仅 042/缺 043 数据库一律 exit 3 fail closed，不再通过缺少预算表放行；新增 7 个临时 SQLite 用例。
 - 付费安全复验：**PASS**（33 passed；新增语义失败与手动 retry/重启原 call key 用例；429/JSON/schema/语义/截断/timeout/5xx/usage 缺失/restart/lease/App 恢复均最多一次供应商请求；Web 原重试回归通过）。
 - 供应商计费核验：官方文档确认 `qwen3.7-plus` 最大输出 131072（思考/非思考）、最大思维链 262144；`max_completion_tokens` 限制思维链+回答且超限停止；思考 Token 按输出 Token 计费；北京输入≤256k 输出 8 元/百万 token；`65536` 是应用 ceiling 而非供应商硬上限。未检索到“+10 token 容差”官方原文，保留防御性预留并标 NOT VERIFIED。证据：`evidence/G4CR/vendor-billing-evidence.md`。
-- 测试与 CI：全量 **715 passed / 0 failed / 0 skipped / 2 warnings**（本地 89.24s）；GitHub Actions CI run `50328737085` **success**（Python 3.12.16，715 passed in 107.65s）；变更文件 Ruff 通过；compileall/node/bash/部署文件检查通过。
+- 测试与 CI：BUGFIX-01 后全量 **722 passed / 0 failed / 0 skipped / 2 warnings**（本地 86.50s）；此前基线 715 passed；GitHub Actions CI run `50328737085` **success**（715 passed）；BUGFIX-01 提交 `8617532` CI run `50330939619` **success**（2m25s，722 passed）；变更文件 Ruff 通过；compileall/node/bash/部署文件检查通过。
 - 零付费与安全：真实 ASR/LLM 0 次、新增费用 ¥0、无上传/OSS、生产 DB/配置未修改、未部署、未合并 main、G4-C 真实重排未启动。
 - 完整报告：`G4-C-R-implementation-report.md`；证据目录：`evidence/G4CR/`；进度：`G4-progress.md`。
 

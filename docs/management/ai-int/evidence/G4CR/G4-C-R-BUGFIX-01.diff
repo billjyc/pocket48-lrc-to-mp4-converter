@@ -1,0 +1,265 @@
+commit 8617532b8455889609b6fd82e45a5e3c172bfa4f
+Author: billjyc <jiayicong@vip.qq.com>
+Date:   Fri Dec 18 23:48:07 2026 +0800
+
+    fix(mobile): require migration 043 in preflight before budget checks (G4-C-R-BUGFIX-01)
+
+diff --git a/deploy/README.md b/deploy/README.md
+index 5029104..5945232 100644
+--- a/deploy/README.md
++++ b/deploy/README.md
+@@ -252,7 +252,7 @@ WAL 与并发行为：
+ - 使用 SQLite URI `mode=ro` 只读连接、`PRAGMA query_only=ON` 与 `BEGIN` 建立单一读快照，通过 SQLite 读取已提交的 WAL 帧，包含主库未 checkpoint 的数据；不删除 `-wal`/`-shm`，不强制 checkpoint，不把读取失败或数据库锁定当作 0。
+ - 未提交事务中的活动任务不会出现在快照中（符合隔离语义）；已提交的活动任务在并发写入期间仍会被检测为不安全。`busy_timeout=2000ms`，锁超时或任何 SQLite 错误均按退出码 3 fail closed。
+ - 在干净关闭的 WAL 数据库上只读打开可能在可写目录生成空的 `-shm/-wal` 侧文件（SQLite WAL 读取机制）；主数据库文件字节保持不变。`Database.initialize()` 已显式关闭迁移连接，使正常运行结束时可完成 checkpoint。
+-- 检查范围：`mobile_jobs` 活动状态与未过期租约；`mobile_stages` 的 `submitting/submitted/unknown`；`mobile_summary_nodes` 与 `mobile_highlight_calls` 的 `calling/unknown`；迁移 043 后同时检查 `mobile_budget_calls` 的 `calling/unknown`。表不存在（早于对应迁移）时输出 `=absent` 而不计为活动。
+-- 预算账本一致性：有 `mobile_budget`/`mobile_budget_calls` 表时要求两边同时存在；存在账本行时校验 `CNY`、正整数限额、非负计数及 `calling.reserved=ledger.reserved`、`unknown.reserved=ledger.unknown`、`settled.actual=ledger.spent`；不一致返回 3，`guard_state='ok'` 以外返回 2。只有迁移尚未产生账本行且没有任何调用记录时才视为安全（应用启动会创建并校验账本）；有调用但缺账本行返回 3。
++- 检查范围：`schema_migrations` 必须已包含 043 迁移记录；缺少 043 的旧数据库（含仅迁移到 042）一律 exit 3 fail closed，不能用缺少预算表推断预算为零，且 Preflight 不执行自动迁移。`mobile_jobs` 活动状态与未过期租约；`mobile_stages` 的 `submitting/submitted/unknown`；`mobile_summary_nodes` 与 `mobile_highlight_calls` 的 `calling/unknown`；`mobile_budget_calls` 的 `calling/unknown`。038–041 的可选表不存在（早于对应迁移但已具备 043 的异常库）仍输出 `=absent` 而不计为活动。
++- 预算账本一致性：043 已应用时 `mobile_budget`/`mobile_budget_calls` 必须同时存在，否则 exit 3；存在账本行时校验 `CNY`、正整数限额、非负计数及 `calling.reserved=ledger.reserved`、`unknown.reserved=ledger.unknown`、`settled.actual=ledger.spent`；不一致返回 3，`guard_state='ok'` 以外返回 2。迁移 043 后尚未初始化的空账本表（无账本行且无调用）允许通过（应用启动会创建并校验账本）；有调用但缺账本行返回 3。
+ - 实例路径防误判：要求 `schema_migrations` 有记录且存在 `users` 核心表，否则按“不是初始化的 Pocket48 数据库/错误路径”返回 3。`--first-deploy` 仅接受缺失文件、空文件或未初始化空库，不会隐藏已有活动工作。
+ - API 与 Worker 共享同一 WAL 数据库；连接先设置 `busy_timeout=10000` 再设置其他 PRAGMA，写入使用 `BEGIN IMMEDIATE`。部署/切换槽位前仍需保证服务空闲或按脚本退出码等待排空。
+diff --git a/scripts/mobile_preflight.py b/scripts/mobile_preflight.py
+index f1a379c..b21042e 100644
+--- a/scripts/mobile_preflight.py
++++ b/scripts/mobile_preflight.py
+@@ -115,6 +115,14 @@ def run(database_path: str, first_deploy: bool) -> None:
+             unsafe(
+                 "file exists but is not an initialized Pocket48 database (wrong path?)"
+             )
++        versions = {
++            str(row[0])
++            for row in connection.execute("SELECT version FROM schema_migrations")
++        }
++        if not any(
++            version == "043" or version.startswith("043_") for version in versions
++        ):
++            unsafe("migration 043_mobile_budget.sql has not been applied")
+ 
+         now_ms = time.time_ns() // 1_000_000
+         checks = (
+@@ -173,43 +181,42 @@ def run(database_path: str, first_deploy: bool) -> None:
+ 
+         budget_present = has_table("mobile_budget")
+         calls_present = has_table("mobile_budget_calls")
+-        if budget_present != calls_present:
+-            unsafe("budget ledger tables are incomplete")
++        if not budget_present or not calls_present:
++            unsafe("budget ledger tables are missing after migration 043")
+         guard_blocked = False
+-        if budget_present:
+-            ledger = connection.execute(
+-                "SELECT * FROM mobile_budget WHERE id = 1"
++        ledger = connection.execute(
++            "SELECT * FROM mobile_budget WHERE id = 1"
++        ).fetchone()
++        call_count = connection.execute(
++            "SELECT COUNT(*) FROM mobile_budget_calls"
++        ).fetchone()[0]
++        if ledger is None:
++            if call_count:
++                unsafe("budget ledger row is missing while calls exist")
++        else:
++            if (
++                ledger["currency"] != "CNY"
++                or ledger["limit_micros"] <= 0
++                or ledger["spent_micros"] < 0
++                or ledger["reserved_micros"] < 0
++                or ledger["unknown_micros"] < 0
++                or ledger["guard_state"] not in ("ok", "fail_closed")
++            ):
++                unsafe("budget ledger is invalid")
++            sums = connection.execute(
++                """SELECT
++                coalesce(sum(CASE WHEN state='calling' THEN reserved_micros ELSE 0 END),0),
++                coalesce(sum(CASE WHEN state='unknown' THEN reserved_micros ELSE 0 END),0),
++                coalesce(sum(CASE WHEN state='settled' THEN actual_micros ELSE 0 END),0)
++                FROM mobile_budget_calls"""
+             ).fetchone()
+-            call_count = connection.execute(
+-                "SELECT COUNT(*) FROM mobile_budget_calls"
+-            ).fetchone()[0]
+-            if ledger is None:
+-                if call_count:
+-                    unsafe("budget ledger row is missing while calls exist")
+-            else:
+-                if (
+-                    ledger["currency"] != "CNY"
+-                    or ledger["limit_micros"] <= 0
+-                    or ledger["spent_micros"] < 0
+-                    or ledger["reserved_micros"] < 0
+-                    or ledger["unknown_micros"] < 0
+-                    or ledger["guard_state"] not in ("ok", "fail_closed")
+-                ):
+-                    unsafe("budget ledger is invalid")
+-                sums = connection.execute(
+-                    """SELECT
+-                    coalesce(sum(CASE WHEN state='calling' THEN reserved_micros ELSE 0 END),0),
+-                    coalesce(sum(CASE WHEN state='unknown' THEN reserved_micros ELSE 0 END),0),
+-                    coalesce(sum(CASE WHEN state='settled' THEN actual_micros ELSE 0 END),0)
+-                    FROM mobile_budget_calls"""
+-                ).fetchone()
+-                if (
+-                    sums[0] != ledger["reserved_micros"]
+-                    or sums[1] != ledger["unknown_micros"]
+-                    or sums[2] != ledger["spent_micros"]
+-                ):
+-                    unsafe("budget ledger is inconsistent with calls")
+-                guard_blocked = ledger["guard_state"] != "ok"
++            if (
++                sums[0] != ledger["reserved_micros"]
++                or sums[1] != ledger["unknown_micros"]
++                or sums[2] != ledger["spent_micros"]
++            ):
++                unsafe("budget ledger is inconsistent with calls")
++            guard_blocked = ledger["guard_state"] != "ok"
+ 
+         print(" ".join(report))
+         if guard_blocked:
+diff --git a/tests/test_mobile_preflight_wal.py b/tests/test_mobile_preflight_wal.py
+index e3cf4df..e5a5ab4 100644
+--- a/tests/test_mobile_preflight_wal.py
++++ b/tests/test_mobile_preflight_wal.py
+@@ -9,6 +9,7 @@ from pathlib import Path
+ from pocket48_summarizer.db import Database
+ 
+ ROOT = Path(__file__).parents[1]
++MIGRATIONS = ROOT / "src" / "pocket48_summarizer" / "migrations"
+ PREFLIGHT = ROOT / "scripts" / "mobile-preflight.sh"
+ 
+ 
+@@ -27,6 +28,33 @@ def migrated(tmp_path: Path, name: str = "mobile.sqlite3") -> Path:
+     return path
+ 
+ 
++def migrated_without_043(tmp_path: Path, name: str = "mobile-042.sqlite3") -> Path:
++    """Build a real pre-043 schema using migrations 001 through 042 only."""
++    path = tmp_path / "data" / name
++    path.parent.mkdir(parents=True, exist_ok=True)
++    connection = sqlite3.connect(path)
++    try:
++        connection.execute(
++            """CREATE TABLE IF NOT EXISTS schema_migrations (
++            version TEXT PRIMARY KEY,
++            applied_at TEXT NOT NULL
++            )"""
++        )
++        for migration in sorted(MIGRATIONS.glob("*.sql")):
++            if migration.name.startswith("043"):
++                continue
++            connection.executescript(migration.read_text(encoding="utf-8"))
++            connection.execute(
++                "INSERT INTO schema_migrations (version, applied_at) "
++                "VALUES (?, datetime('now'))",
++                (migration.name,),
++            )
++        connection.commit()
++    finally:
++        connection.close()
++    return path
++
++
+ def _insert_columns(c, table: str) -> list[str]:
+     return [row[1] for row in c.execute(f"PRAGMA table_info({table})")]
+ 
+@@ -220,6 +248,101 @@ def test_preflight_rejects_inconsistent_or_failed_closed_budget(tmp_path):
+     assert "fail_closed" in result.stderr
+ 
+ 
++def test_preflight_blocks_database_with_only_migration_042(tmp_path):
++    path = migrated_without_043(tmp_path)
++    result = preflight(path)
++    assert result.returncode == 3, result.stdout + result.stderr
++    assert "043" in result.stderr
++    assert preflight(path, "--first-deploy").returncode == 3
++
++
++def test_preflight_blocks_missing_043_without_budget_tables(tmp_path):
++    path = migrated(tmp_path)
++    connection = sqlite3.connect(path)
++    try:
++        connection.execute(
++            "DELETE FROM schema_migrations WHERE version = '043_mobile_budget.sql'"
++        )
++        connection.execute("DROP TABLE mobile_budget_calls")
++        connection.execute("DROP TABLE mobile_budget")
++        connection.commit()
++    finally:
++        connection.close()
++    result = preflight(path)
++    assert result.returncode == 3, result.stdout + result.stderr
++    assert "043" in result.stderr
++
++
++def test_preflight_blocks_missing_043_even_if_budget_tables_exist(tmp_path):
++    path = migrated(tmp_path)
++    connection = sqlite3.connect(path)
++    try:
++        _ledger(connection)
++        connection.execute(
++            "DELETE FROM schema_migrations WHERE version = '043_mobile_budget.sql'"
++        )
++        connection.commit()
++    finally:
++        connection.close()
++    result = preflight(path)
++    assert result.returncode == 3, result.stdout + result.stderr
++    assert "043" in result.stderr
++
++
++def test_preflight_blocks_043_rows_without_budget_tables(tmp_path):
++    path = migrated(tmp_path)
++    connection = sqlite3.connect(path)
++    try:
++        connection.execute("DROP TABLE mobile_budget_calls")
++        connection.execute("DROP TABLE mobile_budget")
++        connection.commit()
++    finally:
++        connection.close()
++    result = preflight(path)
++    assert result.returncode == 3, result.stdout + result.stderr
++    assert "missing after migration 043" in result.stderr
++
++
++def test_preflight_with_043_blocks_inconsistent_ledger(tmp_path):
++    path = migrated(tmp_path)
++    connection = sqlite3.connect(path)
++    try:
++        _ledger(connection, reserved=0)
++        _budget_call(connection, "calling", reserved=100)
++        connection.commit()
++    finally:
++        connection.close()
++    result = preflight(path)
++    assert result.returncode == 3, result.stdout + result.stderr
++    assert "inconsistent" in result.stderr
++
++
++def test_preflight_with_043_and_consistent_ledger_is_allowed(tmp_path):
++    path = migrated(tmp_path)
++    connection = sqlite3.connect(path)
++    try:
++        _ledger(connection)
++        connection.commit()
++    finally:
++        connection.close()
++    result = preflight(path)
++    assert result.returncode == 0, result.stdout + result.stderr
++    assert "mobile_budget_calls_calling_or_unknown=0" in result.stdout
++
++
++def test_preflight_with_043_runs_existing_active_job_checks(tmp_path):
++    path = migrated(tmp_path)
++    connection = sqlite3.connect(path)
++    try:
++        _job(connection, "transcribing")
++        connection.commit()
++    finally:
++        connection.close()
++    result = preflight(path)
++    assert result.returncode == 2, result.stdout + result.stderr
++    assert "mobile_jobs_active=1" in result.stdout
++
++
+ def test_preflight_rejects_wrong_instance_schema(tmp_path):
+     wrong = tmp_path / "wrong.sqlite3"
+     connection = sqlite3.connect(wrong)
