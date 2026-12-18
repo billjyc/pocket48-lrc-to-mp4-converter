@@ -1,0 +1,18 @@
+{"test": "https_healthz", "status": 200, "error_code": null, "body_keys": ["emoji_font", "missing_configuration", "release", "status", "worker_enabled"], "body": null}
+{"test": "https_capabilities_no_token", "status": 401, "error_code": "authentication_required", "body_keys": ["error"], "body": null}
+{"test": "https_capabilities_bad_token", "status": 401, "error_code": "authentication_required", "body_keys": ["error"], "body": null}
+{"test": "https_proxy_overrides_forwarded_proto", "status": 401, "error_code": "authentication_required", "body_keys": ["error"], "body": null}
+{"test": "http_capabilities_no_forwarded_header", "status": 403, "error_code": "https_required", "body_keys": ["error"], "body": null}
+{"test": "http_host_whitelist_reject", "status": 400, "error_code": null, "body_keys": null, "body": null}
+{"test": "http_malformed_login_json", "status": 403, "error_code": "https_required", "body_keys": ["error"], "body": null}
+{"test": "https_login", "status": 200, "has_token": true}
+token_sha256=e7274dbb28a57097...
+{"test": "capabilities", "status": 200, "error_code": null, "body_keys": ["analysis_enabled", "features", "highlights_enabled", "max_inline_items", "max_json_bytes", "profiles", "schema_version", "upload_enabled"], "body": {"schema_version": 1, "upload_enabled": false, "analysis_enabled": false, "highlights_enabled": false, "profiles": [], "features": [], "max_json_bytes": 262144, "max_inline_items": 2000}}
+{"test": "job_status_nonexistent", "status": 404, "error_code": "not_found", "body_keys": ["error"], "body": null}
+{"test": "job_result_nonexistent", "status": 404, "error_code": "not_found", "body_keys": ["error"], "body": null}
+{"test": "job_cancel_nonexistent", "status": 404, "error_code": "not_found", "body_keys": ["error"], "body": null}
+{"test": "job_cancel_duplicate_same_key", "status": 404, "error_code": "not_found", "body_keys": ["error"], "body": null}
+{"test": "job_retry_nonexistent", "status": 503, "error_code": "worker_unavailable", "body_keys": ["error"], "body": null}
+{"test": "capabilities_expired_token", "status": 200, "error_code": null, "body_keys": ["analysis_enabled", "features", "highlights_enabled", "max_inline_items", "max_json_bytes", "profiles", "schema_version", "upload_enabled"], "body": null}
+{"test": "https_relogin_after_expiry", "status": 200}
+{"test": "capabilities_after_relogin", "status": 200, "error_code": null, "body_keys": ["analysis_enabled", "features", "highlights_enabled", "max_inline_items", "max_json_bytes", "profiles", "schema_version", "upload_enabled"], "body": null}

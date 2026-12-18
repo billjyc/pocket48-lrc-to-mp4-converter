@@ -1,0 +1,21 @@
+G4-C 设备与构建证据（采集时间 2026-12-18 23:0x CST）
+设备型号: HUAWEI NOH-AN00
+系统: Android 12 / API 31
+系统构建: NOH-AN00 4.2.0.196(C00E182R6P6)
+安装包: com.pockt48.lrc_to_cc_video.aiint（幕刻 AI联调）
+versionName: 1.0-aiint
+versionCode: 1
+firstInstallTime / lastUpdateTime: 2026-12-18 20:34:41
+APK: app/build/outputs/apk/aiInt/app-aiInt.apk
+APK SHA-256: 51fa9df75e9a5178c7e018ed012ed19accd33c3332b8ae9fa6f92be66e986922
+GatedAiMobileApi AI_ALLOWED_HOST=127.0.0.1（dex 核对；精确匹配，无通配符）
+adb reverse: tcp:18770 tcp:18770（设备 localhost:18770 -> 主机 TLS 终止代理 127.0.0.1:18770）
+测试证书: /tmp/p48-g4/tls/cert.pem
+  文件 SHA-256: 8191b4b719a484893b3f7b96dc42c68aeab5b710baa8ada33ec162c317d36e39
+  X.509 SHA-256 指纹: A9:37:BC:31:F1:59:46:47:9A:02:4D:AE:9F:37:76:56:10:84:9D:DF:A8:2E:B3:B1:84:42:56:71:9D:9A:08:43
+  Subject/Issuer: CN=127.0.0.1（自签，仅用于本地测试）
+  SAN: IP:127.0.0.1, DNS:localhost
+  有效期: 2026-12-18 12:32:26 GMT - 2027-01-17 12:32:26 GMT
+  APK res/raw/ai_int_local_cert.pem 与 /tmp/p48-g4/tls/cert.pem 文件 SHA-256 一致
+network_security_config: 未放开明文；仅信任上述测试证书附加到系统信任
+测试账号: g4cuser（隔离库本地测试账号，非管理员；密码未落盘于仓库/日志）

@@ -1,0 +1,18 @@
+隔离数据库最终快照（服务全部停止后，2026-12-18 23:0x CST）
+database_path=/tmp/p48-g4b-final-gate/data/mobile-g4b-final-gate.sqlite3
+PRAGMA quick_check=ok
+migrations_total=43
+contains_043=True
+mobile_budget=1
+mobile_budget_calls=0
+mobile_jobs=0
+mobile_uploads=0
+mobile_stages=0
+mobile_summary_nodes=0
+mobile_highlight_calls=0
+mobile_tokens=2
+users=2
+mobile_budget_rows=[(1, 'CNY', 5000000, 0, 0, 0, 'ok', 'cn-2026-12', 1)]
+mobile_budget_calls_rows=[]
+mobile_tokens_owner=[('de443443-1152-4c77-98dc-c36e39f780df',)]
+users=[('local', 1, 1), ('g4cuser', 0, 1)]
