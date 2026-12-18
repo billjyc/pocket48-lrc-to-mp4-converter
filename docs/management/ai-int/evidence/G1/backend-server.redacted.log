@@ -1,0 +1,42 @@
+database_path /tmp/p48-g1i/data/mobile-integration.sqlite3 port 18765
+INFO:     Started server process [91093]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on https://127.0.0.1:18765 (Press CTRL+C to quit)
+INFO:     127.0.0.1:54441 - "GET /api/mobile/v1/capabilities HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:54442 - "POST /api/mobile/v1/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54443 - "GET /api/mobile/v1/capabilities HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54444 - "POST /api/mobile/v1/auth/logout HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:54796 - "POST /api/mobile/v1/auth/login HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:54892 - "POST /api/mobile/v1/auth/login HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:54986 - "POST /api/mobile/v1/auth/login HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:55275 - "POST /api/mobile/v1/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55275 - "GET /api/mobile/v1/capabilities HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55275 - "GET /api/mobile/v1/capabilities HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55356 - "GET /api/mobile/v1/capabilities HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55356 - "GET /api/mobile/v1/capabilities HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55531 - "GET /api/mobile/v1/capabilities HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:55744 - "POST /api/mobile/v1/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55744 - "GET /api/mobile/v1/capabilities HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55744 - "GET /api/mobile/v1/capabilities HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55828 - "POST /api/mobile/v1/auth/logout HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:56015 - "POST /api/mobile/v1/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56015 - "GET /api/mobile/v1/capabilities HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56015 - "GET /api/mobile/v1/capabilities HTTP/1.1" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for connections to close. (CTRL+C to force quit)
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [91093]
+database_path /tmp/p48-g1i/data/mobile-integration.sqlite3 port 18765
+INFO:     Started server process [96856]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on https://127.0.0.1:18765 (Press CTRL+C to quit)
+INFO:     127.0.0.1:56858 - "POST /api/mobile/v1/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56858 - "GET /api/mobile/v1/capabilities HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56858 - "GET /api/mobile/v1/capabilities HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56916 - "GET /api/mobile/v1/capabilities HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56916 - "GET /api/mobile/v1/capabilities HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57182 - "GET /api/mobile/v1/capabilities HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57182 - "GET /api/mobile/v1/capabilities HTTP/1.1" 200 OK

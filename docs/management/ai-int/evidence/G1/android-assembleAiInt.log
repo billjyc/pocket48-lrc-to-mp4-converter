@@ -1,0 +1,53 @@
+Reusing configuration cache.
+> Task :app:preBuild UP-TO-DATE
+> Task :app:generateAiIntAssets UP-TO-DATE
+> Task :app:preAiIntBuild UP-TO-DATE
+> Task :app:mergeAiIntNativeDebugMetadata NO-SOURCE
+> Task :app:javaPreCompileAiInt UP-TO-DATE
+> Task :app:generateAiIntResources UP-TO-DATE
+> Task :app:generateAiIntGlobalSynthetics UP-TO-DATE
+> Task :app:desugarAiIntFileDependencies UP-TO-DATE
+> Task :app:mapAiIntSourceSetPaths UP-TO-DATE
+> Task :app:createAiIntCompatibleScreenManifests UP-TO-DATE
+> Task :app:packageAiIntResources UP-TO-DATE
+> Task :app:mergeAiIntJniLibFolders UP-TO-DATE
+> Task :app:extractDeepLinksAiInt UP-TO-DATE
+> Task :app:checkAiIntDuplicateClasses UP-TO-DATE
+> Task :app:processAiIntNavigationResources UP-TO-DATE
+> Task :app:mergeAiIntResources UP-TO-DATE
+> Task :app:checkAiIntAarMetadata UP-TO-DATE
+> Task :app:mergeAiIntAssets UP-TO-DATE
+> Task :app:compileAiIntNavigationResources UP-TO-DATE
+> Task :app:compressAiIntAssets UP-TO-DATE
+> Task :app:writeAiIntAppMetadata UP-TO-DATE
+> Task :app:mergeLibDexAiInt UP-TO-DATE
+> Task :app:validateSigningAiInt UP-TO-DATE
+> Task :app:parseAiIntLocalResources UP-TO-DATE
+> Task :app:writeAiIntSigningConfigVersions UP-TO-DATE
+> Task :app:generateAiIntRFile UP-TO-DATE
+> Task :app:processAiIntMainManifest UP-TO-DATE
+> Task :app:mergeExtDexAiInt UP-TO-DATE
+> Task :app:processAiIntManifest UP-TO-DATE
+> Task :app:processAiIntManifestForPackage UP-TO-DATE
+> Task :app:mergeAiIntNativeLibs UP-TO-DATE
+> Task :app:stripAiIntDebugSymbols UP-TO-DATE
+> Task :app:generateAiIntBuildConfig
+> Task :app:processAiIntResources UP-TO-DATE
+> Task :app:kspAiIntKotlin
+> Task :app:compileAiIntKotlin
+> Task :app:processAiIntJavaRes UP-TO-DATE
+> Task :app:mergeAiIntJavaResource UP-TO-DATE
+> Task :app:compileAiIntJavaWithJavac
+> Task :app:hiltSyncAiInt
+> Task :app:hiltAggregateDepsAiInt UP-TO-DATE
+> Task :app:hiltJavaCompileAiInt
+> Task :app:transformAiIntClassesWithAsm
+> Task :app:dexBuilderAiInt
+> Task :app:mergeProjectDexAiInt
+> Task :app:packageAiInt
+> Task :app:assembleAiInt
+> Task :app:createAiIntApkListingFileRedirect UP-TO-DATE
+
+BUILD SUCCESSFUL in 19s
+42 actionable tasks: 9 executed, 33 up-to-date
+Configuration cache entry reused.
