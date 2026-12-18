@@ -223,7 +223,7 @@
 - 实测通过：隔离 API/Health/Migration 043、HTTPS 终止代理与证书校验、明文 403/代理覆盖 XFP、Host 白名单、Token 鉴权/过期/重登、不存在任务的安全 404/503、独立 Worker 启动/重启/资源释放、Android 登录/错误 Host 拒绝/断网恢复、Provider 0 调用、预算账本不变、生产 DB SHA-256 不变。
 - 登记的 3 个后端问题（标准 Worker 入口、loopback 代理头信任、Preflight WAL 只读边界）已由 G4-C-R 整改。
 
-### 11.2 G4-C-R 后端整改（PASS，待审）
+### 11.2 G4-C-R 后端整改（历史快照：提交时 PR #2 尚未合并；当前合并与合并后复验见 §12）
 
 - Backend 分支 `fix/ai-int-g4c-r-runtime-safety` @ `8617532b8455889609b6fd82e45a5e3c172bfa4f`（提交 `965af67` 整改、`3be0a1e` CI、`8617532` G4-C-R-BUGFIX-01）；PR #2：<https://github.com/billjyc/pocket48-summarizer/pull/2>（OPEN，未合并）。
 - G4CR-01 正式 MobileWorker 入口：**PASS**（`WORKER_MODE=all|web|mobile`、`pocket48-mobile-worker`、API 不启动 MobileWorker、单实例锁、ready/信号/意外退出/重启冻结）。
@@ -237,8 +237,8 @@
 
 ### 11.3 阻断状态判断
 
-- **G4-B 仍为 BLOCKED / NOT VERIFIED**：未执行真实分析、未完成 PR #2 合并后复验与所有者最终放行；不得宣称已解锁。
-- **G4-C 真实缓存重排/真实业务验收仍未开始、未获准启动**：等待 PR #2 审核合并、新隔离联调复验与所有者单独授权。
+- **G4-B 仍为 BLOCKED / NOT VERIFIED**：合并后零付费复验已完成（见 §12，PASS WITH NOTES），但仍未执行真实分析、未获所有者最终放行；不得宣称已解锁。
+- **G4-C 真实缓存重排/真实业务验收仍未开始、未获准启动**：等待 G4-B 真实结果缓存、文档 PR #60 审核确认与所有者单独授权。
 - 生产迁移前置：部署新版本前需在 `/etc/pocket48-summarizer/app.env` 显式配置 `TRUSTED_PROXY_IPS=127.0.0.1` 与 `WORKER_MODE=all`（或显式 `web`）；本阶段未修改生产配置。
 
 ## 12. G4-C-R 合并后零付费复验（2026-12-19，PASS WITH NOTES）

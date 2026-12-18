@@ -9,8 +9,8 @@
 **总体结论：PASS WITH NOTES（带说明通过）**
 
 - G4CR-V01 数据库与 Migration 043 安全：**PASS**（独立运行时 11/11 检查通过；旧 042 阻断、缺 043 阻断、缺表阻断、账本不一致阻断、calling/unknown 阻断、不自动迁移、不修改主库、WAL 读取、锁定/损坏/不可读 fail closed）。
-- G4CR-V02 MobileWorker 生命周期：**PASS**（独立运行时 7/7 检查通过；专用入口、单实例、ready、SIGTERM/SIGINT、启动失败、重启 unknown 冻结、API 不启动 Worker、同配置同库）。
-- G4CR-V03 HTTPS 代理安全：**PASS**（独立运行时 7/7 检查通过；可信代理 HTTPS、直接 HTTP 阻断、伪造头无效、重复头忽略、非法 Host 阻断、默认不信任任何代理、Cookie Secure、uvicorn 隐式信任关闭）。
+- G4CR-V02 MobileWorker 生命周期：**PASS**（独立运行时 8/8 检查通过；专用入口、单实例、ready、SIGTERM/SIGINT、启动失败、重启 unknown 冻结、API 不启动 Worker、同配置同库）。
+- G4CR-V03 HTTPS 代理安全：**PASS**（独立运行时 7/7 检查通过，另有 1 项 uvicorn 隐式代理配置断言；可信代理 HTTPS、直接 HTTP 阻断、伪造头无效、重复头忽略、非法 Host 阻断、默认不信任任何代理、Cookie Secure、uvicorn 隐式信任关闭）。
 - G4CR-V04 付费请求安全：**PASS**（Mock 测试 `test_paid_call_safety.py` 33 passed；任一 call key 最多一次供应商请求）。
 - G4CR-V05 供应商计费边界：**VERIFIED WITH NOTES / 10-token 容差 NOT VERIFIED**（官方文档核定模型上限、`max_completion_tokens` 语义与思考 Token 计费；未检索到“最多超 10 token”官方原文；安全门禁未降低）。
 - 全部零付费测试通过；**G4-B 仍 BLOCKED / NOT VERIFIED**，未执行真实 ASR/LLM、未上传、未操作 OSS、未创建真实任务、新增费用 ¥0；未宣称真机或生产 VERIFIED。
@@ -88,19 +88,18 @@ if not any(
 
 自动化：`tests/test_mobile_worker_cli.py` 6 passed + `tests/test_worker.py` 8 passed = **14 passed**（4.44s）。
 
-独立运行时（临时目录 `/tmp/p48-g4cr-verify-run2/v02-*`，通过 `worker_cli.main_mobile` 入口函数，即 `pyproject.toml` 注册的 `pocket48-mobile-worker = pocket48_summarizer.worker_cli:main_mobile` 目标；外部无真实服务）：
+独立运行时（临时目录 `/tmp/p48-g4cr-verify-run2/v02-*`，通过 `worker_cli.main_mobile` 入口函数，即 `pyproject.toml` 注册的 `pocket48-mobile-worker = pocket48_summarizer.worker_cli:main_mobile` 目标；外部无真实服务）；`runtime-verification-results.json` 中 V02 共 **8** 条记录，与下表 8 行一一对应：
 
-| 检查 | 实际结果 | 判定 |
+| 检查（对应运行时证据记录） | 实际结果 | 判定 |
 |---|---|---|
-| 专用入口与 ready | 启动成功后写 `run/mobile-worker-ready`（内容为 release cwd）并持有 `mobile-worker-instance.lock`，进程存活 | PASS |
-| 初始化迁移与账本 | 临时 DB `schema_migrations=43`、`mobile_budget` 1 行（CNY / 5,000,000 / 0 / 0 / 0 / ok） | PASS |
-| 第二个 Worker 实例 | 立即 exit 1，输出 `Another MobileWorker instance is already running`；第一个进程与 ready 不变 | PASS |
-| SIGTERM | exit 0，ready 标记移除 | PASS |
-| 重启冻结 calling | 预置 calling 预算调用后重启：状态 `unknown`、`actual_micros=NULL`、账本 `(reserved,unknown,spent)=(0,100,0)`、调用行仍 1 条（无新付费请求） | PASS |
-| SIGINT | exit 0，ready 标记移除 | PASS |
-| 启动失败 | `MOBILE_OSS_VERIFIED=false`：exit 1，无 ready 标记（fail closed） | PASS |
-| API 不启动 MobileWorker | 同一 `.env` 构造 API（`enable_worker=True` 且注入 mock store/adapter）：lifespan 期间 `worker.tasks=0`、未持锁、无 `mobile-worker-ready`/`worker-ready` | PASS |
-| API/Worker 同配置同数据库 | API settings.database_path == Worker repository DB path == 临时 DB 绝对路径；同一 `.env`/预算账本 | PASS |
+| 专用入口与 ready（`V02_worker_ready_and_db`） | 启动成功后写 `run/mobile-worker-ready`（内容为 release cwd）并持有 `mobile-worker-instance.lock`，进程存活 | PASS |
+| 初始化迁移与账本（`V02_worker_migration_and_ledger`） | 临时 DB `schema_migrations=43`、`mobile_budget` 1 行（CNY / 5,000,000 / 0 / 0 / 0 / ok） | PASS |
+| 第二个 Worker 实例（`V02_second_instance_rejected`） | 立即 exit 1，输出 `Another MobileWorker instance is already running`；第一个进程与 ready 不变 | PASS |
+| SIGTERM（`V02_sigterm_cleanup`） | exit 0，ready 标记移除 | PASS |
+| 重启冻结 calling（`V02_restart_freezes_calling_to_unknown`） | 预置 calling 预算调用后重启：状态 `unknown`、`actual_micros=NULL`、账本 `(reserved,unknown,spent)=(0,100,0)`、调用行仍 1 条（无新付费请求） | PASS |
+| SIGINT（`V02_sigint_cleanup`） | exit 0，ready 标记移除 | PASS |
+| 启动失败（`V02_startup_failure_no_ready`） | `MOBILE_OSS_VERIFIED=false`：exit 1，无 ready 标记（fail closed） | PASS |
+| API 不启动 MobileWorker 且同配置同数据库（`V02_api_no_mobile_worker_same_db`） | 同一 `.env` 构造 API（`enable_worker=True` 且注入 mock store/adapter）：lifespan 期间 `worker.tasks=0`、未持锁、无 `mobile-worker-ready`/`worker-ready`；API `database_path` == Worker repository DB path == 临时 DB 绝对路径；同一预算账本 | PASS |
 
 说明：启动失败日志出现 `ConfigurationError: configuration_error`，具体 `MOBILE_OSS_VERIFIED` 原因未显示（见 §10 VERIFY-F01，非阻塞）。
 
@@ -119,7 +118,7 @@ if not any(
 | Cookie Secure | Web `/login` 303；`p48_session` 与 `p48_csrf` 均带 `Secure` | PASS |
 | 非可信客户端伪造 | 配置 `TRUSTED_PROXY_IPS=10.99.99.99`，本机直连伪造 `X-Forwarded-Proto: https` → **403 `https_required`** | PASS |
 | 默认不信任任何代理 | `TRUSTED_PROXY_IPS=`（默认空）伪造 `X-Forwarded-Proto: https` → **403 `https_required`**；同时证明 uvicorn 隐式 loopback 代理信任已关闭 | PASS |
-| Uvicorn 隐式 Proxy Header | `cli.py` 传 `proxy_headers=False`（单元测试断言）；默认空实例行为验证有效 | PASS |
+| Uvicorn 隐式 Proxy Header（补充：单元测试断言，不计入运行时 7 项） | `cli.py` 传 `proxy_headers=False`；默认空实例行为验证有效 | PASS |
 
 ## 7. 付费请求唯一性证据（G4CR-V04）
 
