@@ -2,155 +2,147 @@
 
 日期：2026-12-18（CST）。关联 #46 #50 #51 #52 #53 #54。
 
-结论：G4-A 无付费准备的文档与证据已存在于功能分支 `feature/ai-int-g0-prep`，不在 `main`。准备项中存在 **2 项未完成/豁免门禁**（OSS 专用 RAM 最小权限核验、独立人工高光标注），另有 1 项需所有者确认的 Registry 人工批准记录问题。**本轮只补充 G4-A 文档与证据，未修改生产代码，未发起任何真实模型调用或 OSS 请求。G4-B 暂停，等待 ChatGPT 审核及项目所有者最终放行。**
+**结论：G4-A 未通过最终付费门禁，G4-B：BLOCKED。** 本轮只做只读核查、离线测试与文档/证据补充；**未修改生产代码，未发起任何真实模型调用，未向 OSS 写入或删除对象，未修改任何数据库状态**。唯一外部读写是只读查询 OSS `mobile/v1/audio/20261218/` 前缀（1 个对象，无 ACL/管理操作）。
 
-标记：[事实] 本轮实际读取/执行得到；[声明] 来自已归档报告或证据；[推断] 基于事实的推理；[未验证]。
+标记：[事实] 本轮实际执行或读取得到；[声明] 来自已归档报告/证据；[推断] 基于事实的推理；[未验证]。
 
-## 0. 为什么在 `bd169126` 没找到 G4-A 文件
+## 1. Git 基线、安全决策与声明
 
-- [事实] GitHub `main` 最新提交为 `bd169126`（`feat(registry): populate builtin verified registry with approved V2463A records`），`main` 上没有任何 `docs/management/ai-int/` 文件。
-- [事实] G4-A 准备内容在已推送的分支 `feature/ai-int-g0-prep` @ `3f6c19e`（比 `main` 领先 13 个提交）。相关提交：
-  - `68692dd` G4-A 无付费准备、OSS 探测脚本与结果、门禁清单
-  - `2bfd530` 所有者决定、G3 账单证据、修订费用预估
-  - `5ee9425` 记录所有者豁免事前人工标注
-  - `3f6c19e` G4 进度交接记录
-  - 另有 `4071635`（G3 报告）、`0f5e350`（G3-fix 与 G4 样本模板）
-- 本报告与新增证据提交在同一功能分支；未改动 `main`，未合并。
-
-## 1. 七个问题的核实答复
-
-| # | 问题 | 结论 |
-|---|---|---|
-| 1 | G4-A 无付费准备实际完成了哪些工作？ | 已完成环境/队列核对、只读 OSS 范围探测、凭据扫描、样本元数据记录、G3 费用证据整理、费用预估、门禁清单与所有者决定记录（见 §2） |
-| 2 | 现有 OSS Bucket 专用 RAM 权限核验？ | **未完成/未验证**。当前凭据经 STS 探测是阿里云**主账号 AccessKey**，无 RAM 策略可核对；已补脱敏策略证据（探测结果 + 建议最小权限策略 + 复核步骤）。所有者 2026-12-18 决定沿用当前凭据并接受风险，不记为通过 |
-| 3 | G3 历史账单及未知远端任务核查？ | 已按归档证据完成：未处理未知远端调用 0，账单合计 0.04 元（所有者提供的控制台数字），细节见 §3 |
-| 4 | `12min.mp4` 获取并完成 SHA-256、媒体信息记录？ | **已完成**。设备端本轮复核 SHA-256 一致；元数据与证据已归档；原视频未提交、未上传（§4） |
-| 5 | 独立人工高光标注？ | **未完成**。标注表为空白模板；所有者 2026-12-18 豁免事前人工标注，改为结果后人工审核（非独立基准） |
-| 6 | 单次分析保守费用预估？ | 预计约 **0.34 元**，保守上限约 **0.80 元**（原价，重试全用满）；外部守护阈值约 1.7 元；代码硬上限超过 5 元（§6） |
-| 7 | 本次 Registry 两条 VERIFIED 记录的人工批准依据？ | 技术证据存在且可核对，但仓库内没有可追溯的人工批准记录（§7） |
-
-## 2. 问题 1：G4-A 已完成的工作
-
-来自 `G4-report.md`、`G4-progress.md`、`G4-sample-annotation.md` 与 `evidence/G4/`（均在 `feature/ai-int-g0-prep`）：
-
-1. [事实/声明] 环境与隔离核对：Android `feature/ai-int-g0-prep` @ `0f5e350`，后端 `chore/ai-int-g0-prep` @ `d22c89b`；隔离实例 `/tmp/p48-g3`（独立库、维护目录、端口 18765、本机 HTTPS）；分析/高光/重排/上传开关全部 false；队列 preflight 返回 0（无活动任务、无租约、无在途或未知调用）。
-2. [事实/声明] 只读 OSS 范围探测：新增 `tools/ai-int/g4_oss_scope_probe.py`，结果见 `evidence/G4/oss-scope-probe-current-key.json`（主账号 AccessKey，多前缀可访问、可列举、可读 ACL）。
-3. [事实/声明] 凭据扫描：`evidence/G4/credential-scan.txt`，密钥在两仓库文件与完整 git 历史、本地日志和证据中命中 0。
-4. [事实] 样本元数据：`evidence/G4/sample-12min-metadata.json`；本轮追加 `sample-12min-sha256-recheck.txt` 记录设备端 SHA-256 复核。
-5. [事实/声明] G3 费用与未知调用证据：`evidence/G4/g3-cost-evidence.json`；并更正 G3-fix 报告中「后端已停止」的离线证据描述（当时后端进程实际仍在运行，结论仍成立）。
-6. [声明/事实] 样本与标注模板：`G4-sample-annotation.md` 补全样本信息、规则、空白标注表和判定口径；辅助材料（有声片段时间表、15 秒缩略图）当时只放在 `/tmp/g4-sample/review/`（本轮检查该临时目录已不存在）。
-7. [事实/声明] 费用预估与门禁清单：`G4-report.md` §6、§7。
-8. [声明] 所有者决定记录（2026-12-18）：沿用当前 OSS 凭据并接受风险；豁免事前人工标注；费用上限 5 元。
-9. [事实] 本轮补齐：统一报告 `G4-A-preparation-report.md`、脱敏 OSS 权限策略证据 `oss-ram-policy-evidence.md`、样本 SHA-256 复核记录。
-
-未完成或未验证：OSS 专用 RAM 最小权限核验；独立人工高光标注；iQOO 设备验证（全程使用 NOH-AN00）；真实 G4-B 结果（本轮不做）。
-
-## 3. 问题 3：G3 历史账单与未知远端任务核查
-
-证据：`docs/management/ai-int/evidence/G4/g3-cost-evidence.json`、`evidence/G3/db-monitor.log`、`G3-report.md`、`G3-fix-report.md`。
-
-[事实/声明]
-
-| 项目 | 结果 |
+| 项 | 结果 |
 |---|---|
-| 未处理的未知远端调用 | 0（`preflight_exit_code=0`） |
-| G3 任务 1（`job_3ebb337f`）ASR | 1 次提交，403 `AllocationQuota.FreeTierOnly`，无 task id，未受理 |
-| G3 任务 2（`job_16937646`）ASR | 1 次提交，供应商任务查询状态 SUCCEEDED，计费时长 84 s |
-| 空 `file_urls` 诊断提交 | 账单显示 paraformer-v2 计费 2 次、合计 84 s，与任务 2 一致；推断空文件任务计费 0 s |
-| LLM | 账单 qwen3.7-plus 2 次、共 5,873 tokens；高光记录 3,434 tokens，差额 2,439 tokens 推断为总结调用（G3 时总结 usage 未落库） |
-| 账单金额 | 所有者提供的控制台数字：ASR 0.01 元，LLM 0.03 元，合计 **0.04 元**；OSS 未单列（预计 < 0.01 元） |
-| 人工改库 | G3 中曾手工把任务 1 的转写阶段从 unknown 改为 failed（当时尚无审计工具），备份保留记录；#51 修复后提供带审计的核销工具 |
+| Android | `feature/ai-int-g0-prep` @ `74abd307b52bae8f05336458c76a512ee04a81dd`，与远端一致，工作区干净 |
+| Backend | `chore/ai-int-g0-prep` @ `d22c89baad23c003390438f3d979191edcc0a1dd`，与远端一致，工作区干净 |
+| 设备 | HUAWEI NOH-AN00，Android 12（API 31）；已安装 `com.pockt48.lrc_to_cc_video.aiint`（`1.0-aiint`，DEBUGGABLE） |
+| 运行中的测试服务 | 无：无 `serve.py`/`worker_cli`/`g4guard.py` 进程，`127.0.0.1:18765` 无监听 |
+| 旧隔离实例 | `/tmp/p48-g3`、`/tmp/g4-sample`、`/tmp/ev` 均已不存在；旧服务端数据库、日志、备份不可恢复 |
+| 所有者本机 `.env` | 脱敏读取：`DATA_DIR=./data`、`ENABLE_WORKER=true`、`ENABLE_CLIPPER=true`、`AUTH_REQUIRED=false`，无 `MOBILE_*` 项（默认关闭）；四项密钥已设置；**文件权限 `0644`**（建议改 `0600`）。生产 Web 库 `data/pocket48.sqlite3` 未被本轮改动 |
 
-限制：本轮检查时 `/tmp/p48-g3`（隔离库、备份、日志）已不在本机；本轮未重新查询供应商或控制台。以上结论依赖归档证据与所有者提供的账单数字，无法在本机二次复核。
+- **D1：OWNER-ACCEPTED SECURITY EXCEPTION**。沿用现有 Bucket 与阿里云主账号 AccessKey，不创建专用 RAM 用户。本报告不将其标记为 OSS 最小权限 PASS（#50 保持 OPEN，旧探测证据见 `evidence/G4/oss-scope-probe-current-key.json`；脱敏策略与复核步骤见 `evidence/G4/oss-ram-policy-evidence.md`）。本轮未执行 Bucket ACL 修改、管理操作或批量删除；凭据未出现在任何仓库文件、git 历史（脱敏扫描 0 命中）、日志或本报告中。
+- **D2：人工标注豁免**。跳过事前独立人工高光标注，改为结果出来后的单样本人工定性评价。本轮及后续只报告单样本定性结论，**不计算、不宣称 Precision、Recall、F1、客观召回率或客观准确率已验证**，不外推模型普遍能力。
 
-## 4. 问题 4：`12min.mp4` 样本
+## 2. G4-A 环境核查（4.1）
 
-- [事实] 路径：设备 `/sdcard/DCIM/Camera/12min.mp4`（所有者放入，未提交仓库、未上传）。
-- [事实] 2026-12-18 设备端只读复核：大小 261,476,002 字节，SHA-256 `e4d8939f402772275cdc7adfd0d12e2e15a8486ae919ac30797d06c1e6381812`，与 `sample-12min-metadata.json` 记录一致。证据：`evidence/G4/sample-12min-sha256-recheck.txt`。
-- [声明] 媒体信息：732.405 s（12:12.405），540×960（9:16，无旋转），H.264 High 约 19.99 fps（轻微可变帧率），AAC LC 44.1 kHz 双声道约 56 kbps，音视频起点均为 0，音频比视频早结束 0.071 s；完整字段见 `evidence/G4/sample-12min-metadata.json`。
-- 说明：原视频与本地副本不提交；本轮检查 `/tmp/g4-sample` 已不存在。
+1. [事实] 双仓库 HEAD 与远端一致、工作区干净（见 §1）。
+2. [事实] **当前没有可用的隔离测试实例**：此前的 `/tmp/p48-g3` 已被删除，无运行进程/端口。隔离配置模板 `deploy/mobile-integration.env.example` 要求独立 `DATA_DIR`、`DATABASE_NAME`、`MAINTENANCE_DIR`、端口 18765、旧 Web 功能关闭、`ENABLE_WORKER=false`（API 不启动移动 worker，移动 worker 只在独立 `pocket48-worker` 进程运行）、模型固定 `paraformer-v2`/`qwen3.7-plus`、密钥留空且只通过未跟踪本地文件注入。G4-B 前需按该模板重建独立实例与受保护 env 文件（权限 600）。
+3. [事实] 在全新临时目录创建隔离 SQLite 并运行真实迁移：应用 42 个迁移，包含 `038_mobile_analysis.sql`、`039_mobile_asr_summary.sql`、`040_mobile_highlights.sql`、`041_mobile_highlight_diagnostics.sql`、`042_mobile_reconciliations.sql`；所有 mobile 表初始为 0；在 WAL 共享内存文件存在时 `scripts/mobile-preflight.sh` 返回 0（全 0 计数）。详见 `evidence/G4/g4a-verification-log.txt`。
+   - 工具观察：对刚关闭、无 `-wal/-shm` 的 WAL 数据库直接运行 `mobile-preflight.sh` 的 `sqlite3 -readonly` 会返回 exit 3「database unreadable or corrupt」；先由服务或一次普通 `sqlite3` 打开生成共享内存文件后即返回 0。属于 fail-closed 行为，不判定数据库损坏。
+4. [事实] **日志脱敏缺陷**：`src/pocket48_summarizer/cli.py` 第 10 行调用 `logsafe.install(logging.INFO)`，但文件未 `import logging`、未 `from . import logsafe`；实际调用 `cli.main()` 抛出 `NameError: name 'logsafe' is not defined`（后端提交 `d22c89b` 引入）。`worker_cli.py` 与 `voice_monitor_cli.py` 的导入正确，`tests/test_logsafe.py` 通过。后果：标准 `pocket48-summarizer` API 入口无法启动，API 标准入口脱敏不可用；此前测试实例使用的 `/tmp/p48-g3/serve.py` 未入库且已丢失，无法核对其是否调用 `logsafe`。本轮未修改生产代码。
+5. [事实] 安全扫描：两仓库已跟踪文件（Android 2566、Backend 270）与文本历史 diff（Android 232 commits / 约 38.6 MB；Backend 196 commits / 约 6.5 MB）对四项密钥原文命中均为 0。未打印任何密钥值。
+6. [事实] 隔离 profile 测试 9 个文件共 **163 passed**（命令与列表见 `evidence/G4/g4a-verification-log.txt`）。
+7. [事实] 现有 AI 本地缓存（设备只读检查）：G3 任务 `job_16937646…` 仍保留 `completed`、`result_version=2` 的缓存结果（0 高光）；G3 任务 `job_3ebb337f…` 为 `failed`；G4 历史任务只有 17:50:10 的 `summarizing` 快照且无结果。服务端隔离库已丢失，服务端缓存不存在。缓存复用代码路径存在，但本轮未做 UI 复验（归 G4-B/G4-C）。
+8. [事实] 对现有 Web 业务影响：本机无任何测试服务进程，生产 Web 库未被修改；移动代码的 OSS `sign/head/delete/sign_read` 均在入口强制 `key.startswith("mobile/v1/audio/")`（`mobile/store.py`），不访问其他前缀。共享 Bucket 与主账号凭据风险按 D1 记录。
 
-## 5. 问题 5：独立人工高光标注
+## 3. 历史 G4 任务核查（4.2）
 
-- [事实] `G4-sample-annotation.md` 中 P1–P5、N1–N3、T1–T3、F1–F3 仍为空白模板，**未完成人工标注**。
-- [声明] 所有者于 2026-12-18 豁免事前人工标注（提交 `5ee9425`）；G4 质量评估改为结果出来后人工审核，标注为「非独立基准」，不计算独立 Precision/Recall。
-- [事实] 标注前未使用任何模型输出作为标注依据，AI Agent 也未代填。
+设备端 aiInt 私有目录保留了 17:49–17:50 的本地记录（脱敏证据：`evidence/G4/historical-g4-job-device-evidence.json`）；服务端隔离实例与数据库已不存在。
 
-## 6. 问题 6：单次分析费用预估
-
-依据（`G4-report.md` §6，均按原价、不计折扣与缓存命中）：ASR `paraformer-v2` 0.00008 元/秒；LLM `qwen3.7-plus` 输入 2 元/百万 token、输出 8 元/百万 token（限时 8 折未计入）。
-
-| 情形 | ASR | LLM | 合计 |
-|---|---|---|---|
-| 预计（1 次 ASR + 4 次总结 + 3 次高光，输入约 2 万/输出约 3 万 token） | 0.06 元 | 0.04 + 0.24 = 0.28 元 | **约 0.34 元** |
-| 保守上限（重试全部用满：总结最多约 12 次、高光最多 6 次，输入约 5 万/输出约 8 万 token） | 0.06 元 | 0.10 + 0.64 = 0.74 元 | **约 0.80 元** |
-| 外部守护触发阈值（总结与高光合计调用 > 20 次或预留 token > 20 万时停 worker） | 0.06 元 | 约 1.6 元（20 万 token 按输出价） | **约 1.7 元** |
-| 代码硬上限（总结与高光各 60 万预留 token，全按输出价） | 0.06 元 | 约 9.6 元 | **超过 5 元预算，不能作为保证** |
-
-参照：G3 的 90 s 样本实际账单 0.04 元，按时长线性放大到 732 s 约 0.33 元，与预计值一致。
-
-## 7. 问题 7：Registry 两条 VERIFIED 记录的人工批准依据
-
-提交 `bd169126` 在 `BuiltinVerifiedRegistrySource.kt` 中新增两条正式记录：
-
-| 字段 | 记录 1 | 记录 2 |
-|---|---|---|
-| 设备 | vivo V2463A（iQOO Neo 10），Android API 37 | 同左 |
-| 环境指纹 | `vivo/PD2463/PD2463:17/CP2A.260605.016_V000L1/261119012143:user/release-keys`；4 个 AVC 编码器；media3 1.11.1；pipelineVersion 1 | 同左 |
-| 编码器 | `c2.qti.avc.encoder`（硬件加速） | 同左 |
-| 规格 | 1280×720 @ 30 fps | 同左 |
-| 模式 | PureDanmu | Composition |
-| evidenceRef | `docs/optimization/ux-03-03-b-05/evidence/perf/final-iqoo-n2-720p-pure-B/result.json` | `docs/optimization/ux-03-03-b-05/evidence/perf/final-iqoo-n2-720p-comp-B/result.json` |
-| verifiedAtUtc | `2026-12-16T15:00:22.605701Z` | `2026-12-16T15:00:30.195926Z` |
-
-**可核对的技术证据**（本轮实际读取）：
-
-- 两个 `result.json` 均为 `status=PASS`、60/60 帧、PTS 严格递增、`container.failures=[]`、FFmpeg 完整解码 `returnCode=0`、相册发布可读、临时文件已清理、实际编码器 `c2.qti.avc.encoder`，环境指纹与正式记录一致。
-- B-05 最终验收报告 §0.3 记录最终构建 `5677c01`（Debug APK SHA-256 `5195a120…`）在 iQOO 的 720p@30 PureDanmu 与 Composition 均 PASS；`candidate-registry-records.json` 包含这两条候选，字段与正式记录一致。
-
-**人工批准依据的缺口**：
-
-- [事实] 仓库中唯一关于「人工批准」的表述来自 `bd169126` 的提交说明与 `BuiltinVerifiedRegistrySource.kt` 注释（“仅包含经项目所有者人工审核批准的 VERIFIED 记录……当前批准范围：vivo V2463A … 720p@30，PureDanmu 与 Composition”）；提交作者为项目所有者本人。
-- [事实] `docs/optimization/ux-03-03-b-05/candidate-registry-records.json` 中这 6 条最终构建候选仍全部为 `reviewStatus=PENDING_HUMAN_REVIEW`、`verified=false`，未更新为已批准。
-- [事实] B-05 最终报告 §0.7、§0.9、§10 写明「未写入正式 Registry」「不得自动标记 VERIFIED」「正式 Registry 审批开放」；Issue #4 的 B-05 收尾审核评论也未记录对这两条记录的批准。
-- 结论：技术证据链可核对，但**可追溯的人工批准记录（审批清单、签署或 Issue 评论）在仓库中缺失**。该问题不属于 G4-A 文档范围，本轮未修改 Registry、候选记录或测试代码，请所有者补充确认批准依据（例如更新候选状态记录批准时间/范围，或提供审批记录）。
-
-## 8. G4-B 真实付费门禁状态
-
-| 条件 | 状态 |
+| 项 | 结果 |
 |---|---|
-| OSS 专用 RAM 最小权限已验证 | ❌ **未验证**；所有者 2026-12-18 接受风险继续使用主账号 AccessKey（#50 仍 OPEN，建议提升为 P1）。脱敏证据见 `evidence/G4/oss-ram-policy-evidence.md` |
-| 测试与生产隔离 | ✅ 独立库/端口/维护目录（但 OSS 凭据与 Web 共用，见上） |
-| G3 历史账单与未知远端任务已核查 | ✅ 按归档证据完成（§3）；实际金额为所有者提供的控制台数字 |
-| `12min.mp4` 样本已准备 | ✅ 设备端本轮复核 SHA-256 一致 |
-| 独立人工质量基准已准备 | ❌ **所有者豁免**事前标注，改为结果后人工审核（非独立基准） |
-| 单次完整分析保守预估 ≤ 5 元 | ✅ 约 0.80 元（原价）；外部守护约 1.7 元；注意代码硬上限超过 5 元 |
-| 无自动重复提交或诊断性付费请求 | ✅ 代码与 G3 记录符合；G4-B 仍需外部费用守护 |
-| 所有者最终放行（经 ChatGPT 审核） | ❌ 未放行；等待审核 |
+| `job_id` | `job_c5a949e59d4970dee4a56ff12d69e280` [事实] |
+| `upload_id` | `up_d2f8d438feeb98ad8b03f555c33b9281` [事实] |
+| 设备本地 `task_id` | `9d9adef8-be9a-489a-bf0a-d73f3fb38275` [事实] |
+| 创建时间 | 2026-12-18 17:49:39.588 CST（CreateJob 幂等操作 Succeeded）[事实] |
+| 上传 | 音频 5,256,348 字节、732,334 ms、m4a/AAC 44.1 kHz 双声道；17:49:39.592 已核验 [事实] |
+| 设备最后快照 | 17:50:10.392：`summarizing`、revision 7、result_version 0；transcript=completed、summary=running、highlights=pending；warning `asr_may_be_inaccurate`、`channel_0_only`；无结果 [事实] |
+| 交接记录 | `G4-progress.md` @ `3f6c19e`（17:51）：17:49:41 创建；17:50:33 ASR 提交 1 次并完成，归一化完成，总结 3 节点完成 + 1 调用中，高光未开始，预留 30,975 tokens；worker/API/守护当时仍在运行 [声明] |
+| ASR 提交记录 | 本地阶段完成；**供应商 task_id 未保存在设备，服务端库已丢失 → 无法只读查询，标记 UNKNOWN** [事实/未验证] |
+| ASR 远端状态 | **UNKNOWN** [未验证] |
+| LLM 总结最终状态/用量 | **UNKNOWN**；17:50 前至少有 4 次节点调用发生（3 完成 + 1 调用中）[事实/声明] |
+| 高光分析最终状态/用量 | **UNKNOWN**；17:50 时 pending，之后是否执行未知 [事实/未验证] |
+| Worker 执行记录/最终日志 | **UNKNOWN**；进程与日志均不存在 [事实] |
+| 供应商实际用量 | **未核实**（无法查询；不得视为 0）[未验证] |
+| OSS 上传对象 | **仍残留 1 个对象**：`mobile/v1/audio/20261218/`，5,256,348 字节，修改时间 17:49:39 CST；`x-oss-meta-upload-id` 与 G4 `upload_id` 一致、`x-oss-meta-sha256` 与提取音频 sha256 一致、`content-type=audio/mp4`。本轮只读查询，未删除 [事实] |
 
-**G4-B：暂停，等待 ChatGPT 审核及项目所有者最终放行。**
+**执行纪律**：未重新提交、未直接改库、未使用人工核销工具、未将缺失账单解释为零费用。由于缺少 ASR 远端 task id 且最终状态未知，按 UNKNOWN 处理；未做新的模型调用核查。
 
-## 9. 当前运行状态与重要提示
+**需要所有者在阿里云控制台核对**：
 
-- [事实] `G4-progress.md`（提交 `3f6c19e`，2026-12-18 17:51 CST）记录：所有者当时已放行 G4-B，并在 17:49:41 创建了一个 G4 任务，API、worker 与费用守护进程当时仍在运行；ASR 已完成，总结进行中。该文件属于历史交接记录，保留原样。
-- [事实] 本轮核查时：无 `serve.py`、`worker_cli`、`g4guard.py` 进程；`127.0.0.1:18765` 无监听；`/tmp/p48-g3` 已不存在；adb 连接的设备为 NOH-AN00。因此**上述历史 G4 任务的最终状态、用量与是否产生费用在本机无法核实**，请所有者核对 DashScope/OSS 实际账单后再决定下一步。
-- [事实] 本轮未修改任何生产代码，未发起任何模型调用或 OSS 请求；仅进行只读设备检查与文档/证据补充。
-- 按本轮指令，G4-B 不再推进，需等待 ChatGPT 审核与项目所有者最终放行；重新启动前建议先确认 #50、历史 G4 账单、独立标注或书面豁免，以及单任务/费用守护配置。
+- DashScope 账单时间范围：**2026-12-18 17:45–20:30 CST**（保守可查当日全天）。标识：`job_c5a949e59d4970dee4a56ff12d69e280`、`upload_id=up_d2f8d438feeb98ad8b03f555c33b9281`。
+- ASR：`paraformer-v2`，本次提交 732.334 s 音频（约 17:49–17:50 提交；task_id 不可得，需按时间与用量核对）。
+- LLM：`qwen3.7-plus`，17:49–17:50 已开始总结调用（至少 4 次），之后是否继续及用量、费用未知；高光是否存在调用未知。
+- OSS：`mobile/v1/audio/20261218/` 残留 1 个 5,256,348 字节对象（17:49:39 写入）。在确认任务状态前未删除；后续清理需按所有者决定与安全方式处理，不使用此前被禁止的全表手工删除工具。
+- 结论：G4 历史任务**已产生真实模型调用**（ASR 已提交并完成、总结已开始），费用金额未知且未解决。
 
-## 10. 本轮文件清单
+## 4. G3 历史费用核查（4.3）
 
-新增：
+归档证据：`evidence/G4/g3-cost-evidence.json`、`evidence/G3/db-monitor.log`、`G3-report.md`、`G3-fix-report.md`。
 
-- `docs/management/ai-int/G4-A-preparation-report.md`（本报告）
-- `docs/management/ai-int/evidence/G4/oss-ram-policy-evidence.md`（脱敏策略与核验证据）
-- `docs/management/ai-int/evidence/G4/sample-12min-sha256-recheck.txt`（设备端 SHA-256 复核记录）
+- [声明] G3 任务 1 ASR：1 次提交，403 `AllocationQuota.FreeTierOnly`，无 task id，未受理；任务 2 ASR：1 次提交，90 s 样本，供应商任务查询 SUCCEEDED，计费时长 84 s。
+- [声明] 诊断请求：空 `file_urls` 提交 3 次（403、400、200）；账单显示 paraformer-v2 计费 2 次共 84 s，与任务 2 一致，推断空文件任务计费 0 s。
+- [声明] LLM：账单 qwen3.7-plus 2 次、5,873 tokens；高光记录 3,434 tokens，差额 2,439 tokens 推断为总结（当时 usage 未落库）。
+- [声明] 金额：所有者提供的控制台数字——ASR 0.01 元、LLM 0.03 元，合计 **0.04 元**；OSS 未单列（预计 < 0.01 元）。
+- [事实] 限制：`/tmp/p48-g3` 与备份已不存在，本轮无法重跑 `mobile-preflight.sh`、无法读取 G3 任务表或供应商任务状态；上列数字依赖归档证据与所有者提供的账单，**未从控制台独立复核**，标记为「未独立核实」。本轮未通过新模型调用核查历史费用。
 
-未修改：生产代码、测试代码、Registry、`G4-report.md`、`G4-progress.md`、`G4-sample-annotation.md` 及既有证据文件。
+## 5. 样本准备（4.4）
 
-## 11. 待 ChatGPT 审核与所有者确认事项
+- [事实] 设备 `/sdcard/DCIM/Camera/12min.mp4` 存在，261,476,002 字节；SHA-256 复核为 `e4d8939f402772275cdc7adfd0d12e2e15a8486ae919ac30797d06c1e6381812`，与归档一致（`evidence/G4/sample-12min-sha256-recheck.txt`）。
+- [声明/事实] 媒体信息（`evidence/G4/sample-12min-metadata.json`）：732.405 s（12:12.405）；540×960（9:16，无旋转）；H.264 High，约 19.99 fps（轻微可变帧率）；AAC LC 44.1 kHz 双声道约 56 kbps；音视频起点均为 0，音频时长 732.334 s（早 0.071 s 结束）。
+- 本轮未重新上传、未替换样本；原视频未提交。历史 G4 任务上传的提取音频对象仍在 OSS（见 §3）。
 
-1. OSS 最小权限（#50）：确认为 G4 改用限定 `mobile/v1/audio/*` 的专用 RAM 用户并复核探测，或明确接受风险（当前状态记为未验证）。
-2. 独立人工高光标注：确认接受「非独立事后审核」豁免，或在 G4-B 前完成标注。
-3. 核对 2026-12-18 17:49 启动的 G4 任务是否产生费用及最终状态（本机实例与日志已不存在）。
-4. 补充 Registry 两条 VERIFIED 记录的人工批准记录，或确认 `bd169126` 的批准范围与时间。
-5. 在 ChatGPT 审核完成后给出 G4-B 最终放行指令。
+## 6. 费用保护核查（4.5）
+
+完整审计见 `evidence/G4/cost-protection-audit.md`。摘要：
+
+| # | 检查项 | 结论 |
+|---|---|---|
+| 1 | ASR 和 LLM 统一纳入费用统计 | **否**：仅 LLM 记录 usage/reserved；ASR 无用量/花费记录；后端无人民币单价与总预算核算 |
+| 2 | 每次调用前费用预留 | **部分**：LLM 是（总结 `summary.py:56-91`、高光 `scan.py:194-212` 事务预留后发送）；ASR 否（只写提交意图，无预留/费用检查） |
+| 3 | 并发任务共享原子预算 | **否**：预算是每任务、分阶段（总结 96 次/60 万 token；高光 64 次/60 万 token），互不统一、不包含 ASR；无全局共享账本。worker 为单槽位，`ENABLE_WORKER=false` 时 API 不起移动 worker，但这只是并发限制 |
+| 4 | Worker 重启恢复预算状态 | **LLM 是、ASR 无**：LLM 预留/状态持久化在 SQLite，`calling/unknown` 冻结不重发；ASR 无预算状态；预算依赖 DB 存活（本次旧库已丢失） |
+| 5 | 单次调用突破剩余预算/最坏情况 | **是**：两项 LLM 硬上限合计 1.2M 预留 token，按输出原价 8 元/百万约 9.6 元 + ASR 约 0.06 元，**超过 5 元**；G3 实测高光 completion 2732 > 设置的 1536，预留估算可能低于实际 |
+| 6 | 超时/未知/重复提交重复扣费 | **大部分受控，不能保证零重复**：ASR 未知阻塞队列不重投、LLM `calling/unknown` 冻结、重试重预留并计数；但用户显式 retry 与限流/格式补试仍可能产生二次计费 |
+| 7 | 费用保护进程退出 fail-closed | **无法证明（否）**：`g4guard.py` 不在仓库且已从 `/tmp/p48-g3` 丢失，无法复核；按交接描述为监控阈值后发 SIGINT 的外部进程，自身退出/崩溃时 worker 不受阻，非 fail-closed；后端无 5 元内部硬门禁 |
+
+本轮实际离线测试：9 个测试文件 **163 passed**（ASR 拒绝/未知阻塞、总结/高光每任务 token 与调用上限、预留累计、未知冻结、日志脱敏、隔离 profile/preflight）。测试覆盖的是现有 per-job token/call 上限，**不存在也未能验证 ASR 费用预留、统一人民币预算与 fail-closed 守护**。因此费用保护审核 **FAIL**，5 元硬门禁 **BLOCKED**。
+
+## 7. G4-A 最终付费门禁（第 5 节）
+
+| 条件 | 状态 | 说明 |
+|---|---|---|
+| 测试环境与生产环境隔离 | ❌ **当前不满足（待重建）** | 旧隔离实例 `/tmp/p48-g3` 已删除、无运行服务；隔离模板与迁移/preflight 已验证可重建；生产 Web 库未被修改 |
+| 主账号凭据安全存储，无泄露 | ⚠️ **部分满足** | 仓库/历史/日志扫描 0 命中，报告无密钥；但所有者本机 `.env` 权限 `0644`（含四项密钥），建议收紧到 `0600`；`/tmp` 隔离 env 已随实例消失；D1 例外已记录 |
+| 历史 G4 任务状态已经核查 | ❌ **未完成** | ASR 供应商 task_id 缺失；总结/高光最终状态、worker 日志、供应商用量均 UNKNOWN；OSS 音频对象仍残留 |
+| G3/G4 历史账单已核对，或明确记录未解决费用风险 | ⚠️ **已记录未解决风险** | G3 仅有所有者提供的 0.04 元数字（未独立核实）；G4 已确认发生 ASR + 至少 4 次 LLM 调用开始，金额未知，未解决风险已登记 |
+| `12min.mp4` 样本准备完成 | ✅ | SHA-256、大小、媒体信息已记录并复核；设备可访问 |
+| 费用保护机制通过代码及测试审核 | ❌ **FAIL** | 无统一 ASR+LLM 人民币预算/预留；最坏硬上限超过 5 元；g4guard 不在仓库且已丢失，无法证明 fail-closed（§6） |
+| 单次真实分析预计费用不超过 5 元 | ✅（仅预估） | 预计约 0.34 元、保守约 0.80 元（原价，见 §9）；但硬上限与未知重试最坏情况超过 5 元 |
+| 未知结果不会触发自动重复付费 | ✅（代码/测试级） | ASR 未知阻塞队列不重投；LLM calling/unknown 冻结；无自动重试付费；用户显式 retry 才继续 |
+| 现有缓存复用能力正常 | ⚠️ **部分** | 设备端 G3 结果 v2 缓存仍在且可读；服务端隔离库/缓存已丢失；缓存重排与 UI 复验未执行（归 G4-B/C） |
+| 项目所有者确认最终真实执行授权 | ❌ **未给出** | 等待 ChatGPT 审核与本轮项目所有者最终放行；`G4-progress.md` 的早期放行记录需所有者确认现状 |
+
+### BLOCKED 原因汇总
+
+1. **历史 G4 任务无法核实**：服务端隔离库与日志已丢失，ASR task_id 缺失，ASR/LLM 用量与最终状态 UNKNOWN；已发生真实调用但费用金额未知，不能当作零费用。
+2. **费用保护不满足 5 元硬门禁**：没有 ASR+LLM 统一人民币预算与原子预留；LLM 分项硬上限合计超过 5 元；外部 `g4guard.py` 不在仓库、已丢失，无法证明 fail-closed。
+3. **环境缺陷**：标准 API 入口 `pocket48_summarizer/cli.py` 缺 `logging`/`logsafe` 导入，调用即 `NameError`，API 启动与日志脱敏不可用；此前使用的自定义 `serve.py` 不在仓库且已丢失。
+4. **隔离实例需重建**：当前无可用 G4 测试实例；所有者 `.env` 权限 644 需收紧（建议 600）。
+5. **所有者最终授权未给出**：按本轮要求 G4-B 需在 G4-A 门禁全部满足并通过 ChatGPT 审核后才会获得放行。
+
+**G4-B 未执行；G4-C、#53/#54 真机复验、AI 内容质量验收（ASR/总结/章节/高光/原片定位）均未执行，等待后续放行。**
+
+## 8. 需要所有者确认/提供
+
+1. 核对 DashScope 与 OSS 账单：2026-12-18 17:45–20:30 CST，标识见 §3；确认历史 G4 任务费用与是否仍有远端未知调用，并决定残留 OSS 对象的处理方式（本轮未删除）。
+2. 决定 5 元硬费用门禁方案：实现 ASR+LLM 统一人民币预算/预留/超限拒绝与可信 fail-closed 守护，或明确调整预算/接受风险（G4-A 未改生产代码）。
+3. 处理 API 入口缺陷（`cli.py` 缺失导入）或确定受控启动入口，并纳入证据。
+4. 重建隔离实例时使用独立 env 文件（权限 600）、`DATA_DIR/DATABASE_NAME/MAINTENANCE_DIR/APP_PORT` 与 Web 分离、`ENABLE_WORKER=false`、密钥仅本机注入；同时可将所有者 `.env` 收紧为 600。
+5. 审核通过并确认上述风险后，给出 G4-B 最终真实执行授权（单任务、费用上限 5 元、异常即停、不自动重投）。
+
+## 9. 此前准备项保留摘要
+
+- OSS 权限：按 D1 为 **OWNER-ACCEPTED SECURITY EXCEPTION**，不是最小权限 PASS；旧只读探测为主账号 AccessKey，见 `evidence/G4/oss-scope-probe-current-key.json`、`oss-ram-policy-evidence.md`。
+- 人工标注：按 D2 豁免事前独立标注；`G4-sample-annotation.md` 保留空白模板，后续仅做单样本人工定性评价，不报告 Precision/Recall/F1 或客观率。
+- 费用预估（原价、不计折扣与缓存）：预计约 0.34 元（ASR 0.06 + LLM 0.28）；保守上限约 0.80 元（ASR 0.06 + LLM 0.74）；外部守护阈值约 1.7 元；代码硬上限约 9.6 元（超过 5 元）。依据与测算见 `G4-report.md` §6。
+- 非本阶段遗留：`bd169126` 两条 Registry VERIFIED 记录的人工批准记录仍缺少仓库内可追溯审批凭据（详见上一版本报告；本报告未修改 Registry 或候选文件）。
+
+## 10. 证据与文件清单
+
+新增证据：
+
+- `evidence/G4/historical-g4-job-device-evidence.json`（设备端只读提取的历史 G4 任务与残留 OSS 对象、G3 缓存摘要，无凭据）
+- `evidence/G4/g4a-verification-log.txt`（本轮命令与结果汇总，含基线、隔离库、测试、扫描、API 入口缺陷）
+- `evidence/G4/cost-protection-audit.md`（费用保护 7 项代码审计与测试范围）
+
+既有证据（沿用）：`credential-scan.txt`、`g3-cost-evidence.json`、`oss-scope-probe-current-key.json`、`oss-ram-policy-evidence.md`、`sample-12min-metadata.json`、`sample-12min-sha256-recheck.txt`。
+
+修改：仅重写本报告 `docs/management/ai-int/G4-A-preparation-report.md`；未修改生产代码、测试代码、Registry、`G4-report.md`、`G4-progress.md`、`G4-sample-annotation.md`。
