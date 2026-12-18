@@ -1,79 +1,79 @@
-# G4 执行进度（交接记录）
+# G4 执行进度（当前状态）
 
-记录时间：2026-12-18 17:51 CST。所有者要求在此暂停，后续由所有者接手。本文件只记录事实与待办，不含凭据。
+更新时间：2026-12-18（CST）。本文件为当前交接入口；历史执行快照不得当作当前运行状态。
 
-## 1. 已完成
+## 1. 当前阶段状态
 
-- G4-A 无付费准备完成，见 `G4-report.md`、`G4-sample-annotation.md`、`evidence/G4/`。
-- 所有者决定：沿用当前 OSS 凭据（主账号 AccessKey，接受风险）；豁免事前人工标注；费用上限 5 元；**G4-B 已放行**。
-- G3 账单已核对：合计 0.04 元，无遗留计费风险。
+| 阶段 | 状态 | 说明 |
+|---|---|---|
+| G4-A | **PASS WITH NOTES** | Backend 费用账本与隔离准备已完成；保留主账号凭据安全例外、事前人工标注豁免 |
+| G4-B 所有者授权 | **PASS** | 最多一个新 job/一次完整分析；新增累计预算 CNY 5.00 |
+| G4-B 零付费预检 | **部分 PASS** | 隔离库/migration 043/初始预算/preflight/样本哈希核验通过；API/Worker 运行态尚未验证 |
+| G4-B 自动付费重试门禁 | **FAIL — P1** | Backend c72c00f 高光 429 safe-to-repeat + worker requeue；高光 scan cycle 对格式失败块可再次 dispatch |
+| G4-B 供应商计费上界 | **NOT VERIFIED — P1** | 65536 为应用配置，不是供应商可核验硬上限 |
+| G4-B 真实分析 | **NOT TESTED / BLOCKED** | 真实 ASR/LLM 0 次；新 job 0；新增费用 ¥0 |
+| G4-C | **NOT STARTED** | 不在当前授权内 |
 
-## 2. G4-B 当前状态
+## 2. 本次执行事实（TRAE CN 报告）
 
-| 项 | 值 |
-|---|---|
-| 设备 | HUAWEI NOH-AN00，Android 12，aiInt（允许主机 127.0.0.1） |
-| 账号 | g3user（密码在 `/tmp/p48-g3/pw-g3user`，权限 600） |
-| 样本 | `/sdcard/DCIM/Camera/12min.mp4`，sha256 `e4d8939f…6381812`，732.405 s |
-| 后端 | `/tmp/p48-g3` 隔离实例，端口 18765，本机 HTTPS；后端代码 `d22c89b` |
-| 已启动进程 | API（`serve.py`）、worker（`pocket48_summarizer.worker_cli`）、费用守护（`g4guard.py`），**仍在运行** |
-| 守护阈值 | 新增 LLM 调用 > 20 次、或预留 token > 200,000、或 ASR 提交 > 1 次、或新任务 > 1 个时，向 worker 发 SIGINT |
-| 任务 | **唯一一个** G4 任务 `job_c5a949e5…`（完整 ID 见数据库），17:49:41 创建 |
-| 17:50:33 时进度 | ASR 已完成（提交 1 次）；归一化完成；总结进行中：3 个节点完成、1 个调用中；高光未开始；预留 token 30,975 |
+- Android：`feature/ai-int-g0-prep` @ `8a537bf615935dcdb7e91f240af0445203580b94`。
+- Backend：`chore/ai-int-g0-prep` @ `c72c00fe0019d98ad7ffa3cfd6087db1afc6edd0`。
+- 设备：HUAWEI NOH-AN00 / Android 12 / API 31。
+- 样本 SHA-256 与所有者授权值一致。
+- 隔离目录 `/tmp/p48-g4b-precheck`，权限 0700；env 0600；未复制所有者秘密。
+- migration 043 已应用；预算账本 limit=5,000,000 micros，spent/reserved/unknown=0，guard_state=ok；调用/job/upload/stage 均为 0。
+- preflight exit 0；无活动任务、租约、calling/unknown。
+- 无服务进程或端口监听；API/Worker 未启动。
+- 未执行上传、CreateJob、OSS 操作、真实 ASR/LLM 调用；新增费用 ¥0。
+- 生产 Web 数据库未连接/修改。
 
-### 执行中发生的情况
+以上设备、SQLite 和本地环境事实来自 TRAE CN 执行报告；ChatGPT 未独立访问该设备或本机数据库。
 
-1. 第一次点击「开始分析」时 `adb reverse` 已失效（手机重新连接后丢失），App 在「申请上传授权」一步报「网络请求失败」，服务端没有收到任何上传或任务请求，未产生费用。
-2. 恢复 `adb reverse` 后点击 App 的「重试恢复」，沿用同一个本地任务与同一幂等键，没有新建任务。之后上传、核验、创建任务、ASR 依次成功。
+## 3. ChatGPT 源码复核
 
-### 未做
+ChatGPT 通过 GitHub 只读获取 Backend commit `c72c00fe0019d98ad7ffa3cfd6087db1afc6edd0` 的相关文件，确认：
 
-- 后台 worker 会继续把这一个任务跑完（总结 → 高光）。没有停止它，因为中途停止会让在途模型调用变成「结果未知」。如需立即停止，见第 4 节。
-- 尚未查看结果、未做内容质量审核、未做原片定位、#53/#54 真机复验、G4-C 缓存与安全复验，也没有写入 `G4-report.md` 的 G4-B 部分。
+1. `mobile/highlights/scan.py` 的 HTTP 429 分支可返回 `retryable=True, safe_to_repeat=True`。
+2. `mobile/worker.py` 会对 safe-to-repeat 失败重新排队付费阶段。
+3. `mobile/highlights/scan.py` 存在多轮 scan cycle，失败块可能重新 dispatch。
+4. 通用 `clients/llm.py` 有 retry/truncation 机制，但移动 summary/highlight 配置 `external_retry_attempts=1`；不应把通用代码单独当作移动路径已重试的证据。
+5. summary、job resume、lease recovery、App 恢复和 worker restart 等其他入口仍须在修复批次中完整审计。
 
-## 3. 接手步骤
+## 4. 后续唯一推进任务
 
-1. 查看任务是否结束（只读）：
+GitHub Issue：[#56 — Remove mobile paid retries before G4-B execution](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/56)。
 
-```sh
-sqlite3 /tmp/p48-g3/data/mobile-g3.sqlite3 \
-  "select id,state,failed_stage,result_version from mobile_jobs order by created_ms desc limit 1"
-tail -3 /tmp/p48-g3/g4-guard.log
-```
+独立 remediation 批次要求：
 
-2. 结束后检查不再有在途调用（应返回 0）：
+- 每个移动端付费逻辑 call key 最多一次真实供应商请求。
+- 429、malformed JSON、schema/语义校验失败、截断均终态，不得自动再次 dispatch。
+- timeout、transport、5xx、usage 缺失/歧义、取消/响应丢失保持 unknown/frozen，永不重投。
+- 移除移动高光 paid retry cycles 与 Worker 对付费阶段的 safe-to-repeat requeue。
+- 审计 summary 和全部移动付费路径；覆盖 worker restart、lease expiry、App recovery、job resume 和人工重触发。
+- 保留成功结果缓存、并行请求 drain 和幂等性。
+- 非移动/Web 重试行为不变，除非单独批准。
+- mock-only 测试；不得调用真实供应商。
+- 取得 Qwen3.7-plus 供应商可核验的单次最大计费输出 Token 与 reasoning token 计费规则；否则继续阻断。
+- 修复后提交 Backend 源码、测试、Git Diff、执行日志和更新后的门禁报告。
 
-```sh
-bash ~/PycharmProjects/pocket48-summarizer/scripts/mobile-preflight.sh /tmp/p48-g3/data/mobile-g3.sqlite3
-```
+## 5. 重新进入 G4-B 的条件
 
-3. 在 App 中打开结果（首页「分析任务 → 查看」），按 `G4` 任务书第 6–8 节完成：结果展示、章节与高光定位、9:16 预览（#54）、返回与重启、真正停掉后端后的离线查看（#53，确认 18765 端口无监听）、g3other 账号隔离、原片重新关联。
-4. 缓存重排（G4-C）需要把 `MOBILE_HIGHLIGHT_REANALYSIS_ENABLED` 改为 true 并重启 API 与 worker；提交时必须保持 `allow_paid_scan=false`，若 App 弹出付费确认，选择不付费。
-5. 用量记录：
+必须全部满足：
 
-```sh
-sqlite3 /tmp/p48-g3/data/mobile-g3.sqlite3 \
-  "select state,calls,usage_json from mobile_summary_nodes where job_id like 'job_c5a949e5%';
-   select state,attempt,reserved,usage_json from mobile_highlight_calls where job_id like 'job_c5a949e5%';"
-```
+1. P1 自动付费重试缺陷修复并通过源码审查。
+2. mock 测试证明 429/schema/truncation/unknown/restart/recovery 均不会产生第二次付费请求。
+3. 供应商计费上界得到权威证据，或存在可验证的供应商侧硬限制。
+4. API/Worker 版本、隔离 HTTPS 入口和单 Worker 运行方式验证通过。
+5. 新隔离库账本初始状态正确，preflight 通过。
+6. 设备、APK 构建属性和样本 hash 再次核验。
+7. 原有所有者授权仍适用：最多一个新 job、一次完整分析、累计新增 CNY 5.00；未知不重试。
 
-6. 日志检查：`/tmp/p48-g3/g4-api.log`、`g4-worker.log` 中不应出现 `Signature=`、`OSSAccessKeyId=`、`Bearer `、密钥原文。
+任何条件未通过，继续 BLOCKED，不得付费调用。
 
-## 4. 停止与清理
+## 6. 历史与安全说明
 
-- 正常停止 worker：`pkill -INT -f pocket48_summarizer.worker_cli`（任务未结束时会留下 unknown 状态，不要手工改库或用核销工具解除）。
-- 停止 API：`pkill -f /tmp/p48-g3/serve.py`；停止守护：`pkill -f g4guard.py`。用 `lsof -nP -iTCP:18765 -sTCP:LISTEN` 确认已停。
-- 结束后把 `/tmp/p48-g3/.env` 中 `ALIYUN_ACCESS_KEY_ID`、`ALIYUN_ACCESS_KEY_SECRET`、`DASHSCOPE_API_KEY`、`LLM_API_KEY` 清空，分析与高光开关改回 false。
-- 测试音频对象由 worker 生命周期清理，不使用手工删除工具。
-- G4 前的数据库备份：`/tmp/p48-g3/data/mobile-g3.before-g4.sqlite3`。
-
-## 5. 其他发现（待并入报告）
-
-- 设置页显示「服务能力：上传、分析、高光与重新推荐可用」，但服务端 features 只有 `inline_danmaku`、`highlights`，重新推荐实际未开启。文案可能不准确，P3，待复核。
-- 手机重新连接 USB 后 `adb reverse` 会丢失，联调前需重新执行 `adb reverse tcp:18765 tcp:18765`。
-- worker 启动时会访问 `h5.48.cn` 同步成员目录（Web 旧逻辑，返回 502），与移动分析无关。
-
-## 6. 本地文件（不提交）
-
-- `/tmp/ev/G4/`：本轮截图（素材页、授权页、本地处理失败页）。
-- `/tmp/g4-sample/`：样本副本与标注辅助材料。
+- 不复用旧 `/tmp/p48-g3`、旧数据库、旧进程、旧端口或旧 guard。
+- 不清空账本、不释放 unknown、不手工核销。
+- 不创建第二个 job，不扩大 CNY 5.00 上限。
+- 不修改生产 Web 数据库，不部署、不合并 main、不发布。
+- G4-B 真实执行仍为 NOT TESTED；不得标记 VERIFIED。
