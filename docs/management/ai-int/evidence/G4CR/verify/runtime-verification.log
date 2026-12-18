@@ -1,0 +1,30 @@
+/Users/jiayicong/PycharmProjects/pocket48-summarizer/.venv/lib/python3.14/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+{"name": "V01-043_pass", "passed": true, "exit": 0, "stdout": "mobile_jobs_active=0 mobile_jobs_leased=0 mobile_stages_in_flight_or_unknown=0 mobile_summary_nodes_calling_or_unknown=0 mobile_highlight_calls_calling_or_unknown=0 mobile_budget_calls_calling_or_unknown=0", "migration_count": 43, "main_hash_unchanged": true}
+{"name": "V01-042_block_and_no_auto_migration", "passed": true, "exit": 3, "first_deploy_exit": 3, "stderr": "NOT SAFE: migration 043_mobile_budget.sql has not been applied", "migration_count_after": 42, "budget_tables_after": 0}
+{"name": "V01_missing_043_with_budget_tables_block", "passed": true, "exit": 3, "stderr": "NOT SAFE: migration 043_mobile_budget.sql has not been applied"}
+{"name": "V01_missing_budget_tables_block", "passed": true, "exit": 3, "stderr": "NOT SAFE: budget ledger tables are missing after migration 043"}
+{"name": "V01_ledger_inconsistent_block", "passed": true, "exit": 3, "stderr": "NOT SAFE: budget ledger is inconsistent with calls"}
+{"name": "V01_calling_call_block", "passed": true, "exit": 2, "stdout": "mobile_jobs_active=0 mobile_jobs_leased=0 mobile_stages_in_flight_or_unknown=0 mobile_summary_nodes_calling_or_unknown=0 mobile_highlight_calls_calling_or_unknown=0 mobile_budget_calls_calling_or_unknown=1"}
+{"name": "V01_unknown_call_block", "passed": true, "exit": 2, "stdout": "mobile_jobs_active=0 mobile_jobs_leased=0 mobile_stages_in_flight_or_unknown=0 mobile_summary_nodes_calling_or_unknown=0 mobile_highlight_calls_calling_or_unknown=0 mobile_budget_calls_calling_or_unknown=1"}
+{"name": "V01_wal_committed_read", "passed": true, "exit": 2, "stdout": "mobile_jobs_active=1 mobile_jobs_leased=0 mobile_stages_in_flight_or_unknown=0 mobile_summary_nodes_calling_or_unknown=0 mobile_highlight_calls_calling_or_unknown=0 mobile_budget_calls_calling_or_unknown=0", "wal_unchanged": true}
+{"name": "V01_locked_fail_closed", "passed": true, "exit": 3, "elapsed_s": 2.15, "stderr": "NOT SAFE: database unreadable or corrupt"}
+{"name": "V01_corrupt_fail_closed", "passed": true, "exit": 3, "stderr": "NOT SAFE: database unreadable or corrupt"}
+{"name": "V01_unreadable_fail_closed", "passed": true, "exit": 3, "stderr": "NOT SAFE: database path is not a readable file"}
+{"name": "V02_worker_ready_and_db", "passed": true, "ready": "/private/tmp/p48-g4cr-verify-run2/v02-worker", "lock_exists": true}
+{"name": "V02_worker_migration_and_ledger", "passed": true, "migrations": 43, "budget_rows": 1}
+{"name": "V02_second_instance_rejected", "passed": true, "exit": 1, "output_tail": "ERROR:pocket48_summarizer.worker_cli:Worker startup failed: RuntimeError: Another MobileWorker instance is already running"}
+{"name": "V02_sigterm_cleanup", "passed": true, "exit": 0, "ready_exists": false}
+{"name": "V02_restart_freezes_calling_to_unknown", "passed": true, "calls": [["unknown", null]], "ledger": [0, 100, 0], "call_count": 1}
+{"name": "V02_sigint_cleanup", "passed": true, "exit": 0, "ready_exists": false}
+{"name": "V02_startup_failure_no_ready", "passed": true, "exit": 1, "ready_exists": false, "output_tail": "ERROR:pocket48_summarizer.worker_cli:Worker startup failed: ConfigurationError: configuration_error"}
+{"name": "V02_api_no_mobile_worker_same_db", "passed": true, "api_database_path": "/tmp/p48-g4cr-verify-run2/v02-worker/data/mobile-verify.sqlite3", "worker_repo_database_path": "/tmp/p48-g4cr-verify-run2/v02-worker/data/mobile-verify.sqlite3", "tasks_during_api_lifespan": 0, "lock_held_by_api": false, "mobile_ready_exists": false, "web_ready_exists": false, "ledger": {"id": 1, "currency": "CNY", "limit_micros": 5000000, "spent_micros": 0, "reserved_micros": 0, "unknown_micros": 100, "guard_state": "ok", "pricing_version": "cn-2026-12", "updated_ms": 1797609645257}}
+{"name": "V03_trusted_proxy_https_accepted", "passed": true, "status": 401, "body": {"error": {"code": "authentication_required", "message": "请重新登录", "retryable": false, "request_id": "7225c80b5cdac57639d1e7ac3cf505c8"}}}
+{"name": "V03_direct_http_blocked", "passed": true, "status": 403, "body": {"error": {"code": "https_required", "message": "请使用 HTTPS", "retryable": false, "request_id": "1315ef07b9279ccf4a71c987190c2ce6"}}}
+{"name": "V03_duplicate_forwarded_proto_blocked", "passed": true, "status": 403, "body": {"error": {"code": "https_required", "message": "请使用 HTTPS", "retryable": false, "request_id": "68d337b3c1ab2102e06b282044485ce0"}}}
+{"name": "V03_bad_host_blocked", "passed": true, "status": 400}
+{"name": "V03_cookie_secure", "passed": true, "status": 303, "cookies": ["p48_session=...; Secure", "p48_csrf=...; Secure"]}
+{"name": "V03_untrusted_spoof_blocked", "passed": true, "status": 403, "body": {"error": {"code": "https_required", "message": "请使用 HTTPS", "retryable": false, "request_id": "438f84cfb775be0d874379934f51064a"}}}
+{"name": "V03_default_no_trusted_proxy", "passed": true, "status": 403, "body": {"error": {"code": "https_required", "message": "请使用 HTTPS", "retryable": false, "request_id": "e65e2ef6eeb10b1fe77d8311ad1eab7a"}}}
+{"name": "PROD_DB_untouched", "passed": true, "sha256_before": "240e43d955179c9481104ba6838d6754b28069c7070b8cbd0092fdf1a0849e2c", "sha256_after": "240e43d955179c9481104ba6838d6754b28069c7070b8cbd0092fdf1a0849e2c", "mtime_unchanged": true}
+ALL_PASS=27 results_file=/tmp/p48-g4cr-verify-run2/verify-results.json

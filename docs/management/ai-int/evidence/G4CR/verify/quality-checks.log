@@ -1,0 +1,9 @@
+command: uvx ruff check <G4-C-R changed files>
+INFO add_decision: Id::<PubGrubPackage>(0) @ 0a0.dev0 without checking dependencies    
+INFO add_decision: Id::<PubGrubPackage>(1) @ 0.17.8 without checking dependencies    
+All checks passed!
+scoped_exit=0
+command: python -m compileall -q src
+compileall_exit=0
+bash_exit=0
+node_exit=0

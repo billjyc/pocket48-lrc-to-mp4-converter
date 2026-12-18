@@ -12,7 +12,8 @@
 | G4-B 供应商计费上界 | **VERIFIED WITH NOTES** | 官方文档核定 `qwen3.7-plus` 最大输出 131072、`max_completion_tokens` 含思维链+回答且超限停止、思考 Token 按输出计费、北京输出 8 元/百万 token；`65536` 仅为应用 ceiling；“+10 token 容差”原文未检索到，保留防御性预留并标 NOT VERIFIED |
 | G4-B 真实分析 | **NOT TESTED / BLOCKED** | 真实 ASR/LLM 0 次；新 job 0；新增费用 ¥0；未解锁，等待审核与所有者放行 |
 | G4-C 联合联调（零付费） | **PASS WITH NOTES** | 已完成并合入 Android main（PR #57）；登记 3 个后端问题已在 G4-C-R 整改 |
-| G4-C-R 后端运行安全整改 | **PASS（待审）** | G4CR-01/02/03 + 付费安全复验全部 PASS；Backend PR #2 OPEN，CI success；未合并 main |
+| G4-C-R 后端运行安全整改 | **PASS（已合并）** | G4CR-01/02/03 + 付费安全复验全部 PASS；Backend PR #2 已合并 main `48a7264`；CI success |
+| G4-C-R 合并后零付费复验（G4-C-R-VERIFY） | **PASS WITH NOTES** | 基于 Backend main `48a7264` 独立复验：27/27 运行时检查、Preflight 45、Worker 14、HTTPS 15、付费安全 65、完整 722 passed、CI 50331703392 success；非阻塞 VERIFY-F01 日志可观测性问题；G4-B 仍 BLOCKED |
 | G4-C 真实缓存重排 / 真实业务验收 | **NOT STARTED / BLOCKED** | 依赖 G4-B 真实结果缓存、PR #2 审核合并与重新联调；本阶段未获准启动 |
 | G4-D | **NOT STARTED** | 未启动 |
 
@@ -29,6 +30,16 @@
 - CI：GitHub Actions run `50330939619` 对应 BUGFIX-01 提交 `8617532` **success**（2m25s，722 passed）；历史 run `50328737085` success（715 passed）。证据：`evidence/G4CR/G4-C-R-BUGFIX-01-ci.txt`。
 - 零付费与生产保护：真实 ASR/LLM 0 次、新增费用 ¥0、无上传/OSS 操作、生产 Web 数据库未连接/修改、未合并 main、未部署、未发布。
 - 完整报告：`docs/management/ai-int/G4-C-R-implementation-report.md`；证据：`docs/management/ai-int/evidence/G4CR/`。
+
+## 2A. 最新执行事实（G4-C-R-VERIFY，2026-12-19 CST）
+
+- Backend 已合并 main：`48a7264bfd7cdd5d396eafb8ddec5c043ff4840b`（PR #2，合并树与审核头 `8617532` 完全一致）；Android main：`b445c4007af0aca940c8b26f26cd63e2d8f2b82e`（PR #59 已合并）；Backend 工作区干净，Android tracked 干净，既存未跟踪 `data/` 未触碰。
+- 合并后 main CI：run `50331703392` **success**（722 passed in 93.85s，Python 3.12.16）。
+- 门禁测试：Preflight 相关 45 passed（`test_mobile_preflight_wal.py` 16 + `test_mobile_integration_profile.py` 29）；Worker 生命周期 14 passed；HTTPS 15 passed；付费安全 65 passed（`test_paid_call_safety.py` 33 + budget/recovery）；完整 pytest **722 passed, 0 failed, 0 skipped, 2 warnings**（87.28s）；变更范围 Ruff All checks passed、compileall/bash/node 通过。
+- 独立运行时复验（临时 SQLite/目录/端口 18775–18777，Mock/Fake，无真实凭据）：**27/27 PASS** —— 042/缺 043/缺表/账本不一致/锁定/损坏/不可读 fail closed，043 正常、WAL 读取且不修改、不自动迁移；Worker 专用入口/单实例/ready/SIGTERM/SIGINT/启动失败/重启 calling→unknown、API 不启动 Worker、同配置同库；可信代理 HTTPS、直接 HTTP 阻断、重复头忽略、非法 Host 400、Cookie Secure、非可信伪造无效、默认不信任任何代理、uvicorn 隐式信任关闭。
+- 生产 DB 未连接/未修改：SHA-256 前后均为 `240e43d955179c9481104ba6838d6754b28069c7070b8cbd0092fdf1a0849e2c`，mtime 不变；新增费用 **¥0**。
+- 新发现：VERIFY-F01（非阻塞：Worker 启动失败日志显示 `ConfigurationError: configuration_error` 隐藏具体原因，exit1/无 ready 行为正确）；V-Note-1（043 前缀识别建议收紧精确匹配，无实际误放行路径）；供应商 10-token 容差仍 NOT VERIFIED。
+- 报告：`docs/management/ai-int/G4-C-R-merge-verification-report.md`；证据：`docs/management/ai-int/evidence/G4CR/verify/`。**结论 PASS WITH NOTES；G4-B 仍 BLOCKED / NOT VERIFIED；G4-C 真实重排未启动；不代表真机/生产 VERIFIED。**
 
 ## 3. ChatGPT 源码复核（历史快照）
 

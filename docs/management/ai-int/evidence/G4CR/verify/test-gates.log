@@ -1,0 +1,20 @@
+=== preflight files ===
+.............................................                            [100%]
+45 passed in 9.55s
+exit=0
+=== preflight keyword ===
+.......................                                                  [100%]
+23 passed, 6 deselected in 3.90s
+exit=0
+=== worker lifecycle ===
+..............                                                           [100%]
+14 passed in 4.44s
+exit=0
+=== https proxy ===
+...............                                                          [100%]
+15 passed, 1 warning in 1.43s
+exit=0
+=== paid safety ===
+.................................................................        [100%]
+65 passed in 15.81s
+exit=0
