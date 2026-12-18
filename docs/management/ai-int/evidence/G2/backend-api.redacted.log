@@ -1,0 +1,75 @@
+database_path /tmp/p48-g1i/data/mobile-integration.sqlite3 port 18765
+INFO:     Started server process [7897]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on https://127.0.0.1:18765 (Press CTRL+C to quit)
+INFO:     127.0.0.1:59193 - "POST /api/mobile/v1/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59194 - "GET /api/mobile/v1/capabilities HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59278 - "POST /api/mobile/v1/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59280 - "GET /api/mobile/v1/capabilities HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59279 - "POST /api/mobile/v1/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59281 - "GET /api/mobile/v1/capabilities HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59282 - "POST /api/mobile/v1/uploads/audio HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59283 - "POST /api/mobile/v1/uploads/audio HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59285 - "POST /api/mobile/v1/uploads/audio/up_3b080d6c2e9315101c2f0eaecbff87a4/complete HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59287 - "POST /api/mobile/v1/uploads/audio/up_3b080d6c2e9315101c2f0eaecbff87a4/complete HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59288 - "POST /api/mobile/v1/uploads/audio HTTP/1.1" 429 Too Many Requests
+INFO:     127.0.0.1:59289 - "POST /api/mobile/v1/uploads/audio HTTP/1.1" 429 Too Many Requests
+INFO:     127.0.0.1:59290 - "POST /api/mobile/v1/uploads/audio HTTP/1.1" 429 Too Many Requests
+INFO:     127.0.0.1:59291 - "POST /api/mobile/v1/uploads/audio HTTP/1.1" 429 Too Many Requests
+INFO:     127.0.0.1:59292 - "POST /api/mobile/v1/uploads/audio HTTP/1.1" 429 Too Many Requests
+INFO:     127.0.0.1:59411 - "POST /api/mobile/v1/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59412 - "GET /api/mobile/v1/capabilities HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59413 - "POST /api/mobile/v1/uploads/audio HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59415 - "POST /api/mobile/v1/uploads/audio/up_88f3f5961e9a079a5bcb437568931b2c/complete HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59417 - "POST /api/mobile/v1/uploads/audio/up_88f3f5961e9a079a5bcb437568931b2c/complete HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59418 - "DELETE /api/mobile/v1/uploads/audio/up_88f3f5961e9a079a5bcb437568931b2c HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:59419 - "POST /api/mobile/v1/uploads/audio HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59421 - "POST /api/mobile/v1/uploads/audio/up_cbd1c4ea51a7e551d5484a742e8133f2/complete HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59422 - "POST /api/mobile/v1/uploads/audio/up_cbd1c4ea51a7e551d5484a742e8133f2/complete HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59423 - "DELETE /api/mobile/v1/uploads/audio/up_cbd1c4ea51a7e551d5484a742e8133f2 HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:59424 - "POST /api/mobile/v1/uploads/audio HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59426 - "POST /api/mobile/v1/uploads/audio/up_b1209d41e012e1dc18990aa1a22b9e1a/complete HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59427 - "POST /api/mobile/v1/uploads/audio/up_b1209d41e012e1dc18990aa1a22b9e1a/complete HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59428 - "DELETE /api/mobile/v1/uploads/audio/up_b1209d41e012e1dc18990aa1a22b9e1a HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:59429 - "POST /api/mobile/v1/uploads/audio HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59431 - "POST /api/mobile/v1/uploads/audio/up_94518fbe70ea8df1e471d7204f12ca5c/complete HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59432 - "POST /api/mobile/v1/uploads/audio/up_94518fbe70ea8df1e471d7204f12ca5c/complete HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59433 - "DELETE /api/mobile/v1/uploads/audio/up_94518fbe70ea8df1e471d7204f12ca5c HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:59434 - "POST /api/mobile/v1/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59435 - "POST /api/mobile/v1/uploads/audio HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59438 - "POST /api/mobile/v1/uploads/audio HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59439 - "POST /api/mobile/v1/uploads/audio HTTP/1.1" 409 Conflict
+INFO:     127.0.0.1:59440 - "POST /api/mobile/v1/uploads/audio HTTP/1.1" 422 Unprocessable Entity
+INFO:     127.0.0.1:59441 - "DELETE /api/mobile/v1/uploads/audio/up_e810c718561f0be51d2fabb2dcbf3d51 HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:59442 - "POST /api/mobile/v1/uploads/audio HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59444 - "POST /api/mobile/v1/uploads/audio/up_39546edb1f9d2a181d98a0deb2ddcdb5/complete HTTP/1.1" 409 Conflict
+INFO:     127.0.0.1:59446 - "POST /api/mobile/v1/uploads/audio/up_39546edb1f9d2a181d98a0deb2ddcdb5/complete HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59449 - "DELETE /api/mobile/v1/uploads/audio/up_39546edb1f9d2a181d98a0deb2ddcdb5 HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:59450 - "POST /api/mobile/v1/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59451 - "POST /api/mobile/v1/uploads/audio HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59453 - "POST /api/mobile/v1/uploads/audio/up_f5b1910ffc5e838945ab3201b9b19a39/complete HTTP/1.1" 409 Conflict
+INFO:     127.0.0.1:59456 - "POST /api/mobile/v1/uploads/audio/up_f5b1910ffc5e838945ab3201b9b19a39/complete HTTP/1.1" 409 Conflict
+INFO:     127.0.0.1:59457 - "DELETE /api/mobile/v1/uploads/audio/up_f5b1910ffc5e838945ab3201b9b19a39 HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:59459 - "POST /api/mobile/v1/uploads/audio HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59461 - "POST /api/mobile/v1/uploads/audio/up_d2a76b285e172da3177c25d64646725f/complete HTTP/1.1" 409 Conflict
+INFO:     127.0.0.1:59462 - "DELETE /api/mobile/v1/uploads/audio/up_d2a76b285e172da3177c25d64646725f HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:59463 - "POST /api/mobile/v1/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59464 - "POST /api/mobile/v1/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59465 - "POST /api/mobile/v1/uploads/audio HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59467 - "POST /api/mobile/v1/uploads/audio/up_c0ca749fc2cad075d6dee84c003c8881/complete HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59468 - "POST /api/mobile/v1/uploads/audio/up_c0ca749fc2cad075d6dee84c003c8881/complete HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:59469 - "DELETE /api/mobile/v1/uploads/audio/up_c0ca749fc2cad075d6dee84c003c8881 HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:59470 - "POST /api/mobile/v1/analysis-jobs HTTP/1.1" 503 Service Unavailable
+INFO:     127.0.0.1:59471 - "DELETE /api/mobile/v1/uploads/audio/up_c0ca749fc2cad075d6dee84c003c8881 HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:59472 - "POST /api/mobile/v1/auth/login HTTP/1.1" 429 Too Many Requests
+INFO:     127.0.0.1:59615 - "POST /api/mobile/v1/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59617 - "POST /api/mobile/v1/uploads/audio HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59618 - "DELETE /api/mobile/v1/uploads/audio/up_b1dd1527226ddf9b42130e03f592f102 HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:59622 - "POST /api/mobile/v1/uploads/audio/up_b1dd1527226ddf9b42130e03f592f102/complete HTTP/1.1" 410 Gone
+INFO:     127.0.0.1:59623 - "POST /api/mobile/v1/uploads/audio HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59626 - "DELETE /api/mobile/v1/uploads/audio/up_b3c384508fc725a6e825e2e8ff4aec0e HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:59627 - "POST /api/mobile/v1/uploads/audio/up_b3c384508fc725a6e825e2e8ff4aec0e/complete HTTP/1.1" 410 Gone
+INFO:     127.0.0.1:60791 - "POST /api/mobile/v1/uploads/audio/up_cd17b708089dbb48cecdacbae2c13242/complete HTTP/1.1" 409 Conflict
+INFO:     127.0.0.1:60794 - "POST /api/mobile/v1/uploads/audio HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60796 - "POST /api/mobile/v1/uploads/audio/up_cd17b708089dbb48cecdacbae2c13242/complete HTTP/1.1" 200 OK

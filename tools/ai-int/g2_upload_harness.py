@@ -8,9 +8,13 @@ It never creates analysis jobs, never calls ASR/LLM, and never sends audio throu
 the backend. Secrets (tokens, signed URLs) are kept in memory and never printed.
 
 Usage:
-  g2_upload_harness.py --base https://127.0.0.1:18765 --cafile cert.pem \
-      --samples DIR --user NAME --pw-file FILE [--other-user NAME --other-pw-file FILE] \
-      [--create-example PATH] [--results out.json] [--skip-expiry] [--expiry-only]
+  g2_upload_harness.py --base https://127.0.0.1:18765 --cafile cert.pem --samples DIR \
+      --accounts u1,u2,... --pw-dir DIR [--create-example PATH] [--results out.json] \
+      [--skip-expiry] [--expiry-only]
+
+Server limits drive the design: at most 2 pending (issued/verified) uploads and 6 grants per hour
+per account. Scenarios are therefore spread over several accounts (pw file: <pw-dir>/pw-<name>) and
+every upload is discarded when its scenario ends.
 """
 from __future__ import annotations
 
@@ -148,10 +152,35 @@ def code_of(body) -> str:
 
 
 def run(args) -> int:
-    api = Api(args.base, args.cafile)
+    names = args.accounts.split(",")
+    pwdir = Path(args.pw_dir)
     samples = sorted(Path(args.samples).glob("*.m4a"))
     assert samples, "no samples"
-    api.login(args.user, Path(args.pw_file).read_text().strip())
+    created_ids: list[str] = []
+
+    def account(i: int) -> Api:
+        a = Api(args.base, args.cafile)
+        a.login(names[i], (pwdir / f"pw-{names[i]}").read_text().strip())
+        return a
+
+    def declare(api, path, key=None, data=None, body=None):
+        body = body or declaration(path, data)
+        k = key or str(uuid.uuid4())
+        st, g = api.call("POST", "/uploads/audio", body, key=k)
+        if st == 200:
+            created_ids.append(g["upload_id"])
+        return st, g, body, k
+
+    def discard(api, g) -> int:
+        return api.call("DELETE", f"/uploads/audio/{g['upload_id']}")[0]
+
+    def complete(api, g):
+        return api.call("POST", f"/uploads/audio/{g['upload_id']}/complete")
+
+    if args.expiry_only:
+        return 0 if expiry(account(6), samples[0], created_ids) == 0 else 1
+
+    api = account(0)
     st, caps = api.call("GET", "/capabilities")
     ok = st == 200 and caps["upload_enabled"] and not caps["analysis_enabled"] and not caps["highlights_enabled"]
     record("capabilities upload-only", ok, status=st, upload=caps and caps["upload_enabled"],
@@ -159,131 +188,109 @@ def run(args) -> int:
            profiles=caps and caps["profiles"])
     if not ok:
         return 2
-    created_ids: list[str] = []
 
-    def declare(path, key=None, data=None):
-        body = declaration(path, data)
-        k = key or str(uuid.uuid4())
-        st, g = api.call("POST", "/uploads/audio", body, key=k)
-        return st, g, body, k
-
-    if args.expiry_only:
-        return expiry(api, samples[0], created_ids)
-
-    # 1. normal upload for all four profiles + sizes/timing
+    # 1/2. normal upload for all four profiles, replayed complete, then discard
     for path in samples:
         data = path.read_bytes()
-        st, g, body, key = declare(path)
+        st, g, body, _ = declare(api, path)
         if st != 200:
             record(f"normal {path.name}", False, declare_status=st, code=code_of(g))
             continue
-        created_ids.append(g["upload_id"])
         ps, secs, perr = put_object(g, data)
-        cs, cv = api.call("POST", f"/uploads/audio/{g['upload_id']}/complete")
-        record(f"normal {path.name}", ps == 200 and cs == 200 and cv["status"] == "verified",
+        cs, cv = complete(api, g)
+        cs2, cv2 = complete(api, g)
+        d = discard(api, g)
+        record(f"normal {path.name}", ps == 200 and cs == 200 and cv["status"] == "verified" and cs2 == 200 and cv2 == cv and d == 204,
                rate=body["sample_rate_hz"], channels=body["channels"], size_bytes=len(data),
                duration_ms=body["duration_ms"], put_status=ps, put_seconds=round(secs, 2),
                complete_status=cs, verified_size=cv and cv.get("size_bytes"),
-               checksum_scope=cv and cv.get("checksum_scope"), url_tag=tag(g["url"]))
-        # 2. repeated complete is idempotent
-        cs2, cv2 = api.call("POST", f"/uploads/audio/{g['upload_id']}/complete")
-        record(f"complete replay {path.name}", cs2 == 200 and cv2 == cv, status=cs2)
+               checksum_scope=cv and cv.get("checksum_scope"), complete_replay_identical=cv2 == cv,
+               discard=d, url_tag=tag(g["url"]))
 
     main = samples[0]
     data = main.read_bytes()
 
-    # 3. duplicate declaration with the same Idempotency-Key and body
-    st1, g1, body, key = declare(main)
-    st2, g2, _, _ = declare(main, key=key)
-    if g1:
-        created_ids.append(g1["upload_id"])
+    # 3. contract edges on a second account: duplicate declaration, key reuse, unsupported profile
+    api = account(1)
+    st1, g1, body, key = declare(api, main)
+    st2, g2, _, _ = declare(api, main, key=key)
     record("duplicate declare same key", st1 == 200 and st2 == 200 and g1["upload_id"] == g2["upload_id"],
-           s1=st1, s2=st2)
-    # same key, different body -> conflict
+           s1=st1, s2=st2, same_upload=bool(g1 and g2 and g1["upload_id"] == g2["upload_id"]))
     body2 = dict(body, duration_ms=body["duration_ms"] + 1)
     st3, g3 = api.call("POST", "/uploads/audio", body2, key=key)
     record("same key different body rejected", st3 in (409, 422), status=st3, code=code_of(g3))
-
-    # 4. unsupported profile rejected before any OSS access
-    bad = dict(body, sample_rate_hz=22050)
-    st4, g4 = api.call("POST", "/uploads/audio", bad, key=str(uuid.uuid4()))
+    st4, g4 = api.call("POST", "/uploads/audio", dict(body, sample_rate_hz=22050), key=str(uuid.uuid4()))
     record("unsupported sample rate", st4 == 422, status=st4, code=code_of(g4))
+    if g1:
+        discard(api, g1)
 
-    # 5. interrupted PUT then recovery
-    st, g, body, key = declare(main)
-    created_ids.append(g["upload_id"])
+    # 5. network loss during PUT, then recovery with the same grant
+    st, g, body, key = declare(api, main)
     cut = put_interrupted(g, data)
-    cs, cv = api.call("POST", f"/uploads/audio/{g['upload_id']}/complete")
-    missing_ok = cs == 409 and code_of(cv) == "upload_missing"
+    cs, cv = complete(api, g)
     ps, secs, perr = put_object(g, data)
-    cs2, cv2 = api.call("POST", f"/uploads/audio/{g['upload_id']}/complete")
-    record("network loss mid PUT then resume", missing_ok and ps == 200 and cs2 == 200,
-           bytes_sent_before_drop=cut, complete_after_drop=cs, code=code_of(cv),
-           retry_put=ps, retry_seconds=round(secs, 2), complete_after_retry=cs2)
+    cs2, cv2 = complete(api, g)
+    record("network loss mid PUT then resume", cs == 409 and code_of(cv) == "upload_missing" and ps == 200 and cs2 == 200,
+           bytes_sent_before_drop=cut, complete_after_drop=cs, code=code_of(cv), retry_put=ps,
+           retry_seconds=round(secs, 2), complete_after_retry=cs2)
+    discard(api, g)
 
-    # 6. MD5 / content mismatch is refused by OSS (Content-MD5 is part of the signed headers)
-    st, g, body, key = declare(main)
-    created_ids.append(g["upload_id"])
+    # 6. MD5 / size mismatch (Content-MD5 is a signed header, so OSS refuses these bodies)
+    api = account(2)
+    st, g, body, key = declare(api, main)
     tampered = bytearray(data)
     tampered[len(tampered) // 2] ^= 0xFF
     ps, _, perr = put_object(g, bytes(tampered))
-    cs, cv = api.call("POST", f"/uploads/audio/{g['upload_id']}/complete")
+    cs, cv = complete(api, g)
     record("md5 mismatch rejected by OSS", ps in (400, 403) and cs == 409 and code_of(cv) == "upload_missing",
            put_status=ps, oss_code=perr, complete_status=cs, code=code_of(cv))
-    # size mismatch: shorter body with the original (now wrong) Content-MD5
     ps, _, perr = put_object(g, data[: len(data) // 2])
-    cs, cv = api.call("POST", f"/uploads/audio/{g['upload_id']}/complete")
+    cs, cv = complete(api, g)
     record("size mismatch rejected by OSS", ps in (400, 403) and cs == 409,
            put_status=ps, oss_code=perr, complete_status=cs, code=code_of(cv))
-    # declared MD5 for different content than uploaded
+    discard(api, g)
     other = samples[-1].read_bytes()
     wrong = dict(declaration(main), content_md5=base64.b64encode(hashlib.md5(other).digest()).decode())
-    st, g = api.call("POST", "/uploads/audio", wrong, key=str(uuid.uuid4()))
+    st, g, _, _ = declare(api, main, body=wrong)
     if st == 200:
-        created_ids.append(g["upload_id"])
         ps, _, perr = put_object(g, data)
-        cs, cv = api.call("POST", f"/uploads/audio/{g['upload_id']}/complete")
-        record("declared md5 for other content", ps in (400, 403) and cs == 409, put_status=ps, oss_code=perr,
-               complete_status=cs)
+        cs, cv = complete(api, g)
+        record("declared md5 for other content", ps in (400, 403) and cs == 409, put_status=ps,
+               oss_code=perr, complete_status=cs)
+        discard(api, g)
 
-    # 7. cross-account access
-    st, g, body, key = declare(main)
-    created_ids.append(g["upload_id"])
+    # 7/8. cross-account access and disabled analysis capability
+    api, other_api = account(3), account(4)
+    st, g, body, key = declare(api, main)
     put_object(g, data)
-    api.call("POST", f"/uploads/audio/{g['upload_id']}/complete")
-    if args.other_user:
-        other_api = Api(args.base, args.cafile)
-        other_api.login(args.other_user, Path(args.other_pw_file).read_text().strip())
-        c1, _ = other_api.call("POST", f"/uploads/audio/{g['upload_id']}/complete")
-        c2, _ = other_api.call("DELETE", f"/uploads/audio/{g['upload_id']}")
-        record("other account cannot complete or discard", c1 == 404 and c2 == 404, complete=c1, discard=c2)
-        # other account cannot bind it to a job either (and job creation is disabled anyway)
-    # 8. analysis creation is refused by the disabled capability
+    complete(api, g)
+    c1, _ = complete(other_api, g)
+    c2, _ = other_api.call("DELETE", f"/uploads/audio/{g['upload_id']}")
+    record("other account cannot complete or discard", c1 == 404 and c2 == 404, complete=c1, discard=c2)
     if args.create_example:
         create = json.loads(Path(args.create_example).read_text())["Create"]
         create["upload_id"] = g["upload_id"]
         jc, jb = api.call("POST", "/analysis-jobs", create, key=str(uuid.uuid4()))
         record("analysis job creation refused", jc == 503 and code_of(jb) == "worker_unavailable",
                status=jc, code=code_of(jb))
+    record("verified upload discarded by owner", discard(api, g) == 204)
 
-    # 9. cancel: discard before PUT, after PUT (unverified), and after verification
-    st, gc, _, _ = declare(main)
-    created_ids.append(gc["upload_id"])
-    d1, _ = api.call("DELETE", f"/uploads/audio/{gc['upload_id']}")
-    late_put = put_object(gc, data)[0]  # a late PUT after discard must not be accepted for a job
-    c_late, _ = api.call("POST", f"/uploads/audio/{gc['upload_id']}/complete")
+    # 9. cancel at different points
+    api = account(5)
+    st, gc, _, _ = declare(api, main)
+    d1 = discard(api, gc)
+    late_put = put_object(gc, data)[0]
+    c_late, _ = complete(api, gc)
     record("discard before PUT", d1 == 204 and c_late in (404, 410), discard=d1, late_put=late_put, complete=c_late)
-    st, gd, _, _ = declare(main)
-    created_ids.append(gd["upload_id"])
+    st, gd, _, _ = declare(api, main)
     put_object(gd, data)
-    d2, _ = api.call("DELETE", f"/uploads/audio/{gd['upload_id']}")
-    record("discard after PUT before complete", d2 == 204, discard=d2)
-    d3, _ = api.call("DELETE", f"/uploads/audio/{g['upload_id']}")
-    record("discard verified upload", d3 == 204, discard=d3)
+    d2 = discard(api, gd)
+    c_after, _ = complete(api, gd)
+    record("discard after PUT before complete", d2 == 204 and c_after in (404, 410), discard=d2, complete=c_after)
 
-    # 10. signature expiry (15 minute grant) unless skipped
+    # 10. signature expiry (15 minute grant)
     if not args.skip_expiry:
-        expiry(api, main, created_ids)
+        expiry(account(6), main, created_ids)
 
     summary = {
         "upload_ids": created_ids,
@@ -301,7 +308,7 @@ def expiry(api: Api, path: Path, created_ids: list) -> int:
     key = str(uuid.uuid4())
     st, g = api.call("POST", "/uploads/audio", declaration(path), key=key)
     if st != 200:
-        record("signature expiry", False, declare_status=st)
+        record("signature expiry", False, declare_status=st, code=code_of(g))
         return 1
     created_ids.append(g["upload_id"])
     wait = max(0, g["expires_at_ms"] / 1000 - time.time()) + 15
@@ -309,14 +316,17 @@ def expiry(api: Api, path: Path, created_ids: list) -> int:
     time.sleep(wait)
     ps, _, perr = put_object(g, data)
     cs, cv = api.call("POST", f"/uploads/audio/{g['upload_id']}/complete")
-    # same key re-declare returns a fresh grant for the same upload
     st2, g2 = api.call("POST", "/uploads/audio", declaration(path), key=key)
     reissued = st2 == 200 and g2["upload_id"] == g["upload_id"] and g2["url"] != g["url"]
     ps2 = put_object(g2, data)[0] if reissued else None
     cs2, _ = api.call("POST", f"/uploads/audio/{g['upload_id']}/complete") if reissued else (None, None)
     ok = ps in (400, 403) and cs == 409 and reissued and ps2 == 200 and cs2 == 200
     record("signature expiry then re-declare", ok, expired_put=ps, oss_code=perr, complete_after_expiry=cs,
-           reissued=reissued, put_after_reissue=ps2, complete_after_reissue=cs2)
+           reissued_same_upload_new_url=reissued, put_after_reissue=ps2, complete_after_reissue=cs2,
+           status_after_wait=st2)
+    api.call("DELETE", f"/uploads/audio/{g['upload_id']}")
+    summary = {"upload_ids": created_ids}
+    print(json.dumps({"expiry_summary": "done"}), flush=True)
     return 0 if ok else 1
 
 
@@ -325,10 +335,8 @@ if __name__ == "__main__":
     ap.add_argument("--base", required=True)
     ap.add_argument("--cafile")
     ap.add_argument("--samples", required=True)
-    ap.add_argument("--user", required=True)
-    ap.add_argument("--pw-file", required=True)
-    ap.add_argument("--other-user")
-    ap.add_argument("--other-pw-file")
+    ap.add_argument("--accounts", required=True)
+    ap.add_argument("--pw-dir", required=True)
     ap.add_argument("--create-example")
     ap.add_argument("--results")
     ap.add_argument("--skip-expiry", action="store_true")
