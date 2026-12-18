@@ -1,0 +1,14 @@
+command: ruff check / format --check / compileall / bash -n / git diff --check
+INFO add_decision: Id::<PubGrubPackage>(0) @ 0a0.dev0 without checking dependencies    
+INFO add_decision: Id::<PubGrubPackage>(1) @ 0.17.8 without checking dependencies    
+All checks passed!
+ruff_exit=0
+INFO add_decision: Id::<PubGrubPackage>(0) @ 0a0.dev0 without checking dependencies    
+INFO add_decision: Id::<PubGrubPackage>(1) @ 0.17.8 without checking dependencies    
+2 files already formatted
+format_exit=0
+compileall_exit=0
+bash_exit=0
+diff_check_exit=0
+backend_commit=80fad0ee4e27880eb43fd729d80fc9d44b1f52dc
+status_porcelain=

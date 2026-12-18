@@ -1,0 +1,394 @@
+commit 80fad0ee4e27880eb43fd729d80fc9d44b1f52dc
+Author: billjyc <jiayicong@vip.qq.com>
+Date:   Sat Dec 19 01:01:41 2026 +0800
+
+    fix(tests): isolate pytest env and guard production DB from import side effects
+
+diff --git a/src/pocket48_summarizer/app.py b/src/pocket48_summarizer/app.py
+index cca597f..f47b3a9 100644
+--- a/src/pocket48_summarizer/app.py
++++ b/src/pocket48_summarizer/app.py
+@@ -192,4 +192,14 @@ def create_app(
+     return app
+ 
+ 
+-app = create_app()
++def __getattr__(name: str):
++    """Lazily build the ASGI app when ``pocket48_summarizer.app:app`` is resolved.
++
++    Importing this module (tests, workers, type checks) must never initialize a
++    database or read ``.env``. Production ``pocket48-summarizer`` CLI passes an
++    explicit Settings into create_app(); uvicorn's ``module:app`` access still
++    works through this lazy attribute.
++    """
++    if name == "app":
++        return create_app()
++    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+diff --git a/src/pocket48_summarizer/config.py b/src/pocket48_summarizer/config.py
+index 58fb374..bdc8084 100644
+--- a/src/pocket48_summarizer/config.py
++++ b/src/pocket48_summarizer/config.py
+@@ -1,6 +1,7 @@
+ from __future__ import annotations
+ 
+ import ipaddress
++import os
+ import re
+ import shutil
+ from pathlib import Path
+@@ -90,7 +91,9 @@ class AdditionalRoomVoiceTarget(BaseModel):
+ 
+ class Settings(BaseSettings):
+     model_config = SettingsConfigDict(
+-        env_file=".env",
++        # POCKET48_ENV_FILE lets the test harness point at an empty env file
++        # before any module imports; production keeps the default ".env".
++        env_file=os.environ.get("POCKET48_ENV_FILE", ".env"),
+         env_file_encoding="utf-8",
+         extra="ignore",
+         case_sensitive=False,
+diff --git a/tests/conftest.py b/tests/conftest.py
+index f56ba2c..dfdcb86 100644
+--- a/tests/conftest.py
++++ b/tests/conftest.py
+@@ -1,9 +1,188 @@
+ from __future__ import annotations
+ 
++import hashlib
++import json
++import os
+ import sys
++import tempfile
++from pathlib import Path
++from typing import Any
+ 
+ import pytest
+ 
++# ---------------------------------------------------------------------------
++# EARLY TEST ISOLATION: must run before importing any pocket48_summarizer module.
++# pytest loads conftest.py before collecting/importing test modules, so this
++# prevents Settings()/create_app() from reading the repository .env or touching
++# the real ./data/pocket48.sqlite3 production Web database.
++# ---------------------------------------------------------------------------
++_REPO_ROOT = Path(__file__).resolve().parents[1]
++_ISOLATED_ROOT = Path(tempfile.mkdtemp(prefix="p48-pytest-isolated-"))
++_ISOLATED_DATA = _ISOLATED_ROOT / "data"
++_ISOLATED_RUN = _ISOLATED_ROOT / "run"
++_ISOLATED_DATA.mkdir(parents=True, exist_ok=True)
++_ISOLATED_RUN.mkdir(parents=True, exist_ok=True)
++_ISOLATED_ENV_FILE = _ISOLATED_ROOT / "pytest.env"
++_ISOLATED_ENV_FILE.write_text(
++    "\n".join(
++        [
++            f"DATA_DIR={_ISOLATED_DATA}",
++            "DATABASE_NAME=pytest-isolated.sqlite3",
++            "",
++        ]
++    ),
++    encoding="utf-8",
++)
++# MAINTENANCE_DIR is intentionally left unset so Settings(data_dir=...)
++# derives maintenance paths under its own temp data_dir; default Settings()
++# uses isolated DATA_DIR below.
++# Settings reads POCKET48_ENV_FILE at import time; point it at the isolated env
++# file so repository .env is never opened unless a test passes _env_file=...
++os.environ["POCKET48_ENV_FILE"] = str(_ISOLATED_ENV_FILE)
++
++
++def _protected_db_path() -> Path:
++    override = os.environ.get("POCKET48_PROTECTED_DB")
++    path = Path(override) if override else _REPO_ROOT / "data" / "pocket48.sqlite3"
++    if not path.is_absolute():
++        raise RuntimeError(
++            "protected production DB path must be absolute (FAIL CLOSED)"
++        )
++    try:
++        resolved = path.resolve(strict=False)
++    except OSError as exc:
++        raise RuntimeError(
++            "cannot resolve protected production DB path (FAIL CLOSED)"
++        ) from exc
++    if not resolved.is_absolute():
++        raise RuntimeError(
++            "protected production DB path resolution failed (FAIL CLOSED)"
++        )
++    return resolved
++
++
++def _file_fingerprint(path: Path) -> dict[str, Any]:
++    if not path.exists():
++        return {"exists": False}
++    if not path.is_file():
++        raise RuntimeError(
++            f"protected DB path is not a regular file: {path} (FAIL CLOSED)"
++        )
++    stat = path.stat()
++    return {
++        "exists": True,
++        "size": stat.st_size,
++        "mtime_ns": stat.st_mtime_ns,
++        "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
++    }
++
++
++def _tree_fingerprint(root: Path) -> dict[str, Any]:
++    if not root.exists():
++        return {"exists": False, "entries": []}
++    if not root.is_dir():
++        raise RuntimeError(
++            f"protected data path is not a directory: {root} (FAIL CLOSED)"
++        )
++    entries: list[dict[str, Any]] = []
++    for path in sorted(root.rglob("*")):
++        stat = path.lstat()
++        entry: dict[str, Any] = {
++            "path": path.relative_to(root).as_posix(),
++            "is_dir": path.is_dir(),
++            "size": stat.st_size,
++            "mtime_ns": stat.st_mtime_ns,
++        }
++        if path.is_file() and (
++            "sqlite" in path.name or path.name.endswith(("-wal", "-shm"))
++        ):
++            entry["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
++        entries.append(entry)
++    return {"exists": True, "path": str(root), "entries": entries}
++
++
++def snapshot_production_state() -> dict[str, Any]:
++    path = _protected_db_path()
++    return {
++        "protected_db": {
++            "path": str(path),
++            "file": _file_fingerprint(path),
++            "wal": _file_fingerprint(Path(str(path) + "-wal")),
++            "shm": _file_fingerprint(Path(str(path) + "-shm")),
++        },
++        "repo_data_dir": _tree_fingerprint(_REPO_ROOT / "data"),
++    }
++
++
++def _write_evidence(name: str, payload: Any) -> None:
++    raw_target = os.environ.get("POCKET48_TEST_EVIDENCE_DIR")
++    if not raw_target:
++        return
++    target = Path(raw_target)
++    target.mkdir(parents=True, exist_ok=True)
++    if isinstance(payload, str):
++        text = payload
++    else:
++        text = json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
++    (target / name).write_text(text, encoding="utf-8")
++
++
++try:
++    _PRODUCTION_BEFORE = snapshot_production_state()
++except (OSError, RuntimeError) as exc:  # pragma: no cover - fail-closed branch
++    raise RuntimeError(
++        "production DB zero-side-effect protection cannot confirm real "
++        f"database path (FAIL CLOSED): {exc}"
++    ) from exc
++_write_evidence("production-db-before.txt", _PRODUCTION_BEFORE)
++
++
++def pytest_sessionfinish(session, exitstatus):
++    try:
++        after = snapshot_production_state()
++    except (OSError, RuntimeError) as exc:
++        message = (
++            "PRODUCTION DB GUARD FAILED CLOSED: cannot confirm protected "
++            f"database after tests: {exc}"
++        )
++        _write_evidence("production-db-after.txt", message)
++        _write_evidence(
++            "database-integrity-check.txt",
++            {"unchanged": False, "error": str(exc)},
++        )
++        session.exitstatus = pytest.ExitCode.TESTS_FAILED
++        print(message)
++        return
++    _write_evidence("production-db-after.txt", after)
++    unchanged = after == _PRODUCTION_BEFORE
++    _write_evidence(
++        "database-integrity-check.txt",
++        {
++            "unchanged": unchanged,
++            "protected_db_path_confirmed": True,
++            "before": _PRODUCTION_BEFORE,
++            "after": after,
++        },
++    )
++    if not unchanged:
++        message = (
++            "PRODUCTION DB GUARD FAILED: production database or repository "
++            "data/ directory changed during the test session (FAIL CLOSED)"
++        )
++        session.exitstatus = pytest.ExitCode.TESTS_FAILED
++        print(message)
++
++
++@pytest.fixture(scope="session")
++def production_db_baseline() -> dict[str, Any]:
++    return _PRODUCTION_BEFORE
++
++
++@pytest.fixture(scope="session")
++def production_db_snapshot():
++    return snapshot_production_state
++
++
+ from pocket48_summarizer.config import Settings
+ from pocket48_summarizer.db import Database
+ from pocket48_summarizer.repository import JobRepository
+diff --git a/tests/test_test_isolation.py b/tests/test_test_isolation.py
+new file mode 100644
+index 0000000..9bac8b3
+--- /dev/null
++++ b/tests/test_test_isolation.py
+@@ -0,0 +1,146 @@
++"""PCR: pytest isolation and production Web DB zero-side-effect regression."""
++
++from __future__ import annotations
++
++import json
++import os
++import sqlite3
++import subprocess
++import sys
++from pathlib import Path
++
++from pocket48_summarizer.app import create_app
++from pocket48_summarizer.config import Settings
++
++REPO_ROOT = Path(__file__).resolve().parents[1]
++PROD_DB = REPO_ROOT / "data" / "pocket48.sqlite3"
++
++
++def test_pytest_environment_isolated_before_business_imports():
++    env_file = Path(os.environ["POCKET48_ENV_FILE"]).resolve()
++    assert env_file != (REPO_ROOT / ".env").resolve()
++    assert env_file.is_file()
++    assert "/p48-pytest-isolated-" in str(env_file.parent)
++
++    settings = Settings()
++    data_dir = settings.data_dir.resolve()
++    assert data_dir != (REPO_ROOT / "data").resolve()
++    assert data_dir.is_dir()
++    assert data_dir.is_relative_to(env_file.parent)
++    # Maintenance paths derive under the isolated data dir when MAINTENANCE_DIR
++    # is not set, so no repository maintenance path can be touched.
++    assert settings.maintenance_dir is None
++    assert settings.worker_maintenance_path.resolve().is_relative_to(env_file.parent)
++    assert settings.mobile_worker_lock_path.resolve().is_relative_to(env_file.parent)
++    assert settings.database_path.resolve() == data_dir / "pytest-isolated.sqlite3"
++
++    assert Path(Settings.model_config["env_file"]).resolve() == env_file
++    assert "DATABASE_NAME=pytest-isolated.sqlite3" in env_file.read_text(
++        encoding="utf-8"
++    )
++
++
++def _subprocess_env() -> dict[str, str]:
++    return {
++        **os.environ,
++        "PYTHONPATH": str(REPO_ROOT / "src"),
++        "PYTHONUNBUFFERED": "1",
++    }
++
++
++def test_import_app_never_reads_repo_env_or_touches_production_db(
++    production_db_baseline, production_db_snapshot
++):
++    script = r"""
++import json, os, sys
++opened = []
++def hook(event, args):
++    if event == "open":
++        p = args[0]
++        if isinstance(p, (str, bytes, os.PathLike)):
++            try:
++                opened.append(os.path.abspath(os.fsdecode(p)))
++            except Exception:
++                pass
++sys.addaudithook(hook)
++import pocket48_summarizer.app as mod
++import_before = list(opened)
++module_app_present = "app" in mod.__dict__
++asgi_app = mod.app
++print(json.dumps({
++    "module_app_present": module_app_present,
++    "import_opened": import_before,
++    "all_opened": opened,
++    "asgi_type": type(asgi_app).__name__,
++    "has_create_app": callable(mod.create_app),
++}))
++"""
++    result = subprocess.run(
++        [sys.executable, "-c", script],
++        cwd=REPO_ROOT,
++        env=_subprocess_env(),
++        capture_output=True,
++        text=True,
++        timeout=30,
++        check=False,
++    )
++    assert result.returncode == 0, result.stdout + result.stderr
++    payload = json.loads(result.stdout.strip().splitlines()[-1])
++    repo_env = str((REPO_ROOT / ".env").resolve())
++    repo_data = str((REPO_ROOT / "data").resolve()) + os.sep
++    opened = payload["all_opened"]
++    assert payload["module_app_present"] is False
++    assert payload["has_create_app"] is True
++    assert payload["asgi_type"] == "FastAPI"
++    assert all(path != repo_env for path in opened)
++    assert all(not path.startswith(repo_data) for path in opened)
++    assert production_db_snapshot() == production_db_baseline
++
++
++def test_create_app_uses_explicit_temp_dir_and_migration_044(
++    tmp_path, production_db_baseline, production_db_snapshot
++):
++    settings = Settings(
++        _env_file=None,
++        data_dir=tmp_path / "data",
++        maintenance_dir=tmp_path / "run",
++        ffmpeg_path=sys.executable,
++        enable_worker=False,
++        auth_required=True,
++        mobile_api_enabled=True,
++        mobile_oss_verified=False,
++        aliyun_access_key_id="test-id",
++        aliyun_access_key_secret="test-secret",
++        aliyun_oss_endpoint="https://oss-cn-beijing.aliyuncs.com",
++        aliyun_oss_bucket="test-bucket",
++        dashscope_api_key="test-dashscope",
++        llm_base_url="https://llm.example/v1",
++        llm_api_key="test-llm",
++        llm_model="test-model",
++        external_retry_attempts=1,
++    )
++    app = create_app(settings)
++    assert type(app).__name__ == "FastAPI"
++    db_path = settings.database_path.resolve()
++    assert db_path.is_file()
++    assert db_path != PROD_DB.resolve()
++    assert tmp_path.resolve() in db_path.parents
++    with sqlite3.connect(db_path) as connection:
++        versions = {
++            row[0]
++            for row in connection.execute(
++                "SELECT version FROM schema_migrations"
++            ).fetchall()
++        }
++        assert "044_mobile_g4b_one_job_gate.sql" in versions
++        rows = connection.execute("SELECT * FROM mobile_g4b_authorization").fetchall()
++    assert rows == [(1, "g4b-one-job-v1", "available", None, None, None, 0, 0)]
++    assert production_db_snapshot() == production_db_baseline
++
++
++def test_production_db_fingerprint_unchanged(
++    production_db_baseline, production_db_snapshot
++):
++    current = production_db_snapshot()
++    assert current["protected_db"]["path"] == str(PROD_DB.resolve())
++    assert current == production_db_baseline

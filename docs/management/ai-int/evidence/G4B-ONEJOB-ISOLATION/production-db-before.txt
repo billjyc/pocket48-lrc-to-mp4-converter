@@ -1,0 +1,103 @@
+{
+  "protected_db": {
+    "path": "/Users/jiayicong/PycharmProjects/pocket48-summarizer/data/pocket48.sqlite3",
+    "file": {
+      "exists": true,
+      "size": 3424256,
+      "mtime_ns": 1797610917695981347,
+      "sha256": "6c612aecd4ff0679f3e6c1480ce25d5f4a891898e0d66da7738c9e8be793c64d"
+    },
+    "wal": {
+      "exists": false
+    },
+    "shm": {
+      "exists": false
+    }
+  },
+  "repo_data_dir": {
+    "exists": true,
+    "path": "/Users/jiayicong/PycharmProjects/pocket48-summarizer/data",
+    "entries": [
+      {
+        "path": "clip-operation.lock",
+        "is_dir": false,
+        "size": 0,
+        "mtime_ns": 1796907887176222083
+      },
+      {
+        "path": "clips",
+        "is_dir": true,
+        "size": 96,
+        "mtime_ns": 1796907888098365696
+      },
+      {
+        "path": "clips/e6d899ee-cfbb-47c9-b9fa-d91cd4502859",
+        "is_dir": true,
+        "size": 64,
+        "mtime_ns": 1796907899556933200
+      },
+      {
+        "path": "pocket48.sqlite3",
+        "is_dir": false,
+        "size": 3424256,
+        "mtime_ns": 1797610917695981347,
+        "sha256": "6c612aecd4ff0679f3e6c1480ce25d5f4a891898e0d66da7738c9e8be793c64d"
+      },
+      {
+        "path": "pocket48.sqlite3.migrate.lock",
+        "is_dir": false,
+        "size": 0,
+        "mtime_ns": 1787575270344727638,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "previews",
+        "is_dir": true,
+        "size": 128,
+        "mtime_ns": 1796906665879539679
+      },
+      {
+        "path": "previews/800a6473-bee0-4580-8623-54cbe99291ab.jpg",
+        "is_dir": false,
+        "size": 37984,
+        "mtime_ns": 1791032560394512888
+      },
+      {
+        "path": "previews/e6d899ee-cfbb-47c9-b9fa-d91cd4502859.jpg",
+        "is_dir": false,
+        "size": 48452,
+        "mtime_ns": 1796906665870277825
+      },
+      {
+        "path": "room-voice",
+        "is_dir": true,
+        "size": 64,
+        "mtime_ns": 1791030560422224235
+      },
+      {
+        "path": "storage",
+        "is_dir": true,
+        "size": 64,
+        "mtime_ns": 1791030560422186985
+      },
+      {
+        "path": "tmp",
+        "is_dir": true,
+        "size": 96,
+        "mtime_ns": 1796906989814475987
+      },
+      {
+        "path": "tmp/.DS_Store",
+        "is_dir": false,
+        "size": 8196,
+        "mtime_ns": 1791033514545803462
+      },
+      {
+        "path": "worker-operation.lock",
+        "is_dir": false,
+        "size": 0,
+        "mtime_ns": 1787575972359639338
+      }
+    ]
+  }
+}
