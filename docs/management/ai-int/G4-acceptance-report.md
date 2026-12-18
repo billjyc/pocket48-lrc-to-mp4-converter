@@ -77,8 +77,10 @@ Android 实际流程（界面操作证据见 `evidence/G4/g4b-device-checks.txt`
 | **合计（原价估算）** | | **约 0.173 元** |
 
 - [事实] 临时守护全程未触发：阈值 jobs≤1、ASR attempts≤1、LLM 调用≤20、预留 tokens≤200,000；实际 1 job、1 次 ASR、6 次 LLM、49,012 预留 tokens，远低于阈值。
-- [事实] 实际账单尚未从阿里云控制台核对（需所有者核对 2026-12-18 20:35–20:45 CST 的 DashScope 与 OSS 账单），不得把估算当作账单。
-- 保留说明：后端本身仍无统一 5 元人民币预算/预留与可信 fail-closed 守护（G4-A 报告已列），本轮依靠临时监督进程限制并验证实际用量远低于上限；该问题在正式发布前仍需处理。
+- [事实，所有者 2026-12-18 提供的阿里云百炼控制台截图，`evidence/G4/g4b-provider-usage-20261218.png`] 查询窗口 **2026-12-18 19:00–21:24 CST**：总调用 **7 次**（6 次文本 + 1 次语音）、Tokens **20.07K**、视频/语音时长 **622 秒**。明细：`qwen3.7-plus` **6 次 / 20,065 tokens**；`paraformer-v2` **1 次 / 622 秒**。调用次数与 token 数与本报告 §3.1 数据库用量完全一致（7,761 prompt + 12,304 completion = 20,065 tokens）。
+- [事实/推断] 供应商计费/统计的 ASR 时长为 **622 秒**，与上传/声明音频 732.334 s（原片 732.405 s）不同（推断为供应商按有效语音/计费口径统计）；按 622 秒计算 ASR 原价估算约 **0.0498 元**（0.05 元），加 LLM 原价估算 0.11395 元，合计约 **0.164 元**。本地预算账本按声明的 732.405 s 保守结算（0.0586 元），高于供应商统计，安全侧更保守，不会突破 5 元上限。
+- [未核实] 截图为用量页，未显示实付金额；具体账单金额仍需所有者在控制台「查看费用」或账单页确认。该窗口（19:00–21:24）不包含历史 17:49 的旧 G4 任务，旧任务费用仍为 UNKNOWN。
+- 保留说明：G4-B 运行时后端尚无统一 5 元人民币硬预算（本轮靠临时监督进程限制且实际用量远低于上限）；该问题已在 G4-A 集中修复批次（Backend `c72c00f`）实现并通过 Mock/全量测试，见 `g4a-blocker-fixes-evidence.md`。
 
 ## 4. AI 内容质量验收（单样本）
 
@@ -172,7 +174,7 @@ Android 实际流程（界面操作证据见 `evidence/G4/g4b-device-checks.txt`
 
 ## 9. 未验证事项
 
-1. DashScope/OSS 实际费用账单（需所有者控制台核对 2026-12-18 20:35–20:45 CST；以及历史 17:49 任务账单）。
+1. DashScope/OSS 实际费用账单金额：G4-B 用量已由控制台截图核对（6 次 LLM、20,065 tokens、1 次 ASR 622 秒），但截图未显示实付金额；历史 17:49 旧 G4 任务不在截图时间窗内，仍需所有者另行核对。
 2. ASR 人工听音抽查（本报告仅做转写文本层核对）。
 3. AI 总结/高光的项目所有者人工定性确认；无独立标注，不报告 Precision/Recall/F1。
 4. 16:9、旋转元数据在真实 aiInt 服务上的预览（仅沿用 G3-fix Debug Fake 证据）。
@@ -185,6 +187,7 @@ Android 实际流程（界面操作证据见 `evidence/G4/g4b-device-checks.txt`
 - `evidence/G4/g4b-result-v2.json`（最终结果快照，算法输出，不含完整转写）
 - `evidence/G4/g4b-device-checks.txt`（Android 实机步骤与 G4-C 检查记录）
 - `evidence/G4/g4b-result-highlights.png`、`g4b-summary-chapters.png`、`g4b-preview-chapter2-0601.png`、`g4b-preview-highlight1-0033.png`、`g4b-reopen-result-offline-banner.png`、`g4b-offline-cached-result.png`
+- `evidence/G4/g4b-provider-usage-20261218.png`（所有者提供的阿里云百炼控制台用量截图：qwen3.7-plus 6 次/20,065 tokens、paraformer-v2 1 次/622 秒）
 - G4-A 证据（环境/费用审计/历史任务/凭据扫描）保持不变。
 
 ## 11. 验收清单
