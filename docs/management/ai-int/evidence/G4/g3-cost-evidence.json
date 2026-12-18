@@ -1,0 +1,21 @@
+{
+ "source": "/tmp/p48-g3/data/mobile-g3.sqlite3 (isolated G3 DB) + one free DashScope task-status query",
+ "asr": [
+  {"job": "job_3ebb337f (G3 #1)", "submits": 1, "result": "403 AllocationQuota.FreeTierOnly, no task id", "provider_usage": "none (refused)", "remote_unresolved": false},
+  {"job": "job_16937646 (G3 #2)", "submits": 1, "task_tag": "59b54e52", "task_status": "SUCCEEDED",
+   "provider_usage_duration_s": 84, "submit_time": "2026-12-18 14:58:58.185", "end_time": "2026-12-18 14:59:00.237"}
+ ],
+ "asr_manual_diagnostics_in_g3": [
+  {"model": "paraformer-v2", "input": "empty file_urls", "http": 403, "code": "AllocationQuota.FreeTierOnly", "task_created": false},
+  {"model": "fun-asr", "input": "empty file_urls", "http": 400, "code": "InvalidParameter", "task_created": false},
+  {"model": "paraformer-v2", "input": "empty file_urls", "http": 200, "task_created": "probably yes; task id was not recorded, status and charge UNVERIFIED"}
+ ],
+ "llm": [
+  {"stage": "summary", "calls": 1, "usage": "NOT RECORDED (pre-042 build); reserved upper bound 6531 tokens", "charge": "unknown, not zero"},
+  {"stage": "highlights", "calls": 1, "usage": {"prompt_tokens": 702, "completion_tokens": 2732, "total_tokens": 3434}, "reserved": 4451}
+ ],
+ "unresolved_remote_calls": 0,
+ "preflight_exit_code": 0,
+ "manual_db_change_in_g3": "job_3ebb337f transcribing attempt 1 set unknown->failed by hand before the audited tool existed; backup mobile-g3.before-reconcile.sqlite3 kept",
+ "bill": "NOT AVAILABLE to the agent; owner must check DashScope and OSS billing for 2026-12-18 14:20-15:05 CST"
+}
