@@ -1,3 +1,59 @@
+diff --git a/src/pocket48_summarizer/config.py b/src/pocket48_summarizer/config.py
+index 5229c9f..bc97ba6 100644
+--- a/src/pocket48_summarizer/config.py
++++ b/src/pocket48_summarizer/config.py
+@@ -112,7 +112,9 @@ class Settings(BaseSettings):
+     mobile_llm_output_price_cny_per_million_tokens: float = Field(
+         default=8.0, gt=0
+     )
+-    # Conservative per-call billable output cap; covers reasoning tokens beyond max_tokens.
++    # Application ceiling for the provider-enforced max_completion_tokens quote
++    # (requested limit + 10-token provider tolerance); not a substitute for the
++    # provider's own output limit.
+     mobile_llm_max_billable_output_tokens: int = Field(
+         default=65536, ge=1, le=1_000_000
+     )
+diff --git a/src/pocket48_summarizer/mobile/budget.py b/src/pocket48_summarizer/mobile/budget.py
+index f53624c..0f99f83 100644
+--- a/src/pocket48_summarizer/mobile/budget.py
++++ b/src/pocket48_summarizer/mobile/budget.py
+@@ -21,6 +21,10 @@ MICROS_PER_CNY = Decimal(1_000_000)
+ LLM_INPUT_OVERHEAD_BYTES = 8192
+ # Upload/Create schemas cap declared durations at MAX_MS; reserve the protocol maximum.
+ MAX_ASR_BILLABLE_MS = MAX_MS
++# Model Studio OpenAI-compatible Chat docs (qwen3.7-plus): max_completion_tokens
++# caps chain-of-thought + answer, and actual output can exceed the requested value
++# by at most 10 tokens. Reserve that provider tolerance in every single-call quote.
++LLM_PROVIDER_OUTPUT_TOLERANCE_TOKENS = 10
+ 
+ 
+ def _fail(code: str):
+@@ -67,15 +71,19 @@ def _llm_output_price_per_token(settings) -> Decimal:
+ 
+ 
+ def llm_quote_micros(settings, system_prompt: str, user_prompt: str) -> int:
+-    billable_output = settings.mobile_llm_max_billable_output_tokens
++    request_limit = settings.llm_max_output_tokens
+     if (
+-        type(billable_output) is not int
+-        or billable_output <= 0
+-        or settings.llm_max_output_tokens > billable_output
+-        or settings.llm_truncation_retry_max_tokens > billable_output
++        settings.llm_token_limit_field != "max_completion_tokens"
++        or settings.external_retry_attempts != 1
++        or type(request_limit) is not int
++        or request_limit <= 0
++        or request_limit + LLM_PROVIDER_OUTPUT_TOLERANCE_TOKENS
++        > settings.mobile_llm_max_billable_output_tokens
+     ):
+-        # Without a conservative provider output cap the single-call maximum is unknown.
++        # A provider-enforced combined output limit is required; max_tokens only caps
++        # the answer and leaves reasoning tokens uncapped.
+         _fail("budget_call_unbounded")
++    billable_output = request_limit + LLM_PROVIDER_OUTPUT_TOLERANCE_TOKENS
+     input_bytes = (
+         len(system_prompt.encode("utf-8"))
+         + len(user_prompt.encode("utf-8"))
 diff --git a/src/pocket48_summarizer/mobile/highlights/recovery.py b/src/pocket48_summarizer/mobile/highlights/recovery.py
 index 0e8831f..8687888 100644
 --- a/src/pocket48_summarizer/mobile/highlights/recovery.py
@@ -58,7 +114,7 @@ index 0e8831f..8687888 100644
 -    return bool(pending.fresh or pending.retry)
 +    return bool(pending.fresh) and not pending.unknown and not pending.exhausted
 diff --git a/src/pocket48_summarizer/mobile/highlights/scan.py b/src/pocket48_summarizer/mobile/highlights/scan.py
-index c173493..43f10e9 100644
+index c173493..0d6ebc2 100644
 --- a/src/pocket48_summarizer/mobile/highlights/scan.py
 +++ b/src/pocket48_summarizer/mobile/highlights/scan.py
 @@ -96,12 +96,11 @@ def prepare(c, key, blocks, costs):
@@ -123,7 +179,20 @@ index c173493..43f10e9 100644
      except asyncio.CancelledError:
          for task in active:
              task.cancel()
-@@ -201,11 +199,11 @@ async def scan(adapter, run, record, blocks):
+@@ -170,7 +168,11 @@ def diagnostic(exc, status):
+ async def scan(adapter, run, record, blocks):
+     key = (run.jid, record["scan_digest"])
+     settings = adapter.settings.model_copy(
+-        update={"external_retry_attempts": 1, "llm_max_output_tokens": 1536}
++        update={
++            "external_retry_attempts": 1,
++            "llm_max_output_tokens": 1536,
++            "llm_token_limit_field": "max_completion_tokens",
++        }
+     )
+     timeout = min(
+         settings.mobile_highlight_timeout_seconds, settings.llm_timeout_seconds
+@@ -201,11 +203,11 @@ async def scan(adapter, run, record, blocks):
                  args,
              )
          ]
@@ -140,7 +209,7 @@ index c173493..43f10e9 100644
          call_key = (
              f"highlight:{run.jid}:{key[1]}:b{i}:a{attempt}:r{record['run_no']}"
          )
-@@ -316,15 +314,11 @@ async def scan(adapter, run, record, blocks):
+@@ -316,15 +318,11 @@ async def scan(adapter, run, record, blocks):
                  )
                  if unknown:
                      raise StageFailure(False, code="highlight_outcome_unknown") from exc
@@ -160,7 +229,7 @@ index c173493..43f10e9 100644
              await run.db(
                  finish,
                  i,
-@@ -338,26 +332,27 @@ async def scan(adapter, run, record, blocks):
+@@ -338,26 +336,27 @@ async def scan(adapter, run, record, blocks):
                  None,
              )
  
@@ -209,7 +278,7 @@ index c173493..43f10e9 100644
  
  async def highlight(adapter, run, plan):
 diff --git a/src/pocket48_summarizer/mobile/summary.py b/src/pocket48_summarizer/mobile/summary.py
-index d876503..01d15f7 100644
+index d876503..701202b 100644
 --- a/src/pocket48_summarizer/mobile/summary.py
 +++ b/src/pocket48_summarizer/mobile/summary.py
 @@ -14,15 +14,19 @@ from .repository import digest, encode
@@ -298,6 +367,19 @@ index d876503..01d15f7 100644
              code="summary_outcome_unknown" if unknown else "summary_invalid",
          ) from exc
      await run.db(save, "done", result)
+@@ -190,7 +193,11 @@ def timeline(nodes):
+ async def summarize(adapter, run, plan):
+     version = plan["transcript_version"]
+     settings = adapter.settings.model_copy(
+-        update={"external_retry_attempts": 1, "llm_max_output_tokens": 2048}
++        update={
++            "external_retry_attempts": 1,
++            "llm_max_output_tokens": 2048,
++            "llm_token_limit_field": "max_completion_tokens",
++        }
+     )
+ 
+     def read(c, cursor):
 diff --git a/src/pocket48_summarizer/mobile/worker.py b/src/pocket48_summarizer/mobile/worker.py
 index 7407f5a..2f0d973 100644
 --- a/src/pocket48_summarizer/mobile/worker.py
@@ -530,12 +612,75 @@ index d0a67ac..e69c28d 100644
      assert len(calls) == expected
      if scenario != "rank":
          return
+diff --git a/tests/test_mobile_budget.py b/tests/test_mobile_budget.py
+index af84373..6ceed85 100644
+--- a/tests/test_mobile_budget.py
++++ b/tests/test_mobile_budget.py
+@@ -44,6 +44,7 @@ def _settings(tmp_path, **overrides):
+         llm_api_key="test-llm",
+         llm_model="test-model",
+         external_retry_attempts=1,
++        llm_token_limit_field="max_completion_tokens",
+         **overrides,
+     )
+ 
+@@ -87,8 +88,9 @@ def test_single_call_quotes_are_conservative_and_bounded(tmp_path):
+     # ASR reserves the protocol maximum duration (5 hours) * 0.00008 CNY/s.
+     assert budget.asr_quote_micros(settings) == 1_440_000
+     assert budget.asr_actual_micros(settings, 900_000) == 72_000
+-    # LLM input tokens are bounded by UTF-8 bytes + fixed overhead; output by the cap.
+-    assert budget.llm_quote_micros(settings, "s", "u") == 16_388 + 524_288
++    # LLM input tokens are bounded by UTF-8 bytes + fixed overhead; output by the
++    # provider-enforced max_completion_tokens limit + documented 10-token tolerance.
++    assert budget.llm_quote_micros(settings, "s", "u") == 16_388 + (32_768 + 10) * 8
+     usage = {"prompt_tokens": 1000, "completion_tokens": 2000}
+     assert budget.usage_actual_micros(settings, usage) == 1000 * 2 + 2000 * 8
+     assert budget.usage_actual_micros(settings, {"total_tokens": 81}) is None
+@@ -113,6 +115,13 @@ def test_budget_cannot_exceed_five_cny_or_use_unbounded_llm(tmp_path):
+     with pytest.raises(StageFailure) as exc:
+         budget.llm_quote_micros(settings, "s", "u")
+     assert exc.value.code == "budget_call_unbounded"
++    # max_tokens does not bound reasoning tokens; mobile quotes require max_completion_tokens.
++    legacy = _settings(tmp_path).model_copy(
++        update={"llm_token_limit_field": "max_tokens"}
++    )
++    with pytest.raises(StageFailure) as exc:
++        budget.llm_quote_micros(legacy, "s", "u")
++    assert exc.value.code == "budget_call_unbounded"
+ 
+ 
+ def test_asr_and_llm_share_one_ledger_and_settle_actual(tmp_path):
+@@ -488,8 +497,11 @@ async def test_mock_http_asr_then_llm_reserves_before_send_and_settles(mobile_bu
+     llm_snap = observed["llm_at_send"]
+     llm_calls = [c for c in llm_snap["calls"] if c["stage"] == "summary"]
+     assert len(llm_calls) == 1 and llm_calls[0]["state"] == "calling"
++    summary_settings = settings.model_copy(
++        update={"llm_max_output_tokens": 2048, "llm_token_limit_field": "max_completion_tokens"}
++    )
+     assert llm_calls[0]["reserved_micros"] == budget.llm_quote_micros(
+-        settings, *observed["llm_prompt"]
++        summary_settings, *observed["llm_prompt"]
+     )
+     snap = _snapshot(service.repo.db)
+     by_stage = {c["stage"]: c for c in snap["calls"]}
+@@ -581,7 +593,10 @@ async def test_mock_http_budget_exceeded_blocks_llm_before_send(mobile_budget):
+     assert await service.worker.run_one()
+     snap = _snapshot(service.repo.db)
+     remaining = snap["available_micros"]
+-    quote = budget.llm_quote_micros(settings, "x", "y")
++    summary_settings = settings.model_copy(
++        update={"llm_max_output_tokens": 2048, "llm_token_limit_field": "max_completion_tokens"}
++    )
++    quote = budget.llm_quote_micros(summary_settings, "x", "y")
+     # Reserve a dummy call leaving less than one LLM quote but keeping guard healthy.
+     dummy_cost = remaining - quote + 1
+     _reserve(service.repo.db, settings, "highlight:dummy", dummy_cost, stage="highlight", job="dummy")
 diff --git a/tests/test_paid_call_safety.py b/tests/test_paid_call_safety.py
 new file mode 100644
-index 0000000..66036cb
+index 0000000..0648a7d
 --- /dev/null
 +++ b/tests/test_paid_call_safety.py
-@@ -0,0 +1,608 @@
+@@ -0,0 +1,626 @@
 +"""Deterministic mock-provider tests for the G4-B no-paid-retry invariant."""
 +
 +from __future__ import annotations
@@ -630,6 +775,7 @@ index 0000000..66036cb
 +    def __init__(self, settings):
 +        self.settings = settings
 +        self.calls = []
++        self.bodies = []
 +        self.transcriptions = 0
 +        self.summaries = 0
 +        self.highlights = 0
@@ -683,7 +829,9 @@ index 0000000..66036cb
 +                request=request,
 +            )
 +        assert path.endswith("/chat/completions")
-+        rows = json.loads(json.loads(request.content)["messages"][1]["content"])
++        body = json.loads(request.content)
++        self.bodies.append(body)
++        rows = json.loads(body["messages"][1]["content"])
 +        if rows and isinstance(rows[0], dict) and "main" in rows[0]:
 +            self.highlights += 1
 +            if self.highlight_responder:
@@ -1125,6 +1273,21 @@ index 0000000..66036cb
 +    assert snap["ledger"]["reserved_micros"] == 0
 +    asr = [c for c in snap["calls"] if c["stage"] == "asr"]
 +    assert len(asr) == 1 and asr[0]["state"] == "unknown"
++
++
++async def test_mobile_llm_requests_use_provider_enforced_max_completion_tokens(paid):
++    client, service, settings, provider, store, repository = paid
++    path = await _create(client, service, highlights=True)
++    await _run(service, 5)
++    assert (await client.get(path)).json()["status"] == "completed"
++    assert len(provider.bodies) == 2
++    limits = sorted(body["max_completion_tokens"] for body in provider.bodies)
++    assert limits == [1536, 2048]
++    assert all("max_tokens" not in body for body in provider.bodies)
++    snap = _assert_budget_consistent(service.repo.db)
++    # Summary/highlight reservations use requested max_completion_tokens + 10 tolerance.
++    assert snap["ledger"]["spent_micros"] > 0
++    assert snap["ledger"]["spent_micros"] < 1_000_000
 +
 +
 +async def test_app_recovery_and_duplicate_actions_do_not_issue_new_requests(paid):
