@@ -112,20 +112,32 @@ internal fun AiPreviewScreen(
                 verticalArrangement = Arrangement.spacedBy(AiCardSpacing),
             ) {
                 AiCard {
+                    val videoAspect = asset?.let {
+                        AiPreviewLayout.videoAspect(it.metadata.displayWidth, it.metadata.displayHeight)
+                    }
                     Box(
-                        Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                        Modifier.fillMaxWidth().aspectRatio(AiPreviewLayout.containerAspect(videoAspect))
                             .clip(RoundedCornerShape(12.dp))
                             .background(Color.Black),
                         contentAlignment = Alignment.Center,
                     ) {
                         when {
                             videoPlayer != null && canPlay -> {
+                                // 播放器已按旋转元数据输出正向画面并铺满视图；视图本身按显示宽高比等比
+                                // 适配容器（留黑边），因此不拉伸也不裁切。只改预览布局，不改定位与导出。
+                                val aspect = videoAspect ?: AiPreviewLayout.DEFAULT_ASPECT
                                 AndroidView(
                                     factory = { context ->
                                         TextureView(context).also { view -> videoPlayer.attachSurface(view) }
                                     },
                                     update = { view -> videoPlayer.attachSurface(view) },
-                                    modifier = Modifier.fillMaxSize().testTag("ai-preview-surface"),
+                                    modifier = Modifier
+                                        .aspectRatio(
+                                            aspect,
+                                            matchHeightConstraintsFirst =
+                                                AiPreviewLayout.fitsByHeight(aspect, AiPreviewLayout.containerAspect(videoAspect)),
+                                        )
+                                        .testTag("ai-preview-surface"),
                                 )
                             }
                             !preview.prepared -> {
@@ -275,4 +287,30 @@ internal fun AiPreviewScreen(
             }
         }
     }
+}
+
+/** AI 原片预览的纯布局规则：容器按视频方向取合适比例，视频视图在容器内等比适配。 */
+internal object AiPreviewLayout {
+    const val DEFAULT_ASPECT = 16f / 9f
+    private const val MIN_CONTAINER = 3f / 4f
+    private const val MAX_CONTAINER = 16f / 9f
+
+    /** 显示宽高比（宽/高）；尺寸已包含旋转元数据（见 displayedSize）。无效尺寸返回 null。 */
+    fun videoAspect(displayWidth: Int, displayHeight: Int): Float? =
+        if (displayWidth > 0 && displayHeight > 0) displayWidth.toFloat() / displayHeight else null
+
+    /** 竖屏不至于过小、横屏不至于过高；实际画面在容器内等比留黑边。 */
+    fun containerAspect(videoAspect: Float?): Float =
+        (videoAspect ?: DEFAULT_ASPECT).coerceIn(MIN_CONTAINER, MAX_CONTAINER)
+
+    /** 视频比容器更「瘦」时以高度为准，否则以宽度为准；两种情况都完整显示、不裁切。 */
+    fun fitsByHeight(videoAspect: Float, containerAspect: Float): Boolean = videoAspect < containerAspect
+
+    /** 视频在容器内的显示尺寸（与容器同单位）。 */
+    fun fittedSize(containerWidth: Float, containerHeight: Float, videoAspect: Float): Pair<Float, Float> =
+        if (fitsByHeight(videoAspect, containerWidth / containerHeight)) {
+            containerHeight * videoAspect to containerHeight
+        } else {
+            containerWidth to containerWidth / videoAspect
+        }
 }

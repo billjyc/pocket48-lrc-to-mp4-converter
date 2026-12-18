@@ -201,9 +201,7 @@ private fun HighlightsTab(
                 )
             }
         }
-        if (result.warnings.isNotEmpty()) {
-            AiNotice("服务提示：${result.warnings.joinToString("、")}")
-        }
+        AiWarningText.summary(result.warnings)?.let { AiNotice("服务提示：$it") }
         return
     }
     if ("highlights_truncated" in result.warnings) {

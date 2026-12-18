@@ -1,5 +1,6 @@
 package com.pockt48.lrc_to_cc_video.ui.ai
 
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilitiesState
 import androidx.lifecycle.SavedStateHandle
 import com.pockt48.lrc_to_cc_video.BuildConfig
 import com.pockt48.lrc_to_cc_video.data.ai.AiTestFixtures
@@ -1152,6 +1153,126 @@ class AiWorkspaceViewModelTest {
         h.vm.onEvent(AiEvent.SyncJob)
         settle()
         assertNotNull(h.guardStore.load(scope, "job_demo"))
+    }
+
+    /** 断网：能力未知 + 同步失败；会话与本地缓存仍在。 */
+    private class OfflineRepository {
+        val capabilities = MutableStateFlow(AiCapabilitiesState.Disabled)
+        var offline = false
+        var syncCalls = 0
+        var reanalysisCalls = 0
+
+        fun attach(delegate: AiRepository): AiRepository = object : AiRepository by delegate {
+            override val capabilities: StateFlow<AiCapabilitiesState>
+                get() = if (offline) this@OfflineRepository.capabilities else delegate.capabilities
+
+            override suspend fun syncJob(jobId: String): AiCallResult<AiJobSnapshot> {
+                syncCalls += 1
+                return if (offline) AiCallResult.Failure(AiFailure.Network("offline")) else delegate.syncJob(jobId)
+            }
+
+            override suspend fun reanalyzeHighlights(
+                jobId: String,
+                operationId: String,
+                request: AiReanalysisRequest,
+            ): AiCallResult<AiJobStatus> {
+                reanalysisCalls += 1
+                return delegate.reanalyzeHighlights(jobId, operationId, request)
+            }
+        }
+    }
+
+    @Test
+    fun offlineCachedCompleteResultOpensReadOnlyAndNewAnalysisStaysGated() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val first = newHarness()
+            settle()
+            first.vm.onEvent(AiEvent.VideoPicked("content://video/main", AiPickPurpose.Source))
+            settle()
+            login(first.vm, "demo", "example")
+            reachResultsOn(first)
+            assertEquals(AiScreen.Results, first.vm.uiState.value.screen)
+            // 进程重建且断网：同服务同账号重新进入首页并点「查看」。
+            val net = OfflineRepository().apply { offline = true }
+            val second = newHarness(
+                savedState = first.savedState,
+                existingRepository = first.baseRepository,
+                uploadStore = first.uploadStore,
+                guardStore = first.guardStore,
+                assets = first.assets,
+                wrapRepository = { delegate -> net.attach(delegate) },
+            )
+            settle()
+            second.vm.onEvent(AiEvent.LeaveToHome)
+            settle()
+            assertFalse(second.vm.uiState.value.gate.canAnalyze)
+            second.vm.onEvent(AiEvent.ResumeTask)
+            settle()
+            val opened = second.vm.uiState.value
+            assertEquals(AiScreen.Results, opened.screen)
+            assertEquals("回应观众", opened.job.result?.highlights?.single()?.title)
+            assertTrue("同步失败后才标记离线缓存", opened.job.offline)
+            // 只读：重新推荐与新建分析仍受能力门禁。
+            second.vm.onEvent(AiEvent.OpenReanalysis)
+            settle()
+            assertFalse(second.vm.uiState.value.screen == AiScreen.Reanalysis)
+            assertEquals(0, net.reanalysisCalls)
+            second.vm.onEvent(AiEvent.LeaveToHome)
+            second.vm.onEvent(AiEvent.VideoPicked("content://video/other", AiPickPurpose.Source))
+            settle()
+            assertTrue(second.vm.uiState.value.screen != AiScreen.Consent)
+            // 退出登录后旧账号缓存不再可见。
+            second.vm.onEvent(AiEvent.Logout)
+            settle()
+            assertNull(second.vm.uiState.value.job.result)
+            second.vm.onEvent(AiEvent.ResumeTask)
+            settle()
+            assertEquals(AiScreen.Login, second.vm.uiState.value.screen)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun restoredResultIsNotLabelledOfflineWhenTheConfirmingSyncSucceeds() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val first = newHarness()
+            settle()
+            first.vm.onEvent(AiEvent.VideoPicked("content://video/main", AiPickPurpose.Source))
+            settle()
+            login(first.vm, "demo", "example")
+            reachResultsOn(first)
+            val net = OfflineRepository()
+            val second = newHarness(
+                savedState = first.savedState,
+                existingRepository = first.baseRepository,
+                uploadStore = first.uploadStore,
+                guardStore = first.guardStore,
+                assets = first.assets,
+                wrapRepository = { delegate -> net.attach(delegate) },
+            )
+            settle()
+            val restored = second.vm.uiState.value
+            assertEquals(AiScreen.Results, restored.screen)
+            assertTrue(net.syncCalls >= 1)
+            assertFalse(restored.job.offline)
+            assertFalse(AiHomePresentation.taskSummary(restored) == "离线缓存")
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun warningCodesAreShownAsChineseTextWithoutInternalIdentifiers() {
+        val text = AiWarningText.summary(
+            listOf("asr_may_be_inaccurate", "channel_0_only", "no_candidates", "review_budget_too_small", "danmaku_outside:3", "x_new_code"),
+        )!!
+        assertFalse(text.contains("asr_may_be_inaccurate") || text.contains("x_new_code") || text.contains("_"))
+        assertTrue(text.contains("3 条弹幕"))
+        assertTrue(text.contains("另有 1 条服务提示"))
+        assertNull(AiWarningText.summary(emptyList()))
     }
 
     @Test

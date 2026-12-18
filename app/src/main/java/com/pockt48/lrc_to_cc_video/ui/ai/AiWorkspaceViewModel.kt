@@ -549,13 +549,15 @@ internal class AiWorkspaceViewModel @Inject constructor(
                     result = snapshot?.result,
                     revision = snapshot?.status?.revision ?: 0L,
                     resultVersion = snapshot?.latestResultVersion ?: 0L,
-                    offline = snapshot != null,
+                    // 未尝试同步前不标记「离线」；随后单次同步失败才标记离线缓存。
+                    offline = false,
                     syncError = if (snapshot != null) "已恢复上次任务记录" else null,
                 ),
             )
         }
         persistJobIdentity()
         loadReanalysisGuardFor(context, jobId)
+        confirmRestoredResult(context, jobId, snapshot)
     }
 
     private suspend fun applyRestoredCompletedTask(
@@ -588,13 +590,24 @@ internal class AiWorkspaceViewModel @Inject constructor(
                     result = snapshot?.result,
                     revision = snapshot?.status?.revision ?: 0L,
                     resultVersion = snapshot?.latestResultVersion ?: 0L,
-                    offline = snapshot != null,
+                    // 未尝试同步前不标记「离线」；随后单次同步失败才标记离线缓存。
+                    offline = false,
                     syncError = if (snapshot != null) "已恢复上次任务记录" else null,
                 ),
             )
         }
         persistJobIdentity()
         loadReanalysisGuardFor(context, jobId)
+        confirmRestoredResult(context, jobId, snapshot)
+    }
+
+    /** 已恢复终态缓存后做一次只读状态同步：成功则在线，失败由 handleSyncFailure 标记离线缓存。 */
+    private suspend fun confirmRestoredResult(context: ActionContext, jobId: String, snapshot: AiJobSnapshot?) {
+        if (snapshot?.result == null || snapshot.status.status.isTerminal.not()) return
+        if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return
+        // 会话事件可能已递增 epoch（同一账号）；用当前上下文，账号不同则 currentContext 不匹配直接跳过。
+        val now = currentContext()?.takeIf { it.scope == context.scope } ?: return
+        syncJobInternal(now, jobId)
     }
 
     // ---- Source material ----
@@ -2266,10 +2279,15 @@ internal class AiWorkspaceViewModel @Inject constructor(
         val current = mutableState.value
         val next = AiHomePresentation.resumeScreen(current)
         mutableState.update { it.copy(screen = next) }
-        if (next != AiScreen.Running) return
+        if (next != AiScreen.Running && next != AiScreen.Results && next != AiScreen.Partial) return
         val jobId = current.job.jobId ?: return
-        if (current.job.fakeSimulation != null || current.job.status?.status?.isTerminal == true) return
+        if (current.job.fakeSimulation != null) return
         val context = currentContext() ?: return
+        if (current.job.status?.status?.isTerminal == true) {
+            // 终态缓存：一次只读同步确认在线/离线，不轮询、不触发任何付费操作。
+            if (current.job.result != null) viewModelScope.launch { syncJobInternal(context, jobId) }
+            return
+        }
         viewModelScope.launch { syncJobInternal(context, jobId) }
         schedulePoll(context, jobId)
     }

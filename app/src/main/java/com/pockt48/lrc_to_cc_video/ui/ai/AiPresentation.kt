@@ -275,8 +275,10 @@ internal object AiHomePresentation {
         if (session !is com.pockt48.lrc_to_cc_video.domain.ai.model.AiSessionState.Active) {
             return AiScreen.Login
         }
-        if (!state.gate.canAnalyze) return AiScreen.Blocked
         val status = state.job.status?.status
+        // 同服务同账号（会话切换时任务状态已清空）的终态完整结果只读查看不依赖能力；新建与重排仍受门禁。
+        val cachedTerminalResult = state.job.result != null && status?.isTerminal == true
+        if (!state.gate.canAnalyze && !cachedTerminalResult) return AiScreen.Blocked
         val upload = state.job.uploadTask
         return when {
             upload != null && upload !is AiUploadTaskState.Completed -> AiScreen.Transfer
@@ -288,5 +290,38 @@ internal object AiHomePresentation {
             state.source.asset != null -> AiScreen.Source
             else -> AiScreen.Login
         }
+    }
+}
+
+/** 服务端 warning code 的面向用户文案；未知 code 不直接展示内部标识。 */
+internal object AiWarningText {
+    private val known = mapOf(
+        "asr_may_be_inaccurate" to "语音识别结果可能不准确，请以原片为准",
+        "no_speech_detected" to "未识别到语音",
+        "channel_0_only" to "仅分析了第一个声道",
+        "no_candidates" to "没有符合条件的候选高光",
+        "review_budget_too_small" to "当前审核时长档位过小",
+        "below_threshold" to "候选片段评分未达到推荐阈值",
+        "no_semantic_events" to "未发现可推荐的内容事件",
+        "highlights_truncated" to "候选高光已按上限截取",
+    )
+
+    fun describe(code: String): String? {
+        known[code]?.let { return it }
+        val prefix = code.substringBefore(':')
+        val count = code.substringAfter(':', "").toIntOrNull()
+        return when (prefix) {
+            "danmaku_outside" -> count?.let { "有 $it 条弹幕超出原片范围，已忽略" }
+            "dropped_segments" -> count?.let { "有 $it 段语音因格式问题未纳入分析" }
+            else -> null
+        }
+    }
+
+    fun summary(codes: List<String>): String? {
+        if (codes.isEmpty()) return null
+        val texts = codes.mapNotNull(::describe).distinct()
+        val unknown = codes.size - codes.count { describe(it) != null }
+        val parts = if (unknown > 0) texts + "另有 $unknown 条服务提示" else texts
+        return parts.joinToString("；")
     }
 }
