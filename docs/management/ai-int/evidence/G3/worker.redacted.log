@@ -1,0 +1,12 @@
+INFO:httpx:HTTP Request: POST https://dashscope.aliyuncs.com/[REDACTED] "HTTP/1.1 403 Forbidden"
+INFO:pocket48_summarizer.mobile.worker:Mobile objects state=bound count=1 bytes=649977
+INFO:pocket48_summarizer.mobile.worker:Mobile objects state=bound count=2 bytes=1299954
+INFO:pocket48_summarizer.mobile.worker:Mobile objects state=bound count=2 bytes=1299954
+INFO:httpx:HTTP Request: POST https://dashscope.aliyuncs.com/[REDACTED] "HTTP/1.1 200 OK"
+INFO:httpx:HTTP Request: GET https://dashscope.aliyuncs.com/[REDACTED] "HTTP/1.1 200 OK"
+INFO:httpx:HTTP Request: GET https://dashscope.aliyuncs.com/[REDACTED] "HTTP/1.1 200 OK"
+INFO:httpx:HTTP Request: GET https://dashscope-result-bj.oss-cn-beijing.aliyuncs.com/[REDACTED] "HTTP/1.1 200 OK"
+INFO:httpx:HTTP Request: POST https://llm-3nxy0yyyghhwyu5l.cn-beijing.maas.aliyuncs.com/[REDACTED] "HTTP/1.1 200 OK"
+INFO:httpx:HTTP Request: POST https://llm-3nxy0yyyghhwyu5l.cn-beijing.maas.aliyuncs.com/[REDACTED] "HTTP/1.1 200 OK"
+INFO:pocket48_summarizer.mobile.worker:Mobile objects state=bound count=2 bytes=1299954
+INFO:oss2.api:Start to delete object, bucket: pocket48-billjyc, key: mobile/v1/audio/20261218/9f11341838fc8c153775b80df13d9f64
