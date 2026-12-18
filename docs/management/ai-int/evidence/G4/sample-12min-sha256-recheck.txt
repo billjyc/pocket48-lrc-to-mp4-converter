@@ -1,0 +1,10 @@
+Sample SHA-256 re-check (G4-A), 2026-12-18 CST
+Method: read-only adb command; no file copied, modified or uploaded
+Device: adb connected device model NOH-AN00 (Android 12)
+Path: /sdcard/DCIM/Camera/12min.mp4
+Size: 261476002 bytes (adb shell ls -la, 2026-12-18)
+Command: adb shell sha256sum /sdcard/DCIM/Camera/12min.mp4
+Output sha256: e4d8939f402772275cdc7adfd0d12e2e15a8486ae919ac30797d06c1e6381812
+Recorded sha256 in sample-12min-metadata.json: e4d8939f402772275cdc7adfd0d12e2e15a8486ae919ac30797d06c1e6381812
+Result: MATCH
+Notes: original media not committed; /tmp/g4-sample (local copy and review sheets) not present on this machine at check time; no model or OSS call made in this round.
