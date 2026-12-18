@@ -1251,25 +1251,24 @@ internal class AiWorkspaceViewModel @Inject constructor(
         }
     }
 
-    private fun applySnapshot(context: ActionContext, jobId: String, snapshot: AiJobSnapshot) {
-        if (!isCurrent(context)) return
+    /** 返回本次快照是否应用并解除了重新推荐保护记录。 */
+    private fun applySnapshot(context: ActionContext, jobId: String, snapshot: AiJobSnapshot): Boolean {
+        if (!isCurrent(context)) return false
         val current = mutableState.value
-        if (current.job.jobId != jobId) return
-        if (snapshot.status.jobId != jobId) return
+        if (current.job.jobId != jobId) return false
+        if (snapshot.status.jobId != jobId) return false
         val existing = current.job
         // 单调约束：旧响应迟到不得回退状态或结果。
-        if (snapshot.status.revision < existing.revision) return
-        if (snapshot.latestResultVersion < existing.resultVersion && existing.result != null) return
+        if (snapshot.status.revision < existing.revision) return false
+        if (snapshot.latestResultVersion < existing.resultVersion && existing.result != null) return false
         val result = snapshot.result ?: existing.result
-        if (result != null && result.jobId != jobId) return
+        if (result != null && result.jobId != jobId) return false
         val resultVersion = maxOf(snapshot.latestResultVersion, existing.resultVersion)
         val versionAdvanced = resultVersion > existing.resultVersion
         val activeGuard = reanalysisGuard?.takeIf { it.jobId == jobId && it.uncertain }
         val status = snapshot.status
-        // 仅当已核验到高于基线的新结果版本且任务处于终态时才视为已解决，避免中间态误清除保护。
-        val guardResolved = activeGuard != null && result != null &&
-            resultVersion > activeGuard.request.baseResultVersion &&
-            status.status.isTerminal
+        // 与 verifyReanalysisOutcome 共用同一判定：完整结果版本、服务端状态版本、终态、非 pending 缺一不可。
+        val guardResolved = activeGuard?.isResolvedBy(status, result, snapshot.resultSyncPending) == true
         snapshot.source?.sourceFingerprint?.let { resultSourceFingerprint = it }
         resultSourceFingerprint = result?.sourceFingerprint ?: resultSourceFingerprint
         val terminal = status.status.isTerminal
@@ -1342,6 +1341,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
             viewModelScope.launch { clearReanalysisGuardPersisted(context.scope, jobId, activeGuard.operationId) }
         }
         persistJobIdentity()
+        return guardResolved
     }
 
     private fun defaultResultTab(status: AiJobStatus, result: com.pockt48.lrc_to_cc_video.domain.ai.model.AiAnalysisResult?): AiResultTab {
@@ -1985,12 +1985,11 @@ internal class AiWorkspaceViewModel @Inject constructor(
             if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return@launch
             when (result) {
                 is AiCallResult.Success -> {
-                    applySnapshot(context, jobId, result.value)
+                    // 与 applySnapshot 共用 AiReanalysisGuard.isResolvedBy；不再单独比较版本或终态。
+                    val resolved = applySnapshot(context, jobId, result.value)
                     if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return@launch
                     val latest = mutableState.value
-                    if (latest.job.resultVersion > guard.request.baseResultVersion &&
-                        latest.job.status?.status?.isTerminal == true
-                    ) {
+                    if (resolved) {
                         clearReanalysisGuard(context.scope, jobId, unlockMessage = null)
                         mutableState.update {
                             it.copy(
@@ -2007,15 +2006,20 @@ internal class AiWorkspaceViewModel @Inject constructor(
                         }
                     } else {
                         val stillRunning = latest.job.status?.status?.isTerminal == false
+                        // 服务端状态已前进但本地尚未取得对应完整结果：继续等待，不提供「继续新推荐」。
+                        val resultPending = !stillRunning &&
+                            (latest.job.status?.resultVersion ?: 0L) > guard.request.baseResultVersion
                         mutableState.update {
                             it.copy(
                                 reanalysis = it.reanalysis.copy(
                                     verifyingOutcome = false,
                                     outcomeProtected = true,
-                                    proceedConfirmationRequired = !stillRunning,
+                                    proceedConfirmationRequired = !stillRunning && !resultPending,
                                     error = null,
                                     message = if (stillRunning) {
                                         "云端仍在处理，请稍后再次核验；核验前不会发起新的重新推荐。"
+                                    } else if (resultPending) {
+                                        "云端结果已更新，完整结果仍在同步，请稍后再次核验；核验前不会发起新的重新推荐。"
                                     } else {
                                         "云端未返回新的结果版本。继续发起新的推荐可能新增费用，需要你明确确认。"
                                     },

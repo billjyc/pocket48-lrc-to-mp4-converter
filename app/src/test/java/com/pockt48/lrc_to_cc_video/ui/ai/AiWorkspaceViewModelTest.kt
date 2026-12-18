@@ -1075,6 +1075,85 @@ class AiWorkspaceViewModelTest {
         assertEquals(1, paidRepo.calls.size)
     }
 
+    private fun pendingV3Snapshot(withResult: AiAnalysisResult?, pending: Boolean) = AiJobSnapshot(
+        jobId = "job_demo",
+        status = examples.statusV2.copy(revision = 13L, resultVersion = 3L),
+        source = null,
+        result = withResult,
+        resultVersion = 3L,
+        resultSyncPending = pending,
+        updatedAtMs = 1_800_000_000_000L,
+    )
+
+    @Test
+    fun oldFullResultV2WithTerminalStatusV3AndSyncPendingKeepsGuardOnVerify() = exerciseCustom(
+        wrapRepository = { delegate -> paidRepo.attach(delegate) },
+    ) { h ->
+        reachResults(h, withDanmaku = true)
+        h.vm.onEvent(AiEvent.OpenReanalysis)
+        settle()
+        paidRepo.failNext = AiFailure.Api(
+            409,
+            AiErrorInfo(AiErrorCodes.RemoteMayBill, "远端可能已计费", true, "req_bill"),
+        )
+        h.vm.onEvent(AiEvent.SubmitReanalysis)
+        settle()
+        val scope = AiAccountScope.of(AiTestFixtures.server, "demo")
+        val original = h.guardStore.load(scope, "job_demo")
+        assertNotNull(original)
+        // 旧完整结果 V2 + 服务端终态 V3 + 完整结果仍待同步。
+        paidRepo.overrideNextSync = pendingV3Snapshot(examples.resultV2, pending = true)
+        h.vm.onEvent(AiEvent.VerifyReanalysisOutcome)
+        settle()
+        val waiting = h.vm.uiState.value
+        assertEquals(AiScreen.Reanalysis, waiting.screen)
+        assertTrue(waiting.reanalysis.outcomeProtected)
+        assertFalse(waiting.reanalysis.proceedConfirmationRequired)
+        assertEquals(original, h.guardStore.load(scope, "job_demo"))
+        h.vm.onEvent(AiEvent.SubmitReanalysis)
+        settle()
+        assertEquals(1, paidRepo.calls.size)
+        // 完整 V3 结果取回且不再 pending 后才解除。
+        paidRepo.overrideNextSync = pendingV3Snapshot(examples.resultV2.copy(resultVersion = 3L), pending = false)
+        h.vm.onEvent(AiEvent.VerifyReanalysisOutcome)
+        settle()
+        assertEquals(AiScreen.Results, h.vm.uiState.value.screen)
+        assertFalse(h.vm.uiState.value.reanalysis.outcomeProtected)
+        assertNull(h.guardStore.load(scope, "job_demo"))
+    }
+
+    @Test
+    fun oldFullResultV2WithTerminalStatusV3AndSyncPendingKeepsGuardOnPlainSync() = exerciseCustom(
+        wrapRepository = { delegate -> paidRepo.attach(delegate) },
+    ) { h ->
+        reachResults(h, withDanmaku = true)
+        h.vm.onEvent(AiEvent.OpenReanalysis)
+        settle()
+        paidRepo.failNext = AiFailure.Api(
+            409,
+            AiErrorInfo(AiErrorCodes.RemoteMayBill, "远端可能已计费", true, "req_bill"),
+        )
+        h.vm.onEvent(AiEvent.SubmitReanalysis)
+        settle()
+        h.vm.onEvent(AiEvent.Back)
+        val scope = AiAccountScope.of(AiTestFixtures.server, "demo")
+        paidRepo.overrideNextSync = pendingV3Snapshot(examples.resultV2, pending = true)
+        h.vm.onEvent(AiEvent.SyncJob)
+        settle()
+        assertNotNull(h.guardStore.load(scope, "job_demo"))
+        h.vm.onEvent(AiEvent.OpenReanalysis)
+        settle()
+        assertTrue(h.vm.uiState.value.reanalysis.outcomeProtected)
+        assertEquals(1, paidRepo.calls.size)
+        // 服务端状态版本与本地完整结果版本不一致（V3 结果 + V4 状态）同样不解除。
+        paidRepo.overrideNextSync = pendingV3Snapshot(examples.resultV2.copy(resultVersion = 3L), pending = false)
+            .let { it.copy(status = it.status.copy(resultVersion = 4L), resultVersion = 4L) }
+        h.vm.onEvent(AiEvent.Back)
+        h.vm.onEvent(AiEvent.SyncJob)
+        settle()
+        assertNotNull(h.guardStore.load(scope, "job_demo"))
+    }
+
     @Test
     fun unreadableGuardRecordFailsClosedWithoutNewOperationOrPaidRequest() {
         val unreadable = object : InMemoryAiReanalysisGuardStore() {
