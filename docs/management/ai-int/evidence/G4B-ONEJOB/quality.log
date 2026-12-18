@@ -1,0 +1,12 @@
+command: uvx ruff check <changed files>
+INFO add_decision: Id::<PubGrubPackage>(0) @ 0a0.dev0 without checking dependencies    
+INFO add_decision: Id::<PubGrubPackage>(1) @ 0.17.8 without checking dependencies    
+All checks passed!
+ruff_exit=0
+INFO add_decision: Id::<PubGrubPackage>(0) @ 0a0.dev0 without checking dependencies    
+INFO add_decision: Id::<PubGrubPackage>(1) @ 0.17.8 without checking dependencies    
+1 file already formatted
+format_exit=0
+compileall_exit=0
+bash_exit=0
+backend_commit=4418bed91e64d4a870c42f5dad10391e3c876b99

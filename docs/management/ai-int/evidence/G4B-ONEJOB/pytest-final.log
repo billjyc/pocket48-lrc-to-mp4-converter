@@ -1,0 +1,7 @@
+command: .venv/bin/python -m pytest -q
+backend_commit: 4418bed91e64d4a870c42f5dad10391e3c876b99
+branch: fix/ai-int-g4b-one-job-hard-gate
+status_porcelain: 
+start_cst: 2026-12-19T00:27:57+0800
+
+..........................
