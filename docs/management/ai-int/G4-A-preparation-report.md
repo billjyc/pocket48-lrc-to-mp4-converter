@@ -2,7 +2,7 @@
 
 日期：2026-12-18（CST）。关联 #46 #50 #51 #52 #53 #54。
 
-**结论：G4-A 未通过最终付费门禁，G4-B：BLOCKED。** 本轮只做只读核查、离线测试与文档/证据补充；**未修改生产代码，未发起任何真实模型调用，未向 OSS 写入或删除对象，未修改任何数据库状态**。唯一外部读写是只读查询 OSS `mobile/v1/audio/20261218/` 前缀（1 个对象，无 ACL/管理操作）。
+**当前结论（2026-12-18 更新）：此前 §1–§11 为 G4-A 初次审核快照；其中费用硬门禁、API 入口缺陷、环境隔离三项阻塞已在 §12 集中修复并通过 Mock/全量测试（Backend `c72c00f`）。G4-B 仍未启动，等待 ChatGPT 审核及项目所有者最终放行；历史 G4（17:49）任务账单仍为 UNKNOWN，需所有者控制台核对。** 历史快照中「未修改生产代码/未发起模型调用」描述的是当时那一轮；§12 按修复任务要求修改了后端费用保护/入口代码与测试，但同样未发起任何真实模型调用、未访问或删除 OSS 对象、未修改生产 Web 数据库。
 
 标记：[事实] 本轮实际执行或读取得到；[声明] 来自已归档报告/证据；[推断] 基于事实的推理；[未验证]。
 
@@ -99,26 +99,25 @@
 
 | 条件 | 状态 | 说明 |
 |---|---|---|
-| 测试环境与生产环境隔离 | ❌ **当前不满足（待重建）** | 旧隔离实例 `/tmp/p48-g3` 已删除、无运行服务；隔离模板与迁移/preflight 已验证可重建；生产 Web 库未被修改 |
-| 主账号凭据安全存储，无泄露 | ⚠️ **部分满足** | 仓库/历史/日志扫描 0 命中，报告无密钥；但所有者本机 `.env` 权限 `0644`（含四项密钥），建议收紧到 `0600`；`/tmp` 隔离 env 已随实例消失；D1 例外已记录 |
-| 历史 G4 任务状态已经核查 | ❌ **未完成** | ASR 供应商 task_id 缺失；总结/高光最终状态、worker 日志、供应商用量均 UNKNOWN；OSS 音频对象仍残留 |
+| 测试环境与生产环境隔离 | ✅ **已重建**（§12） | 独立目录 `/tmp/p48-g4-isolated`、独立库 `mobile-g4-isolated.sqlite3`、独立端口 18766、独立维护/任务队列；生产 Web 库哈希未变 |
+| 主账号凭据安全存储，无泄露 | ✅ **已收紧**（§12） | 所有者本机 `.env` 权限已由 0644 收紧为 `0600`；仓库/历史/日志扫描 0 命中；D1 例外仍记录 |
+| 历史 G4 任务状态已经核查 | ❌ **仍未解决** | ASR 供应商 task_id 缺失；总结/高光最终状态、worker 日志、供应商用量均 UNKNOWN；需所有者控制台核对 |
 | G3/G4 历史账单已核对，或明确记录未解决费用风险 | ⚠️ **已记录未解决风险** | G3 仅有所有者提供的 0.04 元数字（未独立核实）；G4 已确认发生 ASR + 至少 4 次 LLM 调用开始，金额未知，未解决风险已登记 |
 | `12min.mp4` 样本准备完成 | ✅ | SHA-256、大小、媒体信息已记录并复核；设备可访问 |
-| 费用保护机制通过代码及测试审核 | ❌ **FAIL** | 无统一 ASR+LLM 人民币预算/预留；最坏硬上限超过 5 元；g4guard 不在仓库且已丢失，无法证明 fail-closed（§6） |
-| 单次真实分析预计费用不超过 5 元 | ✅（仅预估） | 预计约 0.34 元、保守约 0.80 元（原价，见 §9）；但硬上限与未知重试最坏情况超过 5 元 |
+| 费用保护机制通过代码及测试审核 | ✅ **已实现并通过 Mock/全量测试**（§12） | 统一 ASR+LLM 5 CNY 账本、发送前原子预留、未知冻结、重启恢复、fail-closed；后端全量 647 passed / 4 skipped |
+| 单次真实分析预计费用不超过 5 元 | ✅（仅预估） | 预计约 0.34 元、保守约 0.80 元（原价）；新账本硬上限严格 ≤5 元（§12） |
 | 未知结果不会触发自动重复付费 | ✅（代码/测试级） | ASR 未知阻塞队列不重投；LLM calling/unknown 冻结；无自动重试付费；用户显式 retry 才继续 |
 | 现有缓存复用能力正常 | ⚠️ **部分** | 设备端 G3 结果 v2 缓存仍在且可读；服务端隔离库/缓存已丢失；缓存重排与 UI 复验未执行（归 G4-B/C） |
 | 项目所有者确认最终真实执行授权 | ❌ **未给出** | 等待 ChatGPT 审核与本轮项目所有者最终放行；`G4-progress.md` 的早期放行记录需所有者确认现状 |
 
-### BLOCKED 原因汇总
+### BLOCKED 原因汇总（2026-12-18 更新）
 
-1. **历史 G4 任务无法核实**：服务端隔离库与日志已丢失，ASR task_id 缺失，ASR/LLM 用量与最终状态 UNKNOWN；已发生真实调用但费用金额未知，不能当作零费用。
-2. **费用保护不满足 5 元硬门禁**：没有 ASR+LLM 统一人民币预算与原子预留；LLM 分项硬上限合计超过 5 元；外部 `g4guard.py` 不在仓库、已丢失，无法证明 fail-closed。
-3. **环境缺陷**：标准 API 入口 `pocket48_summarizer/cli.py` 缺 `logging`/`logsafe` 导入，调用即 `NameError`，API 启动与日志脱敏不可用；此前使用的自定义 `serve.py` 不在仓库且已丢失。
-4. **隔离实例需重建**：当前无可用 G4 测试实例；所有者 `.env` 权限 644 需收紧（建议 600）。
-5. **所有者最终授权未给出**：按本轮要求 G4-B 需在 G4-A 门禁全部满足并通过 ChatGPT 审核后才会获得放行。
+- 已于 §12 解决：① 费用保护 5 元硬门禁与 fail-closed；② 标准 API 入口 `cli.py` 导入/启动缺陷；③ 独立 G4 测试目录与数据库/端口/队列重建、`.env` 权限 0600。
+- 仍待处理：
+  1. **历史 G4（17:49）任务与费用未核实**：服务端隔离库/日志已丢失、ASR task_id 缺失，需所有者按 §3 时间窗与标识核对控制台账单；G3 账单亦仅有所有者提供数字。
+  2. **所有者最终放行未给出**：按要求 G4-B 需在 G4-A 门禁满足并通过 ChatGPT 审核后才会获得放行。
 
-**G4-B 未执行；G4-C、#53/#54 真机复验、AI 内容质量验收（ASR/总结/章节/高光/原片定位）均未执行，等待后续放行。**
+**G4-B 未启动；G4-C、#53/#54 真机复验、AI 内容质量验收均未执行（本批次结束时按指令停止，不自行启动 G4-B）。**
 
 ## 8. 需要所有者确认/提供
 
@@ -146,3 +145,52 @@
 既有证据（沿用）：`credential-scan.txt`、`g3-cost-evidence.json`、`oss-scope-probe-current-key.json`、`oss-ram-policy-evidence.md`、`sample-12min-metadata.json`、`sample-12min-sha256-recheck.txt`。
 
 修改：仅重写本报告 `docs/management/ai-int/G4-A-preparation-report.md`；未修改生产代码、测试代码、Registry、`G4-report.md`、`G4-progress.md`、`G4-sample-annotation.md`。
+
+## 12. G4-A 最终阻塞问题集中修复（2026-12-18 更新）
+
+详细证据见 `evidence/G4/g4a-blocker-fixes-evidence.md`。
+
+Backend：`chore/ai-int-g0-prep` 基线 `d22c89b` → **`c72c00fe0019d98ad7ffa3cfd6087db1afc6edd0`**（已提交并推送，未合并 `main`）。Android 仅文档/证据更新。未发起真实 ASR/LLM 调用，未访问/删除 OSS 对象，未修改生产 Web 数据库，未启动 G4-B。
+
+### 12.1 费用预算设计（解决 P1 硬门禁）
+
+- 新增迁移 `043_mobile_budget.sql`：全局单行 `mobile_budget`（CNY、limit/spent/reserved/unknown micros、guard_state、pricing_version）与 `mobile_budget_calls`（唯一 `call_key`、job_id、stage∈{asr,summary,highlight}、state∈{calling,settled,unknown}、reserved_micros、actual_micros）。全部用整数微元（1 CNY=1,000,000 micros）避免浮点误差，ASR 与 LLM 共用同一账本。
+- 新增 `mobile/budget.py`，在 `summary.py`、`highlights/scan.py`、`analysis.py`、`worker.py` 落地：
+  1. ASR 在写 `submitting` 意图的同一事务预留；总结节点在写 calling 节点的同一事务预留；高光块在插入 calling 行前同一事务预留；预留失败直接 `StageFailure`，HTTP 请求不会发出。
+  2. `MOBILE_BUDGET_CNY` 默认 5、上限强制 `le=5.0`；每次预留校验 `spent+reserved+unknown+cost <= limit`，否则 `budget_exceeded`。
+  3. 预留/实际/未知状态全部持久化；Worker 重启恢复计数并 `freeze` 遗留 `calling`（除可恢复的已提交 ASR 轮询外）。
+  4. 未知结果/超时/缺失 usage/Worker 中断 → `calling` 转 `unknown`，`reserved` 转 `unknown` 冻结，不释放、不自动重试。
+  5. 每次预留校验账本行、币种/价格版本/限额、`guard_state='ok'`、计数与调用表聚合一致；任何 SQLite 错误/缺行/不一致 → `budget_guard_unavailable` fail-closed；`actual > reserved` 或累计超限立即置 `guard_state='fail_closed'` 拒绝后续调用。
+  6. 单次最大费用封顶：LLM 报价 = `ceil((utf8(system)+utf8(payload)+8192) × 输入单价) + ceil(MOBILE_LLM_MAX_BILLABLE_OUTPUT_TOKENS(65536) × 输出单价)`；若有效 `llm_max_output_tokens` / 截断重试上限超过 billable cap 则 `budget_call_unbounded` 拒绝调用。ASR 报价按协议最大声明时长 `MAX_MS=5h` × 0.00008 元/秒 = 1,440,000 micros（1.44 元），成功后按 `max(audio.duration_ms, source.duration_ms)` 结算实际并释放差额。
+  7. 配置字段与 `deploy/mobile-integration.env.example` 已补齐（单价、预算、封顶 token、pricing version）。
+
+### 12.2 最坏情况费用证明
+
+- 不变量：任何时刻 `spent + reserved + unknown ≤ 5,000,000 micros`；预留只在通过该检查后写入；结算仅将 `reserved` 转为 `actual`（≤reserved）或 `unknown`（冻结原额），未知永不释放。
+- 默认配置下单次 LLM 预留上界 540,676 micros（约 0.54 元；输入 8,194×2 + 输出 65,536×8），单次 ASR 预留上界 1,440,000 micros（1.44 元）。即使峰值并发 summary/highlight 共 6 次也不超过 3.3 元；即使连续未知 ASR 冻结最多 3 次（4.32 元），第 4 次被拒；任何新调用在 `spent+reserved+unknown` 不足时直接拒绝，因此所有允许调用的累计费用不会突破 5 元。
+- 若供应商实际返回超过预留上界（违约），代码记录实际并置 `guard_state='fail_closed'`，后续所有付费调用被拒（Mock 测试覆盖）。
+
+### 12.3 Mock 测试与全量 pytest
+
+- 新增 `tests/test_mobile_budget.py`（19 个测试，全部 Mock SQLite/MockTransport）：覆盖 ASR 预留、LLM 预留、发送前落账、跨阶段/跨任务共享预算、8 线程并发预留原子性（1000 micros 严格 3 成功）、单次超过剩余预算拒绝且 HTTP 0 次、Worker 中断/重启冻结与持久化、守护更新失败/计数篡改 fail-closed、超时/未知/缺失 usage 冻结不重发、重复 call_key 拒绝、用户主动重试重新预留、供应商实际高于预估按实记账、actual > reserved fail-closed、预算上限配置不可超过 5 元、LLM 无可靠上限拒绝。
+- 新增 `tests/test_cli_entry.py`（2 passed）：标准 API/Worker 入口调用与脱敏。
+- 后端全量 pytest：**647 passed, 4 skipped, 2 warnings in 73.75s**（0 failed），见 `evidence/G4/g4a-blocker-fixes-evidence.md`。
+
+### 12.4 API 入口修复与日志脱敏
+
+- 已修复 `src/pocket48_summarizer/cli.py`：补充 `import logging`、`from . import logsafe`。标准 `python -m pocket48_summarizer.cli` 在隔离目录（端口 18766）实际启动成功：`GET /` 200、`GET /api/mobile/v1/capabilities` 403 `https_required`、SIGTERM 优雅退出；不再依赖临时 `serve.py`。
+- Worker 标准入口 `python -m pocket48_summarizer.worker_cli` 在隔离目录启动并生成 `worker-ready`，SIGTERM 干净退出（仅输出既有 Web 成员目录同步 502 警告，无移动分析调用）。
+- 日志脱敏：标准 API/Worker 入口均调用 `logsafe.install`；`tests/test_logsafe.py` 与 `tests/test_cli_entry.py` 验证消息及异常栈中的签名 URL 查询串、Authorization/Bearer、`LTAI…` 被替换为 `[REDACTED]`，`httpx/httpcore/oss2/urllib3` INFO 请求日志被抑制。
+
+### 12.5 环境安全与隔离证据
+
+- 所有者本机 `.env` 权限已收紧为 `0600`（未打印/复制/提交内容）。
+- 重建独立 G4 测试目录 `/tmp/p48-g4-isolated`（目录 700、`.env` 600、密钥栏为空、不复制所有者 `.env`）：独立 `DATA_DIR=/tmp/p48-g4-isolated/data`、`DATABASE_NAME=mobile-g4-isolated.sqlite3`、`MAINTENANCE_DIR=/tmp/p48-g4-isolated/run`、`APP_PORT=18766`、`ENABLE_WORKER=false`、付费能力关闭。真实迁移 43 个（含 043），`mobile_budget` 行 1（limit=5,000,000）、业务表 0，`mobile-preflight.sh` 返回 0。
+- 生产 Web 数据库未被修改：修复前后 SHA-256 均为 `240e43d955179c9481104ba6838d6754b28069c7070b8cbd0092fdf1a0849e2c`；本批次未访问或删除任何 OSS 对象，未执行 Bucket ACL/管理操作。
+
+### 12.6 尚未解决
+
+1. 历史 G4（17:49）任务状态与费用仍 UNKNOWN，仍待所有者用 §3 的时间窗/标识核对控制台账单；G3 账单仍为所有者提供数字，未独立复核。
+2. ASR 单次报价上界依赖协议声明的最大时长 5 小时；服务端未探测上传音频真实时长，恶意客户端少报时长是残余风险（正常 App 流程受协议上限约束）。
+3. 65536 token 的 LLM 单次 billable 输出上限需在真实计费/供应商协议上再次确认；真实账单未复核。
+4. G4-B 未启动，等待 ChatGPT 审核及项目所有者最终放行。
