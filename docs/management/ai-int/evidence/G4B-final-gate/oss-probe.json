@@ -1,0 +1,18 @@
+{
+ "caller": {
+  "identity_type": "Account",
+  "is_root_account": true,
+  "is_ram_user": false
+ },
+ "object_head": {
+  "mobile/v1/audio/": "allowed(404-no-such-key)",
+  "pocket48-summarizer/": "allowed(404-no-such-key)",
+  "pocket48-clips/": "allowed(404-no-such-key)",
+  "<bucket root>": "allowed(404-no-such-key)"
+ },
+ "list_mobile_prefix_max1": "allowed(200)",
+ "get_bucket_acl": "allowed(200)",
+ "get_bucket_info": "allowed(200)"
+}
+
+probe_exit= 0

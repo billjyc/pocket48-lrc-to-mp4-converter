@@ -6,11 +6,12 @@
 |---|---|
 | G4-A 无付费准备 | **PASS WITH NOTES**（费用账本/API入口/隔离环境修复已完成；保留主账号凭据安全例外与历史状态不可恢复说明） |
 | G4-B 自动付费重试缺陷整改与复验 | **PASS**（PR #1 合入 Backend main `6321e42`；G4-C-R 独立复验 33 passed） |
-| G4-B 供应商计费上界 | **VERIFIED WITH NOTES**（官方文档核定最大输出/计费/`max_completion_tokens` 语义；10-token 容差原文未取得，保留保守 +10 预留） |
+| G4-B 供应商计费上界 | **PASS（官方原文已核验）**（输入 2/输出 8 元/百万 token、reasoning 按输出计费、最大输出 131072、`max_completion_tokens` 含思维链+回答；官方原文明确最多 10 token 容差 → 硬上界=请求值+10） |
 | G4-B 真实执行 | **NOT TESTED / BLOCKED**（真实调用 0；新增费用 ¥0；未解锁，详见 `G4-B-preflight-blocker-report.md` 与 `G4-C-R-implementation-report.md`） |
 | G4-C 联合联调（零付费） | **PASS WITH NOTES**（已合入 main；3 个后端 Note 已在 G4-C-R 整改） |
 | G4-C-R 后端运行安全整改 | **PASS（已合并）**（PR #2 合入 main `48a7264`；CI success） |
 | G4-C-R 合并后零付费复验 | **PASS WITH NOTES**（27/27 运行时检查、完整 722 passed、main CI success；VERIFY-F01 非阻塞日志问题；G4-B 仍 BLOCKED） |
+| G4-B 最终付费前置门禁（FINAL GATE） | **FAIL / NOT READY**（A/B/C/D PASS；E OSS 最小权限 FAIL/NOT VERIFIED；一次性任务保护技术缺口 NOT VERIFIED；新增费用 ¥0；不建议真实分析） |
 | G4-C 真实缓存重排/真实业务验收 | **NOT STARTED / BLOCKED**（未授权，未启动） |
 
 标记说明：**[事实]** 本次实际执行得到；**[声明]** 来自实施报告或前序文档；**[推断]** 基于事实的推理；**[未验证]**。
@@ -250,3 +251,15 @@
 - 新发现：VERIFY-F01（非阻塞：Worker 启动失败日志显示 `ConfigurationError: configuration_error` 隐藏具体原因；exit1/无 ready 正确）；V-Note-1（建议 043 精确匹配 `043_mobile_budget.sql`，当前无实际误放行路径）；供应商 10-token 容差仍 NOT VERIFIED。
 - 实际费用：真实 ASR/LLM/OSS 0 次、上传 0、真实任务 0、新增费用 **¥0**；生产 DB 前后 SHA-256 `240e43d9...9e2c` 且 mtime 不变。
 - 结论：**PASS WITH NOTES**；**G4-B 仍 BLOCKED / NOT VERIFIED**；**G4-C 真实缓存重排未启动**；未宣称真机/生产 VERIFIED；不自动合并/部署/发布。完整报告：`G4-C-R-merge-verification-report.md`；证据：`evidence/G4CR/verify/`。
+
+## 13. G4-B FINAL GATE 最终付费前置门禁复核（2026-12-19，FAIL / NOT READY）
+
+- 基线：Backend main `48a7264bfd7cdd5d396eafb8ddec5c043ff4840b`（CI 50331703392 success）；Android main `a90db260cc77446deb82336db4221d4c7d447f83`（PR #60 已合并）。
+- 结论：**FAIL / NOT READY；不建议现在进入真实分析**；严格零付费，新增费用 **CNY 0.00**，真实 ASR/LLM 0 次、任务 0、上传 0、OSS 写入/删除 0。
+- A 供应商计费依据 **PASS**：官方文档（2026-12-19 获取，qwen3.7-plus）：输入 2 元/输出 8 元每百万 token（北京≤256k）；reasoning tokens 按输出计费且计入 `completion_tokens`；最大输出 131072、最大思维链 262144；`max_completion_tokens` 含思维链+回答，支持 Qwen3.5-Plus 及之后；**官方原文确认最多 10 token 误差** → 单次可计费输出硬上界 = 请求值+10；`65536` 仅应用 ceiling；summary 2048→2058、highlight 1536→1546。
+- B Backend 安全基线 **PASS**：main 合并、migration 043、Preflight、Worker 单实例、HTTPS 可信代理、付费单次执行、无重投、账本超预算阻断；完整 pytest 722 passed / 0 failed / 0 skipped；main CI success。
+- C 隔离环境 **PASS**：全新临时目录 0700/env 0600/密钥为空/新 DB migration 43/账本 5 CNY 全零/Preflight 0；API/Worker 同配置同 DB；生产 DB SHA-256 前后一致、mtime 未变。
+- D Android/样本 **PASS**：NOH-AN00 Android 12；aiInt `1.0-aiint`；APK 本地=设备 SHA `51fa9df7...6922`；证书一致；`AI_ALLOWED_HOST=127.0.0.1` 精确门禁、仅 HTTPS；`12min.mp4` 261,476,002 / `e4d8939f...6381812` 匹配。
+- E OSS 权限 **FAIL / NOT VERIFIED**：只读探测身份为主账号 Account（非 RAM）；mobile 前缀 HEAD/List allowed，但 Web 相关前缀与桶根 HEAD、ACL/Info 均 allowed；Put/Delete 无法无破坏验证；最小权限不满足（历史所有者风险例外不构成技术 PASS）。
+- 一次性任务保护 **NOT VERIFIED**：同幂等键并发/重放与同上传二次绑定有效；但无全局单 job 硬限制（`check_queue` own active<2），换幂等键+新上传仍可创建第二任务；依赖流程控制与前后计数核对。→ 列为主要阻塞项，需整改或所有者明确接受。
+- 完整报告：`G4-B-final-paid-gate-report.md`；证据：`evidence/G4B-final-gate/`。等待 ChatGPT 审核与所有者确认；不自动启动 G4-B/G4-C 真实流程。

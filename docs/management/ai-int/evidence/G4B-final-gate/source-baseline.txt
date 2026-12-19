@@ -1,0 +1,40 @@
+backend_commit=48a7264bfd7cdd5d396eafb8ddec5c043ff4840b
+backend_branch=main
+status=
+merge_in_main=yes
+migration_043=src/pocket48_summarizer/migrations/043_mobile_budget.sql
+preflight_043_check:
+123:            version == "043" or version.startswith("043_") for version in versions
+125:            unsafe("migration 043_mobile_budget.sql has not been applied")
+185:            unsafe("budget ledger tables are missing after migration 043")
+worker_lock:
+181:        path: Path = self.settings.mobile_worker_lock_path
+185:            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+189:                "Another MobileWorker instance is already running"
+199:            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+226:                fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
+proxy_check:
+23:        proxy_headers=False,
+src/pocket48_summarizer/proxy.py:53:            proto_values = self._header_values(scope, b"x-forwarded-proto")
+src/pocket48_summarizer/proxy.py:54:            if len(proto_values) == 1:
+src/pocket48_summarizer/config.py:24:def parse_trusted_proxy_networks(
+src/pocket48_summarizer/config.py:110:    trusted_proxy_ips: str = ""
+src/pocket48_summarizer/config.py:360:    @field_validator("trusted_proxy_ips")
+src/pocket48_summarizer/config.py:362:    def validate_trusted_proxy_ips(cls, value: str) -> str:
+src/pocket48_summarizer/config.py:363:        parse_trusted_proxy_networks(value)
+src/pocket48_summarizer/config.py:522:    def trusted_proxy_networks(
+src/pocket48_summarizer/config.py:525:        return parse_trusted_proxy_networks(self.trusted_proxy_ips)
+single_call_checks:
+src/pocket48_summarizer/mobile/highlights/scan.py:97:        raise StageFailure(False, code="highlight_outcome_unknown")
+src/pocket48_summarizer/mobile/highlights/scan.py:100:        raise StageFailure(False, code="highlight_outcome_unknown")
+src/pocket48_summarizer/mobile/highlights/scan.py:208:                raise StageFailure(False, code="highlight_outcome_unknown")
+src/pocket48_summarizer/mobile/highlights/scan.py:210:        attempt = 1
+src/pocket48_summarizer/mobile/highlights/scan.py:211:        call_key = (
+src/pocket48_summarizer/mobile/highlights/scan.py:280:            attempt, call_key = await run.db(reserve, i, cost_micros)
+src/pocket48_summarizer/mobile/highlights/scan.py:320:                    raise StageFailure(False, code="highlight_outcome_unknown") from exc
+src/pocket48_summarizer/mobile/summary.py:80:            raise StageFailure(False, code="summary_outcome_unknown")
+src/pocket48_summarizer/mobile/summary.py:88:        call_key = f"summary:{run.jid}:v{version}:l{level}:n{index}:c1"
+src/pocket48_summarizer/mobile/summary.py:110:    cached, call_key = await run.db(reserve)
+src/pocket48_summarizer/mobile/summary.py:161:            code="summary_outcome_unknown" if unknown else "summary_invalid",
+src/pocket48_summarizer/mobile/worker.py:40:        self, retryable: bool, *, safe_to_repeat: bool = False, code: str = ""
+src/pocket48_summarizer/mobile/worker.py:44:        self.safe_to_repeat = safe_to_repeat
