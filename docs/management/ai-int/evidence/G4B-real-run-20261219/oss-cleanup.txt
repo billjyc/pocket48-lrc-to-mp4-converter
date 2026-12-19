@@ -1,0 +1,22 @@
+object_prefix_allowed=mobile/v1/audio/
+object_key=mobile/v1/audio/20261219/984a5322fe996f1cdb14ff5536571900
+upload_id=up_e081f0377a4d2d2a9a159f37d2bb51b0
+grant_count=1
+upload_created_ms=1797651079311 (2026-12-19 11:31:19.311 CST)
+verified_ms=1797651080528 (2026-12-19 11:31:20.528 CST)
+size_bytes=5256348
+actual_bytes=5256348
+etag="96481664E23E3944DA23B7FA6A041377"
+crc64=11244244257588105583
+audio_sha256=b22a37c817ea3624707a9e7f63fed4d696c61c3e197b9b6d686b30d7747eaf21
+grant_until_ms=1797651979311 (2026-12-19 11:46:19.311 CST)
+cleanup_after_ms=1797651093000 (2026-12-19 11:31:33.000 CST; actual deletion guarded by grant_until+300000 => earliest 2026-12-19 11:51:19.311 CST)
+state_before_cleanup=bound
+state_after_cleanup=deleted
+delete_attempts_after_cleanup=1
+cleanup_recheck_after_ms=1797739077603 (2026-12-20 11:57:57.603 CST; worker sets recheck=now+DAY after first successful delete)
+worker_log_lines:
+INFO:pocket48_summarizer.mobile.worker:Mobile objects state=bound count=1 bytes=5256348
+INFO:pocket48_summarizer.mobile.worker:Mobile objects state=bound count=1 bytes=5256348
+INFO:pocket48_summarizer.mobile.worker:Mobile objects state=bound count=1 bytes=5256348
+note=State changed to deleted at 2026-12-19 11:58:07 CST after MobileWorker due()/store.delete() succeeded; no bucket-wide list/delete or ACL operation was performed.

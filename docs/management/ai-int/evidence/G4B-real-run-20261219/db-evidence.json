@@ -1,0 +1,319 @@
+{
+  "captured_note": "Read-only evidence snapshot from isolated DB /tmp/p48-g4b-run/data/mobile-g4b-run.sqlite3 after terminal state and OSS cleanup (transcript and raw ASR payloads omitted).",
+  "counts": {
+    "mobile_g4b_authorization": 1,
+    "mobile_jobs": 1,
+    "mobile_uploads": 1,
+    "mobile_budget": 1,
+    "mobile_budget_calls": 4,
+    "mobile_stages": 3,
+    "mobile_summary_nodes": 3,
+    "mobile_highlight_runs": 0,
+    "mobile_highlight_blocks": 0,
+    "mobile_highlight_calls": 0,
+    "mobile_highlight_diagnostics": 0,
+    "mobile_results": 0,
+    "mobile_actions": 2,
+    "mobile_analysis_plans": 1,
+    "mobile_reconciliations": 0,
+    "mobile_artifacts": 5,
+    "mobile_segments": 80,
+    "mobile_limits": 3,
+    "mobile_tokens": 1
+  },
+  "mobile_g4b_authorization": [
+    {
+      "id": 1,
+      "policy": "g4b-one-job-v1",
+      "state": "consumed",
+      "job_id": "job_f427485cbcea1a5beb48297a4480d092",
+      "owner_id": "e46cf74f-ebc3-4b58-b37c-4b734baaa2c7",
+      "claimed_ms": 1797651080594,
+      "created_ms": 0,
+      "updated_ms": 1797651080594
+    }
+  ],
+  "mobile_jobs": [
+    {
+      "id": "job_f427485cbcea1a5beb48297a4480d092",
+      "owner_id": "e46cf74f-ebc3-4b58-b37c-4b734baaa2c7",
+      "upload_id": "up_e081f0377a4d2d2a9a159f37d2bb51b0",
+      "source_json": "{\"duration_ms\":732405,\"source_fingerprint\":\"9ca3c1f1bc767287aa3dd38717dc0d14\",\"source_id\":\"f6dd07d3-84da-4e0d-a266-70bb5db66d1d\"}",
+      "audio_json": "{\"audio_offset_ms\":0,\"audio_sha256\":\"b22a37c817ea3624707a9e7f63fed4d696c61c3e197b9b6d686b30d7747eaf21\",\"duration_ms\":732334,\"format\":\"m4a\"}",
+      "options_json": "{\"highlights\":true,\"language\":\"zh\"}",
+      "danmaku_offset_ms": 0,
+      "state": "partial_failed",
+      "failed_stage": "summarizing",
+      "modules_json": "{\"highlights\":\"pending\",\"summary\":\"failed\",\"transcript\":\"completed\"}",
+      "error_json": "{\"code\":\"summary_invalid\",\"message\":\"分析阶段失败\",\"request_id\":\"684dc2fe0002eaba0dc3f3d4439fbcea\",\"retryable\":false}",
+      "warnings_json": "[\"asr_may_be_inaccurate\",\"channel_0_only\"]",
+      "revision": 8,
+      "result_version": 0,
+      "created_ms": 1797651080594,
+      "updated_ms": 1797651126735,
+      "next_run_ms": 1797651126735,
+      "lease_owner": null,
+      "lease_until_ms": null,
+      "epoch": 3
+    }
+  ],
+  "mobile_uploads": [
+    {
+      "id": "up_e081f0377a4d2d2a9a159f37d2bb51b0",
+      "owner_id": "e46cf74f-ebc3-4b58-b37c-4b734baaa2c7",
+      "object_key": "mobile/v1/audio/20261219/984a5322fe996f1cdb14ff5536571900",
+      "declaration_json": "{\"audio_sha256\":\"b22a37c817ea3624707a9e7f63fed4d696c61c3e197b9b6d686b30d7747eaf21\",\"channels\":2,\"codec\":\"aac\",\"content_md5\":\"lkgWZOI+OUTaI7f6agQTdw==\",\"duration_ms\":732334,\"format\":\"m4a\",\"mime\":\"audio/mp4\",\"sample_rate_hz\":44100,\"size_bytes\":5256348}",
+      "size_bytes": 5256348,
+      "actual_bytes": 5256348,
+      "etag": "\"96481664E23E3944DA23B7FA6A041377\"",
+      "crc64": "11244244257588105583",
+      "state": "deleted",
+      "revision": 3,
+      "created_ms": 1797651079311,
+      "grant_until_ms": 1797651979311,
+      "reserve_until_ms": 1797658279311,
+      "verified_ms": 1797651080528,
+      "retain_until_ms": null,
+      "cleanup_after_ms": 1797739077603,
+      "grant_count": 1,
+      "delete_attempts": 1
+    }
+  ],
+  "mobile_budget": [
+    {
+      "id": 1,
+      "currency": "CNY",
+      "limit_micros": 5000000,
+      "spent_micros": 104301,
+      "reserved_micros": 0,
+      "unknown_micros": 0,
+      "guard_state": "ok",
+      "pricing_version": "cn-2026-12",
+      "updated_ms": 1797651126733
+    }
+  ],
+  "mobile_budget_calls": [
+    {
+      "id": 1,
+      "job_id": "job_f427485cbcea1a5beb48297a4480d092",
+      "stage": "asr",
+      "call_key": "asr:job_f427485cbcea1a5beb48297a4480d092:transcribing:1",
+      "state": "settled",
+      "reserved_micros": 1440000,
+      "actual_micros": 58593,
+      "currency": "CNY",
+      "pricing_version": "cn-2026-12",
+      "created_ms": 1797651082008,
+      "updated_ms": 1797651092713
+    },
+    {
+      "id": 2,
+      "job_id": "job_f427485cbcea1a5beb48297a4480d092",
+      "stage": "summary",
+      "call_key": "summary:job_f427485cbcea1a5beb48297a4480d092:v1:l0:n1:c1",
+      "state": "settled",
+      "reserved_micros": 44640,
+      "actual_micros": 20080,
+      "currency": "CNY",
+      "pricing_version": "cn-2026-12",
+      "created_ms": 1797651093023,
+      "updated_ms": 1797651126733
+    },
+    {
+      "id": 3,
+      "job_id": "job_f427485cbcea1a5beb48297a4480d092",
+      "stage": "summary",
+      "call_key": "summary:job_f427485cbcea1a5beb48297a4480d092:v1:l0:n0:c1",
+      "state": "settled",
+      "reserved_micros": 46542,
+      "actual_micros": 20744,
+      "currency": "CNY",
+      "pricing_version": "cn-2026-12",
+      "created_ms": 1797651093025,
+      "updated_ms": 1797651121297
+    },
+    {
+      "id": 4,
+      "job_id": "job_f427485cbcea1a5beb48297a4480d092",
+      "stage": "summary",
+      "call_key": "summary:job_f427485cbcea1a5beb48297a4480d092:v1:l0:n2:c1",
+      "state": "settled",
+      "reserved_micros": 33966,
+      "actual_micros": 4884,
+      "currency": "CNY",
+      "pricing_version": "cn-2026-12",
+      "created_ms": 1797651093027,
+      "updated_ms": 1797651101069
+    }
+  ],
+  "mobile_stages": [
+    {
+      "job_id": "job_f427485cbcea1a5beb48297a4480d092",
+      "stage": "transcribing",
+      "attempt": 1,
+      "input_digest": "8b281085404b727ba561d969cf8ed3c6f2da0ba347133ac6ec741e4e6da0b644",
+      "adapter_version": "{\"asr_model\":\"paraformer-v2\",\"llm_model\":\"qwen3.7-plus\",\"prompt_version\":\"mobile-summary-v1\"}",
+      "submit_state": "completed",
+      "remote_id": "6604f361-****-****-****-77da1696abf6",
+      "remote_read_until_ms": 1797672682008,
+      "checkpoint": null,
+      "error_code": null,
+      "started_ms": 1797651081812,
+      "ended_ms": 1797651092975
+    },
+    {
+      "job_id": "job_f427485cbcea1a5beb48297a4480d092",
+      "stage": "normalizing",
+      "attempt": 1,
+      "input_digest": "8b281085404b727ba561d969cf8ed3c6f2da0ba347133ac6ec741e4e6da0b644",
+      "adapter_version": "{\"asr_model\":\"paraformer-v2\",\"llm_model\":\"qwen3.7-plus\",\"prompt_version\":\"mobile-summary-v1\"}",
+      "submit_state": "completed",
+      "remote_id": null,
+      "remote_read_until_ms": null,
+      "checkpoint": null,
+      "error_code": null,
+      "started_ms": 1797651092978,
+      "ended_ms": 1797651093000
+    },
+    {
+      "job_id": "job_f427485cbcea1a5beb48297a4480d092",
+      "stage": "summarizing",
+      "attempt": 1,
+      "input_digest": "8b281085404b727ba561d969cf8ed3c6f2da0ba347133ac6ec741e4e6da0b644",
+      "adapter_version": "{\"asr_model\":\"paraformer-v2\",\"llm_model\":\"qwen3.7-plus\",\"prompt_version\":\"mobile-summary-v1\"}",
+      "submit_state": "failed",
+      "remote_id": null,
+      "remote_read_until_ms": null,
+      "checkpoint": null,
+      "error_code": null,
+      "started_ms": 1797651093004,
+      "ended_ms": 1797651126735
+    }
+  ],
+  "mobile_summary_nodes": [
+    {
+      "job_id": "job_f427485cbcea1a5beb48297a4480d092",
+      "version": 1,
+      "level": 0,
+      "node_index": 1,
+      "input_digest": "06d696590991ef4215141390a4692061ae39affc4c563c46c9464eea17280dd7",
+      "start_ms": 361960,
+      "end_ms": 720520,
+      "state": "failed",
+      "calls": 1,
+      "payload_json": null,
+      "error_code": null,
+      "usage_json": "{\"completion_tokens\":2048,\"prompt_tokens\":1848,\"total_tokens\":3896}"
+    },
+    {
+      "job_id": "job_f427485cbcea1a5beb48297a4480d092",
+      "version": 1,
+      "level": 0,
+      "node_index": 0,
+      "input_digest": "40d480b5cf6fd7787624ede9bb75f1917d888f80094d154fddb57dd56c746ea6",
+      "start_ms": 7280,
+      "end_ms": 359000,
+      "state": "failed",
+      "calls": 1,
+      "payload_json": null,
+      "error_code": null,
+      "usage_json": "{\"completion_tokens\":2046,\"prompt_tokens\":2188,\"total_tokens\":4234}"
+    },
+    {
+      "job_id": "job_f427485cbcea1a5beb48297a4480d092",
+      "version": 1,
+      "level": 0,
+      "node_index": 2,
+      "input_digest": "b3e68cf4975ce88bab4e8975e16d58956acf6a2be405e761e458665ae3cca1e2",
+      "start_ms": 724160,
+      "end_ms": 729080,
+      "state": "done",
+      "calls": 1,
+      "payload_json": "{\"chapters\":[{\"description\":\"主播在直播尾声向观众道别，祝大家晚安并提醒早点休息。\",\"end_ms\":729080,\"evidence\":[\"s79\"],\"id\":\"n0-2-0\",\"start_ms\":724160,\"title\":\"直播结束道别\"}],\"overview\":\"本次直播以主播向观众道晚安并提醒大家早点休息作为结束。\"}",
+      "error_code": null,
+      "usage_json": "{\"completion_tokens\":569,\"prompt_tokens\":166,\"total_tokens\":735}"
+    }
+  ],
+  "mobile_highlight_runs": [],
+  "mobile_highlight_blocks": [],
+  "mobile_highlight_calls": [],
+  "mobile_highlight_diagnostics": [],
+  "mobile_results": [],
+  "mobile_actions": [
+    {
+      "owner_id": "e46cf74f-ebc3-4b58-b37c-4b734baaa2c7",
+      "operation": "grant",
+      "key": "efa517b0-e411-4d53-932d-793bbb59ce50",
+      "request_digest": "93d481826fd4ce317e66df0cd73c8871bd106171224f33b0c625d2e9cb5eaa02",
+      "resource_id": "up_e081f0377a4d2d2a9a159f37d2bb51b0",
+      "created_ms": 1797651079311,
+      "expires_ms": 1805513479311
+    },
+    {
+      "owner_id": "e46cf74f-ebc3-4b58-b37c-4b734baaa2c7",
+      "operation": "create",
+      "key": "fa9619d9-6ffd-4fd5-9106-e95cd210d0b0",
+      "request_digest": "5a215e12163058c9753e5539a0faf8099ba9bb6e81170fb7ba0d0168da980c6a",
+      "resource_id": "job_f427485cbcea1a5beb48297a4480d092",
+      "created_ms": 1797651080594,
+      "expires_ms": 1805513480594
+    }
+  ],
+  "mobile_analysis_plans": [
+    {
+      "job_id": "job_f427485cbcea1a5beb48297a4480d092",
+      "config_json": "{\"asr_model\":\"paraformer-v2\",\"channel\":0,\"endpoint\":\"3b4753d54cca6768a22343d06deb63a970e280930c25fb54430385e8363f2e9e\",\"language\":\"zh\",\"llm_endpoint\":\"8b2745bf62ffc25c22839cae7ccd329991f2d07fcd4fd9e86858f97809f05c05\",\"llm_model\":\"qwen3.7-plus\",\"normalization\":1,\"prompt_version\":\"mobile-summary-v1\",\"region\":\"cn-beijing\"}",
+      "asr_digest": "1496516deea3ce32dd857b9d0930c42fe4b3722c5a5d7b1f193a8ad369abc422",
+      "mapping_digest": "ef3792a1423df8741285a44e518606f4d4b3002d544d174a2a668312eedc0f36",
+      "summary_digest": "0a555d25a1cea097b065042aa5c944c12ff3a1dd3a3c811ab8fa69bfb0e8bcd0",
+      "deadline_ms": 1797665482007,
+      "raw_version": 1,
+      "transcript_version": 1,
+      "segment_count": 80,
+      "reserved_calls": 3,
+      "reserved_tokens": 25590
+    }
+  ],
+  "mobile_reconciliations": [],
+  "mobile_artifacts": [
+    {
+      "job_id": "job_f427485cbcea1a5beb48297a4480d092",
+      "kind": "asr_raw",
+      "version": 1,
+      "seq": 0,
+      "payload_bytes": 61504
+    },
+    {
+      "job_id": "job_f427485cbcea1a5beb48297a4480d092",
+      "kind": "asr_raw",
+      "version": 1,
+      "seq": 1,
+      "payload_bytes": 60060
+    },
+    {
+      "job_id": "job_f427485cbcea1a5beb48297a4480d092",
+      "kind": "asr_raw",
+      "version": 1,
+      "seq": 2,
+      "payload_bytes": 34337
+    },
+    {
+      "job_id": "job_f427485cbcea1a5beb48297a4480d092",
+      "kind": "normalizing",
+      "version": 1,
+      "seq": 0,
+      "payload_bytes": 12
+    },
+    {
+      "job_id": "job_f427485cbcea1a5beb48297a4480d092",
+      "kind": "transcribing",
+      "version": 1,
+      "seq": 0,
+      "payload_bytes": 12
+    }
+  ],
+  "mobile_segments": {
+    "count": 80,
+    "note": "transcript segments omitted for privacy"
+  }
+}

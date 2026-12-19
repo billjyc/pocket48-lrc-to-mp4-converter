@@ -1,0 +1,31 @@
+--------- beginning of system
+12-19 11:32:42.227 I/AndroidRuntime(13411): RuntimeInit: Starting application from zygote
+12-19 11:32:42.228 D/AndroidRuntime(13411): Entered RuntimeInit!
+12-19 11:32:42.233 I/AndroidRuntime(13411): MethodAndArgsCaller run()
+12-19 11:32:42.239 D/ActivityThread(13411): Attach thread to application
+12-19 11:32:42.255 I/LoadedApk(13411): createSharedLibrariesLoaders::sharedLibraries is null
+12-19 11:32:42.281 I/ActivityThread(13411): Init compatible state: true
+12-19 11:32:42.439 I/ActivityThread(13411): finishPreloaded preloadStatus 0
+12-19 11:32:42.444 I/LaunchActivityItem(13411): execute start, token = [REDACTED]
+12-19 11:32:42.501 V/ActivityThread(13411): callActivityOnCreate
+12-19 11:32:42.554 I/ActivityThread(13411): add activity client record, r= ActivityRecord{acc168d token=[REDACTED] {com.pockt48.lrc_to_cc_video.aiint/com.pockt48.lrc_to_cc_video.MainActivity}} token= [REDACTED]
+12-19 11:32:42.596 I/TopResumedActivityChangeItem(13411): execute start, ActivityClientRecord = ActivityRecord{acc168d token=[REDACTED] {com.pockt48.lrc_to_cc_video.aiint/com.pockt48.lrc_to_cc_video.MainActivity}}
+--------- beginning of main
+12-19 11:32:47.330 I/AwareBitmapCacher(13411): init lrucache size: 4194304 pid=13411
+12-19 11:32:48.060 D/ProfileInstaller(13411): Installing profile for com.pockt48.lrc_to_cc_video.aiint
+12-19 11:32:51.956 D/stylus  (13411): init stylus touchlistener.
+12-19 11:32:51.957 I/Hwaps   (13411): APS: EventAnalyzed: initAPS: version is 11.0.0.4
+12-19 11:32:51.958 D/Hwaps   (13411): Fpsrequest create,type:EXACTLY_IDENTIFY
+12-19 11:32:51.958 D/Hwaps   (13411): Fpsrequest create,type:EXACTLY_IDENTIFY
+12-19 11:32:51.958 D/Hwaps   (13411): Fpsrequest create,type:OPENGL_SETTING
+12-19 11:32:51.958 D/Hwaps   (13411): FpsController create
+12-19 11:32:51.962 D/Hwaps   (13411): APS: EventAnalyzed: reInitFpsPara :mBaseFps = 90; mMaxFps = 90
+12-19 11:32:51.963 W/Settings(13411): Setting device_provisioned has moved from android.provider.Settings.Secure to android.provider.Settings.Global.
+12-19 11:32:51.965 V/HiTouch_HiTouchSensor(13411): User setup is finished.
+12-19 11:32:51.988 W/HwApsManager(13411): HwApsManagerService, registerCallback, start !
+12-19 11:32:51.989 D/Hwaps   (13411): APS: EventAnalyzed: registerCallbackInApsManagerService, mPkgName:com.pockt48.lrc_to_cc_video.aiint; result = true
+12-19 11:32:52.027 D/SceneHelper(13411): initSceneCodeMap SCENE_CODE {FLING=0, TRANSIT=8, H_HDS=R, ANIM_LOW=d, ANIMATION_DRAWABLE=3, CONTROL_CENTER=M, BANNER_NOTIFICATION=P, SCREEN_FOLDABLE=C, PHOTOS_GRID_ACTIVE=g, L_CA=S, ANIM_VERY_LOW=c, ANIM_MEDIUM=e, BACK_LAUNCHER=7, SCREEN_SHOTS=X, HWVIEWPAGER_SLIDE=6, MULTI_TASKING=J, H_HEH=Q, PHOTOS_PBV_ENTER=V, H_SP=a, S_CSA=N, H_OCF=I, VOLUME_ANIMATION=O, HWBOTTOMSHEET_SCROLL=5, UNLOCK_INTO_LAUNCHER=G, H_QS=H, APP_BACK_ANIMATION=E, APP_START_ANIMATION=D, S_DDN=K, IME=9, PHOTOS_PBV_ROTATION=U, INCOMING_CALL=Y, CAMERA_ENTER=T, ANIMATOR=1, ANIMATION=2, VECTOR_DRAWABLE=4, S_DDC=L, FREEFORM_CHANGE=B, ANIM_HIGH=f, PHOTOS_SLOT_ALBUM_ENTER=W, SCREEN_RORATION=A, TRANSIT_ACTIVITY=F, H_FH=b, H_LT=Z}, CODE_SCENE{A=SCREEN_RORATION, B=FREEFORM_CHANGE, C=SCREEN_FOLDABLE, D=APP_START_ANIMATION, E=APP_BACK_ANIMATION, F=TRANSIT_ACTIVITY, G=UNLOCK_INTO_LAUNCHER, H=H_QS, I=H_OCF, J=MULTI_TASKING, K=S_DDN, L=S_DDC, M=CONTROL_CENTER, N=S_CSA, O=VOLUME_ANIMATION, P=BANNER_NOTIFICATION, Q=H_HEH, R=H_HDS, S=L_CA, T=CAMERA_ENTER, U=PHOTOS_PBV_ROTATION, V=PHOTOS_PBV_ENTER, W=PHOTOS_SLOT_ALBUM_ENTER, X=SCREEN_SHOTS, Y=INCOMING_CALL, Z=H_LT, a=H_SP, b=H_FH, c=ANIM_VERY_LOW, d=ANIM_LOW, e=ANIM_MEDIUM, f=ANIM_HIGH, g=PHOTOS_GRID_ACTIVE, 0=FLING, 1=ANIMATOR, 2=ANIMATION, 3=ANIMATION_DRAWABLE, 4=VECTOR_DRAWABLE, 5=HWBOTTOMSHEET_SCROLL, 6=HWVIEWPAGER_SLIDE, 7=BACK_LAUNCHER, 8=TRANSIT, 9=IME}
+12-19 11:32:52.028 D/SceneHelper(13411): initAnimScene {A=LTPO_1, B=LTPO_1, C=LTPO_1, D=LTPO_1, E=LTPO_1, F=LTPO_1, G=LTPO_1, H=LTPO_1, I=LTPO_1, J=LTPO_1, K=LTPO_1, L=LTPO_1, M=LTPO_1, N=LTPO_1, O=LTPO_1, P=LTPO_1, T=LTPO_1, U=LTPO_1, X=LTPO_1, Z=LTPO_1, a=LTPO_1, b=LTPO_1, g=LTPO_1, 0=LTPO_1, 5=LTPO_1, 6=LTPO_1, 7=LTPO_1, 8=LTPO_1, 9=LTPO_1}
+12-19 11:32:52.028 D/SceneHelper(13411): initDynamicScene {0=[I@53fed76, D=[I@5d63f77, E=[I@9977e4, F=[I@237b44d}
+12-19 11:32:52.029 D/SceneHelper(13411): initRateMap {60=[I@b356b02, 120S=[I@1e55c13, 90S=[I@a682e50, 90=[I@e584849, 120=[I@313354e}
+12-19 11:32:52.033 I/HwViewRootImpl(13411): removeInvalidNode all the node in jank list is out of time
