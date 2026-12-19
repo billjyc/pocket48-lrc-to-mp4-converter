@@ -6,11 +6,11 @@
 |---|---|
 | Android 仓库 | `billjyc/pocket48-lrc-to-mp4-converter` |
 | Android 基线 main | `cf213a100ff70e4f440ca8aa620ea798434556ee` |
-| Android 分支 / 测试提交 | `fix/ai-int-p1-coordinator` @ `2e5b36c89aaae1b74fabdbaf10e384232415fd61` |
+| Android 分支 / 测试提交 | `fix/ai-int-p1-coordinator` @ `2e5b36c89aaae1b74fabdbaf10e384232415fd61`（Android 生产代码未修改；Compose 设备回归 23/23 通过） |
 | Backend 仓库 | `billjyc/pocket48-summarizer` |
 | Backend 基线 main | `0049b2b43e6286cd37a0d2c608fd8780a1b4017d`（已含 PR #5 人工核销白名单修复） |
-| Backend 分支 / 测试提交 | `fix/ai-int-p1-worker` @ `25cd1605f616563cde44ecb57d4831bec7d2605e` |
-| 结论 | **PASS WITH NOTES**：默认关闭门禁、同意/能力/上传/任务状态门禁、重复提交与未知计费保护源码与测试通过；本轮未执行真实付费链路/设备门禁 |
+| Backend 分支 / 最终提交 | `fix/ai-int-p1-worker` @ `3d2666b8573a419f2d4d82cacb767227ef3ca31d`（含测试提交 `25cd160` 与 pre-send ASR 分类修正） |
+| 结论 | **PASS WITH NOTES**：默认关闭门禁、同意/能力/上传/任务状态门禁、重复提交与未知计费保护源码与测试通过（含真实子进程 SIGTERM/SIGKILL 在途恢复）；本轮未执行真实付费链路 |
 
 ## 2. 问题原因与 main 现状审计
 
@@ -54,15 +54,17 @@ Issue #44 历史缺陷：
 | 命令 | 结果 |
 |---|---|
 | Android：`./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug --console=plain` | BUILD SUCCESSFUL；JVM **796 tests / 0 failed / 0 skipped**（108 类）；Lint **0 errors, 120 warnings, 1 hint** |
-| Backend 定向：`pytest -q tests/test_worker.py tests/test_mobile_worker_cli.py tests/test_mobile_asr.py tests/test_dashscope.py tests/test_logsafe.py tests/test_paid_call_safety.py tests/test_mobile_budget.py` | **89 passed**（42.86s） |
-| Backend 全量：`env -i ... pytest -q` | **754 passed, 4 skipped, 0 failed**（179.54s） |
-| Backend ASR/核销子集：`pytest -q tests/test_mobile.py -k "definite_asr_refusal or allowlisted_asr_refusals or uncertain_asr_outcomes or manual_reconcile or reconcile_refuses"` | **18 passed**（14.56s） |
+| Backend 定向：`pytest -q tests/test_worker.py tests/test_mobile_worker_cli.py tests/test_mobile_asr.py tests/test_dashscope.py tests/test_logsafe.py tests/test_paid_call_safety.py tests/test_mobile_budget.py` | **98 passed**（27.27s） |
+| Backend 全量：`env -i ... pytest -q` | **765 passed, 4 skipped, 0 failed**（最终提交 `3d2666b`） |
+| Backend ASR/分类/核销子集：`pytest -q tests/test_mobile.py -k "request_definitely_not_sent or uncertain_asr_outcomes or definite_asr_refusal or allowlisted_asr_refusals or manual_reconcile or reconcile_refuses or p1_joint_regression"` | **21 passed**（13.27s） |
+| Backend DashScope 分类矩阵：`pytest -q tests/test_dashscope.py` | **9 passed**（1.08s） |
+| Backend Worker 信号测试：`pytest -q tests/test_paid_call_safety.py -k "worker_process_signal_during_asr_submit or worker_graceful_stop_during_asr_submit or worker_killed_during_asr_submit"` | **4 passed**（2 进程内 + 2 真实子进程 SIGTERM/SIGKILL） |
 | `python -m compileall -q src` | 通过 |
 | `./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.pockt48.lrc_to_cc_video.ui.ai.AiWorkspaceScreenTest` | **BUILD SUCCESSFUL**（HUAWEI NOH-AN00 / Android 12）：**23 tests / 0 failed / 0 errors / 0 skipped**（1m） |
 
-费用安全证据：`test_paid_call_safety.py` 对 429/5xx/超时/JSON/schema/语义/截断/usage 缺失/Worker 重启/租约过期等断言每个逻辑调用键最多 1 次供应商请求、未知预留冻结、`retry` 返回 409；新增 Worker stop/kill 测试断言 ASR `POST /transcription` 仍为 1 次。全部为 MockTransport/Mock OSS/Fake 环境。
+费用安全证据：`test_paid_call_safety.py` 对 429/5xx/超时/JSON/schema/语义/截断/usage 缺失/Worker 重启/租约过期等断言每个逻辑调用键最多 1 次供应商请求、未知预留冻结、`retry` 返回 409；新增真实子进程 SIGTERM/SIGKILL 测试断言 ASR `/transcription` 仍为 1 次、预算 `reserved=0` 且 `unknown=原预留`、无重复预留。全部为 MockTransport/Mock OSS/Fake 环境。
 
-失败测试：无。4 条 skipped 为既有环境依赖用例（未改动其断言）。Compose 设备回归已在设备重新连接后补跑通过（NOH-AN00，23/23）。
+失败测试：无（修正前 1 项旧测试用 ConnectError 模拟 UNKNOWN，已随 #51 DNS 分类修正改为 ReadTimeout，未放宽断言）。4 条 skipped 为既有环境依赖用例。Compose 设备回归已在设备重新连接后补跑通过（NOH-AN00，23/23）。
 
 ## 6. 日志安全检查
 
@@ -74,4 +76,4 @@ Issue #44 历史缺陷：
 
 - 本阶段真实 ASR/LLM/OSS 调用 **0 次，费用 CNY 0.00**；未修改生产 OSS/服务器配置。
 - 未知计费结果仍为 fail-closed，不会因客户端自动恢复而重发；若真实服务已创建任务但响应丢失，需同键恢复/核验，无法确认时保持待核验。
-- 尚未解决：真实设备 + 真实服务付费全链路仍为 NOT TESTED；#50 OSS 最小权限仍 BLOCKED。Compose 设备回归已补跑通过（NOH-AN00，`AiWorkspaceScreenTest` 23/23）。Issue #44 暂不关闭，等待真实付费链路门禁。
+- 尚未解决：真实设备 + 真实服务付费全链路仍为 NOT TESTED；#50 OSS 最小权限仍 BLOCKED。Compose 设备回归已补跑通过（NOH-AN00，`AiWorkspaceScreenTest` 23/23）；Worker ASR 在途的真实 OS 进程 SIGTERM/SIGKILL 恢复已由子进程测试覆盖（`3d2666b`）。Issue #44 暂不关闭，等待真实付费链路门禁。
