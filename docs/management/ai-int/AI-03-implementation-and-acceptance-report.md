@@ -2,7 +2,7 @@
 
 日期：2026-12-19（CST）
 关联 Issue：#27（AI-03）、#36（D2，前置基线）、#54（原片预览比例）
-Android 分支：`feat/ai-03-highlight-workbench`（基于 D2 分支 `fix/ai-int-g4-final-acceptance` @ `df7fa2f`）
+Android 分支：`feat/ai-03-highlight-workbench`（基于 D2 分支 `fix/ai-int-g4-final-acceptance` @ `df7fa2f`；PR [#67](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/pull/67)）
 Backend：`main` / `fix/ai-int-g4-final-acceptance` @ `0a88bca`（本阶段无需 Backend 变更，未重新执行任何真实付费分析）
 
 ## 1. 结论
