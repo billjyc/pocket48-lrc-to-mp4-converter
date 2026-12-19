@@ -1,0 +1,395 @@
+package com.pockt48.lrc_to_cc_video.data.ai.export
+
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAccountScope
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiClipAuthorizeResult
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiClipDanmaku
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiClipExportItem
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiClipExportQueue
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiClipExportStatus
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiClipSnapshot
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmakuItem
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiServiceAddress
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiSourceIdentity
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiTimeRange
+import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiClipExportAuthorizer
+import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiClipQueueLoad
+import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiClipQueueStore
+import com.pockt48.lrc_to_cc_video.domain.model.ExportAudioTrack
+import com.pockt48.lrc_to_cc_video.domain.model.ExportFailureKind
+import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
+import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
+import com.pockt48.lrc_to_cc_video.domain.model.ExportStage
+import com.pockt48.lrc_to_cc_video.domain.model.ExportState
+import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
+import com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess
+import com.pockt48.lrc_to_cc_video.domain.model.VideoMetadata
+import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import com.pockt48.lrc_to_cc_video.domain.repository.ExportRepository
+import com.pockt48.lrc_to_cc_video.domain.repository.ImportVideoProgress
+import com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets
+import com.pockt48.lrc_to_cc_video.domain.repository.VideoLease
+import com.pockt48.lrc_to_cc_video.domain.usecase.PrepareExportUseCase
+import java.io.File
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class AiClipExportCoordinatorTest {
+    private val scope = AiAccountScope.of(requireNotNull(AiServiceAddress.parse("https://api.example.com")), "demo")
+    private val otherScope = AiAccountScope.of(requireNotNull(AiServiceAddress.parse("https://api.example.com")), "other")
+
+    private fun metadata() = VideoMetadata(
+        displayName = "12min.mp4", durationUs = 732_405_000L, rotationDegrees = 0,
+        displayWidth = 540, displayHeight = 960, frameRate = 30f, containerMime = "video/mp4",
+        videoMime = VideoMetadata.MIME_VIDEO_AVC, audioMime = VideoMetadata.MIME_AUDIO_AAC, hasAudio = true,
+        sizeBytes = 100L, hdr = false, seekable = true, modifiedMs = 0L,
+    )
+
+    private fun asset(meta: VideoMetadata = metadata(), fingerprint: String = "fp-1") = VideoAsset(
+        id = "asset-1", fingerprint = fingerprint, access = VideoAssetAccess.Uri("content://v/1"), metadata = meta,
+    )
+
+    private fun clip(id: String = "job:h1", title: String = "第一段") = AiClipSnapshot(
+        clipId = id, jobId = "job", highlightId = id.substringAfter(':'), title = title,
+        category = "emotion", score = 85, reason = "理由", evidenceExcerpt = null,
+        source = AiSourceIdentity("local", "fp-1", 732_405L), assetId = "asset-1", sourceName = "12min.mp4",
+        range = AiTimeRange(324_823, 366_520), original = AiTimeRange(324_823, 366_520), edited = false,
+        sourceResultVersion = 2L,
+        danmaku = AiClipDanmaku(2_500L, listOf(AiDanmakuItem("d1", 323_000L, "观众", "文本"))),
+        style = com.pockt48.lrc_to_cc_video.domain.ai.AiClipStyleRules.clipsStyle(metadata(), 2_500, 732_405),
+        frameRateFps = 30, mode = ExportMode.Composition, outputFolder = "直播弹幕", createdAtMs = 1L,
+    )
+
+    private class FakeExportRepository : ExportRepository {
+        private val flow = MutableStateFlow<ExportState>(ExportState.Idle)
+        override val state: StateFlow<ExportState> = flow
+        val plans = mutableListOf<ExportPlan>()
+        val cancelled = mutableListOf<String>()
+        var submitError: Exception? = null
+        var counter = 0
+
+        override suspend fun restore() = Unit
+
+        override suspend fun submit(plan: ExportPlan) {
+            submitError?.let { throw it }
+            val id = "task-${++counter}"
+            plans += plan
+            flow.value = ExportState.Working(id, progress = 0, stage = ExportStage.Preparing)
+        }
+
+        override fun cancel(id: String) {
+            cancelled += id
+        }
+
+        fun progress(id: String, progress: Int, stage: ExportStage = ExportStage.Encoding) {
+            flow.value = ExportState.Working(id, progress = progress, stage = stage)
+        }
+
+        fun complete(state: ExportState) {
+            flow.value = state
+        }
+    }
+
+    private class MemoryQueueStore : AiClipQueueStore {
+        private val map = mutableMapOf<String, AiClipExportQueue>()
+        var unreadable = false
+        private fun key(scope: AiAccountScope, jobId: String) = "${scope.server.baseUrl}\n${scope.account}\n$jobId"
+        override suspend fun load(scope: AiAccountScope, jobId: String): AiClipQueueLoad {
+            if (unreadable) return AiClipQueueLoad.Unreadable
+            return map[key(scope, jobId)]?.let { AiClipQueueLoad.Found(it) } ?: AiClipQueueLoad.Missing
+        }
+
+        override suspend fun save(scope: AiAccountScope, queue: AiClipExportQueue) {
+            map[key(scope, queue.jobId)] = queue
+        }
+
+        fun put(scope: AiAccountScope, queue: AiClipExportQueue) {
+            map[key(scope, queue.jobId)] = queue
+        }
+
+        fun get(scope: AiAccountScope, jobId: String): AiClipExportQueue? = map[key(scope, jobId)]
+    }
+
+    private class FakeAuthorizer : AiClipExportAuthorizer {
+        var result: (ExportPlan, Boolean) -> AiClipAuthorizeResult = { _, _ -> AiClipAuthorizeResult.Allowed(null) }
+        val calls = mutableListOf<Pair<ExportPlan, Boolean>>()
+        override suspend fun authorize(plan: ExportPlan, warningAccepted: Boolean): AiClipAuthorizeResult {
+            calls += plan to warningAccepted
+            return result(plan, warningAccepted)
+        }
+    }
+
+    private class FakeClipAssets(var asset: VideoAsset? = null) : VideoAssets {
+        override suspend fun import(uri: String, onProgress: (ImportVideoProgress) -> Unit): VideoAsset =
+            error("未使用")
+        override suspend fun reauthorize(id: String, uri: String, onProgress: (ImportVideoProgress) -> Unit): VideoAsset =
+            error("未使用")
+        override suspend fun verify(id: String): VideoAsset? = asset?.takeIf { it.id == id }
+        override suspend fun remove(id: String) = Unit
+        override suspend fun thumbnail(id: String, maxSidePx: Int): ByteArray? = null
+        override suspend fun lease(id: String): VideoLease? = null
+        override suspend fun adopt(file: File, displayName: String, sourceId: String): VideoAsset = error("未使用")
+    }
+
+    private class Holder(
+        val exports: FakeExportRepository,
+        val authorizer: FakeAuthorizer,
+        val assets: FakeClipAssets,
+        val store: MemoryQueueStore,
+        val coordinator: AiClipExportCoordinator,
+    )
+
+    private fun kotlinx.coroutines.test.TestScope.build(): Holder {
+        val exports = FakeExportRepository()
+        val authorizer = FakeAuthorizer()
+        val assets = FakeClipAssets(asset())
+        val store = MemoryQueueStore()
+        var clock = 1_000L
+        val coordinator = AiClipExportCoordinator(
+            exports = exports,
+            assets = assets,
+            prepare = PrepareExportUseCase(),
+            authorizer = authorizer,
+            store = store,
+            taskScope = backgroundScope,
+            clock = { clock++ },
+        )
+        return Holder(exports, authorizer, assets, store, coordinator)
+    }
+
+    private fun kotlinx.coroutines.test.TestScope.pump() {
+        repeat(10) { runCurrent() }
+    }
+
+    @Test
+    fun prepareReportsAllowedWarningDeniedAndMissingSource() = runTest {
+        val h = build()
+        val c = clip()
+
+        val allowed = h.coordinator.prepare(scope, "job", listOf(c))
+        assertTrue(allowed.hasExportable)
+        assertFalse(allowed.requiresWarning)
+        assertTrue(allowed.clips.single().allowed)
+        assertEquals(41_697L, allowed.clips.single().durationMs)
+        assertEquals(ExportAudioTrack.Original, allowed.clips.single().audio)
+        assertEquals(720, allowed.clips.single().outputWidth)
+        assertEquals(1280, allowed.clips.single().outputHeight)
+
+        h.authorizer.result = { _, _ -> AiClipAuthorizeResult.RequiresWarning("需要确认警告") }
+        val warning = h.coordinator.prepare(scope, "job", listOf(c))
+        assertTrue(warning.requiresWarning)
+        assertEquals("需要确认警告", warning.warningMessage)
+        assertTrue(warning.clips.single().allowed)
+
+        h.authorizer.result = { _, _ -> AiClipAuthorizeResult.Denied("设备不支持该规格") }
+        val denied = h.coordinator.prepare(scope, "job", listOf(c))
+        assertFalse(denied.hasExportable)
+        assertFalse(denied.clips.single().allowed)
+        assertEquals("设备不支持该规格", denied.clips.single().message)
+        assertEquals("设备不支持该规格", denied.blockedReason)
+
+        h.assets.asset = null
+        val missing = h.coordinator.prepare(scope, "job", listOf(c))
+        assertFalse(missing.hasExportable)
+        assertTrue(missing.clips.single().message.orEmpty().contains("原片不可用"))
+    }
+
+    @Test
+    fun startExportsSeriallyAndRetriesOnlyFailedClipsWithoutReexportingSuccess() =
+        runTest {
+            val h = build()
+            val first = clip("job:h1", "第一段")
+            val second = clip("job:h2", "第二段")
+            h.coordinator.start(scope, "job", listOf(first, second), acceptWarning = false)
+            runCurrent()
+            assertEquals(1, h.exports.plans.size)
+            assertEquals("12min_第一段_00h05m24s-00h06m06s.mp4", h.exports.plans[0].outputName)
+            assertFalse(h.exports.plans[0].fullProject)
+            assertEquals(324_823_000L, h.exports.plans[0].clip.startUs)
+            assertEquals(366_520_000L, h.exports.plans[0].clip.endUs)
+            assertEquals(2_500, h.exports.plans[0].style.offsetMs)
+            assertEquals(listOf(325_500L), h.exports.plans[0].timeline.map { it.timeMs })
+            assertEquals(listOf(false), h.authorizer.calls.map { it.second })
+
+            var queue = h.coordinator.state.value
+            assertNotNull(queue)
+            assertEquals(AiClipExportStatus.Running, queue!!.items[0].status)
+            assertEquals("task-1", queue.items[0].exportTaskId)
+            assertEquals(AiClipExportStatus.Pending, queue.items[1].status)
+
+            h.exports.progress("task-1", 50)
+            runCurrent()
+            assertEquals(50, h.coordinator.state.value!!.items[0].progress)
+            assertEquals(ExportStage.Encoding, h.coordinator.state.value!!.items[0].stage)
+
+            h.exports.complete(ExportState.Saved("task-1", "content://media/1", "out1.mp4", null, ExportAudioTrack.Original))
+            pump()
+            queue = h.coordinator.state.value!!
+            assertEquals(AiClipExportStatus.Succeeded, queue.items[0].status)
+            assertEquals("content://media/1", queue.items[0].outputUri)
+            assertEquals(2, h.exports.plans.size)
+            assertEquals("12min_第二段_00h05m24s-00h06m06s.mp4", h.exports.plans[1].outputName)
+
+            h.exports.complete(ExportState.Failed("task-2", "存储空间不足", ExportFailureKind.StorageFull))
+            pump()
+            queue = h.coordinator.state.value!!
+            assertEquals(AiClipExportStatus.Failed, queue.items[1].status)
+            assertTrue(queue.items[1].retryable)
+            assertEquals("存储空间不足", queue.items[1].message)
+            assertEquals(1, queue.succeededCount)
+            assertEquals(1, queue.failedCount)
+            assertFalse(queue.active)
+
+            // 重试全部失败项：只重新提交第二段，已成功的第一段不重复导出。
+            h.coordinator.retry(null)
+            runCurrent()
+            assertEquals(3, h.exports.plans.size)
+            assertEquals("12min_第二段_00h05m24s-00h06m06s.mp4", h.exports.plans[2].outputName)
+            queue = h.coordinator.state.value!!
+            assertEquals(AiClipExportStatus.Succeeded, queue.items[0].status)
+            assertEquals(AiClipExportStatus.Running, queue.items[1].status)
+
+            h.exports.complete(ExportState.Saved("task-3", "content://media/2", "out2.mp4", null, ExportAudioTrack.Original))
+            pump()
+            queue = h.coordinator.state.value!!
+            assertEquals(2, queue.succeededCount)
+            assertEquals(0, queue.failedCount)
+            assertEquals(100, queue.overallProgress)
+        }
+
+    @Test
+    fun cancelStopsCurrentClipAndMarksRemainingCancelled() = runTest {
+        val h = build()
+        h.coordinator.start(scope, "job", listOf(clip("job:h1"), clip("job:h2")), acceptWarning = false)
+        runCurrent()
+        assertEquals(1, h.exports.plans.size)
+
+        h.coordinator.cancel()
+        runCurrent()
+        assertEquals(listOf("task-1"), h.exports.cancelled)
+        var queue = h.coordinator.state.value!!
+        assertEquals(AiClipExportStatus.Cancelled, queue.items[1].status)
+
+        h.exports.complete(ExportState.Cancelled("task-1"))
+        pump()
+        queue = h.coordinator.state.value!!
+        assertEquals(AiClipExportStatus.Cancelled, queue.items[0].status)
+        assertEquals(AiClipExportStatus.Cancelled, queue.items[1].status)
+        assertEquals(1, h.exports.plans.size)
+        assertFalse(queue.active)
+    }
+
+    @Test
+    fun warningWarningAcceptanceIssuesTokenAndUnacceptedWarningFailsRetryable() =
+        runTest {
+            val h = build()
+            h.authorizer.result = { _, accepted ->
+                if (accepted) AiClipAuthorizeResult.Allowed("token-1")
+                else AiClipAuthorizeResult.RequiresWarning("请确认警告")
+            }
+            h.coordinator.start(scope, "job", listOf(clip()), acceptWarning = true)
+            runCurrent()
+            assertEquals("token-1", h.exports.plans.single().warningConfirmationToken)
+            assertTrue(h.authorizer.calls.single().second)
+            h.exports.complete(ExportState.Saved("task-1", "content://media/1", "out.mp4", null, ExportAudioTrack.Original))
+            pump()
+            assertEquals(AiClipExportStatus.Succeeded, h.coordinator.state.value!!.items.single().status)
+
+            val h2 = build()
+            h2.authorizer.result = { _, _ -> AiClipAuthorizeResult.RequiresWarning("请确认警告") }
+            h2.coordinator.start(scope, "job", listOf(clip()), acceptWarning = false)
+            pump()
+            assertTrue(h2.exports.plans.isEmpty())
+            val item = h2.coordinator.state.value!!.items.single()
+            assertEquals(AiClipExportStatus.Failed, item.status)
+            assertTrue(item.retryable)
+            assertEquals("请确认警告", item.message)
+        }
+
+    @Test
+    fun restoreReconcilesInterruptedClipsPersistsAndIsolatesAccounts() =
+        runTest {
+            val h = build()
+            val done = AiClipExportItem(
+                clip = clip("job:h1", "已完成段"),
+                status = AiClipExportStatus.Succeeded,
+                progress = 100,
+                outputUri = "content://media/done",
+                filename = "done.mp4",
+                retryable = false,
+                updatedAtMs = 1,
+            )
+            val interrupted = AiClipExportItem(
+                clip = clip("job:h2", "中断段"),
+                status = AiClipExportStatus.Running,
+                exportTaskId = "old-task",
+                updatedAtMs = 2,
+            )
+            val pending = AiClipExportItem(clip = clip("job:h3", "待导出段"), status = AiClipExportStatus.Pending, updatedAtMs = 3)
+            h.store.put(scope, AiClipExportQueue(jobId = "job", items = listOf(done, interrupted, pending), updatedAtMs = 3))
+
+            h.coordinator.restore(scope, "job")
+            var queue = h.coordinator.state.value!!
+            assertEquals(AiClipExportStatus.Succeeded, queue.items[0].status)
+            assertEquals("content://media/done", queue.items[0].outputUri)
+            assertEquals(AiClipExportStatus.Failed, queue.items[1].status)
+            assertTrue(queue.items[1].retryable)
+            assertEquals("上次导出被中断，可重试", queue.items[1].message)
+            assertEquals(AiClipExportStatus.Pending, queue.items[2].status)
+            // 对账结果已写回持久化存储。
+            assertEquals(AiClipExportStatus.Failed, h.store.get(scope, "job")!!.items[1].status)
+
+            // 账号隔离：其他账号看不到当前队列。
+            h.coordinator.restore(otherScope, "job")
+            assertNull(h.coordinator.state.value)
+            h.coordinator.restore(scope, "job")
+            assertNotNull(h.coordinator.state.value)
+            assertEquals(AiClipExportStatus.Failed, h.coordinator.state.value!!.items[1].status)
+            // 损坏记录 fail-closed 为可展示错误，不覆盖原文件。
+            h.store.unreadable = true
+            h.coordinator.restore(scope, "job-bad")
+            assertNotNull(h.coordinator.state.value?.loadError)
+        }
+
+    @Test
+    fun resumePendingAndRetryInterruptedOnlySubmitsUnfinishedClips() =
+        runTest {
+            val h = build()
+            val succeeded = AiClipExportItem(
+                clip = clip("job:h1", "已完成段"),
+                status = AiClipExportStatus.Succeeded,
+                outputUri = "content://media/done",
+                filename = "done.mp4",
+                retryable = false,
+                updatedAtMs = 1,
+            )
+            val interrupted = AiClipExportItem(
+                clip = clip("job:h2", "中断段"),
+                status = AiClipExportStatus.Running,
+                exportTaskId = "old-task",
+                updatedAtMs = 2,
+            )
+            h.store.put(scope, AiClipExportQueue(jobId = "job", items = listOf(succeeded, interrupted), updatedAtMs = 2))
+            h.coordinator.restore(scope, "job")
+            h.coordinator.retry(null)
+            runCurrent()
+            assertEquals(1, h.exports.plans.size)
+            assertEquals("12min_中断段_00h05m24s-00h06m06s.mp4", h.exports.plans.single().outputName)
+            h.exports.complete(ExportState.Saved("task-1", "content://media/2", "out2.mp4", null, ExportAudioTrack.Original))
+            pump()
+            val queue = h.coordinator.state.value!!
+            assertEquals(2, queue.succeededCount)
+            assertEquals("content://media/done", queue.items[0].outputUri)
+        }
+}

@@ -278,9 +278,16 @@ internal fun AiPreviewScreen(
                         )
                         AiInfoRow("片段区间", AiFormat.range(target.startMs, target.endMs))
                         AiInfoRow("片段时长", AiFormat.seconds(AiHighlightRules.durationMs(target.startMs, target.endMs)))
+                        if (target.highlightId != null) {
+                            AiSecondaryButton(
+                                "审核 / 调整片段",
+                                { onEvent(AiEvent.OpenReview(target.highlightId)) },
+                                Modifier.fillMaxWidth().padding(top = 8.dp).testTag("ai-preview-adjust"),
+                            )
+                        }
                     }
                 }
-                AiNotice("本阶段仅查看和定位原片；片段调整、进入编辑及导出在 AI-03 完成后开放。预览不会修改普通创作工程、原始视频或当前草稿。")
+                AiNotice("当前仅查看和定位原片；可进入审核页调整片段并导出独立 MP4。预览不会修改普通创作工程、原始视频或当前草稿。")
                 if (state.fakeMode) {
                     AiNotice("当前为 Fake 环境：分析时间来自离线样例，预览只定位本地素材的绝对时间。")
                 }

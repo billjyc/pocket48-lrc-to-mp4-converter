@@ -4,13 +4,29 @@ import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pockt48.lrc_to_cc_video.domain.ai.AiClipStyleRules
 import com.pockt48.lrc_to_cc_video.domain.ai.AiDanmakuRules
 import com.pockt48.lrc_to_cc_video.domain.ai.AiEvidenceMode
+import com.pockt48.lrc_to_cc_video.domain.ai.AiHighlightReviewRules
 import com.pockt48.lrc_to_cc_video.domain.ai.AiHighlightRules
 import com.pockt48.lrc_to_cc_video.domain.ai.AiPreferenceRules
 import com.pockt48.lrc_to_cc_video.domain.ai.AiResultRules
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAccountScope
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAnalysisResult
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudioUploadRequest
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiClipDanmaku
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiClipSnapshot
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiHighlight
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiHighlightReview
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReviewStatus
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiSourceIdentity
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiTimeRange
+import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiClipExports
+import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiHighlightReviewLoad
+import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiHighlightReviewStore
+import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
+import com.pockt48.lrc_to_cc_video.domain.model.OutputPreferences
+import com.pockt48.lrc_to_cc_video.domain.model.ProjectFrameRate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCallResult
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateOptions
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmaku
@@ -57,6 +73,8 @@ internal class AiWorkspaceViewModel @Inject constructor(
     private val runtime: AiRuntimeConfig,
     private val savedState: SavedStateHandle,
     private val reanalysisGuards: AiReanalysisGuardStore,
+    private val reviews: AiHighlightReviewStore,
+    private val clipExports: AiClipExports,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(
         AiWorkspaceUiState(
@@ -84,8 +102,20 @@ internal class AiWorkspaceViewModel @Inject constructor(
     private var pendingReanalysisRequest: AiReanalysisRequest? = null
     private var reanalysisGuard: AiReanalysisGuard? = null
     private var reanalysisGuardLoadFailed = false
+    /** 当前任务已同步审核记录/导出队列的结果版本，避免轮询重复加载。 */
+    private var extrasSyncedFor: Pair<String, Long>? = null
+    /** 当前界面允许展示的导出队列所属任务（账号切换后清空，避免旧账号队列泄露）。 */
+    private var queueOwnerJob: String? = null
+    /** 冷启动后从审核记录恢复的提交弹幕快照（任务记录未带 request 时保持弹幕同步）。 */
+    private var restoredDanmaku: AiDanmaku.Inline? = null
 
     private data class ActionContext(val epoch: Long, val scope: AiAccountScope)
+
+    private sealed interface ClipBuildResult {
+        data class Ready(val clips: List<AiClipSnapshot>) : ClipBuildResult
+
+        data class Error(val message: String) : ClipBuildResult
+    }
 
     init {
         viewModelScope.launch {
@@ -113,6 +143,19 @@ internal class AiWorkspaceViewModel @Inject constructor(
         }
         viewModelScope.launch {
             restoreSessionAndSavedJob()
+        }
+        viewModelScope.launch {
+            clipExports.state.collect { queue ->
+                mutableState.update { state ->
+                    when {
+                        queue != null && queue.jobId == queueOwnerJob && queue.jobId == state.job.jobId ->
+                            state.copy(clipExport = state.clipExport.copy(queue = queue, queueError = queue.loadError))
+                        queue == null && state.clipExport.queue != null && queueOwnerJob == state.job.jobId ->
+                            state.copy(clipExport = state.clipExport.copy(queue = null))
+                        else -> state
+                    }
+                }
+            }
         }
     }
 
@@ -220,6 +263,49 @@ internal class AiWorkspaceViewModel @Inject constructor(
             }
             is AiEvent.PreviewHighlight -> previewHighlight(event.id)
             is AiEvent.PreviewChapter -> previewChapter(event.index)
+            is AiEvent.OpenReview -> openReview(event.id)
+            is AiEvent.ReviewStartChanged -> if (mutableState.value.screen == AiScreen.Review) {
+                mutableState.update { it.copy(review = it.review.copy(startInput = event.input, inputError = null, error = null)) }
+            }
+            is AiEvent.ReviewEndChanged -> if (mutableState.value.screen == AiScreen.Review) {
+                mutableState.update { it.copy(review = it.review.copy(endInput = event.input, inputError = null, error = null)) }
+            }
+            AiEvent.ResetReviewRange -> resetReviewRange()
+            AiEvent.SaveReviewAdopt -> saveReview(AiReviewStatus.Adopted)
+            AiEvent.SaveReviewReject -> saveReview(AiReviewStatus.Rejected)
+            is AiEvent.ToggleClipSelection -> toggleClipSelection(event.id)
+            AiEvent.SelectAllAdoptedClips -> selectAllAdoptedClips()
+            AiEvent.ClearClipSelection -> mutableState.update {
+                it.copy(review = it.review.copy(selectedIds = emptySet()))
+            }
+            AiEvent.OpenBatchExport -> openBatchExport()
+            AiEvent.DismissBatchConfirm -> mutableState.update { state ->
+                if (state.screen != AiScreen.Batch || !state.clipExport.confirming) state
+                else state.copy(
+                    screen = AiScreen.Results,
+                    clipExport = state.clipExport.copy(
+                        confirming = false,
+                        preparing = false,
+                        starting = false,
+                        preparation = null,
+                        warningRequired = false,
+                        warningMessage = null,
+                        warningAccepted = false,
+                        error = null,
+                    ),
+                )
+            }
+            AiEvent.ToggleBatchWarning -> mutableState.update { state ->
+                if (state.screen != AiScreen.Batch || !state.clipExport.confirming || !state.clipExport.warningRequired) state
+                else state.copy(
+                    clipExport = state.clipExport.copy(warningAccepted = !state.clipExport.warningAccepted),
+                )
+            }
+            AiEvent.ConfirmBatchExport -> confirmBatchExport()
+            AiEvent.CancelBatchExport -> cancelBatchExport()
+            is AiEvent.RetryClip -> retryClip(event.id)
+            AiEvent.RetryFailedClips -> retryClip(null)
+            AiEvent.OpenBatchQueue -> openBatchQueue()
             AiEvent.OpenReanalysis -> openReanalysis()
             AiEvent.RelinkSource -> relinkSourceFailureIfPickerExpected()
             is AiEvent.SelectBudget -> {
@@ -383,6 +469,9 @@ internal class AiWorkspaceViewModel @Inject constructor(
         pendingReanalysisRequest = null
         reanalysisGuard = null
         reanalysisGuardLoadFailed = false
+        extrasSyncedFor = null
+        queueOwnerJob = null
+        restoredDanmaku = null
         if (clearSaved) clearSavedJob()
         mutableState.update {
             it.copy(
@@ -391,6 +480,8 @@ internal class AiWorkspaceViewModel @Inject constructor(
                 reanalysis = AiReanalysisUi(evidenceMode = defaultEvidenceMode()),
                 preview = AiPreviewUi(),
                 consent = AiConsentUi(),
+                review = AiReviewUi(),
+                clipExport = AiClipExportUi(),
             )
         }
     }
@@ -578,6 +669,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
         }
         persistJobIdentity()
         loadReanalysisGuardFor(context, jobId)
+        snapshot?.result?.let { ensureJobExtras(context, jobId, it) }
         confirmRestoredResult(context, jobId, snapshot)
     }
 
@@ -619,6 +711,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
         }
         persistJobIdentity()
         loadReanalysisGuardFor(context, jobId)
+        snapshot?.result?.let { ensureJobExtras(context, jobId, it) }
         confirmRestoredResult(context, jobId, snapshot)
     }
 
@@ -1202,8 +1295,12 @@ internal class AiWorkspaceViewModel @Inject constructor(
                     fakeSimulation = null,
                 ),
                 results = AiResultsUi(),
+                review = AiReviewUi(),
+                clipExport = AiClipExportUi(),
             )
         }
+        extrasSyncedFor = null
+        restoredDanmaku = null
         persistJobIdentity()
         if (runtime.fakeMode) {
             startFakeCloudSimulation(context, jobId)
@@ -1374,6 +1471,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
             reanalysisGuard = null
             viewModelScope.launch { clearReanalysisGuardPersisted(context.scope, jobId, activeGuard.operationId) }
         }
+        if (result != null) ensureJobExtras(context, jobId, result)
         persistJobIdentity()
         return guardResolved
     }
@@ -1548,6 +1646,10 @@ internal class AiWorkspaceViewModel @Inject constructor(
                 preview = AiPreviewUi(target = target, prepared = false),
             )
         }
+        verifyPreviewSource(target)
+    }
+
+    private fun verifyPreviewSource(target: AiPreviewTarget) {
         val epoch = scopeEpoch
         viewModelScope.launch {
             val asset = mutableState.value.source.asset
@@ -1608,7 +1710,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
 
     private fun relinkSource(uri: String) {
         val current = mutableState.value
-        if (current.screen != AiScreen.Preview) return
+        if (current.screen != AiScreen.Preview && current.screen != AiScreen.Review) return
         val epoch = scopeEpoch
         mutableState.update { it.copy(preview = it.preview.copy(relinking = true, relinkError = null)) }
         viewModelScope.launch {
@@ -2145,6 +2247,511 @@ internal class AiWorkspaceViewModel @Inject constructor(
         }
     }
 
+    // ---- Review & clip export (AI-03) ----
+
+    private fun ensureJobExtras(context: ActionContext, jobId: String, result: AiAnalysisResult) {
+        if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return
+        val token = jobId to result.resultVersion
+        if (extrasSyncedFor == token) return
+        extrasSyncedFor = token
+        viewModelScope.launch {
+            try {
+                clipExports.restore(context.scope, jobId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not restore AI clip export queue", error)
+            }
+            if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return@launch
+            queueOwnerJob = jobId
+            val restoredQueue = clipExports.state.value?.takeIf { it.jobId == jobId }
+            mutableState.update { state ->
+                if (state.job.jobId != jobId) state
+                else state.copy(clipExport = state.clipExport.copy(queue = restoredQueue, queueError = restoredQueue?.loadError))
+            }
+            val loaded = try {
+                reviews.load(context.scope, jobId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not load highlight reviews", error)
+                AiHighlightReviewLoad.Unreadable
+            }
+            if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return@launch
+            if (mutableState.value.job.result?.resultVersion != result.resultVersion) return@launch
+            when (loaded) {
+                AiHighlightReviewLoad.Unreadable -> mutableState.update {
+                    it.copy(review = it.review.copy(loadError = REVIEW_LOAD_FAILED))
+                }
+                AiHighlightReviewLoad.Missing -> applyMergedReviews(emptyList(), result, persist = false)
+                is AiHighlightReviewLoad.Found -> if (loaded.source != AiSourceIdentity.from(result)) {
+                    mutableState.update {
+                        it.copy(review = it.review.copy(loadError = "审核记录来源与原片不一致，无法加载"))
+                    }
+                } else {
+                    if (loaded.danmaku != null) restoredDanmaku = loaded.danmaku
+                    applyMergedReviews(
+                        loaded.reviews,
+                        result,
+                        persist = loaded.reviews.isNotEmpty(),
+                        danmaku = loaded.danmaku,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun currentInlineDanmaku(): AiDanmaku.Inline? =
+        (mutableState.value.job.request?.danmaku as? AiDanmaku.Inline) ?: restoredDanmaku
+
+    private fun applyMergedReviews(
+        previous: List<AiHighlightReview>,
+        result: AiAnalysisResult,
+        persist: Boolean,
+        danmaku: AiDanmaku.Inline? = null,
+    ) {
+        val merged = AiHighlightReviewRules.merge(previous, result, System.currentTimeMillis())
+        val map = merged.associateBy { it.highlightId }
+        val currentIds = result.highlights.mapTo(HashSet()) { it.id }
+        mutableState.update { state ->
+            val selected = state.review.selectedIds.filter { id ->
+                id in currentIds && map[id]?.status == AiReviewStatus.Adopted
+            }.toSet()
+            state.copy(
+                review = state.review.copy(
+                    reviews = map,
+                    loadError = null,
+                    selectedIds = selected,
+                ),
+            )
+        }
+        if (persist && merged != previous) {
+            val context = currentContext() ?: return
+            val jobId = mutableState.value.job.jobId ?: return
+            val inline = danmaku ?: currentInlineDanmaku()
+            viewModelScope.launch {
+                try {
+                    reviews.save(context.scope, jobId, AiSourceIdentity.from(result), merged, inline)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    Log.w(TAG, "Could not persist merged highlight reviews", error)
+                }
+            }
+        }
+    }
+
+    private fun reviewRecord(state: AiWorkspaceUiState, highlight: AiHighlight, result: AiAnalysisResult): AiHighlightReview =
+        state.review.reviews[highlight.id] ?: AiHighlightReview(
+            highlightId = highlight.id,
+            original = AiHighlightReviewRules.originalOf(highlight),
+            sourceResultVersion = result.resultVersion,
+            updatedAtMs = System.currentTimeMillis(),
+        )
+
+    private fun openReview(id: String) {
+        val current = mutableState.value
+        val result = current.job.result ?: return
+        val highlight = result.highlights.firstOrNull { it.id == id } ?: return
+        val review = reviewRecord(current, highlight, result)
+        val effective = AiHighlightReviewRules.effectiveRange(highlight, review, result.durationMs)
+        if (effective == null) {
+            mutableState.update { it.copy(job = it.job.copy(actionMessage = "该时间范围无效，无法调整")) }
+            return
+        }
+        val target = AiPreviewTarget(highlight.title, effective.startMs, effective.endMs, highlightId = id)
+        mutableState.update {
+            it.copy(
+                screen = AiScreen.Review,
+                preview = AiPreviewUi(target = target, prepared = false),
+                review = it.review.copy(
+                    reviews = it.review.reviews + (id to review),
+                    detailHighlightId = id,
+                    startInput = AiHighlightReviewRules.formatSecondsInput(effective.startMs),
+                    endInput = AiHighlightReviewRules.formatSecondsInput(effective.endMs),
+                    inputError = null,
+                    saving = false,
+                    message = null,
+                    error = null,
+                ),
+            )
+        }
+        if (activeScope == null) return
+        verifyPreviewSource(target)
+    }
+
+    private fun resetReviewRange() {
+        val current = mutableState.value
+        if (current.screen != AiScreen.Review || current.review.saving) return
+        val id = current.review.detailHighlightId ?: return
+        val result = current.job.result ?: return
+        val highlight = result.highlights.firstOrNull { it.id == id } ?: return
+        val original = AiHighlightReviewRules.originalOf(highlight)
+        mutableState.update {
+            it.copy(
+                review = it.review.copy(
+                    startInput = AiHighlightReviewRules.formatSecondsInput(original.startMs),
+                    endInput = AiHighlightReviewRules.formatSecondsInput(original.endMs),
+                    inputError = null,
+                    error = null,
+                ),
+            )
+        }
+    }
+
+    private fun saveReview(status: AiReviewStatus) {
+        val current = mutableState.value
+        if (current.screen != AiScreen.Review || current.review.saving) return
+        val id = current.review.detailHighlightId ?: return
+        val result = current.job.result ?: return
+        val highlight = result.highlights.firstOrNull { it.id == id } ?: return
+        val context = currentContext() ?: return
+        val jobId = current.job.jobId ?: return
+        current.review.loadError?.let { error ->
+            mutableState.update { it.copy(review = it.review.copy(error = error)) }
+            return
+        }
+        val existing = reviewRecord(current, highlight, result)
+        var edited = existing.edited
+        var inputError: String? = null
+        if (status == AiReviewStatus.Adopted) {
+            val startMs = AiHighlightReviewRules.parseSecondsInput(current.review.startInput)
+            val endMs = AiHighlightReviewRules.parseSecondsInput(current.review.endInput)
+            when {
+                startMs == null || endMs == null -> inputError = "请输入有效的秒数（最多 3 位小数）"
+                !AiHighlightReviewRules.isValidRange(startMs, endMs, result.durationMs) ->
+                    inputError = "片段需满足 0 ≤ 开始 < 结束 ≤ 原片时长"
+                else -> {
+                    val candidate = AiTimeRange(startMs, endMs)
+                    edited = candidate.takeIf { it != AiHighlightReviewRules.originalOf(highlight) }
+                }
+            }
+        }
+        if (inputError != null) {
+            mutableState.update { it.copy(review = it.review.copy(inputError = inputError)) }
+            return
+        }
+        val now = System.currentTimeMillis()
+        val updated = AiHighlightReview(
+            highlightId = id,
+            original = AiHighlightReviewRules.originalOf(highlight),
+            edited = edited,
+            status = status,
+            sourceResultVersion = result.resultVersion,
+            updatedAtMs = now,
+        )
+        val merged = AiHighlightReviewRules.merge(
+            current.review.reviews.values.toList().filter { it.highlightId != id } + updated,
+            result,
+            now,
+        )
+        mutableState.update { it.copy(review = it.review.copy(saving = true, inputError = null, error = null)) }
+        val inline = currentInlineDanmaku()
+        viewModelScope.launch {
+            try {
+                reviews.save(context.scope, jobId, AiSourceIdentity.from(result), merged, inline)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not save highlight review", error)
+                if (isCurrent(context) && mutableState.value.job.jobId == jobId) {
+                    mutableState.update {
+                        it.copy(review = it.review.copy(saving = false, error = "无法保存审核记录，请重试"))
+                    }
+                }
+                return@launch
+            }
+            if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return@launch
+            if (mutableState.value.job.result?.resultVersion != result.resultVersion) return@launch
+            val map = merged.associateBy { it.highlightId }
+            mutableState.update { state ->
+                val selected = if (status == AiReviewStatus.Rejected) state.review.selectedIds - id else state.review.selectedIds
+                state.copy(
+                    screen = AiScreen.Results,
+                    preview = AiPreviewUi(),
+                    review = state.review.copy(
+                        reviews = map,
+                        detailHighlightId = null,
+                        startInput = "",
+                        endInput = "",
+                        inputError = null,
+                        saving = false,
+                        message = when {
+                            status == AiReviewStatus.Rejected -> "已忽略该片段"
+                            updated.modified -> "已保留片段并保存时间调整"
+                            else -> "已保留片段"
+                        },
+                        error = null,
+                        selectedIds = selected,
+                    ),
+                )
+            }
+        }
+    }
+
+    private fun toggleClipSelection(id: String) {
+        val current = mutableState.value
+        val result = current.job.result ?: return
+        val highlight = result.highlights.firstOrNull { it.id == id } ?: return
+        if (current.review.reviews[id]?.status != AiReviewStatus.Adopted) return
+        if (AiHighlightReviewRules.effectiveRange(highlight, current.review.reviews[id], result.durationMs) == null) return
+        val selected = current.review.selectedIds
+        mutableState.update {
+            it.copy(
+                review = it.review.copy(
+                    selectedIds = if (id in selected) selected - id else selected + id,
+                    error = null,
+                ),
+            )
+        }
+    }
+
+    private fun selectAllAdoptedClips() {
+        val current = mutableState.value
+        val result = current.job.result ?: return
+        val adopted = result.highlights.filter { highlight ->
+            val review = current.review.reviews[highlight.id]
+            review?.status == AiReviewStatus.Adopted &&
+                AiHighlightReviewRules.effectiveRange(highlight, review, result.durationMs) != null
+        }.mapTo(LinkedHashSet()) { it.id }
+        mutableState.update { it.copy(review = it.review.copy(selectedIds = adopted, error = null)) }
+    }
+
+    private fun buildClipSnapshots(
+        state: AiWorkspaceUiState,
+        result: AiAnalysisResult,
+        selected: Set<String>,
+        asset: VideoAsset?,
+    ): ClipBuildResult {
+        if (asset == null || !asset.available) {
+            return ClipBuildResult.Error("原片不可用，请重新关联原片后再导出")
+        }
+        if (asset.fingerprint != result.sourceFingerprint) {
+            return ClipBuildResult.Error("原片指纹与高光来源不一致，不能继续使用旧高光区间导出")
+        }
+        val inline = (state.job.request?.danmaku as? AiDanmaku.Inline) ?: restoredDanmaku
+        val danmaku = AiClipDanmaku(offsetMs = inline?.offsetMs ?: 0L, items = inline?.items.orEmpty())
+        val source = AiSourceIdentity.from(result)
+        val now = System.currentTimeMillis()
+        val clips = mutableListOf<AiClipSnapshot>()
+        for (highlight in result.highlights) {
+            if (highlight.id !in selected) continue
+            val review = state.review.reviews[highlight.id]
+            if (review?.status != AiReviewStatus.Adopted) continue
+            val range = AiHighlightReviewRules.effectiveRange(highlight, review, result.durationMs)
+                ?: return ClipBuildResult.Error("片段「${highlight.title}」时间范围无效，请重新调整")
+            clips += AiClipSnapshot(
+                clipId = "${result.jobId}:${highlight.id}",
+                jobId = result.jobId,
+                highlightId = highlight.id,
+                title = highlight.title,
+                category = highlight.category,
+                score = highlight.score,
+                reason = highlight.reason,
+                evidenceExcerpt = highlight.evidenceExcerpt,
+                source = source,
+                assetId = asset.id,
+                sourceName = asset.metadata.displayName,
+                range = range,
+                original = AiHighlightReviewRules.originalOf(highlight),
+                edited = review.modified,
+                sourceResultVersion = result.resultVersion,
+                danmaku = danmaku,
+                style = AiClipStyleRules.clipsStyle(asset.metadata, danmaku.offsetMs, result.durationMs),
+                frameRateFps = ProjectFrameRate.DEFAULT_FPS,
+                mode = ExportMode.Composition,
+                outputFolder = OutputPreferences.DefaultFolder,
+                createdAtMs = now,
+            )
+        }
+        if (clips.isEmpty()) return ClipBuildResult.Error("所选片段当前均不可导出，请重新确认片段")
+        return ClipBuildResult.Ready(clips)
+    }
+
+    private fun openBatchExport() {
+        val current = mutableState.value
+        if (current.clipExport.preparing || current.clipExport.starting) return
+        val context = currentContext() ?: return
+        val jobId = current.job.jobId ?: return
+        val result = current.job.result ?: return
+        val selected = current.review.selectedIds
+        if (selected.isEmpty()) {
+            mutableState.update { it.copy(review = it.review.copy(error = "请先保留并勾选要导出的高光片段")) }
+            return
+        }
+        mutableState.update {
+            it.copy(
+                review = it.review.copy(error = null),
+                clipExport = it.clipExport.copy(preparing = true, error = null),
+            )
+        }
+        val epoch = scopeEpoch
+        val asset = current.source.asset
+        viewModelScope.launch {
+            val verified = if (asset == null) null else try {
+                assets.verify(asset.id)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+            if (epoch != scopeEpoch || !isCurrent(context) || mutableState.value.job.jobId != jobId) return@launch
+            if (mutableState.value.job.result?.resultVersion != result.resultVersion) return@launch
+            val built = buildClipSnapshots(mutableState.value, result, selected, verified)
+            if (built is ClipBuildResult.Error) {
+                mutableState.update {
+                    it.copy(
+                        review = it.review.copy(error = built.message),
+                        clipExport = it.clipExport.copy(preparing = false, error = built.message),
+                    )
+                }
+                return@launch
+            }
+            val clips = (built as ClipBuildResult.Ready).clips
+            val preparation = try {
+                clipExports.prepare(context.scope, jobId, clips)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not prepare AI clip export", error)
+                if (isCurrent(context)) {
+                    mutableState.update {
+                        it.copy(clipExport = it.clipExport.copy(preparing = false, error = "无法检查导出能力，请重试"))
+                    }
+                }
+                return@launch
+            }
+            if (epoch != scopeEpoch || !isCurrent(context) || mutableState.value.job.jobId != jobId) return@launch
+            mutableState.update {
+                it.copy(
+                    screen = AiScreen.Batch,
+                    review = it.review.copy(error = null),
+                    clipExport = it.clipExport.copy(
+                        confirming = true,
+                        preparing = false,
+                        starting = false,
+                        warningRequired = preparation.requiresWarning,
+                        warningMessage = preparation.warningMessage,
+                        warningAccepted = false,
+                        error = preparation.blockedReason,
+                        preparation = preparation,
+                    ),
+                )
+            }
+        }
+    }
+
+    private fun confirmBatchExport() {
+        val current = mutableState.value
+        val export = current.clipExport
+        if (current.screen != AiScreen.Batch || !export.confirming || export.starting || export.preparing) return
+        val preparation = export.preparation ?: return
+        val clips = preparation.clips.filter { it.allowed }.map { it.clip }
+        if (clips.isEmpty()) return
+        if (export.warningRequired && !export.warningAccepted) return
+        val context = currentContext() ?: return
+        val jobId = current.job.jobId ?: return
+        val acceptWarning = export.warningRequired && export.warningAccepted
+        mutableState.update { it.copy(clipExport = it.clipExport.copy(starting = true, error = null)) }
+        viewModelScope.launch {
+            try {
+                clipExports.start(context.scope, jobId, clips, acceptWarning)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not start AI clip export", error)
+                if (isCurrent(context)) {
+                    mutableState.update {
+                        it.copy(clipExport = it.clipExport.copy(starting = false, error = error.localizedMessage ?: "无法开始导出，请重试"))
+                    }
+                }
+                return@launch
+            }
+            if (!isCurrent(context)) return@launch
+            queueOwnerJob = jobId
+            mutableState.update {
+                it.copy(
+                    screen = AiScreen.Batch,
+                    clipExport = it.clipExport.copy(
+                        confirming = false,
+                        starting = false,
+                        preparation = null,
+                        warningRequired = false,
+                        warningMessage = null,
+                        warningAccepted = false,
+                        error = null,
+                        queue = clipExports.state.value?.takeIf { q -> q.jobId == jobId } ?: it.clipExport.queue,
+                    ),
+                )
+            }
+        }
+    }
+
+    private fun openBatchQueue() {
+        val context = currentContext() ?: return
+        val jobId = mutableState.value.job.jobId ?: return
+        viewModelScope.launch {
+            try {
+                clipExports.restore(context.scope, jobId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not restore AI clip export queue", error)
+            }
+            if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return@launch
+            queueOwnerJob = jobId
+            val restoredQueue = clipExports.state.value?.takeIf { it.jobId == jobId }
+            mutableState.update {
+                it.copy(
+                    screen = AiScreen.Batch,
+                    clipExport = it.clipExport.copy(
+                        confirming = false,
+                        preparing = false,
+                        starting = false,
+                        preparation = null,
+                        warningRequired = false,
+                        warningMessage = null,
+                        warningAccepted = false,
+                        error = null,
+                        queue = restoredQueue,
+                    ),
+                )
+            }
+        }
+    }
+
+    private fun cancelBatchExport() {
+        val context = currentContext() ?: return
+        viewModelScope.launch {
+            try {
+                clipExports.cancel()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not cancel AI clip export", error)
+                if (isCurrent(context)) {
+                    mutableState.update { it.copy(clipExport = it.clipExport.copy(error = "取消导出失败，请重试")) }
+                }
+            }
+        }
+    }
+
+    private fun retryClip(clipId: String?) {
+        val context = currentContext() ?: return
+        viewModelScope.launch {
+            try {
+                clipExports.retry(clipId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not retry AI clip export", error)
+                if (isCurrent(context)) {
+                    mutableState.update { it.copy(clipExport = it.clipExport.copy(error = "重试导出失败，请稍后再试")) }
+                }
+            }
+        }
+    }
+
     // ---- Back / settings ----
 
     private fun handleBack() {
@@ -2159,14 +2766,38 @@ internal class AiWorkspaceViewModel @Inject constructor(
             AiScreen.Results -> null
             AiScreen.Reanalysis -> AiScreen.Results
             AiScreen.Preview -> AiScreen.Results
+            AiScreen.Review -> AiScreen.Results
+            AiScreen.Batch -> AiScreen.Results
             AiScreen.Blocked -> null
             AiScreen.Expired -> null
             null -> null
         }
         mutableState.update {
+            val leavingPreview = next != AiScreen.Preview && current.screen == AiScreen.Preview
+            val leavingReview = next != AiScreen.Review && current.screen == AiScreen.Review
             it.copy(
                 screen = next,
-                preview = if (next != AiScreen.Preview && current.screen == AiScreen.Preview) AiPreviewUi() else it.preview,
+                preview = if (leavingPreview || leavingReview) AiPreviewUi() else it.preview,
+                review = if (leavingReview) {
+                    it.review.copy(
+                        detailHighlightId = null,
+                        startInput = "",
+                        endInput = "",
+                        inputError = null,
+                        saving = false,
+                        error = null,
+                    )
+                } else it.review,
+                clipExport = if (next == AiScreen.Results && current.screen == AiScreen.Batch) {
+                    it.clipExport.copy(
+                        confirming = false,
+                        preparation = null,
+                        warningRequired = false,
+                        warningMessage = null,
+                        warningAccepted = false,
+                        error = null,
+                    )
+                } else it.clipExport,
             )
         }
     }
@@ -2410,5 +3041,6 @@ internal class AiWorkspaceViewModel @Inject constructor(
         private const val KEY_ASSET_ID = "ai_asset_id"
         private const val KEY_ASSET_FP = "ai_asset_fp"
         private const val KEY_RESULT_FP = "ai_result_fp"
+        private const val REVIEW_LOAD_FAILED = "无法读取已保存的审核记录，请稍后重试"
     }
 }

@@ -14,6 +14,8 @@ internal data class ExportPlan(
     val frameRateAuthorized: Boolean = true,
     /** 用户警告确认令牌（与计划内容/授权上下文绑定；AllowWithWarning 执行前必须有效）。 */
     val warningConfirmationToken: String? = null,
+    /** 显式输出文件名（AI 高光片段等）；null 时沿用默认「幕刻_时间戳_UUID」命名。 */
+    val outputName: String? = null,
 ) {
     init {
         require(mode.allowedFor(video)) { "缺少可用的视频素材，无法导出完整合成" }

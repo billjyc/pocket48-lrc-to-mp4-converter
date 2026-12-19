@@ -17,6 +17,9 @@ import androidx.compose.ui.test.performTextReplacement
 import com.pockt48.lrc_to_cc_video.domain.ai.AiEvidenceMode
 import com.pockt48.lrc_to_cc_video.domain.ai.AiHighlightSort
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilitiesState
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiClipExportItem
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiClipExportQueue
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiClipExportStatus
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmaku
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmakuItem
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiHighlightCategory
@@ -118,7 +121,7 @@ class AiWorkspaceScreenTest {
     }
 
     @Test
-    fun resultsTabsSwitchBetweenHighlightsSummaryAndDanmuWithoutEditingCtas() {
+    fun resultsTabsSwitchBetweenHighlightsSummaryAndDanmuAndExposeReviewEntry() {
         val events = mutableListOf<AiEvent>()
         val state = mutableStateOf(AiTestStates.resultsState())
         compose.setContent {
@@ -151,6 +154,10 @@ class AiWorkspaceScreenTest {
         compose.onNodeWithText("批量导出").assertDoesNotExist()
         compose.onNodeWithText("导出").assertDoesNotExist()
 
+        compose.onNodeWithTag("ai-review-h1").performScrollTo().performClick()
+        assertEquals(AiEvent.OpenReview("h1"), events.last())
+        events.clear()
+
         compose.onNodeWithTag("editor-secondary-tab-总结").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("内容概览").assertExists()
@@ -171,6 +178,228 @@ class AiWorkspaceScreenTest {
             ),
             events,
         )
+    }
+
+    @Test
+    fun resultsShowAdoptedEditedStateSelectionAndBatchBar() {
+        val events = mutableListOf<AiEvent>()
+        val state = mutableStateOf(
+            AiTestStates.resultsState().copy(
+                review = AiReviewUi(reviews = mapOf(AiTestStates.highlight.id to AiTestStates.adoptedReview)),
+                clipExport = AiClipExportUi(
+                    queue = AiClipExportQueue(
+                        jobId = "job_demo",
+                        items = listOf(
+                            AiClipExportItem(
+                                clip = AiTestStates.clipSnapshot(),
+                                status = AiClipExportStatus.Succeeded,
+                                progress = 100,
+                                outputUri = "content://media/1",
+                                filename = "out.mp4",
+                                retryable = false,
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+        )
+        compose.setContent {
+            LrcToCcVideoTheme(darkTheme = true) {
+                AiWorkspaceScreen(
+                    state = state.value,
+                    onEvent = { event ->
+                        events += event
+                        if (event is AiEvent.ToggleClipSelection) {
+                            state.value = state.value.copy(
+                                review = state.value.review.copy(
+                                    selectedIds = if (event.id in state.value.review.selectedIds) emptySet() else setOf(event.id),
+                                ),
+                            )
+                        }
+                    },
+                    onPickVideo = {},
+                    onOpenSettings = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("互动 · 已采用 · 已修改").assertExists()
+        compose.onNodeWithText("00:12–00:40").assertExists()
+        compose.onNodeWithText("已修改 · 原推荐 00:11–00:41").assertExists()
+        compose.onNodeWithText("已采用 1 个片段").assertExists()
+        compose.onNodeWithTag("ai-select-h1").performScrollTo().assertExists()
+        compose.onNodeWithTag("ai-select-h1").performClick()
+        assertEquals(AiEvent.ToggleClipSelection("h1"), events.last())
+        compose.waitForIdle()
+        compose.onNodeWithText("已选 1 个 · 总时长 00:28").assertExists()
+        compose.onNodeWithTag("ai-open-batch").performClick()
+        assertEquals(AiEvent.OpenBatchExport, events.last())
+        compose.onNodeWithTag("ai-open-queue").performClick()
+        assertEquals(AiEvent.OpenBatchQueue, events.last())
+        compose.onNodeWithTag("ai-review-h1").performScrollTo().performClick()
+        assertEquals(AiEvent.OpenReview("h1"), events.last())
+    }
+
+    @Test
+    fun reviewScreenEditsRangeEmitsDecisionsAndShowsValidationError() {
+        val events = mutableListOf<AiEvent>()
+        val state = mutableStateOf(AiTestStates.reviewScreenState(inputError = "片段需满足 0 ≤ 开始 < 结束 ≤ 原片时长"))
+        compose.setContent {
+            LrcToCcVideoTheme(darkTheme = true) {
+                AiWorkspaceScreen(
+                    state = state.value,
+                    onEvent = { event ->
+                        events += event
+                        when (event) {
+                            is AiEvent.ReviewStartChanged ->
+                                state.value = state.value.copy(review = state.value.review.copy(startInput = event.input))
+                            is AiEvent.ReviewEndChanged ->
+                                state.value = state.value.copy(review = state.value.review.copy(endInput = event.input))
+                            else -> Unit
+                        }
+                    },
+                    onPickVideo = {},
+                    onOpenSettings = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("审核高光").assertExists()
+        compose.onNodeWithText("原推荐 00:11–00:41 · 时长 00:30").assertExists()
+        compose.onNodeWithText("片段需满足 0 ≤ 开始 < 结束 ≤ 原片时长").assertExists()
+        compose.onNodeWithText("AI 推荐 · 82 分 · 互动").assertExists()
+        compose.onNodeWithText("调整仅保存到本地，不重新调用 ASR 或 LLM；AI 原始推荐区间保留用于审计，新分析结果不会覆盖你的修改。", substring = true).assertExists()
+
+        compose.onNodeWithTag("ai-review-start").performTextReplacement("11.5")
+        compose.onNodeWithTag("ai-review-end").performTextReplacement("39.0")
+        assertTrue(events.contains(AiEvent.ReviewStartChanged("11.5")))
+        assertTrue(events.contains(AiEvent.ReviewEndChanged("39.0")))
+
+        compose.onNodeWithTag("ai-review-reset").performClick()
+        assertTrue(events.contains(AiEvent.ResetReviewRange))
+        compose.onNodeWithTag("ai-review-reject").performClick()
+        assertTrue(events.contains(AiEvent.SaveReviewReject))
+        compose.onNodeWithTag("ai-review-adopt").performClick()
+        assertTrue(events.contains(AiEvent.SaveReviewAdopt))
+    }
+
+    @Test
+    fun reviewScreenMissingSourceOffersRelink() {
+        val picks = mutableListOf<AiPickPurpose>()
+        show(AiTestStates.reviewScreenState(sourceMissing = true), onPick = { picks += it })
+        compose.onNodeWithText("原片暂时不可用").assertExists()
+        compose.onNodeWithText("重新关联原片").performScrollTo().performClick()
+        assertEquals(listOf(AiPickPurpose.Relink), picks)
+    }
+
+    @Test
+    fun batchConfirmShowsClipsAndRequiresWarningAcceptanceBeforeConfirm() {
+        val events = mutableListOf<AiEvent>()
+        val state = mutableStateOf(
+            AiTestStates.batchConfirmState(
+                clips = listOf(
+                    AiTestStates.prepared("回应观众"),
+                    AiTestStates.prepared("第二段", allowed = false, message = "原片不可用，请重新关联原片后再导出"),
+                ),
+                warningRequired = true,
+                warningAccepted = false,
+            ),
+        )
+        compose.setContent {
+            LrcToCcVideoTheme(darkTheme = true) {
+                AiWorkspaceScreen(
+                    state = state.value,
+                    onEvent = { event ->
+                        events += event
+                        if (event == AiEvent.ToggleBatchWarning) {
+                            state.value = state.value.copy(
+                                clipExport = state.value.clipExport.copy(
+                                    warningAccepted = !state.value.clipExport.warningAccepted,
+                                ),
+                            )
+                        }
+                    },
+                    onPickVideo = {},
+                    onOpenSettings = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("批量导出").assertExists()
+        compose.onNodeWithText("1 个独立视频").assertExists()
+        compose.onNodeWithText("各片段单独生成 MP4，不拼接为一条视频；合计时长 00:28。").assertExists()
+        compose.onNodeWithText("回应观众").assertExists()
+        compose.onNodeWithText("720×1280 · 30 FPS · H.264/AAC · 原声：保留").assertExists()
+        compose.onNodeWithText("原片不可用，请重新关联原片后再导出").assertExists()
+        compose.onNodeWithText("导出警告").assertExists()
+        compose.onNodeWithTag("ai-batch-confirm").assertIsNotEnabled()
+        compose.onNodeWithTag("ai-batch-warning").performScrollTo().performClick()
+        assertTrue(events.contains(AiEvent.ToggleBatchWarning))
+        compose.waitForIdle()
+        compose.onNodeWithTag("ai-batch-confirm").assertIsEnabled().performClick()
+        assertTrue(events.contains(AiEvent.ConfirmBatchExport))
+    }
+
+    @Test
+    fun batchQueueShowsPerClipStatusRetryCancelAndRetryAll() {
+        val events = mutableListOf<AiEvent>()
+        val clip1 = AiTestStates.clipSnapshot()
+        val clip2 = AiTestStates.clipSnapshot(id = "h2", title = "第二段")
+        val clip3 = AiTestStates.clipSnapshot(id = "h3", title = "第三段")
+        val queue = AiClipExportQueue(
+            jobId = "job_demo",
+            items = listOf(
+                AiClipExportItem(
+                    clip = clip1, status = AiClipExportStatus.Succeeded,
+                    progress = 100, outputUri = "content://media/1", filename = "回应观众.mp4", retryable = false,
+                ),
+                AiClipExportItem(
+                    clip = clip2, status = AiClipExportStatus.Running,
+                    progress = 38, stage = com.pockt48.lrc_to_cc_video.domain.model.ExportStage.Encoding,
+                    exportTaskId = "task-2",
+                ),
+                AiClipExportItem(
+                    clip = clip3, status = AiClipExportStatus.Failed,
+                    message = "存储空间不足", retryable = true,
+                ),
+            ),
+        )
+        val state = mutableStateOf(AiTestStates.batchQueueState(queue))
+        compose.setContent {
+            LrcToCcVideoTheme(darkTheme = true) {
+                AiWorkspaceScreen(
+                    state = state.value,
+                    onEvent = { events += it },
+                    onPickVideo = {},
+                    onOpenSettings = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("导出任务").assertExists()
+        compose.onNodeWithText("已完成 1 / 3").assertExists()
+        compose.onNodeWithText("正在导出 38%").assertExists()
+        compose.onNodeWithText("渲染与编码").assertExists()
+        compose.onNodeWithText("失败 1 个").assertExists()
+        compose.onNodeWithText("存储空间不足").assertExists()
+        compose.onNodeWithTag("ai-clip-open-h1").performScrollTo().assertExists()
+        compose.onNodeWithTag("ai-clip-share-h1").assertExists()
+        compose.onNodeWithTag("ai-clip-retry-h3").performScrollTo().performClick()
+        assertEquals(AiEvent.RetryClip("job_demo:h3"), events.last())
+        compose.onNodeWithTag("ai-batch-cancel").performClick()
+        assertEquals(AiEvent.CancelBatchExport, events.last())
+
+        // 无运行中片段且存在可重试失败：显示“继续 / 重试未完成片段”。
+        val failedOnly = queue.copy(
+            items = listOf(
+                queue.items[0],
+                queue.items[2].copy(clip = clip2, status = AiClipExportStatus.Failed),
+            ),
+        )
+        state.value = AiTestStates.batchQueueState(failedOnly)
+        compose.waitForIdle()
+        compose.onNodeWithTag("ai-batch-retry").performClick()
+        assertEquals(AiEvent.RetryFailedClips, events.last())
     }
 
     @Test

@@ -41,7 +41,20 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadGrant
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadTaskStart
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadTaskState
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiVerifiedUpload
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiClipExportItem
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiClipExportPreparation
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiClipExportQueue
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiClipExportStatus
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiClipPrepared
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiClipSnapshot
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiHighlightReview
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReviewStatus
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiSourceIdentity
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiTimeRange
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiAudioUploads
+import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiClipExports
+import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiHighlightReviewLoad
+import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiHighlightReviewStore
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiRepository
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadState
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayMediaSource
@@ -99,6 +112,8 @@ class AiWorkspaceViewModelTest {
         val savedState: SavedStateHandle,
         val uploadStore: FakeAiUploadStore,
         val guardStore: InMemoryAiReanalysisGuardStore,
+        val reviewStore: FakeReviewStore,
+        val clipExports: FakeClipExports,
         val dispose: () -> Unit,
     )
 
@@ -113,6 +128,8 @@ class AiWorkspaceViewModelTest {
         existingRepository: FakeAiRepository? = null,
         uploadStore: FakeAiUploadStore = FakeAiUploadStore(),
         guardStore: InMemoryAiReanalysisGuardStore = InMemoryAiReanalysisGuardStore(),
+        reviewStore: FakeReviewStore = FakeReviewStore(),
+        clipExports: FakeClipExports = FakeClipExports(),
         assets: FakeVideoAssets = FakeVideoAssets(),
         fakeMode: Boolean = true,
         productionEnabled: Boolean = false,
@@ -158,10 +175,12 @@ class AiWorkspaceViewModelTest {
             runtime = runtime,
             savedState = savedState,
             reanalysisGuards = guardStore,
+            reviews = reviewStore,
+            clipExports = clipExports,
         )
         return Harness(
             vm, baseRepository, baseUploads, uploads, assets, runtime, now, savedState,
-            uploadStore, guardStore,
+            uploadStore, guardStore, reviewStore, clipExports,
         ) {
             // ViewModels 在测试中由调度器回收，无需显式清理。
         }
@@ -1394,6 +1413,294 @@ class AiWorkspaceViewModelTest {
         }
     }
 
+    // ---- AI-03 review & clip export ----
+
+    @Test
+    fun reviewPersistsEditedRangeAdoptionAndRejectsInvalidInput() = exercise { h ->
+        h.assets.nextFingerprint = "demo-fingerprint"
+        reachResults(h)
+        val result = checkNotNull(h.vm.uiState.value.job.result)
+        val highlight = result.highlights.first()
+        assertEquals(0, h.reviewStore.saves.size)
+
+        h.vm.onEvent(AiEvent.OpenReview(highlight.id))
+        settle()
+        assertEquals(AiScreen.Review, h.vm.uiState.value.screen)
+        assertEquals("11.000", h.vm.uiState.value.review.startInput)
+        assertEquals("41.000", h.vm.uiState.value.review.endInput)
+
+        h.vm.onEvent(AiEvent.ReviewStartChanged("12.5"))
+        h.vm.onEvent(AiEvent.ReviewEndChanged("40.5"))
+        h.vm.onEvent(AiEvent.SaveReviewAdopt)
+        settle()
+        assertEquals(AiScreen.Results, h.vm.uiState.value.screen)
+        val review = checkNotNull(h.vm.uiState.value.review.reviews[highlight.id])
+        assertEquals(AiReviewStatus.Adopted, review.status)
+        assertEquals(AiTimeRange(12_500L, 40_500L), review.edited)
+        assertEquals(AiTimeRange(11_000L, 41_000L), review.original)
+        assertEquals(1, h.reviewStore.saves.size)
+        assertEquals(review, h.reviewStore.saves.single().second.first { it.highlightId == highlight.id })
+
+        // 非法区间（结束早于开始）不保存且保留当前页。
+        h.vm.onEvent(AiEvent.OpenReview(highlight.id))
+        settle()
+        h.vm.onEvent(AiEvent.ReviewStartChanged("60"))
+        h.vm.onEvent(AiEvent.ReviewEndChanged("50"))
+        h.vm.onEvent(AiEvent.SaveReviewAdopt)
+        settle()
+        assertEquals(AiScreen.Review, h.vm.uiState.value.screen)
+        assertNotNull(h.vm.uiState.value.review.inputError)
+        assertEquals(1, h.reviewStore.saves.size)
+
+        // 恢复原区间后再保存：不再标记已修改。
+        h.vm.onEvent(AiEvent.ResetReviewRange)
+        assertEquals("11.000", h.vm.uiState.value.review.startInput)
+        assertEquals("41.000", h.vm.uiState.value.review.endInput)
+        h.vm.onEvent(AiEvent.SaveReviewAdopt)
+        settle()
+        assertNull(h.vm.uiState.value.review.reviews[highlight.id]?.edited)
+        assertEquals(2, h.reviewStore.saves.size)
+    }
+
+    @Test
+    fun restoredReviewIsPreservedAcrossNewAiVersionAndAccountSwitchClearsIt() = exerciseCustom { h ->
+        val scope = AiAccountScope.of(requireNotNull(AiServiceAddress.parse(serverInput)), "demo")
+        val highlight = examples.resultV2.highlights.first()
+        h.reviewStore.seed(
+            scope,
+            "job_demo",
+            AiSourceIdentity("local_demo", "demo-fingerprint", 901_000L),
+            listOf(
+                AiHighlightReview(
+                    highlightId = highlight.id,
+                    original = AiTimeRange(highlight.startMs, highlight.endMs),
+                    edited = AiTimeRange(12_000L, 20_000L),
+                    status = AiReviewStatus.Adopted,
+                    sourceResultVersion = 1L,
+                    updatedAtMs = 123L,
+                ),
+            ),
+        )
+        h.assets.nextFingerprint = "demo-fingerprint"
+        reachResults(h)
+        val review = checkNotNull(h.vm.uiState.value.review.reviews[highlight.id])
+        assertEquals(AiReviewStatus.Adopted, review.status)
+        assertEquals(AiTimeRange(12_000L, 20_000L), review.edited)
+        assertEquals(2L, review.sourceResultVersion)
+
+        h.vm.onEvent(AiEvent.Logout)
+        settle()
+        assertTrue(h.vm.uiState.value.review.reviews.isEmpty())
+        assertTrue(h.vm.uiState.value.review.selectedIds.isEmpty())
+        assertNull(h.vm.uiState.value.clipExport.queue)
+    }
+
+    @Test
+    fun coldStartRestoresReviewedRangeAndDanmakuForClipExportWithoutRequestSnapshot() {
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            try {
+                val first = newHarness()
+                settle()
+                first.assets.nextFingerprint = "demo-fingerprint"
+                reachResults(first)
+                val highlight = first.vm.uiState.value.job.result!!.highlights.first()
+                first.vm.onEvent(AiEvent.OpenReview(highlight.id))
+                settle()
+                first.vm.onEvent(AiEvent.ReviewStartChanged("12.0"))
+                first.vm.onEvent(AiEvent.ReviewEndChanged("30.0"))
+                first.vm.onEvent(AiEvent.SaveReviewAdopt)
+                settle()
+                assertNotNull("保存审核记录应同时持久化提交弹幕快照", first.reviewStore.savedDanmaku.last())
+
+                val second = newHarness(
+                    savedState = first.savedState,
+                    existingRepository = first.baseRepository,
+                    uploadStore = first.uploadStore,
+                    guardStore = first.guardStore,
+                    reviewStore = first.reviewStore,
+                    assets = first.assets,
+                )
+                settle()
+                val restored = second.vm.uiState.value
+                assertNull("任务记录未带 request 时仍需从审核记录恢复弹幕快照", restored.job.request)
+                assertEquals(AiReviewStatus.Adopted, restored.review.reviews[highlight.id]?.status)
+                assertEquals(AiTimeRange(12_000L, 30_000L), restored.review.reviews[highlight.id]?.edited)
+                second.vm.onEvent(AiEvent.ResumeTask)
+                settle()
+                assertEquals(AiScreen.Results, second.vm.uiState.value.screen)
+                second.vm.onEvent(AiEvent.ToggleClipSelection(highlight.id))
+                settle()
+                assertEquals(setOf(highlight.id), second.vm.uiState.value.review.selectedIds)
+                assertEquals("demo-fingerprint", second.vm.uiState.value.source.asset?.fingerprint)
+                assertEquals("demo-fingerprint", second.vm.uiState.value.job.result?.sourceFingerprint)
+                second.vm.onEvent(AiEvent.OpenBatchExport)
+                settle()
+                assertNull(second.vm.uiState.value.review.error)
+                val clip = second.clipExports.prepared.single()
+                assertEquals(AiTimeRange(12_000L, 30_000L), clip.range)
+                assertEquals(-200L, clip.danmaku.offsetMs)
+                assertEquals("好听", clip.danmaku.items.single().text)
+            } finally {
+                Dispatchers.resetMain()
+            }
+        }
+    }
+
+    @Test
+    fun reviewRejectsChangesWhenStoredRecordIsUnreadable() {
+        val store = FakeReviewStore().apply { unreadable = true }
+        exerciseCustom(reviewStore = store) { h ->
+            h.assets.nextFingerprint = "demo-fingerprint"
+            reachResults(h)
+            val highlight = h.vm.uiState.value.job.result!!.highlights.first()
+            h.vm.onEvent(AiEvent.OpenReview(highlight.id))
+            settle()
+            h.vm.onEvent(AiEvent.SaveReviewAdopt)
+            settle()
+            assertEquals(AiScreen.Review, h.vm.uiState.value.screen)
+            assertNotNull(h.vm.uiState.value.review.error)
+            assertTrue(store.saves.isEmpty())
+        }
+    }
+
+    @Test
+    fun batchConfirmBuildsIndependentClipWithEditedRangeOffsetAndStartsQueue() = exercise { h ->
+        h.assets.nextFingerprint = "demo-fingerprint"
+        reachResults(h)
+        val result = h.vm.uiState.value.job.result!!
+        val highlight = result.highlights.first()
+        h.vm.onEvent(AiEvent.OpenReview(highlight.id))
+        settle()
+        h.vm.onEvent(AiEvent.ReviewStartChanged("12.5"))
+        h.vm.onEvent(AiEvent.ReviewEndChanged("30.0"))
+        h.vm.onEvent(AiEvent.SaveReviewAdopt)
+        settle()
+        h.vm.onEvent(AiEvent.ToggleClipSelection(highlight.id))
+        settle()
+        assertEquals(setOf(highlight.id), h.vm.uiState.value.review.selectedIds)
+
+        h.vm.onEvent(AiEvent.OpenBatchExport)
+        settle()
+        assertEquals(AiScreen.Batch, h.vm.uiState.value.screen)
+        assertTrue(h.vm.uiState.value.clipExport.confirming)
+        val clip = h.clipExports.prepared.single()
+        assertEquals("job_demo:${highlight.id}", clip.clipId)
+        assertEquals(AiTimeRange(12_500L, 30_000L), clip.range)
+        assertEquals(AiTimeRange(highlight.startMs, highlight.endMs), clip.original)
+        assertTrue(clip.edited)
+        assertEquals(AiSourceIdentity("local_demo", "demo-fingerprint", 901_000L), clip.source)
+        assertEquals("asset-1", clip.assetId)
+        assertEquals(-200L, clip.danmaku.offsetMs)
+        assertEquals(1, clip.danmaku.items.size)
+        assertEquals(901_000, clip.style.durationMs)
+        assertEquals(-200, clip.style.offsetMs)
+        assertEquals(com.pockt48.lrc_to_cc_video.domain.model.VideoSize.PORTRAIT_MEDIUM, clip.style.size)
+        assertEquals(30, clip.frameRateFps)
+        assertEquals(com.pockt48.lrc_to_cc_video.domain.model.ExportMode.Composition, clip.mode)
+        assertEquals("直播回放", clip.sourceName)
+
+        h.vm.onEvent(AiEvent.ConfirmBatchExport)
+        settle()
+        val start = h.clipExports.starts.single()
+        assertEquals("job_demo", start.jobId)
+        assertEquals(false, start.acceptWarning)
+        assertEquals(listOf(clip), start.clips)
+        assertFalse(h.vm.uiState.value.clipExport.confirming)
+
+        val succeeded = AiClipExportQueue(
+            jobId = "job_demo",
+            warningAccepted = false,
+            items = listOf(
+                AiClipExportItem(
+                    clip = clip,
+                    status = AiClipExportStatus.Succeeded,
+                    progress = 100,
+                    outputUri = "content://media/external/video/media/7",
+                    filename = "直播回放_回应观众_00h00m12s-00h00m30s.mp4",
+                    retryable = false,
+                    updatedAtMs = 5L,
+                ),
+            ),
+            updatedAtMs = 5L,
+        )
+        h.clipExports.emit(succeeded)
+        settle()
+        assertEquals(succeeded, h.vm.uiState.value.clipExport.queue)
+        h.vm.onEvent(AiEvent.CancelBatchExport)
+        settle()
+        assertEquals(1, h.clipExports.cancelCalls)
+        h.vm.onEvent(AiEvent.RetryClip(clip.clipId))
+        settle()
+        assertEquals(listOf<String?>(clip.clipId), h.clipExports.retries)
+    }
+
+    @Test
+    fun batchWarningRequiresExplicitConfirmationBeforeStart() {
+        val exports = FakeClipExports().apply {
+            preparationOverride = { clips ->
+                AiClipExportPreparation(
+                    clips = clips.map { clip ->
+                        AiClipPrepared(
+                            clip = clip,
+                            allowed = true,
+                            requiresWarning = true,
+                            message = "需要确认导出警告",
+                            durationMs = clip.range.durationMs,
+                            outputWidth = clip.style.size.width,
+                            outputHeight = clip.style.size.height,
+                            frameRateFps = clip.frameRateFps,
+                            audio = com.pockt48.lrc_to_cc_video.domain.model.ExportAudioTrack.Original,
+                            mode = clip.mode,
+                        )
+                    },
+                    requiresWarning = true,
+                    warningMessage = "当前输出规格尚未通过设备验证",
+                )
+            }
+        }
+        exerciseCustom(clipExports = exports) { h ->
+            h.assets.nextFingerprint = "demo-fingerprint"
+            reachResults(h)
+            val highlight = h.vm.uiState.value.job.result!!.highlights.first()
+            h.vm.onEvent(AiEvent.OpenReview(highlight.id))
+            settle()
+            h.vm.onEvent(AiEvent.SaveReviewAdopt)
+            settle()
+            h.vm.onEvent(AiEvent.ToggleClipSelection(highlight.id))
+            h.vm.onEvent(AiEvent.OpenBatchExport)
+            settle()
+            assertTrue(h.vm.uiState.value.clipExport.warningRequired)
+            assertFalse(h.vm.uiState.value.clipExport.warningAccepted)
+
+            h.vm.onEvent(AiEvent.ConfirmBatchExport)
+            settle()
+            assertTrue("未确认警告不得启动导出", exports.starts.isEmpty())
+
+            h.vm.onEvent(AiEvent.ToggleBatchWarning)
+            h.vm.onEvent(AiEvent.ConfirmBatchExport)
+            settle()
+            assertEquals(true, exports.starts.single().acceptWarning)
+        }
+    }
+
+    @Test
+    fun batchExportRejectsFingerprintMismatchAndMissingSource() = exercise { h ->
+        reachResults(h)
+        val highlight = h.vm.uiState.value.job.result!!.highlights.first()
+        h.vm.onEvent(AiEvent.OpenReview(highlight.id))
+        settle()
+        h.vm.onEvent(AiEvent.SaveReviewAdopt)
+        settle()
+        h.vm.onEvent(AiEvent.ToggleClipSelection(highlight.id))
+        h.vm.onEvent(AiEvent.OpenBatchExport)
+        settle()
+        // 默认 FakeVideoAssets 指纹为 fp-content://video/main，与结果 demo-fingerprint 不一致。
+        assertEquals(AiScreen.Results, h.vm.uiState.value.screen)
+        assertTrue(h.clipExports.prepared.isEmpty())
+        assertEquals("原片指纹与高光来源不一致，不能继续使用旧高光区间导出", h.vm.uiState.value.review.error)
+    }
+
     // ---- helpers ----
 
     private fun TestScope.settle() {
@@ -1423,6 +1730,8 @@ class AiWorkspaceViewModelTest {
         existingRepository: FakeAiRepository? = null,
         uploadStore: FakeAiUploadStore = FakeAiUploadStore(),
         guardStore: InMemoryAiReanalysisGuardStore = InMemoryAiReanalysisGuardStore(),
+        reviewStore: FakeReviewStore = FakeReviewStore(),
+        clipExports: FakeClipExports = FakeClipExports(),
         fakeMode: Boolean = true,
         productionEnabled: Boolean = false,
         block: suspend TestScope.(Harness) -> Unit,
@@ -1439,6 +1748,8 @@ class AiWorkspaceViewModelTest {
                 existingRepository = existingRepository,
                 uploadStore = uploadStore,
                 guardStore = guardStore,
+                reviewStore = reviewStore,
+                clipExports = clipExports,
                 fakeMode = fakeMode,
                 productionEnabled = productionEnabled,
             )
@@ -1497,6 +1808,118 @@ class AiWorkspaceViewModelTest {
         var fallback = 0
         return {
             if (iterator.hasNext()) iterator.next() else "seq-${fallback++}"
+        }
+    }
+
+    private class FakeReviewStore : AiHighlightReviewStore {
+        private data class Entry(
+            val source: AiSourceIdentity,
+            val reviews: List<AiHighlightReview>,
+            val danmaku: com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmaku.Inline?,
+        )
+
+        private val byScope = mutableMapOf<String, MutableMap<String, Entry>>()
+        var unreadable = false
+        val saves = mutableListOf<Pair<String, List<AiHighlightReview>>>()
+        val savedDanmaku = mutableListOf<com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmaku.Inline?>()
+
+        private fun key(scope: AiAccountScope): String = "${scope.server.baseUrl}\n${scope.account}"
+
+        fun seed(
+            scope: AiAccountScope,
+            jobId: String,
+            source: AiSourceIdentity,
+            reviews: List<AiHighlightReview>,
+        ) {
+            byScope.getOrPut(key(scope)) { mutableMapOf() }[jobId] = Entry(source, reviews, null)
+        }
+
+        override suspend fun load(scope: AiAccountScope, jobId: String): AiHighlightReviewLoad {
+            if (unreadable) return AiHighlightReviewLoad.Unreadable
+            val entry = byScope[key(scope)]?.get(jobId) ?: return AiHighlightReviewLoad.Missing
+            return AiHighlightReviewLoad.Found(entry.source, entry.reviews, entry.danmaku)
+        }
+
+        override suspend fun save(
+            scope: AiAccountScope,
+            jobId: String,
+            source: AiSourceIdentity,
+            reviews: List<AiHighlightReview>,
+            danmaku: com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmaku.Inline?,
+        ) {
+            byScope.getOrPut(key(scope)) { mutableMapOf() }[jobId] = Entry(source, reviews, danmaku)
+            saves += jobId to reviews
+            savedDanmaku += danmaku
+        }
+    }
+
+    private class FakeClipExports : AiClipExports {
+        private val flow = MutableStateFlow<AiClipExportQueue?>(null)
+        override val state: StateFlow<AiClipExportQueue?> = flow
+        val restored = mutableListOf<String>()
+        val prepared = mutableListOf<AiClipSnapshot>()
+        var preparationOverride: ((List<AiClipSnapshot>) -> AiClipExportPreparation)? = null
+        data class StartCall(val jobId: String, val clips: List<AiClipSnapshot>, val acceptWarning: Boolean)
+        val starts = mutableListOf<StartCall>()
+        var startError: Exception? = null
+        var cancelCalls = 0
+        val retries = mutableListOf<String?>()
+        var restoreQueue: AiClipExportQueue? = null
+
+        override suspend fun restore(scope: AiAccountScope, jobId: String) {
+            restored += jobId
+            flow.value = restoreQueue
+        }
+
+        override suspend fun prepare(
+            scope: AiAccountScope,
+            jobId: String,
+            clips: List<AiClipSnapshot>,
+        ): AiClipExportPreparation {
+            prepared += clips
+            preparationOverride?.let { return it(clips) }
+            return AiClipExportPreparation(
+                clips = clips.map { clip ->
+                    AiClipPrepared(
+                        clip = clip,
+                        allowed = true,
+                        durationMs = clip.range.durationMs,
+                        outputWidth = clip.style.size.width,
+                        outputHeight = clip.style.size.height,
+                        frameRateFps = clip.frameRateFps,
+                        audio = com.pockt48.lrc_to_cc_video.domain.model.ExportAudioTrack.Original,
+                        mode = clip.mode,
+                    )
+                },
+            )
+        }
+
+        override suspend fun start(
+            scope: AiAccountScope,
+            jobId: String,
+            clips: List<AiClipSnapshot>,
+            acceptWarning: Boolean,
+        ) {
+            startError?.let { throw it }
+            starts += StartCall(jobId, clips, acceptWarning)
+            flow.value = AiClipExportQueue(
+                jobId = jobId,
+                warningAccepted = acceptWarning,
+                items = clips.map { AiClipExportItem(it, status = AiClipExportStatus.Running, progress = 10, updatedAtMs = 1L) },
+                updatedAtMs = 1L,
+            )
+        }
+
+        override suspend fun cancel() {
+            cancelCalls++
+        }
+
+        override suspend fun retry(clipId: String?) {
+            retries += clipId
+        }
+
+        fun emit(queue: AiClipExportQueue?) {
+            flow.value = queue
         }
     }
 
