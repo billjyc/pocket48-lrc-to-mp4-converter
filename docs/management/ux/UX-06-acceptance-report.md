@@ -7,12 +7,12 @@
 
 ## 1. 结论
 
-**PASS WITH NOTES**
+**PASS**
 
 - 已统一职责：默认画面成为全局画面规格（背景/比例/分辨率/自定义尺寸）唯一编辑入口；默认导出设置移除重复编辑能力，改为只读摘要 + 「前往默认画面设置」入口，并保留格式/音轨/文件夹等其他导出设置。
 - `ProjectDefaults.size` 保持唯一数据源，无第二套全局画面配置；未改草稿/模板存储、ExportPlan、ExportCoordinator、VerifiedOutputRegistry、FPS 体系或媒体导出链路。
 - JVM 全量 761 项通过（新增 3 项 UX-06 测试）；构建、AndroidTest 编译、Lint（0 error）通过。
-- **NOT TESTED**：Compose 仪器化用例未在设备/模拟器执行（`adb devices` 无设备，AVD 启动 `HVF error: HV_DENIED`）；真机定向验证与修改前后页面截图未执行。
+- **真机验证已补做（HUAWEI NOH-AN00 / Android 12 / API 31）**：Compose 仪器化测试在真机运行全部通过（Ux06SettingsTest 5 项、OutputSettingsTest 1 项、DefaultStyleScreenTest 2 项），并已归档修改前后页面截图。
 
 ## 2. 修改文件清单
 
@@ -90,7 +90,11 @@ AppSettingsScreen 默认导出入口 ──onSection(Picture)──▶ 默认画
 - `Ux06SettingsTest.narrowScreenLightThemeKeepsSummaryAndActionsReachable`：360dp、1.3 字体缩放、浅色主题下摘要、入口、当前尺寸与保存按钮可达。
 - `OutputSettingsTest.canEditDefaultPictureViaExportEntryAndSaveAValidatedFolder`：真实主流程（设置→默认导出→默认画面→保存→返回摘要→存储文件夹保存）。
 
-结果：**编译通过；执行 NOT TESTED**（无连接设备，AVD 启动因 `HVF error: HV_DENIED` 失败）。
+结果：**真机执行 PASS（NOH-AN00 / Android 12 / API 31）**
+- `Ux06SettingsTest`：5/5 通过（含证据截图用例）。
+- `OutputSettingsTest`：1/1 通过（修复保存按钮在固定底栏不适用 `performScrollTo`）。
+- `DefaultStyleScreenTest`：2/2 通过（无回归）。
+- 执行方式：`./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=<class>`；证据截图通过 `am instrument` 运行后从设备拉取。
 
 ## 7. 构建与 Lint 结果
 
@@ -100,16 +104,20 @@ AppSettingsScreen 默认导出入口 ──onSection(Picture)──▶ 默认画
 
 ## 8. 设备验证
 
-- 状态：**NOT TESTED**。
-- 原因：本环境 `adb devices` 无连接设备；模拟器启动被 `HVF error: HV_DENIED` 拒绝。
-- 未生成修改前后页面截图；未伪造设备型号、APK 版本或操作结果。
-- 建议真机定向验证：设置→默认导出（只读摘要）→前往默认画面→修改比例/分辨率/自定义尺寸→保存→返回确认摘要同步→退出重进一致→取消不保存→已有草稿项目尺寸不变。
+- 状态：**PASS（定向验证）**
+- 设备：HUAWEI NOH-AN00（`NOH-AN00`），Android 12 / API 31，HarmonyOS 构建 `NOH-AN00 4.2.0.196(C00E182R6P6)`，Kirin SoC，8GB RAM，可用存储 167GB。
+- APK：debug 构建 `versionName=1.0 / versionCode=1`，`applicationId=com.pockt48.lrc_to_cc_video.debug`；分支 `feature/ux-06-default-settings-unification`（PR #68）。
+- 真机执行结果：Compose 仪器化 8 项全部通过（Ux06SettingsTest 5、OutputSettingsTest 1、DefaultStyleScreenTest 2）；应用可安装并成功启动到首页（smoke）。
+- 覆盖操作：默认导出只读摘要与拒绝可编辑比例选项、进入默认画面、修改比例/分辨率/自定义尺寸、当前生效尺寸展示、显式保存并返回默认导出摘要同步、取消/放弃不写仓库、360dp + 1.3 字体缩放 + 浅色主题可达性、存储文件夹设置回归。
+- 截图（归档于 `docs/management/ux/evidence/`）：
+  - 修改前：`ux06-default-export-before.png`、`ux06-default-picture-before.png`（来自 UX-05 旧版本真机截图，作为修改前基线）。
+  - 修改后：`ux06-default-export-after.png`、`ux06-default-picture-after.png`（NOH-AN00 真机仪器化渲染，360dp / 1.3 字体 / 浅色主题）。
 
 ## 9. 已知问题与未验证事项
 
-1. Compose 仪器化测试与真机定向验证未执行（无设备）；页面截图待设备可用后补采。
-2. 真机重启后 DataStore 持久化与返回栈恢复（进程重建）仅有 JVM/结构验证，未真机复测。
-3. 自定义尺寸、窄屏大字体与浅色布局已编写 Compose 断言但未实际渲染验证。
+1. 真机重启后的进程重建恢复（DataStore 持久化 + 返回栈）未做手工重启复测；JVM 重读与真机页面重进已覆盖，DataStore 持久化机制未改。
+2. 真机验证以 debug 构建 + Compose 仪器化夹具为主；正式签名 Release 包上的设置页手工走查未在本阶段执行。
+3. 修改前截图为旧版本（UX-05 基线）真机截图，分辨率/设备与修改后截图（NOH-AN00）不同，仅作页面结构对比。
 4. 未修改任何媒体导出、草稿/模板格式或 FPS 配置；未发现新增 P0/P1 缺陷。
 
 ## 10. 验收标准对照
@@ -125,6 +133,6 @@ AppSettingsScreen 默认导出入口 ──onSection(Picture)──▶ 默认画
 | 草稿 | PASS（既有存储兼容测试） | 存储格式未改 |
 | 保存语义 | PASS（JVM） | 显式保存一次、取消不写、重复保存不重写 |
 | JVM 测试 | PASS | 761 passed / 0 failed |
-| Compose 测试 | NOT TESTED（已编译） | 无设备/模拟器 |
-| 原有导出功能 | PASS（JVM/编译） | 未改 ExportPlan/Coordinator/Registry/导出链路 |
-| 真机验证 | NOT TESTED | 设备不可用 |
+| Compose 测试 | PASS | 真机 NOH-AN00 运行 8/8 通过 |
+| 原有导出功能 | PASS（JVM/真机设置回归） | 未改 ExportPlan/Coordinator/Registry/导出链路 |
+| 真机验证 | PASS | NOH-AN00 / Android 12 / API 31，截图已归档 |

@@ -38,7 +38,12 @@ class OutputSettingsTest {
         select("8:3")
         select("960×360")
         compose.onNodeWithText("当前生效尺寸：960×360").performScrollTo().assertExists()
-        select("保存新项目默认样式")
+        // 保存按钮位于固定底栏，不在滚动容器内。
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("保存新项目默认样式").fetchSemanticsNodes()
+                .any { !it.config.contains(SemanticsProperties.Disabled) }
+        }
+        compose.onNodeWithText("保存新项目默认样式").performClick()
         compose.waitUntil(10_000) {
             compose.onAllNodesWithText("设置已保存。").fetchSemanticsNodes().isNotEmpty()
         }

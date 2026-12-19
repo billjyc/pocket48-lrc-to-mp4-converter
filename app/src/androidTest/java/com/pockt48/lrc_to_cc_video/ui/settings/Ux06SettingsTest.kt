@@ -12,7 +12,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -35,7 +37,9 @@ import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.repository.AppPreferencesRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.GalleryVideos
+import com.pockt48.lrc_to_cc_video.ui.Ux05EvidenceFiles
 import com.pockt48.lrc_to_cc_video.ui.theme.LrcToCcVideoTheme
+import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -112,7 +116,9 @@ class Ux06SettingsTest {
 
     @Test
     fun exportSettingsShowsReadOnlySummaryAndNavigatesToDefaultPicture() {
-        val repo = FakePreferencesRepository(ProjectDefaults(size = VideoSize.LANDSCAPE_LARGE))
+        val repo = FakePreferencesRepository(
+            ProjectDefaults(size = VideoSize.LANDSCAPE_LARGE, background = VideoStyle.GREEN),
+        )
         val model = AppSettingsViewModel(repo, FakeGallery())
         show(model)
         awaitReady(model)
@@ -206,6 +212,26 @@ class Ux06SettingsTest {
         // 模拟重新进入页面/App 重启后读取同一保存值。
         val reloaded = AppSettingsViewModel(repo, FakeGallery())
         compose.runOnIdle { assertEquals(VideoFrameSize.Custom(1000, 500), reloaded.uiState.value.defaults.size) }
+    }
+
+    @Test
+    fun captureUx06EvidenceScreenshots() {
+        val repo = FakePreferencesRepository(
+            ProjectDefaults(size = VideoSize.LANDSCAPE_LARGE, background = VideoStyle.GREEN),
+        )
+        val model = AppSettingsViewModel(repo, FakeGallery())
+        show(model, darkTheme = false, width = 360.dp, fontScale = 1.3f)
+        awaitReady(model)
+        compose.waitForIdle()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        compose.onNodeWithTag("ux06-root").captureToImage().asAndroidBitmap().let { bitmap ->
+            Ux05EvidenceFiles.write(context, "ux06-default-export-360dp-light.png", bitmap)
+        }
+        compose.onNodeWithTag("settings-open-default-picture").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("ux06-root").captureToImage().asAndroidBitmap().let { bitmap ->
+            Ux05EvidenceFiles.write(context, "ux06-default-picture-360dp-light.png", bitmap)
+        }
     }
 
     @Test
