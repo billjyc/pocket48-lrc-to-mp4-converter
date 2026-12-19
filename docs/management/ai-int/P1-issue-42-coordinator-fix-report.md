@@ -74,7 +74,7 @@ submit(同请求)
 
 ## 6. 日志安全与费用风险
 
-- 本轮无新增生产日志；测试中不打印 Token/签名/密钥。现有 `Log.w` 只记录异常类型/消息，不含凭据。
+- 本轮无新增 Android 生产日志；测试中不打印 Token/签名/密钥。现有 `Log.w` 只记录异常类型/消息，不含凭据。Backend 侧 #51 定向修正新增结构化 `ProviderRequestNotSentError`，仅含通用消息，不输出 URL/密钥/供应商正文（见 P1-issue-51 报告）。
 - 测试全部使用 `ScriptedAiMobileApi`/Fake OSS/内存存储，**无真实网络、无真实 ASR/LLM/OSS 调用，费用 CNY 0.00**。
 - 未知创建结果保持 `NeedsVerification`/fail-closed，不自动重投；真实环境仍存在需用户恢复或人工核验的场景，但不会自动重复计费。
 
