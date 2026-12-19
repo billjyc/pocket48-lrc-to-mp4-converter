@@ -1,6 +1,6 @@
 captured_at=2026-12-19 20:51:39 +0800
 android_commit=65416b157355bfde03c7c294bf053aeb93c237c5
-adb_serial=PQY5T20B19007228
+adb_serial=REDACTED
 model=NOH-AN00
 android=12
 sdk=31

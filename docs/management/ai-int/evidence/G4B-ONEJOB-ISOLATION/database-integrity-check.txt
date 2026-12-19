@@ -3,7 +3,7 @@
   "protected_db_path_confirmed": true,
   "before": {
     "protected_db": {
-      "path": "/Users/jiayicong/PycharmProjects/pocket48-summarizer/data/pocket48.sqlite3",
+      "path": "data/pocket48.sqlite3",
       "file": {
         "exists": true,
         "size": 3424256,
@@ -19,7 +19,7 @@
     },
     "repo_data_dir": {
       "exists": true,
-      "path": "/Users/jiayicong/PycharmProjects/pocket48-summarizer/data",
+      "path": "data",
       "entries": [
         {
           "path": "clip-operation.lock",
@@ -106,7 +106,7 @@
   },
   "after": {
     "protected_db": {
-      "path": "/Users/jiayicong/PycharmProjects/pocket48-summarizer/data/pocket48.sqlite3",
+      "path": "data/pocket48.sqlite3",
       "file": {
         "exists": true,
         "size": 3424256,
@@ -122,7 +122,7 @@
     },
     "repo_data_dir": {
       "exists": true,
-      "path": "/Users/jiayicong/PycharmProjects/pocket48-summarizer/data",
+      "path": "data",
       "entries": [
         {
           "path": "clip-operation.lock",

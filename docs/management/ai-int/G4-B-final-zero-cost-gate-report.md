@@ -33,7 +33,7 @@
 - **SHA-256**：`56245f59631250f18b04aba0ea2bbd89175b37698f8b76dca764a3182c4d5b75`
 - Backend Commit（日志内记录）：`19ff52bfffc104b8e8a3bc44d6944570a0937c2d`
 - 工作区状态（日志内记录）：clean
-- 命令：`env -i PATH="/usr/bin:/bin:/usr/sbin:/sbin" HOME="/Users/jiayicong" .venv/bin/python -m pytest -q`
+- 命令：`env -i PATH="/usr/bin:/bin:/usr/sbin:/sbin" HOME="~" .venv/bin/python -m pytest -q`
 - 开始时间：`2026-12-18T14:38:11.050983+00:00`（`2026-12-18T22:38:11.050983+08:00`）
 - 结束时间：`2026-12-18T14:39:33.603693+00:00`（`2026-12-18T22:39:33.603693+08:00`）
 - 结果：exit_code=0；**678 passed，0 failed，4 skipped，2 warnings**（pytest 耗时 80.84s）
@@ -118,7 +118,7 @@ gate_max_completion_tokens_required_in_quote=True
 
 ## 5. 生产数据库未修改证据
 
-- 生产 Web 数据库：`/Users/jiayicong/PycharmProjects/pocket48-summarizer/data/pocket48.sqlite3`
+- 生产 Web 数据库：`data/pocket48.sqlite3`
 - 任务前 SHA-256：`240e43d955179c9481104ba6838d6754b28069c7070b8cbd0092fdf1a0849e2c`
 - 任务后 SHA-256：`240e43d955179c9481104ba6838d6754b28069c7070b8cbd0092fdf1a0849e2c`
 - mtime 保持 `Dec 18 21:07:18 2026`，模式 `-rw-r--r--`；本轮仅执行过只读 `shasum/stat`，未打开/连接/迁移/写入生产 Web 数据库。

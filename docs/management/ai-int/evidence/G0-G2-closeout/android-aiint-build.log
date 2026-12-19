@@ -36,18 +36,18 @@ Reusing configuration cache.
 > Task :app:kspAiIntKotlin
 
 > Task :app:compileAiIntKotlin
-w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiClipExportScreens.kt:79:24 Condition is always 'true'.
-w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiPreviewScreen.kt:64:24 Condition is always 'true'.
-w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiWorkspaceViewModel.kt:690:45 Unnecessary non-null assertion (!!) on a non-null receiver of type 'AiJobSnapshot'.
-w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiWorkspaceViewModel.kt:695:71 Unnecessary non-null assertion (!!) on a non-null receiver of type 'AiJobSnapshot'.
-w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiWorkspaceViewModel.kt:1470:30 Condition is always 'true'.
-w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/data/export/Mp4Exporter.kt:138:35 Condition is always 'true'.
-w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiClipExportScreens.kt:79:24 Condition is always 'true'.
-w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiPreviewScreen.kt:64:24 Condition is always 'true'.
-w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiWorkspaceViewModel.kt:690:45 Unnecessary non-null assertion (!!) on a non-null receiver of type 'AiJobSnapshot'.
-w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiWorkspaceViewModel.kt:695:71 Unnecessary non-null assertion (!!) on a non-null receiver of type 'AiJobSnapshot'.
-w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiWorkspaceViewModel.kt:1470:30 Condition is always 'true'.
-w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/editor/ImportScreen.kt:173:55 Unnecessary safe call on a non-null receiver of type 'LrcDocument'.
+w: app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiClipExportScreens.kt:79:24 Condition is always 'true'.
+w: app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiPreviewScreen.kt:64:24 Condition is always 'true'.
+w: app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiWorkspaceViewModel.kt:690:45 Unnecessary non-null assertion (!!) on a non-null receiver of type 'AiJobSnapshot'.
+w: app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiWorkspaceViewModel.kt:695:71 Unnecessary non-null assertion (!!) on a non-null receiver of type 'AiJobSnapshot'.
+w: app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiWorkspaceViewModel.kt:1470:30 Condition is always 'true'.
+w: app/src/main/java/com/pockt48/lrc_to_cc_video/data/export/Mp4Exporter.kt:138:35 Condition is always 'true'.
+w: app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiClipExportScreens.kt:79:24 Condition is always 'true'.
+w: app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiPreviewScreen.kt:64:24 Condition is always 'true'.
+w: app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiWorkspaceViewModel.kt:690:45 Unnecessary non-null assertion (!!) on a non-null receiver of type 'AiJobSnapshot'.
+w: app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiWorkspaceViewModel.kt:695:71 Unnecessary non-null assertion (!!) on a non-null receiver of type 'AiJobSnapshot'.
+w: app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiWorkspaceViewModel.kt:1470:30 Condition is always 'true'.
+w: app/src/main/java/com/pockt48/lrc_to_cc_video/ui/editor/ImportScreen.kt:173:55 Unnecessary safe call on a non-null receiver of type 'LrcDocument'.
 
 > Task :app:processAiIntJavaRes
 > Task :app:mergeAiIntJavaResource

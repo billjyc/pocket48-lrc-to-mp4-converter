@@ -111,7 +111,7 @@ P2 兼容性：`app.py` 仍在模块导入时不初始化；`__getattr__("app")`
 
 测试前后由 conftest 自动记录并比较（`production-db-before.txt` / `production-db-after.txt` / `database-integrity-check.txt` / `shell-fingerprint.txt`）：
 
-- 受保护路径：`/Users/jiayicong/PycharmProjects/pocket48-summarizer/data/pocket48.sqlite3`（确定性路径确认，忽略环境覆盖）
+- 受保护路径：`data/pocket48.sqlite3`（确定性路径确认，忽略环境覆盖）
 - SHA-256：`6c612aecd4ff0679f3e6c1480ce25d5f4a891898e0d66da7738c9e8be793c64d` → **一致**
 - 文件大小：`3424256` bytes → **一致**
 - mtime_ns：`1797610917695981347` → **一致**（Shell 秒级 mtime `1797610917` 亦一致）

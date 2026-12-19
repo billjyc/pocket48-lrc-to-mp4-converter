@@ -34,7 +34,7 @@
 
 | 项 | 值 |
 |---|---|
-| 设备型号 | HUAWEI NOH-AN00（adb 序列号 `PQY5T20B19007228`） |
+| 设备型号 | HUAWEI NOH-AN00（adb 序列号 `REDACTED`） |
 | Android 版本 / API | Android 12 / API 31 |
 | 构建版本 | `NOH-AN00 4.2.0.196(C00E182R6P6)` |
 | 屏幕 | 1344×2772，density 560 |
@@ -72,7 +72,7 @@
 | 服务入口 | API `127.0.0.1:18781`（`ENABLE_WORKER=false`，`WORKER_MODE=mobile`）；本地 TLS 终止代理 `127.0.0.1:18780`；`adb reverse tcp:18780` |
 | 账号 | 专用隔离账号 `g4r2`（密码仅存 `/tmp/p48-g4b-r2/device-login.txt`，0600，未写入任何证据） |
 | 配置关键值 | `MOBILE_BUDGET_CNY=5`、`MOBILE_SINGLE_JOB_GATE_ENABLED=true`、`MOBILE_ANALYSIS_ENABLED=true`、`MOBILE_HIGHLIGHTS_ENABLED=true`、`MOBILE_HIGHLIGHT_REANALYSIS_ENABLED=false`、`DASHSCOPE_ASR_MODEL=paraformer-v2`、`LLM_MODEL=qwen3.7-plus`、`MOBILE_BUDGET_PRICING_VERSION=cn-2026-12` |
-| 生产 Web DB | `/Users/jiayicong/PycharmProjects/pocket48-summarizer/data/pocket48.sqlite3`：执行前后 SHA-256 均为 `6c612aecd4ff0679f3e6c1480ce25d5f4a891898e0d66da7738c9e8be793c64d`（size `3424256`，mtime `1797610917` 未变） |
+| 生产 Web DB | `data/pocket48.sqlite3`：执行前后 SHA-256 均为 `6c612aecd4ff0679f3e6c1480ce25d5f4a891898e0d66da7738c9e8be793c64d`（size `3424256`，mtime `1797610917` 未变） |
 | 首次 G4-B 隔离库 | `/tmp/p48-g4b-run/data/mobile-g4b-run.sqlite3` 未连接/未修改（mtime 仍为 2026-12-19 11:29:30，早于本轮） |
 
 ### 6.1 Preflight（执行前）

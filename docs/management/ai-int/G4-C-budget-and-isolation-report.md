@@ -85,7 +85,7 @@ preflight_exit=0
 
 | 项 | 值 |
 |---|---|
-| 生产库路径 | `/Users/jiayicong/PycharmProjects/pocket48-summarizer/data/pocket48.sqlite3` |
+| 生产库路径 | `data/pocket48.sqlite3` |
 | SHA-256（任务前） | `240e43d955179c9481104ba6838d6754b28069c7070b8cbd0092fdf1a0849e2c` |
 | SHA-256（任务后） | `240e43d955179c9481104ba6838d6754b28069c7070b8cbd0092fdf1a0849e2c` |
 | mtime | `Dec 18 21:07:18 2026`（未变） |

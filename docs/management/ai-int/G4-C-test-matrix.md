@@ -141,7 +141,7 @@
 
 ### C18 生产 Web DB 未修改、OSS 0 操作 — PASS
 
-- 生产库 `/Users/jiayicong/PycharmProjects/pocket48-summarizer/data/pocket48.sqlite3`：任务前后 SHA-256 均为 `240e43d955179c9481104ba6838d6754b28069c7070b8cbd0092fdf1a0849e2c`，mtime 保持 `Dec 18 21:07:18 2026`；本轮仅只读 `shasum/stat`。
+- 生产库 `data/pocket48.sqlite3`：任务前后 SHA-256 均为 `240e43d955179c9481104ba6838d6754b28069c7070b8cbd0092fdf1a0849e2c`，mtime 保持 `Dec 18 21:07:18 2026`；本轮仅只读 `shasum/stat`。
 - 未执行任何 OSS SDK/CLI 调用，未列举/上传/下载/删除对象，未修改 ACL；未上传 `12min.mp4`。
 - 隔离 `.env` 中 OSS/DashScope/LLM 密钥字段为空，未复制所有者 `.env`。
 
