@@ -1,10 +1,10 @@
-command: .venv/bin/python -m pytest -q tests/test_mobile_one_job_gate.py tests/test_paid_call_safety.py tests/test_mobile_budget.py tests/test_highlight_recovery.py
-backend_commit: 80fad0ee4e27880eb43fd729d80fc9d44b1f52dc
-start_cst: 2026-12-19T01:01:51+0800
+command: .venv/bin/python -m pytest -q tests/test_test_isolation.py tests/test_mobile_one_job_gate.py tests/test_paid_call_safety.py tests/test_mobile_budget.py tests/test_highlight_recovery.py
+backend_commit: d4f298cd14a55359237e182df77649c1a185ce6d
+start_cst: 2026-12-19T10:17:04+0800
 
-........................................................................ [ 90%]
-........                                                                 [100%]
-80 passed in 22.94s
+........................................................................ [ 83%]
+..............                                                           [100%]
+86 passed in 23.20s
 
 exit_code=0
-end_cst: 2026-12-19T01:02:14+0800
+end_cst: 2026-12-19T10:17:28+0800
