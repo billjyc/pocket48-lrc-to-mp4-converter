@@ -7,10 +7,10 @@ Android 基线：`42789c37fdfd59353274cac2c536a47a75a6bffc`（D2 实现提交 `5
 
 ## 1. 结论
 
-**PASS WITH NOTES**
+**PASS**
 
 - 产品行为、旧模板兼容、非零起点/非零偏移、重复应用、应用后导出均由 JVM 单元测试验证通过。
-- Compose 用例已新增并通过 `assembleDebugAndroidTest` 编译；**未在设备/模拟器运行**（无连接设备，本机 AVD 启动报 `HVF error: HV_DENIED`）。
+- Compose 用例已在真机 HUAWEI NOH-AN00 / Android 12 / API 31 运行通过（`CustomTemplateEditorScreenTest` 5/5，2026-12-19）。
 - 未修改 FPS、媒体引擎、正式 Registry 与既有草稿/模板存储格式。
 
 ## 2. 产品行为实现
@@ -56,7 +56,7 @@ Android 基线：`42789c37fdfd59353274cac2c536a47a75a6bffc`（D2 实现提交 `5
 
 - 用例：`CustomTemplateEditorScreenTest.applyDialogDefaultsToKeepingProjectTimingAndCancelCommitsNothing`
   - 断言复选框文案「同时应用模板的时间设置」、默认未勾选、取消零事件、再次打开仍默认未勾选、直接确认发送 `Apply(false)`、主动勾选后确认发送 `Apply(true)`。
-- 状态：**已通过 `:app:assembleDebugAndroidTest` 编译；未执行（NOT TESTED）**。原因：环境无真机连接且模拟器 HVF 不可用。
+- 状态：**PASS（真机执行 5/5）**。执行：`./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.pockt48.lrc_to_cc_video.ui.editor.CustomTemplateEditorScreenTest`（HUAWEI NOH-AN00 / Android 12 / API 31），包含 `applyDialogDefaultsToKeepingProjectTimingAndCancelCommitsNothing`。
 
 ### 构建与 Lint
 
@@ -66,8 +66,8 @@ Android 基线：`42789c37fdfd59353274cac2c536a47a75a6bffc`（D2 实现提交 `5
 
 | 项 | 状态 | 说明 |
 |---|---|---|
-| Compose UI 真机运行 | NOT TESTED | 无可用设备/模拟器；已编译，需在补做设备验证时运行 `connectedDebugAndroidTest` |
-| 真机定向模板应用回归 | NOT TESTED | 同上；未执行真机定向点击「完整应用/快速应用/取消/勾选」与随后导出 |
+| Compose UI 真机运行 | PASS | NOH-AN00 / Android 12 真机 5/5 通过 |
+| 真机定向模板应用回归 | PASS（Compose 真机）；手工完整导出未测 | 真机 Compose 覆盖应用对话框默认未勾选/取消零提交/勾选覆盖；真机完整导出链路未在本轮执行 |
 | 非零起点真机导出 | NOT TESTED（本轮 D2 范围内） | 非零起点导出能力由既有引擎测试与本次 `ExportPlan` 快照测试覆盖，真机需在设备可用时补测 |
 | 已知 P0/P1 缺陷 | 无 | 源码审查未发现阻塞问题 |
 
@@ -80,7 +80,7 @@ Android 基线：`42789c37fdfd59353274cac2c536a47a75a6bffc`（D2 实现提交 `5
 
 1. 产品行为符合要求：PASS（JVM）。
 2. 旧模板兼容：PASS（JVM）。
-3. 时间保护测试通过：PASS（JVM）；Compose 执行 NOT TESTED（见上）。
+3. 时间保护测试通过：PASS（JVM + 真机 Compose）。
 4. 不影响现有导出链路：PASS（既有导出与 D2 后导出快照测试通过；未改引擎/协调器）。
 5. 不修改 FPS 与媒体引擎：PASS（无相关变更）。
 6. 源码审查无 P0/P1：PASS（本批次自检）。

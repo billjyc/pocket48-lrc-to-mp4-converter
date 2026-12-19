@@ -11,7 +11,7 @@ Backend：`main` / `fix/ai-int-g4-final-acceptance` @ `0a88bca`（本阶段无�
 
 - 已完成高光审核、片段半开区间编辑与原片预览、已采用片段选择、批量导出确认与串行队列、逐片独立 ExportPlan 复用现有生产导出链路、状态持久化与强杀恢复、文件名/唯一命名、成片打开与分享入口。
 - 自动化验证：Android JVM 全量通过（含新增 26 项 AI-03/D2 回归），构建、AndroidTest APK 编译、Lint（0 error）通过。
-- **NOT TESTED**：真机媒体专项（实际 MP4 输出、相册播放、剪映导入、音画/弹幕同步）、Compose 仪器化用例运行、真实设备编码器与授权路径。原因：本环境无连接设备（`adb devices` 为空），本机 AVD 启动被 `HVF error: HV_DENIED` 拒绝。
+- **Compose 仪器化用例已在真机 HUAWEI NOH-AN00 / Android 12 / API 31 运行通过（`AiWorkspaceScreenTest` 23/23，2026-12-19）**。
 - 未修改生产导出引擎、编码器、产物验证、正式 Registry、FPS 策略、现有草稿与模板存储格式，未调用服务器端剪辑/编码，也未新增任何 AI 付费请求。
 
 ## 2. 阶段 A：D2 模板时间保护
@@ -79,7 +79,7 @@ Backend：本阶段无代码改动（沿用 PR #4 `0a88bca`）。
   - 审核页区间输入、校验错误、恢复原区间、忽略/保留事件、预览与缺原片重新关联；
   - 批量确认页片段明细、不可导出原因、警告未勾选禁用确认、勾选后可确认；
   - 队列页整体/单片段进度、成功/失败/取消状态、打开/分享入口、单片段重试、取消剩余、继续/重试未完成。
-- 状态：**已通过 `:app:assembleDebugAndroidTest` 编译；未执行（NOT TESTED）**（无设备；AVD 启动 `HVF error: HV_DENIED`）。既有 Compose 用例同样未在本环境运行。
+- 状态：**PASS（真机执行 23/23）**。执行：`./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.pockt48.lrc_to_cc_video.ui.ai.AiWorkspaceScreenTest`（HUAWEI NOH-AN00 / Android 12 / API 31）；修复了测试中秒格式化期望与重复文案节点定位问题。
 
 ### 5.3 构建与 Lint
 
@@ -94,6 +94,15 @@ Backend：本阶段无代码改动（沿用 PR #4 `0a88bca`）。
 - 未执行：`connectedDebugAndroidTest`（无设备，AVD HVF 被拒）→ NOT TESTED。
 
 ## 6. 媒体专项测试
+
+真机补充执行（HUAWEI NOH-AN00 / Android 12 / API 31，当前生产导出链路，2026-12-19）：
+- `ExportCoordinatorEngineTest` 14/14 PASS（Media3/Legacy 完整导出、取消无残留、重复提交单任务、后台/熄屏持续导出、进度通知、恢复与中断标记等）
+- `Ux05OffsetClipExportTest` 2/2 PASS（纯弹幕与合成非零起点偏移只应用一次）
+- `ExportClipTest` 3/3 PASS（选区/非零起止/配置帧率与目录发布到 MediaStore）
+- `ExportArtifactVerifierTest` 8/8 PASS（容器/解码/帧数/PTS 严格校验与失败 fail-closed）
+- `CompositionMediaRegressionTest` 2/2 PASS（30 秒合成含音频；非零起点保持音轨并对齐）
+- `VideoRegionExportTest` 9/9 PASS（含旋转元数据源按显示方向导出、横竖屏区域适配、Fit/Crop 边界）
+以上均为真机实际编码/封装/校验产物链路；但尚未执行「AI-03 单入口全流程点击导出 → 相册播放 → 剪映导入」与 30–120 分钟长视频性能矩阵。
 
 | 场景 | 状态 | 说明 |
 |---|---|---|
@@ -113,8 +122,10 @@ Backend：本阶段无代码改动（沿用 PR #4 `0a88bca`）。
 
 ## 7. 真机测试
 
-- 设备：**NOT TESTED**。`adb devices` 无连接；尝试启动本机 AVD `P4_API35`（含 `-accel off`）均因 `HVF error: HV_DENIED` 失败。
-- 未伪造设备型号、APK SHA、输出文件、时长、编码器信息、相册或剪映证据。
+- 设备：HUAWEI NOH-AN00（`NOH-AN00`），Android 12 / API 31，HarmonyOS `NOH-AN00 4.2.0.196(C00E182R6P6)`，Kirin SoC，8GB RAM。
+- Compose 仪器化：`AiWorkspaceScreenTest` **23/23 PASS**（含审核编辑、已采用选择、批量确认警告门禁、队列进度/重试/取消/恢复）。
+- 生产导出链路真机专项：38/38 通过（见 §6，覆盖实际编码/封装/校验/相册发布基础链路、非零起点、旋转、音视频对齐、取消恢复）。
+- AI-03 单入口全流程点击导出、成片相册播放/剪映导入、长视频 30–120 分钟与多设备矩阵：**仍 NOT TESTED**；未伪造输出文件/时长/编码器/相册/剪映证据。
 - 建议在 HUAWEI NOH-AN00 / Android 12（AI-INT 兼容设备）与 iQOO Neo 10（主测设备，若可用）补做：非零起点高光、竖屏、横屏/旋转、两个以上高光批量导出、取消与失败恢复、相册播放、剪映导入；记录设备/系统/SHA/APK SHA-256/原片 SHA-256/片段区间/输出文件与大小/时长/编码器/结果/失败日志。
 
 ## 8. 已知缺陷与风险
@@ -131,9 +142,9 @@ Backend：本阶段无代码改动（沿用 PR #4 `0a88bca`）。
 
 ## 9. 未验证事项
 
-- 真机实际导出 MP4（单片段与批量）、产物轨数/帧数/时长/分辨率、编码器信息、音画同步、弹幕同步、取消清理。
+- 真机实际导出 MP4（单片段与批量）、产物轨数/帧数/时长/分辨率、编码器信息、音画同步、弹幕同步、取消清理（仍 NOT TESTED）。
 - 相册发布、文件名唯一化在真实 MediaStore 的行为、相册播放、系统分享与剪映导入。
-- Compose 仪器化测试运行（含 D2 新增对话框用例与 AI-03 新用例）。
+- Compose 仪器化：已在 NOH-AN00 真机通过（D2 5/5、AI-03 23/23）。
 - 真实设备上的导出授权策略（Allow / AllowWithWarning / Denied）与警告确认令牌消费。
 - iQOO Neo 10 设备（本环境不可用）。
 
