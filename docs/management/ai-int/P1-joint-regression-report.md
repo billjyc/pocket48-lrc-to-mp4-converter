@@ -6,10 +6,10 @@
 
 ## 1. 基线与提交
 
-| 仓库 | 基线 main | 本轮分支/提交 |
+| 仓库 | 基线 main | 本轮提交 / 合并状态 |
 |---|---|---|
-| Android | `cf213a100ff70e4f440ca8aa620ea798434556ee` | `fix/ai-int-p1-coordinator` @ `2e5b36c89aaae1b74fabdbaf10e384232415fd61`（测试），随后 docs 提交 |
-| Backend | `0049b2b43e6286cd37a0d2c608fd8780a1b4017d`（含 PR #5 #51 白名单修复） | `fix/ai-int-p1-worker` @ `3d2666b8573a419f2d4d82cacb767227ef3ca31d`（含 pre-send ASR 分类修正与真实进程信号测试） |
+| Android | `cf213a100ff70e4f440ca8aa620ea798434556ee` | `fix/ai-int-p1-coordinator` @ `2e5b36c89aaae1b74fabdbaf10e384232415fd61`（测试）+ `eade4f1`（设备/报告）；PR #78 已合并至 main `15afad7773f75f55d701bbcd98c7e46ef4b73317`，CI success |
+| Backend | `0049b2b43e6286cd37a0d2c608fd8780a1b4017d`（含 PR #5 #51 白名单修复） | `fix/ai-int-p1-worker` @ `3d2666b8573a419f2d4d82cacb767227ef3ca31d`（pre-send 分类 + 真实进程信号测试）；PR #6 已合并至 main `384239586d8d16b1a26d5c1121b85fb704fdb715`，CI success |
 
 ## 2. 联合回归流程映射（15 步）
 
@@ -61,12 +61,12 @@
 - 无失败测试（修前 `test_asr_unknown...` 一项因 DNS 分类修正需将模拟错误由 ConnectError 改为 ReadTimeout，已保持 UNKNOWN 断言）。
 - Compose 真机回归（`AiWorkspaceScreenTest`，HUAWEI NOH-AN00 / Android 12）已在设备连接后补跑通过：23/23，0 失败；Android 侧未修改生产代码，796 项 JVM 测试与 23 项真机证据保留，PR #78 CI 已通过。
 - Worker 真实子进程信号测试使用独立子进程执行真实 `worker_cli`，供应商由 `httpx.MockTransport` 模拟，不产生真实网络调用。
-- 真实服务 + 真实 OSS/ASR/LLM 的付费链路不在本阶段授权范围；#50 OSS 最小权限仍为外部阻塞。
+- 真实服务 + 真实 OSS/ASR/LLM 的付费链路不在本阶段授权范围；#50 已按所有者风险接受关闭（非最小权限技术 PASS，不重新开启）。
 - Backend 4 条 skipped 原因未逐条展开（既有环境依赖）。
 
 ## 6. 是否具备进入下一阶段条件
 
 - 三个 P1 的**代码与 Mock 回归**满足进入后续审阅的条件；PR 待 Review 且不自动合并。
-- 若下一阶段定义为 G3/G4 真实付费分析：**仍不具备**，需保留 #50 与真实设备/真实链路门禁；本阶段按要求不启动 G3/G4。
+- 若下一阶段定义为 G3/G4 真实付费分析：**仍不具备自动放行条件**，仍须遵守所有者授权、费用/预算与单任务门禁及真实链路验证；本阶段按要求不启动 G3/G4。
 
 证据目录：`docs/management/ai-int/evidence/P1-closeout/`。

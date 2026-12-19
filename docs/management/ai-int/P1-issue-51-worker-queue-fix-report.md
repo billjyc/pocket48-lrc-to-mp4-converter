@@ -7,8 +7,9 @@
 | Backend 仓库 | `billjyc/pocket48-summarizer` |
 | 基线 main | `0049b2b43e6286cd37a0d2c608fd8780a1b4017d`（PR #5 合并；已含人工核销白名单修复） |
 | 本轮分支 / 最终提交 | `fix/ai-int-p1-worker` @ `3d2666b8573a419f2d4d82cacb767227ef3ca31d`（含前置测试提交 `25cd160`） |
+| 当前 Backend main | `384239586d8d16b1a26d5c1121b85fb704fdb715`（PR #6 已合并，包含 `3d2666b`；PR CI `50493241830` success） |
 | 生产代码是否修改 | **是（仅本轮定向修正）**：`errors.py`、`clients/dashscope.py`、`mobile/asr_refusals.py`；不改已合入的 #42/#44/#51 主逻辑 |
-| 结论 | **PASS WITH NOTES**：明确 4xx 拒绝与 DNS/连接建立失败正确进入明确失败并释放队列；ReadTimeout/RemoteProtocolError 等保持 UNKNOWN；真实子进程 SIGTERM/SIGKILL 在途恢复为 UNKNOWN 且不重投；真实云调用未执行 |
+| 结论 | **PASS WITH NOTES（已合并）**：明确 4xx 拒绝与 DNS/连接建立失败正确进入明确失败并释放队列；ReadTimeout/RemoteProtocolError/WriteError 等保持 UNKNOWN；真实子进程 SIGTERM/SIGKILL 在途恢复为 UNKNOWN 且不重投；真实云调用未执行 |
 
 ## 2. 问题原因与修复内容
 
@@ -91,4 +92,5 @@ DashScope ASR 返回明确 `403 AllocationQuota.FreeTierOnly`（无 task id）�
 
 - 429、5xx、ReadTimeout、RemoteProtocolError、WriteError 等仍按既定策略保持 `remote_outcome_unknown` 并 fail-closed 阻塞队列；真实出现时需同键核验或按 provider 4xx 白名单证据人工核销，不自动重投。
 - 真实云端 DNS/403/超时回归不在本阶段执行（禁止真实调用）。
-- **#50 OSS 最小权限仍阻塞真实链路**；真实设备/付费门禁未验证。Issue #51 可随 PR #6 审阅关闭。
+- **#50 已按所有者风险接受决定关闭**（不等于 OSS 最小权限技术 PASS）；真实设备/付费门禁仍未验证。
+- Backend PR #6 已合并（main `3842395` 包含 `3d2666b`），Issue #51 在文档同步后关闭。

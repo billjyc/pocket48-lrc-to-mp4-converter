@@ -1,45 +1,55 @@
-# AI-INT G0–G2 Issue 修复汇总（2026-12-19）
+# AI-INT G0–G2 Issue 修复汇总（2026-12-19 最终收尾）
 
-关联总任务：#46。范围：#51、#52、#53、#54、#50。所有结论均基于实际源码、测试输出与设备证据；Mock 验证与真实云验证严格区分。
+关联总任务：#46。范围：#42、#44、#51、#52、#53、#54、#50。所有结论基于实际源码、测试输出、真机证据与合并记录；Mock 验证、真实设备测试与真实云服务验证严格区分。
 
 ## 汇总表
 
-| Issue | 标题 | 状态 | 本轮动作 | 证据 |
+| Issue | 标题 | 最终状态 | 处理与合并依据 | 证据 |
 |---|---|---|---|---|
-| #51 | ASR 明确 403 拒绝被记为未知，永久阻塞队列（P1） | **已修复（待 PR #5 合并）** | 自动路径已在 main（`d22c89b` / 测试 `0a88bca`）；本轮修复人工核销工具白名单过宽：共享 `DEFINITE_ASR_REJECTIONS`，`Evidence.validate` 只接受文档明确拒绝，拒绝泛 4xx/未列出 code，并补反例测试 | `src/pocket48_summarizer/mobile/asr_refusals.py`、`reconcile.py:35-46`、`tests/test_mobile.py`；Backend commit `089bc06`，PR #5（CI run `50489316211` success）；137 / 750 passed |
-| #52 | Worker 日志泄露供应商签名结果 URL（P2） | **已修复** | main 已实现 `logsafe`（httpx/httpcore/oss2/urllib3 降级 + 查询串/Token/密钥脱敏），在 API/CLI/Worker/voice monitor/app 入口安装；本轮复核 `test_logsafe.py` 与 G4-B-R3 真实运行日志扫描（`Signature=`/`OSSAccessKeyId`/`Expires=`/`LTAI`/`sk-`/`Bearer` 命中 0） | `logsafe.py:57`、`app.py:192`、`cli.py:13`、`worker_cli.py:165`；`backend-worker-logsafe-tests.log`；`evidence/G4B-real-run-20261219/logs/` |
-| #53 | 离线无法打开已缓存结果；在线误标离线；Worker SIGTERM（P2/P3） | **已修复（PASS WITH NOTES）** | Android main `0f5e350` 修复离线只读入口、离线标签与中文提示；本轮在当前 main `65416b1` 构建 aiInt 真机复验：无后端/无 adb reverse 时首页任务与已缓存结果 v2 可打开，显示 `离线缓存 / 网络请求失败 / 重新同步` 与中文告警；Worker SIGTERM 由 CLI/Worker 测试与 G3-fix 11 次模拟/ systemd SIGINT 覆盖。残余：G3-fix 记录的重新选择原片不会自动重关联（既有行为） | `AiWorkspaceViewModel.kt:1500,2972`、`AiPreviewScreen.kt`、`evidence/G0-G2-closeout/device-offline-cached-result.png`、`g1-g2-device-offline-result.txt`、`test_mobile_worker_cli.py` |
-| #54 | AI 原片预览将竖屏视频横向拉伸（P2） | **已修复（PASS WITH NOTES）** | Android main `0f5e350` 按显示宽高比（含旋转元数据）在容器内等比适配、必要时留黑边，不改定位/导出；本轮在当前 main `65416b1` 的 aiInt 上打开已缓存 9:16 原片 `12min.mp4` 的 `09:00` 定位预览：竖屏比例正常、左右黑边、无拉伸/裁切；JVM 覆盖 9:16、16:9、旋转 90/180/270、超宽/方形/无效尺寸。16:9 与旋转的真机截图沿用 G3-fix（Debug Fake）证据 | `AiPreviewScreen.kt:300-323`、`AiPreviewLayoutTest.kt`、`evidence/G0-G2-closeout/device-preview-916.png`、`device-preview-916.txt` |
-| #50 | OSS 测试 Bucket 独立性与最小权限 RAM 未确认（P2 → 建议 P1） | **仍阻塞（BLOCKED）** | 只读复核确认凭据仍为阿里云主账号 AccessKey（非 RAM 用户），可访问其他前缀、桶根、List/ACL/Info；不符合最小权限。本轮未修改 Bucket/凭据，未执行真实 OSS 写入；给出独立 Bucket 或前缀限定 RAM 策略与轮换方案 | `G2-upload-validation-report.md` §4、`G4-report.md`、`G4-B-final-paid-gate-report.md`、`evidence/G4/oss-scope-probe-current-key.json` |
+| #42 | 上传协调器并发去重、账号隔离及创建结果未知恢复（P1） | **已修复并验收关闭** | main 已含协调器原子 claim/去重、TaskKey(scope,taskId) 隔离、持久化 Create 快照与未知保护；PR #78 新增 4 项确定性并发/账号/响应丢失/恢复测试并合并（main `15afad7`） | `AiAudioUploadCoordinatorTest.kt`（34 tests）；`P1-issue-42-coordinator-fix-report.md`；`evidence/P1-closeout/` |
+| #44 | 正式链路门禁、上传任务恢复与未知计费结果保护（P1） | **已修复并验收关闭** | main 已含默认关闭正式门禁、DisabledAiBackend/GatedAiMobileApi、同意/能力/上传校验、resume(taskId)、fail-closed 重新推荐保护；PR #78 + Backend PR #6 补充真实进程信号与未知计费测试并合并 | Android 796 JVM + 23 Compose 设备通过；Backend 765 passed；`P1-issue-44-paid-gate-fix-report.md` |
+| #51 | ASR 明确拒绝导致 Worker 队列永久阻塞（P1） | **已修复并验收关闭** | PR #5 收紧人工核销白名单（main `0049b2b`）；PR #6 定向修正（main `3842395` 含 `3d2666b`）区分 pre-send 传输失败为 `rejected:not_sent`，其余保持 UNKNOWN | Backend 全量 765 passed；ASR/分类子集 21 passed；DashScope 分类 9 passed；`P1-issue-51-worker-queue-fix-report.md` |
+| #52 | Worker 日志泄露供应商签名结果 URL（P2） | 已修复（GitHub 状态仍 OPEN） | main 已实现 `logsafe` 并在 API/CLI/Worker/voice monitor/app 入口安装；真实运行日志扫描 0 命中；本轮未重复修复或改变其状态 | `logsafe.py`、`tests/test_logsafe.py`、`evidence/G4B-real-run-20261219/logs/` |
+| #53 | 离线无法打开已缓存结果、标签与 Worker SIGTERM（P2/P3） | 已修复（PASS WITH NOTES；GitHub 状态仍 OPEN） | Android main `0f5e350` 修复；当前 main 前序 aiInt 真机复验离线缓存可读；Worker 真实子进程 SIGTERM/SIGKILL 测试在 PR #6 补充。备注：重新选择原片不自动重关联为既有行为 | `evidence/G0-G2-closeout/device-offline-cached-result.png`；`test_paid_call_safety.py` |
+| #54 | AI 原片预览将竖屏视频横向拉伸（P2） | 已修复（PASS WITH NOTES；GitHub 状态仍 OPEN） | Android main `0f5e350` 等比适配并考虑旋转；真机 9:16 定位预览通过，JVM 覆盖 9:16/16:9/旋转；16:9/旋转真机截图沿用 G3-fix Debug 证据 | `AiPreviewLayoutTest.kt`、`evidence/G0-G2-closeout/device-preview-916.png` |
+| #50 | OSS 测试 Bucket 独立性与最小权限 RAM（P2） | **CLOSED（所有者风险接受；非技术最小权限 PASS）** | 所有者决定隔离测试沿用现有主账号 AccessKey，不创建专用 RAM 用户；按风险例外记录，不重新要求更换 Access Key、不重复开启；生产前仍建议最小权限 | `G2-upload-validation-report.md` §4、`evidence/G4/oss-scope-probe-current-key.json` |
 
-补充：#49（upload-only 清理依赖模型凭据）已在 Backend main `0a88bca` / PR #4 增加 upload-only worker 清理测试并关闭；不在本轮重复修复范围。
+补充：#49（upload-only 清理依赖模型凭据）已在 Backend main `0a88bca` / PR #4 增加清理测试并关闭；不在本轮重复范围。
 
-## 关键细节
+## 关键结论（最终）
 
-### #51 队列阻塞与人工核销
+### #42 / #44 Android 协调器与门禁
 
-- 明确拒绝（允许清单：`400 InvalidParameter`、`401 InvalidApiKey`、`403 AccessDenied`、`403 AccessDenied.Unpurchased`、`403 AllocationQuota.FreeTierOnly`、`404 ModelNotFound`，且无 task id）：阶段 `failed`，审计错误码 `rejected:<status>:<code>`，任务 `asr_submit_rejected` 不可重试、不重投，后续 queued 任务可领取。
-- 真正未知（超时、断连、5xx、429、未列出 4xx、非 JSON、带 task id、200 无 task id）：保持 `remote_outcome_unknown`，继续 fail-closed 阻塞队列且重启后不重投，符合防重复付费要求。
-- 人工核销仅支持终态任务的单条 `unknown` 且无 `remote_id` 的 transcribing 阶段，要求 provider request id、精确 status+code 白名单、说明、操作人，单事务条件更新并写只追加审计表；不支持批量/自动。
-- 本轮提交：`089bc06a4005a6faf9c39516e067ea2d183fadbe`（Backend PR #5），新增反例：`403 SomeUnlistedPolicy`、`403 Arrearage`、`429 Throttling`、`400 InvalidParameter.Unknown` 均拒绝核销。
+- 5 路并发相同请求只产生 1 个 taskId、1 次提取/declare/OSS/创建；恢复在途再次 submit/resume 仍复用同一任务与幂等键。
+- 同请求不同账号创建隔离 taskId/存储/幂等键；旧账号任务不可 observe/resume/cancel。
+- 服务端已创建但响应丢失时，用同幂等键与原请求快照恢复同一 job，服务端逻辑任务数保持 1。
+- 正式门禁默认关闭；未知创建/重新推荐结果保持 `NeedsVerification`/保护记录，不自动重投，`forceNew` 不能绕过未知保护。
+
+### #51 ASR 分类与 Worker 恢复（最终代码）
+
+- **明确未受理 → 明确失败并释放队列**：
+  - provider 明确 4xx 白名单（`400 InvalidParameter`、`401 InvalidApiKey`、`403 AccessDenied`、`403 AccessDenied.Unpurchased`、`403 AllocationQuota.FreeTierOnly`、`404 ModelNotFound`，无 task id）→ `rejected:<status>:<code>`。
+  - `ConnectError`（DNS/连接失败）、`ConnectTimeout`、`PoolTimeout`、`UnsupportedProtocol` → `ProviderRequestNotSentError` → `rejected:not_sent`。
+  - 状态：任务 `failed(asr_submit_rejected, retryable=false)`、阶段 `failed`、预算 `settled(0)`；后续 queued 任务继续；重启不重投。
+- **保持 UNKNOWN（fail-closed）**：
+  - `ReadTimeout`、`RemoteProtocolError`、`WriteError`、`ReadError`，429、5xx、未列入白名单的 4xx、非 JSON、带 task id、200 无 task id、响应解析失败。
+  - 阶段 `unknown`、任务 `remote_outcome_unknown`、预算冻结为 `unknown`；重启不重投；需同键核验或按白名单证据人工核销。
+- **真实进程信号**：独立子进程运行 `worker_cli.run_worker(mode="mobile")`，ASR 提交在途发送真实 OS `SIGTERM` 与 `SIGKILL`，重启后恢复为 UNKNOWN、`/transcription` 仅 1 次、预算 `reserved=0 / unknown=原预留 / spent=0`、`retry` 409。
+- 原有两个进程内测试（`worker.stop()`、`run_one().cancel()`）保留，报告已注明仅覆盖协程级取消，不作为 OS 信号验收。
 
 ### #52 日志安全
 
-- `logsafe.install()` 对根 logger 所有 handler 加过滤器，最终消息与异常文本中的 URL 查询串、Bearer/Authorization、签名/Token/密码字段、`LTAI`/`sk-` 密钥统一替换 `[REDACTED]`；HTTP/OSS SDK 日志降到 WARNING。
-- 真实运行日志扫描（G4-B-R3，2026-12-19）：`docs/management/ai-int/evidence/G4B-real-run-20261219/logs/` 中无完整签名 URL、AccessKey、Token；测试使用伪造签名/密钥字符串，无真实凭据。
+- `logsafe.install()` 对根 logger 所有 handler 过滤查询串、Bearer/Authorization、签名/Token/密码、`LTAI`/`sk-` 密钥；HTTP/OSS SDK 日志降为 WARNING；API/CLI/Worker/voice monitor/app 入口均安装。
+- 真实运行日志扫描（G4-B-R3）签名 URL/AccessKey/Token 命中 0；`tests/test_logsafe.py` 在最终 Backend 全量中通过；新增异常仅含通用中文消息，不含 URL/密钥/供应商正文。
 
-### #53 / #54 真机复验条件
+### #50 OSS 权限
 
-- Android commit `65416b1`；构建 `./gradlew :app:assembleAiInt -PaiIntProductionEnabled=true -PaiIntServerHost=127.0.0.1`，APK SHA-256 `6460f573…9167`，`adb install -r` 保留原有缓存数据。
-- 设备 HUAWEI NOH-AN00 / Android 12 / API 31；测试时 18790/18791 无监听、无 `adb reverse`，确认走离线缓存路径。
-- #54 仅验证了 9:16 真实 aiInt 原片（定位 09:00）；16:9 与旋转 90° 的画面来自 G3-fix 报告中的 Debug Fake 真机截图，且与本轮 JVM `AiPreviewLayoutTest` 共用同一布局对象。
-- #53 Worker SIGTERM：`test_mobile_worker_cli.py` 验证真实子进程 ready → SIGTERM exit 0、ready 移除、重启恢复与在途预算冻结；未复现历史偶发不退出问题。
+- 技术事实：现用凭据为主账号 AccessKey，权限覆盖共享 Bucket 与账号其他资源，不满足最小权限；历史 G2/G4 只读探测证据保留。
+- 所有者决定：仅限隔离联调沿用现有 AccessKey 并接受风险；Issue #50 已关闭，不重新要求更换。**该风险接受不等于最小权限 PASS**；正式生产启用前仍建议独立 Bucket/限定前缀 RAM 用户与旧 Key 轮换。
 
-## 未解决与后续
+## 未解决/后续
 
-- #50 需所有者完成最小权限凭据/独立 Bucket 与旧主账号 Key 轮换；在此之前 G2 安全门禁不得标记 PASS，G3 不得启动。
-- #51 修复待 Backend PR #5 合并；合并后建议关闭 #51。
-- #52 已有代码、测试与真实运行日志证据，建议关闭。
-- #53 建议保留备注（原片重新关联未自动恢复），其余可关闭。
-- #54 建议关闭；如需在 aiInt 上补 16:9/旋转真实样本，可在后续真机批次追加。
-- 本阶段未修改生产导出引擎、未部署、未触发真实模型调用、未产生费用。
+- 真实云服务 ASR/LLM/OSS 付费链路未在本阶段执行；G3/G4 仍需所有者按原授权与费用门禁放行，不因本轮通过自动放行。
+- Android 真机 Compose 已通过 23/23；G1 真机 UI 流程沿用历史证据，如需最终 main 逐项复验需后续真机批次。
+- 生产部署内部状态（Release SHA、Web/Worker 同版本、迁移、备份、容量、配置一致性）与 `deploy-common.sh` mobile drain 仍待有授权后核对/修复。
+- #52/#53/#54 本轮未列入关闭操作，GitHub 状态保持 OPEN；证据已归档，后续可按需关闭。

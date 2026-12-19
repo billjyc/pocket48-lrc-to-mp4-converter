@@ -1,76 +1,86 @@
-# AI-INT G0–G2 集中收尾报告（2026-12-19）
+# AI-INT G0–G2 最终收尾报告（2026-12-19）
 
-关联 Issue：#46；集中处理 #51、#52、#53、#54、#50。本阶段未执行真实模型调用、未新增费用、未部署生产、未合并 main。
+关联 Issue：#46；收尾范围：#42、#44、#51、#52、#53、#54、#50。本阶段仅做研发管理、文档同步与验收收尾，未开发新功能、未修改生产代码、未部署、未触发真实模型调用。
 
-## 0. 结论摘要
+## 0. 最终结论摘要
 
 | 项 | 结论 | 说明 |
 |---|---|---|
-| #51 | **已修复（待 PR #5 合并）** | 自动路径已在 main；本轮收紧人工核销白名单并补反例，Backend PR #5 |
-| #52 | **已修复** | 日志脱敏覆盖 API/Worker 入口 + 真实运行日志扫描 0 命中 |
-| #53 | **已修复（PASS WITH NOTES）** | 当前 main aiInt 真机离线缓存结果可打开；Worker SIGTERM 正常；原片重新关联仍有既有缺口 |
-| #54 | **已修复（PASS WITH NOTES）** | 当前 main aiInt 9:16 原片定位预览等比留黑边；16:9/旋转由 JVM 与既有 Debug 真机证据覆盖 |
-| #50 | **BLOCKED** | 测试 OSS 仍用阿里云主账号 AccessKey，非最小权限；需所有者整改 |
-| G0 | **PASS WITH NOTES** | Android / Backend 本地测试与构建通过；生产服务器内部状态无授权访问，NOT TESTED |
-| G1 | **PASS WITH NOTES** | 当前 Backend 隔离 API 鉴权/Capability 15/15 PASS；真机 UI 引用既有证据 |
-| G2 | **BLOCKED（流程 PASS WITH NOTES）** | 真实 OSS 上传/核验/清理有历史证据；安全前置 #50 未满足，本轮未新做真实 OSS 写入 |
-| G3 启动条件 | **不具备（BLOCKED）** | #50 未关闭；#51 修复待 PR #5 合并；生产部署状态未核验 |
+| G0 准备 | **PASS WITH NOTES** | Android 796 JVM + Lint + 构建、Backend 765 passed、真实进程信号测试通过；生产内部状态核验 NOT TESTED |
+| G1 鉴权/Capability | **PASS WITH NOTES** | 隔离 API 15/15 PASS（历史执行基线已合并入 main）；G1 UI 真机沿用历史证据 |
+| G2 OSS 上传 | **PASS WITH NOTES（历史真实 OSS 流程；风险接受）** | 历史真实 OSS 18 项流程 PASS；本轮真实 OSS 重跑 NOT TESTED；OSS 最小权限技术门禁 FAIL/NOT VERIFIED，但 #50 已按所有者风险接受关闭 |
+| G3 / G4 真实付费链路 | **未在本轮放行** | 真实云服务验证未执行；仍遵循原授权、费用、单任务与安全门禁 |
+| #42 / #44 / #51 | **已修复、已合并、验收关闭** | Android PR #78（main `15afad7`）、Backend PR #6（main `3842395`） |
+| #50 | **CLOSED（所有者风险接受）** | 不重新要求更换 Access Key；不构成最小权限技术 PASS |
+| #52/#53/#54 | 已修复/证据完整（GitHub 仍 OPEN） | 历史与当前设备/日志证据保留 |
+| 本阶段费用 | **CNY 0.00** | 真实 ASR/LLM/OSS 调用 0 次；历史 G4-B-R3 0.175221 为既有记录 |
 
-本阶段费用：真实 ASR/LLM/OSS 调用 **0 次**，新增费用 **CNY 0.00**。历史 G4-B-R3 付费联调（2026-12-19）实际记账 CNY 0.175221 为既有记录，不在本阶段范围内。
+## 1. 最终基线与合并记录
 
-## 1. 基线与提交
-
-| 仓库 | 基线 | 本轮分支/提交 | CI |
+| 仓库 | 最终 main | 合并/提交 | CI |
 |---|---|---|---|
-| Android | main `65416b157355bfde03c7c294bf053aeb93c237c5` | `fix/ai-int-g0-g2-closeout`（仅文档与证据，无生产代码改动） | main run `50488166271` success |
-| Backend | main `237a3d069a327795cb79a12404e5ef9874fc0dbf` | `fix/ai-int-g0-g2-closeout` @ `089bc06a4005a6faf9c39516e067ea2d183fadbe`（PR #5，不合并） | main run `50474473928` success；PR #5 run `50489316211` **success** |
+| Android | `15afad7773f75f55d701bbcd98c7e46ef4b73317` | PR #78（含测试 `2e5b36c`、设备/报告 `eade4f1`）；P1 最终报告修正 `165a2c2` 随本文档分支同步至 main | main run `50493029924` success；PR run `50491986590` success |
+| Backend | `384239586d8d16b1a26d5c1121b85fb704fdb715` | PR #6 已合并，包含 `3d2666b`（DNS/pre-send 分类）与 `25cd160`（P1 测试）；此前 PR #5 合并为 `0049b2b` | PR #6 run `50493241830` success；main 合并后 run `50494116205` **success** |
+| 本文件分支 | `docs/ai-int-g0-g2-closeout` | 从最新 main 创建的文档分支（仅管理文档/证据索引） | 新建 PR，待 Review，不自动合并 |
 
-## 2. 实际执行命令与结果
+## 2. 验收结果分类（严格区分证据性质）
 
-### Android（本地 + CI）
+| 类别 | 结论 | 证据 |
+|---|---|---|
+| 代码与自动化测试（Mock/Fake，隔离） | **PASS** | Android JVM 796 / 0 failed / 0 skipped；Lint 0 errors；Debug + AndroidTest APK 构建成功；Backend 全量 765 passed / 4 skipped / 0 failed；P1 定向 98 passed；ASR 分类/核销子集 21 passed；DashScope 分类 9 passed |
+| 真实设备测试 | **PASS（本轮覆盖）** | HUAWEI NOH-AN00 / Android 12：`AiWorkspaceScreenTest` Compose 23/23；此前同源构建 aiInt 离线缓存结果与 9:16 预览证据保留 |
+| Worker 进程信号 | **PASS（隔离 Mock 供应商 + 真实 OS 进程）** | 4 passed：2 个进程内协程测试（范围已注明）+ 2 个真实子进程 SIGTERM/SIGKILL；重启恢复 UNKNOWN、供应商调用 1 次、预算 `reserved=0 / unknown=原预留 / spent=0` |
+| 日志安全检查 | **PASS** | `tests/test_logsafe.py` 通过；真实 G4-B-R3 运行日志签名 URL/AccessKey/Token 命中 0；新增 pre-send 异常不含 URL/密钥/供应商正文 |
+| OSS 权限安全 | **FAIL / NOT VERIFIED（所有者风险接受）** | 现用主账号 AccessKey 权限超出 `mobile/v1/audio/`；#50 已关闭为风险例外，不等于最小权限 PASS；未来生产前仍需最小权限 |
+| 真实云服务验证（本阶段） | **NOT TESTED** | 本阶段 0 次真实 ASR/LLM/OSS 调用；历史 G2 真实 OSS 证据与 G4-B-R3 真实任务证据单独归档，不冒充本轮新验证 |
+| 生产部署核验 | **NOT TESTED** | 公网健康端点 release `77c3e013…` 不在仓库历史；无授权 SSH，未核对生产内部状态 |
 
-- `./gradlew :app:testDebugUnitTest --rerun-tasks --console=plain` → **BUILD SUCCESSFUL**；**792 tests / 0 failed / 0 skipped（108 个测试类）**。
-- `./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --console=plain` → **BUILD SUCCESSFUL**（Debug APK 与 AndroidTest APK 均生成）。
-- `./gradlew :app:lintDebug --console=plain` → **BUILD SUCCESSFUL**；`0 errors, 120 warnings, 1 hint`。
-- `./gradlew :app:assembleAiInt -PaiIntProductionEnabled=true -PaiIntServerHost=127.0.0.1` → **BUILD SUCCESSFUL**（APK SHA-256 `6460f573…9167`）。
-- GitHub Actions main CI `50488166271` → **success**。
+## 3. 测试与 CI 结果
 
-### Backend（`env -i` 隔离，Mock/Fake，无真实凭据）
+### Android（最终 main + 本轮证据）
+- `./gradlew :app:testDebugUnitTest`：**796 tests（108 类）/ 0 failed / 0 skipped**；协调器 **34 tests**。
+- `./gradlew :app:assembleDebug :app:assembleDebugAndroidTest`：成功；`lintDebug`：**0 errors, 120 warnings, 1 hint**。
+- `./gradlew :app:connectedDebugAndroidTest ...AiWorkspaceScreenTest`：**23 tests / 0 failed / 0 skipped**（NOH-AN00 / Android 12）。
+- main CI run `50493029924` success。
 
-- G0 指定测试集（mobile API/ASR/summary/highlights、highlight budget/evidence/recovery、oss store）：**137 passed**。
-- 全量 `pytest -q`：**750 passed，4 skipped，0 failed**（4 条 skipped 原因未逐条展开；历史记录为环境依赖）。
-- Worker / 日志安全定向（`test_mobile_worker_cli.py`、`test_cli_entry.py`、`test_logsafe.py`）：**20 passed**。
-- `python -m compileall -q src` 通过；生产 Web 数据库 SHA-256 前后一致（未触碰）。
+### Backend（最终 main）
+- 全量 `env -i pytest -q`：**765 passed, 4 skipped, 0 failed**（145.64s，2 warnings）。
+- P1 定向：**98 passed**；ASR/分类/核销/联合：**21 passed**；DashScope 分类：**9 passed**；Worker 信号：**4 passed**。
+- `python -m compileall -q src` 通过；生产 Web DB SHA-256 不变（`6c612aec…`）。
+- PR #6 CI run `50493241830` success。
 
-### 真机（HUAWEI NOH-AN00 / Android 12 / API 31）
+### #51 错误分类最终口径
+- **明确未受理并释放队列**：provider 4xx 白名单（无 task id）→ `rejected:<status>:<code>`；`ConnectError`（DNS/连接建立失败）、`ConnectTimeout`、`PoolTimeout`、`UnsupportedProtocol` → `ProviderRequestNotSentError` → `rejected:not_sent`；任务 `asr_submit_rejected`（retryable=false），预算 `settled(0)`，后续 queued 任务继续，重启不重投。
+- **保持 UNKNOWN（fail-closed）**：`ReadTimeout`、`RemoteProtocolError`、`WriteError`、`ReadError`、429、5xx、未列入白名单 4xx、非 JSON、带 task id、200 无 task id、响应解析失败。
+- **人工核销**：仅接受 provider 4xx 白名单 + 精确 job/stage/attempt + 终态 + 无 remote_id；单事务、只追加审计，不支持批量/自动。
 
-- 当前 main `65416b1` 构建的 aiInt（`1.0-aiint`，与设备安装 APK SHA-256 一致）在**无后端监听、无 adb reverse** 条件下：
-  - 首页显示任务 `12min.mp4 / 离线缓存 / 查看`；点击进入结果版本 2，显示 `离线缓存`、`网络请求失败`、`重新同步`、中文告警与高光/总结内容（#53）。
-  - 打开高光 `09:00–10:17` 的「预览原片」：定位 09:00，9:16 竖屏画面等比显示，左右留黑边，无拉伸/裁切（#54）。
-- 证据：`evidence/G0-G2-closeout/device-offline-cached-result.png`、`device-preview-916.png`、`g1-g2-device-offline-result.txt`、`device-preview-916.txt`、`device-context.txt`。
+## 4. Issue 状态
 
-## 3. 生产只读核验结果
+| Issue | 状态 | 依据 |
+|---|---|---|
+| #42 | **CLOSED（验收通过）** | PR #78 已合并 `15afad7`；协调器并发/隔离/丢失响应/恢复测试 + Android 796 JVM + 23 真机通过 |
+| #44 | **CLOSED（验收通过）** | PR #78 + PR #6 已合并；门禁/恢复/未知计费测试、真实子进程信号、预算断言通过 |
+| #51 | **CLOSED（验收通过）** | PR #5 `0049b2b` + PR #6 `3842395`；DNS/pre-send 分类与 765 全量测试通过；文档已同步 |
+| #50 | **CLOSED（所有者风险接受）** | 沿用现有 AccessKey 隔离使用，接受风险；不重新开启，非技术最小权限 PASS |
+| #52 | OPEN（已修复证据完整） | 日志脱敏与真实运行日志扫描证据保留；本轮不关闭 |
+| #53 | OPEN（已修复，PASS WITH NOTES） | 离线缓存/标签与 Worker 停止语义已修复；原片重新关联缺口备注保留 |
+| #54 | OPEN（已修复，PASS WITH NOTES） | 9:16 真机预览 + JVM 比例/旋转测试通过 |
+| #46 | **OPEN** | G0-G2 收尾完成并记录；G3/G4 与生产发布门禁仍由后续授权控制 |
 
-- `GET https://p48.ruokezhang.com/healthz` → HTTP 200，`release=77c3e013d3861ae4c7b7b7fbc0e0d6c63e4d7c56`，`worker_enabled=false`，`missing_configuration=[]`。
-- 该 Release SHA 不在本地 Backend 仓库历史中，不能映射到当前 main；**Web/Worker 同版本、迁移 038–041、备份与回滚、磁盘/CPU/内存、API/Worker 配置一致性均 NOT TESTED**（本环境无授权 SSH 访问；未读取/输出 `app.env`、Token、OSS URL、密钥、音频正文）。
-- 已确认配置不一致：`deploy/app.env.example` 为 `DASHSCOPE_ASR_MODEL=fun-asr`，而 `MobileAnalysis` 强制 `paraformer-v2`；`deploy/mobile-integration.env.example` 已正确设置 `paraformer-v2`。仅在隔离配置处理，**未改共享 Web 模型**。
-- 部署风险：`deploy-common.sh` 的 worker 切槽 drain 未包含 mobile 任务；正式部署前需补 mobile 租约/在途调用门禁。Worker systemd 使用 `SIGINT`、`TimeoutStopSec=30`，CLI 处理 SIGINT/SIGTERM，测试与历史复验退出正常。
+## 5. 尚未解决的验证/风险
 
-## 4. 回答本次收尾问题
+1. 真实云服务（ASR/LLM/真实 OSS 写入）本阶段未执行；G3/G4 真实付费链路仍需所有者授权、预算与单任务门禁，不自动放行。
+2. 生产部署内部状态（Release SHA、Web/Worker 同版本、迁移、备份回滚、容量、配置一致性）未核验；公网 release 与仓库不一致。
+3. `deploy-common.sh` 切槽 drain 仍未包含 mobile 任务；正式部署前需修复/人工门禁。
+4. #50 风险接受不等于最小权限 PASS；正式部署前仍建议独立 Bucket / 前缀限定 RAM 用户与 AccessKey 轮换。
+5. Backend 全量 4 条 skipped 为既有环境依赖；Android G1 真机 UI 流程沿用历史证据，本轮未逐项重跑。
+6. 历史 G2 OSS 账单与 G4-B-R3 最终 BSS 账单仍 pending；本阶段新增费用为 0。
 
-1. **哪些 Issues 已修复？** #51（自动路径 + 本轮人工核销白名单收紧，PR #5 待合并）、#52（日志安全）、#53（Android 离线缓存/标签 + Worker SIGTERM 验证，附既有原片重新关联缺口备注）、#54（AI 原片预览比例）。
-2. **哪些仍然阻塞？** #50：OSS 测试 Bucket/凭据未最小化（仍为主账号 AccessKey）；另 #51 修复需 PR #5 合并生效。
-3. **G0 是否通过？** **PASS WITH NOTES**：本地 Android/Backend 测试与构建通过；生产服务器内部状态核验 NOT TESTED，生产健康端点 Release 与当前仓库不一致。
-4. **G1 是否通过？** **PASS WITH NOTES**：隔离 API 15/15 PASS（登录/错误密码/过期/退出/会话隔离/Capability/无效配置/HTTPS 强制/日志无泄露）；真机 capability 禁用提示引用既有 G1/G4-C 证据，本轮未重复。
-5. **G2 是否通过？** **整体 BLOCKED**：真实 OSS 上传、MD5 校验、断网恢复、取消、清理等流程有历史真实证据且 PASS WITH NOTES；但前置条件 #50 未满足，按安全门禁不得标记 PASS。本轮真实 OSS 写入 0 次。
-6. **是否具备 G3 启动条件？** **不具备（BLOCKED）**。需先满足：PR #5 合并且 CI 绿；#50 关闭（独立 Bucket 或前缀限定 RAM 用户 + 旧 Key 轮换），或所有者明确书面风险例外且报告中保留 NOT VERIFIED；取得授权后完成生产只读核验/备份回滚确认；再由所有者批准预算与单次任务授权。
-7. **是否有尚未确认的费用或安全风险？** 有：① 当前测试 OSS 主账号 AccessKey 权限过大（#50），历史 G2 OSS 账单未核对；② 本阶段费用为 0，但历史 G4-B-R3 记账 CNY 0.175221 的阿里云 BSS 最终账单仍 pending；③ 生产 Release SHA 未知、部署 drain 未含 mobile、生产配置未核对；④ AI-03 后重新选择原片不会自动重关联（#53 备注，非付费风险）。
-8. **下一阶段最小工作范围？** ① 合并 Backend PR #5 并关闭 #51/#52；② 所有者完成 #50 凭据整改或书面风险例外；③ 用新的受限凭据/独立 Bucket 重跑一次 upload-only G2 复验（不开启分析）；④ 仅在有授权且通过门禁后，按既有单任务硬门禁与 CNY 上限执行一次短样本真实分析，不扩展高光重排/长视频/新功能；⑤ 本轮不进入 D3、UX-06、Media3 或导出引擎改造。
+## 6. 证据索引
 
-## 5. 证据索引
-
-- 本目录：`G0-preparation-report.md`、`G1-authentication-report.md`、`G2-upload-validation-report.md`、`issue-fix-summary.md`
-- 测试日志与设备证据：`evidence/G0-G2-closeout/`
-- 历史真实 OSS 证据：`evidence/G2/`、`G2-report.md`
-- 历史 G1 真机证据：`evidence/G1/`、`G1-report.md`
-- G4 真机/日志安全/OSS 权限证据：`G4-B-R3-execution-report.md`、`evidence/G4B-real-run-20261219/`、`G4-report.md`、`G4-B-final-paid-gate-report.md`、`evidence/G4/oss-scope-probe-current-key.json`
+- 最终 P1 报告：`P1-issue-42-coordinator-fix-report.md`、`P1-issue-44-paid-gate-fix-report.md`、`P1-issue-51-worker-queue-fix-report.md`、`P1-joint-regression-report.md`
+- G0/G1/G2 报告：`G0-preparation-report.md`、`G1-authentication-report.md`、`G2-upload-validation-report.md`、`issue-fix-summary.md`
+- #46 验收状态与统一索引：`G0-G2-acceptance-status-and-evidence-index.md`
+- 最终测试证据：`evidence/P1-closeout/`
+- 历史 G0/G1/G2/设备证据：`evidence/G0-G2-closeout/`、`evidence/G1/`、`evidence/G2/`、`G1-report.md`、`G2-report.md`
+- 历史 G4 真实运行/日志安全/OSS 权限证据：`G4-B-R3-execution-report.md`、`evidence/G4B-real-run-20261219/`、`G4-report.md`、`G4-B-final-paid-gate-report.md`、`evidence/G4/oss-scope-probe-current-key.json`

@@ -6,10 +6,10 @@
 |---|---|
 | Android 仓库 | `billjyc/pocket48-lrc-to-mp4-converter` |
 | Android 基线 main | `cf213a100ff70e4f440ca8aa620ea798434556ee` |
-| Android 分支 / 测试提交 | `fix/ai-int-p1-coordinator` @ `2e5b36c89aaae1b74fabdbaf10e384232415fd61`（Android 生产代码未修改；Compose 设备回归 23/23 通过） |
+| Android 分支 / 测试提交 | `fix/ai-int-p1-coordinator` @ `2e5b36c89aaae1b74fabdbaf10e384232415fd61`（Android 生产代码未修改；Compose 设备回归 23/23 通过）；PR #78 已合并至 main `15afad7773f75f55d701bbcd98c7e46ef4b73317` |
 | Backend 仓库 | `billjyc/pocket48-summarizer` |
 | Backend 基线 main | `0049b2b43e6286cd37a0d2c608fd8780a1b4017d`（已含 PR #5 人工核销白名单修复） |
-| Backend 分支 / 最终提交 | `fix/ai-int-p1-worker` @ `3d2666b8573a419f2d4d82cacb767227ef3ca31d`（含测试提交 `25cd160` 与 pre-send ASR 分类修正） |
+| Backend 分支 / 最终提交 | `fix/ai-int-p1-worker` @ `3d2666b8573a419f2d4d82cacb767227ef3ca31d`（含测试提交 `25cd160` 与 pre-send ASR 分类修正）；PR #6 已合并至 main `384239586d8d16b1a26d5c1121b85fb704fdb715` |
 | 结论 | **PASS WITH NOTES**：默认关闭门禁、同意/能力/上传/任务状态门禁、重复提交与未知计费保护源码与测试通过（含真实子进程 SIGTERM/SIGKILL 在途恢复）；本轮未执行真实付费链路 |
 
 ## 2. 问题原因与 main 现状审计
@@ -68,7 +68,7 @@ Issue #44 历史缺陷：
 
 ## 6. 日志安全检查
 
-- Backend `tests/test_logsafe.py` 包含在定向 89 passed 与全量 754 passed 中：验证签名 URL 查询串、Bearer、Authorization、密码/Token/密钥脱敏，`httpx/httpcore/oss2/urllib3` 日志降级，API/Worker 入口安装脱敏过滤器。
+- Backend `tests/test_logsafe.py` 包含在定向 98 passed 与全量 765 passed 中：验证签名 URL 查询串、Bearer、Authorization、密码/Token/密钥脱敏，`httpx/httpcore/oss2/urllib3` 日志降级，API/Worker 入口安装脱敏过滤器。
 - 新增断言：403 明确拒绝任务 API 响应中不出现供应商原文 `Free quota exhausted`，只返回安全错误码/通用信息。
 - 测试日志中无真实凭据/Token/签名；本轮未读取或输出生产 `.env`。
 
@@ -76,4 +76,4 @@ Issue #44 历史缺陷：
 
 - 本阶段真实 ASR/LLM/OSS 调用 **0 次，费用 CNY 0.00**；未修改生产 OSS/服务器配置。
 - 未知计费结果仍为 fail-closed，不会因客户端自动恢复而重发；若真实服务已创建任务但响应丢失，需同键恢复/核验，无法确认时保持待核验。
-- 尚未解决：真实设备 + 真实服务付费全链路仍为 NOT TESTED；#50 OSS 最小权限仍 BLOCKED。Compose 设备回归已补跑通过（NOH-AN00，`AiWorkspaceScreenTest` 23/23）；Worker ASR 在途的真实 OS 进程 SIGTERM/SIGKILL 恢复已由子进程测试覆盖（`3d2666b`）。Issue #44 暂不关闭，等待真实付费链路门禁。
+- 尚未解决：真实服务付费全链路仍为 NOT TESTED；#50 已按所有者风险接受关闭（非最小权限技术 PASS，不重新开启）。Compose 设备回归已补跑通过（NOH-AN00，`AiWorkspaceScreenTest` 23/23）；Worker ASR 在途的真实 OS 进程 SIGTERM/SIGKILL 恢复已由子进程测试覆盖（`3d2666b`，PR #6 已合并至 main `3842395`）。Issue #44 已随 PR #78/PR #6 合并与证据归档验收关闭。
