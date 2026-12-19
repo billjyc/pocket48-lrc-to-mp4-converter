@@ -1,8 +1,7 @@
-command: POCKET48_TEST_EVIDENCE_DIR=/tmp/p48-isolation-evidence .venv/bin/python -m pytest -q
-backend_commit: 80fad0ee4e27880eb43fd729d80fc9d44b1f52dc
+command: POCKET48_TEST_EVIDENCE_DIR=/tmp/p48-isolation-env-evidence .venv/bin/python -m pytest -q
+backend_commit: d4f298cd14a55359237e182df77649c1a185ce6d
 branch: fix/ai-int-g4b-one-job-hard-gate
-status_porcelain: 
-start_cst: 2026-12-19T01:01:47+0800
+start_cst: 2026-12-19T10:17:32+0800
 
 ........................................................................ [  9%]
 ........................................................................ [ 19%]
@@ -10,11 +9,11 @@ start_cst: 2026-12-19T01:01:47+0800
 ........................................................................ [ 38%]
 ........................................................................ [ 48%]
 ........................................................................ [ 58%]
-........................................................................ [ 68%]
+........................................................................ [ 67%]
 ........................................................................ [ 77%]
 ........................................................................ [ 87%]
-........................................................................ [ 97%]
-.....................                                                    [100%]
+........................................................................ [ 96%]
+.......................                                                  [100%]
 =============================== warnings summary ===============================
 .venv/lib/python3.14/site-packages/fastapi/testclient.py:1
   /Users/jiayicong/PycharmProjects/pocket48-summarizer/.venv/lib/python3.14/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
@@ -25,7 +24,7 @@ tests/test_mobile.py::test_v4_offline
     now_datetime = datetime.utcnow()
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-741 passed, 2 warnings in 93.47s (0:01:33)
+743 passed, 2 warnings in 91.56s (0:01:31)
 
 exit_code=0
-end_cst: 2026-12-19T01:03:22+0800
+end_cst: 2026-12-19T10:19:04+0800

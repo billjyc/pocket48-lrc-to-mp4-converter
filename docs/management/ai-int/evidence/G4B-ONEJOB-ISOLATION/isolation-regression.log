@@ -1,10 +1,10 @@
 command: .venv/bin/python -m pytest -q tests/test_test_isolation.py
-backend_commit: 80fad0ee4e27880eb43fd729d80fc9d44b1f52dc
+backend_commit: d4f298cd14a55359237e182df77649c1a185ce6d
 branch: fix/ai-int-g4b-one-job-hard-gate
-start_cst: 2026-12-19T01:01:49+0800
+start_cst: 2026-12-19T10:17:02+0800
 
-....                                                                     [100%]
-4 passed in 1.42s
+......                                                                   [100%]
+6 passed in 1.80s
 
 exit_code=0
-end_cst: 2026-12-19T01:01:51+0800
+end_cst: 2026-12-19T10:17:04+0800
