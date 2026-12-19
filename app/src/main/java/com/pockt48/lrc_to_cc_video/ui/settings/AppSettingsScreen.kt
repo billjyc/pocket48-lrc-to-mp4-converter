@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pockt48.lrc_to_cc_video.R
@@ -153,12 +154,28 @@ internal fun AppSettingsScreen(
                     SettingsPage.Picture -> {
                         BackgroundControl(defaults.background, state.canEdit) { model.changeDefaults { current -> current.copy(background = it) } }
                         VideoDimensions(defaults.size, state.canEdit) { model.changeDefaults { current -> current.copy(size = it) } }
+                        WorkspaceMessage(
+                            stringResource(R.string.phase8_picture_current_size, defaults.size.toString()),
+                            Modifier.testTag("settings-current-picture-size"),
+                        )
                         if (!state.isDirty(DefaultsScope.Picture) && state.status == PreferencesStatus.Ready)
                             WorkspaceMessage(stringResource(R.string.phase8_settings_unchanged))
                     }
                     SettingsPage.Export -> {
-                        VideoDimensions((state.savedDefaults ?: defaults).size,
-                            state.canEdit && state.savedDefaults != null, onSelect = model::changeOutputSize)
+                        // UX-06：默认导出设置只读展示默认画面规格，唯一编辑入口为「默认画面」。
+                        val saved = state.savedDefaults ?: defaults
+                        val summary = defaultPictureSummary(saved)
+                        GroupTitle(R.string.phase8_export_picture_summary)
+                        PreferenceValue(R.string.studio_aspect, summary.aspectLabel)
+                        PreferenceValue(R.string.editor_resolution, summary.resolutionLabel)
+                        summary.customSizeLabel?.let { PreferenceValue(R.string.phase8_custom_size_value, it) }
+                        PreferenceValue(R.string.editor_background, backgroundLabel(saved.background))
+                        WorkspacePrimaryButton(
+                            stringResource(R.string.phase8_open_default_picture),
+                            { onSection(SettingsPage.Picture) },
+                            Modifier.fillMaxWidth().testTag("settings-open-default-picture"),
+                            enabled = state.canEdit,
+                        )
                         WorkspaceMessage(stringResource(R.string.phase8_export_defaults_hint))
                         PreferenceValue(R.string.phase8_format, stringResource(R.string.phase8_fixed_format))
                         PreferenceValue(R.string.phase8_audio, stringResource(R.string.phase8_no_audio))
