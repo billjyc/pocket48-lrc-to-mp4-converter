@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import androidx.test.platform.app.InstrumentationRegistry
+import com.pockt48.lrc_to_cc_video.data.capability.BuiltinVerifiedRegistrySource
 import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.OutputSpec
 import dagger.hilt.android.EntryPointAccessors
@@ -25,7 +26,7 @@ import org.junit.runner.RunWith
 /**
  * UX-03-03-B-02.5 独立 Bootstrap 真机验证（仅 debug/androidTest）。
  *
- * - 不依赖已有 VERIFIED 记录（正式 Registry 为空），不依赖 B-04 生产捕获实现；
+ * - 不依赖已有 VERIFIED 记录（正式 Registry 仅含已批准内置记录），不依赖 B-04 生产捕获实现；
  * - 复用真实渲染/合成原语与设备端 FFmpeg 完整解码；证据归档到
  *   `Android/data/<debug package>/files/bootstrap-evidence/<taskId>/`；
  * - 结果永远只是待人工审核候选记录，不写入或提升正式 Registry。
@@ -134,7 +135,7 @@ class BootstrapVerificationTest {
         assertTrue(json.getJSONObject("tempCleanup").getBoolean("succeeded"))
         assertFalse("取消后不应留下候选产物", File(evidenceDir, "artifact.mp4").exists())
         assertTrue(json.getJSONArray("failures").toString().contains("cancelled"))
-        assertFormalRegistryStillEmpty()
+        assertFormalRegistryUnchanged()
     }
 
     @Test
@@ -189,8 +190,8 @@ class BootstrapVerificationTest {
     }
 
     @Test
-    fun formalVerifiedRegistryRemainsEmptySnapshot() {
-        assertFormalRegistryStillEmpty()
+    fun formalVerifiedRegistryRemainsBuiltinSnapshot() {
+        assertFormalRegistryUnchanged()
     }
 
     private fun runAndAssertCandidate(spec: OutputSpec, mode: ExportMode) {
@@ -265,14 +266,15 @@ class BootstrapVerificationTest {
             if (record.eligibleForVerifiedReview) "PENDING_HUMAN_REVIEW" else "NOT_ELIGIBLE",
             json.getJSONObject("humanReview").getString("status"),
         )
-        assertFormalRegistryStillEmpty()
+        assertFormalRegistryUnchanged()
     }
 
-    private fun assertFormalRegistryStillEmpty() {
+    private fun assertFormalRegistryUnchanged() {
         val snapshot = registry.currentSnapshot
-        assertTrue("正式 Registry 必须保持空快照", snapshot.records.isEmpty())
+        val builtIn = BuiltinVerifiedRegistrySource.builtIn().currentSnapshot
+        assertEquals("正式 Registry 必须保持内置批准快照", builtIn, snapshot)
         assertEquals(1, snapshot.version.schemaVersion)
-        assertEquals(EMPTY_REGISTRY_SHA256, snapshot.version.contentHash)
+        assertEquals(BUILTIN_REGISTRY_SHA256, snapshot.version.contentHash)
     }
 
     private fun describe(record: BootstrapCandidateRecord): String = buildString {
@@ -286,6 +288,6 @@ class BootstrapVerificationTest {
 
     private companion object {
         const val TAG = "BootstrapVerify"
-        const val EMPTY_REGISTRY_SHA256 = "dc57290c71844032b4fe3dc9ab4c49b1e2d0a1bc32c6c51e464d31f8be9f62e8"
+        const val BUILTIN_REGISTRY_SHA256 = "5a07d708a4f0b38bee34c94d56eb12ccfd22479187fb6ee64827b814300abbb7"
     }
 }
