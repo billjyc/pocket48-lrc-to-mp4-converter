@@ -100,6 +100,48 @@ internal class GalleryPublisher @Inject constructor(
         return ExportState.Interrupted(record.id)
     }
 
+    /**
+     * 为显式命名的导出（AI 高光片段）生成不覆盖已有相册文件的唯一文件名。
+     * 已有同名记录（含 IS_PENDING）时追加 `_2`、`_3`…；查询失败时保守回退到带时间戳后缀的名称。
+     */
+    @Suppress("DEPRECATION")
+    fun resolveUniqueName(desired: String, folder: String): String {
+        val base = desired.removeSuffix(".mp4")
+        var attempt = 1
+        while (attempt <= MAX_NAME_ATTEMPTS) {
+            val candidate = if (attempt == 1) "$base.mp4" else "${base}_$attempt.mp4"
+            if (!nameTaken(candidate, folder)) return candidate
+            attempt++
+        }
+        return "${base}_${System.currentTimeMillis()}.mp4"
+    }
+
+    @Suppress("DEPRECATION")
+    private fun nameTaken(filename: String, folder: String): Boolean {
+        val source = if (Build.VERSION.SDK_INT >= 29) MediaStore.setIncludePending(collection) else collection
+        return if (Build.VERSION.SDK_INT >= 29) {
+            resolver.query(
+                source,
+                arrayOf(MediaStore.Video.Media._ID),
+                "${MediaStore.Video.Media.DISPLAY_NAME} = ? AND ${MediaStore.Video.Media.RELATIVE_PATH} = ? AND ${MediaStore.Video.Media.OWNER_PACKAGE_NAME} = ?",
+                arrayOf(filename, "${Environment.DIRECTORY_MOVIES}/${folder}/", context.packageName),
+                null,
+            )?.use { it.moveToFirst() } ?: false
+        } else {
+            val legacy = File(
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES),
+                "$folder/$filename",
+            )
+            resolver.query(
+                collection,
+                arrayOf(MediaStore.Video.Media._ID),
+                "${MediaStore.Video.Media.DATA} = ?",
+                arrayOf(legacy.absolutePath),
+                null,
+            )?.use { it.moveToFirst() } ?: false
+        }
+    }
+
     private fun deleteIncomplete(uri: Uri) {
         check(resolver.delete(uri, null, null) == 1) { "无法删除未完成的相册记录" }
     }
@@ -126,5 +168,6 @@ internal class GalleryPublisher @Inject constructor(
 
     private companion object {
         const val TAG = "GalleryPublisher"
+        const val MAX_NAME_ATTEMPTS = 999
     }
 }

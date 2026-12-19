@@ -37,6 +37,14 @@ internal fun AiWorkspaceScreen(
                 modifier = modifier,
                 videoPlayer = videoPlayer,
             )
+            AiScreen.Review -> AiReviewScreen(
+                state = state,
+                onEvent = onEvent,
+                onPickVideo = onPickVideo,
+                modifier = modifier,
+                videoPlayer = videoPlayer,
+            )
+            AiScreen.Batch -> AiBatchExportScreen(state, onEvent)
             AiScreen.Blocked -> AiBlockedScreen(state, onEvent, onOpenSettings)
             AiScreen.Expired -> AiExpiredScreen(state, onEvent)
         }

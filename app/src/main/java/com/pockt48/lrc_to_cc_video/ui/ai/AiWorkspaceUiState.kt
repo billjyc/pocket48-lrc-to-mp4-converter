@@ -4,6 +4,9 @@ import com.pockt48.lrc_to_cc_video.domain.ai.AiEvidenceMode
 import com.pockt48.lrc_to_cc_video.domain.ai.AiHighlightSort
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAnalysisResult
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudioUploadRequest
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiClipExportPreparation
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiClipExportQueue
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiHighlightReview
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudioUploadStage
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilitiesState
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmakuSnapshot
@@ -30,6 +33,10 @@ internal enum class AiScreen {
     Results,
     Reanalysis,
     Preview,
+    /** AI-03：高光审核与片段时间调整（原片预览 + 半开区间编辑）。 */
+    Review,
+    /** AI-03：批量导出确认与串行导出队列。 */
+    Batch,
     Blocked,
     Expired,
 }
@@ -147,6 +154,36 @@ internal data class AiPreviewUi(
     val relinking: Boolean = false,
 )
 
+/** AI-03：本地审核与片段调整状态（按当前任务持久化，不回写 AI 原始结果）。 */
+internal data class AiReviewUi(
+    val reviews: Map<String, AiHighlightReview> = emptyMap(),
+    val detailHighlightId: String? = null,
+    val startInput: String = "",
+    val endInput: String = "",
+    val inputError: String? = null,
+    val saving: Boolean = false,
+    val message: String? = null,
+    val error: String? = null,
+    val loadError: String? = null,
+    /** 已采用且勾选参与批量导出的高光 ID。 */
+    val selectedIds: Set<String> = emptySet(),
+)
+
+/** AI-03：批量导出确认与串行队列展示状态。 */
+internal data class AiClipExportUi(
+    /** true 显示批量导出确认页，false 显示导出队列页（screen == Batch 时生效）。 */
+    val confirming: Boolean = false,
+    val preparing: Boolean = false,
+    val starting: Boolean = false,
+    val warningRequired: Boolean = false,
+    val warningMessage: String? = null,
+    val warningAccepted: Boolean = false,
+    val error: String? = null,
+    val preparation: AiClipExportPreparation? = null,
+    val queue: AiClipExportQueue? = null,
+    val queueError: String? = null,
+)
+
 internal data class AiWorkspaceUiState(
     val screen: AiScreen? = null,
     val session: AiSessionState = AiSessionState.LoggedOut,
@@ -162,6 +199,8 @@ internal data class AiWorkspaceUiState(
     val results: AiResultsUi = AiResultsUi(),
     val reanalysis: AiReanalysisUi = AiReanalysisUi(),
     val preview: AiPreviewUi = AiPreviewUi(),
+    val review: AiReviewUi = AiReviewUi(),
+    val clipExport: AiClipExportUi = AiClipExportUi(),
 ) {
     val gate get() = capabilities.gate
 
@@ -236,6 +275,47 @@ internal sealed interface AiEvent {
     data class PreviewHighlight(val id: String) : AiEvent
 
     data class PreviewChapter(val index: Int) : AiEvent
+
+    /** AI-03：进入高光审核/片段调整页。 */
+    data class OpenReview(val id: String) : AiEvent
+
+    data class ReviewStartChanged(val input: String) : AiEvent
+
+    data class ReviewEndChanged(val input: String) : AiEvent
+
+    /** 把起止时间恢复为当前 AI 推荐区间（保存前仅修改表单）。 */
+    data object ResetReviewRange : AiEvent
+
+    /** 保留片段（同时保存调整后的起止时间）。 */
+    data object SaveReviewAdopt : AiEvent
+
+    /** 忽略片段（保留已保存的调整区间不变）。 */
+    data object SaveReviewReject : AiEvent
+
+    data class ToggleClipSelection(val id: String) : AiEvent
+
+    data object SelectAllAdoptedClips : AiEvent
+
+    data object ClearClipSelection : AiEvent
+
+    /** 打开批量导出确认页（基于已采用且勾选的片段）。 */
+    data object OpenBatchExport : AiEvent
+
+    data object DismissBatchConfirm : AiEvent
+
+    data object ToggleBatchWarning : AiEvent
+
+    data object ConfirmBatchExport : AiEvent
+
+    data object CancelBatchExport : AiEvent
+
+    data class RetryClip(val id: String) : AiEvent
+
+    /** 重试全部可重试失败/中断片段（已成功片段不重复导出）。 */
+    data object RetryFailedClips : AiEvent
+
+    /** 重新进入当前任务的导出队列页。 */
+    data object OpenBatchQueue : AiEvent
 
     data object OpenReanalysis : AiEvent
 

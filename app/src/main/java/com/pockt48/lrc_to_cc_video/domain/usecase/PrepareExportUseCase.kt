@@ -28,9 +28,11 @@ internal class PrepareExportUseCase @Inject constructor() {
         frameRateAuthorized: Boolean = true,
         /** 用户警告确认令牌；AllowWithWarning 执行前由执行层校验。 */
         warningConfirmationToken: String? = null,
+        /** 允许无弹幕片段（仅 AI 高光视频片段导出使用）；普通项目保持必须存在留言的约束。 */
+        allowEmptyTimeline: Boolean = false,
     ): ExportPlan {
         val durationMs = style.duration(timeline)
-        require(timeline.isNotEmpty()) { "请先导入可用的留言" }
+        require(allowEmptyTimeline || timeline.isNotEmpty()) { "请先导入可用的留言" }
         require(!range.isFull || timeline.first().timeMs < durationMs) { "所选时长内没有留言" }
         val maxDurationMs = if (style.durationMs == 0) MAX_DURATION_MS + VideoStyle.DEFAULT_TAIL_MS else MAX_DURATION_MS
         require(!range.isFull || durationMs <= maxDurationMs) { "单段视频最多 4 小时，请缩短总时长" }

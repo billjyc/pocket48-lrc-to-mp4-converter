@@ -7,9 +7,12 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -17,16 +20,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.pockt48.lrc_to_cc_video.domain.ai.AiDanmakuRules
+import com.pockt48.lrc_to_cc_video.domain.ai.AiHighlightReviewRules
 import com.pockt48.lrc_to_cc_video.domain.ai.AiHighlightRules
 import com.pockt48.lrc_to_cc_video.domain.ai.AiResultRules
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAnalysisResult
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiClipExportStatus
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmaku
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiHighlight
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiHighlightReview
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobState
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiModuleState
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReviewStatus
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceScaffold
 import com.pockt48.lrc_to_cc_video.ui.theme.WorkspaceSpacing
 
@@ -38,10 +46,61 @@ internal fun AiResultsScreen(
     val job = state.job
     val result = job.result
     val status = job.status
+    val selectedCount = state.review.selectedIds.count { id ->
+        result?.highlights?.firstOrNull { it.id == id }?.let { highlight ->
+            val review = state.review.reviews[id]
+            review?.status == AiReviewStatus.Adopted &&
+                AiHighlightReviewRules.effectiveRange(highlight, review, result.durationMs) != null
+        } == true
+    }
+    val selectedDurationMs = result?.let { res ->
+        res.highlights.filter { it.id in state.review.selectedIds }.sumOf { highlight ->
+            AiHighlightReviewRules.effectiveRange(highlight, state.review.reviews[highlight.id], res.durationMs)?.durationMs ?: 0L
+        }
+    } ?: 0L
     WorkspaceScaffold(
         title = "直播分析",
         onBack = { onEvent(AiEvent.Back) },
         actions = { if (state.fakeMode) AiFakeBadge() },
+        bottomBar = {
+            if (state.results.tab == AiResultTab.Highlights && result != null &&
+                (selectedCount > 0 || state.clipExport.queue != null)
+            ) {
+                AiBottomBar {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val queue = state.clipExport.queue
+                        if (queue != null && queue.jobId == job.jobId) {
+                            val active = queue.items.any {
+                                it.status == AiClipExportStatus.Running || it.status == AiClipExportStatus.Pending
+                            }
+                            Text(
+                                if (active) "导出中：完成 ${queue.succeededCount} / ${queue.totalCount}"
+                                else "导出记录：成功 ${queue.succeededCount} · 失败 ${queue.failedCount}",
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                            TextButton(
+                                onClick = { onEvent(AiEvent.OpenBatchQueue) },
+                                modifier = Modifier.testTag("ai-open-queue"),
+                            ) { Text("查看导出任务") }
+                        }
+                        if (selectedCount > 0) {
+                            Text(
+                                "已选 $selectedCount 个 · 总时长 ${AiFormat.seconds(selectedDurationMs)}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            AiPrimaryButton(
+                                "批量导出设置（$selectedCount）",
+                                { onEvent(AiEvent.OpenBatchExport) },
+                                Modifier.fillMaxWidth().testTag("ai-open-batch"),
+                                enabled = !state.clipExport.preparing,
+                                loading = state.clipExport.preparing,
+                            )
+                        }
+                    }
+                }
+            }
+        },
     ) { padding ->
         AiPageWidth(Modifier.fillMaxSize().padding(padding)) { inset ->
             Column(
@@ -98,6 +157,9 @@ internal fun AiResultsScreen(
                     }
                 }
                 job.actionMessage?.let { AiNotice(it, tone = AiNoticeTone.Error) }
+                state.review.loadError?.let { AiNotice(it, tone = AiNoticeTone.Error) }
+                state.review.error?.let { AiNotice(it, tone = AiNoticeTone.Error) }
+                state.review.message?.let { AiNotice(it, tone = AiNoticeTone.Neutral) }
                 when (state.results.tab) {
                     AiResultTab.Highlights -> HighlightsTab(state, result, onEvent)
                     AiResultTab.Summary -> SummaryTab(state, result, onEvent)
@@ -274,6 +336,31 @@ private fun HighlightsTab(
             )
         }
     }
+    val adoptedCount = all.count { state.review.reviews[it.id]?.status == AiReviewStatus.Adopted }
+    if (adoptedCount > 0) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "已采用 $adoptedCount 个片段",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(
+                onClick = { onEvent(AiEvent.SelectAllAdoptedClips) },
+                modifier = Modifier.testTag("ai-select-all-adopted"),
+            ) { Text("全选已采用") }
+            if (state.review.selectedIds.isNotEmpty()) {
+                TextButton(
+                    onClick = { onEvent(AiEvent.ClearClipSelection) },
+                    modifier = Modifier.testTag("ai-clear-selection"),
+                ) { Text("取消选择") }
+            }
+        }
+    }
     val filtered = AiHighlightRules.sorted(
         AiHighlightRules.filtered(all, state.results.filterCategory),
         state.results.sort,
@@ -294,12 +381,18 @@ private fun HighlightsTab(
         val inlineDanmaku = (job.request?.danmaku as? AiDanmaku.Inline)
         val sourceAvailable = state.source.asset?.available == true
         for (highlight in filtered) {
+            val review = state.review.reviews[highlight.id]
             HighlightCard(
                 highlight = highlight,
+                review = review,
+                selected = highlight.id in state.review.selectedIds,
                 sourceDurationMs = result.durationMs,
                 inlineDanmaku = inlineDanmaku,
                 sourceAvailable = sourceAvailable,
+                reviewEditable = state.review.loadError == null,
                 onPreview = { onEvent(AiEvent.PreviewHighlight(highlight.id)) },
+                onReview = { onEvent(AiEvent.OpenReview(highlight.id)) },
+                onToggleSelect = { onEvent(AiEvent.ToggleClipSelection(highlight.id)) },
                 modifier = Modifier.testTag("ai-highlight-${highlight.id}"),
             )
         }
@@ -318,18 +411,35 @@ private fun HighlightsTab(
     }
 }
 
+internal fun aiReviewStatusLabel(review: AiHighlightReview?, needsReview: Boolean): String = when {
+    review == null -> if (needsReview) "待审核" else "AI 推荐"
+    review.status == AiReviewStatus.Rejected -> "已拒绝"
+    review.status == AiReviewStatus.Adopted && review.modified -> "已采用 · 已修改"
+    review.status == AiReviewStatus.Adopted -> "已采用"
+    review.modified -> "已修改"
+    else -> "待审核"
+}
+
 @Composable
 private fun HighlightCard(
     highlight: AiHighlight,
+    review: AiHighlightReview?,
+    selected: Boolean,
     sourceDurationMs: Long,
     inlineDanmaku: AiDanmaku.Inline?,
     sourceAvailable: Boolean,
+    reviewEditable: Boolean,
     onPreview: (() -> Unit),
+    onReview: (() -> Unit),
+    onToggleSelect: (() -> Unit),
     modifier: Modifier = Modifier,
 ) {
-    val playableRange = AiHighlightRules.isPlayable(highlight, sourceDurationMs)
+    val effective = AiHighlightReviewRules.effectiveRange(highlight, review, sourceDurationMs)
+    val playableRange = effective != null && AiHighlightReviewRules.isValidRange(effective, sourceDurationMs)
     val canPreview = playableRange && sourceAvailable
     val category = AiHighlightCategoriesLabel(highlight.category)
+    val statusLabel = aiReviewStatusLabel(review, highlight.needsReview)
+    val modified = review?.modified == true && effective != null
     AiCard(modifier) {
         Row(
             Modifier.fillMaxWidth(),
@@ -339,28 +449,43 @@ private fun HighlightCard(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(highlight.title, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    category + if (highlight.needsReview) " · 待审核" else "",
+                    "$category · $statusLabel",
                     style = MaterialTheme.typography.labelMedium,
-                    color = if (highlight.needsReview) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = when (review?.status) {
+                        AiReviewStatus.Adopted -> MaterialTheme.colorScheme.primary
+                        AiReviewStatus.Rejected -> MaterialTheme.colorScheme.error
+                        else -> if (highlight.needsReview) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    modifier = Modifier.testTag("ai-review-status-${highlight.id}"),
                 )
             }
             AiScoreBadge(highlight.score)
         }
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                AiFormat.range(highlight.startMs, highlight.endMs),
-                style = MaterialTheme.typography.titleMedium,
-                fontFamily = FontFamily.Monospace,
-            )
-            Text(
-                "· ${AiFormat.seconds(AiHighlightRules.durationMs(highlight.startMs, highlight.endMs))}",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        if (effective != null) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    AiFormat.range(effective.startMs, effective.endMs),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontFamily = FontFamily.Monospace,
+                )
+                Text(
+                    "· ${AiFormat.seconds(effective.durationMs)}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (modified) {
+                Text(
+                    "已修改 · 原推荐 ${AiFormat.range(highlight.startMs, highlight.endMs)}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         Text(highlight.reason, style = MaterialTheme.typography.bodyMedium)
         if (!highlight.evidenceExcerpt.isNullOrBlank()) {
@@ -394,12 +519,34 @@ private fun HighlightCard(
                 color = MaterialTheme.colorScheme.error,
             )
         }
-        AiPrimaryButton(
-            "预览原片",
-            onPreview,
-            Modifier.fillMaxWidth().testTag("ai-preview-${highlight.id}"),
-            enabled = canPreview,
-        )
+        if (review?.status == AiReviewStatus.Adopted) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = WorkspaceSpacing.touch)
+                    .toggleable(value = selected, role = Role.Checkbox, onValueChange = { onToggleSelect() })
+                    .testTag("ai-select-${highlight.id}"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(checked = selected, onCheckedChange = null)
+                Text("勾选参与批量导出", Modifier.padding(start = 8.dp))
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            AiSecondaryButton(
+                "审核 / 调整",
+                onReview,
+                Modifier.weight(1f).testTag("ai-review-${highlight.id}"),
+                enabled = reviewEditable && effective != null,
+            )
+            AiPrimaryButton(
+                "预览原片",
+                onPreview,
+                Modifier.weight(1f).testTag("ai-preview-${highlight.id}"),
+                enabled = canPreview,
+            )
+        }
     }
 }
 

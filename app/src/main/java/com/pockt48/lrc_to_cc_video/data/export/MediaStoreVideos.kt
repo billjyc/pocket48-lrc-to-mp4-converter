@@ -252,13 +252,21 @@ internal class MediaStoreVideos @Inject constructor(
             arrayOf("${Environment.DIRECTORY_MOVIES}/%/", context.packageName)
     } else {
         val folder = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES)
-        "(${Media.DATA} LIKE ? OR ${Media.DATA} LIKE ?) AND ${Media.SIZE} > 0" to
-            arrayOf("${folder.absolutePath}/%/直播弹幕-%.mp4", "${folder.absolutePath}/%/幕刻_%.mp4")
+        "(${Media.DATA} LIKE ? OR ${Media.DATA} LIKE ? OR ${Media.DATA} LIKE ?) AND ${Media.SIZE} > 0" to
+            arrayOf(
+                "${folder.absolutePath}/%/直播弹幕-%.mp4",
+                "${folder.absolutePath}/%/幕刻_%.mp4",
+                "${folder.absolutePath}/%/%_??h??m??s-??h??m??s.mp4",
+            )
     }
 
     private companion object {
         val catalog = stringPreferencesKey("work_catalog_v1")
         val hiddenVideos = stringSetPreferencesKey("hidden_video_uris")
-        val filenamePattern = Regex("""(?:直播弹幕-\d{8}-\d{6}-\d{3}-[0-9a-fA-F-]{36}|幕刻_\d{8}_\d{6}_\d{3}_[0-9a-f]{8})\.mp4""")
+        val filenamePattern = Regex(
+            """(?:直播弹幕-\d{8}-\d{6}-\d{3}-[0-9a-fA-F-]{36}|幕刻_\d{8}_\d{6}_\d{3}_[0-9a-f]{8}|""" +
+                """[^/]+_\d{2}h\d{2}m\d{2}s-\d{2}h\d{2}m\d{2}s(?:_\d{1,3})?|""" +
+                """[^/]+_\d{2}h\d{2}m\d{2}s-\d{2}h\d{2}m\d{2}s(?:_\d{1,3})?_\d{13})\.mp4""",
+        )
     }
 }

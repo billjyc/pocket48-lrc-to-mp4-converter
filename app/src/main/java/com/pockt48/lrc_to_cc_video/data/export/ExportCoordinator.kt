@@ -168,7 +168,11 @@ internal class ExportCoordinator @Inject constructor(
                     val timestamp = SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.ROOT).format(Date())
                     val token = UUID.randomUUID().toString()
                     val id = "$timestamp-$token"
-                    val filename = "幕刻_${timestamp.replace('-', '_')}_${token.take(8)}.mp4"
+                    val defaultName = "幕刻_${timestamp.replace('-', '_')}_${token.take(8)}.mp4"
+                    // 显式命名（AI 高光片段）必须避免覆盖已有文件；冲突时追加序号。
+                    val filename = plan.outputName?.let { desired ->
+                        withContext(Dispatchers.IO) { gallery.resolveUniqueName(desired, plan.outputFolder) }
+                    } ?: defaultName
                     val kind = engines.read()
                     val record = ExportJournal.Record(id, outputName = filename, background = ExportBackground.from(plan.style),
                         folder = plan.outputFolder, engine = kind, mode = plan.mode, audio = plan.audio)

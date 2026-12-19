@@ -354,6 +354,126 @@ internal object AiTestStates {
         val emptySnapshot = snapshotV2.copy(result = emptyResult)
         return resultsState(result = emptyResult, snapshot = emptySnapshot)
     }
+
+    // ---- AI-03 fixtures ----
+
+    val adoptedReview = com.pockt48.lrc_to_cc_video.domain.ai.model.AiHighlightReview(
+        highlightId = highlight.id,
+        original = com.pockt48.lrc_to_cc_video.domain.ai.model.AiTimeRange(highlight.startMs, highlight.endMs),
+        edited = com.pockt48.lrc_to_cc_video.domain.ai.model.AiTimeRange(12_500L, 40_500L),
+        status = com.pockt48.lrc_to_cc_video.domain.ai.model.AiReviewStatus.Adopted,
+        sourceResultVersion = 2L,
+        updatedAtMs = 1L,
+    )
+
+    fun clipSnapshot(
+        range: com.pockt48.lrc_to_cc_video.domain.ai.model.AiTimeRange =
+            com.pockt48.lrc_to_cc_video.domain.ai.model.AiTimeRange(12_500L, 40_500L),
+        id: String = highlight.id,
+        title: String = highlight.title,
+    ) = com.pockt48.lrc_to_cc_video.domain.ai.model.AiClipSnapshot(
+        clipId = "job_demo:$id",
+        jobId = "job_demo",
+        highlightId = id,
+        title = title,
+        category = highlight.category,
+        score = highlight.score,
+        reason = highlight.reason,
+        evidenceExcerpt = null,
+        source = com.pockt48.lrc_to_cc_video.domain.ai.model.AiSourceIdentity(
+            resultV2.sourceId, resultV2.sourceFingerprint, resultV2.durationMs,
+        ),
+        assetId = asset.id,
+        sourceName = asset.metadata.displayName,
+        range = range,
+        original = com.pockt48.lrc_to_cc_video.domain.ai.model.AiTimeRange(highlight.startMs, highlight.endMs),
+        edited = range.startMs != highlight.startMs || range.endMs != highlight.endMs,
+        sourceResultVersion = 2L,
+        danmaku = com.pockt48.lrc_to_cc_video.domain.ai.model.AiClipDanmaku(
+            offsetMs = -200L,
+            items = listOf(AiDanmakuItem("d1", 12_200L, "示例", "好听")),
+        ),
+        style = com.pockt48.lrc_to_cc_video.domain.ai.AiClipStyleRules.clipsStyle(
+            asset.metadata, -200L, resultV2.durationMs,
+        ),
+        frameRateFps = 30,
+        mode = com.pockt48.lrc_to_cc_video.domain.model.ExportMode.Composition,
+        outputFolder = "直播弹幕",
+        createdAtMs = 1L,
+    )
+
+    fun reviewScreenState(
+        status: com.pockt48.lrc_to_cc_video.domain.ai.model.AiReviewStatus =
+            com.pockt48.lrc_to_cc_video.domain.ai.model.AiReviewStatus.Pending,
+        inputError: String? = null,
+        loadError: String? = null,
+        sourceMissing: Boolean = false,
+    ): AiWorkspaceUiState {
+        val review = adoptedReview.copy(status = status, edited = if (status == com.pockt48.lrc_to_cc_video.domain.ai.model.AiReviewStatus.Pending) null else adoptedReview.edited)
+        return resultsState(screen = AiScreen.Review).copy(
+            preview = AiPreviewUi(
+                target = AiPreviewTarget(highlight.title, 11_000L, 41_000L, highlightId = highlight.id),
+                prepared = true,
+                sourceMissing = sourceMissing,
+                missingReason = if (sourceMissing) "原片暂时不可用" else null,
+            ),
+            review = AiReviewUi(
+                reviews = mapOf(highlight.id to review),
+                detailHighlightId = highlight.id,
+                startInput = "12.500",
+                endInput = "40.500",
+                inputError = inputError,
+                loadError = loadError,
+            ),
+        )
+    }
+
+    fun batchConfirmState(
+        clips: List<com.pockt48.lrc_to_cc_video.domain.ai.model.AiClipPrepared> = listOf(
+            prepared(highlight.title),
+            prepared("第二段", allowed = false, message = "原片不可用，请重新关联原片后再导出"),
+        ),
+        warningRequired: Boolean = false,
+        warningAccepted: Boolean = false,
+        error: String? = null,
+    ): AiWorkspaceUiState = resultsState(screen = AiScreen.Batch).copy(
+        clipExport = AiClipExportUi(
+            confirming = true,
+            warningRequired = warningRequired,
+            warningMessage = if (warningRequired) "当前输出规格尚未通过设备验证，继续导出可能无法完成。" else null,
+            warningAccepted = warningAccepted,
+            error = error,
+            preparation = com.pockt48.lrc_to_cc_video.domain.ai.model.AiClipExportPreparation(
+                clips = clips,
+                requiresWarning = warningRequired,
+                warningMessage = if (warningRequired) "当前输出规格尚未通过设备验证，继续导出可能无法完成。" else null,
+                blockedReason = if (clips.none { it.allowed }) clips.firstOrNull()?.message else null,
+            ),
+        ),
+    )
+
+    fun prepared(
+        title: String,
+        allowed: Boolean = true,
+        message: String? = null,
+        requiresWarning: Boolean = false,
+    ) = com.pockt48.lrc_to_cc_video.domain.ai.model.AiClipPrepared(
+        clip = clipSnapshot(title = title),
+        allowed = allowed,
+        requiresWarning = requiresWarning,
+        message = message,
+        durationMs = 28_000L,
+        outputWidth = 720,
+        outputHeight = 1280,
+        frameRateFps = 30,
+        audio = com.pockt48.lrc_to_cc_video.domain.model.ExportAudioTrack.Original,
+        mode = com.pockt48.lrc_to_cc_video.domain.model.ExportMode.Composition,
+    )
+
+    fun batchQueueState(queue: com.pockt48.lrc_to_cc_video.domain.ai.model.AiClipExportQueue) =
+        resultsState(screen = AiScreen.Batch).copy(
+            clipExport = AiClipExportUi(confirming = false, queue = queue),
+        )
 }
 
 internal class FakeAiVideoPlayer : VideoPlayer {

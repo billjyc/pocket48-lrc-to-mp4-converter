@@ -11,6 +11,20 @@ import com.pockt48.lrc_to_cc_video.data.ai.audio.AiAudioDigester
 import com.pockt48.lrc_to_cc_video.data.ai.audio.MediaExtractorAudioExtractor
 import com.pockt48.lrc_to_cc_video.data.ai.audio.MessageDigestAiAudioDigester
 import com.pockt48.lrc_to_cc_video.data.ai.auth.AiCredentialFileStore
+import com.pockt48.lrc_to_cc_video.data.ai.export.AiClipExportCoordinator
+import com.pockt48.lrc_to_cc_video.data.ai.export.ExportAuthorizationClipAuthorizer
+import com.pockt48.lrc_to_cc_video.data.ai.store.FileAiClipQueueStore
+import com.pockt48.lrc_to_cc_video.data.ai.store.FileAiHighlightReviewStore
+import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiClipExportAuthorizer
+import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiClipExports
+import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiClipQueueStore
+import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiHighlightReviewStore
+import com.pockt48.lrc_to_cc_video.domain.cache.CapabilityQueryCoordinator
+import com.pockt48.lrc_to_cc_video.domain.policy.ExportWarningAuthority
+import com.pockt48.lrc_to_cc_video.domain.repository.DeclarationCapabilityQuery
+import com.pockt48.lrc_to_cc_video.domain.repository.DeviceEnvironmentCollector
+import com.pockt48.lrc_to_cc_video.domain.repository.ExportRepository
+import com.pockt48.lrc_to_cc_video.domain.usecase.PrepareExportUseCase
 import com.pockt48.lrc_to_cc_video.data.ai.auth.AndroidKeystoreAiCredentialCipher
 import com.pockt48.lrc_to_cc_video.data.ai.remote.AiHttpTransport
 import com.pockt48.lrc_to_cc_video.data.ai.remote.AiHttpClients
@@ -148,6 +162,58 @@ internal abstract class AiModule {
         ): AiReanalysisGuardStore = FileAiReanalysisGuardStore(
             rootDirectory = File(context.noBackupFilesDir, "ai/reanalysis-guards"),
             ioDispatcher = io,
+        )
+
+        @Provides
+        @Singleton
+        fun aiHighlightReviewStore(
+            @ApplicationContext context: Context,
+            @Named("ai") io: CoroutineDispatcher,
+        ): AiHighlightReviewStore = FileAiHighlightReviewStore(
+            rootDirectory = File(context.noBackupFilesDir, "ai/reviews"),
+            ioDispatcher = io,
+        )
+
+        @Provides
+        @Singleton
+        fun aiClipQueueStore(
+            @ApplicationContext context: Context,
+            @Named("ai") io: CoroutineDispatcher,
+        ): AiClipQueueStore = FileAiClipQueueStore(
+            rootDirectory = File(context.noBackupFilesDir, "ai/clip-exports"),
+            ioDispatcher = io,
+        )
+
+        @Provides
+        @Singleton
+        fun aiClipExportAuthorizer(
+            coordinator: CapabilityQueryCoordinator,
+            environmentCollector: DeviceEnvironmentCollector,
+            declarationQuery: DeclarationCapabilityQuery,
+            warningAuthority: ExportWarningAuthority,
+        ): AiClipExportAuthorizer = ExportAuthorizationClipAuthorizer(
+            coordinator = coordinator,
+            environmentCollector = environmentCollector,
+            declarationQuery = declarationQuery,
+            warningAuthority = warningAuthority,
+        )
+
+        @Provides
+        @Singleton
+        fun aiClipExports(
+            exports: ExportRepository,
+            assets: VideoAssets,
+            prepare: PrepareExportUseCase,
+            authorizer: AiClipExportAuthorizer,
+            store: AiClipQueueStore,
+            @Named("aiTaskScope") taskScope: CoroutineScope,
+        ): AiClipExports = AiClipExportCoordinator(
+            exports = exports,
+            assets = assets,
+            prepare = prepare,
+            authorizer = authorizer,
+            store = store,
+            taskScope = taskScope,
         )
 
         @Provides
