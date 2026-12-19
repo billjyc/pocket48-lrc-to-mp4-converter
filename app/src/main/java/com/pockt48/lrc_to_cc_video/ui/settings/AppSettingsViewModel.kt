@@ -7,7 +7,6 @@ import com.pockt48.lrc_to_cc_video.domain.model.Appearance
 import com.pockt48.lrc_to_cc_video.domain.model.DanmuTextStyle
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectDefaults
 import com.pockt48.lrc_to_cc_video.domain.model.OutputPreferences
-import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.repository.AppPreferencesRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.GalleryVideos
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -91,11 +90,6 @@ internal class AppSettingsViewModel @Inject constructor(
     }
 
     fun saveProjectStyle(text: DanmuTextStyle) = save { saveFields { it.copy(text = text) } }
-
-    fun changeOutputSize(size: VideoFrameSize) {
-        if (size == state.value.savedDefaults?.size) return
-        save { saveFields { it.copy(size = size) } }
-    }
 
     fun changeExportFolder(input: String) {
         val folder = input.trim()

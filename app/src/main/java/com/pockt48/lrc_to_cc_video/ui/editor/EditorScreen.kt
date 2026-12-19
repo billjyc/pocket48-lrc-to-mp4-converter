@@ -232,9 +232,16 @@ internal fun EditorScreen(
     }
     var settingsSection by rememberSaveable { mutableStateOf(SettingsPage.Theme) }
     var settingsFrom by rememberSaveable { mutableStateOf(WorkspacePage.Settings) }
-    val openSettings: (SettingsPage) -> Unit = {
-        settingsFrom = page
-        settingsSection = it
+    // 设置内部子页面来源（例如 默认导出设置 → 默认画面），返回时回到来源子页面。
+    var settingsParent by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
+    val openSettings: (SettingsPage) -> Unit = { target ->
+        if (page == WorkspacePage.SettingsSection) {
+            settingsParent = settingsSection
+        } else {
+            settingsFrom = page
+            settingsParent = null
+        }
+        settingsSection = target
         page = WorkspacePage.SettingsSection
     }
     var libraryFrom by rememberSaveable { mutableStateOf(WorkspacePage.Home) }
@@ -427,7 +434,18 @@ internal fun EditorScreen(
     } else if (page == WorkspacePage.SettingsSection) {
         routeState.SaveableStateProvider("settings-${settingsSection.name}") {
             AppSettingsScreen(appSettings, versionName, navigation = {}, onSection = openSettings,
-                section = settingsSection, onBack = back, createStyleSample = createStyleSample,
+                section = settingsSection,
+                onBack = {
+                    val parent = settingsParent
+                    if (parent != null) {
+                        settingsSection = parent
+                        settingsParent = null
+                    } else {
+                        settingsParent = null
+                        back()
+                    }
+                },
+                createStyleSample = createStyleSample,
                 aiState = aiState, onAiEvent = aiWorkspace::onEvent)
         }
     } else if (page == WorkspacePage.Render) {

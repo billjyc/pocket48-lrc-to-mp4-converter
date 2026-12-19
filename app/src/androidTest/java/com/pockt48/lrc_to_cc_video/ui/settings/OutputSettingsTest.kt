@@ -20,13 +20,34 @@ class OutputSettingsTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun canEditExportDefaultsAndSaveAValidatedFolder() {
+    fun canEditDefaultPictureViaExportEntryAndSaveAValidatedFolder() {
         compose.onNodeWithText("设置").performClick()
         compose.onNodeWithText("默认导出设置").performScrollTo().performClick()
         compose.onNodeWithText("输出帧率").assertDoesNotExist()
         compose.onNodeWithText("24 FPS").assertDoesNotExist()
+        // UX-06：默认导出设置只读展示摘要，不出现可编辑的比例/分辨率选项。
+        compose.onNodeWithText("当前默认画面").assertExists()
+        compose.onNodeWithText("8:3").assertDoesNotExist()
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("前往默认画面设置").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("前往默认画面设置").performScrollTo().performClick()
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("默认画面").fetchSemanticsNodes().isNotEmpty()
+        }
         select("8:3")
         select("960×360")
+        compose.onNodeWithText("当前生效尺寸：960×360").performScrollTo().assertExists()
+        select("保存新项目默认样式")
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("设置已保存。").fetchSemanticsNodes().isNotEmpty()
+        }
+        // 从默认画面返回后回到默认导出设置，摘要立即显示已保存新规格。
+        compose.onNodeWithContentDescription("返回").performClick()
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("960×360").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("8:3").performScrollTo().assertExists()
         compose.onNodeWithContentDescription("返回").performClick()
         compose.waitUntil(10_000) {
             compose.onAllNodesWithText("960×360").fetchSemanticsNodes().isNotEmpty()
