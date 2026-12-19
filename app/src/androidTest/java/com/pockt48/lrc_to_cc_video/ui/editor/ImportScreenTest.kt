@@ -70,9 +70,10 @@ class ImportScreenTest {
             thread(isDaemon = true) { requests.run() }
             val address = "http://127.0.0.1:${server.localPort}"
             importLink("$address/first.lrc")
-            val recentHeading = compose.onNodeWithText("最近项目").fetchSemanticsNode().boundsInRoot
-            val templatesHeading = compose.onNodeWithText("我的模板").fetchSemanticsNode().boundsInRoot
-            assertTrue(recentHeading.top < templatesHeading.top)
+            // 使用未裁剪的布局坐标比较区块顺序：首页内容高于视口时 boundsInRoot 会被裁剪为同一底边。
+            val recentHeading = compose.onNodeWithText("最近项目").fetchSemanticsNode().positionInRoot.y
+            val templatesHeading = compose.onNodeWithText("我的模板").fetchSemanticsNode().positionInRoot.y
+            assertTrue("最近项目（$recentHeading）应位于我的模板（$templatesHeading）之前", recentHeading < templatesHeading)
             compose.onNodeWithText("继续创作").assertDoesNotExist()
             compose.onNodeWithText("当前项目").assertDoesNotExist()
             compose.onAllNodesWithText("直播回放")[0].performScrollTo().performClick()

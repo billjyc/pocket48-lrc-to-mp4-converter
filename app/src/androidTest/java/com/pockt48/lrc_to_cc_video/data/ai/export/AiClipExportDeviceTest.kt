@@ -26,7 +26,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -50,14 +49,18 @@ class AiClipExportDeviceTest {
             instrumentation.uiAutomation.grantRuntimePermission(context.packageName, "android.permission.POST_NOTIFICATIONS")
         }
         val assets = entry.videoAssets()
+        val exports = entry.aiClipExports()
         val temp = File(context.cacheDir, "ai03-source-${UUID.randomUUID()}.mp4")
-        instrumentation.context.assets.open("video/drift_30s.mp4").use { input ->
-            temp.outputStream().use { output -> input.copyTo(output) }
-        }
-        val asset = assets.adopt(temp, "ai03-device-source.mp4", "ai03-device-source")
+        var adoptedId: String? = null
         var published: Uri? = null
+        var exportStarted = false
         val jobId = "ai03-device-${UUID.randomUUID()}"
         try {
+            instrumentation.context.assets.open("video/drift_30s.mp4").use { input ->
+                temp.outputStream().use { output -> input.copyTo(output) }
+            }
+            val asset = assets.adopt(temp, "ai03-device-source.mp4", "ai03-device-source")
+            adoptedId = asset.id
             val durationMs = asset.metadata.durationUs / 1_000
             assertTrue("fixture duration too short: $durationMs", durationMs >= 15_000)
             val range = AiTimeRange(5_000L, 12_000L)
@@ -93,10 +96,10 @@ class AiClipExportDeviceTest {
                 createdAtMs = System.currentTimeMillis(),
             )
             val scope = AiAccountScope.of(requireNotNull(AiServiceAddress.parse("https://device.test")), "device")
-            val exports = entry.aiClipExports()
             exports.restore(scope, jobId)
             val preparation = exports.prepare(scope, jobId, listOf(clip))
             assertTrue("preparation not exportable: $preparation", preparation.hasExportable)
+            exportStarted = true
             exports.start(scope, jobId, listOf(clip), acceptWarning = preparation.requiresWarning)
             val queue: AiClipExportQueue = withTimeout(180_000) {
                 exports.state.filter { queue ->
@@ -108,21 +111,25 @@ class AiClipExportDeviceTest {
                 }.first()!!
             }
             val item = queue.items.single()
+            published = item.outputUri?.let(Uri::parse)
             assertEquals("AI-03 导出失败：${item.message}", AiClipExportStatus.Succeeded, item.status)
-            assertNotNull(item.outputUri)
-            published = Uri.parse(item.outputUri)
+            val outputUri = requireNotNull(published) { "AI-03 导出成功但缺少相册 URI" }
             assertTrue(item.filename.orEmpty().startsWith("ai03-device-source_AI03真机导出验收_"))
             assertTrue(item.filename.orEmpty().endsWith("-00h00m12s.mp4"))
-            assertTrue(context.contentResolver.openInputStream(published!!) != null)
+            val readable = context.contentResolver.openInputStream(outputUri)?.use { input ->
+                input.read() != -1
+            } ?: false
+            assertTrue("相册发布产物不可读：$outputUri", readable)
 
             val retriever = MediaMetadataRetriever()
             try {
-                retriever.setDataSource(context, published)
+                retriever.setDataSource(context, outputUri)
                 val outputDurationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
                     ?.toLongOrNull() ?: 0L
                 assertTrue("unexpected output duration: $outputDurationMs", outputDurationMs in 6_500L..8_000L)
-                assertNotNull(
+                assertEquals(
                     "导出的合成片段应保留原片音轨",
+                    "yes",
                     retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO),
                 )
                 val width = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toInt() ?: 0
@@ -132,9 +139,12 @@ class AiClipExportDeviceTest {
             } finally {
                 retriever.release()
             }
+        } catch (failure: Throwable) {
+            if (exportStarted) runCatching { exports.cancel() }
+            throw failure
         } finally {
             published?.let { uri -> runCatching { context.contentResolver.delete(uri, null, null) } }
-            runCatching { assets.remove(asset.id) }
+            adoptedId?.let { id -> runCatching { assets.remove(id) } }
             runCatching { temp.delete() }
         }
     }

@@ -1,0 +1,49 @@
+Extended instrumentation verification on HUAWEI NOH-AN00 (2026-12-19, continued)
+
+Device: NOH-AN00 / serial PQY5T20B19007228 / Android 12 (API 31) / HarmonyOS 4.2.0.196(C00E182R6P8/P6) / Kirin / 8GB RAM.
+Build: debug APK + androidTest APK from main-equivalent tree (test/ai-03-device-export b419d52, then fix/stale-registry-device-tests dabe262 = merged main 7d83166). Not a signed release candidate.
+Runner: adb shell am instrument -w -r -e class <class> com.pockt48.lrc_to_cc_video.debug.test/androidx.test.runner.AndroidJUnitRunner
+
+Passed (first batch, main+PR72 tree b419d52):
+- VideoFormatCompatibilityTest 2/2 (mp3 audio imported but rejected at both plan gates; AAC fixture passes composition gate)
+- ExportCoordinatorGateTest 20/20
+- ExportEncoderCaptureTest 6/6
+- ExportJournalTest 6/6
+- VideoEngineTest 5/5
+- ExportEngineParityTest 10/10 (Legacy vs Media3 contract/parity, 1/5/30-minute Media3 ranges)
+- AiClipExportDeviceTest 1/1 (AI-03 edited snapshot -> real authorization/warning token -> ExportService/Media3 -> artifact verify -> MediaStore publish)
+- MyTemplatesScreenTest 3/3
+- ExportHistoryScreenTest 2/2
+- Ux05WorksEvidenceTest 4/4
+- ImportScreenAccessibilityTest 3/3
+- OutputSpecOverlayTest 10/10
+- VideoRegionWarningTest 4/4
+- EditorWorkspaceScreenTest 8/8
+- RenderTaskScreenTest 1/1
+- ExportRangeControlsTest 2/2
+- WorkspaceColorDialogTest 5/5
+- DanmuStyleEditorTest 1/1
+- BrandResourcesTest 2/2
+- ExoVideoPlayerTest 8/8
+- VideoAssetStoreTest 9/9
+- RegistrySerializationCrossPlatformTest 5/5
+
+Skipped by assumption:
+- B05AcceptanceTest 1 skipped (requires -e b05Id argument; assumption violated, not a failure)
+
+Fixed failure:
+- CapabilityHiltInjectionTest failed on main: expected empty-registry hash dc57290c... but builtin registry contains 2 approved V2463A 720p@30 records with hash 5a07d708a4f0b38bee34c94d56eb12ccfd22479187fb6ee64827b814300abbb7.
+- BootstrapVerificationTest had the same stale "formal registry must stay empty" assertion.
+- Both tests updated to assert the builtin approved snapshot (2 records, hash 5a07d708...) while preserving "bootstrap candidates never enter formal registry"; PR #73 merged to main 7d83166.
+- After fix on device: CapabilityHiltInjectionTest 2/2 PASS; BootstrapVerificationTest 9/9 PASS.
+
+Other build/test checks on this branch:
+- ./gradlew :app:testDebugUnitTest :app:lintDebug -> BUILD SUCCESSFUL; JVM 792 passed / 0 failed / 0 skipped; Lint 0 error / 121 warning / 0 hint.
+- ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest -> BUILD SUCCESSFUL.
+
+Still NOT TESTED:
+- Other devices (iQOO Neo 10, OPPO PGFM10, Pixel API36 emulator)
+- Signed Release Candidate build/install/upgrade (no release signing config)
+- AI-03 manual single-entry tap -> gallery playback -> JianYing import walkthrough (JianYing not installed on device)
+- Real export force-stop mid-encode and ENOSPC injection; screen adaptation/dark/IME matrix
+- Backend production deployment/backup restore/OSS dedicated RAM/monitoring

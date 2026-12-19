@@ -1,0 +1,43 @@
+Backend verification evidence (frozen candidate: PR #4 @ 0a88bca; main @ ff078ac)
+
+CI:
+- main ff078ac: run 50450038748 success
+- PR #4 0a88bca: run 50456446619 success (3m9s)
+- Local full pytest (prior session, commit 0a88bca, .venv Python 3.14):
+  754 passed / 0 failed / 0 skipped / 2 warnings in 222.37s
+  compileall OK; ruff check changed files All checks passed
+  (same commit as PR #4; CI Python 3.12 also passed)
+
+Migrations:
+- 44 SQL migration files present (001..044)
+- 043_mobile_budget.sql creates mobile_budget / mobile_budget_calls
+- 044_mobile_g4b_one_job_gate.sql creates single-row durable one-job authorization gate
+- isolated fresh DB initialize applied 44 migrations
+
+Isolated preflight verification (temp DB under /tmp, not production):
+  python scripts/mobile_preflight.py <temp-db>
+    rc=0
+    mobile_jobs_active=0 mobile_jobs_leased=0 mobile_stages_in_flight_or_unknown=0
+    mobile_summary_nodes_calling_or_unknown=0 mobile_highlight_calls_calling_or_unknown=0
+    mobile_budget_calls_calling_or_unknown=0
+  python scripts/mobile_preflight.py --first-deploy <missing-path>
+    rc=0  first deploy: no database at the expected path; nothing to drain
+- Production DB NOT touched (local data/pocket48.sqlite3 sha256 6c612aec... unchanged)
+
+Isolated SQLite backup/restore verification (temp DB, mirrors scripts/backup-sqlite.sh mechanism):
+  - Initialized temp DB with 44 migrations; inserted fixture user; ran:
+      sqlite3 <db> ".backup '<backup>'"
+  - Backup: PRAGMA integrity_check = ok; schema_migrations = 44; fixture users present
+  - Restore: copy backup to fresh path; Database.initialize(); integrity_check = ok; migrations = 44; fixture users preserved
+  - backup size = 786432 bytes
+  Note: this validates SQLite .backup/restore procedure on an isolated DB, NOT the production server backup/timer.
+
+Production DB / service:
+- Not connected, not modified, no deployment performed
+- Production backup timer (deploy/systemd/pocket48-summarizer-backup.timer daily 03:30 Asia/Shanghai) and
+  scripts/backup-sqlite.sh exist in repo; actual production timer/backup files NOT VERIFIED
+
+Paid-call safety / budget / log hygiene:
+- Covered by 754-test suite (paid_call_safety, budget, mobile summary/highlights, log safe, worker CLI, one-job gate)
+- G4-B-R3 real job evidence retained (CNY 0.175221 ledger; ONEJOB consumed; no new paid calls in this phase)
+- This release phase made 0 real ASR/LLM calls
