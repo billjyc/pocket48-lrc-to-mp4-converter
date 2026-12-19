@@ -147,11 +147,12 @@ private fun HighlightsTab(
     }
     val highlightsFailed = result.modules.highlights == AiModuleState.Failed ||
         status?.modules?.highlights == AiModuleState.Failed
-    val retryable = status?.error?.retryable == true && state.gate.canAnalyze
+    val serverRetryable = status?.error?.retryable == true
+    val retryable = serverRetryable && state.gate.canAnalyze
     if (highlightsFailed) {
         AiNotice(
             title = "高光生成失败",
-            text = "总结仍可查看，待高光重试完成后更新。${status?.error?.message?.let { "原因：$it" } ?: ""}",
+            text = AiFailureText.highlightsUnavailable(serverRetryable, status?.error?.message),
             tone = AiNoticeTone.Warning,
         ) {
             if (retryable) {

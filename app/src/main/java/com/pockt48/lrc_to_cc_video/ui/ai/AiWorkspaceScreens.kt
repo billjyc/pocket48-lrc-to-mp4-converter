@@ -751,13 +751,10 @@ internal fun AiPartialScreen(
                 val errorMessage = status?.error?.message
                 if (terminal == AiJobState.PartialFailed) {
                     val completedSummary = status.modules.summary == com.pockt48.lrc_to_cc_video.domain.ai.model.AiModuleState.Completed
+                    val retryable = status.error?.retryable == true
                     AiNotice(
                         title = if (completedSummary) "已保留已完成内容" else "部分模块未完成",
-                        text = if (completedSummary && errorMessage != null) {
-                            "$errorMessage；已生成的总结不受影响，可重试失败模块或查看现有结果。"
-                        } else {
-                            errorMessage ?: "部分模块未完成，已保留可用内容。"
-                        },
+                        text = AiFailureText.partialNotice(errorMessage, completedSummary, retryable),
                         tone = AiNoticeTone.Warning,
                     )
                 } else if (terminal == AiJobState.Failed || terminal == AiJobState.Cancelled) {

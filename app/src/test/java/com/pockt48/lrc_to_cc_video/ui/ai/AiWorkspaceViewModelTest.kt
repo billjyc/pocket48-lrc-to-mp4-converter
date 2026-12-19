@@ -1235,6 +1235,45 @@ class AiWorkspaceViewModelTest {
     }
 
     @Test
+    fun coldStartRestoresSourceDisplayNameWhenOriginalAssetIsUnavailable() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val first = newHarness()
+            settle()
+            first.assets.nextDisplayName = "12min.mp4"
+            first.vm.onEvent(AiEvent.VideoPicked("content://video/main", AiPickPurpose.Source))
+            settle()
+            login(first.vm, "demo", "example")
+            reachResultsOn(first)
+            assertEquals("12min.mp4", AiHomePresentation.taskTitle(first.vm.uiState.value))
+            // 冷启动：SavedStateHandle 为空，且重启后原片访问权限不可用。
+            first.assets.unavailable += "asset-1"
+            val second = newHarness(
+                savedState = SavedStateHandle(),
+                existingRepository = first.baseRepository,
+                uploadStore = first.uploadStore,
+                guardStore = first.guardStore,
+                assets = first.assets,
+            )
+            settle()
+            val restored = second.vm.uiState.value
+            // 冷启动后停留在创作首页任务卡，标题仍应为源文件名而不是通用「直播回放」。
+            assertNull(restored.screen)
+            assertEquals("asset-1", restored.source.asset?.id)
+            assertEquals(VideoAssetAccess.Unavailable, restored.source.asset?.access)
+            assertEquals("12min.mp4", restored.source.asset?.metadata?.displayName)
+            assertEquals("12min.mp4", AiHomePresentation.taskTitle(restored))
+            second.vm.onEvent(AiEvent.ResumeTask)
+            settle()
+            val opened = second.vm.uiState.value
+            assertEquals(AiScreen.Results, opened.screen)
+            assertEquals("12min.mp4", AiHomePresentation.taskTitle(opened))
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun restoredResultIsNotLabelledOfflineWhenTheConfirmingSyncSucceeds() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {
@@ -1602,6 +1641,7 @@ class AiWorkspaceViewModelTest {
         val unavailable = mutableSetOf<String>()
         var nextFingerprint: String? = null
         var nextHasAudio = true
+        var nextDisplayName = "直播回放"
         var importCalls = 0
 
         override suspend fun import(uri: String, onProgress: (ImportVideoProgress) -> Unit): VideoAsset {
@@ -1616,7 +1656,7 @@ class AiWorkspaceViewModelTest {
                 fingerprint = fingerprint,
                 access = VideoAssetAccess.Uri(uri),
                 metadata = VideoMetadata(
-                    displayName = "直播回放",
+                    displayName = nextDisplayName,
                     durationUs = 901_000_000L,
                     rotationDegrees = 0,
                     displayWidth = 1080,

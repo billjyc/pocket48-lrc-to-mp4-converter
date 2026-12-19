@@ -226,6 +226,15 @@ internal class FakeAiAudioUploads(
         }
     }
 
+    override suspend fun assetIdFor(taskId: String): String? {
+        val active = activeScope() ?: return null
+        return mutex.withLock {
+            if (activeScope() != active) return@withLock null
+            loadScopeLocked(active)
+            records[taskId]?.takeIf { it.owner == active }?.request?.assetId
+        }
+    }
+
     override suspend fun resume(taskId: String): Boolean {
         val active = activeScope() ?: return false
         var alreadyActive = false

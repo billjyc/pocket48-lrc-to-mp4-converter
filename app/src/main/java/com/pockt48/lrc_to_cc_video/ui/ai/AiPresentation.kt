@@ -249,7 +249,7 @@ internal object AiHomePresentation {
             is AiUploadTaskState.Cancelled -> "已取消上传"
             else -> when {
                 state.job.offline && state.job.result != null -> "离线缓存"
-                state.job.status?.status == AiJobState.PartialFailed -> "部分完成 · 高光待重试"
+                state.job.status?.status == AiJobState.PartialFailed -> partialStatusLabel(state.job.status)
                 state.job.status?.status == AiJobState.Failed -> "分析失败"
                 state.job.status?.status == AiJobState.Cancelled -> "已取消"
                 state.job.status?.status == AiJobState.Completed -> "分析已完成"
@@ -265,6 +265,21 @@ internal object AiHomePresentation {
 
     fun taskTitle(state: AiWorkspaceUiState): String =
         state.source.asset?.metadata?.displayName ?: "直播回放"
+
+    /** 部分失败按实际失败模块与是否可重试映射，避免把不可重试失败显示为「待重试」。 */
+    fun partialStatusLabel(status: AiJobStatus?): String {
+        val modules = status?.modules ?: return "部分完成"
+        val retryable = status.error?.retryable == true
+        return when {
+            modules.summary == AiModuleState.Failed && modules.highlights == AiModuleState.Failed ->
+                "部分完成 · 总结与高光失败"
+            modules.summary == AiModuleState.Failed -> "部分完成 · 总结失败"
+            modules.highlights == AiModuleState.Failed ->
+                if (retryable) "部分完成 · 高光待重试" else "部分完成 · 高光未完成"
+            modules.transcript == AiModuleState.Failed -> "部分完成 · 语音识别失败"
+            else -> "部分完成"
+        }
+    }
 
     fun resumeScreen(state: AiWorkspaceUiState): AiScreen {
         if (!state.serviceEnabled) return AiScreen.Blocked
@@ -290,6 +305,26 @@ internal object AiHomePresentation {
             state.source.asset != null -> AiScreen.Source
             else -> AiScreen.Login
         }
+    }
+}
+
+/** 部分失败提示文案：按真实失败模块与 retryable 区分是否可重试或重试高光。 */
+internal object AiFailureText {
+    fun partialNotice(errorMessage: String?, completedSummary: Boolean, retryable: Boolean): String = when {
+        completedSummary && errorMessage != null && retryable ->
+            "$errorMessage；已生成的总结不受影响，可重试失败模块或查看现有结果。"
+        completedSummary && errorMessage != null ->
+            "$errorMessage；已生成的总结不受影响，可查看现有结果。"
+        else -> errorMessage ?: "部分模块未完成，已保留可用内容。"
+    }
+
+    fun highlightsUnavailable(retryable: Boolean, errorMessage: String?): String {
+        val lead = if (retryable) {
+            "总结仍可查看，待高光重试完成后更新。"
+        } else {
+            "总结仍可查看，本次未生成高光结果。"
+        }
+        return lead + (errorMessage?.let { "原因：$it" } ?: "")
     }
 }
 

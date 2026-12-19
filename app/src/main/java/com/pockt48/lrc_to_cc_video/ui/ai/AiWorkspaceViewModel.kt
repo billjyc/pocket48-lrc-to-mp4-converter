@@ -464,13 +464,34 @@ internal class AiWorkspaceViewModel @Inject constructor(
             savedJobId != null -> restored.firstOrNull { it is AiUploadTaskState.Completed && it.jobId == savedJobId }
             else -> restored.lastOrNull { it !is AiUploadTaskState.Cancelled }
         }
+        val restoredSource = restoredAsset ?: if (candidate is AiUploadTaskState.Completed) {
+            val assetId = try {
+                uploads.assetIdFor(candidate.taskId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not read restored AI source id", error)
+                null
+            }
+            if (assetId != null) {
+                try {
+                    assets.verify(assetId)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    Log.w(TAG, "Could not restore AI source asset", error)
+                    null
+                }
+            } else null
+        } else null
+        if (!isCurrent(context)) return
         if (candidate == null && savedJobId != null) {
-            restoreSavedSnapshot(context, savedJobId, savedTaskId, restoredAsset)
+            restoreSavedSnapshot(context, savedJobId, savedTaskId, restoredSource)
             return
         }
-        if (restoredAsset != null) {
-            mutableState.update { it.copy(source = it.source.copy(asset = restoredAsset)) }
-            if (linkedAssetFingerprint == null) linkedAssetFingerprint = restoredAsset.fingerprint
+        if (restoredSource != null) {
+            mutableState.update { it.copy(source = it.source.copy(asset = restoredSource)) }
+            if (linkedAssetFingerprint == null) linkedAssetFingerprint = restoredSource.fingerprint
         }
         if (candidate == null) return
         when (candidate) {

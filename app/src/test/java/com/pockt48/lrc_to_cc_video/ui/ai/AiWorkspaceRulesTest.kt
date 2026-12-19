@@ -10,8 +10,13 @@ import com.pockt48.lrc_to_cc_video.domain.ai.AiResultRules
 import com.pockt48.lrc_to_cc_video.domain.ai.AiReviewBudgetRules
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmaku
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmakuItem
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiErrorInfo
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiHighlight
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiHighlightCategory
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobState
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobStatus
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiModuleState
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiModules
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiPreferences
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReviewBudget
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiSummaryChapter
@@ -170,6 +175,44 @@ class AiWorkspaceRulesTest {
         assertEquals("15:01", AiFormat.time(901_000L))
         assertEquals("00:11–00:41", AiFormat.range(11_000L, 41_000L))
         assertEquals("30 秒", AiFormat.seconds(30_000L))
+    }
+
+    @Test
+    fun partialFailureLabelsAndNoticesFollowActualModuleAndRetryability() {
+        fun status(summary: AiModuleState, highlights: AiModuleState, retryable: Boolean) = AiJobStatus(
+            schemaVersion = 1,
+            jobId = "job",
+            status = AiJobState.PartialFailed,
+            revision = 1,
+            resultVersion = 0,
+            progress = null,
+            modules = AiModules(AiModuleState.Completed, summary, highlights),
+            warnings = emptyList(),
+            error = AiErrorInfo("e", "分析阶段失败", retryable, "req"),
+        )
+
+        val summaryFailed = status(AiModuleState.Failed, AiModuleState.Pending, retryable = false)
+        val highlightsFailed = status(AiModuleState.Completed, AiModuleState.Failed, retryable = false)
+        val highlightsRetryable = status(AiModuleState.Completed, AiModuleState.Failed, retryable = true)
+        assertEquals("部分完成 · 总结失败", AiHomePresentation.partialStatusLabel(summaryFailed))
+        assertEquals("部分完成 · 高光未完成", AiHomePresentation.partialStatusLabel(highlightsFailed))
+        assertEquals("部分完成 · 高光待重试", AiHomePresentation.partialStatusLabel(highlightsRetryable))
+        assertEquals(
+            "分析阶段失败；已生成的总结不受影响，可查看现有结果。",
+            AiFailureText.partialNotice("分析阶段失败", completedSummary = true, retryable = false),
+        )
+        assertTrue(
+            AiFailureText.partialNotice("分析阶段失败", completedSummary = true, retryable = true)
+                .contains("可重试失败模块"),
+        )
+        assertEquals(
+            "总结仍可查看，本次未生成高光结果。原因：分析阶段失败",
+            AiFailureText.highlightsUnavailable(retryable = false, errorMessage = "分析阶段失败"),
+        )
+        assertEquals(
+            "总结仍可查看，待高光重试完成后更新。原因：分析阶段失败",
+            AiFailureText.highlightsUnavailable(retryable = true, errorMessage = "分析阶段失败"),
+        )
     }
 
     private fun highlight(id: String, category: String, start: Long, end: Long, score: Int) = AiHighlight(

@@ -22,6 +22,9 @@ internal interface AiAudioUploads {
 
     suspend fun restore(): List<AiUploadTaskState>
 
+    /** 恢复任务来源展示信息：返回持久任务记录关联的本地素材 ID；无记录时返回 null。 */
+    suspend fun assetIdFor(taskId: String): String? = null
+
     suspend fun resume(taskId: String): Boolean
 
     suspend fun cancel(taskId: String)
