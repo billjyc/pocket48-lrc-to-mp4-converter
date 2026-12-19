@@ -288,6 +288,6 @@ class BootstrapVerificationTest {
 
     private companion object {
         const val TAG = "BootstrapVerify"
-        const val BUILTIN_REGISTRY_SHA256 = "5a07d708a4f0b38bee34c94d56eb12ccfd22479187fb6ee64827b814300abbb7"
+        const val BUILTIN_REGISTRY_SHA256 = "1fab1b8ed39effb6b2cec84190970fda44848464a04186c4fc3671283d58b212"
     }
 }

@@ -21,6 +21,8 @@ import org.junit.Test
 class BuiltinVerifiedRegistrySourceTest {
 
     private val v2463aDevice = DeviceIdentity("vivo", "V2463A", 37)
+    private val nohAn00Device = DeviceIdentity("HUAWEI", "NOH-AN00", 31)
+    private val approvedSpec = OutputSpec(1280, 720, 30)
 
     private fun lookupOn(
         source: RegistryVersionSource,
@@ -39,47 +41,90 @@ class BuiltinVerifiedRegistrySourceTest {
     )
 
     @Test
-    fun builtInSourceContainsOnlyApprovedV2463a720p30Records() {
+    fun builtInSourceContainsOnlyApproved720p30Records() {
         val source = BuiltinVerifiedRegistrySource.builtIn()
         val records = source.currentSnapshot.records
         assertEquals(1, source.currentSnapshot.version.schemaVersion)
-        assertEquals(2, records.size)
-        assertTrue(records.all { it.device == v2463aDevice && it.spec == OutputSpec(1280, 720, 30) })
-        assertEquals(setOf(ExportMode.PureDanmu, ExportMode.Composition), records.map { it.mode }.toSet())
+        assertEquals(4, records.size)
+        assertEquals(setOf(v2463aDevice, nohAn00Device), records.map { it.device }.toSet())
+        assertTrue(records.all { it.spec == approvedSpec })
+        for (device in listOf(v2463aDevice, nohAn00Device)) {
+            assertEquals(
+                setOf(ExportMode.PureDanmu, ExportMode.Composition),
+                records.filter { it.device == device }.map { it.mode }.toSet(),
+            )
+        }
         assertEquals(source.currentSnapshot.version, source.current)
     }
 
     @Test
     fun approvedRecordsMatchApprovedDeviceSpecAndBothModes() {
         val source = BuiltinVerifiedRegistrySource.builtIn()
-        val environment = source.currentSnapshot.records.first().environment
-        for (mode in ExportMode.entries) {
-            val match = lookupOn(source, v2463aDevice, OutputSpec(1280, 720, 30), mode, environment)
-            assertTrue("mode=$mode", match is VerifiedMatchResult.Matched)
+        for (device in listOf(v2463aDevice, nohAn00Device)) {
+            val environment = source.currentSnapshot.records.first { it.device == device }.environment
+            for (mode in ExportMode.entries) {
+                val match = lookupOn(source, device, approvedSpec, mode, environment)
+                assertTrue("device=$device mode=$mode", match is VerifiedMatchResult.Matched)
+            }
         }
     }
 
     @Test
     fun unapprovedSpecOrDeviceIsNotMatched() {
         val source = BuiltinVerifiedRegistrySource.builtIn()
-        val environment = source.currentSnapshot.records.first().environment
+        val v2463aEnvironment = source.currentSnapshot.records.first { it.device == v2463aDevice }.environment
+        val nohEnvironment = source.currentSnapshot.records.first { it.device == nohAn00Device }.environment
         assertEquals(
             VerifiedMatchResult.NotMatched,
-            lookupOn(source, v2463aDevice, OutputSpec(1920, 1080, 30), ExportMode.PureDanmu, environment),
+            lookupOn(source, v2463aDevice, OutputSpec(1920, 1080, 30), ExportMode.PureDanmu, v2463aEnvironment),
         )
         assertEquals(
             VerifiedMatchResult.NotMatched,
-            lookupOn(source, v2463aDevice, OutputSpec(1280, 720, 24), ExportMode.PureDanmu, environment),
+            lookupOn(source, v2463aDevice, OutputSpec(1280, 720, 24), ExportMode.PureDanmu, v2463aEnvironment),
         )
-        val encoder = EncoderIdentity("OMX.hisi.video.encoder.avc", true)
+        assertEquals(
+            VerifiedMatchResult.NotMatched,
+            lookupOn(source, nohAn00Device, OutputSpec(1920, 1080, 30), ExportMode.PureDanmu, nohEnvironment),
+        )
+        assertEquals(
+            VerifiedMatchResult.NotMatched,
+            lookupOn(source, nohAn00Device, OutputSpec(1280, 720, 24), ExportMode.PureDanmu, nohEnvironment),
+        )
+        // Same device/spec but an unapproved fingerprint or encoder must not match.
+        val modifiedEncoders = nohEnvironment.avcEncoders.map { encoder ->
+            if (encoder.codecName == "OMX.hisi.video.encoder.avc") encoder.copy(hardwareAccelerated = false) else encoder
+        }
         assertEquals(
             VerifiedMatchResult.NotMatched,
             lookupOn(
                 source,
-                DeviceIdentity("HUAWEI", "NOH-AN00", 31),
-                OutputSpec(1280, 720, 30),
+                nohAn00Device,
+                approvedSpec,
                 ExportMode.Composition,
-                DeviceEnvironmentFingerprint("fingerprint", listOf(encoder), "1.11.1", 1),
+                nohEnvironment.copy(
+                    buildFingerprint = "fingerprint",
+                    avcEncoders = listOf(EncoderIdentity("OMX.hisi.video.encoder.avc", true)),
+                ),
+            ),
+        )
+        assertEquals(
+            VerifiedMatchResult.NotMatched,
+            lookupOn(
+                source,
+                nohAn00Device,
+                approvedSpec,
+                ExportMode.Composition,
+                nohEnvironment.copy(avcEncoders = modifiedEncoders),
+            ),
+        )
+        assertEquals(
+            VerifiedMatchResult.NotMatched,
+            lookupOn(
+                source,
+                DeviceIdentity("OPPO", "PGFM10", 31),
+                approvedSpec,
+                ExportMode.Composition,
+                nohEnvironment,
             ),
         )
     }

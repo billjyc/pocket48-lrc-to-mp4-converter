@@ -34,7 +34,7 @@
 | 移动端有效 LLM 配置 | Summary/Highlight 代码通过 `model_copy` 覆盖为 `external_retry_attempts=1`、`llm_token_limit_field=max_completion_tokens`、输出上限 8192；基础 Web 配置保持 `max_tokens`/retry=3，不修改共享 Web 模型 |
 | 生产 Web DB | SHA-256 仍为 `6c612aecd4ff0679f3e6c1480ce25d5f4a891898e0d66da7738c9e8be793c64d`，未触碰 |
 | 本机 `.env` 权限 | `0600`（仅检查权限，未读取/输出内容） |
-| 设备状态 | 当前 `adb devices` 为空（设备未连接）；历史设备 NOH-AN00/Android 12 与样本 `12min.mp4` SHA `e4d8939f…6381812` 记录保留 |
+| 设备状态 | **当前已连接 HUAWEI NOH-AN00（Android 12 / API 31，1344×2772，HarmonyOS `NOH-AN00 4.2.0.196(C00E182R6P6)`）**；已加入设备验证名单与内置 Verified Registry（720p@30 PureDanmu + Composition）；样本 `/sdcard/DCIM/Camera/12min.mp4` 存在，SHA-256 `e4d8939f402772275cdc7adfd0d12e2e15a8486ae919ac30797d06c1e6381812` 已核验（不记录完整设备序列号） |
 | aiInt 证书资源 | 仓库默认 `app/src/aiInt/res/raw/ai_int_local_cert.pem` SHA-256 `0a34c821…`；历史 R3 使用临时匹配证书（已还原） |
 
 ## 4. 重新进入 G3/G4 真实执行的前置条件（缺一不放行）
@@ -44,7 +44,7 @@
 1. **阶段范围**：仅 G3（短样本单任务），还是 G3 + G4（G4 高光重排另行授权、另行隔离环境）。
 2. **样本**：使用设备上已有授权 `12min.mp4`（SHA `e4d8939f…6381812`），还是新的 60–120 秒有人声样本；确认来源授权与预期时长。
 3. **费用授权**：新隔离实例累计预算上限 **CNY 5.00**、**最多 1 个真实 job**；确认历史 pending 账单先核对/接受（G4-B 0.104301 / R3 0.175221 / G3 历史约 0.04，后者未独立复核）。
-4. **设备与时间窗口**：重新连接 NOH-AN00（或其他约定设备）并确认样本仍存在/哈希一致；确认执行窗口。
+4. **设备与时间窗口**：NOH-AN00 当前已连接且样本哈希已核验；仍待确认执行窗口（如改用其他设备需重新核验）。
 
 ### 4.2 隔离与安全清单（执行前逐项核对）
 
@@ -75,8 +75,8 @@
 
 ## 6. 当前阻塞与待确认
 
-- 设备当前未连接；样本可用性/哈希需执行前重新核验。
-- PR #79（G0-G2 收尾文档）仍待审阅/合并；不影响 Backend/Android main CI 已绿，但文档链接以 PR #79 合并后为准。
+- 设备已重新连接（HUAWEI NOH-AN00，Android 12/API31），样本 `12min.mp4` 存在且 SHA-256 已核验；执行前如设备断开或样本变化需重新核验。
+- PR #79（G0-G2 收尾文档）及后续隐私脱敏 PR 已合并；Android/Backend main CI 已绿。
 - 生产部署内部状态与 `deploy-common.sh` mobile drain 仍未核验/修复；不影响本机隔离 G3/G4 准备，但阻断生产部署。
 - 当前没有任何真实 G3/G4 授权；**尚未产生新一轮费用**（本准备 CNY 0.00）。
 

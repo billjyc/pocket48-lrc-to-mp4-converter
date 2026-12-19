@@ -29,12 +29,12 @@ REPORT：实施者报告；STATIC：固定 SHA 源码/测试静态核查；EXECU
 
 ## 设备与真机验证计划
 
-以下设备来自此前项目交接，当前连接状态未核实。不得以模拟器或单元测试代替真机编码器认证。
+以下设备名单于 2026-12-19 更新：HUAWEI NOH-AN00 当前已连接并完成环境、样本与真机取证核验（不记录完整设备序列号）；其余设备连接状态以执行时 `adb devices` 为准。不得以模拟器或单元测试代替真机编码器认证。
 
 | 设备 | 已知环境 | 用途 |
 |---|---|---|
 | iQOO Neo 10 | 系统/编码器待重新采集 | 主测，性能与长时导出 |
-| HUAWEI NOH-AN00 | Android 12/API31 | B-02-A smoke；B-02.5 优先 Bootstrap |
+| HUAWEI NOH-AN00 | Android 12/API31；HarmonyOS `NOH-AN00 4.2.0.196(C00E182R6P6)`；1344×2772；Build fingerprint `HUAWEI/NOH-AN00/HWNOH:12/HUAWEINOH-AN00/104.2.0.196C00:user/release-keys` | **当前已连接（2026-12-19）**；已验证 B-02-A smoke、B-02.5 Bootstrap、长视频 720P30 矩阵、AI-INT；B-05 720p@30 PureDanmu + Composition 真机取证通过并加入内置 Verified Registry（见 `docs/optimization/ux-03-03-b-05/04-noh-an00-registry-approval-20261219.md`） |
 | OPPO PGFM10 | Android 16/API36 | 兼容与多设备验收 |
 | Pixel 模拟器 | API36 | 逻辑/UI/Android 运行时测试，不认定真机 VERIFIED |
 | API28 | 设备待落实 | 最低版本兼容与硬件身份不可得分支 |
