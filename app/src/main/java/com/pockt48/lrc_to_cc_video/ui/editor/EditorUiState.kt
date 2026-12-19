@@ -80,8 +80,6 @@ internal data class EditorUiState(
     val preparingTimeline: Boolean = false,
     val awaitingPermission: Boolean = false,
     val permissionToLaunch: ExportPermission? = null,
-    /** AllowWithWarning 策略下等待用户确认导出警告。 */
-    val pendingExportWarning: Boolean = false,
     val submitting: Boolean = false,
     val export: ExportState = ExportState.Idle,
 ) {
@@ -127,14 +125,14 @@ internal data class EditorUiState(
                 request.mode == effectiveExportMode
         }
 
-    /** UI 层是否允许点击导出：由领域策略决议翻译并校验快照一致性；业务层执行前仍会再次校验。 */
+    /** 设备诊断快照的历史策略结果，仅供诊断，不控制导出。 */
     val capabilityPermitsExport: Boolean
         get() = frameRateAuthorizedForExport &&
             capabilityAppliesToCurrentState &&
             editorCapabilityPermitsExport(capability)
     val clip get() = exportRange.resolve(durationUs, effectiveFrameRateFps)
     val formValid get() = !offsetError && !durationError
-    val exportInProgress get() = export is ExportState.Working || awaitingPermission || submitting || pendingExportWarning
+    val exportInProgress get() = export is ExportState.Working || awaitingPermission || submitting
     val canImport get() = ready && !loading && !updatingProject && !exportInProgress
 
     /** 素材未失效时才允许选择完整合成。 */
@@ -209,8 +207,6 @@ internal sealed interface EditorUiEvent {
     data class Generate(val permission: ExportPermission?) : EditorUiEvent
     data class PermissionReturned(val permission: ExportPermission, val granted: Boolean) : EditorUiEvent
     data class PermissionLaunchFailed(val permission: ExportPermission) : EditorUiEvent
-    data object ConfirmExportWarning : EditorUiEvent
-    data object DismissExportWarning : EditorUiEvent
     data class CancelExport(val id: String) : EditorUiEvent
     data object PickVideo : EditorUiEvent
     data class VideoPicked(val uri: String) : EditorUiEvent

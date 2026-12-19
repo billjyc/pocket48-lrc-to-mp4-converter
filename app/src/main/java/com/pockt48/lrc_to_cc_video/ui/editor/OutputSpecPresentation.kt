@@ -6,10 +6,8 @@ import com.pockt48.lrc_to_cc_video.domain.model.CapabilityState
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPolicy
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPolicyResolution
 import com.pockt48.lrc_to_cc_video.domain.model.OutputPresets
-import com.pockt48.lrc_to_cc_video.domain.model.VerifiedMatchResult
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
-import com.pockt48.lrc_to_cc_video.domain.policy.ExportPolicyGate
 import kotlin.math.abs
 
 /**
@@ -42,20 +40,8 @@ internal fun requiresAspectRatioConfirmation(current: VideoFrameSize, target: Vi
 internal fun outputSpecSummary(size: VideoFrameSize, frameRateFps: Int): String =
     "${size.width}×${size.height} · $frameRateFps fps"
 
-/**
- * 24/25 FPS 为独立硬门禁（PD-4/D-036）：仅当当前规格已取得匹配 VERIFIED 且策略允许执行时才可选用。
- * 不把“未知其他帧率”的验证状态推测为可用；30/50/60 可自由选择并由实际策略展示禁用/警告原因。
- */
-internal fun outputFrameRateOptionEnabled(state: EditorUiState, frameRateFps: Int): Boolean {
-    if (frameRateFps !in OutputPresets.FRAME_RATES) return false
-    if (frameRateFps != 24 && frameRateFps != 25) return true
-    if (!state.ready || !state.capabilityAppliesToCurrentState) return false
-    val capability = state.capability
-    if (capability.loading || capability.error != null) return false
-    if (capability.spec?.fps != frameRateFps) return false
-    if (capability.verifiedMatch !is VerifiedMatchResult.Matched) return false
-    return ExportPolicyGate.permitsExecution(capability.policy)
-}
+internal fun outputFrameRateOptionEnabled(frameRateFps: Int): Boolean =
+    frameRateFps in OutputPresets.FRAME_RATES
 
 /** 能力状态徽标：五态 CapabilityState 与查询生命周期/待决状态分开呈现。 */
 @StringRes

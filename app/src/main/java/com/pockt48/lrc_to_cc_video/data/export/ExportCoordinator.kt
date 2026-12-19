@@ -8,7 +8,6 @@ import com.pockt48.lrc_to_cc_video.data.export.engine.LegacyExportEngine
 import com.pockt48.lrc_to_cc_video.data.export.engine.Media3ExportEngine
 import com.pockt48.lrc_to_cc_video.data.image.BackgroundImageFiles
 import com.pockt48.lrc_to_cc_video.data.settings.ExportEngineSwitch
-import com.pockt48.lrc_to_cc_video.domain.cache.CapabilityQueryCoordinator
 import com.pockt48.lrc_to_cc_video.domain.model.ExportAudioTrack
 import com.pockt48.lrc_to_cc_video.domain.model.ExportBackground
 import com.pockt48.lrc_to_cc_video.domain.model.ExportEngineKind
@@ -18,13 +17,6 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportStage
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import com.pockt48.lrc_to_cc_video.domain.model.OutputPresets
 import com.pockt48.lrc_to_cc_video.domain.model.OutputSpec
-import com.pockt48.lrc_to_cc_video.domain.model.VerifiedMatchResult
-import com.pockt48.lrc_to_cc_video.domain.policy.ExportAuthorization
-import com.pockt48.lrc_to_cc_video.domain.policy.ExportAuthorizationEvaluator
-import com.pockt48.lrc_to_cc_video.domain.policy.ExportExecutionBinding
-import com.pockt48.lrc_to_cc_video.domain.policy.ExportWarningAuthority
-import com.pockt48.lrc_to_cc_video.domain.repository.DeclarationCapabilityQuery
-import com.pockt48.lrc_to_cc_video.domain.repository.DeviceEnvironmentCollector
 import com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets
 import com.pockt48.lrc_to_cc_video.domain.repository.VideoLease
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -61,19 +53,8 @@ internal class ExportCoordinator @Inject constructor(
     private val legacyEngine: LegacyExportEngine,
     private val media3Engine: Media3ExportEngine,
     private val assets: VideoAssets,
-    private val environmentCollector: DeviceEnvironmentCollector,
-    private val declarationQuery: DeclarationCapabilityQuery,
-    private val capabilityCoordinator: CapabilityQueryCoordinator,
-    private val warningAuthority: ExportWarningAuthority,
     private val artifactVerifier: ExportArtifactVerifier,
 ) {
-    private val gateScope = Any()
-    private val exportGate = ExportAuthorizationEvaluator(
-        coordinator = capabilityCoordinator,
-        environmentCollector = environmentCollector,
-        declarationQuery = declarationQuery,
-        scope = gateScope,
-    )
     private val mutex = Mutex()
     private val status = MutableStateFlow<ExportState>(ExportState.Idle)
     val state = status.asStateFlow()
@@ -108,35 +89,11 @@ internal class ExportCoordinator @Inject constructor(
     }
 
     suspend fun submit(plan: ExportPlan, startService: (String) -> Unit) {
-        // 实际执行前独立校验：帧率授权边界 + 冻结 FPS 集合 + 最新设备环境/Registry 下的策略决议。
-        // 门禁拒绝时不恢复/写入日志、不申请素材租约、不启动前台服务、不创建任务。
         if (!plan.frameRateAuthorized) {
             throw IllegalStateException("项目保存的输出帧率无效，请重新选择帧率后再导出")
         }
         if (plan.frameRateFps !in OutputPresets.FRAME_RATES) {
             throw IllegalStateException("输出帧率无效，请重新选择帧率后再导出")
-        }
-        val spec = OutputSpec(plan.style.size.width, plan.style.size.height, plan.frameRateFps)
-        val authorization = exportGate.authorize(spec, plan.mode)
-        val authorized = when (authorization) {
-            is ExportAuthorization.Authorized -> authorization
-            is ExportAuthorization.Denied -> throw IllegalStateException(authorization.message)
-        }
-        val resolution = authorized.resolution
-        // 警告确认不应由调用方布尔值决定：AllowWithWarning 必须持有与计划内容及最新授权上下文绑定的确认令牌。
-        val binding = if (authorized.warningRequired) {
-            ExportExecutionBinding.of(plan, authorized.authorizationContext)
-        } else {
-            null
-        }
-        if (binding != null && !warningAuthority.matches(plan.warningConfirmationToken, binding)) {
-            throw IllegalStateException("当前规格需要确认导出警告，请重新确认后再导出")
-        }
-        // 路径 A（Allow）的已验证编码器身份来自 Matched 记录；路径 B（AllowWithWarning）只记录、不核验。
-        val expectedCodecName = (authorized.authorizationContext.verifiedMatch as? VerifiedMatchResult.Matched)
-            ?.record?.encoder?.codecName
-        if (!authorized.warningRequired && expectedCodecName == null) {
-            throw IllegalStateException("已验证导出缺少编码器记录，暂不可导出")
         }
         restore()
         val picture = plan.style.customBackground
@@ -155,16 +112,6 @@ internal class ExportCoordinator @Inject constructor(
                 var journalWritten = false
                 var imageId: String? = null
                 try {
-                    // 初步快速校验；最终原子校验放在全部挂起准备工作完成后、发布任务/启动服务前。
-                    if (!capabilityCoordinator.isCurrent(resolution.token)) {
-                        throw IllegalStateException("设备能力策略已过期，请重试")
-                    }
-                    if (binding != null) {
-                        val confirmation = plan.warningConfirmationToken
-                        if (!warningAuthority.matches(confirmation, binding)) {
-                            throw IllegalStateException("警告确认已失效，请重新确认后再导出")
-                        }
-                    }
                     val timestamp = SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.ROOT).format(Date())
                     val token = UUID.randomUUID().toString()
                     val id = "$timestamp-$token"
@@ -186,26 +133,13 @@ internal class ExportCoordinator @Inject constructor(
                         withContext(Dispatchers.IO) { journal.write(record) }
                     }
                     journalWritten = true
-                    // 全部可能挂起的准备工作完成后，原子地重新校验能力令牌并消费警告确认令牌（中间无挂起点）。
-                    if (!capabilityCoordinator.isCurrent(resolution.token)) {
-                        throw IllegalStateException("设备能力策略已过期，请重试")
-                    }
-                    if (binding != null) {
-                        val confirmation = plan.warningConfirmationToken
-                        if (!warningAuthority.consume(confirmation, binding)) {
-                            throw IllegalStateException("警告确认已失效，请重新确认后再导出")
-                        }
-                    }
-                    if (!capabilityCoordinator.isCurrent(resolution.token)) {
-                        throw IllegalStateException("设备能力策略已过期，请重试")
-                    }
                     currentCoroutineContext().ensureActive()
                     work = Work(
                         id,
                         snapshot,
                         engineFor(kind, plan),
                         lease,
-                        ExportEncoderControl(taskId = id, expectedCodecName = expectedCodecName),
+                        ExportEncoderControl(taskId = id, expectedCodecName = null),
                     )
                     accepted = true
                     leaseTransferred = true
@@ -302,20 +236,12 @@ internal class ExportCoordinator @Inject constructor(
             job.ensureActive()
             logStage(ExportStage.Finalizing)
             updateProgress(id, 99, ExportStage.Finalizing)
-            // 路径 A（Allow）核验实际编码器身份；路径 B（AllowWithWarning）只受控记录实际编码器，不认定 VERIFIED。
-            val encoderPath = if (active.encoderControl.expectedCodecName != null) "A" else "B"
             Log.i(
                 TAG,
-                "encoderCapture task=$id path=$encoderPath requested=${capture.requestedCodecName} " +
+                "encoderCapture task=$id requested=${capture.requestedCodecName} " +
                     "actualVideo=${capture.capturedVideoCodecName} actualAudio=${capture.capturedAudioCodecName} " +
                     "source=${capture.captureSource}",
             )
-            // B-04 发布前门禁：编码器身份核验（路径 A）+ 产物验证（容器/音轨/帧率统计/FFmpeg 完整解码）。
-            // 任一不通过即 Fail Closed，不写 bytes、不发布相册，最终由 finally 清理临时文件。
-            val encoderFailures = ExportEncoderVerification.verify(active.encoderControl, capture)
-            if (encoderFailures.isNotEmpty()) {
-                throw IllegalStateException("编码器身份验证失败：${encoderFailures.joinToString("；")}")
-            }
             val spec = OutputSpec(active.plan.style.size.width, active.plan.style.size.height, active.plan.frameRateFps)
             val verification = artifactVerifier.verify(file, active.plan, spec)
             val stats = verification.ptsStats

@@ -8,11 +8,9 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performScrollTo
 import com.pockt48.lrc_to_cc_video.domain.model.CapabilityQueryResult
 import com.pockt48.lrc_to_cc_video.domain.model.CapabilityState
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
@@ -103,7 +101,7 @@ class EditorCapabilityUiTest {
     )
 
     @Test
-    fun capabilityNoticeAndExportButtonReflectPolicyWithoutMislabeling() {
+    fun deviceDiagnosticsDoNotBlockExportOrDisplayWarnings() {
         val spec = OutputSpec(1280, 720, 30)
         val unverifiedBlock = capability(
             spec = spec,
@@ -115,11 +113,10 @@ class EditorCapabilityUiTest {
         val editor = mutableStateOf(workspaceState(VideoSize.LANDSCAPE_MEDIUM, unverifiedBlock))
         show(editor)
 
-        compose.onNodeWithTag("editor-capability-status").performScrollTo()
-            .assertExists()
-        compose.onNodeWithText("当前规格尚未通过设备验证。").assertExists()
+        compose.onNodeWithTag("editor-capability-status").assertDoesNotExist()
+        compose.onNodeWithText("当前规格尚未通过设备验证。").assertDoesNotExist()
         compose.onNodeWithText("设备明确不支持当前规格。").assertDoesNotExist()
-        compose.onNodeWithTag("editor-top-export").assertIsNotEnabled()
+        compose.onNodeWithTag("editor-top-export").assertIsEnabled()
 
         compose.runOnIdle {
             editor.value = editor.value.copy(
@@ -133,7 +130,7 @@ class EditorCapabilityUiTest {
             )
         }
         compose.waitForIdle()
-        compose.onNodeWithText("当前规格尚未通过设备验证，可尝试导出。").assertExists()
+        compose.onNodeWithText("当前规格尚未通过设备验证，可尝试导出。").assertDoesNotExist()
         compose.onNodeWithTag("editor-top-export").assertIsEnabled()
 
         compose.runOnIdle {
@@ -148,7 +145,7 @@ class EditorCapabilityUiTest {
             )
         }
         compose.waitForIdle()
-        compose.onNodeWithText("设备能力查询失败，可尝试导出。").assertExists()
+        compose.onNodeWithText("设备能力查询失败，可尝试导出。").assertDoesNotExist()
         compose.onNodeWithText("设备明确不支持当前规格。").assertDoesNotExist()
         compose.onNodeWithTag("editor-top-export").assertIsEnabled()
 
@@ -164,12 +161,12 @@ class EditorCapabilityUiTest {
             )
         }
         compose.waitForIdle()
-        compose.onNodeWithText("设备明确不支持当前规格。").assertExists()
-        compose.onNodeWithTag("editor-top-export").assertIsNotEnabled()
+        compose.onNodeWithText("设备明确不支持当前规格。").assertDoesNotExist()
+        compose.onNodeWithTag("editor-top-export").assertIsEnabled()
     }
 
     @Test
-    fun outputSpecSwitchUpdatesLabelAndCapabilityNotice() {
+    fun outputSpecSwitchUpdatesLabelWithoutWarning() {
         val customSpec = OutputSpec(1280, 480, 30)
         val warning = capability(
             spec = customSpec,
@@ -182,7 +179,7 @@ class EditorCapabilityUiTest {
         show(editor)
 
         compose.onNodeWithText("1280×480").assertExists()
-        compose.onNodeWithText("当前规格尚未通过设备验证，可尝试导出。").assertExists()
+        compose.onNodeWithText("当前规格尚未通过设备验证，可尝试导出。").assertDoesNotExist()
 
         val standardSpec = OutputSpec(1920, 1080, 30)
         compose.runOnIdle {
@@ -201,7 +198,7 @@ class EditorCapabilityUiTest {
 
         compose.onNodeWithText("1080p").assertExists()
         compose.onNodeWithText("当前规格尚未通过设备验证，可尝试导出。").assertDoesNotExist()
-        compose.onNodeWithText("当前规格尚未通过设备验证。").assertExists()
-        compose.onNodeWithTag("editor-top-export").assertIsNotEnabled()
+        compose.onNodeWithText("当前规格尚未通过设备验证。").assertDoesNotExist()
+        compose.onNodeWithTag("editor-top-export").assertIsEnabled()
     }
 }

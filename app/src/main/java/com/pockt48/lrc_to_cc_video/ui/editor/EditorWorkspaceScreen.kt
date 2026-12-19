@@ -172,9 +172,6 @@ internal fun EditorWorkspaceScreen(
         return
     }
 
-    val supportedSelection = outputChoices?.let {
-        it.image != picture?.image || it.selected != style.size || it.failed || style.size in it.supported
-    } ?: true
     val startExportLabel = stringResource(
         if (state.effectiveExportMode == ExportMode.Composition) R.string.workbench_start_composition_export
         else R.string.workbench_start_danmu_export
@@ -250,7 +247,7 @@ internal fun EditorWorkspaceScreen(
                             showOutputOverlay = false
                             onGenerate()
                         },
-                        enabled = state.canExport && supportedSelection && state.capabilityPermitsExport,
+                        enabled = state.canExport && state.frameRateAuthorizedForExport,
                         modifier = Modifier.heightIn(min = WorkspaceSpacing.touch)
                             .testTag("editor-top-export")
                             .semantics { contentDescription = startExportLabel },
@@ -354,16 +351,6 @@ internal fun EditorWorkspaceScreen(
                                             TimeTab.Sync -> TimeSyncControls(state, onEvent, playback)
                                         }
                                     }
-                                }
-                                if (!supportedSelection) {
-                                    WorkspaceMessage(stringResource(R.string.workbench_unsupported_size), error = true)
-                                }
-                                capabilityNoticeOf(state.capability)?.let { notice ->
-                                    WorkspaceMessage(
-                                        stringResource(notice.text),
-                                        modifier = Modifier.testTag("editor-capability-status"),
-                                        error = notice.error,
-                                    )
                                 }
                                 state.settingsError?.let { WorkspaceMessage(it, error = true) }
                                 if (tool != EditorTool.Time && state.clip == null && !state.preparingTimeline) {

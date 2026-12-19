@@ -14,7 +14,6 @@ import com.pockt48.lrc_to_cc_video.domain.model.DeviceIdentity
 import com.pockt48.lrc_to_cc_video.domain.model.EncoderIdentity
 import com.pockt48.lrc_to_cc_video.domain.model.EnvironmentResolution
 import com.pockt48.lrc_to_cc_video.domain.model.OutputSpec
-import com.pockt48.lrc_to_cc_video.domain.model.RegistryVersion
 import com.pockt48.lrc_to_cc_video.domain.model.VerifiedOutputRecord
 import com.pockt48.lrc_to_cc_video.domain.model.VerifiedOutputRegistry
 import com.pockt48.lrc_to_cc_video.domain.registry.RegistryBuildResult
@@ -25,6 +24,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.CustomBackground
 import com.pockt48.lrc_to_cc_video.domain.model.Appearance
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectDefaults
 import com.pockt48.lrc_to_cc_video.domain.model.TextFormat
+import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
@@ -38,7 +38,6 @@ import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess
 import com.pockt48.lrc_to_cc_video.domain.model.VideoMetadata
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
-import com.pockt48.lrc_to_cc_video.domain.policy.ExportWarningAuthority
 import com.pockt48.lrc_to_cc_video.domain.repository.AppPreferencesRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
@@ -720,44 +719,9 @@ class EditorViewModelTest {
     }
 
     @Test
-    fun directGenerateCannotBypassBlockPolicy() = exercise(
-        registrySource = FixedRegistryVersionSource(emptyRegistry()),
-    ) { model, exports ->
-        model.openFileFixture("content://sample")
-        advanceUntilIdle()
-        assertFalse("空 Registry 标准预设策略应为 Block", model.uiState.value.capabilityPermitsExport)
-
-        model.onEvent(EditorUiEvent.Generate(null))
-        advanceUntilIdle()
-
-        assertTrue("Block 策略拒绝时不得提交导出", exports.plans.isEmpty())
-        assertTrue(model.uiState.value.exportError.orEmpty().contains("暂不可导出"))
-        assertFalse(model.uiState.value.submitting)
-        assertFalse(model.uiState.value.awaitingPermission)
-        assertFalse(model.uiState.value.pendingExportWarning)
-        assertNull(model.uiState.value.permissionToLaunch)
-    }
-
-    @Test
-    fun directGenerateCannotBypassUnsupportedPreGate() = exercise(
-        declarationQuery = FakeDeclarationQuery { CapabilityQueryResult.Unsupported },
-    ) { model, exports ->
-        model.openFileFixture("content://sample")
-        advanceUntilIdle()
-        model.onEvent(EditorUiEvent.Generate(null))
-        advanceUntilIdle()
-
-        assertTrue(exports.plans.isEmpty())
-        assertEquals("设备明确不支持当前规格", model.uiState.value.exportError)
-        assertFalse(model.uiState.value.submitting)
-    }
-
-    @Test
-    fun directGenerateCannotBypassFpsGateAt24And25EvenForCustomSpec() {
-        for (fps in listOf(24, 25)) {
-            val prefs = FakePreferences()
+    fun emptyRegistryAndFailedQueryPermitAllProjectFrameRates() {
+        for (fps in listOf(24, 25, 30, 50, 60)) {
             exercise(
-                prefs = prefs,
                 declarationQuery = FakeDeclarationQuery { CapabilityQueryResult.QueryFailed },
                 registrySource = FixedRegistryVersionSource(emptyRegistry()),
             ) { model, exports ->
@@ -765,464 +729,35 @@ class EditorViewModelTest {
                 advanceUntilIdle()
                 model.onEvent(EditorUiEvent.FrameRateChanged(fps))
                 advanceUntilIdle()
-                model.onEvent(EditorUiEvent.StyleChanged(model.uiState.value.style.copy(size = VideoSize.MEDIUM)))
-                advanceUntilIdle()
-
                 model.onEvent(EditorUiEvent.Generate(null))
                 advanceUntilIdle()
-
-                assertTrue("$fps fps 门禁拒绝时不得提交导出", exports.plans.isEmpty())
-                assertEquals("当前帧率需通过设备验证后才能导出", model.uiState.value.exportError)
-                assertFalse(model.uiState.value.pendingExportWarning)
+                assertEquals(fps, exports.plans.single().frameRateFps)
+                assertNull(exports.plans.single().warningConfirmationToken)
+                assertNull(model.uiState.value.exportError)
             }
         }
     }
 
     @Test
-    fun directGenerateRejectsPendingDecision() = exercise(
-        registrySource = FixedRegistryVersionSource(
-            registryWith(listOf(matchedRecord(OutputSpec(1920, 1080, 30), ExportMode.PureDanmu))),
-        ),
-        declarationQuery = FakeDeclarationQuery { CapabilityQueryResult.QueryFailed },
-    ) { model, exports ->
-        model.openFileFixture("content://sample")
-        advanceUntilIdle()
-        model.onEvent(EditorUiEvent.Generate(null))
-        advanceUntilIdle()
-
-        assertTrue(exports.plans.isEmpty())
-        assertEquals("当前规格等待人工确认，暂不可导出", model.uiState.value.exportError)
-        assertFalse(model.uiState.value.submitting)
-    }
-
-    @Test
-    fun directGenerateRejectsNonReadyEnvironmentsByEnvironmentRules() {
-        for ((environment, expected) in listOf(
-            EnvironmentResolution.Pending to "正在确认当前规格的设备能力，请稍后重试",
-            EnvironmentResolution.Incomplete to "设备环境信息不完整，暂不可导出",
-        )) {
-            val collector = FakeEnvironmentCollector().apply {
-                next = DeviceEnvironmentCollection(
-                    DeviceIdentity("HUAWEI", "NOH-AN00", 31),
-                    environment,
-                )
-            }
-            exercise(
-                environmentCollector = collector,
-                declarationQuery = FakeDeclarationQuery { CapabilityQueryResult.QueryFailed },
-            ) { model, exports ->
-                model.openFileFixture("content://sample")
-                advanceUntilIdle()
-                model.onEvent(EditorUiEvent.Generate(null))
-                advanceUntilIdle()
-                assertTrue(exports.plans.isEmpty())
-                assertEquals(expected, model.uiState.value.exportError)
-            }
-        }
-    }
-
-    @Test
-    fun generateWaitsForUnresolvedGateThenSubmitsAfterResolution() {
-        val collector = FakeEnvironmentCollector().apply { gate = CompletableDeferred() }
-        exercise(environmentCollector = collector) { model, exports ->
-            model.openFileFixture("content://sample")
-            advanceUntilIdle()
-            assertFalse("能力尚未解析时 UI 不得允许导出", model.uiState.value.capabilityPermitsExport)
-
-            model.onEvent(EditorUiEvent.Generate(null))
-            runCurrent()
-            assertTrue("能力未解析时 Generate 应等待", model.uiState.value.submitting)
-            assertTrue(exports.plans.isEmpty())
-
-            collector.gate?.complete(Unit)
-            advanceUntilIdle()
-            assertEquals(1, exports.plans.size)
-            assertFalse(model.uiState.value.submitting)
-        }
-    }
-
-    @Test
-    fun allowWithWarningRequiresConfirmationAndCancelDoesNotSubmit() {
-        val authority = ExportWarningAuthority()
-        exercise(
-            registrySource = FixedRegistryVersionSource(emptyRegistry()),
-            warningAuthority = authority,
-        ) { model, exports ->
-            model.openFileFixture("content://sample")
-            advanceUntilIdle()
-            model.onEvent(EditorUiEvent.StyleChanged(model.uiState.value.style.copy(size = VideoSize.MEDIUM)))
-            advanceUntilIdle()
-            assertTrue(model.uiState.value.capabilityPermitsExport)
-
-            model.onEvent(EditorUiEvent.Generate(null))
-            advanceUntilIdle()
-            assertTrue(model.uiState.value.pendingExportWarning)
-            assertFalse(model.uiState.value.submitting)
-            assertTrue(exports.plans.isEmpty())
-
-            model.onEvent(EditorUiEvent.DismissExportWarning)
-            advanceUntilIdle()
-            assertFalse(model.uiState.value.pendingExportWarning)
-            assertNull(model.uiState.value.exportError)
-            assertTrue(exports.plans.isEmpty())
-            assertEquals(0, authority.activeCount)
-
-            model.onEvent(EditorUiEvent.Generate(null))
-            advanceUntilIdle()
-            assertTrue(model.uiState.value.pendingExportWarning)
-            model.onEvent(EditorUiEvent.ConfirmExportWarning)
-            advanceUntilIdle()
-            assertEquals(1, exports.plans.size)
-            assertNotNull("确认后计划必须携带绑定授权上下文的警告确认令牌", exports.plans.single().warningConfirmationToken)
-            assertFalse(model.uiState.value.pendingExportWarning)
-            assertFalse(model.uiState.value.submitting)
-            assertEquals(0, authority.activeCount)
-        }
-    }
-
-    @Test
-    fun allowWithWarningConfirmThenRequestsPermissionBeforeSubmit() {
-        val authority = ExportWarningAuthority()
-        exercise(
-            registrySource = FixedRegistryVersionSource(emptyRegistry()),
-            warningAuthority = authority,
-        ) { model, exports ->
-            model.openFileFixture("content://sample")
-            advanceUntilIdle()
-            model.onEvent(EditorUiEvent.StyleChanged(model.uiState.value.style.copy(size = VideoSize.MEDIUM)))
-            advanceUntilIdle()
-
-            model.onEvent(EditorUiEvent.Generate(ExportPermission.Notifications))
-            advanceUntilIdle()
-            assertTrue(model.uiState.value.pendingExportWarning)
-            assertFalse(model.uiState.value.awaitingPermission)
-            assertNull(model.uiState.value.permissionToLaunch)
-            assertTrue(exports.plans.isEmpty())
-
-            model.onEvent(EditorUiEvent.ConfirmExportWarning)
-            advanceUntilIdle()
-            assertFalse(model.uiState.value.pendingExportWarning)
-            assertTrue(model.uiState.value.awaitingPermission)
-            assertEquals(ExportPermission.Notifications, model.uiState.value.permissionToLaunch)
-            assertEquals(1, authority.activeCount)
-            assertTrue(model.takePermissionRequest(ExportPermission.Notifications))
-
-            model.onEvent(EditorUiEvent.PermissionReturned(ExportPermission.Notifications, true))
-            advanceUntilIdle()
-            assertEquals(1, exports.plans.size)
-            assertNotNull(exports.plans.single().warningConfirmationToken)
-            assertEquals(0, authority.activeCount)
-        }
-    }
-
-    @Test
-    fun permissionLaunchFailureRevokesWarningConfirmation() {
-        val authority = ExportWarningAuthority()
-        exercise(
-            registrySource = FixedRegistryVersionSource(emptyRegistry()),
-            warningAuthority = authority,
-        ) { model, exports ->
-            model.openFileFixture("content://sample")
-            advanceUntilIdle()
-            model.onEvent(EditorUiEvent.StyleChanged(model.uiState.value.style.copy(size = VideoSize.MEDIUM)))
-            advanceUntilIdle()
-            model.onEvent(EditorUiEvent.Generate(ExportPermission.Storage))
-            advanceUntilIdle()
-            assertTrue(model.uiState.value.pendingExportWarning)
-            model.onEvent(EditorUiEvent.ConfirmExportWarning)
-            advanceUntilIdle()
-            assertTrue(model.uiState.value.awaitingPermission)
-            assertEquals(1, authority.activeCount)
-            assertTrue(model.takePermissionRequest(ExportPermission.Storage))
-
-            model.onEvent(EditorUiEvent.PermissionLaunchFailed(ExportPermission.Storage))
-            advanceUntilIdle()
-
-            assertFalse(model.uiState.value.awaitingPermission)
-            assertFalse(model.uiState.value.pendingExportWarning)
-            assertNotNull(model.uiState.value.exportError)
-            assertTrue(exports.plans.isEmpty())
-            assertEquals("权限启动失败必须撤销已签发确认令牌", 0, authority.activeCount)
-        }
-    }
-
-    @Test
-    fun storagePermissionDenialRevokesWarningConfirmation() {
-        val authority = ExportWarningAuthority()
-        exercise(
-            registrySource = FixedRegistryVersionSource(emptyRegistry()),
-            warningAuthority = authority,
-        ) { model, exports ->
-            model.openFileFixture("content://sample")
-            advanceUntilIdle()
-            model.onEvent(EditorUiEvent.StyleChanged(model.uiState.value.style.copy(size = VideoSize.MEDIUM)))
-            advanceUntilIdle()
-            model.onEvent(EditorUiEvent.Generate(ExportPermission.Storage))
-            advanceUntilIdle()
-            model.onEvent(EditorUiEvent.ConfirmExportWarning)
-            advanceUntilIdle()
-            assertTrue(model.uiState.value.awaitingPermission)
-            assertEquals(1, authority.activeCount)
-            assertTrue(model.takePermissionRequest(ExportPermission.Storage))
-
-            model.onEvent(EditorUiEvent.PermissionReturned(ExportPermission.Storage, false))
-            advanceUntilIdle()
-
-            assertFalse(model.uiState.value.awaitingPermission)
-            assertTrue(model.uiState.value.exportError.orEmpty().contains("存储权限"))
-            assertTrue(exports.plans.isEmpty())
-            assertEquals("权限拒绝必须撤销已签发确认令牌", 0, authority.activeCount)
-        }
-    }
-
-    @Test
-    fun snapshotChangeAfterWarningConfirmRevokesIssuedToken() {
-        val authority = ExportWarningAuthority()
-        exercise(
-            registrySource = FixedRegistryVersionSource(emptyRegistry()),
-            warningAuthority = authority,
-        ) { model, exports ->
-            model.openFileFixture("content://sample")
-            advanceUntilIdle()
-            model.onEvent(EditorUiEvent.StyleChanged(model.uiState.value.style.copy(size = VideoSize.MEDIUM)))
-            advanceUntilIdle()
-            model.onEvent(EditorUiEvent.Generate(ExportPermission.Notifications))
-            advanceUntilIdle()
-            model.onEvent(EditorUiEvent.ConfirmExportWarning)
-            advanceUntilIdle()
-            assertTrue(model.uiState.value.awaitingPermission)
-            assertEquals(1, authority.activeCount)
-            assertTrue(model.takePermissionRequest(ExportPermission.Notifications))
-
-            model.onEvent(EditorUiEvent.StyleChanged(model.uiState.value.style.copy(background = VideoStyle.BLUE)))
-            model.onEvent(EditorUiEvent.PermissionReturned(ExportPermission.Notifications, true))
-            advanceUntilIdle()
-
-            assertTrue(exports.plans.isEmpty())
-            assertTrue(model.uiState.value.exportError.orEmpty().contains("变更"))
-            assertEquals("权限等待快照失效必须撤销已签发确认令牌", 0, authority.activeCount)
-        }
-    }
-
-    @Test
-    fun deniedAuthorizationAfterWarningConfirmRevokesIssuedToken() {
-        val authority = ExportWarningAuthority()
-        val collector = FakeEnvironmentCollector()
-        val declaration = FakeDeclarationQuery()
-        exercise(
-            environmentCollector = collector,
-            declarationQuery = declaration,
-            registrySource = FixedRegistryVersionSource(emptyRegistry()),
-            warningAuthority = authority,
-        ) { model, exports ->
-            model.openFileFixture("content://sample")
-            advanceUntilIdle()
-            model.onEvent(EditorUiEvent.StyleChanged(model.uiState.value.style.copy(size = VideoSize.MEDIUM)))
-            advanceUntilIdle()
-            model.onEvent(EditorUiEvent.Generate(null))
-            advanceUntilIdle()
-            assertTrue(model.uiState.value.pendingExportWarning)
-
-            val oldEnvironment = readyEnvironment()
-            val changedEnvironment = DeviceEnvironmentCollection(
-                DeviceIdentity("HUAWEI", "NOH-AN00", 31),
-                EnvironmentResolution.Ready(
-                    DeviceEnvironmentFingerprint("changed-on-confirm", listOf(encoderA), "1.11.1", 1),
-                ),
-            )
-            // 确认时第一次评估仍使用旧环境（与警告上下文一致），紧接的再次授权遇到新环境 + Unsupported。
-            collector.sequence.addLast(oldEnvironment)
-            collector.sequence.addLast(changedEnvironment)
-            declaration.next = { CapabilityQueryResult.Unsupported }
-
-            model.onEvent(EditorUiEvent.ConfirmExportWarning)
-            advanceUntilIdle()
-
-            assertTrue("签发后紧接授权被拒不得执行", exports.plans.isEmpty())
-            assertEquals("设备明确不支持当前规格", model.uiState.value.exportError)
-            assertEquals("确认后授权失败必须撤销已签发令牌", 0, authority.activeCount)
-        }
-    }
-
-    @Test
-    fun exportEvaluatorEnvironmentInvalidationDoesNotDoubleInvalidateDuringAutoRefresh() {
-        val collector = FakeEnvironmentCollector()
-        val coordinator = CapabilityQueryCoordinator(
-            declarationCache = InMemoryDeclarationCache(),
-            verificationCache = InMemoryVerificationCache(),
-            registryVersionSource = FixedRegistryVersionSource(emptyRegistry()),
-            tracker = RequestGenerationTracker(),
-        )
-        exercise(
-            environmentCollector = collector,
-            registrySource = FixedRegistryVersionSource(emptyRegistry()),
-            coordinator = coordinator,
-        ) { model, exports ->
-            model.openFileFixture("content://sample")
-            advanceUntilIdle()
-            model.onEvent(EditorUiEvent.StyleChanged(model.uiState.value.style.copy(size = VideoSize.MEDIUM)))
-            advanceUntilIdle()
-            model.onEvent(EditorUiEvent.Generate(null))
-            advanceUntilIdle()
-            assertTrue(model.uiState.value.pendingExportWarning)
-
-            val epochBefore = coordinator.invalidations.value
-            collector.next = DeviceEnvironmentCollection(
-                DeviceIdentity("HUAWEI", "NOH-AN00", 31),
-                EnvironmentResolution.Ready(
-                    DeviceEnvironmentFingerprint("changed-cross", listOf(encoderA), "1.11.1", 1),
-                ),
-            )
-            model.onEvent(EditorUiEvent.ConfirmExportWarning)
-            advanceUntilIdle()
-
-            assertEquals(
-                "评估器失效后 ViewModel 自动刷新不得再次全局失效",
-                epochBefore + 1,
-                coordinator.invalidations.value,
-            )
-            assertTrue(exports.plans.isEmpty())
-            assertTrue(model.uiState.value.exportError.orEmpty().contains("警告条件已变化"))
-        }
-    }
-
-    @Test
-    fun warningConfirmationExpiresWhenRegistryChangesDuringPermissionWait() {
-        val source = FixedRegistryVersionSource(emptyRegistry())
-        exercise(registrySource = source) { model, exports ->
-            model.openFileFixture("content://sample")
-            advanceUntilIdle()
-            model.onEvent(EditorUiEvent.StyleChanged(model.uiState.value.style.copy(size = VideoSize.MEDIUM)))
-            advanceUntilIdle()
-            model.onEvent(EditorUiEvent.Generate(ExportPermission.Notifications))
-            advanceUntilIdle()
-            model.onEvent(EditorUiEvent.ConfirmExportWarning)
-            advanceUntilIdle()
-            assertTrue(model.uiState.value.awaitingPermission)
-            assertTrue(model.takePermissionRequest(ExportPermission.Notifications))
-
-            source.currentSnapshot = emptyRegistry(schemaVersion = 2)
-            model.onEvent(EditorUiEvent.PermissionReturned(ExportPermission.Notifications, true))
-            advanceUntilIdle()
-
-            assertTrue("Registry 变化后旧确认不得直接授权执行", exports.plans.isEmpty())
-            assertTrue("应重新进入警告确认", model.uiState.value.pendingExportWarning)
-            assertFalse(model.uiState.value.awaitingPermission)
-
-            model.onEvent(EditorUiEvent.ConfirmExportWarning)
-            advanceUntilIdle()
-            assertEquals(1, exports.plans.size)
-            assertNotNull(exports.plans.single().warningConfirmationToken)
-        }
-    }
-
-    @Test
-    fun warningConfirmationExpiresWhenEnvironmentChangesDuringPermissionWait() {
-        val collector = FakeEnvironmentCollector()
-        exercise(
-            environmentCollector = collector,
-            registrySource = FixedRegistryVersionSource(emptyRegistry()),
-        ) { model, exports ->
-            model.openFileFixture("content://sample")
-            advanceUntilIdle()
-            model.onEvent(EditorUiEvent.StyleChanged(model.uiState.value.style.copy(size = VideoSize.MEDIUM)))
-            advanceUntilIdle()
-            model.onEvent(EditorUiEvent.Generate(ExportPermission.Notifications))
-            advanceUntilIdle()
-            model.onEvent(EditorUiEvent.ConfirmExportWarning)
-            advanceUntilIdle()
-            assertTrue(model.uiState.value.awaitingPermission)
-            assertTrue(model.takePermissionRequest(ExportPermission.Notifications))
-
-            collector.next = DeviceEnvironmentCollection(
-                DeviceIdentity("HUAWEI", "NOH-AN00", 31),
-                EnvironmentResolution.Ready(
-                    DeviceEnvironmentFingerprint("changed-env", listOf(encoderA), "1.11.1", 1),
-                ),
-            )
-            model.onEvent(EditorUiEvent.PermissionReturned(ExportPermission.Notifications, true))
-            advanceUntilIdle()
-
-            assertTrue("环境变化后旧确认不得直接授权执行", exports.plans.isEmpty())
-            assertTrue(model.uiState.value.pendingExportWarning)
-
-            model.onEvent(EditorUiEvent.ConfirmExportWarning)
-            advanceUntilIdle()
-            assertEquals(1, exports.plans.size)
-            assertNotNull(exports.plans.single().warningConfirmationToken)
-        }
-    }
-
-    @Test
-    fun policyChangingFromAllowToAllowWithWarningDuringPermissionWaitRequiresConfirmation() {
-        val source = FixedRegistryVersionSource(
-            registryWith(listOf(matchedRecord(OutputSpec(1280, 480, 30), ExportMode.PureDanmu))),
-        )
-        exercise(registrySource = source) { model, exports ->
-            model.openFileFixture("content://sample")
-            advanceUntilIdle()
-            model.onEvent(EditorUiEvent.StyleChanged(model.uiState.value.style.copy(size = VideoSize.MEDIUM)))
-            advanceUntilIdle()
-            model.onEvent(EditorUiEvent.Generate(ExportPermission.Notifications))
-            advanceUntilIdle()
-            assertTrue("Allow 路径无需警告", model.uiState.value.awaitingPermission)
-            assertFalse(model.uiState.value.pendingExportWarning)
-            assertTrue(model.takePermissionRequest(ExportPermission.Notifications))
-
-            source.currentSnapshot = emptyRegistry()
-            model.onEvent(EditorUiEvent.PermissionReturned(ExportPermission.Notifications, true))
-            advanceUntilIdle()
-
-            assertTrue("Allow 变为 AllowWithWarning 后不得无确认执行", exports.plans.isEmpty())
-            assertTrue(model.uiState.value.pendingExportWarning)
-            model.onEvent(EditorUiEvent.ConfirmExportWarning)
-            advanceUntilIdle()
-            assertEquals(1, exports.plans.size)
-            assertNotNull(exports.plans.single().warningConfirmationToken)
-        }
-    }
-
-    @Test
-    fun changingAuthorizationContextWhileWarningPendingRejectsOldConfirmation() {
-        val source = FixedRegistryVersionSource(emptyRegistry())
-        exercise(registrySource = source) { model, exports ->
-            model.openFileFixture("content://sample")
-            advanceUntilIdle()
-            model.onEvent(EditorUiEvent.StyleChanged(model.uiState.value.style.copy(size = VideoSize.MEDIUM)))
-            advanceUntilIdle()
-            model.onEvent(EditorUiEvent.Generate(null))
-            advanceUntilIdle()
-            assertTrue(model.uiState.value.pendingExportWarning)
-
-            source.currentSnapshot = emptyRegistry(schemaVersion = 2)
-            model.onEvent(EditorUiEvent.ConfirmExportWarning)
-            advanceUntilIdle()
-
-            assertTrue("警告条件变化后旧确认不得执行", exports.plans.isEmpty())
-            assertFalse(model.uiState.value.pendingExportWarning)
-            assertTrue(model.uiState.value.exportError.orEmpty().contains("警告条件已变化"))
-        }
-    }
-
-    @Test
-    fun changingSettingsWhileWarningPendingAbortsConfirm() = exercise(
+    fun customOutputStillRequiresStoragePermissionAndAllowsRetry() = exercise(
         registrySource = FixedRegistryVersionSource(emptyRegistry()),
     ) { model, exports ->
         model.openFileFixture("content://sample")
         advanceUntilIdle()
-        model.onEvent(EditorUiEvent.StyleChanged(model.uiState.value.style.copy(size = VideoSize.MEDIUM)))
+        val size = VideoFrameSize.Custom(960, 540)
+        model.onEvent(EditorUiEvent.StyleChanged(model.uiState.value.style.copy(size = size)))
         advanceUntilIdle()
-        model.onEvent(EditorUiEvent.Generate(null))
-        advanceUntilIdle()
-        assertTrue(model.uiState.value.pendingExportWarning)
-
-        model.onEvent(EditorUiEvent.StyleChanged(model.uiState.value.style.copy(background = VideoStyle.BLUE)))
-        model.onEvent(EditorUiEvent.ConfirmExportWarning)
-        advanceUntilIdle()
-
-        assertTrue(exports.plans.isEmpty())
-        assertFalse(model.uiState.value.pendingExportWarning)
-        assertTrue(model.uiState.value.exportError.orEmpty().contains("变更"))
+        for (granted in listOf(false, true)) {
+            model.onEvent(EditorUiEvent.Generate(ExportPermission.Storage))
+            advanceUntilIdle()
+            assertTrue(model.takePermissionRequest(ExportPermission.Storage))
+            assertTrue(exports.plans.isEmpty())
+            model.onEvent(EditorUiEvent.PermissionReturned(ExportPermission.Storage, granted))
+            advanceUntilIdle()
+            assertFalse(model.uiState.value.awaitingPermission)
+            if (!granted) assertTrue(model.uiState.value.exportError.orEmpty().contains("存储权限"))
+        }
+        assertEquals(size, exports.plans.single().style.size)
     }
 
     @Test
@@ -1322,7 +857,7 @@ class EditorViewModelTest {
     }
 
     @Test
-    fun registryChangeWhileAwaitingPermissionRejectsBeforeSubmit() {
+    fun registryChangeWhileAwaitingPermissionDoesNotBlockSubmit() {
         val source = FixedRegistryVersionSource(permissiveRegistry())
         exercise(registrySource = source) { model, exports ->
             model.openFileFixture("content://sample")
@@ -1335,14 +870,14 @@ class EditorViewModelTest {
             model.onEvent(EditorUiEvent.PermissionReturned(ExportPermission.Notifications, true))
             advanceUntilIdle()
 
-            assertTrue("实际执行前再次校验必须拒绝旧策略", exports.plans.isEmpty())
-            assertTrue(model.uiState.value.exportError.orEmpty().contains("暂不可导出"))
+            assertEquals(1, exports.plans.size)
+            assertNull(model.uiState.value.exportError)
             assertFalse(model.uiState.value.awaitingPermission)
         }
     }
 
     @Test
-    fun environmentChangeWhileAwaitingPermissionRejectsBeforeSubmit() {
+    fun environmentChangeWhileAwaitingPermissionDoesNotBlockSubmit() {
         val collector = FakeEnvironmentCollector()
         val declaration = FakeDeclarationQuery()
         exercise(environmentCollector = collector, declarationQuery = declaration) { model, exports ->
@@ -1362,73 +897,21 @@ class EditorViewModelTest {
             model.onEvent(EditorUiEvent.PermissionReturned(ExportPermission.Notifications, true))
             advanceUntilIdle()
 
-            assertTrue(exports.plans.isEmpty())
-            assertEquals("设备明确不支持当前规格", model.uiState.value.exportError)
+            assertEquals(1, exports.plans.size)
+            assertNull(model.uiState.value.exportError)
         }
     }
 
     @Test
-    fun changingSpecDuringGateResolutionAbortsStaleResponse() {
+    fun pendingEnvironmentCollectionDoesNotDelayExport() {
         val collector = FakeEnvironmentCollector().apply { gate = CompletableDeferred() }
         exercise(environmentCollector = collector) { model, exports ->
             model.openFileFixture("content://sample")
             advanceUntilIdle()
             model.onEvent(EditorUiEvent.Generate(null))
-            runCurrent()
-            assertTrue(model.uiState.value.submitting)
-
-            model.onEvent(EditorUiEvent.StyleChanged(model.uiState.value.style.copy(size = VideoSize.MEDIUM)))
+            advanceUntilIdle()
+            assertEquals(1, exports.plans.size)
             collector.gate?.complete(Unit)
-            advanceUntilIdle()
-
-            assertTrue(exports.plans.isEmpty())
-            assertTrue(model.uiState.value.exportError.orEmpty().contains("变更"))
-            assertFalse(model.uiState.value.submitting)
-        }
-    }
-
-    @Test
-    fun supersededGateRequestDoesNotAuthorizeExport() {
-        val registrySource = FixedRegistryVersionSource(permissiveRegistry())
-        val coordinator = CapabilityQueryCoordinator(
-            declarationCache = InMemoryDeclarationCache(),
-            verificationCache = InMemoryVerificationCache(),
-            registryVersionSource = registrySource,
-            tracker = RequestGenerationTracker(),
-        )
-        val collector = FakeEnvironmentCollector()
-        val declaration = FakeDeclarationQuery()
-        exercise(
-            environmentCollector = collector,
-            declarationQuery = declaration,
-            registrySource = registrySource,
-            coordinator = coordinator,
-        ) { model, exports ->
-            model.openFileFixture("content://sample")
-            advanceUntilIdle()
-
-            // 让 ViewModel 的失效联动刷新停在环境采集，只让导出前校验发起唯一的手动查询。
-            val refreshGate = CompletableDeferred<Unit>()
-            collector.gateNext = refreshGate
-            coordinator.invalidateEnvironment()
-            runCurrent()
-            assertTrue(model.uiState.value.capability.loading)
-            declaration.manual = true
-
-            model.onEvent(EditorUiEvent.Generate(null))
-            runCurrent()
-            assertEquals(1, declaration.requests.size)
-            val pending = declaration.requests.single()
-            coordinator.invalidateEnvironment()
-            declaration.manual = false
-            pending.second.complete(CapabilityQueryResult.Supported(listOf(encoderA)))
-            refreshGate.complete(Unit)
-            advanceUntilIdle()
-
-            assertEquals("失效重查不得产生多余门禁请求", 1, declaration.requests.size)
-            assertTrue(exports.plans.isEmpty())
-            assertEquals("设备能力策略已过期，请重试", model.uiState.value.exportError)
-            assertFalse(model.uiState.value.submitting)
         }
     }
 
@@ -1783,14 +1266,13 @@ class EditorViewModelTest {
             registryVersionSource = registrySource,
             tracker = RequestGenerationTracker(),
         ),
-        warningAuthority: ExportWarningAuthority = ExportWarningAuthority(),
         test: suspend TestScope.(EditorViewModel, FakeExports) -> Unit) = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
         val exports = FakeExports()
         val model = EditorViewModel(
             FakeComments, exports, PrepareExportUseCase(), dispatcher, recent, prefs, drafts, videos, replayDownloads,
-            environmentCollector, declarationQuery, coordinator, warningAuthority,
+            environmentCollector, declarationQuery, coordinator,
         )
         try {
             advanceUntilIdle()
@@ -1809,37 +1291,18 @@ class EditorViewModelTest {
     private class FakeEnvironmentCollector(
         var next: DeviceEnvironmentCollection = readyEnvironment(),
     ) : DeviceEnvironmentCollector {
-        var calls = 0
         var gate: CompletableDeferred<Unit>? = null
-        var gateNext: CompletableDeferred<Unit>? = null
-        val sequence = ArrayDeque<DeviceEnvironmentCollection>()
+
         override suspend fun collect(): DeviceEnvironmentCollection {
-            calls++
-            val nextGate = gateNext
-            if (nextGate != null) {
-                gateNext = null
-                nextGate.await()
-            }
             gate?.await()
-            return sequence.removeFirstOrNull() ?: next
+            return next
         }
     }
 
     private class FakeDeclarationQuery(
         var next: (OutputSpec) -> CapabilityQueryResult = { CapabilityQueryResult.Supported(listOf(encoderA)) },
     ) : DeclarationCapabilityQuery {
-        var calls = 0
-        var manual = false
-        val specs = mutableListOf<OutputSpec>()
-        val requests = mutableListOf<Pair<OutputSpec, CompletableDeferred<CapabilityQueryResult>>>()
-        override suspend fun query(spec: OutputSpec): CapabilityQueryResult {
-            calls++
-            specs += spec
-            if (!manual) return next(spec)
-            val deferred = CompletableDeferred<CapabilityQueryResult>()
-            requests += spec to deferred
-            return deferred.await()
-        }
+        override suspend fun query(spec: OutputSpec): CapabilityQueryResult = next(spec)
     }
 
     private object FakeDrafts : com.pockt48.lrc_to_cc_video.domain.repository.ProjectDrafts {

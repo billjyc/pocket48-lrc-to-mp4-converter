@@ -1,5 +1,6 @@
 package com.pockt48.lrc_to_cc_video.data.ai.export
 
+import com.pockt48.lrc_to_cc_video.domain.ai.AiClipPlanFactory
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAccountScope
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiClipAuthorizeResult
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiClipDanmaku
@@ -23,7 +24,6 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess
 import com.pockt48.lrc_to_cc_video.domain.model.VideoMetadata
-import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.repository.ExportRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportVideoProgress
 import com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets
@@ -33,8 +33,6 @@ import java.io.File
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -48,6 +46,19 @@ import org.junit.Test
 class AiClipExportCoordinatorTest {
     private val scope = AiAccountScope.of(requireNotNull(AiServiceAddress.parse("https://api.example.com")), "demo")
     private val otherScope = AiAccountScope.of(requireNotNull(AiServiceAddress.parse("https://api.example.com")), "other")
+
+    @Test
+    fun productionAuthorizerAllowsValidClipsWithoutConfirmation() = runTest {
+        val authorizer = ExportAuthorizationClipAuthorizer()
+        for (fps in listOf(24, 25, 30, 50, 60)) {
+            val plan = AiClipPlanFactory.build(clip().copy(frameRateFps = fps), asset(), PrepareExportUseCase())
+            assertEquals(fps, plan.frameRateFps)
+            val result = authorizer.authorize(plan, warningAccepted = false)
+            assertEquals(AiClipAuthorizeResult.Allowed(null), result)
+            val invalid = plan.copy(frameRateAuthorized = false)
+            assertTrue(authorizer.authorize(invalid, warningAccepted = true) is AiClipAuthorizeResult.Denied)
+        }
+    }
 
     private fun metadata() = VideoMetadata(
         displayName = "12min.mp4", durationUs = 732_405_000L, rotationDegrees = 0,

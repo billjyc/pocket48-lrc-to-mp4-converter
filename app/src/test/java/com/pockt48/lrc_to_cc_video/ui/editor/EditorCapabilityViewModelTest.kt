@@ -37,7 +37,6 @@ import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoMetadata
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
-import com.pockt48.lrc_to_cc_video.domain.policy.ExportWarningAuthority
 import com.pockt48.lrc_to_cc_video.domain.policy.SpecCategoryClassifier
 import com.pockt48.lrc_to_cc_video.domain.registry.RegistryBuildResult
 import com.pockt48.lrc_to_cc_video.domain.repository.AppPreferencesRepository
@@ -170,7 +169,6 @@ class EditorCapabilityViewModelTest {
             environmentCollector = collector,
             declarationQuery = declaration,
             capabilityCoordinator = coordinator,
-            warningAuthority = ExportWarningAuthority(),
         )
         val harness = Harness(model, collector, declaration, registrySource, preferences, drafts, coordinator)
         try {

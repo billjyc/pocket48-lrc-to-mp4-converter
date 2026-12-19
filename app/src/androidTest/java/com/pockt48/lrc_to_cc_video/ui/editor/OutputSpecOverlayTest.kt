@@ -13,7 +13,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
@@ -46,7 +45,7 @@ import org.junit.Rule
 import org.junit.Test
 
 /**
- * UX-03-03-B-03 UI 状态与交互测试：独立夹具覆盖五态、Loading/Pending、24/25 FPS 禁用、
+ * UX-03-03-B-03 UI 状态与交互测试：独立夹具覆盖五态、Loading/Pending、24/25 FPS 可选、
  * 比例二次确认、取消/关闭零副作用、规格精确匹配及 UI 与能力状态绑定。
  */
 class OutputSpecOverlayTest {
@@ -292,7 +291,7 @@ class OutputSpecOverlayTest {
     }
 
     @Test
-    fun fpsSelectionUpdatesExactProjectFrameRateAndDisables24And25() {
+    fun fpsSelectionUpdatesExactProjectFrameRateAndAllows24And25() {
         val initial = OutputSpecOverlayFixtures.state(
             size = VideoSize.LANDSCAPE_MEDIUM,
             frameRateFps = 30,
@@ -301,10 +300,10 @@ class OutputSpecOverlayTest {
         showWorkspace(editor)
         openOverlay()
 
-        compose.onNodeWithTag("output-fps-24").assertIsNotEnabled()
-        compose.onNodeWithTag("output-fps-25").assertIsNotEnabled()
+        compose.onNodeWithTag("output-fps-24").assertIsEnabled()
+        compose.onNodeWithTag("output-fps-25").assertIsEnabled()
         compose.onNodeWithTag("output-fps-30").assertIsEnabled().assertIsSelected()
-        compose.onNodeWithTag("output-fps-gate-reason").assertExists()
+        compose.onNodeWithTag("output-fps-gate-reason").assertDoesNotExist()
 
         compose.onNodeWithTag("output-fps-50").performClick()
         compose.waitForIdle()
@@ -317,10 +316,9 @@ class OutputSpecOverlayTest {
             assertEquals(50, editor.value.effectiveFrameRateFps)
             assertEquals(OutputSpec(1280, 720, 50), editor.value.outputSpec)
         }
-        // 帧率切换后重新进入 Loading，24/25 仍禁用。
-        compose.onNodeWithTag("output-capability-notice").assertTextEquals("正在查询设备编码能力…")
-        compose.onNodeWithTag("output-fps-24").assertIsNotEnabled()
-        compose.onNodeWithTag("output-fps-25").assertIsNotEnabled()
+        compose.onNodeWithTag("output-capability-notice").assertDoesNotExist()
+        compose.onNodeWithTag("output-fps-24").assertIsEnabled()
+        compose.onNodeWithTag("output-fps-25").assertIsEnabled()
     }
 
     @Test
@@ -351,7 +349,7 @@ class OutputSpecOverlayTest {
     }
 
     @Test
-    fun verified24FpsFixtureEnablesOnlyVerifiedCurrentOption() {
+    fun verified24FpsDoesNotRestrictOtherOptions() {
         val spec = OutputSpec(1280, 720, 24)
         val initial = OutputSpecOverlayFixtures.state(
             size = VideoSize.LANDSCAPE_MEDIUM,
@@ -368,16 +366,16 @@ class OutputSpecOverlayTest {
         showWorkspace(editor)
         openOverlay()
 
-        compose.onNodeWithTag("output-capability-state").assertTextEquals("能力状态：已验证")
-        compose.onNodeWithTag("output-capability-notice").assertTextEquals("当前规格已通过设备验证，可导出。")
+        compose.onNodeWithTag("output-capability-state").assertDoesNotExist()
+        compose.onNodeWithTag("output-capability-notice").assertDoesNotExist()
         compose.onNodeWithTag("output-spec-summary-value").assertTextEquals("1280×720 · 24 fps")
         compose.onNodeWithTag("output-fps-24").assertIsEnabled().assertIsSelected()
-        compose.onNodeWithTag("output-fps-25").assertIsNotEnabled()
+        compose.onNodeWithTag("output-fps-25").assertIsEnabled()
         compose.onNodeWithTag("editor-top-export").assertIsEnabled()
     }
 
     @Test
-    fun fiveCapabilityStatesLoadingPendingAndStaleBindingAreDisplayed() {
+    fun diagnosticStatesNeverDisplayDeviceGates() {
         val spec = OutputSpec(1280, 720, 30)
         val supported = CapabilityQueryResult.Supported(listOf(OutputSpecOverlayFixtures.encoder))
         val editor = mutableStateOf(OutputSpecOverlayFixtures.state(size = VideoSize.LANDSCAPE_MEDIUM, frameRateFps = 30))
@@ -400,9 +398,8 @@ class OutputSpecOverlayTest {
                 policy = ExportPolicyResolution.Resolved(ExportPolicy.Allow),
             ),
         )
-        compose.onNodeWithTag("output-capability-state").assertTextEquals("能力状态：已验证")
-        compose.onNodeWithTag("output-capability-notice")
-            .assertTextEquals("当前规格已通过设备验证，可导出。")
+        compose.onNodeWithTag("output-capability-state").assertDoesNotExist()
+        compose.onNodeWithTag("output-capability-notice").assertDoesNotExist()
 
         setCapability(
             OutputSpecOverlayFixtures.capability(
@@ -413,8 +410,8 @@ class OutputSpecOverlayTest {
                 policy = ExportPolicyResolution.Resolved(ExportPolicy.Block),
             ),
         )
-        compose.onNodeWithTag("output-capability-state").assertTextEquals("能力状态：未验证")
-        compose.onNodeWithTag("output-capability-notice").assertTextEquals("当前规格尚未通过设备验证。")
+        compose.onNodeWithTag("output-capability-state").assertDoesNotExist()
+        compose.onNodeWithTag("output-capability-notice").assertDoesNotExist()
 
         setCapability(
             OutputSpecOverlayFixtures.capability(
@@ -424,8 +421,8 @@ class OutputSpecOverlayTest {
                 policy = ExportPolicyResolution.Resolved(ExportPolicy.Block),
             ),
         )
-        compose.onNodeWithTag("output-capability-state").assertTextEquals("能力状态：设备不支持")
-        compose.onNodeWithTag("output-capability-notice").assertTextEquals("设备明确不支持当前规格。")
+        compose.onNodeWithTag("output-capability-state").assertDoesNotExist()
+        compose.onNodeWithTag("output-capability-notice").assertDoesNotExist()
 
         setCapability(
             OutputSpecOverlayFixtures.capability(
@@ -435,9 +432,9 @@ class OutputSpecOverlayTest {
                 policy = ExportPolicyResolution.Resolved(ExportPolicy.ResolveThenDecide),
             ),
         )
-        compose.onNodeWithTag("output-capability-state").assertTextEquals("能力状态：未查询")
-        compose.onNodeWithTag("output-capability-notice").assertTextEquals("正在确认当前规格的设备能力…")
-        compose.onNodeWithTag("output-capability-progress").assertExists()
+        compose.onNodeWithTag("output-capability-state").assertDoesNotExist()
+        compose.onNodeWithTag("output-capability-notice").assertDoesNotExist()
+        compose.onNodeWithTag("output-capability-progress").assertDoesNotExist()
 
         setCapability(
             OutputSpecOverlayFixtures.capability(
@@ -448,8 +445,8 @@ class OutputSpecOverlayTest {
                 policy = ExportPolicyResolution.Resolved(ExportPolicy.AllowWithWarning),
             ),
         )
-        compose.onNodeWithTag("output-capability-state").assertTextEquals("能力状态：查询失败")
-        compose.onNodeWithTag("output-capability-notice").assertTextEquals("设备能力查询失败，可尝试导出。")
+        compose.onNodeWithTag("output-capability-state").assertDoesNotExist()
+        compose.onNodeWithTag("output-capability-notice").assertDoesNotExist()
 
         setCapability(
             OutputSpecOverlayFixtures.capability(
@@ -460,9 +457,9 @@ class OutputSpecOverlayTest {
                 loading = true,
             ),
         )
-        compose.onNodeWithTag("output-capability-state").assertTextEquals("能力状态：查询中")
-        compose.onNodeWithTag("output-capability-notice").assertTextEquals("正在查询设备编码能力…")
-        compose.onNodeWithTag("output-capability-progress").assertExists()
+        compose.onNodeWithTag("output-capability-state").assertDoesNotExist()
+        compose.onNodeWithTag("output-capability-notice").assertDoesNotExist()
+        compose.onNodeWithTag("output-capability-progress").assertDoesNotExist()
 
         setCapability(
             OutputSpecOverlayFixtures.capability(
@@ -472,10 +469,10 @@ class OutputSpecOverlayTest {
                 policy = ExportPolicyResolution.PendingDecision("ambiguous-encoder-match", "pending"),
             ),
         )
-        compose.onNodeWithTag("output-capability-state").assertTextEquals("能力状态：待人工确认")
-        compose.onNodeWithTag("output-capability-notice").assertTextEquals("当前规格等待人工确认，暂不可导出。")
+        compose.onNodeWithTag("output-capability-state").assertDoesNotExist()
+        compose.onNodeWithTag("output-capability-notice").assertDoesNotExist()
 
-        // 旧请求/旧规格的 VERIFIED 结果不得展示为已验证或放行导出。
+        // 旧诊断结果不影响当前规格的导出。
         setCapability(
             OutputSpecOverlayFixtures.capability(
                 spec = spec,
@@ -486,9 +483,9 @@ class OutputSpecOverlayTest {
                 requestSpec = OutputSpec(1920, 1080, 30),
             ),
         )
-        compose.onNodeWithTag("output-capability-state").assertTextEquals("能力状态：查询中")
-        compose.onNodeWithTag("output-capability-notice").assertTextEquals("正在查询设备编码能力…")
-        compose.onNodeWithTag("editor-top-export").assertIsNotEnabled()
+        compose.onNodeWithTag("output-capability-state").assertDoesNotExist()
+        compose.onNodeWithTag("output-capability-notice").assertDoesNotExist()
+        compose.onNodeWithTag("editor-top-export").assertIsEnabled()
     }
 
     @Test
@@ -569,7 +566,7 @@ class OutputSpecOverlayTest {
         compose.onNodeWithTag("output-fps-30").performScrollTo().assertExists()
         compose.onNodeWithTag("output-spec-summary-value").performScrollTo()
             .assertTextEquals("1280×720 · 30 fps")
-        compose.onNodeWithText("能力状态：未验证").performScrollTo().assertExists()
+        compose.onNodeWithText("能力状态：未验证").assertDoesNotExist()
         compose.onNodeWithTag("output-resolution-1080p").performScrollTo().performClick()
         compose.waitForIdle()
         compose.runOnIdle {

@@ -96,8 +96,7 @@ class EditorUiStateCapabilityGateTest {
     }
 
     @Test
-    fun pendingWarningAndPermissionStatesCountAsExportInProgress() {
-        assertTrue(EditorUiState(pendingExportWarning = true).exportInProgress)
+    fun permissionAndSubmissionStatesCountAsExportInProgress() {
         assertTrue(EditorUiState(awaitingPermission = true).exportInProgress)
         assertTrue(EditorUiState(submitting = true).exportInProgress)
     }
