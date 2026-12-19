@@ -11,7 +11,7 @@
 - Backend：本轮未发现开放 Issue 或开放 PR；正式生产部署仍未执行。
 - Android 开放 Issue：本轮清理 #35、#36、#48 后，预计 21 项；以 GitHub 实时列表为准。
 - 正式发布结论：**NO-GO**，以 `docs/management/release/RELEASE-ACCEPTANCE-REPORT.md` 为发布门禁权威报告。
-- 当前 main 最新 Android CI 在本次审计时仍为 in_progress；不得提前记为 PASS。
+- Android main SHA `65416b1` 对应 Android CI 已完成且 success（复核时间：2026-12-19）；文档 PR #76 自身尚待审阅/合并。
 
 ## 2. 状态定义
 
