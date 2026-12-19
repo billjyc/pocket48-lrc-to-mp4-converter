@@ -1,0 +1,77 @@
+[
+  {
+    "scenario": "isolated API healthz",
+    "result": "PASS",
+    "detail": "HTTP 200"
+  },
+  {
+    "scenario": "unauthenticated capabilities rejected",
+    "result": "PASS",
+    "detail": "status=401"
+  },
+  {
+    "scenario": "wrong password rejected",
+    "result": "PASS",
+    "detail": "status=401"
+  },
+  {
+    "scenario": "valid account login",
+    "result": "PASS",
+    "detail": "status=200"
+  },
+  {
+    "scenario": "capability query exposes disabled gates",
+    "result": "PASS",
+    "detail": "status=200 flags={'schema_version': 1, 'upload_enabled': False, 'analysis_enabled': False, 'highlights_enabled': False}"
+  },
+  {
+    "scenario": "second account login",
+    "result": "PASS",
+    "detail": "status=200"
+  },
+  {
+    "scenario": "logout returns 204",
+    "result": "PASS",
+    "detail": "status=204"
+  },
+  {
+    "scenario": "logout only revokes its own session",
+    "result": "PASS",
+    "detail": "b=401 a=200"
+  },
+  {
+    "scenario": "invalid token rejected",
+    "result": "PASS",
+    "detail": "status=401"
+  },
+  {
+    "scenario": "expired token rejected",
+    "result": "PASS",
+    "detail": "status=401"
+  },
+  {
+    "scenario": "re-login then logout revokes token",
+    "result": "PASS",
+    "detail": "logout=204 after=401"
+  },
+  {
+    "scenario": "invalid config (mobile API without auth) rejected",
+    "result": "PASS",
+    "detail": "ValidationError 1 validation error for Settings\n  Value error, MOBILE_API_ENABLED requires AUTH_REQUIRED [type=value_error, input_value={'auth_required': False, ...bile_api_enabled': True}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error"
+  },
+  {
+    "scenario": "plain HTTP is refused for mobile API",
+    "result": "PASS",
+    "detail": "status=403"
+  },
+  {
+    "scenario": "API log contains no password/token/bearer",
+    "result": "PASS",
+    "detail": "hits=0"
+  },
+  {
+    "scenario": "API graceful SIGTERM exit",
+    "result": "PASS",
+    "detail": "rc=-15"
+  }
+]

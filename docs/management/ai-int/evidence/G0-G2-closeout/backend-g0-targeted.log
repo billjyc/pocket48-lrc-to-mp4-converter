@@ -1,0 +1,9 @@
+........................................................................ [ 52%]
+.................................................................        [100%]
+=============================== warnings summary ===============================
+tests/test_mobile.py::test_v4_offline
+  /Users/jiayicong/PycharmProjects/pocket48-summarizer/.venv/lib/python3.14/site-packages/oss2/auth.py:573: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now_datetime = datetime.utcnow()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+137 passed, 1 warning in 70.97s (0:01:10)

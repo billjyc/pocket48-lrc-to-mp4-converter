@@ -1,0 +1,2 @@
+test_classes=108 tests=792 failures=0 errors=0 skipped=0
+lint_summary=0 errors, 120 warnings, 1 hint

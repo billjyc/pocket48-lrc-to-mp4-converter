@@ -1,0 +1,60 @@
+Calculating task graph as configuration cache cannot be reused because file 'app/build.gradle.kts' has changed.
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:generateDebugResources
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:generateDebugBuildConfig
+> Task :app:extractDeepLinksDebug
+> Task :app:javaPreCompileDebugUnitTest
+> Task :app:mapDebugSourceSetPaths
+> Task :app:processDebugNavigationResources
+> Task :app:javaPreCompileDebug
+> Task :app:compileDebugNavigationResources
+> Task :app:checkDebugAarMetadata
+> Task :app:packageDebugResources
+> Task :app:processDebugMainManifest
+> Task :app:processDebugManifest
+> Task :app:parseDebugLocalResources
+> Task :app:processDebugManifestForPackage
+> Task :app:generateDebugRFile
+> Task :app:mergeDebugResources
+> Task :app:processDebugResources
+> Task :app:kspDebugKotlin
+> Task :app:compileDebugKotlin
+w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/data/export/Mp4Exporter.kt:138:35 Condition is always 'true'.
+w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/data/replay/ReplayDownloadJournal.kt:22:5 Redundant annotation target 'param'.
+w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/data/settings/ExportEngineSwitch.kt:18:5 Redundant annotation target 'param'.
+w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/data/settings/ProjectDraftStore.kt:72:5 Redundant annotation target 'param'.
+w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiClipExportScreens.kt:79:24 Condition is always 'true'.
+w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiPreviewScreen.kt:64:24 Condition is always 'true'.
+w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiWorkspaceViewModel.kt:690:45 Unnecessary non-null assertion (!!) on a non-null receiver of type 'AiJobSnapshot'.
+w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiWorkspaceViewModel.kt:695:71 Unnecessary non-null assertion (!!) on a non-null receiver of type 'AiJobSnapshot'.
+w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiWorkspaceViewModel.kt:1470:30 Condition is always 'true'.
+w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/editor/ImportScreen.kt:173:55 Unnecessary safe call on a non-null receiver of type 'LrcDocument'.
+
+> Task :app:processDebugJavaRes
+> Task :app:compileDebugJavaWithJavac
+> Task :app:hiltSyncDebug
+> Task :app:hiltAggregateDepsDebug
+> Task :app:hiltJavaCompileDebug
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:kspDebugUnitTestKotlin
+> Task :app:transformDebugClassesWithAsm
+> Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:compileDebugUnitTestKotlin
+w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/test/java/com/pockt48/lrc_to_cc_video/data/ai/upload/AiAudioUploadCoordinatorTest.kt:583:78 No cast needed.
+w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/test/java/com/pockt48/lrc_to_cc_video/data/ai/upload/AiAudioUploadCoordinatorTest.kt:653:43 No cast needed.
+
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:hiltSyncDebugUnitTest
+> Task :app:processDebugUnitTestJavaRes
+> Task :app:hiltAggregateDepsDebugUnitTest
+> Task :app:hiltJavaCompileDebugUnitTest NO-SOURCE
+> Task :app:transformDebugUnitTestClassesWithAsm
+> Task :app:testDebugUnitTest
+
+BUILD SUCCESSFUL in 2m 54s
+33 actionable tasks: 33 executed
+Configuration cache entry stored.
+EXIT=0

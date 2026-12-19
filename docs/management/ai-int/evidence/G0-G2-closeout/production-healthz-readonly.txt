@@ -1,0 +1,16 @@
+captured_at=2026-12-19T12:46:53Z
+scope=public read-only GET https://p48.ruokezhang.com/healthz; no SSH access attempted/available in this environment
+response_headers_and_body_saved_below
+HTTP/2 200 
+alt-svc: h3=":443"; ma=2592000
+content-security-policy: default-src 'self'; base-uri 'self'; connect-src 'self' https://idol-vod.48.cn; form-action 'self'; frame-ancestors 'none'; img-src 'self' https: data:; media-src 'self' blob: https://idol-vod.48.cn; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'
+content-type: application/json
+date: Sat, 19 Dec 2026 12:46:54 GMT
+referrer-policy: strict-origin-when-cross-origin
+strict-transport-security: max-age=31536000
+via: 1.1 Caddy
+x-content-type-options: nosniff
+x-frame-options: DENY
+content-length: 150
+
+{"status":"ok","release":"77c3e013d3861ae4c7b7b7fbc0e0d6c63e4d7c56","worker_enabled":false,"missing_configuration":[],"emoji_font":"Noto Color Emoji"}

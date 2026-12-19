@@ -1,0 +1,15 @@
+captured_at=2026-12-19 20:51:39 +0800
+android_commit=65416b157355bfde03c7c294bf053aeb93c237c5
+adb_serial=PQY5T20B19007228
+model=NOH-AN00
+android=12
+sdk=31
+build=NOH-AN00 4.2.0.196(C00E182R6P6)
+package=com.pockt48.lrc_to_cc_video.aiint
+versionName=versionName=1.0-aiint
+apk_build_flags=-PaiIntProductionEnabled=true -PaiIntServerHost=127.0.0.1
+local_apk_sha256=6460f573b95015c8cd8507f7fb65cea0ab206e0b91cdd4a7937e2832f8fe9167
+installed_apk_sha256=6460f573b95015c8cd8507f7fb65cea0ab206e0b91cdd4a7937e2832f8fe9167
+backend_listeners_18790_18791=0
+adb_reverse=;
+note=APK built from current main 65416b1, installed with adb install -r (data preserved); no backend running
