@@ -5,6 +5,29 @@ import org.junit.Test
 
 class VideoLayerTest {
     @Test
+    fun portraitSelectionTracksFitGesturesWithoutChangingTheCropWindowAspect() {
+        val video = VideoMetadata(
+            displayName = "portrait", durationUs = 1_000_000, rotationDegrees = 90,
+            displayWidth = 540, displayHeight = 960, frameRate = 30f,
+            containerMime = null, videoMime = null, audioMime = null, hasAudio = false,
+            sizeBytes = 1000, hdr = false, seekable = true, modifiedMs = 0L,
+        )
+        val output = VideoSize.LANDSCAPE_LARGE
+        val layout = NormalizedRect.Full
+        val selection = videoSelectionBounds(layout, output, video, VideoFitMode.Fit)
+        assertEquals(607.5f, selection.width * output.width, .01f)
+        assertEquals(layout, videoSelectionBounds(layout, output, video, VideoFitMode.Crop))
+
+        val target = selection.scaleUniform(.5f, selection.left, selection.top).pan(-.2f, .1f)
+        val saved = layout.applySelectionChange(selection, target)
+        assertEquals(.5f, saved.width, .001f)
+        assertEquals(.5f, saved.height, .001f)
+        val restored = videoSelectionBounds(saved, output, video, VideoFitMode.Fit)
+        assertEquals(target.left, restored.left, 1f / output.width)
+        assertEquals(target.bottom, restored.bottom, 1f / output.height)
+    }
+
+    @Test
     fun `fit centers a portrait video inside a landscape canvas`() {
         val bounds = videoContentBounds(
             region = PixelBounds(0, 0, 1920, 1080),

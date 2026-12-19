@@ -25,7 +25,11 @@ import com.pockt48.lrc_to_cc_video.domain.model.NormalizedRect
 import com.pockt48.lrc_to_cc_video.domain.model.RegionHandle
 import com.pockt48.lrc_to_cc_video.domain.model.RegionSnap
 import com.pockt48.lrc_to_cc_video.domain.model.RegionSnapper
+import com.pockt48.lrc_to_cc_video.domain.model.VideoFitMode
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
+import com.pockt48.lrc_to_cc_video.domain.model.VideoMetadata
+import com.pockt48.lrc_to_cc_video.domain.model.applySelectionChange
+import com.pockt48.lrc_to_cc_video.domain.model.videoSelectionBounds
 
 /** 视频图层选中与变换覆盖层：选中蓝框、四角手柄、吸附辅助线；手势只改临时区域，松手提交一次。 */
 @Composable
@@ -38,7 +42,11 @@ internal fun VideoRegionEditorOverlay(
     onRegionPreview: (NormalizedRect) -> Unit,
     onRegionCommit: (NormalizedRect) -> Unit,
     modifier: Modifier = Modifier,
+    metadata: VideoMetadata? = null,
+    fitMode: VideoFitMode = VideoFitMode.Fit,
 ) {
+    val selection = videoSelectionBounds(region, outputSize, metadata, fitMode)
+    val currentSelection by rememberUpdatedState(selection)
     val currentRegion by rememberUpdatedState(region)
     val currentSelected by rememberUpdatedState(selected)
     val selectionChange by rememberUpdatedState(onSelectionChange)
@@ -55,7 +63,8 @@ internal fun VideoRegionEditorOverlay(
                 if (size.width <= 0f || size.height <= 0f) return@awaitEachGesture
                 // 手势基准区域：按下瞬间快照一次。生产环境里预览会回写 region，若每个 MOVE 都读
                 // 最新 region，位移会随手势事件数反复叠加，真机上表现为拖动距离被成倍放大。
-                val baseRegion = currentRegion
+                val layoutRegion = currentRegion
+                val baseRegion = currentSelection
                 val start = down.position
                 val startX = start.x / size.width
                 val startY = start.y / size.height
@@ -71,7 +80,7 @@ internal fun VideoRegionEditorOverlay(
                 do {
                     val event = awaitPointerEvent()
                     val pressed = event.changes.count { it.pressed }
-                    if (pressed >= 2) {
+                    if (pressed >= 2 && (inside || hitHandle != null)) {
                         transformed = true
                         val centroid = event.calculateCentroid(useCurrent = false)
                         if (centroid != Offset.Unspecified) {
@@ -80,7 +89,7 @@ internal fun VideoRegionEditorOverlay(
                             val base = preview ?: baseRegion
                             snap = RegionSnapper.snap(base.scaleUniform(event.calculateZoom(), focusX, focusY))
                             preview = snap!!.region
-                            previewChange(snap!!.region)
+                            previewChange(layoutRegion.applySelectionChange(baseRegion, snap!!.region))
                         }
                         event.changes.forEach { it.consume() }
                     } else if (!transformed) {
@@ -103,7 +112,7 @@ internal fun VideoRegionEditorOverlay(
                                 if (next != null) {
                                     snap = RegionSnapper.snap(next)
                                     preview = snap!!.region
-                                    previewChange(snap!!.region)
+                                    previewChange(layoutRegion.applySelectionChange(baseRegion, snap!!.region))
                                 }
                             }
                             pointer.consume()
@@ -114,7 +123,7 @@ internal fun VideoRegionEditorOverlay(
                 } while (event.changes.any { it.pressed })
 
                 if (!moved && !transformed) selectionChange(inside)
-                preview?.let { commitChange(it) }
+                preview?.let { commitChange(layoutRegion.applySelectionChange(baseRegion, it)) }
                 snap = null
             }
         },
@@ -122,14 +131,14 @@ internal fun VideoRegionEditorOverlay(
         if (selected) {
             Canvas(Modifier.matchParentSize()) {
                 if (size.width <= 0f || size.height <= 0f) return@Canvas
-                val left = region.left * size.width
-                val top = region.top * size.height
-                val right = region.right * size.width
-                val bottom = region.bottom * size.height
+                val left = selection.left * size.width
+                val top = selection.top * size.height
+                val right = selection.right * size.width
+                val bottom = selection.bottom * size.height
                 drawRect(Color.Black, Offset(left, top), Size(right - left, bottom - top), style = Stroke(3.dp.toPx()))
                 drawRect(videoRegionAccent, Offset(left, top), Size(right - left, bottom - top), style = Stroke(2.dp.toPx()))
                 RegionHandle.entries.forEach { handle ->
-                    val center = handlePosition(region, handle, size.width, size.height)
+                    val center = handlePosition(selection, handle, size.width, size.height)
                     drawCircle(Color.Black, 7.dp.toPx(), center)
                     drawCircle(videoRegionAccent, 5.dp.toPx(), center)
                 }

@@ -58,3 +58,42 @@ internal fun videoRegionBounds(region: NormalizedRect, canvasWidthPx: Int, canva
  * 偏移只在 [VideoStyle.timeline] 平移留言时应用一次，播放器位置映射中不得再次相减。
  */
 internal fun danmuSourceUs(projectTimeUs: Long, danmuOffsetUs: Long): Long = projectTimeUs - danmuOffsetUs
+
+
+/** Fit 的操控框只覆盖素材；原区域还包含切换到 Crop 时需要的留白。 */
+internal fun videoSelectionBounds(
+    region: NormalizedRect,
+    output: VideoFrameSize,
+    metadata: VideoMetadata?,
+    mode: VideoFitMode,
+): NormalizedRect {
+    if (mode == VideoFitMode.Crop || metadata == null ||
+        metadata.displayWidth <= 0 || metadata.displayHeight <= 0
+    ) return region
+    val content = videoContentBounds(
+        videoRegionBounds(region, output.width, output.height),
+        metadata.displayWidth, metadata.displayHeight, mode,
+    )
+    // 极窄或已移出画布的旧项目仍需可操作，以便用户移回或重置。
+    return NormalizedRect.fromEdges(
+        content.left / output.width,
+        content.top / output.height,
+        (content.left + content.width) / output.width,
+        (content.top + content.height) / output.height,
+        allowOverflow = true,
+    ) ?: region
+}
+
+/** 将选框的平移、等比缩放同步给原布局区域，始终以手势开始时的快照为基准。 */
+internal fun NormalizedRect.applySelectionChange(
+    initial: NormalizedRect,
+    updated: NormalizedRect,
+): NormalizedRect {
+    if (this == initial) return updated
+    val scale = updated.width / initial.width
+    val scaled = scaleUniform(scale, left, top)
+    return scaled.pan(
+        updated.left + (left - initial.left) * scale - scaled.left,
+        updated.top + (top - initial.top) * scale - scaled.top,
+    )
+}

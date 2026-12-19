@@ -291,7 +291,9 @@ internal fun EditorWorkspaceScreen(
                 else -> (viewport * .43f - 48.dp).coerceIn(32.dp, 234.dp)
             }
             val monitor: @Composable (Modifier) -> Unit = { modifier ->
-                WorkspaceMonitor(state, createPreview, playback, monitorLimit, onFullscreen, modifier, videoPlayer, onEvent)
+                WorkspaceMonitor(state, createPreview, playback, monitorLimit, onFullscreen, modifier, videoPlayer, onEvent,
+                    showFitControls = tool != EditorTool.Video,
+                )
             }
             val inspector: @Composable (Modifier) -> Unit = { modifier ->
                 Surface(modifier, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
@@ -464,6 +466,7 @@ private fun WorkspaceMonitor(
     modifier: Modifier = Modifier,
     videoPlayer: VideoPlayer? = null,
     onEvent: (EditorUiEvent) -> Unit = {},
+    showFitControls: Boolean,
 ) {
     val asset = state.video?.takeIf { it.available }
     val player = videoPlayer
@@ -494,6 +497,8 @@ private fun WorkspaceMonitor(
         { _, width ->
             VideoRegionEditorOverlay(
                 region = effectiveRegion,
+                metadata = asset.metadata,
+                fitMode = state.style.videoFitMode,
                 selected = videoSelected,
                 canvasWidth = width,
                 outputSize = state.style.size,
@@ -526,7 +531,7 @@ private fun WorkspaceMonitor(
         MonitorCanvas(state.style.size, frame, playback.simulate && state.style.customBackground == null, heightLimit,
             video = video, overlay = overlay)
         if (videoSelected && asset != null) {
-            VideoSelectionBar(state.style, onEvent, onReset = {
+            VideoSelectionBar(state.style, onEvent, showFitControls = showFitControls, onReset = {
                 videoSelected = false
                 gestureRegion = null
                 onEvent(EditorUiEvent.StyleChanged(state.style.copy(videoRegion = NormalizedRect.Full, videoFitMode = VideoFitMode.Fit)))
@@ -539,15 +544,23 @@ private fun WorkspaceMonitor(
 }
 
 @Composable
-internal fun VideoSelectionBar(style: VideoStyle, onEvent: (EditorUiEvent) -> Unit, onReset: () -> Unit, onDeselect: () -> Unit) {
+internal fun VideoSelectionBar(
+    style: VideoStyle,
+    onEvent: (EditorUiEvent) -> Unit,
+    onReset: () -> Unit,
+    onDeselect: () -> Unit,
+    showFitControls: Boolean = true,
+) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        VideoRegionWarning(style) { onReset() }
-        Choices(
-            R.string.video_fit_title,
-            listOf(VideoFitMode.Fit, VideoFitMode.Crop),
-            style.videoFitMode,
-            { stringResource(if (it == VideoFitMode.Fit) R.string.video_fit_contain else R.string.video_fit_cover) },
-        ) { onEvent(EditorUiEvent.StyleChanged(style.copy(videoFitMode = it))) }
+        if (showFitControls) {
+            VideoRegionWarning(style) { onReset() }
+            Choices(
+                R.string.video_fit_title,
+                listOf(VideoFitMode.Fit, VideoFitMode.Crop),
+                style.videoFitMode,
+                { stringResource(if (it == VideoFitMode.Fit) R.string.video_fit_contain else R.string.video_fit_cover) },
+            ) { onEvent(EditorUiEvent.StyleChanged(style.copy(videoFitMode = it))) }
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = onReset, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.workbench_region_full)) }
             TextButton(onClick = onDeselect, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.video_region_deselect)) }
