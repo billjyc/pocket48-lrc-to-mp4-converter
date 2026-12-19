@@ -55,13 +55,16 @@ class CapabilityHiltInjectionTest {
         val source2 = entry2.registryVersionSource()
         assertSame("Registry 数据源必须是 Singleton", source1, source2)
         val snapshot = source1.currentSnapshot
-        assertEquals(RegistryVersion(1, "5a07d708a4f0b38bee34c94d56eb12ccfd22479187fb6ee64827b814300abbb7"), snapshot.version)
-        assertEquals("正式内置 Registry 应仅含已批准记录", 2, snapshot.records.size)
+        assertEquals(RegistryVersion(1, "1fab1b8ed39effb6b2cec84190970fda44848464a04186c4fc3671283d58b212"), snapshot.version)
+        assertEquals("正式内置 Registry 应仅含已批准记录", 4, snapshot.records.size)
+        val approvedDevices = setOf(
+            DeviceIdentity("vivo", "V2463A", 37),
+            DeviceIdentity("HUAWEI", "NOH-AN00", 31),
+        )
         assertTrue(
             "正式 Registry 不得包含黄金向量或未审核记录",
             snapshot.records.all {
-                it.device == DeviceIdentity("vivo", "V2463A", 37) &&
-                    it.spec == OutputSpec(1280, 720, 30)
+                it.device in approvedDevices && it.spec == OutputSpec(1280, 720, 30)
             },
         )
         assertEquals(snapshot.version, coordinator1.currentRegistryVersion())

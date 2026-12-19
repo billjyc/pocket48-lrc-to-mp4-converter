@@ -6,6 +6,7 @@
 - 最终构建 APK：Debug `5195a120d081aedeafece7827f47ef5a4af18fff46a2d199a85c91b572f9c033`；AndroidTest `2828ce7b42638e6765d73dc535faf6108f1d765f72ee849c59d60553f86dfc8c`
 - 证据根目录：`docs/optimization/ux-03-03-b-05/evidence/`
 - 候选 Registry 记录：`docs/optimization/ux-03-03-b-05/candidate-registry-records.json`（旧构建候选已标注过期；最终构建候选待人工审核，未写入正式 Registry）
+- 2026-12-19 补充：HUAWEI NOH-AN00 720p@30 PureDanmu/Composition 真机取证通过并纳入正式内置 Registry，见 `04-noh-an00-registry-approval-20261219.md`
 
 ## 1. 设备与环境
 
