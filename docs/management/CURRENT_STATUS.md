@@ -1,3 +1,19 @@
+# 当前状态更新（2026-12-19，精简研发模式 V2）
+
+> 本节为当前交接摘要；下方较早日期的阶段记录保留为历史证据，不覆盖本节状态。
+
+- Backend PR #3 已合并：ONEJOB 持久授权门禁、测试环境继承变量隔离和惰性 ASGI App 缓存进入 main。合并提交 `e04fbcb`；修复头 `d4f298c`。已审证据：完整 pytest 743 passed / 0 failed / 0 skipped，CI run 50430621595 success。
+- Android 文档 PR #64 已合并，合并提交 `0e31432`。
+- G4-B 代码/Mock 安全整改阶段完成；尚未执行真实 ASR/LLM，真实 job=0，新增费用=¥0。ONEJOB、CNY 5.00、unknown 不重试保持硬门禁。
+- 下一目标：**G4-B 单次真实联调**。不再创建独立 OPS-PREFLIGHT 阶段；执行前短 checklist 与真实联调在同一任务内完成。
+- OSS 主账号 AccessKey 风险按所有者既有决定接受；这是风险例外，不是技术最小权限 PASS，执行摘要必须披露。
+- 真实上传、ASR/LLM 调用及创建任务仍需当次向所有者展示范围、预算、风险、停止条件并取得明确确认。未确认前不执行。
+- 不扩展到 AI-03 剪辑联动、字幕或媒体导出架构。完成真实结果验收后再直接安排下一项有用户价值的工作。
+
+精简研发规则：[LEAN-DELIVERY-MODE-V2](LEAN-DELIVERY-MODE-V2.md)。
+
+---
+
 # 当前研发状态
 
 日期：2026-12-17。下述 B-05 媒体专项验收基线 [5677c01](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/commit/5677c01d16d1fc7defa60d48223513ea720f04f0)，最终证据提交 [cfa7f92](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/commit/cfa7f92d84b2912b83091296f997dd2cda0b3405)。管理文档更新不构成执行或发布认证。
