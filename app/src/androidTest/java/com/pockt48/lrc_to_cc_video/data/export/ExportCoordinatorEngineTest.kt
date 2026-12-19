@@ -3,7 +3,6 @@ package com.pockt48.lrc_to_cc_video.data.export
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.ContentValues
-import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
@@ -24,12 +23,7 @@ import com.pockt48.lrc_to_cc_video.data.export.engine.Media3ExportEngine
 import com.pockt48.lrc_to_cc_video.data.image.BackgroundImageFiles
 import com.pockt48.lrc_to_cc_video.data.replay.ffmpeg.FfmpegEngine
 import com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets
-import com.pockt48.lrc_to_cc_video.debug.DebugCapabilityEntryPoint
 import com.pockt48.lrc_to_cc_video.debug.DebugExportEntryPoint
-import com.pockt48.lrc_to_cc_video.domain.model.OutputSpec
-import com.pockt48.lrc_to_cc_video.domain.policy.ExportAuthorization
-import com.pockt48.lrc_to_cc_video.domain.policy.ExportAuthorizationEvaluator
-import com.pockt48.lrc_to_cc_video.domain.policy.ExportExecutionBinding
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.DanmuTextStyle
 import com.pockt48.lrc_to_cc_video.domain.model.ExportClip
@@ -78,41 +72,6 @@ class ExportCoordinatorEngineTest {
     }
     private val repository by lazy { entry.exportRepository() }
     private val switch by lazy { entry.engineSwitch() }
-    private val capabilityEntry by lazy {
-        EntryPointAccessors.fromApplication(
-            context.applicationContext,
-            DebugCapabilityEntryPoint::class.java,
-        )
-    }
-
-    /**
-     * B-02-C：AllowWithWarning 必须经过用户警告确认。测试通过生产授权评估器与警告确认持有者
-     * 模拟确认后的计划；执行层仍会独立重新授权、校验绑定并消费令牌。
-     */
-    private suspend fun confirmPlan(plan: ExportPlan): ExportPlan {
-        val spec = OutputSpec(plan.style.size.width, plan.style.size.height, plan.frameRateFps)
-        val evaluator = ExportAuthorizationEvaluator(
-            capabilityEntry.capabilityQueryCoordinator(),
-            capabilityEntry.deviceEnvironmentCollector(),
-            capabilityEntry.declarationCapabilityQuery(),
-            scope = Any(),
-        )
-        return when (val authorization = evaluator.authorize(spec, plan.mode)) {
-            is ExportAuthorization.Denied -> error("fixture export not authorized: ${authorization.message}")
-            is ExportAuthorization.Authorized -> if (authorization.warningRequired) {
-                val binding = ExportExecutionBinding.of(plan, authorization.authorizationContext)
-                val token = entry.exportWarningAuthority().issue(binding)
-                plan.copy(warningConfirmationToken = token)
-            } else {
-                plan
-            }
-        }
-    }
-
-    private suspend fun submitConfirmed(plan: ExportPlan) {
-        repository.submit(confirmPlan(plan))
-    }
-
     private var journalBackup: ByteArray? = null
     private var previousEngine: ExportEngineKind? = null
     private var published: Uri? = null
@@ -141,7 +100,7 @@ class ExportCoordinatorEngineTest {
     fun media3EngineCompletesFullExportWithSnapshot() {
         runBlocking {
             switch.write(ExportEngineKind.Media3)
-            submitConfirmed(plan())
+            repository.submit(plan())
             // 快照在提交时已固定，运行中改开关不应影响本任务。
             switch.write(ExportEngineKind.Legacy)
         }
@@ -159,7 +118,7 @@ class ExportCoordinatorEngineTest {
     fun legacyEngineCompletesFullExport() {
         runBlocking {
             switch.write(ExportEngineKind.Legacy)
-            submitConfirmed(plan())
+            repository.submit(plan())
         }
 
         val state = awaitTerminal()
@@ -173,7 +132,7 @@ class ExportCoordinatorEngineTest {
     fun cancelsRunningExportAndLeavesNoResidue() {
         runBlocking {
             switch.write(ExportEngineKind.Media3)
-            submitConfirmed(longPlan())
+            repository.submit(longPlan())
         }
         val working = awaitWorking()
         Thread.sleep(CANCEL_AFTER_MS)
@@ -202,7 +161,7 @@ class ExportCoordinatorEngineTest {
         val manager = context.getSystemService(NotificationManager::class.java)
         runBlocking {
             switch.write(ExportEngineKind.Media3)
-            submitConfirmed(longPlan())
+            repository.submit(longPlan())
         }
         awaitWorking()
         val samples = mutableListOf<Int>()
@@ -259,7 +218,7 @@ class ExportCoordinatorEngineTest {
     fun defaultSubmissionUsesMedia3WithoutStoredPreference() {
         val key = stringPreferencesKey("export_engine")
         runBlocking { context.workspacePreferences.edit { it.remove(key) } }
-        runBlocking { submitConfirmed(plan()) }
+        runBlocking { repository.submit(plan()) }
 
         val state = awaitTerminal()
         assertTrue("默认引擎导出未成功：$state", state is ExportState.Saved)
@@ -294,10 +253,6 @@ class ExportCoordinatorEngineTest {
             LegacyExportEngine(),
             Media3ExportEngine(context),
             NoAssets,
-            capabilityEntry.deviceEnvironmentCollector(),
-            capabilityEntry.declarationCapabilityQuery(),
-            capabilityEntry.capabilityQueryCoordinator(),
-            entry.exportWarningAuthority(),
             ExportArtifactVerifier(FfmpegEngine()),
         )
         runBlocking { coordinator.restore() }
@@ -312,7 +267,7 @@ class ExportCoordinatorEngineTest {
     fun cancelReachesTerminalStateWithinBudget() {
         runBlocking {
             switch.write(ExportEngineKind.Media3)
-            submitConfirmed(longPlan())
+            repository.submit(longPlan())
         }
         val working = awaitWorking()
         Thread.sleep(CANCEL_AFTER_MS)
@@ -333,10 +288,10 @@ class ExportCoordinatorEngineTest {
     fun duplicateSubmitKeepsSingleTaskThenAcceptsNewTask() {
         runBlocking {
             switch.write(ExportEngineKind.Media3)
-            submitConfirmed(plan())
+            repository.submit(plan())
         }
         val first = awaitWorking()
-        runBlocking { submitConfirmed(plan()) }
+        runBlocking { repository.submit(plan()) }
         val afterSecond = repository.state.value
         assertEquals(
             "运行中重复提交改写了任务",
@@ -351,7 +306,7 @@ class ExportCoordinatorEngineTest {
             val firstSaved = firstState as ExportState.Saved
             outputs += Uri.parse(firstSaved.uri)
 
-            runBlocking { submitConfirmed(plan()) }
+            runBlocking { repository.submit(plan()) }
             val second = repository.state.value
             assertTrue("终态后新提交未进入 Working：$second", second is ExportState.Working)
             assertNotEquals("新任务复用了旧任务 ID", firstSaved.id, (second as ExportState.Working).id)
@@ -377,7 +332,7 @@ class ExportCoordinatorEngineTest {
         val plan = compositionPlan()
         assertEquals(ExportMode.Composition, plan.mode)
         val error = assertThrows(IllegalStateException::class.java) {
-            runBlocking { coordinator.submit(confirmPlan(plan)) {} }
+            runBlocking { coordinator.submit(plan) {} }
         }
         Log.i(TAG, "unavailable asset rejection: ${error.message}")
         assertTrue("提示不可操作：${error.message}", error.message.orEmpty().contains("素材"))
@@ -394,7 +349,7 @@ class ExportCoordinatorEngineTest {
             repeat(resourceRounds) { round ->
                 runBlocking {
                     switch.write(ExportEngineKind.Media3)
-                    submitConfirmed(plan())
+                    repository.submit(plan())
                 }
                 val state = awaitTerminal()
                 assertTrue("第 ${round + 1} 轮未成功：$state", state is ExportState.Saved)
@@ -444,7 +399,7 @@ class ExportCoordinatorEngineTest {
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
         runBlocking {
             switch.write(ExportEngineKind.Media3)
-            submitConfirmed(screenOffPlan())
+            repository.submit(screenOffPlan())
         }
         val working = awaitWorking()
         val before = working.progress
@@ -487,7 +442,7 @@ class ExportCoordinatorEngineTest {
         try {
             runBlocking {
                 switch.write(ExportEngineKind.Media3)
-                submitConfirmed(plan())
+                repository.submit(plan())
             }
             val state = awaitTerminal()
             Log.i(TAG, "concurrent playback final=$state")
@@ -618,10 +573,6 @@ class ExportCoordinatorEngineTest {
         LegacyExportEngine(),
         Media3ExportEngine(context),
         NoAssets,
-        capabilityEntry.deviceEnvironmentCollector(),
-        capabilityEntry.declarationCapabilityQuery(),
-        capabilityEntry.capabilityQueryCoordinator(),
-        entry.exportWarningAuthority(),
         ExportArtifactVerifier(FfmpegEngine()),
     )
 

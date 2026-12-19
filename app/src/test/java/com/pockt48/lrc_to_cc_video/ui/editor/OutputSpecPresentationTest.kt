@@ -90,76 +90,9 @@ class OutputSpecPresentationTest {
     }
 
     @Test
-    fun frameRateGateDisables24And25UnlessCurrentSpecIsVerifiedAndAllowed() {
-        val unverified = capability()
-        val defaultState = editorState(unverified)
-        assertFalse(outputFrameRateOptionEnabled(defaultState, 24))
-        assertFalse(outputFrameRateOptionEnabled(defaultState, 25))
-        assertTrue(outputFrameRateOptionEnabled(defaultState, 30))
-        assertTrue(outputFrameRateOptionEnabled(defaultState, 50))
-        assertTrue(outputFrameRateOptionEnabled(defaultState, 60))
-        assertFalse(outputFrameRateOptionEnabled(defaultState, 29))
-
-        val loading = editorState(capability(loading = true, state = null, policy = null))
-        assertFalse(outputFrameRateOptionEnabled(loading, 24))
-
-        val queryFailed = editorState(
-            capability(
-                state = CapabilityState.QueryFailed,
-                declaration = CapabilityQueryResult.QueryFailed,
-                policy = ExportPolicyResolution.Resolved(ExportPolicy.AllowWithWarning),
-            ),
-        )
-        assertFalse(outputFrameRateOptionEnabled(queryFailed, 24))
-
-        val verified24 = editorState(
-            capability(
-                spec = OutputSpec(1280, 720, 24),
-                state = CapabilityState.Available,
-                verifiedMatch = VerifiedMatchResult.Matched(fixtureRecord(OutputSpec(1280, 720, 24))),
-                policy = ExportPolicyResolution.Resolved(ExportPolicy.Allow),
-            ),
-            frameRateFps = 24,
-        )
-        assertTrue(outputFrameRateOptionEnabled(verified24, 24))
-        assertFalse("未验证的 25 FPS 不可因 24 FPS 已验证而开放", outputFrameRateOptionEnabled(verified24, 25))
-        assertTrue(outputFrameRateOptionEnabled(verified24, 30))
-
-        val verified25 = editorState(
-            capability(
-                spec = OutputSpec(1280, 720, 25),
-                state = CapabilityState.Available,
-                verifiedMatch = VerifiedMatchResult.Matched(fixtureRecord(OutputSpec(1280, 720, 25))),
-                policy = ExportPolicyResolution.Resolved(ExportPolicy.Allow),
-            ),
-            frameRateFps = 25,
-        )
-        assertFalse(outputFrameRateOptionEnabled(verified25, 24))
-        assertTrue(outputFrameRateOptionEnabled(verified25, 25))
-
-        val pending24 = editorState(
-            capability(
-                spec = OutputSpec(1280, 720, 24),
-                state = CapabilityState.QueryFailed,
-                declaration = CapabilityQueryResult.QueryFailed,
-                verifiedMatch = VerifiedMatchResult.Matched(fixtureRecord(OutputSpec(1280, 720, 24))),
-                policy = ExportPolicyResolution.PendingDecision("query-failed-matched", "pending"),
-            ),
-            frameRateFps = 24,
-        )
-        assertFalse(outputFrameRateOptionEnabled(pending24, 24))
-
-        val staleVerified = editorState(
-            capability(
-                spec = OutputSpec(1280, 720, 24),
-                state = CapabilityState.Available,
-                verifiedMatch = VerifiedMatchResult.Matched(fixtureRecord(OutputSpec(1280, 720, 24))),
-                policy = ExportPolicyResolution.Resolved(ExportPolicy.Allow),
-                requestSpec = OutputSpec(1920, 1080, 24),
-            ),
-            frameRateFps = 24,
-        )
-        assertFalse("旧请求能力结果不得开放 24 FPS", outputFrameRateOptionEnabled(staleVerified, 24))
+    fun allPresetFrameRatesCanBeSelectedWithoutDeviceRecords() {
+        for (fps in listOf(24, 25, 30, 50, 60)) assertTrue(outputFrameRateOptionEnabled(fps))
+        assertFalse(outputFrameRateOptionEnabled(29))
     }
 
     @Test

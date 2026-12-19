@@ -26,11 +26,6 @@ import com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
-import com.pockt48.lrc_to_cc_video.domain.policy.ExportAuthorization
-import com.pockt48.lrc_to_cc_video.domain.policy.ExportAuthorizationContext
-import com.pockt48.lrc_to_cc_video.domain.policy.ExportAuthorizationEvaluator
-import com.pockt48.lrc_to_cc_video.domain.policy.ExportExecutionBinding
-import com.pockt48.lrc_to_cc_video.domain.policy.ExportWarningAuthority
 import com.pockt48.lrc_to_cc_video.domain.policy.SpecCategoryClassifier
 import com.pockt48.lrc_to_cc_video.domain.repository.AppPreferencesRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentRepository
@@ -86,7 +81,6 @@ internal class EditorViewModel @Inject constructor(
     private val environmentCollector: DeviceEnvironmentCollector,
     private val declarationQuery: DeclarationCapabilityQuery,
     private val capabilityCoordinator: CapabilityQueryCoordinator,
-    private val warningAuthority: ExportWarningAuthority,
 ) : ViewModel() {
     private val state = MutableStateFlow(EditorUiState())
     val uiState = state.asStateFlow()
@@ -98,10 +92,8 @@ internal class EditorViewModel @Inject constructor(
     private var lastReplayDownload: ReplayDownloadState = ReplayDownloadState.Idle
     private var currentReplayTaskId: String? = null
     private var savedPositionUs: Long? = null
-    private var pendingWarning: PendingWarning? = null
     private var pendingPermission: PendingPermission? = null
     /** 当前已签发但尚未被确认/提交消费的警告确认令牌；失败、取消、权限拒绝或快照失效时撤销。 */
-    private var activeConfirmationToken: String? = null
     private var timelineWork: Job? = null
     private var activeSource: CommentSource? = null
     private var projectBaseline = VideoStyle()
@@ -116,18 +108,9 @@ internal class EditorViewModel @Inject constructor(
     private var lastRegistryVersion: RegistryVersion? = null
     /** 本 ViewModel 作为独立消费者在共享协调器中的请求令牌作用域。 */
     private val capabilityScope = Any()
-    /** 导出前独立校验使用独立令牌作用域，避免与 UI 能力刷新互相失效。 */
-    private val exportGateScope = Any()
-    private val exportGate = ExportAuthorizationEvaluator(
-        coordinator = capabilityCoordinator,
-        environmentCollector = environmentCollector,
-        declarationQuery = declarationQuery,
-        scope = exportGateScope,
-    )
-
     private data class StyleEdit(val draftId: String, val style: VideoStyle, val range: ExportRange)
 
-    /** 导出快照：权限等待/警告确认/实际提交都必须与当前编辑器状态保持一致。 */
+    /** 导出快照：权限等待和实际提交都必须与当前编辑器状态保持一致。 */
     private data class ExportSnapshot(
         val projectId: String?,
         val spec: OutputSpec,
@@ -139,13 +122,6 @@ internal class EditorViewModel @Inject constructor(
         val video: VideoAsset?,
         val sourceName: String,
         val frameRateAuthorized: Boolean,
-        val confirmationToken: String? = null,
-    )
-
-    private data class PendingWarning(
-        val snapshot: ExportSnapshot,
-        val permission: ExportPermission?,
-        val authorizationContext: ExportAuthorizationContext,
     )
 
     private data class PendingPermission(val permission: ExportPermission, val snapshot: ExportSnapshot)
@@ -562,8 +538,6 @@ internal class EditorViewModel @Inject constructor(
             }
             is EditorUiEvent.Generate -> requestExport(event.permission)
             is EditorUiEvent.PermissionReturned -> onPermissionReturned(event)
-            EditorUiEvent.ConfirmExportWarning -> confirmExportWarning()
-            EditorUiEvent.DismissExportWarning -> dismissExportWarning()
             is EditorUiEvent.PermissionLaunchFailed -> {
                 if (pendingPermission?.permission == event.permission) {
                     failExport("无法打开权限请求，请重试")
@@ -923,11 +897,6 @@ internal class EditorViewModel @Inject constructor(
     }
 
     private fun clearPendingExport() {
-        pendingWarning?.snapshot?.confirmationToken?.let(warningAuthority::revoke)
-        pendingPermission?.snapshot?.confirmationToken?.let(warningAuthority::revoke)
-        activeConfirmationToken?.let(warningAuthority::revoke)
-        activeConfirmationToken = null
-        pendingWarning = null
         pendingPermission = null
     }
 
@@ -937,14 +906,13 @@ internal class EditorViewModel @Inject constructor(
             it.copy(
                 submitting = false,
                 awaitingPermission = false,
-                pendingExportWarning = false,
                 permissionToLaunch = null,
                 exportError = message,
             )
         }
     }
 
-    /** 由快照构建计划；计划携带当前快照的警告确认令牌（如有）。 */
+    /** 由快照构建计划。 */
     private suspend fun buildSnapshotPlan(snapshot: ExportSnapshot): ExportPlan = withContext(cpuDispatcher) {
         prepareExport(
             timeline = snapshot.timeline,
@@ -955,196 +923,27 @@ internal class EditorViewModel @Inject constructor(
             mode = snapshot.mode,
             frameRateFps = snapshot.spec.fps,
             frameRateAuthorized = snapshot.frameRateAuthorized,
-            warningConfirmationToken = snapshot.confirmationToken,
         ).copy(projectName = snapshot.sourceName.takeUnless(String::isBlank))
     }
 
     private fun requestExport(permission: ExportPermission?) {
         val current = state.value
-        // 业务门禁独立于 UI 按钮：结构校验 + 帧率授权 + 独立能力/策略校验，禁止仅依赖 UI。
         if (!current.canExport || current.exportInProgress) return
         if (!current.frameRateAuthorizedForExport) {
             state.update { it.copy(exportError = "项目保存的输出帧率无效，请重新选择帧率后再导出") }
             return
         }
-        clearPendingExport()
         val snapshot = exportSnapshotOf(current)
+        if (permission != null) pendingPermission = PendingPermission(permission, snapshot)
         state.update {
             it.copy(
-                submitting = true,
-                awaitingPermission = false,
-                pendingExportWarning = false,
-                permissionToLaunch = null,
+                submitting = permission == null,
+                awaitingPermission = permission != null,
+                permissionToLaunch = permission,
                 exportError = null,
             )
         }
-        launchAdvanceExport(snapshot, permission)
-    }
-
-    private fun launchAdvanceExport(snapshot: ExportSnapshot, permission: ExportPermission?) {
-        viewModelScope.launch {
-            try {
-                advanceExport(snapshot, permission)
-            } catch (cancelled: CancellationException) {
-                state.update { it.copy(submitting = false) }
-                throw cancelled
-            } catch (error: Exception) {
-                Log.w(TAG, "Could not authorize export", error)
-                failExport("无法校验导出条件，请重试")
-            }
-        }
-    }
-
-    /**
-     * 授权推进：每次进入都由 [exportGate] 重新采集环境并解析策略，不信任旧策略或旧令牌。
-     * AllowWithWarning 需先取得警告确认；需要系统权限时等待返回后再次校验快照与策略。
-     */
-    private suspend fun advanceExport(snapshot: ExportSnapshot, permission: ExportPermission?) {
-        val authorization = exportGate.authorize(snapshot.spec, snapshot.mode)
-        if (!isSnapshotCurrent(snapshot)) {
-            failExport("项目或导出设置已变更，请重新导出")
-            return
-        }
-        when (authorization) {
-            is ExportAuthorization.Denied -> failExport(authorization.message)
-            is ExportAuthorization.Authorized -> {
-                if (authorization.warningRequired) {
-                    val token = snapshot.confirmationToken
-                    val validConfirmation = if (token != null) {
-                        val plan = try {
-                            buildSnapshotPlan(snapshot)
-                        } catch (invalid: IllegalArgumentException) {
-                            failExport(invalid.message ?: "导出参数无效")
-                            return
-                        } catch (error: Exception) {
-                            Log.e(TAG, "Could not prepare export", error)
-                            failExport("无法准备导出，请重试")
-                            return
-                        }
-                        warningAuthority.matches(
-                            token,
-                            ExportExecutionBinding.of(plan, authorization.authorizationContext),
-                        )
-                    } else {
-                        false
-                    }
-                    if (!validConfirmation) {
-                        // 旧确认缺失或因环境/Registry/策略/计划变化失效：撤销旧令牌并要求重新确认。
-                        if (token != null) {
-                            warningAuthority.revoke(token)
-                            if (activeConfirmationToken == token) activeConfirmationToken = null
-                        }
-                        pendingWarning = PendingWarning(
-                            snapshot = snapshot.copy(confirmationToken = null),
-                            permission = permission,
-                            authorizationContext = authorization.authorizationContext,
-                        )
-                        state.update {
-                            it.copy(
-                                submitting = false,
-                                awaitingPermission = false,
-                                pendingExportWarning = true,
-                                exportError = null,
-                            )
-                        }
-                        return
-                    }
-                }
-                if (permission != null) {
-                    snapshot.confirmationToken?.let { activeConfirmationToken = it }
-                    pendingPermission = PendingPermission(permission, snapshot)
-                    state.update {
-                        it.copy(
-                            submitting = false,
-                            awaitingPermission = true,
-                            pendingExportWarning = false,
-                            permissionToLaunch = permission,
-                            exportError = null,
-                        )
-                    }
-                    return
-                }
-                submitSnapshot(snapshot)
-            }
-        }
-    }
-
-    private fun confirmExportWarning() {
-        val pending = pendingWarning ?: return
-        pendingWarning = null
-        val snapshot = pending.snapshot
-        if (!isSnapshotCurrent(snapshot)) {
-            failExport("项目或导出设置已变更，请重新导出")
-            return
-        }
-        state.update {
-            it.copy(
-                submitting = true,
-                awaitingPermission = false,
-                pendingExportWarning = false,
-                exportError = null,
-            )
-        }
-        viewModelScope.launch {
-            try {
-                val authorization = exportGate.authorize(snapshot.spec, snapshot.mode)
-                if (!isSnapshotCurrent(snapshot)) {
-                    failExport("项目或导出设置已变更，请重新导出")
-                    return@launch
-                }
-                when (authorization) {
-                    is ExportAuthorization.Denied -> failExport(authorization.message)
-                    is ExportAuthorization.Authorized -> {
-                        if (authorization.warningRequired &&
-                            authorization.authorizationContext != pending.authorizationContext
-                        ) {
-                            // 用户看到并确认的是旧警告条件；当前环境/Registry/策略已变化，旧确认失效。
-                            failExport("警告条件已变化，请重新导出")
-                            return@launch
-                        }
-                        val confirmed = if (authorization.warningRequired) {
-                            val plan = try {
-                                buildSnapshotPlan(snapshot)
-                            } catch (invalid: IllegalArgumentException) {
-                                failExport(invalid.message ?: "导出参数无效")
-                                return@launch
-                            } catch (error: Exception) {
-                                Log.e(TAG, "Could not prepare export", error)
-                                failExport("无法准备导出，请重试")
-                                return@launch
-                            }
-                            val token = warningAuthority.issue(
-                                ExportExecutionBinding.of(plan, authorization.authorizationContext),
-                            )
-                            activeConfirmationToken = token
-                            snapshot.copy(confirmationToken = token)
-                        } else {
-                            snapshot
-                        }
-                        advanceExport(confirmed, pending.permission)
-                    }
-                }
-            } catch (cancelled: CancellationException) {
-                state.update { it.copy(submitting = false) }
-                throw cancelled
-            } catch (error: Exception) {
-                Log.w(TAG, "Could not confirm export warning", error)
-                failExport("无法校验导出条件，请重试")
-            }
-        }
-    }
-
-    private fun dismissExportWarning() {
-        if (pendingWarning == null) return
-        clearPendingExport()
-        state.update {
-            it.copy(
-                submitting = false,
-                awaitingPermission = false,
-                pendingExportWarning = false,
-                exportError = null,
-            )
-        }
+        if (permission == null) submitSnapshot(snapshot)
     }
 
     fun takePermissionRequest(permission: ExportPermission): Boolean =
@@ -1164,10 +963,9 @@ internal class EditorViewModel @Inject constructor(
             failExport("项目或导出设置已变更，请重新导出")
             return
         }
-        pending.snapshot.confirmationToken?.let { activeConfirmationToken = it }
         pendingPermission = null
         state.update { it.copy(awaitingPermission = false, submitting = true, exportError = null) }
-        launchAdvanceExport(pending.snapshot, permission = null)
+        submitSnapshot(pending.snapshot)
     }
 
     private fun submitSnapshot(snapshot: ExportSnapshot) {
@@ -1192,14 +990,10 @@ internal class EditorViewModel @Inject constructor(
                 Log.e(TAG, "Could not submit export", error)
                 failExport(error.localizedMessage ?: "无法启动导出")
             } finally {
-                // 令牌交付执行层后不再在本层保留（成功时由执行层消费，失败/取消时撤销防复用）。
-                snapshot.confirmationToken?.let(warningAuthority::revoke)
-                if (activeConfirmationToken == snapshot.confirmationToken) activeConfirmationToken = null
                 state.update {
                     it.copy(
                         submitting = false,
                         awaitingPermission = false,
-                        pendingExportWarning = false,
                         export = exports.state.value,
                     )
                 }
@@ -1270,7 +1064,6 @@ internal class EditorViewModel @Inject constructor(
                     exportError = null,
                     awaitingPermission = false,
                     permissionToLaunch = null,
-                    pendingExportWarning = false,
                     submitting = false,
                     video = null,
                     exportMode = ExportMode.PureDanmu,
@@ -1571,7 +1364,6 @@ internal class EditorViewModel @Inject constructor(
         clearPendingExport()
         // 释放本 ViewModel 在共享协调器中的消费者作用域，避免旧结果与作用域追踪残留。
         capabilityCoordinator.releaseScope(capabilityScope)
-        capabilityCoordinator.releaseScope(exportGateScope)
         super.onCleared()
     }
 

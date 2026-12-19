@@ -166,14 +166,10 @@
     <string name="output_spec_resolution_slider">输出分辨率，当前 %1$s</string>
     <string name="output_spec_fps_slider">输出帧率，当前 %1$d FPS</string>
     <string name="output_spec_custom_active">当前使用非标准档位尺寸 %1$s，可继续拖动分辨率滑条改用标准档位。</string>
-    <string name="output_spec_fps_gate_reason">未通过设备验证的 24 / 25 FPS 档位不可选择。</string>
-    <string name="output_spec_fps_gate_reason_24">24 FPS 需通过设备验证后才能选择。</string>
-    <string name="output_spec_fps_gate_reason_25">25 FPS 需通过设备验证后才能选择。</string>
     <string name="output_spec_advanced">高级设置</string>
     <string name="output_spec_summary_label">输出规格</string>
     <string name="output_spec_custom_apply">应用自定义尺寸</string>
     <string name="output_spec_custom_invalid">请输入有效的自定义宽高</string>
-    <string name="output_capability_state_label">能力状态：%1$s</string>
     <string name="output_capability_state_available">已验证</string>
     <string name="output_capability_state_unverified">未验证</string>
     <string name="output_capability_state_unsupported">设备不支持</string>

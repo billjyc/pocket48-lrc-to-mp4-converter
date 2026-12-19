@@ -359,23 +359,6 @@ internal fun EditorScreen(
             dismissButton = { TextButton(onClick = { confirmDefaults = false }) { Text(stringResource(android.R.string.cancel)) } },
         )
     }
-    if (state.pendingExportWarning) {
-        AlertDialog(
-            onDismissRequest = { model.onEvent(EditorUiEvent.DismissExportWarning) },
-            title = { Text(stringResource(R.string.phase8_export_warning_title)) },
-            text = { Text(stringResource(R.string.phase8_export_warning_message)) },
-            confirmButton = {
-                TextButton(onClick = { model.onEvent(EditorUiEvent.ConfirmExportWarning) }) {
-                    Text(stringResource(R.string.phase8_export_warning_continue))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { model.onEvent(EditorUiEvent.DismissExportWarning) }) {
-                    Text(stringResource(android.R.string.cancel))
-                }
-            },
-        )
-    }
     if (confirmExport) {
         val output = state.style
         val background = output.customBackground?.name

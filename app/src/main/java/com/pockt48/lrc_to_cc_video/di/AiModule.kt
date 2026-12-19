@@ -19,10 +19,6 @@ import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiClipExportAuthorizer
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiClipExports
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiClipQueueStore
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiHighlightReviewStore
-import com.pockt48.lrc_to_cc_video.domain.cache.CapabilityQueryCoordinator
-import com.pockt48.lrc_to_cc_video.domain.policy.ExportWarningAuthority
-import com.pockt48.lrc_to_cc_video.domain.repository.DeclarationCapabilityQuery
-import com.pockt48.lrc_to_cc_video.domain.repository.DeviceEnvironmentCollector
 import com.pockt48.lrc_to_cc_video.domain.repository.ExportRepository
 import com.pockt48.lrc_to_cc_video.domain.usecase.PrepareExportUseCase
 import com.pockt48.lrc_to_cc_video.data.ai.auth.AndroidKeystoreAiCredentialCipher
@@ -186,17 +182,7 @@ internal abstract class AiModule {
 
         @Provides
         @Singleton
-        fun aiClipExportAuthorizer(
-            coordinator: CapabilityQueryCoordinator,
-            environmentCollector: DeviceEnvironmentCollector,
-            declarationQuery: DeclarationCapabilityQuery,
-            warningAuthority: ExportWarningAuthority,
-        ): AiClipExportAuthorizer = ExportAuthorizationClipAuthorizer(
-            coordinator = coordinator,
-            environmentCollector = environmentCollector,
-            declarationQuery = declarationQuery,
-            warningAuthority = warningAuthority,
-        )
+        fun aiClipExportAuthorizer(): AiClipExportAuthorizer = ExportAuthorizationClipAuthorizer()
 
         @Provides
         @Singleton

@@ -20,18 +20,14 @@ import com.pockt48.lrc_to_cc_video.domain.model.DeviceEnvironmentFingerprint
 import com.pockt48.lrc_to_cc_video.domain.model.DeviceIdentity
 import com.pockt48.lrc_to_cc_video.domain.model.EncoderIdentity
 import com.pockt48.lrc_to_cc_video.domain.model.EnvironmentResolution
-import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
-import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
-import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
 import com.pockt48.lrc_to_cc_video.domain.model.OutputSpec
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectDefaults
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadState
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayMediaSource
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
-import com.pockt48.lrc_to_cc_video.domain.policy.ExportWarningAuthority
 import com.pockt48.lrc_to_cc_video.domain.repository.AppPreferencesRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
@@ -57,7 +53,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -115,7 +110,6 @@ class ProjectFrameRateViewModelPersistenceTest {
             environmentCollector = FixtureEnvironmentCollector,
             declarationQuery = FixtureDeclarationQuery,
             capabilityCoordinator = coordinator,
-            warningAuthority = ExportWarningAuthority(),
         )
     }
 
@@ -228,7 +222,9 @@ class ProjectFrameRateViewModelPersistenceTest {
             assertTrue(state.capabilityAppliesToCurrentState)
             var persisted: ProjectDraft? = null
             await(message = "persist resolution and 50fps to disk") {
-                persisted = runBlocking { newStore().restore() }
+                // 通过写入方的锁等待落盘，避免另一 AtomicFile 实例在写入中执行恢复。
+                // 下方重建 ViewModel 时再使用全新的存储实例验证持久化结果。
+                persisted = runBlocking { store.restore() }
                 persisted?.style?.size == VideoFrameSize.Custom(854, 480) &&
                     persisted?.frameRateFps == 50
             }
@@ -478,7 +474,7 @@ class ProjectFrameRateViewModelPersistenceTest {
     }
 
     @Test
-    fun restoredValid24And25ProjectsKeepSavedValuesAndRespectExportGate() {
+    fun restoredValid24And25ProjectsKeepSavedValuesAndCanExport() {
         for (fps in listOf(24, 25)) {
             withFixture { newStore, _ ->
                 val store = newStore()
@@ -506,7 +502,8 @@ class ProjectFrameRateViewModelPersistenceTest {
                     assertEquals(fps, state.effectiveFrameRateFps)
                     assertEquals(OutputSpec(854, 480, fps), state.outputSpec)
                     assertEquals(fps, checkNotNull(runBlocking { newStore().restore() }).frameRateFps)
-                    assertFalse("24/25 FPS 必须继续遵守既有导出门禁", state.capabilityPermitsExport)
+                    assertTrue(state.frameRateAuthorizedForExport)
+                    assertTrue(state.canExport)
                 } finally {
                     model.viewModelScope.cancel()
                 }

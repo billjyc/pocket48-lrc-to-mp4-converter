@@ -133,7 +133,7 @@ internal object AiClipPlanFactory {
             timeline = timeline,
             style = snapshot.style,
             range = exportRange(snapshot),
-            output = OutputPreferences(frameRateFps = snapshot.frameRateFps, folder = snapshot.outputFolder),
+            output = OutputPreferences(folder = snapshot.outputFolder),
             video = asset,
             mode = snapshot.mode,
             frameRateFps = snapshot.frameRateFps,

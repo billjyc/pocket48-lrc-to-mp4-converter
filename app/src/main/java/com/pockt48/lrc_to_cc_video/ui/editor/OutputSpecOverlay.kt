@@ -19,7 +19,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -130,7 +129,7 @@ internal fun OutputSpecOverlay(
                 labels = OutputPresets.FRAME_RATES.map { it.toString() },
                 selectedIndex = OutputPresets.FRAME_RATES.indexOf(currentFps).takeIf { it >= 0 },
                 enabledAt = { index ->
-                    editable && outputFrameRateOptionEnabled(state, OutputPresets.FRAME_RATES[index])
+                    editable && outputFrameRateOptionEnabled(OutputPresets.FRAME_RATES[index])
                 },
                 description = stringResource(R.string.output_spec_fps_slider, currentFps),
                 tagPrefix = "output-fps",
@@ -139,21 +138,6 @@ internal fun OutputSpecOverlay(
                     if (editable && fps != currentFps) onEvent(EditorUiEvent.FrameRateChanged(fps))
                 },
             )
-            val gatedFps = OutputPresets.FRAME_RATES.filter {
-                (it == 24 || it == 25) && !outputFrameRateOptionEnabled(state, it)
-            }
-            if (gatedFps.isNotEmpty()) {
-                val reason = when (gatedFps) {
-                    listOf(24) -> R.string.output_spec_fps_gate_reason_24
-                    listOf(25) -> R.string.output_spec_fps_gate_reason_25
-                    else -> R.string.output_spec_fps_gate_reason
-                }
-                WorkspaceMessage(
-                    stringResource(reason),
-                    Modifier.testTag("output-fps-gate-reason"),
-                )
-            }
-
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             val mode = state.effectiveExportMode
@@ -182,9 +166,6 @@ internal fun OutputSpecOverlay(
                     enabled = editable && state.video?.metadata?.hasAudio == true,
                 ) { onEvent(EditorUiEvent.StyleChanged(style.copy(videoKeepAudio = it))) }
             }
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            OutputCapabilityStatus(state)
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             ToolRow(
@@ -279,45 +260,6 @@ internal fun OutputSpecOverlay(
                     onClick = { pendingSize = null },
                     modifier = Modifier.testTag("output-aspect-cancel"),
                 ) { Text(stringResource(android.R.string.cancel)) }
-            },
-        )
-    }
-}
-
-@Composable
-private fun OutputCapabilityStatus(state: EditorUiState) {
-    val loading = !state.capabilityAppliesToCurrentState || state.capability.loading
-    val resolving = outputCapabilityResolving(state)
-    val notice = outputCapabilityNoticeOf(state)
-    val stateLabel = outputCapabilityStateLabelOf(state)
-    Column(
-        Modifier.fillMaxWidth().testTag("output-capability-status"),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (loading || resolving) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(16.dp).testTag("output-capability-progress"),
-                    strokeWidth = 2.dp,
-                )
-            }
-            Text(
-                stringResource(R.string.output_capability_state_label, stringResource(stateLabel)),
-                modifier = Modifier.testTag("output-capability-state"),
-                style = MaterialTheme.typography.labelLarge,
-            )
-        }
-        Text(
-            stringResource(notice.text),
-            modifier = Modifier.testTag("output-capability-notice"),
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (notice.error) {
-                MaterialTheme.colorScheme.error
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
             },
         )
     }
