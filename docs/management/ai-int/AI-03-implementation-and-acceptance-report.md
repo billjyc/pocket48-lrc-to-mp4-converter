@@ -102,7 +102,9 @@ Backend：本阶段无代码改动（沿用 PR #4 `0a88bca`）。
 - `ExportArtifactVerifierTest` 8/8 PASS（容器/解码/帧数/PTS 严格校验与失败 fail-closed）
 - `CompositionMediaRegressionTest` 2/2 PASS（30 秒合成含音频；非零起点保持音轨并对齐）
 - `VideoRegionExportTest` 9/9 PASS（含旋转元数据源按显示方向导出、横竖屏区域适配、Fit/Crop 边界）
-以上均为真机实际编码/封装/校验产物链路；但尚未执行「AI-03 单入口全流程点击导出 → 相册播放 → 剪映导入」与 30–120 分钟长视频性能矩阵。
+以上均为真机实际编码/封装/校验产物链路。
+- `AiClipExportDeviceTest.exportsEditedHighlightClipEndToEndOnDevice`：**PASS（真机）**。使用编辑后的独立高光快照（30 秒 640×360 源、非零区间 `[5000,12000)ms`、弹幕偏移 `+500ms`、合成模式、30FPS）走真实 `AiClipExports` → `ExportAuthorizationEvaluator`/警告令牌 → `ExportRepository` → `ExportService` → Media3 合成 → 产物校验 → 相册发布；验证输出文件名 `ai03-device-source_AI03真机导出验收_…-00h00m12s.mp4`、时长约 7 秒、保留原声、输出分辨率与画布一致、相册 URI 可读，并在测试后清理产物与素材。
+- 仍未验证：真实 App 单入口手工点击导出后的相册播放/剪映导入手工走查、30–120 分钟长视频性能矩阵。
 
 | 场景 | 状态 | 说明 |
 |---|---|---|
@@ -125,7 +127,8 @@ Backend：本阶段无代码改动（沿用 PR #4 `0a88bca`）。
 - 设备：HUAWEI NOH-AN00（`NOH-AN00`），Android 12 / API 31，HarmonyOS `NOH-AN00 4.2.0.196(C00E182R6P6)`，Kirin SoC，8GB RAM。
 - Compose 仪器化：`AiWorkspaceScreenTest` **23/23 PASS**（含审核编辑、已采用选择、批量确认警告门禁、队列进度/重试/取消/恢复）。
 - 生产导出链路真机专项：38/38 通过（见 §6，覆盖实际编码/封装/校验/相册发布基础链路、非零起点、旋转、音视频对齐、取消恢复）。
-- AI-03 单入口全流程点击导出、成片相册播放/剪映导入、长视频 30–120 分钟与多设备矩阵：**仍 NOT TESTED**；未伪造输出文件/时长/编码器/相册/剪映证据。
+- AI-03 器件端到端导出（真实授权/警告令牌 → ExportService/Media3 → 产物校验 → 相册发布 → 读取时长/音轨/分辨率）：**PASS（AiClipExportDeviceTest，NOH-AN00）**。
+- AI-03 真实 App 单入口手工点击导出、人工相册播放/剪映导入走查、长视频 30–120 分钟与多设备矩阵：**仍 NOT TESTED**；未伪造手工相册/剪映操作证据。
 - 建议在 HUAWEI NOH-AN00 / Android 12（AI-INT 兼容设备）与 iQOO Neo 10（主测设备，若可用）补做：非零起点高光、竖屏、横屏/旋转、两个以上高光批量导出、取消与失败恢复、相册播放、剪映导入；记录设备/系统/SHA/APK SHA-256/原片 SHA-256/片段区间/输出文件与大小/时长/编码器/结果/失败日志。
 
 ## 8. 已知缺陷与风险
@@ -142,7 +145,7 @@ Backend：本阶段无代码改动（沿用 PR #4 `0a88bca`）。
 
 ## 9. 未验证事项
 
-- 真机实际导出 MP4（单片段与批量）、产物轨数/帧数/时长/分辨率、编码器信息、音画同步、弹幕同步、取消清理（仍 NOT TESTED）。
+- 真机实际导出 MP4：已由 `AiClipExportDeviceTest` 验证单片段合成导出、产物时长/音轨/分辨率与相册 URI；批量多片段手工批量导出与弹幕逐帧人工核对、取消清理真机手工走查仍可补充。
 - 相册发布、文件名唯一化在真实 MediaStore 的行为、相册播放、系统分享与剪映导入。
 - Compose 仪器化：已在 NOH-AN00 真机通过（D2 5/5、AI-03 23/23）。
 - 真实设备上的导出授权策略（Allow / AllowWithWarning / Denied）与警告确认令牌消费。

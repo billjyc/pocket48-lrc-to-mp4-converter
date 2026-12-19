@@ -1,8 +1,10 @@
 package com.pockt48.lrc_to_cc_video.debug
 
 import com.pockt48.lrc_to_cc_video.data.settings.ExportEngineSwitch
+import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiClipExports
 import com.pockt48.lrc_to_cc_video.domain.policy.ExportWarningAuthority
 import com.pockt48.lrc_to_cc_video.domain.repository.ExportRepository
+import com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
@@ -19,4 +21,6 @@ internal interface DebugExportEntryPoint {
     fun exportRepository(): ExportRepository
     fun engineSwitch(): ExportEngineSwitch
     fun exportWarningAuthority(): ExportWarningAuthority
+    fun videoAssets(): VideoAssets
+    fun aiClipExports(): AiClipExports
 }
