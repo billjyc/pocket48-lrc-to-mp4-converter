@@ -1,0 +1,22 @@
+upload_created=2026-12-19 13:51:31.584 verified=2026-12-19 13:51:33.387 grant_until=2026-12-19 14:06:31.584 earliest_cleanup_due=2026-12-19 14:11:31.584
+job_created=2026-12-19 13:51:33.447 job_updated=2026-12-19 13:53:48.202
+stage transcribing attempt=1 state=completed error=None 2026-12-19 13:51:33.545 -> 2026-12-19 13:51:45.060
+stage normalizing attempt=1 state=completed error=None 2026-12-19 13:51:45.066 -> 2026-12-19 13:51:45.107
+stage summarizing attempt=1 state=completed error=None 2026-12-19 13:51:45.111 -> 2026-12-19 13:52:56.962
+stage highlighting attempt=1 state=completed error=None 2026-12-19 13:52:56.970 -> 2026-12-19 13:53:48.202
+summary_node L0 n0 state=done error=None usage={'completion_tokens': 2113, 'prompt_tokens': 2190, 'total_tokens': 4303}
+summary_node L0 n1 state=done error=None usage={'completion_tokens': 3581, 'prompt_tokens': 1846, 'total_tokens': 5427}
+summary_node L0 n2 state=done error=None usage={'completion_tokens': 558, 'prompt_tokens': 168, 'total_tokens': 726}
+summary_node L1 n0 state=done error=None usage={'completion_tokens': 1312, 'prompt_tokens': 352, 'total_tokens': 1664}
+call asr ['asr', 'job_31d915f42041e51f12396f92aec59f9c', 'transcribing', '1'] state=settled reserved=1440000 actual=58593 2026-12-19 13:51:33.946 -> 2026-12-19 13:51:44.686
+call summary ['v1', 'l0', 'n0', 'c1'] state=settled reserved=95694 actual=21284 2026-12-19 13:51:45.139 -> 2026-12-19 13:52:20.337
+call summary ['v1', 'l0', 'n2', 'c1'] state=settled reserved=83118 actual=4800 2026-12-19 13:51:45.140 -> 2026-12-19 13:51:55.193
+call summary ['v1', 'l0', 'n1', 'c1'] state=settled reserved=93792 actual=32340 2026-12-19 13:51:45.143 -> 2026-12-19 13:52:37.196
+call summary ['v1', 'l1', 'n0', 'c1'] state=settled reserved=84668 actual=11200 2026-12-19 13:52:37.200 -> 2026-12-19 13:52:56.954
+call highlight ['a6724dc789ec999350c60dcb5c21a55bf070ecdee0b0dcc64bb217593133caa6', 'b0', 'a1', 'r1'] state=settled reserved=95202 actual=19046 2026-12-19 13:52:57.031 -> 2026-12-19 13:53:25.464
+call highlight ['a6724dc789ec999350c60dcb5c21a55bf070ecdee0b0dcc64bb217593133caa6', 'b1', 'a1', 'r1'] state=settled reserved=93590 actual=27958 2026-12-19 13:52:57.033 -> 2026-12-19 13:53:48.176
+highlight_call block=0 attempt=1 state=done reserved_tokens=15049 2026-12-19 13:52:57.031 -> 2026-12-19 13:53:25.463 usage={'completion_tokens': 1954, 'prompt_tokens': 1707, 'total_tokens': 3661}
+highlight_call block=1 attempt=1 state=done reserved_tokens=14243 2026-12-19 13:52:57.033 -> 2026-12-19 13:53:48.176 usage={'completion_tokens': 3127, 'prompt_tokens': 1471, 'total_tokens': 4598}
+result_published v1 2026-12-19 13:52:56.962 bytes=1108
+result_published v2 2026-12-19 13:53:48.202 bytes=1834
+ledger={'currency': 'CNY', 'limit_micros': 5000000, 'spent_micros': 175221, 'reserved_micros': 0, 'unknown_micros': 0, 'guard_state': 'ok', 'pricing_version': 'cn-2026-12'}

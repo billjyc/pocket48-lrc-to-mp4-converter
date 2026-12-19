@@ -1,0 +1,47 @@
+{
+  "duration_ms": 732405,
+  "highlights": [],
+  "job_id": "job_31d915f42041e51f12396f92aec59f9c",
+  "modules": {
+    "highlights": "pending",
+    "summary": "completed",
+    "transcript": "completed"
+  },
+  "provenance": {
+    "asr_model": "paraformer-v2",
+    "llm_model": "qwen3.7-plus",
+    "prompt_version": "mobile-summary-v1"
+  },
+  "result_version": 1,
+  "schema_version": 1,
+  "source_fingerprint": "9ca3c1f1bc767287aa3dd38717dc0d14",
+  "source_id": "3c5adf0a-dba8-4f0b-ab41-340988706fb8",
+  "summary": {
+    "chapters": [
+      {
+        "description": "主播抱怨因使用高温夹板导致头发严重断裂和发际线后移，表达了对脱发的担忧。同时分享感冒即将痊愈，并详细规划了次日与三名同伴前往北京的行程，包括整理行李、化妆、穿着保暖衣物、乘机休息及到达后的住宿与活动安排。",
+        "end_ms": 359000,
+        "start_ms": 7280,
+        "title": "头发困扰与北京行程规划"
+      },
+      {
+        "description": "主播抱怨天气寒冷并担忧去北京的保暖问题，分享了演出趣事与圣诞祝福。随后吐槽新发型师导致的发型问题，坦言有容貌焦虑。最后整理行李准备下播，与观众互动道别。",
+        "end_ms": 720520,
+        "start_ms": 361960,
+        "title": "天气保暖、演出趣事与发型吐槽"
+      },
+      {
+        "description": "本次直播以主播向观众道晚安并提醒大家早点休息作为结束。",
+        "end_ms": 729080,
+        "start_ms": 724160,
+        "title": "直播结束与道晚安"
+      }
+    ],
+    "overview": "本次直播中，主播分享了感冒即将痊愈的近况，并抱怨了因使用高温夹板和新发型师导致的头发断裂、发际线后移等发型问题，坦言存在容貌焦虑。此外，她详细规划了次日与三名同伴前往北京的行程，包括行李整理、保暖措施及住宿安排，分享了演出趣事与圣诞祝福，最后整理行李并与观众道晚安结束直播。"
+  },
+  "time_base": "source_video_ms",
+  "warnings": [
+    "asr_may_be_inaccurate",
+    "channel_0_only"
+  ]
+}

@@ -1,0 +1,22 @@
+object_prefix_allowed=mobile/v1/audio/
+object_key=mobile/v1/audio/20261219/63c7c51208def9755fc21810e0ae4bf8
+upload_id=up_68fb7390cb23d37570f4776ee579bf3e
+grant_count=1
+upload_created_ms=1797659491584 (2026-12-19 13:51:31.584 CST)
+verified_ms=1797659493387 (2026-12-19 13:51:33.387 CST)
+size_bytes=5256348
+actual_bytes=5256348
+etag=""77FB8DEEF9C06E5B640FE647424492E9""
+crc64=8168190648210132462
+audio_sha256=7d9f511dc0189f1f0377996535be9a52dbe47d8ed0294bface1d7e16332fe833
+grant_until_ms=1797660391584 (2026-12-19 14:06:31.584 CST)
+cleanup_after_ms=1797747578632 (2026-12-20 14:19:38.632 CST; recheck after first successful delete)
+earliest_due_ms=1797660691584 (2026-12-19 14:11:31.584 CST)
+state_before_cleanup=bound
+state_after_cleanup=deleted
+delete_attempts_after_cleanup=1
+worker_log_lines:
+INFO:pocket48_summarizer.mobile.worker:Mobile objects state=bound count=1 bytes=5256348
+INFO:pocket48_summarizer.mobile.worker:Mobile objects state=bound count=1 bytes=5256348
+INFO:pocket48_summarizer.mobile.worker:Mobile objects state=bound count=1 bytes=5256348
+note=State changed to deleted at 2026-12-19 14:19:40 CST after MobileWorker due()/store.delete() succeeded; no manual delete, no bucket-wide delete or ACL operation was performed (read-only fixed-prefix audit only).

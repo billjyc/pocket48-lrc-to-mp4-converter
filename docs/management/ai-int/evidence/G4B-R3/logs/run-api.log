@@ -1,0 +1,69 @@
+INFO:     Started server process [12008]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:18791 (Press CTRL+C to quit)
+INFO:     127.0.0.1:52159 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52161 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52257 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52421 - "POST /api/mobile/v1/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52425 - "GET /api/mobile/v1/capabilities HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52426 - "GET /api/mobile/v1/capabilities HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52622 - "POST /api/mobile/v1/uploads/audio HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52627 - "POST /api/mobile/v1/uploads/audio/up_68fb7390cb23d37570f4776ee579bf3e/complete HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52630 - "POST /api/mobile/v1/analysis-jobs HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:52631 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52651 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52661 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52670 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52698 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52720 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52731 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52744 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52762 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52768 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52774 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52775 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52781 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52789 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52793 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52811 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52823 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52830 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52831 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52839 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52861 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52876 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52892 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52912 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52913 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52923 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52930 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52934 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52947 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52948 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c/result HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52958 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52962 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52964 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52965 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52971 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52984 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52988 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52998 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53001 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53010 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53030 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53039 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53040 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53047 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53067 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53120 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53121 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c/result HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53260 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53309 - "GET /api/mobile/v1/capabilities HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53311 - "GET /api/mobile/v1/capabilities HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53315 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53352 - "GET /api/mobile/v1/analysis-jobs/job_31d915f42041e51f12396f92aec59f9c HTTP/1.1" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [12008]

@@ -1,0 +1,8 @@
+pids {'api': 12008, 'proxy': 12009, 'worker': 12010}
+api_direct_health 200
+https_proxy_health 200
+worker_ready True
+stopped api=-15
+stopped proxy=-15
+stopped worker=0
+supervisor_exit

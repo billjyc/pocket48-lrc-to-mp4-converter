@@ -1,0 +1,14 @@
+backend_main=ff078acc72341f6ca740dcbfb85ff86652972a74
+backend_ancestors=6321e42,48a7264,e04fbcb,669dbb2,d118d70,ff078ac
+backend_ci=50450038748:success
+android_main=cd909e16a8274792d820ed4d9d309f89c552a105
+android_ancestors=7624654,8f245e7,cd909e1
+backend_tests_full=745 passed / 0 failed / 0 skipped / 2 warnings (run before push on same commit)
+backend_compileall=pass
+android_tests_full=758 passed / 0 failed / 0 skipped
+android_assembleDebug=BUILD SUCCESSFUL
+android_lintDebug=BUILD SUCCESSFUL, 0 errors (120 warning + 1 hint)
+aiInt_build=./gradlew :app:assembleAiInt -PaiIntProductionEnabled=true -PaiIntServerHost=127.0.0.1
+local_apk_sha256=7f0956b8b86574631d43ae0c414f3d6817c9997e82ecfaa3f2c953bba3d9270b
+apk_embedded_cert_sha256=8191b4b719a484893b3f7b96dc42c68aeab5b710baa8ada33ec162c317d36e39
+repo_ai_int_local_cert_sha256_after_restore=0a34c8217ce4e5a3e85cd215d78d4d193ade3b46451737cf87e2a8b3b396c03e

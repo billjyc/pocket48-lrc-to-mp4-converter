@@ -1,0 +1,10 @@
+first_ts=2026-12-19T13:47:46+0800
+last_ts=2026-12-19T13:54:56+0800
+GET capabilities_count=4
+GET healthz_count=5
+GET item/result_count=2
+GET item/status_count=48
+POST analysis-jobs_count=1
+POST auth/login_count=1
+POST uploads audio_count=1
+POST uploads complete_count=1
