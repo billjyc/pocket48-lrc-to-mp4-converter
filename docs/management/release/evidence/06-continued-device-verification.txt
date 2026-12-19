@@ -1,0 +1,32 @@
+Continued device verification on HUAWEI NOH-AN00 (Android 12 / API 31), 2026-12-19
+
+Device: PQY5T20B19007228, NOH-AN00, Android 12 / API 31, HarmonyOS NOH-AN00 4.2.0.196(C00E182R6P8/P6), Kirin, 8GB RAM.
+Branches: feature/ux-06-default-settings-unification (UX-06), feat/ai-03-highlight-workbench (D2/AI-03).
+
+Passed on device:
+- Ux06SettingsTest 5/5; OutputSettingsTest 1/1; DefaultStyleScreenTest 2/2
+- CustomTemplateEditorScreenTest (D2) 5/5
+- AiWorkspaceScreenTest (AI-03) 23/23
+- ExportCoordinatorEngineTest 14/14
+- Ux05OffsetClipExportTest 2/2
+- ExportClipTest 3/3
+- ExportArtifactVerifierTest 8/8
+- CompositionMediaRegressionTest 2/2
+- VideoRegionExportTest 9/9
+- PureDanmuWithVideoTest 1/1
+- CustomBackgroundExportTest 2/2
+- CompositionEngineTest 2 skipped by fixture assumptions (0 failed)
+- data.settings package 18/18 (draft/template/frame-rate store)
+- AiClipExportDeviceTest 1/1: real AI-03 edited clip snapshot [5000,12000)ms, +500ms danmaku offset,
+  real authorization/warning token -> ExportRepository/ExportService/Media3 composition -> artifact verification
+  -> MediaStore publish; verified filename, ~7s duration, original audio, canvas resolution, readable URI; cleaned up.
+- ImportScreenTest 3/3 after fixing heading-order assertion to use unclipped positionInRoot
+  (previously deterministic failure on NOH-AN00 due viewport clipping of boundsInRoot).
+- ProjectFrameRateViewModelPersistenceTest 8/8 standalone (1 timeout observed under full ui.editor load; flaky under load).
+
+Still NOT TESTED / NOT PERFORMED:
+- Long-video performance matrix (1/5/12/30/60/120 min multi-round, thermal/memory/battery)
+- AI-03 real app single-tap manual flow -> gallery playback -> JianYing import manual walkthrough
+- Device matrix: iQOO Neo 10, OPPO PGFM10, Pixel API36
+- Signed Release Candidate build/install/upgrade verification (release signing still not configured; owner key required)
+- Backend production deployment, production backup/restore, OSS dedicated RAM least privilege, monitoring/alerting

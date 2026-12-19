@@ -9,13 +9,13 @@
 
 # **NO-GO（不建议正式发布）**
 
-存在未关闭的 P0/P1 发布阻塞，且当前环境无法执行真机媒体验收与生产部署验证。不得用 PASS WITH NOTES 替代阻塞项。
+存在未关闭的 P0/P1 发布阻塞：正式签名 RC 缺失、候选分支未合并、长视频性能与多设备矩阵/剪映走查未完成、Backend 生产部署与安全/监控门禁未通过。补充验证已在 HUAWEI NOH-AN00 上对 debug 候选分支取得真机证据（§5.1），但仍不足以放行。不得用 PASS WITH NOTES 替代阻塞项。
 
 ### 阻塞摘要（最小放行范围）
 
 1. **基线未冻结一致（P1）**：Android `main` 为 `42789c3`，D2 PR #66、AI-03 PR #67 与 Backend PR #4 均未合并；正式 Release 代码不在 `main`。
 2. **Android 正式签名缺失（P0）**：`app/build.gradle.kts` 无 release `signingConfig`，构建产物 `app-release-unsigned.apk`，`apksigner verify` 失败；无法生成可安装 Release Candidate 或执行升级验证。
-3. **真机核心验收未执行（P0/P1）**：无连接设备，长视频性能矩阵、设备兼容性矩阵、RC 安装/升级、真实 MP4 导出/相册/剪映、异常恢复与 AI-01/02/03 联合真机回归在当前 RC 上全部 **NOT TESTED**。
+3. **正式 RC 真机核心验收未完成（P0/P1）**：已在 HUAWEI NOH-AN00 上对 debug 候选分支完成部分真机验证（UX-06/D2/AI-03 Compose、生产导出链路、AI-03 端到端导出，详见 §5.1 与证据 `06-continued-device-verification.txt`）。但正式签名 RC 无法安装，长视频性能矩阵、设备矩阵其余设备（iQOO Neo 10 / OPPO PGFM10 / Pixel API36）、剪映手工走查与 RC 安装/升级仍 **NOT TESTED**。
 4. **Android 发布安全配置未决（P1）**：release 主 manifest `usesCleartextTraffic=true` 且 `network_security_config` 允许明文；默认 release 构建 `AI_PRODUCTION_ENABLED=false`（AI 功能不可用）；`allowBackup=true` 未显式排除草稿/偏好。需修复或所有者书面接受并明确正式构建参数。
 5. **Backend 生产部署门禁不通过（P1）**：未部署/未验证生产；OSS 专用 RAM 最小权限未完成（G4 主账号风险例外不得带入生产）；生产备份恢复未演练；监控与告警（§8）未实现/未验证；生产服务器容量/健康未核验；env 权限为 `0640` 与 0600 要求存在差异。
 
@@ -23,11 +23,11 @@
 
 | 仓库 | 基线与 SHA | 状态 |
 |---|---|---|
-| Android | `origin/main` `42789c37fdfd59353274cac2c536a47a75a6bffc`；候选分支 `feat/ai-03-highlight-workbench` `d224502`（含 D2 PR #66 `df7fa2f` 基线 + AI-03 `5f5b8a7`） | PR #66、#67 **OPEN 未合并** |
+| Android | `origin/main` `42789c37fdfd59353274cac2c536a47a75a6bffc`；候选分支 `feat/ai-03-highlight-workbench` `3704bfc`（含 D2 PR #66 `df7fa2f`、AI-03 `5f5b8a7`、NOH-AN00 真机测试提交）、`feature/ux-06-default-settings-unification` `7ae8e90`（UX-06，PR #68） | PR #66、#67、#68 **OPEN 未合并** |
 | Backend | `origin/main` `ff078acc72341f6ca740dcbfb85ff86652972a74`；候选分支 `fix/ai-int-g4-final-acceptance` `0a88bca` | PR #4 **OPEN 未合并** |
 
-- 工作区状态：两仓库工作区干净（本报告与证据为本阶段新增未跟踪文件，未提交/未推送/未合并）。
-- 未执行任何 `git merge`、`git push`、生产部署或正式发布。
+- 工作区状态：Backend 工作区干净；Android 在补充验证期间按任务授权向 feature 分支提交并推送测试/文档提交（含 `d46f24b`、`7ae8e90`、`905cf2a`、`2491e5c`、`3704bfc`），本轮 release 报告与 `06` 证据为本阶段新增改动。
+- 未执行任何 `git merge`、生产部署或正式发布。
 
 ## 3. CI 结果
 
@@ -63,8 +63,30 @@
 
 - `./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug` → **BUILD SUCCESSFUL**（3m20s）
 - JVM：**789 passed / 0 failed / 0 skipped**；Lint：**0 error / 120 warning / 1 hint**
-- Compose/AndroidTest：编译成功；**NOT TESTED**（无设备，AVD `HVF error: HV_DENIED`）
+- Compose/AndroidTest：首次验收时编译成功但无设备（AVD `HVF error: HV_DENIED`）；补充验证阶段改用已连接的 HUAWEI NOH-AN00 对 debug 候选分支执行，结果见 §5.1
 - 证据：[02-android-tests.txt](evidence/02-android-tests.txt)、[01-android-release-audit.txt](evidence/01-android-release-audit.txt)
+
+### 5.1 补充真机验证（HUAWEI NOH-AN00，2026-12-19）
+
+设备：`NOH-AN00`（序列号 `PQY5T20B19007228`），Android 12 / API 31，HarmonyOS `NOH-AN00 4.2.0.196(C00E182R6P8/P6)`，Kirin，8GB RAM。  
+构建：候选分支 debug APK（`feature/ux-06-default-settings-unification` `7ae8e90`、`feat/ai-03-highlight-workbench` `3704bfc`），**不是正式签名 Release Candidate**。  
+证据：[06-continued-device-verification.txt](evidence/06-continued-device-verification.txt)
+
+真机通过项（instrumented tests）：
+
+- UX-06：`Ux06SettingsTest` 5/5、`OutputSettingsTest` 1/1、`DefaultStyleScreenTest` 2/2
+- D2：`CustomTemplateEditorScreenTest` 5/5
+- AI-03 UI：`AiWorkspaceScreenTest` 23/23
+- 生产导出链路：`ExportCoordinatorEngineTest` 14/14、`Ux05OffsetClipExportTest` 2/2、`ExportClipTest` 3/3、`ExportArtifactVerifierTest` 8/8、`CompositionMediaRegressionTest` 2/2、`VideoRegionExportTest` 9/9、`PureDanmuWithVideoTest` 1/1、`CustomBackgroundExportTest` 2/2、`CompositionEngineTest` 2 skipped by fixture assumptions（0 failed）
+- `data.settings` 包：18/18（draft/template/frame-rate store）
+- `ui.editor` 包：99/100；1 项超时（`ProjectFrameRateViewModelPersistenceTest.b03OutputSelectionPersistsResolutionAndProjectFrameRate`）单跑 8/8 通过，属整包负载下偶发
+- `Ux02PreviewParityTest.captureFourParitySnapshots` 整包失败、单跑通过（负载/时序偶发）
+- `AiClipExportDeviceTest` 1/1：AI-03 编辑快照 `[5000,12000)ms`、弹幕偏移 `+500ms`，经真实授权/警告令牌 → `ExportRepository`/`ExportService`/Media3 合成 → 产物校验 → MediaStore 发布，校验文件名、时长（约 7s）、原音轨、画布分辨率、URI 可读并清理
+- 缺陷修复：`ImportScreenTest` 在 NOH-AN00 上因视口裁剪导致 `boundsInRoot` 比较失效（确定性失败），改为 `positionInRoot.y` 比较后 3/3 PASS（提交 `7ae8e90`）
+
+仍 **NOT TESTED**：长视频性能矩阵（§6/§7）、其他设备（iQOO Neo 10 / OPPO PGFM10 / Pixel API36）、正式签名 RC 安装/升级、剪映手工导入走查、真实导出强杀/ENOSPC 注入、屏幕适配/深色/IME 矩阵、AI-01/02 当前版本全链路、Backend 生产部署与运维门禁。
+
+说明：上述真机验证为 **debug 候选分支** 证据，不构成签名 Release Candidate 验收，不解除 REL-P0-01/REL-P0-03 与 REL-P1-01~04 阻塞。
 
 ## 6. 长视频性能测试矩阵
 
@@ -91,20 +113,20 @@
 | 设备 | 系统 | 状态 |
 |---|---|---|
 | iQOO Neo 10 | 实际版本 | **NOT TESTED**（未连接） |
-| HUAWEI NOH-AN00 | Android 12 / API 31 | **NOT TESTED**（当前 RC；历史证据仅到 `cd909e1`/aiInt 阶段） |
+| HUAWEI NOH-AN00 | Android 12 / API 31 | **PASS（debug 候选分支）**：UX-06/D2/AI-03 Compose、生产导出链路、AI-03 端到端导出（见 §5.1）；正式签名 RC 安装/升级 **NOT TESTED** |
 | OPPO PGFM10 | Android 16 / API 36 | **NOT TESTED**（未连接） |
 | Pixel 模拟器 | API 36 | **NOT TESTED**（AVD 启动 HVF 拒绝；历史 2026-12-17 API35 结果仅覆盖旧版本 18 项 AI UI 用例） |
 
-覆盖范围（安装/升级、登录/账号切换、视频选择、权限、提取音频、AI 结果、高光预览/调整、模板、草稿、导出、相册、分享、剪映）：当前 RC 真机全部 **NOT TESTED**。屏幕适配（DPI/横竖屏/字体/深浅色/IME/Insets/全屏）当前 RC **NOT TESTED**。
+覆盖范围：NOH-AN00 debug 候选分支已覆盖首页/导入/模板/设置/默认画面/默认导出、AI 工作台、模板时间保护、导出/取消/通知进度/相册发布/产物校验、AI-03 端到端导出。仍 **NOT TESTED**：iQOO/OPPO/Pixel 设备矩阵、正式签名 RC 安装与升级、AI-01/02 当前版本全链路、剪映手工导入、屏幕适配（DPI/横竖屏/字体/深浅色/IME/Insets/全屏）。
 
 ## 9. 异常恢复矩阵
 
 | 场景 | 当前 RC 状态 | 说明 |
 |---|---|---|
-| 导出取消 / 重复点击 / 后台切换 | NOT TESTED（真机） | 既有引擎/协调器历史测试覆盖，AI-03 队列 JVM 覆盖取消与重试 |
-| App 强杀 / 进程回收 / 重启 / 休眠 | NOT TESTED（真机） | AI-03 队列对账 JVM 测试通过；真实导出强杀未测 |
+| 导出取消 / 重复点击 / 后台切换 | PASS（NOH-AN00 debug）+ NOT TESTED（正式 RC） | `ExportCoordinatorEngineTest` 14/14（含取消无残留、通知真实进度、快照引擎）；重复点击/后台切换真机未单测 |
+| App 强杀 / 进程回收 / 重启 / 休眠 | PASS（等价覆盖，NOH-AN00 debug）+ NOT TESTED（真实强杀） | `ExportCoordinatorEngineTest.restoreDeletesPendingGalleryRecordLeftByKilledProcess` 覆盖被杀后 `IS_PENDING` 清理；真实导出强杀/进程回收未测 |
 | 存储不足 / 权限撤销 / 源删除或移动 / 编码器异常 / 写入失败 | NOT TESTED（真机） | 失败分类与不发布逻辑由既有测试覆盖；真实 ENOSPC 等仍为历史等价覆盖 |
-| 草稿/模板/项目区间/弹幕偏移/高光编辑/原片 URI/AI 缓存/账号隔离 | PASS（JVM）+ NOT TESTED（真机） | 当前分支 JVM 789 项通过；真机恢复未测 |
+| 草稿/模板/项目区间/弹幕偏移/高光编辑/原片 URI/AI 缓存/账号隔离 | PASS（JVM）+ PASS（NOH-AN00 `data.settings` 18/18）+ NOT TESTED（剪映/跨进程恢复） | 当前分支 JVM 789 项通过；真机 settings/draft/template/frame-rate 覆盖 |
 | AI 异常（拒绝/429/5xx/超时/断网/坏 JSON/Schema/Worker 重启/SQLite 锁/预算/unknown/OSS 中断/签名过期） | PASS（Mock/Backend pytest 754） | 当前阶段未发起真实付费调用；生产故障演练 NOT TESTED |
 
 ## 10. AI-01/02/03 联合回归
@@ -112,16 +134,17 @@
 | 项 | 状态 | 依据 |
 |---|---|---|
 | AI-01/02 真实闭环（登录→上传→ASR→总结→高光→展示→冷启动） | PASS（历史基线）+ NOT TESTED（当前 RC） | G4-B-R3 真机 PASS（`ff078ac` + `cd909e1`）；当前 RC 未重跑 |
-| AI-03 审核/编辑/批量导出/相册/剪映 | NOT TESTED（真机） | JVM 26 项 + Compose 编译通过；真实 MP4/相册/剪映无证据 |
+| AI-03 审核/编辑/批量导出/相册/剪映 | PASS（NOH-AN00 debug，除剪映手工走查）+ NOT TESTED（剪映） | JVM 26 项；`AiWorkspaceScreenTest` 23/23；`AiClipExportDeviceTest` 1/1 真实导出→校验→相册发布；剪映手工导入未走查 |
 | 高光调整不覆盖原 AI 结果 / 模板不覆盖高光时间 / 账号隔离 / 不串任务 / 不互相覆盖产物 | PASS（JVM） | `AiHighlightReviewRulesTest`、`AiClipRulesTest`、`AiClipExportCoordinatorTest`、`AiWorkspaceViewModelTest`、D2 测试 |
 | AI 分析源身份一致 / 指纹不符拒绝 | PASS（JVM） | 计划工厂与 ViewModel 测试 |
 | 付费安全（单次调用、ONEJOB、预算账本、unknown 冻结、无重复付费） | PASS（Mock/历史真实运行） | Backend pytest 754；G4-B-R3 真实运行 7 次调用/CNY 0.175221；本阶段 0 次真实调用 |
 
 ## 11. 媒体导出专项测试
 
-- 当前 RC 真机：**NOT TESTED**（非零起点、竖屏、横屏、旋转、弹幕同步、AAC/无音轨、取消、失败不发布、存储不足、强杀恢复、重复导出不覆盖、相册/剪映均无真机产物证据）。
+- NOH-AN00 debug 候选分支真机 **PASS**：`ExportCoordinatorEngineTest` 14/14（Media3/Legacy 全链路、取消、通知进度、被杀后恢复清理）、`Ux05OffsetClipExportTest` 2/2、`ExportClipTest` 3/3、`ExportArtifactVerifierTest` 8/8、`CompositionMediaRegressionTest` 2/2、`VideoRegionExportTest` 9/9、`PureDanmuWithVideoTest` 1/1、`CustomBackgroundExportTest` 2/2、`CompositionEngineTest` 2 skipped（夹具假设，0 failed）、`AiClipExportDeviceTest` 1/1（非零起点、弹幕偏移、原音轨、画布分辨率、相册发布与清理）。
+- 仍 **NOT TESTED（真机）**：正式签名 RC 上的导出验证、真实导出强杀/进程回收、存储不足（ENOSPC）注入、权限撤销、源文件删除、失败不发布注入、重复导出不覆盖、剪映导入导出、旋转/横屏/VFR/HDR 组合矩阵。
 - JVM 覆盖：绝对毫秒→零起点 PTS、弹幕偏移单次应用、半开区间、方向画布选择、Plan 构建、队列状态与恢复（见 [AI-03-implementation-and-acceptance-report.md](../ai-int/AI-03-implementation-and-acceptance-report.md)）。
-- 结论：**媒体专项在发布门禁下 NOT TESTED，不能以 JVM 测试替代真机编码验证。**
+- 结论：媒体导出链路已在 NOH-AN00 上获得真机产物证据（debug 候选分支），但正式签名 RC 与长视频/异常注入/剪映仍 NOT TESTED，发布门禁中的媒体项仍未完全关闭。
 
 ## 12. Backend 正式部署状态
 
@@ -161,7 +184,7 @@
 | ID | 描述 | 状态 |
 |---|---|---|
 | REL-P0-01 | Android Release Candidate 未签名（无 release signingConfig，APK 无法安装/升级验证） | OPEN |
-| REL-P0-02 | 当前 RC 核心媒体导出/真机性能与设备兼容性未验证（无真机证据；AI-03 实际 MP4、相册、剪映无产物） | OPEN |
+| REL-P0-02 | 当前 RC 核心媒体导出/真机性能与设备兼容性未验证（NOH-AN00 debug 候选分支已补生产导出链路与 AI-03 端到端导出证据，见 §5.1；但正式签名 RC、长视频性能矩阵、其余设备与剪映走查仍缺证据） | OPEN（部分缓解） |
 | REL-P0-03 | Release 候选未合并到 main（PR #66/#67/#4），冻结基线不一致 | OPEN |
 
 ### P1（发布阻塞）
@@ -172,7 +195,7 @@
 | REL-P1-02 | 生产部署/HTTPS/API+Worker 同版本/单实例/健康检查/备份恢复演练未执行 | OPEN |
 | REL-P1-03 | 监控与告警能力缺失（指标、阈值告警、通知渠道） | OPEN |
 | REL-P1-04 | Android release manifest 允许明文流量（`usesCleartextTraffic=true` / base-config true），与 HTTPS 安全要求冲突；AI 功能在默认 release 构建关闭 | OPEN（需修复或所有者书面接受并明确正式构建参数） |
-| REL-P1-05 | 当前 RC 设备/异常恢复/Compose/剪映联合回归未执行（D2/AI-03 真机验收未完成） | OPEN |
+| REL-P1-05 | 当前 RC 设备/异常恢复/Compose/剪映联合回归未执行（NOH-AN00 debug 分支已通过 UX-06/D2/AI-03 Compose、生产导出链路与 AI-03 端到端导出；其余设备、正式 RC、剪映手工走查仍未完成） | OPEN（部分缓解） |
 
 ### P2（可接受已知限制，需记录）
 
@@ -194,9 +217,9 @@
 
 ## 18. 已知限制
 
-- 本环境无真机（`adb devices` 为空）、模拟器因 HVF 被拒，无法执行任何需要 Android 设备/编码器的验证、截图与产物取证。
+- 当前目录环境最初无真机、模拟器因 HVF 被拒；后续补充验证已连接 HUAWEI NOH-AN00（Android 12 / API 31），但仅能对 debug 候选分支执行验证（正式 Release Candidate 无签名配置，无法安装/升级验证），且仅此一台设备。
 - 未获授权连接生产服务器、执行生产部署或修改生产数据；所有生产相关结论仅基于仓库配置审计与隔离验证。
-- AI 联合真机回归依赖历史 G4-B-R3 证据（`cd909e1`/`ff078ac`），不构成当前 RC 的验证。
+- AI 联合真机回归的当前版本证据来自 NOH-AN00 debug 候选分支（§5.1）；AI-01/02 当前版本完整链路（登录→上传→ASR→总结→高光）仍依赖历史 G4-B-R3 证据（`cd909e1`/`ff078ac`），不构成当前 RC 的验证。
 
 ## 19. 状态汇总（20 项）
 
@@ -210,10 +233,10 @@
 | 6 | 签名证书指纹 | **FAIL**（无 release 签名配置） |
 | 7 | 长视频性能矩阵 | **NOT TESTED** |
 | 8 | 性能多轮结果 | **NOT TESTED** |
-| 9 | 设备兼容性矩阵 | **NOT TESTED** |
-| 10 | 异常恢复矩阵 | NOT TESTED（真机）/ PASS（JVM+Mock） |
-| 11 | AI-01/02/03 联合验收 | PASS（历史基线）/ NOT TESTED（当前 RC 真机） |
-| 12 | 媒体导出专项测试 | NOT TESTED（真机）；JVM 规则通过 |
+| 9 | 设备兼容性矩阵 | 部分 PASS（NOH-AN00 debug，见 §5.1）/ 其余设备 **NOT TESTED** |
+| 10 | 异常恢复矩阵 | PASS（JVM+Mock）+ 部分 PASS（NOH-AN00 导出取消/恢复清理）；其余真机场景 **NOT TESTED** |
+| 11 | AI-01/02/03 联合验收 | AI-03 PASS（NOH-AN00 debug，剪映走查除外）；AI-01/02 PASS（历史基线）/ NOT TESTED（当前 RC 全链路） |
+| 12 | 媒体导出专项测试 | 部分 PASS（NOH-AN00 debug 生产导出链路 + AI-03 端到端）；正式 RC/长视频/异常注入 **NOT TESTED** |
 | 13 | Backend 正式部署状态 | **FAIL / NOT PERFORMED** |
 | 14 | 数据库备份恢复 | PASS WITH NOTES（隔离验证通过；生产未演练） |
 | 15 | OSS 权限配置 | **FAIL**（生产 RAM 最小权限未完成） |
@@ -234,6 +257,6 @@
 
 ## 21. 本阶段执行边界声明
 
-- 仅执行只读审计、本地构建/测试、隔离临时数据库验证与文档生成。
-- 未修改生产代码（除未提交的本报告与证据文件）；未执行 Git commit/push/merge；未部署、未发布、未访问生产服务器、未新增付费调用、未修改 OSS 权限或预算、未删除任何数据。
-- 所有证据见 [evidence/](evidence/)：`00-baseline.txt`、`01-android-release-audit.txt`、`02-android-tests.txt`、`03-backend-verification.txt`、`04-security-and-ops-audit.txt`、`05-not-tested-checklist.txt`。
+- 初始验收阶段仅执行只读审计、本地构建/测试、隔离临时数据库验证与文档生成；补充验证阶段（§5.1）经用户授权连接 NOH-AN00，在 feature 分支上修复测试断言并新增 AI-03 真机端到端测试，向 feature 分支提交并推送测试/文档提交。
+- 未修改生产代码（除上述测试与文档）；未执行 `git merge`、未向 `main` 推送、未部署、未发布、未访问生产服务器、未新增付费调用、未修改 OSS 权限或预算、未删除任何数据。
+- 所有证据见 [evidence/](evidence/)：`00-baseline.txt`、`01-android-release-audit.txt`、`02-android-tests.txt`、`03-backend-verification.txt`、`04-security-and-ops-audit.txt`、`05-not-tested-checklist.txt`、`06-continued-device-verification.txt`。
