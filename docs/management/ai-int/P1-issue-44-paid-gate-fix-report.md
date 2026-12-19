@@ -58,11 +58,11 @@ Issue #44 历史缺陷：
 | Backend 全量：`env -i ... pytest -q` | **754 passed, 4 skipped, 0 failed**（179.54s） |
 | Backend ASR/核销子集：`pytest -q tests/test_mobile.py -k "definite_asr_refusal or allowlisted_asr_refusals or uncertain_asr_outcomes or manual_reconcile or reconcile_refuses"` | **18 passed**（14.56s） |
 | `python -m compileall -q src` | 通过 |
-| `./gradlew :app:connectedDebugAndroidTest ...AiWorkspaceScreenTest` | **NOT TESTED**：adb 无连接设备 |
+| `./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.pockt48.lrc_to_cc_video.ui.ai.AiWorkspaceScreenTest` | **BUILD SUCCESSFUL**（HUAWEI NOH-AN00 / Android 12）：**23 tests / 0 failed / 0 errors / 0 skipped**（1m） |
 
 费用安全证据：`test_paid_call_safety.py` 对 429/5xx/超时/JSON/schema/语义/截断/usage 缺失/Worker 重启/租约过期等断言每个逻辑调用键最多 1 次供应商请求、未知预留冻结、`retry` 返回 409；新增 Worker stop/kill 测试断言 ASR `POST /transcription` 仍为 1 次。全部为 MockTransport/Mock OSS/Fake 环境。
 
-失败测试：无。4 条 skipped 为既有环境依赖用例（未改动其断言）。
+失败测试：无。4 条 skipped 为既有环境依赖用例（未改动其断言）。Compose 设备回归已在设备重新连接后补跑通过（NOH-AN00，23/23）。
 
 ## 6. 日志安全检查
 
@@ -74,4 +74,4 @@ Issue #44 历史缺陷：
 
 - 本阶段真实 ASR/LLM/OSS 调用 **0 次，费用 CNY 0.00**；未修改生产 OSS/服务器配置。
 - 未知计费结果仍为 fail-closed，不会因客户端自动恢复而重发；若真实服务已创建任务但响应丢失，需同键恢复/核验，无法确认时保持待核验。
-- 尚未解决：真实设备 + 真实服务全链路仍为 NOT TESTED；#50 OSS 最小权限仍 BLOCKED；Compose 设备回归因设备断开 NOT TESTED。Issue #44 暂不关闭，等待上述真实链路门禁。
+- 尚未解决：真实设备 + 真实服务付费全链路仍为 NOT TESTED；#50 OSS 最小权限仍 BLOCKED。Compose 设备回归已补跑通过（NOH-AN00，`AiWorkspaceScreenTest` 23/23）。Issue #44 暂不关闭，等待真实付费链路门禁。

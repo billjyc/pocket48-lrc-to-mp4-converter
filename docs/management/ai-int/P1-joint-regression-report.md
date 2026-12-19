@@ -2,7 +2,7 @@
 
 关联 Issue：#42、#44、#51、#46。
 
-结论：**PASS WITH NOTES**。联合回归在隔离环境 + Mock OSS/ASR/LLM + Fake Android 数据下通过；**未执行真实设备 Compose 回归（adb 无连接设备）、未执行真实云调用**。
+结论：**PASS WITH NOTES**。联合回归在隔离环境 + Mock OSS/ASR/LLM + Fake Android 数据下通过；Android Compose 设备回归已在 HUAWEI NOH-AN00 补跑通过（23/23）；**未执行真实云调用**。
 
 ## 1. 基线与提交
 
@@ -44,7 +44,7 @@
 | Backend 全量（`env -i`） | `pytest -q` | **754 passed, 4 skipped, 0 failed**，2 warnings，179.54s |
 | Android 协调器定向 | `./gradlew :app:testDebugUnitTest --tests "...AiAudioUploadCoordinatorTest"` | **34 tests / 0 failed** |
 | Android 全量 JVM + 构建 + Lint | `./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug` | **796 tests / 0 failed / 0 skipped**；Debug/AndroidTest APK 构建成功；Lint **0 errors, 120 warnings, 1 hint** |
-| Android Compose 设备回归 | `./gradlew :app:connectedDebugAndroidTest ...AiWorkspaceScreenTest` | **NOT TESTED**：`adb devices` 为空，`No connected devices` |
+| Android Compose 设备回归 | `./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.pockt48.lrc_to_cc_video.ui.ai.AiWorkspaceScreenTest` | **BUILD SUCCESSFUL**（NOH-AN00 / Android 12）：**23 tests / 0 failed / 0 errors / 0 skipped**（1m） |
 
 失败测试：无。4 条 Backend skipped 保持既有环境依赖状态，未跳过或削弱任何断言。
 
@@ -58,8 +58,8 @@
 ## 5. 失败测试与未验证事项
 
 - 无失败测试。
-- Compose 真机/模拟器回归因设备断开未执行（已有 JVM ViewModel 测试覆盖状态/事件/RAG guard；设备回归需重新连接后补跑）。
-- 真实设备 + 真实服务 + 真实 OSS/ASR/LLM 的付费链路不在本阶段授权范围；#50 OSS 最小权限仍为外部阻塞。
+- Compose 真机回归（`AiWorkspaceScreenTest`，HUAWEI NOH-AN00 / Android 12）已在设备连接后补跑通过：23/23，0 失败。
+- 真实服务 + 真实 OSS/ASR/LLM 的付费链路不在本阶段授权范围；#50 OSS 最小权限仍为外部阻塞。
 - Backend 4 条 skipped 原因未逐条展开（既有环境依赖）。
 
 ## 6. 是否具备进入下一阶段条件

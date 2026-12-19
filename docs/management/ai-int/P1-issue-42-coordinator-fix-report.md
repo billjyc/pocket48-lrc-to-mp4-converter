@@ -60,7 +60,7 @@ submit(同请求)
 |---|---|
 | `./gradlew :app:testDebugUnitTest --tests "com.pockt48.lrc_to_cc_video.data.ai.upload.AiAudioUploadCoordinatorTest" --console=plain` | BUILD SUCCESSFUL；协调器 **34 tests / 0 failed**（新增 4 个均通过） |
 | `./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug --console=plain` | BUILD SUCCESSFUL（3m36s）；全量 JVM **796 tests（108 类）/ 0 failures / 0 skipped**；Lint **0 errors, 120 warnings, 1 hint** |
-| `./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=...AiWorkspaceScreenTest` | **NOT TESTED**：adb 无连接设备（`No connected devices`） |
+| `./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.pockt48.lrc_to_cc_video.ui.ai.AiWorkspaceScreenTest` | **BUILD SUCCESSFUL**（HUAWEI NOH-AN00 / Android 12）：**23 tests / 0 failed / 0 errors / 0 skipped**（1m） |
 
 新增测试：
 - `multipleConcurrentSameRequestSubmitsCreateOnlyOneTaskAndOperation`
@@ -70,7 +70,7 @@ submit(同请求)
 
 确定性：并发测试通过 gate 控制 store list/save 与 API 响应，不使用延迟重试掩盖竞态；由 `StandardTestDispatcher` 显式推进。
 
-失败测试：无。Compose 设备回归因设备断开未执行（见 `evidence/P1-closeout/test-summary.txt`）。
+失败测试：无。Compose 设备回归在设备重新连接后已补跑通过（NOH-AN00，23/23；见 `evidence/P1-closeout/android-compose-device.log` 与 `test-summary.txt`）。
 
 ## 6. 日志安全与费用风险
 
@@ -82,4 +82,4 @@ submit(同请求)
 
 - Issue #42 按历次评论仍需真实设备 + 真实上传/付费门禁证据；本轮未代替该门禁，未关闭 Issue。
 - OSS 测试凭据最小权限（#50）仍未解决，属于真实链路前置阻塞。
-- Compose 设备回归本轮 NOT TESTED（无连接设备）；JVM ViewModel/Coordinator 测试已通过。
+- Compose 设备回归已在 NOH-AN00 补跑通过（`AiWorkspaceScreenTest` 23/23）；真实设备+真实 OSS 付费链路仍未执行。
