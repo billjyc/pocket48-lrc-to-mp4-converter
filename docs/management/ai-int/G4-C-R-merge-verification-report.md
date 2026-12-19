@@ -42,7 +42,7 @@
 ## 3. 数据库隔离证据
 
 - 所有复验使用全新临时目录 `/tmp/p48-g4cr-verify-run2/` 与独立临时 SQLite 数据库（无复用生产库/旧 G4 库）。
-- 生产 Web 数据库 `/Users/jiayicong/PycharmProjects/pocket48-summarizer/data/pocket48.sqlite3`：
+- 生产 Web 数据库 `data/pocket48.sqlite3`：
   - SHA-256 前：`240e43d955179c9481104ba6838d6754b28069c7070b8cbd0092fdf1a0849e2c`
   - SHA-256 后：`240e43d955179c9481104ba6838d6754b28069c7070b8cbd0092fdf1a0849e2c`
   - mtime 保持 `Dec 18 21:07:18 2026`；复验脚本仅做只读哈希/stat，未打开/连接/迁移生产库。

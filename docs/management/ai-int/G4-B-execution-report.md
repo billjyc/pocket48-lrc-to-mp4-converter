@@ -31,7 +31,7 @@
 | 服务入口 | `https://127.0.0.1:18770`（本地 TLS 终止代理 → API `127.0.0.1:18771`，证书 SHA-256 与 APK 内置测试证书一致）；`adb reverse tcp:18770 tcp:18770` |
 | 测试账号 | 专用隔离账号 `g4b`（密码/令牌未写入报告与证据） |
 | 隔离目录/DB | `/tmp/p48-g4b-run`（0700）；DB `data/mobile-g4b-run.sqlite3`；API 与 MobileWorker 共用同一 DB/配置；`ENABLE_WORKER=false`、`WORKER_MODE=mobile`、单 Worker 实例锁 |
-| 生产 Web DB | `/Users/jiayicong/PycharmProjects/pocket48-summarizer/data/pocket48.sqlite3`，执行前后 SHA-256 均为 `6c612aecd4ff0679f3e6c1480ce25d5f4a891898e0d66da7738c9e8be793c64d`（size `3,424,256`，mtime `1797610917` 未变） |
+| 生产 Web DB | `data/pocket48.sqlite3`，执行前后 SHA-256 均为 `6c612aecd4ff0679f3e6c1480ce25d5f4a891898e0d66da7738c9e8be793c64d`（size `3,424,256`，mtime `1797610917` 未变） |
 
 ## 3. 隔离环境、Migration 与 Preflight
 

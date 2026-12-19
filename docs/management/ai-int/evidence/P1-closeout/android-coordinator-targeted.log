@@ -33,8 +33,8 @@ Calculating task graph as no cached configuration is available for tasks: :app:t
 > Task :app:bundleDebugClassesToRuntimeJar UP-TO-DATE
 
 > Task :app:compileDebugUnitTestKotlin
-w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/test/java/com/pockt48/lrc_to_cc_video/data/ai/upload/AiAudioUploadCoordinatorTest.kt:583:78 No cast needed.
-w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/test/java/com/pockt48/lrc_to_cc_video/data/ai/upload/AiAudioUploadCoordinatorTest.kt:653:43 No cast needed.
+w: app/src/test/java/com/pockt48/lrc_to_cc_video/data/ai/upload/AiAudioUploadCoordinatorTest.kt:583:78 No cast needed.
+w: app/src/test/java/com/pockt48/lrc_to_cc_video/data/ai/upload/AiAudioUploadCoordinatorTest.kt:653:43 No cast needed.
 
 > Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
 > Task :app:hiltSyncDebugUnitTest

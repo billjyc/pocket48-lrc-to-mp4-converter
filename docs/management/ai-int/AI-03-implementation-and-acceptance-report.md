@@ -131,11 +131,11 @@ Backend：本阶段无代码改动（沿用 PR #4 `0a88bca`）。
 
 ## 7. 真机测试
 
-- 设备：HUAWEI NOH-AN00（`NOH-AN00`，序列号 `PQY5T20B19007228`），Android 12 / API 31，HarmonyOS `NOH-AN00 4.2.0.196(C00E182R6P8/P6)`，Kirin SoC，8GB RAM。
+- 设备：HUAWEI NOH-AN00（`NOH-AN00`，序列号 `REDACTED`），Android 12 / API 31，HarmonyOS `NOH-AN00 4.2.0.196(C00E182R6P8/P6)`，Kirin SoC，8GB RAM。
 - 测试基线：`main` `280c769` + 本次 `AiClipExportDeviceTest` 修复；Debug APK SHA-256：`f05e8bc90c0fdc8eb022c5395955b50f375e7928c4c74d74e148f84511649f1f`。
 - Compose 仪器化：`AiWorkspaceScreenTest` **23/23 PASS**（含审核编辑、已采用选择、批量确认警告门禁、队列进度/重试/取消/恢复）；`CustomTemplateEditorScreenTest` **5/5 PASS**。
 - 生产导出链路真机专项：38/38 通过（见 §6 参考项）。
-- **单片段真实设备端到端导出：PASS**（`AiClipExportDeviceTest` 1/1，NOH-AN00，命令：`adb -s PQY5T20B19007228 shell am instrument -w -r -e class com.pockt48.lrc_to_cc_video.data.ai.export.AiClipExportDeviceTest com.pockt48.lrc_to_cc_video.debug.test/androidx.test.runner.AndroidJUnitRunner`，结果 `OK (1 test)`，`Time: 4.804`）。覆盖真实授权/警告令牌 → ExportService/Media3 → 产物校验 → MediaStore 发布 → 读取时长/音轨/分辨率。
+- **单片段真实设备端到端导出：PASS**（`AiClipExportDeviceTest` 1/1，NOH-AN00，命令：`adb -s REDACTED shell am instrument -w -r -e class com.pockt48.lrc_to_cc_video.data.ai.export.AiClipExportDeviceTest com.pockt48.lrc_to_cc_video.debug.test/androidx.test.runner.AndroidJUnitRunner`，结果 `OK (1 test)`，`Time: 4.804`）。覆盖真实授权/警告令牌 → ExportService/Media3 → 产物校验 → MediaStore 发布 → 读取时长/音轨/分辨率。
 - **音轨保留：PASS（修复后重跑）**。`METADATA_KEY_HAS_AUDIO` 明确断言为 `"yes"`；InputStream 使用 `use` 关闭；测试失败路径会取消已启动的导出队列并在 `finally` 清理 MediaStore 输出、VideoAssets 素材与临时文件。本次执行无失败日志。
 - **多片段批量导出：NOT TESTED**；**弹幕实际画面及时间同步：NOT TESTED**；**相册播放、剪映导入：NOT TESTED**；**App 单入口手工完整流程：NOT TESTED**。
 - 长视频 30–120 分钟性能矩阵已在发布验收中于 NOH-AN00 debug 完成（见 `docs/management/release/RELEASE-ACCEPTANCE-REPORT.md`），但不属于 AI-03 多片段或手工流程验收。

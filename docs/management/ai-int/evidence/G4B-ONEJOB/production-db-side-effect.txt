@@ -1,7 +1,7 @@
 G4-B-ONEJOB production Web DB side-effect incident (2026-12-19 CST)
 
 Baseline before ONEJOB work:
-- path: /Users/jiayicong/PycharmProjects/pocket48-summarizer/data/pocket48.sqlite3
+- path: data/pocket48.sqlite3
 - SHA-256: 240e43d955179c9481104ba6838d6754b28069c7070b8cbd0092fdf1a0849e2c
 - mtime: Dec 18 21:07:18 2026
 - observed at 2026-12-19 00:15:02 (isolated-environment.log from G4-B FINAL GATE)

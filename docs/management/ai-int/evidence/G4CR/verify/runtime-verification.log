@@ -1,4 +1,4 @@
-/Users/jiayicong/PycharmProjects/pocket48-summarizer/.venv/lib/python3.14/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+.venv/lib/python3.14/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
   from starlette.testclient import TestClient as TestClient  # noqa
 {"name": "V01-043_pass", "passed": true, "exit": 0, "stdout": "mobile_jobs_active=0 mobile_jobs_leased=0 mobile_stages_in_flight_or_unknown=0 mobile_summary_nodes_calling_or_unknown=0 mobile_highlight_calls_calling_or_unknown=0 mobile_budget_calls_calling_or_unknown=0", "migration_count": 43, "main_hash_unchanged": true}
 {"name": "V01-042_block_and_no_auto_migration", "passed": true, "exit": 3, "first_deploy_exit": 3, "stderr": "NOT SAFE: migration 043_mobile_budget.sql has not been applied", "migration_count_after": 42, "budget_tables_after": 0}

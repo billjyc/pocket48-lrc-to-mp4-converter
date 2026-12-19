@@ -1,2 +1,2 @@
 eec3d8550e37a052cf75f11762eae2026c09392a90f8230f38aedcdcd6ffb05d  /tmp/p48-g4b-final-gate/data/mobile-g4b-final-gate.sqlite3
-240e43d955179c9481104ba6838d6754b28069c7070b8cbd0092fdf1a0849e2c  /Users/jiayicong/PycharmProjects/pocket48-summarizer/data/pocket48.sqlite3
+240e43d955179c9481104ba6838d6754b28069c7070b8cbd0092fdf1a0849e2c  data/pocket48.sqlite3

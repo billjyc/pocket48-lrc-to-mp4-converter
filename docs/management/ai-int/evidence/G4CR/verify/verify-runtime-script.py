@@ -23,7 +23,7 @@ from pocket48_summarizer.mobile import budget
 from pocket48_summarizer.repository import JobRepository
 from pocket48_summarizer.services import ApplicationServices
 
-ROOT = Path("/Users/jiayicong/PycharmProjects/pocket48-summarizer")
+ROOT = Path(".")
 SRC = ROOT / "src"
 MIGRATIONS = SRC / "pocket48_summarizer" / "migrations"
 PREFLIGHT = ROOT / "scripts" / "mobile-preflight.sh"

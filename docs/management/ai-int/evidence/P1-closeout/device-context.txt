@@ -1,6 +1,6 @@
 device=HUAWEI NOH-AN00
 android=12
-serial=PQY5T20B19007228
+serial=REDACTED
 test_class=com.pockt48.lrc_to_cc_video.ui.ai.AiWorkspaceScreenTest
 tests=23
 failures=0

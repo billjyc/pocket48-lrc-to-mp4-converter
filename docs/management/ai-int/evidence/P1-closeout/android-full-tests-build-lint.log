@@ -111,8 +111,8 @@ Reusing configuration cache.
 > Task :app:lintAnalyzeDebugUnitTest
 
 > Task :app:lintReportDebug
-Wrote HTML report to file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/build/reports/lint-results-debug.html
-Wrote SARIF report to file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/build/reports/lint-results-debug.sarif
+Wrote HTML report to app/build/reports/lint-results-debug.html
+Wrote SARIF report to app/build/reports/lint-results-debug.sarif
 
 > Task :app:lintDebug
 
