@@ -155,6 +155,13 @@
 4. **G4B-RUN-I04（P3，可观测性）**：`run-worker.log` 无阶段失败日志，`error_json`/DB 未保存供应商 `finish_reason` 或 HTTP 状态，导致截断只能根据 token 用量推断；建议在不记录敏感内容前提下补充结构化诊断字段。
 5. **G4B-RUN-I05（信息项）**：阿里云 BSS 账单尚未查询/出账，费用证明现阶段以供应商响应 `usage` + 已核验单价 + 账本为准，账单金额保持 pending。
 
+### 9.3 后续修复（2026-12-19，Issue #56 收尾）
+
+- **G4B-RUN-I01 修复**：Backend `669dbb2` 将 `summary.py` 的 `SUMMARY_MAX_OUTPUT_TOKENS` 提升至 8192，并同步节点预算预留公式（`payload 字节 + 8192 + 2048`）及 `test_mobile_budget.py`、`test_paid_call_safety.py`、`test_mobile_summary.py` 断言；`docs/phase-11.3/implementation.md` 同步说明单次输出上限与单次调用语义。
+- **G4B-RUN-I04 修复**：Backend `d118d70` 在失败/未知节点的 `mobile_summary_nodes.error_code` 记录安全诊断码（`llm_output_truncated`、`llm_invalid_json`、`schema_invalid`、`evidence_invalid`、`timeout`、`transport`、`http_429`、`http_503` 等，不保存供应商原始响应），并在 worker 记录 `Mobile stage failed: stage=... code=... retryable=...` 警告日志；`test_paid_call_safety.py` 已对 summary 各失败模式断言诊断码与日志。
+- **验证**：`test_paid_call_safety.py` 33 passed；Backend 完整 pytest **744 passed / 0 failed / 0 skipped**（本地）；生产 Web DB SHA-256 仍为 `6c612aec...`；CI：`669dbb2` run `50442860047` success，`d118d70` run `50443866770` success。
+- **边界**：本轮修复不改动任何已发生真实调用的记录/账本/隔离库，不创建新 job、不调用真实供应商；原 ONEJOB 授权保持已消费，下一次真实联调需所有者重新授权并使用全新隔离环境。
+
 ## 10. 交付证据清单
 
 证据目录：`docs/management/ai-int/evidence/G4B-real-run-20261219/`

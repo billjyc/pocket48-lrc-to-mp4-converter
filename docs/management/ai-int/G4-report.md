@@ -2,14 +2,13 @@
 
 本节为当前有效交接摘要；下方历史报告与门禁表保留当时证据，不覆盖本节。
 
-- Backend PR #3（ONEJOB + 测试隔离修复）已合并，合并提交 e04fbcb，审核头 d4f298c。
-- Android 文档 PR #64 已合并，合并提交 0e31432。
-- Backend 最新已审证据：pytest 743 passed / 0 failed / 0 skipped，CI run 50430621595 success。
-- G4-B 真实分析尚未执行；真实调用 0、job 0、新增费用 ¥0。
-- 下一目标为 G4-B 单次真实联调；不再单独创建 OPS-PREFLIGHT 阶段，必要检查在同一轮执行前 checklist 中完成。
-- ONEJOB、CNY 5.00、unknown 不重试、隔离数据库、HTTPS 与 API/Worker 同版本仍是不可削弱的硬门禁。
-- OSS 主账号凭据风险按所有者既有决定接受并披露，不标记为技术最小权限 PASS。
-- 真实付费执行仍须当次取得所有者明确确认。AI-03、字幕与媒体导出架构不在本轮范围。
+- **Issue #56 已核验收尾并关闭**：付费单次化整改（PR #1）、G4-C-R 运行安全整改（PR #2）、ONEJOB 硬门禁（PR #3）均已合并；整改项 1–8 与执行提示词/G4 门禁文档已完成。
+- **G4-B 2026-12-19 真实联调已执行，结论 FAIL**：唯一 1 个 job 终态 `partial_failed` / `summary_invalid` / `result_version=0`，高光未启动；无自动重试、无 unknown；实际记账 CNY 0.104301。详见 `G4-B-execution-report.md` 与 `evidence/G4B-real-run-20261219/`。
+- **失败根因已修复**：`669dbb2` 将总结单次输出上限 2048→8192 并同步预算预留/测试；`d118d70` 补充 `mobile_summary_nodes.error_code` 安全诊断码与 worker 阶段失败日志。
+- Backend 完整 pytest **744 passed / 0 failed / 0 skipped**；CI：`669dbb2` run `50442860047` success，`d118d70` run `50443866770` success；生产 Web DB 指纹未变。
+- 原 ONEJOB 授权已消费、账本保留；新的真实联调需所有者另行授权（全新隔离库/授权记录，不得重置旧账本）。
+- OSS 主账号凭据按所有者既有决定作为风险例外披露，不标记为技术最小权限 PASS。
+- AI-03、字幕与媒体导出架构不在本轮范围；Android 工作区误生成 `data/` 已清理。
 
 研发规则：[精简研发模式 V2](../LEAN-DELIVERY-MODE-V2.md)。
 ---
@@ -23,11 +22,12 @@
 | G4-A 无付费准备 | **PASS WITH NOTES**（费用账本/API入口/隔离环境修复已完成；保留主账号凭据安全例外与历史状态不可恢复说明） |
 | G4-B 自动付费重试缺陷整改与复验 | **PASS**（PR #1 合入 Backend main `6321e42`；G4-C-R 独立复验 33 passed） |
 | G4-B 供应商计费上界 | **PASS（官方原文已核验）**（输入 2/输出 8 元/百万 token、reasoning 按输出计费、最大输出 131072、`max_completion_tokens` 含思维链+回答；官方原文明确最多 10 token 容差 → 硬上界=请求值+10） |
-| G4-B 真实执行 | **NOT TESTED / BLOCKED**（真实调用 0；新增费用 ¥0；未解锁，详见 `G4-B-preflight-blocker-report.md` 与 `G4-C-R-implementation-report.md`） |
+| G4-B 真实执行 | **FAIL（2026-12-19 已执行唯一 1 个 job；根因已修复，待新授权复验）**（`partial_failed` / `summary_invalid` / `result_version=0`；无自动重试、无 unknown；记账 CNY 0.104301；详见 `G4-B-execution-report.md`） |
+| G4-B 失败修复与 Issue #56 收尾 | **完成**（`669dbb2` 8192 上限与预算预留/测试；`d118d70` 安全诊断码与阶段失败日志；全量 pytest 744 passed；Issue #56 关闭） |
 | G4-C 联合联调（零付费） | **PASS WITH NOTES**（已合入 main；3 个后端 Note 已在 G4-C-R 整改） |
 | G4-C-R 后端运行安全整改 | **PASS（已合并）**（PR #2 合入 main `48a7264`；CI success） |
 | G4-C-R 合并后零付费复验 | **PASS WITH NOTES**（27/27 运行时检查、完整 722 passed、main CI success；VERIFY-F01 非阻塞日志问题；G4-B 仍 BLOCKED） |
-| G4-B 最终付费前置门禁（FINAL GATE） | **FAIL / NOT READY**（A/B/C/D PASS；E OSS 最小权限 FAIL/NOT VERIFIED；一次性任务保护技术缺口 NOT VERIFIED；新增费用 ¥0；不建议真实分析） |
+| G4-B 最终付费前置门禁（FINAL GATE） | **FAIL / NOT READY（历史快照；一次性任务保护已由 PR #3 修复）**（A/B/C/D PASS；E OSS 为主账号风险例外；一次性任务保护当时 NOT VERIFIED，其后 Migration 044 ONEJOB 硬门禁落地；新增费用 ¥0） |
 | G4-C 真实缓存重排/真实业务验收 | **NOT STARTED / BLOCKED**（未授权，未启动） |
 
 标记说明：**[事实]** 本次实际执行得到；**[声明]** 来自实施报告或前序文档；**[推断]** 基于事实的推理；**[未验证]**。
@@ -279,3 +279,13 @@
 - E OSS 权限 **FAIL / NOT VERIFIED**：只读探测身份为主账号 Account（非 RAM）；mobile 前缀 HEAD/List allowed，但 Web 相关前缀与桶根 HEAD、ACL/Info 均 allowed；Put/Delete 无法无破坏验证；最小权限不满足（历史所有者风险例外不构成技术 PASS）。
 - 一次性任务保护 **NOT VERIFIED**：同幂等键并发/重放与同上传二次绑定有效；但无全局单 job 硬限制（`check_queue` own active<2），换幂等键+新上传仍可创建第二任务；依赖流程控制与前后计数核对。→ 列为主要阻塞项，需整改或所有者明确接受。
 - 完整报告：`G4-B-final-paid-gate-report.md`；证据：`evidence/G4B-final-gate/`。等待 ChatGPT 审核与所有者确认；不自动启动 G4-B/G4-C 真实流程。
+
+## 14. G4-B 20261219 真实联调与 Issue #56 收尾（2026-12-19）
+
+- 执行依据：所有者确认「确认执行本次 G4-B 真实联调」（最多 1 个真实任务、CNY 5.00、unknown 不重试）；`G4-B-execution-prompt.md` 已按无重试不变量补充修订说明。
+- 基线：Backend `e04fbcb`（PR #1/#2/#3 已合并）→ `669dbb2` → `d118d70`；Android 文档证据 `1d16c18`。
+- 真实执行结果 **FAIL**：唯一 job `job_f427485c...` 到达 `partial_failed` / `summary_invalid` / `result_version=0`；ASR 1 次成功、总结 LLM 3 次（n0 completion 2046、n1 completion 2048，均 `summary_invalid`）、高光 0 次未启动；4 笔调用全部 `settled`，无 unknown、无自动重试、无第二任务；记账 CNY 0.104301。
+- 根因与修复：G4B-RUN-I01 输出 2048 上限截断 → `669dbb2` 提升至 8192 并同步预算预留/测试；G4B-RUN-I04 诊断缺口 → `d118d70` 记录 `mobile_summary_nodes.error_code` 安全诊断码与 worker 阶段失败日志。
+- 验证：`test_paid_call_safety.py` 33 passed；Backend 完整 pytest **744 passed / 0 failed / 0 skipped**；生产 Web DB SHA-256 未变；CI `669dbb2` run `50442860047` success，`d118d70` run `50443866770` success。
+- Issue #56：8 项整改范围全部完成并核验；执行提示词、G4 门禁与状态文档已更新；已发布核验评论并关闭 issue。原 ONEJOB 授权已消费、账本保留，后续真实联调需所有者另行授权。
+- 详细报告：`G4-B-execution-report.md`；证据：`evidence/G4B-real-run-20261219/`。

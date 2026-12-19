@@ -2,13 +2,12 @@
 
 > 本节为当前交接摘要；下方较早日期的阶段记录保留为历史证据，不覆盖本节状态。
 
-- Backend PR #3 已合并：ONEJOB 持久授权门禁、测试环境继承变量隔离和惰性 ASGI App 缓存进入 main。合并提交 `e04fbcb`；修复头 `d4f298c`。已审证据：完整 pytest 743 passed / 0 failed / 0 skipped，CI run 50430621595 success。
-- Android 文档 PR #64 已合并，合并提交 `0e31432`。
-- G4-B 代码/Mock 安全整改阶段完成；尚未执行真实 ASR/LLM，真实 job=0，新增费用=¥0。ONEJOB、CNY 5.00、unknown 不重试保持硬门禁。
-- 下一目标：**G4-B 单次真实联调**。不再创建独立 OPS-PREFLIGHT 阶段；执行前短 checklist 与真实联调在同一任务内完成。
-- OSS 主账号 AccessKey 风险按所有者既有决定接受；这是风险例外，不是技术最小权限 PASS，执行摘要必须披露。
-- 真实上传、ASR/LLM 调用及创建任务仍需当次向所有者展示范围、预算、风险、停止条件并取得明确确认。未确认前不执行。
-- 不扩展到 AI-03 剪辑联动、字幕或媒体导出架构。完成真实结果验收后再直接安排下一项有用户价值的工作。
+- **Issue #56 已核验收尾并关闭（2026-12-19）**：移动付费调用单次化整改（PR #1）、运行安全整改（PR #2）、ONEJOB 硬门禁（PR #3）均已合入 Backend main；整改项 1–8 及第 8 项执行提示词/G4 验收门禁文档已核验完成。`tests/test_paid_call_safety.py` 33 passed；Backend 完整 pytest **744 passed / 0 failed / 0 skipped**（本地与 CI）。
+- **G4-B 2026-12-19 真实联调已执行，结论 FAIL**：唯一 1 个 job（`job_f427...`）到达终态 `partial_failed`；总结 3 个分片中 2 个因输出达到 2048 tokens 上限导致 `summary_invalid`，高光未启动、`result_version=0`；无自动重试、无 unknown 冻结，实际记账 CNY 0.104301（预算 CNY 5.00 未超限）。证据见 `ai-int/G4-B-execution-report.md`。
+- 失败根因 **G4B-RUN-I01** 已修复：Backend `669dbb2` 将总结单次输出上限提升到 8192 并同步预算预留与测试；**G4B-RUN-I04** 诊断补强由 `d118d70` 完成（`mobile_summary_nodes.error_code` 记录安全诊断码如 `llm_output_truncated`/`timeout`/`schema_invalid`，worker 记录阶段失败日志）。`669dbb2` CI run `50442860047` success；`d118d70` CI run `50443866770` success。
+- 原 ONEJOB 授权已消费、原隔离账本保留；是否/何时另行授权新的 G4-B 真实联调由所有者重新决定，不得重置原账本或复用旧授权。
+- 2026-12-19 已按 G4-C 复核 P2 备注仅清理 Android 工作区误生成的未跟踪 `data/`，无其他工作区改动。
+- 下一目标：等待所有者决定 G4-B 复验授权；不扩展到 AI-03 剪辑联动、字幕或媒体导出架构。ONEJOB、CNY 5.00、unknown 不重试、OSS 主账号风险例外披露等硬门禁保持不变。
 
 精简研发规则：[LEAN-DELIVERY-MODE-V2](LEAN-DELIVERY-MODE-V2.md)。
 

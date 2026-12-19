@@ -6,6 +6,12 @@ Android 仓库：`billjyc/pocket48-lrc-to-mp4-converter`
 Backend 仓库：`billjyc/pocket48-summarizer`  
 授权状态：**所有者已明确批准启动 G4-B；仅限一个真实完整分析任务，新增累计费用上限人民币 5.00 元。**
 
+> **2026-12-19 修订说明（Issue #56 第 8 项）**
+> - 本提示词已用于 2026-12-19 的 G4-B 真实联调；执行结果（FAIL）与证据见 `G4-B-execution-report.md`。
+> - Issue #56 的无付费自动重试不变量已由 Backend main 源码与测试证明：每个逻辑调用键最多 1 次供应商请求（429/JSON/schema/语义/截断终态；timeout/transport/5xx/缺 usage 未知冻结）；高光重试循环与 worker safe-to-repeat 自动 requeue 已删除；恢复/重启/租约/手动 retry 不产生第二次付费请求；Web 非移动行为不变。测试见 `tests/test_paid_call_safety.py`、`tests/test_mobile_budget.py`、`tests/test_mobile.py`、`tests/test_highlight_recovery.py`；最新全量 pytest 744 passed / 0 failed。
+> - 若所有者另行授权新的真实联调，§1.1 的 Backend 基线须固定为包含 `6321e42`、`48a7264`、`e04fbcb`、`669dbb2`、`d118d70` 的 main 提交，并核对移动 summary/highlight 仅发送 `max_completion_tokens`（summary 8192、highlight 1536）、`external_retry_attempts=1`、`llm_token_limit_field=max_completion_tokens`。
+> - §1.3 门禁补充：确认 `mobile_g4b_authorization` 与本轮授权状态一致（全新隔离库为 available；已消费库不得重置或复用）；确认总结失败时 `mobile_summary_nodes.error_code` 记录安全诊断码（如 `llm_output_truncated`、`timeout`、`schema_invalid`）。
+
 ## 0. 本次授权的精确定义
 
 你是 TRAE CN 实施 Agent。请按本提示词执行 G4-B；不得把“已授权”扩大解释为部署、发布、合并、生产环境操作或第二次分析。

@@ -2,14 +2,12 @@
 
 本节优先于下方较早的 G4 阶段快照；旧记录保留历史证据，不再作为重复准备阶段的当前任务。
 
-- Backend PR #3 已合并：ONEJOB 一次性授权硬门禁、测试环境继承变量隔离及惰性 ASGI App 缓存进入 main。合并提交 e04fbcb；修复头 d4f298c。
-- Android 文档 PR #64 已合并，合并提交 0e31432。
-- 最新已审代码证据：Backend pytest 743 passed / 0 failed / 0 skipped；CI run 50430621595 success。未执行生产部署或真实 AI 调用。
-- G4-B 真实分析仍未执行：真实 ASR/LLM 0 次、真实 job 0、新增费用 ¥0。ONEJOB、CNY 5.00、unknown 不重试仍为硬门禁。
-- 当前下一目标：**G4-B 单次真实联调**。取消独立 G4-B-OPS-PREFLIGHT 阶段；把必要检查合并到真实联调执行前的同一份短 checklist。
-- OSS 主账号凭据沿用所有者既有风险例外，不要求重复决策；执行摘要必须披露其不是技术最小权限 PASS。
-- 真实上传、ASR/LLM 调用及创建任务，仍需当次向所有者展示样本、范围、费用上限、OSS 风险和停止条件，并取得明确确认。未确认不得执行。
-- 不扩展 AI-03 剪辑联动、字幕或媒体导出架构。
+- **Issue #56 已核验收尾并关闭（2026-12-19）**：Backend main 已包含付费单次化整改（PR #1）、G4-C-R 运行安全整改（PR #2）、ONEJOB 硬门禁（PR #3）；整改项 1–8 及第 8 项执行提示词/G4 验收门禁文档已更新核验。最新全量 pytest **744 passed / 0 failed / 0 skipped**。
+- **G4-B 2026-12-19 真实联调已执行，结论 FAIL**：已用 ONEJOB 创建唯一 1 个真实 job，终态 `partial_failed` / `summary_invalid` / `result_version=0`，高光未启动；无自动重试、无 unknown 冻结、无第二任务；实际记账 CNY 0.104301。详见 `G4-B-execution-report.md` 与 `evidence/G4B-real-run-20261219/`。
+- **失败根因已修复**：G4B-RUN-I01（总结输出 2048 上限截断）由 Backend `669dbb2` 提升至 8192 并同步预算预留/测试；G4B-RUN-I04（诊断可观测性）由 `d118d70` 补充 `mobile_summary_nodes.error_code` 安全诊断码与 worker 阶段失败日志。`669dbb2` CI run `50442860047` success；`d118d70` CI run `50443866770` success。
+- 原 ONEJOB 授权已消费、隔离账本保留；新的真实联调需所有者另行决定与授权，不得重置账本或更换幂等键绕过。
+- OSS 主账号凭据沿用所有者既有风险例外；执行摘要必须披露其不是技术最小权限 PASS。
+- 不扩展 AI-03 剪辑联动、字幕或媒体导出架构。Android 工作区误生成的未跟踪 `data/` 已按 G4-C 复核 P2 备注清理。
 
 执行规则见 [精简研发模式 V2](../LEAN-DELIVERY-MODE-V2.md)。
 ---
@@ -24,10 +22,10 @@
 |---|---|---|
 | G4-A | **PASS WITH NOTES** | Backend 费用账本与隔离准备已完成；保留主账号凭据安全例外、事前人工标注豁免 |
 | G4-B 所有者授权 | **PASS** | 最多一个新 job/一次完整分析；新增累计预算 CNY 5.00 |
-| G4-B 自动付费重试门禁 | **PASS（已修复并复验）** | PR #1 已合入 Backend main `6321e42`；G4-C-R 独立复核全部移动付费路径并新增语义失败/手动恢复调用键用例（33 passed） |
+| G4-B 自动付费重试门禁 | **PASS（已修复并复验，Issue #56 已关闭）** | PR #1 已合入 Backend main `6321e42`；G4-C-R 独立复核全部移动付费路径并新增语义失败/手动恢复调用键用例（33 passed）；Issue #56 整改项 1–8 已核验关闭（含执行提示词/G4 门禁文档更新） |
 | G4-B 供应商计费上界 | **PASS（官方原文已核验）** | 2026-12-19 官方文档核定：`qwen3.7-plus` 输入 2/输出 8 元/百万 token（北京≤256k）、最大输出 131072、最大思维链 262144；`max_completion_tokens` 含思维链+回答且超限停止，支持 Qwen3.5-Plus 及之后；官方原文明确“实际输出 Token 数与设置的 max_completion_tokens 值之间最多可能存在 10 个 Token 的误差”；硬上界=请求值+10；`65536` 仅应用 ceiling |
-| G4-B 真实分析 | **NOT TESTED / BLOCKED** | 真实 ASR/LLM 0 次；新 job 0；新增费用 ¥0；未解锁，等待最终门禁阻塞项处理及所有者放行 |
-| G4-B 最终付费前置门禁（FINAL GATE） | **FAIL / NOT READY** | A 供应商计费 PASS、B Backend 基线 PASS、C 隔离环境 PASS、D Android/样本 PASS；**E OSS 最小权限 FAIL/NOT VERIFIED**（主账号 AccessKey，跨前缀/ACL 访问，Put/Delete 无破坏不可验证；历史所有者风险例外）；**一次性任务保护 NOT VERIFIED**（无全局单 job 硬限制，换幂等键+新上传仍可创建第二任务）；实际新增费用 ¥0；**不建议进入真实分析** |
+| G4-B 真实分析 | **FAIL（2026-12-19 已执行唯一 1 个 job；根因已修复，待新授权复验）** | 唯一 job 到达 `partial_failed`：总结 2/3 分片在 2048 输出上限下 `summary_invalid`，高光未启动、`result_version=0`；无自动重试、无 unknown、无第二任务；记账 CNY 0.104301；G4B-RUN-I01 由 `669dbb2`（8192 上限）修复，I-04 诊断由 `d118d70` 补强；原授权已消费，账本保留 |
+| G4-B 最终付费前置门禁（FINAL GATE） | **FAIL / NOT READY（历史快照；其中一次性任务保护已修复）** | A 供应商计费 PASS、B Backend 基线 PASS、C 隔离环境 PASS、D Android/样本 PASS；**E OSS 主账号凭据为所有者接受的风险例外**；一次性任务保护当时 NOT VERIFIED，其后已由 PR #3 Migration 044 一次性授权硬门禁修复并覆盖测试；实际新增费用 ¥0 |
 | G4-C 联合联调（零付费） | **PASS WITH NOTES** | 已完成并合入 Android main（PR #57）；登记 3 个后端问题已在 G4-C-R 整改 |
 | G4-C-R 后端运行安全整改 | **PASS（已合并）** | G4CR-01/02/03 + 付费安全复验全部 PASS；Backend PR #2 已合并 main `48a7264`；CI success |
 | G4-C-R 合并后零付费复验（G4-C-R-VERIFY） | **PASS WITH NOTES** | 基于 Backend main `48a7264` 独立复验：27/27 运行时检查、Preflight 45、Worker 14、HTTPS 15、付费安全 65、完整 722 passed、CI 50331703392 success；非阻塞 VERIFY-F01 日志可观测性问题；G4-B 仍 BLOCKED |
@@ -70,19 +68,27 @@
 - 一次性任务保护 **NOT VERIFIED（技术缺口）**：同幂等键并发/重放返回同一 job，同上传二次绑定 409；但 `check_queue` 仅限制 own active<2，无全局单 job 硬限制，不同幂等键+新上传可创建第二个任务（Mock 测试存在同 owner 两 queued job），一次性限制依赖流程控制与前后计数核对。
 - 报告：`docs/management/ai-int/G4-B-final-paid-gate-report.md`；证据：`docs/management/ai-int/evidence/G4B-final-gate/`。**等待 ChatGPT 审核与所有者确认，不自动启动真实分析。**
 
+## 2C. G4-B 20261219 真实联调与 Issue #56 收尾（当前事实，2026-12-19 CST）
+
+- 代码基线：Backend main `e04fbcb`（含 PR #1/#2/#3）→ 本轮修复 `669dbb2`（总结输出上限 8192）→ `d118d70`（安全诊断与阶段失败日志）；Android main 文档证据提交 `1d16c18`。
+- 真实联调：按所有者确认执行，最多且仅创建 1 个 job：`job_f427485cbcea1a5beb48297a4480d092`，upload `up_e081f0377a4d2d2a9a159f37d2bb51b0`（grant=1 / put=1），ONEJOB 授权 `available → consumed`。结果 **FAIL**：ASR 1 次成功，总结 3 次 LLM 调用中 n0（completion 2046）与 n1（completion 2048）触及上限后 `summary_invalid`，job `partial_failed`、`result_version=0`、高光 0 次未启动；4 笔调用全部 `settled`，无 unknown、无自动重试；记账 CNY 0.104301（预算 CNY 5.00）。
+- 证据：`G4-B-execution-report.md`、`G4-B-execution-report-blocked-20261218.md`、`evidence/G4B-real-run-20261219/`；OSS 仅操作 `mobile/v1/audio/20261219/984a5322fe996f1cdb14ff5536571900` 且 Worker 自动清理为 `deleted`；Preflight 执行后与清理后均 exit 0；生产 Web DB 前后 SHA-256 一致。
+- 失败修复：`669dbb2` 将 `SUMMARY_MAX_OUTPUT_TOKENS` 提升到 8192、同步 `cost` 预留公式与测试（`test_mobile_budget.py`、`test_paid_call_safety.py`、`test_mobile_summary.py`）；`d118d70` 在 `mobile_summary_nodes.error_code` 记录安全诊断码（`llm_output_truncated`、`timeout`、`http_429`、`schema_invalid`、`evidence_invalid` 等）、worker 增加无敏感内容的阶段失败警告日志，并更新 `docs/phase-11.3/implementation.md` 为每节点单次调用语义。
+- 测试：`test_paid_call_safety.py` 33 passed；Backend 完整 pytest **744 passed / 0 failed / 0 skipped**（本地 92.58s / 93.20s）；`compileall` 通过；本地 `.venv` 未安装 Ruff（`uvx ruff check` 变更文件通过；`uvx ruff format` 差异仅命中既有旧行，本轮未批量改写）；生产 DB SHA-256 `6c612aec...` 前后一致；CI：`669dbb2` run `50442860047` success，`d118d70` run `50443866770` success。
+- Issue #56：整改项 1–8 全部完成；第 8 项执行提示词（`G4-B-execution-prompt.md` 修订说明）与 G4 验收门禁（本文件/CURRENT_STATUS/G4-report）已更新；已发布核验评论并关闭 issue。
+- G4-C 复核 P2 备注：Android 工作区误生成的未跟踪 `data/`（`pocket48.sqlite3`、`pocket48.sqlite3.migrate.lock` 及空子目录）已确认仅含后端生成物并清理；未删除其他 `data/` 内容。
+
 ## 3. ChatGPT 源码复核（历史快照）
 
 ChatGPT 曾通过 GitHub 只读获取 Backend `c72c00fe0019d98ad7ffa3cfd6087db1afc6edd0`，确认高光 429 `safe_to_repeat`、worker requeue、scan 多轮 cycle 等 P1 缺陷。上述问题已由 PR #1（`19ff52b`/`6321e42`）修复，并由 G4-C-R 独立复验（Mock 测试与源码复核）；历史记录保留于 `G4-B-preflight-blocker-report.md` 与 Issue #56。
 
-## 4. 下一步（等待审核，不自行推进）
+## 4. 下一步（等待所有者决定，不自行推进）
 
-GitHub Issue：<https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/56>、<https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/50>。
-
-1. 历史已完成：Backend PR #2（main `48a7264`）、文档 PR #59/#60 均已合并；G4-C-R 合并后复验 PASS WITH NOTES。
-2. 当前任务：G4-B FINAL GATE 结论 **FAIL / NOT READY**，报告 `G4-B-final-paid-gate-report.md` 与证据 `evidence/G4B-final-gate/` 已提交独立文档分支/PR，等待 ChatGPT 审核。
-3. 需先处理/确认剩余阻塞项：E OSS 最小权限 FAIL（切换专用 RAM `mobile/v1/audio/*` 并复核，或所有者/审核方书面重申风险例外）；一次性任务保护无全局单 job 硬限制（增加代码门禁，或明确接受执行流程+监控+执行前后计数核对）；不得在未明确前启动真实分析。
+1. **Issue #56 已关闭**：自动付费重试门禁、供应商上界、ONEJOB 硬门禁、单次付费 MOCK/真实联调验证均已有证据；执行提示词与 G4 门禁文档已更新。
+2. **G4-B 2026-12-19 真实联调结论 FAIL**，根因 G4B-RUN-I01 已由 `669dbb2` 修复、诊断 I-04 由 `d118d70` 补强；原 ONEJOB 授权已消费、账本保留。是否另行授权一次新的隔离 G4-B 真实联调由所有者决定（需新建隔离库/新授权记录，不得重置旧账本）。
+3. 非阻塞遗留（记录不阻断）：G4B-RUN-I02（任务列表失败文案映射）、I-03（重启后源标题丢失）、I-05（BSS 账单 pending）、VERIFY-F01（Worker 启动失败日志隐藏原因）、G4-C 复核 P2 清理已完成。
 4. 禁止部署生产、修改生产 `app.env`、修改生产 DB、合并代码或启动真实付费任务；生产环境变量 `TRUSTED_PROXY_IPS`/`WORKER_MODE` 仍未修改。
-5. G4-B 真实分析、G4-C 真实缓存重排仍为 BLOCKED / NOT VERIFIED；本阶段零付费报告不代表真机或生产 VERIFIED，不得自动启动 G4-B 或 G4-C 真实重排。
+5. G4-C 真实缓存重排/真实业务验收仍未启动、未获准，需另行安排；G4-D NOT STARTED。
 
 ## 5. 重新进入 G4-B / G4-C 真实流程的条件
 

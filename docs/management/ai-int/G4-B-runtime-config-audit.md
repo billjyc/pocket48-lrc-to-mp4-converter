@@ -4,6 +4,8 @@
 Backend 分支/Commit：`fix/ai-int-g4b-paid-call-safety` @ `19ff52bfffc104b8e8a3bc44d6944570a0937c2d`
 审计方式：只读加载所有者本机受保护 `.env`（权限 0600）与 Backend 代码默认值；仅输出非敏感配置字段。未打印/保存 API Key、AccessKey、Secret、用户密码、OSS 签名 URL、Cookie 或完整 `.env`。未发起任何真实 ASR/LLM/OSS 请求。
 
+> **2026-12-19 后续更新**：G4-B 真实联调失败（G4B-RUN-I01，见 `G4-B-execution-report.md`）后，Backend `669dbb2` 将移动 Summary 单次输出上限由 2048 调整为 **8192**（预算输出预留 `(8192 + 10) × 8 = 65,616 micros`，单次最大预留约 **96,234 micros = 0.096234 元**）；Highlight 仍为 **1536**（计费上界 1546）。`d118d70` 另补充 `mobile_summary_nodes.error_code` 安全诊断码与 worker 阶段失败日志。本文档 §1–§3 其余数值为 2026-12-18 审计时快照。
+
 ## 1. 运行配置核验结果
 
 | 配置 | 实际值 | 校验结果 |
