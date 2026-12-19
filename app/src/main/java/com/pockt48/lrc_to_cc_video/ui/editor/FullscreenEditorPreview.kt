@@ -63,6 +63,8 @@ internal fun FullscreenEditorPreview(
         { _, width ->
             VideoRegionEditorOverlay(
                 region = effectiveRegion,
+                metadata = asset.metadata,
+                fitMode = style.videoFitMode,
                 selected = videoSelected,
                 canvasWidth = width,
                 outputSize = style.size,
