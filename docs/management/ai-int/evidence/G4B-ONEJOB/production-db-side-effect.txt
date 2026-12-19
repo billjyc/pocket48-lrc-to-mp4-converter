@@ -1,0 +1,27 @@
+G4-B-ONEJOB production Web DB side-effect incident (2026-12-19 CST)
+
+Baseline before ONEJOB work:
+- path: /Users/jiayicong/PycharmProjects/pocket48-summarizer/data/pocket48.sqlite3
+- SHA-256: 240e43d955179c9481104ba6838d6754b28069c7070b8cbd0092fdf1a0849e2c
+- mtime: Dec 18 21:07:18 2026
+- observed at 2026-12-19 00:15:02 (isolated-environment.log from G4-B FINAL GATE)
+
+Observed after ONEJOB tests:
+- SHA-256: 6c612aecd4ff0679f3e6c1480ce25d5f4a891898e0d66da7738c9e8be793c64d
+- mtime: Dec 19 00:21:57 2026 (coincides with first pytest invocation at 00:21:56 importing pocket48_summarizer.app)
+- schema_migrations latest: 044_mobile_g4b_one_job_gate.sql (previously latest 043)
+- new table mobile_g4b_authorization: 1 row (1, 'g4b-one-job-v1', 'available', NULL, NULL, NULL, 0, 0)
+- mobile_budget rows: 0; mobile_budget_calls rows: 0; mobile_jobs rows: 1; mobile_uploads rows: 1; users rows: 4
+  (no business/budget rows were created or modified by the migration; only additive migration 044 schema + migration row)
+- read-only inspection used sqlite URI mode=ro&immutable=1; no further writes performed after discovery.
+
+Root cause (pre-existing Backend behavior exposed by new migration file):
+- src/pocket48_summarizer/app.py line 195: `app = create_app()` executes at module import time.
+- Tests import pocket48_summarizer.app while cwd is the Backend repo; create_app() -> Settings() reads repo .env (DATA_DIR=./data) and calls prepare_directories()+Database(initialize()), applying any new migration to the local production Web DB.
+- Before this task, production DB already contained migrations through 043 (same latent import-time behavior); adding 044 caused the first import during tests to apply 044.
+- Not caused by any real API request, ASR/LLM call, OSS operation, or job/upload creation; no record/feature deployment performed.
+
+Remediation / handling:
+- No further production DB writes were issued after discovery; cleanup/rollback is left to owner decision (modifying production DB again is prohibited by task constraints).
+- The additive table is unused when MOBILE_SINGLE_JOB_GATE_ENABLED=false (default) and does not affect Web business.
+- Recommend future fix: avoid module-level create_app() during import (lazy app factory) and/or isolate test environment before importing app (e.g., conftest env/temp cwd) to prevent test runs from touching production DB.
