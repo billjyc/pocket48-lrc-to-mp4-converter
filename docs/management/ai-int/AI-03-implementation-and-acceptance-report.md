@@ -95,6 +95,15 @@ Backend：本阶段无代码改动（沿用 PR #4 `0a88bca`）。
 
 ## 6. 媒体专项测试
 
+真机补充执行（HUAWEI NOH-AN00 / Android 12 / API 31，当前生产导出链路，2026-12-19）：
+- `ExportCoordinatorEngineTest` 14/14 PASS（Media3/Legacy 完整导出、取消无残留、重复提交单任务、后台/熄屏持续导出、进度通知、恢复与中断标记等）
+- `Ux05OffsetClipExportTest` 2/2 PASS（纯弹幕与合成非零起点偏移只应用一次）
+- `ExportClipTest` 3/3 PASS（选区/非零起止/配置帧率与目录发布到 MediaStore）
+- `ExportArtifactVerifierTest` 8/8 PASS（容器/解码/帧数/PTS 严格校验与失败 fail-closed）
+- `CompositionMediaRegressionTest` 2/2 PASS（30 秒合成含音频；非零起点保持音轨并对齐）
+- `VideoRegionExportTest` 9/9 PASS（含旋转元数据源按显示方向导出、横竖屏区域适配、Fit/Crop 边界）
+以上均为真机实际编码/封装/校验产物链路；但尚未执行「AI-03 单入口全流程点击导出 → 相册播放 → 剪映导入」与 30–120 分钟长视频性能矩阵。
+
 | 场景 | 状态 | 说明 |
 |---|---|---|
 | 非零起点片段起止正确 | 单元测试通过 / 真机 NOT TESTED | `AiClipRulesTest.planMapsAbsoluteSourceRangeToZeroBasedOutputAndAppliesDanmakuOffsetOnce`（`324823..366520`，输出 PTS 0 起）；未在真机导出实际 MP4 |
@@ -115,7 +124,8 @@ Backend：本阶段无代码改动（沿用 PR #4 `0a88bca`）。
 
 - 设备：HUAWEI NOH-AN00（`NOH-AN00`），Android 12 / API 31，HarmonyOS `NOH-AN00 4.2.0.196(C00E182R6P6)`，Kirin SoC，8GB RAM。
 - Compose 仪器化：`AiWorkspaceScreenTest` **23/23 PASS**（含审核编辑、已采用选择、批量确认警告门禁、队列进度/重试/取消/恢复）。
-- 真实 MP4 导出、相册播放、剪映导入、长视频导出与编码器信息：**仍 NOT TESTED**；未伪造输出文件/时长/编码器/相册/剪映证据。
+- 生产导出链路真机专项：38/38 通过（见 §6，覆盖实际编码/封装/校验/相册发布基础链路、非零起点、旋转、音视频对齐、取消恢复）。
+- AI-03 单入口全流程点击导出、成片相册播放/剪映导入、长视频 30–120 分钟与多设备矩阵：**仍 NOT TESTED**；未伪造输出文件/时长/编码器/相册/剪映证据。
 - 建议在 HUAWEI NOH-AN00 / Android 12（AI-INT 兼容设备）与 iQOO Neo 10（主测设备，若可用）补做：非零起点高光、竖屏、横屏/旋转、两个以上高光批量导出、取消与失败恢复、相册播放、剪映导入；记录设备/系统/SHA/APK SHA-256/原片 SHA-256/片段区间/输出文件与大小/时长/编码器/结果/失败日志。
 
 ## 8. 已知缺陷与风险
