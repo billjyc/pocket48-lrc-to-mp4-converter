@@ -1,0 +1,68 @@
+Reusing configuration cache.
+> Task :app:preBuild UP-TO-DATE
+> Task :app:generateAiIntAssets UP-TO-DATE
+> Task :app:preAiIntBuild UP-TO-DATE
+> Task :app:mergeAiIntNativeDebugMetadata NO-SOURCE
+> Task :app:generateAiIntBuildConfig UP-TO-DATE
+> Task :app:javaPreCompileAiInt UP-TO-DATE
+> Task :app:generateAiIntGlobalSynthetics UP-TO-DATE
+> Task :app:desugarAiIntFileDependencies UP-TO-DATE
+> Task :app:extractDeepLinksAiInt UP-TO-DATE
+> Task :app:validateSigningAiInt UP-TO-DATE
+> Task :app:writeAiIntAppMetadata UP-TO-DATE
+> Task :app:writeAiIntSigningConfigVersions UP-TO-DATE
+> Task :app:createAiIntCompatibleScreenManifests UP-TO-DATE
+> Task :app:mergeAiIntJniLibFolders UP-TO-DATE
+> Task :app:mapAiIntSourceSetPaths
+> Task :app:generateAiIntResources
+> Task :app:checkAiIntDuplicateClasses UP-TO-DATE
+> Task :app:mergeLibDexAiInt UP-TO-DATE
+> Task :app:checkAiIntAarMetadata UP-TO-DATE
+> Task :app:mergeAiIntAssets UP-TO-DATE
+> Task :app:mergeExtDexAiInt UP-TO-DATE
+> Task :app:compressAiIntAssets UP-TO-DATE
+> Task :app:processAiIntMainManifest UP-TO-DATE
+> Task :app:mergeAiIntNativeLibs UP-TO-DATE
+> Task :app:processAiIntManifest UP-TO-DATE
+> Task :app:processAiIntManifestForPackage UP-TO-DATE
+> Task :app:stripAiIntDebugSymbols UP-TO-DATE
+> Task :app:processAiIntNavigationResources
+> Task :app:compileAiIntNavigationResources UP-TO-DATE
+> Task :app:packageAiIntResources
+> Task :app:parseAiIntLocalResources
+> Task :app:generateAiIntRFile
+> Task :app:mergeAiIntResources
+> Task :app:processAiIntResources
+> Task :app:kspAiIntKotlin
+
+> Task :app:compileAiIntKotlin
+w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiClipExportScreens.kt:79:24 Condition is always 'true'.
+w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiPreviewScreen.kt:64:24 Condition is always 'true'.
+w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiWorkspaceViewModel.kt:690:45 Unnecessary non-null assertion (!!) on a non-null receiver of type 'AiJobSnapshot'.
+w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiWorkspaceViewModel.kt:695:71 Unnecessary non-null assertion (!!) on a non-null receiver of type 'AiJobSnapshot'.
+w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiWorkspaceViewModel.kt:1470:30 Condition is always 'true'.
+w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/data/export/Mp4Exporter.kt:138:35 Condition is always 'true'.
+w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiClipExportScreens.kt:79:24 Condition is always 'true'.
+w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiPreviewScreen.kt:64:24 Condition is always 'true'.
+w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiWorkspaceViewModel.kt:690:45 Unnecessary non-null assertion (!!) on a non-null receiver of type 'AiJobSnapshot'.
+w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiWorkspaceViewModel.kt:695:71 Unnecessary non-null assertion (!!) on a non-null receiver of type 'AiJobSnapshot'.
+w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiWorkspaceViewModel.kt:1470:30 Condition is always 'true'.
+w: file:///Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/editor/ImportScreen.kt:173:55 Unnecessary safe call on a non-null receiver of type 'LrcDocument'.
+
+> Task :app:processAiIntJavaRes
+> Task :app:mergeAiIntJavaResource
+> Task :app:compileAiIntJavaWithJavac
+> Task :app:hiltSyncAiInt
+> Task :app:hiltAggregateDepsAiInt UP-TO-DATE
+> Task :app:hiltJavaCompileAiInt
+> Task :app:transformAiIntClassesWithAsm
+> Task :app:dexBuilderAiInt
+> Task :app:mergeProjectDexAiInt
+> Task :app:packageAiInt
+> Task :app:assembleAiInt
+> Task :app:createAiIntApkListingFileRedirect UP-TO-DATE
+
+BUILD SUCCESSFUL in 1m 47s
+42 actionable tasks: 18 executed, 24 up-to-date
+Configuration cache entry reused.
+EXIT=0
