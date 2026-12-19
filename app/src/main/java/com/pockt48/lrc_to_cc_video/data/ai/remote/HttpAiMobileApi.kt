@@ -16,6 +16,7 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiServiceAddress
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadGrant
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiVerifiedUpload
 import java.io.IOException
+import javax.net.ssl.SSLException
 import kotlinx.coroutines.CancellationException
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
@@ -274,6 +275,9 @@ internal class HttpAiMobileApi @Inject constructor(
         AiCallResult.Success(transport.execute(request))
     } catch (cancelled: CancellationException) {
         throw cancelled
+    } catch (error: SSLException) {
+        // 证书校验失败与普通网络不可达区分；固定文案，不携带主机名、令牌等敏感内容。
+        AiCallResult.Failure(AiFailure.Network("安全连接失败：无法验证服务器证书", error))
     } catch (error: IOException) {
         AiCallResult.Failure(AiFailure.Network("网络请求失败", error))
     }

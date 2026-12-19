@@ -28,7 +28,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -48,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.pockt48.lrc_to_cc_video.R
@@ -289,16 +292,38 @@ internal fun CustomTemplateEditorScreen(
             nameDialog = false
         }
     }
-    if (confirmApply) AlertDialog(
-        onDismissRequest = { confirmApply = false },
-        title = { Text(stringResource(R.string.template_apply)) },
-        text = { Text(stringResource(R.string.style_template_apply_scope)) },
-        confirmButton = { TextButton(onClick = {
-            confirmApply = false
-            onEvent(CustomTemplateEvent.Apply)
-        }) { Text(stringResource(R.string.template_apply)) } },
-        dismissButton = { TextButton(onClick = { confirmApply = false }) { Text(stringResource(android.R.string.cancel)) } },
-    )
+    if (confirmApply) {
+        // D2：默认每次打开都不勾选；取消不提交任何配置。
+        var applyTiming by rememberSaveable { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = { confirmApply = false },
+            title = { Text(stringResource(R.string.template_apply)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.small)) {
+                    Text(stringResource(R.string.style_template_apply_scope))
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = WorkspaceSpacing.touch)
+                            .toggleable(value = applyTiming, role = Role.Checkbox, onValueChange = { applyTiming = it })
+                            .testTag("template-apply-timing"),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(checked = applyTiming, onCheckedChange = null)
+                        Text(
+                            stringResource(R.string.style_template_apply_timing),
+                            Modifier.padding(start = WorkspaceSpacing.small),
+                        )
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = {
+                confirmApply = false
+                onEvent(CustomTemplateEvent.Apply(applyTiming))
+            }, modifier = Modifier.testTag("template-apply-confirm")) {
+                Text(stringResource(R.string.template_apply))
+            } },
+            dismissButton = { TextButton(onClick = { confirmApply = false }) { Text(stringResource(android.R.string.cancel)) } },
+        )
+    }
     if (confirmDiscard) {
         AlertDialog(onDismissRequest = { confirmDiscard = false },
             title = { Text(stringResource(R.string.template_discard_title)) },

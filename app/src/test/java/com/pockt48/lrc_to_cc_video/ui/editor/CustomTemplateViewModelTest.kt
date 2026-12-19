@@ -100,6 +100,29 @@ class CustomTemplateViewModelTest {
     }
 
     @Test
+    fun applyTemplateCarriesExplicitTimingChoiceAndQuickUseKeepsProjectTiming() = exercise { model, _ ->
+        model.onEvent(CustomTemplateEvent.Refresh)
+        advanceUntilIdle()
+        model.onEvent(CustomTemplateEvent.Open(ORIGINAL_ID, use = false))
+        advanceUntilIdle()
+
+        model.onEvent(CustomTemplateEvent.Apply(applyTiming = true))
+        advanceUntilIdle()
+        assertNotEquals(null, model.uiState.value.appliedStyle)
+        assertEquals(true, model.uiState.value.appliedTiming)
+
+        model.onEvent(CustomTemplateEvent.ConsumeApplied)
+        assertEquals(null, model.uiState.value.appliedStyle)
+        assertEquals(false, model.uiState.value.appliedTiming)
+
+        // 模板库快速应用（Open use=true）始终保留项目时间。
+        model.onEvent(CustomTemplateEvent.Open(ORIGINAL_ID, use = true))
+        advanceUntilIdle()
+        assertNotEquals(null, model.uiState.value.appliedStyle)
+        assertEquals(false, model.uiState.value.appliedTiming)
+    }
+
+    @Test
     fun plainSaveOverwritesTheEditedTemplate() = exercise { model, repository ->
         model.onEvent(CustomTemplateEvent.Refresh)
         advanceUntilIdle()
