@@ -403,6 +403,65 @@ class EditorViewModelTest {
     }
 
     @Test
+    fun d2RepeatedTemplateApplicationsKeepSingleOffsetWithoutAccumulation() = exercise { model, _ ->
+        model.openFileFixture("content://sample")
+        advanceUntilIdle()
+        model.onEvent(EditorUiEvent.OffsetChanged("-1"))
+        model.onEvent(EditorUiEvent.DurationChanged("12"))
+        val range = ExportRange(1_500_000, 3_400_000, keepContext = false)
+        model.onEvent(EditorUiEvent.ExportRangeChanged(range))
+        advanceUntilIdle()
+        val picture = CustomBackground(BackgroundImage("draft", 1920, 1080))
+        val template = VideoStyle(
+            size = VideoSize.LANDSCAPE_LARGE, offsetMs = 300, durationMs = 9_000, customBackground = picture,
+        )
+
+        repeat(2) {
+            model.onEvent(EditorUiEvent.ApplyTemplate(template, keepProjectTiming = true, keepProjectLayout = false))
+            advanceUntilIdle()
+            assertEquals("保留模式下重复应用不得累计偏移", -1_000, model.uiState.value.style.offsetMs)
+            assertEquals(12_000L, model.uiState.value.durationMs)
+            assertEquals(range, model.uiState.value.exportRange)
+        }
+
+        repeat(2) {
+            model.onEvent(EditorUiEvent.ApplyTemplate(template, keepProjectTiming = false, keepProjectLayout = false))
+            advanceUntilIdle()
+            assertEquals("覆盖模式重复应用应保持模板固定值而非叠加", 300, model.uiState.value.style.offsetMs)
+            assertEquals(9_000L, model.uiState.value.durationMs)
+            assertEquals(ExportRange(), model.uiState.value.exportRange)
+        }
+    }
+
+    @Test
+    fun d2DefaultTemplateApplyKeepsExportClipAndOffsetWhenExportedImmediately() = exercise { model, exports ->
+        model.openFileFixture("content://sample")
+        advanceUntilIdle()
+        model.onEvent(EditorUiEvent.OffsetChanged("-2.5"))
+        model.onEvent(EditorUiEvent.DurationChanged("12"))
+        val range = ExportRange(1_500_000, 3_400_000, keepContext = false)
+        model.onEvent(EditorUiEvent.ExportRangeChanged(range))
+        advanceUntilIdle()
+        val picture = CustomBackground(BackgroundImage("draft", 1920, 1080))
+        model.onEvent(EditorUiEvent.ApplyTemplate(
+            VideoStyle(size = VideoSize.LANDSCAPE_LARGE, offsetMs = 300, durationMs = 9_000, customBackground = picture),
+            keepProjectTiming = true, keepProjectLayout = false,
+        ))
+        advanceUntilIdle()
+
+        model.onEvent(EditorUiEvent.Generate(null))
+        advanceUntilIdle()
+        val plan = exports.plans.single()
+        assertEquals(range.resolve(model.uiState.value.durationUs), plan.clip)
+        assertEquals(1_500_000L, plan.clip.startUs)
+        assertEquals(3_400_000L, plan.clip.endUs)
+        assertEquals(-2_500, plan.style.offsetMs)
+        assertEquals("弹幕偏移仍只应用一次", 2_500L, plan.timeline.single().timeMs)
+        assertEquals(picture, plan.style.customBackground)
+        assertFalse(plan.fullProject)
+    }
+
+    @Test
     fun cancellingReplacementKeepsThePreviousProject() = exercise { model, _ ->
         model.openFileFixture("content://sample")
         advanceUntilIdle()
