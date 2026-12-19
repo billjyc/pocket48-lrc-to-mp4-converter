@@ -1227,6 +1227,128 @@ class AiAudioUploadCoordinatorTest {
         assertTrue(h.api.createCalls.isEmpty())
     }
 
+    @Test
+    fun multipleConcurrentSameRequestSubmitsCreateOnlyOneTaskAndOperation() = runTest {
+        val gated = GatedUploadTaskStore(InMemoryAiUploadTaskStore())
+        val h = newHarness(taskStore = gated)
+        login(h)
+        val listGate = CompletableDeferred<Unit>()
+        gated.listGate = listGate
+        val submits = List(5) { async { h.coordinator.submit(uploadRequest()) } }
+        withTimeout(2000) { gated.listEntered.await() }
+        listGate.complete(Unit)
+        testScheduler.advanceUntilIdle()
+        val starts = submits.map { it.await() as AiUploadTaskStart.Started }
+        assertEquals(1, starts.map { it.taskId }.distinct().size)
+        val taskId = starts.first().taskId
+        assertEquals(1, h.records(demoScope).size)
+        assertEquals(1, h.extractor.calls.size)
+        assertEquals(1, h.api.declareCalls.size)
+        assertEquals(1, h.oss.calls.size)
+        assertEquals(1, h.api.createCalls.size)
+        assertEquals(AiUploadTaskState.Completed(taskId, "job_demo"), h.coordinator.observe(taskId).value)
+    }
+
+    @Test
+    fun sameRequestForDifferentAccountCreatesIsolatedTaskAndIdempotencyKey() = runTest {
+        val h = newHarness()
+        login(h, "demo")
+        val demoTask = startAndWait(h)
+        val demoRecord = h.record(demoScope, demoTask)!!
+        val demoKey = h.api.createCalls.single().idempotencyKey
+
+        login(h, "bob")
+        assertNull(h.coordinator.observe(demoTask).value)
+        assertTrue(h.coordinator.states.value.isEmpty())
+        assertTrue(h.coordinator.restore().isEmpty())
+
+        val bobTask = (h.coordinator.submit(uploadRequest()) as AiUploadTaskStart.Started).taskId
+        testScheduler.advanceUntilIdle()
+        assertNotEquals(demoTask, bobTask)
+        assertEquals(AiUploadTaskState.Completed(bobTask, "job_demo"), h.coordinator.observe(bobTask).value)
+        assertEquals(listOf(demoTask), h.records(demoScope).map { it.taskId })
+        assertEquals(listOf(bobTask), h.records(bobScope).map { it.taskId })
+        assertEquals(demoRecord, h.record(demoScope, demoTask))
+        assertEquals(2, h.api.createCalls.size)
+        assertEquals("token-demo", h.api.createCalls[0].token)
+        assertEquals("token-bob", h.api.createCalls[1].token)
+        assertNotEquals(demoKey, h.api.createCalls[1].idempotencyKey)
+        assertEquals(2, h.extractor.calls.size)
+        assertEquals(2, h.oss.calls.size)
+        assertFalse(h.coordinator.resume(demoTask))
+        h.coordinator.cancel(demoTask)
+        assertEquals(demoRecord, h.record(demoScope, demoTask))
+        assertEquals(2, h.api.createCalls.size)
+    }
+
+    @Test
+    fun serverCreatedJobWithLostResponseRecoversSameJobUsingSameKey() = runTest {
+        val h = newHarness()
+        login(h)
+        val serverJobs = LinkedHashMap<String, String>()
+        h.api.onCreate = { _, _, key, _ ->
+            val existing = serverJobs[key]
+            if (existing != null) {
+                AiCallResult.Success(examples.status.copy(jobId = existing))
+            } else {
+                serverJobs[key] = "job_server_1"
+                AiCallResult.Failure(AiFailure.Network("response lost after server accepted"))
+            }
+        }
+        val taskId = startAndWait(h)
+        assertEquals(1, serverJobs.size)
+        assertEquals(AiUploadTaskPhase.NeedsVerification, h.record(demoScope, taskId)?.phase)
+        assertTrue(h.record(demoScope, taskId)?.createOutcomeUnknown == true)
+        assertTrue(h.coordinator.observe(taskId).value is AiUploadTaskState.Interrupted)
+        val key = h.api.createCalls.single().idempotencyKey
+        val originalRequest = h.api.createCalls.single().request
+
+        assertTrue(h.coordinator.resume(taskId))
+        testScheduler.advanceUntilIdle()
+        assertEquals(1, serverJobs.size)
+        assertEquals("job_server_1", serverJobs[key])
+        assertEquals(2, h.api.createCalls.size)
+        assertTrue(h.api.createCalls.all { it.idempotencyKey == key })
+        assertTrue(h.api.createCalls.all { it.request == originalRequest })
+        assertEquals(1, h.extractor.calls.size)
+        assertEquals(1, h.oss.calls.size)
+        assertEquals(AiUploadTaskState.Completed(taskId, "job_server_1"), h.coordinator.observe(taskId).value)
+        assertEquals(AiUploadTaskPhase.Completed, h.record(demoScope, taskId)?.phase)
+    }
+
+    @Test
+    fun submitWhileResumeInFlightReusesSameTaskAndOperationKey() = runTest {
+        val h = newHarness()
+        login(h)
+        h.api.onCreate = { _, _, _, _ -> AiCallResult.Failure(AiFailure.Network("timeout")) }
+        val taskId = startAndWait(h)
+        val createKey = h.api.createCalls.single().idempotencyKey
+        val gate = CompletableDeferred<AiCallResult<AiJobStatus>>()
+        h.api.onCreate = { _, _, _, _ -> gate.await() }
+
+        assertTrue(h.coordinator.resume(taskId))
+        withTimeout(2000) {
+            while (h.api.createCalls.size < 2) {
+                testScheduler.runCurrent()
+                yield()
+            }
+        }
+        val started = h.coordinator.submit(uploadRequest(), forceNew = true) as AiUploadTaskStart.Started
+        assertEquals(taskId, started.taskId)
+        assertTrue(h.coordinator.resume(taskId))
+        testScheduler.runCurrent()
+        assertEquals(1, h.records(demoScope).size)
+        assertEquals(2, h.api.createCalls.size)
+
+        gate.complete(AiCallResult.Success(examples.status.copy(jobId = "job_demo")))
+        testScheduler.advanceUntilIdle()
+        assertEquals(AiUploadTaskState.Completed(taskId, "job_demo"), h.coordinator.observe(taskId).value)
+        assertEquals(2, h.api.createCalls.size)
+        assertTrue(h.api.createCalls.all { it.idempotencyKey == createKey })
+        assertEquals(1, h.extractor.calls.size)
+        assertEquals(1, h.oss.calls.size)
+    }
+
     private suspend fun writeAudio(
         file: File,
         bytes: ByteArray = TEST_AUDIO_BYTES,

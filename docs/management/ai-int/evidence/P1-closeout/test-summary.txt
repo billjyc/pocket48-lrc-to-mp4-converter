@@ -1,0 +1,15 @@
+android_jvm_classes=108
+android_jvm_tests=796
+android_jvm_failures=0
+android_jvm_errors=0
+android_jvm_skipped=0
+android_coordinator_tests=34 failures=0
+android_lint=0 errors, 120 warnings, 1 hint
+backend_full=754 passed, 4 skipped, 0 failed
+backend_p1_targeted=89 passed
+backend_asr_refusal_unknown_subset=18 passed
+compose_device=PASS device=HUAWEI NOH-AN00 android=12 tests=23 failures=0 errors=0 skipped=0
+android_baseline=cf213a100ff70e4f440ca8aa620ea798434556ee
+android_test_commit=2e5b36c89aaae1b74fabdbaf10e384232415fd61
+backend_baseline=0049b2b43e6286cd37a0d2c608fd8780a1b4017d
+backend_test_commit=25cd1605f616563cde44ecb57d4831bec7d2605e
