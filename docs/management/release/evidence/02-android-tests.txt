@@ -1,0 +1,21 @@
+Android test & quality gates (current branch feat/ai-03-highlight-workbench @ d224502)
+
+Command:
+  ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
+Result:
+  BUILD SUCCESSFUL in 3m 20s (95 tasks)
+  JVM: 789 passed / 0 failed / 0 errors / 0 skipped
+  assembleDebug: success
+  assembleDebugAndroidTest: success (Compose tests compiled)
+  lintDebug: 0 error / 120 warning / 1 hint
+
+Notes:
+- 789 JVM tests = baseline 761 + D2 2 + AI-03 26 (see AI-03 report)
+- New/updated Compose tests (D2 apply dialog; AI-03 review/batch screens) compiled but NOT EXECUTED in this environment
+- connectedDebugAndroidTest: NOT TESTED (adb devices empty; P4_API35 AVD fails with HVF error: HV_DENIED)
+- Historical artifact app/build/outputs/androidTest-results/connected/debug/TEST-P4_API35(AVD) - 15.xml
+  is from 2026-12-17 (18 AiWorkspaceScreenTest tests passed, old revision); not valid as evidence for current RC.
+
+Release build:
+  ./gradlew :app:assembleRelease -> BUILD SUCCESSFUL in 4m 32s
+  Output unsigned APK (see 01-android-release-audit.txt)

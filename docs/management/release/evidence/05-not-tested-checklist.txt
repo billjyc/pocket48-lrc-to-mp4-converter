@@ -1,0 +1,43 @@
+NOT TESTED matrix for frozen release candidate (environment lacks devices and production authorization)
+
+Android performance matrix (iQOO Neo 10 / 720P 30FPS):
+- 1 min / 5 min / 12 min / 30 min / 60 min / 120 min: NOT TESTED on current RC
+- 1080P 30FPS, portrait, landscape, rotation metadata, VFR, AAC, no-audio, HDR policy: NOT TESTED on current RC
+- Multi-round median/min/max, CPU, peak memory, temperature, battery, output SHA-256, audio/video sync: NOT TESTED
+- Historical Phase 10.5.1 evidence exists for older commit (NOH-AN00, patched media3-effect, 30/60/97/180 min done;
+  iQOO Neo10 historical P0-1 failure before patch); NOT valid as proof for current RC.
+
+Android device compatibility:
+- iQOO Neo 10: NOT TESTED
+- HUAWEI NOH-AN00 Android 12/API31: NOT TESTED on current RC
+- OPPO PGFM10 Android 16/API36: NOT TESTED
+- Pixel emulator API 36: NOT TESTED (current environment AVD fails HVF; historical API35 emulator run is old revision)
+- Install / upgrade / login / account switch / video pick / gallery permission / extract audio / AI result read /
+  highlight preview / clip edit / template apply / draft save/restore / export / gallery write / share / JianYing import:
+  NOT TESTED on current RC
+- Screen adaptation (size/DPI/orientation/font scale/dark-light/IME/insets/fullscreen): NOT TESTED on device
+- Compose instrumented tests (D2 + AI-03 + existing): NOT TESTED (compiled only)
+
+Exception recovery matrix:
+- Cancel export, force kill app, process recycle, reboot, storage full, gallery permission revoked,
+  source deleted/moved, encoder failure, output write failure, duplicate export taps, background/foreground,
+  sleep, long export resume: NOT TESTED on device (unit/coordinator tests cover subset on JVM)
+- Draft/project recovery, template reapply, non-zero range/offset, edited highlight recovery, URI recovery,
+  AI cache recovery, account isolation: JVM tested; real device NOT TESTED
+- AI fault injection (ASR refusal, 429/5xx, timeout, offline, invalid JSON/schema, worker kill/restart, SQLite lock,
+  budget insufficient, unknown, OSS interruption/signature expiry): covered by Backend pytest suite (Mock),
+  no new real paid calls; real production fault drill NOT TESTED
+
+AI-01/02/03 joint regression on current RC:
+- Login/upload/ASR/summary/highlights/display: prior G4-B-R3 real run PASS (backend ff078ac + Android cd909e1);
+  NOT re-run on current RC (no device, no paid authorization)
+- Review/edit/adopt/batch export/gallery/JianYing: NOT TESTED on device (JVM 26 tests + Compose compile only)
+- Cold start recovery on current RC: NOT TESTED on device
+
+Backend production deployment:
+- Server capacity check: NOT TESTED (no access)
+- Production deploy / HTTPS external verification / API+Worker same version / single instance on production:
+  NOT PERFORMED / NOT TESTED
+- Production DB backup before migration / restore drill: NOT PERFORMED (isolated SQLite backup/restore verified)
+- Production RAM least privilege: NOT COMPLETED (G4 root-account exception must not be used in production)
+- Monitoring & alerting: NOT IMPLEMENTED / NOT VERIFIED

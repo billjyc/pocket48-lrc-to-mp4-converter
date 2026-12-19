@@ -1,0 +1,55 @@
+Android Release Candidate build & package audit (2026-12-19)
+
+Command: ./gradlew :app:assembleRelease
+Result: BUILD SUCCESSFUL in 4m 32s (52 tasks)
+Artifact: app/build/outputs/apk/release/app-release-unsigned.apk
+Size: 44,487,270 bytes
+SHA-256: b51d898f3aa9e8cae970cb45534619262cad78b5590d25222a297073c92d0a4c
+AAB: not built (no bundleRelease run; release signing not configured)
+
+Signing:
+- app/build.gradle.kts has NO release signingConfig / keystore reference
+- Build produced `app-release-unsigned.apk`
+- apksigner (build-tools 36.1.0) verify --print-certs:
+  DOES NOT VERIFY / ERROR: Missing META-INF/MANIFEST.MF
+=> No installable signed Release Candidate; no signature fingerprint available.
+
+Package metadata (aapt2 dump badging):
+- package: com.pockt48.lrc_to_cc_video
+- versionCode=1 versionName=1.0
+- minSdkVersion=28 targetSdkVersion=37
+- compileSdkVersion=37
+- label: 幕刻
+- declared permissions:
+  INTERNET, FOREGROUND_SERVICE, FOREGROUND_SERVICE_DATA_SYNC, FOREGROUND_SERVICE_MEDIA_PROCESSING,
+  POST_NOTIFICATIONS, WRITE_EXTERNAL_STORAGE(maxSdk=28), ACCESS_NETWORK_STATE, WAKE_LOCK,
+  com.pockt48.lrc_to_cc_video.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+
+Manifest / security settings:
+- main AndroidManifest.xml:
+  android:usesCleartextTraffic="true"
+  android:allowBackup="true"
+  android:networkSecurityConfig="@xml/network_security_config"
+- app/src/main/res/xml/network_security_config.xml: <base-config cleartextTrafficPermitted="true" />
+- backup_rules.xml / data_extraction_rules.xml: template placeholders (no explicit include/exclude)
+- AI credentials stored under noBackupFilesDir/ai/credentials.bin (not in auto backup by platform), but drafts/preferences are not explicitly excluded
+
+BuildConfig (release variant, default build flags):
+- AI_USE_FAKE = false
+- AI_PRODUCTION_ENABLED = false
+- AI_ALLOWED_HOST = ""
+- aiInt / debug source sets not included in release; debug assets not packaged
+
+Native libraries (unzip -l):
+- arm64-v8a and armeabi-v7a only (FFmpegKit family + androidx path + datastore)
+- no x86/x86_64
+
+R8:
+- release optimization enabled; packageScope = setOf("androidx.**") (narrowed after historical IllegalAccessError)
+- :app:minifyReleaseWithR8 and :app:lintVitalRelease succeeded in assembleRelease
+- Historical release size note: +10.29% vs pre-narrow baseline (Phase 10.5 C-class pending confirmation)
+
+Media3 P0-1 patch:
+- settings.gradle.kts default enables local file Maven repo tools/media3-effect-patch/repo for androidx.media3:media3-effect:1.11.1
+- dependencyInsight --configuration releaseRuntimeClasspath resolves androidx.media3:media3-effect:1.11.1 (single module)
+- Historical validation (Phase 10.5.1, older commit) exists; current RC device re-validation NOT TESTED

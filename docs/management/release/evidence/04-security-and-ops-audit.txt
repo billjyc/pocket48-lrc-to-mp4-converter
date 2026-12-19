@@ -1,0 +1,41 @@
+Security, deployment and operations audit (repository/config/README based; no production access)
+
+Android:
+- Release signing: NOT CONFIGURED (blocker)
+- Cleartext: main manifest usesCleartextTraffic=true and base-config cleartextTrafficPermitted=true
+  (aiInt override sets cleartext false; release uses main config) -> security gate requires fix/owner acceptance
+- allowBackup=true with placeholder backup rules (no explicit exclude of drafts/preferences)
+- AI release default: AI_USE_FAKE=false; AI_PRODUCTION_ENABLED=false; AI_ALLOWED_HOST=""
+  => default release build disables AI features; enabling AI requires explicit -PaiProductionEnabled=true build
+- Permissions: INTERNET, foreground services (dataSync|mediaProcessing), POST_NOTIFICATIONS,
+  WRITE_EXTERNAL_STORAGE maxSdk=28; no excessive permissions observed
+- Secrets in APK: no API keys/credentials found in build config; AI credentials stored encrypted at runtime
+
+Backend repo configs:
+- HTTPS design: Caddy terminates TLS for p48.ruokezhang.com, redirects/proxies to 127.0.0.1:8000;
+  security headers configured (HSTS, CSP, X-Frame-Options, nosniff)
+- Trusted proxy: TRUSTED_PROXY_IPS=127.0.0.1 in deploy/app.env.example; uvicorn proxy_headers disabled +
+  TrustedProxyMiddleware (validated by G4-C-R tests)
+- ENV permissions: install-server.sh / deploy-release.sh install env files 0640 root:pocket48
+  (release acceptance prompt asks 0600 secret files; 0640 group-readable discrepancy to review)
+- Backup: scripts/backup-sqlite.sh uses sqlite3 .backup, chmod 600 tmp, rotates >14 days;
+  systemd timer daily 03:30 Asia/Shanghai; backup service RestrictSystem etc.
+- Worker single-instance & graceful stop: systemd KillSignal=SIGINT TimeoutStopSec=30, Memory limits,
+  MobileWorker flock/ready implementation tested in G4-C-R
+- Health: /healthz endpoint exists; worker ready marker exists
+- Monitoring / alerting:
+  - No Prometheus/metrics endpoint or metrics exporter found in src
+  - No alert rules, notification channel, or budget/unknown/queue threshold alerting found in repo/deploy
+  - Only healthz, systemd journal logs, mobile_preflight read-only gate, daily SQLite backup timer
+  => Minimum monitoring & alerting requirements (§8) NOT SATISFIED / NOT VERIFIED
+- OSS credentials:
+  - deploy/mobile-integration.env.example documents dedicated RAM user limited to mobile/v1/audio/
+  - G4 test phase used root account exception; owner has NOT completed production RAM least-privilege migration
+  => Production RAM least privilege NOT COMPLETED (hard deployment gate)
+- Secrets scan in repo (LTAI.../sk-...) over src/deploy/scripts/docs: 0 matches
+- Mobile integration env example keeps secret fields empty and gates disabled by default
+
+Production server capacity / status:
+- Tencent Cloud 2 vCPU / 4GB / 70GB / 6Mbps presumed by prompt; NOT VERIFIED (no access)
+- Current CPU/memory/disk/existing services/DB growth NOT INSPECTED
+- No production deployment performed; no production DB backup/restore performed
