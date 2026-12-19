@@ -1,0 +1,36 @@
+Release Acceptance baseline snapshot (2026-12-19 CST)
+
+Android repo: billjyc/pocket48-lrc-to-mp4-converter
+- origin/main SHA: 42789c37fdfd59353274cac2c536a47a75a6bffc (2026-12-19 14:32:55 +0800)
+  subject: docs(ai-int): add G4-B-R3 execution report and evidence
+- working branch: feat/ai-03-highlight-workbench
+- local HEAD: d224502 (contains D2 + AI-03 + reports; 5 commits ahead of origin/main)
+- D2 branch: fix/ai-int-g4-final-acceptance @ df7fa2f (PR #66 OPEN, not merged)
+- AI-03 branch: feat/ai-03-highlight-workbench @ d224502 (PR #67 OPEN, base=fix/ai-int-g4-final-acceptance, not merged)
+- unmerged PRs: #66 feat(editor): D2 template time protection and TLS error copy; #67 feat(ai): AI-03 highlight review, clip editing and local batch export
+- CI:
+  - origin/main @ 42789c3: docs-only commit (paths-ignore docs/** previously; latest code CI cd909e1 run 50450042404 success)
+  - PR #66 checks: pull_request 50457941746 success (5m57s)
+  - PR #67 checks: pull_request 50459912786 success (4m46s)
+- working tree: clean on current branch before release docs were added
+
+Backend repo: billjyc/pocket48-summarizer
+- origin/main SHA: ff078acc72341f6ca740dcbfb85ff86652972a74 (2026-12-19 13:39:29 +0800)
+  subject: fix(mobile): raise highlight output limit to 8192 and sync reserved token capacity
+- working branch: fix/ai-int-g4-final-acceptance @ 0a88bca (1 commit ahead of origin/main)
+- PR #4 OPEN (log hygiene create_app + G4 closure tests); not merged
+- CI:
+  - origin/main @ ff078ac run 50450038748 success (2m22s)
+  - PR #4 run 50456446619 success (3m9s)
+- local venv Python 3.14.5; CI Python 3.12; requirements.lock pinned
+- migration files: 44 (001..044, includes 043_mobile_budget.sql, 044_mobile_g4b_one_job_gate.sql)
+
+Devices / emulator:
+- adb devices: empty (no connected device)
+- emulator P4_API35 launch attempts: HVF error: HV_DENIED (fails to boot)
+- iQOO Neo 10 / OPPO PGFM10 / Pixel API 36 current device tests: NOT TESTED
+
+Production environment:
+- No connection to production server made; production DB local dev file data/pocket48.sqlite3 unchanged:
+  sha256 6c612aecd4ff0679f3e6c1480ce25d5f4a891898e0d66da7738c9e8be793c64d, mtime 1797610917, size 3424256
+- No deployment, no merge, no push, no release performed in this phase
