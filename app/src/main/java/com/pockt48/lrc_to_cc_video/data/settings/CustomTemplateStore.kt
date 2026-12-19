@@ -198,7 +198,7 @@ internal class CustomTemplateStore @Inject constructor(
         val root = JSONObject(raw)
         check(root.getInt("version") == 1) { "无法读取此版本的模板" }
         val records = root.getJSONArray("templates")
-        return List(records.length()) { index -> decode(records.getJSONObject(index)) }
+        return List(records.length()) { index -> decodeTemplate(records.getJSONObject(index)) }
     }
 
     private suspend fun write(entries: List<CustomVideoTemplate>) {
@@ -227,38 +227,39 @@ internal class CustomTemplateStore @Inject constructor(
             .put("videoFit", style.videoFitMode.name).put("videoAudio", style.videoKeepAudio)
     }
 
-    private fun decode(record: JSONObject): CustomVideoTemplate {
-        val name = record.getString("name")
-        val region = NormalizedRect(record.getDouble("left").toFloat(), record.getDouble("top").toFloat(),
-            record.getDouble("right").toFloat(), record.getDouble("bottom").toFloat())
-        val image = BackgroundImage(record.getString("image"), record.getInt("imageWidth"), record.getInt("imageHeight"))
-        val font = CommentFont.entries.firstOrNull { it.name == record.optString("face") } ?: CommentFont.SansSerif
-        val style = VideoStyle(
-            size = requireNotNull(VideoFrameSize.restore(record.getString("size"), null)),
-            background = record.optInt("background", VideoStyle.GREEN),
-            row = record.getInt("row"),
-            visible = record.getInt("visible"), animationMs = record.getInt("animation"),
-            offsetMs = record.getInt("offset"), durationMs = record.getInt("duration"),
-            text = DanmuTextStyle(
-                fontSizePx = record.getInt("font"), nicknameColor = record.getInt("nickname"),
-                messageColor = record.optInt("body", VideoStyle.DEFAULT_BODY_COLOR), family = font,
-                nicknameFormat = record.optInt("nicknameFormat", -1).toTextFormat(TextFormat.NicknameDefault),
-                messageFormat = record.optInt("messageFormat", -1).toTextFormat(TextFormat()),
-            ),
-            customBackground = CustomBackground(image, region, name),
-            videoRegion = record.optJSONObject("videoRegion")?.let {
-                NormalizedRect.fromEdges(it.optDouble("left").toFloat(), it.optDouble("top").toFloat(),
-                    it.optDouble("right").toFloat(), it.optDouble("bottom").toFloat(), allowOverflow = true)
-            } ?: NormalizedRect.Full,
-            videoFitMode = VideoFitMode.entries.firstOrNull { it.name == record.optString("videoFit") }
-                ?: VideoFitMode.Fit,
-            videoKeepAudio = record.optBoolean("videoAudio", true),
-        )
-        return CustomVideoTemplate(record.getString("id"), name, style, record.getLong("created"),
-            record.getLong("updated"), record.optLong("used").takeIf { it > 0 })
-    }
-
     private companion object {
         val KEY = stringPreferencesKey("catalog")
     }
+}
+
+/** 模板记录解码（保留旧模板兼容：新增字段均按默认值读取，不改存储格式）。 */
+internal fun decodeTemplate(record: JSONObject): CustomVideoTemplate {
+    val name = record.getString("name")
+    val region = NormalizedRect(record.getDouble("left").toFloat(), record.getDouble("top").toFloat(),
+        record.getDouble("right").toFloat(), record.getDouble("bottom").toFloat())
+    val image = BackgroundImage(record.getString("image"), record.getInt("imageWidth"), record.getInt("imageHeight"))
+    val font = CommentFont.entries.firstOrNull { it.name == record.optString("face") } ?: CommentFont.SansSerif
+    val style = VideoStyle(
+        size = requireNotNull(VideoFrameSize.restore(record.getString("size"), null)),
+        background = record.optInt("background", VideoStyle.GREEN),
+        row = record.getInt("row"),
+        visible = record.getInt("visible"), animationMs = record.getInt("animation"),
+        offsetMs = record.getInt("offset"), durationMs = record.getInt("duration"),
+        text = DanmuTextStyle(
+            fontSizePx = record.getInt("font"), nicknameColor = record.getInt("nickname"),
+            messageColor = record.optInt("body", VideoStyle.DEFAULT_BODY_COLOR), family = font,
+            nicknameFormat = record.optInt("nicknameFormat", -1).toTextFormat(TextFormat.NicknameDefault),
+            messageFormat = record.optInt("messageFormat", -1).toTextFormat(TextFormat()),
+        ),
+        customBackground = CustomBackground(image, region, name),
+        videoRegion = record.optJSONObject("videoRegion")?.let {
+            NormalizedRect.fromEdges(it.optDouble("left").toFloat(), it.optDouble("top").toFloat(),
+                it.optDouble("right").toFloat(), it.optDouble("bottom").toFloat(), allowOverflow = true)
+        } ?: NormalizedRect.Full,
+        videoFitMode = VideoFitMode.entries.firstOrNull { it.name == record.optString("videoFit") }
+            ?: VideoFitMode.Fit,
+        videoKeepAudio = record.optBoolean("videoAudio", true),
+    )
+    return CustomVideoTemplate(record.getString("id"), name, style, record.getLong("created"),
+        record.getLong("updated"), record.optLong("used").takeIf { it > 0 })
 }

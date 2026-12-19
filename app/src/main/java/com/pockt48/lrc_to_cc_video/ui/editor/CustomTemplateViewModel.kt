@@ -53,6 +53,8 @@ internal data class CustomTemplateUiState(
     val offsetError: Boolean = false,
     val durationError: Boolean = false,
     val appliedStyle: VideoStyle? = null,
+    /** 完整应用时用户是否勾选「同时应用模板的时间设置」；默认 false（保留项目时间）。 */
+    val appliedTiming: Boolean = false,
     val savedName: String? = null,
     val workspaceOutput: WorkspaceOutput? = null,
 ) {
@@ -76,7 +78,7 @@ internal sealed interface CustomTemplateEvent {
     data class Rename(val id: String, val name: String) : CustomTemplateEvent
     data class Duplicate(val id: String, val name: String) : CustomTemplateEvent
     data class Delete(val id: String) : CustomTemplateEvent
-    data object Apply : CustomTemplateEvent
+    data class Apply(val applyTiming: Boolean = false) : CustomTemplateEvent
     data object ConsumeApplied : CustomTemplateEvent
     data object Refresh : CustomTemplateEvent
     data object Discard : CustomTemplateEvent
@@ -128,7 +130,8 @@ internal class CustomTemplateViewModel @Inject constructor(
                 val style = repository.open(event.id, event.use)
                 val sizes = style.customBackground?.image?.let { repository.outputSizes(it) }.orEmpty()
                 replaceDraft(style, if (event.use) null else event.id, sizes, entry?.missingImage == true && !event.use)
-                if (event.use) apply()
+                // 模板库/导入页的快速应用保持既有行为：保留项目时间（不覆盖时间设置）。
+                if (event.use) apply(applyTiming = false)
                 else state.update { it.copy(editReady = true) }
             }
             is CustomTemplateEvent.RegionChanged -> {
@@ -170,11 +173,11 @@ internal class CustomTemplateViewModel @Inject constructor(
             is CustomTemplateEvent.Duplicate -> runOperation { repository.duplicate(event.id, event.name); refresh() }
             is CustomTemplateEvent.Delete -> runOperation { repository.delete(event.id); refresh() }
             CustomTemplateEvent.Refresh -> runOperation { refresh() }
-            CustomTemplateEvent.Apply -> if (state.value.canApply) runOperation {
+            is CustomTemplateEvent.Apply -> if (state.value.canApply) runOperation {
                 state.value.editingId?.let { repository.markUsed(it) }
-                apply()
+                apply(event.applyTiming)
             }
-            CustomTemplateEvent.ConsumeApplied -> state.update { it.copy(appliedStyle = null) }
+            CustomTemplateEvent.ConsumeApplied -> state.update { it.copy(appliedStyle = null, appliedTiming = false) }
             CustomTemplateEvent.ClearAdjustmentError -> state.update { it.copy(adjustmentError = null, adjusted = false) }
             CustomTemplateEvent.Discard -> runOperation { replaceDraft(VideoStyle()); refresh() }
             CustomTemplateEvent.ConsumeEdit -> state.update { it.copy(editReady = false) }
@@ -216,11 +219,11 @@ internal class CustomTemplateViewModel @Inject constructor(
         }
     }
 
-    private suspend fun apply() {
+    private suspend fun apply(applyTiming: Boolean) {
         val current = state.value
         val old = projectImage
         projectImage = current.background?.image
-        state.update { it.copy(appliedStyle = current.style, dirty = false) }
+        state.update { it.copy(appliedStyle = current.style, appliedTiming = applyTiming, dirty = false) }
         discardIfUnused(old)
     }
 

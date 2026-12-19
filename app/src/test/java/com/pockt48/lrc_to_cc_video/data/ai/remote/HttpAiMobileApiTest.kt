@@ -8,6 +8,7 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiFailure
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLoginRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiServiceAddress
 import java.io.IOException
+import javax.net.ssl.SSLHandshakeException
 import kotlinx.coroutines.test.runTest
 import okhttp3.Request
 import okio.Buffer
@@ -196,6 +197,14 @@ class HttpAiMobileApiTest {
         val network = api.jobStatus(server, "token", "job_demo").requireFailure() as AiFailure.Network
         assertEquals("网络请求失败", network.message)
         assertFalse(network.message.contains("token"))
+
+        // Issue #48：TLS 证书校验失败与普通网络异常区分，且不泄露主机名/令牌。
+        transport.responder = { throw SSLHandshakeException("Certificate verification failed for api.example.com") }
+        val certificate = api.login(server, AiLoginRequest("demo", "example"))
+            .requireFailure() as AiFailure.Network
+        assertEquals("安全连接失败：无法验证服务器证书", certificate.message)
+        assertFalse(certificate.message.contains("example.com"))
+        assertFalse(certificate.message.contains("token"))
 
         transport.responder = { AiHttpResponse(200, """{"access_token":"t","token_type":"Bearer","expires_at_ms":1,"extra":1}""") }
         assertTrue(api.login(server, AiLoginRequest("demo", "example")).requireFailure() is AiFailure.InvalidResponse)

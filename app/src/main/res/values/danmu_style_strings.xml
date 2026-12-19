@@ -34,6 +34,7 @@
     <string name="style_make_default_confirmation">保存当前字号、字体、颜色与文字格式。以后新建的项目将使用当前弹幕样式，已有项目和模板不会受到影响。</string>
     <string name="style_restore_project">恢复导入时的项目设置</string>
     <string name="style_template_needs_picture">为新模板选择背景图片。当前项目的背景会保留。</string>
-    <string name="style_template_apply_scope">应用模板会替换支持的背景、选区、文字和布局设置。完整应用也会使用模板的尺寸和时间设置。</string>
+    <string name="style_template_apply_scope">应用模板会替换支持的背景、选区、文字和布局设置。默认保留当前项目的导出区间与弹幕偏移。</string>
+    <string name="style_template_apply_timing">同时应用模板的时间设置</string>
     <string name="style_template_apply_quick_scope">将应用模板的背景、选区、文字和布局。有当前项目时，保留项目尺寸和时间同步。</string>
 </resources>

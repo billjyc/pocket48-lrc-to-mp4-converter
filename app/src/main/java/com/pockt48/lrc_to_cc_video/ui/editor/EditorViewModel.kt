@@ -492,13 +492,21 @@ internal class EditorViewModel @Inject constructor(
                 changeStyle(projectBaseline) { it.withStyleFields(projectBaseline) }
             }
             is EditorUiEvent.ApplyTemplate -> {
-                val current = state.value.style
-                if (state.value.document == null) pendingTemplate = event.style
-                val applied = if (!event.keepProjectTiming || state.value.document == null) event.style else event.style.copy(
-                    size = current.size, offsetMs = current.offsetMs, durationMs = current.durationMs,
-                    solidRegion = current.solidRegion,
+                val current = state.value
+                if (current.document == null) pendingTemplate = event.style
+                // D2：默认完整应用保留项目时间（导出区间与弹幕偏移）；仅显式勾选才用模板时间覆盖。
+                val applied = if (current.document == null) event.style else event.style.copy(
+                    size = if (event.keepProjectLayout) current.style.size else event.style.size,
+                    offsetMs = if (event.keepProjectTiming) current.style.offsetMs else event.style.offsetMs,
+                    durationMs = if (event.keepProjectTiming) current.style.durationMs else event.style.durationMs,
+                    solidRegion = if (event.keepProjectLayout) current.style.solidRegion else event.style.solidRegion,
                 )
-                changeStyle(applied) { it.withStyleFields(applied) }
+                val resetRange = current.document != null && !event.keepProjectTiming && !current.exportRange.isFull
+                changeStyle(applied) {
+                    val next = it.withStyleFields(applied)
+                    if (resetRange) next.copy(exportRange = ExportRange()) else next
+                }
+                if (resetRange && applied == current.style) queueStyle(applied)
             }
             is EditorUiEvent.SolidBackgroundChanged -> {
                 val style = state.value.style

@@ -13,6 +13,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -35,6 +37,7 @@ import com.pockt48.lrc_to_cc_video.ui.Ux05EvidenceFiles
 import com.pockt48.lrc_to_cc_video.ui.theme.LrcToCcVideoTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -193,6 +196,48 @@ class CustomTemplateEditorScreenTest {
         compose.onNodeWithText("完成").performClick()
         compose.waitForIdle()
         assertEquals(listOf<CustomTemplateEvent>(CustomTemplateEvent.Save("原模板 副本", asNew = true)), events)
+    }
+
+    @Test
+    fun applyDialogDefaultsToKeepingProjectTimingAndCancelCommitsNothing() {
+        val picture = CustomBackground(BackgroundImage("fixture", 1280, 720), name = "夹具模板")
+        val state = mutableStateOf(CustomTemplateUiState(style = VideoStyle(customBackground = picture)))
+        val events = mutableListOf<CustomTemplateEvent>()
+        val image = Bitmap.createBitmap(1280, 720, Bitmap.Config.ARGB_8888)
+        compose.setContent {
+            CustomTemplateEditorScreen(
+                state.value, EditorUiState(),
+                createPreview = { _, _ -> preview() },
+                loadImage = { _, _ -> image },
+                onEvent = { events += it },
+                onPick = {},
+                onClose = {},
+            )
+        }
+
+        compose.onNodeWithTag("template-apply").performClick()
+        compose.onNodeWithTag("template-apply-timing").assertIsDisplayed().assertIsOff()
+        compose.onNodeWithText("同时应用模板的时间设置").assertIsDisplayed()
+        compose.onNodeWithText("取消").performClick()
+        compose.waitForIdle()
+        assertTrue(events.isEmpty())
+        compose.onNodeWithTag("template-apply-timing").assertDoesNotExist()
+
+        // 再次打开默认仍不勾选；直接确认按「保留项目时间」提交。
+        compose.onNodeWithTag("template-apply").performClick()
+        compose.onNodeWithTag("template-apply-timing").assertIsOff()
+        compose.onNodeWithTag("template-apply-confirm").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf<CustomTemplateEvent>(CustomTemplateEvent.Apply(applyTiming = false)), events)
+
+        // 主动勾选后才覆盖项目时间设置。
+        events.clear()
+        compose.onNodeWithTag("template-apply").performClick()
+        compose.onNodeWithTag("template-apply-timing").performClick()
+        compose.onNodeWithTag("template-apply-timing").assertIsOn()
+        compose.onNodeWithTag("template-apply-confirm").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf<CustomTemplateEvent>(CustomTemplateEvent.Apply(applyTiming = true)), events)
     }
 
     @Test

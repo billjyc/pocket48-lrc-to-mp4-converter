@@ -348,9 +348,10 @@ class EditorViewModelTest {
     }
 
     @Test
-    fun quickTemplateKeepsProjectOffsetAndDuration() = exercise { model, _ ->
+    fun quickTemplateKeepsProjectSizeOffsetAndDuration() = exercise { model, _ ->
         model.openFileFixture("content://sample")
         advanceUntilIdle()
+        model.onEvent(EditorUiEvent.StyleChanged(VideoStyle(size = VideoSize.LARGE)))
         model.onEvent(EditorUiEvent.OffsetChanged("-1"))
         model.onEvent(EditorUiEvent.DurationChanged("12"))
         val picture = CustomBackground(BackgroundImage("draft", 1920, 1080))
@@ -360,8 +361,45 @@ class EditorViewModelTest {
         ))
         advanceUntilIdle()
         assertEquals(picture, model.uiState.value.style.customBackground)
+        assertEquals(VideoSize.LARGE, model.uiState.value.style.size)
         assertEquals(4_000L, model.uiState.value.timeline.single().timeMs)
         assertEquals(12_000L, model.uiState.value.durationMs)
+    }
+
+    @Test
+    fun d2FullTemplateApplyKeepsProjectTimingAndRangeUntilTimingOverrideIsSelected() = exercise { model, _ ->
+        model.openFileFixture("content://sample")
+        advanceUntilIdle()
+        model.onEvent(EditorUiEvent.OffsetChanged("-1"))
+        model.onEvent(EditorUiEvent.DurationChanged("12"))
+        val range = ExportRange(1_500_000, 3_400_000, keepContext = false)
+        model.onEvent(EditorUiEvent.ExportRangeChanged(range))
+        advanceUntilIdle()
+        val picture = CustomBackground(BackgroundImage("draft", 1920, 1080))
+        val template = VideoStyle(
+            size = VideoSize.LANDSCAPE_LARGE, offsetMs = 300, durationMs = 9_000, customBackground = picture,
+        )
+
+        // 默认完整应用（未勾选）：应用模板尺寸/背景，但保留项目导出区间与弹幕偏移。
+        model.onEvent(EditorUiEvent.ApplyTemplate(template, keepProjectTiming = true, keepProjectLayout = false))
+        advanceUntilIdle()
+        val preserved = model.uiState.value
+        assertEquals(picture, preserved.style.customBackground)
+        assertEquals(VideoSize.LANDSCAPE_LARGE, preserved.style.size)
+        assertEquals(-1_000, preserved.style.offsetMs)
+        assertEquals(4_000L, preserved.timeline.single().timeMs)
+        assertEquals(12_000L, preserved.durationMs)
+        assertEquals(range, preserved.exportRange)
+        assertNotNull(preserved.clip)
+
+        // 主动勾选「同时应用模板的时间设置」：用模板时间覆盖并复位非全量导出区间。
+        model.onEvent(EditorUiEvent.ApplyTemplate(template, keepProjectTiming = false, keepProjectLayout = false))
+        advanceUntilIdle()
+        val overridden = model.uiState.value
+        assertEquals(300, overridden.style.offsetMs)
+        assertEquals(5_300L, overridden.timeline.single().timeMs)
+        assertEquals(9_000L, overridden.durationMs)
+        assertEquals(ExportRange(), overridden.exportRange)
     }
 
     @Test

@@ -187,7 +187,16 @@ internal sealed interface EditorUiEvent {
     data class DeleteRecentProject(val source: CommentSource) : EditorUiEvent
     data object ResetStyle : EditorUiEvent
     data class SolidBackgroundChanged(val color: Int) : EditorUiEvent
-    data class ApplyTemplate(val style: VideoStyle, val keepProjectTiming: Boolean = false) : EditorUiEvent
+    /**
+     * 应用模板（D2）：默认保留当前项目的导出区间与弹幕偏移（[keepProjectTiming]）；
+     * 只有用户主动勾选「同时应用模板的时间设置」才允许用模板时间覆盖项目时间。
+     * 快速应用同时保留项目尺寸与选区布局（[keepProjectLayout] 默认跟随 [keepProjectTiming]）。
+     */
+    data class ApplyTemplate(
+        val style: VideoStyle,
+        val keepProjectTiming: Boolean = false,
+        val keepProjectLayout: Boolean = keepProjectTiming,
+    ) : EditorUiEvent
     data class StyleChanged(val value: VideoStyle) : EditorUiEvent
     data class TextStyleChanged(val value: DanmuTextStyle) : EditorUiEvent
     data object ApplyDefaultTextStyle : EditorUiEvent

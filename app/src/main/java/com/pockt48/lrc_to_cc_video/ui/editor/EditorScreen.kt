@@ -256,7 +256,13 @@ internal fun EditorScreen(
     LaunchedEffect(templateState.appliedStyle, state.ready) {
         val applied = templateState.appliedStyle
         if (applied != null && state.ready) {
-            model.onEvent(EditorUiEvent.ApplyTemplate(applied, keepProjectTiming = page != WorkspacePage.TemplateEditor))
+            // D2：完整应用默认保留项目时间，只有显式勾选才覆盖；快速应用继续保留项目尺寸与时间。
+            val fullApply = page == WorkspacePage.TemplateEditor
+            model.onEvent(EditorUiEvent.ApplyTemplate(
+                applied,
+                keepProjectTiming = !fullApply || !templateState.appliedTiming,
+                keepProjectLayout = !fullApply,
+            ))
             templates.onEvent(CustomTemplateEvent.ConsumeApplied)
             page = if (state.document != null) WorkspacePage.Style else WorkspacePage.Home
         }
