@@ -146,6 +146,7 @@ internal fun EditorWorkspaceScreen(
     onFullscreen: () -> Unit,
     onSaveDefaults: (() -> Unit)? = null,
     videoPlayer: VideoPlayer? = null,
+    onAnalyze: (() -> Unit)? = null,
 ) {
     var tool by rememberSaveable { mutableStateOf(EditorTool.Style) }
     var styleTab by rememberSaveable { mutableStateOf(StyleTab.Presets) }
@@ -197,6 +198,10 @@ internal fun EditorWorkspaceScreen(
                             WorkspaceGlyph(Glyph.More, stringResource(R.string.workbench_project_actions))
                         }
                         DropdownMenu(showMenu, onDismissRequest = { showMenu = false }) {
+                            if (onAnalyze != null) DropdownMenuItem(
+                                text = { Text("AI 分析") },
+                                onClick = { showMenu = false; onAnalyze() },
+                            )
                             DropdownMenuItem(text = { Text(stringResource(R.string.style_apply_defaults)) }, onClick = {
                                 showMenu = false
                                 confirmApplyDefaults = true

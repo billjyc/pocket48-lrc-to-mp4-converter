@@ -1152,6 +1152,37 @@ class EditorViewModelTest {
     }
 
     @Test
+    fun localVideoCreatesAnEditableDraftWithoutComments() {
+        val drafts = RecordingDrafts()
+        exercise(drafts = drafts, videos = ImportableVideos()) { model, _ ->
+            model.onEvent(EditorUiEvent.CreateVideoProject("video-2"))
+            advanceUntilIdle()
+            val current = model.uiState.value
+            assertEquals(current.projectId, drafts.replaced.single().id)
+            assertEquals("video-2", drafts.replaced.single().videoSourceId)
+            assertTrue(current.document!!.comments.isEmpty())
+            assertEquals(ExportMode.Composition, current.effectiveExportMode)
+            assertTrue(current.canExport)
+        }
+    }
+
+    @Test
+    fun reopeningCurrentLiveIdKeepsTheDraftAndVideo() {
+        val draft = restoredDraft(exportMode = ExportMode.PureDanmu, source = CommentSource.Link(replayLink))
+        val drafts = RecordingDrafts(draft)
+        val downloads = FakeReplayDownloads(downloadables = setOf(replayLink))
+        exercise(drafts = drafts, videos = ImportableVideos(), replayDownloads = downloads) { model, _ ->
+            model.onEvent(EditorUiEvent.AddressChanged("123456"))
+            model.onEvent(EditorUiEvent.ImportLink)
+            advanceUntilIdle()
+            assertEquals(draft.id, model.uiState.value.projectId)
+            assertEquals("video-1", model.uiState.value.video?.id)
+            assertEquals(1, model.uiState.value.importRevision)
+            assertTrue(drafts.replaced.isEmpty())
+        }
+    }
+
+    @Test
     fun replacingTheVideoKeepsTheManuallyChosenExportMode() {
         val drafts = RecordingDrafts(restoredDraft(exportMode = ExportMode.PureDanmu))
         exercise(drafts = drafts, videos = ImportableVideos()) { model, _ ->

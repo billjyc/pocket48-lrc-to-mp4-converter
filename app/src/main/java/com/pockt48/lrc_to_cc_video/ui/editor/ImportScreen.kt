@@ -71,7 +71,6 @@ import com.pockt48.lrc_to_cc_video.ui.components.WorkspacePrimaryButton
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceScaffold
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceWidth
 import com.pockt48.lrc_to_cc_video.ui.ai.AiEvent
-import com.pockt48.lrc_to_cc_video.ui.ai.AiHomeHeroCard
 import com.pockt48.lrc_to_cc_video.ui.ai.AiHomeTasksSection
 import com.pockt48.lrc_to_cc_video.ui.ai.AiWorkspaceUiState
 import com.pockt48.lrc_to_cc_video.ui.theme.WorkspaceSpacing
@@ -94,7 +93,7 @@ internal fun ImportScreen(
     loadImage: suspend (BackgroundImage, Int) -> Bitmap,
     aiState: AiWorkspaceUiState? = null,
     onAiEvent: (AiEvent) -> Unit = {},
-    onPickAiVideo: () -> Unit = {},
+    onPickLocalVideo: (() -> Unit)? = null,
 ) {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
@@ -102,7 +101,7 @@ internal fun ImportScreen(
     var clipboardEmpty by remember { mutableStateOf(false) }
     val document = state.document
     var showErrors by remember(document) { mutableStateOf(false) }
-    val hasProject = document?.comments?.isNotEmpty() == true
+    val hasProject = document != null && (document.comments.isNotEmpty() || state.video != null)
     val readEnabled = state.canImport && state.address.isNotBlank()
     var pendingTemplate by rememberSaveable { mutableStateOf<String?>(null) }
     var renameCurrent by rememberSaveable { mutableStateOf(false) }
@@ -130,13 +129,6 @@ internal fun ImportScreen(
                     .testTag("workspace-home-content"),
                 verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.medium),
             ) {
-                if (aiState != null) {
-                    AiHomeHeroCard(
-                        state = aiState,
-                        onEvent = onAiEvent,
-                        onPickVideo = onPickAiVideo,
-                    )
-                }
                 StartCreationCard(enabled = state.canImport, onClick = { openedRevision = state.importRevision })
                 if (aiState != null) {
                     AiHomeTasksSection(state = aiState, onEvent = onAiEvent)
@@ -314,6 +306,13 @@ internal fun ImportScreen(
                     WorkspacePrimaryButton(
                         stringResource(R.string.editor_read_url), readLink, Modifier.fillMaxWidth(), readEnabled,
                     )
+                    if (onPickLocalVideo != null) {
+                        OutlinedButton(
+                            onClick = { openedRevision = null; onPickLocalVideo() },
+                            enabled = state.canImport,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text("导入本地视频") }
+                    }
                     if (state.loading) {
                         ImportIndicator(state.importProgress)
                         TextButton(onClick = { onEvent(EditorUiEvent.CancelImport) }, enabled = !state.committingImport) {
@@ -352,7 +351,7 @@ private fun StartCreationCard(enabled: Boolean, onClick: () -> Unit) {
                 color = content.copy(alpha = .75f),
             )
             Text(
-                stringResource(R.string.phase8_start_creation),
+                stringResource(R.string.creation_title),
                 style = MaterialTheme.typography.headlineSmall,
                 color = content,
             )

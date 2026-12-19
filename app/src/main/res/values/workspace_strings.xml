@@ -3,7 +3,7 @@
     <string name="workspace_continue">继续设置</string>
     <string name="workspace_open_task">生成中 · 查看进度</string>
     <string name="workspace_last_export">查看上次导出</string>
-    <string name="workspace_import_hint">粘贴口袋48直播分享链接，自动读取回放弹幕。</string>
+    <string name="workspace_import_hint">粘贴口袋48分享链接或输入直播 ID，自动读取回放弹幕。</string>
     <string name="workspace_paste">粘贴</string>
     <string name="workspace_clipboard_empty">剪贴板没有可粘贴的文本。</string>
     <string name="workspace_downloading_percent">正在下载 · %1$d%%</string>

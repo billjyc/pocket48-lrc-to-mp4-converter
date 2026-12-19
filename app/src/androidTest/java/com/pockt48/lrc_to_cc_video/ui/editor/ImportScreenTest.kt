@@ -47,8 +47,8 @@ class ImportScreenTest {
         compose.onNodeWithText("创作偏好").assertExists()
         compose.onNodeWithText("我的模板").assertDoesNotExist()
         compose.onNodeWithText("创作").performClick()
-        compose.onNode(hasText("导入直播链接") and hasClickAction()).performScrollTo().performClick()
-        compose.onNode(hasText("开始创作") and hasClickAction()).assertExists()
+        compose.onNode(hasText("开始创作") and hasClickAction()).performScrollTo().performClick()
+        compose.onNode(hasText("进入编辑器") and hasClickAction()).assertExists()
         compose.onNodeWithText("选择本地 LRC").assertDoesNotExist()
     }
 
@@ -124,9 +124,9 @@ class ImportScreenTest {
     }
 
     private fun importLink(address: String) {
-        compose.onNode(hasText("导入直播链接") and hasClickAction()).performScrollTo().performClick()
+        compose.onNode(hasText("开始创作") and hasClickAction()).performScrollTo().performClick()
         compose.onNode(hasSetTextAction()).performTextReplacement(address)
-        compose.onNode(hasText("开始创作") and hasClickAction()).performClick()
+        compose.onNode(hasText("进入编辑器") and hasClickAction()).performClick()
         compose.onNodeWithText("替换当前项目？").assertDoesNotExist()
         compose.waitUntil(15_000) {
             compose.onAllNodesWithContentDescription("返回").fetchSemanticsNodes().isNotEmpty()
@@ -146,10 +146,10 @@ class ImportScreenTest {
         val previous = compose.runOnIdle { clipboard.primaryClip }
         compose.runOnIdle { clipboard.setPrimaryClip(ClipData.newPlainText("LRC test", invalidLink)) }
         try {
-            compose.onNode(hasText("导入直播链接") and hasClickAction()).performClick()
+            compose.onNode(hasText("开始创作") and hasClickAction()).performClick()
             compose.onNodeWithText("粘贴").performClick()
             compose.onNodeWithText(invalidLink).assertExists()
-            compose.onNode(hasText("开始创作") and hasClickAction()).assertIsEnabled().performClick()
+            compose.onNode(hasText("进入编辑器") and hasClickAction()).assertIsEnabled().performClick()
             compose.onNodeWithText("替换当前项目？").assertDoesNotExist()
             val message = "请输入有效的口袋48成员直播分享链接"
             compose.waitUntil(5_000) { compose.onAllNodesWithText(message).fetchSemanticsNodes().size == 1 }

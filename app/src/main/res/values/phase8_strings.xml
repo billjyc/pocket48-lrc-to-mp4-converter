@@ -3,9 +3,10 @@
     <string name="phase8_creation">创作</string>
     <string name="phase8_works">作品</string>
     <string name="phase8_start_creation">开始创作</string>
+    <string name="creation_title">制作直播视频</string>
     <string name="home_hero_eyebrow">让每一场直播留下精彩</string>
-    <string name="home_hero_subtitle">导入直播链接，制作弹幕视频</string>
-    <string name="home_hero_action">导入直播链接</string>
+    <string name="home_hero_subtitle">导入直播链接、直播 ID 或本地视频，剪辑精彩片段。</string>
+    <string name="home_hero_action">开始创作</string>
     <string name="phase8_view_all">查看全部</string>
     <string name="phase8_cancel_import">取消导入</string>
     <string name="phase8_apply_template">应用到当前项目</string>

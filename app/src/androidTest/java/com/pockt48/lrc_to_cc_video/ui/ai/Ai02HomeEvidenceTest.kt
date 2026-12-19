@@ -29,7 +29,7 @@ class Ai02HomeEvidenceTest {
     @Test
     fun homeDark() {
         compose.waitUntil(10_000) {
-            compose.onAllNodesWithText("发现直播精彩片段").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("开始创作").fetchSemanticsNodes().isNotEmpty()
         }
         compose.waitForIdle()
         capture("a01-home")

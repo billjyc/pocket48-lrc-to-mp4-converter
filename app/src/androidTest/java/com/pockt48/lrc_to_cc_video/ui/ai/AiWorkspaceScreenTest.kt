@@ -638,11 +638,7 @@ class AiWorkspaceScreenTest {
             LrcToCcVideoTheme(darkTheme = true) {
                 Box(Modifier.fillMaxSize().testTag("ai-test-root")) {
                     if (state.value.screen == null) {
-                        AiHomeHeroCard(
-                            state = state.value,
-                            onEvent = { events += it },
-                            onPickVideo = {},
-                        )
+                        AiHomeTasksSection(state = state.value, onEvent = { events += it })
                     } else {
                         AiWorkspaceScreen(
                             state = state.value,
@@ -655,11 +651,9 @@ class AiWorkspaceScreenTest {
             }
         }
         compose.waitForIdle()
-        compose.onNodeWithText("＋ 粘贴直播链接").assertIsNotEnabled()
-        compose.onNodeWithText("导入本地视频").assertIsNotEnabled()
-        compose.onNodeWithText(
-            "正式 AI 服务尚未获得启用授权，AI 分析入口已停用；未授权前不会发起真实 AI 网络请求。普通创作仍可使用。",
-        ).assertExists()
+        compose.onNodeWithText("＋ 粘贴直播链接").assertDoesNotExist()
+        compose.onNodeWithText("正式 AI 服务尚未启用").assertExists()
+        compose.onNodeWithText("AI 分析入口已停用，不会发起真实网络或付费请求。普通弹幕创作不受影响。").assertExists()
 
         state.value = AiTestStates.serviceDisabledBlockedState()
         compose.waitForIdle()
