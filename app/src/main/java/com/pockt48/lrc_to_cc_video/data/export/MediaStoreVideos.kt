@@ -5,6 +5,8 @@ import android.content.Context
 import android.database.ContentObserver
 import android.database.Cursor
 import android.graphics.Bitmap
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
@@ -69,22 +71,44 @@ internal class MediaStoreVideos @Inject constructor(
             if (!accessible) return@withContext null
             val indexed = readCatalog(context.workspacePreferences.data.first()[catalog])
                 .find { it.uri == uri && it.sameFile(video) }
-            video.copy(displayName = indexed?.displayName, background = indexed?.background, frameRate = runCatching {
-                val retriever = MediaMetadataRetriever()
-                try {
-                    retriever.setDataSource(context, item)
-                    retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CAPTURE_FRAMERATE)
-                        ?.toFloatOrNull()?.takeIf { it.isFinite() && it > 0 } ?: run {
-                        val count = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT)?.toIntOrNull()
-                        if (count != null && count > 0 && video.durationMs > 0) count * 1000f / video.durationMs else null
-                    }
-                } finally {
-                    retriever.release()
-                }
-            }.getOrNull())
+            video.copy(
+                displayName = indexed?.displayName,
+                background = indexed?.background,
+                frameRate = readVideoFrameRate(item),
+            )
         } catch (_: FileNotFoundException) {
             null
         }
+    }
+
+    // AAC 尾帧可能长于视频，平均帧率必须使用视频轨的时长。
+    private fun readVideoFrameRate(uri: Uri): Float? {
+        val durationUs = runCatching {
+            val extractor = MediaExtractor()
+            try {
+                extractor.setDataSource(context, uri, null)
+                val track = (0 until extractor.trackCount)
+                    .map(extractor::getTrackFormat)
+                    .firstOrNull { it.getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true }
+                track?.takeIf { it.containsKey(MediaFormat.KEY_DURATION) }?.getLong(MediaFormat.KEY_DURATION)
+            } finally {
+                extractor.release()
+            }
+        }.getOrNull()
+
+        return runCatching {
+            val retriever = MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(context, uri)
+                val frames = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT)
+                    ?.toLongOrNull()
+                averageVideoFrameRate(frames, durationUs)
+                    ?: retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CAPTURE_FRAMERATE)
+                        ?.toFloatOrNull()?.takeIf { it.isFinite() && it > 0 }
+            } finally {
+                retriever.release()
+            }
+        }.getOrNull()
     }
 
     override suspend fun list(): List<GalleryVideo> = withContext(Dispatchers.IO) {
@@ -269,4 +293,9 @@ internal class MediaStoreVideos @Inject constructor(
                 """[^/]+_\d{2}h\d{2}m\d{2}s-\d{2}h\d{2}m\d{2}s(?:_\d{1,3})?_\d{13})\.mp4""",
         )
     }
+}
+
+internal fun averageVideoFrameRate(frames: Long?, durationUs: Long?): Float? {
+    if (frames == null || frames <= 0 || durationUs == null || durationUs <= 0) return null
+    return (frames * 1_000_000.0 / durationUs).toFloat()
 }

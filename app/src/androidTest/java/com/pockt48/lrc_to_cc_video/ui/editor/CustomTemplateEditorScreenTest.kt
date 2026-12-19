@@ -54,6 +54,27 @@ class CustomTemplateEditorScreenTest {
     }
 
     @Test
+    fun precisionDialogKeepsImagePercentLabelWhenSwitchingUnits() {
+        val picture = CustomBackground(BackgroundImage("fixture", 1280, 720))
+        val image = Bitmap.createBitmap(1280, 720, Bitmap.Config.ARGB_8888)
+        compose.setContent {
+            CustomTemplateEditorScreen(
+                CustomTemplateUiState(style = VideoStyle(customBackground = picture)),
+                EditorUiState(),
+                createPreview = { _, _ -> preview() },
+                loadImage = { _, _ -> image },
+                onEvent = {},
+                onPick = {},
+                onClose = {},
+            )
+        }
+        compose.onNodeWithText("精确调整").performScrollTo().performClick()
+        compose.onNodeWithText("图片百分比").assertIsDisplayed()
+        compose.onNodeWithText("输出像素").performClick()
+        compose.onNodeWithText("图片百分比").performClick().assertIsDisplayed()
+    }
+
+    @Test
     fun movingTheRegionUpdatesStateAndPreviewHidesSelectionControls() {
         val picture = CustomBackground(BackgroundImage("fixture", 1280, 720))
         val state = mutableStateOf(CustomTemplateUiState(

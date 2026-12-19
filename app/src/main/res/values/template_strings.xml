@@ -39,7 +39,7 @@
     <string name="template_other_sizes">其他分辨率</string>
     <string name="template_no_size">设备未报告支持此图片比例的推荐编码尺寸，请选择其他分辨率。</string>
     <string name="template_pixels">输出像素</string>
-    <string name="template_percent">图片百分比</string>
+    <string name="muke_region_image_percent">图片百分比</string>
     <string name="template_pixel_hint">X、Y 从输出视频左上角计起，包含黑边偏移。</string>
     <string name="template_percent_hint">X、Y 从图片左上角计起。</string>
     <string name="template_field_x">X</string>

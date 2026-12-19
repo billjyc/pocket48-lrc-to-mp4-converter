@@ -381,7 +381,7 @@ private fun RegionPrecisionDialog(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(!pixels, { pixels = false }, label = { Text(stringResource(R.string.template_percent)) })
+                    FilterChip(!pixels, { pixels = false }, label = { Text(stringResource(R.string.muke_region_image_percent)) })
                     FilterChip(pixels, { pixels = true }, label = { Text(stringResource(R.string.template_pixels)) })
                 }
                 WorkspaceMessage(stringResource(if (pixels) R.string.template_pixel_hint else R.string.template_percent_hint))
