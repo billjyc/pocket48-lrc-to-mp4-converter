@@ -1,0 +1,4 @@
+WARNING:pocket48_summarizer.mobile.worker:Mobile stage failed: stage=highlighting code=highlight_invalid retryable=False
+INFO:pocket48_summarizer.mobile.worker:Mobile objects state=bound count=1 bytes=5256348
+INFO:pocket48_summarizer.mobile.worker:Mobile objects state=bound count=1 bytes=5256348
+INFO:pocket48_summarizer.mobile.worker:Mobile objects state=bound count=1 bytes=5256348

@@ -1,0 +1,11 @@
+checked_at_cst=2026-12-19T12:49:08+0800
+backend_main_sha=d118d70158353db216ae1a75a6d71a019314da0a
+backend_remote_main_sha=d118d70158353db216ae1a75a6d71a019314da0a
+backend_worktree_clean=0
+ancestor_6321e42=yes
+ancestor_48a7264=yes
+ancestor_e04fbcb=yes
+ancestor_669dbb2=yes
+ancestor_d118d70=yes
+ci_669dbb2=50442860047:success
+ci_d118d70=50443866770:success

@@ -1,0 +1,23 @@
+upload_created 12:53:50.918 verified 12:53:52.281 grant_until 13:08:50.918 earliest_cleanup_due 13:13:50.918
+job_created 12:53:52.335 job_updated 12:55:24.771
+stage transcribing 1 completed None 12:53:52.970 -> 12:54:04.135
+stage normalizing 1 completed None 12:54:04.138 -> 12:54:04.167
+stage summarizing 1 completed None 12:54:04.172 -> 12:54:58.951
+stage highlighting 1 failed None 12:54:58.955 -> 12:55:24.771
+summary_node 0 0 done None {'completion_tokens': 2122, 'prompt_tokens': 2190, 'total_tokens': 4312}
+summary_node 0 1 done None {'completion_tokens': 2775, 'prompt_tokens': 1846, 'total_tokens': 4621}
+summary_node 0 2 done None {'completion_tokens': 613, 'prompt_tokens': 168, 'total_tokens': 781}
+summary_node 1 0 done None {'completion_tokens': 1414, 'prompt_tokens': 346, 'total_tokens': 1760}
+call asr ['asr', 'job_13cd7b347cca1882623831494604cf37', 'transcribing', '1'] settled reserved 1440000 actual 58593 12:53:53.163 -> 12:54:03.863
+call summary ['v1', 'l0', 'n0', 'c1'] settled reserved 95694 actual 21356 12:54:04.189 -> 12:54:39.139
+call summary ['v1', 'l0', 'n2', 'c1'] settled reserved 83118 actual 5240 12:54:04.191 -> 12:54:14.926
+call summary ['v1', 'l0', 'n1', 'c1'] settled reserved 93792 actual 25892 12:54:04.193 -> 12:54:40.737
+call summary ['v1', 'l1', 'n0', 'c1'] settled reserved 84686 actual 12004 12:54:40.739 -> 12:54:58.948
+call highlight ['100537ab070d3067efd7d9de15ca9c59ca791b32f737f826a047ac98a2631414', 'b0', 'a1', 'r1'] settled reserved 41954 actual 15706 12:54:58.984 -> 12:55:24.767
+call highlight ['100537ab070d3067efd7d9de15ca9c59ca791b32f737f826a047ac98a2631414', 'b1', 'a1', 'r1'] settled reserved 40342 actual 15226 12:54:58.989 -> 12:55:18.466
+highlight_call 0 1 failed reserved_tokens 8393 12:54:58.985 -> 12:55:24.767 {"completion_tokens":1536,"prompt_tokens":1709,"total_tokens":3245}
+highlight_call 1 1 failed reserved_tokens 7587 12:54:58.989 -> 12:55:18.465 {"completion_tokens":1536,"prompt_tokens":1469,"total_tokens":3005}
+result_published 1 12:54:58.951
+result_published 2 12:55:24.771
+ledger {'id': 1, 'currency': 'CNY', 'limit_micros': 5000000, 'spent_micros': 154017, 'reserved_micros': 0, 'unknown_micros': 0, 'guard_state': 'ok', 'pricing_version': 'cn-2026-12', 'updated_ms': 1797656124767}
+actual_sum 154017 matches_spent True

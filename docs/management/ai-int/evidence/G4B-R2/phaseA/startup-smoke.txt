@@ -1,0 +1,16 @@
+api_health_direct=200
+api_health_https_proxy=200
+worker_ready_exists=True
+worker_ready_value=/private/tmp/p48-g4b-r2
+worker_lock_exists=True
+https_capabilities_unauth=401 authentication_required
+https_login=200
+https_capabilities_auth=200
+capabilities_flags={"analysis_enabled": true, "features": ["inline_danmaku", "highlights"], "highlights_enabled": true, "profiles": [{"channels": [1, 2], "codec": "aac", "format": "m4a", "max_bytes": 268435456, "max_duration_ms": 18000000, "mime": "audio/mp4", "sample_rates_hz": [44100, 48000]}], "upload_enabled": true}
+https_logout=204
+http_direct_capabilities=403 https_required
+db_snapshot={"counts": {"mobile_budget_calls": 0, "mobile_highlight_calls": 0, "mobile_jobs": 0, "mobile_stages": 0, "mobile_summary_nodes": 0, "mobile_uploads": 0}, "integrity": "ok", "ledger": {"currency": "CNY", "guard_state": "ok", "limit_micros": 5000000, "pricing_version": "cn-2026-12", "reserved_micros": 0, "spent_micros": 0, "unknown_micros": 0}, "onejob": {"claimed_ms": null, "created_ms": 0, "id": 1, "job_id": null, "owner_id": null, "policy": "g4b-one-job-v1", "state": "available", "updated_ms": 0}}
+stopped_rc=worker=0 api=-15 proxy=-15
+ready_removed=True
+secret_leak_logs=[]
+https_proxy_log_lines=5

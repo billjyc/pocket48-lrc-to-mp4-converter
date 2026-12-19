@@ -1,0 +1,12 @@
+first_ts 2026-12-19T12:48:57+0800
+last_ts 2026-12-19T12:56:48+0800
+GET capabilities_count=6
+GET healthz_count=3
+GET item/result_count=2
+GET item/status_count=35
+POST analysis-jobs_count=1
+POST auth/login_count=2
+POST auth/logout_count=1
+POST uploads audio_count=1
+POST uploads complete_count=1
+non2xx GET capabilities 401 1

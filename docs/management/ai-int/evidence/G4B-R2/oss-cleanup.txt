@@ -1,0 +1,23 @@
+object_prefix_allowed=mobile/v1/audio/
+object_key=mobile/v1/audio/20261219/fe04c144f9b474c14757d761ee04a8e4
+upload_id=up_2f74d3b788e22b08fe2f6218d5f1cbc9
+grant_count=1
+upload_created_ms=1797656030918 (2026-12-19 12:53:50.918 CST)
+verified_ms=1797656032281 (2026-12-19 12:53:52.281 CST)
+size_bytes=5256348
+actual_bytes=5256348
+etag=""D02DB60C45E71177B4FA4CA17382DB1E""
+crc64=1524333577645002244
+audio_sha256=5c0ef2be581110a58d76cf345f7e52d651ebcaf371710241e48fd1991671a7f7
+grant_until_ms=1797656930918 (2026-12-19 13:08:50.918 CST)
+cleanup_after_ms=1797744112677 (2026-12-20 13:21:52.677 CST; actual deletion guarded by grant_until+300000 => earliest 2026-12-19 13:13:50.918 CST)
+state_before_cleanup=bound
+state_after_cleanup=deleted
+delete_attempts_after_cleanup=1
+cleanup_recheck_after_ms=1797744112677
+worker_log_lines:
+WARNING:pocket48_summarizer.mobile.worker:Mobile stage failed: stage=highlighting code=highlight_invalid retryable=False
+INFO:pocket48_summarizer.mobile.worker:Mobile objects state=bound count=1 bytes=5256348
+INFO:pocket48_summarizer.mobile.worker:Mobile objects state=bound count=1 bytes=5256348
+INFO:pocket48_summarizer.mobile.worker:Mobile objects state=bound count=1 bytes=5256348
+note=State changed to deleted at 2026-12-19 13:21:57 CST after MobileWorker due()/store.delete() succeeded; no manual delete, no bucket-wide delete or ACL operation was performed (read-only prefix audit only).

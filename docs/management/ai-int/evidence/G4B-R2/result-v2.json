@@ -1,0 +1,47 @@
+{
+  "duration_ms": 732405,
+  "highlights": [],
+  "job_id": "job_13cd7b347cca1882623831494604cf37",
+  "modules": {
+    "highlights": "failed",
+    "summary": "completed",
+    "transcript": "completed"
+  },
+  "provenance": {
+    "asr_model": "paraformer-v2",
+    "llm_model": "qwen3.7-plus",
+    "prompt_version": "mobile-summary-v1"
+  },
+  "result_version": 2,
+  "schema_version": 1,
+  "source_fingerprint": "9ca3c1f1bc767287aa3dd38717dc0d14",
+  "source_id": "3c5adf0a-dba8-4f0b-ab41-340988706fb8",
+  "summary": {
+    "chapters": [
+      {
+        "description": "主播分享了近期头发断裂严重、担忧脱发以及感冒好转的个人状态。同时详细讨论了明日前往北京的穿搭纠结、行李准备、四人同行的交通安排，以及在飞机上的休息计划和后续活动行程。",
+        "end_ms": 359000,
+        "start_ms": 7280,
+        "title": "个人状态与北京出行计划"
+      },
+      {
+        "description": "主播吐槽了广州寒冷的天气和剧场的冷气，送上圣诞节祝福并提及工作安排。随后预告下播并整理去北京的行李，期间分享了对发型的不满和容貌焦虑，最后在寻找秋裤和与粉丝互动中结束。",
+        "end_ms": 720520,
+        "start_ms": 361960,
+        "title": "天气吐槽与行李整理"
+      },
+      {
+        "description": "本次直播在主播与观众的道别中结束，主播祝大家晚安并提醒早点休息。",
+        "end_ms": 729080,
+        "start_ms": 724160,
+        "title": "直播结束与道别"
+      }
+    ],
+    "overview": "本次直播中，主播分享了近期的个人健康状态与明日前往北京的出行计划，包括穿搭、行李及交通安排。期间主播吐槽了广州的寒冷天气，送上圣诞祝福，并表达了对发型的不满与容貌焦虑。最后主播整理行李、寻找秋裤，在与粉丝互动和道别中结束直播。"
+  },
+  "time_base": "source_video_ms",
+  "warnings": [
+    "asr_may_be_inaccurate",
+    "channel_0_only"
+  ]
+}

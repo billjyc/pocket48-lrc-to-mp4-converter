@@ -1,0 +1,4 @@
+db_uploads=1 states=['deleted']
+  d6486487 state=deleted declared=5256348 oss=absent
+objects_present_for_db_rows=0
+listed_under_prefix=0 unknown_to_db=0

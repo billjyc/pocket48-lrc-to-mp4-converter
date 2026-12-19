@@ -1,0 +1,4 @@
+
+stop_results {'worker': 'stopped', 'api': 'stopped', 'proxy': 'stopped'}
+ready_removed True
+remaining_listeners []
