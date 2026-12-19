@@ -1,0 +1,44 @@
+Long-video performance matrix on HUAWEI NOH-AN00 (2026-12-19)
+
+Device: NOH-AN00 / serial PQY5T20B19007228 / Android 12 (API 31) / HarmonyOS 4.2.0.196(C00E182R6P8/P6) / Kirin / 8GB RAM.
+Build: debug APK from commit dabe262 (tree equals merged main 7d83166; only androidTest files differ from previous merge). Not a signed release candidate.
+Harness: CompositionGateTest (Media3 Transformer composition with danmu CanvasOverlay, 1280x720 @ 30fps, AAC passthrough), driven by docs/optimization/phase-10.5/run_matrix.py.
+Source fixtures: long_30m.mp4 (repo fixture, 30 min, 540x960 30fps) and long_120m.mp4 (generated locally with make_long_fixture.py --duration 7200 --width 540 --height 960 --fps 30, synthetic stress fixture), pushed to debug package files/g104/.
+Command: python3 docs/optimization/phase-10.5/run_matrix.py --serial PQY5T20B19007228 --out /tmp/p105/rc_results.csv --matrix /tmp/p105/rc_matrix.json --cooldown 15 --staging /tmp/p105/out
+Raw structured results: docs/management/release/evidence/07-long-video-matrix.csv (includes per-round resource samples, codec names, output SHA-256, stage logs).
+
+Legend: dur = requested media duration; elapsed = wall encode time; speed = realtime multiple; frames = output video frames; outDur = ffprobe output duration; codec = actual MediaCodec components from logcat; peaks from ResourceSampler (sample105) during run.
+
+| batch | dur | rounds kept | elapsed ms (all rounds) | median elapsed | speed | frames | outDur ms | bytes | bitrate bps | peaks pss/native/gfx/fd KB(or count) | thermal / batt / temp |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1m 720p | 60s | 1 | 16,072 | 16,072 | 3.733x | 1,800 | 60,000.0 | 4,647,043 | 563,916 | 229,166 / 34,888 / 77,240 / 217 | 0 / 34% / 30.0C |
+| 5m 720p | 300s | 3 | 71,739; 68,343; 74,184 | 71,739 | 4.044x-4.390x | 9,000 | 300,000.0 | 22,986,970 | 600,115 | 239,229 / 32,296 / 85,380 / 220 | 0 / 34% / 30.0C |
+| 12m 720p | 720s | 3 | 217,960; 165,686; 166,319 | 166,319 | 3.303x-4.346x | 21,600 | 720,000.0 | 40,883,743 | 440,414 | 242,238 / 32,660 / 83,464 / 220 | 0 / 34% / 30.0C |
+| 30m 720p | 1800s | 3 | 407,043; 407,047; 421,164 | 407,047 | 4.274x-4.422x | 54,000 | 1,799,999.9 | 65,925,052 | 281,855 | 245,754 / 32,972 / 81,760 / 218 | 0 / 34% / 31.0C |
+| 60m 720p | 3600s | 1 (retry) | 791,316 | 791,316 | 4.549x | 108,000 | 3,599,999.9 | 107,672,015 | 229,004 | 290,761 / 32,408 / 85,312 / 216 | 0 / 35% / 31.0C |
+| 120m 720p | 7200s | 1 | 1,597,132 | 1,597,132 | 4.508x | 216,000 | 7,199,999.7 | 191,154,585 | 202,577 | 307,388 / 36,564 / 84,040 / 222 | 0 / 35% / 31.0C |
+
+Actual codecs (all completed rounds): video OMX.hisi.video.decoder.avc;OMX.hisi.video.encoder.avc; audio codec fields empty in logcat capture (CompositionGateTest audio passthrough; source AAC).
+
+Round details / SHA-256 (short):
+- rc_1m720 r1: done, elapsed 16072, sha256 7c52090dc223...
+- rc_5m720 r1: done, elapsed 71739, sha256 499b70de8361...
+- rc_5m720 r2: done, elapsed 68343, sha256 2cb8f9c65f18...
+- rc_5m720 r3: done, elapsed 74184, sha256 939bcb07ebca...
+- rc_12m720 r1: done, elapsed 217960, sha256 f6835aec7410...
+- rc_12m720 r2: done, elapsed 165686, sha256 2992e6caef5a...
+- rc_12m720 r3: done, elapsed 166319, sha256 5b27a40ae7e9...
+- rc_30m720 r1: done, elapsed 407043, sha256 f48cd89a5080...
+- rc_30m720 r2: done, elapsed 407047, sha256 cb250e993572...
+- rc_30m720 r3: done, elapsed 421164, sha256 092e1590ed3b...
+- rc_120m720 r1: done, elapsed 1597132, sha256 568545c1ecb2...
+- rc_60m720b r1: done, elapsed 791316, sha256 d8aef7a9eddf...
+
+Failed attempt kept in raw CSV:
+- rc_60m720 r1: state=instr_failed, wall=134s. ApplicationExitInfo reason=10 (USER REQUESTED) description="stop com.pockt48.lrc_to_cc_video.debug due to start instr"; the am instrument client exited 255 while the test process was still alive and the next instrumentation start killed it. No engine error recorded; retried as rc_60m720b with the same source/duration and completed done (791,316 ms). Raw CSV retains the failed row unchanged.
+
+Limitations:
+- Single device (NOH-AN00), 1280x720 @ 30fps only; no 1080p / portrait output / VFR / HDR / multi-device matrix in this run.
+- Source is a synthetic stress fixture (solid background + flash markers + AAC); not a real 2-hour live replay.
+- 1/60/120 min ran a single round (5/12/30 min ran 3 rounds); thermal/battery sampling via ResourceSampler only, temperature stayed 30-31C and thermal status 0.
+- Host /tmp raw logs (run_matrix stdout) not archived in repo; per-round results, resource logs, stage logs and output metadata are in the CSV.
