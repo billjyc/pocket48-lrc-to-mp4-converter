@@ -1,0 +1,5 @@
+device=model=NOH-AN00 sdk=31
+fixture=sample_h264_aac.mp4 rotationDegrees=0 encoded=sample_h264_aac.mp4 display=320x240
+surfaceBounds=[96,411][1248,1275] surface=1152x864 ratio=1.3333 expectedRatio=1.3333 positionUs=500000 targetMs=500
+markers=
+screenshot=video-4x3-no-rotation.png 

@@ -1,0 +1,2 @@
+device=model=NOH-AN00 sdk=31
+taskId=76b2da7e-3a4d-491f-8280-98cbce420e94 stageAtExit=Extracting restoredState=Interrupted(recoverable=true) resumedScreen=Partial jobId=job_demo createdJobs=[job_demo] createKeys=1

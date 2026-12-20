@@ -1,0 +1,3 @@
+device=model=NOH-AN00 sdk=31
+initial: jobId=job_absent syncError=null screen=null
+afterSync: screen=null result=null offline=false actionMessage=模拟断网 syncError=模拟断网

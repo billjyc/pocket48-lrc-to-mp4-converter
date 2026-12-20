@@ -1,0 +1,2 @@
+device=model=NOH-AN00 sdk=31
+full=864x1536 ratio=0.5625 narrow=441x784 ratio=0.5625 positionBefore=500000 positionAfter=500000 screenshots=portrait-9x16.png,portrait-9x16-narrow.png

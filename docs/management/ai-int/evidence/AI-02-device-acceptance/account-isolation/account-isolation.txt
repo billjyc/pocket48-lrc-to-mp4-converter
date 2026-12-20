@@ -1,0 +1,4 @@
+device=model=NOH-AN00 sdk=31
+aliceDirFiles=[f14ba25803051e01606ce38bb23f19ceed62eb3e07165ee45d46f02ec0a3fce9.json]
+bobDirFiles=[e191dacc6d75cbbcfdf5f959212fed5832137758f06322e9e759695c46f78683.json]
+bobReadAlice=null bobSyncAlice=404 reloginAliceRestored=1

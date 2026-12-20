@@ -1,0 +1,39 @@
+基线：main @ 25845d4739c7d089d412d01ded59eec38ff8dcfb（2026-12-20，含 PR #112）
+验收分支：codex/ai-02-device-acceptance
+说明：本分支仅新增 Android 仪器化验收测试与验收文档，未修改生产代码。
+
+被测 APK（真机运行对应）：
+- app-debug.apk SHA-256：7c74941ddbf03beec74e72f975eacbc93e2af1215c039af69863d33481f5b01b（构建时间 2026-12-20 08:28:32）
+- app-debug-androidTest.apk SHA-256（安装并执行最终 14 项真机测试时）：52390c334263fc2bbf8a1e302418942d5d70c6b8f1d75516c04f0807ab398c79
+  （Lint 使用 JDK17 单独运行后重新打包了源码相同的测试 APK，不在真机执行）
+
+执行命令与结果（2026-12-20 CST）：
+1) ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+   BUILD SUCCESSFUL
+2) ./gradlew :app:installDebug :app:installDebugAndroidTest
+   Installed on NOH-AN00
+3) 新增真机验收测试（3 个测试类，共 14 项）：
+   adb -s REDACTED shell am instrument -w -r \
+     -e class com.pockt48.lrc_to_cc_video.data.ai.Ai02CacheAndAccountDeviceTest,\
+com.pockt48.lrc_to_cc_video.ui.ai.Ai02WorkspaceDeviceTest,\
+com.pockt48.lrc_to_cc_video.ui.ai.Ai02PreviewDeviceTest \
+     com.pockt48.lrc_to_cc_video.debug.test/androidx.test.runner.AndroidJUnitRunner
+   结果：OK (14 tests)，Time: 19.085
+4) 现有 AI Compose / 首页集成回归（真机）：
+   AiWorkspaceScreenTest + AiHomeIntegrationTest → OK (27 tests)，Time: 41.918
+   Ai02EvidenceTest（关键页面截图） → OK (14 tests)，Time: 18.608
+5) 任务 E 强杀/重启恢复：
+   Ai02RecoveryDeviceTest phase1 → Process crashed.（预期）
+   adb reboot → wait-for-device → sys.boot_completed=1，/proc/uptime≈31.93s
+   Ai02RecoveryDeviceTest phase2 → OK (1 test)，Time: 0.13
+6) 全量 JVM：./gradlew :app:testDebugUnitTest --rerun
+   结果：109 个测试类 XML，787 tests / 0 failures / 0 errors / 0 skipped
+7) Lint：JAVA_HOME=/Library/Java/JavaVirtualMachines/jdk-17.jdk/Contents/Home ./gradlew :app:lintDebug
+   结果：BUILD SUCCESSFUL，0 error / 119 warning / 1 hint
+   说明：默认 JDK20 在本机 arm64 运行 Lint Kotlin UAST 触发 JVM 自身 C1 崩溃，改用 JDK17 完成（与项目代码无关）。
+8) ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest → BUILD SUCCESSFUL
+
+零成本与边界：
+- 所有 AI 网络交互均由测试内脚本化 AiMobileApi 完成，不访问真实服务、不产生任何模型/ASR/LLM 费用。
+- 缓存/账号/账号切换/任务恢复测试使用生产 DefaultAiRepository、真实 FileAiSnapshotStore / FileAiOperationJournal / AiCredentialFileStore（测试目录）。
+- 未操作生产 OSS/数据库，未部署生产服务，未自动合并 PR。

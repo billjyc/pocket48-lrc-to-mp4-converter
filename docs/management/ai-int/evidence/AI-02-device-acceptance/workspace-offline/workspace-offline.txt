@@ -1,0 +1,6 @@
+device=model=NOH-AN00 sdk=31
+offlineRestored: screen=Results title=回应观众 chapters=1 offline=true gate.canAnalyze=false syncError=模拟断网
+chapterTarget=11000-15000 highlightTarget=11000-41000
+foreground: statusBefore=1 statusAfter=1 resultBefore=0 resultAfter=0
+accountBob: jobId=null result=null screen=Source
+paidCalls: create=0 retry=0 reanalyze=0
