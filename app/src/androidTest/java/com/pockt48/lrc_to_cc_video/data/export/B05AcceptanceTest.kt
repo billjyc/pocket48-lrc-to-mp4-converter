@@ -14,6 +14,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.pockt48.lrc_to_cc_video.data.export.engine.LegacyExportEngine
 import com.pockt48.lrc_to_cc_video.data.export.engine.Media3ExportEngine
 import com.pockt48.lrc_to_cc_video.data.replay.ffmpeg.FfmpegEngine
+import com.pockt48.lrc_to_cc_video.debug.B05PublishGate
 import com.pockt48.lrc_to_cc_video.debug.DebugCapabilityEntryPoint
 import com.pockt48.lrc_to_cc_video.debug.bootstrap.BootstrapTestSamples
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
@@ -263,23 +264,39 @@ class B05AcceptanceTest {
                 decodeErrorLogs,
             )
 
-            stage = "publish"
-            val safeId = taskId.replace('-', '_').take(20)
-            val name = "幕刻_B05_${safeId}.mp4"
-            val record = ExportJournal.Record(
-                id = taskId,
-                bytes = outputBytes,
-                outputName = name,
-                folder = OutputPreferences.DefaultFolder,
-                engine = engineKind,
-                mode = mode,
-                audio = plan.audio,
+            stage = "verify"
+            val verificationFailure = B05PublishGate.failureStage(
+                encoderFailures = encoderFailures,
+                containerPassed = container?.passed == true,
+                decodePassed = decodePassed,
             )
-            val publishStart = SystemClock.elapsedRealtime()
-            val saved = publisher.publish(output, record, currentCoroutineContext()[Job] ?: error("缺少协程 Job")) {}
-            publishMs = SystemClock.elapsedRealtime() - publishStart
-            savedUri = Uri.parse(saved.uri)
-            publishReadable = context.contentResolver.openInputStream(savedUri) != null
+            if (verificationFailure != null) {
+                stage = verificationFailure
+                Log.i(
+                    TAG,
+                    "B05_VERIFICATION_FAILED task=$taskId stage=$verificationFailure " +
+                        "encoderFailures=$encoderFailures containerFailures=${container?.failures} " +
+                        "decodeErrorLogs=$decodeErrorLogs; skip gallery publish",
+                )
+            } else {
+                stage = "publish"
+                val safeId = taskId.replace('-', '_').take(20)
+                val name = "幕刻_B05_${safeId}.mp4"
+                val record = ExportJournal.Record(
+                    id = taskId,
+                    bytes = outputBytes,
+                    outputName = name,
+                    folder = OutputPreferences.DefaultFolder,
+                    engine = engineKind,
+                    mode = mode,
+                    audio = plan.audio,
+                )
+                val publishStart = SystemClock.elapsedRealtime()
+                val saved = publisher.publish(output, record, currentCoroutineContext()[Job] ?: error("缺少协程 Job")) {}
+                publishMs = SystemClock.elapsedRealtime() - publishStart
+                savedUri = Uri.parse(saved.uri)
+                publishReadable = context.contentResolver.openInputStream(savedUri) != null
+            }
             pipelineMs = SystemClock.elapsedRealtime() - pipelineStart
 
             outputSha = sha256Hex(output)
@@ -375,6 +392,11 @@ class B05AcceptanceTest {
             put("container", JSONObject().apply {
                 put("passed", containerPassed)
                 put("failures", JSONArray(container?.failures ?: emptyList<String>()))
+                put("codedWidth", container?.codedWidthPx ?: JSONObject.NULL)
+                put("codedHeight", container?.codedHeightPx ?: JSONObject.NULL)
+                put("rotationDegrees", container?.rotationDegrees ?: 0)
+                put("displayWidth", container?.displayWidthPx ?: JSONObject.NULL)
+                put("displayHeight", container?.displayHeightPx ?: JSONObject.NULL)
                 put("expectedFrames", container?.expectedFrameCount ?: JSONObject.NULL)
                 put("actualFrames", container?.actualFrameCount ?: JSONObject.NULL)
                 put("missingFrames", container?.missingFrameCount ?: JSONObject.NULL)

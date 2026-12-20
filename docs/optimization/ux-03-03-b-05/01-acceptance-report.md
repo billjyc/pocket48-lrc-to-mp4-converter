@@ -67,7 +67,7 @@
 **路径 B 不静默降级（最终构建，iQOO）**
 
 - N2 六组单元全部输出与请求规格一致（无自动对齐/降分辨率），且路径 B 已关闭 `enableFormatFallback`。
-- 空编码器候选复现：请求极端帧率 100000 FPS（1280×720、16ms、预期 2 帧），规格扫描无精确支持编码器候选 → 任务 `final-iqoo-pathB-empty-candidates-rate` 在 **encode 阶段失败**（`IllegalStateException: 视频生成失败：Codec exception…`），`artifact.bytes=0`、未发布、临时文件已清理（`cleanup.deleted=true`），未降级到其他帧率/分辨率。结论 **符合 fail-closed 契约**。
+- 空编码器候选复现：请求极端帧率 100000 FPS（1280×720、16ms、预期 1600 帧，`100000 × 0.016 = 1600`），规格扫描无精确支持编码器候选 → 任务 `final-iqoo-pathB-empty-candidates-rate` 在 **encode 阶段失败**（`IllegalStateException: 视频生成失败：Codec exception…`），`artifact.bytes=0`、未发布、临时文件已清理（`cleanup.deleted=true`），未降级到其他帧率/分辨率。结论 **符合 fail-closed 契约**。原始证据 JSON `evidence/perf/final-iqoo-pathB-empty-candidates-rate/result.json` 中 `input.expectedFrames=1600` 正确；此前报告误记为 2 帧，已更正。
 
 **QueryFailed 与空候选契约核对**
 

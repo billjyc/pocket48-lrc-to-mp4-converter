@@ -180,6 +180,34 @@ class ExportArtifactVerifierTest {
     }
 
     @Test
+    fun media3PortraitOutputWithRotationMetadataPassesDisplaySizeVerification() = runBlocking {
+        val file = cacheFile("media3-portrait")
+        val plan = ExportPlan(
+            timeline = listOf(Comment(0, "观众", "竖屏旋转元数据验证")),
+            style = VideoStyle(size = VideoSize.PORTRAIT_MEDIUM, durationMs = 1_000),
+            clip = ExportClip(0, 1_000_000, true, 30),
+        )
+        try {
+            Media3ExportEngine(context).encode(file, plan, null) {}
+            val portraitSpec = OutputSpec(720, 1280, 30)
+            val result = verifier.verify(file, plan, portraitSpec)
+            assertTrue("竖屏 Media3 产物应按显示尺寸通过容器验证：${result.failures}", result.containerPassed)
+            assertTrue("竖屏产物应完整解码通过：${result.failures}", result.decodePassed)
+            val container = verifier.inspectContainer(file, plan, portraitSpec)
+            assertEquals(720, container.displayWidthPx)
+            assertEquals(1280, container.displayHeightPx)
+            assertEquals(container.rotationDegrees % 90, 0)
+            assertTrue(
+                "coded 尺寸可能是 1280×720 + rotation=90 或 720×1280",
+                (container.codedWidthPx == 720 && container.codedHeightPx == 1280 && container.rotationDegrees == 0) ||
+                    (container.codedWidthPx == 1280 && container.codedHeightPx == 720 && container.rotationDegrees % 180 == 90),
+            )
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
     fun unreadableCorruptContainerFailsClosed() = runBlocking {
         val corrupt = cacheFile("corrupt")
         try {

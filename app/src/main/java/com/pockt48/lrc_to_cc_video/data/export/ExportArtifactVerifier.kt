@@ -112,11 +112,23 @@ internal open class ExportArtifactVerifier @Inject constructor(
                     val mime = format.getString(MediaFormat.KEY_MIME)
                     val width = format.optionalInt(MediaFormat.KEY_WIDTH)
                     val height = format.optionalInt(MediaFormat.KEY_HEIGHT)
+                    val rotation = normalizeVideoRotation(format.optionalInt(MediaFormat.KEY_ROTATION) ?: 0)
+                    val displayWidth = videoDisplayWidth(width, height, rotation)
+                    val displayHeight = videoDisplayHeight(width, height, rotation)
                     val durationUs = format.optionalLong(MediaFormat.KEY_DURATION)
                     actualDurationUs = durationUs
                     if (mime != MediaFormat.MIMETYPE_VIDEO_AVC) failures += "video-mime-mismatch:$mime"
-                    if (width != spec.width) failures += "video-width-mismatch:${width ?: "missing"}:expected=${spec.width}"
-                    if (height != spec.height) failures += "video-height-mismatch:${height ?: "missing"}:expected=${spec.height}"
+                    if (rotation % 90 != 0) failures += "video-rotation-invalid:$rotation"
+                    // Media3 会把竖屏编码为横屏 coded 尺寸 + 90/270 旋转元数据（Issue #22），
+                    // 以播放显示尺寸对照请求规格，仍严格校验尺寸门禁，不放宽为近似或任意方向。
+                    if (displayWidth != spec.width) {
+                        failures += "video-width-mismatch:${width ?: "missing"}:rotation=$rotation" +
+                            ":display=${displayWidth ?: "missing"}:expected=${spec.width}"
+                    }
+                    if (displayHeight != spec.height) {
+                        failures += "video-height-mismatch:${height ?: "missing"}:rotation=$rotation" +
+                            ":display=${displayHeight ?: "missing"}:expected=${spec.height}"
+                    }
                     if (durationUs == null || durationUs <= 0L) {
                         failures += "video-duration-missing"
                     }
@@ -167,6 +179,10 @@ internal open class ExportArtifactVerifier @Inject constructor(
                     }
                 }
                 val stats = ptsStats
+                val videoFormat = videoTracks.firstOrNull()?.let { extractor.getTrackFormat(it) }
+                val codedWidth = videoFormat?.optionalInt(MediaFormat.KEY_WIDTH)
+                val codedHeight = videoFormat?.optionalInt(MediaFormat.KEY_HEIGHT)
+                val rotation = normalizeVideoRotation(videoFormat?.optionalInt(MediaFormat.KEY_ROTATION) ?: 0)
                 ContainerResult(
                     passed = failures.isEmpty(),
                     failures = failures,
@@ -177,6 +193,11 @@ internal open class ExportArtifactVerifier @Inject constructor(
                     actualFrameCount = stats?.actualFrameCount ?: 0L,
                     missingFrameCount = stats?.missingFrameCount,
                     extraFrameCount = stats?.extraFrameCount,
+                    codedWidthPx = codedWidth,
+                    codedHeightPx = codedHeight,
+                    rotationDegrees = rotation,
+                    displayWidthPx = videoDisplayWidth(codedWidth, codedHeight, rotation),
+                    displayHeightPx = videoDisplayHeight(codedWidth, codedHeight, rotation),
                 )
             } catch (error: Exception) {
                 ContainerResult(
@@ -278,6 +299,11 @@ internal open class ExportArtifactVerifier @Inject constructor(
         val expectedFrameCount: Long? = null,
         val targetDurationUs: Long? = null,
         val actualDurationUs: Long? = null,
+        val codedWidthPx: Int? = null,
+        val codedHeightPx: Int? = null,
+        val rotationDegrees: Int = 0,
+        val displayWidthPx: Int? = null,
+        val displayHeightPx: Int? = null,
         val actualFrameCount: Long = 0L,
         val missingFrameCount: Long? = null,
         val extraFrameCount: Long? = null,
@@ -405,8 +431,20 @@ internal open class ExportArtifactVerifier @Inject constructor(
         }
     }
 
-    private companion object {
+    internal companion object {
         const val SAMPLE_BUFFER_BYTES = 4 * 1024 * 1024
+
+        fun normalizeVideoRotation(degrees: Int): Int = ((degrees % 360) + 360) % 360
+
+        fun videoDisplayWidth(widthPx: Int?, heightPx: Int?, rotationDegrees: Int): Int? {
+            if (widthPx == null || heightPx == null) return null
+            return if (normalizeVideoRotation(rotationDegrees) % 180 == 0) widthPx else heightPx
+        }
+
+        fun videoDisplayHeight(widthPx: Int?, heightPx: Int?, rotationDegrees: Int): Int? {
+            if (widthPx == null || heightPx == null) return null
+            return if (normalizeVideoRotation(rotationDegrees) % 180 == 0) heightPx else widthPx
+        }
     }
 }
 

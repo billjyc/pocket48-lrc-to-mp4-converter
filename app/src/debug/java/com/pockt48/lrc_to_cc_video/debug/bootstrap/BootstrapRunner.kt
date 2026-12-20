@@ -1,6 +1,7 @@
 package com.pockt48.lrc_to_cc_video.debug.bootstrap
 
 import android.content.Context
+import android.os.Build
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaLibraryInfo
 import androidx.media3.common.util.UnstableApi
@@ -65,6 +66,7 @@ internal class BootstrapRunner(
         context.getExternalFilesDir(null) ?: context.filesDir,
         "bootstrap-evidence",
     ),
+    private val fileOps: BootstrapFileOps = BootstrapFileOps(),
 ) {
     fun evidenceDirectory(taskId: String): File = File(evidenceRoot, taskId)
 
@@ -72,46 +74,88 @@ internal class BootstrapRunner(
         request: BootstrapRunRequest,
         hooks: BootstrapRunHooks = BootstrapRunHooks(),
     ): BootstrapCandidateRecord {
-        val evidenceDir = evidenceDirectory(request.taskId).apply { mkdirs() }
+        val evidenceDir = evidenceDirectory(request.taskId)
         val workDir = File(File(context.cacheDir, "bootstrap-temp"), request.taskId)
-        withContext(Dispatchers.IO) { workDir.deleteRecursively(); workDir.mkdirs() }
         val generatedAtUtc = Instant.now().toString()
-        val fixtureSha = withContext(Dispatchers.IO) {
-            request.compositionFixtureFile?.takeIf { it.isFile }?.let { sha256Hex(it) }
-        }
-        val fixtureBytes = withContext(Dispatchers.IO) {
-            request.compositionFixtureFile?.takeIf { it.isFile }?.length()
-        }
-        val fixtureSummary = BootstrapFixtureSummary(
-            fixtureId = BootstrapTestSamples.fixtureId(request.mode),
-            clipDurationUs = request.clipDurationUs,
-            expectedFrameCount = BootstrapTestSamples.expectedFrameCount(request.clipDurationUs),
-            sourceFile = request.compositionFixtureFile?.name?.takeIf { request.mode == ExportMode.Composition },
-            sourceSha256 = fixtureSha?.takeIf { request.mode == ExportMode.Composition },
-            sourceBytes = fixtureBytes?.takeIf { request.mode == ExportMode.Composition },
-            timelineComments = BootstrapTestSamples.TIMELINE.size,
-        )
-        val collection = environmentCollector.collect()
         val state = BootstrapRunState(
             request = request,
             evidenceDir = evidenceDir,
             workDir = workDir,
             generatedAtUtc = generatedAtUtc,
-            collection = collection,
-            fixture = fixtureSummary,
+            collection = DeviceEnvironmentCollection(
+                DeviceIdentity(
+                    manufacturer = Build.MANUFACTURER.orEmpty(),
+                    model = Build.MODEL.orEmpty(),
+                    androidApi = Build.VERSION.SDK_INT,
+                ),
+                EnvironmentResolution.Incomplete,
+            ),
+            fixture = bootstrapFixtureSummary(request, sha256 = null, bytes = null),
         )
+        var stage = "prepare-evidence"
         try {
+            withContext(Dispatchers.IO) { fileOps.ensureDirectory(evidenceDir) }
+            stage = "prepare-work"
+            withContext(Dispatchers.IO) { fileOps.resetDirectory(workDir) }
+            stage = "prepare-fixture"
+            val fixtureSha = withContext(Dispatchers.IO) {
+                request.compositionFixtureFile?.takeIf { it.isFile }?.let { fileOps.hashFile(it) }
+            }
+            val fixtureBytes = withContext(Dispatchers.IO) {
+                request.compositionFixtureFile?.takeIf { it.isFile }?.let { fileOps.fileLength(it) }
+            }
+            state.fixture = bootstrapFixtureSummary(request, fixtureSha, fixtureBytes)
+            stage = "prepare-environment"
+            state.collection = environmentCollector.collect()
+            stage = "run"
             runWithState(state, hooks)
+            stage = "archive"
             return writeRecord(state)
         } catch (cancelled: CancellationException) {
             state.status = BootstrapStatus.CANCELLED
-            state.failureStage = state.failureStage ?: "encode"
+            state.failureStage = if (stage == "run") state.failureStage ?: "encode" else stage
             if ("cancelled" !in state.failures) state.failures += "cancelled"
             state.tempCleanup = cleanupTemp(workDir)
-            withContext(NonCancellable) { writeRecord(state) }
+            withContext(NonCancellable) {
+                runCatching { writeRecord(state) }.onFailure { archiveError ->
+                    if (stage != "archive") {
+                        state.failures += "archive-record-error:${archiveError.describe()}"
+                    }
+                }
+            }
             throw cancelled
+        } catch (error: Exception) {
+            state.status = BootstrapStatus.FAILED
+            state.failureStage = if (stage == "run") state.failureStage ?: stage else stage
+            state.failures += "$stage-error:${error.describe()}"
+            state.tempCleanup = cleanupTemp(workDir)
+            if (stage != "archive") {
+                withContext(NonCancellable) {
+                    runCatching { writeRecord(state) }.onFailure { archiveError ->
+                        state.failures += "archive-record-error:${archiveError.describe()}"
+                    }
+                }
+            }
+            return state.toRecord(state.eligibility())
         }
     }
+
+    private fun bootstrapFixtureSummary(
+        request: BootstrapRunRequest,
+        sha256: String?,
+        bytes: Long?,
+    ): BootstrapFixtureSummary = BootstrapFixtureSummary(
+        fixtureId = BootstrapTestSamples.fixtureId(request.mode),
+        clipDurationUs = request.clipDurationUs,
+        expectedFrameCount = BootstrapTestSamples.expectedFrameCount(request.clipDurationUs),
+        sourceFile = request.compositionFixtureFile?.name?.takeIf { request.mode == ExportMode.Composition },
+        sourceSha256 = sha256?.takeIf { request.mode == ExportMode.Composition },
+        sourceBytes = bytes?.takeIf { request.mode == ExportMode.Composition },
+        timelineComments = BootstrapTestSamples.TIMELINE.size,
+    )
+
+    private fun Throwable.describe(): String =
+        "${javaClass.simpleName}:${message.orEmpty()}"
 
     private suspend fun runWithState(state: BootstrapRunState, hooks: BootstrapRunHooks) {
         val request = state.request
@@ -154,8 +198,14 @@ internal class BootstrapRunner(
             state.tempCleanup = cleanupTemp(state.workDir)
             return
         }
-        val fixtureMetadata = fixtureFile?.let {
-            withContext(Dispatchers.IO) { BootstrapTestSamples.readMetadata(it) }
+        val fixtureMetadata = try {
+            fixtureFile?.let { withContext(Dispatchers.IO) { BootstrapTestSamples.readMetadata(it) } }
+        } catch (error: Exception) {
+            state.status = BootstrapStatus.FAILED
+            state.failureStage = "fixture"
+            state.failures += "fixture-read-error:${error.javaClass.simpleName}:${error.message.orEmpty()}"
+            state.tempCleanup = cleanupTemp(state.workDir)
+            return
         }
         val plan = runCatching {
             BootstrapTestSamples.plan(
@@ -214,16 +264,27 @@ internal class BootstrapRunner(
         state.actualEncoder = resolveBootstrapActualEncoder(pipelineResult.capturedVideoCodecName, identityCandidates)
 
         val artifactFile = File(state.evidenceDir, "artifact.mp4")
-        val outputBytes = withContext(Dispatchers.IO) {
-            if (outputTemp.isFile && outputTemp.length() > 0L) {
-                outputTemp.copyTo(artifactFile, overwrite = true)
-                artifactFile.length()
-            } else {
-                0L
+        val outputBytes: Long
+        val outputSha: String?
+        try {
+            val archived = withContext(Dispatchers.IO) {
+                if (outputTemp.isFile && outputTemp.length() > 0L) {
+                    fileOps.copyArtifact(outputTemp, artifactFile)
+                    val bytes = fileOps.fileLength(artifactFile)
+                    val sha = if (bytes > 0L) fileOps.hashFile(artifactFile) else null
+                    bytes to sha
+                } else {
+                    0L to null
+                }
             }
-        }
-        val outputSha = withContext(Dispatchers.IO) {
-            artifactFile.takeIf { it.isFile && it.length() > 0L }?.let { sha256Hex(it) }
+            outputBytes = archived.first
+            outputSha = archived.second
+        } catch (error: Exception) {
+            state.status = BootstrapStatus.FAILED
+            state.failureStage = "archive-artifact"
+            state.failures += "archive-artifact-error:${error.javaClass.simpleName}:${error.message.orEmpty()}"
+            state.tempCleanup = cleanupTemp(state.workDir)
+            return
         }
         state.encode = BootstrapEncodeSummary(
             elapsedMs = pipelineResult.elapsedMs,
@@ -266,26 +327,15 @@ internal class BootstrapRunner(
 
     private suspend fun cleanupTemp(workDir: File): BootstrapTempCleanup =
         withContext(NonCancellable + Dispatchers.IO) {
-            workDir.deleteRecursively()
-            val tempRoot = workDir.parentFile
-            val leftovers = if (tempRoot?.exists() == true) {
-                tempRoot.walkTopDown().filter { it.isFile }.map { it.absolutePath }.toList()
-            } else {
-                emptyList()
-            }
-            BootstrapTempCleanup(
-                tempDirectory = workDir.absolutePath,
-                deleted = !workDir.exists(),
-                leftovers = leftovers,
-            )
+            fileOps.cleanupTemp(workDir)
         }
 
     private suspend fun writeRecord(state: BootstrapRunState): BootstrapCandidateRecord {
         val eligibility = state.eligibility()
         val record = state.toRecord(eligibility)
         withContext(Dispatchers.IO) {
-            state.evidenceDir.mkdirs()
-            File(state.evidenceDir, "record.json").writeText(record.toJson().toString(2))
+            fileOps.ensureDirectory(state.evidenceDir)
+            fileOps.writeRecord(File(state.evidenceDir, "record.json"), record.toJson().toString(2))
         }
         return record
     }
@@ -295,8 +345,8 @@ internal class BootstrapRunner(
         val evidenceDir: File,
         val workDir: File,
         val generatedAtUtc: String,
-        val collection: DeviceEnvironmentCollection,
-        val fixture: BootstrapFixtureSummary,
+        var collection: DeviceEnvironmentCollection,
+        var fixture: BootstrapFixtureSummary,
     ) {
         var candidateQuery: BootstrapCandidateQueryResult = BootstrapCandidateQueryResult(
             declaration = CapabilityQueryResult.NotQueried,
