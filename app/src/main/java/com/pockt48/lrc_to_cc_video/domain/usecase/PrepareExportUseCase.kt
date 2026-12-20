@@ -31,9 +31,11 @@ internal class PrepareExportUseCase @Inject constructor() {
         /** 允许无弹幕片段（仅 AI 高光视频片段导出使用）；普通项目保持必须存在留言的约束。 */
         allowEmptyTimeline: Boolean = false,
     ): ExportPlan {
-        val durationMs = style.duration(timeline)
+        val durationMs = if (allowEmptyTimeline && timeline.isEmpty() && style.durationMs == 0 && video != null) {
+            video.metadata.durationUs / 1_000
+        } else style.duration(timeline)
         require(allowEmptyTimeline || timeline.isNotEmpty()) { "请先导入可用的留言" }
-        require(!range.isFull || timeline.first().timeMs < durationMs) { "所选时长内没有留言" }
+        require(!range.isFull || timeline.isEmpty() || timeline.first().timeMs < durationMs) { "所选时长内没有留言" }
         val maxDurationMs = if (style.durationMs == 0) MAX_DURATION_MS + VideoStyle.DEFAULT_TAIL_MS else MAX_DURATION_MS
         require(!range.isFull || durationMs <= maxDurationMs) { "单段视频最多 4 小时，请缩短总时长" }
         require(style.font in 18..40 && style.row in 34..100 && style.visible in 3..8) {

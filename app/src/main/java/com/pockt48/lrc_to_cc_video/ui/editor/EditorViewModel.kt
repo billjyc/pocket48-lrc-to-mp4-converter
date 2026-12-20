@@ -29,6 +29,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.policy.SpecCategoryClassifier
 import com.pockt48.lrc_to_cc_video.domain.repository.AppPreferencesRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentRepository
+import com.pockt48.lrc_to_cc_video.domain.repository.ImportedComments
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
 import com.pockt48.lrc_to_cc_video.domain.repository.DeclarationCapabilityQuery
 import com.pockt48.lrc_to_cc_video.domain.repository.DeviceEnvironmentCollector
@@ -450,6 +451,15 @@ internal class EditorViewModel @Inject constructor(
                     state.update { it.copy(linkError = true, importError = "请输入有效的口袋48成员直播分享链接") }
                     return
                 }
+                val current = state.value
+                val previous = current.currentSource as? CommentSource.Link
+                val taskId = replayDownloads.taskId(address)
+                if (taskId != null && previous != null && taskId == replayDownloads.taskId(previous.address) &&
+                    current.canImport && current.document?.comments?.isNotEmpty() == true
+                ) {
+                    state.update { it.copy(importRevision = it.importRevision + 1, importError = null, linkError = false) }
+                    return
+                }
                 load(CommentSource.Link(address))
             }
             EditorUiEvent.CancelImport -> if (!state.value.committingImport) importWork?.cancel()
@@ -553,6 +563,7 @@ internal class EditorViewModel @Inject constructor(
             EditorUiEvent.ReauthorizeVideo -> if (!state.value.videoLoading) {
                 state.update { it.copy(videoPick = VideoPick.Reauthorize, videoError = null) }
             }
+            is EditorUiEvent.CreateVideoProject -> createVideoProject(event.uri)
             is EditorUiEvent.VideoPicked -> importVideo(event.uri)
             EditorUiEvent.RemoveVideo -> removeVideo()
             EditorUiEvent.CancelVideoImport -> videoWork?.cancel()
@@ -591,6 +602,50 @@ internal class EditorViewModel @Inject constructor(
             } catch (error: Exception) {
                 Log.w(TAG, "Could not refresh the video asset", error)
                 state.update { it.copy(videoError = "无法验证视频素材，请重新授权") }
+            }
+        }
+    }
+
+    private fun createVideoProject(uri: String) {
+        if (!state.value.canImport || state.value.videoLoading) return
+        state.update { it.copy(loading = true, importProgress = ImportProgress.Reading(), importError = null) }
+        importWork = viewModelScope.launch {
+            try {
+                val asset = videos.import(uri) { }
+                val name = asset.metadata.displayName.ifBlank { "本地视频" }
+                val imported = ImportedComments(name, LrcDocument(emptyList(), emptyList()), "")
+                val baseline = readProjectDefaults() ?: VideoStyle()
+                val style = (pendingTemplate ?: baseline).copy(durationMs = 0)
+                val id = UUID.randomUUID().toString()
+                ensureActive()
+                state.update { it.copy(committingImport = true) }
+                withContext(NonCancellable) {
+                    drafts.replace(ProjectDraft(id, imported, style, baseline = baseline, videoSourceId = asset.id,
+                        frameRateFps = ProjectFrameRate.DEFAULT_FPS, frameRateFieldState = FrameRateFieldState.Parsed))
+                    clearPendingExport()
+                    projectBaseline = baseline
+                    activeSource = null
+                    draftId = id
+                    savedPositionUs = null
+                    manualExportMode = null
+                    pendingTemplate = null
+                    state.update {
+                        EditorUiState(
+                            ready = true, projectId = id, video = asset, document = imported.document,
+                            sourceName = name, importRevision = it.importRevision + 1,
+                            output = it.output, recentImports = it.recentImports, export = it.export,
+                            frameRateFps = ProjectFrameRate.DEFAULT_FPS,
+                        ).withStyleFields(style)
+                    }
+                    syncReplayTask(null)
+                    computeTimeline(imported.document)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                state.update { it.copy(importError = error.localizedMessage ?: "无法导入视频") }
+            } finally {
+                state.update { it.copy(loading = false, committingImport = false, importProgress = null) }
             }
         }
     }
@@ -923,6 +978,7 @@ internal class EditorViewModel @Inject constructor(
             mode = snapshot.mode,
             frameRateFps = snapshot.spec.fps,
             frameRateAuthorized = snapshot.frameRateAuthorized,
+            allowEmptyTimeline = snapshot.mode == ExportMode.Composition && snapshot.video?.available == true,
         ).copy(projectName = snapshot.sourceName.takeUnless(String::isBlank))
     }
 
@@ -1174,6 +1230,9 @@ internal class EditorViewModel @Inject constructor(
                         it.withStyleFields(projectStyle).copy(
                             sourceName = projectName,
                             currentSource = source,
+                            video = if (newProject) null else it.video,
+                            exportMode = if (newProject) ExportMode.PureDanmu else it.exportMode,
+                            videoRangeConflict = !newProject && it.videoRangeConflict,
                             replayDownloadable = replayDownloadable(source),
                             replayInfo = replay,
                             importRevision = if (imported.document.comments.isEmpty()) it.importRevision else it.importRevision + 1,

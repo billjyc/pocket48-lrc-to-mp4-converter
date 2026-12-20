@@ -137,12 +137,18 @@ internal data class EditorUiState(
 
     /** 素材未失效时才允许选择完整合成。 */
     val compositionAvailable get() = video?.available == true
-    val exportModeOptions get() = if (compositionAvailable) ExportMode.entries.toList() else listOf(ExportMode.PureDanmu)
+    val exportModeOptions get() = when {
+        !compositionAvailable -> listOf(ExportMode.PureDanmu)
+        document?.comments?.isEmpty() == true -> listOf(ExportMode.Composition)
+        else -> ExportMode.entries.toList()
+    }
 
     /** 素材被移除或失效后不保留已不合法的选择，直接回落纯弹幕。 */
     val effectiveExportMode get() = if (exportMode.allowedFor(video)) exportMode else ExportMode.defaultFor(video)
 
-    val canExport get() = ready && !preparingTimeline && timeline.isNotEmpty() && formValid && canImport &&
+    val canExport get() = ready && !preparingTimeline && (timeline.isNotEmpty() ||
+        (document?.comments?.isEmpty() == true && compositionAvailable && effectiveExportMode == ExportMode.Composition)) &&
+        formValid && canImport &&
         clip != null
     val hasCommentsBeyondDuration get() = timeline.lastOrNull()?.let { it.timeMs >= durationMs } == true
     val styleFields get() = EditorStyleFields(
@@ -209,6 +215,7 @@ internal sealed interface EditorUiEvent {
     data class PermissionLaunchFailed(val permission: ExportPermission) : EditorUiEvent
     data class CancelExport(val id: String) : EditorUiEvent
     data object PickVideo : EditorUiEvent
+    data class CreateVideoProject(val uri: String) : EditorUiEvent
     data class VideoPicked(val uri: String) : EditorUiEvent
     data object ReplaceVideo : EditorUiEvent
     data object RemoveVideo : EditorUiEvent

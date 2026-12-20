@@ -64,13 +64,13 @@ class ImportScreenAccessibilityTest {
 
     @Test
     fun importSheetKeepsPrimaryActionInsideTheWindow() {
-        compose.onNode(hasText("导入直播链接") and hasClickAction()).performScrollTo().performClick()
+        compose.onNode(hasText("开始创作") and hasClickAction()).performScrollTo().performClick()
         // 弹层在独立窗口里，用语义根节点取窗口底部，避免依赖 activity 的可用高度。
         val windowBottom = compose.onAllNodes(isRoot()).fetchSemanticsNodes().maxOf { it.boundsInRoot.bottom }
-        val action = compose.onNode(hasText("开始创作") and hasClickAction()).fetchSemanticsNode().boundsInRoot
+        val action = compose.onNode(hasText("进入编辑器") and hasClickAction()).fetchSemanticsNode().boundsInRoot
         println("A11Y sheet windowBottom=$windowBottom action=$action")
-        assertTrue("「开始创作」超出窗口底部：$action > $windowBottom", action.bottom <= windowBottom)
-        assertTrue("「开始创作」下方缺少安全间距：$action", windowBottom - action.bottom >= 8f)
+        assertTrue("「进入编辑器」超出窗口底部：$action > $windowBottom", action.bottom <= windowBottom)
+        assertTrue("「进入编辑器」下方缺少安全间距：$action", windowBottom - action.bottom >= 8f)
     }
 
     private fun importLink() {
@@ -87,9 +87,9 @@ class ImportScreenAccessibilityTest {
             }
             thread(isDaemon = true) { request.run() }
             val address = "http://127.0.0.1:${server.localPort}/lrc"
-            compose.onNode(hasText("导入直播链接") and hasClickAction()).performScrollTo().performClick()
+            compose.onNode(hasText("开始创作") and hasClickAction()).performScrollTo().performClick()
             compose.onNode(hasSetTextAction()).performTextReplacement(address)
-            compose.onNode(hasText("开始创作") and hasClickAction()).performClick()
+            compose.onNode(hasText("进入编辑器") and hasClickAction()).performClick()
             compose.waitUntil(15_000) {
                 compose.onAllNodesWithContentDescription("返回").fetchSemanticsNodes().isNotEmpty()
             }

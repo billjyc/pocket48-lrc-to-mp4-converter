@@ -27,10 +27,9 @@ class AiHomeIntegrationTest {
     }
 
     @Test
-    fun homeShowsAiEntryNextToNormalCreationTasksAndTemplates() {
-        compose.onNodeWithText("AI 直播创作").assertExists()
-        compose.onNodeWithText("发现直播精彩片段").assertExists()
-        compose.onNodeWithText("导入本地视频").assertExists()
+    fun homeShowsOneCreationEntryAlongsideTasksAndTemplates() {
+        compose.onNodeWithText("AI 直播创作").assertDoesNotExist()
+        compose.onNodeWithText("导入本地视频").assertDoesNotExist()
         compose.onNodeWithText("开始创作").assertExists()
         compose.onNodeWithText("分析任务").performScrollTo().assertExists()
         compose.onNodeWithText("我的模板").performScrollTo().assertExists()
@@ -42,14 +41,11 @@ class AiHomeIntegrationTest {
     }
 
     @Test
-    fun homeAiLinkDialogAndExistingNormalCreationEntryBothWork() {
-        clickScrollableAction("＋ 粘贴直播链接")
-        compose.onNodeWithText("粘贴直播回放链接").assertExists()
-        compose.onNodeWithText("取消").performClick()
-        compose.waitForIdle()
-
-        clickScrollableAction("导入直播链接")
-        compose.onNodeWithText("开始创作").assertExists()
+    fun creationSheetOffersBothSourcesWithoutASeparateModeChoice() {
+        clickScrollableAction("开始创作")
+        compose.onNodeWithText("直播链接或 ID").assertExists()
+        compose.onNodeWithText("进入编辑器").assertExists()
+        compose.onNodeWithText("导入本地视频").assertExists()
         compose.onNodeWithText("选择本地 LRC").assertDoesNotExist()
     }
 
@@ -61,7 +57,7 @@ class AiHomeIntegrationTest {
 
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.waitForIdle()
-        compose.onNodeWithText("发现直播精彩片段").assertExists()
+        compose.onNodeWithText("开始创作").assertExists()
         compose.onNodeWithText("登录分析服务").assertDoesNotExist()
     }
 

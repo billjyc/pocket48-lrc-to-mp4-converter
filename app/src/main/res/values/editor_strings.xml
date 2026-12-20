@@ -1,8 +1,8 @@
 <resources>
-    <string name="editor_import">导入直播链接</string>
-    <string name="editor_url">直播分享链接</string>
+    <string name="editor_import">新建项目</string>
+    <string name="editor_url">直播链接或 ID</string>
     <string name="editor_url_example" translatable="false">https://h5.48.cn/…/?id=…</string>
-    <string name="editor_read_url">开始创作</string>
+    <string name="editor_read_url">进入编辑器</string>
     <string name="editor_imported">%1$s · %2$d 条留言</string>
     <string name="editor_last_comment">末条留言 %1$s</string>
     <string name="editor_error_count">查看 %1$d 行解析错误</string>

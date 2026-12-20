@@ -129,6 +129,7 @@ internal fun VideoAssetPanel(
             }
         }
         else -> {
+            val canRemove = state.document?.comments?.isEmpty() != true
             VideoCard(asset, loadThumbnail)
             if (asset.available) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -137,13 +138,13 @@ internal fun VideoAssetPanel(
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                         shape = MaterialTheme.shapes.medium,
                     ) { Text(stringResource(R.string.video_replace)) }
-                    OutlinedButton(
+                    if (canRemove) OutlinedButton(
                         onClick = { onEvent(EditorUiEvent.RemoveVideo) },
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                         shape = MaterialTheme.shapes.medium,
                     ) { Text(stringResource(R.string.video_remove), color = MaterialTheme.colorScheme.error) }
                 }
-                WorkspaceMessage(stringResource(R.string.video_remove_hint))
+                if (canRemove) WorkspaceMessage(stringResource(R.string.video_remove_hint))
                 VideoDisplayControls(state.style, asset.metadata.hasAudio, onEvent)
             } else {
                 WorkspaceMessage(stringResource(R.string.video_unavailable_reason), error = true)
@@ -153,7 +154,7 @@ internal fun VideoAssetPanel(
                         modifier = Modifier.weight(1f).heightIn(min = 52.dp),
                         shape = MaterialTheme.shapes.medium,
                     ) { Text(stringResource(R.string.video_reauthorize)) }
-                    OutlinedButton(
+                    if (canRemove) OutlinedButton(
                         onClick = { onEvent(EditorUiEvent.RemoveVideo) },
                         modifier = Modifier.weight(1f).heightIn(min = 52.dp),
                         shape = MaterialTheme.shapes.medium,

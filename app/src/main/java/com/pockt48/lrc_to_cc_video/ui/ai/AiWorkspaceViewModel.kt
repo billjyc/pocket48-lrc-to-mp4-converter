@@ -878,6 +878,10 @@ internal class AiWorkspaceViewModel @Inject constructor(
         }
     }
 
+    fun analyzeVideo(asset: VideoAsset) {
+        if (runtime.serviceEnabled && asset.available) applySelectedAsset(asset, fromReplay = false)
+    }
+
     private fun applySelectedAsset(asset: VideoAsset, fromReplay: Boolean) {
         // 更换/重新选择素材视为新流程：旧任务结果与授权状态不沿用，避免跨素材串台。
         fakeSimulationJob?.cancel()

@@ -145,6 +145,14 @@ class PrepareExportUseCaseTest {
         assertEquals(ExportMode.Composition, plan.mode)
     }
 
+    @Test
+    fun localVideoWithoutCommentsUsesEntireSourceDuration() {
+        val plan = prepare(emptyList(), VideoStyle(), video = asset(),
+            mode = ExportMode.Composition, allowEmptyTimeline = true)
+        assertEquals(2_000_000L, plan.clip.durationUs)
+        assertEquals(ExportMode.Composition, plan.mode)
+    }
+
     private fun asset() = VideoAsset(
         id = "v",
         fingerprint = "f".repeat(32),

@@ -39,6 +39,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportAudioTrack
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.R
+import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
 import com.pockt48.lrc_to_cc_video.ui.ai.AiEvent
 import com.pockt48.lrc_to_cc_video.ui.ai.AiPickPurpose
 import com.pockt48.lrc_to_cc_video.ui.ai.AiWorkspaceScreen
@@ -87,6 +88,9 @@ internal fun EditorScreen(
     }
     val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         uri?.let { model.onEvent(EditorUiEvent.VideoPicked(it.toString())) }
+    }
+    val localPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        uri?.let { model.onEvent(EditorUiEvent.CreateVideoProject(it.toString())) }
     }
     var aiPickPurpose by rememberSaveable { mutableStateOf(AiPickPurpose.Source) }
     val aiVideoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -158,15 +162,18 @@ internal fun EditorScreen(
 
     val routeState = rememberSaveableStateHolder()
     val previewPosition = androidx.compose.runtime.key("projectPositionUs") {
-        rememberSaveable(state.document) { mutableLongStateOf(-1) }
+        rememberSaveable(state.projectId, state.document) { mutableLongStateOf(-1) }
     }
     val playback = androidx.compose.runtime.remember(previewPosition) { EditorPlayback(previewPosition) }
     var page by rememberSaveable { mutableStateOf(WorkspacePage.Home) }
+    var returnToEditor by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(aiState.screen) {
         if (aiState.screen != null && page != WorkspacePage.Ai) {
+            returnToEditor = page == WorkspacePage.Style
             page = WorkspacePage.Ai
         } else if (aiState.screen == null && page == WorkspacePage.Ai) {
-            page = WorkspacePage.Home
+            page = if (returnToEditor && state.document != null) WorkspacePage.Style else WorkspacePage.Home
+            returnToEditor = false
         }
     }
     LaunchedEffect(page) {
@@ -398,9 +405,17 @@ internal fun EditorScreen(
         )
     } else if (page == WorkspacePage.Style && state.document != null) {
         routeState.SaveableStateProvider(WorkspacePage.Style.name) {
+            val video = state.video
+            val link = state.currentSource as? CommentSource.Link
             EditorWorkspaceScreen(state, createPreview, playback, model::onEvent, back,
                 onTemplate = { openTemplate(false, it) }, onLibrary = openLibrary, loadImage = loadImage,
                 loadVideoThumbnail = loadVideoThumbnail,
+                onAnalyze = when {
+                    !aiState.serviceEnabled -> null
+                    video?.available == true -> ({ aiWorkspace.analyzeVideo(video) })
+                    link != null && state.replayDownloadable -> ({ aiWorkspace.onEvent(AiEvent.LinkSubmitted(link.address)) })
+                    else -> null
+                },
                 outputChoices = templateState.workspaceOutput,
                 onOutputRequest = { templates.onEvent(CustomTemplateEvent.QueryWorkspaceOutput(it)) },
                 onGenerate = requestExport, onSaveDefaults = { confirmDefaults = true }, onFullscreen = {
@@ -494,7 +509,7 @@ internal fun EditorScreen(
                         navigation = navigation,
                         aiState = aiState,
                         onAiEvent = aiWorkspace::onEvent,
-                        onPickAiVideo = { launchAiPicker(AiPickPurpose.Source) },
+                        onPickLocalVideo = { localPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) },
                     )
                 }
             }
