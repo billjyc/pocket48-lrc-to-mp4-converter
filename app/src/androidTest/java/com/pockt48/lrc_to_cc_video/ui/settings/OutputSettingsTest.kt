@@ -2,6 +2,8 @@ package com.pockt48.lrc_to_cc_video.ui.settings
 
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -27,13 +29,26 @@ class OutputSettingsTest {
         compose.onNodeWithText("24 FPS").assertDoesNotExist()
         // UX-06：默认导出设置只读展示摘要，不出现可编辑的比例/分辨率选项。
         compose.onNodeWithText("当前默认画面").assertExists()
-        compose.onNodeWithText("8:3").assertDoesNotExist()
+        // 只读摘要可能包含任意已保存比例，不可点击才是只读语义。
+        compose.onNode(hasText("8:3") and hasClickAction()).assertDoesNotExist()
+        compose.onNode(hasText("16:9") and hasClickAction()).assertDoesNotExist()
         compose.waitUntil(10_000) {
             compose.onAllNodesWithText("前往默认画面设置").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("前往默认画面设置").performScrollTo().performClick()
         compose.waitUntil(10_000) {
             compose.onAllNodesWithText("默认画面").fetchSemanticsNodes().isNotEmpty()
+        }
+        // 归一化起始基准，避免上次运行遗留的 8:3/960×360 导致重复执行失败。
+        select("16:9")
+        select("1920×1080")
+        if (compose.onAllNodesWithText("保存新项目默认样式").fetchSemanticsNodes()
+                .any { !it.config.contains(SemanticsProperties.Disabled) }
+        ) {
+            compose.onNodeWithText("保存新项目默认样式").performClick()
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithText("设置已保存。").fetchSemanticsNodes().isNotEmpty()
+            }
         }
         select("8:3")
         select("960×360")
@@ -72,6 +87,28 @@ class OutputSettingsTest {
         }
         compose.onNodeWithText("存储管理").performScrollTo().performClick()
         compose.onNodeWithText(folder).assertExists()
+
+        // 恢复全局默认值与保存文件夹，避免污染后续真机测试或重复执行。
+        compose.onNode(hasSetTextAction()).performTextReplacement("直播弹幕")
+        select("保存文件夹")
+        compose.onNodeWithContentDescription("返回").performClick()
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("相册 · Movies/直播弹幕").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("默认画面").performScrollTo().performClick()
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("默认画面").fetchSemanticsNodes().isNotEmpty()
+        }
+        select("16:9")
+        select("1920×1080")
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("保存新项目默认样式").fetchSemanticsNodes()
+                .any { !it.config.contains(SemanticsProperties.Disabled) }
+        }
+        compose.onNodeWithText("保存新项目默认样式").performClick()
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("设置已保存。").fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     private fun select(label: String) {

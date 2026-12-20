@@ -58,7 +58,7 @@ class ImportScreenAccessibilityTest {
         val spoken = row!!.config[SemanticsProperties.Text].joinToString(" ") { it.text }
         println("A11Y recent row: '$spoken'")
         assertTrue("朗读内容缺少项目名：$spoken", spoken.contains("直播回放"))
-        assertTrue("朗读内容缺少比例：$spoken", spoken.contains("16:9"))
+        assertTrue("朗读内容缺少比例：$spoken", Regex("\\d+:\\d+").containsMatchIn(spoken))
         assertTrue("朗读内容缺少编辑时间：$spoken", spoken.contains("今天"))
     }
 
