@@ -175,9 +175,9 @@ internal class AiWorkspaceViewModel @Inject constructor(
                     AiPickPurpose.Relink -> relinkSource(event.uri)
                 }
             }
-            is AiEvent.LinkSubmitted -> startLinkDownload(event.raw)
+            is AiEvent.LinkSubmitted -> startLinkDownload(event.raw, event.projectId)
             AiEvent.CancelSourceLoad -> cancelSourceLoad()
-            AiEvent.RetryLinkDownload -> pendingLinkAddress?.let(::startLinkDownload)
+            AiEvent.RetryLinkDownload -> pendingLinkAddress?.let { startLinkDownload(it) }
             is AiEvent.ServerAddressChanged -> mutableState.update {
                 it.copy(login = it.login.copy(serverInput = event.value, error = null))
             }
@@ -483,8 +483,10 @@ internal class AiWorkspaceViewModel @Inject constructor(
         queueOwnerJob = null
         restoredDanmaku = null
         if (clearSaved) clearSavedJob()
+        savedState.remove<String>(KEY_PROJECT_ID)
         mutableState.update {
             it.copy(
+                projectId = null,
                 job = AiJobUi(),
                 results = AiResultsUi(),
                 reanalysis = AiReanalysisUi(evidenceMode = defaultEvidenceMode()),
@@ -536,6 +538,9 @@ internal class AiWorkspaceViewModel @Inject constructor(
         if (savedMatches) {
             linkedAssetFingerprint = savedState.get(KEY_ASSET_FP)
             resultSourceFingerprint = savedState.get(KEY_RESULT_FP)
+            savedState.get<String>(KEY_PROJECT_ID)?.let { projectId ->
+                mutableState.update { it.copy(projectId = projectId) }
+            }
         }
         val restoredAsset = if (savedMatches) {
             val assetId = savedState.get<String>(KEY_ASSET_ID)
@@ -736,13 +741,14 @@ internal class AiWorkspaceViewModel @Inject constructor(
 
     // ---- Source material ----
 
-    private fun startLinkDownload(raw: String) {
+    private fun startLinkDownload(raw: String, projectId: String? = null) {
         val address = SharedLink.urlIn(raw) ?: raw.trim()
         if (!replayDownloads.downloadable(address)) {
             pendingLinkAddress = null
             mutableState.update {
                 it.copy(
                     screen = AiScreen.Source,
+                    projectId = projectId ?: it.projectId,
                     source = AiSourceUi(error = "请输入有效的口袋48成员直播回放链接"),
                 )
             }
@@ -754,6 +760,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
         mutableState.update {
             it.copy(
                 screen = AiScreen.Source,
+                projectId = projectId ?: it.projectId,
                 source = AiSourceUi(loading = AiSourceLoad.ResolvingLink),
                 consent = AiConsentUi(),
             )
@@ -761,9 +768,19 @@ internal class AiWorkspaceViewModel @Inject constructor(
         val epoch = scopeEpoch
         sourceJob = viewModelScope.launch {
             try {
+                // 共享素材索引：已由编辑器或前一次分析下载过的同一回放直接复用，不再下载。
+                val reusable = replayDownloads.reusableAssetId(address)
+                if (reusable != null) {
+                    if (epoch != scopeEpoch) return@launch
+                    adoptDownloadedAsset(reusable, epoch)
+                    return@launch
+                }
                 val media = replayDownloads.resolve(address)
                 if (epoch != scopeEpoch) return@launch
                 replayDownloads.submit(media)
+                if (epoch != scopeEpoch) return@launch
+                // 同一回放的在途请求可能由另一方发起：提交后立即绑定当前共享状态。
+                onReplayState(replayDownloads.state.value)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -909,7 +926,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
             }
             return
         }
-        applySelectedAsset(asset, fromReplay = true)
+        applySelectedAsset(asset, fromReplay = true, projectId = mutableState.value.projectId)
     }
 
     private fun importSource(uri: String) {
@@ -943,7 +960,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
                     }
                     return@launch
                 }
-                applySelectedAsset(asset, fromReplay = false)
+                applySelectedAsset(asset, fromReplay = false, projectId = mutableState.value.projectId)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -956,11 +973,13 @@ internal class AiWorkspaceViewModel @Inject constructor(
         }
     }
 
-    fun analyzeVideo(asset: VideoAsset) {
-        if (runtime.serviceEnabled && asset.available) applySelectedAsset(asset, fromReplay = false)
+    fun analyzeVideo(asset: VideoAsset, projectId: String? = null) {
+        if (runtime.serviceEnabled && asset.available) {
+            applySelectedAsset(asset, fromReplay = false, projectId = projectId)
+        }
     }
 
-    private fun applySelectedAsset(asset: VideoAsset, fromReplay: Boolean) {
+    private fun applySelectedAsset(asset: VideoAsset, fromReplay: Boolean, projectId: String? = null) {
         // 更换/重新选择素材视为新流程：旧任务结果与授权状态不沿用，避免跨素材串台。
         fakeSimulationJob?.cancel()
         pollJob?.cancel()
@@ -978,6 +997,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
         mutableState.update {
             it.copy(
                 screen = AiScreen.Source,
+                projectId = projectId,
                 source = AiSourceUi(asset = asset, fromReplay = fromReplay, error = null),
                 consent = AiConsentUi(),
                 job = AiJobUi(),
@@ -3104,6 +3124,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
         savedState[KEY_ASSET_ID] = current.source.asset?.id
         savedState[KEY_ASSET_FP] = linkedAssetFingerprint
         savedState[KEY_RESULT_FP] = resultSourceFingerprint
+        current.projectId?.let { savedState[KEY_PROJECT_ID] = it } ?: savedState.remove<String>(KEY_PROJECT_ID)
     }
 
     private fun clearSavedJob() {
@@ -3157,6 +3178,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
         private const val KEY_ASSET_ID = "ai_asset_id"
         private const val KEY_ASSET_FP = "ai_asset_fp"
         private const val KEY_RESULT_FP = "ai_result_fp"
+        private const val KEY_PROJECT_ID = "ai_project_id"
         private const val REVIEW_LOAD_FAILED = "无法读取已保存的审核记录，请稍后重试"
     }
 }

@@ -98,6 +98,14 @@ internal class VideoAssetStore @Inject constructor(
         if (readable(asset)) asset else asset.copy(access = VideoAssetAccess.Unavailable)
     }
 
+    override suspend fun findReusableBySourceId(sourceId: String): VideoAsset? = withContext(Dispatchers.IO) {
+        val candidates = mutex.withLock {
+            drainPendingLocked()
+            read().filter { it.sourceId == sourceId }
+        }
+        candidates.sortedByDescending { it.version }.firstOrNull(::readable)
+    }
+
     override suspend fun lease(id: String): VideoLease? = withContext(Dispatchers.IO) {
         val asset = mutex.withLock {
             drainPendingLocked()

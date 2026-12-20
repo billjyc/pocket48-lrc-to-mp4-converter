@@ -199,6 +199,27 @@ internal class EditorViewModel @Inject constructor(
                     }
                     syncReplayTask(draft.source)
                     draft.videoSourceId?.let(::restoreVideo)
+                    draft.source?.let { source ->
+                        try {
+                            // 稳定项目 ID 写回最近记录；旧记录只补 projectId，不改变顺序与编辑时间。
+                            val entries = recent.remember(
+                                RecentImport(
+                                    draft.imported.name,
+                                    source,
+                                    title = draft.replay?.title,
+                                    streamerName = draft.replay?.streamerName,
+                                    startedAtMs = draft.replay?.startedAtMs,
+                                    projectId = draft.id,
+                                ),
+                                System.currentTimeMillis(),
+                            )
+                            state.update { it.copy(recentImports = entries) }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            Log.w(TAG, "Could not bind restored project id to recent imports", error)
+                        }
+                    }
                 }
                 computeTimeline()
             } catch (cancelled: CancellationException) {
@@ -225,7 +246,8 @@ internal class EditorViewModel @Inject constructor(
                 applyReplayDownload()
                 when (download) {
                     is ReplayDownloadState.Saved -> {
-                        if (awaitingReplayAsset && download.id == currentReplayTaskId) {
+                        // 同一回放可能由 AI 分析或编辑器任一方发起；完成时统一登记到当前项目。
+                        if (download.id == currentReplayTaskId) {
                             adoptDownloadedReplay(download.assetId)
                         }
                         awaitingReplayAsset = false
@@ -470,6 +492,7 @@ internal class EditorViewModel @Inject constructor(
                     load(source)
                 }
             }
+            is EditorUiEvent.OpenProject -> openProject(event.projectId)
             is EditorUiEvent.RenameProject -> renameProject(event)
             EditorUiEvent.DeleteCurrentProject -> deleteCurrentProject()
             is EditorUiEvent.DeleteRecentProject -> deleteRecentProject(event.source)
@@ -574,8 +597,19 @@ internal class EditorViewModel @Inject constructor(
                 (state.value.replayDownload as? ReplayDownloadState.Working)?.let { replayDownloads.cancel(it.id) }
             }
             EditorUiEvent.ResumeReplayDownload -> resumeReplayDownload()
-            EditorUiEvent.DismissReplayResult -> state.update {
-                it.copy(replayError = null, replayDownload = ReplayDownloadState.Idle)
+            EditorUiEvent.DismissReplayResult -> {
+                state.update { it.copy(replayError = null, replayDownload = ReplayDownloadState.Idle) }
+                currentReplayTaskId?.let { taskId ->
+                    viewModelScope.launch {
+                        try {
+                            replayDownloads.discard(taskId)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            Log.w(TAG, "Could not discard replay download $taskId", error)
+                        }
+                    }
+                }
             }
         }
     }
@@ -771,6 +805,12 @@ internal class EditorViewModel @Inject constructor(
         state.update { it.copy(replayResolving = true, replayError = null, replaySource = null) }
         viewModelScope.launch {
             try {
+                val reusable = reusableReplayAsset(link)
+                if (reusable != null) {
+                    state.update { it.copy(replayResolving = false, replaySource = null, replayError = null) }
+                    attachReplayAsset(reusable)
+                    return@launch
+                }
                 val media = replayDownloads.resolve(link.address)
                 state.update { it.copy(replayResolving = false, replaySource = media) }
             } catch (cancelled: CancellationException) {
@@ -782,6 +822,41 @@ internal class EditorViewModel @Inject constructor(
                     it.copy(replayResolving = false, replayError = error.localizedMessage ?: "无法解析该回放链接，请重试")
                 }
             }
+        }
+    }
+
+    /** 按回放来源复用已下载且文件有效的本地素材，避免同一场回放被编辑与 AI 分析重复下载。 */
+    private suspend fun reusableReplayAsset(source: CommentSource?): VideoAsset? {
+        val link = source as? CommentSource.Link ?: return null
+        val assetId = try {
+            replayDownloads.reusableAssetId(link.address)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w(TAG, "Could not check reusable replay asset", error)
+            null
+        } ?: return null
+        return try {
+            videos.verify(assetId)?.takeIf { it.available }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w(TAG, "Could not verify reusable replay asset", error)
+            null
+        }
+    }
+
+    private fun attachReplayAsset(asset: VideoAsset) {
+        saveVideoReference(asset.id)
+        state.update {
+            it.copy(
+                video = asset,
+                exportMode = exportModeFor(asset),
+                videoRangeConflict = it.videoConflict(it.exportRange, asset),
+                replaySource = null,
+                replayResolving = false,
+                replayError = null,
+            )
         }
     }
 
@@ -826,21 +901,11 @@ internal class EditorViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val asset = videos.verify(assetId)
-                if (asset == null) {
+                if (asset == null || !asset.available) {
                     state.update { it.copy(replayError = "下载已完成，但未找到视频素材，请重试") }
                     return@launch
                 }
-                saveVideoReference(asset.id)
-                state.update {
-                    it.copy(
-                        video = asset,
-                        exportMode = exportModeFor(asset),
-                        videoRangeConflict = it.videoConflict(it.exportRange, asset),
-                        replaySource = null,
-                        replayResolving = false,
-                        replayError = null,
-                    )
-                }
+                attachReplayAsset(asset)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -1171,7 +1236,7 @@ internal class EditorViewModel @Inject constructor(
         }
     }
 
-    private fun load(source: CommentSource) {
+    private fun load(source: CommentSource, preferredProjectId: String? = null) {
         if (!state.value.canImport) return
         state.update {
             it.copy(loading = true, importError = null, linkError = false, exportError = null, projectActionError = null,
@@ -1187,12 +1252,16 @@ internal class EditorViewModel @Inject constructor(
                     return@launch
                 }
                 val current = state.value
-                val newProject = draftId == null || source != activeSource
-                val customName = current.recentImports.firstOrNull { it.source == source }?.customName
+                val recentEntry = current.recentImports.firstOrNull { it.source == source }
+                val newProject = draftId == null || source != activeSource ||
+                    (preferredProjectId != null && preferredProjectId != current.projectId)
+                val customName = recentEntry?.customName
                 val defaults = if (newProject && imported.document.comments.isNotEmpty()) readProjectDefaults() else null
                 val projectStyle = if (newProject) pendingTemplate ?: defaults ?: current.style else current.style
                 val projectRange = if (newProject) ExportRange() else current.exportRange
                 ensureActive()
+                // 共享素材索引：同一回放已有有效下载时直接复用，不重复下载整场回放。
+                val reusableAsset = if (newProject) reusableReplayAsset(source) else null
                 val replay = if (newProject) resolveReplayForSource(source) else state.value.replayInfo
                 // 优先使用真实直播标题，无可用信息时回退「直播回放」；主播与开播时间只用于首页副标题。
                 val title = replay?.title?.takeIf(String::isNotBlank)
@@ -1205,7 +1274,11 @@ internal class EditorViewModel @Inject constructor(
                 var nextFrameRateInvalidType = current.frameRateInvalidType
                 withContext(NonCancellable) {
                     if (imported.document.comments.isNotEmpty()) {
-                        val id = UUID.randomUUID().toString()
+                        val id = if (newProject) {
+                            preferredProjectId ?: recentEntry?.projectId ?: UUID.randomUUID().toString()
+                        } else {
+                            current.projectId ?: draftId ?: UUID.randomUUID().toString()
+                        }
                         val baseline = if (newProject) defaults ?: VideoStyle() else projectBaseline
                         val projectFrameRate = if (newProject) ProjectFrameRate.DEFAULT_FPS else {
                             current.frameRateFps?.takeIf(ProjectFrameRate::isValid) ?: ProjectFrameRate.DEFAULT_FPS
@@ -1214,6 +1287,7 @@ internal class EditorViewModel @Inject constructor(
                         drafts.replace(ProjectDraft(
                             id, imported.copy(name = projectName), projectStyle, source,
                             baseline, exportRange = projectRange, replay = replay,
+                            videoSourceId = if (newProject) reusableAsset?.id else current.video?.id,
                             frameRateFps = projectFrameRate,
                             frameRateFieldState = FrameRateFieldState.Parsed,
                         ))
@@ -1230,9 +1304,12 @@ internal class EditorViewModel @Inject constructor(
                         it.withStyleFields(projectStyle).copy(
                             sourceName = projectName,
                             currentSource = source,
-                            video = if (newProject) null else it.video,
-                            exportMode = if (newProject) ExportMode.PureDanmu else it.exportMode,
-                            videoRangeConflict = !newProject && it.videoRangeConflict,
+                            video = if (newProject) reusableAsset else it.video,
+                            // 同来源重新加载保留既有项目 ID、素材与编辑参数，不新建项目副本。
+                            exportMode = if (newProject) exportModeFor(reusableAsset) else it.exportMode,
+                            videoRangeConflict = if (newProject) {
+                                reusableAsset?.let { asset -> it.videoConflict(projectRange, asset) } ?: false
+                            } else it.videoRangeConflict,
                             replayDownloadable = replayDownloadable(source),
                             replayInfo = replay,
                             importRevision = if (imported.document.comments.isEmpty()) it.importRevision else it.importRevision + 1,
@@ -1261,6 +1338,7 @@ internal class EditorViewModel @Inject constructor(
                                 title = title,
                                 streamerName = replay?.streamerName,
                                 startedAtMs = replay?.startedAtMs,
+                                projectId = nextProjectId,
                             ),
                             System.currentTimeMillis(),
                         )
@@ -1282,6 +1360,14 @@ internal class EditorViewModel @Inject constructor(
                 state.update { it.copy(loading = false, committingImport = false, importProgress = null) }
             }
         }
+    }
+
+    private fun openProject(projectId: String) {
+        val current = state.value
+        if (!current.canImport) return
+        if (current.projectId == projectId && draftId == projectId) return
+        val entry = current.recentImports.firstOrNull { it.projectId == projectId } ?: return
+        load(entry.source, preferredProjectId = projectId)
     }
 
     fun savePreviewPosition(positionUs: Long) {

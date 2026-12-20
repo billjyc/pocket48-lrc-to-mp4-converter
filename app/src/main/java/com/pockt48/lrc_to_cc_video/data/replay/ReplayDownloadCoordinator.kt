@@ -118,13 +118,15 @@ internal class ReplayDownloadCoordinator @Inject constructor(
      */
     suspend fun submit(source: ReplayMediaSource, startService: (String) -> Unit) = withContext(NonCancellable) {
         restore()
-        val id = withContext(Dispatchers.IO) {
+        val id = taskId(source.liveId)
+        val started = withContext(Dispatchers.IO) {
             mutex.withLock {
                 val current = _state.value
-                if (current is ReplayDownloadState.Working && !current.cancelling) {
+                if (current is ReplayDownloadState.Working) {
+                    // 同一回放的在途请求直接合并：复用已有任务与服务，不重复下载。
+                    if (current.id == id && !current.cancelling) return@withLock null
                     throw ReplayDownloadException("已有回放正在下载，请先取消或等待完成")
                 }
-                val id = taskId(source.liveId)
                 journal.write(
                     ReplayDownloadJournal.Record(
                         id = id,
@@ -145,7 +147,7 @@ internal class ReplayDownloadCoordinator @Inject constructor(
                 id
             }
         }
-        withContext(Dispatchers.Main.immediate) { startService(id) }
+        if (started != null) withContext(Dispatchers.Main.immediate) { startService(started) }
     }
 
     fun hasWork(id: String): Boolean = activeId == id

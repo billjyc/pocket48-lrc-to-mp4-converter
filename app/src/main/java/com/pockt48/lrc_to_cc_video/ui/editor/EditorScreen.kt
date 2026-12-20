@@ -176,6 +176,13 @@ internal fun EditorScreen(
             returnToEditor = false
         }
     }
+    LaunchedEffect(aiState.screen, aiState.projectId, state.recentImports.isEmpty()) {
+        // 已有 AI 任务携带稳定项目 ID：恢复任务时定位并打开对应项目，不新建项目副本。
+        val target = aiState.projectId
+        if (aiState.screen != null && target != null && state.projectId != target) {
+            model.onEvent(EditorUiEvent.OpenProject(target))
+        }
+    }
     LaunchedEffect(page) {
         if (page == WorkspacePage.Ai) {
             lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -412,8 +419,10 @@ internal fun EditorScreen(
                 loadVideoThumbnail = loadVideoThumbnail,
                 onAnalyze = when {
                     !aiState.serviceEnabled -> null
-                    video?.available == true -> ({ aiWorkspace.analyzeVideo(video) })
-                    link != null && state.replayDownloadable -> ({ aiWorkspace.onEvent(AiEvent.LinkSubmitted(link.address)) })
+                    video?.available == true -> ({ aiWorkspace.analyzeVideo(video, state.projectId) })
+                    link != null && state.replayDownloadable -> ({
+                        aiWorkspace.onEvent(AiEvent.LinkSubmitted(link.address, state.projectId))
+                    })
                     else -> null
                 },
                 outputChoices = templateState.workspaceOutput,

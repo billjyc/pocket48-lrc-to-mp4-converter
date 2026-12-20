@@ -14,6 +14,8 @@ internal data class RecentImport(
     val streamerName: String? = null,
     /** 直播开始时间（毫秒）；仅用于首页展示，不参与弹幕时间轴。 */
     val startedAtMs: Long? = null,
+    /** 稳定项目 ID；重复打开最近项目或定位 AI 任务对应项目时复用，旧记录缺省为 null。 */
+    val projectId: String? = null,
 ) {
     val displayName get() = customName ?: title?.takeIf(String::isNotBlank) ?: name
 }
@@ -44,7 +46,14 @@ internal object RecentImportRules {
 
     fun remember(entries: List<RecentImport>, entry: RecentImport, editedAt: Long): List<RecentImport> =
         if (entries.any { it.source == entry.source }) {
-            entries
+            // 旧记录缺少稳定项目 ID 时补写；其余字段与顺序保持不变，打开项目不算编辑。
+            if (entry.projectId == null) entries else {
+                val index = entries.indexOfFirst { it.source == entry.source }
+                if (index < 0 || entries[index].projectId == entry.projectId) entries
+                else entries.mapIndexed { i, item ->
+                    if (i == index) item.copy(projectId = entry.projectId) else item
+                }
+            }
         } else {
             (listOf(entry.copy(lastEditedAt = editedAt)) + entries).take(Limit)
         }

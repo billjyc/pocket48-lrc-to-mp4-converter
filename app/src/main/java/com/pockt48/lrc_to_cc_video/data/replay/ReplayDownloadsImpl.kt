@@ -7,6 +7,7 @@ import com.pockt48.lrc_to_cc_video.data.lrc.Pocket48Replay
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadState
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayMediaSource
 import com.pockt48.lrc_to_cc_video.domain.repository.ReplayDownloads
+import com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -22,10 +23,16 @@ internal class ReplayDownloadsImpl @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val resolver: ReplaySourceResolver,
     private val coordinator: ReplayDownloadCoordinator,
+    private val assets: VideoAssets,
 ) : ReplayDownloads {
     override fun downloadable(address: String): Boolean = liveId(address) != null
 
     override fun taskId(address: String): String? = liveId(address)?.let(coordinator::taskId)
+
+    override suspend fun reusableAssetId(address: String): String? {
+        val id = liveId(address) ?: return null
+        return assets.findReusableBySourceId("replay:$id")?.id
+    }
 
     override suspend fun resolve(address: String): ReplayMediaSource {
         val liveId = liveId(address)

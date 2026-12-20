@@ -43,6 +43,20 @@ class RecentImportRulesTest {
     }
 
     @Test
+    fun rememberFillsStableProjectIdWithoutChangingEditTimeOrOrder() {
+        val older = entry("https://a", editedAt = 100L)
+        val newer = entry("https://b", editedAt = 200L)
+        val bound = older.copy(projectId = "project-1")
+
+        val result = RecentImportRules.remember(listOf(newer, older), bound, editedAt = 999L)
+
+        assertEquals(listOf("https://b", "https://a"), result.addresses())
+        assertEquals(null, result[0].projectId)
+        assertEquals("project-1", result[1].projectId)
+        assertEquals(100L, result[1].lastEditedAt)
+    }
+
+    @Test
     fun rememberLimitsTheHistoryToTheNewestFiveProjects() {
         val entries = (1..RecentImportRules.Limit).map { entry("https://$it", editedAt = it.toLong()) }
 

@@ -1,13 +1,21 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import com.pockt48.lrc_to_cc_video.domain.model.BackgroundImage
 import com.pockt48.lrc_to_cc_video.domain.model.CustomBackground
 import com.pockt48.lrc_to_cc_video.domain.model.CustomVideoTemplate
@@ -28,6 +36,36 @@ class ImportScreenHomeTemplatesTest {
         createdAt = 1L,
         updatedAt = 1L,
     )
+
+    @Test
+    fun homeCreationEntryStaysVisibleAndClickableAt360DpWithLargeFont() {
+        compose.setContent {
+            LrcToCcVideoTheme(darkTheme = true) {
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(density.density, 1.5f)) {
+                    Box(Modifier.requiredWidth(360.dp).fillMaxHeight()) {
+                        ImportScreen(
+                            state = EditorUiState(ready = true),
+                            onEvent = {},
+                            onEdit = {},
+                            onTask = {},
+                            onHelp = {},
+                            navigation = {},
+                            onTemplates = {},
+                            onNewTemplate = {},
+                            templates = emptyList(),
+                            onApplyTemplate = {},
+                            loadImage = { _, _ -> Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888) },
+                        )
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("开始创作").performScrollTo().assertIsDisplayed().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("进入编辑器").assertExists()
+    }
 
     @Test
     fun emptyTemplateLibraryHidesViewAllAndOffersOneClickCreation() {

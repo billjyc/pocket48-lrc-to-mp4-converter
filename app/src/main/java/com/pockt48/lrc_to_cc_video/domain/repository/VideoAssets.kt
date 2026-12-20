@@ -17,6 +17,12 @@ internal interface VideoAssets {
      */
     suspend fun verify(id: String): VideoAsset?
 
+    /**
+     * 按来源标识（如 `replay:<liveId>`）查找仍可读取的最新素材。
+     * 仅在文件有效时返回，供编辑器与 AI 分析共享下载结果、避免重复下载整场回放。
+     */
+    suspend fun findReusableBySourceId(sourceId: String): VideoAsset? = null
+
     /** 移除素材：删除私有副本与缩略图，相册原文件不动。 */
     suspend fun remove(id: String)
 

@@ -149,7 +149,7 @@ class ProjectFrameRateViewModelPersistenceTest {
             first.onEvent(EditorUiEvent.ImportRecent(RecentImport("样例", source)))
             await(message = "same-source reimport") {
                 val state = first.uiState.value
-                !state.loading && state.document != null && state.projectId != draftId
+                !state.loading && state.document != null && state.projectId == draftId
             }
             val state = first.uiState.value
             assertEquals(60, state.frameRateFps)
@@ -286,7 +286,7 @@ class ProjectFrameRateViewModelPersistenceTest {
             model.onEvent(EditorUiEvent.ImportRecent(RecentImport("样例", source)))
             await(message = "same-source reimport") {
                 val state = model.uiState.value
-                !state.loading && state.document != null && state.projectId != draftId
+                !state.loading && state.document != null && state.projectId == draftId
             }
             val state = model.uiState.value
             assertEquals(30, state.frameRateFps)
@@ -495,7 +495,7 @@ class ProjectFrameRateViewModelPersistenceTest {
                     await(message = "restore saved $fps project") {
                         val state = model.uiState.value
                         state.ready && state.document != null && !state.capability.loading &&
-                            state.capability.policy != null
+                            state.capability.policy != null && !state.preparingTimeline && state.timeline.isNotEmpty()
                     }
                     val state = model.uiState.value
                     assertEquals("合法历史项目帧率不得被改写", fps, state.frameRateFps)

@@ -12,6 +12,7 @@ import com.pockt48.lrc_to_cc_video.data.video.VideoAssetStore
 import com.pockt48.lrc_to_cc_video.data.video.VideoMetadataReader
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadStage
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadState
+import com.pockt48.lrc_to_cc_video.domain.model.ReplayMediaSource
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -65,6 +66,24 @@ class ReplayDownloadSmokeTest {
     fun cleanUp(): Unit = runBlocking {
         files.deleteTask(coordinator.taskId(LIVE_ID))
         journal.read()?.assetId?.takeIf(String::isNotBlank)?.let { assets.remove(it) }
+    }
+
+    @Test
+    fun duplicateSubmitOfSameReplayJoinsInFlightTask(): Unit = runBlocking {
+        val id = coordinator.taskId(LIVE_ID)
+        val source = ReplayMediaSource(
+            liveId = LIVE_ID,
+            playlistUrl = "https://idol-vod.48.cn/fake.m3u8",
+            title = "标题",
+            streamerName = "主播",
+            startedAtMs = 0L,
+        )
+        val started = mutableListOf<String>()
+        coordinator.submit(source) { started += it }
+        coordinator.submit(source) { started += it }
+        assertEquals("同一回放的在途提交应合并为一次下载", listOf(id), started)
+        assertTrue(coordinator.state.value is ReplayDownloadState.Working)
+        coordinator.complete(id, ReplayDownloadState.Cancelled(id))
     }
 
     @Test(timeout = 900_000)

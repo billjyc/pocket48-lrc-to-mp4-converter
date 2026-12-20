@@ -1261,6 +1261,101 @@ class EditorViewModelTest {
         }
     }
 
+    @Test
+    fun reopeningRecentProjectsKeepsStableProjectIdentityAndLocatesByProjectId() {
+        val drafts = RecordingDrafts()
+        exercise(drafts = drafts) { model, _ ->
+            val firstSource = CommentSource.File("content://first")
+            val secondSource = CommentSource.File("content://second")
+            model.onEvent(EditorUiEvent.ImportRecent(RecentImport("第一场", firstSource)))
+            advanceUntilIdle()
+            val firstId = checkNotNull(model.uiState.value.projectId)
+            model.onEvent(EditorUiEvent.ImportRecent(RecentImport("第二场", secondSource)))
+            advanceUntilIdle()
+            val secondId = checkNotNull(model.uiState.value.projectId)
+            assertNotEquals(firstId, secondId)
+            assertEquals(firstId, model.uiState.value.recentImports.first { it.source == firstSource }.projectId)
+            assertEquals(secondId, model.uiState.value.recentImports.first { it.source == secondSource }.projectId)
+
+            val firstEntry = model.uiState.value.recentImports.first { it.source == firstSource }
+            model.onEvent(EditorUiEvent.ImportRecent(firstEntry))
+            advanceUntilIdle()
+            assertEquals(firstId, model.uiState.value.projectId)
+            assertEquals(2, model.uiState.value.recentImports.size)
+            assertEquals(listOf(firstId, secondId, firstId), drafts.replaced.map { it.id })
+
+            // 已有 AI 任务携带项目 ID 时可定位回对应项目，不新建副本或重复最近记录。
+            model.onEvent(EditorUiEvent.OpenProject(secondId))
+            advanceUntilIdle()
+            assertEquals(secondId, model.uiState.value.projectId)
+            assertEquals(2, model.uiState.value.recentImports.size)
+        }
+    }
+
+    @Test
+    fun linkImportLoadsDanmakuWithoutLoginOrDownloadingReplay() {
+        val downloads = FakeReplayDownloads(downloadables = setOf(replayLink)).apply {
+            resolveError = IllegalStateException("offline")
+        }
+        exercise(replayDownloads = downloads) { model, _ ->
+            model.onEvent(EditorUiEvent.AddressChanged(replayLink))
+            model.onEvent(EditorUiEvent.ImportLink)
+            advanceUntilIdle()
+            val state = model.uiState.value
+            assertEquals(1, state.document?.comments?.size)
+            assertTrue(state.recentImports.any { it.source == CommentSource.Link(replayLink) })
+            assertNull(state.video)
+            assertTrue("仅导入弹幕时不得提交整场回放下载", downloads.submitted.isEmpty())
+        }
+    }
+
+    @Test
+    fun linkProjectReusesExistingReplayAssetWithoutDownloadingAgain() {
+        val reused = availableVideo("video-reuse", sourceId = "replay:123456")
+        val downloads = FakeReplayDownloads(downloadables = setOf(replayLink)).apply {
+            reusableAssetIdValue = reused.id
+        }
+        val drafts = RecordingDrafts()
+        val videos = ImportableVideos(mapOf(reused.id to reused))
+        exercise(drafts = drafts, videos = videos, replayDownloads = downloads) { model, _ ->
+            model.onEvent(EditorUiEvent.ImportRecent(RecentImport("回放", CommentSource.Link(replayLink))))
+            advanceUntilIdle()
+            val state = model.uiState.value
+            assertEquals(reused.id, state.video?.id)
+            assertEquals(ExportMode.Composition, state.effectiveExportMode)
+            assertEquals(reused.id, drafts.replaced.single().videoSourceId)
+            assertTrue("已有有效下载时不得重复提交下载", downloads.submitted.isEmpty())
+        }
+    }
+
+    @Test
+    fun replayDownloadActionReusesExistingAssetWithoutResolvingOrSubmitting() {
+        val downloads = FakeReplayDownloads(downloadables = setOf(replayLink)).apply {
+            reusableAssetIdValue = "video-2"
+        }
+        val drafts = RecordingDrafts(restoredDraft(source = CommentSource.Link(replayLink)))
+        exercise(drafts = drafts, videos = ImportableVideos(), replayDownloads = downloads) { model, _ ->
+            model.onEvent(EditorUiEvent.ResolveReplayVideo)
+            advanceUntilIdle()
+            assertEquals("video-2", model.uiState.value.video?.id)
+            assertTrue(downloads.resolved.isEmpty())
+            assertTrue(downloads.submitted.isEmpty())
+            assertTrue(drafts.videoRefs.contains("restored" to "video-2"))
+        }
+    }
+
+    @Test
+    fun replayCompletedByAnotherInitiatorIsAdoptedIntoBoundProject() {
+        val downloads = FakeReplayDownloads(downloadables = setOf(replayLink))
+        val drafts = RecordingDrafts(restoredDraft(source = CommentSource.Link(replayLink)))
+        exercise(drafts = drafts, videos = ImportableVideos(), replayDownloads = downloads) { model, _ ->
+            downloads.state.value = ReplayDownloadState.Saved("replay-123456", "video-2", "回放.mp4", 1_024L)
+            advanceUntilIdle()
+            assertEquals("video-2", model.uiState.value.video?.id)
+            assertTrue(drafts.videoRefs.contains("restored" to "video-2"))
+        }
+    }
+
     private fun restoredDraft(
         exportMode: ExportMode? = null,
         source: CommentSource? = null,
@@ -1395,6 +1490,7 @@ class EditorViewModelTest {
     ) : com.pockt48.lrc_to_cc_video.domain.repository.ProjectDrafts {
         val exportModes = mutableListOf<ExportMode>()
         val frameRates = mutableListOf<Pair<String, Int?>>()
+        val videoRefs = mutableListOf<Pair<String, String?>>()
         val replaced = mutableListOf<com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft>()
         override suspend fun restore() = draft
         override suspend fun replace(draft: com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft) {
@@ -1403,7 +1499,9 @@ class EditorViewModelTest {
         override suspend fun rename(id: String, name: String) = Unit
         override suspend fun delete(id: String) = Unit
         override suspend fun updateStyle(id: String, style: VideoStyle, range: ExportRange?) = Unit
-        override suspend fun updateVideo(id: String, videoSourceId: String?) = Unit
+        override suspend fun updateVideo(id: String, videoSourceId: String?) {
+            videoRefs += id to videoSourceId
+        }
         override suspend fun updatePosition(id: String, positionUs: Long) = Unit
         override suspend fun updateExportMode(id: String, mode: ExportMode) {
             exportModes += mode
@@ -1475,6 +1573,8 @@ class EditorViewModelTest {
             onProgress: (com.pockt48.lrc_to_cc_video.domain.repository.ImportVideoProgress) -> Unit,
         ) = assets.getValue(id)
         override suspend fun verify(id: String) = assets[id]
+        override suspend fun findReusableBySourceId(sourceId: String): VideoAsset? =
+            assets.values.firstOrNull { it.sourceId == sourceId && it.available }
         override suspend fun remove(id: String) = Unit
         override suspend fun thumbnail(id: String, maxSidePx: Int): ByteArray? = null
         override suspend fun lease(id: String) = null
@@ -1547,14 +1647,19 @@ class EditorViewModelTest {
         val resolved = mutableListOf<String>()
         val submitted = mutableListOf<ReplayMediaSource>()
         val discarded = mutableListOf<String>()
+        var reusableAssetIdValue: String? = null
+        var resolveError: Exception? = null
 
         override fun downloadable(address: String) = address in downloadables
 
         override fun taskId(address: String): String? =
             if ("id=" in address) "replay-" + address.substringAfterLast('=') else null
 
+        override suspend fun reusableAssetId(address: String): String? = reusableAssetIdValue
+
         override suspend fun resolve(address: String): ReplayMediaSource {
             resolved += address
+            resolveError?.let { throw it }
             return ReplayMediaSource(
                 liveId = "123456",
                 playlistUrl = "https://idol-vod.48.cn/x.m3u8",
@@ -1679,10 +1784,12 @@ private fun matchedRecord(
 private fun availableVideo(
     id: String,
     access: VideoAssetAccess = VideoAssetAccess.File("/data/user/0/test/files/$id.mp4"),
+    sourceId: String? = null,
 ) = VideoAsset(
     id = id,
     fingerprint = "fp-$id",
     access = access,
+    sourceId = sourceId,
     metadata = VideoMetadata(
         displayName = "$id.mp4",
         durationUs = 10_000_000,

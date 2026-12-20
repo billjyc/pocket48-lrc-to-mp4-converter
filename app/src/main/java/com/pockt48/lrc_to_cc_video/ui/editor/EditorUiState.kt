@@ -186,6 +186,8 @@ internal sealed interface EditorUiEvent {
     data object ImportLink : EditorUiEvent
     data object CancelImport : EditorUiEvent
     data class ImportRecent(val entry: RecentImport) : EditorUiEvent
+    /** 按稳定项目 ID 定位并打开最近项目（例如从已有 AI 任务恢复对应项目）。 */
+    data class OpenProject(val projectId: String) : EditorUiEvent
     data class RenameProject(val name: String, val recentSource: CommentSource? = null) : EditorUiEvent
     data object DeleteCurrentProject : EditorUiEvent
     data class DeleteRecentProject(val source: CommentSource) : EditorUiEvent

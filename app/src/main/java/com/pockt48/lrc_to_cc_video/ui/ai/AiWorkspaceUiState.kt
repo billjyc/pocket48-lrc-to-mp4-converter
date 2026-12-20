@@ -193,6 +193,8 @@ internal data class AiClipExportUi(
 
 internal data class AiWorkspaceUiState(
     val screen: AiScreen? = null,
+    /** 关联的本地稳定项目 ID；从编辑器项目启动分析时绑定，恢复 AI 任务时可据此定位对应项目。 */
+    val projectId: String? = null,
     val session: AiSessionState = AiSessionState.LoggedOut,
     val capabilities: AiCapabilitiesState = AiCapabilitiesState.Disabled,
     val fakeMode: Boolean = false,
@@ -225,7 +227,7 @@ internal sealed interface AiEvent {
 
     data class VideoPicked(val uri: String, val purpose: AiPickPurpose) : AiEvent
 
-    data class LinkSubmitted(val raw: String) : AiEvent
+    data class LinkSubmitted(val raw: String, val projectId: String? = null) : AiEvent
 
     data object CancelSourceLoad : AiEvent
 

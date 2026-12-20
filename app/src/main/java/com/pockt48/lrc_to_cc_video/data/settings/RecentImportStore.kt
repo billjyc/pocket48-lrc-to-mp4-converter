@@ -56,6 +56,7 @@ internal class RecentImportStore @Inject constructor(
                         item.title?.let { put("title", it) }
                         item.streamerName?.let { put("streamer", it) }
                         item.startedAtMs?.let { put("startedAt", it) }
+                        item.projectId?.let { put("projectId", it) }
                         when (val source = item.source) {
                             is CommentSource.Link -> put("url", source.address)
                             is CommentSource.File -> put("uri", source.uri)
@@ -82,6 +83,7 @@ internal class RecentImportStore @Inject constructor(
                 title = value.optString("title").takeIf(String::isNotBlank),
                 streamerName = value.optString("streamer").takeIf(String::isNotBlank),
                 startedAtMs = value.optLong("startedAt", 0L).takeIf { it > 0 },
+                projectId = value.optString("projectId").takeIf(String::isNotBlank),
             )
         }
     }

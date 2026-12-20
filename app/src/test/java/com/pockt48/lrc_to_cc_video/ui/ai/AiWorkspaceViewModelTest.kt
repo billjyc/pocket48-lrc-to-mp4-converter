@@ -785,6 +785,36 @@ class AiWorkspaceViewModelTest {
             assertFalse(h.vm.uiState.value.source.readyForConsent)
         }
 
+    @Test
+    fun linkDownloadReusesExistingReplayAssetAndBindsProjectWithoutSubmitting() = exerciseCustom(
+        replay = FakeReplayDownloads().apply {
+            downloadable = true
+            taskIdValue = "replay-task-1"
+            reusableAssetIdValue = "reused-1"
+        },
+    ) { h ->
+        h.assets.addReusable("reused-1", "replay:$liveId")
+        h.vm.onEvent(
+            AiEvent.LinkSubmitted(
+                "https://h5.48.cn/2019appshare/memberLiveShare/?id=$liveId",
+                projectId = "project-stable-1",
+            ),
+        )
+        settle()
+        assertTrue("已有有效回放时不得再次提交下载", h.replay.submitted.isEmpty())
+        assertEquals("reused-1", h.vm.uiState.value.source.asset?.id)
+        assertEquals("project-stable-1", h.vm.uiState.value.projectId)
+    }
+
+    @Test
+    fun analyzeVideoBindsStableProjectIdForTaskLocation() = exercise { h ->
+        val asset = h.assets.addReusable("reused-1", "replay:$liveId")
+        h.vm.analyzeVideo(asset, projectId = "project-stable-1")
+        settle()
+        assertEquals("project-stable-1", h.vm.uiState.value.projectId)
+        assertEquals(asset.id, h.vm.uiState.value.source.asset?.id)
+    }
+
     // ---- #44 defect fixes ----
 
     @Test
@@ -2281,15 +2311,22 @@ class AiWorkspaceViewModelTest {
         override val state: StateFlow<ReplayDownloadState> = mutable
         var downloadable = false
         var taskIdValue: String? = null
+        var reusableAssetIdValue: String? = null
         var resolveResult: suspend (String) -> ReplayMediaSource = { error("not used") }
         val submitted = mutableListOf<ReplayMediaSource>()
         val cancelled = mutableListOf<String>()
         val discarded = mutableListOf<String>()
         override fun downloadable(address: String): Boolean = downloadable
         override fun taskId(address: String): String? = taskIdValue
+        override suspend fun reusableAssetId(address: String): String? = reusableAssetIdValue
         override suspend fun resolve(address: String): ReplayMediaSource = resolveResult(address)
         override suspend fun submit(source: ReplayMediaSource) {
             submitted += source
+            mutable.value = ReplayDownloadState.Working(
+                id = taskIdValue ?: "replay-task",
+                source = source,
+                progress = ReplayDownloadProgress(ReplayDownloadStage.Preparing),
+            )
         }
         override fun cancel(id: String) {
             cancelled += id
@@ -2351,6 +2388,36 @@ class AiWorkspaceViewModelTest {
             store[id]?.let { asset ->
                 if (id in unavailable) asset.copy(access = VideoAssetAccess.Unavailable) else asset
             }
+
+        override suspend fun findReusableBySourceId(sourceId: String): VideoAsset? =
+            store.values.firstOrNull { it.sourceId == sourceId && it.available }
+
+        fun addReusable(id: String, sourceId: String): VideoAsset {
+            val asset = VideoAsset(
+                id = id,
+                fingerprint = "fp-$id",
+                access = VideoAssetAccess.File("/tmp/$id.mp4"),
+                metadata = VideoMetadata(
+                    displayName = nextDisplayName,
+                    durationUs = 901_000_000L,
+                    rotationDegrees = 0,
+                    displayWidth = 1080,
+                    displayHeight = 1920,
+                    frameRate = 30f,
+                    containerMime = "video/mp4",
+                    videoMime = VideoMetadata.MIME_VIDEO_AVC,
+                    audioMime = VideoMetadata.MIME_AUDIO_AAC,
+                    hasAudio = true,
+                    sizeBytes = 123_456_789L,
+                    hdr = false,
+                    seekable = true,
+                    modifiedMs = 0L,
+                ),
+                sourceId = sourceId,
+            )
+            store[id] = asset
+            return asset
+        }
 
         fun changeFingerprint(id: String, fingerprint: String) {
             store[id]?.let { store[id] = it.copy(fingerprint = fingerprint) }

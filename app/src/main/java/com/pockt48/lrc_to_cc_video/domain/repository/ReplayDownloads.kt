@@ -17,6 +17,12 @@ internal interface ReplayDownloads {
     /** 分享链接对应的下载任务 ID，用于把全局下载状态隔离到当前项目；非回放链接返回 null。 */
     fun taskId(address: String): String?
 
+    /**
+     * 若同一回放已有文件有效的本地素材（例如编辑器或 AI 分析已下载完成），返回素材 ID 复用，
+     * 避免再次下载整场回放；没有可复用素材时返回 null。
+     */
+    suspend fun reusableAssetId(address: String): String? = null
+
     /** 解析分享链接为可下载的媒体来源（查询 getLiveOne，网络）。 */
     suspend fun resolve(address: String): ReplayMediaSource
 
