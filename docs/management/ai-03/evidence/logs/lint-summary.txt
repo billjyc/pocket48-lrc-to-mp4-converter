@@ -1,0 +1,4 @@
+命令：JAVA_HOME=/Library/Java/JavaVirtualMachines/jdk-17.jdk/Contents/Home ./gradlew :app:lintDebug
+结果：BUILD SUCCESSFUL（4m 3s）
+统计：0 error / 119 warning / 1 hint（来自 build/reports/lint-results-debug.xml，工作区路径已省略）
+说明：默认 JDK 20 在 arm64 上运行 Lint 的 Kotlin UAST 分析时触发 JVM C1 编译器崩溃（assembler_aarch64.hpp:264 Field too big for insn），与项目代码无关；切换已安装的 JDK 17 后正常完成。

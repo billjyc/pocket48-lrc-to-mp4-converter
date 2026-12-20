@@ -1,0 +1,6 @@
+device=model=NOH-AN00 manufacturer=HUAWEI release=12 sdk=31
+jobId=ai03-batch-dup-aad48b queue:
+title=同名片段 range=[3000,5000) status=Succeeded progress=100 taskId=20261220-074834-645-5a108d98-09ba-486c-82c2-3af7913c94bf filename=ai03-dup-aad48b_同名片段_00h00m03s-00h00m05s.mp4 uri=content://media/external/video/media/118410 retryable=false message=null
+title=同名片段 range=[3000,5000) status=Succeeded progress=100 taskId=20261220-074836-514-5a81ad44-72e1-4003-9a0d-7f0afc096751 filename=ai03-dup-aad48b_同名片段_00h00m03s-00h00m05s_2.mp4 uri=content://media/external/video/media/118411 retryable=false message=null
+file1 filename=ai03-dup-aad48b_同名片段_00h00m03s-00h00m05s.mp4 sha256=17e37a397b9a9b18e750a65e8f5bd29fadb3c62ff4a4a18a13130c7ec95bb583 durationMs=2000 uri=content://media/external/video/media/118410
+file2 filename=ai03-dup-aad48b_同名片段_00h00m03s-00h00m05s_2.mp4 sha256=b6b2f5a3146830f2254c11b80e5cfbacd3df51cb95d2ce941f20293a4e053d97 durationMs=2000 uri=content://media/external/video/media/118411

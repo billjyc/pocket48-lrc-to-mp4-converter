@@ -1,0 +1,13 @@
+device=model=NOH-AN00 manufacturer=HUAWEI release=12 sdk=31
+jobId=ai03-batch-b-09490d
+firstPass:
+title=部分失败第一段 range=[9000,12000) status=Succeeded progress=100 taskId=20261220-074812-189-2599add8-bd9d-43aa-b3b8-ddc923bcd285 filename=ai03-partial-09490d_部分失败第一段_00h00m09s-00h00m12s.mp4 uri=content://media/external/video/media/118404 retryable=false message=null
+title=部分失败第二段 range=[15000,18000) status=Failed progress=0 taskId=null filename=null uri=null retryable=true message=可控失败：第二个片段模拟授权警告未确认
+title=部分失败第三段 range=[21000,24000) status=Succeeded progress=100 taskId=20261220-074814-845-c1334069-6dbe-4c3b-a239-9814967b6145 filename=ai03-partial-09490d_部分失败第三段_00h00m21s-00h00m24s.mp4 uri=content://media/external/video/media/118405 retryable=false message=null
+afterRetry:
+title=部分失败第一段 range=[9000,12000) status=Succeeded progress=100 taskId=20261220-074812-189-2599add8-bd9d-43aa-b3b8-ddc923bcd285 filename=ai03-partial-09490d_部分失败第一段_00h00m09s-00h00m12s.mp4 uri=content://media/external/video/media/118404 retryable=false message=null
+title=部分失败第二段 range=[15000,18000) status=Succeeded progress=100 taskId=20261220-074816-960-f1376619-02a9-44a7-88a8-383f440da75e filename=ai03-partial-09490d_部分失败第二段_00h00m15s-00h00m18s.mp4 uri=content://media/external/video/media/118406 retryable=false message=null
+title=部分失败第三段 range=[21000,24000) status=Succeeded progress=100 taskId=20261220-074814-845-c1334069-6dbe-4c3b-a239-9814967b6145 filename=ai03-partial-09490d_部分失败第三段_00h00m21s-00h00m24s.mp4 uri=content://media/external/video/media/118405 retryable=false message=null
+clip1 filename=ai03-partial-09490d_部分失败第一段_00h00m09s-00h00m12s.mp4 sha256=00bd42e9fd1a1cb538f76cc4de9ed40f79ce49c3b1c9f79411c1ab65b61c1f87 durationMs=3000 uri=content://media/external/video/media/118404
+clip2 filename=ai03-partial-09490d_部分失败第二段_00h00m15s-00h00m18s.mp4 sha256=2b9080ff3fadd3bfc32fb515d69910b5b86df4bf26abafef5c61b09b10c77bc3 durationMs=3019 uri=content://media/external/video/media/118406
+clip3 filename=ai03-partial-09490d_部分失败第三段_00h00m21s-00h00m24s.mp4 sha256=03071f33e4ee776df6e37b6d06598ae31e2e74e7d1b8dbf3e185f508785b6630 durationMs=3000 uri=content://media/external/video/media/118405

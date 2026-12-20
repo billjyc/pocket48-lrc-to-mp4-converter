@@ -1,0 +1,40 @@
+基线：main @ e0ecaf66e63c8fc047837cdd414829da50189d6c（2026-12-20 00:52:35 +0800）
+验收分支：codex/ai-03-batch-export-acceptance
+说明：本分支仅新增/修改测试与验收文档，未修改任何生产代码。
+
+真机测试构建（与设备运行测试对应）：
+- app-debug.apk SHA-256：8caa406268955a3466506aebf2da557e7fdea6056b5508db565273cae5db9db4（构建时间 2026-12-20 07:46:46）
+- app-debug-androidTest.apk SHA-256：c7d218a435cb76bf1329fec9b0f52471b605c51e53d0b6b26ec39c1d76bad243
+
+执行命令与结果（2026-12-20 CST）：
+1) ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+   BUILD SUCCESSFUL
+2) ./gradlew :app:installDebug :app:installDebugAndroidTest
+   Installed on NOH-AN00
+3) adb -s REDACTED shell am instrument -w -r \
+     -e class com.pockt48.lrc_to_cc_video.data.ai.export.AiClipBatchExportDeviceTest \
+     com.pockt48.lrc_to_cc_video.debug.test/androidx.test.runner.AndroidJUnitRunner
+   结果：OK (4 tests)，Time: 26.8（覆盖 Scene A / Scene B / Scene C 取消 / 同名唯一命名）
+4) 场景 C 真实进程强杀恢复（两阶段）：
+   - -e ai03RecoveryPhase 1 -e ai03RecoveryTag rec1219 -e class ...AiClipRecoveryDeviceTest#phase1StartBatchAndKillProcess
+     结果：INSTRUMENTATION_RESULT: shortMsg=Process crashed.（测试调用 Process.killProcess 强杀应用进程，符合预期）
+   - -e ai03RecoveryPhase 2 -e ai03RecoveryTag rec1219 -e class ...AiClipRecoveryDeviceTest#phase2RestoreAfterProcessKillAndOnlyRetryUnfinishedClips
+     结果：OK (1 test)，Time: 6.582
+5) 全量 JVM 单元测试：./gradlew :app:testDebugUnitTest --rerun
+   结果：BUILD SUCCESSFUL；109 个测试类 XML，共 786 tests / 0 failures / 0 errors / 0 skipped
+6) ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+   BUILD SUCCESSFUL
+7) Lint：JAVA_HOME=/Library/Java/JavaVirtualMachines/jdk-17.jdk/Contents/Home ./gradlew :app:lintDebug
+   结果：BUILD SUCCESSFUL；0 error / 119 warning / 1 hint
+   说明：默认 JDK 20 在 arm64 上运行 Lint 的 Kotlin UAST 分析时 JVM 自身 C1 编译器崩溃（assembler_aarch64.hpp:264 Field too big for insn），与项目代码无关；切换已安装的 JDK 17 后 Lint 正常完成。
+
+宿主证据校验工具：ffprobe 8.1（/opt/homebrew/bin/ffprobe）。
+
+零成本约束：
+- 未调用任何真实付费 ASR/LLM API。
+- 未执行生产部署、未操作生产 OSS 数据、未修改发布配置。
+- 真机证据全部基于本地 drift_30s.mp4 夹具与 Debug 构建，不联网调用 AI 服务。
+
+手工证据说明：
+- 手工走查在 07:46 构建上进行，覆盖应用首页 → AI 工作台 → 导入本地视频 → 确认素材 → Fake 登录 → 分析授权 → 部分分析已完成页；随后设备上的 debug 包于 07:56 被外部安装替换，未在该构建上继续后续手工步骤。
+- 相册播放 / 系统分享 / 剪映导入使用真机导出的 Scene A clip1（SHA-256 7509f30949745ef153fe175281259f70d616a5bd564a76d49d9742996831c5e5）完成；手工验证后已从设备相册清理该临时文件。
