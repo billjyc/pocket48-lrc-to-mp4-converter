@@ -1,0 +1,13 @@
+device=model=NOH-AN00 manufacturer=HUAWEI release=12 sdk=31
+jobId=ai03-recovery-ccbb43 account=recovery-ccbb43 assetId=d97e2381-0d47-4edb-8e0f-b1cc2a9602df
+afterRestore:
+title=恢复第一段 range=[9000,12000) status=Succeeded progress=100 taskId=20261220-202840-511-3a484d07-a78e-4bee-bd69-e51f8f1f4b53 filename=ai03-rec-ccbb43_恢复第一段_00h00m09s-00h00m12s.mp4 uri=content://media/external/video/media/118475 retryable=false message=null
+title=恢复第二段 range=[15000,20000) status=Failed progress=0 taskId=20261220-202843-479-4472cbd0-f058-4300-80a5-fe2990ab8601 filename=null uri=null retryable=true message=上次导出被中断，可重试
+title=恢复第三段 range=[21000,24000) status=Pending progress=0 taskId=null filename=null uri=null retryable=true message=null
+afterRetry:
+title=恢复第一段 range=[9000,12000) status=Succeeded progress=100 taskId=20261220-202840-511-3a484d07-a78e-4bee-bd69-e51f8f1f4b53 filename=ai03-rec-ccbb43_恢复第一段_00h00m09s-00h00m12s.mp4 uri=content://media/external/video/media/118475 retryable=false message=null
+title=恢复第二段 range=[15000,20000) status=Succeeded progress=100 taskId=20261220-202848-869-dd53c139-0414-4547-ba79-fddfe175e0fa filename=ai03-rec-ccbb43_恢复第二段_00h00m15s-00h00m20s.mp4 uri=content://media/external/video/media/118476 retryable=false message=null
+title=恢复第三段 range=[21000,24000) status=Succeeded progress=100 taskId=20261220-202852-533-c132353c-637a-48ce-83fe-68c94781658b filename=ai03-rec-ccbb43_恢复第三段_00h00m21s-00h00m24s.mp4 uri=content://media/external/video/media/118477 retryable=false message=null
+clip1 title=恢复第一段 filename=ai03-rec-ccbb43_恢复第一段_00h00m09s-00h00m12s.mp4 sha256=ed0c775f554193e6a42dc1ba175e4739094611a6f8b4f9df396e662acbb248c4 durationMs=3000 uri=content://media/external/video/media/118475
+clip2 title=恢复第二段 filename=ai03-rec-ccbb43_恢复第二段_00h00m15s-00h00m20s.mp4 sha256=93fb158528480bd139a44641fa6c5b50b1aa7847e0939b07e0ababd1153f7e88 durationMs=5016 uri=content://media/external/video/media/118476
+clip3 title=恢复第三段 filename=ai03-rec-ccbb43_恢复第三段_00h00m21s-00h00m24s.mp4 sha256=ab16ebf4827623ca46e53337cfded6cbc4a4e7f71bff52e959afd8e08eb2cee3 durationMs=3000 uri=content://media/external/video/media/118477

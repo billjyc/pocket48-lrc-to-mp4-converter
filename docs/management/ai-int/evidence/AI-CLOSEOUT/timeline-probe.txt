@@ -1,0 +1,10 @@
+file=/storage/emulated/0/Android/data/com.pockt48.lrc_to_cc_video.debug/files/muke_real_4min.mp4 bytes=86473953
+retriever.durationMs=241604
+retriever.videoWidth=540
+retriever.videoHeight=960
+track[0] mime=video/avc durationUs=241601000 keys=max-bitrate,track-id,level,mime,frame-count,profile,bitrate,language,display-width,csd-1,durationUs,display-height,width,max-input-size,frame-rate,height,csd-0
+track[1] mime=audio/mp4a-latm durationUs=241603628 keys=max-bitrate,sample-rate,track-id,durationUs,mime,profile,channel-count,bitrate,language,aac-profile,max-input-size,csd-0
+scan[0] samples=4800 firstPtsUs=3000 lastPtsUs=239954000 firstSyncUs=353000
+scan[1] samples=10336 firstPtsUs=725 lastPtsUs=239978934 firstSyncUs=725
+VideoMetadataReader.durationUs=241604000 display=540x960 audio=audio/mp4a-latm
+note=videoAccess=File extractUnused=com.pockt48.lrc_to_cc_video.data.ai.audio.AacAudioTrackExtractorCore@bc8470c

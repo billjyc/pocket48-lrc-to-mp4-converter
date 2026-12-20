@@ -1,0 +1,7 @@
+device=model=NOH-AN00 manufacturer=HUAWEI release=12 sdk=31
+jobId=ai03-batch-c-c4204d
+runningTitle=取消第一段
+queue:
+title=取消第一段 range=[3000,15000) status=Cancelled progress=0 taskId=20261220-202814-911-4d76dcb4-1645-47e3-bda3-a15155481e12 filename=null uri=null retryable=false message=null
+title=取消第二段 range=[16000,28000) status=Cancelled progress=0 taskId=null filename=null uri=null retryable=false message=null
+publishedCounts=[(ai03-cancel-c4204d_取消第一段_00h00m03s-00h00m15s.mp4, 0), (ai03-cancel-c4204d_取消第二段_00h00m16s-00h00m28s.mp4, 0)]

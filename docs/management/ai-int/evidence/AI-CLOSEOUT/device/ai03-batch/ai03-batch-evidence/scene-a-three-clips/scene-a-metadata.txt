@@ -1,0 +1,10 @@
+device=model=NOH-AN00 manufacturer=HUAWEI release=12 sdk=31
+jobId=ai03-batch-a-94c567 source=ai03-batch-94c567.mp4 offsetMs=500
+maxConcurrentRunning=1 runningOrder=[批量第一段, 批量第二段, 批量第三段]
+queue:
+title=批量第一段 range=[9000,14000) status=Succeeded progress=100 taskId=20261220-202816-225-3307eb22-9418-4e0c-bf20-2f6f9a68aaf9 filename=ai03-batch-94c567_批量第一段_00h00m09s-00h00m14s.mp4 uri=content://media/external/video/media/118470 retryable=false message=null
+title=批量第二段 range=[18000,23000) status=Succeeded progress=100 taskId=20261220-202818-578-a047f26d-0556-4a48-bccb-0f813c0d3908 filename=ai03-batch-94c567_批量第二段_00h00m18s-00h00m23s.mp4 uri=content://media/external/video/media/118471 retryable=false message=null
+title=批量第三段 range=[27000,30000) status=Succeeded progress=100 taskId=20261220-202821-964-e97aca06-1cc0-4196-83e4-9751732995be filename=ai03-batch-94c567_批量第三段_00h00m27s-00h00m30s.mp4 uri=content://media/external/video/media/118472 retryable=false message=null
+clip1 title=批量第一段 filename=ai03-batch-94c567_批量第一段_00h00m09s-00h00m14s.mp4 sha256=71a0b22c11389983214212571ec0108da4b407806f2f9f4f04b5c6a3190937dc bytes=453265 durationMs=5000 tracks=[audio/mp4a-latm:0x0, video/avc:960x540] first=[pixels=518400 red=0 blue=516783 text=940] pulse=[pixels=518400 red=516890 blue=0 text=973] danmaku[before=949 after=2182]
+clip2 title=批量第二段 filename=ai03-batch-94c567_批量第二段_00h00m18s-00h00m23s.mp4 sha256=21069b0ca6e4d0d5a5163b97e0d5a75d0e36e6ca3d961ef7c88d66d61c38b806 bytes=483623 durationMs=5000 tracks=[audio/mp4a-latm:0x0, video/avc:960x540] first=[pixels=518400 red=0 blue=514569 text=2176] pulse=[pixels=518400 red=514821 blue=0 text=2207] danmaku[before=2189 after=3430]
+clip3 title=批量第三段 filename=ai03-batch-94c567_批量第三段_00h00m27s-00h00m30s.mp4 sha256=44b8230073a35fc38004335859dc19fec160e72b17217b4ef647475f472ab577 bytes=497769 durationMs=3000 tracks=[audio/mp4a-latm:0x0, video/avc:960x540] first=[pixels=518400 red=0 blue=512302 text=3413] pulse=[pixels=518400 red=510601 blue=0 text=4766] danmaku[before=3438 after=4677]
