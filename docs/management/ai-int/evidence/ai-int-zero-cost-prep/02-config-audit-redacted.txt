@@ -1,0 +1,48 @@
+AI-INT Phase 1 配置审计（脱敏，2026-12-20 CST）
+====================================================
+说明：只输出非敏感配置值与密钥存在性；不输出任何密钥、密码或签名。
+
+R3 隔离环境 /tmp/p48-g4b-r3/.env（0600）
+- APP_HOST=127.0.0.1
+- APP_PORT=18791
+- ENABLE_WORKER=false
+- WORKER_MODE=mobile
+- AUTH_REQUIRED=true
+- MOBILE_API_ENABLED=true
+- MOBILE_ANALYSIS_ENABLED=true
+- MOBILE_UPLOAD_ONLY_ENABLED=false
+- MOBILE_OSS_VERIFIED=true
+- MOBILE_OSS_REGION=cn-beijing
+- MOBILE_HIGHLIGHTS_ENABLED=true
+- MOBILE_HIGHLIGHT_REANALYSIS_ENABLED=false
+- MOBILE_SINGLE_JOB_GATE_ENABLED=true
+- MOBILE_BUDGET_CNY=5
+- MOBILE_BUDGET_PRICING_VERSION=cn-2026-12
+- MOBILE_ASR_PRICE_CNY_PER_SECOND=0.00008
+- MOBILE_LLM_INPUT_PRICE_CNY_PER_MILLION_TOKENS=2
+- MOBILE_LLM_OUTPUT_PRICE_CNY_PER_MILLION_TOKENS=8
+- MOBILE_LLM_MAX_BILLABLE_OUTPUT_TOKENS=65536
+- DASHSCOPE_ASR_MODEL=paraformer-v2（与 main 中 mobile/analysis.py 强制要求一致）
+- LLM_MODEL=qwen3.7-plus
+- ALIYUN_OSS_ENDPOINT=oss-cn-beijing.aliyuncs.com
+- ALIYUN_OSS_BUCKET=pocket48-billjyc
+- 密钥存在性（仅布尔）：ALIYUN_ACCESS_KEY_ID/SECRET、DASHSCOPE_API_KEY、LLM_API_KEY 均存在（值未输出）
+- 本地 TLS 终止代理：127.0.0.1:18790；TLS 证书文件存在于隔离目录（0600）
+
+当前仓库开发 .env（不用于真实执行）
+- APP_HOST=127.0.0.1 / APP_PORT=8000 / AUTH_REQUIRED=false / ENABLE_WORKER=true
+- LLM_MAX_OUTPUT_TOKENS=32768
+- DASHSCOPE_ASR_MODEL=paraformer-v2
+- LLM_MODEL=qwen3.7-plus
+- ALIYUN_OSS_ENDPOINT=oss-cn-beijing.aliyuncs.com / ALIYUN_OSS_BUCKET=pocket48-billjyc
+- 密钥存在性（仅布尔）：ALIYUN_ACCESS_KEY_ID/SECRET、DASHSCOPE_API_KEY、LLM_API_KEY 均存在
+- 未设置 MOBILE_* 开关（默认关闭；不用于本次隔离联调）
+
+代码/模板核对
+- 移动浏览器分析强制 DASHSCOPE_ASR_MODEL=paraformer-v2
+- 总结/高光单次 max_output_tokens 常量均为 8192；token 限制字段 max_completion_tokens；external_retry_attempts=1
+- 预算单次保守预留：ASR 按协议上限 6,000,000 micros；LLM 按 8192+10 token 容差与输入字节上界；预算上限硬限制 <= 5 CNY，UNKNOWN 冻结不自动释放
+- 对象前缀由代码固定为 mobile/v1/audio/（R3 upload object_key=mobile/v1/audio/20261219/63c7c51208def9755fc21810e0ae4bf8）
+- 风险备注：deploy/app.env.example 仍示例 DASHSCOPE_ASR_MODEL=fun-asr（与移动链路要求不一致）；本轮真实执行应使用已修正的隔离配置（paraformer-v2），不得直接照搬示例
+- 风险备注：#50 已由所有者接受共用 Bucket `pocket48-billjyc` 风险；目标前缀明确，但并非独立私有 Bucket，不构成技术最小权限通过
+- 密钥有效性：仅确认本地配置存在；因禁止未授权发起真实调用，未联网验证密钥可用性

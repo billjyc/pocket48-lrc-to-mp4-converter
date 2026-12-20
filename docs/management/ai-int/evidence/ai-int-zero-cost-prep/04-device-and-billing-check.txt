@@ -1,0 +1,25 @@
+AI-INT Phase 1 设备、样本与历史费用核对线索
+====================================================
+设备
+- adb 设备：HUAWEI NOH-AN00（序列号 REDACTED），Android 12 / API 31
+- 已安装 aiInt 包：com.pockt48.lrc_to_cc_video.aiint，versionName=1.0-aiint（为 2026-12-19 旧构建，非当前 main 25845d4 构建）
+- 当前无 adb reverse 端口转发；当前无 API/Worker 进程，也无 18790/18791 监听
+
+测试样本（只读核验）
+- /sdcard/DCIM/Camera/12min.mp4
+- 大小：261,476,002 bytes
+- SHA-256：e4d8939f402772275cdc7adfd0d12e2e15a8486ae919ac30797d06c1e6381812
+- 历史 R3 提取音频声明：m4a / AAC / 44100 Hz / 2 ch / duration_ms=732,334 / size_bytes=5,256,348 / audio_sha256=7d9f511d...32fe833（上传核验 actual_bytes=5,256,348）
+
+历史费用核对状态
+- G3 报告：实际金额未从阿里云账单核实；总结调用缺少 usage；请所有者核对 2026-12-18 14:20–15:05 账单
+- G4-B：账本 104,301 micros，BSS 账单 pending
+- G4-B-R2：账本 154,017 micros，BSS 账单 pending
+- G4-B-R3：账本 175,221 micros，BSS 账单 pending（/tmp/p48-g4b-r3/evidence/run/vendor-billing-pending.md）
+- 生产 Web 库历史 mobile 任务：有 usage 记录但无预算账本行/调用行
+- 本轮真实费用：CNY 0（未调用任何真实 ASR/LLM/OSS）
+- 结论：历史费用尚未核对 → 触发停止条件，不进入真实链路执行
+
+敏感信息扫描
+- R3 日志/证据只读关键字扫描（API_KEY/SECRET/token/Authorization/Signature/LTAI/sk-）无命中
+- 本报告与证据未输出任何密钥、密码、签名 URL

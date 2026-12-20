@@ -1,0 +1,32 @@
+AI-INT Phase 1 数据库与任务状态只读审计（2026-12-20 CST）
+====================================================
+所有数据库以 SQLite mode=ro + PRAGMA query_only=ON 只读查询；未写业务数据、未运行迁移、未删除生产对象。
+生产库主文件 SHA-256/mtime 审计前后一致：6c612aecd4ff0679f3e6c1480ce25d5f4a891898e0d66da7738c9e8be793c64d / 2026-12-19 00:21:57（size 3,424,256）。
+说明：SQLite WAL 模式下只读连接会短暂生成空 -wal/-shm 辅助文件；已删除本次读取产生的 0 字节 -wal 与 -shm，主库内容未变。
+
+1) R3 隔离库 /tmp/p48-g4b-r3/data/mobile-g4b-r3.sqlite3
+- quick_check=ok；迁移 44 个（含 043_mobile_budget / 044_mobile_g4b_one_job_gate）
+- mobile_jobs：1 条 completed，failed_stage=NULL，revision=10，result_version=2，job_31d915f42041e51f12396f92aec59f9c
+- mobile_uploads：1 条 state=deleted，object_key=mobile/v1/audio/20261219/...，size=actual=5,256,348，delete_attempts=1
+- 预算账本：currency=CNY，limit=5,000,000，spent=175,221，reserved=0，unknown=0，guard_state=ok，pricing_version=cn-2026-12
+- 预算调用 7 笔全部 settled：ASR 1 笔/预留 1,440,000/实际 58,593；summary 4 笔/预留 357,272/实际 69,624；highlight 2 笔/预留 188,792/实际 47,004
+- ONEJOB：policy=g4b-one-job-v1，state=consumed，绑定 job_31d915...（不可复用）
+- preflight 输出：六项计数全 0，exit=0（preflight-r3.txt）
+
+2) 历史隔离库
+- /tmp/p48-g4b-r2：1 条 partial_failed，spent=154,017，reserved=0，unknown=0，ONEJOB=consumed，unknown/calling 调用 0
+- /tmp/p48-g4b-run：1 条 partial_failed，spent=104,301，reserved=0，unknown=0，ONEJOB=consumed，unknown/calling 调用 0
+- 已知隔离账本合计：175,221 + 154,017 + 104,301 = 433,539 micros（CNY 0.433539），均未与阿里云 BSS 最终账单核对
+
+3) 生产 Web 数据库 pocket48-summarizer/data/pocket48.sqlite3（未修改）
+- quick_check=ok；schema_migrations 45 条，其中包含 `029_asr_provider.sql`，该迁移文件不存在于当前 main 的 44 个迁移文件中；其余 main 迁移均存在 → 与当前 main 迁移清单存在差异，需所有者确认历史来源
+- 存在 1 条历史 mobile 任务：job_9d247133059ae34d18956eed1ea1a618，completed，failed_stage=NULL，revision=10，result_version=2，创建于 2026-12-18 20:37:38 CST
+- 该任务关联上传状态为 deleted；mobile_budget 表无账本行；mobile_budget_calls 0 条
+- 该任务 usage 记录：4 个 summary done 节点与 2 个 highlight done 调用（usage 字段存在），但无预算账本记账 → 历史费用未纳入账本核对
+- mobile_g4b_authorization 单行仍为 state=available（与已完成历史任务并存）；若对该库直接启用一次性门禁，不属于干净的隔离执行基线
+- 本轮未连接写入、未修改任何行；仅只读查询
+
+4) UNKNOWN / 未结算结论
+- 所有已检查库中 mobile_stages / summary_nodes / highlight_calls / budget_calls 均无 calling/unknown 状态行
+- 隔离库 reserved=0、unknown=0、guard_state=ok
+- 但历史费用（G3 报告明确“实际金额未从阿里云账单核实、总结调用缺少 usage”；G4-B / R2 / R3 的 BSS 账单均 pending；生产 Web 库存在未入账的历史移动任务）未完成对账，按任务停止条件视为“历史费用尚未核对”

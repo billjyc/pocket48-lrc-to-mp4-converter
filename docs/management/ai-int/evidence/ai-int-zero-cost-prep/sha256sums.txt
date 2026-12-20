@@ -1,0 +1,6 @@
+a7cd3fe9a214bcdb71020b89dd0182639e05472dafc9cdae3b17196ae762f603  docs/management/ai-int/evidence/ai-int-zero-cost-prep/01-baseline-and-ci.txt
+061473b4657cd9804333a723000d7f4ee469d6b4f55e5cbfffffb87227349c31  docs/management/ai-int/evidence/ai-int-zero-cost-prep/02-config-audit-redacted.txt
+a2a20341a625544761f1902b19c9dbc8ac57fff9f95972248e491cf35d43f071  docs/management/ai-int/evidence/ai-int-zero-cost-prep/03-db-audit-summary.txt
+649ea55ecf6f404e8c0374712c9cf1e98048c817ae57700bc6266a2690833bcc  docs/management/ai-int/evidence/ai-int-zero-cost-prep/04-device-and-billing-check.txt
+3e116f57fe4531d8cf08fb1b0af4b25659d4a330f9439942a822d7e073356217  docs/management/ai-int/evidence/ai-int-zero-cost-prep/backend-pytest.log
+2042a15c88a74b67d03475d4ddfd4bb1cbb928b5f44366d1d0b757d5fe4f4d6c  docs/management/ai-int/evidence/ai-int-zero-cost-prep/preflight-r3.txt

@@ -1,0 +1,27 @@
+AI-INT Phase 1 基线 / PR / CI 审计（2026-12-20 CST，只读）
+====================================================
+
+Android
+- repo: billjyc/pocket48-lrc-to-mp4-converter
+- latest main SHA: 25845d4739c7d089d412d01ded59eec38ff8dcfb
+- main CI: Android CI run 50557888268 -> success
+- 本地状态：工作区干净；仅存在本任务之前的验收分支（PR #113 AI-03 测试/文档、PR #114 AI-02 测试/文档），无 AI-INT 生产代码改动待合并
+
+Backend
+- repo: billjyc/pocket48-summarizer
+- latest main SHA: 384239586d8d16b1a26d5c1121b85fb704fdb715（Merge PR #6）
+- main CI: CI run 50494116205 -> success
+- PR #6: MERGED（2026-12-19T13:38:44Z，head 3d2666b8573a419f2d4d82cacb767227ef3ca31d）
+- 本地 checkout：fix/ai-int-p1-worker @ 3d2666b8573a419f2d4d82cacb767227ef3ca31d，工作区干净；与 origin/main 树内容一致（git diff 为空）
+- 未合并 PR：无（Backend）
+
+关联 Issue（只读状态）
+- #46 AI-INT 总任务：OPEN；评论数 12；最新评论 billjyc 2026-12-19T13:42:11Z
+- #25 AI-01：CLOSED；#26 AI-02：OPEN；#42/#44/#51：CLOSED；#50：CLOSED（所有者接受 OSS 权限风险，非技术最小权限通过）
+
+自动化基线（零费用 Mock / CI）
+- Backend 全量 pytest（env -i 隔离环境，当前 main 树）：
+  765 passed, 4 skipped, 2 warnings in 136.98s
+  日志：backend-pytest.log（脱敏后 SHA-256 3e116f57fe4531d8cf08fb1b0af4b25659d4a330f9439942a822d7e073356217）
+- Android main CI run 50557888268 success；同 SHA 上本会话 Phase 11.5 已执行全量 JVM 787 passed / 0 failed / 0 skipped
+- 本轮未运行真实付费调用；实际费用增加 0
