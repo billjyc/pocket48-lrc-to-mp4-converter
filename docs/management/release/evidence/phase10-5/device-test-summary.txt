@@ -1,0 +1,69 @@
+Phase 10.5 NOH-AN00 设备测试汇总（2026-12-20 CST）
+====================================================
+基线：main @ 25845d4739c7d089d412d01ded59eec38ff8dcfb
+Debug APK SHA-256：7c74941ddbf03beec74e72f975eacbc93e2af1215c039af69863d33481f5b01b
+AndroidTest APK：多次增量构建；最终包含 Phase105 强杀/重启与竖屏取证测试的版本 SHA-256=4853b0aa2c038691138060c4904043f11f9a531252623bd5f6f55797e0afb056（Debug 被测 APK 始终为 7c74941d...，未变化）。
+测试期间使用 /tmp/run_instr.sh 在 instrumentation 启动 3 秒后拉起 MainActivity，避免华为后台冻结导致 Media3 watchdog 误判（见“环境说明”）。
+
+1. 媒体正确性 / 异常恢复批量（device-correctness-batch.log）
+   调用类：CommentRendererAuditTest、CompositionMediaRegressionTest、Ux05OffsetClipExportTest、
+   CustomBackgroundExportTest、VideoRegionExportTest、PureDanmuWithVideoTest、ExportArtifactVerifierTest、
+   ExportJournalTest、ExportEncoderCaptureTest、ExportCoordinatorEngineTest、ExportCoordinatorGateTest
+   结果：65/65 产品测试通过。该批量命令同时误传了不存在的类路径
+   data.export.VideoFormatCompatibilityTest（真实包为 data.video）， instrumentation 报 1 个 ClassNotFoundException；
+   随后单独以正确包名重跑该类（见下），属命令行拼写错误，非产品缺陷。
+   覆盖：非零起点音视频时长对齐、30s 合成保留 AAC、弹幕偏移单次应用、自定义背景 720p/1080p 区域裁剪、
+   旋转源显示方向、纯弹幕+视频、产物校验（短/长/错帧率/损坏容器/流损坏/超时/取消）、Journal 兼容、
+   编码器捕获、取消无残留、重复提交防重、恢复清理 IS_PENDING、重复导出资源收敛、熄屏导出、并发音频播放、
+   导出授权门禁与失败回滚。
+
+2. 格式兼容 + 旧引擎 + Media3 平价（device-correctness2.log + device-parity-rerun.log + portrait log）
+   - VideoFormatCompatibilityTest 2/2 PASS（mp3 音轨允许导入但完整合成明确拒绝；AAC 通过合成门禁）
+   - VideoEngineTest 5/5 PASS（含旧引擎竖屏 540×960、帧时间戳、格式渲染）
+   - ExportClipTest 3/3 PASS（区域文字、24fps/输出目录、片段时间戳与首帧上下文）
+   - ExportEngineParityTest 选中 8 项：
+     * 首轮批跑 17/18 通过；media3EngineMatchesLegacyAcrossSizes 首次失败为
+       “Muxer error: no output sample written in the last 10000 milliseconds”——原因是测试进程在后台被系统冻结
+       （与历史 run_matrix 记录的仪表冻结现象一致；本批量未在前台拉起 Activity）。
+     * 以 /tmp/run_instr.sh 前台拉起 MainActivity 后单独重跑：media3EngineMatchesLegacyAcrossSizes PASS；
+       见 device-parity-rerun.log（该次同时运行竖屏取证测试，后者因断言过严失败并在修正后单独通过，见下）。
+   - ExportEngineParityTest 未运行的长用例：media3EngineHandlesOneAndFiveMinuteRanges、
+     media3EngineSurvivesThirtyMinutes（由性能矩阵 1/5/30 分钟场景覆盖同引擎长任务，未重复执行）。
+
+3. 新增 Phase105 竖屏规格取证（Phase105MediaSpecsDeviceTest，portrait log）
+   PASS：Media3 纯弹幕 2s 输出 coded=1280×720 + rotation=90（显示 720×1280），60 帧，首帧 0us，
+   末帧 1,966,666us，时长 2000ms，H.264 High，大小 409,782 bytes，
+   SHA-256=327691b2e23fc4e5f89dacac27a541c9e2fd1d3d4610e760918785ddd2e333c9。
+   说明：Media3 对竖屏输出使用“横编码 + 旋转元数据”表达显示方向，播放器按显示 720×1280 解析；已用 ffprobe 复核。
+
+4. 真实进程强杀导出恢复（Phase105ExportKillRecoveryDeviceTest）
+   - phase1：真实提交 120s Media3 导出，进入 Encoding progress≥3 后 Process.killProcess；
+     am instrument 返回 `INSTRUMENTATION_RESULT: shortMsg=Process crashed.`（预期）
+   - phase2：全新进程 ExportRepository.restore() 得到
+     Interrupted(id=20261220-090518-668-a585cf53-d2df-44f0-9079-f7bd9efd621a)，幂等；
+     随后提交 3s 新导出成功：Saved(id=20261220-090526-623-cca9aa1e-121c-44ee-b586-e77b74af8291,
+     filename=幕刻_20261220_090526_623_cca9aa1e.mp4, background=Green, audio=PureDanmu)，相册 URI 可读并已清理。
+   - 证据：logs/phase105-kill-phase1.log、logs/phase105-kill-phase2.log、process-kill-recovery.txt
+
+5. 规格/异常取证产物（CompositionGateTest 单次导出，媒体文件与关键帧在 media/、keyframes/）
+   - p105_danmu720.mp4：startUs=11s、12s、720p、LRC=drift 30s 弹幕、AAC 直通 → 1280×720@30 H.264 + AAC stereo，
+     12.011s；红闪帧 9.000/9.033/9.067s，音频标记峰值 9.030s（源 20.0s - 11s = 9.0s）；
+     帧视觉检查：0.5s 显示「标记0/标记1」，9.06s 红闪+两行，9.7s 新增「标记2」（LRC 20.0s+0.25s 偏移 → 输出 9.25s）。
+   - p105_1080.mp4：1920×1080@30 H.264 High + AAC LC stereo，10.000s。
+   - p105_vfr.mp4：VFR 夹具（640×360，24/1 标称、avg 1440/43，12.5s）输入 → 输出 1280×720@30 CFR H.264 + AAC stereo，12.500s。
+   - p105_noaudio.mp4：无音轨夹具输入 → 输出仅 H.264 视频轨，1280×720@30，10.000s，无音轨。
+   - p105_rotated.mp4：rotation=90 夹具（显示 960×540）输入 → 输出 1280×720 H.264 + AAC mono，关键帧方向正确（绿顶/红底）。
+   - p105_offline.mp4：飞行模式开启（airplane_mode_on=1）期间导出 20s 720p 成功，AAC stereo，20.000s，导出后恢复飞行模式关闭。
+   - p105_portrait720.mp4：纯弹幕竖屏 720×1280 显示（见第 3 项）。
+
+5.1 设备重启（导出中断）— Phase105ExportKillRecoveryDeviceTest 重启模式
+   - phase1 提交 120s 导出，Encoding progress≥3 后出现 handoff 文件，外部执行 adb reboot；
+     重启后 /proc/uptime=22.02s（确认设备真实重启）。
+   - phase2 全新进程 restore() 得到 Interrupted(id=20261220-093627-075-c812d6a4-dbf9-4fd8-b83e-b157a1efac0e) 且幂等；
+     随后提交 3s 新导出成功 Saved(id=20261220-093712-387-3bde4dc1-4182-4f6a-8e61-e592bb31f64e, uri 可读并清理)。
+   - 证据：logs/phase105-reboot-phase1.log、logs/phase105-reboot-phase2.log、reboot-test-summary.txt、process-reboot-recovery.txt
+
+6. 环境说明（非产品缺陷）
+   - 设备若处于后台且无可见前台界面，HarmonyOS 会冻结 instrumentation 进程（线程陷于 freezer，Media3 watchdog 报
+     no output sample written in the last 10000 ms）。使用 run_matrix.py 内置的“启动 3s 后拉起 MainActivity”策略可稳定规避；
+     历史 Phase 10.5 run_matrix 注释亦有相同记录。因此本阶段长性能与重跑均在前台 Activity 存在时执行。

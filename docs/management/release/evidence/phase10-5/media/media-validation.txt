@@ -1,0 +1,138 @@
+device=model=NOH-AN00 sdk=31
+artifact ffprobe summary:
+--- p105_1080.ffprobe.txt
+index=0
+codec_name=aac
+profile=LC
+codec_type=audio
+sample_rate=44100
+channels=2
+r_frame_rate=0/0
+avg_frame_rate=0/0
+index=1
+codec_name=h264
+profile=High
+codec_type=video
+width=1920
+height=1080
+pix_fmt=yuv420p
+r_frame_rate=30/1
+avg_frame_rate=30/1
+duration=10.000000
+size=964918
+bit_rate=771934
+--- p105_danmu720.ffprobe.txt
+index=0
+codec_name=aac
+profile=LC
+codec_type=audio
+sample_rate=44100
+channels=2
+r_frame_rate=0/0
+avg_frame_rate=0/0
+index=1
+codec_name=h264
+profile=High
+codec_type=video
+width=1280
+height=720
+pix_fmt=yuv420p
+r_frame_rate=30/1
+avg_frame_rate=30/1
+duration=12.011021
+size=469797
+bit_rate=312910
+--- p105_noaudio.ffprobe.txt
+index=0
+codec_name=h264
+profile=High
+codec_type=video
+width=1280
+height=720
+pix_fmt=yuv420p
+r_frame_rate=30/1
+avg_frame_rate=30/1
+duration=10.000000
+size=971648
+bit_rate=777318
+--- p105_offline.ffprobe.txt
+index=0
+codec_name=aac
+profile=LC
+codec_type=audio
+sample_rate=44100
+channels=2
+r_frame_rate=0/0
+avg_frame_rate=0/0
+index=1
+codec_name=h264
+profile=High
+codec_type=video
+width=1280
+height=720
+pix_fmt=yuv420p
+r_frame_rate=30/1
+avg_frame_rate=30/1
+duration=20.000000
+size=1709252
+bit_rate=683700
+--- p105_portrait720.ffprobe.txt
+index=0
+codec_name=h264
+profile=High
+codec_type=video
+width=1280
+height=720
+pix_fmt=yuv420p
+r_frame_rate=30/1
+avg_frame_rate=30/1
+rotation=-90
+duration=2.000000
+size=409782
+bit_rate=1639128
+--- p105_rotated.ffprobe.txt
+index=0
+codec_name=aac
+profile=LC
+codec_type=audio
+sample_rate=44100
+channels=1
+r_frame_rate=0/0
+avg_frame_rate=0/0
+index=1
+codec_name=h264
+profile=High
+codec_type=video
+width=1280
+height=720
+pix_fmt=yuv420p
+r_frame_rate=30/1
+avg_frame_rate=30/1
+duration=2.000000
+size=461494
+bit_rate=1845976
+--- p105_vfr.ffprobe.txt
+index=0
+codec_name=aac
+profile=LC
+codec_type=audio
+sample_rate=44100
+channels=2
+r_frame_rate=0/0
+avg_frame_rate=0/0
+index=1
+codec_name=h264
+profile=High
+codec_type=video
+width=1280
+height=720
+pix_fmt=yuv420p
+r_frame_rate=30/1
+avg_frame_rate=30/1
+duration=12.500000
+size=1160804
+bit_rate=742914
+--- A/V & danmu timing (p105_danmu720, startUs=11000000ms? startUs=11s, drift source marker 20.0s -> output 9.0s) ---
+audio sine pulse peak=9.030s (baseline at 8.5s/9.5s = 0.0000)
+video red flash frames at 9.000/9.033/9.067s (red fraction 0.389 of full frame, video occupies left region), preceding/following frames 0.000
+danmu rows visual: 0.5s -> 标记0,标记1; 9.06s -> 标记0,标记1 + red flash; 9.7s -> 标记0,标记1,标记2 (LRC 20.0s + offset 0.25s maps to output 9.25s)

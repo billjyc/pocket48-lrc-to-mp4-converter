@@ -1,0 +1,11 @@
+harden: stayon=true screen_off_timeout=2147483647 cached_apps_freezer=disabled
+p105_1m720 r1 elapsed=15522 state=done wall=19s
+p105_1m720 r2 elapsed=16935 state=done wall=21s
+p105_1m720 r3 elapsed=15162 state=done wall=19s
+p105_5m720 r1 elapsed=68920 state=done wall=73s
+p105_5m720 r2 elapsed=87903 state=done wall=92s
+p105_5m720 r3 elapsed=74476 state=done wall=78s
+p105_30m720 r1 elapsed=472263 state=done wall=476s
+p105_30m720 r2 elapsed=398064 state=done wall=401s
+p105_30m720 r3 elapsed=388294 state=done wall=393s
+p105_1m1080 r1 elapsed=25207 state=done wall=30s

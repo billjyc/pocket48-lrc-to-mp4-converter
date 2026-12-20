@@ -1,0 +1,22 @@
+Phase 10.5 设备基线（2026-12-20 CST）
+====================================================
+主设备（唯一在线真机）
+- 型号：HUAWEI NOH-AN00（序列号 REDACTED）
+- Android：12 / API 31
+- 构建：NOH-AN00 4.2.0.196(C00E182R6P6) / 104.2.0.196C00
+- SoC：kirin9000（ro.soc.model=kirin9000，ro.board.platform=kirin9000）
+- ABI：arm64-v8a
+- 屏幕：1344×2772，Physical density 560 dpi
+- 编解码器（本次导出实测）：视频编码 OMX.hisi.video.encoder.avc；视频解码 OMX.hisi.video.decoder.avc（Media3 1.11.1）
+- 初始电量：90–91%，温度 27.0–28.0°C，Thermal Status 0
+- 存储：/data 226G，剩余 166G（使用 27%）
+- 构建类型：debug（applicationId com.pockt48.lrc_to_cc_video.debug，versionName 1.0）
+- APK SHA-256：debug 7c74941ddbf03beec74e72f975eacbc93e2af1215c039af69863d33481f5b01b；androidTest 最终版 4853b0aa2c038691138060c4904043f11f9a531252623bd5f6f55797e0afb056（仅测试代码迭代，Debug APK 未变化）
+- Git 基线：main @ 25845d4739c7d089d412d01ded59eec38ff8dcfb（分支 codex/phase10-5-media-release-acceptance，生产代码未修改）
+
+未连接设备
+- iQOO Neo 10：未连接（adb devices 无此设备）→ NOT TESTED
+- OPPO PGFM10：未连接 → NOT TESTED
+- Pixel API 36 模拟器：AVD Pixel_9_Pro_XL（android-36.1 arm64）启动失败：
+  `HVF error: HV_DENIED` / `qemu-system-aarch64-headless: failed to initialize HVF: Invalid argument`
+  → NOT TESTED（环境无法启动硬件虚拟化；另存在 P4_API35 AVD，未用于本轮）

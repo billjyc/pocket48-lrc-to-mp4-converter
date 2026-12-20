@@ -1,0 +1,83 @@
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.Phase105MediaSpecsDeviceTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=2
+INSTRUMENTATION_STATUS: stream=
+com.pockt48.lrc_to_cc_video.data.export.Phase105MediaSpecsDeviceTest:
+INSTRUMENTATION_STATUS: test=exportsPortrait720x1280At30FpsWithMedia3
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.Phase105MediaSpecsDeviceTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=2
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: 进度单调
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.pockt48.lrc_to_cc_video.data.export.Phase105MediaSpecsDeviceTest$exportsPortrait720x1280At30FpsWithMedia3$1.invokeSuspend(Phase105MediaSpecsDeviceTest.kt:53)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at com.pockt48.lrc_to_cc_video.data.export.Phase105MediaSpecsDeviceTest.exportsPortrait720x1280At30FpsWithMedia3(Phase105MediaSpecsDeviceTest.kt:35)
+
+INSTRUMENTATION_STATUS: stream=
+Error in exportsPortrait720x1280At30FpsWithMedia3(com.pockt48.lrc_to_cc_video.data.export.Phase105MediaSpecsDeviceTest):
+java.lang.AssertionError: 进度单调
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.pockt48.lrc_to_cc_video.data.export.Phase105MediaSpecsDeviceTest$exportsPortrait720x1280At30FpsWithMedia3$1.invokeSuspend(Phase105MediaSpecsDeviceTest.kt:53)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at com.pockt48.lrc_to_cc_video.data.export.Phase105MediaSpecsDeviceTest.exportsPortrait720x1280At30FpsWithMedia3(Phase105MediaSpecsDeviceTest.kt:35)
+
+INSTRUMENTATION_STATUS: test=exportsPortrait720x1280At30FpsWithMedia3
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.engine.ExportEngineParityTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=2
+INSTRUMENTATION_STATUS: stream=
+com.pockt48.lrc_to_cc_video.data.export.engine.ExportEngineParityTest:
+INSTRUMENTATION_STATUS: test=media3EngineMatchesLegacyAcrossSizes
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.engine.ExportEngineParityTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=2
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=media3EngineMatchesLegacyAcrossSizes
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 18.146
+There was 1 failure:
+1) exportsPortrait720x1280At30FpsWithMedia3(com.pockt48.lrc_to_cc_video.data.export.Phase105MediaSpecsDeviceTest)
+java.lang.AssertionError: 进度单调
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.pockt48.lrc_to_cc_video.data.export.Phase105MediaSpecsDeviceTest$exportsPortrait720x1280At30FpsWithMedia3$1.invokeSuspend(Phase105MediaSpecsDeviceTest.kt:53)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at com.pockt48.lrc_to_cc_video.data.export.Phase105MediaSpecsDeviceTest.exportsPortrait720x1280At30FpsWithMedia3(Phase105MediaSpecsDeviceTest.kt:35)
+
+FAILURES!!!
+Tests run: 2,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1

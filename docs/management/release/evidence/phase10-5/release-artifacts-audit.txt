@@ -1,0 +1,66 @@
+APK: -rw-r--r--  1 user  staff  44453982 12月 20 08:59 app/build/outputs/apk/release/app-release-unsigned.apk
+APK_SHA256: 32033c5e30d35b2fc54f0d119ede5e1347114474264039ff5208989896637c38
+AAB: -rw-r--r--  1 user  staff  23728779 12月 20 08:59 app/build/outputs/bundle/release/app-release.aab
+AAB_SHA256: acdb0ced024a84b9feabb1f280cb7e0865a5fbf466606e5fbc3dcc62e6b50f36
+--- apksigner verify ---
+DOES NOT VERIFY
+ERROR: Missing META-INF/MANIFEST.MF
+apksigner_exit=1
+--- jarsigner verify AAB ---
+
+没有清单。
+
+jar 未签名。
+--- badging ---
+package: name='com.pockt48.lrc_to_cc_video' versionCode='1' versionName='1.0' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
+targetSdkVersion:'37'
+uses-permission: name='android.permission.INTERNET'
+uses-permission: name='android.permission.FOREGROUND_SERVICE'
+uses-permission: name='android.permission.FOREGROUND_SERVICE_DATA_SYNC'
+uses-permission: name='android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING'
+uses-permission: name='android.permission.POST_NOTIFICATIONS'
+uses-permission: name='android.permission.WRITE_EXTERNAL_STORAGE' maxSdkVersion='28'
+uses-permission: name='android.permission.ACCESS_NETWORK_STATE'
+uses-permission: name='android.permission.WAKE_LOCK'
+uses-permission: name='com.pockt48.lrc_to_cc_video.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
+application-label:'幕刻'
+launchable-activity: name='com.pockt48.lrc_to_cc_video.MainActivity'  label='' icon=''
+uses-permission: name='android.permission.READ_EXTERNAL_STORAGE' maxSdkVersion='28'
+native-code: 'arm64-v8a' 'armeabi-v7a'
+--- manifest flags ---
+        A: http://schemas.android.com/apk/res/android:allowBackup(0x01010280)=true
+        A: http://schemas.android.com/apk/res/android:extractNativeLibs(0x010104ea)=false
+        A: http://schemas.android.com/apk/res/android:fullBackupContent(0x010104eb)=@0x7f0f0000
+        A: http://schemas.android.com/apk/res/android:usesCleartextTraffic(0x010104ec)=true
+        A: http://schemas.android.com/apk/res/android:networkSecurityConfig(0x01010527)=@0x7f0f0002
+        A: http://schemas.android.com/apk/res/android:dataExtractionRules(0x0101063e)=@0x7f0f0001
+--- mapping ---
+-rw-r--r--  1 user  staff    42M 12月 20 08:58 app/build/outputs/mapping/release/mapping.txt
+GlUtil.deleteSyncObject mapping hits: 9
+--- abi libs ---
+lib/arm64-v8a/libandroidx.graphics.path.so
+lib/arm64-v8a/libavcodec.so
+lib/arm64-v8a/libavdevice.so
+lib/arm64-v8a/libavfilter.so
+lib/arm64-v8a/libavformat.so
+lib/arm64-v8a/libavutil.so
+lib/arm64-v8a/libdatastore_shared_counter.so
+lib/arm64-v8a/libffmpegkit_abidetect.so
+lib/arm64-v8a/libffmpegkit.so
+lib/arm64-v8a/libswresample.so
+lib/arm64-v8a/libswscale.so
+lib/armeabi-v7a/libandroidx.graphics.path.so
+lib/armeabi-v7a/libavcodec_neon.so
+lib/armeabi-v7a/libavdevice_neon.so
+lib/armeabi-v7a/libavfilter_neon.so
+lib/armeabi-v7a/libavformat_neon.so
+lib/armeabi-v7a/libavutil_neon.so
+lib/armeabi-v7a/libdatastore_shared_counter.so
+lib/armeabi-v7a/libffmpegkit_abidetect.so
+lib/armeabi-v7a/libffmpegkit_armv7a_neon.so
+lib/armeabi-v7a/libswresample_neon.so
+lib/armeabi-v7a/libswscale_neon.so
+--- install unsigned ---
+Performing Streamed Install
+adb: failed to install app/build/outputs/apk/release/app-release-unsigned.apk: Failure [INSTALL_PARSE_FAILED_NO_CERTIFICATES: Failed collecting certificates for /data/app/vmdl365251353.tmp/base.apk: Failed to collect certificates from /data/app/vmdl365251353.tmp/base.apk: Attempt to get length of null array]
+
