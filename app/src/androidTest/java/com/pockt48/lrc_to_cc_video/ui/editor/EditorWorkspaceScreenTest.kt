@@ -37,6 +37,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
 import com.pockt48.lrc_to_cc_video.domain.model.OutputSpec
 import com.pockt48.lrc_to_cc_video.domain.model.NormalizedRect
+import com.pockt48.lrc_to_cc_video.domain.model.Panel
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
@@ -58,6 +59,9 @@ class EditorWorkspaceScreenTest {
         outputChoices: WorkspaceOutput = WorkspaceOutput(null, VideoSize.MEDIUM, emptyList(), setOf(VideoSize.MEDIUM)),
         onAnalyze: (() -> Unit)? = null,
         aiNeedsReplayDownload: Boolean = false,
+        aiState: com.pockt48.lrc_to_cc_video.ui.ai.AiWorkspaceUiState? = null,
+        onOpenAiWorkspace: (() -> Unit)? = null,
+        onOpenAiLogin: (() -> Unit)? = null,
         onGenerate: () -> Unit,
     ) {
         compose.setContent {
@@ -74,11 +78,13 @@ class EditorWorkspaceScreenTest {
                 onEvent = { event ->
                     val old = editor.value
                     when (event) {
+                        is EditorUiEvent.PickPanel -> editor.value = old.copy(panel = event.panel)
                         is EditorUiEvent.TextStyleChanged -> editor.value = old.copy(style = old.style.copy(text = event.value))
                         is EditorUiEvent.StyleChanged -> editor.value = old.copy(style = event.value)
                         is EditorUiEvent.ExportRangeChanged -> editor.value = old.copy(exportRange = event.value)
+                        is EditorUiEvent.DurationChanged -> editor.value = old.copy(durationInput = event.input)
                         is EditorUiEvent.OffsetChanged -> editor.value = old.copy(
-                            style = old.style.copy(offsetMs = (event.input.toDouble() * 1_000).toInt()),
+                            style = old.style.copy(offsetMs = (event.input.toDoubleOrNull()?.times(1_000) ?: 0.0).toInt()),
                             offsetInput = event.input,
                         )
                         else -> Unit
@@ -96,6 +102,9 @@ class EditorWorkspaceScreenTest {
                 onSaveDefaults = onSaveDefaults,
                 onAnalyze = onAnalyze,
                 aiNeedsReplayDownload = aiNeedsReplayDownload,
+                aiState = aiState,
+                onOpenAiWorkspace = onOpenAiWorkspace,
+                onOpenAiLogin = onOpenAiLogin,
             )
         }
     }
@@ -125,7 +134,7 @@ class EditorWorkspaceScreenTest {
         val editor = mutableStateOf(initialState())
         val playback = EditorPlayback(mutableLongStateOf(2_345_678L))
         showWorkspace(editor, playback) {}
-        compose.onNodeWithTag("editor-tool-Time").performClick()
+        compose.onNodeWithTag("workspace.panel.clips").performClick()
         compose.onNodeWithText("将当前位置设为起点").performScrollTo().performClick()
         compose.runOnIdle {
             // 当前位置按毫秒向下取整，终点保持不变。
@@ -167,8 +176,7 @@ class EditorWorkspaceScreenTest {
         }
         // 画面比例：实际切换到 16:9，只改变输出尺寸。
         val afterPreset = editor.value.style
-        compose.onNodeWithTag("editor-tool-Canvas").performClick()
-        compose.onNodeWithTag("editor-secondary-tab-比例").performClick()
+        compose.onNodeWithTag("workspace.panel.canvas").performClick()
         compose.onNodeWithText("16:9").performScrollTo().performClick()
         compose.runOnIdle {
             val after = editor.value.style
@@ -190,25 +198,28 @@ class EditorWorkspaceScreenTest {
         assertEquals(true, playback.playing)
         val monitorHeight = compose.onNodeWithTag("editor-fixed-monitor").fetchSemanticsNode().boundsInRoot.height
 
-        // 一级工具只剩样式、视频、画面、时间，独立导出 Tab 已移除。
-        listOf("Style", "Video", "Canvas", "Time").forEach {
-            compose.onNodeWithTag("editor-tool-$it").assertExists()
-            compose.onNodeWithTag("editor-tool-$it").assertHeightIsAtLeast(48.dp)
+        // 底部固定五个功能入口：样式、视频、画面、剪辑、AI；独立导出 Tab 已移除。
+        val panelTags = listOf("style", "video", "canvas", "clips", "ai")
+        panelTags.forEach {
+            compose.onNodeWithTag("workspace.panel.$it").assertExists()
+            compose.onNodeWithTag("workspace.panel.$it").assertHeightIsAtLeast(48.dp)
         }
         compose.onNodeWithTag("editor-tool-Output").assertDoesNotExist()
+        compose.onNodeWithTag("workspace.preview").assertExists()
+        compose.onNodeWithTag("workspace.timeline").assertExists()
         compose.onNodeWithContentDescription("导出设置").assertDoesNotExist()
 
         // 顶栏提供真实输出规格入口与品牌导出按钮，底部固定导出 CTA 已迁移。
         compose.onNodeWithTag("editor-output-spec").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
         compose.onNodeWithText("1280×480").assertIsDisplayed()
-        compose.onNodeWithTag("editor-top-export").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithTag("workspace.export").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
         compose.onNodeWithText("导出").assertIsDisplayed()
         assertEquals(1, compose.onAllNodesWithContentDescription("导出弹幕视频").fetchSemanticsNodes().size)
-        // 底部工具条紧贴面板内容，仅含 divider 与四个一级工具，不再保留 CTA 占位。
+        // 底部工具条紧贴面板内容，仅含 divider 与五个一级工具，不再保留 CTA 占位。
         val rootHeight = compose.onRoot().fetchSemanticsNode().boundsInRoot.height
         val parametersBottom = compose.onNodeWithTag("editor-parameters").fetchSemanticsNode().boundsInRoot.bottom
         val toolBarNode = compose.onNodeWithTag("editor-tool-bar").fetchSemanticsNode().boundsInRoot
-        val toolHeight = compose.onNodeWithTag("editor-tool-Style").fetchSemanticsNode().boundsInRoot.height
+        val toolHeight = compose.onNodeWithTag("workspace.panel.style").fetchSemanticsNode().boundsInRoot.height
         assertEquals(rootHeight, toolBarNode.bottom, 1f)
         assertEquals(parametersBottom, toolBarNode.top, 2f)
         assertTrue(toolBarNode.height <= toolHeight + 4 * compose.density.density)
@@ -229,27 +240,27 @@ class EditorWorkspaceScreenTest {
             assertTrue(playback.playing)
             assertEquals(ExportRange(startUs = 1_000_000L, endUs = 8_000_000L), editor.value.exportRange)
         }
+        // 滚动：行高、可见数量与滚动动画归入样式面板。
+        compose.onNodeWithTag("editor-secondary-tab-滚动").performClick()
+        compose.onNodeWithText("最大可见条数").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("行距").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("滚动速度").performScrollTo().assertIsDisplayed()
 
         // 视频：保持单一内容，不显示二级 Tab。
-        compose.onNodeWithTag("editor-tool-Video").performClick()
+        compose.onNodeWithTag("workspace.panel.video").performClick()
         compose.onNodeWithTag("editor-secondary-tabs").assertDoesNotExist()
+        compose.onNodeWithText("还没有原片").assertIsDisplayed()
 
-        // 切回样式，记忆上次选中的“颜色”Tab。
-        compose.onNodeWithTag("editor-tool-Style").performClick()
-        compose.onNodeWithText("颜色与文字格式").performScrollTo().assertIsDisplayed()
+        // 切回样式，记忆上次选中的“滚动”Tab。
+        compose.onNodeWithTag("workspace.panel.style").performClick()
+        compose.onNodeWithText("最大可见条数").performScrollTo().assertIsDisplayed()
 
-        // 画面：背景 / 比例 / 弹幕布局。
-        compose.onNodeWithTag("editor-tool-Canvas").performClick()
+        // 画面：比例、背景、画面适配与弹幕展示区域同面板可达，无重复二级入口。
+        compose.onNodeWithTag("workspace.panel.canvas").performClick()
+        compose.onNodeWithText("画面比例").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("纯色").performScrollTo().assertExists()
         compose.onNodeWithText("图片").assertExists()
-        compose.onNodeWithText("弹幕展示区域").assertDoesNotExist()
-        compose.onNodeWithTag("editor-secondary-tab-比例").performClick()
-        compose.onNodeWithText("画面比例").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("弹幕展示区域").assertDoesNotExist()
-        compose.onNodeWithTag("editor-secondary-tab-弹幕布局").performClick()
         compose.onNodeWithText("弹幕展示区域").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("最大可见条数").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("画面比例").assertDoesNotExist()
 
         compose.runOnIdle {
             assertEquals(1_700_000L, playback.timeUs())
@@ -267,14 +278,16 @@ class EditorWorkspaceScreenTest {
             playback.toggle(editor.value.durationUs)
         }
 
-        // 切回首画面工具时仍记忆“弹幕布局”。
-        compose.onNodeWithTag("editor-tool-Time").performClick()
-        compose.onAllNodesWithText("导出区间")[0].assertExists()
-        compose.onNodeWithTag("editor-tool-Canvas").performClick()
+        // 切回样式仍记忆“滚动”，画面同面板内容保持可达。
+        compose.onNodeWithTag("workspace.panel.clips").performClick()
+        compose.onNodeWithText("剪辑片段").assertExists()
+        compose.onNodeWithTag("workspace.panel.style").performClick()
         compose.onNodeWithText("最大可见条数").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("editor-tool-Time").performClick()
+        compose.onNodeWithTag("workspace.panel.clips").performClick()
 
-        // 时间：导出区间 / 时间同步，区间只保留一套控件。
+        // 剪辑：片段空态 + 原有导出区间 / 时间同步，区间只保留一套控件。
+        compose.onNodeWithText("还没有片段").assertExists()
+        compose.onNodeWithText("查看 AI 高光").assertExists()
         assertEquals(2, compose.onAllNodesWithText("导出区间").fetchSemanticsNodes().size)
         compose.onNodeWithText("起点").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("时间偏移", substring = true).assertDoesNotExist()
@@ -294,11 +307,11 @@ class EditorWorkspaceScreenTest {
         compose.onNodeWithContentDescription("调整参数面板高度").performClick().performClick()
         compose.onNodeWithTag("editor-parameters").assertDoesNotExist()
         compose.onNodeWithTag("editor-fixed-monitor").assertIsDisplayed()
-        compose.onNodeWithTag("editor-tool-Style").performClick()
-        compose.onNodeWithText("颜色与文字格式").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("workspace.panel.style").performClick()
+        compose.onNodeWithText("最大可见条数").performScrollTo().assertIsDisplayed()
 
         // 顶栏导出按钮承接原底部导出入口的业务行为。
-        compose.onNodeWithTag("editor-top-export").performClick()
+        compose.onNodeWithTag("workspace.export").performClick()
         compose.runOnIdle { assertEquals(1, starts) }
     }
 
@@ -359,7 +372,11 @@ class EditorWorkspaceScreenTest {
                             }
                         },
                         playback = playback,
-                        onEvent = {},
+                        onEvent = { event ->
+                            if (event is EditorUiEvent.PickPanel) {
+                                editor.value = editor.value.copy(panel = event.panel)
+                            }
+                        },
                         onBack = {},
                         onTemplate = {},
                         onLibrary = {},
@@ -377,8 +394,8 @@ class EditorWorkspaceScreenTest {
         listOf(360.dp, 390.dp).forEach { target ->
             compose.runOnIdle { width = target }
             compose.waitForIdle()
-            listOf("Style", "Video", "Canvas", "Time").forEach {
-                compose.onNodeWithTag("editor-tool-$it").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+            listOf("style", "video", "canvas", "clips", "ai").forEach {
+                compose.onNodeWithTag("workspace.panel.$it").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
             }
 
             // 大字体窄屏下顶栏返回、输出规格与导出入口均完整可达且互不重叠。
@@ -387,7 +404,7 @@ class EditorWorkspaceScreenTest {
                 val back = compose.onNodeWithContentDescription("返回").fetchSemanticsNode().boundsInRoot
                 val spec = compose.onNodeWithTag("editor-output-spec").assertIsDisplayed()
                     .assertHeightIsAtLeast(48.dp).fetchSemanticsNode().boundsInRoot
-                val export = compose.onNodeWithTag("editor-top-export").assertIsDisplayed()
+                val export = compose.onNodeWithTag("workspace.export").assertIsDisplayed()
                     .assertHeightIsAtLeast(48.dp).fetchSemanticsNode().boundsInRoot
                 assertTrue(back.left >= 0f && back.right <= spec.left + 1f)
                 assertTrue(spec.left >= 0f && spec.right <= export.left + 1f)
@@ -396,23 +413,23 @@ class EditorWorkspaceScreenTest {
             assertTopBarReachable()
 
             // 样式二级 Tab 与内容均可触达，内容区独立滚动。
-            compose.onNodeWithTag("editor-tool-Style").performClick()
+            compose.onNodeWithTag("workspace.panel.style").performClick()
             compose.onNodeWithTag("editor-secondary-tab-预设").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
             compose.onNodeWithTag("editor-secondary-tab-颜色").performScrollTo().performClick()
             compose.onNodeWithText("颜色与文字格式").performScrollTo().assertIsDisplayed()
             compose.onNodeWithText("正在编辑", substring = true).performScrollTo().assertIsDisplayed()
             compose.onNodeWithTag("editor-fixed-monitor").assertIsDisplayed()
 
-            // 画面二级 Tab 全部可触达。
-            compose.onNodeWithTag("editor-tool-Canvas").performClick()
-            compose.onNodeWithTag("editor-secondary-tab-背景").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
-            compose.onNodeWithTag("editor-secondary-tab-比例").performScrollTo().performClick()
+            // 画面面板内容可滚动触达，无重复二级入口。
+            compose.onNodeWithTag("workspace.panel.canvas").performClick()
+            compose.waitForIdle()
+            assertEquals(Panel.Canvas, editor.value.panel)
+            compose.onAllNodesWithText("分辨率")[0].performScrollTo().assertIsDisplayed()
             compose.onNodeWithText("画面比例").performScrollTo().assertIsDisplayed()
-            compose.onNodeWithTag("editor-secondary-tab-弹幕布局").performScrollTo().performClick()
             compose.onNodeWithText("弹幕展示区域").performScrollTo().assertIsDisplayed()
 
-            // 时间二级 Tab 全部可触达。
-            compose.onNodeWithTag("editor-tool-Time").performClick()
+            // 剪辑二级 Tab 全部可触达。
+            compose.onNodeWithTag("workspace.panel.clips").performClick()
             compose.onNodeWithTag("editor-secondary-tab-导出区间").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
             compose.onNodeWithTag("editor-secondary-tab-时间同步").performScrollTo().performClick()
             compose.onNodeWithText("时间偏移", substring = true).performScrollTo().assertIsDisplayed()
@@ -433,7 +450,7 @@ class EditorWorkspaceScreenTest {
             }
             compose.waitForIdle()
             compose.onNodeWithText("1920×1440").assertIsDisplayed()
-            compose.onNodeWithTag("editor-top-export").assertIsEnabled()
+            compose.onNodeWithTag("workspace.export").assertIsEnabled()
             assertTopBarReachable()
         }
     }
@@ -498,23 +515,21 @@ class EditorWorkspaceScreenTest {
     }
 
     @Test
-    fun projectMenuKeepsAllActionsAfterEntryMigration() {
+    fun stylePanelKeepsProjectAndTemplateActions() {
         val editor = mutableStateOf(initialState())
         val playback = EditorPlayback(mutableLongStateOf(0L))
         var savedDefaults = 0
         showWorkspace(editor, playback, onGenerate = {}, onSaveDefaults = { savedDefaults++ })
 
-        compose.onNodeWithContentDescription("项目操作").performClick()
-        compose.onNodeWithText("应用默认样式").assertIsDisplayed()
-        compose.onNodeWithText("设为默认样式").assertIsDisplayed()
-        compose.onNodeWithText("保存当前配置为模板").assertIsDisplayed()
-        compose.onNodeWithText("恢复导入时的项目设置").assertIsDisplayed()
-        compose.onNodeWithText("设为默认样式").performClick()
+        compose.onNodeWithText("项目与模板").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("保存当前配置为模板").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("应用默认样式").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("恢复导入时的项目设置").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("设为默认样式").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(1, savedDefaults) }
 
         // 恢复项目设置仍走原有确认弹窗，可取消返回。
-        compose.onNodeWithContentDescription("项目操作").performClick()
-        compose.onNodeWithText("恢复导入时的项目设置").performClick()
+        compose.onNodeWithText("恢复导入时的项目设置").performScrollTo().performClick()
         compose.onNodeWithText(
             "恢复本项目的默认样式、布局、背景、时间和输出尺寸？已导入留言与已保存模板会保留。",
         ).assertIsDisplayed()
@@ -524,8 +539,8 @@ class EditorWorkspaceScreenTest {
     }
 
     @Test
-    fun aiAnalyzeOnReplayLinkConfirmsDownloadBeforeStarting() {
-        val editor = mutableStateOf(initialState())
+    fun aiPanelRequiresExplicitDownloadConfirmBeforeStartingAnalysis() {
+        val editor = mutableStateOf(initialState().copy(replayDownloadable = true, currentSource = com.pockt48.lrc_to_cc_video.domain.repository.CommentSource.Link("https://h5.48.cn/?id=123")))
         val playback = EditorPlayback(mutableLongStateOf(0L))
         var analyzes = 0
         showWorkspace(
@@ -534,16 +549,20 @@ class EditorWorkspaceScreenTest {
             onGenerate = {},
             onAnalyze = { analyzes++ },
             aiNeedsReplayDownload = true,
+            aiState = com.pockt48.lrc_to_cc_video.ui.ai.AiTestStates.baseState(loggedIn = true).copy(
+                screen = null,
+                job = com.pockt48.lrc_to_cc_video.ui.ai.AiJobUi(),
+            ),
         )
-        compose.onNodeWithContentDescription("项目操作").performClick()
-        compose.onNodeWithText("AI 分析").performClick()
+        compose.onNodeWithTag("workspace.panel.ai").performClick()
+        compose.onNodeWithTag("ai-panel-need-video").assertIsDisplayed()
+        compose.onNodeWithText("下载回放并继续 AI 分析").performClick()
         compose.runOnIdle { assertEquals(0, analyzes) }
         compose.onNodeWithText("下载回放并开始 AI 分析").assertIsDisplayed()
         compose.onNodeWithText("取消").performClick()
         compose.runOnIdle { assertEquals(0, analyzes) }
 
-        compose.onNodeWithContentDescription("项目操作").performClick()
-        compose.onNodeWithText("AI 分析").performClick()
+        compose.onNodeWithText("下载回放并继续 AI 分析").performClick()
         compose.onNodeWithText("开始下载").performClick()
         compose.runOnIdle { assertEquals(1, analyzes) }
     }
@@ -555,17 +574,17 @@ class EditorWorkspaceScreenTest {
         var starts = 0
         showWorkspace(editor, playback) { starts++ }
 
-        compose.onNodeWithTag("editor-top-export").assertIsEnabled().performClick()
+        compose.onNodeWithTag("workspace.export").assertIsEnabled().performClick()
         compose.runOnIdle { assertEquals(1, starts) }
 
         // 导出进行中视为不可导出，顶栏按钮禁用，避免重复创建任务。
         compose.runOnIdle { editor.value = editor.value.copy(submitting = true) }
         compose.waitForIdle()
-        compose.onNodeWithTag("editor-top-export").assertIsNotEnabled()
+        compose.onNodeWithTag("workspace.export").assertIsNotEnabled()
 
         // 项目未就绪同样不可导出。
         compose.runOnIdle { editor.value = editor.value.copy(submitting = false, ready = false) }
         compose.waitForIdle()
-        compose.onNodeWithTag("editor-top-export").assertIsNotEnabled()
+        compose.onNodeWithTag("workspace.export").assertIsNotEnabled()
     }
 }

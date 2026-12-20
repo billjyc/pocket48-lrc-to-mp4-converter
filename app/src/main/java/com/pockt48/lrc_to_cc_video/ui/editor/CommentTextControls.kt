@@ -7,6 +7,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import com.pockt48.lrc_to_cc_video.R
@@ -35,9 +38,21 @@ internal fun CommentTextControls(
 }
 
 @Composable
-internal fun TimingField(value: String, @StringRes label: Int, @StringRes hint: Int, error: Boolean, onChange: (String) -> Unit) {
+internal fun TimingField(
+    value: String,
+    @StringRes label: Int,
+    @StringRes hint: Int,
+    error: Boolean,
+    modifier: Modifier = Modifier,
+    focusRequester: FocusRequester? = null,
+    onFocusChanged: (Boolean) -> Unit = {},
+    onChange: (String) -> Unit,
+) {
     OutlinedTextField(
-        value, onChange, Modifier.fillMaxWidth(),
+        value, onChange,
+        Modifier.fillMaxWidth().then(modifier)
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .onFocusChanged { onFocusChanged(it.isFocused) },
         label = { Text(stringResource(label)) },
         supportingText = { Text(stringResource(if (error) R.string.workspace_invalid_time else hint)) },
         keyboardOptions = KeyboardOptions(

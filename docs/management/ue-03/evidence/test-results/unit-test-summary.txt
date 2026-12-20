@@ -1,0 +1,8 @@
+命令: ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
+日期: 2026-12-21 (Asia/Shanghai)
+结果: BUILD SUCCESSFUL
+测试类 XML 数量: 119
+JVM 单元测试总数: 848, 失败: 0, 错误: 0, 跳过: 0
+新增/更新覆盖:
+- EditorViewModelTest: 面板切换保持项目/文档/样式/选区/片段；Activity 重建恢复面板与未提交时间输入；项目间临时输入隔离；样式写入防抖与切面板刷新
+- EditorAiReturnRuleTest: 后台 AI 结果不切页/不切项目；显式打开 AI 后关闭才返回工作台

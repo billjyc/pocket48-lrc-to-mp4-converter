@@ -27,7 +27,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 
-internal enum class Glyph { Type, Layout, Picture, Video, Time, Export, Play, Pause, Fullscreen, More, Add, Check, Chevron, Up, Down }
+internal enum class Glyph {
+    Type, Layout, Picture, Video, Time, Export, Play, Pause, Fullscreen, More, Add, Check, Chevron, Up, Down,
+    Clip, Ai, Sound, Download,
+}
 
 @Composable
 internal fun WorkspaceGlyph(
@@ -93,6 +96,42 @@ internal fun WorkspaceGlyph(
                 val top = if (glyph == Glyph.Up) 9f else 15f
                 val side = if (glyph == Glyph.Up) 15f else 9f
                 line(6f, side, 12f, top); line(12f, top, 18f, side)
+            }
+            Glyph.Clip -> {
+                drawCircle(tint, 2.6f * unit, point(6.5f, 7f), style = Stroke(stroke))
+                drawCircle(tint, 2.6f * unit, point(6.5f, 17f), style = Stroke(stroke))
+                line(8.6f, 8.4f, 20f, 17f)
+                line(8.6f, 15.6f, 20f, 7f)
+            }
+            Glyph.Ai -> {
+                drawPath(Path().apply {
+                    moveTo(11f * unit, 3f * unit); lineTo(13f * unit, 9f * unit)
+                    lineTo(19f * unit, 11f * unit); lineTo(13f * unit, 13f * unit)
+                    lineTo(11f * unit, 19f * unit); lineTo(9f * unit, 13f * unit)
+                    lineTo(3f * unit, 11f * unit); lineTo(9f * unit, 9f * unit); close()
+                }, tint)
+                line(18.5f, 3.5f, 18.5f, 7.5f); line(16.5f, 5.5f, 20.5f, 5.5f)
+            }
+            Glyph.Sound -> {
+                drawPath(Path().apply {
+                    moveTo(4f * unit, 9.5f * unit); lineTo(8f * unit, 9.5f * unit)
+                    lineTo(12.5f * unit, 6f * unit); lineTo(12.5f * unit, 18f * unit)
+                    lineTo(8f * unit, 14.5f * unit); lineTo(4f * unit, 14.5f * unit); close()
+                }, tint)
+                drawArc(
+                    tint, -40f, 80f, false,
+                    topLeft = Offset(7f * unit, 8f * unit), size = Size(8f * unit, 8f * unit),
+                    style = Stroke(stroke),
+                )
+                drawArc(
+                    tint, -40f, 80f, false,
+                    topLeft = Offset(4f * unit, 5f * unit), size = Size(14f * unit, 14f * unit),
+                    style = Stroke(stroke),
+                )
+            }
+            Glyph.Download -> {
+                line(12f, 4f, 12f, 15f); line(8f, 11f, 12f, 15f); line(12f, 15f, 16f, 11f)
+                line(4f, 19.5f, 20f, 19.5f)
             }
         }
     }

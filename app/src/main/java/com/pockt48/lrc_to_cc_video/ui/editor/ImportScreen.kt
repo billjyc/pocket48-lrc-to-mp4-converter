@@ -93,6 +93,7 @@ internal fun ImportScreen(
     loadImage: suspend (BackgroundImage, Int) -> Bitmap,
     aiState: AiWorkspaceUiState? = null,
     onAiEvent: (AiEvent) -> Unit = {},
+    onOpenAi: (() -> Unit)? = null,
     onPickLocalVideo: (() -> Unit)? = null,
 ) {
     val clipboard = LocalClipboard.current
@@ -131,7 +132,11 @@ internal fun ImportScreen(
             ) {
                 StartCreationCard(enabled = state.canImport, onClick = { openedRevision = state.importRevision })
                 if (aiState != null) {
-                    AiHomeTasksSection(state = aiState, onEvent = onAiEvent)
+                    AiHomeTasksSection(
+                        state = aiState,
+                        onEvent = onAiEvent,
+                        onOpenAiWorkspace = onOpenAi,
+                    )
                 }
                 if (state.loading && !showImport) {
                     ImportIndicator(state.importProgress)

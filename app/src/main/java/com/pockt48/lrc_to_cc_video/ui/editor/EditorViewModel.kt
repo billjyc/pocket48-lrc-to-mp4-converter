@@ -60,8 +60,10 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.getAndUpdate
@@ -92,7 +94,10 @@ internal class EditorViewModel @Inject constructor(
 ) : ViewModel() {
     private val state = MutableStateFlow(EditorUiState())
     val uiState = state.asStateFlow()
-    private val edits = Channel<StyleEdit>(Channel.CONFLATED)
+    /** 按项目合并待写样式：拖动期间防抖，切项目/切面板时刷新，避免全局 conflated 吞掉 A 的最后一次写入。 */
+    private val pendingStyleEdits = LinkedHashMap<String, StyleEdit>()
+    private val styleSaveJobs = HashMap<String, Job>()
+    private val styleSaveMutex = Mutex()
     private var importWork: Job? = null
     private var videoWork: Job? = null
     private var draftId: String? = null
@@ -187,18 +192,22 @@ internal class EditorViewModel @Inject constructor(
                     val frameRateFps = resolveRestoredProjectFrameRate(draft)
                     val migrateFrameRate = draft.frameRateFps != frameRateFps ||
                         draft.frameRateFieldState != FrameRateFieldState.Parsed
-                    state.update { it.withStyleFields(draft.style).copy(
-                        document = draft.imported.document, sourceName = draft.imported.name,
-                        currentSource = draft.source, restoredPositionUs = draft.previewPositionUs, exportRange = draft.exportRange,
-                        replayDownloadable = replayDownloadable(draft.source),
-                        replayInfo = draft.replay,
-                        projectId = draft.id,
-                        revision = draft.revision,
-                        clips = draft.clips,
-                        activeClipId = draft.activeClipId,
-                        frameRateFps = frameRateFps,
-                        frameRateInvalidType = false,
-                    ) }
+                    state.update {
+                        restoreTransientInputs(it.withStyleFields(draft.style), draft.id).copy(
+                            document = draft.imported.document, sourceName = draft.imported.name,
+                            currentSource = draft.source, restoredPositionUs = draft.previewPositionUs, exportRange = draft.exportRange,
+                            replayDownloadable = replayDownloadable(draft.source),
+                            replayInfo = draft.replay,
+                            projectId = draft.id,
+                            revision = draft.revision,
+                            clips = draft.clips,
+                            activeClipId = draft.activeClipId,
+                            panel = savedPanel(draft.id),
+                            pendingPanel = null,
+                            frameRateFps = frameRateFps,
+                            frameRateInvalidType = false,
+                        )
+                    }
                     if (migrateFrameRate) {
                         try {
                             drafts.updateFrameRate(draft.id, frameRateFps)
@@ -252,7 +261,6 @@ internal class EditorViewModel @Inject constructor(
                 pendingOpenTarget = null
                 openTarget(target)
             }
-            for (edit in edits) save(edit)
         }
         viewModelScope.launch {
             try {
@@ -533,6 +541,14 @@ internal class EditorViewModel @Inject constructor(
             }
             is EditorUiEvent.OpenProject -> openProject(event.projectId)
             is EditorUiEvent.OpenProjectTarget -> openTarget(event.target)
+            is EditorUiEvent.PickPanel -> {
+                val current = state.value
+                if (current.panel == event.panel && current.pendingPanel == null) return
+                state.update { it.copy(panel = event.panel, pendingPanel = null) }
+                current.projectId?.let { persistPanel(it, event.panel) }
+                // 切面板视为一次交互提交点，刷新当前项目的待写样式，避免跨项目覆盖。
+                viewModelScope.launch { flushPendingStyleEdits() }
+            }
             is EditorUiEvent.RenameProject -> renameProject(event)
             EditorUiEvent.DeleteCurrentProject -> deleteCurrentProject()
             is EditorUiEvent.DeleteRecentProject -> deleteRecentProject(event.source)
@@ -602,12 +618,14 @@ internal class EditorViewModel @Inject constructor(
                 changeStyle(state.value.style.let { if (ms != null) it.copy(offsetMs = ms) else it }) {
                     it.copy(offsetInput = event.input, offsetError = ms == null)
                 }
+                state.value.projectId?.let { savedState[offsetKey(it)] = event.input }
             }
             is EditorUiEvent.DurationChanged -> {
                 val ms = if (event.input.isBlank()) 0 else parseSeconds(event.input)?.takeIf { it in 1..PrepareExportUseCase.MAX_DURATION_MS }
                 changeStyle(state.value.style.let { if (ms != null) it.copy(durationMs = ms) else it }) {
                     it.copy(durationInput = event.input, durationError = ms == null)
                 }
+                state.value.projectId?.let { savedState[durationKey(it)] = event.input }
             }
             is EditorUiEvent.Generate -> requestExport(event.permission)
             is EditorUiEvent.PermissionReturned -> onPermissionReturned(event)
@@ -681,6 +699,36 @@ internal class EditorViewModel @Inject constructor(
         state.getAndUpdate { current -> current.copy(videoNotice = null) }.videoNotice
 
     private fun EditorUiState.videoSourceIdOrNull(): String? = videoSourceId
+
+    private fun panelKey(id: String) = "editor_panel_$id"
+    private fun offsetKey(id: String) = "editor_offset_input_$id"
+    private fun durationKey(id: String) = "editor_duration_input_$id"
+
+    private fun savedPanel(id: String): Panel =
+        savedState.get<String>(panelKey(id))?.let { name -> Panel.entries.firstOrNull { it.name == name } }
+            ?: Panel.Style
+
+    private fun persistPanel(id: String, panel: Panel) {
+        savedState[panelKey(id)] = panel.name
+    }
+
+    /** 恢复该项目未提交的时间输入；A 的临时输入不会污染 B，返回 A 时仍保留。 */
+    private fun restoreTransientInputs(base: EditorUiState, id: String): EditorUiState {
+        if (id.isBlank()) return base
+        val offset = savedState.get<String>(offsetKey(id))
+        val duration = savedState.get<String>(durationKey(id))
+        if (offset == null && duration == null) return base
+        val offsetInput = offset ?: base.offsetInput
+        val durationInput = duration ?: base.durationInput
+        val offsetMs = parseSeconds(offsetInput, allowNegative = true)
+        val durationMs = if (durationInput.isBlank()) 0 else parseSeconds(durationInput)?.takeIf { it in 1..PrepareExportUseCase.MAX_DURATION_MS }
+        return base.copy(
+            offsetInput = offsetInput,
+            offsetError = offsetMs == null,
+            durationInput = durationInput,
+            durationError = durationMs == null,
+        )
+    }
 
     private fun relinkUi(
         draft: ProjectDraft? = null,
@@ -1286,6 +1334,11 @@ internal class EditorViewModel @Inject constructor(
         if (!current.canImport) return
         clearPendingExport()
         val replayTaskId = currentReplayTaskId
+        styleSaveJobs.remove(id)?.cancel()
+        pendingStyleEdits.remove(id)
+        savedState.remove<String>(panelKey(id))
+        savedState.remove<String>(offsetKey(id))
+        savedState.remove<String>(durationKey(id))
 
         updateProject("无法删除项目，请重试") {
             val style = readProjectDefaults() ?: VideoStyle()
@@ -1331,6 +1384,7 @@ internal class EditorViewModel @Inject constructor(
                     activeClipId = null,
                     relink = null,
                     videoNotice = null,
+                    panel = Panel.Style,
                     pendingPanel = null,
                     frameRateFps = null,
                     frameRateInvalidType = false,
@@ -1429,13 +1483,16 @@ internal class EditorViewModel @Inject constructor(
                 var nextFrameRateInvalidType = current.frameRateInvalidType
                 val nextRevision = if (newProject) 0L else current.revision + 1
                 val nextVideoSourceId = if (newProject) reusableAsset?.id else current.video?.id ?: videoSourceId
+                var targetPanel = current.panel
                 withContext(NonCancellable) {
                     if (imported.document.comments.isNotEmpty()) {
+                        flushPendingStyleEdits()
                         val id = if (newProject) {
                             preferredProjectId ?: recentEntry?.projectId ?: UUID.randomUUID().toString()
                         } else {
                             current.projectId ?: draftId ?: UUID.randomUUID().toString()
                         }
+                        targetPanel = state.value.pendingPanel ?: if (newProject) savedPanel(id) else current.panel
                         val baseline = if (newProject) defaults ?: VideoStyle() else projectBaseline
                         val projectFrameRate = if (newProject) ProjectFrameRate.DEFAULT_FPS else {
                             current.frameRateFps?.takeIf(ProjectFrameRate::isValid) ?: ProjectFrameRate.DEFAULT_FPS
@@ -1465,7 +1522,16 @@ internal class EditorViewModel @Inject constructor(
                         nextFrameRateInvalidType = false
                     }
                     state.update {
-                        it.withStyleFields(projectStyle).copy(
+                        val styled = it.withStyleFields(projectStyle).let { base ->
+                            if (newProject) restoreTransientInputs(base, nextProjectId.orEmpty())
+                            else base.copy(
+                                offsetInput = it.offsetInput,
+                                durationInput = it.durationInput,
+                                offsetError = it.offsetError,
+                                durationError = it.durationError,
+                            )
+                        }
+                        styled.copy(
                             sourceName = projectName,
                             currentSource = source,
                             video = if (newProject) reusableAsset else it.video,
@@ -1489,6 +1555,8 @@ internal class EditorViewModel @Inject constructor(
                             activeClipId = if (newProject) null else it.activeClipId,
                             relink = if (newProject) null else it.relink,
                             videoNotice = null,
+                            panel = targetPanel,
+                            pendingPanel = null,
                             frameRateFps = nextFrameRateFps,
                             frameRateInvalidType = nextFrameRateInvalidType,
                         )
@@ -1532,6 +1600,7 @@ internal class EditorViewModel @Inject constructor(
     }
 
     private suspend fun activateDraft(draft: ProjectDraft) {
+        flushPendingStyleEdits()
         val fps = resolveRestoredProjectFrameRate(draft)
         val asset = try {
             draft.videoSourceId?.let { videos.verify(it) }
@@ -1541,6 +1610,7 @@ internal class EditorViewModel @Inject constructor(
             Log.w(TAG, "Could not verify saved project video", error)
             null
         }
+        val targetPanel = state.value.pendingPanel ?: savedPanel(draft.id)
         clearPendingExport()
         draftId = draft.id
         activeSource = draft.source
@@ -1551,7 +1621,7 @@ internal class EditorViewModel @Inject constructor(
         pendingTemplate = null
         solidSize = draft.style.size
         state.update {
-            it.withStyleFields(draft.style).copy(
+            restoreTransientInputs(it.withStyleFields(draft.style), draft.id).copy(
                 document = draft.imported.document, sourceName = draft.imported.name,
                 currentSource = draft.source, projectId = draft.id, video = asset,
                 restoredPositionUs = draft.previewPositionUs, exportRange = draft.exportRange,
@@ -1566,6 +1636,8 @@ internal class EditorViewModel @Inject constructor(
                     relinkUi(draft, asset)
                 } else null,
                 videoNotice = null,
+                panel = targetPanel,
+                pendingPanel = null,
                 frameRateFps = fps, frameRateInvalidType = false,
                 importRevision = it.importRevision + 1, preparingTimeline = true,
             )
@@ -1593,9 +1665,15 @@ internal class EditorViewModel @Inject constructor(
         markOpenRequestConsumed(target.requestId)
         pendingOpenTarget = null
         if (current.projectId == target.projectId && draftId == target.projectId) {
+            val chosenPanel = target.panel ?: current.panel
             state.update {
-                it.copy(importRevision = it.importRevision + 1, pendingPanel = target.panel ?: it.pendingPanel)
+                it.copy(
+                    importRevision = it.importRevision + 1,
+                    panel = chosenPanel,
+                    pendingPanel = null,
+                )
             }
+            target.panel?.let { persistPanel(target.projectId, it) }
             return
         }
         val entry = current.recentImports.firstOrNull { it.projectId == target.projectId }
@@ -1695,8 +1773,26 @@ internal class EditorViewModel @Inject constructor(
     private fun queueStyle(style: VideoStyle) {
         if (style.customBackground == null) solidSize = style.size
         val id = draftId ?: return
-        if (edits.trySend(StyleEdit(id, style, state.value.exportRange)).isFailure) {
-            Log.w(TAG, "Could not queue settings update")
+        pendingStyleEdits[id] = StyleEdit(id, style, state.value.exportRange)
+        styleSaveJobs.remove(id)?.cancel()
+        styleSaveJobs[id] = viewModelScope.launch {
+            delay(STYLE_SAVE_DEBOUNCE_MS)
+            flushStyleEdit(id)
+        }
+    }
+
+    private suspend fun flushStyleEdit(id: String) {
+        val edit = pendingStyleEdits.remove(id) ?: return
+        styleSaveJobs.remove(id)
+        styleSaveMutex.withLock { save(edit) }
+    }
+
+    /** 切项目、切面板等提交点刷新全部待写样式；按项目保留各自最后一次编辑。 */
+    private suspend fun flushPendingStyleEdits() {
+        val pendingIds = pendingStyleEdits.keys.toList()
+        for (id in pendingIds) {
+            styleSaveJobs.remove(id)?.cancel()
+            flushStyleEdit(id)
         }
     }
 
@@ -1781,6 +1877,7 @@ internal class EditorViewModel @Inject constructor(
         const val MAX_INVALIDATED_COLLECT_ATTEMPTS = 3
         const val MAX_CONSUMED_OPEN_REQUESTS = 32
         const val KEY_OPEN_REQUEST_ID = "editor_open_request_ids"
+        const val STYLE_SAVE_DEBOUNCE_MS = 250L
     }
 }
 

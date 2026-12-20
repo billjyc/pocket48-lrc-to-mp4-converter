@@ -37,6 +37,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.ExportAudioTrack
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
+import com.pockt48.lrc_to_cc_video.domain.model.OpenTarget
+import com.pockt48.lrc_to_cc_video.domain.model.Panel
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
@@ -166,21 +168,22 @@ internal fun EditorScreen(
     }
     val playback = androidx.compose.runtime.remember(previewPosition) { EditorPlayback(previewPosition) }
     var page by rememberSaveable { mutableStateOf(WorkspacePage.Home) }
-    var returnToEditor by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(aiState.screen) {
-        if (aiState.screen != null && page != WorkspacePage.Ai) {
-            returnToEditor = page == WorkspacePage.Style
-            page = WorkspacePage.Ai
-        } else if (aiState.screen == null && page == WorkspacePage.Ai) {
-            page = if (returnToEditor && state.document != null) WorkspacePage.Style else WorkspacePage.Home
-            returnToEditor = false
-        }
+    var aiReturnToWorkspace by rememberSaveable { mutableStateOf(false) }
+    // AI 页面只由用户显式操作打开；后台结果到达或 projectId 变化不自动切页/切项目。
+    val enterAiWorkspace: (Boolean) -> Unit = { openLogin ->
+        if (openLogin) aiWorkspace.onEvent(AiEvent.OpenLogin)
+        aiReturnToWorkspace = true
+        page = WorkspacePage.Ai
     }
-    LaunchedEffect(aiState.screen, aiState.projectId, state.ready, state.recentImports) {
-        // 已有 AI 任务携带稳定项目 ID：恢复任务时定位并打开对应项目，不新建项目副本。
-        val target = aiState.projectId
-        if (state.ready && aiState.screen != null && target != null && state.projectId != target) {
-            model.onEvent(EditorUiEvent.OpenProject(target))
+    LaunchedEffect(page, aiState.screen, aiReturnToWorkspace) {
+        if (EditorAiReturnRule.shouldReturnToWorkspace(
+                pageIsAi = page == WorkspacePage.Ai,
+                openedExplicitly = aiReturnToWorkspace,
+                aiScreenPresent = aiState.screen != null,
+            )
+        ) {
+            aiReturnToWorkspace = false
+            page = if (state.document != null) WorkspacePage.Style else WorkspacePage.Home
         }
     }
     LaunchedEffect(page) {
@@ -319,6 +322,28 @@ internal fun EditorScreen(
         }
     }
     BackHandler(enabled = page != WorkspacePage.Home && page != WorkspacePage.TemplateEditor && !relinkVisible, onBack = back)
+    val openAiWorkspace: () -> Unit = {
+        if (aiState.screen == null && aiState.hasJobState) aiWorkspace.onEvent(AiEvent.ResumeTask)
+        enterAiWorkspace(false)
+    }
+    val openAiLogin: () -> Unit = { enterAiWorkspace(true) }
+    val openAiFromHome: () -> Unit = {
+        val latest = aiWorkspace.uiState.value
+        val targetProject = latest.projectId
+        if (targetProject != null) {
+            model.onEvent(
+                EditorUiEvent.OpenProjectTarget(
+                    OpenTarget(
+                        projectId = targetProject,
+                        panel = Panel.Ai,
+                        jobId = latest.job.jobId,
+                        requestId = "ai-history:$targetProject:${latest.job.jobId ?: latest.job.uploadTaskId ?: "task"}",
+                    ),
+                ),
+            )
+        }
+        enterAiWorkspace(false)
+    }
     val generate = {
         val permission = when {
             Build.VERSION.SDK_INT == 28 && context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED ->
@@ -426,12 +451,19 @@ internal fun EditorScreen(
                 loadVideoThumbnail = loadVideoThumbnail,
                 onAnalyze = when {
                     !aiState.serviceEnabled -> null
-                    video?.available == true -> ({ aiWorkspace.analyzeVideo(video, state.projectId) })
+                    video?.available == true -> ({
+                        aiWorkspace.analyzeVideo(video, state.projectId)
+                        enterAiWorkspace(false)
+                    })
                     link != null && state.replayDownloadable -> ({
                         aiWorkspace.onEvent(AiEvent.LinkSubmitted(link.address, state.projectId))
+                        enterAiWorkspace(false)
                     })
                     else -> null
                 },
+                aiState = aiState,
+                onOpenAiWorkspace = openAiWorkspace,
+                onOpenAiLogin = openAiLogin,
                 outputChoices = templateState.workspaceOutput,
                 onOutputRequest = { templates.onEvent(CustomTemplateEvent.QueryWorkspaceOutput(it)) },
                 onGenerate = requestExport, onSaveDefaults = { confirmDefaults = true }, onFullscreen = {
@@ -535,6 +567,7 @@ internal fun EditorScreen(
                         navigation = navigation,
                         aiState = aiState,
                         onAiEvent = aiWorkspace::onEvent,
+                        onOpenAi = openAiFromHome,
                         onPickLocalVideo = { localPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) },
                     )
                 }

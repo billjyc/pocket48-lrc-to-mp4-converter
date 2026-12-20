@@ -1,0 +1,4 @@
+   IDE, provides a quickfix to performing the operation automatically).
+
+0 errors, 131 warnings, 1 hint
+命令: ./gradlew :app:lintDebug

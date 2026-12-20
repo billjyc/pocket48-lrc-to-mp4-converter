@@ -21,12 +21,15 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -152,6 +155,14 @@ internal fun TimeSyncControls(state: EditorUiState, onEvent: (EditorUiEvent) -> 
 @Composable
 private fun SyncTool(state: EditorUiState, onEvent: (EditorUiEvent) -> Unit, onReplay: () -> Unit) {
     var custom by rememberSaveable { mutableStateOf(false) }
+    var durationFocused by rememberSaveable { mutableStateOf(false) }
+    var offsetFocused by rememberSaveable { mutableStateOf(false) }
+    val durationFocus = remember { FocusRequester() }
+    val offsetFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        if (offsetFocused) offsetFocus.requestFocus()
+        else if (durationFocused) durationFocus.requestFocus()
+    }
     val editing = custom || state.durationInput.isNotBlank()
     ToolLabel(R.string.workbench_duration, timestamp(state.durationMs))
     Choices(R.string.workbench_duration, listOf(false, true), editing, {
@@ -161,12 +172,20 @@ private fun SyncTool(state: EditorUiState, onEvent: (EditorUiEvent) -> Unit, onR
         if (!it) onEvent(EditorUiEvent.DurationChanged(""))
         else if (state.durationInput.isEmpty()) onEvent(EditorUiEvent.DurationChanged(secondsInput(state.durationMs.toInt())))
     }
-    if (editing) TimingField(state.durationInput, R.string.editor_duration, R.string.editor_duration_hint, state.durationError) {
-        onEvent(EditorUiEvent.DurationChanged(it))
-    } else WorkspaceMessage(stringResource(R.string.editor_duration_hint))
-    TimingField(state.offsetInput, R.string.editor_offset, R.string.workbench_offset_help, state.offsetError) {
-        onEvent(EditorUiEvent.OffsetChanged(it))
-    }
+    if (editing) TimingField(
+        state.durationInput, R.string.editor_duration, R.string.editor_duration_hint, state.durationError,
+        onChange = { onEvent(EditorUiEvent.DurationChanged(it)) },
+        modifier = Modifier.testTag("clip.duration.input"),
+        focusRequester = durationFocus,
+        onFocusChanged = { focused -> if (focused) { durationFocused = true; offsetFocused = false } },
+    ) else WorkspaceMessage(stringResource(R.string.editor_duration_hint))
+    TimingField(
+        state.offsetInput, R.string.editor_offset, R.string.workbench_offset_help, state.offsetError,
+        onChange = { onEvent(EditorUiEvent.OffsetChanged(it)) },
+        modifier = Modifier.testTag("clip.offset.input"),
+        focusRequester = offsetFocus,
+        onFocusChanged = { focused -> if (focused) { offsetFocused = true; durationFocused = false } },
+    )
     OffsetSteps(state.style.offsetMs) { onEvent(EditorUiEvent.OffsetChanged(secondsInput(it))) }
     OutlinedButton(
         onClick = { onEvent(EditorUiEvent.OffsetChanged(secondsInput(0))) },
@@ -289,7 +308,7 @@ internal fun CanvasRatioControls(
     val style = state.style
     val current = result?.takeIf { it.selected == style.size && it.image == style.customBackground?.image }
     ResolutionOptions(state, result, showUnsupported = false, onEvent = onEvent)
-    VideoDimensions(style.size, supported = current?.takeUnless { it.failed }?.supported) {
+    VideoDimensions(style.size, supported = current?.takeUnless { it.failed }?.supported, showSizeChoices = false) {
         onEvent(EditorUiEvent.StyleChanged(style.copy(size = it)))
     }
 }

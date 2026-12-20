@@ -1,0 +1,12 @@
+命令: ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
+Wrote HTML report to file:///Users/jiayicong/.codex/worktrees/ue03/pocket48-lrc-to-mp4-converter/app/build/reports/lint-results-debug.html
+Wrote SARIF report to file:///Users/jiayicong/.codex/worktrees/ue03/pocket48-lrc-to-mp4-converter/app/build/reports/lint-results-debug.sarif
+
+> Task :app:lintDebug
+
+BUILD SUCCESSFUL in 3m 38s
+95 actionable tasks: 21 executed, 74 up-to-date
+Configuration cache entry reused.
+
+JVM 单元测试: 848 通过 / 0 失败 / 0 错误 / 0 跳过
+Lint: 0 errors, 131 warnings, 1 hint (既有)

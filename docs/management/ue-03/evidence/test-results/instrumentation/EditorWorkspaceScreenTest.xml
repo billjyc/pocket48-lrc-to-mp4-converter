@@ -1,0 +1,17 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="9" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-20T18:31:21" hostname="localhost">
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.EditorWorkspaceScreenTest" tests="9" failures="0" errors="0" skipped="0" time="23.679" timestamp="2026-12-20T18:31:21" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="stylePanelKeepsProjectAndTemplateActions" classname="com.pockt48.lrc_to_cc_video.ui.editor.EditorWorkspaceScreenTest" time="2.479" />
+    <testcase name="presetAndTextTargetCardsKeepEqualHeightWithoutLayoutShift" classname="com.pockt48.lrc_to_cc_video.ui.editor.EditorWorkspaceScreenTest" time="1.781" />
+    <testcase name="ux04TimePanelSetsRangeFromPlayheadSelectsAllAndResetsOffset" classname="com.pockt48.lrc_to_cc_video.ui.editor.EditorWorkspaceScreenTest" time="3.142" />
+    <testcase name="topExportButtonFollowsExportAvailability" classname="com.pockt48.lrc_to_cc_video.ui.editor.EditorWorkspaceScreenTest" time="1.164" />
+    <testcase name="fourToolsOwnContentRememberTabsAndPreservePlayback" classname="com.pockt48.lrc_to_cc_video.ui.editor.EditorWorkspaceScreenTest" time="5.543" />
+    <testcase name="aiPanelRequiresExplicitDownloadConfirmBeforeStartingAnalysis" classname="com.pockt48.lrc_to_cc_video.ui.editor.EditorWorkspaceScreenTest" time="1.770" />
+    <testcase name="topOutputSpecReadsRealProjectStateAndOpensOutputOverlayWithoutSideEffects" classname="com.pockt48.lrc_to_cc_video.ui.editor.EditorWorkspaceScreenTest" time="2.085" />
+    <testcase name="ux04StylePresetAndRatioChangesDoNotTouchUnrelatedFields" classname="com.pockt48.lrc_to_cc_video.ui.editor.EditorWorkspaceScreenTest" time="1.387" />
+    <testcase name="secondaryTabsStayReachableAt360And390DpWithLargeFont" classname="com.pockt48.lrc_to_cc_video.ui.editor.EditorWorkspaceScreenTest" time="4.328" />
+  </testsuite>
+</testsuites>

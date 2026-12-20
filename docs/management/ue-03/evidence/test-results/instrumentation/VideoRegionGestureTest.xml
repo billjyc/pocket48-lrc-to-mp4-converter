@@ -1,0 +1,17 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="9" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-20T18:06:22" hostname="localhost">
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.VideoRegionGestureTest" tests="9" failures="0" errors="0" skipped="0" time="11.248" timestamp="2026-12-20T18:06:22" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="cancellingAGestureKeepsASingleConsistentCommit" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoRegionGestureTest" time="1.590" />
+    <testcase name="draggingTheBottomRightHandleResizesFromTheOppositeCorner" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoRegionGestureTest" time="1.018" />
+    <testcase name="pinchingInwardsScalesDownAndKeepsTheCentroid" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoRegionGestureTest" time="1.116" />
+    <testcase name="draggingNearTheCanvasEdgeSnapsToTheBorder" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoRegionGestureTest" time="1.116" />
+    <testcase name="draggingBeyondTheCanvasKeepsAReachableEdgeAndClampsToIt" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoRegionGestureTest" time="1.722" />
+    <testcase name="switchingFromOneFingerToTwoFingersStopsPanning" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoRegionGestureTest" time="1.230" />
+    <testcase name="panIsNotAmplifiedByTheNumberOfMoveEvents" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoRegionGestureTest" time="1.193" />
+    <testcase name="pinchingOutwardsScalesUpAroundTheGestureCentroid" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoRegionGestureTest" time="1.105" />
+    <testcase name="draggingInsideTheRegionPansWithoutChangingItsSize" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoRegionGestureTest" time="1.158" />
+  </testsuite>
+</testsuites>

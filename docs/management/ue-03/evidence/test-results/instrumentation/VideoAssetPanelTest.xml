@@ -1,0 +1,17 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="9" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-20T18:03:20" hostname="localhost">
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.VideoAssetPanelTest" tests="9" failures="0" errors="0" skipped="0" time="11.896" timestamp="2026-12-20T18:03:20" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="displayControlsKeepAudioAndLeaveFitModeToCanvasPanel" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoAssetPanelTest" time="1.739" />
+    <testcase name="copyingStateShowsProgressAndCancels" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoAssetPanelTest" time="1.273" />
+    <testcase name="rangeConflictBannerSwitchesToTheTimeTool" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoAssetPanelTest" time="1.204" />
+    <testcase name="assetCardShowsRealMetadataAndActions" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoAssetPanelTest" time="1.417" />
+    <testcase name="emptyStateOffersTheImportAction" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoAssetPanelTest" time="1.142" />
+    <testcase name="importErrorIsSurfacedOnThePanel" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoAssetPanelTest" time="1.189" />
+    <testcase name="unsupportedFormatShowsThePendingCompositionNotice" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoAssetPanelTest" time="1.035" />
+    <testcase name="silentVideoKeepsTheAudioToggleUnavailable" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoAssetPanelTest" time="1.144" />
+    <testcase name="unavailableAssetOffersReauthorization" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoAssetPanelTest" time="1.753" />
+  </testsuite>
+</testsuites>

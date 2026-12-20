@@ -1,0 +1,22 @@
+设备: NOH-AN00 (Android 12), 序列号 PQY5T20B19007228
+命令: ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=<ClassName>
+汇总: 测试类 18, 用例 90, 失败 0, 错误 0, 跳过 0
+
+- EditorCapabilityUiTest: tests=2, failures=0, errors=0, skipped=0
+- EditorVideoRegionWalkthroughTest: tests=6, failures=0, errors=0, skipped=0
+- EditorWorkspaceScreenTest: tests=9, failures=0, errors=0, skipped=0
+- ExportRangeControlsTest: tests=2, failures=0, errors=0, skipped=0
+- FullscreenPreviewZoomTest: tests=2, failures=0, errors=0, skipped=0
+- ImportScreenAccessibilityTest: tests=3, failures=0, errors=0, skipped=0
+- ImportScreenHomeTemplatesTest: tests=2, failures=0, errors=0, skipped=0
+- ImportScreenTest: tests=3, failures=0, errors=0, skipped=0
+- OutputSpecOverlayTest: tests=13, failures=0, errors=0, skipped=0
+- ProjectFrameRateViewModelPersistenceTest: tests=8, failures=0, errors=0, skipped=0
+- RelinkSheetTest: tests=2, failures=0, errors=0, skipped=0
+- UnifiedWorkspaceTest: tests=6, failures=0, errors=0, skipped=0
+- Ux03B03EvidenceTest: tests=7, failures=0, errors=0, skipped=0
+- VideoAssetPanelTest: tests=9, failures=0, errors=0, skipped=0
+- VideoRegionEditorOverlayTest: tests=2, failures=0, errors=0, skipped=0
+- VideoRegionGestureTest: tests=9, failures=0, errors=0, skipped=0
+- VideoRegionWarningTest: tests=4, failures=0, errors=0, skipped=0
+- VideoSelectionBarTest: tests=1, failures=0, errors=0, skipped=0

@@ -1,0 +1,16 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="8" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-20T18:07:47" hostname="localhost">
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.ProjectFrameRateViewModelPersistenceTest" tests="8" failures="0" errors="0" skipped="0" time="1.431" timestamp="2026-12-20T18:07:47" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="b03OutputSelectionPersistsResolutionAndProjectFrameRate" classname="com.pockt48.lrc_to_cc_video.ui.editor.ProjectFrameRateViewModelPersistenceTest" time="0.447" />
+    <testcase name="sameSourceReimportPersistsFrameRateAndRebuildRestoresIt" classname="com.pockt48.lrc_to_cc_video.ui.editor.ProjectFrameRateViewModelPersistenceTest" time="0.182" />
+    <testcase name="switchingToAnotherSourceDoesNotInheritOldProjectFrameRate" classname="com.pockt48.lrc_to_cc_video.ui.editor.ProjectFrameRateViewModelPersistenceTest" time="0.109" />
+    <testcase name="legacyDraftMissingFrameRateMigratesTo30PersistsAndSurvivesReimport" classname="com.pockt48.lrc_to_cc_video.ui.editor.ProjectFrameRateViewModelPersistenceTest" time="0.127" />
+    <testcase name="restoredBusinessInvalidFrameRateMigratesTo30AndPersists" classname="com.pockt48.lrc_to_cc_video.ui.editor.ProjectFrameRateViewModelPersistenceTest" time="0.092" />
+    <testcase name="restoredValid24And25ProjectsKeepSavedValuesAndCanExport" classname="com.pockt48.lrc_to_cc_video.ui.editor.ProjectFrameRateViewModelPersistenceTest" time="0.173" />
+    <testcase name="legacyDraftInheritsLegacyGlobalFrameRateOnceAndIsNotOverwrittenLater" classname="com.pockt48.lrc_to_cc_video.ui.editor.ProjectFrameRateViewModelPersistenceTest" time="0.151" />
+    <testcase name="migrationPersistenceFailureKeepsRecoveredValueAndNextRestorePersistsOnce" classname="com.pockt48.lrc_to_cc_video.ui.editor.ProjectFrameRateViewModelPersistenceTest" time="0.150" />
+  </testsuite>
+</testsuites>

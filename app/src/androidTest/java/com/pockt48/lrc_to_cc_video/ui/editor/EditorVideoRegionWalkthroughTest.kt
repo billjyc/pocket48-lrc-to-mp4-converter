@@ -10,8 +10,10 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -109,11 +111,12 @@ class EditorVideoRegionWalkthroughTest {
 
         val canvas = compose.onNodeWithContentDescription(canvasLabel)
         canvas.performClick()
-        compose.onNodeWithText("画面适配").assertExists()
+        compose.onNodeWithText("恢复全画面").assertExists()
 
-        // 切到「画面」参数页：画布与选中上下文条都必须保持可用。
-        compose.onNodeWithText("画面").performClick()
+        // 切到「画面」面板：画布选中条保持可用，适配与裁剪入口归入画面面板。
+        compose.onNodeWithTag("workspace.panel.canvas").performClick()
         compose.onNodeWithText("画面适配").assertExists()
+        compose.onNodeWithText("裁剪填满").assertExists()
         compose.onNodeWithText("恢复全画面").assertExists()
 
         canvas.performTouchInput {
@@ -161,7 +164,7 @@ class EditorVideoRegionWalkthroughTest {
         compose.onNodeWithContentDescription("全屏预览").performClick()
         val canvas = compose.onNodeWithContentDescription(canvasLabel)
         canvas.performClick()
-        compose.onNodeWithText("画面适配").assertExists()
+        compose.onNodeWithText("恢复全画面").assertExists()
         canvas.performTouchInput {
             val start = center
             down(start)
@@ -198,6 +201,7 @@ class EditorVideoRegionWalkthroughTest {
 
         val canvas = compose.onNodeWithContentDescription(canvasLabel)
         canvas.performClick()
+        compose.onNodeWithTag("workspace.panel.canvas").performClick()
         compose.onNodeWithText("裁剪填满").assertExists()
         capture("draft-restored-video-region")
 
@@ -222,6 +226,7 @@ class EditorVideoRegionWalkthroughTest {
 
         val canvas = compose.onNodeWithContentDescription(canvasLabel)
         canvas.performClick()
+        compose.onNodeWithTag("workspace.panel.canvas").performClick()
         compose.onNodeWithText("画面适配").assertExists()
 
         // 快速连续两次拖动：松手即提交一次，第二次以第一次结果为基准继续，无异步回写窗口。
@@ -242,7 +247,7 @@ class EditorVideoRegionWalkthroughTest {
         }
 
         // 切换 Fit/Crop：配置快照立即写回状态，导出读取同一快照且不改动区域。
-        compose.onNodeWithText("裁剪填满").performClick()
+        compose.onNodeWithText("裁剪填满").performScrollTo().performClick()
         compose.runOnIdle {
             assertEquals(VideoFitMode.Crop, editor.style.videoFitMode)
             assertEquals("Fit/Crop 切换不应改动区域", commits.last(), editor.style.videoRegion)
@@ -315,6 +320,7 @@ class EditorVideoRegionWalkthroughTest {
 
     private fun onEvent(event: EditorUiEvent) {
         when (event) {
+            is EditorUiEvent.PickPanel -> editor = editor.copy(panel = event.panel)
             is EditorUiEvent.StyleChanged -> {
                 editor = editor.copy(style = event.value)
                 commits += event.value.videoRegion

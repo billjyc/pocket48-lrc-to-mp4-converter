@@ -10,13 +10,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
-/** 视频选中上下文条：适应/裁剪切换、恢复全画面、取消选中。替代已删除的 VideoRegionScreen 测试。 */
+/** 画布视频选中上下文条：恢复全画面、取消选中；适配/裁剪入口统一收敛到画面面板。 */
 class VideoSelectionBarTest {
     @get:Rule
     val compose = createComposeRule()
 
     @Test
-    fun switchesFitModeResetsAndDeselects() {
+    fun resetsDeselectsAndDoesNotDuplicateFitControls() {
         var fitChanged: VideoFitMode? = null
         var reset = false
         var deselected = false
@@ -29,13 +29,12 @@ class VideoSelectionBarTest {
             )
         }
 
-        compose.onNodeWithText("裁剪填满").performClick()
-        compose.runOnIdle { assertEquals(VideoFitMode.Crop, fitChanged) }
-
+        compose.onNodeWithText("裁剪填满").assertDoesNotExist()
         compose.onNodeWithText("恢复全画面").performClick()
         compose.runOnIdle { assertTrue(reset) }
 
         compose.onNodeWithText("取消选中").performClick()
         compose.runOnIdle { assertTrue(deselected) }
+        assertEquals(null, fitChanged)
     }
 }

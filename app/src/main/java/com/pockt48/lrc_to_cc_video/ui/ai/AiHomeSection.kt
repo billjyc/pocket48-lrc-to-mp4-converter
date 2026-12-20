@@ -22,6 +22,7 @@ internal fun AiHomeTasksSection(
     state: AiWorkspaceUiState,
     onEvent: (AiEvent) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenAiWorkspace: (() -> Unit)? = null,
 ) {
     val session = state.session
     val summary = AiHomePresentation.taskSummary(state)
@@ -44,7 +45,10 @@ internal fun AiHomeTasksSection(
             session is AiSessionState.Active && summary != null -> {
                 AiCard(
                     modifier = Modifier.testTag("ai-home-task"),
-                    onClick = { onEvent(AiEvent.ResumeTask) },
+                    onClick = {
+                        onEvent(AiEvent.ResumeTask)
+                        onOpenAiWorkspace?.invoke()
+                    },
                 ) {
                     Row(
                         Modifier.fillMaxWidth(),
@@ -62,7 +66,10 @@ internal fun AiHomeTasksSection(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        TextButton(onClick = { onEvent(AiEvent.ResumeTask) }) { Text("查看") }
+                        TextButton(onClick = {
+                            onEvent(AiEvent.ResumeTask)
+                            onOpenAiWorkspace?.invoke()
+                        }) { Text("查看") }
                     }
                 }
             }
@@ -84,7 +91,10 @@ internal fun AiHomeTasksSection(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        TextButton(onClick = { onEvent(AiEvent.OpenLogin) }) { Text("重新登录") }
+                        TextButton(onClick = {
+                            onEvent(AiEvent.OpenLogin)
+                            onOpenAiWorkspace?.invoke()
+                        }) { Text("重新登录") }
                     }
                 }
             }
@@ -115,7 +125,10 @@ internal fun AiHomeTasksSection(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        TextButton(onClick = { onEvent(AiEvent.OpenLogin) }) { Text("登录") }
+                        TextButton(onClick = {
+                            onEvent(AiEvent.OpenLogin)
+                            onOpenAiWorkspace?.invoke()
+                        }) { Text("登录") }
                     }
                 }
             }

@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="7" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-20T18:05:10" hostname="localhost">
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.Ux03B03EvidenceTest" tests="7" failures="0" errors="0" skipped="0" time="13.950" timestamp="2026-12-20T18:05:10" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="pendingDecisionState" classname="com.pockt48.lrc_to_cc_video.ui.editor.Ux03B03EvidenceTest" time="2.929" />
+    <testcase name="aspectChangeConfirmationDialog" classname="com.pockt48.lrc_to_cc_video.ui.editor.Ux03B03EvidenceTest" time="1.934" />
+    <testcase name="unverifiedBlockState" classname="com.pockt48.lrc_to_cc_video.ui.editor.Ux03B03EvidenceTest" time="1.827" />
+    <testcase name="queryFailedWarningState" classname="com.pockt48.lrc_to_cc_video.ui.editor.Ux03B03EvidenceTest" time="1.851" />
+    <testcase name="verifiedAvailableState" classname="com.pockt48.lrc_to_cc_video.ui.editor.Ux03B03EvidenceTest" time="1.871" />
+    <testcase name="loadingState" classname="com.pockt48.lrc_to_cc_video.ui.editor.Ux03B03EvidenceTest" time="1.776" />
+    <testcase name="lightThemeLargeFontNarrowScreen" classname="com.pockt48.lrc_to_cc_video.ui.editor.Ux03B03EvidenceTest" time="1.762" />
+  </testsuite>
+</testsuites>

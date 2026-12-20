@@ -1,0 +1,14 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="6" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-20T18:30:41" hostname="localhost">
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest" tests="6" failures="0" errors="0" skipped="0" time="17.133" timestamp="2026-12-20T18:30:41" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="localVideoWithoutCommentsOpensAndCanExportComposition" classname="com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest" time="1.704" />
+    <testcase name="temporaryTimingInputAndFocusSurvivePanelSwitchesAndFullscreen" classname="com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest" time="6.270" />
+    <testcase name="fiveEntriesStayReachableAtSmallScreenLargeFontAndWideLayout" classname="com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest" time="1.761" />
+    <testcase name="switchingPanelsKeepsSingleVideoPlayerInstance" classname="com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest" time="2.570" />
+    <testcase name="aiPanelCoversServiceLoginSourceTaskResultAndErrorStates" classname="com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest" time="2.334" />
+    <testcase name="fivePanelsSwitchWithoutResettingPlaybackOrProjectState" classname="com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest" time="2.494" />
+  </testsuite>
+</testsuites>

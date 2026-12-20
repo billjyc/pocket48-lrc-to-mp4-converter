@@ -65,9 +65,9 @@ class VideoAssetPanelTest {
         val events = mutableListOf<EditorUiEvent>()
         show(EditorUiState(), events)
 
-        compose.onNodeWithText("导入直播视频").assertIsDisplayed()
+        compose.onNodeWithText("还没有原片").assertIsDisplayed()
         compose.onNodeWithText("不会修改或删除相册原文件 · 取消选择无副作用").assertIsDisplayed()
-        compose.onNodeWithText("选择视频").performClick()
+        compose.onNodeWithText("选择本地视频").performClick()
 
         assertEquals(listOf(EditorUiEvent.PickVideo), events)
     }
@@ -150,23 +150,18 @@ class VideoAssetPanelTest {
     }
 
     @Test
-    fun displayControlsChangeFitModeAndAudio() {
+    fun displayControlsKeepAudioAndLeaveFitModeToCanvasPanel() {
         val events = mutableListOf<EditorUiEvent>()
         val state = EditorUiState(video = asset())
         show(state, events)
 
-        compose.onNodeWithText("完整显示").assertIsDisplayed()
-        compose.onNodeWithText("裁剪填满").performClick()
-        assertEquals(
-            listOf(EditorUiEvent.StyleChanged(state.style.copy(videoFitMode = VideoFitMode.Crop))),
-            events,
-        )
-
+        // 画面适配/裁剪只在画面面板维护，视频面板不重复提供。
+        compose.onNodeWithText("裁剪填满").assertDoesNotExist()
         compose.onNodeWithText("保留原声").performClick()
         // 面板无状态：每次点击都基于传入的 style 拷贝，因此原声开关只翻转原声字段。
         assertEquals(
             EditorUiEvent.StyleChanged(state.style.copy(videoKeepAudio = false)),
-            events.last(),
+            events.single(),
         )
     }
 

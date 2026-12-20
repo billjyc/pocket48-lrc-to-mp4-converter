@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -101,6 +102,7 @@ internal fun VideoAssetPanel(
             } else {
                 VideoEmptyCard(
                     downloadEnabled = state.replayDownloadable,
+                    commentCount = state.document?.comments?.size ?: 0,
                     onPick = { onEvent(EditorUiEvent.PickVideo) },
                     onDownload = { onEvent(EditorUiEvent.ResolveReplayVideo) },
                 )
@@ -130,6 +132,7 @@ internal fun VideoAssetPanel(
         }
         else -> {
             val canRemove = state.document?.comments?.isEmpty() != true
+            Text(stringResource(R.string.video_current_material), style = MaterialTheme.typography.titleMedium)
             VideoCard(asset, loadThumbnail)
             if (asset.available) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -184,17 +187,7 @@ private fun VideoDisplayControls(
     hasAudio: Boolean,
     onEvent: (EditorUiEvent) -> Unit,
 ) {
-    // 区域可见宽或高过小时提示一次：历史遗留的极窄区域只露出一条边，容易被误判为渲染缺陷。
-    // 只提示、不修改配置；用户可显式恢复全画面，或选择保留当前自定义区域。
-    VideoRegionWarning(style) { onRestoreFullFrame(style, onEvent) }
-    Choices(
-        R.string.video_fit_title,
-        listOf(VideoFitMode.Fit, VideoFitMode.Crop),
-        style.videoFitMode,
-        {
-            stringResource(if (it == VideoFitMode.Fit) R.string.video_fit_contain else R.string.video_fit_cover)
-        },
-    ) { onEvent(EditorUiEvent.StyleChanged(style.copy(videoFitMode = it))) }
+    // 画面适配/裁剪统一在「画面」面板与画布选中条维护，视频面板只保留素材与原声操作。
     Row(
         Modifier.fillMaxWidth().heightIn(min = 52.dp).toggleable(
             value = style.videoKeepAudio, enabled = hasAudio, role = Role.Switch,
@@ -265,44 +258,50 @@ private fun formatReplayStart(millis: Long): String =
     SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(Date(millis))
 
 @Composable
-private fun VideoEmptyCard(downloadEnabled: Boolean, onPick: () -> Unit, onDownload: () -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant,
+private fun VideoEmptyCard(downloadEnabled: Boolean, commentCount: Int, onPick: () -> Unit, onDownload: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().testTag("video-empty-state"),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            WorkspaceGlyph(Glyph.Video, null, Modifier.size(32.dp), MaterialTheme.colorScheme.primary)
-            Text(stringResource(R.string.video_import_title), style = MaterialTheme.typography.titleMedium)
-            Text(
-                stringResource(R.string.video_import_hint),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
+        Text(stringResource(R.string.video_empty_title), style = MaterialTheme.typography.titleLarge)
+        Text(
+            if (commentCount > 0) stringResource(R.string.video_empty_danmu_hint, commentCount)
+            else stringResource(R.string.video_import_hint),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (downloadEnabled) {
             Button(
-                onClick = onPick,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                onClick = onDownload,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("video-download-replay"),
                 shape = MaterialTheme.shapes.medium,
-            ) { Text(stringResource(R.string.video_pick)) }
-            if (downloadEnabled) {
-                OutlinedButton(
-                    onClick = onDownload,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    shape = MaterialTheme.shapes.medium,
-                ) { Text(stringResource(R.string.video_download_replay)) }
+            ) {
+                WorkspaceGlyph(Glyph.Download, null, Modifier.size(18.dp), MaterialTheme.colorScheme.onPrimary)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.video_download_replay_action))
             }
+            OutlinedButton(
+                onClick = onPick,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("video-pick-local"),
+                shape = MaterialTheme.shapes.medium,
+            ) { Text(stringResource(R.string.video_pick_local_action)) }
             Text(
-                stringResource(R.string.video_import_privacy),
+                stringResource(R.string.video_download_hint),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
             )
+        } else {
+            Button(
+                onClick = onPick,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("video-pick-local"),
+                shape = MaterialTheme.shapes.medium,
+            ) { Text(stringResource(R.string.video_pick_local_action)) }
         }
+        Text(
+            stringResource(R.string.video_import_privacy),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
