@@ -31,6 +31,12 @@ internal interface RecentImports {
 
     suspend fun rename(source: CommentSource, name: String): List<RecentImport>
     suspend fun remove(source: CommentSource): List<RecentImport>
+
+    /** 从清单重建/校正索引：按稳定项目 ID 幂等写入，不新增重复项目。 */
+    suspend fun reconcile(entry: RecentImport, editedAt: Long): List<RecentImport> = remember(entry, editedAt)
+
+    /** 按项目 ID 移除索引，配合 tombstone 防止重启复活。 */
+    suspend fun removeByProjectId(projectId: String): List<RecentImport> = list()
 }
 
 /** 最近项目的排序与合并规则，供存储实现和单元测试共用。 */
@@ -40,9 +46,11 @@ internal object RecentImportRules {
     /** 同一项目在该间隔内的连续编辑只记录一次，避免拖动滑块的中间事件频繁写盘。 */
     const val EditIntervalMs = 60_000L
 
-    /** 最后编辑时间倒序；缺少时间戳的旧记录按原有顺序排在后面。 */
+    /** 最后编辑时间倒序；缺少时间戳的旧记录按原有顺序排在后面；稳定项目 ID 唯一。 */
     fun ordered(entries: List<RecentImport>): List<RecentImport> =
-        entries.sortedWith(compareByDescending<RecentImport> { it.lastEditedAt ?: Long.MIN_VALUE })
+        dedupeProjectIds(
+            entries.sortedWith(compareByDescending<RecentImport> { it.lastEditedAt ?: Long.MIN_VALUE }),
+        )
 
     fun remember(entries: List<RecentImport>, entry: RecentImport, editedAt: Long): List<RecentImport> =
         if (entries.any { it.source == entry.source }) {
@@ -59,7 +67,45 @@ internal object RecentImportRules {
         }
 
     private fun retainProjects(entries: List<RecentImport>): List<RecentImport> =
-        entries.filterIndexed { index, entry -> index < Limit || entry.projectId != null }
+        dedupeProjectIds(entries).filterIndexed { index, entry -> index < Limit || entry.projectId != null }
+
+    /** 稳定项目 ID 全局唯一；重复 ID 保留首次出现（索引按最近编辑顺序排列）。 */
+    fun dedupeProjectIds(entries: List<RecentImport>): List<RecentImport> {
+        val seen = HashSet<String>()
+        return entries.filter { entry ->
+            val id = entry.projectId ?: return@filter true
+            seen.add(id)
+        }
+    }
+
+    /**
+     * 清单校正：按项目 ID 匹配现有记录，保留浏览/自定义名与编辑时间，只补齐/修正来源信息；
+     * 若只有同来源但无 ID 的旧记录则绑定该唯一记录，不按名称合并。
+     */
+    fun reconcile(entries: List<RecentImport>, entry: RecentImport, editedAt: Long): List<RecentImport> {
+        val projectId = entry.projectId ?: return entries
+        val byId = entries.firstOrNull { it.projectId == projectId }
+        val legacySourceMatch = entries.firstOrNull {
+            it.projectId == null && it.source == entry.source
+        }
+        val existing = byId ?: legacySourceMatch
+        val updated = if (existing != null) {
+            existing.copy(
+                name = entry.name.ifBlank { existing.name },
+                source = entry.source,
+                aspectLabel = entry.aspectLabel ?: existing.aspectLabel,
+                title = entry.title ?: existing.title,
+                streamerName = entry.streamerName ?: existing.streamerName,
+                startedAtMs = entry.startedAtMs ?: existing.startedAtMs,
+                projectId = projectId,
+            )
+        } else {
+            entry.copy(lastEditedAt = editedAt)
+        }
+        if (existing != null && updated == existing) return entries
+        val remaining = entries.filterNot { it === existing || (it.projectId == projectId) }
+        return ordered(listOf(updated) + remaining).let(::retainProjects)
+    }
 
     fun touch(
         entries: List<RecentImport>,

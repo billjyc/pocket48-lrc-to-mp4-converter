@@ -3,12 +3,26 @@ package com.pockt48.lrc_to_cc_video.domain.repository
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
 
 /** 本地视频素材仓库。草稿仅保存 [VideoAsset.id] 引用，素材登记独立于模板。 */
+internal class VideoRelinkMismatchException(message: String) : IllegalStateException(message)
+
 internal interface VideoAssets {
     /** 导入并登记相册视频。uri 为 Photo Picker/SAF 返回的字符串。 */
     suspend fun import(uri: String, onProgress: (ImportVideoProgress) -> Unit = {}): VideoAsset
 
     /** 重新授权：用新 uri 更新同一 sourceId 的访问方式，指纹/版本重算。 */
     suspend fun reauthorize(id: String, uri: String, onProgress: (ImportVideoProgress) -> Unit = {}): VideoAsset
+
+    /**
+     * 恢复关联：选择原片后先校验文件指纹，再事务更新引用。
+     * [expectedFingerprint] 非空且不匹配时抛出 [VideoRelinkMismatchException]，旧引用保持不变。
+     * 默认实现直接转交 [reauthorize]（仅用于未覆盖该能力的测试 Fake）。
+     */
+    suspend fun relink(
+        id: String,
+        uri: String,
+        expectedFingerprint: String?,
+        onProgress: (ImportVideoProgress) -> Unit = {},
+    ): VideoAsset = reauthorize(id, uri, onProgress)
 
     /**
      * 校验并返回最新访问有效性。

@@ -10,6 +10,7 @@ import android.provider.MediaStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess
+import com.pockt48.lrc_to_cc_video.domain.repository.VideoRelinkMismatchException
 import java.io.File
 import java.io.IOException
 import java.util.UUID
@@ -106,6 +107,32 @@ class VideoAssetStoreTest {
         assertEquals(2, updated.version)
         assertFalse(updated.metadata.hasAudio)
         assertEquals(updated.id, checkNotNull(store.verify(asset.id)).id)
+    }
+
+    @Test
+    fun relinkRejectsMismatchedFingerprintAndKeepsOriginalAssetReference() = runBlocking {
+        val uri = insert("sample_h264_aac.mp4")
+        val wrongUri = insert("sample_no_audio.mp4")
+        val store = store()
+        val asset = store.import(uri.toString())
+        val originalMetadata = asset.metadata
+
+        val mismatch = runCatching {
+            store.relink(asset.id, wrongUri.toString(), asset.fingerprint)
+        }.exceptionOrNull()
+
+        assertTrue("错片必须被拒绝，实际=$mismatch", mismatch is VideoRelinkMismatchException)
+        val unchanged = checkNotNull(store.verify(asset.id))
+        assertEquals(asset.fingerprint, unchanged.fingerprint)
+        assertEquals(1, unchanged.version)
+        assertEquals(originalMetadata, unchanged.metadata)
+        assertTrue(unchanged.metadata.hasAudio)
+
+        val restored = store.relink(asset.id, uri.toString(), asset.fingerprint)
+        assertEquals(asset.id, restored.id)
+        assertEquals(asset.fingerprint, restored.fingerprint)
+        assertEquals(2, restored.version)
+        assertTrue(restored.available)
     }
 
     @Test

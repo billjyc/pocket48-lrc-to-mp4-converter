@@ -9,6 +9,7 @@ import com.pockt48.lrc_to_cc_video.data.ai.fake.FakeAiRepository
 import com.pockt48.lrc_to_cc_video.data.ai.fake.FakeAiSourceRegistry
 import com.pockt48.lrc_to_cc_video.data.ai.fake.FakeAiUploadStore
 import com.pockt48.lrc_to_cc_video.data.ai.store.InMemoryAiReanalysisGuardStore
+import com.pockt48.lrc_to_cc_video.data.ai.store.InMemoryAiProjectBindingStore
 import com.pockt48.lrc_to_cc_video.di.AiBackend
 import com.pockt48.lrc_to_cc_video.di.aiBackendFor
 import com.pockt48.lrc_to_cc_video.domain.ai.AiEvidenceMode
@@ -56,6 +57,7 @@ import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiAudioUploads
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiClipExports
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiHighlightReviewLoad
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiHighlightReviewStore
+import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiProjectBindingStore
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiRepository
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadProgress
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadStage
@@ -126,6 +128,7 @@ class AiWorkspaceViewModelTest {
         val reviewStore: FakeReviewStore,
         val clipExports: FakeClipExports,
         val replay: FakeReplayDownloads,
+        val projectBindings: AiProjectBindingStore,
         val dispose: () -> Unit,
     )
 
@@ -146,6 +149,7 @@ class AiWorkspaceViewModelTest {
         replayDownloads: FakeReplayDownloads = FakeReplayDownloads(),
         fakeMode: Boolean = true,
         productionEnabled: Boolean = false,
+        projectBindings: AiProjectBindingStore = InMemoryAiProjectBindingStore(),
     ): Harness {
         val now = longArrayOf(AiTestFixtures.BASE_TIME_MS)
         val fakeSources = existingRepository?.sourceRegistry ?: FakeAiSourceRegistry()
@@ -202,10 +206,11 @@ class AiWorkspaceViewModelTest {
             reanalysisGuards = guardStore,
             reviews = reviewStore,
             clipExports = clipExports,
+            projectBindings = projectBindings,
         )
         return Harness(
             vm, baseRepository, baseUploads, uploads, assets, runtime, now, savedState,
-            uploadStore, guardStore, reviewStore, clipExports, replay,
+            uploadStore, guardStore, reviewStore, clipExports, replay, projectBindings,
         ) {
             // ViewModels 在测试中由调度器回收，无需显式清理。
         }
@@ -1959,6 +1964,163 @@ class AiWorkspaceViewModelTest {
         assertFalse(h.vm.uiState.value.clipExport.relinkRequired)
         assertTrue(h.vm.uiState.value.review.selectedIds.isEmpty())
         assertEquals(setOf(highlight.id), h.vm.uiState.value.review.reviews.keys)
+    }
+
+    // M3：旧独立 AI 任务带已审核片段；甲恢复、退出、乙登录、甲重新登录。
+    @Test
+    fun legacyIndependentTaskRestoresReviewedAdjustmentsOnlyForOwnerWithoutUploadsOrCreation() {
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            try {
+                val sharedBindings = InMemoryAiProjectBindingStore()
+                val sharedReviewStore = FakeReviewStore()
+                val sharedClipExports = FakeClipExports()
+                val sharedUploadStore = FakeAiUploadStore()
+                val sharedGuards = InMemoryAiReanalysisGuardStore()
+                val uploadCalls = mutableListOf<Boolean>()
+                val first = newHarness(
+                    savedState = SavedStateHandle(),
+                    uploadStore = sharedUploadStore,
+                    guardStore = sharedGuards,
+                    reviewStore = sharedReviewStore,
+                    clipExports = sharedClipExports,
+                    projectBindings = sharedBindings,
+                    wrapUploads = { RecordingUploads(it, uploadCalls) },
+                )
+                settle()
+                first.assets.nextFingerprint = "demo-fingerprint"
+                first.vm.onEvent(AiEvent.VideoPicked("content://video/main", AiPickPurpose.Source))
+                settle()
+                login(first.vm, "demo", "example")
+                reachResultsOn(first)
+                val highlight = first.vm.uiState.value.job.result!!.highlights.first()
+                first.vm.onEvent(AiEvent.OpenReview(highlight.id))
+                settle()
+                first.vm.onEvent(AiEvent.ReviewStartChanged("12.0"))
+                first.vm.onEvent(AiEvent.ReviewEndChanged("30.0"))
+                first.vm.onEvent(AiEvent.SaveReviewAdopt)
+                settle()
+                assertEquals(1, uploadCalls.size)
+                assertEquals(setOf("job_demo"), first.uploadStore.createdJobs)
+                val importsAfterAnalysis = first.assets.importCalls
+
+                // 模拟进程重启且无 SavedState：仅凭账号私有任务/审核记录恢复。
+                val restoredForA = newHarness(
+                    savedState = SavedStateHandle(),
+                    existingRepository = first.baseRepository,
+                    uploadStore = sharedUploadStore,
+                    guardStore = sharedGuards,
+                    reviewStore = sharedReviewStore,
+                    clipExports = sharedClipExports,
+                    assets = first.assets,
+                    projectBindings = sharedBindings,
+                )
+                settle()
+                val restoredState = restoredForA.vm.uiState.value
+                assertEquals("job_demo", restoredState.job.jobId)
+                assertEquals("回应观众", restoredState.job.result?.highlights?.single()?.title)
+                assertEquals(AiTimeRange(12_000L, 30_000L), restoredState.review.reviews[highlight.id]?.edited)
+
+                // 退出后乙登录：看不到甲的云结果与调整。
+                restoredForA.vm.onEvent(AiEvent.Logout)
+                settle()
+                assertNull(restoredForA.vm.uiState.value.job.result)
+                assertTrue(restoredForA.vm.uiState.value.review.reviews.isEmpty())
+                restoredForA.vm.onEvent(AiEvent.OpenLogin)
+                restoredForA.vm.onEvent(AiEvent.UsernameChanged("other"))
+                restoredForA.vm.onEvent(AiEvent.PasswordChanged("secret"))
+                restoredForA.vm.onEvent(AiEvent.StartLogin)
+                settle()
+                assertEquals("other", restoredForA.vm.uiState.value.activeScope?.account)
+                assertNull(restoredForA.vm.uiState.value.job.result)
+                assertTrue(restoredForA.vm.uiState.value.review.reviews.isEmpty())
+
+                // 甲重新登录：找回调整，且不新增上传或创建任务。
+                restoredForA.vm.onEvent(AiEvent.Logout)
+                settle()
+                restoredForA.vm.onEvent(AiEvent.OpenLogin)
+                restoredForA.vm.onEvent(AiEvent.UsernameChanged("demo"))
+                restoredForA.vm.onEvent(AiEvent.PasswordChanged("example"))
+                restoredForA.vm.onEvent(AiEvent.StartLogin)
+                settle()
+                val backAsA = restoredForA.vm.uiState.value
+                assertEquals("demo", backAsA.activeScope?.account)
+                assertEquals("job_demo", backAsA.job.jobId)
+                assertEquals(AiTimeRange(12_000L, 30_000L), backAsA.review.reviews[highlight.id]?.edited)
+                assertEquals(1, uploadCalls.size)
+                assertEquals(setOf("job_demo"), first.uploadStore.createdJobs)
+                assertEquals(importsAfterAnalysis, first.assets.importCalls)
+            } finally {
+                Dispatchers.resetMain()
+            }
+        }
+    }
+
+    @Test
+    fun projectBindingRestoresProjectIdForSameAccountWithoutNewTaskAndNeverLeaksToOtherAccount() {
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            try {
+                val sharedBindings = InMemoryAiProjectBindingStore()
+                val sharedUploadStore = FakeAiUploadStore()
+                val sharedGuards = InMemoryAiReanalysisGuardStore()
+                val sharedReviewStore = FakeReviewStore()
+                val sharedClipExports = FakeClipExports()
+                val uploadCalls = mutableListOf<Boolean>()
+                val first = newHarness(
+                    savedState = SavedStateHandle(),
+                    uploadStore = sharedUploadStore,
+                    guardStore = sharedGuards,
+                    reviewStore = sharedReviewStore,
+                    clipExports = sharedClipExports,
+                    projectBindings = sharedBindings,
+                    wrapUploads = { RecordingUploads(it, uploadCalls) },
+                )
+                settle()
+                first.vm.onEvent(AiEvent.VideoPicked("content://video/main", AiPickPurpose.Source))
+                settle()
+                login(first.vm, "demo", "example")
+                val asset = first.assets.addReusable("asset-9", "source-9")
+                first.vm.analyzeVideo(asset, projectId = "project-bound")
+                settle()
+                assertEquals("project-bound", first.vm.uiState.value.projectId)
+                reachResultsOn(first)
+                val scope = first.vm.uiState.value.activeScope!!
+                val binding = sharedBindings.loadByTask(scope, "task-1")
+                assertEquals("project-bound", binding?.projectId)
+                assertEquals("job_demo", binding?.jobId)
+                assertEquals(2L, binding?.resultVersion)
+                assertEquals(1, uploadCalls.size)
+
+                val second = newHarness(
+                    savedState = SavedStateHandle(),
+                    existingRepository = first.baseRepository,
+                    uploadStore = sharedUploadStore,
+                    guardStore = sharedGuards,
+                    reviewStore = sharedReviewStore,
+                    clipExports = sharedClipExports,
+                    assets = first.assets,
+                    projectBindings = sharedBindings,
+                )
+                settle()
+                assertEquals("project-bound", second.vm.uiState.value.projectId)
+                assertEquals("job_demo", second.vm.uiState.value.job.jobId)
+                assertEquals(1, uploadCalls.size)
+                assertEquals(setOf("job_demo"), sharedUploadStore.createdJobs)
+
+                second.vm.onEvent(AiEvent.Logout)
+                settle()
+                second.vm.onEvent(AiEvent.OpenLogin)
+                second.vm.onEvent(AiEvent.UsernameChanged("other"))
+                second.vm.onEvent(AiEvent.PasswordChanged("secret"))
+                second.vm.onEvent(AiEvent.StartLogin)
+                settle()
+                assertNull("其他账号不得继承 A 的项目绑定", second.vm.uiState.value.projectId)
+                assertNull(second.vm.uiState.value.job.result)
+            } finally {
+                Dispatchers.resetMain()
+            }
+        }
     }
 
     // ---- helpers ----

@@ -43,9 +43,12 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiServiceAddress
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadTaskError
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadTaskStart
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadTaskState
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiProjectBinding
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiRuntimeConfig
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiAudioUploads
+import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiProjectBindingStore
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiReanalysisGuardStore
+import com.pockt48.lrc_to_cc_video.domain.ai.repository.NoOpAiProjectBindingStore
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiRepository
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadState
 import com.pockt48.lrc_to_cc_video.domain.model.SharedLink
@@ -75,6 +78,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
     private val reanalysisGuards: AiReanalysisGuardStore,
     private val reviews: AiHighlightReviewStore,
     private val clipExports: AiClipExports,
+    private val projectBindings: AiProjectBindingStore = NoOpAiProjectBindingStore,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(
         AiWorkspaceUiState(
@@ -110,6 +114,10 @@ internal class AiWorkspaceViewModel @Inject constructor(
     private var queueOwnerJob: String? = null
     /** 冷启动后从审核记录恢复的提交弹幕快照（任务记录未带 request 时保持弹幕同步）。 */
     private var restoredDanmaku: AiDanmaku.Inline? = null
+    /** 本地 taskId → 提交时生成的幂等绑定操作 ID，用于补写 jobId 时合并同一记录。 */
+    private val bindingOperationIds = HashMap<String, String>()
+    /** 用户刚选择了新素材：登录后应保留新流程，不恢复账号旧任务。 */
+    private var hasFreshSourceSelection = false
 
     private data class ActionContext(val epoch: Long, val scope: AiAccountScope)
 
@@ -482,6 +490,8 @@ internal class AiWorkspaceViewModel @Inject constructor(
         extrasSyncedFor = null
         queueOwnerJob = null
         restoredDanmaku = null
+        bindingOperationIds.clear()
+        hasFreshSourceSelection = false
         if (clearSaved) clearSavedJob()
         mutableState.update {
             it.copy(
@@ -620,6 +630,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
             }
             else -> {
                 val matchedSaved = savedTaskId == candidate.taskId
+                restoreBoundProject(context, candidate.taskId, null)
                 mutableState.update { state ->
                     if (!isCurrent(context)) state
                     else state.copy(
@@ -681,6 +692,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
                 ),
             )
         }
+        restoreBoundProject(context, taskId, jobId)
         persistJobIdentity()
         loadReanalysisGuardFor(context, jobId)
         snapshot?.result?.let { ensureJobExtras(context, jobId, it) }
@@ -723,6 +735,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
                 ),
             )
         }
+        restoreBoundProject(context, taskId, jobId)
         persistJobIdentity()
         loadReanalysisGuardFor(context, jobId)
         snapshot?.result?.let { ensureJobExtras(context, jobId, it) }
@@ -990,6 +1003,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
         pendingReanalysisRequest = null
         reanalysisGuard = null
         reanalysisGuardLoadFailed = false
+        hasFreshSourceSelection = true
         pendingLinkTaskId = null
         pendingLinkAddress = null
         clearSavedJob()
@@ -1152,8 +1166,24 @@ internal class AiWorkspaceViewModel @Inject constructor(
             mutableState.update { it.copy(screen = AiScreen.Login) }
             return
         }
+        val current = mutableState.value
         mutableState.update { it.copy(consent = it.consent.copy(submitting = true, error = null)) }
+        val bindingOperationId = runtime.newOperationId()
+        val bindingProjectId = current.projectId
+        val bindingAsset = current.source.asset
         viewModelScope.launch {
+            if (bindingProjectId != null && bindingAsset != null) {
+                saveProjectBinding(
+                    context.scope,
+                    AiProjectBinding(
+                        operationId = bindingOperationId,
+                        projectId = bindingProjectId,
+                        assetId = bindingAsset.id,
+                        fingerprint = linkedAssetFingerprint ?: bindingAsset.fingerprint,
+                        updatedAtMs = System.currentTimeMillis(),
+                    ),
+                )
+            }
             val start = try {
                 uploads.submit(request, forceNew)
             } catch (cancelled: CancellationException) {
@@ -1173,6 +1203,20 @@ internal class AiWorkspaceViewModel @Inject constructor(
                 is AiUploadTaskStart.Started -> {
                     lastRequest = request
                     lastTaskId = start.taskId
+                    bindingOperationIds[start.taskId] = bindingOperationId
+                    if (bindingProjectId != null && bindingAsset != null) {
+                        saveProjectBinding(
+                            context.scope,
+                            AiProjectBinding(
+                                operationId = bindingOperationId,
+                                projectId = bindingProjectId,
+                                assetId = bindingAsset.id,
+                                fingerprint = linkedAssetFingerprint ?: bindingAsset.fingerprint,
+                                taskId = start.taskId,
+                                updatedAtMs = System.currentTimeMillis(),
+                            ),
+                        )
+                    }
                     fakeSimulationJob?.cancel()
                     fakeSimulationJob = null
                     pollJob?.cancel()
@@ -1377,6 +1421,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
 
     private fun beginJob(context: ActionContext, taskId: String, jobId: String) {
         if (!isCurrent(context)) return
+        recordProjectBindingJob(context, taskId, jobId)
         mutableState.update {
             if (it.job.uploadTaskId != taskId) it
             else it.copy(
@@ -1575,6 +1620,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
             viewModelScope.launch { clearReanalysisGuardPersisted(context.scope, jobId, activeGuard.operationId) }
         }
         if (result != null) ensureJobExtras(context, jobId, result)
+        recordProjectBindingResult(context, jobId, resultVersion)
         persistJobIdentity()
         return guardResolved
     }
@@ -2999,6 +3045,12 @@ internal class AiWorkspaceViewModel @Inject constructor(
                     if (!after.gate.canAnalyze) {
                         mutableState.update { it.copy(screen = AiScreen.Blocked) }
                     } else {
+                        val current = mutableState.value
+                        if (!current.hasJobState && !hasFreshSourceSelection) {
+                            val active = current.session as? AiSessionState.Active
+                            if (active != null) restoreAccountState(ActionContext(scopeEpoch, active.scope))
+                        }
+                        if (mutableState.value.session !is AiSessionState.Active) return@launch
                         routeAfterLogin()
                     }
                 }
@@ -3124,6 +3176,81 @@ internal class AiWorkspaceViewModel @Inject constructor(
         savedState[KEY_ASSET_FP] = linkedAssetFingerprint
         savedState[KEY_RESULT_FP] = resultSourceFingerprint
         current.projectId?.let { savedState[KEY_PROJECT_ID] = it } ?: savedState.remove<String>(KEY_PROJECT_ID)
+    }
+
+    /** 保存账号私有绑定；失败只记录日志，不阻断已授权的分析流程。 */
+    private suspend fun saveProjectBinding(scope: AiAccountScope, binding: AiProjectBinding) {
+        try {
+            projectBindings.save(scope, binding)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w(TAG, "Could not persist AI project binding", error)
+        }
+    }
+
+    private fun recordProjectBindingJob(context: ActionContext, taskId: String, jobId: String) {
+        val current = mutableState.value
+        val projectId = current.projectId ?: return
+        val asset = current.source.asset ?: return
+        val operationId = bindingOperationIds[taskId] ?: "create-job:$taskId"
+        bindingOperationIds[taskId] = operationId
+        viewModelScope.launch {
+            try {
+                if (!isCurrent(context)) return@launch
+                projectBindings.updateJob(context.scope, taskId, jobId, System.currentTimeMillis())
+                val existing = projectBindings.loadByTask(context.scope, taskId)
+                if (existing == null) {
+                    saveProjectBinding(
+                        context.scope,
+                        AiProjectBinding(
+                            operationId = operationId,
+                            projectId = projectId,
+                            assetId = asset.id,
+                            fingerprint = linkedAssetFingerprint ?: asset.fingerprint,
+                            taskId = taskId,
+                            jobId = jobId,
+                            updatedAtMs = System.currentTimeMillis(),
+                        ),
+                    )
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not persist AI project binding job", error)
+            }
+        }
+    }
+
+    private fun recordProjectBindingResult(context: ActionContext, jobId: String, resultVersion: Long) {
+        viewModelScope.launch {
+            try {
+                projectBindings.updateResult(
+                    scope = context.scope,
+                    jobId = jobId,
+                    resultVersion = resultVersion,
+                    reviewRef = jobId,
+                    updatedAtMs = System.currentTimeMillis(),
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not update AI project binding result version", error)
+            }
+        }
+    }
+
+    /** 账号私有绑定只解析当前账号；其他账号的绑定不可见，也不改变当前项目。 */
+    private suspend fun restoreBoundProject(context: ActionContext, taskId: String?, jobId: String?) {
+        val binding = (taskId?.let { projectBindings.loadByTask(context.scope, it) })
+            ?: (jobId?.let { projectBindings.loadByJob(context.scope, it) })
+            ?: return
+        if (!isCurrent(context)) return
+        binding.taskId?.let { bindingOperationIds[it] = binding.operationId }
+        mutableState.update { state ->
+            if (!isCurrent(context) || state.projectId != null) state
+            else state.copy(projectId = binding.projectId)
+        }
     }
 
     private fun clearSavedJob() {

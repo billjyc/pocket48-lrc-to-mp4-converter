@@ -10,7 +10,10 @@ import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
 import com.pockt48.lrc_to_cc_video.domain.model.OutputPreferences
 import com.pockt48.lrc_to_cc_video.domain.model.OutputPresets
 import com.pockt48.lrc_to_cc_video.domain.model.OutputSpec
+import com.pockt48.lrc_to_cc_video.domain.model.Panel
+import com.pockt48.lrc_to_cc_video.domain.model.ProjectClip
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectFrameRate
+import com.pockt48.lrc_to_cc_video.domain.model.OpenTarget
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadState
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayMediaSource
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
@@ -22,6 +25,17 @@ import com.pockt48.lrc_to_cc_video.domain.repository.RecentImport
 
 /** 项目级帧率在应用层的合法性分类；类型解析与业务合法性严格分离。 */
 internal enum class ProjectFrameRateStatus { Uninitialized, Valid, InvalidType, InvalidBusiness }
+
+/** 设计稿 12「恢复关联」底部弹层状态；保留片段、样式与草稿，不覆盖旧引用。 */
+internal data class EditorRelinkUi(
+    val videoName: String,
+    val durationMs: Long? = null,
+    val widthPx: Int? = null,
+    val heightPx: Int? = null,
+    val clipCount: Int = 0,
+    val error: String? = null,
+    val busy: Boolean = false,
+)
 
 internal data class EditorUiState(
     val address: String = "",
@@ -54,6 +68,17 @@ internal data class EditorUiState(
     val exportMode: ExportMode = ExportMode.defaultFor(video),
     /** 当前活动项目 ID；null 表示尚未创建/恢复项目（能力结果接收与生命周期控制上下文）。 */
     val projectId: String? = null,
+    /** 当前草稿实质修改版本号，配合 ProjectEditRepository 条件提交。 */
+    val revision: Long = 0L,
+    /** 当前项目片段列表；物理顺序即导出顺序。 */
+    val clips: List<ProjectClip> = emptyList(),
+    val activeClipId: String? = null,
+    /** 素材权限失效或来源不明时展示「恢复关联」弹层（设计稿 12）。 */
+    val relink: EditorRelinkUi? = null,
+    /** 一次性提示（例如原片关联恢复成功），由界面消费后清空。 */
+    val videoNotice: String? = null,
+    /** 最近一次 OpenTarget 指定的面板，供后续统一工作台消费。 */
+    val pendingPanel: Panel? = null,
     /** 项目级帧率（PD-1）；历史迁移与新建项目均显式落盘，null 仅保留为兼容诊断态。 */
     val frameRateFps: Int? = null,
     /** 草稿帧率字段类型解析失败诊断；true 时不进入有效输出规格，仅保留在未迁移的直接状态构造中。 */
@@ -188,6 +213,12 @@ internal sealed interface EditorUiEvent {
     data class ImportRecent(val entry: RecentImport) : EditorUiEvent
     /** 按稳定项目 ID 定位并打开最近项目（例如从已有 AI 任务恢复对应项目）。 */
     data class OpenProject(val projectId: String) : EditorUiEvent
+    /** 路由目标：等待编辑器 ready 后消费一次，旋转不重放。 */
+    data class OpenProjectTarget(val target: OpenTarget) : EditorUiEvent
+    /** 关闭「恢复关联」弹层（稍后处理），保留当前片段与样式。 */
+    data object DismissRelink : EditorUiEvent
+    /** 重新打开「恢复关联」弹层。 */
+    data object RequestRelinkVideo : EditorUiEvent
     data class RenameProject(val name: String, val recentSource: CommentSource? = null) : EditorUiEvent
     data object DeleteCurrentProject : EditorUiEvent
     data class DeleteRecentProject(val source: CommentSource) : EditorUiEvent
@@ -223,6 +254,8 @@ internal sealed interface EditorUiEvent {
     data object RemoveVideo : EditorUiEvent
     data object ReauthorizeVideo : EditorUiEvent
     data object CancelVideoImport : EditorUiEvent
+    /** 用户从「恢复关联」弹层重新选择原片。 */
+    data object RelinkVideo : EditorUiEvent
     data object ResolveReplayVideo : EditorUiEvent
     data object ConfirmReplayDownload : EditorUiEvent
     data object DismissReplayConfirm : EditorUiEvent

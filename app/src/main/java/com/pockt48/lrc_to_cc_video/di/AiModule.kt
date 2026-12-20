@@ -15,6 +15,7 @@ import com.pockt48.lrc_to_cc_video.data.ai.auth.AiCredentialFileStore
 import com.pockt48.lrc_to_cc_video.data.ai.export.AiClipExportCoordinator
 import com.pockt48.lrc_to_cc_video.data.ai.export.ExportAuthorizationClipAuthorizer
 import com.pockt48.lrc_to_cc_video.data.ai.store.FileAiClipQueueStore
+import com.pockt48.lrc_to_cc_video.data.ai.store.FileAiProjectBindingStore
 import com.pockt48.lrc_to_cc_video.data.ai.store.FileAiHighlightReviewStore
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiClipExportAuthorizer
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiClipExports
@@ -42,6 +43,7 @@ import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiAudioExtractor
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiAudioUploads
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiCredentialStore
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiOperationJournal
+import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiProjectBindingStore
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiReanalysisGuardStore
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiRepository
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiSnapshotStore
@@ -179,6 +181,16 @@ internal abstract class AiModule {
             @Named("ai") io: CoroutineDispatcher,
         ): AiClipQueueStore = FileAiClipQueueStore(
             rootDirectory = File(context.noBackupFilesDir, "ai/clip-exports"),
+            ioDispatcher = io,
+        )
+
+        @Provides
+        @Singleton
+        fun aiProjectBindingStore(
+            @ApplicationContext context: Context,
+            @Named("ai") io: CoroutineDispatcher,
+        ): AiProjectBindingStore = FileAiProjectBindingStore(
+            rootDirectory = File(context.noBackupFilesDir, "ai/project-bindings"),
             ioDispatcher = io,
         )
 

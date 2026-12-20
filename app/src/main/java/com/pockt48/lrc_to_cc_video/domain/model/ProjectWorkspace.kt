@@ -1,0 +1,57 @@
+package com.pockt48.lrc_to_cc_video.domain.model
+
+import com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft
+
+/** 工作台项目上下文：宿主向 AI 等外部流程传递的不可变项目快照身份。 */
+internal data class ProjectContext(
+    val projectId: String,
+    val revision: Long,
+    val assetId: String? = null,
+    val assetVersion: Int? = null,
+    val fingerprint: String? = null,
+)
+
+/**
+ * 项目片段：只引用素材与推荐记录，不保存位图、视频内容或整份留言。
+ * 列表物理顺序即导出顺序；[range] 为半开区间 [startUs, endUs)。
+ */
+internal data class ProjectClip(
+    val id: String,
+    val title: String,
+    val range: ExportRange,
+    val selected: Boolean = true,
+    val assetId: String? = null,
+    val fingerprint: String? = null,
+    /** 账号私有推荐记录的不透明引用；手动片段为 null。 */
+    val recommendationRef: String? = null,
+)
+
+internal data class EditList(
+    val revision: Long,
+    val clips: List<ProjectClip>,
+)
+
+/** 工作台功能面板：路由目标的一部分。 */
+internal enum class Panel { Style, Video, Canvas, Clips, Ai }
+
+/**
+ * 打开项目目标：由首页最近项目或 AI 历史任务发出，宿主在编辑器 ready 后消费一次。
+ * [requestId] 持久化在 SavedStateHandle 中，旋转重建不重复消费。
+ */
+internal data class OpenTarget(
+    val projectId: String,
+    val panel: Panel? = null,
+    val jobId: String? = null,
+    val requestId: String,
+)
+
+internal fun ProjectDraft.toContext(assetVersion: Int? = null, fingerprint: String? = null): ProjectContext =
+    ProjectContext(
+        projectId = id,
+        revision = revision,
+        assetId = videoSourceId,
+        assetVersion = assetVersion,
+        fingerprint = fingerprint,
+    )
+
+internal fun ProjectDraft.editList(): EditList = EditList(revision = revision, clips = clips)

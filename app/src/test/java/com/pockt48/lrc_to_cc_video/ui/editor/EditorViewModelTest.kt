@@ -1,5 +1,6 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.pockt48.lrc_to_cc_video.domain.cache.CapabilityQueryCoordinator
 import com.pockt48.lrc_to_cc_video.domain.cache.InMemoryDeclarationCache
@@ -32,6 +33,9 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
+import com.pockt48.lrc_to_cc_video.domain.model.OpenTarget
+import com.pockt48.lrc_to_cc_video.domain.model.Panel
+import com.pockt48.lrc_to_cc_video.domain.model.ProjectClip
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadState
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayMediaSource
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
@@ -49,6 +53,7 @@ import com.pockt48.lrc_to_cc_video.domain.repository.RecentImport
 import com.pockt48.lrc_to_cc_video.domain.repository.RecentImportRules
 import com.pockt48.lrc_to_cc_video.domain.repository.RecentImports
 import com.pockt48.lrc_to_cc_video.domain.repository.ReplayDownloads
+import com.pockt48.lrc_to_cc_video.domain.repository.VideoRelinkMismatchException
 import com.pockt48.lrc_to_cc_video.domain.usecase.PrepareExportUseCase
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -1389,10 +1394,166 @@ class EditorViewModelTest {
         }
     }
 
+    @Test
+    fun unavailableVideoShowsRelinkSheetAndRejectsMismatchedFileWithoutChangingDraft() = exerciseWithModel { model, drafts, videos ->
+        advanceUntilIdle()
+        val state = model.uiState.value
+        assertEquals("海边日落.mp4", state.relink?.videoName)
+        assertEquals(1_816_000L, state.relink?.durationMs)
+        assertEquals(1920, state.relink?.widthPx)
+        assertEquals(1080, state.relink?.heightPx)
+        assertEquals(3, state.relink?.clipCount)
+        assertEquals(4L, state.revision)
+        val clips = state.clips
+        val style = state.style
+
+        model.onEvent(EditorUiEvent.DismissRelink)
+        assertNull(model.uiState.value.relink)
+        // 稍后处理只关闭弹层，不丢弃片段、样式与素材引用。
+        assertEquals(clips, model.uiState.value.clips)
+        assertEquals(style, model.uiState.value.style)
+        assertEquals("video-1", model.uiState.value.video?.id)
+        assertTrue(drafts.videoRefs.isEmpty())
+
+        model.onEvent(EditorUiEvent.RequestRelinkVideo)
+        assertNotNull(model.uiState.value.relink)
+        model.onEvent(EditorUiEvent.RelinkVideo)
+        assertEquals(VideoPick.Reauthorize, model.uiState.value.videoPick)
+        model.onEvent(EditorUiEvent.VideoPicked("content://wrong"))
+        advanceUntilIdle()
+
+        val mismatchCall = videos.relinkCalls.single()
+        assertEquals("video-1", mismatchCall.first)
+        assertEquals("fp-video-1", mismatchCall.third)
+        val failed = model.uiState.value
+        assertNotNull(failed.relink?.error)
+        assertEquals("video-1", failed.video?.id)
+        assertEquals(clips, failed.clips)
+        assertEquals(style, failed.style)
+        assertTrue("错片不得更新草稿引用", drafts.videoRefs.isEmpty())
+
+        videos.mismatch = false
+        model.onEvent(EditorUiEvent.RelinkVideo)
+        model.onEvent(EditorUiEvent.VideoPicked("content://original"))
+        advanceUntilIdle()
+        val restored = model.uiState.value
+        assertNull(restored.relink)
+        assertEquals("原片匹配，已恢复关联", restored.videoNotice)
+        assertEquals("video-1", restored.video?.id)
+        assertEquals(clips, restored.clips)
+        assertEquals(style, restored.style)
+        assertEquals("原片匹配，已恢复关联", model.takeVideoNotice())
+        assertNull(model.takeVideoNotice())
+    }
+
+    @Test
+    fun openTargetIsConsumedOnceAcrossRecreationAndMissingTargetKeepsCurrentProject() {
+        val savedState = SavedStateHandle()
+        val drafts = RecordingDrafts()
+        val source = CommentSource.File("content://target")
+        val recent = FakeRecent(listOf(RecentImport("目标", source, projectId = "project-target")))
+        exercise(drafts = drafts, recent = recent, savedState = savedState) { model, _ ->
+            val target = OpenTarget("project-target", panel = Panel.Ai, jobId = "job-1", requestId = "req-1")
+            model.onEvent(EditorUiEvent.OpenProjectTarget(target))
+            advanceUntilIdle()
+
+            assertEquals("project-target", model.uiState.value.projectId)
+            assertEquals(Panel.Ai, model.uiState.value.pendingPanel)
+            assertEquals(1, drafts.replaced.size)
+
+            // 相同 requestId 重复投递不再重新打开或创建副本。
+            model.onEvent(EditorUiEvent.OpenProjectTarget(target))
+            advanceUntilIdle()
+            assertEquals(1, drafts.replaced.size)
+
+            // 保留当前项目：不存在的目标只展示可恢复错误。
+            val currentId = model.uiState.value.projectId
+            val currentDocument = model.uiState.value.document
+            model.onEvent(EditorUiEvent.OpenProjectTarget(OpenTarget("missing", requestId = "req-missing")))
+            advanceUntilIdle()
+            assertEquals(currentId, model.uiState.value.projectId)
+            assertEquals(currentDocument, model.uiState.value.document)
+            assertNotNull(model.uiState.value.projectActionError)
+        }
+
+        // 旋转/重建后使用同一 SavedStateHandle：已消费的 requestId 不重放。
+        exercise(drafts = drafts, recent = recent, savedState = savedState) { recreated, _ ->
+            recreated.onEvent(
+                EditorUiEvent.OpenProjectTarget(OpenTarget("project-target", panel = Panel.Ai, jobId = "job-1", requestId = "req-1")),
+            )
+            advanceUntilIdle()
+            assertNull(recreated.uiState.value.projectId)
+            assertEquals(1, drafts.replaced.size)
+        }
+    }
+
+    private fun exerciseWithModel(
+        test: suspend TestScope.(EditorViewModel, RecordingDrafts, RelinkVideos) -> Unit,
+    ) {
+        val clips = listOf(
+            ProjectClip("clip-1", "第一段", ExportRange(10_000_000, 13_000_000), true, "video-1", "fp-video-1"),
+            ProjectClip("clip-2", "第二段", ExportRange(20_000_000, 25_000_000), true, "video-1", "fp-video-1"),
+            ProjectClip("clip-3", "第三段", ExportRange(30_000_000, 33_000_000), false, "video-1", "fp-video-1"),
+        )
+        val draft = restoredDraft(clips = clips, revision = 4L, previewPositionUs = 842_000L)
+        val drafts = RecordingDrafts(draft)
+        val videos = RelinkVideos()
+        exercise(drafts = drafts, videos = videos) { model, _ ->
+            test(model, drafts, videos)
+        }
+    }
+
+    private class RelinkVideos : com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets {
+        val relinkCalls = mutableListOf<Triple<String, String, String?>>()
+        var mismatch = true
+        private val original = availableVideo("video-1").copy(
+            fingerprint = "fp-video-1",
+            access = VideoAssetAccess.Unavailable,
+            metadata = availableVideo("video-1").metadata.copy(
+                displayName = "海边日落.mp4",
+                durationUs = 1_816_000_000L,
+                displayWidth = 1920,
+                displayHeight = 1080,
+            ),
+        )
+
+        override suspend fun import(
+            uri: String,
+            onProgress: (com.pockt48.lrc_to_cc_video.domain.repository.ImportVideoProgress) -> Unit,
+        ) = error("单元测试未启用视频导入")
+
+        override suspend fun reauthorize(
+            id: String,
+            uri: String,
+            onProgress: (com.pockt48.lrc_to_cc_video.domain.repository.ImportVideoProgress) -> Unit,
+        ) = error("应通过 relink 校验指纹")
+
+        override suspend fun relink(
+            id: String,
+            uri: String,
+            expectedFingerprint: String?,
+            onProgress: (com.pockt48.lrc_to_cc_video.domain.repository.ImportVideoProgress) -> Unit,
+        ): VideoAsset {
+            relinkCalls += Triple(id, uri, expectedFingerprint)
+            if (mismatch) throw VideoRelinkMismatchException("原片指纹不匹配，无法恢复关联；已保留原关联与编辑内容")
+            return original.copy(access = VideoAssetAccess.Uri(uri), version = original.version + 1)
+        }
+
+        override suspend fun verify(id: String) = original.takeIf { it.id == id }
+        override suspend fun remove(id: String) = Unit
+        override suspend fun thumbnail(id: String, maxSidePx: Int): ByteArray? = null
+        override suspend fun lease(id: String) = null
+        override suspend fun adopt(file: java.io.File, displayName: String, sourceId: String) = error("unused")
+    }
+
     private fun restoredDraft(
         exportMode: ExportMode? = null,
         source: CommentSource? = null,
         frameRateFps: Int? = null,
+        videoSourceId: String? = "video-1",
+        clips: List<ProjectClip> = emptyList(),
+        revision: Long = 0L,
+        previewPositionUs: Long? = null,
     ) = com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft(
         id = "restored",
         imported = ImportedComments(
@@ -1401,9 +1562,12 @@ class EditorViewModelTest {
         ),
         style = VideoStyle(),
         source = source,
-        videoSourceId = "video-1",
+        videoSourceId = videoSourceId,
         exportMode = exportMode,
         frameRateFps = frameRateFps,
+        revision = revision,
+        clips = clips,
+        previewPositionUs = previewPositionUs,
     )
 
     private fun EditorViewModel.openFileFixture(uri: String) {
@@ -1425,13 +1589,14 @@ class EditorViewModelTest {
             registryVersionSource = registrySource,
             tracker = RequestGenerationTracker(),
         ),
+        savedState: SavedStateHandle = SavedStateHandle(),
         test: suspend TestScope.(EditorViewModel, FakeExports) -> Unit) = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
         val exports = FakeExports()
         val model = EditorViewModel(
             FakeComments, exports, PrepareExportUseCase(), dispatcher, recent, prefs, drafts, videos, replayDownloads,
-            environmentCollector, declarationQuery, coordinator,
+            environmentCollector, declarationQuery, coordinator, savedState,
         )
         try {
             advanceUntilIdle()

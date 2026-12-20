@@ -1,7 +1,9 @@
 package com.pockt48.lrc_to_cc_video.di
 
+import android.content.Context
 import com.pockt48.lrc_to_cc_video.data.export.AndroidExportRepository
 import com.pockt48.lrc_to_cc_video.data.export.MediaStoreVideos
+import com.pockt48.lrc_to_cc_video.data.image.BackgroundImageFiles
 import com.pockt48.lrc_to_cc_video.data.lrc.LrcRepository
 import com.pockt48.lrc_to_cc_video.data.settings.AppPreferencesStore
 import com.pockt48.lrc_to_cc_video.data.settings.ProjectDraftStore
@@ -16,6 +18,7 @@ import com.pockt48.lrc_to_cc_video.domain.repository.CustomTemplates
 import com.pockt48.lrc_to_cc_video.domain.repository.ExportRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.GalleryVideos
 import com.pockt48.lrc_to_cc_video.domain.repository.ProjectDrafts
+import com.pockt48.lrc_to_cc_video.domain.repository.ProjectEditRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.RecentImports
 import com.pockt48.lrc_to_cc_video.domain.repository.StyleRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets
@@ -24,6 +27,7 @@ import dagger.Binds
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import java.util.concurrent.TimeUnit
 import javax.inject.Named
@@ -37,9 +41,6 @@ import okhttp3.OkHttpClient
 internal abstract class EditorModule {
     @Binds
     abstract fun comments(implementation: LrcRepository): CommentRepository
-
-    @Binds
-    abstract fun drafts(implementation: ProjectDraftStore): ProjectDrafts
 
     @Binds
     abstract fun settings(implementation: StyleStore): StyleRepository
@@ -66,6 +67,21 @@ internal abstract class EditorModule {
     abstract fun videoPlayer(implementation: ExoVideoPlayer): VideoPlayer
 
     companion object {
+        @Provides
+        @Singleton
+        fun projectDraftStore(
+            @ApplicationContext context: Context,
+            images: BackgroundImageFiles,
+            @Named("cpu") cpu: CoroutineDispatcher,
+            recent: RecentImports,
+        ): ProjectDraftStore = ProjectDraftStore(context, images, cpu, recent)
+
+        @Provides
+        fun projectDrafts(store: ProjectDraftStore): ProjectDrafts = store
+
+        @Provides
+        fun projectEditRepository(store: ProjectDraftStore): ProjectEditRepository = store
+
         @Provides
         @Named("cpu")
         fun cpuDispatcher(): CoroutineDispatcher = Dispatchers.Default

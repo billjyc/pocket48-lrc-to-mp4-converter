@@ -118,6 +118,15 @@
     <string name="video_unavailable_reason">无法访问该视频。文件可能已被删除，或访问权限已撤销。</string>
     <string name="video_reauthorize">重新授权</string>
     <string name="video_reauthorize_hint">重新授权将重新选择同一视频，素材 ID 不变</string>
+    <string name="video_relink_title">恢复关联</string>
+    <string name="video_relink_message">原视频的读取权限已失效。重新选择原片后，将核对文件信息，保留已调整的片段。</string>
+    <string name="video_relink_select">重新选择原片</string>
+    <string name="video_relink_selecting">正在校验原片…</string>
+    <string name="video_relink_later">稍后处理</string>
+    <string name="video_relink_close">关闭</string>
+    <string name="video_relink_meta_clips">%1$d 个片段</string>
+    <string name="video_relink_success">原片匹配，已恢复关联</string>
+    <string name="video_relink_mismatch">原片指纹不匹配，无法关联；已保留原关联与编辑内容</string>
     <string name="video_range_conflict_title">导出区间超出视频时长</string>
     <string name="video_range_conflict_detail">区间起点不早于视频时长，或终点晚于视频时长，请调整时间区间后再导出。</string>
     <string name="video_range_adjust">调整时间区间</string>

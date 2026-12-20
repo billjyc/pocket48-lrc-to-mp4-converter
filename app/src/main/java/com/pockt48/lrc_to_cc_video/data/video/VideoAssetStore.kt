@@ -16,6 +16,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.VideoMetadata
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportVideoProgress
 import com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets
 import com.pockt48.lrc_to_cc_video.domain.repository.VideoLease
+import com.pockt48.lrc_to_cc_video.domain.repository.VideoRelinkMismatchException
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.FileNotFoundException
@@ -68,20 +69,53 @@ internal class VideoAssetStore @Inject constructor(
         id: String,
         uri: String,
         onProgress: (ImportVideoProgress) -> Unit,
+    ): VideoAsset = relink(id, uri, expectedFingerprint = null, onProgress = onProgress)
+
+    override suspend fun relink(
+        id: String,
+        uri: String,
+        expectedFingerprint: String?,
+        onProgress: (ImportVideoProgress) -> Unit,
     ): VideoAsset = withContext(Dispatchers.IO) {
         onProgress(ImportVideoProgress.Inspecting)
         val existing = mutex.withLock { read().firstOrNull { it.id == id } }
-        val (metadata, access) = inspect(id, uri, onProgress)
+            ?: throw IOException("视频素材不存在，请重新导入")
+        // 先用临时素材 ID 探测，避免错片在指纹校验失败前覆盖旧副本或登记表。
+        val probeId = "relink-${UUID.randomUUID()}"
+        val (metadata, access) = inspect(probeId, uri, onProgress)
+        val newFingerprint = fingerprint(metadata)
+        if (expectedFingerprint != null && newFingerprint != expectedFingerprint) {
+            if (access is VideoAssetAccess.File) files.deleteCopy(probeId)
+            throw VideoRelinkMismatchException("原片指纹不匹配，无法恢复关联；已保留原关联与编辑内容")
+        }
+        val finalAccess = when (access) {
+            is VideoAssetAccess.File -> {
+                val probe = files.copyFile(probeId)
+                val target = files.copyFile(id)
+                try {
+                    if (!probe.renameTo(target)) {
+                        probe.copyTo(target, overwrite = true)
+                        if (!probe.delete()) Log.w(TAG, "Could not delete relink probe copy")
+                    }
+                } catch (error: Throwable) {
+                    files.deleteCopy(probeId)
+                    throw error
+                }
+                VideoAssetAccess.File(target.absolutePath)
+            }
+            else -> access
+        }
+        val switchedToUri = existing.access is VideoAssetAccess.File && finalAccess is VideoAssetAccess.Uri
         val asset = VideoAsset(
             id = id,
-            fingerprint = fingerprint(metadata),
-            access = access,
+            fingerprint = newFingerprint,
+            access = finalAccess,
             metadata = metadata,
-            version = (existing?.version ?: 0) + 1,
+            version = existing.version + 1,
         )
         register(asset)
         // 从私有副本切换回 URI 引用时清理旧副本；租约未归还则推迟，避免打断运行中的合成。
-        if (existing?.access is VideoAssetAccess.File && access is VideoAssetAccess.Uri) {
+        if (switchedToUri) {
             val inUse = mutex.withLock {
                 val leased = leases.containsKey(id)
                 if (leased) writePending(readPending() + id)

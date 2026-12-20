@@ -1,6 +1,7 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
 import android.util.Log
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pockt48.lrc_to_cc_video.BuildConfig
@@ -16,6 +17,8 @@ import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
 import com.pockt48.lrc_to_cc_video.domain.model.OutputPreferences
 import com.pockt48.lrc_to_cc_video.domain.model.OutputPresets
 import com.pockt48.lrc_to_cc_video.domain.model.OutputSpec
+import com.pockt48.lrc_to_cc_video.domain.model.OpenTarget
+import com.pockt48.lrc_to_cc_video.domain.model.Panel
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectFrameRate
 import com.pockt48.lrc_to_cc_video.domain.model.RegistryVersion
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadState
@@ -31,6 +34,8 @@ import com.pockt48.lrc_to_cc_video.domain.repository.AppPreferencesRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportedComments
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
+import com.pockt48.lrc_to_cc_video.domain.repository.CorruptProjectException
+import com.pockt48.lrc_to_cc_video.domain.repository.UnsupportedProjectVersionException
 import com.pockt48.lrc_to_cc_video.domain.repository.DeclarationCapabilityQuery
 import com.pockt48.lrc_to_cc_video.domain.repository.DeviceEnvironmentCollector
 import com.pockt48.lrc_to_cc_video.domain.repository.ExportRepository
@@ -43,6 +48,7 @@ import com.pockt48.lrc_to_cc_video.domain.repository.RecentImport
 import com.pockt48.lrc_to_cc_video.domain.repository.RecentImports
 import com.pockt48.lrc_to_cc_video.domain.repository.ReplayDownloads
 import com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets
+import com.pockt48.lrc_to_cc_video.domain.repository.VideoRelinkMismatchException
 import com.pockt48.lrc_to_cc_video.domain.usecase.PrepareExportUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.net.URI
@@ -82,6 +88,7 @@ internal class EditorViewModel @Inject constructor(
     private val environmentCollector: DeviceEnvironmentCollector,
     private val declarationQuery: DeclarationCapabilityQuery,
     private val capabilityCoordinator: CapabilityQueryCoordinator,
+    private val savedState: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
     private val state = MutableStateFlow(EditorUiState())
     val uiState = state.asStateFlow()
@@ -93,6 +100,8 @@ internal class EditorViewModel @Inject constructor(
     private var lastReplayDownload: ReplayDownloadState = ReplayDownloadState.Idle
     private var currentReplayTaskId: String? = null
     private var savedPositionUs: Long? = null
+    private var videoSourceId: String? = null
+    private var pendingOpenTarget: OpenTarget? = null
     private var pendingPermission: PendingPermission? = null
     /** 当前已签发但尚未被确认/提交消费的警告确认令牌；失败、取消、权限拒绝或快照失效时撤销。 */
     private var timelineWork: Job? = null
@@ -184,6 +193,9 @@ internal class EditorViewModel @Inject constructor(
                         replayDownloadable = replayDownloadable(draft.source),
                         replayInfo = draft.replay,
                         projectId = draft.id,
+                        revision = draft.revision,
+                        clips = draft.clips,
+                        activeClipId = draft.activeClipId,
                         frameRateFps = frameRateFps,
                         frameRateInvalidType = false,
                     ) }
@@ -197,8 +209,10 @@ internal class EditorViewModel @Inject constructor(
                             state.update { it.copy(settingsError = "无法保存项目帧率") }
                         }
                     }
+                    videoSourceId = draft.videoSourceId
                     syncReplayTask(draft.source)
-                    draft.videoSourceId?.let(::restoreVideo)
+                    draft.videoSourceId?.let { restoreVideo(it, draft) }
+                    if (draft.videoSourceId != null) restoreRelinkPromptIfNeeded(draft, state.value.video)
                     draft.source?.let { source ->
                         try {
                             // 稳定项目 ID 写回最近记录；旧记录只补 projectId，不改变顺序与编辑时间。
@@ -226,10 +240,30 @@ internal class EditorViewModel @Inject constructor(
                 throw cancelled
             } catch (error: Exception) {
                 Log.w(TAG, "Could not read settings", error)
-                state.update { it.copy(settingsError = "无法恢复草稿或上次的样式，请重新导入素材") }
+                val message = when (error) {
+                    is UnsupportedProjectVersionException -> error.message
+                    is CorruptProjectException -> "项目清单已损坏，原文件已隔离保留；可重新导入素材或打开其他项目"
+                    else -> "无法恢复草稿或上次的样式，请重新导入素材"
+                }
+                state.update { it.copy(settingsError = message) }
             }
             state.update { it.copy(ready = true) }
+            pendingOpenTarget?.let { target ->
+                pendingOpenTarget = null
+                openTarget(target)
+            }
             for (edit in edits) save(edit)
+        }
+        viewModelScope.launch {
+            try {
+                drafts.repairIndex()
+                val entries = recent.list()
+                state.update { it.copy(recentImports = entries) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not repair project index", error)
+            }
         }
         viewModelScope.launch {
             try {
@@ -490,10 +524,15 @@ internal class EditorViewModel @Inject constructor(
                     val source = event.entry.source
                     if (source is CommentSource.Link) state.update { it.copy(address = source.address) }
                     val id = event.entry.projectId
-                    if (id != null) openProject(id) else load(source)
+                    if (id != null) {
+                        openTarget(OpenTarget(projectId = id, requestId = "recent:$id:${UUID.randomUUID()}"))
+                    } else {
+                        load(source)
+                    }
                 }
             }
             is EditorUiEvent.OpenProject -> openProject(event.projectId)
+            is EditorUiEvent.OpenProjectTarget -> openTarget(event.target)
             is EditorUiEvent.RenameProject -> renameProject(event)
             EditorUiEvent.DeleteCurrentProject -> deleteCurrentProject()
             is EditorUiEvent.DeleteRecentProject -> deleteRecentProject(event.source)
@@ -587,6 +626,22 @@ internal class EditorViewModel @Inject constructor(
             EditorUiEvent.ReauthorizeVideo -> if (!state.value.videoLoading) {
                 state.update { it.copy(videoPick = VideoPick.Reauthorize, videoError = null) }
             }
+            EditorUiEvent.RelinkVideo -> if (!state.value.videoLoading) {
+                state.update {
+                    it.copy(
+                        videoPick = VideoPick.Reauthorize,
+                        videoError = null,
+                        relink = it.relink?.copy(error = null),
+                    )
+                }
+            }
+            EditorUiEvent.DismissRelink -> state.update { it.copy(relink = null) }
+            EditorUiEvent.RequestRelinkVideo -> {
+                val current = state.value
+                if (current.videoSourceIdOrNull() != null) {
+                    state.update { it.copy(relink = current.relink ?: relinkUi(asset = current.video)) }
+                }
+            }
             is EditorUiEvent.CreateVideoProject -> createVideoProject(event.uri)
             is EditorUiEvent.VideoPicked -> importVideo(event.uri)
             EditorUiEvent.RemoveVideo -> removeVideo()
@@ -621,7 +676,41 @@ internal class EditorViewModel @Inject constructor(
             if (current.videoPick == expected) current.copy(videoPick = null) else current
         }.videoPick == expected
 
-    private fun restoreVideo(id: String) {
+    /** 界面消费一次原片关联结果提示。 */
+    fun takeVideoNotice(): String? =
+        state.getAndUpdate { current -> current.copy(videoNotice = null) }.videoNotice
+
+    private fun EditorUiState.videoSourceIdOrNull(): String? = videoSourceId
+
+    private fun relinkUi(
+        draft: ProjectDraft? = null,
+        asset: VideoAsset? = state.value.video,
+        error: String? = null,
+    ): EditorRelinkUi {
+        val current = state.value
+        val metadata = asset?.metadata
+        val clips = draft?.clips ?: current.clips
+        return EditorRelinkUi(
+            videoName = metadata?.displayName?.takeIf(String::isNotBlank)
+                ?: draft?.imported?.name?.takeIf(String::isNotBlank)
+                ?: current.sourceName.takeIf(String::isNotBlank)
+                ?: "原视频",
+            durationMs = metadata?.durationUs?.div(1_000)?.takeIf { it > 0 },
+            widthPx = metadata?.displayWidth?.takeIf { it > 0 },
+            heightPx = metadata?.displayHeight?.takeIf { it > 0 },
+            clipCount = clips.size,
+            error = error,
+            busy = current.videoLoading,
+        )
+    }
+
+    private fun restoreRelinkPromptIfNeeded(draft: ProjectDraft, asset: VideoAsset?) {
+        if (draft.videoSourceId != null && (asset == null || !asset.available)) {
+            state.update { it.copy(relink = relinkUi(draft, asset)) }
+        }
+    }
+
+    private fun restoreVideo(id: String, draft: ProjectDraft) {
         val project = draftId
         viewModelScope.launch {
             try {
@@ -632,13 +721,21 @@ internal class EditorViewModel @Inject constructor(
                         video = asset,
                         exportMode = exportModeFor(asset),
                         videoRangeConflict = it.videoConflict(it.exportRange, asset),
+                        relink = if (asset == null || !asset.available) relinkUi(draft, asset) else null,
                     )
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
                 Log.w(TAG, "Could not refresh the video asset", error)
-                if (draftId == project) state.update { it.copy(videoError = "无法验证视频素材，请重新授权") }
+                if (draftId == project) {
+                    state.update {
+                        it.copy(
+                            videoError = "无法验证视频素材，请重新授权",
+                            relink = relinkUi(draft, it.video, error = "无法验证视频素材，请重新选择原片"),
+                        )
+                    }
+                }
             }
         }
     }
@@ -664,6 +761,7 @@ internal class EditorViewModel @Inject constructor(
                     projectBaseline = baseline
                     activeSource = source
                     draftId = id
+                    videoSourceId = asset.id
                     savedPositionUs = null
                     manualExportMode = null
                     pendingTemplate = null
@@ -673,6 +771,8 @@ internal class EditorViewModel @Inject constructor(
                             sourceName = name, currentSource = source, importRevision = it.importRevision + 1,
                             output = it.output, recentImports = it.recentImports, export = it.export,
                             frameRateFps = ProjectFrameRate.DEFAULT_FPS,
+                            revision = 0L, clips = emptyList(), activeClipId = null,
+                            relink = null, videoNotice = null, pendingPanel = null,
                         ).withStyleFields(style)
                     }
                     syncReplayTask(null)
@@ -697,16 +797,28 @@ internal class EditorViewModel @Inject constructor(
         val mode = when {
             existing == null -> VideoPick.Import
             existing.access is VideoAssetAccess.Unavailable -> VideoPick.Reauthorize
+            current.relink != null -> VideoPick.Reauthorize
             else -> VideoPick.Replace
         }
-        state.update { it.copy(videoLoading = true, videoProgress = ImportVideoProgress.Inspecting, videoError = null) }
+        state.update {
+            it.copy(
+                videoLoading = true,
+                videoProgress = ImportVideoProgress.Inspecting,
+                videoError = null,
+                relink = if (mode == VideoPick.Reauthorize) it.relink?.copy(busy = true, error = null) else it.relink,
+            )
+        }
         videoWork = viewModelScope.launch {
             val progress: (ImportVideoProgress) -> Unit = { value -> state.update { it.copy(videoProgress = value) } }
             try {
                 val asset = when (mode) {
                     VideoPick.Import, VideoPick.Replace -> videos.import(uri, progress)
-                    VideoPick.Reauthorize -> videos.reauthorize(checkNotNull(existing).id, uri, progress)
+                    VideoPick.Reauthorize -> {
+                        val target = checkNotNull(existing) { "缺少待恢复关联的视频引用" }
+                        videos.relink(target.id, uri, target.fingerprint, progress)
+                    }
                 }
+                videoSourceId = asset.id
                 saveVideoReference(asset.id)
                 state.update {
                     it.copy(
@@ -715,18 +827,32 @@ internal class EditorViewModel @Inject constructor(
                         videoLoading = false,
                         videoProgress = null,
                         videoRangeConflict = it.videoConflict(it.exportRange, asset),
+                        relink = null,
+                        videoError = null,
+                        videoNotice = if (mode == VideoPick.Reauthorize) "原片匹配，已恢复关联" else it.videoNotice,
                     )
                 }
             } catch (cancelled: CancellationException) {
-                state.update { it.copy(videoLoading = false, videoProgress = null) }
-                throw cancelled
-            } catch (error: Exception) {
-                Log.w(TAG, "Could not import the selected video", error)
                 state.update {
                     it.copy(
                         videoLoading = false,
                         videoProgress = null,
-                        videoError = error.localizedMessage ?: "无法导入该视频，请重新选择",
+                        relink = it.relink?.copy(busy = false),
+                    )
+                }
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not import the selected video", error)
+                val message = when (error) {
+                    is VideoRelinkMismatchException -> error.message ?: "原片指纹不匹配，请选择原视频"
+                    else -> error.localizedMessage ?: "无法导入该视频，请重新选择"
+                }
+                state.update {
+                    it.copy(
+                        videoLoading = false,
+                        videoProgress = null,
+                        videoError = message,
+                        relink = it.relink?.copy(busy = false, error = message),
                     )
                 }
             }
@@ -735,6 +861,7 @@ internal class EditorViewModel @Inject constructor(
 
     private fun removeVideo() {
         if (state.value.video == null) return
+        videoSourceId = null
         state.update {
             it.copy(
                 video = null,
@@ -742,6 +869,8 @@ internal class EditorViewModel @Inject constructor(
                 videoProgress = null,
                 videoError = null,
                 videoRangeConflict = false,
+                relink = null,
+                videoNotice = null,
                 replaySource = null,
                 replayDownload = ReplayDownloadState.Idle,
                 replayError = null,
@@ -856,6 +985,7 @@ internal class EditorViewModel @Inject constructor(
     }
 
     private fun attachReplayAsset(asset: VideoAsset) {
+        videoSourceId = asset.id
         saveVideoReference(asset.id)
         state.update {
             it.copy(
@@ -865,6 +995,8 @@ internal class EditorViewModel @Inject constructor(
                 replaySource = null,
                 replayResolving = false,
                 replayError = null,
+                relink = null,
+                videoError = null,
             )
         }
     }
@@ -935,6 +1067,7 @@ internal class EditorViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 drafts.updateExportMode(id, mode)
+                state.update { if (it.projectId == id) it.copy(revision = it.revision + 1) else it }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -957,6 +1090,7 @@ internal class EditorViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 drafts.updateFrameRate(id, frameRateFps)
+                state.update { if (it.projectId == id) it.copy(revision = it.revision + 1) else it }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -967,6 +1101,7 @@ internal class EditorViewModel @Inject constructor(
     }
 
     private fun saveVideoReference(videoSourceId: String?) {
+        this.videoSourceId = videoSourceId
         val id = draftId ?: return
         viewModelScope.launch {
             try {
@@ -978,6 +1113,7 @@ internal class EditorViewModel @Inject constructor(
                 state.update { it.copy(settingsError = "无法保存视频引用") }
                 return@launch
             }
+            state.update { if (it.projectId == id) it.copy(revision = it.revision + 1) else it }
             touchRecentProject(id, state.value.style.size.aspectLabel)
         }
     }
@@ -1133,7 +1269,7 @@ internal class EditorViewModel @Inject constructor(
         updateProject("无法保存名称，请重试") {
             if (recentSource == null && id != null) {
                 drafts.rename(id, name)
-                state.update { it.copy(sourceName = name) }
+                state.update { if (it.projectId == id) it.copy(sourceName = name, revision = it.revision + 1) else it }
             }
             val source = recentSource ?: current.currentSource
             if (source != null && current.recentImports.any { it.source == source }) {
@@ -1163,6 +1299,7 @@ internal class EditorViewModel @Inject constructor(
             timelineWork?.cancel()
             draftId = null
             activeSource = null
+            videoSourceId = null
             savedPositionUs = null
             manualExportMode = null
             pendingTemplate = null
@@ -1189,6 +1326,12 @@ internal class EditorViewModel @Inject constructor(
                     video = null,
                     exportMode = ExportMode.PureDanmu,
                     projectId = null,
+                    revision = 0L,
+                    clips = emptyList(),
+                    activeClipId = null,
+                    relink = null,
+                    videoNotice = null,
+                    pendingPanel = null,
                     frameRateFps = null,
                     frameRateInvalidType = false,
                     videoProgress = null,
@@ -1284,6 +1427,8 @@ internal class EditorViewModel @Inject constructor(
                 var nextProjectId = current.projectId
                 var nextFrameRateFps = current.frameRateFps
                 var nextFrameRateInvalidType = current.frameRateInvalidType
+                val nextRevision = if (newProject) 0L else current.revision + 1
+                val nextVideoSourceId = if (newProject) reusableAsset?.id else current.video?.id ?: videoSourceId
                 withContext(NonCancellable) {
                     if (imported.document.comments.isNotEmpty()) {
                         val id = if (newProject) {
@@ -1299,15 +1444,18 @@ internal class EditorViewModel @Inject constructor(
                         drafts.replace(ProjectDraft(
                             id, imported.copy(name = projectName), projectStyle, source,
                             baseline, exportRange = projectRange, replay = replay,
-                            videoSourceId = if (newProject) reusableAsset?.id else current.video?.id,
+                            videoSourceId = nextVideoSourceId,
                             exportMode = if (newProject) null else manualExportMode,
                             previewPositionUs = if (newProject) null else savedPositionUs,
                             frameRateFps = projectFrameRate,
                             frameRateFieldState = FrameRateFieldState.Parsed,
+                            clips = if (newProject) emptyList() else current.clips,
+                            activeClipId = if (newProject) null else current.activeClipId,
                         ))
                         projectBaseline = baseline
                         activeSource = source
                         draftId = id
+                        videoSourceId = nextVideoSourceId
                         if (newProject) {
                             savedPositionUs = null
                             manualExportMode = null
@@ -1336,6 +1484,11 @@ internal class EditorViewModel @Inject constructor(
                             committingImport = false,
                             importError = if (imported.document.comments.isEmpty()) "文件里没有可用的留言" else null,
                             projectId = nextProjectId,
+                            revision = nextRevision,
+                            clips = if (newProject) emptyList() else it.clips,
+                            activeClipId = if (newProject) null else it.activeClipId,
+                            relink = if (newProject) null else it.relink,
+                            videoNotice = null,
                             frameRateFps = nextFrameRateFps,
                             frameRateInvalidType = nextFrameRateInvalidType,
                         )
@@ -1391,6 +1544,7 @@ internal class EditorViewModel @Inject constructor(
         clearPendingExport()
         draftId = draft.id
         activeSource = draft.source
+        videoSourceId = draft.videoSourceId
         projectBaseline = draft.baseline
         manualExportMode = draft.exportMode
         savedPositionUs = draft.previewPositionUs
@@ -1405,6 +1559,13 @@ internal class EditorViewModel @Inject constructor(
                 replayDownloadable = replayDownloadable(draft.source), replayInfo = draft.replay,
                 replaySource = null, replayResolving = false, replayError = null,
                 videoError = if (draft.videoSourceId != null && asset == null) "无法验证视频素材，请重新选择" else null,
+                revision = draft.revision,
+                clips = draft.clips,
+                activeClipId = draft.activeClipId,
+                relink = if (draft.videoSourceId != null && (asset == null || !asset.available)) {
+                    relinkUi(draft, asset)
+                } else null,
+                videoNotice = null,
                 frameRateFps = fps, frameRateInvalidType = false,
                 importRevision = it.importRevision + 1, preparingTimeline = true,
             )
@@ -1414,23 +1575,57 @@ internal class EditorViewModel @Inject constructor(
     }
 
     private fun openProject(projectId: String) {
+        openTarget(OpenTarget(projectId = projectId, requestId = "project:$projectId"))
+    }
+
+    /**
+     * 统一项目路由：等编辑器 ready 且可切换后消费一次；requestId 持久化于 SavedStateHandle，
+     * 旋转重建不重复打开。目标不存在时保留当前项目并给出可恢复错误。
+     */
+    private fun openTarget(target: OpenTarget) {
+        if (isOpenRequestConsumed(target.requestId)) return
         val current = state.value
-        if (!current.canImport) return
-        if (current.projectId == projectId && draftId == projectId) {
-            state.update { it.copy(importRevision = it.importRevision + 1) }
+        if (!current.ready) {
+            pendingOpenTarget = target
             return
         }
-        val entry = current.recentImports.firstOrNull { it.projectId == projectId }
+        if (!current.canImport) return
+        markOpenRequestConsumed(target.requestId)
+        pendingOpenTarget = null
+        if (current.projectId == target.projectId && draftId == target.projectId) {
+            state.update {
+                it.copy(importRevision = it.importRevision + 1, pendingPanel = target.panel ?: it.pendingPanel)
+            }
+            return
+        }
+        val entry = current.recentImports.firstOrNull { it.projectId == target.projectId }
         if (entry != null) {
-            load(entry.source, preferredProjectId = projectId)
+            state.update { it.copy(pendingPanel = target.panel) }
+            load(entry.source, preferredProjectId = target.projectId)
         } else {
-            updateProject("无法打开项目，请重试") {
+            updateProject("无法打开项目，目标不存在或已移除") {
                 withContext(NonCancellable) {
-                    val saved = checkNotNull(drafts.open(projectId)) { "项目不存在" }
-                    activateDraft(saved)
+                    val saved = drafts.open(target.projectId)
+                    if (saved != null) {
+                        state.update { it.copy(pendingPanel = target.panel) }
+                        activateDraft(saved)
+                    } else {
+                        state.update { it.copy(projectActionError = "目标项目不存在或已移除，已保留当前项目") }
+                    }
                 }
             }
         }
+    }
+
+    private fun isOpenRequestConsumed(requestId: String): Boolean =
+        savedState.get<ArrayList<String>>(KEY_OPEN_REQUEST_ID)?.contains(requestId) == true
+
+    private fun markOpenRequestConsumed(requestId: String) {
+        val consumed = ArrayList(savedState.get<ArrayList<String>>(KEY_OPEN_REQUEST_ID).orEmpty())
+        consumed.remove(requestId)
+        consumed.add(requestId)
+        while (consumed.size > MAX_CONSUMED_OPEN_REQUESTS) consumed.removeAt(0)
+        savedState[KEY_OPEN_REQUEST_ID] = consumed
     }
 
     fun savePreviewPosition(positionUs: Long) {
@@ -1508,7 +1703,13 @@ internal class EditorViewModel @Inject constructor(
     private suspend fun save(edit: StyleEdit) {
         try {
             drafts.updateStyle(edit.draftId, edit.style, edit.range)
-            state.update { it.copy(settingsError = null) }
+            state.update {
+                if (it.projectId == edit.draftId) {
+                    it.copy(settingsError = null, revision = it.revision + 1)
+                } else {
+                    it.copy(settingsError = null)
+                }
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -1578,6 +1779,8 @@ internal class EditorViewModel @Inject constructor(
     private companion object {
         const val TAG = "EditorViewModel"
         const val MAX_INVALIDATED_COLLECT_ATTEMPTS = 3
+        const val MAX_CONSUMED_OPEN_REQUESTS = 32
+        const val KEY_OPEN_REQUEST_ID = "editor_open_request_ids"
     }
 }
 

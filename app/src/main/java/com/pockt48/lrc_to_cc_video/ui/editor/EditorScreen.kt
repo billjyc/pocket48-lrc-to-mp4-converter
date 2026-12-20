@@ -311,7 +311,14 @@ internal fun EditorScreen(
             }
         }
     }
-    BackHandler(enabled = page != WorkspacePage.Home && page != WorkspacePage.TemplateEditor, onBack = back)
+    val relinkVisible = page == WorkspacePage.Style && state.document != null && state.relink != null
+    LaunchedEffect(state.videoNotice) {
+        state.videoNotice?.let { notice ->
+            android.widget.Toast.makeText(context, notice, android.widget.Toast.LENGTH_SHORT).show()
+            model.takeVideoNotice()
+        }
+    }
+    BackHandler(enabled = page != WorkspacePage.Home && page != WorkspacePage.TemplateEditor && !relinkVisible, onBack = back)
     val generate = {
         val permission = when {
             Build.VERSION.SDK_INT == 28 && context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED ->
@@ -432,6 +439,15 @@ internal fun EditorScreen(
                     page = WorkspacePage.Preview
                 }, videoPlayer = videoPlayer,
                 aiNeedsReplayDownload = link != null && state.replayDownloadable && video?.available != true)
+        }
+        if (relinkVisible) {
+            state.relink?.let { relink ->
+                RelinkSheet(
+                    state = relink,
+                    onSelectOriginal = { model.onEvent(EditorUiEvent.RelinkVideo) },
+                    onDismiss = { model.onEvent(EditorUiEvent.DismissRelink) },
+                )
+            }
         }
     } else if (page == WorkspacePage.Templates) {
         MyTemplatesScreen(templateState, loadImage, templates::onEvent, onNew = { openTemplate(true, TemplateEditorAction.Region) }, onBack = back)

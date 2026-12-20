@@ -47,6 +47,18 @@ internal class RecentImportStore @Inject constructor(
         entries.filterNot { it.source == source }
     }
 
+    override suspend fun reconcile(entry: RecentImport, editedAt: Long): List<RecentImport> {
+        val current = list()
+        val next = RecentImportRules.reconcile(current, entry, editedAt)
+        return if (next == current) current else update { next }
+    }
+
+    override suspend fun removeByProjectId(projectId: String): List<RecentImport> {
+        val current = list()
+        val next = current.filterNot { it.projectId == projectId }
+        return if (next == current) current else update { next }
+    }
+
     private suspend fun update(transform: (List<RecentImport>) -> List<RecentImport>): List<RecentImport> {
         val updated = context.workspacePreferences.edit { prefs ->
             prefs[recentKey] = JSONArray().apply {
