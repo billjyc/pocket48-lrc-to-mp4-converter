@@ -84,6 +84,11 @@
     <string name="workspace_back_history">返回历史</string>
     <string name="workspace_history_empty">还没有生成记录</string>
     <string name="workspace_history_empty_hint">保存到相册的弹幕视频会出现在这里。</string>
+    <string name="workspace_history_no_match_hint">换个关键词，或清空搜索查看全部记录。</string>
+    <string name="workspace_history_clear_search">清空搜索</string>
+    <string name="workspace_history_view_all">查看全部作品</string>
+    <string name="workspace_history_filter_empty">当前筛选下没有作品</string>
+    <string name="workspace_history_completed_empty_hint">已完成筛选下没有可用作品；失效记录仍保留在全部记录中。</string>
     <string name="workspace_history_error">暂时无法读取导出历史。</string>
     <string name="workspace_delete_error">无法更新这条记录，请重试。</string>
     <string name="workspace_delete_video">删除视频</string>

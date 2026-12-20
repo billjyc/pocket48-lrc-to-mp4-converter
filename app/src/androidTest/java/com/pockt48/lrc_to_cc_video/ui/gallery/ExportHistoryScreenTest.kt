@@ -1,7 +1,9 @@
 package com.pockt48.lrc_to_cc_video.ui.gallery
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -61,6 +63,74 @@ class ExportHistoryScreenTest {
         compose.onNodeWithText("搜索作品").performTextInput("不存在")
         compose.onNodeWithText("周末直播片段").assertDoesNotExist()
         compose.onNodeWithText("没有匹配的作品", substring = true).assertExists()
+        compose.onNodeWithTag("works-clear-search").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("周末直播片段").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
+    fun initialEmptyHistoryHidesSearchAndFiltersAndKeepsCreationEntry() {
+        val model = GalleryViewModel(FakeGallery(emptyList()))
+        var starts = 0
+        compose.setContent {
+            ExportHistoryScreen(model, onOpen = {}, navigation = {}, onStart = { starts++ }, task = ExportState.Idle, onTask = {})
+        }
+        compose.waitUntil(5_000) { !model.history.value.loading }
+        compose.waitForIdle()
+        compose.onNodeWithText("搜索作品").assertDoesNotExist()
+        compose.onNodeWithText("生成中").assertDoesNotExist()
+        compose.onNodeWithText("已完成").assertDoesNotExist()
+        compose.onNodeWithText("还没有生成记录").assertExists()
+        compose.onNodeWithText("保存到相册的弹幕视频会出现在这里。").assertExists()
+        compose.onNodeWithTag("works-start-creation").performClick()
+        assertEquals(1, starts)
+    }
+
+    @Test
+    fun activeOrFailedTaskIsVisibleWithActionInsteadOfEmptyState() {
+        val model = GalleryViewModel(FakeGallery(emptyList()))
+        val task = mutableStateOf<ExportState>(
+            ExportState.Working(
+                id = "running",
+                progress = 42,
+                stage = com.pockt48.lrc_to_cc_video.domain.model.ExportStage.Encoding,
+                size = com.pockt48.lrc_to_cc_video.domain.model.VideoSize.LANDSCAPE_MEDIUM,
+                durationMs = 10_000,
+                frameRateFps = 30,
+                startedAtMs = 0L,
+                projectName = "进行中的直播",
+            ),
+        )
+        var taskClicks = 0
+        compose.setContent {
+            ExportHistoryScreen(model, onOpen = {}, navigation = {}, onStart = {}, task = task.value, onTask = { taskClicks++ })
+        }
+        compose.waitUntil(5_000) { !model.history.value.loading }
+        compose.onNodeWithText("进行中的直播").assertExists()
+        compose.onNodeWithText("正在渲染并写入 MP4").assertExists()
+        compose.onNodeWithText("进行中的直播").performClick()
+        assertEquals(1, taskClicks)
+
+        compose.runOnIdle { task.value = ExportState.Failed("running", "编码器不可用") }
+        compose.waitForIdle()
+        compose.onNodeWithText("生成失败").assertExists()
+        compose.onNodeWithText("编码器不可用").assertExists()
+        compose.onNodeWithText("生成失败").performClick()
+        assertEquals(2, taskClicks)
+    }
+
+    @Test
+    fun filteredEmptyRecordsOfferViewAllAndPreserveMissingRecords() {
+        val model = GalleryViewModel(FakeGallery(listOf(missing)))
+        compose.setContent {
+            ExportHistoryScreen(model, onOpen = {}, navigation = {}, onStart = {}, task = ExportState.Idle, onTask = {})
+        }
+        compose.waitUntil(5_000) { model.history.value.videos.isNotEmpty() }
+        compose.onNodeWithText("已完成").performClick()
+        compose.onNodeWithText("失效的回放").assertDoesNotExist()
+        compose.onNodeWithText("当前筛选下没有作品").assertExists()
+        compose.onNodeWithTag("works-view-all").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("失效的回放").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("全部").assertExists()
     }
 
     private class FakeGallery(private val videos: List<GalleryVideo>) : GalleryVideos {

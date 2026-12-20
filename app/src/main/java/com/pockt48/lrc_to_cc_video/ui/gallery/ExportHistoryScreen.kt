@@ -104,6 +104,10 @@ internal fun ExportHistoryScreen(
                 (it.title.contains(search.trim(), ignoreCase = true) || it.name.contains(search.trim(), ignoreCase = true))
         }
     }
+    val hasTask = task != ExportState.Idle && task !is ExportState.Saved
+    // 首次进入且无记录、无任务、无错误时，隐藏无意义的搜索与筛选，仅展示空态和创作入口。
+    val bareEmpty = state.videos.isEmpty() && !hasTask && state.error == null
+    val showTask = hasTask && (filter == WorkFilter.All || filter == WorkFilter.Active)
     WorkspaceScaffold(title = stringResource(R.string.phase8_works), bottomBar = navigation) { padding ->
         WorkspaceWidth(Modifier.padding(padding)) { inset ->
             LazyColumn(
@@ -111,15 +115,14 @@ internal fun ExportHistoryScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                item {
-                    OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), singleLine = true,
-                        label = { Text(stringResource(R.string.phase8_search_works)) })
+                if (!bareEmpty) item {
+                    OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth().testTag("works-search"),
+                        singleLine = true, label = { Text(stringResource(R.string.phase8_search_works)) })
                     Spacer(Modifier.height(WorkspaceSpacing.small))
                     Choices(R.string.phase8_works, WorkFilter.entries, filter, { stringResource(it.title) },
                         showLabel = false) { filter = it }
                 }
-                if ((filter == WorkFilter.All && task != ExportState.Idle && task !is ExportState.Saved) ||
-                    (filter == WorkFilter.Active && task is ExportState.Working)) {
+                if (showTask) {
                     item(key = "task") { TaskSummary(task, onTask) }
                 }
                 if (state.loading && visible.isEmpty() && filter != WorkFilter.Active) {
@@ -138,17 +141,63 @@ internal fun ExportHistoryScreen(
                     }
                 } }
                 if (shareError) item { WorkspaceMessage(stringResource(R.string.workspace_video_action_failed), error = true) }
-                if (filter == WorkFilter.Active && task !is ExportState.Working) {
-                    item { WorkspaceMessage(stringResource(R.string.phase8_no_running_task)) }
+                if (filter == WorkFilter.Active && !showTask) {
+                    item {
+                        Column(Modifier.fillMaxWidth().padding(top = 20.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            WorkspaceMessage(stringResource(R.string.phase8_no_running_task))
+                            if (state.videos.isNotEmpty()) {
+                                TextButton(onClick = { filter = WorkFilter.All }, modifier = Modifier.testTag("works-view-all")) {
+                                    Text(stringResource(R.string.workspace_history_view_all))
+                                }
+                            }
+                        }
+                    }
                 } else if (filter != WorkFilter.Active && !state.loading && visible.isEmpty()) {
                     item {
                         Column(Modifier.fillMaxWidth().padding(top = 20.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(stringResource(if (search.isNotBlank()) R.string.phase8_no_matching_works
-                                else R.string.workspace_history_empty), style = MaterialTheme.typography.titleMedium)
-                            if (search.isBlank()) {
-                                WorkspaceMessage(stringResource(R.string.workspace_history_empty_hint))
-                                TextButton(onClick = onStart) { Text(stringResource(R.string.phase8_start_creation)) }
+                            when {
+                                search.isNotBlank() -> {
+                                    Text(stringResource(R.string.phase8_no_matching_works),
+                                        style = MaterialTheme.typography.titleMedium)
+                                    WorkspaceMessage(stringResource(R.string.workspace_history_no_match_hint))
+                                    TextButton(
+                                        onClick = { search = "" },
+                                        modifier = Modifier.testTag("works-clear-search"),
+                                    ) { Text(stringResource(R.string.workspace_history_clear_search)) }
+                                    if (filter != WorkFilter.All) {
+                                        TextButton(
+                                            onClick = { filter = WorkFilter.All },
+                                            modifier = Modifier.testTag("works-view-all"),
+                                        ) { Text(stringResource(R.string.workspace_history_view_all)) }
+                                    }
+                                }
+                                state.videos.isNotEmpty() -> {
+                                    Text(stringResource(R.string.workspace_history_filter_empty),
+                                        style = MaterialTheme.typography.titleMedium)
+                                    WorkspaceMessage(
+                                        stringResource(
+                                            if (filter == WorkFilter.Completed) R.string.workspace_history_completed_empty_hint
+                                            else R.string.workspace_history_no_match_hint,
+                                        ),
+                                    )
+                                    TextButton(
+                                        onClick = { filter = WorkFilter.All },
+                                        modifier = Modifier.testTag("works-view-all"),
+                                    ) { Text(stringResource(R.string.workspace_history_view_all)) }
+                                }
+                                else -> {
+                                    Text(stringResource(R.string.workspace_history_empty),
+                                        style = MaterialTheme.typography.titleMedium)
+                                    WorkspaceMessage(stringResource(R.string.workspace_history_empty_hint))
+                                    if (state.error == null) {
+                                        TextButton(
+                                            onClick = onStart,
+                                            modifier = Modifier.testTag("works-start-creation"),
+                                        ) { Text(stringResource(R.string.phase8_start_creation)) }
+                                    }
+                                }
                             }
                         }
                     }

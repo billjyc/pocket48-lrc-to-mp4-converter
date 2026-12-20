@@ -185,39 +185,50 @@ internal fun ImportScreen(
                         }
                     }
                 }
+                val templateList = templates.filterNot { it.missingImage }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(stringResource(R.string.template_library), style = MaterialTheme.typography.titleMedium)
-                    TextButton(onClick = onTemplates, enabled = templateEnabled) {
-                        Text(stringResource(R.string.phase8_view_all))
+                    if (templateList.isNotEmpty()) {
+                        TextButton(onClick = onTemplates, enabled = templateEnabled) {
+                            Text(stringResource(R.string.phase8_view_all))
+                        }
                     }
                 }
-                val templateList = templates.filterNot { it.missingImage }
-                if (templateList.isEmpty()) WorkspaceMessage(stringResource(R.string.template_empty))
-                Row(horizontalArrangement = Arrangement.spacedBy(WorkspaceSpacing.small)) {
-                    for (template in templateList.take(2)) {
-                        key(template.id) {
-                            TemplateTile(
-                                template = template,
-                                loadImage = loadImage,
+                if (templateList.isEmpty()) {
+                    WorkspaceMessage(stringResource(R.string.template_empty))
+                    WorkspaceMessage(stringResource(R.string.template_empty_hint))
+                    OutlinedButton(
+                        onClick = onNewTemplate,
+                        enabled = templateEnabled,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("template-empty-new"),
+                    ) { Text(stringResource(R.string.template_new)) }
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(WorkspaceSpacing.small)) {
+                        for (template in templateList.take(2)) {
+                            key(template.id) {
+                                TemplateTile(
+                                    template = template,
+                                    loadImage = loadImage,
+                                    enabled = templateEnabled,
+                                    onClick = { pendingTemplate = template.id },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                        if (templateList.size < 2) {
+                            NewTemplateTile(
                                 enabled = templateEnabled,
-                                onClick = { pendingTemplate = template.id },
+                                onClick = onNewTemplate,
                                 modifier = Modifier.weight(1f),
                             )
                         }
                     }
-                    if (templateList.size < 2) {
-                        NewTemplateTile(
-                            enabled = templateEnabled,
-                            onClick = onNewTemplate,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-                if (templateList.size >= 2) {
-                    OutlinedButton(onClick = onNewTemplate, enabled = templateEnabled,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                        Text(stringResource(R.string.template_new))
+                    if (templateList.size >= 2) {
+                        OutlinedButton(onClick = onNewTemplate, enabled = templateEnabled,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                            Text(stringResource(R.string.template_new))
+                        }
                     }
                 }
             }
