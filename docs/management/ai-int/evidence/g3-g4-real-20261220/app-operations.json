@@ -1,0 +1,24 @@
+[
+  {
+    "operation_id": "upload-declare:3f6e1fdf-04b2-4a03-893e-0682c30b7b1b:1",
+    "kind": "UploadGrant",
+    "idempotency_key": "5ca378be-dd71-4127-a1c6-2b02ee1c6073",
+    "request_snapshot": "{\"format\":\"m4a\",\"mime\":\"audio\\/mp4\",\"codec\":\"aac\",\"sample_rate_hz\":44100,\"channels\":2,\"size_bytes\":1724997,\"duration_ms\":240001,\"audio_sha256\":\"b26116ebad707eff04d1e2f66f7f0925721aac1799f5f41d59e453b6efe44bd4\",\"content_md5\":\"TNTz\\/0nVOKTTOxsxWHWHpg==\"}",
+    "state": "Succeeded",
+    "job_id": null,
+    "updated_at_ms": 1797767208704,
+    "uncertain": false,
+    "dispatched": false
+  },
+  {
+    "operation_id": "create-job:3f6e1fdf-04b2-4a03-893e-0682c30b7b1b",
+    "kind": "CreateJob",
+    "idempotency_key": "89438e6a-e1a0-457d-994d-6252f150b48e",
+    "request_snapshot": "{\"schema_version\":1,\"upload_id\":\"up_c1b4cfcc9b5981e62f972e4d6712999c\",\"source\":{\"source_id\":\"260f1883-8439-4d95-93b7-7a35cc3ee5b3\",\"source_fingerprint\":\"04b93874ee297399973dd395860bd46b\",\"duration_ms\":241604},\"audio\":{\"audio_sha256\":\"b26116ebad707eff04d1e2f66f7f0925721aac1799f5f41d59e453b6efe44bd4\",\"duration_ms\":240001,\"audio_offset_ms\":1,\"format\":\"m4a\"},\"danmaku\":{\"mode\":\"none\"},\"options\":{\"language\":\"zh\",\"highlights\":true}}",
+    "state": "Succeeded",
+    "job_id": "job_cfe18c57ebc2eb97288d5610aeecab2e",
+    "updated_at_ms": 1797767210144,
+    "uncertain": false,
+    "dispatched": false
+  }
+]

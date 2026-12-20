@@ -1,0 +1,7 @@
+NOH-AN00
+12
+31
+NOH-AN00 4.2.0.196(C00E182R6P6)
+    versionCode=1 minSdk=28 targetSdk=37
+    versionName=1.0-aiint
+01a108f419b8fad353fd4b0339fd062679ab1aa14b32600aa1c0824bfd75d5ce  /tmp/p48-g3-wt/app/build/outputs/apk/aiInt/app-aiInt.apk

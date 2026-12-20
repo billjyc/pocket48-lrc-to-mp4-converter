@@ -1,0 +1,23 @@
+# G3/G4 真机验收样本与导出信息（脱敏）
+
+输入样本（设备相册视频）：
+- 设备路径：/sdcard/DCIM/Camera/muke_real_4min.mp4
+- 来源：设备既有真实回放 /sdcard/DCIM/Camera/12min.mp4 的 02:00–06:00 连续片段（本地 ffmpeg -vn 以外保持音视频流复制）
+- MediaStore：_id=118458，_display_name=muke_real_4min.mp4，duration=241604，_size=86473953
+- 规格：h264 540x960 + aac 44100Hz 2ch，duration=240.004s，size=86473953 bytes
+- SHA-256：4e341f2a651c0f3534fec0e71eca8edcc3cc8efd4905da834c5a620daa6a19e7
+
+App 本地提取并上传的音频（来自 app-upload-task.json）：
+- format=m4a, mime=audio/mp4, codec=aac, sample_rate_hz=44100, channels=2
+- size_bytes=1724997, duration_ms=240001, audio_offset_ms=1
+- audio_sha256=b26116ebad707eff04d1e2f66f7f0925721aac1799f5f41d59e453b6efe44bd4
+- content_md5=TNTz/0nVOKTTOxsxWHWHpg==
+- upload_id=up_c1b4cfcc9b5981e62f972e4d6712999c
+- job_id=job_cfe18c57ebc2eb97288d5610aeecab2e
+
+真机导出的 MP4（主剪辑工作台，15 秒区间）：
+- 设备路径：/sdcard/Movies/直播弹幕/幕刻_20261220_195058_239_2480ceb7.mp4
+- MediaStore：_id=118462，_display_name=幕刻_20261220_195058_239_2480ceb7.mp4，duration=15023，_size=11242879，width=1920，height=1080，relative_path=Movies/直播弹幕/
+- 编码：H.264 High 1920x1080 30fps，450 帧；AAC LC 44100Hz 2ch；容器时长 15.000794s；完整解码校验通过
+- SHA-256：86fcf328d9121bdf3df30639a1295c0b64c3e2fb3b418edad2e8a5c906d0f7fe
+- 抽帧证据：exported-frame-5s.png

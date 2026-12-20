@@ -1,0 +1,47 @@
+{
+  "task_version": 1,
+  "task_id": "3f6e1fdf-04b2-4a03-893e-0682c30b7b1b",
+  "asset_id": "260f1883-8439-4d95-93b7-7a35cc3ee5b3",
+  "source_id": "260f1883-8439-4d95-93b7-7a35cc3ee5b3",
+  "source_fingerprint": "04b93874ee297399973dd395860bd46b",
+  "source_duration_ms": 241604,
+  "source_uri": "content://com.android.providers.media.documents/document/video%3A118458",
+  "request": {
+    "danmaku": {
+      "mode": "none"
+    },
+    "options": {
+      "language": "zh",
+      "highlights": true
+    }
+  },
+  "phase": "completed",
+  "audio": {
+    "declare": {
+      "format": "m4a",
+      "mime": "audio/mp4",
+      "codec": "aac",
+      "sample_rate_hz": 44100,
+      "channels": 2,
+      "size_bytes": 1724997,
+      "duration_ms": 240001,
+      "audio_sha256": "b26116ebad707eff04d1e2f66f7f0925721aac1799f5f41d59e453b6efe44bd4",
+      "content_md5": "TNTz/0nVOKTTOxsxWHWHpg=="
+    },
+    "audio_offset_ms": 1
+  },
+  "upload_id": "up_c1b4cfcc9b5981e62f972e4d6712999c",
+  "declare_attempt": 1,
+  "upload_attempted": true,
+  "verified": true,
+  "bind_until_ms": 1797853610608,
+  "create_attempted": true,
+  "create_request_snapshot": "{\"schema_version\":1,\"upload_id\":\"up_c1b4cfcc9b5981e62f972e4d6712999c\",\"source\":{\"source_id\":\"260f1883-8439-4d95-93b7-7a35cc3ee5b3\",\"source_fingerprint\":\"04b93874ee297399973dd395860bd46b\",\"duration_ms\":241604},\"audio\":{\"audio_sha256\":\"b26116ebad707eff04d1e2f66f7f0925721aac1799f5f41d59e453b6efe44bd4\",\"duration_ms\":240001,\"audio_offset_ms\":1,\"format\":\"m4a\"},\"danmaku\":{\"mode\":\"none\"},\"options\":{\"language\":\"zh\",\"highlights\":true}}",
+  "create_outcome_unknown": false,
+  "job_id": "job_cfe18c57ebc2eb97288d5610aeecab2e",
+  "error_code": null,
+  "error_message": null,
+  "error_retryable": false,
+  "error_request_id": null,
+  "updated_at_ms": 1797767210160
+}

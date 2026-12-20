@@ -1,0 +1,41 @@
+decode_check=PASS
+{
+    "programs": [
+
+    ],
+    "stream_groups": [
+
+    ],
+    "streams": [
+        {
+            "index": 0,
+            "codec_name": "aac",
+            "profile": "LC",
+            "codec_type": "audio",
+            "sample_rate": "44100",
+            "channels": 2,
+            "r_frame_rate": "0/0",
+            "avg_frame_rate": "0/0",
+            "duration": "15.000794",
+            "nb_read_frames": "647"
+        },
+        {
+            "index": 1,
+            "codec_name": "h264",
+            "profile": "High",
+            "codec_type": "video",
+            "width": 1920,
+            "height": 1080,
+            "r_frame_rate": "30/1",
+            "avg_frame_rate": "30/1",
+            "duration": "15.000000",
+            "nb_read_frames": "450"
+        }
+    ],
+    "format": {
+        "duration": "15.000794",
+        "size": "11242879",
+        "bit_rate": "5995884"
+    }
+}
+86fcf328d9121bdf3df30639a1295c0b64c3e2fb3b418edad2e8a5c906d0f7fe  /tmp/p48-g3-g4/exported_15s.mp4
