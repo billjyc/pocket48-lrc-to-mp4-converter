@@ -36,6 +36,8 @@ internal data class ProjectDraft(
 
 internal interface ProjectDrafts {
     suspend fun restore(): ProjectDraft?
+    /** Switch to a previously saved project, if present. */
+    suspend fun open(id: String): ProjectDraft? = null
     suspend fun replace(draft: ProjectDraft)
     suspend fun rename(id: String, name: String)
     suspend fun delete(id: String)

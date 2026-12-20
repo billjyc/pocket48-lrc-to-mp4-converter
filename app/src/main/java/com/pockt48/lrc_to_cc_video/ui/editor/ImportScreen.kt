@@ -101,7 +101,7 @@ internal fun ImportScreen(
     var clipboardEmpty by remember { mutableStateOf(false) }
     val document = state.document
     var showErrors by remember(document) { mutableStateOf(false) }
-    val hasProject = document != null && (document.comments.isNotEmpty() || state.video != null)
+    val hasProject = document != null && (document.comments.isNotEmpty() || state.video != null || state.currentSource is CommentSource.VideoProject)
     val readEnabled = state.canImport && state.address.isNotBlank()
     var pendingTemplate by rememberSaveable { mutableStateOf<String?>(null) }
     var renameCurrent by rememberSaveable { mutableStateOf(false) }
@@ -342,6 +342,7 @@ internal fun ImportScreen(
 internal fun CommentSource.stableKey(): String = when (this) {
     is CommentSource.Link -> "link:$address"
     is CommentSource.File -> "file:$uri"
+    is CommentSource.VideoProject -> "video:$projectId"
 }
 
 @Composable
@@ -475,7 +476,7 @@ private fun StudioProjectRow(
     var showMenu by remember { mutableStateOf(false) }
     val tint = MaterialTheme.colorScheme.onSurfaceVariant
     val subtitle = meta ?: when (source) {
-        is CommentSource.File -> stringResource(R.string.workspace_local_source)
+        is CommentSource.File, is CommentSource.VideoProject -> stringResource(R.string.workspace_local_source)
         is CommentSource.Link -> stringResource(R.string.workspace_link_source)
         null -> null
     }

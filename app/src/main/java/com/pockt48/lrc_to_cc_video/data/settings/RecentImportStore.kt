@@ -26,7 +26,8 @@ internal class RecentImportStore @Inject constructor(
         RecentImportRules.ordered(decode(context.workspacePreferences.data.first()[recentKey]))
 
     override suspend fun remember(entry: RecentImport, editedAt: Long): List<RecentImport> {
-        if (!isRestorable(entry.source)) return list()
+        val hasSavedFile = entry.projectId != null && entry.source is CommentSource.File
+        if (!hasSavedFile && !isRestorable(entry.source)) return list()
         val current = list()
         val next = RecentImportRules.remember(current, entry, editedAt)
         return if (next == current) current else update { next }
@@ -60,6 +61,7 @@ internal class RecentImportStore @Inject constructor(
                         when (val source = item.source) {
                             is CommentSource.Link -> put("url", source.address)
                             is CommentSource.File -> put("uri", source.uri)
+                            is CommentSource.VideoProject -> put("videoProject", source.projectId)
                         }
                     })
                 }
@@ -73,6 +75,7 @@ internal class RecentImportStore @Inject constructor(
         return List(array.length()) { index ->
             val value = array.getJSONObject(index)
             val source = if (value.has("url")) CommentSource.Link(value.getString("url"))
+            else if (value.has("videoProject")) CommentSource.VideoProject(value.getString("videoProject"))
             else CommentSource.File(value.getString("uri"))
             RecentImport(
                 name = value.getString("name"),
@@ -94,6 +97,7 @@ internal class RecentImportStore @Inject constructor(
             it.username.isEmpty() && it.password.isEmpty() && it.fragment == null &&
                 (it.query == null || it.querySize == 1 && runCatching { Pocket48Replay.liveId(it) }.getOrNull() != null)
         } == true
+        is CommentSource.VideoProject -> true
         is CommentSource.File -> context.contentResolver.persistedUriPermissions.any {
             it.isReadPermission && it.uri == Uri.parse(source.uri)
         }

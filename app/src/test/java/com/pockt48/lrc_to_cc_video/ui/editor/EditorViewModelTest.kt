@@ -1282,13 +1282,46 @@ class EditorViewModelTest {
             advanceUntilIdle()
             assertEquals(firstId, model.uiState.value.projectId)
             assertEquals(2, model.uiState.value.recentImports.size)
-            assertEquals(listOf(firstId, secondId, firstId), drafts.replaced.map { it.id })
+            assertEquals(listOf(firstId, secondId), drafts.replaced.map { it.id })
 
             // 已有 AI 任务携带项目 ID 时可定位回对应项目，不新建副本或重复最近记录。
             model.onEvent(EditorUiEvent.OpenProject(secondId))
             advanceUntilIdle()
             assertEquals(secondId, model.uiState.value.projectId)
             assertEquals(2, model.uiState.value.recentImports.size)
+        }
+    }
+
+    @Test
+    fun localVideoProjectCanBeReopenedAfterSwitchingProjects() {
+        val drafts = RecordingDrafts()
+        val videos = ImportableVideos()
+        exercise(drafts = drafts, videos = videos) { model, _ ->
+            model.onEvent(EditorUiEvent.CreateVideoProject("video-1"))
+            advanceUntilIdle()
+            val first = checkNotNull(model.uiState.value.projectId)
+            val entry = model.uiState.value.recentImports.single { it.projectId == first }
+            assertEquals(CommentSource.VideoProject(first), entry.source)
+            model.onEvent(EditorUiEvent.CreateVideoProject("video-2"))
+            advanceUntilIdle()
+            model.onEvent(EditorUiEvent.ImportRecent(entry))
+            advanceUntilIdle()
+            assertEquals(first, model.uiState.value.projectId)
+            assertEquals("video-1", model.uiState.value.video?.id)
+            assertEquals(2, drafts.replaced.size)
+        }
+    }
+
+    @Test
+    fun removingVideoKeepsAssetAvailableToOtherConsumers() {
+        val videos = ImportableVideos()
+        val drafts = RecordingDrafts(restoredDraft())
+        exercise(drafts = drafts, videos = videos) { model, _ ->
+            model.onEvent(EditorUiEvent.RemoveVideo)
+            advanceUntilIdle()
+            assertNull(model.uiState.value.video)
+            assertTrue(drafts.videoRefs.contains("restored" to null))
+            assertTrue(videos.removed.isEmpty())
         }
     }
 
@@ -1493,6 +1526,7 @@ class EditorViewModelTest {
         val videoRefs = mutableListOf<Pair<String, String?>>()
         val replaced = mutableListOf<com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft>()
         override suspend fun restore() = draft
+        override suspend fun open(id: String) = replaced.lastOrNull { it.id == id }
         override suspend fun replace(draft: com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft) {
             replaced += draft
         }
@@ -1563,6 +1597,7 @@ class EditorViewModelTest {
             "video-2" to availableVideo("video-2"),
         ),
     ) : com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets {
+        val removed = mutableListOf<String>()
         override suspend fun import(
             uri: String,
             onProgress: (com.pockt48.lrc_to_cc_video.domain.repository.ImportVideoProgress) -> Unit,
@@ -1575,7 +1610,7 @@ class EditorViewModelTest {
         override suspend fun verify(id: String) = assets[id]
         override suspend fun findReusableBySourceId(sourceId: String): VideoAsset? =
             assets.values.firstOrNull { it.sourceId == sourceId && it.available }
-        override suspend fun remove(id: String) = Unit
+        override suspend fun remove(id: String) { removed += id }
         override suspend fun thumbnail(id: String, maxSidePx: Int): ByteArray? = null
         override suspend fun lease(id: String) = null
         override suspend fun adopt(

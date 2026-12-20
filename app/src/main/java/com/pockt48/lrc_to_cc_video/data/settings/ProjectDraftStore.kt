@@ -32,6 +32,7 @@ import javax.inject.Named
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -79,54 +80,67 @@ internal class ProjectDraftStore @Inject constructor(
 
     override suspend fun restore(): ProjectDraft? = withContext(Dispatchers.IO) {
         mutex.withLock {
-            val record = read()
-            val id = record?.getString("id")
-            val style = record?.getJSONObject("style")?.let(::decode)
-            images.sweep("project-", setOfNotNull(style?.customBackground?.image?.id))
-            directory.listFiles()?.filter { it.extension == "lrc" && it.nameWithoutExtension != id }?.forEach(::remove)
-            if (record == null || id == null || style == null) return@withLock null
-            check(style.customBackground?.image?.let(images::exists) != false) { "草稿背景已丢失" }
-            val source = source(id).inputStream().use { Lrc.readText(it) { ensureActive() } }
-            val document = withContext(cpu) { Lrc.parse(source) { ensureActive() } }
-            val originalSource = record.optString("source").takeUnless(String::isBlank)?.let { value ->
-                when (record.optString("sourceType")) {
-                    "file" -> CommentSource.File(value)
-                    "link" -> CommentSource.Link(value)
-                    else -> null
-                }
-            }
-            var frameRateInvalidType = false
-            val frameRateFps = parseFrameRateFps(record) { reason ->
-                frameRateInvalidType = true
-                Log.w("ProjectDraftStore", "Ignoring draft $reason")
-            }
-            val frameRateFieldState = when {
-                frameRateInvalidType -> FrameRateFieldState.InvalidType
-                frameRateFps == null -> FrameRateFieldState.Uninitialized
-                else -> FrameRateFieldState.Parsed
-            }
-            ProjectDraft(id, ImportedComments(record.getString("name"), document), style, originalSource,
-                record.optJSONObject("baseline")?.let(::decode) ?: VideoStyle(),
-                record.optLong("positionUs", -1).takeIf { it >= 0 }
-                    ?: record.optLong("position", -1).takeIf { it >= 0 }?.times(1_000),
-                record.optJSONObject("exportRange")?.let {
-                    ExportRange(it.optLong("startUs"), it.optLong("endUs", -1).takeIf { end -> end >= 0 },
-                        it.optBoolean("keepContext", true))
-                } ?: ExportRange(),
-                record.videoSourceId(),
-                record.optJSONObject("replay")?.let(::decodeReplay),
-                ExportMode.entries.firstOrNull { it.name == record.optString("exportMode") },
-                frameRateFps,
-                frameRateFieldState)
+            decodeDraft(read())
         }
+    }
+
+    override suspend fun open(id: String): ProjectDraft? = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val record = read(id) ?: return@withLock null
+            val draft = decodeDraft(record) ?: return@withLock null
+            activate(record)
+            draft
+        }
+    }
+
+    private suspend fun decodeDraft(record: JSONObject?): ProjectDraft? {
+        val id = record?.getString("id")
+        val style = record?.getJSONObject("style")?.let(::decode)
+        if (record == null || id == null || style == null) return null
+        check(style.customBackground?.image?.let(images::exists) != false) { "草稿背景已丢失" }
+        val context = currentCoroutineContext()
+        val source = sourceFor(record).inputStream().use { Lrc.readText(it) { context.ensureActive() } }
+        val document = withContext(cpu) { Lrc.parse(source) { ensureActive() } }
+        val originalSource = record.optString("source").takeUnless(String::isBlank)?.let { value ->
+            when (record.optString("sourceType")) {
+                "file" -> CommentSource.File(value)
+                "link" -> CommentSource.Link(value)
+                "video" -> CommentSource.VideoProject(value)
+                else -> null
+            }
+        }
+        var frameRateInvalidType = false
+        val frameRateFps = parseFrameRateFps(record) { reason ->
+            frameRateInvalidType = true
+            Log.w("ProjectDraftStore", "Ignoring draft $reason")
+        }
+        val frameRateFieldState = when {
+            frameRateInvalidType -> FrameRateFieldState.InvalidType
+            frameRateFps == null -> FrameRateFieldState.Uninitialized
+            else -> FrameRateFieldState.Parsed
+        }
+        return ProjectDraft(id, ImportedComments(record.getString("name"), document, source), style,
+            originalSource ?: if (document.comments.isEmpty() && record.videoSourceId() != null) CommentSource.VideoProject(id) else null,
+            record.optJSONObject("baseline")?.let(::decode) ?: VideoStyle(),
+            record.optLong("positionUs", -1).takeIf { it >= 0 }
+                ?: record.optLong("position", -1).takeIf { it >= 0 }?.times(1_000),
+            record.optJSONObject("exportRange")?.let {
+                ExportRange(it.optLong("startUs"), it.optLong("endUs", -1).takeIf { end -> end >= 0 },
+                    it.optBoolean("keepContext", true))
+            } ?: ExportRange(),
+            record.videoSourceId(),
+            record.optJSONObject("replay")?.let(::decodeReplay),
+            ExportMode.entries.firstOrNull { it.name == record.optString("exportMode") },
+            frameRateFps,
+            frameRateFieldState)
     }
 
     override suspend fun replace(draft: ProjectDraft): Unit = withContext(Dispatchers.IO) {
         mutex.withLock {
-            val previous = read()
+            val previous = read(draft.id)
             val text = checkNotNull(draft.imported.sourceText) { "无法保存导入素材" }
             check(directory.isDirectory || directory.mkdirs() || directory.isDirectory)
-            val target = source(draft.id)
+            val target = source(UUID.randomUUID().toString())
             try {
                 FileOutputStream(target).use { output ->
                     output.write(text.toByteArray(Charsets.UTF_8))
@@ -135,6 +149,7 @@ internal class ProjectDraftStore @Inject constructor(
                 val record = JSONObject().put("version", 1).put("id", draft.id).put("name", draft.imported.name)
                     .put("baseline", encode(draft.baseline.copy(customBackground = null), null))
                     .put("exportRange", encodeRange(draft.exportRange))
+                    .put("sourceFile", target.name)
                 draft.videoSourceId?.let { record.put("video", it) }
                 draft.replay?.let { record.put("replay", encodeReplay(it)) }
                 draft.exportMode?.let { record.put("exportMode", it.name) }
@@ -142,32 +157,33 @@ internal class ProjectDraftStore @Inject constructor(
                 when (val original = draft.source) {
                     is CommentSource.File -> record.put("sourceType", "file").put("source", original.uri)
                     is CommentSource.Link -> record.put("sourceType", "link").put("source", original.address)
+                    is CommentSource.VideoProject -> record.put("sourceType", "video").put("source", original.projectId)
                     null -> Unit
                 }
-                persist(record, previous, draft.style)
+                persist(record, previous, draft.style, activate = true)
             } catch (error: Throwable) {
                 remove(target)
                 throw error
             }
-            previous?.getString("id")?.takeUnless { it == draft.id }?.let { remove(source(it)) }
+            previous?.let { remove(sourceFor(it)) }
         }
     }
 
     override suspend fun rename(id: String, name: String): Unit = withContext(Dispatchers.IO) {
         mutex.withLock {
-            val record = checkNotNull(read()?.takeIf { it.getString("id") == id }) { "当前草稿已变更" }
+            val record = checkNotNull(read(id)) { "当前草稿已变更" }
             if (record.getString("name") != name) write(record.put("name", name))
         }
     }
 
     override suspend fun delete(id: String): Unit = withContext(Dispatchers.IO) {
         mutex.withLock {
-            val record = read() ?: return@withLock
-            check(record.getString("id") == id) { "当前草稿已变更" }
-            val localSource = source(id)
+            val record = read(id) ?: return@withLock
+            val localSource = sourceFor(record)
             val imageId = record.optJSONObject("style")?.optJSONObject("picture")?.optString("image")
-            manifest.delete()
-            check(read() == null) { "无法删除当前草稿" }
+            archive(id).delete()
+            if (read()?.getString("id") == id) manifest.delete()
+            check(read(id) == null) { "无法删除当前草稿" }
             remove(localSource)
             imageId?.takeIf { it.startsWith("project-") }?.let(images::delete)
         }
@@ -175,7 +191,7 @@ internal class ProjectDraftStore @Inject constructor(
 
     override suspend fun updateStyle(id: String, style: VideoStyle, range: ExportRange?): Unit = withContext(Dispatchers.IO) {
         mutex.withLock {
-            val previous = read()?.takeIf { it.getString("id") == id } ?: return@withLock
+            val previous = read(id) ?: return@withLock
             if (range != null) previous.put("exportRange", encodeRange(range))
             persist(previous, previous, style)
         }
@@ -183,7 +199,7 @@ internal class ProjectDraftStore @Inject constructor(
 
     override suspend fun updateVideo(id: String, videoSourceId: String?): Unit = withContext(Dispatchers.IO) {
         mutex.withLock {
-            val record = read()?.takeIf { it.getString("id") == id } ?: return@withLock
+            val record = read(id) ?: return@withLock
             if (record.videoSourceId() == videoSourceId) return@withLock
             if (videoSourceId == null) record.remove("video") else record.put("video", videoSourceId)
             write(record)
@@ -192,14 +208,14 @@ internal class ProjectDraftStore @Inject constructor(
 
     override suspend fun updateExportMode(id: String, mode: ExportMode): Unit = withContext(Dispatchers.IO) {
         mutex.withLock {
-            val record = read()?.takeIf { it.getString("id") == id } ?: return@withLock
+            val record = read(id) ?: return@withLock
             if (record.optString("exportMode") != mode.name) write(record.put("exportMode", mode.name))
         }
     }
 
     override suspend fun updatePosition(id: String, positionUs: Long): Unit = withContext(Dispatchers.IO) {
         mutex.withLock {
-            val record = read()?.takeIf { it.getString("id") == id } ?: return@withLock
+            val record = read(id) ?: return@withLock
             if (record.optLong("positionUs", -1) != positionUs) {
                 write(record.put("positionUs", positionUs).put("position", positionUs / 1_000))
             }
@@ -208,7 +224,7 @@ internal class ProjectDraftStore @Inject constructor(
 
     override suspend fun updateFrameRate(id: String, frameRateFps: Int?): Unit = withContext(Dispatchers.IO) {
         mutex.withLock {
-            val record = read()?.takeIf { it.getString("id") == id } ?: return@withLock
+            val record = read(id) ?: return@withLock
             val current = parseFrameRateFps(record)
             if (current == frameRateFps) return@withLock
             record.storeFrameRateFps(frameRateFps)
@@ -238,7 +254,7 @@ internal class ProjectDraftStore @Inject constructor(
         coverUrl = raw.opt("coverUrl") as? String,
     )
 
-    private suspend fun persist(record: JSONObject, previous: JSONObject?, style: VideoStyle) {
+    private suspend fun persist(record: JSONObject, previous: JSONObject?, style: VideoStyle, activate: Boolean = false) {
         val old = previous?.optJSONObject("style")?.optJSONObject("picture")
         val oldImageId = old?.getString("image")
         val picture = style.customBackground
@@ -251,7 +267,8 @@ internal class ProjectDraftStore @Inject constructor(
         }
         try {
             val stored = style.copy(customBackground = retained?.let { checkNotNull(picture).copy(image = it) })
-            write(record.put("style", encode(stored, image?.id)))
+            record.put("style", encode(stored, image?.id))
+            if (activate) activate(record) else write(record)
         } catch (error: Throwable) {
             retained?.id?.takeUnless { it == oldImageId }?.let(images::delete)
             throw error
@@ -259,24 +276,46 @@ internal class ProjectDraftStore @Inject constructor(
         oldImageId?.takeUnless { it == retained?.id }?.let(images::delete)
     }
 
-    private fun write(record: JSONObject) {
-        val stream = manifest.startWrite()
+    private fun archive(id: String): AtomicFile {
+        UUID.fromString(id)
+        return AtomicFile(File(directory, "$id.json"))
+    }
+
+    private fun activate(record: JSONObject) {
+        val previous = read()
+        val id = record.getString("id")
+        if (previous != null && previous.getString("id") != id) {
+            write(previous, archive(previous.getString("id")))
+        }
+        write(record, manifest)
+        archive(id).delete()
+    }
+
+    private fun read(id: String): JSONObject? =
+        read()?.takeIf { it.getString("id") == id } ?: read(archive(id))
+
+    private fun write(record: JSONObject, target: AtomicFile =
+        if (read()?.getString("id") == record.getString("id")) manifest else archive(record.getString("id"))) {
+        val stream = target.startWrite()
         try {
             stream.write(record.toString().toByteArray(Charsets.UTF_8))
-            manifest.finishWrite(stream)
+            target.finishWrite(stream)
         } catch (error: Throwable) {
-            manifest.failWrite(stream)
+            target.failWrite(stream)
             throw error
         }
     }
 
-    private fun read(): JSONObject? = try {
-        manifest.openRead().bufferedReader().use { JSONObject(it.readText()) }.also {
+    private fun read(target: AtomicFile = manifest): JSONObject? = try {
+        target.openRead().bufferedReader().use { JSONObject(it.readText()) }.also {
             check(it.getInt("version") == 1) { "不支持此版本的草稿" }
         }
     } catch (error: FileNotFoundException) {
-        if (manifest.baseFile.exists()) throw error else null
+        if (target.baseFile.exists()) throw error else null
     }
+
+    private fun sourceFor(record: JSONObject): File =
+        source(record.optString("sourceFile").removeSuffix(".lrc").ifBlank { record.getString("id") })
 
     private fun source(id: String): File {
         UUID.fromString(id)

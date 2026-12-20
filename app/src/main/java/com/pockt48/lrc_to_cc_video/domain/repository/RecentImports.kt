@@ -55,8 +55,11 @@ internal object RecentImportRules {
                 }
             }
         } else {
-            (listOf(entry.copy(lastEditedAt = editedAt)) + entries).take(Limit)
+            (listOf(entry.copy(lastEditedAt = editedAt)) + entries).let(::retainProjects)
         }
+
+    private fun retainProjects(entries: List<RecentImport>): List<RecentImport> =
+        entries.filterIndexed { index, entry -> index < Limit || entry.projectId != null }
 
     fun touch(
         entries: List<RecentImport>,
@@ -73,6 +76,6 @@ internal object RecentImportRules {
             lastEditedAt = if (merged) last else editedAt,
             aspectLabel = aspectLabel ?: entry.aspectLabel,
         )
-        return (listOf(updated) + entries.filterNot { it.source == source }).take(Limit)
+        return (listOf(updated) + entries.filterNot { it.source == source }).let(::retainProjects)
     }
 }

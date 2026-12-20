@@ -874,6 +874,7 @@ class AiWorkspaceViewModelTest {
             first.baseUploads.abortWorkForTest()
             runCurrent()
 
+            saved["ai_project_id"] = "stable-project"
             val second = newHarness(
                 stepDelayMs = 50L,
                 savedState = saved,
@@ -885,6 +886,7 @@ class AiWorkspaceViewModelTest {
             )
             settle()
             val restored = second.vm.uiState.value
+            assertEquals("stable-project", restored.projectId)
             assertEquals(AiScreen.Transfer, restored.screen)
             assertEquals("task-1", restored.job.uploadTaskId)
             assertNull(restored.job.jobId)

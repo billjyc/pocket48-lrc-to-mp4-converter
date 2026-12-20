@@ -176,10 +176,10 @@ internal fun EditorScreen(
             returnToEditor = false
         }
     }
-    LaunchedEffect(aiState.screen, aiState.projectId, state.recentImports.isEmpty()) {
+    LaunchedEffect(aiState.screen, aiState.projectId, state.ready, state.recentImports) {
         // 已有 AI 任务携带稳定项目 ID：恢复任务时定位并打开对应项目，不新建项目副本。
         val target = aiState.projectId
-        if (aiState.screen != null && target != null && state.projectId != target) {
+        if (state.ready && aiState.screen != null && target != null && state.projectId != target) {
             model.onEvent(EditorUiEvent.OpenProject(target))
         }
     }

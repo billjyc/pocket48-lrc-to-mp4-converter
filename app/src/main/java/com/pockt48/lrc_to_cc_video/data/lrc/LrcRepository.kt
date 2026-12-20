@@ -24,6 +24,7 @@ internal class LrcRepository @Inject constructor(
         val (name, text) = when (source) {
             is CommentSource.Link -> "直播回放" to network.fetch(source.address) { onProgress(ImportProgress.Reading(it)) }
             is CommentSource.File -> readFile(Uri.parse(source.uri))
+            is CommentSource.VideoProject -> error("本地视频项目必须从草稿打开")
         }
         onProgress(ImportProgress.Parsing)
         val document = withContext(cpuDispatcher) { Lrc.parse(text) { ensureActive() } }

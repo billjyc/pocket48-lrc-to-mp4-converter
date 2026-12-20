@@ -169,5 +169,8 @@ class ProjectDraftStoreFrameRateTest {
         assertEquals(thirdId, store.restore()?.id)
         assertEquals(50, store.restore()?.frameRateFps)
         assertTrue(store.restore()?.frameRateFps in OutputPresets.FRAME_RATES)
+        assertEquals(60, store.open(firstId)?.frameRateFps)
+        assertEquals(25, store.open(secondId)?.frameRateFps)
+        assertEquals(50, store.open(thirdId)?.frameRateFps)
     }
 }

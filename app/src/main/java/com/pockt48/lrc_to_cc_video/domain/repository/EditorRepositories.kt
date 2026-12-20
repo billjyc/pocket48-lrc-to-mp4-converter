@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 internal sealed interface CommentSource {
     data class Link(val address: String) : CommentSource
     data class File(val uri: String) : CommentSource
+    data class VideoProject(val projectId: String) : CommentSource
 }
 
 internal data class ImportedComments(val name: String, val document: LrcDocument, val sourceText: String? = null)

@@ -483,7 +483,6 @@ internal class AiWorkspaceViewModel @Inject constructor(
         queueOwnerJob = null
         restoredDanmaku = null
         if (clearSaved) clearSavedJob()
-        savedState.remove<String>(KEY_PROJECT_ID)
         mutableState.update {
             it.copy(
                 projectId = null,
@@ -3128,6 +3127,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
     }
 
     private fun clearSavedJob() {
+        savedState.remove<String>(KEY_PROJECT_ID)
         savedState.remove<String>(KEY_JOB_ID)
         savedState.remove<String>(KEY_TASK_ID)
         savedState.remove<String>(KEY_ASSET_ID)

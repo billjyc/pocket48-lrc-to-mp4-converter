@@ -31,7 +31,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class ProjectDraftStoreTest {
     @Test
-    fun restoresAnOwnedBackgroundAndRejectsAStyleUpdateFromAnOlderDraft() = runBlocking {
+    fun restoresAnOwnedBackgroundAndKeepsOlderDraftIndependently() = runBlocking {
         val target = InstrumentationRegistry.getInstrumentation().targetContext
         val directory = File(target.cacheDir, "draft-store-test-${UUID.randomUUID()}")
         val context = object : ContextWrapper(target) {
@@ -116,11 +116,16 @@ class ProjectDraftStoreTest {
             assertEquals(VideoFitMode.Fit, migrated.style.videoFitMode)
             assertTrue(migrated.style.videoKeepAudio)
 
-            assertTrue(runCatching { store.delete(firstId) }.isFailure)
+            val first = checkNotNull(store.open(firstId))
+            assertEquals(11, first.style.offsetMs)
+            assertEquals(firstId, store.restore()?.id)
+            assertEquals(secondId, store.open(secondId)?.id)
+            store.delete(firstId)
+            assertNull(store.open(firstId))
             val projectImage = checkNotNull(migrated.style.customBackground).image
             store.delete(secondId)
             assertFalse(manifest.exists())
-            assertFalse(File(directory, "active-project/$secondId.lrc").exists())
+            assertFalse(File(directory, "active-project").listFiles().orEmpty().any { it.extension == "lrc" })
             assertFalse(images.exists(projectImage))
             assertNull(ProjectDraftStore(context, images, Dispatchers.Default).restore())
         } finally {
