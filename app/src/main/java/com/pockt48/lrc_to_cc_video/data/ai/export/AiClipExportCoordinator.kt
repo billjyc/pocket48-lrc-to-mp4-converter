@@ -282,6 +282,7 @@ internal class AiClipExportCoordinator(
     }
 
     private suspend fun exportOne(key: String, scope: AiAccountScope, item: AiClipExportItem): AiClipExportItem {
+        if (isCancelling(key)) return cancelled(item)
         val asset = verifyAsset(item.clip.assetId)
         AiClipPlanFactory.validate(item.clip, asset)?.let { reason ->
             return failed(item, reason, retryable = false)
@@ -297,6 +298,8 @@ internal class AiClipExportCoordinator(
             is AiClipAuthorizeResult.RequiresWarning -> return failed(item, auth.message, retryable = true)
             is AiClipAuthorizeResult.Allowed -> plan.copy(warningConfirmationToken = auth.warningToken)
         }
+        // 授权期间用户已取消：不得再提交新导出，当前片段直接映射为已取消。
+        if (isCancelling(key)) return cancelled(item)
         val before = exports.state.value
         if (before is ExportState.Working) {
             return failed(item, "已有其他导出任务正在进行，请等待完成后重试", retryable = true)
@@ -315,7 +318,18 @@ internal class AiClipExportCoordinator(
             return failed(item, "导出任务未能启动，请稍后重试", retryable = true)
         }
         val withTask = item.copy(exportTaskId = startedId, status = AiClipExportStatus.Running)
-        updateQueue(key, scope, { queue -> AiClipExportRules.withItem(queue, withTask, clock()) })
+        val cancelStartedTask = mutex.withLock {
+            val queue = queues[key]
+            if (queue != null) {
+                val updated = AiClipExportRules.withItem(queue, withTask, clock())
+                queues[key] = updated
+                store.save(scope, updated)
+                publish(key)
+            }
+            workerKey == key && cancelRequested
+        }
+        // 取消请求落在提交窗口内（任务 ID 尚未写回队列）：立即取消刚提交的导出任务。
+        if (cancelStartedTask) exports.cancel(startedId)
         val terminal: ExportState = if (afterSubmit is ExportState.Working) {
             coroutineScope {
                 val progressJob = launch {
@@ -353,6 +367,17 @@ internal class AiClipExportCoordinator(
             retryable = retryable,
             progress = 0,
         )
+
+    private fun cancelled(item: AiClipExportItem): AiClipExportItem =
+        item.copy(
+            status = AiClipExportStatus.Cancelled,
+            stage = null,
+            message = null,
+            retryable = false,
+        )
+
+    private suspend fun isCancelling(key: String): Boolean =
+        mutex.withLock { workerKey == key && cancelRequested }
 
     private suspend fun verifyAsset(assetId: String): com.pockt48.lrc_to_cc_video.domain.model.VideoAsset? = try {
         assets.verify(assetId)

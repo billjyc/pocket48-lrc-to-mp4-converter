@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 仅 debug 构建：允许明文以连接 127.0.0.1/localhost 本地测试夹具；不进入 release 与 aiInt。 -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

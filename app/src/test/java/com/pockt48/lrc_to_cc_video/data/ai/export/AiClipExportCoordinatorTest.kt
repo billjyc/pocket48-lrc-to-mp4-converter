@@ -30,6 +30,7 @@ import com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets
 import com.pockt48.lrc_to_cc_video.domain.repository.VideoLease
 import com.pockt48.lrc_to_cc_video.domain.usecase.PrepareExportUseCase
 import java.io.File
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -88,6 +89,7 @@ class AiClipExportCoordinatorTest {
         val plans = mutableListOf<ExportPlan>()
         val cancelled = mutableListOf<String>()
         var submitError: Exception? = null
+        var submitGate: CompletableDeferred<Unit>? = null
         var counter = 0
 
         override suspend fun restore() = Unit
@@ -100,6 +102,10 @@ class AiClipExportCoordinatorTest {
             val id = "task-${++counter}"
             plans += plan
             flow.value = ExportState.Working(id, progress = 0, stage = ExportStage.Preparing)
+            submitGate?.let { gate ->
+                submitGate = null
+                gate.await()
+            }
         }
 
         override fun cancel(id: String) {
@@ -137,9 +143,14 @@ class AiClipExportCoordinatorTest {
 
     private class FakeAuthorizer : AiClipExportAuthorizer {
         var result: (ExportPlan, Boolean) -> AiClipAuthorizeResult = { _, _ -> AiClipAuthorizeResult.Allowed(null) }
+        var gate: CompletableDeferred<Unit>? = null
         val calls = mutableListOf<Pair<ExportPlan, Boolean>>()
         override suspend fun authorize(plan: ExportPlan, warningAccepted: Boolean): AiClipAuthorizeResult {
             calls += plan to warningAccepted
+            gate?.let { deferred ->
+                gate = null
+                deferred.await()
+            }
             return result(plan, warningAccepted)
         }
     }
@@ -396,6 +407,67 @@ class AiClipExportCoordinatorTest {
         assertEquals(listOf("task-1"), h.exports.cancelled)
         var queue = h.coordinator.state.value!!
         assertEquals(AiClipExportStatus.Cancelled, queue.items[1].status)
+
+        h.exports.complete(ExportState.Cancelled("task-1"))
+        pump()
+        queue = h.coordinator.state.value!!
+        assertEquals(AiClipExportStatus.Cancelled, queue.items[0].status)
+        assertEquals(AiClipExportStatus.Cancelled, queue.items[1].status)
+        assertEquals(1, h.exports.plans.size)
+        assertFalse(queue.active)
+    }
+
+    @Test
+    fun cancelBeforeSubmitDoesNotSubmitExportAndMarksCurrentAndPendingCancelled() = runTest {
+        val h = build()
+        val gate = CompletableDeferred<Unit>()
+        h.authorizer.gate = gate
+        h.coordinator.start(scope, "job", listOf(clip("job:h1"), clip("job:h2")), acceptWarning = false)
+        runCurrent()
+        var queue = h.coordinator.state.value!!
+        assertEquals(AiClipExportStatus.Running, queue.items[0].status)
+        assertNull(queue.items[0].exportTaskId)
+        assertEquals(0, h.exports.plans.size)
+
+        h.coordinator.cancel()
+        runCurrent()
+        assertEquals(0, h.exports.plans.size)
+        assertTrue(h.exports.cancelled.isEmpty())
+        queue = h.coordinator.state.value!!
+        assertEquals(AiClipExportStatus.Cancelled, queue.items[1].status)
+
+        gate.complete(Unit)
+        pump()
+        queue = h.coordinator.state.value!!
+        assertEquals(AiClipExportStatus.Cancelled, queue.items[0].status)
+        assertEquals(AiClipExportStatus.Cancelled, queue.items[1].status)
+        assertEquals(0, h.exports.plans.size)
+        assertFalse(queue.active)
+    }
+
+    @Test
+    fun cancelDuringSubmitWindowCancelsStartedTaskAndMarksCurrentClipCancelled() = runTest {
+        val h = build()
+        val submitGate = CompletableDeferred<Unit>()
+        h.exports.submitGate = submitGate
+        h.coordinator.start(scope, "job", listOf(clip("job:h1"), clip("job:h2")), acceptWarning = false)
+        runCurrent()
+        assertEquals(1, h.exports.plans.size)
+        var queue = h.coordinator.state.value!!
+        assertEquals(AiClipExportStatus.Running, queue.items[0].status)
+        assertNull(queue.items[0].exportTaskId)
+
+        h.coordinator.cancel()
+        runCurrent()
+        assertTrue(h.exports.cancelled.isEmpty())
+        queue = h.coordinator.state.value!!
+        assertEquals(AiClipExportStatus.Cancelled, queue.items[1].status)
+
+        submitGate.complete(Unit)
+        pump()
+        assertEquals(listOf("task-1"), h.exports.cancelled)
+        queue = h.coordinator.state.value!!
+        assertEquals("task-1", queue.items[0].exportTaskId)
 
         h.exports.complete(ExportState.Cancelled("task-1"))
         pump()
