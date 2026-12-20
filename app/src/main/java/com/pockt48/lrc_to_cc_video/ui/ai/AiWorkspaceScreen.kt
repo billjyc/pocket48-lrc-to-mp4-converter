@@ -28,7 +28,7 @@ internal fun AiWorkspaceScreen(
             AiScreen.Transfer -> AiTransferScreen(state, onEvent)
             AiScreen.Running -> AiRunningScreen(state, onEvent)
             AiScreen.Partial -> AiPartialScreen(state, onEvent)
-            AiScreen.Results -> AiResultsScreen(state, onEvent)
+            AiScreen.Results -> AiResultsScreen(state, onEvent, onPickVideo)
             AiScreen.Reanalysis -> AiReanalysisScreen(state, onEvent)
             AiScreen.Preview -> AiPreviewScreen(
                 state = state,

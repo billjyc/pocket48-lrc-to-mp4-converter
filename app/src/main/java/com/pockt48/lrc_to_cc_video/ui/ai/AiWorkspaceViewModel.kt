@@ -114,7 +114,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
     private sealed interface ClipBuildResult {
         data class Ready(val clips: List<AiClipSnapshot>) : ClipBuildResult
 
-        data class Error(val message: String) : ClipBuildResult
+        data class Error(val message: String, val relinkRequired: Boolean = false) : ClipBuildResult
     }
 
     init {
@@ -276,7 +276,11 @@ internal class AiWorkspaceViewModel @Inject constructor(
             is AiEvent.ToggleClipSelection -> toggleClipSelection(event.id)
             AiEvent.SelectAllAdoptedClips -> selectAllAdoptedClips()
             AiEvent.ClearClipSelection -> mutableState.update {
-                it.copy(review = it.review.copy(selectedIds = emptySet()))
+                it.copy(
+                    review = it.review.copy(selectedIds = emptySet(), error = null, message = null),
+                    preview = it.preview.copy(relinkError = null),
+                    clipExport = it.clipExport.copy(error = null, relinkRequired = false),
+                )
             }
             AiEvent.OpenBatchExport -> openBatchExport()
             AiEvent.DismissBatchConfirm -> mutableState.update { state ->
@@ -292,6 +296,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
                         warningMessage = null,
                         warningAccepted = false,
                         error = null,
+                        relinkRequired = false,
                     ),
                 )
             }
@@ -1714,7 +1719,9 @@ internal class AiWorkspaceViewModel @Inject constructor(
 
     private fun relinkSource(uri: String) {
         val current = mutableState.value
-        if (current.screen != AiScreen.Preview && current.screen != AiScreen.Review) return
+        if (current.screen != AiScreen.Preview && current.screen != AiScreen.Review &&
+            current.screen != AiScreen.Results
+        ) return
         val epoch = scopeEpoch
         mutableState.update { it.copy(preview = it.preview.copy(relinking = true, relinkError = null)) }
         viewModelScope.launch {
@@ -1758,6 +1765,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
                         missingReason = null,
                         relinkError = null,
                     ),
+                    clipExport = it.clipExport.copy(error = null, relinkRequired = false),
                 )
             }
         }
@@ -2368,6 +2376,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
             it.copy(
                 screen = AiScreen.Review,
                 preview = AiPreviewUi(target = target, prepared = false),
+                clipExport = it.clipExport.copy(error = null, relinkRequired = false),
                 review = it.review.copy(
                     reviews = it.review.reviews + (id to review),
                     detailHighlightId = id,
@@ -2505,7 +2514,10 @@ internal class AiWorkspaceViewModel @Inject constructor(
                 review = it.review.copy(
                     selectedIds = if (id in selected) selected - id else selected + id,
                     error = null,
+                    message = null,
                 ),
+                preview = it.preview.copy(relinkError = null),
+                clipExport = it.clipExport.copy(error = null, relinkRequired = false),
             )
         }
     }
@@ -2518,7 +2530,13 @@ internal class AiWorkspaceViewModel @Inject constructor(
             review?.status == AiReviewStatus.Adopted &&
                 AiHighlightReviewRules.effectiveRange(highlight, review, result.durationMs) != null
         }.mapTo(LinkedHashSet()) { it.id }
-        mutableState.update { it.copy(review = it.review.copy(selectedIds = adopted, error = null)) }
+        mutableState.update {
+            it.copy(
+                review = it.review.copy(selectedIds = adopted, error = null, message = null),
+                preview = it.preview.copy(relinkError = null),
+                clipExport = it.clipExport.copy(error = null, relinkRequired = false),
+            )
+        }
     }
 
     private fun buildClipSnapshots(
@@ -2528,10 +2546,10 @@ internal class AiWorkspaceViewModel @Inject constructor(
         asset: VideoAsset?,
     ): ClipBuildResult {
         if (asset == null || !asset.available) {
-            return ClipBuildResult.Error("原片不可用，请重新关联原片后再导出")
+            return ClipBuildResult.Error("原片不可用，请重新关联原片后再导出", relinkRequired = true)
         }
         if (asset.fingerprint != result.sourceFingerprint) {
-            return ClipBuildResult.Error("原片指纹与高光来源不一致，不能继续使用旧高光区间导出")
+            return ClipBuildResult.Error("原片指纹与高光来源不一致，不能继续使用旧高光区间导出", relinkRequired = true)
         }
         val inline = (state.job.request?.danmaku as? AiDanmaku.Inline) ?: restoredDanmaku
         val danmaku = AiClipDanmaku(offsetMs = inline?.offsetMs ?: 0L, items = inline?.items.orEmpty())
@@ -2574,19 +2592,27 @@ internal class AiWorkspaceViewModel @Inject constructor(
 
     private fun openBatchExport() {
         val current = mutableState.value
-        if (current.clipExport.preparing || current.clipExport.starting) return
+        if (current.clipExport.preparing || current.clipExport.starting || current.preview.relinking) return
         val context = currentContext() ?: return
         val jobId = current.job.jobId ?: return
         val result = current.job.result ?: return
         val selected = current.review.selectedIds
         if (selected.isEmpty()) {
-            mutableState.update { it.copy(review = it.review.copy(error = "请先保留并勾选要导出的高光片段")) }
+            mutableState.update {
+                it.copy(
+                    clipExport = it.clipExport.copy(
+                        error = "请先保留并勾选要导出的高光片段",
+                        relinkRequired = false,
+                    ),
+                )
+            }
             return
         }
         mutableState.update {
             it.copy(
-                review = it.review.copy(error = null),
-                clipExport = it.clipExport.copy(preparing = true, error = null),
+                review = it.review.copy(error = null, message = null),
+                preview = it.preview.copy(relinkError = null),
+                clipExport = it.clipExport.copy(preparing = true, error = null, relinkRequired = false),
             )
         }
         val epoch = scopeEpoch
@@ -2605,8 +2631,11 @@ internal class AiWorkspaceViewModel @Inject constructor(
             if (built is ClipBuildResult.Error) {
                 mutableState.update {
                     it.copy(
-                        review = it.review.copy(error = built.message),
-                        clipExport = it.clipExport.copy(preparing = false, error = built.message),
+                        clipExport = it.clipExport.copy(
+                            preparing = false,
+                            error = built.message,
+                            relinkRequired = built.relinkRequired,
+                        ),
                     )
                 }
                 return@launch
@@ -2620,7 +2649,13 @@ internal class AiWorkspaceViewModel @Inject constructor(
                 Log.w(TAG, "Could not prepare AI clip export", error)
                 if (isCurrent(context)) {
                     mutableState.update {
-                        it.copy(clipExport = it.clipExport.copy(preparing = false, error = "无法检查导出能力，请重试"))
+                        it.copy(
+                            clipExport = it.clipExport.copy(
+                                preparing = false,
+                                error = "无法检查导出能力，请重试",
+                                relinkRequired = false,
+                            ),
+                        )
                     }
                 }
                 return@launch
@@ -2638,6 +2673,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
                         warningMessage = preparation.warningMessage,
                         warningAccepted = false,
                         error = preparation.blockedReason,
+                        relinkRequired = false,
                         preparation = preparation,
                     ),
                 )
@@ -2800,6 +2836,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
                         warningMessage = null,
                         warningAccepted = false,
                         error = null,
+                        relinkRequired = false,
                     )
                 } else it.clipExport,
             )

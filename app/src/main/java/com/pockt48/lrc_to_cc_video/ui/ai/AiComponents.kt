@@ -200,14 +200,23 @@ internal fun AiSecondaryButton(
 }
 
 @Composable
-internal fun AiBottomBar(content: @Composable RowScope.() -> Unit) {
+internal fun AiBottomBar(
+    header: (@Composable () -> Unit)? = null,
+    content: @Composable RowScope.() -> Unit,
+) {
     WorkspaceFooter {
-        Row(
+        Column(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(WorkspaceSpacing.small),
-            verticalAlignment = Alignment.CenterVertically,
-            content = content,
-        )
+            verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.small),
+        ) {
+            header?.invoke()
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(WorkspaceSpacing.small),
+                verticalAlignment = Alignment.CenterVertically,
+                content = content,
+            )
+        }
     }
 }
 

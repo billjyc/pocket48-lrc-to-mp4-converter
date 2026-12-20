@@ -2,9 +2,13 @@ package com.pockt48.lrc_to_cc_video.ui.ai
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -14,6 +18,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import com.pockt48.lrc_to_cc_video.domain.ai.AiEvidenceMode
 import com.pockt48.lrc_to_cc_video.domain.ai.AiHighlightSort
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilitiesState
@@ -41,17 +48,25 @@ class AiWorkspaceScreenTest {
         onEvent: (AiEvent) -> Unit = {},
         onPick: (AiPickPurpose) -> Unit = {},
         onSettings: () -> Unit = {},
+        fontScale: Float = 1f,
+        rootSize: DpSize? = null,
     ) {
         compose.setContent {
-            LrcToCcVideoTheme(darkTheme = true) {
-                Box(Modifier.fillMaxSize().testTag("ai-test-root")) {
-                    AiWorkspaceScreen(
-                        state = initial,
-                        onEvent = onEvent,
-                        onPickVideo = onPick,
-                        onOpenSettings = onSettings,
-                        videoPlayer = player,
-                    )
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+                LrcToCcVideoTheme(darkTheme = true) {
+                    Box(
+                        (if (rootSize != null) Modifier.size(rootSize) else Modifier.fillMaxSize())
+                            .testTag("ai-test-root"),
+                    ) {
+                        AiWorkspaceScreen(
+                            state = initial,
+                            onEvent = onEvent,
+                            onPickVideo = onPick,
+                            onOpenSettings = onSettings,
+                            videoPlayer = player,
+                        )
+                    }
                 }
             }
         }
@@ -281,6 +296,85 @@ class AiWorkspaceScreenTest {
         assertTrue(events.contains(AiEvent.SaveReviewReject))
         compose.onNodeWithTag("ai-review-adopt").performClick()
         assertTrue(events.contains(AiEvent.SaveReviewAdopt))
+    }
+
+    @Test
+    fun batchExportFailureStaysVisibleAtListBottomOnSmallLargeFontScreen() {
+        val events = mutableListOf<AiEvent>()
+        val picks = mutableListOf<AiPickPurpose>()
+        val highlights = (1..6).map { index ->
+            AiTestStates.highlight.copy(
+                id = "h$index",
+                title = "高光片段 $index",
+                startMs = index * 10_000L,
+                endMs = index * 10_000L + 8_000L,
+            )
+        }
+        val result = AiTestStates.resultV2.copy(highlights = highlights)
+        val reviews = highlights.associate { item ->
+            item.id to AiTestStates.adoptedReview.copy(highlightId = item.id, edited = null)
+        }
+        val state = mutableStateOf(
+            AiTestStates.resultsState(result = result).copy(
+                review = AiReviewUi(reviews = reviews, selectedIds = setOf("h6")),
+            ),
+        )
+        compose.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, 1.3f)) {
+                LrcToCcVideoTheme(darkTheme = true) {
+                    Box(Modifier.size(DpSize(320.dp, 560.dp)).testTag("ai-test-root")) {
+                        AiWorkspaceScreen(
+                            state = state.value,
+                            onEvent = { event ->
+                                events += event
+                                if (event == AiEvent.OpenBatchExport) {
+                                    state.value = state.value.copy(
+                                        clipExport = state.value.clipExport.copy(
+                                            error = "原片指纹与高光来源不一致，不能继续使用旧高光区间导出",
+                                            relinkRequired = true,
+                                        ),
+                                    )
+                                }
+                            },
+                            onPickVideo = { picks += it },
+                            onOpenSettings = {},
+                        )
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("推荐分为相对推荐值，不代表准确率；AI 内容需人工核对。").performScrollTo()
+        compose.onNodeWithTag("ai-open-batch").performClick()
+        compose.waitForIdle()
+        assertEquals(AiEvent.OpenBatchExport, events.last())
+        compose.onNodeWithTag("ai-batch-error").assertIsDisplayed()
+        compose.onNodeWithText("无法开始批量导出").assertIsDisplayed()
+        compose.onNodeWithText("原片指纹与高光来源不一致，不能继续使用旧高光区间导出").assertIsDisplayed()
+        compose.onNodeWithTag("ai-batch-relink").assertIsDisplayed().performClick()
+        assertEquals(listOf(AiPickPurpose.Relink), picks)
+        compose.onNodeWithTag("ai-batch-review").assertIsDisplayed().performClick()
+        assertEquals(AiEvent.OpenReview("h6"), events.last())
+    }
+
+    @Test
+    fun batchExportPreparingDisablesRetryAndHidesStaleError() {
+        val events = mutableListOf<AiEvent>()
+        show(
+            AiTestStates.resultsState().copy(
+                review = AiReviewUi(
+                    reviews = mapOf(AiTestStates.highlight.id to AiTestStates.adoptedReview),
+                    selectedIds = setOf(AiTestStates.highlight.id),
+                ),
+                clipExport = AiClipExportUi(preparing = true),
+            ),
+            onEvent = { events += it },
+        )
+        compose.onNodeWithTag("ai-batch-error").assertDoesNotExist()
+        compose.onNodeWithText("正在准备导出…").assertExists()
+        compose.onNodeWithTag("ai-open-batch").assertIsNotEnabled()
+        assertFalse(events.contains(AiEvent.OpenBatchExport))
     }
 
     @Test

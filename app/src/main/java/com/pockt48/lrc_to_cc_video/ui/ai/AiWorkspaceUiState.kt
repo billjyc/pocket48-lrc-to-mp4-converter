@@ -179,6 +179,8 @@ internal data class AiClipExportUi(
     val warningMessage: String? = null,
     val warningAccepted: Boolean = false,
     val error: String? = null,
+    /** true 时当前错误可由重新关联原片解决（原片缺失或指纹不一致）。 */
+    val relinkRequired: Boolean = false,
     val preparation: AiClipExportPreparation? = null,
     val queue: AiClipExportQueue? = null,
     val queueError: String? = null,

@@ -38,10 +38,12 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReviewStatus
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceScaffold
 import com.pockt48.lrc_to_cc_video.ui.theme.WorkspaceSpacing
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AiResultsScreen(
     state: AiWorkspaceUiState,
     onEvent: (AiEvent) -> Unit,
+    onPickVideo: (AiPickPurpose) -> Unit = {},
 ) {
     val job = state.job
     val result = job.result
@@ -58,6 +60,11 @@ internal fun AiResultsScreen(
             AiHighlightReviewRules.effectiveRange(highlight, state.review.reviews[highlight.id], res.durationMs)?.durationMs ?: 0L
         }
     } ?: 0L
+    val reviewTargetId = result?.highlights?.firstOrNull { highlight ->
+        highlight.id in state.review.selectedIds &&
+            state.review.reviews[highlight.id]?.status == AiReviewStatus.Adopted
+    }?.id
+    val batchError = state.preview.relinkError ?: state.clipExport.error
     WorkspaceScaffold(
         title = "直播分析",
         onBack = { onEvent(AiEvent.Back) },
@@ -66,7 +73,41 @@ internal fun AiResultsScreen(
             if (state.results.tab == AiResultTab.Highlights && result != null &&
                 (selectedCount > 0 || state.clipExport.queue != null)
             ) {
-                AiBottomBar {
+                AiBottomBar(
+                    header = if (batchError != null) {
+                        {
+                            AiNotice(
+                                title = "无法开始批量导出",
+                                text = batchError,
+                                tone = AiNoticeTone.Error,
+                                modifier = Modifier.testTag("ai-batch-error"),
+                            ) {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    if (state.clipExport.relinkRequired) {
+                                        AiSecondaryButton(
+                                            if (state.preview.relinking) "正在校验原片…" else "重新关联原片",
+                                            { onPickVideo(AiPickPurpose.Relink) },
+                                            Modifier.testTag("ai-batch-relink"),
+                                            enabled = !state.preview.relinking,
+                                        )
+                                    }
+                                    if (reviewTargetId != null) {
+                                        TextButton(
+                                            onClick = { onEvent(AiEvent.OpenReview(reviewTargetId)) },
+                                            modifier = Modifier.testTag("ai-batch-review"),
+                                            enabled = !state.preview.relinking,
+                                        ) { Text("返回审核") }
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        null
+                    },
+                ) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         val queue = state.clipExport.queue
                         if (queue != null && queue.jobId == job.jobId) {
@@ -90,10 +131,10 @@ internal fun AiResultsScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             AiPrimaryButton(
-                                "批量导出设置（$selectedCount）",
+                                if (state.clipExport.preparing) "正在准备导出…" else "批量导出设置（$selectedCount）",
                                 { onEvent(AiEvent.OpenBatchExport) },
                                 Modifier.fillMaxWidth().testTag("ai-open-batch"),
-                                enabled = !state.clipExport.preparing,
+                                enabled = !state.clipExport.preparing && !state.preview.relinking,
                                 loading = state.clipExport.preparing,
                             )
                         }

@@ -1750,7 +1750,111 @@ class AiWorkspaceViewModelTest {
         settle()
         assertEquals(AiScreen.Results, h.vm.uiState.value.screen)
         assertTrue(h.clipExports.prepared.isEmpty())
-        assertEquals("原片指纹与高光来源不一致，不能继续使用旧高光区间导出", h.vm.uiState.value.review.error)
+        assertNull(h.vm.uiState.value.review.error)
+        assertEquals(
+            "原片指纹与高光来源不一致，不能继续使用旧高光区间导出",
+            h.vm.uiState.value.clipExport.error,
+        )
+        assertTrue(h.vm.uiState.value.clipExport.relinkRequired)
+    }
+
+    @Test
+    fun batchExportFailureKeepsSelectionClearsStaleHintsAndRecoversAfterRelink() = exercise { h ->
+        reachResults(h)
+        val result = checkNotNull(h.vm.uiState.value.job.result)
+        val highlight = result.highlights.first()
+        val asset = checkNotNull(h.vm.uiState.value.source.asset)
+        val originalFingerprint = asset.fingerprint
+        h.vm.onEvent(AiEvent.OpenReview(highlight.id))
+        settle()
+        h.vm.onEvent(AiEvent.ReviewStartChanged("12.0"))
+        h.vm.onEvent(AiEvent.ReviewEndChanged("30.0"))
+        h.vm.onEvent(AiEvent.SaveReviewAdopt)
+        settle()
+        assertEquals("已保留片段并保存时间调整", h.vm.uiState.value.review.message)
+        h.vm.onEvent(AiEvent.ToggleClipSelection(highlight.id))
+        settle()
+        assertNull(h.vm.uiState.value.review.message)
+        h.assets.changeFingerprint(asset.id, "changed-fingerprint")
+
+        h.vm.onEvent(AiEvent.OpenBatchExport)
+        settle()
+        val failed = h.vm.uiState.value
+        assertEquals(AiScreen.Results, failed.screen)
+        assertEquals(
+            "原片指纹与高光来源不一致，不能继续使用旧高光区间导出",
+            failed.clipExport.error,
+        )
+        assertTrue(failed.clipExport.relinkRequired)
+        assertFalse(failed.clipExport.preparing)
+        assertNull(failed.review.error)
+        assertNull(failed.review.message)
+        assertEquals(setOf(highlight.id), failed.review.selectedIds)
+        assertEquals(AiTimeRange(12_000L, 30_000L), failed.review.reviews[highlight.id]?.edited)
+        assertTrue(h.clipExports.prepared.isEmpty())
+
+        // 重试开始时立即清理旧错误，并阻止重复提交。
+        h.vm.onEvent(AiEvent.OpenBatchExport)
+        h.vm.onEvent(AiEvent.OpenBatchExport)
+        assertEquals(AiScreen.Results, h.vm.uiState.value.screen)
+        assertTrue(h.vm.uiState.value.clipExport.preparing)
+        assertNull(h.vm.uiState.value.clipExport.error)
+        assertFalse(h.vm.uiState.value.clipExport.relinkRequired)
+        settle()
+        assertEquals(
+            "原片指纹与高光来源不一致，不能继续使用旧高光区间导出",
+            h.vm.uiState.value.clipExport.error,
+        )
+        assertTrue(h.clipExports.prepared.isEmpty())
+
+        // 重新关联到原指纹后清除过期错误，保留勾选与剪辑参数。
+        h.assets.nextFingerprint = originalFingerprint
+        h.vm.onEvent(AiEvent.VideoPicked("content://video/relinked", AiPickPurpose.Relink))
+        settle()
+        val relinked = h.vm.uiState.value
+        assertEquals(AiScreen.Results, relinked.screen)
+        assertNull(relinked.clipExport.error)
+        assertFalse(relinked.clipExport.relinkRequired)
+        assertNull(relinked.preview.relinkError)
+        assertEquals(originalFingerprint, relinked.source.asset?.fingerprint)
+        assertEquals(setOf(highlight.id), relinked.review.selectedIds)
+        assertEquals(AiTimeRange(12_000L, 30_000L), relinked.review.reviews[highlight.id]?.edited)
+
+        h.vm.onEvent(AiEvent.OpenBatchExport)
+        h.vm.onEvent(AiEvent.OpenBatchExport)
+        settle()
+        assertEquals(AiScreen.Batch, h.vm.uiState.value.screen)
+        assertEquals(1, h.clipExports.prepared.size)
+        assertEquals(AiTimeRange(12_000L, 30_000L), h.clipExports.prepared.single().range)
+    }
+
+    @Test
+    fun batchExportMissingSourceRequiresRelinkAndSelectionChangeClearsError() = exercise { h ->
+        reachResults(h)
+        val result = checkNotNull(h.vm.uiState.value.job.result)
+        val highlight = result.highlights.first()
+        val asset = checkNotNull(h.vm.uiState.value.source.asset)
+        h.vm.onEvent(AiEvent.OpenReview(highlight.id))
+        settle()
+        h.vm.onEvent(AiEvent.SaveReviewAdopt)
+        settle()
+        h.vm.onEvent(AiEvent.ToggleClipSelection(highlight.id))
+        settle()
+        h.assets.unavailable += asset.id
+
+        h.vm.onEvent(AiEvent.OpenBatchExport)
+        settle()
+        assertEquals(AiScreen.Results, h.vm.uiState.value.screen)
+        assertEquals("原片不可用，请重新关联原片后再导出", h.vm.uiState.value.clipExport.error)
+        assertTrue(h.vm.uiState.value.clipExport.relinkRequired)
+        assertTrue(h.clipExports.prepared.isEmpty())
+
+        h.vm.onEvent(AiEvent.ToggleClipSelection(highlight.id))
+        settle()
+        assertNull(h.vm.uiState.value.clipExport.error)
+        assertFalse(h.vm.uiState.value.clipExport.relinkRequired)
+        assertTrue(h.vm.uiState.value.review.selectedIds.isEmpty())
+        assertEquals(setOf(highlight.id), h.vm.uiState.value.review.reviews.keys)
     }
 
     // ---- helpers ----
