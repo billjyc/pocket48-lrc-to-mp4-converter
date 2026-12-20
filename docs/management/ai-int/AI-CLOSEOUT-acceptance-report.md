@@ -128,7 +128,8 @@
 | 真机批量导出 | `AiClipBatchExportDeviceTest`（4 场景，NOH-AN00） | **OK (4 tests), 28.449s** |
 | 真机强杀恢复 | `AiClipRecoveryDeviceTest` phase1 / phase2（NOH-AN00） | phase1 预期 `Process crashed.`；phase2 **OK (1 test), 6.375s** |
 | 宿主机产物复核 | ffprobe + `ffmpeg -xerror -i ... -f null -` | 两份闭环产物 H.264 High 960×540 30fps + AAC LC 44.1k 2ch；长度 4.000s/3.800s；`decode=PASS` |
-| GitHub CI | 未在本地触发；等待 PR 创建后由 CI 执行 | **未验证（待 PR）** |
+| GitHub CI（Android） | PR #123，`Android CI` / `Unit tests, Lint and Debug APK` | **SUCCESS（4m57s，run 50627765537）** |
+| GitHub CI（Backend） | PR #7，`CI` / `Test and validate` | **SUCCESS（run 50626996889）** |
 
 ### 7.2 真机证据摘要
 
@@ -152,7 +153,7 @@
 3. **正式 OSS/数据库只读核对未执行**：无正式服务器/OSS 只读凭据且禁止直接删除/修改，G3/G4 音频 bound 状态的物理对象清理未直接核对（按代码与隔离测试结论：normalizing 后应已被 Worker 清理；异常 unknown 需核销）。
 4. **时间轴残留风险**：edit-list MP4 的 UI 原片时长上限比真实可播放末端多约 1.6s，手动编辑终点可进入尾部；真实 AI 结果不受影响，但如要求严格上限需后续单独立项。
 5. **既有 Issue #111 取消竞态**与强杀对账极端重复风险未修；真机磁盘耗尽/权限撤销/编码器中途失败注入仍未测（仅 JVM 失败分类覆盖）。
-6. **GitHub CI** 未在本地触发，待 PR 后观察；本机 Lint 在 JDK 20/JDK 17 均出现过 aarch64 JIT 内部错误（`Field too big for insn`，环境/JVM 问题，非项目代码），最终使用 JDK 17 + `-XX:-TieredCompilation` 完成 Lint（0 error / 124 warning / 1 hint）；CI 环境若使用不同 JDK/架构需观察。
+6. 本机 Lint 在 JDK 20/JDK 17 均出现过 aarch64 JIT 内部错误（`Field too big for insn`，环境/JVM 问题，非项目代码），最终使用 JDK 17 + `-XX:-TieredCompilation` 完成 Lint（0 error / 124 warning / 1 hint）；GitHub CI（Android run 50627765537、Backend run 50626996889）均已 **SUCCESS**。
 
 ## 10. 是否具备进入正式发布验收的条件
 
