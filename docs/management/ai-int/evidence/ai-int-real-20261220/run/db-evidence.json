@@ -1,0 +1,402 @@
+{
+  "budget_calls": [
+    {
+      "actual_micros": 58593,
+      "call_key": "asr:job_416ff062034556ead35d44821133f887:transcribing:1",
+      "created_ms": 1797746027033,
+      "currency": "CNY",
+      "id": 1,
+      "job_id": "job_416ff062034556ead35d44821133f887",
+      "pricing_version": "cn-2026-12",
+      "reserved_micros": 1440000,
+      "stage": "asr",
+      "state": "settled",
+      "updated_ms": 1797746037766
+    },
+    {
+      "actual_micros": 24220,
+      "call_key": "summary:job_416ff062034556ead35d44821133f887:v1:l0:n1:c1",
+      "created_ms": 1797746038179,
+      "currency": "CNY",
+      "id": 2,
+      "job_id": "job_416ff062034556ead35d44821133f887",
+      "pricing_version": "cn-2026-12",
+      "reserved_micros": 93792,
+      "stage": "summary",
+      "state": "settled",
+      "updated_ms": 1797746079610
+    },
+    {
+      "actual_micros": 23132,
+      "call_key": "summary:job_416ff062034556ead35d44821133f887:v1:l0:n0:c1",
+      "created_ms": 1797746038182,
+      "currency": "CNY",
+      "id": 3,
+      "job_id": "job_416ff062034556ead35d44821133f887",
+      "pricing_version": "cn-2026-12",
+      "reserved_micros": 95694,
+      "stage": "summary",
+      "state": "settled",
+      "updated_ms": 1797746076781
+    },
+    {
+      "actual_micros": 4096,
+      "call_key": "summary:job_416ff062034556ead35d44821133f887:v1:l0:n2:c1",
+      "created_ms": 1797746038185,
+      "currency": "CNY",
+      "id": 4,
+      "job_id": "job_416ff062034556ead35d44821133f887",
+      "pricing_version": "cn-2026-12",
+      "reserved_micros": 83118,
+      "stage": "summary",
+      "state": "settled",
+      "updated_ms": 1797746047067
+    },
+    {
+      "actual_micros": 10998,
+      "call_key": "summary:job_416ff062034556ead35d44821133f887:v1:l1:n0:c1",
+      "created_ms": 1797746079637,
+      "currency": "CNY",
+      "id": 5,
+      "job_id": "job_416ff062034556ead35d44821133f887",
+      "pricing_version": "cn-2026-12",
+      "reserved_micros": 84580,
+      "stage": "summary",
+      "state": "settled",
+      "updated_ms": 1797746100507
+    },
+    {
+      "actual_micros": 29750,
+      "call_key": "highlight:job_416ff062034556ead35d44821133f887:a442238ecbcc0d2056dae5d4eda76fae4f86fd1427ed236f5fd6cc37295042b4:b1:a1:r1",
+      "created_ms": 1797746100585,
+      "currency": "CNY",
+      "id": 6,
+      "job_id": "job_416ff062034556ead35d44821133f887",
+      "pricing_version": "cn-2026-12",
+      "reserved_micros": 93590,
+      "stage": "highlight",
+      "state": "settled",
+      "updated_ms": 1797746155331
+    },
+    {
+      "actual_micros": 22330,
+      "call_key": "highlight:job_416ff062034556ead35d44821133f887:a442238ecbcc0d2056dae5d4eda76fae4f86fd1427ed236f5fd6cc37295042b4:b0:a1:r1",
+      "created_ms": 1797746100587,
+      "currency": "CNY",
+      "id": 7,
+      "job_id": "job_416ff062034556ead35d44821133f887",
+      "pricing_version": "cn-2026-12",
+      "reserved_micros": 95202,
+      "stage": "highlight",
+      "state": "settled",
+      "updated_ms": 1797746139682
+    }
+  ],
+  "highlight_blocks": [
+    {
+      "block_no": 0,
+      "job_id": "job_416ff062034556ead35d44821133f887",
+      "payload_len": 787
+    },
+    {
+      "block_no": 1,
+      "job_id": "job_416ff062034556ead35d44821133f887",
+      "payload_len": 820
+    }
+  ],
+  "highlight_calls": [
+    {
+      "attempt": 1,
+      "block_no": 1,
+      "ended_ms": 1797746155331,
+      "epoch": 4,
+      "job_id": "job_416ff062034556ead35d44821133f887",
+      "reserved": 14243,
+      "run_no": 1,
+      "scan_digest": "a442238ecbcc0d2056dae5d4eda76fae4f86fd1427ed236f5fd6cc37295042b4",
+      "started_ms": 1797746100586,
+      "state": "done",
+      "usage_json": {
+        "completion_tokens": 3351,
+        "prompt_tokens": 1471,
+        "total_tokens": 4822
+      }
+    },
+    {
+      "attempt": 1,
+      "block_no": 0,
+      "ended_ms": 1797746139682,
+      "epoch": 4,
+      "job_id": "job_416ff062034556ead35d44821133f887",
+      "reserved": 15049,
+      "run_no": 1,
+      "scan_digest": "a442238ecbcc0d2056dae5d4eda76fae4f86fd1427ed236f5fd6cc37295042b4",
+      "started_ms": 1797746100588,
+      "state": "done",
+      "usage_json": {
+        "completion_tokens": 2364,
+        "prompt_tokens": 1709,
+        "total_tokens": 4073
+      }
+    }
+  ],
+  "highlight_runs": [
+    {
+      "base_version": 0,
+      "comments_json": "{\"mode\":\"original\"}",
+      "config_json": "{\"fusion\":\"v2\",\"lag\":3000,\"scan\":{\"endpoint\":\"8b2745bf62ffc25c22839cae7ccd329991f2d07fcd4fd9e86858f97809f05c05\",\"evidence\":\"indexed-v2\",\"format\":\"json_object\",\"language\":\"zh\",\"mapping\":\"9a5710886100aac36ac646669f4f8c333175137c792ed1659f7f668d794548c4\",\"model\":\"qwen3.7-plus\",\"planner\":\"v1\",\"prompt\":\"050d565b21ad61115c27afe096c20720d5a7ee279b074efbdd0cff1e13a40625\",\"temperature\":0.1,\"version\":1},\"width\":10000}",
+      "created_ms": 1797746100561,
+      "job_id": "job_416ff062034556ead35d44821133f887",
+      "paid": 1,
+      "preferences_json": "{\"avoid\":[],\"prefer\":[],\"review_budget\":\"standard\"}",
+      "published_version": 2,
+      "rank_digest": "09776ab6b15693f17e99500eb65c8bd6cd6b7e220b4374c1dd60b84776b45c91",
+      "run_no": 1,
+      "scan_digest": "a442238ecbcc0d2056dae5d4eda76fae4f86fd1427ed236f5fd6cc37295042b4"
+    }
+  ],
+  "jobs": [
+    {
+      "audio_json": {
+        "audio_offset_ms": 0,
+        "audio_sha256": "3898cef1e69a1ccf9ab67e35b6579b31623166d74365594e65b00f53e929ac5c",
+        "duration_ms": 732334,
+        "format": "m4a"
+      },
+      "created_ms": 1797746025049,
+      "danmaku_offset_ms": 0,
+      "epoch": 4,
+      "error_json": null,
+      "failed_stage": null,
+      "id": "job_416ff062034556ead35d44821133f887",
+      "lease_owner": null,
+      "lease_until_ms": null,
+      "modules_json": {
+        "highlights": "completed",
+        "summary": "completed",
+        "transcript": "completed"
+      },
+      "next_run_ms": 1797746155408,
+      "options_json": {
+        "highlights": true,
+        "language": "zh"
+      },
+      "owner_id": "52fb32cc-a639-4824-91f1-6b6ae85a0ec8",
+      "result_version": 2,
+      "revision": 10,
+      "source_json": {
+        "duration_ms": 732405,
+        "source_fingerprint": "9ca3c1f1bc767287aa3dd38717dc0d14",
+        "source_id": "1a0e8488-0bad-480d-83fa-39a226792665"
+      },
+      "state": "completed",
+      "updated_ms": 1797746155408,
+      "upload_id": "up_56840873081a8370c83a1ec5c0284528",
+      "warnings_json": "[\"asr_may_be_inaccurate\",\"channel_0_only\"]"
+    }
+  ],
+  "ledger": [
+    {
+      "currency": "CNY",
+      "guard_state": "ok",
+      "id": 1,
+      "limit_micros": 5000000,
+      "pricing_version": "cn-2026-12",
+      "reserved_micros": 0,
+      "spent_micros": 173119,
+      "unknown_micros": 0,
+      "updated_ms": 1797746155331
+    }
+  ],
+  "onejob": [
+    {
+      "claimed_ms": 1797746025049,
+      "created_ms": 0,
+      "id": 1,
+      "job_id": "job_416ff062034556ead35d44821133f887",
+      "owner_id": "52fb32cc-a639-4824-91f1-6b6ae85a0ec8",
+      "policy": "g4b-one-job-v1",
+      "state": "consumed",
+      "updated_ms": 1797746025049
+    }
+  ],
+  "results": [
+    {
+      "created_ms": 1797746100514,
+      "job_id": "job_416ff062034556ead35d44821133f887",
+      "payload_len": 957,
+      "result_version": 1
+    },
+    {
+      "created_ms": 1797746155408,
+      "job_id": "job_416ff062034556ead35d44821133f887",
+      "payload_len": 1722,
+      "result_version": 2
+    }
+  ],
+  "segment_bounds": [
+    7280,
+    729080
+  ],
+  "segments_count": 80,
+  "stages": [
+    {
+      "adapter_version": "{\"asr_model\":\"paraformer-v2\",\"llm_model\":\"qwen3.7-plus\",\"prompt_version\":\"mobile-summary-v1\"}",
+      "attempt": 1,
+      "checkpoint": null,
+      "ended_ms": 1797746038070,
+      "error_code": null,
+      "input_digest": "7762c7a09ee8328c7b932cf85eb2a2951f6c45d4b3243532db512c4c8c5bff56",
+      "job_id": "job_416ff062034556ead35d44821133f887",
+      "remote_id_redacted": "sha256:11a929dfc5c3f540",
+      "remote_read_until_ms": 1797767627032,
+      "stage": "transcribing",
+      "started_ms": 1797746026379,
+      "submit_state": "completed"
+    },
+    {
+      "adapter_version": "{\"asr_model\":\"paraformer-v2\",\"llm_model\":\"qwen3.7-plus\",\"prompt_version\":\"mobile-summary-v1\"}",
+      "attempt": 1,
+      "checkpoint": null,
+      "ended_ms": 1797746038139,
+      "error_code": null,
+      "input_digest": "7762c7a09ee8328c7b932cf85eb2a2951f6c45d4b3243532db512c4c8c5bff56",
+      "job_id": "job_416ff062034556ead35d44821133f887",
+      "remote_id_redacted": null,
+      "remote_read_until_ms": null,
+      "stage": "normalizing",
+      "started_ms": 1797746038077,
+      "submit_state": "completed"
+    },
+    {
+      "adapter_version": "{\"asr_model\":\"paraformer-v2\",\"llm_model\":\"qwen3.7-plus\",\"prompt_version\":\"mobile-summary-v1\"}",
+      "attempt": 1,
+      "checkpoint": null,
+      "ended_ms": 1797746100514,
+      "error_code": null,
+      "input_digest": "7762c7a09ee8328c7b932cf85eb2a2951f6c45d4b3243532db512c4c8c5bff56",
+      "job_id": "job_416ff062034556ead35d44821133f887",
+      "remote_id_redacted": null,
+      "remote_read_until_ms": null,
+      "stage": "summarizing",
+      "started_ms": 1797746038152,
+      "submit_state": "completed"
+    },
+    {
+      "adapter_version": "{\"asr_model\":\"paraformer-v2\",\"llm_model\":\"qwen3.7-plus\",\"prompt_version\":\"mobile-summary-v1\"}",
+      "attempt": 1,
+      "checkpoint": null,
+      "ended_ms": 1797746155408,
+      "error_code": null,
+      "input_digest": "9dffb4f8883c036303541ef9b07b66e5b8a7e69021ec87c0c9fbc54927947630",
+      "job_id": "job_416ff062034556ead35d44821133f887",
+      "remote_id_redacted": null,
+      "remote_read_until_ms": null,
+      "stage": "highlighting",
+      "started_ms": 1797746100526,
+      "submit_state": "completed"
+    }
+  ],
+  "summary_nodes": [
+    {
+      "calls": 1,
+      "end_ms": 720520,
+      "error_code": null,
+      "input_digest": "06d696590991ef4215141390a4692061ae39affc4c563c46c9464eea17280dd7",
+      "job_id": "job_416ff062034556ead35d44821133f887",
+      "level": 0,
+      "node_index": 1,
+      "start_ms": 361960,
+      "state": "done",
+      "usage_json": {
+        "completion_tokens": 2566,
+        "prompt_tokens": 1846,
+        "total_tokens": 4412
+      },
+      "version": 1
+    },
+    {
+      "calls": 1,
+      "end_ms": 359000,
+      "error_code": null,
+      "input_digest": "40d480b5cf6fd7787624ede9bb75f1917d888f80094d154fddb57dd56c746ea6",
+      "job_id": "job_416ff062034556ead35d44821133f887",
+      "level": 0,
+      "node_index": 0,
+      "start_ms": 7280,
+      "state": "done",
+      "usage_json": {
+        "completion_tokens": 2344,
+        "prompt_tokens": 2190,
+        "total_tokens": 4534
+      },
+      "version": 1
+    },
+    {
+      "calls": 1,
+      "end_ms": 729080,
+      "error_code": null,
+      "input_digest": "b3e68cf4975ce88bab4e8975e16d58956acf6a2be405e761e458665ae3cca1e2",
+      "job_id": "job_416ff062034556ead35d44821133f887",
+      "level": 0,
+      "node_index": 2,
+      "start_ms": 724160,
+      "state": "done",
+      "usage_json": {
+        "completion_tokens": 470,
+        "prompt_tokens": 168,
+        "total_tokens": 638
+      },
+      "version": 1
+    },
+    {
+      "calls": 1,
+      "end_ms": 729080,
+      "error_code": null,
+      "input_digest": "f85984c2f392b36b77fbe41a036d4b4689c164d8830253d066af460cec4c0f1d",
+      "job_id": "job_416ff062034556ead35d44821133f887",
+      "level": 1,
+      "node_index": 0,
+      "start_ms": 7280,
+      "state": "done",
+      "usage_json": {
+        "completion_tokens": 1290,
+        "prompt_tokens": 339,
+        "total_tokens": 1629
+      },
+      "version": 1
+    }
+  ],
+  "uploads": [
+    {
+      "actual_bytes": 5256348,
+      "cleanup_after_ms": 1797833643936,
+      "crc64": "12070418390447396466",
+      "created_ms": 1797746023655,
+      "declaration_json": {
+        "audio_sha256": "3898cef1e69a1ccf9ab67e35b6579b31623166d74365594e65b00f53e929ac5c",
+        "channels": 2,
+        "codec": "aac",
+        "content_md5": "VT/IkN6k9fqBte/194BldA==",
+        "duration_ms": 732334,
+        "format": "m4a",
+        "mime": "audio/mp4",
+        "sample_rate_hz": 44100,
+        "size_bytes": 5256348
+      },
+      "delete_attempts": 1,
+      "etag": "\"553FC890DEA4F5FA81B5EFF5F7806574\"",
+      "grant_count": 1,
+      "grant_until_ms": 1797746923655,
+      "id": "up_56840873081a8370c83a1ec5c0284528",
+      "object_key": "mobile/v1/audio/20261220/63a3f593c1a2ac5969a0015f2cdb4789",
+      "owner_id": "52fb32cc-a639-4824-91f1-6b6ae85a0ec8",
+      "reserve_until_ms": 1797753223655,
+      "retain_until_ms": null,
+      "revision": 3,
+      "size_bytes": 5256348,
+      "state": "deleted",
+      "verified_ms": 1797746024991
+    }
+  ]
+}

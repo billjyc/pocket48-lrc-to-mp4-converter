@@ -1,0 +1,5 @@
+owner_job_status=200
+other_job_status=404
+other_job_result=404
+no_token=401
+other_caps=200

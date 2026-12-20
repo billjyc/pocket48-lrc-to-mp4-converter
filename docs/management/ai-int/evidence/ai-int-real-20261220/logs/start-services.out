@@ -1,0 +1,4 @@
+pids {'api': 6032, 'proxy': 6033, 'worker': 6034}
+api_direct_health 200
+https_proxy_health 200
+worker_ready True

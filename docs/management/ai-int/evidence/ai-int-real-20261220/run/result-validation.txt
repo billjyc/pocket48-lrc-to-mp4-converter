@@ -1,0 +1,10 @@
+duration_ms=732405
+segments=80
+chapters=2
+highlights=2
+result_version=2
+modules={'highlights': 'completed', 'summary': 'completed', 'transcript': 'completed'}
+warnings=['asr_may_be_inaccurate', 'channel_0_only']
+summary_tokens_prompt=4543 summary_tokens_completion=6670
+highlight_tokens_prompt=3180 highlight_tokens_completion=5715
+errors=[]

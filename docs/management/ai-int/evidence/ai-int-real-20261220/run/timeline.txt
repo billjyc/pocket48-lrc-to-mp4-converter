@@ -1,0 +1,22 @@
+上传记录 created=13:53:43.655 grant_until=14:08:43.655 verified=13:53:44.991 object=mobile/v1/audio/20261220/63a3f593c1a2ac5969a0015f2cdb4789 size=5256348/5256348 grant_count=1 state=bound
+分析任务 created=13:53:45.049 updated=13:55:55.408 state=completed result_version=2 onejob=consumed
+阶段 transcribing attempt=1 submit=completed 13:53:46.379-13:53:58.070 error=None remote=yes
+阶段 normalizing attempt=1 submit=completed 13:53:58.077-13:53:58.139 error=None remote=no
+阶段 summarizing attempt=1 submit=completed 13:53:58.152-13:55:00.514 error=None remote=no
+阶段 highlighting attempt=1 submit=completed 13:55:00.526-13:55:55.408 error=None remote=no
+付费调用 asr settled reserved=1440000 actual=58593 13:53:47.033-13:53:57.766 key=asr:job_416ff062034556ead35d44821133f887:transcribing:1
+付费调用 summary settled reserved=93792 actual=24220 13:53:58.179-13:54:39.610 key=summary:job_416ff062034556ead35d44821133f887:v1:l0:n1:c1
+付费调用 summary settled reserved=95694 actual=23132 13:53:58.182-13:54:36.781 key=summary:job_416ff062034556ead35d44821133f887:v1:l0:n0:c1
+付费调用 summary settled reserved=83118 actual=4096 13:53:58.185-13:54:07.067 key=summary:job_416ff062034556ead35d44821133f887:v1:l0:n2:c1
+付费调用 summary settled reserved=84580 actual=10998 13:54:39.637-13:55:00.507 key=summary:job_416ff062034556ead35d44821133f887:v1:l1:n0:c1
+付费调用 highlight settled reserved=93590 actual=29750 13:55:00.585-13:55:55.331 key=highlight:job_416ff062034556ead35d44821133f887:a442238ecbcc0d2056dae5d4eda76fae4f86fd1427ed236f5fd6cc37295042b4:b1:a1:r1
+付费调用 highlight settled reserved=95202 actual=22330 13:55:00.587-13:55:39.682 key=highlight:job_416ff062034556ead35d44821133f887:a442238ecbcc0d2056dae5d4eda76fae4f86fd1427ed236f5fd6cc37295042b4:b0:a1:r1
+总结节点 L0 n0 state=done calls=1 prompt=2190 completion=2344
+总结节点 L0 n1 state=done calls=1 prompt=1846 completion=2566
+总结节点 L0 n2 state=done calls=1 prompt=168 completion=470
+总结节点 L1 n0 state=done calls=1 prompt=339 completion=1290
+高光块 0 attempt=1 state=done reserved_tokens=15049 prompt=1709 completion=2364 end=13:55:39.682
+高光块 1 attempt=1 state=done reserved_tokens=14243 prompt=1471 completion=3351 end=13:55:55.331
+结果版本 1 published=13:55:00.514 payload_bytes=957
+结果版本 2 published=13:55:55.408 payload_bytes=1722
+OSS 清理 Worker 重启（旧 pid 6034 → 新 pid 8441）后 due()/store.delete() 成功：upload bound→deleted，delete_attempts=1；清理后只读审计 objects_present_for_db_rows=0 / listed_under_prefix=0 / unknown_to_db=0

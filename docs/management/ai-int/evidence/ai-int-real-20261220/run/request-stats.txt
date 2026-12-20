@@ -1,0 +1,11 @@
+  29 GET /api/mobile/v1/analysis-jobs/job_416ff062034556ead35d44821133f887 200
+   1 GET /api/mobile/v1/analysis-jobs/job_416ff062034556ead35d44821133f887 401
+   1 GET /api/mobile/v1/analysis-jobs/job_416ff062034556ead35d44821133f887 404
+   2 GET /api/mobile/v1/analysis-jobs/job_416ff062034556ead35d44821133f887/result 200
+   1 GET /api/mobile/v1/analysis-jobs/job_416ff062034556ead35d44821133f887/result 404
+   7 GET /api/mobile/v1/capabilities 200
+   2 GET /healthz 200
+   1 POST /api/mobile/v1/analysis-jobs 202
+   3 POST /api/mobile/v1/auth/login 200
+   1 POST /api/mobile/v1/uploads/audio 200
+   1 POST /api/mobile/v1/uploads/audio/up_56840873081a8370c83a1ec5c0284528/complete 200

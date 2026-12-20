@@ -1,0 +1,4 @@
+db_uploads=1 states=['bound']
+  up_56840 state=bound declared=5256348 oss_bytes=5256348 etag=y
+objects_present_for_db_rows=1
+listed_under_prefix=1 unknown_to_db=0

@@ -1,0 +1,4 @@
+query_at_cst=2026-12-20 14:15 (approx)
+sfm: success=True items=0 gross=0.0000000000 after_discount=0.0000000000
+oss: success=True items=1 gross=0.0000654566 after_discount=0.0000523655
+  {"ProductName": "对象存储", "ServicePeriod": "39600", "PretaxGrossAmount": 6.54566e-05, "AfterDiscountAmount": 5.23655e-05}

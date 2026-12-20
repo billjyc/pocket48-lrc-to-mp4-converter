@@ -1,0 +1,19 @@
+object_prefix_allowed=mobile/v1/audio/
+object_key=mobile/v1/audio/20261220/63a3f593c1a2ac5969a0015f2cdb4789
+upload_id=up_56840873081a8370c83a1ec5c0284528
+grant_count=1
+upload_created_ms=1797746023655 (2026-12-20 13:53:43.655 CST)
+verified_ms=1797746024991 (2026-12-20 13:53:44.991 CST)
+size_bytes=5256348
+actual_bytes=5256348
+audio_sha256=3898cef1e69a1ccf9ab67e35b6579b31623166d74365594e65b00f53e929ac5c
+grant_until_ms=1797746923655 (2026-12-20 14:08:43.655 CST)
+earliest_due_ms=1797747223655 (2026-12-20 14:13:43.655 CST)
+worker_restart_ms~=2026-12-20 14:14:04 CST (old worker pid 6034 terminated, new worker pid 8441 ready)
+state_before_cleanup=bound
+state_after_cleanup=deleted
+delete_attempts_after_cleanup=1
+cleanup_after_ms_after_success=1797833643936 (2026-12-21 14:14:03.936 CST; 24h recheck)
+worker_log_lines:
+INFO:pocket48_summarizer.mobile.worker:Mobile objects state=bound count=1 bytes=5256348
+note=Isolated Worker restart at 2026-12-20 14:14 CST ran due()/store.delete() and transitioned the single upload bound->deleted; no manual OSS delete, no bucket-wide delete/ACL/config change, read-only fixed-prefix audit only.

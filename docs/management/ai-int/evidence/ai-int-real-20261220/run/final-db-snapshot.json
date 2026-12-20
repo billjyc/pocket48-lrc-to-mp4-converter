@@ -1,0 +1,247 @@
+{
+  "budget_calls": [
+    {
+      "actual_micros": 58593,
+      "call_key": "asr:job_416ff062034556ead35d44821133f887:transcribing:1",
+      "reserved_micros": 1440000,
+      "stage": "asr",
+      "state": "settled"
+    },
+    {
+      "actual_micros": 24220,
+      "call_key": "summary:job_416ff062034556ead35d44821133f887:v1:l0:n1:c1",
+      "reserved_micros": 93792,
+      "stage": "summary",
+      "state": "settled"
+    },
+    {
+      "actual_micros": 23132,
+      "call_key": "summary:job_416ff062034556ead35d44821133f887:v1:l0:n0:c1",
+      "reserved_micros": 95694,
+      "stage": "summary",
+      "state": "settled"
+    },
+    {
+      "actual_micros": 4096,
+      "call_key": "summary:job_416ff062034556ead35d44821133f887:v1:l0:n2:c1",
+      "reserved_micros": 83118,
+      "stage": "summary",
+      "state": "settled"
+    },
+    {
+      "actual_micros": 10998,
+      "call_key": "summary:job_416ff062034556ead35d44821133f887:v1:l1:n0:c1",
+      "reserved_micros": 84580,
+      "stage": "summary",
+      "state": "settled"
+    },
+    {
+      "actual_micros": 29750,
+      "call_key": "highlight:job_416ff062034556ead35d44821133f887:a442238ecbcc0d2056dae5d4eda76fae4f86fd1427ed236f5fd6cc37295042b4:b1:a1:r1",
+      "reserved_micros": 93590,
+      "stage": "highlight",
+      "state": "settled"
+    },
+    {
+      "actual_micros": 22330,
+      "call_key": "highlight:job_416ff062034556ead35d44821133f887:a442238ecbcc0d2056dae5d4eda76fae4f86fd1427ed236f5fd6cc37295042b4:b0:a1:r1",
+      "reserved_micros": 95202,
+      "stage": "highlight",
+      "state": "settled"
+    }
+  ],
+  "highlight_blocks": [
+    {
+      "block_no": 0,
+      "has_payload": 1
+    },
+    {
+      "block_no": 1,
+      "has_payload": 1
+    }
+  ],
+  "highlight_calls": [
+    {
+      "attempt": 1,
+      "block_no": 0,
+      "reserved": 15049,
+      "state": "done",
+      "usage": {
+        "completion_tokens": 2364,
+        "prompt_tokens": 1709,
+        "total_tokens": 4073
+      }
+    },
+    {
+      "attempt": 1,
+      "block_no": 1,
+      "reserved": 14243,
+      "state": "done",
+      "usage": {
+        "completion_tokens": 3351,
+        "prompt_tokens": 1471,
+        "total_tokens": 4822
+      }
+    }
+  ],
+  "highlight_runs": [
+    {
+      "created_ms": 1797746100561,
+      "paid": 1,
+      "run_no": 1,
+      "scan_digest": "a442238ecbcc0d2056dae5d4eda76fae4f86fd1427ed236f5fd6cc37295042b4"
+    }
+  ],
+  "jobs": [
+    {
+      "created_ms": 1797746025049,
+      "error_json": null,
+      "failed_stage": null,
+      "id": "job_416ff062034556ead35d44821133f887",
+      "id_tag": "job_416ff062",
+      "leased": 0,
+      "modules_json": {
+        "highlights": "completed",
+        "summary": "completed",
+        "transcript": "completed"
+      },
+      "result_version": 2,
+      "revision": 10,
+      "state": "completed",
+      "updated_ms": 1797746155408
+    }
+  ],
+  "ledger": [
+    {
+      "currency": "CNY",
+      "guard_state": "ok",
+      "limit_micros": 5000000,
+      "pricing_version": "cn-2026-12",
+      "reserved_micros": 0,
+      "spent_micros": 173119,
+      "unknown_micros": 0
+    }
+  ],
+  "onejob": [
+    {
+      "claimed_ms": 1797746025049,
+      "has_job": 1,
+      "policy": "g4b-one-job-v1",
+      "state": "consumed"
+    }
+  ],
+  "results": [
+    {
+      "created_ms": 1797746100514,
+      "has_payload": 1,
+      "result_version": 1
+    },
+    {
+      "created_ms": 1797746155408,
+      "has_payload": 1,
+      "result_version": 2
+    }
+  ],
+  "stages": [
+    {
+      "attempt": 1,
+      "ended_ms": 1797746038070,
+      "error_code": null,
+      "has_remote": 1,
+      "stage": "transcribing",
+      "started_ms": 1797746026379,
+      "submit_state": "completed"
+    },
+    {
+      "attempt": 1,
+      "ended_ms": 1797746038139,
+      "error_code": null,
+      "has_remote": 0,
+      "stage": "normalizing",
+      "started_ms": 1797746038077,
+      "submit_state": "completed"
+    },
+    {
+      "attempt": 1,
+      "ended_ms": 1797746100514,
+      "error_code": null,
+      "has_remote": 0,
+      "stage": "summarizing",
+      "started_ms": 1797746038152,
+      "submit_state": "completed"
+    },
+    {
+      "attempt": 1,
+      "ended_ms": 1797746155408,
+      "error_code": null,
+      "has_remote": 0,
+      "stage": "highlighting",
+      "started_ms": 1797746100526,
+      "submit_state": "completed"
+    }
+  ],
+  "summary_nodes": [
+    {
+      "calls": 1,
+      "error_code": null,
+      "level": 0,
+      "node_index": 0,
+      "state": "done",
+      "usage": {
+        "completion_tokens": 2344,
+        "prompt_tokens": 2190,
+        "total_tokens": 4534
+      }
+    },
+    {
+      "calls": 1,
+      "error_code": null,
+      "level": 0,
+      "node_index": 1,
+      "state": "done",
+      "usage": {
+        "completion_tokens": 2566,
+        "prompt_tokens": 1846,
+        "total_tokens": 4412
+      }
+    },
+    {
+      "calls": 1,
+      "error_code": null,
+      "level": 0,
+      "node_index": 2,
+      "state": "done",
+      "usage": {
+        "completion_tokens": 470,
+        "prompt_tokens": 168,
+        "total_tokens": 638
+      }
+    },
+    {
+      "calls": 1,
+      "error_code": null,
+      "level": 1,
+      "node_index": 0,
+      "state": "done",
+      "usage": {
+        "completion_tokens": 1290,
+        "prompt_tokens": 339,
+        "total_tokens": 1629
+      }
+    }
+  ],
+  "uploads": [
+    {
+      "actual_bytes": 5256348,
+      "cleanup_after_ms": 1797746038139,
+      "delete_attempts": 0,
+      "grant_count": 1,
+      "grant_until_ms": 1797746923655,
+      "id": "up_56840873081a8370c83a1ec5c0284528",
+      "object_key": "mobile/v1/audio/20261220/63a3f593c1a2ac5969a0015f2cdb4789",
+      "size_bytes": 5256348,
+      "state": "bound",
+      "verified_ms": 1797746024991
+    }
+  ]
+}

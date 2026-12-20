@@ -1,0 +1,5 @@
+device_model=NOH-AN00
+android_release=12
+android_sdk=31
+os_build=NOH-AN00 4.2.0.196(C00E182R6P6)
+installed_version=versionName=1.0-aiint
