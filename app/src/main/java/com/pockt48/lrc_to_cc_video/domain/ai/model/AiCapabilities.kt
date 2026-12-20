@@ -53,8 +53,8 @@ internal data class AiCapabilityGate(
                 canAnalyze = canAnalyze,
                 canRequestHighlights = canRequestHighlights,
                 canSubmitInlineDanmaku = canAnalyze && Features.InlineDanmaku in capabilities.features,
-                canReanalyzeHighlights = canAnalyze && Features.HighlightReanalysis in capabilities.features,
-                canChooseReviewBudget = canAnalyze && Features.HighlightReviewBudget in capabilities.features,
+                canReanalyzeHighlights = canRequestHighlights && Features.HighlightReanalysis in capabilities.features,
+                canChooseReviewBudget = canRequestHighlights && Features.HighlightReviewBudget in capabilities.features,
             )
         }
     }

@@ -70,10 +70,15 @@ class AiCapabilityGateTest {
         assertFalse(summaryOnly.canChooseReviewBudget)
 
         val featureWithoutFlag = AiCapabilityGate.from(
-            capable.copy(highlightsEnabled = false, features = listOf("highlights")),
+            capable.copy(
+                highlightsEnabled = false,
+                features = listOf("highlights", "highlight_reanalysis", "highlight_review_budget"),
+            ),
         )
         assertFalse(featureWithoutFlag.canRequestHighlights)
         assertTrue(featureWithoutFlag.canAnalyze)
+        assertFalse(featureWithoutFlag.canReanalyzeHighlights)
+        assertFalse(featureWithoutFlag.canChooseReviewBudget)
     }
 
     @Test

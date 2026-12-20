@@ -15,8 +15,35 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilityGate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiSessionState
 import com.pockt48.lrc_to_cc_video.ui.theme.WorkspaceSpacing
+
+/**
+ * 服务能力摘要：上传、分析、高光、重新推荐分别取实际门禁状态，避免设置页与结果页/操作门禁不一致。
+ */
+internal fun aiServiceCapabilitySummary(gate: AiCapabilityGate): String {
+    val available = buildList {
+        if (gate.canUpload) add("上传")
+        if (gate.canAnalyze) add("分析")
+        if (gate.canRequestHighlights) add("高光")
+        if (gate.canReanalyzeHighlights) add("重新推荐")
+    }
+    if (available.isEmpty()) return "服务能力：上传或分析能力未开放，AI 入口不可用"
+    val joined = if (available.size == 4) {
+        available.dropLast(1).joinToString("、") + "与" + available.last()
+    } else {
+        available.joinToString("、")
+    }
+    val unavailable = buildList {
+        if (!gate.canUpload) add("上传")
+        if (!gate.canAnalyze) add("分析")
+        if (!gate.canRequestHighlights) add("高光")
+        if (!gate.canReanalyzeHighlights) add("重新推荐")
+    }
+    val suffix = if (unavailable.isEmpty()) "可用" else "可用（${unavailable.joinToString("、")}未开放）"
+    return "服务能力：$joined$suffix"
+}
 
 /** A15：接入现有设置页的「AI 服务」子页，不替代原有设置分组。 */
 @Composable
@@ -93,11 +120,7 @@ internal fun AiServiceSettingsSection(
             }
             if (session is AiSessionState.Active) {
                 Text(
-                    "服务能力：" + when {
-                        state.gate.canAnalyze && state.gate.canRequestHighlights -> "上传、分析、高光与重新推荐可用"
-                        state.gate.canAnalyze -> "仅上传与基础分析可用，高光相关入口已禁用"
-                        else -> "上传或分析能力未开放，AI 入口不可用"
-                    },
+                    aiServiceCapabilitySummary(state.gate),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
