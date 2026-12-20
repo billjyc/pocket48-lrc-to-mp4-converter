@@ -3,8 +3,8 @@ package com.pockt48.lrc_to_cc_video.ui.settings
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -12,14 +12,31 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.test.platform.app.InstrumentationRegistry
 import com.pockt48.lrc_to_cc_video.MainActivity
+import com.pockt48.lrc_to_cc_video.data.settings.workspacePreferences
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
+import org.junit.rules.TestRule
+import org.junit.runner.Description
+import org.junit.runners.model.Statement
 
 class OutputSettingsTest {
+    private val compose = createAndroidComposeRule<MainActivity>()
+
     @get:Rule
-    val compose = createAndroidComposeRule<MainActivity>()
+    val rules: RuleChain = RuleChain.outerRule(WorkspacePreferencesSnapshotRule()).around(compose)
 
     @Test
     fun canEditDefaultPictureViaExportEntryAndSaveAValidatedFolder() {
@@ -39,7 +56,8 @@ class OutputSettingsTest {
         compose.waitUntil(10_000) {
             compose.onAllNodesWithText("默认画面").fetchSemanticsNodes().isNotEmpty()
         }
-        // 归一化起始基准，避免上次运行遗留的 8:3/960×360 导致重复执行失败。
+        // 先归一化到另一组配置，确保后续 8:3/960×360 一定产生脏状态并可验证保存；
+        // 测试结束后由快照规则恢复测试前的真实用户配置。
         select("16:9")
         select("1920×1080")
         if (compose.onAllNodesWithText("保存新项目默认样式").fetchSemanticsNodes()
@@ -87,28 +105,81 @@ class OutputSettingsTest {
         }
         compose.onNodeWithText("存储管理").performScrollTo().performClick()
         compose.onNodeWithText(folder).assertExists()
+        // 原始偏好（含用户非默认自定义项）由 WorkspacePreferencesSnapshotRule 在 finally 中恢复。
+    }
 
-        // 恢复全局默认值与保存文件夹，避免污染后续真机测试或重复执行。
-        compose.onNode(hasSetTextAction()).performTextReplacement("直播弹幕")
-        select("保存文件夹")
-        compose.onNodeWithContentDescription("返回").performClick()
-        compose.waitUntil(10_000) {
-            compose.onAllNodesWithText("相册 · Movies/直播弹幕").fetchSemanticsNodes().isNotEmpty()
+    @Test
+    fun snapshotRuleRestoresNonDefaultPreferencesAfterSuccessfulTest() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val customFolder = "自定义目录-${UUID.randomUUID().toString().take(6)}"
+        runBlocking(Dispatchers.IO) {
+            context.workspacePreferences.edit { prefs ->
+                prefs[folderKey] = customFolder
+                prefs[sizeKey] = "PORTRAIT_MEDIUM"
+                prefs[widthKey] = 720
+                prefs[fontKey] = 30
+            }
         }
-        compose.onNodeWithText("默认画面").performScrollTo().performClick()
-        compose.waitUntil(10_000) {
-            compose.onAllNodesWithText("默认画面").fetchSemanticsNodes().isNotEmpty()
+        val body = object : Statement() {
+            override fun evaluate() {
+                runBlocking(Dispatchers.IO) {
+                    context.workspacePreferences.edit { prefs ->
+                        prefs[folderKey] = "测试临时目录"
+                        prefs[sizeKey] = "SMALL"
+                        prefs[widthKey] = 960
+                        prefs[fontKey] = 20
+                    }
+                }
+            }
         }
-        select("16:9")
-        select("1920×1080")
-        compose.waitUntil(10_000) {
-            compose.onAllNodesWithText("保存新项目默认样式").fetchSemanticsNodes()
-                .any { !it.config.contains(SemanticsProperties.Disabled) }
+        WorkspacePreferencesSnapshotRule()
+            .apply(body, Description.createTestDescription(javaClass, "success"))
+            .evaluate()
+
+        val restored = runBlocking(Dispatchers.IO) { context.workspacePreferences.data.first() }
+        assertEquals(customFolder, restored[folderKey])
+        assertEquals("PORTRAIT_MEDIUM", restored[sizeKey])
+        assertEquals(720, restored[widthKey])
+        assertEquals(30, restored[fontKey])
+    }
+
+    @Test
+    fun snapshotRuleRestoresNonDefaultPreferencesWhenTestBodyThrows() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val customFolder = "自定义目录-${UUID.randomUUID().toString().take(6)}"
+        runBlocking(Dispatchers.IO) {
+            context.workspacePreferences.edit { prefs ->
+                prefs[folderKey] = customFolder
+                prefs[sizeKey] = "PORTRAIT_MEDIUM"
+                prefs[widthKey] = 720
+                prefs[fontKey] = 30
+            }
         }
-        compose.onNodeWithText("保存新项目默认样式").performClick()
-        compose.waitUntil(10_000) {
-            compose.onAllNodesWithText("设置已保存。").fetchSemanticsNodes().isNotEmpty()
+        val failing = object : Statement() {
+            override fun evaluate() {
+                runBlocking(Dispatchers.IO) {
+                    context.workspacePreferences.edit { prefs ->
+                        prefs[folderKey] = "失败前的临时写入"
+                        prefs[sizeKey] = "SMALL"
+                        prefs[widthKey] = 960
+                        prefs[fontKey] = 20
+                    }
+                }
+                throw AssertionError("模拟测试断言失败")
+            }
         }
+        val error = runCatching {
+            WorkspacePreferencesSnapshotRule()
+                .apply(failing, Description.createTestDescription(javaClass, "failure"))
+                .evaluate()
+        }.exceptionOrNull()
+
+        assertTrue("期望原测试失败继续抛出：$error", error is AssertionError)
+        val restored = runBlocking(Dispatchers.IO) { context.workspacePreferences.data.first() }
+        assertEquals(customFolder, restored[folderKey])
+        assertEquals("PORTRAIT_MEDIUM", restored[sizeKey])
+        assertEquals(720, restored[widthKey])
+        assertEquals(30, restored[fontKey])
     }
 
     private fun select(label: String) {
@@ -116,5 +187,37 @@ class OutputSettingsTest {
             compose.onAllNodesWithText(label).fetchSemanticsNodes().any { !it.config.contains(SemanticsProperties.Disabled) }
         }
         compose.onNodeWithText(label).performScrollTo().performClick()
+    }
+
+    private companion object {
+        val folderKey = stringPreferencesKey("export_folder")
+        val sizeKey = stringPreferencesKey("default_video_size")
+        val widthKey = intPreferencesKey("default_video_width_px")
+        val fontKey = intPreferencesKey("default_font_px")
+    }
+}
+
+/** 保存真实测试前全部偏好快照，无论测试通过或断言失败都在 finally 中恢复。 */
+private class WorkspacePreferencesSnapshotRule : TestRule {
+    override fun apply(base: Statement, description: Description): Statement = object : Statement() {
+        override fun evaluate() {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            val snapshot = runBlocking(Dispatchers.IO) {
+                context.workspacePreferences.data.first().asMap().toMap()
+            }
+            try {
+                base.evaluate()
+            } finally {
+                runBlocking(Dispatchers.IO) {
+                    context.workspacePreferences.edit { prefs ->
+                        prefs.clear()
+                        snapshot.forEach { (key, value) ->
+                            @Suppress("UNCHECKED_CAST")
+                            prefs[key as Preferences.Key<Any>] = value
+                        }
+                    }
+                }
+            }
+        }
     }
 }

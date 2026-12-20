@@ -14,10 +14,14 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import com.pockt48.lrc_to_cc_video.MainActivity
+import com.pockt48.lrc_to_cc_video.data.image.BackgroundImageFiles
+import com.pockt48.lrc_to_cc_video.data.settings.ProjectDraftStore
 import java.net.ServerSocket
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -58,7 +62,14 @@ class ImportScreenAccessibilityTest {
         val spoken = row!!.config[SemanticsProperties.Text].joinToString(" ") { it.text }
         println("A11Y recent row: '$spoken'")
         assertTrue("朗读内容缺少项目名：$spoken", spoken.contains("直播回放"))
-        assertTrue("朗读内容缺少比例：$spoken", Regex("\\d+:\\d+").containsMatchIn(spoken))
+        // 从真实活跃项目状态读取比例，不依赖可能被用户自定义的全局默认设置。
+        val context = compose.activity.applicationContext
+        val draft = runBlocking(Dispatchers.IO) {
+            ProjectDraftStore(context, BackgroundImageFiles(context), Dispatchers.Default).restore()
+        }
+        val expectedAspect = checkNotNull(draft?.style?.size?.aspectLabel) { "测试项目缺少真实画面比例" }
+        assertTrue("测试项目比例格式异常：$expectedAspect", Regex("\\d+:\\d+").matches(expectedAspect))
+        assertTrue("朗读内容缺少项目比例 $expectedAspect：$spoken", spoken.endsWith("· $expectedAspect"))
         assertTrue("朗读内容缺少编辑时间：$spoken", spoken.contains("今天"))
     }
 

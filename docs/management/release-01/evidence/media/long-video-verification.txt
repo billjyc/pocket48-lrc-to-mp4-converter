@@ -1,0 +1,70 @@
+RELEASE-01 30 分钟长视频产物补充验证（2026-12-21，CST）
+================================================================================
+设备：HUAWEI NOH-AN00 / Android 12 / API 31（本轮性能矩阵产物）
+素材：docs/optimization/phase-10.5/fixtures/long_30m.mp4
+  - 合成压力夹具（非真实直播回放）：540×960 / 30fps / AAC 44100Hz 2ch / 1800.000s / 54000 帧
+  - 内置 12 个可定位标记：每 150s（末标记 1795s）3 帧全画面红闪 + 100ms Hann 窗正弦脉冲（600–1040Hz）
+产物来源：本轮 RELEASE-01 性能矩阵 30 分钟单轮产物（/private/tmp/release01/perf-out/），
+  文件大小与 SHA-256 与 performance/composition-performance-matrix.csv 记录一致：
+  - r01_720_30mr1-result.mp4  (65,925,052 B)  SHA-256 5a082cb394b55f373916b0c1b0a22307cfc018d69898ce810ae5082e205c832f
+  - r01_1080_30mr1-result.mp4 (66,810,262 B)  SHA-256 e7b4d658d0bd1f5e83b894467667977e3769a708dd4eb35d3315d2e1d6d13a21
+
+1. ffprobe 轨道信息与实际输出时长
+--------------------------------------------------------------------------------
+r01_720_30mr1-result.mp4:
+  container: mov,mp4,m4a,3gp,3g2,mj2, duration=1799.999933s, size=65925052, bit_rate=293000
+  video#1: h264 High, 1280x720, yuv420p, r_frame_rate=30/1, avg_frame_rate=810000000/26999999,
+           time_base=1/90000, start_time=0.000000, duration=1799.999933s, nb_frames=54000, bit_rate=281855
+  audio#0: aac LC, 44100Hz, 2ch, time_base=1/44100, start_time=0.000000,
+           duration=1799.987710s, nb_frames=77520, bit_rate=2206
+r01_1080_30mr1-result.mp4:
+  container: mov,mp4,m4a,3gp,3g2,mj2, duration=1799.999933s, size=66810262, bit_rate=296934
+  video#1: h264 High, 1920x1080, yuv420p, r_frame_rate=30/1, avg_frame_rate=810000000/26999999,
+           time_base=1/90000, start_time=0.000000, duration=1799.999933s, nb_frames=54000, bit_rate=285789
+  audio#0: aac LC, 44100Hz, 2ch, time_base=1/44100, start_time=0.000000,
+           duration=1799.987710s, nb_frames=77520, bit_rate=2206
+
+说明：视频轨 54000 帧 / 1799.999933s，音频轨 1799.987710s（相差 12.223ms，属 AAC 帧/尾部取整差异）；
+轨道时长接近不作为音画同步结论，以下使用夹具标记直接测量。
+
+2. FFmpeg 完整解码
+--------------------------------------------------------------------------------
+命令：ffmpeg -nostdin -v error -xerror -i <file> -f null -
+  r01_720_30mr1-result.mp4  -> exit=0, elapsed=12s, 无错误输出
+  r01_1080_30mr1-result.mp4 -> exit=0, elapsed=37s, 无错误输出
+
+3. 标记定位：音画同步与累计漂移
+--------------------------------------------------------------------------------
+方法：对输出视频按 pts 逐帧检查红闪起始帧；对输出音频解码为 8kHz 单声道 f32le，
+按 100ms Hann 窗脉冲能量质心定位脉冲起点（理论起点=标记时间）。共 12/12 个标记均定位成功。
+测量分辨率：视频时间戳 time_base=1/90000；音频能量质心采样间隔 0.125ms（8kHz）。
+误差定义：实测起点 - 标记时间；av_err = 视频红闪起点 - 音频脉冲起点；负值=音频略晚于视频。
+
+r01_720_30mr1-result.mp4 与 r01_1080_30mr1-result.mp4 逐标记结果一致：
+marker=0.000s    flash=0.000       flash_err=+0.000ms pulse_start=0.043       pulse_err=+0.043ms av_err=-0.043ms
+marker=150.000s  flash=149999.989  flash_err=-0.011ms pulse_start=150000.005  pulse_err=+0.005ms av_err=-0.016ms
+marker=300.000s  flash=299999.989  flash_err=-0.011ms pulse_start=299999.993  pulse_err=-0.007ms av_err=-0.004ms
+marker=450.000s  flash=449999.978  flash_err=-0.022ms pulse_start=450000.004  pulse_err=+0.004ms av_err=-0.026ms
+marker=600.000s  flash=599999.978  flash_err=-0.022ms pulse_start=600000.005  pulse_err=+0.005ms av_err=-0.027ms
+marker=750.000s  flash=749999.967  flash_err=-0.033ms pulse_start=750000.005  pulse_err=+0.005ms av_err=-0.038ms
+marker=900.000s  flash=899999.967  flash_err=-0.033ms pulse_start=899999.996  pulse_err=-0.004ms av_err=-0.029ms
+marker=1050.000s flash=1049999.956 flash_err=-0.044ms pulse_start=1050000.005 pulse_err=+0.005ms av_err=-0.049ms
+marker=1200.000s flash=1199999.956 flash_err=-0.044ms pulse_start=1199999.997 pulse_err=-0.003ms av_err=-0.041ms
+marker=1350.000s flash=1349999.944 flash_err=-0.056ms pulse_start=1350000.000 pulse_err=0.000ms  av_err=-0.056ms
+marker=1500.000s flash=1499999.944 flash_err=-0.056ms pulse_start=1499999.997 pulse_err=-0.003ms av_err=-0.053ms
+marker=1795.000s flash=1794999.933 flash_err=-0.067ms pulse_start=1795000.011 pulse_err=+0.011ms av_err=-0.078ms
+
+汇总（两种分辨率一致）：
+  markers=12, span=1795.0s, fps=30
+  flash_max_abs=0.067ms (0.002 帧)
+  flash_change=-0.067ms (-0.002 帧) / 1795s = -0.134ms/h
+  pulse_max_abs=0.043ms, pulse_change=-0.032ms = -0.064ms/h
+  av_max_abs=0.078ms, av_first=-0.043ms, av_last=-0.078ms, av_change=-0.035ms
+
+结论口径：
+- 两个 30 分钟产物均通过 FFmpeg 完整解码（-xerror，无错误）。
+- 基于夹具内置红闪与音频脉冲标记，音画同步偏差 ≤0.078ms、30 分钟累计漂移 <0.1ms（远低于 1 帧=33.3ms），
+  未发现随时间累积的音画漂移。
+- 该验证使用合成压力夹具与单轮 30 分钟产物，只证明 720P/1080P 30 分钟连续合成路径的容器、
+  完整解码与标记同步；不等同于真实直播回放内容质量、弹幕逐帧同步或主设备 iQOO Neo 10 性能结论。
+- 未执行 30 分钟纯弹幕产物的额外完整解码；C14 仅按短视频与长视频两类口径分别陈述。
