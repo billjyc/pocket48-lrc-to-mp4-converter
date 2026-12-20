@@ -1,0 +1,50 @@
+# 安全审计证据（仅元数据，不包含任何密钥值）
+审计时间(UTC): 2026-12-20T01:42:39Z
+
+## Android 仓库（tracked files）
+基线: 25845d4739c7d089d412d01ded59eec38ff8dcfb
+敏感文件名（.env/.jks/.keystore/*.key/*.p12）:
+(none)
+
+高信号密钥模式匹配文件（LTAI AccessKey / sk- API Key / PRIVATE KEY）:
+docs/management/ai-int/G4-final-acceptance-report.md
+tools/ai-int/test_redact_log.py
+
+证书资源检查: app/src/aiInt/res/raw/ai_int_local_cert.pem
+  CERTIFICATE count: 1
+  PRIVATE KEY count: 0
+
+构建配置中的密钥字段（仅键名/是否为空，不输出值）:
+
+## Backend 仓库（tracked files）
+当前 HEAD: 3d2666b8573a419f2d4d82cacb767227ef3ca31d（分支 fix/ai-int-p1-worker）
+origin/main: 384239586d8d16b1a26d5c1121b85fb704fdb715
+敏感文件名（.env/*.pem/*.key/*.p12）:
+(none)
+
+高信号密钥模式匹配文件（仅文件名）:
+tests/test_cli_entry.py
+tests/test_logsafe.py
+
+工作区未跟踪 .env 存在性（不输出内容）:
+  .env: exists, perms=600
+  data/.env: missing
+
+部署模板中的密钥字段（仅键名，值应为空）:
+deploy/app.env.example:51:ARK_API_KEY=<redacted>
+deploy/app.env.example:66:ALIYUN_ACCESS_KEY_ID=<redacted>
+deploy/app.env.example:67:ALIYUN_ACCESS_KEY_SECRET=<redacted>
+deploy/app.env.example:76:DASHSCOPE_API_KEY=<redacted>
+deploy/app.env.example:82:LLM_API_KEY=<redacted>
+deploy/app.env.example:87:LLM_MAX_OUTPUT_TOKENS=<redacted>
+deploy/app.env.example:88:LLM_TRUNCATION_RETRY_MAX_TOKENS=<redacted>
+deploy/mobile-integration.env.example:56:MOBILE_LLM_INPUT_PRICE_CNY_PER_MILLION_TOKENS=<redacted>
+deploy/mobile-integration.env.example:57:MOBILE_LLM_OUTPUT_PRICE_CNY_PER_MILLION_TOKENS=<redacted>
+deploy/mobile-integration.env.example:58:MOBILE_LLM_MAX_BILLABLE_OUTPUT_TOKENS=<redacted>
+deploy/mobile-integration.env.example:64:DASHSCOPE_API_KEY=<redacted>
+deploy/mobile-integration.env.example:67:LLM_API_KEY=<redacted>
+deploy/mobile-integration.env.example:70:ALIYUN_ACCESS_KEY_ID=<redacted>
+deploy/mobile-integration.env.example:71:ALIYUN_ACCESS_KEY_SECRET=<redacted>
+
+Git 历史中敏感文件名出现记录（*.env/*.jks/*.keystore/*.pem）:
+(none)

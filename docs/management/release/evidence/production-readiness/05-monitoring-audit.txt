@@ -1,0 +1,26 @@
+# 监控与告警现状审计（静态检查）
+审计日期(UTC): 2026-12-20T01:42:58Z
+
+## Backend 源码中的指标/告警/APM 实现搜索
+命令: grep -rniE 'prometheus|/metrics|alert|告警|sentry|opentelemetry' src/pocket48_summarizer --include='*.py'
+(no matches)
+
+## 现有可观测信号
+- GET /healthz（routes.py:2790）：status、release、worker_enabled、missing_configuration、emoji_font
+- systemd journald 访问日志与单元日志（deploy 文档要求；本次无服务器访问未核验生产日志）
+- 备份定时器 pocket48-summarizer-backup.timer（每日 03:30 Asia/Shanghai，Persistent）
+- Worker 心跳（worker.py 中对 job 的心跳协程）；预检/对账脚本 mobile_preflight.py、mobile_reconcile_unknown.py
+- 访问统计脚本 scripts/traffic_report.py（依赖 SSH key ~/.ssh/p48-ecs.pem，仅人工运行）
+
+## 缺失项
+- 无 /metrics 或 Prometheus 导出端点
+- 无请求量/成功率/延迟/5xx 指标采集与持久化
+- 无 Worker 队列长度/等待时间/失败数/UNKNOWN 数/心跳/耗时指标
+- 无 CPU/内存/磁盘/网络资源采集
+- 无 ASR/LLM 调用量、Token、账单/每日费用指标
+- 无告警规则、告警阈值配置、通知渠道实现
+- 无告警负责人/值班/故障处理流程文档（本任务新增 MONITORING-AND-ALERTING.md 作为方案与待实施项）
+
+## Android
+命令: grep -rniE 'firebase|crashlytics|sentry|bugsnag' gradle/libs.versions.toml app/build.gradle.kts
+(no crash/APM SDK)

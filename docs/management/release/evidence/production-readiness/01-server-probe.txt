@@ -1,0 +1,61 @@
+# 生产服务器与域名只读探测（公开接口，无生产修改）
+探测时间(UTC): 2026-12-20T01:42:22Z
+
+## DNS A 记录 p48.ruokezhang.com
+47.76.255.186
+
+## HTTP -> HTTPS
+HTTP/1.1 308 Permanent Redirect
+Connection: close
+Location: https://p48.ruokezhang.com/healthz
+Server: Caddy
+Date: Sun, 20 Dec 2026 01:42:22 GMT
+Content-Length: 0
+
+
+## HTTPS /healthz
+HTTP/2 200 
+alt-svc: h3=":443"; ma=2592000
+content-security-policy: default-src 'self'; base-uri 'self'; connect-src 'self' https://idol-vod.48.cn; form-action 'self'; frame-ancestors 'none'; img-src 'self' https: data:; media-src 'self' blob: https://idol-vod.48.cn; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'
+content-type: application/json
+date: Sun, 20 Dec 2026 01:42:22 GMT
+referrer-policy: strict-origin-when-cross-origin
+strict-transport-security: max-age=31536000
+via: 1.1 Caddy
+x-content-type-options: nosniff
+x-frame-options: DENY
+content-length: 150
+
+{"status":"ok","release":"77c3e013d3861ae4c7b7b7fbc0e0d6c63e4d7c56","worker_enabled":false,"missing_configuration":[],"emoji_font":"Noto Color Emoji"}
+## HTTPS / 响应头
+HTTP/2 200 
+alt-svc: h3=":443"; ma=2592000
+content-security-policy: default-src 'self'; base-uri 'self'; connect-src 'self' https://idol-vod.48.cn; form-action 'self'; frame-ancestors 'none'; img-src 'self' https: data:; media-src 'self' blob: https://idol-vod.48.cn; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'
+content-type: text/html; charset=utf-8
+date: Sun, 20 Dec 2026 01:42:23 GMT
+referrer-policy: strict-origin-when-cross-origin
+strict-transport-security: max-age=31536000
+via: 1.1 Caddy
+x-content-type-options: nosniff
+x-frame-options: DENY
+content-length: 40145
+
+
+## TLS 证书
+subject=CN=p48.ruokezhang.com
+issuer=C=US, O=Let's Encrypt, CN=YE1
+notBefore=Oct 23 01:51:04 2026 GMT
+notAfter=Jan 21 01:51:03 2027 GMT
+X509v3 Subject Alternative Name: 
+    DNS:p48.ruokezhang.com
+
+## SSH 可用性
+~/.ssh/p48-ecs.pem: missing
+~/.ssh/id_ed25519: exists
+尝试: ssh -i ~/.ssh/id_ed25519 -o ConnectTimeout=8 -o BatchMode=yes root@47.76.255.186
+root@47.76.255.186: Permission denied (publickey).
+
+## 线上 /healthz release 哈希在 Backend git 中的存在性
+git cat-file -t 77c3e013d3861ae4c7b7b7fbc0e0d6c63e4d7c56:
+致命错误：git cat-file: could not get object info
+Backend origin/main: 384239586d8d16b1a26d5c1121b85fb704fdb715

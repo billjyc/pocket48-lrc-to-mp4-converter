@@ -1,0 +1,115 @@
+# 数据库、迁移与部署配置审计
+审计日期(UTC): 2026-12-20T01:43:02Z
+
+## Backend 迁移
+origin/main 迁移文件数: 44（001 ~ 044_mobile_g4b_one_job_gate.sql）
+本地生产库（data/pocket48.sqlite3）schema_migrations 行数: 45
+本地生产库多出且仓库不存在的迁移: 029_asr_provider.sql
+仓库文件尾部:
+041_mobile_highlight_diagnostics.sql
+042_mobile_reconciliations.sql
+043_mobile_budget.sql
+044_mobile_g4b_one_job_gate.sql
+
+## 备份与恢复脚本（生产服务器）
+scripts/backup-sqlite.sh:
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+database="/var/lib/pocket48-summarizer/pocket48.sqlite3"
+backup_dir="/var/backups/pocket48-summarizer"
+
+if [[ ! -f "$database" ]]; then
+  exit 0
+fi
+
+mkdir -p "$backup_dir"
+timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
+temporary="$backup_dir/.pocket48-$timestamp.sqlite3.tmp"
+destination="$backup_dir/pocket48-$timestamp.sqlite3"
+
+rm -f -- "$temporary"
+sqlite3 "$database" ".timeout 10000" ".backup '$temporary'"
+chmod 600 "$temporary"
+mv "$temporary" "$destination"
+
+find "$backup_dir" -type f -name 'pocket48-*.sqlite3' -mtime +14 \
+  -exec rm -f -- {} +
+
+deploy/systemd/pocket48-summarizer-backup.timer:
+[Unit]
+Description=Daily Pocket48 Summarizer database backup
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 Asia/Shanghai
+RandomizedDelaySec=20m
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+
+deploy/systemd/pocket48-summarizer-backup.service:
+[Unit]
+Description=Back up Pocket48 Summarizer SQLite database
+After=pocket48-worker.service
+
+[Service]
+Type=oneshot
+User=pocket48
+Group=pocket48
+ExecStart=/usr/local/lib/pocket48-summarizer/backup-sqlite.sh
+UMask=0077
+
+NoNewPrivileges=true
+PrivateDevices=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/pocket48-summarizer /var/backups/pocket48-summarizer
+
+## 部署/回滚脚本清单
+scripts/backup-sqlite.sh
+scripts/deploy-common.sh
+scripts/deploy-release.sh
+scripts/install-server.sh
+scripts/rollback-release.sh
+
+## systemd 单元
+pocket48-summarizer-backup.service
+pocket48-summarizer-backup.timer
+pocket48-summarizer.service
+pocket48-voice-monitor.service
+pocket48-web@.service
+pocket48-worker.service
+
+## 生产环境模板关键项（无密钥）
+1:APP_HOST=127.0.0.1
+2:APP_PORT=8000
+4:TRUSTED_HOSTS=p48.ruokezhang.com,127.0.0.1,localhost
+7:TRUSTED_PROXY_IPS=127.0.0.1
+10:WORKER_MODE=all
+13:DATA_DIR=/var/lib/pocket48-summarizer
+14:DATABASE_NAME=pocket48.sqlite3
+18:AUTH_REQUIRED=true
+60:AI_COVER_SOURCE_URL_SECONDS=900
+61:AI_COVER_SIGNED_URL_SECONDS=3600
+71:ALIYUN_OSS_PREFIX=pocket48-summarizer
+72:ALIYUN_OSS_SIGNED_URL_SECONDS=14400
+73:ALIYUN_OSS_CLIP_PREFIX=pocket48-clips
+74:ALIYUN_OSS_CLIP_SIGNED_URL_SECONDS=3600
+78:DASHSCOPE_ASR_MODEL=fun-asr
+
+## 部署文档服务器基线（deploy/README.md）
+1:# 阿里云香港 ECS 蓝绿部署
+3:目标架构：香港地域 ECS、私有 OSS、Caddy HTTPS、蓝绿 Web 槽位、独立单 Worker、SQLite 每日备份。已完成的直播结果、同步中英文字幕、弹幕、剪辑和 AI 封面下载公开可见；提交任务、新建剪辑和为历史直播触发英文翻译需要邀请账号，Seedream 封面生成、改字、换版和用于成片仅允许管理员。生产模板把剪辑与 AI 封面限制为单并发、每段最长 10 分钟，临时 HLS、FFmpeg 或 OSS 错误自动重试 3 次。
+7:1. 在中国香港创建 Ubuntu 24.04 ECS，建议至少 2 vCPU / 2 GiB、40 GiB ESSD、按量付费和按使用流量公网带宽。2 GiB 规格应额外配置 2 GiB Swap。
+8:2. 安全组仅开放：
+11:   - 不开放 8000；应用只监听 `127.0.0.1`。
+12:3. 在香港地域创建私有 OSS Bucket，并保持“阻止公共访问”开启。
+13:4. 只给临时音频前缀 `pocket48-summarizer/` 设置 1 天生命周期规则。不要让该规则覆盖永久剪辑和 AI 封面前缀 `pocket48-clips/`。
+14:5. 创建专用 RAM 用户，仅授予上述两个 Bucket 前缀的 `oss:PutObject`、`oss:GetObject` 和 `oss:DeleteObject`。不要使用主账号 AccessKey。
+16:香港 ECS 不要求 ICP 备案。Cloudflare 记录使用 DNS only，由 Caddy 直接终止 TLS。
+20:在 ECS 上：
+38:`ALIYUN_OSS_ENDPOINT` 使用香港内网 Endpoint 上传；
+105:scp /tmp/pocket48-production.sqlite3 root@<ECS_IP>:/tmp/
