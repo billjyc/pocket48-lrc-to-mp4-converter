@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="3" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-20T11:27:53" hostname="localhost">
+  <testsuite name="com.pockt48.lrc_to_cc_video.data.ai.audio.MediaExtractorAudioExtractorTest" tests="3" failures="0" errors="0" skipped="0" time="0.827" timestamp="2026-12-20T11:27:53" hostname="localhost">
+    <properties>
+      <property name="device" value="REDACTED_DEVICE" />
+    </properties>
+    <testcase name="extractsAacWithNonZeroAudioStartOffset" classname="com.pockt48.lrc_to_cc_video.data.ai.audio.MediaExtractorAudioExtractorTest" time="0.186" />
+    <testcase name="extractsAacMonoStereoAndNormalizesTimeline" classname="com.pockt48.lrc_to_cc_video.data.ai.audio.MediaExtractorAudioExtractorTest" time="0.542" />
+    <testcase name="rejectsNoAudioAndUnsupportedCodecWithoutLeavingOutput" classname="com.pockt48.lrc_to_cc_video.data.ai.audio.MediaExtractorAudioExtractorTest" time="0.099" />
+  </testsuite>
+</testsuites>

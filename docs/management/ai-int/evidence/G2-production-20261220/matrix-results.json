@@ -1,0 +1,240 @@
+{
+  "executed_at": "2026-12-20T11:18:45.087061+00:00",
+  "backend": "https://api.snh48stats.top",
+  "health": {
+    "status": 200,
+    "elapsed_ms": 412.8,
+    "body": {
+      "status": "ok",
+      "release": "384239586d8d16b1a26d5c1121b85fb704fdb715",
+      "worker_enabled": false,
+      "missing_configuration": [],
+      "emoji_font": "Noto Color Emoji"
+    }
+  },
+  "sample": {
+    "file": "drift_4s.m4a",
+    "source_fixture": "docs/optimization/phase-10.5/fixtures/drift_30s.mp4",
+    "extraction": "本地 ffmpeg 截取前 4s 音频流（-c:a copy，无重编码）",
+    "container": "m4a",
+    "mime": "audio/mp4",
+    "codec": "aac",
+    "sample_rate_hz": 44100,
+    "channels": 2,
+    "size_bytes": 4292,
+    "duration_ms": 4017,
+    "sha256": "248d03f9856336f2c1a505139bf4d56e4603604ca8e6fbffeb1a03343f4c4ca4",
+    "content_md5": "en1JKdO9S9m9N/fTk+zHzw=="
+  },
+  "login": {
+    "status": 200,
+    "elapsed_ms": 242.7,
+    "token_type": "Bearer",
+    "expires_at_ms": 1797851926117
+  },
+  "capabilities": {
+    "status": 200,
+    "elapsed_ms": 56.6,
+    "body": {
+      "schema_version": 1,
+      "upload_enabled": true,
+      "analysis_enabled": false,
+      "highlights_enabled": false,
+      "profiles": [
+        {
+          "format": "m4a",
+          "mime": "audio/mp4",
+          "codec": "aac",
+          "sample_rates_hz": [
+            44100,
+            48000
+          ],
+          "channels": [
+            1,
+            2
+          ],
+          "max_bytes": 268435456,
+          "max_duration_ms": 18000000
+        }
+      ],
+      "features": [],
+      "max_json_bytes": 262144,
+      "max_inline_items": 2000
+    }
+  },
+  "scenarios": [
+    {
+      "name": "normal_upload_and_verified_discard",
+      "steps": [
+        {
+          "step": "declare",
+          "status": 200,
+          "elapsed_ms": 65.7,
+          "grant_keys": [
+            "expires_at_ms",
+            "headers",
+            "method",
+            "object_key",
+            "size_bytes",
+            "upload_id",
+            "url"
+          ],
+          "method": "PUT",
+          "url_https": true,
+          "url_tag": "5cd17f86",
+          "object_key_tag": "5ddbf21b",
+          "headers_sent": [
+            "Content-MD5",
+            "Content-Type",
+            "x-oss-forbid-overwrite",
+            "x-oss-meta-sha256",
+            "x-oss-meta-upload-id"
+          ],
+          "upload_id": "up_206db43c3b6987ee21ad9996b27e694a"
+        },
+        {
+          "step": "oss_put",
+          "status": 200,
+          "elapsed_ms": 176.0,
+          "etag_present": true
+        },
+        {
+          "step": "complete",
+          "status": 200,
+          "elapsed_ms": 258.5,
+          "response": {
+            "upload_id": "up_206db43c3b6987ee21ad9996b27e694a",
+            "status": "verified",
+            "size_bytes": 4292,
+            "checksum_scope": "oss_content_md5",
+            "bind_until_ms": 1797851926677
+          }
+        },
+        {
+          "step": "complete_replay",
+          "status": 200,
+          "elapsed_ms": 55.6,
+          "same_response": true
+        },
+        {
+          "step": "discard_verified",
+          "status": 204,
+          "elapsed_ms": 49.0
+        },
+        {
+          "step": "complete_after_discard",
+          "status": 410,
+          "elapsed_ms": 53.3,
+          "error": {
+            "code": "upload_expired",
+            "message": "请重新申请上传",
+            "retryable": false,
+            "request_id": "5b1f8e7c6974b0f705aff3dc958947ea"
+          }
+        }
+      ],
+      "result": "PASS"
+    },
+    {
+      "name": "cancel_before_upload",
+      "steps": [
+        {
+          "step": "declare",
+          "status": 200,
+          "elapsed_ms": 73.8,
+          "upload_id": "up_a3850efd08da095184e22aa952257622"
+        },
+        {
+          "step": "discard_before_put",
+          "status": 204,
+          "elapsed_ms": 71.1
+        },
+        {
+          "step": "complete_after_cancel",
+          "status": 410,
+          "elapsed_ms": 49.4,
+          "error": {
+            "code": "upload_expired",
+            "message": "请重新申请上传",
+            "retryable": false,
+            "request_id": "1e3b863620006b09a95afc1f71f6df79"
+          }
+        }
+      ],
+      "result": "PASS"
+    },
+    {
+      "name": "md5_mismatch_exception",
+      "steps": [
+        {
+          "step": "declare",
+          "status": 200,
+          "elapsed_ms": 52.8,
+          "upload_id": "up_aa7ec98153aa7f201c135efc988dcfec"
+        },
+        {
+          "step": "oss_put_tampered",
+          "status": 400,
+          "elapsed_ms": 170.9,
+          "oss_error_code": "InvalidDigest"
+        },
+        {
+          "step": "complete_missing_object",
+          "status": 409,
+          "elapsed_ms": 104.1,
+          "error": {
+            "code": "upload_missing",
+            "message": "未找到上传对象",
+            "retryable": true,
+            "request_id": "26bfc865febc463388abb79087ea9d3f"
+          }
+        },
+        {
+          "step": "discard",
+          "status": 204,
+          "elapsed_ms": 79.3
+        }
+      ],
+      "result": "PASS"
+    },
+    {
+      "name": "unsupported_sample_rate",
+      "steps": [
+        {
+          "step": "declare_unsupported",
+          "status": 422,
+          "elapsed_ms": 60.8,
+          "error": {
+            "code": "unsupported_audio",
+            "message": "音频参数不受支持",
+            "retryable": false,
+            "request_id": "07581534133449014bad763e02f7bf60"
+          }
+        }
+      ],
+      "result": "PASS"
+    },
+    {
+      "name": "analysis_disabled_gate",
+      "steps": [
+        {
+          "step": "create_analysis_job",
+          "status": 503,
+          "elapsed_ms": 52.7,
+          "error": {
+            "code": "worker_unavailable",
+            "message": "分析服务尚未启用",
+            "retryable": true,
+            "request_id": "af9e8dc523cc288413c71a2d9e3bc3bd"
+          }
+        }
+      ],
+      "result": "PASS"
+    }
+  ],
+  "summary": {
+    "total": 5,
+    "passed": 5,
+    "failed": 0
+  }
+}

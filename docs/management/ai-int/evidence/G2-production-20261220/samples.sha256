@@ -1,0 +1,3 @@
+248d03f9856336f2c1a505139bf4d56e4603604ca8e6fbffeb1a03343f4c4ca4  drift_4s.m4a
+# drift_4s.m4a: 本地由 docs/optimization/phase-10.5/fixtures/drift_30s.mp4 截取前 4s 音频流生成（ffmpeg -vn -c:a copy，无重编码）
+# 参数: m4a / audio/mp4 / AAC / 44100 Hz / 2 ch / 4292 bytes / 4017 ms
