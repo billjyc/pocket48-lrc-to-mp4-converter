@@ -1,0 +1,35 @@
+# 隔离环境数据库备份与恢复演练证据
+演练目录（临时，不入库）: /tmp/p48-backup-drill-20261220094018
+演练时间(UTC): 2026-12-20T01:40:18Z
+
+## 演练步骤
+1. 源库: Backend 本地 data/pocket48.sqlite3（SHA-256 见下），复制为隔离 source.sqlite3。
+2. 生成备份: sqlite3 source.sqlite3 '.timeout 10000' ".backup 'backup/pocket48-20261220T014018Z.sqlite3'"；chmod 600。
+3. 还原: cp backup/pocket48-*.sqlite3 restore/pocket48.sqlite3；chmod 600；独立 DATA_DIR。
+4. 全表一致性校验（scripts 见临时 /tmp/p48_restore_verify.py，未入库）：integrity_check、foreign_key_check、全部表行数与内容哈希。
+5. 应用初始化与只读健康检查（临时 /tmp/p48_restore_init_health.py）：Database.initialize + FastAPI TestClient GET /healthz、GET /。
+
+## SHA-256
+source.sqlite3:
+6c612aecd4ff0679f3e6c1480ce25d5f4a891898e0d66da7738c9e8be793c64d  /tmp/p48-backup-drill-20261220094018/source.sqlite3
+backup/pocket48-20261220T014018Z.sqlite3:
+8e6042c2b83ce94b3269d1c8655a520288647fe5054798f25c3fd5460bc9a9f1  /tmp/p48-backup-drill-20261220094018/backup/pocket48-20261220T014018Z.sqlite3
+restore/pocket48.sqlite3:
+8e6042c2b83ce94b3269d1c8655a520288647fe5054798f25c3fd5460bc9a9f1  /tmp/p48-backup-drill-20261220094018/restore/pocket48.sqlite3
+本地 Backend data/pocket48.sqlite3（演练后复核）:
+6c612aecd4ff0679f3e6c1480ce25d5f4a891898e0d66da7738c9e8be793c64d  /Users/jiayicong/PycharmProjects/pocket48-summarizer/data/pocket48.sqlite3
+
+## 文件大小与权限
+-rw-------  1 jiayicong  wheel  3424256 12月 20 09:40 /tmp/p48-backup-drill-20261220094018/backup/pocket48-20261220T014018Z.sqlite3
+-rw-------  1 jiayicong  wheel  3424256 12月 20 09:40 /tmp/p48-backup-drill-20261220094018/restore/pocket48.sqlite3
+
+## 校验摘要
+backup-verify-before-init.json {'source_integrity': ['ok'], 'restored_integrity': ['ok'], 'source_foreign_key_violations': 0, 'restored_foreign_key_violations': 0, 'table_count': 60, 'migrations_count': 45, 'divergent_tables': [], 'extra_tables': [], 'restored_matches_source': True}
+  key_tables: {'users': 4, 'jobs': 5, 'job_access': 5, 'job_events': 99, 'video_clips': 0, 'video_clip_exports': 1, 'mobile_jobs': 1, 'mobile_stages': 4, 'mobile_results': 2, 'mobile_uploads': 1, 'mobile_budget': 0, 'mobile_budget_calls': 0, 'mobile_g4b_authorization': 1, 'ai_cover_generations': 0, 'ai_cover_assets': 0, 'member_reports': 0, 'interaction_rankings': 0, 'room_voice_processing_jobs': 0, 'schema_migrations': 45}
+backup-verify-after-init.json {'source_integrity': ['ok'], 'restored_integrity': ['ok'], 'source_foreign_key_violations': 0, 'restored_foreign_key_violations': 0, 'table_count': 60, 'migrations_count': 45, 'divergent_tables': [], 'extra_tables': [], 'restored_matches_source': True}
+  key_tables: {'users': 4, 'jobs': 5, 'job_access': 5, 'job_events': 99, 'video_clips': 0, 'video_clip_exports': 1, 'mobile_jobs': 1, 'mobile_stages': 4, 'mobile_results': 2, 'mobile_uploads': 1, 'mobile_budget': 0, 'mobile_budget_calls': 0, 'mobile_g4b_authorization': 1, 'ai_cover_generations': 0, 'ai_cover_assets': 0, 'member_reports': 0, 'interaction_rankings': 0, 'room_voice_processing_jobs': 0, 'schema_migrations': 45}
+backup-init-and-health.json {'init_ms': 2, 'integrity': ['ok'], 'foreign_key_violations': 0, 'migrations_before': 45, 'migrations_after': 45, 'migrations_unchanged': True, 'table_counts_unchanged': True, 'health_status': 200, 'health_json': {'status': 'ok', 'release': 'restore-drill-20261220', 'worker_enabled': False, 'missing_configuration': [], 'emoji_font': None}, 'home_status': 200, 'home_redirect': None}
+
+## 限制
+- 本演练使用本地 Backend 数据快照，不等同于生产 ECS /var/lib/pocket48-summarizer/pocket48.sqlite3 的真实备份（生产服务器无 SSH 访问，生产备份 NOT VERIFIED）。
+- 未验证 OSS 对象备份/恢复（无生产 OSS 访问，未执行真实下载）。

@@ -1,0 +1,73 @@
+# Android release 配置静态审计
+日期(UTC): 2026-12-20T01:42:20Z
+基线: 25845d4739c7d089d412d01ded59eec38ff8dcfb
+
+## app/build.gradle.kts
+13:// AI-INT 内部联调构建（aiInt）：独立 applicationId，Fake 关闭，真实服务门禁默认关闭。
+22:    compileSdk {
+27:        applicationId = "com.pockt48.lrc_to_cc_video"
+28:        minSdk = 28
+29:        targetSdk = 37
+30:        versionCode = 1
+31:        versionName = "1.0"
+35:        buildConfigField("String", "AI_ALLOWED_HOST", "\"\"")
+41:            applicationIdSuffix = ".debug"
+43:            buildConfigField("boolean", "AI_USE_FAKE", "true")
+44:            buildConfigField("boolean", "AI_PRODUCTION_ENABLED", "$aiProductionEnabled")
+48:            buildConfigField("boolean", "AI_USE_FAKE", "false")
+49:            buildConfigField("boolean", "AI_PRODUCTION_ENABLED", "$aiProductionEnabled")
+66:            applicationIdSuffix = ".aiint"
+67:            versionNameSuffix = "-aiint"
+68:            buildConfigField("boolean", "AI_USE_FAKE", "false")
+69:            buildConfigField("boolean", "AI_PRODUCTION_ENABLED", "$aiIntProductionEnabled")
+70:            buildConfigField("String", "AI_ALLOWED_HOST", "\"$aiIntServerHost\"")
+
+## 正式签名密钥文件
+
+## AndroidManifest 安全相关
+14:        android:usesCleartextTraffic="true"
+15:        android:networkSecurityConfig="@xml/network_security_config"
+16:        android:allowBackup="true"
+17:        android:dataExtractionRules="@xml/data_extraction_rules"
+18:        android:fullBackupContent="@xml/backup_rules"
+
+## network_security_config.xml
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
+
+## backup_rules.xml
+<?xml version="1.0" encoding="utf-8"?><!--
+   Sample backup rules file; uncomment and customize as necessary.
+   See https://developer.android.com/guide/topics/data/autobackup
+   for details.
+   Note: This file is ignored for devices older than API 31
+   See https://developer.android.com/about/versions/12/backup-restore
+-->
+<full-backup-content>
+    <!--
+   <include domain="sharedpref" path="."/>
+   <exclude domain="sharedpref" path="device.xml"/>
+-->
+</full-backup-content>
+## data_extraction_rules.xml
+<?xml version="1.0" encoding="utf-8"?><!--
+   Sample data extraction rules file; uncomment and customize as necessary.
+   See https://developer.android.com/about/versions/12/backup-restore#xml-changes
+   for details.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <!-- TODO: Use <include> and <exclude> to control what is backed up.
+        <include .../>
+        <exclude .../>
+        -->
+    </cloud-backup>
+    <!--
+    <device-transfer>
+        <include .../>
+        <exclude .../>
+    </device-transfer>
+    -->
+</data-extraction-rules>

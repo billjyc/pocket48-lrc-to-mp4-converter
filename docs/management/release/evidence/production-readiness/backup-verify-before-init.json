@@ -1,0 +1,102 @@
+{
+  "source": "/tmp/p48-backup-drill-20261220094018/source.sqlite3",
+  "restored": "/tmp/p48-backup-drill-20261220094018/restore/pocket48.sqlite3",
+  "source_integrity": [
+    "ok"
+  ],
+  "restored_integrity": [
+    "ok"
+  ],
+  "source_foreign_key_violations": 0,
+  "restored_foreign_key_violations": 0,
+  "table_count": 60,
+  "migrations_count": 45,
+  "migrations_tail": [
+    "040_mobile_highlights.sql",
+    "041_mobile_highlight_diagnostics.sql",
+    "042_mobile_reconciliations.sql",
+    "043_mobile_budget.sql",
+    "044_mobile_g4b_one_job_gate.sql"
+  ],
+  "divergent_tables": [],
+  "extra_tables": [],
+  "key_tables": {
+    "users": {
+      "rows": 4,
+      "hash": "7ed45afc450263287805193bc356b446ef21d515e91299af38792551ddb5aea3"
+    },
+    "jobs": {
+      "rows": 5,
+      "hash": "960c92dad21b2b851d070b9567cc2ea13a5c54a22eae067b7c09e4c877532566"
+    },
+    "job_access": {
+      "rows": 5,
+      "hash": "508fa935b422bd8c76d843c4ec746eaaa6f0fd43fe13e4c5232629f34b9eb79a"
+    },
+    "job_events": {
+      "rows": 99,
+      "hash": "11570e2260d578269264c5ce5be381a6bf4000e2b1b3f01e67ab39a08a87421c"
+    },
+    "video_clips": {
+      "rows": 0,
+      "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "video_clip_exports": {
+      "rows": 1,
+      "hash": "591c5cdcbd20c9c240abe165ec7c4175cb8491d47b76f4f679155f520ecca941"
+    },
+    "mobile_jobs": {
+      "rows": 1,
+      "hash": "daca481c9a49d4bb8282b6b7c97f088016ed87a2078a23b2bcf56262fde8df92"
+    },
+    "mobile_stages": {
+      "rows": 4,
+      "hash": "20963eeeb19ab0d2cbe5d51817de52c6969b7b4493322c0520f934fa86307068"
+    },
+    "mobile_results": {
+      "rows": 2,
+      "hash": "20b4fd2268850dcfd5cf24f6f4f6918022bec87ad457932f81aa1787ccbdac5b"
+    },
+    "mobile_uploads": {
+      "rows": 1,
+      "hash": "1156e60f962542a25ace0161d7358252fe4dd56974b940621a352cbd4f0d81a4"
+    },
+    "mobile_budget": {
+      "rows": 0,
+      "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "mobile_budget_calls": {
+      "rows": 0,
+      "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "mobile_g4b_authorization": {
+      "rows": 1,
+      "hash": "1b88dbee32703415988bf0f7caabf5a83014afef9f7f889ebd67a54344e8f470"
+    },
+    "ai_cover_generations": {
+      "rows": 0,
+      "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "ai_cover_assets": {
+      "rows": 0,
+      "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "member_reports": {
+      "rows": 0,
+      "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "interaction_rankings": {
+      "rows": 0,
+      "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "room_voice_processing_jobs": {
+      "rows": 0,
+      "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "schema_migrations": {
+      "rows": 45,
+      "hash": "5be86f30d83d3947999553cf5ae0a68c95221612f1d69dcc133930918d8a0879"
+    }
+  },
+  "restored_matches_source": true
+}

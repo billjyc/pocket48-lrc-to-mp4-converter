@@ -1,0 +1,21 @@
+{
+  "init_ms": 2,
+  "integrity": [
+    "ok"
+  ],
+  "foreign_key_violations": 0,
+  "migrations_before": 45,
+  "migrations_after": 45,
+  "migrations_unchanged": true,
+  "table_counts_unchanged": true,
+  "health_status": 200,
+  "health_json": {
+    "status": "ok",
+    "release": "restore-drill-20261220",
+    "worker_enabled": false,
+    "missing_configuration": [],
+    "emoji_font": null
+  },
+  "home_status": 200,
+  "home_redirect": null
+}

@@ -1,0 +1,29 @@
+# 审计基线与 CI 状态
+审计日期(UTC): 2026-12-20T01:42:58Z
+
+## Android
+基线 origin/main: 25845d4739c7d089d412d01ded59eec38ff8dcfb
+最新 main CI: run 50557888268 success（gh run list main）
+本审计分支: codex/production-readiness-audit（仅新增 docs/management/release 文档与证据，无生产代码改动）
+
+## Backend
+origin/main: 384239586d8d16b1a26d5c1121b85fb704fdb715
+最新 main CI: run 50494116205 success（gh run list main）
+本地 checkout: 3d2666b8573a419f2d4d82cacb767227ef3ca31d 分支 fix/ai-int-p1-worker
+与 origin/main 树差异（应为空）:
+
+## 相关未合并 PR（Android）
+PR #113 AI-03 多片段批量导出专项验收
+PR #114 AI-02 工作台 Phase 11.5 真机验收
+PR #115 AI-INT Phase 1 零费用准备（BLOCKED）
+PR #118 Phase 10.5 媒体发布验收（NO-GO）
+
+## 前序门禁结论
+- Phase 10.5 媒体发布验收（PR #118）：NO-GO（正式签名缺失 P0 #116；Release 明文/备份 P1 #117；设备矩阵不完整；60/120/180 分钟本轮未复测）
+- AI-INT AI-01/AI-02 真实联合验收 Phase 1（PR #115）：BLOCKED（历史费用未核对、本次执行无所有者批准；真实 OSS/ASR/LLM/设备端到端 NOT TESTED）
+- AI-02 Phase 11.5 真机验收（PR #114）：任务 A~E PASS / PASS WITH NOTES（Debug main，非正式签名 RC）
+- AI-03 多片段批量导出专项验收（PR #113）：见 PR #113 报告，正式签名 RC 仍缺失
+
+## Android 仓库待关闭发布阻塞
+- Issue #116 [RELEASE][P0] 正式 Release 签名资料缺失
+- Issue #117 [RELEASE][P1] Release 包允许明文流量且备份规则未排除草稿/偏好
