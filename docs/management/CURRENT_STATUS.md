@@ -2,6 +2,7 @@
 
 > 本节为当前交接摘要；下方较早日期的阶段记录保留为历史证据，不覆盖本节状态。
 
+- **RELEASE-01 统一发布质量验收已完成（2026-12-20 ~ 12-21）**：结论 **CONDITIONAL GO**（内部测试可用；正式对外发布需先补齐正式签名等条件）。仅在 HUAWEI NOH-AN00 真机完成 UX06 全主要页面走查、Phase 10.5 性能/兼容/弹幕渲染、异常恢复、AI 非付费回归、相册与剪映实测；最终源码 JVM 850 passed / Lint 0 error / Release 未签名构建成功，PR [#127](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/pull/127)。修复 #124（edit-list 展示时长）、#125（模式文案）、#126（真机测试隔离）；核验关闭 #121/#122；正式签名 #116 仍 BLOCKED，iQOO Neo 10/OPPO/Pixel 设备不可用，真实云端高光正例未验证（正式付费保持关闭）。详见 [release-01/acceptance-report.md](release-01/acceptance-report.md)、[acceptance-matrix.md](release-01/acceptance-matrix.md)、[known-issues.md](release-01/known-issues.md)；AI-CLOSEOUT 归档补记见 [ai-int/AI-CLOSEOUT-acceptance-report.md](ai-int/AI-CLOSEOUT-acceptance-report.md) §12。
 - **Issue #56 已核验收尾并关闭（2026-12-19）**：移动付费调用单次化整改（PR #1）、运行安全整改（PR #2）、ONEJOB 硬门禁（PR #3）均已合入 Backend main；整改项 1–8 及第 8 项执行提示词/G4 验收门禁文档已核验完成。`tests/test_paid_call_safety.py` 33 passed；Backend 完整 pytest **744 passed / 0 failed / 0 skipped**（本地与 CI）。
 - **G4-B 2026-12-19 真实联调已执行，结论 FAIL**：唯一 1 个 job（`job_f427...`）到达终态 `partial_failed`；总结 3 个分片中 2 个因输出达到 2048 tokens 上限导致 `summary_invalid`，高光未启动、`result_version=0`；无自动重试、无 unknown 冻结，实际记账 CNY 0.104301（预算 CNY 5.00 未超限）。证据见 `ai-int/G4-B-execution-report.md`。
 - 失败根因 **G4B-RUN-I01** 已修复：Backend `669dbb2` 将总结单次输出上限提升到 8192 并同步预算预留与测试；**G4B-RUN-I04** 诊断补强由 `d118d70` 完成（`mobile_summary_nodes.error_code` 记录安全诊断码如 `llm_output_truncated`/`timeout`/`schema_invalid`，worker 记录阶段失败日志）。`669dbb2` CI run `50442860047` success；`d118d70` CI run `50443866770` success。

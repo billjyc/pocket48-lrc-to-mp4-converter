@@ -1,0 +1,51 @@
+RELEASE-01 真机测试汇总（HUAWEI NOH-AN00 / Android 12 / API 31 / HarmonyOS 4.2.0.196）
+================================================================================
+执行时间：2026-12-20 21:50 – 2026-12-21（CST）
+测试工具：adb `am instrument -w`（AndroidJUnitRunner）；长媒体测试使用保活脚本维持 MainActivity 前台，规避 HarmonyOS 后台冻结（见已知问题）。
+设备唯一性：adb devices 仅有 HUAWEI NOH-AN00；iQOO Neo 10、OPPO PGFM10 未连接，Pixel API36 模拟器未启动（历史记录 HVF error: HV_DENIED 未复测）。
+
+一、构建与基线（2026-12-20 21:27–21:55）
+- `./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug --no-configuration-cache`
+  → BUILD SUCCESSFUL in 13m 5s；JVM 843 passed / 0 failed / 0 errors / 0 skipped（118 个测试类）；Lint 0 errors / 124 warnings / 1 hint。
+- `./gradlew :app:assembleRelease --no-configuration-cache` → BUILD SUCCESSFUL in 7m 32s（未签名 app-release-unsigned.apk）。
+
+二、真机 UI / Compose 批次（Debug，main 合并基线代码 + 测试 APK 重新编译）
+- UI 主批次（instr-ui2.log）：Ux06SettingsTest、OutputSettingsTest、DefaultStyleScreenTest、ImportScreenTest、ImportScreenHomeTemplatesTest、ImportScreenAccessibilityTest、MyTemplatesScreenTest、CustomTemplateEditorScreenTest、EditorWorkspaceScreenTest、RenderTaskScreenTest、OutputSpecOverlayTest、ExportRangeControlsTest、FullscreenPreviewZoomTest、ExportHistoryScreenTest、DanmuStyleEditorTest、BrandResourcesTest
+  → OK (62 tests)。其中 OutputSettingsTest 首次因测试顺序污染（修改全局默认为 8:3/960×360 且未恢复）导致 ImportScreenAccessibilityTest 失败 1 项；修复测试隔离后整批 62/62 通过；OutputSettingsTest 单独连续重跑通过（instr-output-rerun2.log OK (1 test)）。
+- 编辑/组件 UI 批次（instr-ui3.log）：EditorCapabilityUiTest、ProjectFrameRateViewModelPersistenceTest、RelinkSheetTest、VideoRegionGestureTest、VideoSelectionBarTest、VideoRegionEditorOverlayTest、VideoRegionWarningTest、VideoAssetPanelTest、EditorVideoRegionWalkthroughTest、WorkspaceColorDialogTest → OK (48 tests)。
+- 修复后定向 UI 批次（最终分支 APK，instr-postfix2.log）：OutputSpecOverlayTest、EditorWorkspaceScreenTest、ImportScreenAccessibilityTest、OutputSettingsTest、ImportScreenTest → OK (29 tests)。
+
+三、AI 回归批次
+- Compose/UI（instr-ai-ui.log）：AiServiceSettingsScreenTest、AiWorkspaceScreenTest、Ai02PreviewDeviceTest → OK (35 tests)。
+- 设备端闭环（instr-ai-device.log）：Ai03CloseoutDeviceTest、AiClipBatchExportDeviceTest、Ai02CacheAndAccountDeviceTest、Ai02RecoveryDeviceTest → OK (11 tests)。
+- 说明：AiServiceSettingsScreenTest 首次因设备上残留旧版 androidTest APK 出现 1 项失败（旧版能力摘要实现）；使用当前源码重建并重装 androidTest APK 后 2/2 通过，并已在 AI-CLOSEOUT 报告与 Issue #120 中核对。Debug 构建使用 Fake AI 仓库，未发送真实网络/付费请求。
+
+四、媒体正确性 / 恢复 / 持久化批次
+- 媒体核心批（instr-media1.log）：Phase105MediaSpecsDeviceTest、CommentRendererAuditTest、CustomBackgroundExportTest、Ux05OffsetClipExportTest、PureDanmuWithVideoTest、ExportArtifactVerifierTest、ExportJournalTest、ExportEncoderCaptureTest、VideoFormatCompatibilityTest、ExportClipTest、ProjectDraftStoreTest、ProjectDraftStoreRecoveryTest、ProjectDraftStoreFrameRateTest、CustomTemplateStoreTest、VideoAssetStoreTest、ReplayAssetReuseTest
+  → 56/56 通过（该批次另有 3 项非产品失败：CompositionMediaRegressionTest 首轮因无前台 Activity 被系统冻结导致 Media3 watchdog 失败；VideoEngineTest/VideoRegionExportTest 为命令行包名写错导致的初始化错误）。
+- 失败类重跑（instr-media2.log）：CompositionMediaRegressionTest、VideoEngineTest、VideoRegionExportTest → OK (16 tests)。
+- 导出协调器（instr-coordinator-methods.log，逐方法隔离运行）：ExportCoordinatorEngineTest 13 个非熄屏方法 → 13/13 OK (1 test each)。
+- 熄屏导出（instr-screenoff.log，单独运行）：ExportCoordinatorEngineTest#exportKeepsProgressingWhileScreenOff → OK (1 test)，耗时 195.861s（设备进入 suspend 拉长；期间需外部唤醒，见已知问题）。
+- 门禁 / 合成引擎 / 引擎平价（instr-media4.log）：ExportCoordinatorGateTest OK (11 tests)；CompositionEngineTest OK (2 tests)；ExportEngineParityTest 8 个非长时方法（legacyEngineStillProducesValidVideo、media3EngineMatchesLegacyAcrossSizes、media3EngineHonoursNonZeroStartOffset、media3EngineRendersCustomBackgroundInsideRegion、media3EngineProgressIsMonotonicAndBounded、media3EngineCancelLeavesNoOutput、bothEnginesAgreeOnFontFamilyAndTextFormats、bothEnginesAgreeOnCustomBackgroundWithOffset）→ 8/8 OK (1 test each)。
+- 真实进程强杀恢复：Phase105ExportKillRecoveryDeviceTest phase1 → 预期 `Process crashed.`（Process.killProcess 触发）；phase2 → OK (1 test)，恢复为 Interrupted 且可继续导出。
+- 杂项（instr-misc.log）：AppPreferencesLegacyFrameRateTest 3、FrameRateJsonAndroidTest 7、CapabilityHiltInjectionTest 2、AndroidCapabilitySmokeTest 1、Ux02IdentityBaselineTest 1、Ux02PreviewParityTest 1 → 15 项通过；ReplayDownloadSmokeTest 依赖真实外网回放下载（15 分钟超时设计），本轮主动中断，未计为通过。
+- 修复后定向媒体批次（最终分支 APK，instr-postfix1.log）：Mp4PresentationDurationDeviceTest、VideoFormatCompatibilityTest、VideoAssetStoreTest、MediaExtractorAudioExtractorTest、ExoVideoPlayerTest → OK (25 tests)。
+
+五、真机手工链路（最终分支 Debug APK）
+1. 首次启动/首页/导入 Bottom Sheet/本地视频导入（muke_real_4min.mp4 → 旧元数据 241.604s；修复后 muke-real-4min-editlist.mp4 → 00:04:00.004）→ 见 screenshots/01–05、13、43、44。
+2. 编辑器四工具栏、输出规格浮层、项目菜单、全屏预览 → screenshots/05、11–16。
+3. 导出配置确认 → 1920×1080 5s（保留原声）导出成功并保存相册；ffprobe：H.264 150 帧 5.000s + AAC 5.016s，完整解码 PASS → screenshots/19–21、media/export-composition-5s.mp4。
+4. 修复后 edit-list 边界：输入终点 00:04:01.600 被拒绝「起止时间须在项目时长内，且至少相隔 34 毫秒」；导出 00:03:56.000–00:04:00.004 成功，成片 H.264 121 帧 4.033s + AAC 3.994s，完整解码 PASS → screenshots/44–45、media/export-editlist-tail.mp4。
+5. 真实样例 sample.lrc（仓库既有 332 条样例，经本机 HTTP + adb reverse 导入，Debug 本地夹具入口）：项目时长 20:30.980；导出 0–25s 1080p 纯弹幕无音轨；成片 H.264 750 帧 25.000s，完整解码 PASS；抽帧确认中文/emoji（🍋/🐯）与时间顺序正确 → screenshots/46–47、media/export-puredanmu-sample.mp4、puredanmu-sample-15s.png、puredanmu-sample-19s.png。
+6. 作品页历史/失效分组、冷启动恢复草稿区间（0–5s 保留）、设置全部分组（深/浅色）、模板空态/编辑器、AI 登录/AI 服务设置/AI 分析（Debug Fake）→ screenshots/22–42。
+7. 相册与剪映：
+   - MediaStore 查询确认 3 个新导出均登记：5.039s(5s 合成，旧构建)、4.033s(尾部合成)、25.000s(纯弹幕)，1920×1080，video/mp4。
+   - 作品页内打开尾部合成视频播放页 → screenshots/52。
+   - 纯弹幕 25s 通过系统分享面板导入剪映 22.6.0：剪映显示 1080P、时间线 00:25、无原声音轨条；播放到 00:14 显示「小朱同学🍋：看看吃蛋糕」→ screenshots/50、51。
+   - 尾部合成 4s 通过分享面板导入剪映：显示 1080P、时间线 00:04、画面缩略图与源尾部一致、可切换原声 → screenshots/53。
+   - 说明：剪映首次从分享面板“全部应用”误触另一行打开旧草稿（4s 蓝色旧测试片段，非本次文件）；修正按键坐标后正确导入本次文件并确认时间线时长与内容一致。未执行剪映内二次导出。
+
+六、最终门禁（最终分支源码）
+- 见 evidence/logs/final-gate-gradle.log：`./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease --no-configuration-cache` → BUILD SUCCESSFUL in 14m 49s；JVM 850 passed / 0 failed / 0 errors / 0 skipped；Lint 0 errors / 124 warnings / 1 hint；Release 未签名 APK SHA-256 6924f5787bc5d3e8ae2d20241e43990a2065d75f383c4d0aff2739dda781b543。
+- 新增 JVM：Mp4PresentationDurationTest 6 项、OutputSpecPresentationTest 新增 1 项。
+- 构建说明：真机验证所用 Debug/AndroidTest APK 为 23:22 构建（SHA-256：Debug 675a79879094076c6746f5a6f7cac129a40f3d9facd211ec007892de6b0dbc1e；AndroidTest 501f451574e90acd223e43be50bfd17b4eb43227f87a0338f5045fb90e1ce533）；其后源码仅对 Mp4PresentationDuration 增加 box 长度溢出保护（不改变正常文件行为，JVM 6 项与最终全量 850 项均通过，Release 构建包含该保护）。

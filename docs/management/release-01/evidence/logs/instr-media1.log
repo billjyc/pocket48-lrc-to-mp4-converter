@@ -1,0 +1,177 @@
+
+com.pockt48.lrc_to_cc_video.data.export.Phase105MediaSpecsDeviceTest:.
+com.pockt48.lrc_to_cc_video.data.export.CommentRendererAuditTest:....
+com.pockt48.lrc_to_cc_video.data.export.CustomBackgroundExportTest:..
+com.pockt48.lrc_to_cc_video.data.export.engine.CompositionMediaRegressionTest:
+Error in thirtySecondCompositionCompletesWithAudio(com.pockt48.lrc_to_cc_video.data.export.engine.CompositionMediaRegressionTest):
+java.lang.IllegalStateException: 视频生成失败：Muxer error
+	at com.pockt48.lrc_to_cc_video.data.export.engine.Media3ExportEngine$awaitCompletion$2$1$1.onError(Media3ExportEngine.kt:530)
+	at androidx.media3.transformer.Transformer$ExportOperationListener.lambda$onError$1$androidx-media3-transformer-Transformer$ExportOperationListener(Transformer.java:1512)
+	at androidx.media3.transformer.Transformer$ExportOperationListener$$ExternalSyntheticLambda1.invoke(D8$$SyntheticClass:0)
+	at androidx.media3.common.util.ListenerSet$ListenerHolder.invoke(ListenerSet.java:466)
+	at androidx.media3.common.util.ListenerSet.lambda$queueEvent$0(ListenerSet.java:334)
+	at androidx.media3.common.util.ListenerSet$$ExternalSyntheticLambda1.run(D8$$SyntheticClass:0)
+	at androidx.media3.common.util.ListenerSet.flushEvents(ListenerSet.java:358)
+	at androidx.media3.common.util.ListenerSet.sendEvent(ListenerSet.java:386)
+	at androidx.media3.common.util.ListenerSet.sendEvent(ListenerSet.java:373)
+	at androidx.media3.transformer.Transformer$ExportOperationListener.onError(Transformer.java:1511)
+	at androidx.media3.transformer.DefaultExportOperation$ComponentListener.onError(DefaultExportOperation.java:194)
+	at androidx.media3.transformer.TransformerInternal.lambda$endInternal$0$androidx-media3-transformer-TransformerInternal(TransformerInternal.java:521)
+	at androidx.media3.transformer.TransformerInternal$$ExternalSyntheticLambda2.run(D8$$SyntheticClass:0)
+	at android.os.Handler.handleCallback(Handler.java:966)
+	at android.os.Handler.dispatchMessage(Handler.java:110)
+	at android.os.Looper.loopOnce(Looper.java:205)
+	at android.os.Looper.loop(Looper.java:293)
+	at android.app.ActivityThread.loopProcess(ActivityThread.java:10022)
+	at android.app.ActivityThread.main(ActivityThread.java:10011)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:586)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:1242)
+Caused by: androidx.media3.transformer.ExportException: Muxer error
+	at androidx.media3.transformer.Transformer.lambda$maybeInitializeExportWatchdogTimer$0$androidx-media3-transformer-Transformer(Transformer.java:1301)
+	at androidx.media3.transformer.Transformer$$ExternalSyntheticLambda1.onTimeout(D8$$SyntheticClass:0)
+	at androidx.media3.transformer.WatchdogTimer$$ExternalSyntheticLambda0.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:462)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:266)
+	at java.util.concurrent.ScheduledThreadPoolExecutor$ScheduledFutureTask.run(ScheduledThreadPoolExecutor.java:301)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+	at java.lang.Thread.run(Thread.java:933)
+Caused by: java.lang.IllegalStateException: Abort: no output sample written in the last 10000 milliseconds. DebugTrace: "Tracing disabled"
+	at androidx.media3.transformer.Transformer.lambda$maybeInitializeExportWatchdogTimer$0$androidx-media3-transformer-Transformer(Transformer.java:1303)
+	... 8 more
+.
+com.pockt48.lrc_to_cc_video.data.export.engine.Ux05OffsetClipExportTest:..
+com.pockt48.lrc_to_cc_video.data.export.engine.PureDanmuWithVideoTest:.
+com.pockt48.lrc_to_cc_video.data.export.ExportArtifactVerifierTest:.........
+com.pockt48.lrc_to_cc_video.data.export.ExportJournalTest:......
+com.pockt48.lrc_to_cc_video.data.export.ExportEncoderCaptureTest:......
+com.pockt48.lrc_to_cc_video.data.video.VideoFormatCompatibilityTest:..
+com.pockt48.lrc_to_cc_video.data.video.VideoEngineTest:
+Error in initializationError(com.pockt48.lrc_to_cc_video.data.video.VideoEngineTest):
+java.lang.RuntimeException: Failed loading specified test class 'com.pockt48.lrc_to_cc_video.data.video.VideoEngineTest'
+	at androidx.test.internal.runner.DirectTestLoader.doCreateRunner(DirectTestLoader.java:50)
+	at androidx.test.internal.runner.TestLoader.getRunnersFor(TestLoader.java:64)
+	at androidx.test.internal.runner.TestRequestBuilder.build(TestRequestBuilder.java:842)
+	at androidx.test.runner.AndroidJUnitRunner.buildRequest(AndroidJUnitRunner.java:672)
+	at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:453)
+	at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2338)
+Caused by: java.lang.ClassNotFoundException: com.pockt48.lrc_to_cc_video.data.video.VideoEngineTest
+	at java.lang.Class.classForName(Native Method)
+	at java.lang.Class.forName(Class.java:454)
+	at androidx.test.internal.runner.DirectTestLoader.doCreateRunner(DirectTestLoader.java:44)
+	... 5 more
+Caused by: java.lang.ClassNotFoundException: Didn't find class "com.pockt48.lrc_to_cc_video.data.video.VideoEngineTest" on path: DexPathList[[zip file "/data/app/~~cNpJIJkImKF2IO6IK3jm_A==/com.pockt48.lrc_to_cc_video.debug.test-cF1mf-Vf0FdiNExfsPmmOA==/base.apk", zip file "/data/app/~~UsfT8xdgj45YNOb4sEgn0g==/com.pockt48.lrc_to_cc_video.debug-fOuhywIyBlo2mDEPRLo9AA==/base.apk"],nativeLibraryDirectories=[/data/app/~~cNpJIJkImKF2IO6IK3jm_A==/com.pockt48.lrc_to_cc_video.debug.test-cF1mf-Vf0FdiNExfsPmmOA==/lib/arm64, /data/app/~~UsfT8xdgj45YNOb4sEgn0g==/com.pockt48.lrc_to_cc_video.debug-fOuhywIyBlo2mDEPRLo9AA==/lib/arm64, /data/app/~~cNpJIJkImKF2IO6IK3jm_A==/com.pockt48.lrc_to_cc_video.debug.test-cF1mf-Vf0FdiNExfsPmmOA==/base.apk!/lib/arm64-v8a, /data/app/~~UsfT8xdgj45YNOb4sEgn0g==/com.pockt48.lrc_to_cc_video.debug-fOuhywIyBlo2mDEPRLo9AA==/base.apk!/lib/arm64-v8a, /system/lib64, /hw_product/lib64, /system/lib64/module/multimedia, /system/product/lib64]]
+	at dalvik.system.BaseDexClassLoader.findClass(BaseDexClassLoader.java:218)
+	at java.lang.ClassLoader.loadClass(ClassLoader.java:379)
+	at java.lang.ClassLoader.loadClass(ClassLoader.java:312)
+	... 8 more
+
+com.pockt48.lrc_to_cc_video.data.export.ExportClipTest:...
+com.pockt48.lrc_to_cc_video.data.export.VideoRegionExportTest:
+Error in initializationError(com.pockt48.lrc_to_cc_video.data.export.VideoRegionExportTest):
+java.lang.RuntimeException: Failed loading specified test class 'com.pockt48.lrc_to_cc_video.data.export.VideoRegionExportTest'
+	at androidx.test.internal.runner.DirectTestLoader.doCreateRunner(DirectTestLoader.java:50)
+	at androidx.test.internal.runner.TestLoader.getRunnersFor(TestLoader.java:64)
+	at androidx.test.internal.runner.TestRequestBuilder.build(TestRequestBuilder.java:842)
+	at androidx.test.runner.AndroidJUnitRunner.buildRequest(AndroidJUnitRunner.java:672)
+	at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:453)
+	at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2338)
+Caused by: java.lang.ClassNotFoundException: com.pockt48.lrc_to_cc_video.data.export.VideoRegionExportTest
+	at java.lang.Class.classForName(Native Method)
+	at java.lang.Class.forName(Class.java:454)
+	at androidx.test.internal.runner.DirectTestLoader.doCreateRunner(DirectTestLoader.java:44)
+	... 5 more
+Caused by: java.lang.ClassNotFoundException: Didn't find class "com.pockt48.lrc_to_cc_video.data.export.VideoRegionExportTest" on path: DexPathList[[zip file "/data/app/~~cNpJIJkImKF2IO6IK3jm_A==/com.pockt48.lrc_to_cc_video.debug.test-cF1mf-Vf0FdiNExfsPmmOA==/base.apk", zip file "/data/app/~~UsfT8xdgj45YNOb4sEgn0g==/com.pockt48.lrc_to_cc_video.debug-fOuhywIyBlo2mDEPRLo9AA==/base.apk"],nativeLibraryDirectories=[/data/app/~~cNpJIJkImKF2IO6IK3jm_A==/com.pockt48.lrc_to_cc_video.debug.test-cF1mf-Vf0FdiNExfsPmmOA==/lib/arm64, /data/app/~~UsfT8xdgj45YNOb4sEgn0g==/com.pockt48.lrc_to_cc_video.debug-fOuhywIyBlo2mDEPRLo9AA==/lib/arm64, /data/app/~~cNpJIJkImKF2IO6IK3jm_A==/com.pockt48.lrc_to_cc_video.debug.test-cF1mf-Vf0FdiNExfsPmmOA==/base.apk!/lib/arm64-v8a, /data/app/~~UsfT8xdgj45YNOb4sEgn0g==/com.pockt48.lrc_to_cc_video.debug-fOuhywIyBlo2mDEPRLo9AA==/base.apk!/lib/arm64-v8a, /system/lib64, /hw_product/lib64, /system/lib64/module/multimedia, /system/product/lib64]]
+	at dalvik.system.BaseDexClassLoader.findClass(BaseDexClassLoader.java:218)
+	at java.lang.ClassLoader.loadClass(ClassLoader.java:379)
+	at java.lang.ClassLoader.loadClass(ClassLoader.java:312)
+	... 8 more
+
+com.pockt48.lrc_to_cc_video.data.settings.ProjectDraftStoreTest:.
+com.pockt48.lrc_to_cc_video.data.settings.ProjectDraftStoreRecoveryTest:.....
+com.pockt48.lrc_to_cc_video.data.settings.ProjectDraftStoreFrameRateTest:.....
+com.pockt48.lrc_to_cc_video.data.settings.CustomTemplateStoreTest:..
+com.pockt48.lrc_to_cc_video.data.video.VideoAssetStoreTest:..........
+com.pockt48.lrc_to_cc_video.data.video.ReplayAssetReuseTest:.
+
+Time: 889.809
+There were 3 failures:
+1) thirtySecondCompositionCompletesWithAudio(com.pockt48.lrc_to_cc_video.data.export.engine.CompositionMediaRegressionTest)
+java.lang.IllegalStateException: 视频生成失败：Muxer error
+	at com.pockt48.lrc_to_cc_video.data.export.engine.Media3ExportEngine$awaitCompletion$2$1$1.onError(Media3ExportEngine.kt:530)
+	at androidx.media3.transformer.Transformer$ExportOperationListener.lambda$onError$1$androidx-media3-transformer-Transformer$ExportOperationListener(Transformer.java:1512)
+	at androidx.media3.transformer.Transformer$ExportOperationListener$$ExternalSyntheticLambda1.invoke(D8$$SyntheticClass:0)
+	at androidx.media3.common.util.ListenerSet$ListenerHolder.invoke(ListenerSet.java:466)
+	at androidx.media3.common.util.ListenerSet.lambda$queueEvent$0(ListenerSet.java:334)
+	at androidx.media3.common.util.ListenerSet$$ExternalSyntheticLambda1.run(D8$$SyntheticClass:0)
+	at androidx.media3.common.util.ListenerSet.flushEvents(ListenerSet.java:358)
+	at androidx.media3.common.util.ListenerSet.sendEvent(ListenerSet.java:386)
+	at androidx.media3.common.util.ListenerSet.sendEvent(ListenerSet.java:373)
+	at androidx.media3.transformer.Transformer$ExportOperationListener.onError(Transformer.java:1511)
+	at androidx.media3.transformer.DefaultExportOperation$ComponentListener.onError(DefaultExportOperation.java:194)
+	at androidx.media3.transformer.TransformerInternal.lambda$endInternal$0$androidx-media3-transformer-TransformerInternal(TransformerInternal.java:521)
+	at androidx.media3.transformer.TransformerInternal$$ExternalSyntheticLambda2.run(D8$$SyntheticClass:0)
+	at android.os.Handler.handleCallback(Handler.java:966)
+	at android.os.Handler.dispatchMessage(Handler.java:110)
+	at android.os.Looper.loopOnce(Looper.java:205)
+	at android.os.Looper.loop(Looper.java:293)
+	at android.app.ActivityThread.loopProcess(ActivityThread.java:10022)
+	at android.app.ActivityThread.main(ActivityThread.java:10011)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:586)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:1242)
+Caused by: androidx.media3.transformer.ExportException: Muxer error
+	at androidx.media3.transformer.Transformer.lambda$maybeInitializeExportWatchdogTimer$0$androidx-media3-transformer-Transformer(Transformer.java:1301)
+	at androidx.media3.transformer.Transformer$$ExternalSyntheticLambda1.onTimeout(D8$$SyntheticClass:0)
+	at androidx.media3.transformer.WatchdogTimer$$ExternalSyntheticLambda0.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:462)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:266)
+	at java.util.concurrent.ScheduledThreadPoolExecutor$ScheduledFutureTask.run(ScheduledThreadPoolExecutor.java:301)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+	at java.lang.Thread.run(Thread.java:933)
+Caused by: java.lang.IllegalStateException: Abort: no output sample written in the last 10000 milliseconds. DebugTrace: "Tracing disabled"
+	at androidx.media3.transformer.Transformer.lambda$maybeInitializeExportWatchdogTimer$0$androidx-media3-transformer-Transformer(Transformer.java:1303)
+	... 8 more
+2) initializationError(com.pockt48.lrc_to_cc_video.data.video.VideoEngineTest)
+java.lang.RuntimeException: Failed loading specified test class 'com.pockt48.lrc_to_cc_video.data.video.VideoEngineTest'
+	at androidx.test.internal.runner.DirectTestLoader.doCreateRunner(DirectTestLoader.java:50)
+	at androidx.test.internal.runner.TestLoader.getRunnersFor(TestLoader.java:64)
+	at androidx.test.internal.runner.TestRequestBuilder.build(TestRequestBuilder.java:842)
+	at androidx.test.runner.AndroidJUnitRunner.buildRequest(AndroidJUnitRunner.java:672)
+	at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:453)
+	at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2338)
+Caused by: java.lang.ClassNotFoundException: com.pockt48.lrc_to_cc_video.data.video.VideoEngineTest
+	at java.lang.Class.classForName(Native Method)
+	at java.lang.Class.forName(Class.java:454)
+	at androidx.test.internal.runner.DirectTestLoader.doCreateRunner(DirectTestLoader.java:44)
+	... 5 more
+Caused by: java.lang.ClassNotFoundException: Didn't find class "com.pockt48.lrc_to_cc_video.data.video.VideoEngineTest" on path: DexPathList[[zip file "/data/app/~~cNpJIJkImKF2IO6IK3jm_A==/com.pockt48.lrc_to_cc_video.debug.test-cF1mf-Vf0FdiNExfsPmmOA==/base.apk", zip file "/data/app/~~UsfT8xdgj45YNOb4sEgn0g==/com.pockt48.lrc_to_cc_video.debug-fOuhywIyBlo2mDEPRLo9AA==/base.apk"],nativeLibraryDirectories=[/data/app/~~cNpJIJkImKF2IO6IK3jm_A==/com.pockt48.lrc_to_cc_video.debug.test-cF1mf-Vf0FdiNExfsPmmOA==/lib/arm64, /data/app/~~UsfT8xdgj45YNOb4sEgn0g==/com.pockt48.lrc_to_cc_video.debug-fOuhywIyBlo2mDEPRLo9AA==/lib/arm64, /data/app/~~cNpJIJkImKF2IO6IK3jm_A==/com.pockt48.lrc_to_cc_video.debug.test-cF1mf-Vf0FdiNExfsPmmOA==/base.apk!/lib/arm64-v8a, /data/app/~~UsfT8xdgj45YNOb4sEgn0g==/com.pockt48.lrc_to_cc_video.debug-fOuhywIyBlo2mDEPRLo9AA==/base.apk!/lib/arm64-v8a, /system/lib64, /hw_product/lib64, /system/lib64/module/multimedia, /system/product/lib64]]
+	at dalvik.system.BaseDexClassLoader.findClass(BaseDexClassLoader.java:218)
+	at java.lang.ClassLoader.loadClass(ClassLoader.java:379)
+	at java.lang.ClassLoader.loadClass(ClassLoader.java:312)
+	... 8 more
+3) initializationError(com.pockt48.lrc_to_cc_video.data.export.VideoRegionExportTest)
+java.lang.RuntimeException: Failed loading specified test class 'com.pockt48.lrc_to_cc_video.data.export.VideoRegionExportTest'
+	at androidx.test.internal.runner.DirectTestLoader.doCreateRunner(DirectTestLoader.java:50)
+	at androidx.test.internal.runner.TestLoader.getRunnersFor(TestLoader.java:64)
+	at androidx.test.internal.runner.TestRequestBuilder.build(TestRequestBuilder.java:842)
+	at androidx.test.runner.AndroidJUnitRunner.buildRequest(AndroidJUnitRunner.java:672)
+	at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:453)
+	at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2338)
+Caused by: java.lang.ClassNotFoundException: com.pockt48.lrc_to_cc_video.data.export.VideoRegionExportTest
+	at java.lang.Class.classForName(Native Method)
+	at java.lang.Class.forName(Class.java:454)
+	at androidx.test.internal.runner.DirectTestLoader.doCreateRunner(DirectTestLoader.java:44)
+	... 5 more
+Caused by: java.lang.ClassNotFoundException: Didn't find class "com.pockt48.lrc_to_cc_video.data.export.VideoRegionExportTest" on path: DexPathList[[zip file "/data/app/~~cNpJIJkImKF2IO6IK3jm_A==/com.pockt48.lrc_to_cc_video.debug.test-cF1mf-Vf0FdiNExfsPmmOA==/base.apk", zip file "/data/app/~~UsfT8xdgj45YNOb4sEgn0g==/com.pockt48.lrc_to_cc_video.debug-fOuhywIyBlo2mDEPRLo9AA==/base.apk"],nativeLibraryDirectories=[/data/app/~~cNpJIJkImKF2IO6IK3jm_A==/com.pockt48.lrc_to_cc_video.debug.test-cF1mf-Vf0FdiNExfsPmmOA==/lib/arm64, /data/app/~~UsfT8xdgj45YNOb4sEgn0g==/com.pockt48.lrc_to_cc_video.debug-fOuhywIyBlo2mDEPRLo9AA==/lib/arm64, /data/app/~~cNpJIJkImKF2IO6IK3jm_A==/com.pockt48.lrc_to_cc_video.debug.test-cF1mf-Vf0FdiNExfsPmmOA==/base.apk!/lib/arm64-v8a, /data/app/~~UsfT8xdgj45YNOb4sEgn0g==/com.pockt48.lrc_to_cc_video.debug-fOuhywIyBlo2mDEPRLo9AA==/base.apk!/lib/arm64-v8a, /system/lib64, /hw_product/lib64, /system/lib64/module/multimedia, /system/product/lib64]]
+	at dalvik.system.BaseDexClassLoader.findClass(BaseDexClassLoader.java:218)
+	at java.lang.ClassLoader.loadClass(ClassLoader.java:379)
+	at java.lang.ClassLoader.loadClass(ClassLoader.java:312)
+	... 8 more
+
+FAILURES!!!
+Tests run: 64,  Failures: 3
+
+

@@ -1,0 +1,53 @@
+RELEASE-01 Release APK 静态审计（2026-12-21 00:19:06 CST）
+APK：app/build/outputs/apk/release/app-release-unsigned.apk
+SHA-256：6924f5787bc5d3e8ae2d20241e43990a2065d75f383c4d0aff2739dda781b543
+大小：44696034 bytes
+
+== apksigner verify --print-certs ==
+DOES NOT VERIFY
+ERROR: Missing META-INF/MANIFEST.MF
+
+== badging ==
+package: name='com.pockt48.lrc_to_cc_video' versionCode='1' versionName='1.0' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
+targetSdkVersion:'37'
+uses-permission: name='android.permission.INTERNET'
+uses-permission: name='android.permission.FOREGROUND_SERVICE'
+uses-permission: name='android.permission.FOREGROUND_SERVICE_DATA_SYNC'
+uses-permission: name='android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING'
+uses-permission: name='android.permission.POST_NOTIFICATIONS'
+uses-permission: name='android.permission.WRITE_EXTERNAL_STORAGE' maxSdkVersion='28'
+uses-permission: name='android.permission.ACCESS_NETWORK_STATE'
+uses-permission: name='android.permission.WAKE_LOCK'
+uses-permission: name='com.pockt48.lrc_to_cc_video.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
+uses-permission: name='android.permission.READ_EXTERNAL_STORAGE' maxSdkVersion='28'
+native-code: 'arm64-v8a' 'armeabi-v7a'
+
+== manifest 关键项 ==
+        A: http://schemas.android.com/apk/res/android:allowBackup(0x01010280)=false
+        A: http://schemas.android.com/apk/res/android:usesCleartextTraffic(0x010104ec)=false
+        A: http://schemas.android.com/apk/res/android:networkSecurityConfig(0x01010527)=@0x7f0f0002
+            A: http://schemas.android.com/apk/res/android:exported(0x01010010)=true
+            A: http://schemas.android.com/apk/res/android:exported(0x01010010)=false
+            A: http://schemas.android.com/apk/res/android:foregroundServiceType(0x01010599)=0x00002001
+            A: http://schemas.android.com/apk/res/android:exported(0x01010010)=false
+            A: http://schemas.android.com/apk/res/android:foregroundServiceType(0x01010599)=0x00000001
+            A: http://schemas.android.com/apk/res/android:exported(0x01010010)=false
+            A: http://schemas.android.com/apk/res/android:exported(0x01010010)=true
+
+== native 库 ==
+  11 arm64-v8a
+  11 armeabi-v7a
+
+== mapping ==
+-rw-r--r--  1 jiayicong  staff  43960515 12月 21 00:13 app/build/outputs/mapping/release/mapping.txt
+GlUtil.deleteSyncObject 映射出现次数：9
+
+== Debug 类隔离检查 ==
+DebugExportEngineReceiver/BootstrapRunner/B05PublishGate 命中 dex 数：0
+FakeAiRepository 相关类命中 dex 文件：classes.dex 
+（BuildConfig.AI_USE_FAKE=false / AI_PRODUCTION_ENABLED=false 使 Fake 不可达；无调试入口 Activity/Receiver）
+
+== 备份/网络配置源文件 ==
+network_security_config: cleartextTrafficPermitted="false"
+manifest usesCleartextTraffic: usesCleartextTraffic="false"
+manifest allowBackup: allowBackup="false"

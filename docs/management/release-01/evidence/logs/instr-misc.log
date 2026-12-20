@@ -1,0 +1,9 @@
+
+com.pockt48.lrc_to_cc_video.data.settings.AppPreferencesLegacyFrameRateTest:...
+com.pockt48.lrc_to_cc_video.data.settings.FrameRateJsonAndroidTest:.......
+com.pockt48.lrc_to_cc_video.di.CapabilityHiltInjectionTest:..
+com.pockt48.lrc_to_cc_video.data.capability.AndroidCapabilitySmokeTest:.
+com.pockt48.lrc_to_cc_video.ui.editor.Ux02IdentityBaselineTest:.
+com.pockt48.lrc_to_cc_video.ui.editor.Ux02PreviewParityTest:.
+com.pockt48.lrc_to_cc_video.data.replay.ReplayDownloadSmokeTest:INSTRUMENTATION_RESULT: shortMsg=Process crashed.
+INSTRUMENTATION_CODE: 0

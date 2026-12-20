@@ -1,0 +1,7 @@
+RELEASE-01 安全扫描摘要（2026-12-21 00:09:14 CST）
+范围：app/src/main, app/src/debug, build.gradle.kts, AndroidManifest, res/xml, 本轮 git diff
+1) 凭据模式扫描（LTAI/AccessKey/Secret/sk-/Bearer 长 token/api_key=）: 未发现真实凭据；FakeAiRepository 仅含测试占位账号 demo/example（Debug Fake 专用）。
+2) 正式域名/地址硬编码：app/src/main 仅包含 Pocket48 公共 API（pocketapi.48.cn）与 h5 链接示例；AI 服务地址由用户输入；无正式后端密钥/域名硬编码。
+3) Release 包检查：见 logs/release-audit.txt（无 DebugExportEngineReceiver/BootstrapRunner；cleartext=false；allowBackup=false）。
+4) 本轮 git diff：未新增密钥/Token/设备序列号/用户隐私数据；docs 新证据设备序列号已 REDACTED。
+5) 历史文档既存披露（沿用 AI-CLOSEOUT §6）：测试占位值、项目测试账号标识、生产域名与 job/up 标识、提交作者邮箱；未重写 Git 历史，不在本报告复述。
