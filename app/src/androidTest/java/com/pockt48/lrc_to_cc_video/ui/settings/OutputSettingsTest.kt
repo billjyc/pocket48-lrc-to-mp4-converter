@@ -54,9 +54,11 @@ class OutputSettingsTest {
         }
         compose.onNodeWithText("8:3").performScrollTo().assertExists()
         compose.onNodeWithContentDescription("返回").performClick()
+        // 首页只保留「默认画面」一行分辨率摘要；默认导出设置行仅说明格式与音轨。
         compose.waitUntil(10_000) {
-            compose.onAllNodesWithText("960×360").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("960×360", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
+        compose.onNodeWithText("MP4 · H.264 · 无音频").assertExists()
 
         compose.onNodeWithText("存储管理").performScrollTo().performClick()
         compose.onNode(hasSetTextAction()).performTextReplacement("../other")

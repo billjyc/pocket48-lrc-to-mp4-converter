@@ -147,6 +147,7 @@ internal fun EditorWorkspaceScreen(
     onSaveDefaults: (() -> Unit)? = null,
     videoPlayer: VideoPlayer? = null,
     onAnalyze: (() -> Unit)? = null,
+    aiNeedsReplayDownload: Boolean = false,
 ) {
     var tool by rememberSaveable { mutableStateOf(EditorTool.Style) }
     var styleTab by rememberSaveable { mutableStateOf(StyleTab.Presets) }
@@ -158,6 +159,7 @@ internal fun EditorWorkspaceScreen(
     var showMenu by rememberSaveable { mutableStateOf(false) }
     var confirmReset by rememberSaveable { mutableStateOf(false) }
     var confirmApplyDefaults by rememberSaveable { mutableStateOf(false) }
+    var confirmAiDownload by rememberSaveable { mutableStateOf(false) }
     var chooseTemplatePicture by rememberSaveable { mutableStateOf(false) }
     val panelStates = rememberSaveableStateHolder()
     val style = state.style
@@ -200,7 +202,10 @@ internal fun EditorWorkspaceScreen(
                         DropdownMenu(showMenu, onDismissRequest = { showMenu = false }) {
                             if (onAnalyze != null) DropdownMenuItem(
                                 text = { Text("AI 分析") },
-                                onClick = { showMenu = false; onAnalyze() },
+                                onClick = {
+                                    showMenu = false
+                                    if (aiNeedsReplayDownload) confirmAiDownload = true else onAnalyze()
+                                },
                             )
                             DropdownMenuItem(text = { Text(stringResource(R.string.style_apply_defaults)) }, onClick = {
                                 showMenu = false
@@ -445,6 +450,18 @@ internal fun EditorWorkspaceScreen(
             onEvent(EditorUiEvent.ResetStyle)
         }) { Text(stringResource(R.string.style_restore_project)) } },
         dismissButton = { TextButton(onClick = { confirmReset = false }) { Text(stringResource(android.R.string.cancel)) } },
+    )
+    if (confirmAiDownload && onAnalyze != null) AlertDialog(
+        onDismissRequest = { confirmAiDownload = false },
+        title = { Text(stringResource(R.string.workspace_ai_download_confirm_title)) },
+        text = { Text(stringResource(R.string.workspace_ai_download_confirm_message)) },
+        confirmButton = { TextButton(
+            onClick = { confirmAiDownload = false; onAnalyze() },
+            modifier = Modifier.testTag("workspace-ai-download-confirm"),
+        ) { Text(stringResource(R.string.workspace_ai_download_start)) } },
+        dismissButton = { TextButton(onClick = { confirmAiDownload = false }) {
+            Text(stringResource(R.string.workspace_ai_download_cancel))
+        } },
     )
 }
 

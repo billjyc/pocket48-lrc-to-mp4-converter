@@ -56,6 +56,8 @@ class EditorWorkspaceScreenTest {
         onTemplate: (TemplateEditorAction) -> Unit = {},
         onSaveDefaults: (() -> Unit)? = null,
         outputChoices: WorkspaceOutput = WorkspaceOutput(null, VideoSize.MEDIUM, emptyList(), setOf(VideoSize.MEDIUM)),
+        onAnalyze: (() -> Unit)? = null,
+        aiNeedsReplayDownload: Boolean = false,
         onGenerate: () -> Unit,
     ) {
         compose.setContent {
@@ -92,6 +94,8 @@ class EditorWorkspaceScreenTest {
                 onGenerate = onGenerate,
                 onFullscreen = {},
                 onSaveDefaults = onSaveDefaults,
+                onAnalyze = onAnalyze,
+                aiNeedsReplayDownload = aiNeedsReplayDownload,
             )
         }
     }
@@ -517,6 +521,31 @@ class EditorWorkspaceScreenTest {
         compose.onNodeWithText("取消").performClick()
         compose.onNodeWithText("恢复本项目的默认样式、布局、背景、时间和输出尺寸？已导入留言与已保存模板会保留。")
             .assertDoesNotExist()
+    }
+
+    @Test
+    fun aiAnalyzeOnReplayLinkConfirmsDownloadBeforeStarting() {
+        val editor = mutableStateOf(initialState())
+        val playback = EditorPlayback(mutableLongStateOf(0L))
+        var analyzes = 0
+        showWorkspace(
+            editor,
+            playback,
+            onGenerate = {},
+            onAnalyze = { analyzes++ },
+            aiNeedsReplayDownload = true,
+        )
+        compose.onNodeWithContentDescription("项目操作").performClick()
+        compose.onNodeWithText("AI 分析").performClick()
+        compose.runOnIdle { assertEquals(0, analyzes) }
+        compose.onNodeWithText("下载回放并开始 AI 分析").assertIsDisplayed()
+        compose.onNodeWithText("取消").performClick()
+        compose.runOnIdle { assertEquals(0, analyzes) }
+
+        compose.onNodeWithContentDescription("项目操作").performClick()
+        compose.onNodeWithText("AI 分析").performClick()
+        compose.onNodeWithText("开始下载").performClick()
+        compose.runOnIdle { assertEquals(1, analyzes) }
     }
 
     @Test

@@ -53,7 +53,10 @@ internal enum class AiCloudPhase { Transcribing, Summarizing, Highlighting, Sync
 internal sealed interface AiSourceLoad {
     data object ResolvingLink : AiSourceLoad
 
-    data class Downloading(val progress: ReplayDownloadProgress) : AiSourceLoad
+    data class Downloading(
+        val progress: ReplayDownloadProgress,
+        val cancelling: Boolean = false,
+    ) : AiSourceLoad
 
     data class Importing(val progress: ImportVideoProgress) : AiSourceLoad
 }
@@ -71,6 +74,8 @@ internal data class AiSourceUi(
     val asset: VideoAsset? = null,
     val fromReplay: Boolean = false,
     val error: String? = null,
+    /** 回放下载失败/取消/中断后仍保留原链接，可直接重试而不必重新粘贴。 */
+    val canRetryLink: Boolean = false,
 ) {
     val readyForConsent: Boolean
         get() = loading == null && asset != null && asset.available && asset.metadata.hasAudio
@@ -221,6 +226,10 @@ internal sealed interface AiEvent {
     data class VideoPicked(val uri: String, val purpose: AiPickPurpose) : AiEvent
 
     data class LinkSubmitted(val raw: String) : AiEvent
+
+    data object CancelSourceLoad : AiEvent
+
+    data object RetryLinkDownload : AiEvent
 
     data class ServerAddressChanged(val value: String) : AiEvent
 

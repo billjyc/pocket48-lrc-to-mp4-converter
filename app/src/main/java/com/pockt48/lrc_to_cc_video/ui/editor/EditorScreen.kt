@@ -421,7 +421,8 @@ internal fun EditorScreen(
                 onGenerate = requestExport, onSaveDefaults = { confirmDefaults = true }, onFullscreen = {
                     previewFromStyle = true
                     page = WorkspacePage.Preview
-                }, videoPlayer = videoPlayer)
+                }, videoPlayer = videoPlayer,
+                aiNeedsReplayDownload = link != null && state.replayDownloadable && video?.available != true)
         }
     } else if (page == WorkspacePage.Templates) {
         MyTemplatesScreen(templateState, loadImage, templates::onEvent, onNew = { openTemplate(true, TemplateEditorAction.Region) }, onBack = back)

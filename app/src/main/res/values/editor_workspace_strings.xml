@@ -155,6 +155,7 @@
     <string name="video_download_interrupted_hint">已保留已下载分片，重试会从断点续传</string>
     <string name="video_download_resume">继续下载</string>
     <string name="video_download_progress_unknown">已下载 %1$s</string>
+    <string name="video_download_estimated_size">约 %1$s</string>
     <string name="video_download_stage_preparing">正在准备</string>
     <string name="video_download_stage_downloading">正在下载分片 %1$d/%2$d</string>
     <string name="video_download_stage_assembling">正在拼接分片</string>

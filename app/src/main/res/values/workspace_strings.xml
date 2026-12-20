@@ -4,6 +4,10 @@
     <string name="workspace_open_task">生成中 · 查看进度</string>
     <string name="workspace_last_export">查看上次导出</string>
     <string name="workspace_import_hint">粘贴口袋48分享链接或输入直播 ID，自动读取回放弹幕。</string>
+    <string name="workspace_ai_download_confirm_title">下载回放并开始 AI 分析</string>
+    <string name="workspace_ai_download_confirm_message">当前素材来自直播链接，手机本地还没有回放视频。AI 分析前需先下载回放；文件大小在开始后显示，估算总量会标注「约」。下载完成后仍需确认音频上传授权，不会自动付费。</string>
+    <string name="workspace_ai_download_start">开始下载</string>
+    <string name="workspace_ai_download_cancel">取消</string>
     <string name="workspace_paste">粘贴</string>
     <string name="workspace_clipboard_empty">剪贴板没有可粘贴的文本。</string>
     <string name="workspace_downloading_percent">正在下载 · %1$d%%</string>

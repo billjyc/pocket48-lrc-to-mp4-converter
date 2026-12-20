@@ -57,6 +57,8 @@ import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiClipExports
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiHighlightReviewLoad
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiHighlightReviewStore
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiRepository
+import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadProgress
+import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadStage
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadState
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayMediaSource
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
@@ -92,6 +94,14 @@ import org.junit.Test
 class AiWorkspaceViewModelTest {
     private val examples = AiTestFixtures.examples()
     private val serverInput = "https://api.example.com"
+    private val liveId = "1341159893559480320"
+    private val replayMedia = ReplayMediaSource(
+        liveId = liveId,
+        playlistUrl = "https://idol-vod.48.cn/live/$liveId/index.m3u8",
+        title = "测试回放",
+        streamerName = "成员A",
+        startedAtMs = 1_800_000_000_000L,
+    )
     private val recorded = mutableListOf<Boolean>()
     private val resumedTaskIds = mutableListOf<String>()
     private val restoreCalls = mutableListOf<Unit>()
@@ -115,6 +125,7 @@ class AiWorkspaceViewModelTest {
         val guardStore: InMemoryAiReanalysisGuardStore,
         val reviewStore: FakeReviewStore,
         val clipExports: FakeClipExports,
+        val replay: FakeReplayDownloads,
         val dispose: () -> Unit,
     )
 
@@ -132,6 +143,7 @@ class AiWorkspaceViewModelTest {
         reviewStore: FakeReviewStore = FakeReviewStore(),
         clipExports: FakeClipExports = FakeClipExports(),
         assets: FakeVideoAssets = FakeVideoAssets(),
+        replayDownloads: FakeReplayDownloads = FakeReplayDownloads(),
         fakeMode: Boolean = true,
         productionEnabled: Boolean = false,
     ): Harness {
@@ -164,7 +176,7 @@ class AiWorkspaceViewModelTest {
             },
         )
         val uploads = wrapUploads(baseUploads)
-        val replay = FakeReplayDownloads()
+        val replay = replayDownloads
         val runtime = AiRuntimeConfig(
             fakeMode = fakeMode,
             productionEnabled = productionEnabled,
@@ -193,7 +205,7 @@ class AiWorkspaceViewModelTest {
         )
         return Harness(
             vm, baseRepository, baseUploads, uploads, assets, runtime, now, savedState,
-            uploadStore, guardStore, reviewStore, clipExports,
+            uploadStore, guardStore, reviewStore, clipExports, replay,
         ) {
             // ViewModels 在测试中由调度器回收，无需显式清理。
         }
@@ -712,6 +724,66 @@ class AiWorkspaceViewModelTest {
         assertNotNull(h.vm.uiState.value.source.error)
         assertTrue(h.uploads.states.value.isEmpty())
     }
+
+    @Test
+    fun replayDownloadCanBeCancelledKeepsLinkForRetryAndSeparatesTransferFromVerificationStages() =
+        exerciseCustom(
+            replay = FakeReplayDownloads().apply {
+                downloadable = true
+                taskIdValue = "replay-task-1"
+                resolveResult = { replayMedia }
+            },
+        ) { h ->
+            h.vm.onEvent(AiEvent.LinkSubmitted("https://h5.48.cn/2019appshare/memberLiveShare/?id=$liveId"))
+            settle()
+            assertEquals(AiScreen.Source, h.vm.uiState.value.screen)
+            assertEquals(listOf(replayMedia), h.replay.submitted)
+
+            val transfer = ReplayDownloadProgress(
+                stage = ReplayDownloadStage.Downloading,
+                downloadedBytes = 500_000_000L,
+                totalBytes = 654_000_000L,
+                totalBytesEstimated = true,
+                completedSegments = 4,
+                segmentCount = 10,
+            )
+            h.replay.emit(ReplayDownloadState.Working("replay-task-1", replayMedia, transfer))
+            settle()
+            val downloading = h.vm.uiState.value.source.loading as AiSourceLoad.Downloading
+            assertEquals(transfer, downloading.progress)
+            assertTrue(downloading.progress.totalBytesEstimated)
+            assertFalse(downloading.cancelling)
+
+            h.vm.onEvent(AiEvent.CancelSourceLoad)
+            assertEquals(listOf("replay-task-1"), h.replay.cancelled)
+            assertTrue((h.vm.uiState.value.source.loading as AiSourceLoad.Downloading).cancelling)
+
+            h.replay.emit(ReplayDownloadState.Cancelled("replay-task-1"))
+            settle()
+            val cancelled = h.vm.uiState.value.source
+            assertNull(cancelled.loading)
+            assertTrue(cancelled.canRetryLink)
+            assertTrue(cancelled.error.orEmpty().contains("链接已保留"))
+            assertEquals(listOf("replay-task-1"), h.replay.discarded)
+
+            // 重试直接复用保留的链接，无需重新粘贴。
+            h.vm.onEvent(AiEvent.RetryLinkDownload)
+            settle()
+            assertEquals(2, h.replay.submitted.size)
+            assertFalse(h.vm.uiState.value.source.canRetryLink)
+
+            val assembling = transfer.copy(
+                stage = ReplayDownloadStage.Assembling,
+                completedSegments = 10,
+            )
+            h.replay.emit(ReplayDownloadState.Working("replay-task-1", replayMedia, assembling))
+            settle()
+            val stage = (h.vm.uiState.value.source.loading as AiSourceLoad.Downloading).progress
+            assertEquals(ReplayDownloadStage.Assembling, stage.stage)
+            // 封装/校验阶段不再以 100% 字节比例冒充已就绪；asset 仍为空，下一步保持禁用。
+            assertNull(h.vm.uiState.value.source.asset)
+            assertFalse(h.vm.uiState.value.source.readyForConsent)
+        }
 
     // ---- #44 defect fixes ----
 
@@ -1888,6 +1960,7 @@ class AiWorkspaceViewModelTest {
         guardStore: InMemoryAiReanalysisGuardStore = InMemoryAiReanalysisGuardStore(),
         reviewStore: FakeReviewStore = FakeReviewStore(),
         clipExports: FakeClipExports = FakeClipExports(),
+        replay: FakeReplayDownloads = FakeReplayDownloads(),
         fakeMode: Boolean = true,
         productionEnabled: Boolean = false,
         block: suspend TestScope.(Harness) -> Unit,
@@ -1906,6 +1979,7 @@ class AiWorkspaceViewModelTest {
                 guardStore = guardStore,
                 reviewStore = reviewStore,
                 clipExports = clipExports,
+                replayDownloads = replay,
                 fakeMode = fakeMode,
                 productionEnabled = productionEnabled,
             )
@@ -2205,13 +2279,28 @@ class AiWorkspaceViewModelTest {
     private class FakeReplayDownloads : ReplayDownloads {
         private val mutable = MutableStateFlow<ReplayDownloadState>(ReplayDownloadState.Idle)
         override val state: StateFlow<ReplayDownloadState> = mutable
-        override fun downloadable(address: String): Boolean = false
-        override fun taskId(address: String): String? = null
-        override suspend fun resolve(address: String): ReplayMediaSource = error("not used")
-        override suspend fun submit(source: ReplayMediaSource) = Unit
-        override fun cancel(id: String) = Unit
-        override suspend fun discard(id: String) = Unit
+        var downloadable = false
+        var taskIdValue: String? = null
+        var resolveResult: suspend (String) -> ReplayMediaSource = { error("not used") }
+        val submitted = mutableListOf<ReplayMediaSource>()
+        val cancelled = mutableListOf<String>()
+        val discarded = mutableListOf<String>()
+        override fun downloadable(address: String): Boolean = downloadable
+        override fun taskId(address: String): String? = taskIdValue
+        override suspend fun resolve(address: String): ReplayMediaSource = resolveResult(address)
+        override suspend fun submit(source: ReplayMediaSource) {
+            submitted += source
+        }
+        override fun cancel(id: String) {
+            cancelled += id
+        }
+        override suspend fun discard(id: String) {
+            discarded += id
+        }
         override suspend fun restore() = Unit
+        fun emit(state: ReplayDownloadState) {
+            mutable.value = state
+        }
     }
 
     private class FakeVideoAssets : VideoAssets {

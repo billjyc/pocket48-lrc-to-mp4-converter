@@ -1,24 +1,38 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.NormalizedRect
@@ -27,6 +41,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceFooter
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceScaffold
 import com.pockt48.lrc_to_cc_video.ui.theme.ViewerMatte
+import com.pockt48.lrc_to_cc_video.ui.theme.ViewerSecondary
 
 @Composable
 internal fun FullscreenEditorPreview(
@@ -84,6 +99,17 @@ internal fun FullscreenEditorPreview(
         }
     } else null
     val frame = rememberProjectMonitorFrame(state.timeline, style, createPreview, playback)
+    // 纯弹幕预览支持缩放/平移查看局部文字；视频区域编辑模式继续由原覆盖层处理手势，二者不叠加。
+    val zoomEnabled = overlay == null
+    var zoom by remember(style.size) { mutableFloatStateOf(1f) }
+    var panX by remember(style.size) { mutableFloatStateOf(0f) }
+    var panY by remember(style.size) { mutableFloatStateOf(0f) }
+    var viewportSize by remember { mutableStateOf(IntSize.Zero) }
+    val resetView = {
+        zoom = 1f
+        panX = 0f
+        panY = 0f
+    }
     WorkspaceScaffold(
         stringResource(R.string.workbench_fullscreen),
         onBack = onBack,
@@ -104,6 +130,30 @@ internal fun FullscreenEditorPreview(
                             onEvent(EditorUiEvent.StyleChanged(style.copy(videoRegion = NormalizedRect.Full, videoFitMode = VideoFitMode.Fit)))
                         }, onDeselect = { videoSelected = false })
                     }
+                    if (zoomEnabled) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                if (zoom > 1f) "已放大 · 双指缩放或拖动查看局部，不影响导出布局"
+                                else "双指缩放或拖动可查看局部文字；导出布局与字号保持不变",
+                                Modifier.weight(1f),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = ViewerSecondary,
+                            )
+                            TextButton(
+                                onClick = {
+                                    if (zoom > 1f) resetView() else {
+                                        zoom = 2f
+                                        panX = 0f
+                                        panY = 0f
+                                    }
+                                },
+                                modifier = Modifier.testTag("editor-preview-zoom"),
+                            ) { Text(if (zoom > 1f) "恢复适屏" else "放大查看") }
+                        }
+                    }
                     WorkspaceTransport(playback, state.durationUs, enabled = true)
                 }
             }
@@ -111,9 +161,59 @@ internal fun FullscreenEditorPreview(
     ) { padding ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding).background(ViewerMatte)) {
             val limit = maxHeight
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                MonitorCanvas(style.size, frame, playback.simulate && style.customBackground == null, limit,
-                    video = video, overlay = overlay)
+            val ratio = style.size.ratio
+            val zoomState = if (zoom > 1f) "已放大" else "适屏"
+            val zoomModifier = if (zoomEnabled) {
+                Modifier.pointerInput(zoomEnabled) {
+                    detectTransformGestures { centroid, pan, gestureZoom, _ ->
+                        val oldZoom = zoom
+                        val nextZoom = (oldZoom * gestureZoom).coerceIn(1f, 4f)
+                        val scaleRatio = if (oldZoom > 0f) nextZoom / oldZoom else 1f
+                        val baseWidth = viewportSize.width.toFloat()
+                        val baseHeight = if (ratio > 0f) baseWidth / ratio else viewportSize.height.toFloat()
+                        val maxPanX = maxOf(0f, (baseWidth * nextZoom - viewportSize.width) / 2f)
+                        val maxPanY = maxOf(0f, (baseHeight * nextZoom - viewportSize.height) / 2f)
+                        val focusX = centroid.x - viewportSize.width / 2f
+                        val focusY = centroid.y - viewportSize.height / 2f
+                        zoom = nextZoom
+                        panX = if (nextZoom <= 1f) 0f else {
+                            (focusX - (focusX - panX) * scaleRatio + pan.x).coerceIn(-maxPanX, maxPanX)
+                        }
+                        panY = if (nextZoom <= 1f) 0f else {
+                            (focusY - (focusY - panY) * scaleRatio + pan.y).coerceIn(-maxPanY, maxPanY)
+                        }
+                    }
+                }
+            } else {
+                Modifier
+            }
+            Box(
+                Modifier.fillMaxSize()
+                    .clipToBounds()
+                    .onSizeChanged { viewportSize = it }
+                    .then(zoomModifier)
+                    .then(
+                        if (zoomEnabled) {
+                            Modifier.testTag("editor-preview-viewport")
+                                .semantics { stateDescription = zoomState }
+                        } else {
+                            Modifier
+                        },
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    Modifier.graphicsLayer {
+                        scaleX = if (zoomEnabled) zoom else 1f
+                        scaleY = if (zoomEnabled) zoom else 1f
+                        translationX = if (zoomEnabled) panX else 0f
+                        translationY = if (zoomEnabled) panY else 0f
+                        transformOrigin = TransformOrigin.Center
+                    },
+                ) {
+                    MonitorCanvas(style.size, frame, playback.simulate && style.customBackground == null, limit,
+                        video = video, overlay = overlay)
+                }
             }
         }
     }

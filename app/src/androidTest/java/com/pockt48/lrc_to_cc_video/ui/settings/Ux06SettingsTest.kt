@@ -55,7 +55,7 @@ class Ux06SettingsTest {
 
     private fun show(
         model: AppSettingsViewModel,
-        initial: SettingsPage = SettingsPage.Export,
+        initial: SettingsPage? = SettingsPage.Export,
         darkTheme: Boolean = true,
         width: Dp? = null,
         fontScale: Float = 1f,
@@ -79,7 +79,7 @@ class Ux06SettingsTest {
     }
 
     @Composable
-    private fun SettingsHost(model: AppSettingsViewModel, initial: SettingsPage) {
+    private fun SettingsHost(model: AppSettingsViewModel, initial: SettingsPage?) {
         val state by model.uiState.collectAsState()
         var section by rememberSaveable { mutableStateOf(initial) }
         var parent by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
@@ -112,6 +112,35 @@ class Ux06SettingsTest {
             compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText(label).performScrollTo().performClick()
+    }
+
+    @Test
+    fun settingsHomeShowsSinglePictureSummaryAndOpensEditablePictureInOneClick() {
+        val repo = FakePreferencesRepository(
+            ProjectDefaults(size = VideoSize.LANDSCAPE_LARGE, background = VideoStyle.GREEN),
+        )
+        val model = AppSettingsViewModel(repo, FakeGallery())
+        show(model, initial = null)
+        awaitReady(model)
+
+        compose.onNodeWithText("默认画面").assertIsDisplayed()
+        compose.onNodeWithText("默认导出设置").assertIsDisplayed()
+        assertEquals(
+            "设置首页只保留一个分辨率规格摘要",
+            1,
+            compose.onAllNodesWithText("1920×1080", substring = true).fetchSemanticsNodes().size,
+        )
+        compose.onNodeWithText("MP4 · H.264 · 无音频").assertExists()
+
+        compose.onNodeWithText("默认画面").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("默认画面").assertIsDisplayed()
+        compose.onNodeWithText("当前生效尺寸：1920×1080").assertExists()
+        compose.onNodeWithText("导出规格（只读）").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("MP4 · H.264").assertExists()
+        compose.onNodeWithText("无音频").assertExists()
+        compose.onNodeWithText("项目帧率").assertExists()
+        compose.onNodeWithText("30 FPS（新项目默认；可在工作台顶栏按项目调整）").assertExists()
     }
 
     @Test

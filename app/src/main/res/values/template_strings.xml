@@ -32,7 +32,10 @@
     <string name="template_precision">精确调整</string>
     <string name="template_preview">效果预览</string>
     <string name="template_back_to_region">继续调整选区</string>
-    <string name="template_no_lrc">导入 LRC 后即可预览真实弹幕。</string>
+    <string name="template_no_lrc">当前无项目弹幕，以下使用示例弹幕预览；在直播项目中应用模板后使用真实弹幕。</string>
+    <string name="template_sample_message_first">示例弹幕 · 观察昵称与正文颜色</string>
+    <string name="template_sample_message_second">示例弹幕 · 检查字号、描边与行距</string>
+    <string name="template_sample_message_third">示例弹幕 · 仅用于预览选区与排版</string>
     <string name="template_output_summary">输出分辨率 %1$s</string>
     <string name="template_output_size">输出分辨率</string>
     <string name="template_fit_hint">完整显示图片，透明处与留边使用黑底。</string>

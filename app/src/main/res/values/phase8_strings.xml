@@ -41,8 +41,12 @@
     <string name="phase8_support">支持与关于</string>
     <string name="phase8_fixed_format">MP4 · H.264</string>
     <string name="phase8_fixed_export_summary">%1$s</string>
+    <string name="phase8_export_info_summary">MP4 · H.264 · 无音频</string>
     <string name="phase8_export_defaults_hint">默认画面规格与背景在「默认画面」中统一设置，仅影响之后新建的项目；每个项目的帧率仍在工作台顶栏的输出规格浮层中设置。</string>
     <string name="phase8_export_picture_summary">当前默认画面</string>
+    <string name="phase8_picture_export_info">导出规格（只读）</string>
+    <string name="phase8_project_frame_rate">项目帧率</string>
+    <string name="phase8_project_frame_rate_value">%1$d FPS（新项目默认；可在工作台顶栏按项目调整）</string>
     <string name="phase8_open_default_picture">前往默认画面设置</string>
     <string name="phase8_custom_size_value">自定义尺寸</string>
     <string name="phase8_picture_current_size">当前生效尺寸：%1$s</string>

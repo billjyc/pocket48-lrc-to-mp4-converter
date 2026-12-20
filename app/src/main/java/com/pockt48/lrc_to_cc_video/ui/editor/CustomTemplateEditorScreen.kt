@@ -127,6 +127,16 @@ internal fun CustomTemplateEditorScreen(
         }
     }
     val previewTimeline = state.previewTimeline
+    val sampleFirst = stringResource(R.string.template_sample_message_first)
+    val sampleSecond = stringResource(R.string.template_sample_message_second)
+    val sampleThird = stringResource(R.string.template_sample_message_third)
+    val samplePreview = remember(sampleFirst, sampleSecond, sampleThird) {
+        listOf(
+            Comment(0L, "云野z", sampleFirst),
+            Comment(900L, "DELULU", sampleSecond),
+            Comment(1_800L, "七露", sampleThird),
+        )
+    }
     WorkspaceScaffold(
         title = stringResource(R.string.template_title),
         onBack = back,
@@ -169,7 +179,8 @@ internal fun CustomTemplateEditorScreen(
                 val canvas: @Composable (Modifier) -> Unit = { modifier ->
                     if (background != null && !state.imageMissing) {
                         if (mode == TemplateCanvasMode.Preview) {
-                            VideoPreview(previewTimeline, state.style, state.style.duration(previewTimeline),
+                            val displayTimeline = previewTimeline.ifEmpty { samplePreview }
+                            VideoPreview(displayTimeline, state.style, state.style.duration(displayTimeline),
                                 createPreview, position, modifier.fillMaxWidth(), editor.effectiveFrameRateFps)
                         } else {
                             val loaded by rememberTemplateBitmap(background.image, 1920, loadImage)
@@ -208,7 +219,10 @@ internal fun CustomTemplateEditorScreen(
                         if (state.imageMissing) WorkspaceMessage(stringResource(R.string.template_missing), error = true)
                         if (background == null) WorkspaceMessage(stringResource(R.string.template_pick_hint))
                         if (mode == TemplateCanvasMode.Preview && previewTimeline.isEmpty()) {
-                            WorkspaceMessage(stringResource(R.string.template_no_lrc))
+                            WorkspaceMessage(
+                                stringResource(R.string.template_no_lrc),
+                                Modifier.testTag("template-sample-preview"),
+                            )
                         }
                         val editable = background != null && !state.imageMissing && !state.working
                         if (layout == TemplateLayout.SideBySide) tabsRow()

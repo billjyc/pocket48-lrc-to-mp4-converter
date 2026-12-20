@@ -31,6 +31,8 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmaku
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmakuItem
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiHighlightCategory
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReviewBudget
+import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadProgress
+import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadStage
 import com.pockt48.lrc_to_cc_video.ui.theme.LrcToCcVideoTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -677,6 +679,68 @@ class AiWorkspaceScreenTest {
         compose.onNodeWithText("不会自动重新上传音频或创建分析任务。").assertExists()
         compose.onNodeWithText("重新登录").performClick()
         assertTrue(events.contains(AiEvent.OpenLogin))
+    }
+
+    @Test
+    fun sourceDownloadShowsEstimatedTotalSeparateStagesCancelAndRetryWithPreservedLink() {
+        val events = mutableListOf<AiEvent>()
+        val progress = ReplayDownloadProgress(
+            stage = ReplayDownloadStage.Downloading,
+            downloadedBytes = 500_000_000L,
+            totalBytes = 654_000_000L,
+            totalBytesEstimated = true,
+            completedSegments = 4,
+            segmentCount = 10,
+        )
+        val state = mutableStateOf(
+            AiTestStates.baseState(screen = AiScreen.Source).copy(
+                source = AiSourceUi(loading = AiSourceLoad.Downloading(progress)),
+            ),
+        )
+        compose.setContent {
+            LrcToCcVideoTheme(darkTheme = true) {
+                AiWorkspaceScreen(
+                    state = state.value,
+                    onEvent = { events += it },
+                    onPickVideo = {},
+                    onOpenSettings = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("正在下载回放").assertExists()
+        compose.onNodeWithText("总量 约 ", substring = true).assertExists()
+        compose.onNodeWithTag("ai-source-cancel").performClick()
+        assertTrue(events.contains(AiEvent.CancelSourceLoad))
+
+        state.value = state.value.copy(
+            source = state.value.source.copy(loading = AiSourceLoad.Downloading(progress, cancelling = true)),
+        )
+        compose.waitForIdle()
+        compose.onNodeWithText("正在取消…").assertExists()
+        compose.onNodeWithTag("ai-source-cancel").assertIsNotEnabled()
+
+        // 下载字节已满后进入封装/校验：切换到独立阶段，不确定进度，不再显示 100%。
+        val assembling = progress.copy(stage = ReplayDownloadStage.Assembling, completedSegments = 10)
+        state.value = state.value.copy(
+            source = state.value.source.copy(loading = AiSourceLoad.Downloading(assembling)),
+        )
+        compose.waitForIdle()
+        compose.onNodeWithText("正在合并回放分片").assertExists()
+        compose.onNodeWithText("100%", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("下一步").assertIsNotEnabled()
+
+        // 取消后保留链接，可直接重试。
+        state.value = state.value.copy(
+            source = AiSourceUi(
+                error = "已取消回放下载，链接已保留，可重试",
+                canRetryLink = true,
+            ),
+        )
+        compose.waitForIdle()
+        compose.onNodeWithText("已取消回放下载，链接已保留，可重试").assertExists()
+        compose.onNodeWithTag("ai-source-retry").assertIsDisplayed().performClick()
+        assertEquals(AiEvent.RetryLinkDownload, events.last())
     }
 
     @Test

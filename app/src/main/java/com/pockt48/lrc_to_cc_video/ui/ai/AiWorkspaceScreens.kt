@@ -163,7 +163,7 @@ internal fun AiSourceScreen(
             ) {
                 Text("分析这场直播", style = MaterialTheme.typography.headlineSmall)
                 if (loading != null) {
-                    AiCard {
+                    AiCard(Modifier.testTag("ai-source-loading")) {
                         Text(sourceLoadingTitle(loading), style = MaterialTheme.typography.titleMedium)
                         val detail = sourceLoadingDetail(loading)
                         if (detail != null) {
@@ -179,9 +179,42 @@ internal fun AiSourceScreen(
                                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                             )
                         }
+                        val cancellable = loading is AiSourceLoad.ResolvingLink || loading is AiSourceLoad.Downloading
+                        if (cancellable) {
+                            val cancelling = (loading as? AiSourceLoad.Downloading)?.cancelling == true
+                            AiSecondaryButton(
+                                when {
+                                    cancelling -> "正在取消…"
+                                    loading is AiSourceLoad.Downloading -> "取消下载"
+                                    else -> "取消解析"
+                                },
+                                { onEvent(AiEvent.CancelSourceLoad) },
+                                Modifier.fillMaxWidth().padding(top = 4.dp).testTag("ai-source-cancel"),
+                                enabled = !cancelling,
+                            )
+                            Text(
+                                if (loading is AiSourceLoad.Downloading) {
+                                    "返回创作页不会停止回放下载；点击「取消下载」会停止传输并清理未完成临时分片，链接会保留供重试。下载、封装与校验全部完成后才会启用「下一步」。"
+                                } else {
+                                    "返回创作页会离开当前素材确认；点击「取消解析」可保留链接后重试。"
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
-                source.error?.let { AiNotice(it, tone = AiNoticeTone.Error) }
+                source.error?.let { message ->
+                    AiNotice(message, tone = AiNoticeTone.Error) {
+                        if (source.canRetryLink) {
+                            AiSecondaryButton(
+                                "重试下载",
+                                { onEvent(AiEvent.RetryLinkDownload) },
+                                Modifier.testTag("ai-source-retry"),
+                            )
+                        }
+                    }
+                }
                 val asset = source.asset
                 if (asset != null) {
                     AiCard {
@@ -271,7 +304,7 @@ private fun sourceLoadingTitle(loading: AiSourceLoad): String = when (loading) {
     AiSourceLoad.ResolvingLink -> "正在解析回放链接"
     is AiSourceLoad.Downloading -> when (loading.progress.stage) {
         ReplayDownloadStage.Preparing -> "正在准备回放下载"
-        ReplayDownloadStage.Downloading -> "正在下载回放分片"
+        ReplayDownloadStage.Downloading -> "正在下载回放"
         ReplayDownloadStage.Assembling -> "正在合并回放分片"
         ReplayDownloadStage.Remuxing -> "正在封装 MP4"
         ReplayDownloadStage.Verifying -> "正在校验回放文件"
@@ -287,14 +320,34 @@ private fun sourceLoadingDetail(loading: AiSourceLoad): String? = when (loading)
     AiSourceLoad.ResolvingLink -> null
     is AiSourceLoad.Downloading -> {
         val progress = loading.progress
-        val fraction = progress.fraction
-        if (fraction != null) {
-            val total = progress.totalBytes ?: 0L
-            "${AiFormat.bytes(progress.downloadedBytes)} / ${AiFormat.bytes(total)} · " +
-                String.format(Locale.US, "%.0f%%", fraction * 100)
-        } else if (progress.completedSegments > 0) {
-            "已完成 ${progress.completedSegments}/${progress.segmentCount.coerceAtLeast(1)} 个分片"
-        } else null
+        when (progress.stage) {
+            ReplayDownloadStage.Preparing -> "正在解析播放列表并检查存储空间"
+            ReplayDownloadStage.Downloading -> {
+                val downloaded = AiFormat.bytes(progress.downloadedBytes)
+                val fraction = progress.fraction
+                val total = progress.totalBytes
+                if (fraction != null && total != null) {
+                    val totalLabel = if (progress.totalBytesEstimated) "约 ${AiFormat.bytes(total)}" else AiFormat.bytes(total)
+                    "已下载 $downloaded · 总量 $totalLabel · ${String.format(Locale.US, "%.0f%%", fraction * 100)}"
+                } else if (progress.completedSegments > 0) {
+                    "已完成 ${progress.completedSegments}/${progress.segmentCount.coerceAtLeast(1)} 个分片 · 已下载 $downloaded · 总量计算中"
+                } else if (progress.downloadedBytes > 0L) {
+                    "已下载 $downloaded · 总量计算中"
+                } else null
+            }
+            ReplayDownloadStage.Assembling -> "分片下载已完成，正在合并分片…"
+            ReplayDownloadStage.Remuxing -> {
+                val total = progress.totalMediaUs
+                if (total > 0L) {
+                    val processed = progress.processedMediaUs.coerceIn(0L, total)
+                    "分片下载已完成，正在封装 MP4（已处理 ${AiFormat.time(processed / 1_000)} / ${AiFormat.time(total / 1_000)}）"
+                } else {
+                    "分片下载已完成，正在封装 MP4…"
+                }
+            }
+            ReplayDownloadStage.Verifying -> "封装已完成，正在校验回放文件（校验通过后才可继续）"
+            ReplayDownloadStage.Publishing -> "校验已完成，正在登记本地素材…"
+        }
     }
     is AiSourceLoad.Importing -> when (val progress = loading.progress) {
         ImportVideoProgress.Inspecting -> null
@@ -305,7 +358,11 @@ private fun sourceLoadingDetail(loading: AiSourceLoad): String? = when (loading)
 
 private fun sourceLoadingProgress(loading: AiSourceLoad): Float? = when (loading) {
     AiSourceLoad.ResolvingLink -> null
-    is AiSourceLoad.Downloading -> loading.progress.fraction
+    is AiSourceLoad.Downloading -> when (loading.progress.stage) {
+        // 只有分片传输阶段使用字节进度；封装/校验阶段使用独立状态与不确定进度，避免误显示为 100% 已就绪。
+        ReplayDownloadStage.Downloading -> loading.progress.fraction
+        else -> null
+    }
     is AiSourceLoad.Importing -> when (val progress = loading.progress) {
         ImportVideoProgress.Inspecting -> null
         is ImportVideoProgress.Copying ->

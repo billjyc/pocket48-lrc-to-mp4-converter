@@ -61,6 +61,8 @@ internal data class ReplayDownloadProgress(
     val stage: ReplayDownloadStage,
     val downloadedBytes: Long = 0L,
     val totalBytes: Long? = null,
+    /** true 表示 totalBytes 来自分片时长比例估算，UI 必须标注「约」。 */
+    val totalBytesEstimated: Boolean = false,
     val completedSegments: Int = 0,
     val segmentCount: Int = 0,
     val processedMediaUs: Long = 0L,

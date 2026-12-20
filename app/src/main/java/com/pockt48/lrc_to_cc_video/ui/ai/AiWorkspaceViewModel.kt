@@ -90,6 +90,8 @@ internal class AiWorkspaceViewModel @Inject constructor(
     private var activeScope: AiAccountScope? = null
     private var returnAfterLogin: AiReturnTarget = AiReturnTarget.Source
     private var pendingLinkTaskId: String? = null
+    /** 记录最近一次回放链接，下载取消/失败后可直接重试。 */
+    private var pendingLinkAddress: String? = null
     private var linkedAssetFingerprint: String? = null
     private var resultSourceFingerprint: String? = null
     private var lastRequest: AiAudioUploadRequest? = null
@@ -174,6 +176,8 @@ internal class AiWorkspaceViewModel @Inject constructor(
                 }
             }
             is AiEvent.LinkSubmitted -> startLinkDownload(event.raw)
+            AiEvent.CancelSourceLoad -> cancelSourceLoad()
+            AiEvent.RetryLinkDownload -> pendingLinkAddress?.let(::startLinkDownload)
             is AiEvent.ServerAddressChanged -> mutableState.update {
                 it.copy(login = it.login.copy(serverInput = event.value, error = null))
             }
@@ -466,6 +470,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
         pollJob = null
         sourceJob?.cancel()
         pendingLinkTaskId = null
+        pendingLinkAddress = null
         linkedAssetFingerprint = null
         resultSourceFingerprint = null
         lastRequest = null
@@ -734,6 +739,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
     private fun startLinkDownload(raw: String) {
         val address = SharedLink.urlIn(raw) ?: raw.trim()
         if (!replayDownloads.downloadable(address)) {
+            pendingLinkAddress = null
             mutableState.update {
                 it.copy(
                     screen = AiScreen.Source,
@@ -743,6 +749,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
             return
         }
         sourceJob?.cancel()
+        pendingLinkAddress = address
         pendingLinkTaskId = replayDownloads.taskId(address)
         mutableState.update {
             it.copy(
@@ -767,10 +774,45 @@ internal class AiWorkspaceViewModel @Inject constructor(
                         source = it.source.copy(
                             loading = null,
                             error = error.message?.takeIf { msg -> msg.isNotBlank() } ?: "无法解析直播链接，请稍后重试",
+                            canRetryLink = pendingLinkAddress != null,
                         ),
                     )
                 }
             }
+        }
+    }
+
+    private fun cancelSourceLoad() {
+        val current = mutableState.value
+        if (current.screen != AiScreen.Source) return
+        when (val loading = current.source.loading) {
+            null -> Unit
+            AiSourceLoad.ResolvingLink -> {
+                sourceJob?.cancel()
+                sourceJob = null
+                pendingLinkTaskId = null
+                mutableState.update {
+                    if (it.screen != AiScreen.Source) it
+                    else it.copy(
+                        source = it.source.copy(
+                            loading = null,
+                            error = "已取消解析回放链接，链接已保留，可重试",
+                            canRetryLink = pendingLinkAddress != null,
+                        ),
+                    )
+                }
+            }
+            is AiSourceLoad.Downloading -> {
+                if (loading.cancelling) return
+                mutableState.update {
+                    if (it.screen != AiScreen.Source) it
+                    else it.copy(
+                        source = it.source.copy(loading = loading.copy(cancelling = true)),
+                    )
+                }
+                pendingLinkTaskId?.let(replayDownloads::cancel)
+            }
+            is AiSourceLoad.Importing -> Unit
         }
     }
 
@@ -790,7 +832,12 @@ internal class AiWorkspaceViewModel @Inject constructor(
             is ReplayDownloadState.Working -> {
                 mutableState.update {
                     if (it.screen == AiScreen.Source) {
-                        it.copy(source = it.source.copy(loading = AiSourceLoad.Downloading(state.progress), error = null))
+                        it.copy(
+                            source = it.source.copy(
+                                loading = AiSourceLoad.Downloading(state.progress, cancelling = state.cancelling),
+                                error = null,
+                            ),
+                        )
                     } else it
                 }
             }
@@ -801,19 +848,39 @@ internal class AiWorkspaceViewModel @Inject constructor(
             is ReplayDownloadState.Failed -> {
                 pendingLinkTaskId = null
                 mutableState.update {
-                    it.copy(source = it.source.copy(loading = null, error = state.message))
+                    it.copy(
+                        source = it.source.copy(
+                            loading = null,
+                            error = state.message,
+                            canRetryLink = pendingLinkAddress != null,
+                        ),
+                    )
                 }
             }
             is ReplayDownloadState.Cancelled -> {
                 pendingLinkTaskId = null
                 mutableState.update {
-                    it.copy(source = it.source.copy(loading = null, error = "已取消回放下载"))
+                    it.copy(
+                        source = it.source.copy(
+                            loading = null,
+                            error = "已取消回放下载，链接已保留，可重试",
+                            canRetryLink = pendingLinkAddress != null,
+                        ),
+                    )
                 }
+                // 显式取消后清理临时分片与 journal；保留链接用于重新开始，不留下未完成文件。
+                viewModelScope.launch { replayDownloads.discard(state.id) }
             }
             is ReplayDownloadState.Interrupted -> {
                 pendingLinkTaskId = null
                 mutableState.update {
-                    it.copy(source = it.source.copy(loading = null, error = "回放下载已中断，请重新粘贴链接"))
+                    it.copy(
+                        source = it.source.copy(
+                            loading = null,
+                            error = "回放下载已中断，链接已保留，可重试",
+                            canRetryLink = pendingLinkAddress != null,
+                        ),
+                    )
                 }
             }
             ReplayDownloadState.Idle -> Unit
@@ -832,7 +899,13 @@ internal class AiWorkspaceViewModel @Inject constructor(
         if (epoch != scopeEpoch) return
         if (asset == null || !asset.available) {
             mutableState.update {
-                it.copy(source = it.source.copy(loading = null, error = "未找到已下载的回放素材"))
+                it.copy(
+                    source = it.source.copy(
+                        loading = null,
+                        error = "未找到已下载的回放素材",
+                        canRetryLink = pendingLinkAddress != null,
+                    ),
+                )
             }
             return
         }
@@ -899,6 +972,8 @@ internal class AiWorkspaceViewModel @Inject constructor(
         pendingReanalysisRequest = null
         reanalysisGuard = null
         reanalysisGuardLoadFailed = false
+        pendingLinkTaskId = null
+        pendingLinkAddress = null
         clearSavedJob()
         mutableState.update {
             it.copy(

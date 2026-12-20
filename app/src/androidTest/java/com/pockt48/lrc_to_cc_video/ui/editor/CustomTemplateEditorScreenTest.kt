@@ -105,7 +105,36 @@ class CustomTemplateEditorScreenTest {
         compose.onNodeWithText("预览").performClick()
         selection.assertDoesNotExist()
         compose.onNodeWithText("播放").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("导入 LRC 后即可预览真实弹幕。").assertExists()
+        compose.onNodeWithTag("template-sample-preview").assertExists()
+        compose.onNodeWithText("当前无项目弹幕，以下使用示例弹幕预览；在直播项目中应用模板后使用真实弹幕。").assertExists()
+    }
+
+    @Test
+    fun emptyProjectPreviewUsesSampleCommentsWithoutEmittingOrSavingThem() {
+        val picture = CustomBackground(BackgroundImage("fixture", 1280, 720), name = "夹具模板")
+        val state = CustomTemplateUiState(style = VideoStyle(customBackground = picture))
+        val events = mutableListOf<CustomTemplateEvent>()
+        val image = Bitmap.createBitmap(1280, 720, Bitmap.Config.ARGB_8888)
+        compose.setContent {
+            CustomTemplateEditorScreen(
+                state, EditorUiState(),
+                createPreview = { _, _ -> preview() },
+                loadImage = { _, _ -> image },
+                onEvent = { events += it },
+                onPick = {},
+                onClose = {},
+            )
+        }
+        compose.onNodeWithTag("editor-secondary-tab-预览").performClick()
+        compose.waitForIdle()
+        assertTrue(events.any { it is CustomTemplateEvent.PreparePreview })
+        assertTrue(
+            "示例弹幕只能用于预览，不得写入项目或模板",
+            events.all { event ->
+                event is CustomTemplateEvent.PreparePreview &&
+                    event.comments.isEmpty()
+            },
+        )
     }
 
     @Test
@@ -163,7 +192,7 @@ class CustomTemplateEditorScreenTest {
 
         // 规格 → 预览 → 区域：区域、尺寸与时间配置均不丢失。
         compose.onNodeWithTag("editor-secondary-tab-预览").performClick()
-        compose.onNodeWithText("导入 LRC 后即可预览真实弹幕。").assertExists()
+        compose.onNodeWithTag("template-sample-preview").assertExists()
         compose.waitForIdle()
         compose.onNodeWithTag("editor-secondary-tab-区域").performClick()
         selection.assertIsDisplayed()

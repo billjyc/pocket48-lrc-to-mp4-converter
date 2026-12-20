@@ -36,6 +36,7 @@ import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.model.Appearance
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.model.OutputPreferences
+import com.pockt48.lrc_to_cc_video.domain.model.ProjectFrameRate
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.ui.components.BackgroundControl
 import com.pockt48.lrc_to_cc_video.ui.components.Choices
@@ -135,8 +136,9 @@ internal fun AppSettingsScreen(
                             onSection(SettingsPage.Picture)
                         }
                         GroupTitle(R.string.workspace_storage, separate = true)
-                        SettingsRow(R.string.phase8_default_export, stringResource(R.string.phase8_fixed_export_summary,
-                            saved.size.toString())) { onSection(SettingsPage.Export) }
+                        SettingsRow(R.string.phase8_default_export, stringResource(R.string.phase8_export_info_summary)) {
+                            onSection(SettingsPage.Export)
+                        }
                         SettingsRow(R.string.phase8_storage_management, stringResource(R.string.workspace_folder_value,
                             state.output.folder)) { onSection(SettingsPage.Storage) }
                         GroupTitle(R.string.ai_service_title, separate = true)
@@ -158,6 +160,14 @@ internal fun AppSettingsScreen(
                             stringResource(R.string.phase8_picture_current_size, defaults.size.toString()),
                             Modifier.testTag("settings-current-picture-size"),
                         )
+                        GroupTitle(R.string.phase8_picture_export_info, separate = true)
+                        PreferenceValue(R.string.phase8_format, stringResource(R.string.phase8_fixed_format))
+                        PreferenceValue(R.string.phase8_audio, stringResource(R.string.phase8_no_audio))
+                        PreferenceValue(
+                            R.string.phase8_project_frame_rate,
+                            stringResource(R.string.phase8_project_frame_rate_value, ProjectFrameRate.DEFAULT_FPS),
+                        )
+                        WorkspaceMessage(stringResource(R.string.phase8_export_defaults_hint))
                         if (!state.isDirty(DefaultsScope.Picture) && state.status == PreferencesStatus.Ready)
                             WorkspaceMessage(stringResource(R.string.phase8_settings_unchanged))
                     }
@@ -179,6 +189,10 @@ internal fun AppSettingsScreen(
                         WorkspaceMessage(stringResource(R.string.phase8_export_defaults_hint))
                         PreferenceValue(R.string.phase8_format, stringResource(R.string.phase8_fixed_format))
                         PreferenceValue(R.string.phase8_audio, stringResource(R.string.phase8_no_audio))
+                        PreferenceValue(
+                            R.string.phase8_project_frame_rate,
+                            stringResource(R.string.phase8_project_frame_rate_value, ProjectFrameRate.DEFAULT_FPS),
+                        )
                     }
                     SettingsPage.Storage -> {
                         val validName = OutputPreferences.isValidFolder(folderName.trim())

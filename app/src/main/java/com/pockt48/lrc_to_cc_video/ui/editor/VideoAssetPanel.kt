@@ -458,8 +458,16 @@ private fun replayStageLabel(progress: ReplayDownloadProgress): String = when (p
 private fun replayProgressDetail(progress: ReplayDownloadProgress): String {
     val downloaded = formatByteSize(progress.downloadedBytes)
     val total = progress.totalBytes
-    return if (total != null && total > 0L) "$downloaded / ${formatByteSize(total)}"
-    else stringResource(R.string.video_download_progress_unknown, downloaded)
+    return if (total != null && total > 0L) {
+        val totalLabel = if (progress.totalBytesEstimated) {
+            stringResource(R.string.video_download_estimated_size, formatByteSize(total))
+        } else {
+            formatByteSize(total)
+        }
+        "$downloaded / $totalLabel"
+    } else {
+        stringResource(R.string.video_download_progress_unknown, downloaded)
+    }
 }
 
 @Composable
