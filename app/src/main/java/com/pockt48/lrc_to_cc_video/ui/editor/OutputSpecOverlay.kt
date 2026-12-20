@@ -151,15 +151,7 @@ internal fun OutputSpecOverlay(
                 enabled = editable,
                 showLabel = false,
             ) { onEvent(EditorUiEvent.ExportModeChanged(it)) }
-            WorkspaceMessage(
-                stringResource(
-                    when {
-                        modes.size <= 1 -> R.string.workbench_mode_locked_help
-                        mode == ExportMode.Composition -> R.string.workbench_mode_composition_help
-                        else -> R.string.workbench_mode_pure_danmu_help
-                    },
-                ),
-            )
+            WorkspaceMessage(stringResource(exportModeHelpOf(modes, mode)))
             if (mode == ExportMode.Composition) {
                 KeepAudioRow(
                     checked = style.videoKeepAudio && state.video?.metadata?.hasAudio == true,
