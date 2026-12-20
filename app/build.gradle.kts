@@ -1,8 +1,48 @@
+import java.io.File
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.hilt)
     alias(libs.plugins.ksp)
+}
+
+// 正式 Release 签名只从本机受保护配置读取：仓库根目录未入库的 keystore.properties，
+// 或环境变量 MUKE_RELEASE_STORE_FILE / MUKE_RELEASE_STORE_PASSWORD /
+// MUKE_RELEASE_KEY_ALIAS / MUKE_RELEASE_KEY_PASSWORD。任一值不得写入仓库或日志。
+val releaseKeystoreProperties = Properties().apply {
+    val file = rootProject.file("keystore.properties")
+    if (file.isFile) file.inputStream().use { load(it) }
+}
+fun releaseSigningValue(propertyName: String, envName: String): String? =
+    (System.getenv(envName) ?: releaseKeystoreProperties.getProperty(propertyName))
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }
+
+val releaseStoreFileValue = releaseSigningValue("storeFile", "MUKE_RELEASE_STORE_FILE")
+val releaseStorePassword = releaseSigningValue("storePassword", "MUKE_RELEASE_STORE_PASSWORD")
+val releaseKeyAlias = releaseSigningValue("keyAlias", "MUKE_RELEASE_KEY_ALIAS")
+val releaseKeyPassword = releaseSigningValue("keyPassword", "MUKE_RELEASE_KEY_PASSWORD")
+val releaseSigningValues = listOf(
+    releaseStoreFileValue,
+    releaseStorePassword,
+    releaseKeyAlias,
+    releaseKeyPassword,
+)
+val releaseSigningConfigured = releaseSigningValues.all { it != null }
+if (releaseSigningValues.any { it != null } && !releaseSigningConfigured) {
+    error(
+        "正式 Release 签名配置不完整：请同时提供 storeFile/storePassword/keyAlias/keyPassword " +
+            "（keystore.properties 或 MUKE_RELEASE_* 环境变量），不得只配置其中一部分。",
+    )
+}
+val releaseStoreFile: File? = releaseStoreFileValue?.let { path ->
+    val candidate = File(path)
+    if (candidate.isAbsolute) candidate else rootProject.file(path)
+}
+if (releaseSigningConfigured && releaseStoreFile?.isFile != true) {
+    error("正式 Release keystore 文件不存在或不可读：${releaseStoreFile?.path ?: "(empty)"}")
 }
 
 // AI-02 正式服务门禁：独立于 Fake 开关，默认关闭；仅在获得正式联调授权时显式传入
@@ -35,6 +75,17 @@ android {
         buildConfigField("String", "AI_ALLOWED_HOST", "\"\"")
     }
 
+    signingConfigs {
+        if (releaseSigningConfigured) {
+            create("release") {
+                storeFile = requireNotNull(releaseStoreFile)
+                storePassword = requireNotNull(releaseStorePassword)
+                keyAlias = requireNotNull(releaseKeyAlias)
+                keyPassword = requireNotNull(releaseKeyPassword)
+            }
+        }
+    }
+
     buildTypes {
         debug {
             // 允许与手机上已安装的正式签名包共存，便于真机仪器化测试。
@@ -44,6 +95,9 @@ android {
             buildConfigField("boolean", "AI_PRODUCTION_ENABLED", "$aiProductionEnabled")
         }
         release {
+            if (releaseSigningConfigured) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             // AI-02：正式构建固定不启用 Fake；真实 AI 网络链路由独立门禁控制，默认关闭。
             buildConfigField("boolean", "AI_USE_FAKE", "false")
             buildConfigField("boolean", "AI_PRODUCTION_ENABLED", "$aiProductionEnabled")

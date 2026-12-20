@@ -16,6 +16,11 @@ local.properties
 .idea/
 .kotlin/
 
+# 正式签名资料仅存本机受保护位置，不得入库
+keystore.properties
+*.jks
+*.keystore
+
 # 文档工具与脚本产生的本地产物
 __pycache__/
 *.py[cod]
