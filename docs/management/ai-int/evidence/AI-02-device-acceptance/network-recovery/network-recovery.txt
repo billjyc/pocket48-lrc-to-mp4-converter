@@ -1,0 +1,2 @@
+device=model=NOH-AN00 sdk=31
+before=v1 partial_failed offlineKeptV1=true afterSync=v2 completed highlight=1 create=0 retry=0 cancel=0 reanalyze=0

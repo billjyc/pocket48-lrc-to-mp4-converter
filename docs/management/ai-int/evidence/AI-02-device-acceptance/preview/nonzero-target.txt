@@ -1,0 +1,2 @@
+device=model=NOH-AN00 sdk=31
+fixture=drift_30s.mp4 targetMs=11000 positionUs=11000000 surface=1152x648 centerColor=Blue screenshot=nonzero-highlight-11000ms.png

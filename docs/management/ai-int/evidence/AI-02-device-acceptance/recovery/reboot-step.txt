@@ -1,0 +1,26 @@
+AI-02 任务 E：强杀 + 设备重启恢复执行记录（2026-12-20 CST）
+
+1) 阶段 1（08:35:52 完成命令）：
+   adb -s REDACTED shell am instrument -w -r \
+     -e ai02RecoveryPhase 1 \
+     -e class com.pockt48.lrc_to_cc_video.data.ai.Ai02RecoveryDeviceTest#phase1SeedCompletedCacheAndKillProcess \
+     com.pockt48.lrc_to_cc_video.debug.test/androidx.test.runner.AndroidJUnitRunner
+   结果：INSTRUMENTATION_RESULT: shortMsg=Process crashed.（测试内 Process.killProcess 杀进程，符合预期）
+
+2) 设备重启：
+   adb -s REDACTED reboot
+   adb -s REDACTED wait-for-device
+   getprop sys.boot_completed => 1
+   重启后立即读取 /proc/uptime = 31.93s（确认设备确实完成一次重启，而非仅应用进程退出）
+
+3) 阶段 2（08:36:36 完成命令）：
+   adb -s REDACTED shell am instrument -w -r \
+     -e ai02RecoveryPhase 2 \
+     -e class com.pockt48.lrc_to_cc_video.data.ai.Ai02RecoveryDeviceTest#phase2RestoreCachedResultOfflineAfterKillOrReboot \
+     com.pockt48.lrc_to_cc_video.debug.test/androidx.test.runner.AndroidJUnitRunner
+   结果：OK (1 test)，Time: 0.13s
+
+4) 恢复后证据（recovery-metadata.txt）：
+   model=NOH-AN00 sdk=31
+   jobId=job_demo account=alice resultVersion=2 status=Completed highlights=1 chapters=1
+   offlineSyncFailure=true create=0 retry=0 reanalyze=0

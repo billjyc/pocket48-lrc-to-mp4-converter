@@ -1,0 +1,2 @@
+device=model=NOH-AN00 sdk=31
+jobId=job_demo account=alice resultVersion=2 status=Completed highlights=1 chapters=1 offlineSyncFailure=true create=0 retry=0 reanalyze=0

@@ -1,0 +1,4 @@
+device=model=NOH-AN00 sdk=31
+v1=partial_failed resultVersion=1
+v2=completed resultVersion=2 highlights=1
+staleResponseKept=resultVersion=2 status=Completed

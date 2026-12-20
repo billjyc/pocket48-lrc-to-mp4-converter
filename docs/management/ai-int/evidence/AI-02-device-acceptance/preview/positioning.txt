@@ -1,0 +1,6 @@
+device=model=NOH-AN00 sdk=31
+highlightTargetMs=500 positionUs=500000 screenshot=position-highlight-500ms.png
+chapterTargetMs=1500 positionUs=1500000 screenshot=position-chapter-1500ms.png
+afterPlayPause positionUs=1288000 screenshot=position-paused.png
+relocatedToMs=500 positionUs=500000
+reopenedTargetMs=1500 positionUs=1500000 screenshot=position-reopened.png
