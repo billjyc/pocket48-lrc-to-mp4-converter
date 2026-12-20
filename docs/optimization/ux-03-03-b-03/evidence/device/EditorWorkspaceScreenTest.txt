@@ -1,8 +1,0 @@
-
-com.pockt48.lrc_to_cc_video.ui.editor.EditorWorkspaceScreenTest:......
-
-Time: 17.701
-
-OK (6 tests)
-
-

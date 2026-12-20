@@ -29,3 +29,10 @@ __pycache__/
 # media3-effect 补丁构建的中间产物（解压源码、下载的 AAR/JAR、javac 输出）
 # 只保留 patches/、repo*/、build_patched_aar.sh、LICENSE 与台账
 tools/media3-effect-patch/.work/
+
+# adb 拉取等工具遗留的中断临时文件（例如 .!12345!device-info.pb）
+**/.!*
+# 补丁与下载脚本产生的残留
+*.orig
+*.rej
+*.part
