@@ -4,6 +4,7 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAccountScope
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudioUploadRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudioUploadStage
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiSessionState
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiSourceIdentity
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadTaskError
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadTaskStart
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadTaskState
@@ -79,6 +80,8 @@ internal class FakeAiAudioUploads(
     private val simulatedAudioBytes: Long = DEFAULT_AUDIO_BYTES,
     private val keyGenerator: () -> String = { UUID.randomUUID().toString() },
     private val store: FakeAiUploadStore = FakeAiUploadStore(),
+    private val sourceRegistry: FakeAiSourceRegistry = FakeAiSourceRegistry(),
+    private val sourceForAsset: (suspend (String) -> AiSourceIdentity?)? = null,
 ) : AiAudioUploads {
     private data class TaskRecord(
         val taskId: String,
@@ -430,6 +433,7 @@ internal class FakeAiAudioUploads(
                 val record = records[taskId]
                 if (record != null && record.state is AiUploadTaskState.Working) record.job = self
             }
+            val resolvedSource = resolveSource(taskId)
             val totalBytes = simulatedAudioBytes
             val stages = listOf(
                 StageStep(AiAudioUploadStage.Hashing, null),
@@ -520,7 +524,7 @@ internal class FakeAiAudioUploads(
                     publishLocked()
                     return@withLock
                 }
-                completeRecordLocked(record)
+                completeRecordLocked(record, resolvedSource)
             }
         }
     }
@@ -533,6 +537,7 @@ internal class FakeAiAudioUploads(
                 if (record != null && record.state is AiUploadTaskState.Working) record.job = self
             }
             delay(stepDelayMs)
+            val resolvedSource = resolveSource(taskId)
             mutex.withLock {
                 val record = records[taskId] ?: return@withLock
                 if (record.owner != activeScope() ||
@@ -541,15 +546,23 @@ internal class FakeAiAudioUploads(
                 ) return@withLock
                 val key = record.createKey ?: "fake-create-$taskId".also { record.createKey = it }
                 store.createKeysByTask.getOrPut(taskId) { ArrayList() }.add(key)
-                completeRecordLocked(record)
+                completeRecordLocked(record, resolvedSource)
             }
         }
     }
 
-    private fun completeRecordLocked(record: TaskRecord) {
+    private suspend fun resolveSource(taskId: String): AiSourceIdentity? {
+        val resolver = sourceForAsset ?: return null
+        val assetId = mutex.withLock { records[taskId]?.request?.assetId } ?: return null
+        return resolver(assetId)
+    }
+
+    private fun completeRecordLocked(record: TaskRecord, source: AiSourceIdentity? = null) {
         if (record.jobId == null) {
-            record.jobId = jobId
-            store.createdJobs.add(jobId)
+            val assigned = jobId
+            record.jobId = assigned
+            store.createdJobs.add(assigned)
+            if (source != null) sourceRegistry.record(record.owner, assigned, source)
         }
         record.job = null
         record.createOutcomeUnknown = false

@@ -6,6 +6,7 @@ import com.pockt48.lrc_to_cc_video.BuildConfig
 import com.pockt48.lrc_to_cc_video.data.ai.AiTestFixtures
 import com.pockt48.lrc_to_cc_video.data.ai.fake.FakeAiAudioUploads
 import com.pockt48.lrc_to_cc_video.data.ai.fake.FakeAiRepository
+import com.pockt48.lrc_to_cc_video.data.ai.fake.FakeAiSourceRegistry
 import com.pockt48.lrc_to_cc_video.data.ai.fake.FakeAiUploadStore
 import com.pockt48.lrc_to_cc_video.data.ai.store.InMemoryAiReanalysisGuardStore
 import com.pockt48.lrc_to_cc_video.di.AiBackend
@@ -135,12 +136,14 @@ class AiWorkspaceViewModelTest {
         productionEnabled: Boolean = false,
     ): Harness {
         val now = longArrayOf(AiTestFixtures.BASE_TIME_MS)
+        val fakeSources = existingRepository?.sourceRegistry ?: FakeAiSourceRegistry()
         val baseRepository = existingRepository ?: FakeAiRepository(
             examples = examples,
             credentials = mapOf("demo" to "example", "other" to "secret"),
             initialCapabilities = initialCapabilities,
             clock = { now[0] },
             keyGenerator = sequenceIds("id-1", "id-2", "id-3", "id-4", "id-5", "id-6"),
+            sourceRegistry = fakeSources,
         )
         val repository = wrapRepository(baseRepository)
         val baseUploads = FakeAiAudioUploads(
@@ -149,6 +152,16 @@ class AiWorkspaceViewModelTest {
             stepDelayMs = stepDelayMs,
             keyGenerator = sequenceIds("task-1", "task-2", "task-3"),
             store = uploadStore,
+            sourceRegistry = fakeSources,
+            sourceForAsset = { assetId ->
+                assets.verify(assetId)?.let { asset ->
+                    AiSourceIdentity(
+                        sourceId = asset.id,
+                        sourceFingerprint = asset.fingerprint,
+                        durationMs = (asset.metadata.durationUs / 1_000L).coerceAtLeast(1L),
+                    )
+                }
+            },
         )
         val uploads = wrapUploads(baseUploads)
         val replay = FakeReplayDownloads()
@@ -1469,7 +1482,7 @@ class AiWorkspaceViewModelTest {
         h.reviewStore.seed(
             scope,
             "job_demo",
-            AiSourceIdentity("local_demo", "demo-fingerprint", 901_000L),
+            AiSourceIdentity("asset-1", "demo-fingerprint", 901_000L),
             listOf(
                 AiHighlightReview(
                     highlightId = highlight.id,
@@ -1589,7 +1602,7 @@ class AiWorkspaceViewModelTest {
         assertEquals(AiTimeRange(12_500L, 30_000L), clip.range)
         assertEquals(AiTimeRange(highlight.startMs, highlight.endMs), clip.original)
         assertTrue(clip.edited)
-        assertEquals(AiSourceIdentity("local_demo", "demo-fingerprint", 901_000L), clip.source)
+        assertEquals(AiSourceIdentity("asset-1", "demo-fingerprint", 901_000L), clip.source)
         assertEquals("asset-1", clip.assetId)
         assertEquals(-200L, clip.danmaku.offsetMs)
         assertEquals(1, clip.danmaku.items.size)
@@ -1685,9 +1698,27 @@ class AiWorkspaceViewModelTest {
     }
 
     @Test
-    fun batchExportRejectsFingerprintMismatchAndMissingSource() = exercise { h ->
-        reachResults(h)
-        val highlight = h.vm.uiState.value.job.result!!.highlights.first()
+    fun debugRetryUsesInputAssetMetadataAndAllowsBatchExport() = exercise { h ->
+        reachPartial(h)
+        val asset = checkNotNull(h.vm.uiState.value.source.asset)
+        val durationMs = asset.metadata.durationUs / 1_000L
+        val v1 = checkNotNull(h.vm.uiState.value.job.result)
+        assertEquals(asset.id, v1.sourceId)
+        assertEquals(asset.fingerprint, v1.sourceFingerprint)
+        assertEquals(durationMs, v1.durationMs)
+
+        h.vm.onEvent(AiEvent.RetryHighlights)
+        settle()
+        val result = checkNotNull(h.vm.uiState.value.job.result)
+        assertEquals(2L, result.resultVersion)
+        assertEquals(asset.id, result.sourceId)
+        assertEquals(asset.fingerprint, result.sourceFingerprint)
+        assertEquals(durationMs, result.durationMs)
+        val highlight = result.highlights.first()
+        assertTrue(highlight.startMs >= 0L)
+        assertTrue(highlight.endMs > highlight.startMs)
+        assertTrue(highlight.endMs <= result.durationMs)
+
         h.vm.onEvent(AiEvent.OpenReview(highlight.id))
         settle()
         h.vm.onEvent(AiEvent.SaveReviewAdopt)
@@ -1695,7 +1726,28 @@ class AiWorkspaceViewModelTest {
         h.vm.onEvent(AiEvent.ToggleClipSelection(highlight.id))
         h.vm.onEvent(AiEvent.OpenBatchExport)
         settle()
-        // 默认 FakeVideoAssets 指纹为 fp-content://video/main，与结果 demo-fingerprint 不一致。
+        assertEquals(AiScreen.Batch, h.vm.uiState.value.screen)
+        val clip = h.clipExports.prepared.single()
+        assertEquals(asset.id, clip.assetId)
+        assertEquals(asset.fingerprint, clip.source.sourceFingerprint)
+        assertEquals(durationMs.toInt(), clip.style.durationMs)
+    }
+
+    @Test
+    fun batchExportRejectsFingerprintMismatchAndMissingSource() = exercise { h ->
+        reachResults(h)
+        val result = checkNotNull(h.vm.uiState.value.job.result)
+        val highlight = result.highlights.first()
+        val asset = checkNotNull(h.vm.uiState.value.source.asset)
+        // 分析完成后原片被替换（指纹变化），真实来源不匹配仍必须拦截导出。
+        h.assets.changeFingerprint(asset.id, "changed-fingerprint")
+        h.vm.onEvent(AiEvent.OpenReview(highlight.id))
+        settle()
+        h.vm.onEvent(AiEvent.SaveReviewAdopt)
+        settle()
+        h.vm.onEvent(AiEvent.ToggleClipSelection(highlight.id))
+        h.vm.onEvent(AiEvent.OpenBatchExport)
+        settle()
         assertEquals(AiScreen.Results, h.vm.uiState.value.screen)
         assertTrue(h.clipExports.prepared.isEmpty())
         assertEquals("原片指纹与高光来源不一致，不能继续使用旧高光区间导出", h.vm.uiState.value.review.error)
@@ -2106,6 +2158,10 @@ class AiWorkspaceViewModelTest {
             store[id]?.let { asset ->
                 if (id in unavailable) asset.copy(access = VideoAssetAccess.Unavailable) else asset
             }
+
+        fun changeFingerprint(id: String, fingerprint: String) {
+            store[id]?.let { store[id] = it.copy(fingerprint = fingerprint) }
+        }
 
         override suspend fun remove(id: String) {
             store.remove(id)

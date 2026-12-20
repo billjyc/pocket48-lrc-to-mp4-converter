@@ -44,6 +44,27 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
+ * Fake 上传任务完成后把本次素材的真实来源身份登记给 [FakeAiRepository]，
+ * 让样例结果绑定到实际输入素材（Issue #95），同时保持快照按账号隔离。
+ */
+internal class FakeAiSourceRegistry {
+    private val sources = mutableMapOf<String, AiSourceIdentity>()
+
+    fun record(scope: AiAccountScope, jobId: String, source: AiSourceIdentity) {
+        sources[key(scope, jobId)] = source
+    }
+
+    fun find(scope: AiAccountScope, jobId: String): AiSourceIdentity? = sources[key(scope, jobId)]
+
+    fun clear() {
+        sources.clear()
+    }
+
+    private fun key(scope: AiAccountScope, jobId: String): String =
+        "${scope.server.baseUrl}\n${scope.account}\n$jobId"
+}
+
+/**
  * 基于 phase11-examples.json 的可重复离线 Fake Repository。
  *
  * 登录后读取 Status/Result：总结可读、高光失败；retryJob 后返回 StatusV2/ResultV2，
@@ -57,6 +78,7 @@ internal class FakeAiRepository(
     initialCapabilities: AiCapabilities? = examples.capabilities,
     private val clock: () -> Long = System::currentTimeMillis,
     private val keyGenerator: () -> String = { UUID.randomUUID().toString() },
+    internal val sourceRegistry: FakeAiSourceRegistry = FakeAiSourceRegistry(),
 ) : AiRepository {
     private val users: Map<String, String> = credentials.mapKeys { normalizeAiAccount(it.key) }
     private val credentialStore = InMemoryAiCredentialStore()
@@ -568,7 +590,7 @@ internal class FakeAiRepository(
                 return@authorizedCall AiCallResult.Success(latest)
             }
             if (!isSessionCurrent(auth)) return@authorizedCall AiCallResult.Failure(AiFailure.SessionChanged)
-            val result = currentResult()
+            val result = currentResult(auth.scope, jobId, latest.source)
             var resultOutcome: AiResultApplyResult? = null
             snapshotMutex.withLock {
                 val stored = snapshotStore.load(auth.scope, jobId) ?: latest
@@ -601,13 +623,77 @@ internal class FakeAiRepository(
             credentialStore.clear()
         }
         snapshotStore.clear()
+        sourceRegistry.clear()
         journal.clear()
     }
 
     private fun currentStatus(): AiJobStatus = if (highlightsRetried) examples.statusV2 else examples.status
 
-    private fun currentResult(): AiAnalysisResult =
-        if (highlightsRetried) examples.resultV2 else examples.result
+    private fun currentResult(
+        scope: AiAccountScope? = null,
+        jobId: String? = null,
+        snapshotSource: AiSourceIdentity? = null,
+    ): AiAnalysisResult {
+        val template = if (highlightsRetried) examples.resultV2 else examples.result
+        val source = snapshotSource ?: if (scope != null && jobId != null) {
+            sourceRegistry.find(scope, jobId)
+        } else {
+            null
+        }
+        return bindSource(template, source)
+    }
+
+    /**
+     * Debug Fake 的样例结果必须绑定到本次真实提交的来源身份与时长：
+     * 否则审核导出的原片指纹校验会把 Fake 样例误判为旧高光来源，且样例区间可能超出原片时长。
+     * 仅当没有 create 来源（直接同步样例）时保留样例原值。
+     */
+    private fun bindSource(template: AiAnalysisResult, source: AiSourceIdentity?): AiAnalysisResult {
+        if (source == null) return template
+        val durationMs = source.durationMs.coerceAtLeast(1L)
+        val templateDurationMs = template.durationMs.coerceAtLeast(1L)
+        return template.copy(
+            sourceId = source.sourceId,
+            sourceFingerprint = source.sourceFingerprint,
+            durationMs = durationMs,
+            summary = template.summary.copy(
+                chapters = template.summary.chapters.map { chapter ->
+                    val (start, end) = adaptRange(
+                        chapter.startMs,
+                        chapter.endMs,
+                        durationMs,
+                        templateDurationMs,
+                    )
+                    chapter.copy(startMs = start, endMs = end)
+                },
+            ),
+            highlights = template.highlights.map { highlight ->
+                val (start, end) = adaptRange(
+                    highlight.startMs,
+                    highlight.endMs,
+                    durationMs,
+                    templateDurationMs,
+                )
+                highlight.copy(startMs = start, endMs = end)
+            },
+        )
+    }
+
+    private fun adaptRange(
+        startMs: Long,
+        endMs: Long,
+        durationMs: Long,
+        templateDurationMs: Long,
+    ): Pair<Long, Long> {
+        if (startMs in 0 until durationMs && endMs > startMs && endMs <= durationMs) {
+            return startMs to endMs
+        }
+        val scale = durationMs.toDouble() / templateDurationMs
+        val start = (startMs.coerceAtLeast(0L) * scale).toLong().coerceIn(0L, durationMs - 1)
+        val end = kotlin.math.ceil(endMs.coerceAtLeast(1L) * scale).toLong()
+            .coerceIn(start + 1, durationMs)
+        return start to end
+    }
 
     private suspend fun applyStatus(
         scope: AiAccountScope,
@@ -813,12 +899,14 @@ internal class FakeAiRepository(
             json: String,
             credentials: Map<String, String> = mapOf("demo" to "example"),
             initialCapabilities: AiCapabilities? = null,
+            sourceRegistry: FakeAiSourceRegistry = FakeAiSourceRegistry(),
         ): FakeAiRepository {
             val examples = Phase11Examples.parse(json)
             return FakeAiRepository(
                 examples = examples,
                 credentials = credentials,
                 initialCapabilities = initialCapabilities ?: examples.capabilities,
+                sourceRegistry = sourceRegistry,
             )
         }
     }

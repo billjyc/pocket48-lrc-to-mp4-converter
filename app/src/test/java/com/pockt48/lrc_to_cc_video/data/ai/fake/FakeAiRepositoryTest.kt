@@ -7,8 +7,11 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiErrorCodes
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiFailure
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobState
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiSessionState
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiSource
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiSourceIdentity
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -176,6 +179,52 @@ class FakeAiRepositoryTest {
         assertEquals(2L, reanalyzed.requireSuccess().resultVersion)
         val v2 = fake.syncJob("job_demo").requireSuccess()
         assertEquals("回应观众", v2.result?.highlights?.single()?.title)
+    }
+
+    @Test
+    fun createdJobBindsResultsToSubmittedSourceAcrossRetry() = runTest {
+        val fake = repository()
+        fake.login(AiTestFixtures.server, "demo", "example").requireSuccess()
+        val source = AiSource("asset-42", "real-fingerprint", 1_816_000L)
+        val created = fake.createJob("create-op", examples.create.copy(source = source)).requireSuccess()
+        assertEquals("job_demo", created.jobId)
+
+        val v1 = fake.syncJob("job_demo").requireSuccess()
+        assertEquals(AiSourceIdentity.from(source), AiSourceIdentity.from(checkNotNull(v1.result)))
+
+        val retried = fake.retryJob("job_demo").requireSuccess()
+        assertEquals(2L, retried.resultVersion)
+        val v2 = fake.syncJob("job_demo").requireSuccess()
+        val result = checkNotNull(v2.result)
+        assertEquals("asset-42", result.sourceId)
+        assertEquals("real-fingerprint", result.sourceFingerprint)
+        assertEquals(1_816_000L, result.durationMs)
+        val highlight = result.highlights.single()
+        assertTrue(highlight.startMs >= 0L)
+        assertTrue(highlight.endMs > highlight.startMs)
+        assertTrue(highlight.endMs <= result.durationMs)
+        assertEquals(11_000L, highlight.startMs)
+        assertEquals(41_000L, highlight.endMs)
+    }
+
+    @Test
+    fun shortSourceDurationScalesSampleRangesWithinDuration() = runTest {
+        val fake = repository()
+        fake.login(AiTestFixtures.server, "demo", "example").requireSuccess()
+        val source = AiSource("asset-short", "short-fingerprint", 20_000L)
+        fake.createJob("create-op", examples.create.copy(source = source)).requireSuccess()
+        fake.retryJob("job_demo").requireSuccess()
+        val result = checkNotNull(fake.syncJob("job_demo").requireSuccess().result)
+        assertEquals("asset-short", result.sourceId)
+        assertEquals(20_000L, result.durationMs)
+        val highlight = result.highlights.single()
+        assertTrue(highlight.startMs >= 0L)
+        assertTrue(highlight.endMs > highlight.startMs)
+        assertTrue(highlight.endMs <= 20_000L)
+        val chapter = result.summary.chapters.single()
+        assertTrue(chapter.startMs >= 0L)
+        assertTrue(chapter.endMs > chapter.startMs)
+        assertTrue(chapter.endMs <= 20_000L)
     }
 
     private fun <T> AiCallResult<T>.requireSuccess(): T = (this as AiCallResult.Success).value

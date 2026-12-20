@@ -7,6 +7,7 @@ import com.pockt48.lrc_to_cc_video.data.ai.DisabledAiAudioUploads
 import com.pockt48.lrc_to_cc_video.data.ai.DisabledAiRepository
 import com.pockt48.lrc_to_cc_video.data.ai.fake.FakeAiAudioUploads
 import com.pockt48.lrc_to_cc_video.data.ai.fake.FakeAiRepository
+import com.pockt48.lrc_to_cc_video.data.ai.fake.FakeAiSourceRegistry
 import com.pockt48.lrc_to_cc_video.data.ai.audio.AiAudioDigester
 import com.pockt48.lrc_to_cc_video.data.ai.audio.MediaExtractorAudioExtractor
 import com.pockt48.lrc_to_cc_video.data.ai.audio.MessageDigestAiAudioDigester
@@ -48,6 +49,7 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmaku
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmakuItem
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmakuSnapshot
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiRuntimeConfig
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiSourceIdentity
 import com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets
 import dagger.Binds
 import dagger.Module
@@ -204,18 +206,23 @@ internal abstract class AiModule {
 
         @Provides
         @Singleton
+        fun fakeAiSourceRegistry(): FakeAiSourceRegistry = FakeAiSourceRegistry()
+
+        @Provides
+        @Singleton
         fun aiRepository(
             @ApplicationContext context: Context,
             api: AiMobileApi,
             credentials: AiCredentialStore,
             snapshots: AiSnapshotStore,
             journal: AiOperationJournal,
+            fakeSources: FakeAiSourceRegistry,
         ): AiRepository = when (backend()) {
             AiBackend.Fake -> {
                 // 仅 Debug（AI_USE_FAKE=true）读取调试样例。
                 val json = context.assets.open("phase11-examples.json")
                     .bufferedReader(Charsets.UTF_8).use { it.readText() }
-                FakeAiRepository.fromJson(json)
+                FakeAiRepository.fromJson(json, sourceRegistry = fakeSources)
             }
             AiBackend.Production -> DefaultAiRepository(
                 api = api,
@@ -280,9 +287,23 @@ internal abstract class AiModule {
             ossClient: AiOssClient,
             taskStore: AiUploadTaskStore,
             files: AiUploadFiles,
+            fakeSources: FakeAiSourceRegistry,
             @Named("aiTaskScope") taskScope: CoroutineScope,
         ): AiAudioUploads = when (backend()) {
-            AiBackend.Fake -> FakeAiAudioUploads(repository = repository, scope = taskScope)
+            AiBackend.Fake -> FakeAiAudioUploads(
+                repository = repository,
+                scope = taskScope,
+                sourceRegistry = fakeSources,
+                sourceForAsset = { assetId ->
+                    assets.verify(assetId)?.let { asset ->
+                        AiSourceIdentity(
+                            sourceId = asset.id,
+                            sourceFingerprint = asset.fingerprint,
+                            durationMs = (asset.metadata.durationUs / 1_000L).coerceAtLeast(1L),
+                        )
+                    }
+                },
+            )
             AiBackend.Production -> AiAudioUploadCoordinator(
                 assets = assets,
                 extractor = extractor,
