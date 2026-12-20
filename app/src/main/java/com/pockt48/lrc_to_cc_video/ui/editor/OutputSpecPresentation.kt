@@ -3,6 +3,7 @@ package com.pockt48.lrc_to_cc_video.ui.editor
 import androidx.annotation.StringRes
 import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.model.CapabilityState
+import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPolicy
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPolicyResolution
 import com.pockt48.lrc_to_cc_video.domain.model.OutputPresets
@@ -42,6 +43,18 @@ internal fun outputSpecSummary(size: VideoFrameSize, frameRateFps: Int): String 
 
 internal fun outputFrameRateOptionEnabled(frameRateFps: Int): Boolean =
     frameRateFps in OutputPresets.FRAME_RATES
+
+/**
+ * 导出模式说明文案。仅有单一模式时区分原因：无可用视频时提示先去导入视频；
+ * 有视频但项目没有弹幕时只能完整合成，避免显示「导入可用视频后才能切换」的误导文案。
+ */
+@StringRes
+internal fun exportModeHelpOf(modes: List<ExportMode>, mode: ExportMode): Int = when {
+    modes.size <= 1 && mode == ExportMode.Composition -> R.string.workbench_mode_composition_only_help
+    modes.size <= 1 -> R.string.workbench_mode_locked_help
+    mode == ExportMode.Composition -> R.string.workbench_mode_composition_help
+    else -> R.string.workbench_mode_pure_danmu_help
+}
 
 /** 能力状态徽标：五态 CapabilityState 与查询生命周期/待决状态分开呈现。 */
 @StringRes

@@ -169,3 +169,30 @@
 - Android 代码提交：`1a4c5053619688a3a2fa406cfe1c762c172615f1`（分支 `codex/ai-closeout`；Issue #120 + AI-03 闭环真机测试）
 - Android 报告与证据提交：`55fab15`（报告/证据提交，PR：https://github.com/billjyc/pocket48-lrc-to-mp4-converter/pull/123，等待项目负责人审核）
 - 审核人员请优先核对：`worker.py` 清理触发条件与复查停止条件、`AiServiceSettings.kt` 能力摘要、`AiCapabilities.kt` 门禁收紧、`Ai03CloseoutDeviceTest.kt` 夹具声明与真机产物证据。
+
+## 12. RELEASE-01 归档补记（2026-12-20）
+
+> 以下为 RELEASE-01 发布质量验收时对 AI-CLOSEOUT 收尾状态的统一归档；正式环境运行事实来自项目负责人提供的最新基线，RELEASE-01 未修改正式服务器、数据库、OSS 或配置。
+
+### 12.1 合并与 CI 状态（已收尾）
+
+| 项 | 归档状态 |
+|---|---|
+| Android PR #123 | 已合入 `main`（merge commit `f5e303c`，2026-12-20 13:11Z）；`main` CI run `50629504934` success |
+| Backend PR #7 | 已合入 `main`，Backend 正式版本 `c3fc00cff425fc5e8b0c3595d3876caaf3b83ad6`；CI run `50630699837` success |
+| Backend 正式数据库迁移 045 | 已成功执行 |
+| 正式 API 与独立 Worker | 均正常运行 |
+| 付费能力状态 | 正式环境付费分析、高光分析、高光重新分析均保持关闭；单任务授权已 consumed；预算上限 5 CNY，已结算 0.069455 CNY，预算账本未重置 |
+| OSS 最终审计 | 5 条历史上传记录全部 deleted，实际对象数量 0，未知对象数量 0 |
+| Issue #121 / #122 | Backend 修复已随 PR #7 合入；RELEASE-01 在 Backend `c3fc00c` 本地隔离 pytest 全量 778 passed，定向清理用例 11 passed 后关闭 |
+| Issue #120 | 随 Android PR #123 合入；RELEASE-01 在当前 main 真机 Compose 测试 `AiServiceSettingsScreenTest` 2/2 通过 |
+
+### 12.2 部署过程记录：运行目录权限问题（非阻塞，已解决）
+
+正式部署过程中曾因 `umask 077` 导致新版 `.venv` 和 `bin` 目录仅 root 可访问，出现 systemd `203/EXEC` 与 HTTP 502。通过修复新版运行目录的读取及执行权限，并以 `pocket48` 服务账号验证运行环境后，部署恢复成功。后续部署文档或脚本必须将运行权限检查放在停止旧服务之前。RELEASE-01 仅记录该过程，不直接操作正式服务器，也不以本次腾讯云专用脚本直接替换旧版服务器脚本。
+
+### 12.3 仍保留的限制与观察项
+
+1. **真实云端高光正例未验证**：唯一真实任务返回 0 条高光；正式环境付费能力保持关闭，RELEASE-01 不调用真实付费 ASR/LLM，真实云端「多高光候选→审核→批量导出」仍属后续观察项。本地高光夹具剪辑闭环已通过，不冒充实测云端结果。
+2. **迟到 PUT 复查**：属于非阻塞观察项，清理逻辑保持首次删除后 +1 天复查并停止调度；复查失败退避重试。
+3. **结论不变**：AI-CLOSEOUT 最终结论仍为 **PASS WITH NOTES**（核心功能及正式部署已验收；真实云端高光正例与迟到 PUT 最终复查作为后续观察项），不得改写为真实 AI 高光质量已全面通过。

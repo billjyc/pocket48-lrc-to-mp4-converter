@@ -1,0 +1,4 @@
+[
+  {"batch": "sampled_720_1m", "source": "long_30m", "height": 720, "durationMs": 60000, "rounds": 1, "sample": true},
+  {"batch": "sampled_1080_5m", "source": "long_30m", "height": 1080, "durationMs": 300000, "rounds": 1, "sample": true}
+]

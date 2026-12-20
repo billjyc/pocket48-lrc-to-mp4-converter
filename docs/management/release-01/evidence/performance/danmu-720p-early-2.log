@@ -1,0 +1,25 @@
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.experiment.Media3DanmuBenchmarkTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+com.pockt48.lrc_to_cc_video.experiment.Media3DanmuBenchmarkTest:
+INSTRUMENTATION_STATUS: test=measuresMedia3CanvasOverlayPipeline
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: media3Benchmark=1280x720,early,12070,1800,7717045,1280x720,0
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.experiment.Media3DanmuBenchmarkTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=measuresMedia3CanvasOverlayPipeline
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 13.485
+
+OK (1 test)
+
+
+INSTRUMENTATION_CODE: -1

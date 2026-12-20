@@ -1,0 +1,18 @@
+
+com.pockt48.lrc_to_cc_video.data.video.Mp4PresentationDurationDeviceTest:......
+
+Time: 1.952
+
+OK (6 tests)
+
+# logcat -s Mp4DurationDevice:I
+12-21 07:22:01.502 17304 17324 I Mp4DurationDevice: editlist durationUs=1700000 fingerprintDurationUs=2223000 frameRate=29.68961
+12-21 07:22:03.016 17304 17324 I Mp4DurationDevice: normal durationUs=30000000 fingerprintDurationUs=30033000 frameRate=29.967037
+
+com.pockt48.lrc_to_cc_video.data.video.VideoAssetStoreTest:..........
+com.pockt48.lrc_to_cc_video.data.video.VideoFormatCompatibilityTest:..
+com.pockt48.lrc_to_cc_video.data.video.ReplayAssetReuseTest:.
+
+Time: 5.237
+
+OK (13 tests)

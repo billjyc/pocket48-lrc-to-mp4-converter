@@ -79,6 +79,7 @@
     <string name="workbench_mode_composition_help">背景、视频与弹幕一起合成，尺寸按视频比例对齐。</string>
     <string name="workbench_mode_pure_danmu_help">只合成背景与弹幕，不读取视频素材，生成更快。</string>
     <string name="workbench_mode_locked_help">导入可用视频后才能切换到完整合成。</string>
+    <string name="workbench_mode_composition_only_help">当前项目没有弹幕，仅支持完整合成。</string>
     <string name="workbench_output_summary">最终输出</string>
     <string name="workbench_start_composition_export">开始合成导出</string>
     <string name="workbench_start_danmu_export">导出弹幕视频</string>

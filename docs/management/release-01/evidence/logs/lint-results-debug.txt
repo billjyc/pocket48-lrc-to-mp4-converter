@@ -1,0 +1,642 @@
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/editor/EditorScreen.kt:147: Warning: Field requires API level 33 (current min is 28): android.Manifest.permission#POST_NOTIFICATIONS [InlinedApi]
+                                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "InlinedApi":
+   This check scans through all the Android API field references in the
+   application and flags certain constants, such as static final integers and
+   Strings, which were introduced in later versions. These will actually be
+   copied into the class files rather than being referenced, which means that
+   the value is available even when running on older devices. In some cases
+   that's fine, and in other cases it can result in a runtime crash or
+   incorrect behavior. It depends on the context, so consider the code
+   carefully and decide whether it's safe and can be suppressed or whether the
+   code needs to be guarded.
+
+   If you really want to use this API and don't need to support older devices
+   just set the minSdkVersion in your build.gradle or AndroidManifest.xml
+   files.
+
+   If your code is deliberately accessing newer APIs, and you have ensured
+   (e.g. with conditional execution) that this code will only ever be called
+   on a supported platform, then you can annotate your class or method with
+   the @TargetApi annotation specifying the local minimum SDK to apply, such
+   as @TargetApi(11), such that this check considers 11 rather than your
+   manifest file's minimum SDK as the required API level.
+
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/gradle/libs.versions.toml:2: Warning: A newer version of com.android.application than 9.4.0 is available: 9.5.3. (There is also a newer version of 9.4.𝑥 available, if upgrading to 9.5.3 is difficult: 9.4.1) [AndroidGradlePluginVersion]
+agp = "9.4.0"
+      ~~~~~~~
+
+   Explanation for issues of type "AndroidGradlePluginVersion":
+   This detector looks for usage of the Android Gradle Plugin where the
+   version you are using is not the current stable release. Using older
+   versions is fine, and there are cases where you deliberately want to stick
+   with an older version. However, you may simply not be aware that a more
+   recent version is available, and that is what this lint check helps find.
+
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/build.gradle.kts:157: Warning: A newer version of androidx.datastore:datastore-preferences than 1.1.7 is available: 1.3.0 [GradleDependency]
+    implementation("androidx.datastore:datastore-preferences:1.1.7")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/gradle/libs.versions.toml:3: Warning: A newer version of androidx.core:core-ktx than 1.10.1 is available: 1.20.0 [GradleDependency]
+coreKtx = "1.10.1"
+          ~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/gradle/libs.versions.toml:7: Warning: A newer version of androidx.lifecycle:lifecycle-runtime-ktx than 2.6.1 is available: 2.11.1 [GradleDependency]
+lifecycleRuntimeKtx = "2.6.1"
+                      ~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/gradle/libs.versions.toml:8: Warning: A newer version of androidx.activity:activity-compose than 1.8.0 is available: 1.13.1 [GradleDependency]
+activityCompose = "1.8.0"
+                  ~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/gradle/libs.versions.toml:10: Warning: A newer version of androidx.compose:compose-bom than 2026.02.01 is available: 2026.12.00 [GradleDependency]
+composeBom = "2026.02.01"
+             ~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/gradle/libs.versions.toml:14: Warning: A newer version of androidx.lifecycle:lifecycle-runtime-compose than 2.10.0 is available: 2.11.1 [GradleDependency]
+lifecycleCompose = "2.10.0"
+                   ~~~~~~~~
+
+   Explanation for issues of type "GradleDependency":
+   This detector looks for usages of libraries where the version you are using
+   is not the current stable release. Using older versions is fine, and there
+   are cases where you deliberately want to stick with an older version.
+   However, you may simply not be aware that a more recent version is
+   available, and that is what this lint check helps find.
+
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/build.gradle.kts:158: Warning: A newer version of com.squareup.okhttp3:okhttp than 4.12.0 is available: 5.5.1 [NewerVersionAvailable]
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/build.gradle.kts:164: Warning: A newer version of org.json:json than 20231013 is available: 20261213 [NewerVersionAvailable]
+    testImplementation("org.json:json:20231013")
+                       ~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/gradle/libs.versions.toml:9: Warning: A newer version of org.jetbrains.kotlin.plugin.compose than 2.3.20 is available: 2.5.0 [NewerVersionAvailable]
+kotlin = "2.3.20"
+         ~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/gradle/libs.versions.toml:12: Warning: A newer version of com.google.dagger.hilt.android than 2.59.2 is available: 2.61 [NewerVersionAvailable]
+hilt = "2.59.2"
+       ~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/gradle/libs.versions.toml:12: Warning: A newer version of com.google.dagger:hilt-android than 2.59.2 is available: 2.61 [NewerVersionAvailable]
+hilt = "2.59.2"
+       ~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/gradle/libs.versions.toml:12: Warning: A newer version of com.google.dagger:hilt-compiler than 2.59.2 is available: 2.61 [NewerVersionAvailable]
+hilt = "2.59.2"
+       ~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/gradle/libs.versions.toml:15: Warning: A newer version of org.jetbrains.kotlinx:kotlinx-coroutines-test than 1.10.2 is available: 1.11.0 [NewerVersionAvailable]
+coroutinesTest = "1.10.2"
+                 ~~~~~~~~
+
+   Explanation for issues of type "NewerVersionAvailable":
+   This detector checks with a central repository to see if there are newer
+   versions available for the dependencies used by this project. This is
+   similar to the GradleDependency check, which checks for newer versions
+   available in the Android SDK tools and libraries, but this works with any
+   MavenCentral dependency, and connects to the library every time, which
+   makes it more flexible but also much slower.
+
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/editor/EditorViewModel.kt:91: Warning: This method should only be accessed from tests or within private scope [VisibleForTests]
+    private val savedState: SavedStateHandle = SavedStateHandle(),
+                                               ~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/editor/EditorViewModel.kt:91: Warning: This method should only be accessed from tests or within private scope [VisibleForTests]
+    private val savedState: SavedStateHandle = SavedStateHandle(),
+                                               ~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "VisibleForTests":
+   This check looks for accesses from production code (e.g. not tests) where
+   the access would not have been allowed with the intended production
+   visibility.
+
+   Depending on your development environment, you may be able to use an
+   @VisibleForTesting annotation to specify the intended visibility if the
+   method had not been more widely visible for the tests.
+
+   When using androidx.annotations.VisibleForTesting, the production
+   visibility is assumed to be private unless specified with the otherwise=
+   parameter. com.google.common.annotations.VisibleForTesting and
+   com.android.internal.annotations.VisibleForTesting work similarly with
+   their own parameters called productionVisibility and visibility.
+
+   If instead you use org.jetbrains.annotations.VisibleForTesting, there is no
+   such parameter, and the production visibility is instead assumed to be "one
+   step down" from the testing visibility. For example, if the testing
+   visibility is public, the production visibility is assumed to be
+   package-private.
+
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/editor/EditorScreen.kt:78: Warning: Modifier parameter should be the first optional parameter [ModifierParameter from androidx.compose.ui]
+    modifier: Modifier = Modifier,
+    ~~~~~~~~
+
+   Explanation for issues of type "ModifierParameter":
+   The first (or only) Modifier parameter in a Composable function should
+   follow the following rules:
+   - Be named modifier
+   - Have a type of Modifier
+   - Either have no default value, or have a default value of Modifier
+   - If optional, be the first optional parameter in the parameter list
+
+   Vendor: Jetpack Compose
+   Identifier: androidx.compose.ui
+   Feedback: https://issuetracker.google.com/issues/new?component=612128
+
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/editor/CustomTemplateEditorScreen.kt:389: Warning: Creating a MutableState object with a mutable collection type [MutableCollectionMutableState from androidx.compose.runtime]
+    var values by rememberSaveable(pixels) { mutableStateOf(ArrayList(initial.map { String.format(Locale.ROOT, "%.4f", it) })) }
+                                             ~~~~~~~~~~~~~~
+
+   Explanation for issues of type "MutableCollectionMutableState":
+   Writes to mutable collections inside a MutableState will not cause a
+   recomposition - only writes to the MutableState itself will. In most cases
+   you should either use a read-only collection (such as List or Map) and
+   assign a new instance to the MutableState when your data changes, or you
+   can use an snapshot-backed collection such as SnapshotStateList or
+   SnapshotStateMap which will correctly cause a recomposition when their
+   contents are modified.
+
+   Vendor: Jetpack Compose
+   Identifier: androidx.compose.runtime
+   Feedback: https://issuetracker.google.com/issues/new?component=612128
+
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/build.gradle.kts:114: Warning: Missing x86_64 ABI support for ChromeOS [ChromeOsAbiSupport]
+                abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "ChromeOsAbiSupport":
+   To properly support ChromeOS, your Android application should have an x86
+   and/or x86_64 binary as part of the build configuration. To fix the issue,
+   ensure your files are properly optimized for ARM; the binary translator
+   will then ensure compatibility with x86. Alternatively, add an abiSplit for
+   x86 within your build.gradle file and create the required x86
+   dependencies.
+
+   https://developer.android.com/ndk/guides/abis
+
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/debug/AndroidManifest.xml:8: Warning: Exported receiver does not require permission [ExportedReceiver]
+        <receiver
+         ~~~~~~~~
+
+   Explanation for issues of type "ExportedReceiver":
+   Exported receivers (receivers which either set exported=true or contain an
+   intent-filter and do not specify exported=false) should define a permission
+   that an entity must have in order to launch the receiver or bind to it.
+   Without this, any application can use this receiver.
+
+   https://goo.gle/ExportedReceiver
+
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/debug/res/xml/network_security_config.xml:4: Warning: Insecure Base Configuration [InsecureBaseConfiguration]
+    <base-config cleartextTrafficPermitted="true" />
+                                            ~~~~
+
+   Explanation for issues of type "InsecureBaseConfiguration":
+   Permitting cleartext traffic could allow eavesdroppers to intercept data
+   sent by your app, which impacts the privacy of your users. Consider only
+   allowing encrypted traffic by setting the cleartextTrafficPermitted tag to
+   false.
+
+   https://goo.gle/InsecureBaseConfiguration
+   https://developer.android.com/preview/features/security-config.html
+
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/mipmap-anydpi-v26: Warning: This folder configuration (v26) is unnecessary; minSdkVersion is 28. Merge all the resources in this folder into mipmap-anydpi. [ObsoleteSdkInt]
+
+   Explanation for issues of type "ObsoleteSdkInt":
+   This check flags version checks that are not necessary, because the
+   minSdkVersion (or surrounding known API level) is already at least as high
+   as the version checked for.
+
+   Similarly, it also looks for resources in -vNN folders, such as values-v14
+   where the version qualifier is less than or equal to the minSdkVersion,
+   where the contents should be merged into the best folder.
+
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/editor/SolidRegionScreen.kt:46: Hint: Prefer mutableIntStateOf instead of mutableStateOf [AutoboxingStateCreation from androidx.compose.runtime]
+    var resetZoom by rememberSaveable { mutableStateOf(0) }
+                                        ~~~~~~~~~~~~~~
+
+   Explanation for issues of type "AutoboxingStateCreation":
+   Calling mutableStateOf<T>() when T is either backed by a primitive type on
+   the JVM or is a value class results in a state implementation that requires
+   all state values to be boxed. This usually causes an additional allocation
+   for each state write, and adds some additional work to auto-unbox values
+   when reading the value of the state. Instead, prefer to use a specialized
+   primitive state implementation for Int, Long, Float, and Double when the
+   state does not need to track null values and does not override the default
+   SnapshotMutationPolicy. See mutableIntStateOf(), mutableLongStateOf(),
+   mutableFloatStateOf(), and mutableDoubleStateOf() for more information.
+
+   Vendor: Jetpack Compose
+   Identifier: androidx.compose.runtime
+   Feedback: https://issuetracker.google.com/issues/new?component=612128
+
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/colors.xml:3: Warning: The resource R.color.purple_200 appears to be unused [UnusedResources]
+    <color name="purple_200">#FFBB86FC</color>
+           ~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/colors.xml:4: Warning: The resource R.color.purple_500 appears to be unused [UnusedResources]
+    <color name="purple_500">#FF6200EE</color>
+           ~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/colors.xml:5: Warning: The resource R.color.purple_700 appears to be unused [UnusedResources]
+    <color name="purple_700">#FF3700B3</color>
+           ~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/colors.xml:6: Warning: The resource R.color.teal_200 appears to be unused [UnusedResources]
+    <color name="teal_200">#FF03DAC5</color>
+           ~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/colors.xml:7: Warning: The resource R.color.teal_700 appears to be unused [UnusedResources]
+    <color name="teal_700">#FF018786</color>
+           ~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/colors.xml:8: Warning: The resource R.color.black appears to be unused [UnusedResources]
+    <color name="black">#FF000000</color>
+           ~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/colors.xml:9: Warning: The resource R.color.white appears to be unused [UnusedResources]
+    <color name="white">#FFFFFFFF</color>
+           ~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/editor_strings.xml:6: Warning: The resource R.string.editor_imported appears to be unused [UnusedResources]
+    <string name="editor_imported">%1$s · %2$d 条留言</string>
+            ~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/editor_strings.xml:7: Warning: The resource R.string.editor_last_comment appears to be unused [UnusedResources]
+    <string name="editor_last_comment">末条留言 %1$s</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/editor_strings.xml:13: Warning: The resource R.string.editor_style_hide appears to be unused [UnusedResources]
+    <string name="editor_style_hide">收起视频样式</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/editor_strings.xml:14: Warning: The resource R.string.editor_style_show appears to be unused [UnusedResources]
+    <string name="editor_style_show">设置视频样式</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/editor_strings.xml:18: Warning: The resource R.string.editor_green_hint appears to be unused [UnusedResources]
+    <string name="editor_green_hint">黄绿色昵称可能被剪映的绿幕抠图去掉。可调整昵称颜色，或使用蓝幕。</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/editor_strings.xml:35: Warning: The resource R.string.editor_preview appears to be unused [UnusedResources]
+    <string name="editor_preview">预览</string>
+            ~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/editor_strings.xml:36: Warning: The resource R.string.editor_output appears to be unused [UnusedResources]
+    <string name="editor_output">预计输出 %1$s · %2$d FPS · 无音频</string>
+            ~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/editor_strings.xml:39: Warning: The resource R.string.editor_generate appears to be unused [UnusedResources]
+    <string name="editor_generate">生成 MP4 并保存相册</string>
+            ~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/editor_strings.xml:46: Warning: The resource R.string.editor_encoding appears to be unused [UnusedResources]
+    <string name="editor_encoding">正在生成视频 · %1$d%%</string>
+            ~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/editor_strings.xml:51: Warning: The resource R.string.editor_share_failed appears to be unused [UnusedResources]
+    <string name="editor_share_failed">无法打开系统分享</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/editor_workspace_strings.xml:13: Warning: The resource R.string.workbench_export_settings appears to be unused [UnusedResources]
+    <string name="workbench_export_settings">导出设置</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/editor_workspace_strings.xml:36: Warning: The resource R.string.workbench_custom_style appears to be unused [UnusedResources]
+    <string name="workbench_custom_style">自定义样式</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/editor_workspace_strings.xml:129: Warning: The resource R.string.video_relink_success appears to be unused [UnusedResources]
+    <string name="video_relink_success">原片匹配，已恢复关联</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/editor_workspace_strings.xml:130: Warning: The resource R.string.video_relink_mismatch appears to be unused [UnusedResources]
+    <string name="video_relink_mismatch">原片指纹不匹配，无法关联；已保留原关联与编辑内容</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/editor_workspace_strings.xml:139: Warning: The resource R.string.video_audio_title appears to be unused [UnusedResources]
+    <string name="video_audio_title">原声</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/export_range_strings.xml:27: Warning: The resource R.string.range_previous_controls appears to be unused [UnusedResources]
+    <string name="range_previous_controls">同步偏移与项目时长</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/phase8_strings.xml:43: Warning: The resource R.string.phase8_fixed_export_summary appears to be unused [UnusedResources]
+    <string name="phase8_fixed_export_summary">%1$s</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/phase8_strings.xml:64: Warning: The resource R.string.phase8_save_project_defaults appears to be unused [UnusedResources]
+    <string name="phase8_save_project_defaults">将当前样式设为默认</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/phase8_strings.xml:65: Warning: The resource R.string.phase8_save_project_defaults_message appears to be unused [UnusedResources]
+    <string name="phase8_save_project_defaults_message">保存字号、配色、字体、行距、可见条数和滚动速度，仅影响之后新建的项目。默认画面可单独设置。</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/studio_strings.xml:9: Warning: The resource R.string.studio_workspace appears to be unused [UnusedResources]
+    <string name="studio_workspace">创作台</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/studio_strings.xml:13: Warning: The resource R.string.studio_import appears to be unused [UnusedResources]
+    <string name="studio_import">导入 LRC</string>
+            ~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/studio_strings.xml:14: Warning: The resource R.string.studio_canvas_empty appears to be unused [UnusedResources]
+    <string name="studio_canvas_empty">导入 LRC 后查看预览</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/studio_strings.xml:15: Warning: The resource R.string.studio_project_parameters appears to be unused [UnusedResources]
+    <string name="studio_project_parameters">项目参数</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/studio_strings.xml:16: Warning: The resource R.string.studio_current_preview appears to be unused [UnusedResources]
+    <string name="studio_current_preview">当前预览</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/studio_strings.xml:17: Warning: The resource R.string.studio_edit appears to be unused [UnusedResources]
+    <string name="studio_edit">编辑</string>
+            ~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/studio_strings.xml:24: Warning: The resource R.string.studio_placement appears to be unused [UnusedResources]
+    <string name="studio_placement">剪映版位示意</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/studio_strings.xml:25: Warning: The resource R.string.studio_placement_hint appears to be unused [UnusedResources]
+    <string name="studio_placement_hint">将视频作为画中画添加到剪映，再调整弹幕位置。</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/studio_strings.xml:26: Warning: The resource R.string.studio_placement_host appears to be unused [UnusedResources]
+    <string name="studio_placement_host">主播</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/studio_strings.xml:27: Warning: The resource R.string.studio_placement_caption appears to be unused [UnusedResources]
+    <string name="studio_placement_caption">主题与字幕</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/studio_strings.xml:28: Warning: The resource R.string.studio_placement_comments appears to be unused [UnusedResources]
+    <string name="studio_placement_comments">弹幕</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/studio_strings.xml:46: Warning: The resource R.string.studio_show_hex appears to be unused [UnusedResources]
+    <string name="studio_show_hex">输入颜色代码</string>
+            ~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/studio_strings.xml:47: Warning: The resource R.string.studio_hide_hex appears to be unused [UnusedResources]
+    <string name="studio_hide_hex">收起颜色代码</string>
+            ~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/template_strings.xml:8: Warning: The resource R.string.template_edit_region appears to be unused [UnusedResources]
+    <string name="template_edit_region">编辑弹幕区域</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/template_strings.xml:33: Warning: The resource R.string.template_preview appears to be unused [UnusedResources]
+    <string name="template_preview">效果预览</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/template_strings.xml:34: Warning: The resource R.string.template_back_to_region appears to be unused [UnusedResources]
+    <string name="template_back_to_region">继续调整选区</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/template_strings.xml:39: Warning: The resource R.string.template_output_summary appears to be unused [UnusedResources]
+    <string name="template_output_summary">输出分辨率 %1$s</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/template_strings.xml:62: Warning: The resource R.string.template_body_color appears to be unused [UnusedResources]
+    <string name="template_body_color">正文颜色</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/workspace_strings.xml:3: Warning: The resource R.string.workspace_continue appears to be unused [UnusedResources]
+    <string name="workspace_continue">继续设置</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/workspace_strings.xml:4: Warning: The resource R.string.workspace_open_task appears to be unused [UnusedResources]
+    <string name="workspace_open_task">生成中 · 查看进度</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/workspace_strings.xml:5: Warning: The resource R.string.workspace_last_export appears to be unused [UnusedResources]
+    <string name="workspace_last_export">查看上次导出</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/workspace_strings.xml:16: Warning: The resource R.string.workspace_current_source appears to be unused [UnusedResources]
+    <string name="workspace_current_source">当前素材</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/workspace_strings.xml:20: Warning: The resource R.string.workspace_style appears to be unused [UnusedResources]
+    <string name="workspace_style">弹幕设置</string>
+            ~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/workspace_strings.xml:21: Warning: The resource R.string.workspace_to_preview appears to be unused [UnusedResources]
+    <string name="workspace_to_preview">查看实时预览</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/workspace_strings.xml:22: Warning: The resource R.string.workspace_picture appears to be unused [UnusedResources]
+    <string name="workspace_picture">画面</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/workspace_strings.xml:23: Warning: The resource R.string.workspace_text appears to be unused [UnusedResources]
+    <string name="workspace_text">文字</string>
+            ~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/workspace_strings.xml:24: Warning: The resource R.string.workspace_scroll appears to be unused [UnusedResources]
+    <string name="workspace_scroll">滚动</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/workspace_strings.xml:25: Warning: The resource R.string.workspace_timing appears to be unused [UnusedResources]
+    <string name="workspace_timing">时间</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/workspace_strings.xml:26: Warning: The resource R.string.workspace_reset_style appears to be unused [UnusedResources]
+    <string name="workspace_reset_style">恢复默认样式</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/workspace_strings.xml:28: Warning: The resource R.string.workspace_color_hint appears to be unused [UnusedResources]
+    <string name="workspace_color_hint">选择常用色或输入 HEX 色值</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/workspace_strings.xml:64: Warning: The resource R.string.workspace_retry appears to be unused [UnusedResources]
+    <string name="workspace_retry">重新生成并保存</string>
+            ~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/workspace_strings.xml:67: Warning: The resource R.string.workspace_background_task appears to be unused [UnusedResources]
+    <string name="workspace_background_task">生成期间屏幕将保持常亮。请留在此页，避免切到后台或锁屏。</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/workspace_strings.xml:69: Warning: The resource R.string.workspace_reimport appears to be unused [UnusedResources]
+    <string name="workspace_reimport">重新导入</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/workspace_strings.xml:81: Warning: The resource R.string.workspace_edit_steps appears to be unused [UnusedResources]
+    <string name="workspace_edit_steps">打开剪映并进入要编辑的项目。选择「画中画」和「新增画中画」，从相册添加刚保存的弹幕视频。使用「色度抠图」选择绿幕或蓝幕，再调整位置并对齐时间轴。</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/workspace_strings.xml:82: Warning: The resource R.string.workspace_nav_home appears to be unused [UnusedResources]
+    <string name="workspace_nav_home">首页</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/workspace_strings.xml:83: Warning: The resource R.string.workspace_nav_history appears to be unused [UnusedResources]
+    <string name="workspace_nav_history">历史</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/workspace_strings.xml:95: Warning: The resource R.string.workspace_history_manage appears to be unused [UnusedResources]
+    <string name="workspace_history_manage">移除或删除</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/workspace_strings.xml:97: Warning: The resource R.string.workspace_delete_confirm appears to be unused [UnusedResources]
+    <string name="workspace_delete_confirm">处理这条记录</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/workspace_strings.xml:98: Warning: The resource R.string.workspace_delete_prompt appears to be unused [UnusedResources]
+    <string name="workspace_delete_prompt">%1$s
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/workspace_strings.xml:101: Warning: The resource R.string.workspace_video_format appears to be unused [UnusedResources]
+    <string name="workspace_video_format">MP4 视频</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/workspace_strings.xml:108: Warning: The resource R.string.workspace_new_defaults appears to be unused [UnusedResources]
+    <string name="workspace_new_defaults">新项目默认样式</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/res/values/workspace_strings.xml:120: Warning: The resource R.string.workspace_about appears to be unused [UnusedResources]
+    <string name="workspace_about">关于</string>
+            ~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "UnusedResources":
+   Unused resources make applications larger and slow down builds.
+
+
+   The unused resource check can ignore tests. If you want to include
+   resources that are only referenced from tests, consider packaging them in a
+   test source set instead.
+
+   You can include test sources in the unused resource check by setting the
+   system property lint.unused-resources.include-tests=true, and to exclude
+   them (usually for performance reasons), use
+   lint.unused-resources.exclude-tests=true.
+
+   Available options:
+
+   **skip-libraries** (default is true):
+   Whether the unused resource check should skip reporting unused resources in libraries.
+
+   Many libraries will declare resources that are part of the library surface; other modules depending on the library will also reference the resources. To avoid reporting all these resources as unused (in the context of a library), the unused resource check normally skips reporting unused resources in libraries. Instead, run the unused resource check on the consuming app module (along with `checkDependencies=true`).
+
+   However, there are cases where you want to check that all the resources declared in a library are used; in that case, you can disable the skip option.
+
+   To configure this option, use a `lint.xml` file with an <option> like this:
+
+   ```xml
+   <lint>
+       <issue id="UnusedResources">
+           <option name="skip-libraries" value="true" />
+       </issue>
+   </lint>
+   ```
+
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/data/ai/upload/AiUploadFiles.kt:18: Warning: Consider also using StorageManager#getAllocatableBytes and allocateBytes which will consider clearable cached data [UsableSpace]
+    private val availableSpace: (File) -> Long = { it.usableSpace },
+                                                      ~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/data/ai/upload/AiUploadFiles.kt:18: Warning: Consider also using StorageManager#getAllocatableBytes and allocateBytes which will consider clearable cached data [UsableSpace]
+    private val availableSpace: (File) -> Long = { it.usableSpace },
+                                                      ~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/data/ai/upload/AiUploadFiles.kt:29: Warning: Consider also using StorageManager#getAllocatableBytes and allocateBytes which will consider clearable cached data [UsableSpace]
+    fun availableBytes(): Long = rootDirectory.takeIf { it.exists() }?.usableSpace
+                                                                       ~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/data/ai/upload/AiUploadFiles.kt:30: Warning: Consider also using StorageManager#getAllocatableBytes and allocateBytes which will consider clearable cached data [UsableSpace]
+        ?: rootDirectory.parentFile?.usableSpace
+                                     ~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/data/export/GalleryPublisher.kt:41: Warning: Consider also using StorageManager#getAllocatableBytes and allocateBytes which will consider clearable cached data [UsableSpace]
+        val freeBytes = Environment.getExternalStorageDirectory().usableSpace
+                                                                  ~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/data/ai/audio/MediaExtractorAudioExtractor.kt:37: Warning: Consider also using StorageManager#getAllocatableBytes and allocateBytes which will consider clearable cached data [UsableSpace]
+        availableSpaceBytes = { directory -> directory.usableSpace },
+                                                       ~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/data/export/Mp4Exporter.kt:233: Warning: Consider also using StorageManager#getAllocatableBytes and allocateBytes which will consider clearable cached data [UsableSpace]
+        check(directory.usableSpace >= 16L * 1024 * 1024) { "编码缓存空间不足，请释放存储空间后重试" }
+                        ~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/data/replay/ReplayDownloadFiles.kt:44: Warning: Consider also using StorageManager#getAllocatableBytes and allocateBytes which will consider clearable cached data [UsableSpace]
+        val usable = directory.usableSpace
+                               ~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/data/replay/ReplayDownloadFiles.kt:55: Warning: Consider also using StorageManager#getAllocatableBytes and allocateBytes which will consider clearable cached data [UsableSpace]
+        val usable = directory.usableSpace
+                               ~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/data/video/VideoAssetFiles.kt:131: Warning: Consider also using StorageManager#getAllocatableBytes and allocateBytes which will consider clearable cached data [UsableSpace]
+        return directory.usableSpace
+                         ~~~~~~~~~~~
+
+   Explanation for issues of type "UsableSpace":
+   When you need to allocate disk space for large files, consider using the
+   new allocateBytes(FileDescriptor, long) API, which will automatically clear
+   cached files belonging to other apps (as needed) to meet your request.
+
+   When deciding if the device has enough disk space to hold your new data,
+   call getAllocatableBytes(UUID) instead of using getUsableSpace(), since the
+   former will consider any cached data that the system is willing to clear on
+   your behalf.
+
+   Note that these methods require API level 26. If your app is running on
+   older devices, you will probably need to use both APIs, conditionally
+   switching on Build.VERSION.SDK_INT. Lint only looks in the same compilation
+   unit to see if you are already using both APIs, so if it warns even though
+   you are already using the new API, consider moving the calls to the same
+   file or suppressing the warning.
+
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/data/image/BackgroundImageFiles.kt:37: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+        val source = Uri.parse(uri)
+                     ~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/data/video/ExoVideoPlayer.kt:99: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+            is VideoAssetAccess.Uri -> Uri.parse(access.uri)
+                                       ~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/gallery/ExportResultScreen.kt:231: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+                setVideoURI(Uri.parse(video.uri))
+                            ~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/gallery/GalleryActions.kt:13: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+    val uri = Uri.parse(video.uri)
+              ~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/data/lrc/LrcRepository.kt:26: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+            is CommentSource.File -> readFile(Uri.parse(source.uri))
+                                              ~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/data/export/engine/Media3ExportEngine.kt:172: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+        is VideoAssetAccess.Uri -> Uri.parse(access.uri)
+                                   ~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/data/export/engine/Media3ExportEngine.kt:565: Warning: Use the KTX function createBitmap instead? [UseKtx]
+        val bitmap = Bitmap.createBitmap(style.size.width, style.size.height, Bitmap.Config.ARGB_8888)
+                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/data/export/engine/Media3ExportEngine.kt:586: Warning: Use the KTX extension function Canvas.withTranslation instead? [UseKtx]
+            canvas.save()
+            ~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/data/ai/audio/MediaExtractorAudioExtractor.kt:301: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+            is VideoAssetAccess.Uri -> setDataSource(context, Uri.parse(access.uri), null)
+                                                              ~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/data/export/MediaStoreVideos.kt:63: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+        val item = Uri.parse(uri)
+                   ~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/data/export/MediaStoreVideos.kt:145: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+            val uri = Uri.parse(saved.uri)
+                      ~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/data/export/MediaStoreVideos.kt:183: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+        val item = Uri.parse(uri)
+                   ~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/data/export/MediaStoreVideos.kt:198: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+            val uri = Uri.parse(video.uri)
+                      ~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/data/export/Mp4Exporter.kt:111: Warning: Use the KTX function createBitmap instead? [UseKtx]
+                    val background = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/data/export/Mp4Exporter.kt:120: Warning: Use the KTX function createBitmap instead? [UseKtx]
+                Bitmap.createBitmap(layerWidth, layerHeight, Bitmap.Config.ARGB_8888)
+                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/data/settings/RecentImportStore.kt:114: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+            it.isReadPermission && it.uri == Uri.parse(source.uri)
+                                             ~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/data/video/VideoAssetStore.kt:221: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+        val parsed = Uri.parse(uri)
+                     ~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/data/video/VideoAssetStore.kt:258: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+        is VideoAssetAccess.Uri -> canRead(Uri.parse(access.uri))
+                                           ~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/src/main/java/com/pockt48/lrc_to_cc_video/data/video/VideoAssetStore.kt:337: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+            is VideoAssetAccess.Uri -> Uri.parse(access.uri)
+                                       ~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "UseKtx":
+   The Android KTX libraries decorates the Android platform SDK as well as
+   various libraries with more convenient extension functions available from
+   Kotlin, allowing you to use default parameters, named parameters, and
+   more.
+
+   Available options:
+
+   **remove-defaults** (default is true):
+   Whether to skip arguments that match the defaults provided by the extension.
+
+   Extensions often provide default values for some of the parameters. For example:
+   ```kotlin
+   fun Path.readLines(charset: Charset = Charsets.UTF_8): List<String> { return Files.readAllLines(this, charset) }
+   ```
+   This lint check will by default automatically omit parameters that match the default, so if your code was calling
+
+   ```kotlin
+   Files.readAllLines(file, Charset.UTF_8)
+   ```
+   lint would replace this with
+   ```kotlin
+   file.readLines()
+   ```
+   rather than
+
+   ```kotlin
+   file.readLines(Charset.UTF_8
+   ```
+   You can turn this behavior off using this option.
+
+   To configure this option, use a `lint.xml` file with an <option> like this:
+
+   ```xml
+   <lint>
+       <issue id="UseKtx">
+           <option name="remove-defaults" value="true" />
+       </issue>
+   </lint>
+   ```
+
+   **require-present** (default is true):
+   Whether to only offer extensions already available.
+
+   This option lets you only have lint suggest extension replacements if those extensions are already available on the class path (in other words, you're already depending on the library containing the extension method.)
+
+   To configure this option, use a `lint.xml` file with an <option> like this:
+
+   ```xml
+   <lint>
+       <issue id="UseKtx">
+           <option name="require-present" value="true" />
+       </issue>
+   </lint>
+   ```
+
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/build.gradle.kts:157: Warning: Use version catalog instead [UseTomlInstead]
+    implementation("androidx.datastore:datastore-preferences:1.1.7")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/build.gradle.kts:158: Warning: Use version catalog instead [UseTomlInstead]
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/build.gradle.kts:164: Warning: Use version catalog instead [UseTomlInstead]
+    testImplementation("org.json:json:20231013")
+                       ~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/jiayicong/StudioProjects/pocket48-lrc-to-mp4-converter/app/build.gradle.kts:181: Warning: Use version catalog instead [UseTomlInstead]
+    implementation("io.github.jamaismagic.ffmpeg:ffmpeg-kit-lts-min-16kb:6.1.4")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "UseTomlInstead":
+   If your project is using a libs.versions.toml file, you should place all
+   Gradle dependencies in the TOML file. This lint check looks for version
+   declarations outside of the TOML file and suggests moving them (and in the
+   IDE, provides a quickfix to performing the operation automatically).
+
+0 errors, 124 warnings, 1 hint

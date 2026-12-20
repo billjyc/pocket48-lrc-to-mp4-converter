@@ -1,0 +1,3 @@
+harden: stayon=true screen_off_timeout=2147483647 cached_apps_freezer=disabled
+sampled_720_1m r1 elapsed=15523 state=done wall=19s
+sampled_1080_5m r1 elapsed=123706 state=done wall=131s

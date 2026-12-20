@@ -217,15 +217,7 @@ internal fun OutputTool(
             else R.string.workbench_mode_pure_danmu
         )
     }) { onEvent(EditorUiEvent.ExportModeChanged(it)) }
-    WorkspaceMessage(
-        stringResource(
-            when {
-                modes.size <= 1 -> R.string.workbench_mode_locked_help
-                mode == ExportMode.Composition -> R.string.workbench_mode_composition_help
-                else -> R.string.workbench_mode_pure_danmu_help
-            }
-        )
-    )
+    WorkspaceMessage(stringResource(exportModeHelpOf(modes, mode)))
 
     // ③ 分辨率和帧率
     ResolutionOptions(state, result, showUnsupported = true, onEvent = onEvent)

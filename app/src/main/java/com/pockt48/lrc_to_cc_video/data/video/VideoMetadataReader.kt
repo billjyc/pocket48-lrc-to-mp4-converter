@@ -77,6 +77,13 @@ internal class VideoMetadataReader @Inject constructor(
         if (durationUs <= 0 || encodedWidth <= 0 || encodedHeight <= 0) {
             throw IOException("无法读取该视频信息，文件可能已损坏")
         }
+        val fingerprintDurationUs = durationUs
+
+        // G3/G4：含 edit list 的回放用 MediaMetadataRetriever 可能读到媒体时长（mdhd），
+        // 比容器展示时长（mvhd）更长；以更短的展示时长约束编辑/导出终点，避免尾部补帧。
+        Mp4PresentationDuration.read(context, uri, path)?.let { presentationUs ->
+            if (presentationUs in 1 until durationUs) durationUs = presentationUs
+        }
 
         val tracks = readTracks(uri, path)
         val (displayWidth, displayHeight) = displayedSize(encodedWidth, encodedHeight, rotation)
@@ -95,6 +102,7 @@ internal class VideoMetadataReader @Inject constructor(
             hdr = tracks.hdr,
             seekable = seekable,
             modifiedMs = quick.modifiedMs,
+            fingerprintDurationUs = fingerprintDurationUs,
         )
     }
 
