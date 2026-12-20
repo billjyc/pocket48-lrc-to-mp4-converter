@@ -1,0 +1,83 @@
+device=HUAWEI NOH-AN00 Android 12 API 31
+dataSource=LOCAL_TEST_FIXTURE (not real cloud AI highlights)
+host=macOS ffprobe/ffmpeg
+== docs/management/ai-int/evidence/AI-CLOSEOUT/device/ai03-closeout/clip-1.mp4
+94d078ae68353fc7c974646fbf569f10665d0b2643f96a77eb593ec8cf434039  docs/management/ai-int/evidence/AI-CLOSEOUT/device/ai03-closeout/clip-1.mp4
+{
+    "programs": [
+
+    ],
+    "stream_groups": [
+
+    ],
+    "streams": [
+        {
+            "index": 0,
+            "codec_name": "aac",
+            "profile": "LC",
+            "codec_type": "audio",
+            "sample_rate": "44100",
+            "channels": 2,
+            "avg_frame_rate": "0/0",
+            "duration": "3.993832",
+            "nb_frames": "172"
+        },
+        {
+            "index": 1,
+            "codec_name": "h264",
+            "profile": "High",
+            "codec_type": "video",
+            "width": 960,
+            "height": 540,
+            "avg_frame_rate": "30/1",
+            "duration": "4.000000",
+            "nb_frames": "120"
+        }
+    ],
+    "format": {
+        "duration": "4.000022",
+        "size": "442127",
+        "bit_rate": "884249"
+    }
+}
+decode_check=PASS
+== docs/management/ai-int/evidence/AI-CLOSEOUT/device/ai03-closeout/clip-2.mp4
+854e0d740cb8cc4f65996f3a0f45540dd793f46f13d25c655bf7a7ede9e00daa  docs/management/ai-int/evidence/AI-CLOSEOUT/device/ai03-closeout/clip-2.mp4
+{
+    "programs": [
+
+    ],
+    "stream_groups": [
+
+    ],
+    "streams": [
+        {
+            "index": 0,
+            "codec_name": "aac",
+            "profile": "LC",
+            "codec_type": "audio",
+            "sample_rate": "44100",
+            "channels": 2,
+            "avg_frame_rate": "0/0",
+            "duration": "3.784853",
+            "nb_frames": "163"
+        },
+        {
+            "index": 1,
+            "codec_name": "h264",
+            "profile": "High",
+            "codec_type": "video",
+            "width": 960,
+            "height": 540,
+            "avg_frame_rate": "30/1",
+            "duration": "3.800000",
+            "nb_frames": "114"
+        }
+    ],
+    "format": {
+        "duration": "3.806848",
+        "size": "479450",
+        "bit_rate": "1007552"
+    }
+}
+decode_check=PASS

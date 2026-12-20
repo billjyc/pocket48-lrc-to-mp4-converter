@@ -1,0 +1,5 @@
+device=model=NOH-AN00 sdk=31
+fixture=region_marks_landscape.mp4 rotationDegrees=0 encoded=region_marks_landscape.mp4 display=960x540
+surfaceBounds=[96,411][1248,1059] surface=1152x648 ratio=1.7778 expectedRatio=1.7778 positionUs=500000 targetMs=500
+markers=Red->Red, Green->Green
+screenshot=landscape-16x9.png 

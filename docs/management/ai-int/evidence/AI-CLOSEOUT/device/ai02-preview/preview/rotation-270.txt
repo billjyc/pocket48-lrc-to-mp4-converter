@@ -1,0 +1,5 @@
+device=model=NOH-AN00 sdk=31
+fixture=region_marks_rotated_270.mp4 rotationDegrees=90 encoded=region_marks_rotated_270.mp4 display=960x540
+surfaceBounds=[96,411][1248,1059] surface=1152x648 ratio=1.7778 expectedRatio=1.7778 positionUs=500000 targetMs=500
+markers=Red->Red, Green->Green, Cyan->Cyan, Yellow->Yellow
+screenshot=rotation-270.png 
