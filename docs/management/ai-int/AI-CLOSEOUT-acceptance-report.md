@@ -166,5 +166,5 @@
 
 - Backend 分支：`codex/ai-closeout-audio-lifecycle`，commit `0ebef42ca47462936779957bbe14abf162358b65`，PR：https://github.com/billjyc/pocket48-summarizer/pull/7
 - Android 代码提交：`1a4c5053619688a3a2fa406cfe1c762c172615f1`（分支 `codex/ai-closeout`；Issue #120 + AI-03 闭环真机测试）
-- Android 报告与证据提交：分支 `codex/ai-closeout` 最新提交（PR 见交付消息 / 分支对应 PR，等待项目负责人审核）
+- Android 报告与证据提交：`55fab15`（报告/证据提交，PR：https://github.com/billjyc/pocket48-lrc-to-mp4-converter/pull/123，等待项目负责人审核）
 - 审核人员请优先核对：`worker.py` 清理触发条件与复查停止条件、`AiServiceSettings.kt` 能力摘要、`AiCapabilities.kt` 门禁收紧、`Ai03CloseoutDeviceTest.kt` 夹具声明与真机产物证据。
