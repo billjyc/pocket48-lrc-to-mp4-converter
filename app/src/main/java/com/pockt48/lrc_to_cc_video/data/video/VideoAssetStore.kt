@@ -327,7 +327,7 @@ internal class VideoAssetStore @Inject constructor(
         displayName = metadata.displayName,
         sizeBytes = metadata.sizeBytes,
         modifiedMs = metadata.modifiedMs,
-        durationUs = metadata.durationUs,
+        durationUs = metadata.fingerprintDurationUs,
         displayWidth = metadata.displayWidth,
         displayHeight = metadata.displayHeight,
     )
@@ -429,6 +429,7 @@ internal class VideoAssetStore @Inject constructor(
             val metadata = asset.metadata
             put("displayName", metadata.displayName)
             put("durationUs", metadata.durationUs)
+            put("fingerprintDurationUs", metadata.fingerprintDurationUs)
             put("rotation", metadata.rotationDegrees)
             put("displayWidth", metadata.displayWidth)
             put("displayHeight", metadata.displayHeight)
@@ -470,6 +471,7 @@ internal class VideoAssetStore @Inject constructor(
                 hdr = metadata.optBoolean("hdr"),
                 seekable = metadata.optBoolean("seekable", true),
                 modifiedMs = metadata.optLong("modifiedMs"),
+                fingerprintDurationUs = metadata.optLong("fingerprintDurationUs", metadata.optLong("durationUs")),
             ),
             version = value.optInt("version", 1),
             sourceId = value.optString("sourceId").takeUnless(String::isEmpty),
