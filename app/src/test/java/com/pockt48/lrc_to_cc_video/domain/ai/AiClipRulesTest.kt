@@ -187,6 +187,43 @@ class AiClipRulesTest {
     }
 
     @Test
+    fun separateClipPlansIsolateRangeAndApplyDanmakuOffsetOnlyOnce() {
+        val danmaku = AiClipDanmaku(
+            offsetMs = 500L,
+            items = listOf(
+                AiDanmakuItem("d0", 8_200L, "观众", "片段前上下文"),
+                AiDanmakuItem("d1", 10_500L, "观众", "第一段内"),
+                AiDanmakuItem("d2", 19_500L, "观众", "第二段内"),
+                AiDanmakuItem("d3", 23_500L, "观众", "第二段之后"),
+            ),
+        )
+        val first = snapshot(range = AiTimeRange(9_000, 14_000), danmaku = danmaku).let {
+            it.copy(title = "第一段", clipId = "job:h1", highlightId = "h1")
+        }
+        val second = snapshot(range = AiTimeRange(18_000, 23_000), danmaku = danmaku).let {
+            it.copy(title = "第二段", clipId = "job:h2", highlightId = "h2")
+        }
+        val prepare = PrepareExportUseCase()
+        val firstPlan = AiClipPlanFactory.build(first, asset(), prepare)
+        val secondPlan = AiClipPlanFactory.build(second, asset(), prepare)
+        // 同一片段重复构建不会累积应用偏移或修改快照。
+        val firstPlanAgain = AiClipPlanFactory.build(first, asset(), prepare)
+
+        assertEquals(9_000_000L, firstPlan.clip.startUs)
+        assertEquals(14_000_000L, firstPlan.clip.endUs)
+        assertEquals(18_000_000L, secondPlan.clip.startUs)
+        assertEquals(23_000_000L, secondPlan.clip.endUs)
+        assertEquals(listOf(8_700L, 11_000L), firstPlan.timeline.map { it.timeMs })
+        assertEquals(listOf(8_700L, 11_000L, 20_000L), secondPlan.timeline.map { it.timeMs })
+        assertEquals(firstPlan, firstPlanAgain)
+        assertEquals(500, first.style.offsetMs)
+        assertEquals(500, second.style.offsetMs)
+        assertEquals(500, secondPlan.style.offsetMs)
+        assertEquals("12min_第一段_00h00m09s-00h00m14s.mp4", firstPlan.outputName)
+        assertEquals("12min_第二段_00h00m18s-00h00m23s.mp4", secondPlan.outputName)
+    }
+
+    @Test
     fun queueProgressTerminalReconcileRetryAndCancelRules() {
         val clip = snapshot()
         val other = clip.copy(clipId = "job:h2", highlightId = "h2", title = "第二段")

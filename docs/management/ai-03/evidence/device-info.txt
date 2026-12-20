@@ -1,0 +1,6 @@
+设备：HUAWEI NOH-AN00
+型号：NOH-AN00
+系统：Android 12 / API 31（HarmonyOS NOH-AN00 4.2.0.196(C00E182R6P6)）
+增量版本：104.2.0.196C00
+密度：480 dpi
+序列号：REDACTED

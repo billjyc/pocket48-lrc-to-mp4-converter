@@ -93,7 +93,10 @@ class AiClipExportCoordinatorTest {
         override suspend fun restore() = Unit
 
         override suspend fun submit(plan: ExportPlan) {
-            submitError?.let { throw it }
+            submitError?.let { error ->
+                submitError = null
+                throw error
+            }
             val id = "task-${++counter}"
             plans += plan
             flow.value = ExportState.Working(id, progress = 0, stage = ExportStage.Preparing)
@@ -278,6 +281,108 @@ class AiClipExportCoordinatorTest {
             assertEquals(0, queue.failedCount)
             assertEquals(100, queue.overallProgress)
         }
+
+    @Test
+    fun middleClipFailureDoesNotBlockThirdClipAndRetryOnlySubmitsFailedMiddleClip() =
+        runTest {
+            val h = build()
+            val first = clip("job:h1", "第一段")
+            val second = clip("job:h2", "第二段").let {
+                it.copy(range = AiTimeRange(180_000, 220_000), original = AiTimeRange(180_000, 220_000))
+            }
+            val third = clip("job:h3", "第三段").let {
+                it.copy(range = AiTimeRange(280_000, 300_000), original = AiTimeRange(280_000, 300_000))
+            }
+            h.coordinator.start(scope, "job", listOf(first, second, third), acceptWarning = false)
+            runCurrent()
+            assertEquals(1, h.exports.plans.size)
+            assertEquals(AiClipExportStatus.Running, h.coordinator.state.value!!.items[0].status)
+            assertEquals(AiClipExportStatus.Pending, h.coordinator.state.value!!.items[1].status)
+            assertEquals(AiClipExportStatus.Pending, h.coordinator.state.value!!.items[2].status)
+
+            h.exports.complete(ExportState.Saved("task-1", "content://media/1", "out1.mp4", null, ExportAudioTrack.Original))
+            pump()
+            var queue = h.coordinator.state.value!!
+            assertEquals(AiClipExportStatus.Succeeded, queue.items[0].status)
+            assertEquals(AiClipExportStatus.Running, queue.items[1].status)
+            assertEquals(2, h.exports.plans.size)
+            assertEquals(180_000_000L, h.exports.plans[1].clip.startUs)
+            assertEquals(220_000_000L, h.exports.plans[1].clip.endUs)
+            assertEquals("12min_第二段_00h03m00s-00h03m40s.mp4", h.exports.plans[1].outputName)
+
+            // 第二个片段失败后，队列必须继续串行导出第三个片段。
+            h.exports.complete(ExportState.Failed("task-2", "存储空间不足", ExportFailureKind.StorageFull))
+            pump()
+            queue = h.coordinator.state.value!!
+            assertEquals(AiClipExportStatus.Succeeded, queue.items[0].status)
+            assertEquals(AiClipExportStatus.Failed, queue.items[1].status)
+            assertTrue(queue.items[1].retryable)
+            assertEquals(AiClipExportStatus.Running, queue.items[2].status)
+            assertEquals(3, h.exports.plans.size)
+            assertEquals("12min_第三段_00h04m40s-00h05m00s.mp4", h.exports.plans[2].outputName)
+            assertEquals(280_000_000L, h.exports.plans[2].clip.startUs)
+
+            h.exports.complete(ExportState.Saved("task-3", "content://media/3", "out3.mp4", null, ExportAudioTrack.Original))
+            pump()
+            queue = h.coordinator.state.value!!
+            assertEquals(2, queue.succeededCount)
+            assertEquals(1, queue.failedCount)
+            assertFalse(queue.active)
+            val firstUri = queue.items[0].outputUri
+            val thirdUri = queue.items[2].outputUri
+
+            // 仅重试失败的第二个片段：已成功片段不重复提交、URI 保持不变。
+            h.coordinator.retry(null)
+            runCurrent()
+            assertEquals(4, h.exports.plans.size)
+            assertEquals("12min_第二段_00h03m00s-00h03m40s.mp4", h.exports.plans[3].outputName)
+            assertEquals(180_000_000L, h.exports.plans[3].clip.startUs)
+            queue = h.coordinator.state.value!!
+            assertEquals(AiClipExportStatus.Succeeded, queue.items[0].status)
+            assertEquals(firstUri, queue.items[0].outputUri)
+            assertEquals(AiClipExportStatus.Running, queue.items[1].status)
+            assertEquals(AiClipExportStatus.Succeeded, queue.items[2].status)
+            assertEquals(thirdUri, queue.items[2].outputUri)
+
+            h.exports.complete(ExportState.Saved("task-4", "content://media/2", "out2.mp4", null, ExportAudioTrack.Original))
+            pump()
+            queue = h.coordinator.state.value!!
+            assertEquals(3, queue.succeededCount)
+            assertEquals(0, queue.failedCount)
+            assertEquals(100, queue.overallProgress)
+        }
+
+    @Test
+    fun submitFailureMarksClipRetryableAndContinuesRemainingQueue() = runTest {
+        val h = build()
+        h.exports.submitError = SecurityException("没有权限保存到相册")
+        h.coordinator.start(scope, "job", listOf(clip("job:h1", "第一段"), clip("job:h2", "第二段")), acceptWarning = false)
+        pump()
+        var queue = h.coordinator.state.value!!
+        assertEquals(AiClipExportStatus.Failed, queue.items[0].status)
+        assertTrue(queue.items[0].retryable)
+        assertEquals("没有权限保存到相册", queue.items[0].message)
+        assertEquals(AiClipExportStatus.Running, queue.items[1].status)
+        assertEquals(1, h.exports.plans.size)
+        assertEquals("12min_第二段_00h05m24s-00h06m06s.mp4", h.exports.plans[0].outputName)
+
+        h.exports.complete(ExportState.Saved("task-1", "content://media/2", "out2.mp4", null, ExportAudioTrack.Original))
+        pump()
+        queue = h.coordinator.state.value!!
+        assertEquals(1, queue.succeededCount)
+        assertEquals(1, queue.failedCount)
+
+        h.coordinator.retry("job:h1")
+        runCurrent()
+        assertEquals(2, h.exports.plans.size)
+        assertEquals("12min_第一段_00h05m24s-00h06m06s.mp4", h.exports.plans[1].outputName)
+        assertEquals(AiClipExportStatus.Succeeded, h.coordinator.state.value!!.items[1].status)
+        h.exports.complete(ExportState.Saved("task-2", "content://media/1", "out1.mp4", null, ExportAudioTrack.Original))
+        pump()
+        queue = h.coordinator.state.value!!
+        assertEquals(2, queue.succeededCount)
+        assertEquals(0, queue.failedCount)
+    }
 
     @Test
     fun cancelStopsCurrentClipAndMarksRemainingCancelled() = runTest {
