@@ -1,7 +1,7 @@
 # UE-03 / Issue #101 验收报告
 
 - 验收对象：统一编辑工作台与五个功能面板（Issue #101，Epic #100）。
-- 验收基线：`docs/design/ue100/ACCEPTANCE.md`（#101 行：常驻画布、五面板及旧时间功能映射，接通普通编辑和返回栈；通过 U1、U2）、`TECH.md`、`README.md`、`design/brand/brand-guidelines.md`。
+- 实现提交：`b8d189b`；验收基线：`docs/design/ue100/ACCEPTANCE.md`（#101 行：常驻画布、五面板及旧时间功能映射，接通普通编辑和返回栈；通过 U1、U2）、`TECH.md`、`README.md`、`design/brand/brand-guidelines.md`。
 - 验证环境：
   - 真机：NOH-AN00，Android 12，adb 序列号 `PQY5T20B19007228`。
   - 构建：macOS，Gradle Wrapper，`debug` 与 `aiInt` 变体（`AI_USE_FAKE=false`、`AI_PRODUCTION_ENABLED=false`）。

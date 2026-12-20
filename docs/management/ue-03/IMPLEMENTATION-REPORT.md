@@ -2,7 +2,7 @@
 
 - 需求：GitHub Issue #101「[UE-03][P1] 统一编辑工作台，保留画布并切换五个功能面板」，Epic #100。
 - 分支：`codex/ue-03-unified-workspace`（独立 worktree，未覆盖主工作区 `codex/ai-closeout`）。
-- 基线：`f5e303c`（`origin/main`，Merge PR #123）。
+- 基线：`f5e303c`（`origin/main`，Merge PR #123）；实现提交：`b8d189b`。
 - 交付内容：生产代码、JVM 单元测试、Compose/仪器化测试、Lint、真机走查、截图与设计稿并排对照、证据与验收报告。
 
 ## 1. 实现摘要
