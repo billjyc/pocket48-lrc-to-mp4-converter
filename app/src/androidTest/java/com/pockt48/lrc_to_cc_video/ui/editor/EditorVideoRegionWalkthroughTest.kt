@@ -177,9 +177,9 @@ class EditorVideoRegionWalkthroughTest {
             assertEquals("退出全屏后播放进度必须保留", 700_000L, playback.timeUs())
         }
 
-        // 回到工作台后画布沿用同一区域：再次拖动以全屏结果为基准继续变化。
+        // 回到工作台后画布沿用同一区域：全屏平移后视频选框中心已右移到约 62%，从选框内继续拖动。
         compose.onNodeWithContentDescription(canvasLabel).performTouchInput {
-            val start = center
+            val start = Offset(width * .62f, height * .5f)
             down(start)
             moveTo(start + Offset(-width * .1f, 0f))
             up()
