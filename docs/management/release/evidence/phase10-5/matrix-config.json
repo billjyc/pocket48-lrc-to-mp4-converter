@@ -1,0 +1,34 @@
+[
+  {
+    "batch": "p105_1m720",
+    "source": "long_30m",
+    "height": 720,
+    "durationMs": 60000,
+    "rounds": 3,
+    "sample": true
+  },
+  {
+    "batch": "p105_5m720",
+    "source": "long_30m",
+    "height": 720,
+    "durationMs": 300000,
+    "rounds": 3,
+    "sample": true
+  },
+  {
+    "batch": "p105_30m720",
+    "source": "long_30m",
+    "height": 720,
+    "durationMs": 1800000,
+    "rounds": 3,
+    "sample": true
+  },
+  {
+    "batch": "p105_1m1080",
+    "source": "long_30m",
+    "height": 1080,
+    "durationMs": 60000,
+    "rounds": 1,
+    "sample": true
+  }
+]

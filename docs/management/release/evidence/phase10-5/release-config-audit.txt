@@ -1,0 +1,38 @@
+Phase 10.5 正式签名与发布配置审计（2026-12-20 CST）
+====================================================
+基线：main @ 25845d4739c7d089d412d01ded59eec38ff8dcfb
+分支：codex/phase10-5-media-release-acceptance（生产代码未修改）
+
+1. 签名配置
+- app/build.gradle.kts 的 release buildType 未配置 signingConfig（文件内无 signingConfig / storeFile / keyAlias 配置）。
+- 仓库与工作区内未发现 *.jks / *.keystore / keystore.properties。
+- 环境变量中无 KEYSTORE / STORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD / SIGNING 相关变量。
+- ~/.gradle/gradle.properties 仅含 HTTP/HTTPS 代理配置（无签名配置）。
+- 结论：正式签名资料缺失。按任务约束不得擅自生成/替换正式签名证书，本轮未创建或修改任何签名配置。
+
+2. APK/AAB 构建产物（./gradlew :app:assembleRelease :app:bundleRelease，BUILD SUCCESSFUL 4m50s）
+- APK：app/build/outputs/apk/release/app-release-unsigned.apk
+  size=44,453,982 bytes
+  SHA-256=32033c5e30d35b2fc54f0d119ede5e1347114474264039ff5208989896637c38
+- AAB：app/build/outputs/bundle/release/app-release.aab
+  size=23,728,779 bytes
+  SHA-256=acdb0ced024a84b9feabb1f280cb7e0865a5fbf466606e5fbc3dcc62e6b50f36
+- apksigner verify：DOES NOT VERIFY / Missing META-INF/MANIFEST.MF（exit=1）
+- jarsigner -verify AAB：没有清单 / jar 未签名
+- adb install 未签名 APK：INSTALL_PARSE_FAILED_NO_CERTIFICATES
+- R8/Lint Vital：assembleRelease 含 :app:minifyReleaseWithR8 与 :app:lintVitalRelease 成功；mapping.txt 42MB，GlUtil.deleteSyncObject 命中 9 处
+- 包名 com.pockt48.lrc_to_cc_video / versionCode 1 / versionName 1.0 / minSdk 28 / targetSdk 37 / compileSdk 37
+- ABI：arm64-v8a、armeabi-v7a（含 FFmpeg 家族与 16KB 对齐 AAR；无 x86——模拟器不可用）
+- 权限：INTERNET、FOREGROUND_SERVICE、FOREGROUND_SERVICE_DATA_SYNC、FOREGROUND_SERVICE_MEDIA_PROCESSING、POST_NOTIFICATIONS、WRITE_EXTERNAL_STORAGE(maxSdk=28)，合并清单另含 ACCESS_NETWORK_STATE、WAKE_LOCK 与 DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+- application-label=幕刻；launchable-activity=MainActivity
+
+3. 网络安全与备份配置（仓库当前值）
+- AndroidManifest application：usesCleartextTraffic=true；networkSecurityConfig=@xml/network_security_config
+- app/src/main/res/xml/network_security_config.xml：<base-config cleartextTrafficPermitted="true" />
+  → 发布包允许明文流量；与正式 HTTPS 安全要求冲突（既有 REL-P1-04，仍未处理）。
+- AndroidManifest：allowBackup=true；fullBackupContent=@xml/backup_rules；dataExtractionRules=@xml/data_extraction_rules
+- backup_rules.xml / data_extraction_rules.xml 为未配置 include/exclude 的占位模板 → 草稿/偏好未被显式排除（既有 REL-P2-06）。
+
+4. 正式构建下的 AI 功能入口
+- release BuildConfig：AI_USE_FAKE=false；AI_PRODUCTION_ENABLED 默认 false（未传 -PaiProductionEnabled=true）；AI_ALLOWED_HOST=""
+- 因正式签名缺失，未签名 Release 无法安装；正式签名 RC 下的媒体导出与 AI 功能入口真机验证 BLOCKED（未执行）。

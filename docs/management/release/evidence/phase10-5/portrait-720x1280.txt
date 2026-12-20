@@ -1,0 +1,2 @@
+device=model=NOH-AN00 sdk=31
+coded=1280x720 rotation=90 display=720x1280 frames=60 firstPtsUs=0 lastPtsUs=1966666 durationMs=2000 bytes=409782 sha256=327691b2e23fc4e5f89dacac27a541c9e2fd1d3d4610e760918785ddd2e333c9 progress=2 progressMax=66

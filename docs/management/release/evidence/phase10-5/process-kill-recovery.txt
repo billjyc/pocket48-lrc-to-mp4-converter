@@ -1,0 +1,3 @@
+device=model=NOH-AN00 sdk=31
+killedTaskId=20261220-090518-668-a585cf53-d2df-44f0-9079-f7bd9efd621a restoredState=Interrupted(id=20261220-090518-668-a585cf53-d2df-44f0-9079-f7bd9efd621a)
+subsequentExport=Saved(id=20261220-090526-623-cca9aa1e-121c-44ee-b586-e77b74af8291, uri=content://media/external/video/media/118456, filename=幕刻_20261220_090526_623_cca9aa1e.mp4, background=Green, audio=PureDanmu) uriReadable=true
