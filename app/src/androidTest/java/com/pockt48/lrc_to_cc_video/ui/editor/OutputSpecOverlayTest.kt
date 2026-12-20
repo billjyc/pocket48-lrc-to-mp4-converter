@@ -529,6 +529,113 @@ class OutputSpecOverlayTest {
     }
 
     @Test
+    fun fpsSliderIgnoresDisabledSlotsAndCommitsEnabledReleaseOnce() {
+        val committed = mutableListOf<Int>()
+        compose.setContent {
+            LrcToCcVideoTheme(darkTheme = true) {
+                DiscreteSpecSlider(
+                    labels = listOf("24", "25", "30", "50", "60"),
+                    selectedIndex = 4,
+                    enabledAt = { it >= 2 },
+                    description = "测试帧率滑条",
+                    tagPrefix = "test-fps",
+                    onCommit = { committed += it },
+                )
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag("test-fps-slider").performTouchInput {
+            // 5 档等宽槽位：24=0.1w、25=0.3w、30=0.5w、50=0.7w、60=0.9w。
+            click(Offset(width * 0.1f, center.y))
+            click(Offset(width * 0.3f, center.y))
+        }
+        compose.waitForIdle()
+        assertTrue("点击 24/25 禁用轨位不得提交帧率：$committed", committed.isEmpty())
+
+        compose.onNodeWithTag("test-fps-slider").performTouchInput {
+            click(Offset(width * 0.5f, center.y))
+        }
+        compose.waitForIdle()
+        assertEquals(listOf(2), committed)
+    }
+
+    @Test
+    fun fpsSliderDragCancelAndVerticalPreemptionDoNotCommit() {
+        val committed = mutableListOf<Int>()
+        compose.setContent {
+            LrcToCcVideoTheme(darkTheme = true) {
+                DiscreteSpecSlider(
+                    labels = listOf("24", "25", "30", "50", "60"),
+                    selectedIndex = 4,
+                    enabledAt = { it >= 2 },
+                    description = "测试帧率滑条",
+                    tagPrefix = "test-fps",
+                    onCommit = { committed += it },
+                )
+            }
+        }
+        compose.waitForIdle()
+
+        // 从 60 拖到禁用档 25 后松手：不提交。
+        compose.onNodeWithTag("test-fps-slider").performTouchInput {
+            down(Offset(width * 0.9f, center.y))
+            moveTo(Offset(width * 0.3f, center.y))
+            up()
+        }
+        compose.waitForIdle()
+        assertTrue("松手在禁用档不得提交：$committed", committed.isEmpty())
+
+        // 手势被取消：不提交。
+        compose.onNodeWithTag("test-fps-slider").performTouchInput {
+            down(Offset(width * 0.9f, center.y))
+            moveTo(Offset(width * 0.7f, center.y))
+            cancel()
+        }
+        compose.waitForIdle()
+        assertTrue("取消手势不得提交：$committed", committed.isEmpty())
+
+        // 垂直滚动抢占：即便起点在可用档也不提交。
+        compose.onNodeWithTag("test-fps-slider").performTouchInput {
+            down(Offset(width * 0.9f, center.y))
+            moveTo(Offset(width * 0.9f, center.y - 120f))
+            up()
+        }
+        compose.waitForIdle()
+        assertTrue("垂直滚动抢占不得提交：$committed", committed.isEmpty())
+
+        // 正常拖到 50 档松手：仅提交一次。
+        compose.onNodeWithTag("test-fps-slider").performTouchInput {
+            down(Offset(width * 0.9f, center.y))
+            moveTo(Offset(width * 0.7f, center.y))
+            up()
+        }
+        compose.waitForIdle()
+        assertEquals(listOf(3), committed)
+    }
+
+    @Test
+    fun fpsSliderAllowsCurrentEnabled24And25InProductionOverlay() {
+        val initial = OutputSpecOverlayFixtures.state(
+            size = VideoSize.LANDSCAPE_MEDIUM,
+            frameRateFps = 60,
+        )
+        val editor = mutableStateOf(initial)
+        showWorkspace(editor)
+        openOverlay()
+
+        compose.onNodeWithTag("output-fps-slider").performTouchInput {
+            click(Offset(width * 0.1f, center.y))
+        }
+        compose.waitForIdle()
+        compose.runOnIdle {
+            assertEquals(1, events.size)
+            assertEquals(24, (events.single() as EditorUiEvent.FrameRateChanged).frameRateFps)
+            assertEquals(24, editor.value.frameRateFps)
+        }
+    }
+
+    @Test
     fun resolutionSliderDragCommitsOnceOnRelease() {
         val initial = OutputSpecOverlayFixtures.state(
             size = VideoSize.LANDSCAPE_MEDIUM, // 720p i.e. index 1

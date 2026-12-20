@@ -51,13 +51,13 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
 import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.OutputPresets
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.ui.components.Choices
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceMessage
-import kotlin.math.abs
 
 /**
  * 顶栏下方覆盖式输出规格浮层（UX-03-03-B-03）。
@@ -266,7 +266,7 @@ internal fun OutputSpecOverlay(
 }
 
 @Composable
-private fun DiscreteSpecSlider(
+internal fun DiscreteSpecSlider(
     labels: List<String>,
     selectedIndex: Int?,
     enabledAt: (Int) -> Boolean,
@@ -281,15 +281,15 @@ private fun DiscreteSpecSlider(
     val latestEnabledAt by rememberUpdatedState(enabledAt)
     val latestOnCommit by rememberUpdatedState(onCommit)
     val latestLabels by rememberUpdatedState(labels)
-    val nearestEnabled: (Float) -> Int? = { x ->
+    // 只命中指针所在槽位且该档可用时才提交；不得把禁用档位置映射到最近可用档（#17）。
+    val enabledIndexAt: (Float) -> Int? = { x ->
         val count = latestLabels.size
         if (count <= 1 || widthPx <= 0) {
             null
         } else {
             val slot = widthPx.toFloat() / count
-            val raw = (x / slot - 0.5f).coerceIn(0f, (count - 1).toFloat())
-            latestLabels.indices.filter { latestEnabledAt(it) }
-                .minByOrNull { abs(it - raw) }
+            val raw = (x / slot).toInt().coerceIn(0, count - 1)
+            raw.takeIf { latestEnabledAt(it) }
         }
     }
 
@@ -304,25 +304,44 @@ private fun DiscreteSpecSlider(
                     stateDescription = shownIndex?.let { labels.getOrNull(it) }.orEmpty()
                 }
                 .pointerInput(labels) {
+                    val touchSlop = viewConfiguration.touchSlop
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
-                        previewIndex = nearestEnabled(down.position.x)
-                        var lastIndex = previewIndex
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            if (!change.pressed) break
-                            if (change.positionChanged()) {
-                                change.consume()
-                                val next = nearestEnabled(change.position.x)
-                                if (next != lastIndex) {
-                                    lastIndex = next
-                                    previewIndex = next
+                        var lastIndex = enabledIndexAt(down.position.x)
+                        previewIndex = lastIndex
+                        var totalDx = 0f
+                        var totalDy = 0f
+                        var cancelled = false
+                        try {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                // 父级滚动等手势抢占或系统取消：本次手势不提交任何档位。
+                                if (change.isConsumed) {
+                                    cancelled = true
+                                    break
+                                }
+                                if (!change.pressed) break
+                                if (change.positionChanged()) {
+                                    val delta = change.position - change.previousPosition
+                                    totalDx += delta.x
+                                    totalDy += delta.y
+                                    // 垂直滚动抢占（如外层 Scroll）时取消本次滑条手势，交由父级滚动。
+                                    if (abs(totalDy) > touchSlop && abs(totalDy) > abs(totalDx)) {
+                                        cancelled = true
+                                        break
+                                    }
+                                    val next = enabledIndexAt(change.position.x)
+                                    if (next != lastIndex) {
+                                        lastIndex = next
+                                        previewIndex = next
+                                    }
                                 }
                             }
+                        } finally {
+                            previewIndex = null
                         }
-                        previewIndex = null
-                        lastIndex?.let(latestOnCommit)
+                        if (!cancelled) lastIndex?.let(latestOnCommit)
                     }
                 },
         ) {
