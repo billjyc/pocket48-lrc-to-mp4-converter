@@ -1724,9 +1724,25 @@ internal class EditorViewModel @Inject constructor(
      * 补一次自动关联（仍遵守手动选择与主动移除保护）。
      */
     private fun maybeAdoptSavedReplay() {
-        val saved = lastReplayDownload as? ReplayDownloadState.Saved ?: return
-        if (saved.id != currentReplayTaskId) return
-        adoptDownloadedReplay(saved.assetId)
+        if (videoSelection != VideoSelection.Automatic) return
+        val saved = lastReplayDownload as? ReplayDownloadState.Saved
+        if (saved != null && saved.id == currentReplayTaskId) {
+            adoptDownloadedReplay(saved.assetId)
+            return
+        }
+        // 共享任务只记录最后一场下载。返回空底片项目时按来源找回已完成的回放。
+        if (videoSourceId != null) return
+        val project = draftId ?: return
+        val link = activeSource as? CommentSource.Link ?: return
+        val generation = videoBindingGeneration
+        viewModelScope.launch {
+            val asset = reusableReplayAsset(link) ?: return@launch
+            if (draftId == project && activeSource == link && videoBindingGeneration == generation &&
+                videoSourceId == null && videoSelection == VideoSelection.Automatic
+            ) {
+                attachReplayAsset(asset)
+            }
+        }
     }
 
     private fun resolveReplayVideo() {

@@ -102,3 +102,11 @@
 - TalkBack 人工走查、真实软键盘弹出遮挡人工走查未执行；
 - iQOO、OPPO 等其他机型未执行（本轮仅 NOH-AN00 / Android 12）；
 - 系统外部真实深链逐个唤起未执行。
+
+## PR #143 合并前补测
+
+以下结果覆盖本次评审修复，前文保留原提交的测试记录。
+
+- JVM 单测 984 项通过，无失败、错误或跳过。新增同场已完成回放与旧底片冲突、主动移除后索引命中、另一场下载覆盖共享状态后切回原项目三项用例。
+- 独立测试包真机复跑 ProjectDraftStoreTest、ProjectDraftStoreRecoveryTest、SharedReplayDownloadDeviceTest、ReplayAssetReuseTest，共 10 项通过。旧记录缺少绑定来源时，空项目允许自动关联，已有视频的项目保留原引用。
+- 本次专项复测未调用真实云端 AI 或真实直播下载服务。

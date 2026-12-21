@@ -20,7 +20,7 @@
 根因：UE100-C 将“手动选择/移除”保护标记仅保存在 `SavedStateHandle`，强停或全新进程后丢失，迟到的回放下载会重新绑定底片。
 
 实现：
-- 新增项目级 `VideoSelection`（`Automatic / ManualPick / ManualReplace / Removed`），随项目清单持久化到 `ProjectDraft`，旧项目缺省字段兼容为 `Automatic`。
+- 新增项目级 `VideoSelection`（`Automatic / ManualPick / ManualReplace / Removed`），随项目清单持久化到 `ProjectDraft`，旧项目缺少来源标记或来源未知时，已有底片按 `ManualPick` 保留，空项目按 `Automatic` 恢复。新记录显式写入来源。
 - `ProjectDraftStore.updateVideoBinding` 在同一把项目锁内原子写入 `video` 与 `videoSelection`，避免引用与保护标记分开落盘产生竞态；不引入全局状态或第二数据源。
 - `EditorViewModel` 增加底片绑定代际 `videoBindingGeneration`：手动替换、主动移除、项目切换、自动绑定都会递增；`restoreVideo` 与回放完成后的异步校验在挂起恢复后复核项目、代际与素材归属，迟到结果不得覆盖最新选择。
 - 手动选择/替换与主动移除跨强停保留；回放下载完成及切换回项目时都遵守保护；用户明确重新下载（`ConfirmReplayDownload` / `ResumeReplayDownload`）时解除保护恢复自动关联。
@@ -31,6 +31,7 @@
 ### P0-02 普通编辑与 AI 入口共享回放下载（PASS，受控测试服务；真实直播环境 NOT TESTED）
 
 根因与补齐：
+- 若另一场下载已替换共享状态，恢复空底片的自动关联项目时按直播来源查找本地素材，并在校验后复核项目和绑定代际。
 - 生产 `ReplayDownloadCoordinator.submit` 原来只合并在途 `Working` 请求；若另一入口在第一个任务刚完成 `Saved` 后提交，会重新下载并重复登记。现补充：同一来源且已保存素材仍可读时直接合并，不启动新任务、不重复 `adopt`。
 - 编辑器在项目 B 编辑期间收到项目 A 的 `Saved` 不会污染 B；但切回 A 时仅恢复任务 ID 而未补一次自动关联。新增 `maybeAdoptSavedReplay`，在恢复/加载/切回项目且下载已完成时补一次绑定（仍受手动/移除保护）。
 - 提交被合并且状态流不重复发射时，编辑器主动同步共享状态与结果，保证两个入口进度/结果一致。

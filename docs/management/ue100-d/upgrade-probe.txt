@@ -36,5 +36,3 @@ com.pockt48.lrc_to_cc_video.UpgradeProbe:.
 Time: 0.573
 
 OK (1 test)
-
-

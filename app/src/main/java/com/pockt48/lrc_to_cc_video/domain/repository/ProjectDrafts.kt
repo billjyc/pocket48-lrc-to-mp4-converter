@@ -26,7 +26,7 @@ internal data class ProjectDraft(
     val exportRange: ExportRange = ExportRange(),
     /** 引用的本地视频素材 ID；null 表示纯弹幕模式。 */
     val videoSourceId: String? = null,
-    /** 底片绑定来源；旧草稿缺失时默认自动关联，兼容历史项目。 */
+    /** 底片绑定来源；旧草稿来源未知时保留已绑定的底片。 */
     val videoSelection: VideoSelection = VideoSelection.Automatic,
     /** 来源为口袋48回放时缓存解析结果；重开项目不重复查询，旧草稿缺省 null。 */
     val replay: ReplayMediaSource? = null,

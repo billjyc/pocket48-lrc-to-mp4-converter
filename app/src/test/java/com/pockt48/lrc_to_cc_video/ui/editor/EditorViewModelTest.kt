@@ -2,6 +2,7 @@ package com.pockt48.lrc_to_cc_video.ui.editor
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
+import com.pockt48.lrc_to_cc_video.data.settings.ProjectDraftRecordRules
 import com.pockt48.lrc_to_cc_video.domain.cache.CapabilityQueryCoordinator
 import com.pockt48.lrc_to_cc_video.domain.cache.InMemoryDeclarationCache
 import com.pockt48.lrc_to_cc_video.domain.cache.InMemoryVerificationCache
@@ -72,6 +73,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -1619,6 +1621,60 @@ class EditorViewModelTest {
         ) { model, _ ->
             assertEquals("project-a", model.uiState.value.projectId)
             assertEquals("replay-video", model.uiState.value.video?.id)
+        }
+    }
+
+    @Test
+    fun restoredLegacyVideoSurvivesCompletedReplayForSameLink() {
+        val record = JSONObject().put("video", "video-1")
+        val draft = restoredDraft(videoSourceId = record.getString("video"), source = CommentSource.Link(replayLink))
+            .copy(videoSelection = ProjectDraftRecordRules.videoSelection(record))
+        val drafts = RecordingDrafts(draft)
+        val downloads = FakeReplayDownloads(downloadables = setOf(replayLink)).apply {
+            state.value = ReplayDownloadState.Saved("replay-123456", "video-2", "A.mp4", 1_024L)
+        }
+        exercise(drafts = drafts, videos = ImportableVideos(), replayDownloads = downloads) { model, _ ->
+            advanceUntilIdle()
+            assertEquals("video-1", model.uiState.value.video?.id)
+            assertTrue(drafts.videoBindings.isEmpty())
+        }
+    }
+
+    @Test
+    fun indexedReplayDoesNotUndoExplicitRemovalOnRestore() {
+        val draft = restoredDraft(videoSourceId = null, source = CommentSource.Link(replayLink))
+            .copy(videoSelection = VideoSelection.Removed)
+        val drafts = RecordingDrafts(draft)
+        val downloads = FakeReplayDownloads(downloadables = setOf(replayLink)).apply {
+            reusableAssetIdValue = "video-1"
+        }
+        exercise(drafts = drafts, videos = ImportableVideos(), replayDownloads = downloads) { model, _ ->
+            advanceUntilIdle()
+            assertNull(model.uiState.value.video)
+            assertTrue(drafts.videoBindings.isEmpty())
+        }
+    }
+
+    @Test
+    fun returningToProjectFindsIndexedReplayAfterAnotherDownloadReplacesSharedState() {
+        val downloads = FakeReplayDownloads(downloadables = setOf(replayLink, otherReplayLink))
+        val draft = restoredDraft(videoSourceId = null, source = CommentSource.Link(replayLink))
+        val drafts = RecordingDrafts(draft)
+        exercise(drafts = drafts, videos = ImportableVideos(), replayDownloads = downloads) { model, _ ->
+            model.onEvent(EditorUiEvent.ImportRecent(RecentImport("B", CommentSource.Link(otherReplayLink))))
+            advanceUntilIdle()
+            downloads.state.value = ReplayDownloadState.Saved("replay-123456", "video-1", "A.mp4", 1_024L)
+            advanceUntilIdle()
+            downloads.state.value = ReplayDownloadState.Saved("replay-777", "video-2", "B.mp4", 1_024L)
+            advanceUntilIdle()
+            assertEquals("video-2", model.uiState.value.video?.id)
+            downloads.reusableAssetIdValue = "video-1"
+            val entry = model.uiState.value.recentImports.first { it.projectId == draft.id }
+            model.onEvent(EditorUiEvent.ImportRecent(entry))
+            advanceUntilIdle()
+            assertEquals("video-1", model.uiState.value.video?.id)
+            assertEquals(Triple(draft.id, "video-1", VideoSelection.Automatic), drafts.videoBindings.last())
+            assertTrue(downloads.submitted.isEmpty())
         }
     }
 

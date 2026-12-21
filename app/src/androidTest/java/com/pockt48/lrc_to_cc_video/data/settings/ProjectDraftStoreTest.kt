@@ -160,12 +160,16 @@ class ProjectDraftStoreTest {
             assertNull(removed.videoSourceId)
             assertEquals(VideoSelection.Removed, removed.videoSelection)
 
-            // 旧版记录没有 videoSelection 字段：默认自动关联，不破坏格式。
+            // 旧版空项目允许自动关联，已有底片则保留。
             val manifest = File(directory, "active-project/project.json")
             val legacy = JSONObject(manifest.readText()).apply { remove("videoSelection") }
             manifest.writeText(legacy.toString())
             val migrated = checkNotNull(ProjectDraftStore(context, images, Dispatchers.Default).restore())
             assertEquals(VideoSelection.Automatic, migrated.videoSelection)
+            manifest.writeText(legacy.put("video", "legacy-video").toString())
+            val preserved = checkNotNull(ProjectDraftStore(context, images, Dispatchers.Default).restore())
+            assertEquals(VideoSelection.ManualPick, preserved.videoSelection)
+            assertEquals("legacy-video", preserved.videoSourceId)
         } finally {
             directory.deleteRecursively()
         }

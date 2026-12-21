@@ -25,17 +25,14 @@ internal object ProjectDraftRecordRules {
         return revision
     }
 
-    /** 旧草稿没有 videoSelection 字段或值未知时按自动关联兼容，不破坏现有项目。 */
+    /** 旧记录无法区分自动和手动来源。已有底片时优先保留，避免恢复回放时覆盖。 */
     fun videoSelection(record: JSONObject): VideoSelection =
-        VideoSelection.fromWire(record.optString("videoSelection").takeIf(String::isNotBlank))
-            ?: VideoSelection.Automatic
+        VideoSelection.fromWire(record.optString("videoSelection"))
+            ?: if (record.videoSourceId() != null) VideoSelection.ManualPick else VideoSelection.Automatic
 
     fun storeVideoSelection(record: JSONObject, selection: VideoSelection) {
-        if (selection == VideoSelection.Automatic) {
-            record.remove("videoSelection")
-        } else {
-            record.put("videoSelection", selection.wire)
-        }
+        // 显式保存自动来源，确保新项目下次读取时不会被当作旧绑定保护。
+        record.put("videoSelection", selection.wire)
     }
 
     fun encodeClips(clips: List<ProjectClip>): JSONArray = JSONArray().apply {
