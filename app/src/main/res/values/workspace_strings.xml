@@ -65,6 +65,7 @@
     <string name="workspace_video_duration">视频时长 · %1$s</string>
     <string name="workspace_elapsed">已用时间 · %1$s</string>
     <string name="workspace_background_task">生成期间屏幕将保持常亮。请留在此页，避免切到后台或锁屏。</string>
+    <string name="workspace_background_oem_advisory">当前系统可能限制熄屏或后台长时间运行。若切到后台/锁屏后长时间无进展，请返回幕刻保持前台并在失败后按原参数重试；已保存到相册的作品不会被删除。</string>
     <string name="workspace_home">返回首页</string>
     <string name="workspace_reimport">重新导入</string>
     <string name="workspace_result_title">导出完成</string>

@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.unit.dp
@@ -129,6 +130,16 @@ private fun ActiveTask(task: ExportState.Working, onHome: () -> Unit) {
     Text(stringResource(taskStageLabel(task)), style = MaterialTheme.typography.headlineMedium)
     task.projectName?.let { WorkspaceMessage(it) }
     WorkspaceMessage(stringResource(R.string.phase8_background_task))
+    if (com.pockt48.lrc_to_cc_video.domain.model.BackgroundExportAdvisory.shouldShow(
+            android.os.Build.MANUFACTURER,
+            android.os.Build.BRAND,
+        )
+    ) {
+        WorkspaceMessage(
+            stringResource(R.string.workspace_background_oem_advisory),
+            Modifier.testTag("background-oem-advisory"),
+        )
+    }
     when (progressModeOf(task.stage, task.progress)) {
         ExportProgressMode.Determinate -> {
             Text(stringResource(R.string.workspace_progress_value, task.progress), style = MaterialTheme.typography.displayLarge, fontFamily = FontFamily.Monospace)

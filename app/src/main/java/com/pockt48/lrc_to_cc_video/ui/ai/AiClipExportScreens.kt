@@ -1,5 +1,6 @@
 package com.pockt48.lrc_to_cc_video.ui.ai
 
+import android.os.Build
 import android.view.TextureView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +34,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import com.pockt48.lrc_to_cc_video.R
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -599,6 +602,17 @@ private fun AiBatchQueueScreen(state: AiWorkspaceUiState, onEvent: (AiEvent) -> 
                 AiNotice(
                     "失败片段可单独重试；已完成视频不重复生成，也不会被覆盖。导出快照不受之后的审核或模板编辑影响；后台运行受系统条件限制，重新打开后显示实际状态。",
                 )
+                if (queue.active && com.pockt48.lrc_to_cc_video.domain.model.BackgroundExportAdvisory.shouldShow(
+                        Build.MANUFACTURER,
+                        Build.BRAND,
+                    )
+                ) {
+                    AiNotice(
+                        stringResource(R.string.workspace_background_oem_advisory),
+                        modifier = Modifier.testTag("ai-background-oem-advisory"),
+                        tone = AiNoticeTone.Warning,
+                    )
+                }
                 AiNotice(
                     "导出成功后可在剪映中导入成片继续创作；成片不包含 ASR 语音字幕，本功能不烧录字幕。",
                 )

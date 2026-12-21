@@ -35,11 +35,15 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -62,6 +66,8 @@ internal class ExportCoordinator @Inject constructor(
     val state = status.asStateFlow()
     @Volatile private var work: Work? = null
     @Volatile private var restored = false
+    @Volatile private var stalled: Pair<String, ExportStalledException>? = null
+    private val diagnosticsStore by lazy { ExportDiagnosticsStore(context) }
 
     private data class Work(
         val id: String,
@@ -220,6 +226,13 @@ internal class ExportCoordinator @Inject constructor(
 
     fun hasWork(id: String) = work?.id == id
 
+    /** 取出并清除指定任务因长时间无进度被安全中止的原因，供服务归类为可重试超时失败。 */
+    fun consumeStalled(id: String): ExportStalledException? {
+        val current = stalled?.takeIf { it.first == id } ?: return null
+        stalled = null
+        return current.second
+    }
+
     fun markCancelling(id: String) {
         status.update { state ->
             if (state is ExportState.Working && state.id == id) state.copy(cancelling = true) else state
@@ -229,12 +242,65 @@ internal class ExportCoordinator @Inject constructor(
     suspend fun encodeAndPublish(id: String, job: Job, onProgress: (Int) -> Unit): ExportState.Saved {
         val active = checkNotNull(work?.takeIf { it.id == id }) { "找不到导出任务" }
         val file = temporaryFile(id)
+        val detector = ExportStallDetector(
+            taskId = id,
+            durationUs = active.plan.clip.durationUs,
+            frameRateFps = active.plan.frameRateFps,
+            stallThresholdMs = ExportStallConfig.stallThresholdMs.coerceAtLeast(1L),
+            clock = { SystemClock.elapsedRealtime() },
+        )
+        val heartbeatIntervalMs = ExportStallConfig.heartbeatIntervalMs.coerceAtLeast(50L)
+        try {
+            return coroutineScope {
+                val watchdog = launch(Dispatchers.IO) {
+                    while (isActive) {
+                        delay(heartbeatIntervalMs)
+                        val diagnostics = detector.heartbeat(file.length())
+                        Log.i(TAG, "diagnostics ${diagnostics.logLine()}")
+                        diagnosticsStore.write(diagnostics)
+                        if (diagnostics.stalled) {
+                            Log.e(TAG, "exportStalled ${diagnostics.logLine()}")
+                            // 以带原因的任务取消安全中止编码/发布，避免界面永久停留在处理中，
+                            // 并阻止相册发布阶段继续写出未完成结果；Service 会识别原因并归类为 Timeout 失败。
+                            val failure = ExportStalledException(diagnostics)
+                            stalled = id to failure
+                            job.cancel(failure)
+                            break
+                        }
+                    }
+                }
+                try {
+                    encodeAndPublishWatched(active, file, id, job, detector, onProgress)
+                } finally {
+                    watchdog.cancel()
+                }
+            }
+        } catch (error: Throwable) {
+            if (error !is CancellationException) {
+                detector.onError(error)
+                val diagnostics = detector.heartbeat(if (file.exists()) file.length() else 0L)
+                Log.e(TAG, "exportFailureDiagnostics ${diagnostics.logLine()}", error)
+                withContext(NonCancellable + Dispatchers.IO) { diagnosticsStore.write(diagnostics) }
+            }
+            throw error
+        }
+    }
+
+    private suspend fun encodeAndPublishWatched(
+        active: Work,
+        file: File,
+        id: String,
+        job: Job,
+        detector: ExportStallDetector,
+        onProgress: (Int) -> Unit,
+    ): ExportState.Saved {
         val startedAtMs = SystemClock.elapsedRealtime()
         val encodingLogged = AtomicBoolean(false)
         fun logStage(stage: ExportStage) =
             Log.i(TAG, "stage=$stage task=$id atMs=${SystemClock.elapsedRealtime() - startedAtMs}")
         try {
             job.ensureActive()
+            detector.onStage(ExportStage.Initializing)
             status.update {
                 if (it is ExportState.Working && it.id == id) {
                     it.copy(startedAtMs = startedAtMs, stage = ExportStage.Initializing)
@@ -249,11 +315,16 @@ internal class ExportCoordinator @Inject constructor(
                 images,
                 active.encoderControl,
             ) { progress ->
-                if (encodingLogged.compareAndSet(false, true)) logStage(ExportStage.Encoding)
+                if (encodingLogged.compareAndSet(false, true)) {
+                    detector.onStage(ExportStage.Encoding)
+                    logStage(ExportStage.Encoding)
+                }
+                detector.onProgress(progress)
                 updateProgress(id, progress, ExportStage.Encoding)
                 onProgress(progress)
             }
             job.ensureActive()
+            detector.onStage(ExportStage.Finalizing)
             logStage(ExportStage.Finalizing)
             updateProgress(id, 99, ExportStage.Finalizing)
             Log.i(
@@ -283,6 +354,7 @@ internal class ExportCoordinator @Inject constructor(
             val record = checkNotNull(journal.read()?.takeIf { it.id == id }).copy(bytes = file.length())
             journal.write(record)
             return try {
+                detector.onStage(ExportStage.Saving)
                 updateProgress(id, 99, ExportStage.Saving)
                 logStage(ExportStage.Saving)
                 gallery.publish(file, record, job) { uri ->
@@ -333,6 +405,7 @@ internal class ExportCoordinator @Inject constructor(
         }
         val lease = work?.lease
         work = null
+        if (stalled?.first == id) stalled = null
         lease?.release()
         status.update { terminal }
     }

@@ -27,6 +27,8 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -39,6 +41,8 @@ internal class ExportService : Service() {
     private var active: Running? = null
     private var pendingCancellation: String? = null
     private var timedOutId: String? = null
+    private val wakeLock by lazy { ExportWakeLock(this) }
+    private var wakeRenewal: Job? = null
 
     private data class Running(val id: String, val job: Job)
 
@@ -88,6 +92,15 @@ internal class ExportService : Service() {
             return START_NOT_STICKY
         }
 
+        // 真正开始编码前才持有 PARTIAL_WAKE_LOCK，长导出通过定期续期避免熄屏/后台 CPU 休眠。
+        wakeLock.acquire(id, ExportWakeLock.DEFAULT_TIMEOUT_MS)
+        wakeRenewal?.cancel()
+        wakeRenewal = scope.launch {
+            while (isActive) {
+                delay(ExportWakeLock.RENEW_INTERVAL_MS)
+                wakeLock.renew(id, ExportWakeLock.DEFAULT_TIMEOUT_MS)
+            }
+        }
         val job = scope.launch(Dispatchers.IO, start = CoroutineStart.ATOMIC) {
             var result: ExportState = ExportState.Cancelled(id)
             try {
@@ -95,7 +108,17 @@ internal class ExportService : Service() {
                     if (progress % 5 == 0) updateNotification(id, progress)
                 }
             } catch (cancelled: CancellationException) {
-                throw cancelled
+                val stalled = coordinator.consumeStalled(id)
+                if (stalled != null) {
+                    Log.e(TAG, "Export $id stopped after stall: ${stalled.diagnostics.logLine()}", stalled)
+                    result = ExportState.Failed(
+                        id,
+                        stalled.message ?: "导出长时间无进度，已安全停止，请重试。",
+                        ExportFailureKind.Timeout,
+                    )
+                } else {
+                    throw cancelled
+                }
             } catch (error: OutOfMemoryError) {
                 Log.e(TAG, "Export $id exhausted memory", error)
                 result = ExportState.Failed(id, "渲染内存不足，请降低分辨率后重试", ExportFailureKind.Internal)
@@ -103,6 +126,9 @@ internal class ExportService : Service() {
                 Log.e(TAG, "Export $id failed", error)
                 result = ExportState.Failed(id, error.localizedMessage ?: "生成视频失败", exportFailureKindOf(error))
             } finally {
+                wakeRenewal?.cancel()
+                wakeRenewal = null
+                wakeLock.release(id)
                 withContext(NonCancellable + Dispatchers.Main.immediate) {
                     if (active?.id == id) active = null
                     stopForeground(STOP_FOREGROUND_REMOVE)
@@ -140,6 +166,9 @@ internal class ExportService : Service() {
     }
 
     override fun onDestroy() {
+        wakeRenewal?.cancel()
+        wakeRenewal = null
+        wakeLock.release()
         scope.cancel()
         super.onDestroy()
     }
