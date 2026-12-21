@@ -44,6 +44,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadState
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayMediaSource
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess
+import com.pockt48.lrc_to_cc_video.domain.model.VideoSelection
 import com.pockt48.lrc_to_cc_video.domain.model.VideoMetadata
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.repository.AppPreferencesRepository
@@ -1435,6 +1436,195 @@ class EditorViewModelTest {
     }
 
     @Test
+    fun manualReplacementIsPersistedAndSurvivesForceStopRestore() {
+        val downloads = FakeReplayDownloads(downloadables = setOf(replayLink))
+        val drafts = RecordingDrafts(
+            restoredDraft(videoSourceId = "video-1", source = CommentSource.Link(replayLink)),
+        )
+        val videos = ImportableVideos(
+            listOf("video-1", "video-2", "replay-video").associateWith { availableVideo(it) },
+        )
+        // 手动替换并等待项目级容器落盘。
+        exercise(drafts = drafts, videos = videos, replayDownloads = downloads) { model, _ ->
+            model.onEvent(EditorUiEvent.ReplaceVideo)
+            assertTrue(model.takeVideoPick(VideoPick.Replace))
+            model.onEvent(EditorUiEvent.VideoPicked("video-2"))
+            advanceUntilIdle()
+            assertEquals("video-2", model.uiState.value.video?.id)
+            assertEquals(
+                Triple("restored", "video-2", VideoSelection.ManualReplace),
+                drafts.videoBindings.last(),
+            )
+            assertEquals(VideoSelection.ManualReplace, drafts.currentDraft?.videoSelection)
+        }
+        // 强制停止后全新进程：没有 SavedStateHandle，仍从项目级存储恢复手动保护。
+        exercise(
+            drafts = drafts,
+            videos = videos,
+            replayDownloads = downloads,
+            savedState = SavedStateHandle(),
+        ) { model, _ ->
+            assertEquals("video-2", model.uiState.value.video?.id)
+            downloads.state.value = ReplayDownloadState.Saved("replay-123456", "replay-video", "回放.mp4", 1_024L)
+            advanceUntilIdle()
+            assertEquals("迟到的回放不得覆盖强停前的手动替换", "video-2", model.uiState.value.video?.id)
+            assertEquals(VideoSelection.ManualReplace, drafts.currentDraft?.videoSelection)
+        }
+    }
+
+    @Test
+    fun removedVideoStaysRemovedAfterRestartUntilExplicitRedownloadRestoresBinding() {
+        val downloads = FakeReplayDownloads(downloadables = setOf(replayLink))
+        val drafts = RecordingDrafts(
+            restoredDraft(videoSourceId = "video-1", source = CommentSource.Link(replayLink)),
+        )
+        val videos = ImportableVideos(
+            listOf("video-1", "replay-video").associateWith { availableVideo(it) },
+        )
+        exercise(drafts = drafts, videos = videos, replayDownloads = downloads) { model, _ ->
+            model.onEvent(EditorUiEvent.RemoveVideo)
+            advanceUntilIdle()
+            assertNull(model.uiState.value.video)
+            assertEquals(Triple("restored", null, VideoSelection.Removed), drafts.videoBindings.last())
+            assertEquals(VideoSelection.Removed, drafts.currentDraft?.videoSelection)
+        }
+        // 强停重启后旧下载完成，也不得自动挂回已主动移除的素材。
+        exercise(
+            drafts = drafts,
+            videos = videos,
+            replayDownloads = downloads,
+            savedState = SavedStateHandle(),
+        ) { model, _ ->
+            downloads.state.value = ReplayDownloadState.Saved("replay-123456", "replay-video", "回放.mp4", 1_024L)
+            advanceUntilIdle()
+            assertNull("主动移除后不得自动重新绑定旧素材", model.uiState.value.video)
+            assertEquals(VideoSelection.Removed, drafts.currentDraft?.videoSelection)
+            downloads.state.value = ReplayDownloadState.Idle
+
+            // 用户明确重新下载：解除手动保护并允许完成后恢复关联。
+            model.onEvent(EditorUiEvent.ResolveReplayVideo)
+            advanceUntilIdle()
+            assertNotNull(model.uiState.value.replaySource)
+            model.onEvent(EditorUiEvent.ConfirmReplayDownload)
+            advanceUntilIdle()
+            assertEquals(1, downloads.submitted.size)
+            assertEquals(Triple("restored", null, VideoSelection.Automatic), drafts.videoBindings.last())
+            downloads.state.value = ReplayDownloadState.Saved("replay-123456", "replay-video", "回放.mp4", 1_024L)
+            advanceUntilIdle()
+            assertEquals("replay-video", model.uiState.value.video?.id)
+            assertEquals(VideoSelection.Automatic, drafts.currentDraft?.videoSelection)
+        }
+    }
+
+    @Test
+    fun manualBindingAndAutomaticBindingAreIsolatedAcrossProjectSwitch() {
+        val downloads = FakeReplayDownloads(downloadables = setOf(replayLink, otherReplayLink))
+        val draftA = restoredDraft(videoSourceId = "video-1", source = CommentSource.Link(replayLink))
+            .copy(id = "project-a")
+        val drafts = RecordingDrafts(draftA)
+        val videos = ImportableVideos(
+            listOf("video-1", "video-2", "replay-video").associateWith { availableVideo(it) },
+        )
+        exercise(drafts = drafts, videos = videos, replayDownloads = downloads) { model, _ ->
+            model.onEvent(EditorUiEvent.ReplaceVideo)
+            assertTrue(model.takeVideoPick(VideoPick.Replace))
+            model.onEvent(EditorUiEvent.VideoPicked("video-2"))
+            advanceUntilIdle()
+            assertEquals(Triple("project-a", "video-2", VideoSelection.ManualReplace), drafts.videoBindings.last())
+
+            // 切换到项目 B：自动关联独立生效，不被 A 的手动状态影响。
+            model.onEvent(EditorUiEvent.ImportRecent(RecentImport("项目B", CommentSource.Link(otherReplayLink))))
+            advanceUntilIdle()
+            val projectB = checkNotNull(model.uiState.value.projectId)
+            assertNotEquals("project-a", projectB)
+            assertNull(model.uiState.value.video)
+            downloads.state.value = ReplayDownloadState.Saved("replay-777", "replay-video", "B 回放.mp4", 2_048L)
+            advanceUntilIdle()
+            assertEquals("项目 B 自动关联回放", "replay-video", model.uiState.value.video?.id)
+
+            // 返回项目 A：恢复其持久手动选择；A 的迟到回放仍被阻止。
+            val entryA = model.uiState.value.recentImports.first { it.projectId == "project-a" }
+            model.onEvent(EditorUiEvent.ImportRecent(entryA))
+            advanceUntilIdle()
+            assertEquals("project-a", model.uiState.value.projectId)
+            assertEquals("video-2", model.uiState.value.video?.id)
+            downloads.state.value = ReplayDownloadState.Saved("replay-123456", "replay-video", "A 回放.mp4", 1_024L)
+            advanceUntilIdle()
+            assertEquals("video-2", model.uiState.value.video?.id)
+            assertEquals(VideoSelection.ManualReplace, drafts.currentDraft?.videoSelection)
+        }
+    }
+
+    @Test
+    fun replayCompletedWhileEditingAnotherProjectIsAdoptedAfterReturningAndRestart() {
+        val downloads = FakeReplayDownloads(downloadables = setOf(replayLink, otherReplayLink))
+        val draftA = restoredDraft(videoSourceId = null, source = CommentSource.Link(replayLink))
+            .copy(id = "project-a")
+        val drafts = RecordingDrafts(draftA)
+        val videos = ImportableVideos(listOf("replay-video").associateWith { availableVideo(it) })
+        exercise(drafts = drafts, videos = videos, replayDownloads = downloads) { model, _ ->
+            assertEquals("project-a", model.uiState.value.projectId)
+            model.onEvent(EditorUiEvent.ResolveReplayVideo)
+            advanceUntilIdle()
+            model.onEvent(EditorUiEvent.ConfirmReplayDownload)
+            advanceUntilIdle()
+            assertEquals(1, downloads.submitted.size)
+
+            // 下载期间切换到项目 B；A 的回放完成后不得把素材或状态写入 B。
+            model.onEvent(EditorUiEvent.ImportRecent(RecentImport("项目B", CommentSource.Link(otherReplayLink))))
+            advanceUntilIdle()
+            val projectB = checkNotNull(model.uiState.value.projectId)
+            assertNotEquals("project-a", projectB)
+            downloads.state.value = ReplayDownloadState.Saved("replay-123456", "replay-video", "A 回放.mp4", 2_048L)
+            advanceUntilIdle()
+            assertNull("项目 B 不得被 A 的异步下载结果污染", model.uiState.value.video)
+
+            // 返回项目 A：补一次自动关联，并持久化引用。
+            val entryA = model.uiState.value.recentImports.first { it.projectId == "project-a" }
+            model.onEvent(EditorUiEvent.ImportRecent(entryA))
+            advanceUntilIdle()
+            assertEquals("project-a", model.uiState.value.projectId)
+            assertEquals("replay-video", model.uiState.value.video?.id)
+            assertEquals(Triple("project-a", "replay-video", VideoSelection.Automatic), drafts.videoBindings.last())
+            assertEquals("replay-video", drafts.currentDraft?.videoSourceId)
+        }
+        // 强制停止后从旧任务入口重新进入（全新 SavedStateHandle）：直接恢复已关联素材。
+        exercise(
+            drafts = drafts,
+            videos = videos,
+            replayDownloads = downloads,
+            savedState = SavedStateHandle(),
+        ) { model, _ ->
+            assertEquals("project-a", model.uiState.value.projectId)
+            assertEquals("replay-video", model.uiState.value.video?.id)
+        }
+    }
+
+    @Test
+    fun removingVideoDuringReplayVerificationIsNotOverwritten() {
+        val downloads = FakeReplayDownloads(downloadables = setOf(replayLink))
+        val drafts = RecordingDrafts(restoredDraft(videoSourceId = "video-1", source = CommentSource.Link(replayLink)))
+        val videos = ImportableVideos(listOf("video-1", "replay-video").associateWith { availableVideo(it) })
+        val gate = CompletableDeferred<Unit>()
+        videos.replayVerification = gate
+        exercise(drafts = drafts, videos = videos, replayDownloads = downloads) { model, _ ->
+            assertEquals("video-1", model.uiState.value.video?.id)
+            model.onEvent(EditorUiEvent.ResolveReplayVideo)
+            advanceUntilIdle()
+            model.onEvent(EditorUiEvent.ConfirmReplayDownload)
+            advanceUntilIdle()
+            downloads.state.value = ReplayDownloadState.Saved("replay-123456", "replay-video", "回放.mp4", 1_024L)
+            runCurrent()
+            model.onEvent(EditorUiEvent.RemoveVideo)
+            advanceUntilIdle()
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertNull("移除后回放异步校验完成不得挂回", model.uiState.value.video)
+            assertEquals(VideoSelection.Removed, drafts.currentDraft?.videoSelection)
+        }
+    }
+
+    @Test
     fun pickPanelKeepsProjectStateAndRestoresPanelAfterRecreation() {
         val savedState = SavedStateHandle()
         val draft = restoredDraft(source = CommentSource.File("content://a")).copy(
@@ -2345,6 +2535,8 @@ class EditorViewModelTest {
         source: CommentSource? = null,
         frameRateFps: Int? = null,
         videoSourceId: String? = "video-1",
+        videoSelection: com.pockt48.lrc_to_cc_video.domain.model.VideoSelection =
+            com.pockt48.lrc_to_cc_video.domain.model.VideoSelection.Automatic,
         clips: List<ProjectClip> = emptyList(),
         revision: Long = 0L,
         previewPositionUs: Long? = null,
@@ -2357,6 +2549,7 @@ class EditorViewModelTest {
         style = VideoStyle(),
         source = source,
         videoSourceId = videoSourceId,
+        videoSelection = videoSelection,
         exportMode = exportMode,
         frameRateFps = frameRateFps,
         revision = revision,
@@ -2704,6 +2897,7 @@ class EditorViewModelTest {
         val exportModes = mutableListOf<ExportMode>()
         val frameRates = mutableListOf<Pair<String, Int?>>()
         val videoRefs = mutableListOf<Pair<String, String?>>()
+        val videoBindings = mutableListOf<Triple<String, String?, com.pockt48.lrc_to_cc_video.domain.model.VideoSelection>>()
         val positions = mutableListOf<Pair<String, Long>>()
         val styleEdits = mutableListOf<Triple<String, VideoStyle, ExportRange?>>()
         val replaced = mutableListOf<com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft>()
@@ -2724,6 +2918,21 @@ class EditorViewModelTest {
         }
         override suspend fun updateVideo(id: String, videoSourceId: String?) {
             videoRefs += id to videoSourceId
+        }
+        override suspend fun updateVideoBinding(
+            id: String,
+            videoSourceId: String?,
+            selection: com.pockt48.lrc_to_cc_video.domain.model.VideoSelection,
+        ) {
+            videoRefs += id to videoSourceId
+            videoBindings += Triple(id, videoSourceId, selection)
+            persisted?.takeIf { it.id == id }?.let { current ->
+                persisted = current.copy(
+                    videoSourceId = videoSourceId,
+                    videoSelection = selection,
+                    revision = current.revision + 1,
+                )
+            }
         }
         override suspend fun updatePosition(id: String, positionUs: Long) {
             positions += id to positionUs

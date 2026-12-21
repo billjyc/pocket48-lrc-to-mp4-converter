@@ -4,6 +4,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.ClipOrigin
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectClip
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
+import com.pockt48.lrc_to_cc_video.domain.model.VideoSelection
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
 import com.pockt48.lrc_to_cc_video.domain.repository.RecentImport
 import java.util.UUID
@@ -22,6 +23,19 @@ internal object ProjectDraftRecordRules {
         val revision = record.optLong("revision", 0L)
         require(revision >= 0L) { "草稿版本号无效" }
         return revision
+    }
+
+    /** 旧草稿没有 videoSelection 字段或值未知时按自动关联兼容，不破坏现有项目。 */
+    fun videoSelection(record: JSONObject): VideoSelection =
+        VideoSelection.fromWire(record.optString("videoSelection").takeIf(String::isNotBlank))
+            ?: VideoSelection.Automatic
+
+    fun storeVideoSelection(record: JSONObject, selection: VideoSelection) {
+        if (selection == VideoSelection.Automatic) {
+            record.remove("videoSelection")
+        } else {
+            record.put("videoSelection", selection.wire)
+        }
     }
 
     fun encodeClips(clips: List<ProjectClip>): JSONArray = JSONArray().apply {

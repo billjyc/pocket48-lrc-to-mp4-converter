@@ -13,6 +13,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.NormalizedRect
 import com.pockt48.lrc_to_cc_video.domain.model.TextFormat
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFitMode
+import com.pockt48.lrc_to_cc_video.domain.model.VideoSelection
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportedComments
 import com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft
@@ -128,6 +129,43 @@ class ProjectDraftStoreTest {
             assertFalse(File(directory, "active-project").listFiles().orEmpty().any { it.extension == "lrc" })
             assertFalse(images.exists(projectImage))
             assertNull(ProjectDraftStore(context, images, Dispatchers.Default).restore())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun videoBindingSelectionPersistsAcrossRestartAndLegacyDefaultsToAutomatic() = runBlocking {
+        val target = InstrumentationRegistry.getInstrumentation().targetContext
+        val directory = File(target.cacheDir, "draft-binding-test-${UUID.randomUUID()}")
+        val context = object : ContextWrapper(target) {
+            override fun getNoBackupFilesDir() = directory
+        }
+        val images = BackgroundImageFiles(context)
+        try {
+            images.prepareDrafts()
+            val raw = "[00:01.250]观众\t你好"
+            val imported = ImportedComments("绑定样例", Lrc.parse(raw), raw)
+            val id = UUID.randomUUID().toString()
+            val store = ProjectDraftStore(context, images, Dispatchers.Default)
+            store.replace(ProjectDraft(id, imported, VideoStyle(), videoSourceId = null))
+            store.updateVideoBinding(id, "video-manual", VideoSelection.ManualPick)
+            // 模拟强停后新进程读取：绑定来源与素材引用一并恢复。
+            val restarted = checkNotNull(ProjectDraftStore(context, images, Dispatchers.Default).restore())
+            assertEquals("video-manual", restarted.videoSourceId)
+            assertEquals(VideoSelection.ManualPick, restarted.videoSelection)
+
+            store.updateVideoBinding(id, null, VideoSelection.Removed)
+            val removed = checkNotNull(ProjectDraftStore(context, images, Dispatchers.Default).restore())
+            assertNull(removed.videoSourceId)
+            assertEquals(VideoSelection.Removed, removed.videoSelection)
+
+            // 旧版记录没有 videoSelection 字段：默认自动关联，不破坏格式。
+            val manifest = File(directory, "active-project/project.json")
+            val legacy = JSONObject(manifest.readText()).apply { remove("videoSelection") }
+            manifest.writeText(legacy.toString())
+            val migrated = checkNotNull(ProjectDraftStore(context, images, Dispatchers.Default).restore())
+            assertEquals(VideoSelection.Automatic, migrated.videoSelection)
         } finally {
             directory.deleteRecursively()
         }

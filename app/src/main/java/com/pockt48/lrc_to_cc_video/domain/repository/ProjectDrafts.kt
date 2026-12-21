@@ -4,6 +4,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectClip
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayMediaSource
+import com.pockt48.lrc_to_cc_video.domain.model.VideoSelection
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.model.toContext
 
@@ -25,6 +26,8 @@ internal data class ProjectDraft(
     val exportRange: ExportRange = ExportRange(),
     /** 引用的本地视频素材 ID；null 表示纯弹幕模式。 */
     val videoSourceId: String? = null,
+    /** 底片绑定来源；旧草稿缺失时默认自动关联，兼容历史项目。 */
+    val videoSelection: VideoSelection = VideoSelection.Automatic,
     /** 来源为口袋48回放时缓存解析结果；重开项目不重复查询，旧草稿缺省 null。 */
     val replay: ReplayMediaSource? = null,
     /** 用户手动选择的导出模式；null 表示未选择过（含旧草稿），恢复或更换底片时按素材可用性取默认值。 */
@@ -51,6 +54,13 @@ internal interface ProjectDrafts {
     suspend fun delete(id: String)
     suspend fun updateStyle(id: String, style: VideoStyle, range: ExportRange? = null)
     suspend fun updateVideo(id: String, videoSourceId: String?)
+    /**
+     * 原子写入底片引用与绑定来源，避免素材 ID 与手动保护标记分开落盘产生竞态。
+     * 默认实现仅转交 [updateVideo]，供未关心绑定来源的轻量 Fake 兼容。
+     */
+    suspend fun updateVideoBinding(id: String, videoSourceId: String?, selection: VideoSelection) {
+        updateVideo(id, videoSourceId)
+    }
     suspend fun updatePosition(id: String, positionUs: Long)
     suspend fun updateExportMode(id: String, mode: ExportMode)
     /** 项目级帧率独立写入；null 表示清除已保存帧率（不自动回填默认值）。 */

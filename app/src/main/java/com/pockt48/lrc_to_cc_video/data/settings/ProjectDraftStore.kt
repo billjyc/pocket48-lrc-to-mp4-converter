@@ -16,6 +16,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.ReplayMediaSource
 import com.pockt48.lrc_to_cc_video.domain.model.TextFormat
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFitMode
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
+import com.pockt48.lrc_to_cc_video.domain.model.VideoSelection
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
 import com.pockt48.lrc_to_cc_video.domain.repository.CorruptProjectException
@@ -178,6 +179,7 @@ internal class ProjectDraftStore(
                 )
             } ?: ExportRange(),
             record.videoSourceId(),
+            ProjectDraftRecordRules.videoSelection(record),
             record.optJSONObject("replay")?.let(::decodeReplay),
             ExportMode.entries.firstOrNull { it.name == record.optString("exportMode") },
             frameRateFps,
@@ -214,6 +216,7 @@ internal class ProjectDraftStore(
                     .put("sourceFile", target.name)
                 draft.activeClipId?.let { record.put("activeClipId", it) }
                 draft.videoSourceId?.let { record.put("video", it) }
+                ProjectDraftRecordRules.storeVideoSelection(record, draft.videoSelection)
                 draft.replay?.let { record.put("replay", encodeReplay(it)) }
                 draft.exportMode?.let { record.put("exportMode", it.name) }
                 record.storeFrameRateFps(draft.frameRateFps)
@@ -281,6 +284,25 @@ internal class ProjectDraftStore(
             if (original.videoSourceId() == videoSourceId) return@withLock
             val updated = prepareWrite(original, bumpRevision = true)
             if (videoSourceId == null) updated.remove("video") else updated.put("video", videoSourceId)
+            writeRecord(id, updated, original, target = targetFor(id))
+        }
+    }
+
+    override suspend fun updateVideoBinding(
+        id: String,
+        videoSourceId: String?,
+        selection: VideoSelection,
+    ): Unit = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val original = readRecordFile(id) ?: return@withLock
+            if (original.videoSourceId() == videoSourceId &&
+                ProjectDraftRecordRules.videoSelection(original) == selection
+            ) {
+                return@withLock
+            }
+            val updated = prepareWrite(original, bumpRevision = true)
+            if (videoSourceId == null) updated.remove("video") else updated.put("video", videoSourceId)
+            ProjectDraftRecordRules.storeVideoSelection(updated, selection)
             writeRecord(id, updated, original, target = targetFor(id))
         }
     }
@@ -367,6 +389,7 @@ internal class ProjectDraftStore(
         put("clips", ProjectDraftRecordRules.encodeClips(mutated.clips))
         if (mutated.activeClipId != null) put("activeClipId", mutated.activeClipId) else remove("activeClipId")
         if (mutated.videoSourceId != null) put("video", mutated.videoSourceId) else remove("video")
+        ProjectDraftRecordRules.storeVideoSelection(this, mutated.videoSelection)
         if (mutated.replay != null) put("replay", encodeReplay(mutated.replay)) else remove("replay")
         if (mutated.exportMode != null) put("exportMode", mutated.exportMode.name) else remove("exportMode")
         storeFrameRateFps(mutated.frameRateFps)
