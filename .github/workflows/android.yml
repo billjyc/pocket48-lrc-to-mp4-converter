@@ -2,23 +2,25 @@ name: Android CI
 
 on:
   push:
-    paths-ignore:
-      - 'docs/**'
-      - '**/*.md'
-      - '.trae/**'
+    # 开发分支由 pull_request 验证；当前仅 main 需要 push 自动验收，后续长期维护分支再按需加入。
+    branches:
+      - main
   pull_request:
-    paths-ignore:
-      - 'docs/**'
-      - '**/*.md'
-      - '.trae/**'
+    branches:
+      - main
+    types:
+      - opened
+      - synchronize
+      - reopened
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  # PR 按编号分组，新提交自动取消同一 PR 的旧流水线；main 推送不取消，保证合并后验收完整执行。
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
