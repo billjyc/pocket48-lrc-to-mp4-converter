@@ -55,6 +55,7 @@
 | 切换项目后数据隔离 | `switchingPanelsAndProjects...`、VM projectId 捕获与过滤 |
 | 小屏及大字体可用性 | `smallScreenLargeFontKeepsClipActionsAndDialogReachable`（360dp + 1.3x，含编辑弹层时间按钮） |
 | 片段弹层失败重试/最后片段撤销/失效预览 | 新增回归 `editSaveFailureKeepsDialogAndAllowsRetryAfterEditing`、`deletingLastClipStillShowsUndoAndRestoresIt`、`invalidClipPreviewKeepsCurrentValidPreviewAndShowsError` |
+| AI 推荐→加入→编辑→排序→预览→保存→重开完整流程 | `Ue06EndToEndFlowTest`：真实 `ProjectDraftStore` + 真实 `EditorViewModel`，从 UE-05 `resolveAiHighlightClip` 到重开后恢复顺序/选择/AI 原始推荐与导出契约；同时验证跨项目/跨素材 AI 结果拒绝 |
 
 ### 真机回归
 
@@ -74,6 +75,7 @@
 | 真机存储/AI 回归 | `ProjectDraftStoreRecoveryTest` 6、`ProjectDraftStoreTest` 1、`AiWorkspaceScreenTest` 26 | 33/33 PASS |
 | 合计真机 | 上述全部 | **95/95 PASS** |
 | 合并 main 后复验 | JVM 931；真机 `ClipsPanelWorkflowTest`/`AiPanelWorkflowTest`/`Ue06EvidenceTest`/`UnifiedWorkspaceTest`/`EditorWorkspaceScreenTest`/`UnifiedPlaybackTimelineTest`/`ProjectDraftStoreRecoveryTest` 67 + `ExoVideoPlayerTest`/`PlaybackReviewRegressionTest`/`AiWorkspaceScreenTest` 57 | **931/931 JVM PASS、124/124 真机 PASS** |
+| 交付收尾端到端与按类回归 | `Ue06EndToEndFlowTest` 1；`ClipsPanelWorkflowTest` 17、`AiPanelWorkflowTest` 15、`UnifiedWorkspaceTest` 7、`EditorWorkspaceScreenTest` 11、`UnifiedPlaybackTimelineTest` 6、`ProjectDraftStoreRecoveryTest` 6、`PlaybackReviewRegressionTest` 15、`PlaybackLifecycleTest` 1、`RelinkSheetTest` 2、`VideoAssetPanelTest` 9、`ProjectDraftStoreTest` 1 | **91/91 真机 PASS** |
 
 ## 4. 真机验证记录
 

@@ -35,6 +35,16 @@ UE-06 (#104) 验证结果摘要（2026-12-21，worktree /Users/xli62/AndroidStud
   真机批次2: ExoVideoPlayerTest 16 + PlaybackReviewRegressionTest 15 + AiWorkspaceScreenTest 26 = 57/57 PASS
   合并后真机合计 124/124 PASS
 
+交付收尾补充（合并 main 后新增真实 Store + 真实 EditorViewModel 端到端）:
+  Ue06EndToEndFlowTest 1/1 PASS（AI 推荐 resolveAiHighlightClip → AddAiClip → 编辑保留原推荐 →
+  手动新建 → 顺序调整 → 选择 → 预览终点停止/退出锚点恢复 → 保存 → 重新打开恢复顺序/选择/契约；
+  跨项目/跨素材 AI 结果拒绝）
+  按类复跑: ClipsPanelWorkflowTest 17, AiPanelWorkflowTest 15, UnifiedWorkspaceTest 7,
+  EditorWorkspaceScreenTest 11, UnifiedPlaybackTimelineTest 6, ProjectDraftStoreRecoveryTest 6,
+  PlaybackReviewRegressionTest 15, PlaybackLifecycleTest 1, RelinkSheetTest 2,
+  VideoAssetPanelTest 9, ProjectDraftStoreTest 1 + Ue06EndToEndFlowTest 1 = 91/91 PASS
+  （OPPO 安装校验绕过已 restore，设备状态恢复正常）
+
 4) 证据截图（真机脱敏夹具）
 docs/management/ue-06/evidence/screenshots-device/
   01-clips-empty.png

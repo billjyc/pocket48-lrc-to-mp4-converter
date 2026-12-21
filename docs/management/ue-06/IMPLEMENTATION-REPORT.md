@@ -94,6 +94,7 @@ data class EditList(val revision: Long, val clips: List<ProjectClip>) // 物理�
 | `test/.../data/settings/ProjectDraftRecordRulesTest.kt` | 新字段往返、旧草稿缺字段推导、损坏可选字段忽略与手动归一化 |
 | `test/.../ui/editor/EditorViewModelTest.kt` | 新建/冲突重放编辑/失败重试、CRUD/排序/选择/冲突重载/撤销、AI 去重/原区间保留/恢复/重新分析隔离/混排持久化/来源失败拒绝、编辑已删除片段失败、存储失败重试 |
 | `androidTest/.../ui/editor/ClipsPanelWorkflowTest.kt`（新增，17 项） | 空态首建、连续新建、混合/AI 恢复/失效徽标、精确保留微秒与全部校验、尾部一帧、实际视频时长上限、排序/选择/撤销含删除最后片段、快速切换/编辑更新/删除当前预览、失效片段不覆盖预览、面板返回不覆盖新目标、面板/项目切换隔离、AI 加入一次/重复反馈、保存失败重试、弹层期间删除、不可用原片禁止新建、小屏大字体可达性 |
+| `androidTest/.../ui/editor/Ue06EndToEndFlowTest.kt`（新增，1 项） | 真实 Store + 真实 `EditorViewModel` 全链路：UE-05 AI 结果 `resolveAiHighlightClip` → `AddAiClip` → 编辑保留原推荐区间 → 手动新建 → 按 ID 重排 → 选择 → 定位预览/终点停止/退出恢复锚点 → 保存 → 重新打开项目恢复顺序/选择/AI 元数据与导出契约；并验证跨项目/跨素材 AI 结果拒绝 |
 | `androidTest/.../ui/editor/Ue06EvidenceTest.kt`（新增，5 项） | 空态、混合列表、编辑弹层、顺序/选择、360dp 大字体脱敏截图 |
 | `androidTest/.../data/settings/ProjectDraftStoreRecoveryTest.kt` | 新增真实 Store 片段提交/手调/重排/选择/重启恢复与 AI 元数据持久化、无云端标题/总结写入断言 |
 | `androidTest/.../ui/ai/AiTestStates.kt` | 夹具原片指纹与结果指纹对齐，保证 AI 加入片段校验通过 |
@@ -120,6 +121,7 @@ data class EditList(val revision: Long, val clips: List<ProjectClip>) // 物理�
 - 草稿与 AI 回归：`ProjectDraftStoreRecoveryTest` 6、`ProjectDraftStoreTest` 1、`AiWorkspaceScreenTest` 26
 - 合计 **95/95 PASS**（最终 `ClipsPanelWorkflowTest` + `UnifiedPlaybackTimelineTest` 在最后一次预览逻辑修复后复跑 23/23 PASS）
 - **合并最新 main（含 UE-04/UE-05）后复验**：JVM **931/931 PASS**；构建/Lint 通过（0 errors，132 项基线警告）；真机 `ClipsPanelWorkflowTest` 17、`AiPanelWorkflowTest` 15、`Ue06EvidenceTest` 5、`UnifiedWorkspaceTest` 7、`EditorWorkspaceScreenTest` 11、`UnifiedPlaybackTimelineTest` 6、`ProjectDraftStoreRecoveryTest` 6 = **67/67 PASS**；`ExoVideoPlayerTest` 16、`PlaybackReviewRegressionTest` 15、`AiWorkspaceScreenTest` 26 = **57/57 PASS**（合并后真机合计 124/124 PASS）。
+- **交付收尾补充验证**：新增真实 Store + 真实 ViewModel 端到端 `Ue06EndToEndFlowTest` 1/1 PASS；按类复跑 `ClipsPanelWorkflowTest` 17、`AiPanelWorkflowTest` 15、`UnifiedWorkspaceTest` 7、`EditorWorkspaceScreenTest` 11、`UnifiedPlaybackTimelineTest` 6、`ProjectDraftStoreRecoveryTest` 6、`PlaybackReviewRegressionTest` 15、`PlaybackLifecycleTest` 1、`RelinkSheetTest` 2、`VideoAssetPanelTest` 9、`ProjectDraftStoreTest` 1，连同端到端用例共 **91/91 PASS**；OPPO 安装校验绕过脚本已恢复设备状态。
 - 真机冷启动未单独重跑（本轮未修改应用入口/启动流程）；所有截图来自真机夹具渲染。
 
 ## 5. 已知风险与限制

@@ -25,7 +25,7 @@
 | P3 | `ProjectClipRules` 引用拼接/撤销/解码归一化 | `|` 拼接潜在歧义；Manual 片段保留 AI 字段；恢复按钮比较包含 keepContext | 改用长度前缀规范化输入；解码时 Manual 清除所有 AI 元数据；`restoreRecommendation` 严格要求 `isAiHighlight`；恢复比较仅按起止时间 | **已修复** |
 | P3 | 旧 `ClipsListSection` 死代码 / 注释错位 / `Role` 未用 | 重复 UI 实现、KDoc 块错位 | 删除旧只读列表与无用导入；修正 `ProjectClip`/`ClipOrigin` KDoc 顺序 | **已修复** |
 | P3 | 单级撤销/项目切换/最近项目 | 非删除操作清空撤销；切项目旧撤销按 projectId 过滤但切回旧项目仍可见；片段提交未刷新最近项目排序；拖拽手势未实现 | 已在实施报告记录为已知限制；撤销按 TECH 单级删除语义，不跨项目生效；排序以可访问上移/下移实现 | **接受（记录）** |
-| P3 | 测试盲区 | Compose 测试用状态模拟器，未连接真实 ViewModel；部分极端并发未覆盖 | 补充真实 VM 片段 CRUD/冲突/失败重试/编辑已删/AI 去重与 Store 重启恢复测试 + 新增 8 个 UI 回归；完全真实 VM+Compose 端到端自动化与真实长视频导出列为已知未验证项 | **部分接受（记录）** |
+| P3 | 测试盲区 | Compose 测试用状态模拟器，未连接真实 ViewModel；部分极端并发未覆盖 | 补充真实 VM 片段 CRUD/冲突/失败重试/编辑已删/AI 去重与 Store 重启恢复测试 + 新增 8 个 UI 回归，并新增真实 Store + 真实 ViewModel 全链路 `Ue06EndToEndFlowTest`；完全真实 VM+Compose 同屏自动化与真实长视频导出列为已知未验证项 | **部分接受（记录）** |
 
 ## 2. 复审确认的关键点
 
@@ -41,6 +41,7 @@
 - JVM：`./gradlew :app:testDebugUnitTest` → **931 用例全部通过**（合并 main 后，含 UE-04/UE-05 回归）。
 - 构建/Lint：`assembleDebug`、`assembleDebugAndroidTest`、`lintDebug` 通过；Lint 0 errors，132 项均为基线既有警告级检查。
 - 真机（OPPO PGFM10，Android 16）：新增 `ClipsPanelWorkflowTest` 17/17、`Ue06EvidenceTest` 5/5；核心/存储/AI 回归共 **95/95 PASS**（最后预览逻辑修复后复跑 23/23 PASS）；合并 main 后 `ClipsPanelWorkflowTest`/`AiPanelWorkflowTest` 等 67 + `ExoVideoPlayerTest`/`PlaybackReviewRegressionTest`/`AiWorkspaceScreenTest` 57 = **124/124 PASS**。
+- 交付收尾补充真实 Store + 真实 ViewModel 端到端 `Ue06EndToEndFlowTest` 1/1 PASS（AI 推荐→加入→编辑→排序→预览→保存→重开）；按类复跑片段/工作台/草稿/播放器错误恢复/素材重新关联/跨项目隔离共 **91/91 PASS**。
 - 证据：`docs/management/ue-06/evidence/`（5 张真机夹具截图 + 结果摘要）。
 
 ## 4. 剩余风险
