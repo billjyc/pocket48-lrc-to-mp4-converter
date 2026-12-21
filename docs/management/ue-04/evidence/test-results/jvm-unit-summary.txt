@@ -1,0 +1,14 @@
+命令：./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug --offline
+结果：BUILD SUCCESSFUL
+日期：2026-12-21 (Asia/Shanghai)
+
+JVM 单元测试：124 个测试类 / 887 个用例，0 失败，0 错误，0 跳过。
+新增/补充：
+- ProjectTimelineTest（时间轴视口映射/缩放平移揭示、ProjectDurationPolicy、PrepareExportUseCase 时长与偏移一次语义、ProjectLocator 半开区间/溢出/越界/素材校验）
+- EditorPlaybackTest（预览锚点、连续点击更新目标、播放意图恢复、用户 seek 取消预览、导出区间更新不覆盖定位预览、保存位置使用锚点、跨项目上下文清理）
+- EditorUiStateDurationTest（长原片尾部可浏览、显式短时长只约束输出、留言长于原片可浏览）
+- EditorViewModelTest（长原片+±500ms 偏移预览导出同口径、显式短时长时间轴密度按可访问时长、跨项目 VIDEO 导入结果不落盘、旧项目位置保存忽略）
+- 既有 EditorViewModelTest / ExportRangeTest / PrepareExportUseCaseTest 等全部通过。
+
+Debug APK：构建成功。
+Debug AndroidTest APK：构建成功。

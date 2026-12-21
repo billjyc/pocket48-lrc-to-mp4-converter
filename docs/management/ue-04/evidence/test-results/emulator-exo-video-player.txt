@@ -1,0 +1,10 @@
+
+com.pockt48.lrc_to_cc_video.data.video.ExoVideoPlayerTest:...s_glBindAttribLocation: bind attrib 0 name position
+s_glBindAttribLocation: bind attrib 1 name localCoord
+........
+
+Time: 26.721
+
+OK (11 tests)
+
+

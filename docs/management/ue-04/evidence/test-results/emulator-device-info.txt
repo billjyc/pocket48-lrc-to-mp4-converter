@@ -1,0 +1,7 @@
+备用自动化环境（非真机，仅作交叉验证与回归补充）
+- AVD：ue04（临时创建于本机，不纳入仓库）
+- 系统：Android 12 / API 31（google_apis arm64-v8a）
+- 屏幕：1080x2220，density 420
+- 区域设置：后切换为 zh-CN 以覆盖系统“取消”文案依赖用例
+- 构建：debug（applicationId com.pockt48.lrc_to_cc_video.debug）
+- 说明：真机与模拟器结果在报告中分别记录，模拟器结果不计入真机验收。

@@ -1,0 +1,8 @@
+真机验收设备信息（脱敏，不含序列号）
+- 型号：OPPO PGFM10（product/device: PGFM10 / OP528F）
+- 系统：Android 16（API 36）
+- 屏幕：Physical size 1240x2772，density 560（约 354dp 宽）
+- 构建：debug（applicationId com.pockt48.lrc_to_cc_video.debug，未修改 applicationId/签名）
+- Debug APK SHA-256：7636d5930ff0d9e16c06bf47d19f8dd0b8f29d09d59ba1c243f2e2b4f97b225d
+- 安装说明：OPPO 系统安装时弹出“未验证应用提醒”，需用户确认继续安装并输入锁屏凭据；确认后安装与全部仪器化测试正常执行。
+- 验收时间：2026-12-21 (Asia/Shanghai)

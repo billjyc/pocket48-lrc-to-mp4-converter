@@ -1,0 +1,7 @@
+Android 12 / API 31 模拟器（AVD ue04）交叉验证结果（2026-12-21）
+- emulator-instrumentation-core.txt：核心 6 类 29/29 PASS（含 UnifiedPlaybackTimelineTest 6、PlaybackLifecycleTest 1、UnifiedWorkspaceTest 7、EditorWorkspaceScreenTest 11、ExportRangeControlsTest 2、FullscreenPreviewZoomTest 2）
+- emulator-exo-video-player.txt：ExoVideoPlayerTest 11/11 PASS
+- emulator-instrumentation-regression.txt：回归 10 类 79/79 PASS
+- emulator-export-offset-regression.txt：Ux05OffsetClipExportTest 2/2 PASS
+- Ue04EvidenceTest 5/5 PASS；截图见 evidence/screenshots/（模拟器）
+说明：模拟器仅用于交叉验证（尤其 Ux05 在 API31 通过、真机 Android16 基线同样失败），不计入真机验收。

@@ -1,0 +1,47 @@
+真机 OPPO PGFM10（Android 16/API36）仪器化测试结果（2026-12-21）
+最终验证 Debug APK SHA-256：7636d5930ff0d9e16c06bf47d19f8dd0b8f29d09d59ba1c243f2e2b4f97b225d
+运行方式：adb -s <serial> shell am instrument -w -e class <classes> com.pockt48.lrc_to_cc_video.debug.test/androidx.test.runner.AndroidJUnitRunner
+
+1. 核心 UE-04 与工作台（device-pgfm10-instrumentation-core.txt）
+   UnifiedPlaybackTimelineTest 6
+   PlaybackLifecycleTest 1
+   UnifiedWorkspaceTest 7
+   EditorWorkspaceScreenTest 11
+   ExportRangeControlsTest 2
+   FullscreenPreviewZoomTest 2
+   合计 29/29 PASS
+
+2. ExoPlayer 真实设备测试（device-pgfm10-exo-video-player.txt）
+   ExoVideoPlayerTest 11/11 PASS
+   覆盖：真实素材加载/时长、CFR/VFR 真实落点、释放重建、释放后调用忽略、旋转、输出面重绑定、同素材重复加载不重置、快速连续 seek/Ready 前 seek、旧输出面解绑不清理新输出面。
+
+3. 证据截图采集（device-pgfm10-evidence-capture.txt）
+   Ue04EvidenceTest 5/5 PASS；截图见 docs/management/ue-04/evidence/screenshots-device/
+
+4. 回归测试（device-pgfm10-instrumentation-regression.txt）
+   EditorVideoRegionWalkthroughTest 6
+   VideoAssetPanelTest 9
+   VideoSelectionBarTest 1
+   Ux03B03EvidenceTest 7
+   AiWorkspaceScreenTest 26
+   VideoRegionGestureTest 9
+   VideoRegionEditorOverlayTest 2
+   VideoRegionWarningTest 4
+   OutputSpecOverlayTest 13
+   EditorCapabilityUiTest 2
+   合计 79/79 PASS
+
+5. 导出常规回归（device-pgfm10-export-regression-pass.txt）
+   PureDanmuWithVideoTest 1
+   Mp4PresentationDurationDeviceTest 6
+   合计 7/7 PASS
+
+6. 偏移片段颜色导出回归（device-pgfm10-export-offset-regression.txt / baseline-main.txt）
+   Ux05OffsetClipExportTest 2/2 FAIL（1.7s 帧红像素=0，末帧=1002）
+   已在同设备用 main 基线 APK（SHA-256 a30990bc75b040da22c9a960be074bfe24ef0180587233e7ddbb1b26f5c2e0f0）复现完全相同的 2 项失败；
+   同用例在 Android 12/API31 模拟器上 2/2 PASS（emulator-export-offset-regression.txt）。
+   结论：非 UE-04 引入，属于 PGFM10 Android 16 上 MediaMetadataRetriever 取帧时点差异；记录为既有设备/系统问题。
+
+7. 主应用冷启动冒烟
+   adb shell am start -W MainActivity → LaunchState COLD，TotalTime 493ms，无 FATAL EXCEPTION；
+   截图 screenshots-device/07-launch-home-smoke.png。
