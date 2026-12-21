@@ -210,3 +210,12 @@
   - 定向真机回归（OPPO PGFM10，Android 16，序列号 `Q8798X794L65TS9P`）：`OutputSettingsTest` 3/3、`ImportScreenAccessibilityTest` 3/3、`Mp4PresentationDurationDeviceTest` 6/6、`EditorCapabilityUiTest` 2/2 通过；`OutputSpecOverlayTest`、`EditorWorkspaceScreenTest`、`UnifiedWorkspaceTest` 首次共 5 个用例因 Android 16 Edge-to-Edge Insets、354dp 窄屏及二级 Tab 横向滚动容器的测试夹具假设失败，基线 `6fd60b7` 同设备复跑同样失败，确认非本次同步引入。
   - 已修复 5 个仪器化用例（仅测试夹具，不改生产行为）：二级 Tab 通过外层参数面板滚动触达；卡片高度改用未裁剪布局尺寸；360/390dp 宽度模拟改为密度缩放；固定逻辑视口测试消费系统 Insets；OutputSpec 二次应用前先滚动到按钮。修复后 `EditorWorkspaceScreenTest` 9/9、`OutputSpecOverlayTest` 13/13、`UnifiedWorkspaceTest` 6/6（共 28 用例）全部通过；本地 JVM 测试、Debug/AndroidTest 构建与 Lint 复验通过。
 - 合入后 PR #128 转为 Ready for review，等待最新 HEAD 的 Android CI 结果。
+
+## 9. 审查问题修复记录（#130–#133）
+
+- `ui/ai/AiWorkspaceUiState.kt` / `AiWorkspaceViewModel.kt`：新增并维护 `projectScope` 账号绑定；分析选择、链接提交、SavedState 恢复与绑定恢复同步写入，账号切换/清理同步清空。
+- `ui/editor/AiPanel.kt` + `res/values/editor_workspace_strings.xml`：新增 `AiPanelTaskScope` / `resolveAiPanelTaskScope` 归属校验；面板仅在账号、项目、素材绑定一致时展示任务/结果/错误；未绑定旧任务显示 `ai-panel-unlinked` 重新关联引导；服务不可用无任务时提供「查看 AI 服务设置」。
+- `ui/editor/EditorAiReturnRule.kt` / `EditorScreen.kt` / `EditorWorkspaceScreen.kt`：新增 `EditorAiNavigation`（可进入工作台判定、独立历史 requestId、目标构造）；拦截无目的页进入 AI 工作台；透传 AI 服务设置入口。
+- `ui/editor/EditorViewModel.kt`：`ResetStyle` / `ApplyTemplate` 清理 `SavedStateHandle` 中按项目的偏移/时长输入缓存，避免旧输入或错误状态跨项目/重建回流。
+- 新增/更新测试：`AiPanelTaskScopeTest`、`EditorAiNavigationTest`、`EditorViewModelTest`（重置合法/非法、模板保留/覆盖、历史任务重复打开导航）、`UnifiedWorkspaceTest`（跨项目/账号/未绑定隔离与画布/播放保持）、`EditorWorkspaceScreenTest`（服务不可用设置入口与历史结果可达）。
+- 复验：JVM 122 个测试类 / 866 用例通过；真机 `UnifiedWorkspaceTest` 7/7、`EditorWorkspaceScreenTest` 11/11 通过；Debug/AndroidTest 构建与 Lint 通过（0 errors / 131 warnings / 1 hint）。

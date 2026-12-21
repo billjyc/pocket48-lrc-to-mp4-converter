@@ -554,10 +554,13 @@ internal class EditorViewModel @Inject constructor(
             is EditorUiEvent.DeleteRecentProject -> deleteRecentProject(event.source)
             EditorUiEvent.ResetStyle -> {
                 pendingTemplate = null
+                val projectId = state.value.projectId
                 changeStyle(projectBaseline) { it.withStyleFields(projectBaseline) }
+                clearTransientTimingInputs(projectId)
             }
             is EditorUiEvent.ApplyTemplate -> {
                 val current = state.value
+                val projectId = current.projectId
                 if (current.document == null) pendingTemplate = event.style
                 // D2：默认完整应用保留项目时间（导出区间与弹幕偏移）；仅显式勾选才用模板时间覆盖。
                 val applied = if (current.document == null) event.style else event.style.copy(
@@ -572,6 +575,7 @@ internal class EditorViewModel @Inject constructor(
                     if (resetRange) next.copy(exportRange = ExportRange()) else next
                 }
                 if (resetRange && applied == current.style) queueStyle(applied)
+                clearTransientTimingInputs(projectId)
             }
             is EditorUiEvent.SolidBackgroundChanged -> {
                 val style = state.value.style
@@ -710,6 +714,13 @@ internal class EditorViewModel @Inject constructor(
 
     private fun persistPanel(id: String, panel: Panel) {
         savedState[panelKey(id)] = panel.name
+    }
+
+    /** 重置/模板等明确替换时间参数后清理旧输入缓存，避免重开或重建时旧文本与错误状态回流。 */
+    private fun clearTransientTimingInputs(id: String?) {
+        val projectId = id ?: return
+        savedState.remove<String>(offsetKey(projectId))
+        savedState.remove<String>(durationKey(projectId))
     }
 
     /** 恢复该项目未提交的时间输入；A 的临时输入不会污染 B，返回 A 时仍保留。 */

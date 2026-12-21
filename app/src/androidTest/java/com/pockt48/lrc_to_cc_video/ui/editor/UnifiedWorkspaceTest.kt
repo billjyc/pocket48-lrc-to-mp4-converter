@@ -32,11 +32,14 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAccountScope
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilitiesState
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiErrorInfo
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobState
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobStatus
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiModules
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiModuleState
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiSessionState
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPolicy
@@ -51,6 +54,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.VideoMetadata
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.ui.ai.AiJobUi
+import com.pockt48.lrc_to_cc_video.ui.ai.AiSourceUi
 import com.pockt48.lrc_to_cc_video.ui.ai.AiTestStates
 import com.pockt48.lrc_to_cc_video.ui.ai.AiWorkspaceUiState
 import com.pockt48.lrc_to_cc_video.ui.theme.LrcToCcVideoTheme
@@ -126,6 +130,16 @@ class UnifiedWorkspaceTest {
             }
         }
     }
+
+    /** 将 AI 状态绑定到当前编辑器项目与素材，模拟真实面板展示任务/结果的前提。 */
+    private fun boundAiState(
+        ai: AiWorkspaceUiState,
+        editor: EditorUiState,
+    ): AiWorkspaceUiState = ai.copy(
+        projectId = editor.projectId,
+        projectScope = ai.activeScope,
+        source = ai.source.copy(asset = editor.video),
+    )
 
     private fun statefulEvent(
         state: androidx.compose.runtime.MutableState<EditorUiState>,
@@ -412,7 +426,10 @@ class UnifiedWorkspaceTest {
             warnings = emptyList(), error = null,
         )
         compose.runOnIdle {
-            ai.value = AiTestStates.baseState(loggedIn = true).copy(screen = null, job = AiJobUi(jobId = "job-1", status = running))
+            ai.value = boundAiState(
+                AiTestStates.baseState(loggedIn = true).copy(screen = null, job = AiJobUi(jobId = "job-1", status = running)),
+                editor.value,
+            )
         }
         compose.waitForIdle()
         compose.onNodeWithTag("ai-panel-task").assertIsDisplayed()
@@ -420,7 +437,7 @@ class UnifiedWorkspaceTest {
         assertEquals(1, workspaceClicks)
 
         compose.runOnIdle {
-            ai.value = AiTestStates.resultsState()
+            ai.value = boundAiState(AiTestStates.resultsState(), editor.value)
         }
         compose.waitForIdle()
         compose.onNodeWithTag("ai-panel-result").assertIsDisplayed()
@@ -433,9 +450,12 @@ class UnifiedWorkspaceTest {
             error = AiErrorInfo("failed", "服务暂时不可用", true, "req-1"),
         )
         compose.runOnIdle {
-            ai.value = AiTestStates.baseState(loggedIn = true).copy(
-                screen = null,
-                job = AiJobUi(jobId = "job-1", status = failed),
+            ai.value = boundAiState(
+                AiTestStates.baseState(loggedIn = true).copy(
+                    screen = null,
+                    job = AiJobUi(jobId = "job-1", status = failed),
+                ),
+                editor.value,
             )
         }
         compose.waitForIdle()
@@ -475,6 +495,87 @@ class UnifiedWorkspaceTest {
         compose.onNodeWithText("当前素材").assertIsDisplayed()
         compose.onNodeWithText("海边日落.mp4").assertIsDisplayed()
         compose.onNodeWithTag("workspace.export").assertIsEnabled()
+    }
+
+    @Test
+    fun aiPanelIsolatesOtherProjectAccountAndUnboundTasksWithoutDisturbingCurrentProject() {
+        val editorA = initialState(panel = Panel.Ai, video = video)
+        val editor = mutableStateOf(editorA)
+        val playback = EditorPlayback(mutableLongStateOf(2_345_678L))
+        val aiA = boundAiState(AiTestStates.resultsState(), editorA)
+        val aiState = mutableStateOf(aiA)
+        var startClicks = 0
+        var workspaceClicks = 0
+        compose.setContent {
+            LrcToCcVideoTheme(darkTheme = true) {
+                EditorWorkspaceScreen(
+                    state = editor.value,
+                    createPreview = preview(),
+                    playback = playback,
+                    onEvent = { statefulEvent(editor, it) },
+                    onBack = {},
+                    onTemplate = {},
+                    onLibrary = {},
+                    loadImage = { _, _ -> error("unexpected") },
+                    loadVideoThumbnail = { _, _ -> null },
+                    outputChoices = WorkspaceOutput(null, VideoSize.LANDSCAPE_MEDIUM, emptyList(), setOf(VideoSize.LANDSCAPE_MEDIUM)),
+                    onOutputRequest = {},
+                    onGenerate = {},
+                    onFullscreen = {},
+                    onAnalyze = { startClicks++ },
+                    aiState = aiState.value,
+                    onOpenAiWorkspace = { workspaceClicks++ },
+                )
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithTag("ai-panel-result").assertIsDisplayed()
+
+        // 切到项目 B：只展示 B 自身的素材与分析入口，不展示 A 的任务结果。
+        val editorB = editorA.copy(projectId = "workspace-2", video = video.copy(id = "video-2", fingerprint = "fp-2"))
+        compose.runOnIdle { editor.value = editorB }
+        compose.waitForIdle()
+        compose.onNodeWithTag("ai-panel-result").assertDoesNotExist()
+        compose.onNodeWithTag("ai-panel-ready").assertIsDisplayed()
+        assertEquals(2_345_678L, playback.timeUs())
+
+        // A 在后台完成新结果时，不得改变 B 的面板、画布与播放位置。
+        compose.runOnIdle {
+            aiState.value = aiA.copy(job = aiA.job.copy(revision = 99L, resultVersion = 99L))
+        }
+        compose.waitForIdle()
+        compose.onNodeWithTag("ai-panel-ready").assertIsDisplayed()
+        compose.onNodeWithTag("ai-panel-result").assertDoesNotExist()
+        assertEquals(editorB, editor.value)
+        assertEquals(2_345_678L, playback.timeUs())
+        compose.onNodeWithText("使用当前原视频开始分析").performClick()
+        assertEquals(1, startClicks)
+        assertEquals(0, workspaceClicks)
+
+        // 返回 A：恢复展示 A 自己的任务结果。
+        compose.runOnIdle { editor.value = editorA }
+        compose.waitForIdle()
+        compose.onNodeWithTag("ai-panel-result").assertIsDisplayed()
+        compose.onNodeWithText("查看分析结果").performClick()
+        assertEquals(1, workspaceClicks)
+
+        // 跨账号：任务归属另一账号时不展示为当前项目任务。
+        compose.runOnIdle {
+            aiState.value = aiA.copy(
+                session = AiSessionState.Active(AiAccountScope.of(AiTestStates.server, "other"), 1_900_000_000_000L),
+            )
+        }
+        compose.waitForIdle()
+        compose.onNodeWithTag("ai-panel-result").assertDoesNotExist()
+        compose.onNodeWithTag("ai-panel-ready").assertIsDisplayed()
+
+        // 旧任务无项目绑定：不展示其内容，改为引导重新关联。
+        compose.runOnIdle {
+            aiState.value = aiA.copy(projectId = null, projectScope = null)
+        }
+        compose.waitForIdle()
+        compose.onNodeWithTag("ai-panel-result").assertDoesNotExist()
+        compose.onNodeWithTag("ai-panel-unlinked").assertIsDisplayed()
     }
 
     @Test

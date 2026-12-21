@@ -12,3 +12,10 @@ RELEASE-01 main 同步后复验 (e8c8b4c, merge 35828b7, 2026-12-21):
 结果: BUILD SUCCESSFUL
 测试类 XML 数量: 120
 JVM 单元测试总数: 855, 失败: 0, 错误: 0, 跳过: 0
+
+审查问题 #130–#133 修复后复验 (2026-12-21):
+命令: ./gradlew :app:testDebugUnitTest --rerun-tasks
+测试类 XML 数量: 122
+JVM 单元测试总数: 866, 失败: 0, 错误: 0, 跳过: 0
+新增测试类: AiPanelTaskScopeTest、EditorAiNavigationTest
+新增 EditorViewModelTest 回归: resetStyleClearsCachedTimingInputsAcrossProjectSwitchAndRecreation / resetStyleClearsInvalidTimingErrorsAcrossRecreation / templateApplyClearsCachedTimingInputsForKeptAndOverriddenTimeAndKeepsExportSnapshot / repeatedAiHistoryOpenWithFreshRequestIdsReturnsToTargetProject

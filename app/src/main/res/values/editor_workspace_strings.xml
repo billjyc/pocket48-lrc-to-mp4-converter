@@ -112,6 +112,9 @@
     <string name="ai_panel_start_body">可对当前原视频进行语音识别、直播总结与高光推荐；开始前会明确上传音频范围与费用策略。</string>
     <string name="ai_panel_start_with_video">使用当前原视频开始分析</string>
     <string name="ai_panel_open_workspace">打开 AI 工作台</string>
+    <string name="ai_panel_service_settings">查看 AI 服务设置</string>
+    <string name="ai_panel_unlinked_title">有未关联项目的 AI 任务</string>
+    <string name="ai_panel_unlinked_body">该任务尚未关联到当前项目或当前原视频；可打开 AI 工作台确认来源，或使用当前素材重新发起分析。</string>
     <string name="ai_panel_result_title">已有分析结果</string>
     <string name="ai_panel_result_body">结果已保存在当前账号，可继续编辑或查看高光与总结。</string>
     <string name="ai_panel_view_result">查看分析结果</string>

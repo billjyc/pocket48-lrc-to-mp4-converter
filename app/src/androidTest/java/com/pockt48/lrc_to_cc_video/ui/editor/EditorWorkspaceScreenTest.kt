@@ -43,6 +43,12 @@ import com.pockt48.lrc_to_cc_video.domain.model.Panel
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilitiesState
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiSessionState
+import com.pockt48.lrc_to_cc_video.ui.ai.AiJobUi
+import com.pockt48.lrc_to_cc_video.ui.ai.AiSourceUi
+import com.pockt48.lrc_to_cc_video.ui.ai.AiTestStates
+import com.pockt48.lrc_to_cc_video.ui.ai.AiWorkspaceUiState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -64,6 +70,7 @@ class EditorWorkspaceScreenTest {
         aiState: com.pockt48.lrc_to_cc_video.ui.ai.AiWorkspaceUiState? = null,
         onOpenAiWorkspace: (() -> Unit)? = null,
         onOpenAiLogin: (() -> Unit)? = null,
+        onOpenAiSettings: (() -> Unit)? = null,
         onGenerate: () -> Unit,
     ) {
         compose.setContent {
@@ -107,6 +114,7 @@ class EditorWorkspaceScreenTest {
                 aiState = aiState,
                 onOpenAiWorkspace = onOpenAiWorkspace,
                 onOpenAiLogin = onOpenAiLogin,
+                onOpenAiSettings = onOpenAiSettings,
             )
         }
     }
@@ -566,6 +574,67 @@ class EditorWorkspaceScreenTest {
         compose.onNodeWithText("取消").performClick()
         compose.onNodeWithText("恢复本项目的默认样式、布局、背景、时间和输出尺寸？已导入留言与已保存模板会保留。")
             .assertDoesNotExist()
+    }
+
+    @Test
+    fun aiPanelUnavailableWithoutTaskOffersReachableServiceSettingsWithoutStartingAnalysis() {
+        val editor = mutableStateOf(initialState().copy(panel = Panel.Ai, video = AiTestStates.asset))
+        val playback = EditorPlayback(mutableLongStateOf(0L))
+        val unavailable = AiWorkspaceUiState(
+            screen = null,
+            projectId = editor.value.projectId,
+            projectScope = AiTestStates.demoScope,
+            session = AiSessionState.Active(AiTestStates.demoScope, 1_900_000_000_000L),
+            capabilities = AiCapabilitiesState(AiTestStates.capabilities.copy(analysisEnabled = false)),
+            serviceEnabled = true,
+            source = AiSourceUi(asset = AiTestStates.asset),
+            job = AiJobUi(),
+        )
+        var workspaceClicks = 0
+        var settingsClicks = 0
+        var startClicks = 0
+        showWorkspace(
+            editor,
+            playback,
+            onGenerate = {},
+            onAnalyze = { startClicks++ },
+            aiState = unavailable,
+            onOpenAiWorkspace = { workspaceClicks++ },
+            onOpenAiSettings = { settingsClicks++ },
+        )
+        compose.onNodeWithTag("ai-panel-unavailable").assertIsDisplayed()
+        compose.onNodeWithText("查看 AI 服务设置").assertIsDisplayed().performClick()
+        assertEquals(1, settingsClicks)
+        assertEquals(0, workspaceClicks)
+        assertEquals(0, startClicks)
+    }
+
+    @Test
+    fun aiPanelHistoricalResultStaysReachableWhenServiceCannotAnalyze() {
+        val editor = mutableStateOf(initialState().copy(panel = Panel.Ai, video = AiTestStates.asset))
+        val playback = EditorPlayback(mutableLongStateOf(0L))
+        val historical = AiTestStates.resultsState().copy(
+            projectId = editor.value.projectId,
+            projectScope = AiTestStates.demoScope,
+            capabilities = AiCapabilitiesState(AiTestStates.capabilities.copy(analysisEnabled = false)),
+        )
+        var workspaceClicks = 0
+        var settingsClicks = 0
+        var startClicks = 0
+        showWorkspace(
+            editor,
+            playback,
+            onGenerate = {},
+            onAnalyze = { startClicks++ },
+            aiState = historical,
+            onOpenAiWorkspace = { workspaceClicks++ },
+            onOpenAiSettings = { settingsClicks++ },
+        )
+        compose.onNodeWithTag("ai-panel-result").assertIsDisplayed()
+        compose.onNodeWithText("查看分析结果").performClick()
+        assertEquals(1, workspaceClicks)
+        assertEquals(0, settingsClicks)
+        assertEquals(0, startClicks)
     }
 
     @Test

@@ -35,6 +35,34 @@ internal data class AiPanelCallbacks(
     val onOpenSettings: (() -> Unit)? = null,
 )
 
+/** AI 面板任务归属：只有账号、项目与素材绑定均匹配时才展示任务、结果和错误。 */
+internal enum class AiPanelTaskScope {
+    None,
+    CurrentProject,
+    /** 存在 AI 任务但缺少完整归属信息，需引导用户重新关联。 */
+    Unbound,
+    /** 任务属于其他项目/账号或当前素材不一致，不得在当前面板展示其内容。 */
+    Other,
+}
+
+internal fun resolveAiPanelTaskScope(editor: EditorUiState, ai: AiWorkspaceUiState): AiPanelTaskScope {
+    val hasTask = ai.hasJobState || ai.job.status != null || ai.job.syncError != null ||
+        ai.job.uploadTask != null ||
+        (ai.screen != null && ai.screen != AiScreen.Blocked && ai.screen != AiScreen.Login)
+    if (!hasTask) return AiPanelTaskScope.None
+    val projectId = ai.projectId ?: return AiPanelTaskScope.Unbound
+    val bindingScope = ai.projectScope ?: return AiPanelTaskScope.Unbound
+    val activeScope = ai.activeScope
+    if (activeScope == null || bindingScope != activeScope) return AiPanelTaskScope.Other
+    if (editor.projectId == null || editor.projectId != projectId) return AiPanelTaskScope.Other
+    val boundAsset = ai.source.asset ?: return AiPanelTaskScope.Unbound
+    val currentVideo = editor.video ?: return AiPanelTaskScope.Other
+    if (currentVideo.id != boundAsset.id || currentVideo.fingerprint != boundAsset.fingerprint) {
+        return AiPanelTaskScope.Other
+    }
+    return AiPanelTaskScope.CurrentProject
+}
+
 /**
  * #101 AI 面板基础状态：只展示当前 AI 服务/登录/素材/任务/结果状态并派发显式回调。
  * 打开面板本身不会登录、上传、创建任务或调用付费服务；完整内嵌流程由 #103 接入。
@@ -49,13 +77,16 @@ internal fun AiPanelContent(
     val hasVideo = state.video?.available == true
     val replayLinkAvailable = state.replayDownloadable && state.currentSource is CommentSource.Link
     val session = aiState?.session
-    val job = aiState?.job
-    val errorMessage = aiState?.let { ai ->
+    val taskScope = aiState?.let { resolveAiPanelTaskScope(state, it) } ?: AiPanelTaskScope.None
+    val bound = taskScope == AiPanelTaskScope.CurrentProject
+    val job = if (bound) aiState?.job else null
+    val result = job?.result
+    val errorMessage = if (bound) aiState?.let { ai ->
         ai.job.status?.error?.message?.takeIf { it.isNotBlank() }
             ?: ai.job.syncError?.takeIf { it.isNotBlank() }
             ?: ai.consent.error?.takeIf { it.isNotBlank() }
             ?: ai.source.error?.takeIf { it.isNotBlank() }
-    }
+    } else null
     val failed = job?.status?.status == AiJobState.Failed || job?.status?.status == AiJobState.PartialFailed
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.medium)) {
         when {
@@ -84,14 +115,14 @@ internal fun AiPanelContent(
                 secondary = stringResource(R.string.ai_panel_back_to_editor),
                 onSecondary = callbacks.onContinueEditing,
             )
-            job?.result != null -> AiPanelMessage(
+            result != null -> AiPanelMessage(
                 tag = "ai-panel-result",
                 title = stringResource(R.string.ai_panel_result_title),
                 body = stringResource(R.string.ai_panel_result_body),
                 detail = stringResource(
                     R.string.ai_panel_result_detail,
-                    job.result.highlights.size,
-                    job.result.summary.chapters.size,
+                    result.highlights.size,
+                    result.summary.chapters.size,
                 ),
                 primary = stringResource(R.string.ai_panel_view_result),
                 onPrimary = callbacks.onOpenWorkspace,
@@ -119,7 +150,7 @@ internal fun AiPanelContent(
                 secondary = stringResource(R.string.ai_panel_back_to_editor),
                 onSecondary = callbacks.onContinueEditing,
             )
-            aiState.screen != null && aiState.screen != AiScreen.Blocked -> AiPanelMessage(
+            bound && aiState.screen != null && aiState.screen != AiScreen.Blocked -> AiPanelMessage(
                 tag = "ai-panel-task",
                 title = stringResource(R.string.ai_panel_task_title),
                 body = errorMessage ?: stringResource(R.string.ai_panel_task_body),
@@ -128,15 +159,41 @@ internal fun AiPanelContent(
                 secondary = stringResource(R.string.ai_panel_back_to_editor),
                 onSecondary = callbacks.onContinueEditing,
             )
-            session is AiSessionState.Active && !aiState.gate.canAnalyze -> AiPanelMessage(
-                tag = "ai-panel-unavailable",
-                title = stringResource(R.string.ai_panel_unavailable_title),
-                body = errorMessage ?: stringResource(R.string.ai_panel_unavailable_body),
+            taskScope == AiPanelTaskScope.Unbound -> AiPanelMessage(
+                tag = "ai-panel-unlinked",
+                title = stringResource(R.string.ai_panel_unlinked_title),
+                body = stringResource(R.string.ai_panel_unlinked_body),
                 primary = stringResource(R.string.ai_panel_open_workspace),
                 onPrimary = callbacks.onOpenWorkspace,
                 secondary = stringResource(R.string.ai_panel_back_to_editor),
                 onSecondary = callbacks.onContinueEditing,
             )
+            !aiState.gate.canAnalyze -> {
+                val settings = callbacks.onOpenSettings
+                val canOpenWorkspace = aiState.hasJobState
+                val primary = when {
+                    canOpenWorkspace -> stringResource(R.string.ai_panel_open_workspace)
+                    settings != null -> stringResource(R.string.ai_panel_service_settings)
+                    else -> stringResource(R.string.ai_panel_back_to_editor)
+                }
+                val action = when {
+                    canOpenWorkspace -> callbacks.onOpenWorkspace
+                    settings != null -> settings
+                    else -> callbacks.onContinueEditing
+                }
+                val secondary = if (canOpenWorkspace || settings != null) {
+                    stringResource(R.string.ai_panel_back_to_editor)
+                } else null
+                AiPanelMessage(
+                    tag = "ai-panel-unavailable",
+                    title = stringResource(R.string.ai_panel_unavailable_title),
+                    body = errorMessage ?: stringResource(R.string.ai_panel_unavailable_body),
+                    primary = primary,
+                    onPrimary = action,
+                    secondary = secondary,
+                    onSecondary = if (secondary != null) callbacks.onContinueEditing else null,
+                )
+            }
             hasVideo -> {
                 AiPanelMessage(
                     tag = "ai-panel-ready",

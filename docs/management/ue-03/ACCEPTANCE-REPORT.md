@@ -140,3 +140,14 @@
     - 复验构建与 Lint：`./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug` → BUILD SUCCESSFUL，Lint 0 errors / 131 warnings / 1 hint。
 - UE-03 功能未回退：五面板、共享播放器、真实时间轴、项目状态恢复与 AI 导航代码在合并中完整保留；自动化回归覆盖 `EditorViewModelTest`、`EditorAiReturnRuleTest`、`UnifiedWorkspaceTest` 等。
 - 审核结论：满足正式审核条件，Draft PR #128 转为 Ready for review，等待最新 HEAD 的 Android CI 通过。
+
+## 8. 审查问题修复（#130–#133）
+
+- **#130 AI 面板跨项目/跨账号任务泄漏**：新增 `AiPanelTaskScope` 与 `resolveAiPanelTaskScope`，按活动账号、`projectId` 与当前素材 `id/fingerprint` 绑定过滤任务、结果和错误；其他项目/账号/素材不展示 A 的任务，缺少项目/账号/素材绑定的旧任务显示「有未关联项目的 AI 任务」重新关联引导；`AiWorkspaceUiState` 增加 `projectScope` 并在分析与恢复路径维护。
+- **#131 重复打开同一 AI 历史任务停留在其他项目**：`EditorAiNavigation.historyTarget/newHistoryRequestId` 为每次主动点击生成独立 `requestId`，同一次请求跨重建仍由 ViewModel 消费去重；补充 A→B→A 导航回归测试。
+- **#132 重置/模板后旧时间输入回流**：`EditorViewModel` 在 `ResetStyle` 与 `ApplyTemplate` 明确替换时间参数后清理对应项目保存在 `SavedStateHandle` 的偏移/时长输入缓存；普通面板切换未提交输入保持原有恢复逻辑；补充合法、非法、模板保留/覆盖与导出快照及重建回归测试。
+- **#133 无任务时打开 AI 工作台立即返回**：`EditorAiNavigation.canEnterWorkspace` 仅在有明确目的页（非空 `AiScreen` 或存在任务状态）时进入 AI 工作台；AI 服务不可用且无任务时面板主操作改为「查看 AI 服务设置」（经 `EditorWorkspaceScreen` 透传到 `SettingsPage.AiService`），有历史结果时仍可查看；不触发上传或分析。
+- 复验结果（OPPO PGFM10，Android 16）：
+  - JVM：`./gradlew :app:testDebugUnitTest` 共 122 个测试类 / 866 用例全部通过（新增 `AiPanelTaskScopeTest`、`EditorAiNavigationTest` 与 `EditorViewModelTest` 回归用例）；
+  - 真机 Compose：`UnifiedWorkspaceTest` 7/7、`EditorWorkspaceScreenTest` 11/11（共 18 用例）全部通过；
+  - `./gradlew :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug` → BUILD SUCCESSFUL，Lint 0 errors / 131 warnings / 1 hint。
