@@ -116,7 +116,7 @@ class EditorCapabilityUiTest {
         compose.onNodeWithTag("editor-capability-status").assertDoesNotExist()
         compose.onNodeWithText("当前规格尚未通过设备验证。").assertDoesNotExist()
         compose.onNodeWithText("设备明确不支持当前规格。").assertDoesNotExist()
-        compose.onNodeWithTag("editor-top-export").assertIsEnabled()
+        compose.onNodeWithTag("workspace.export").assertIsEnabled()
 
         compose.runOnIdle {
             editor.value = editor.value.copy(
@@ -131,7 +131,7 @@ class EditorCapabilityUiTest {
         }
         compose.waitForIdle()
         compose.onNodeWithText("当前规格尚未通过设备验证，可尝试导出。").assertDoesNotExist()
-        compose.onNodeWithTag("editor-top-export").assertIsEnabled()
+        compose.onNodeWithTag("workspace.export").assertIsEnabled()
 
         compose.runOnIdle {
             editor.value = editor.value.copy(
@@ -147,7 +147,7 @@ class EditorCapabilityUiTest {
         compose.waitForIdle()
         compose.onNodeWithText("设备能力查询失败，可尝试导出。").assertDoesNotExist()
         compose.onNodeWithText("设备明确不支持当前规格。").assertDoesNotExist()
-        compose.onNodeWithTag("editor-top-export").assertIsEnabled()
+        compose.onNodeWithTag("workspace.export").assertIsEnabled()
 
         compose.runOnIdle {
             editor.value = editor.value.copy(
@@ -162,7 +162,7 @@ class EditorCapabilityUiTest {
         }
         compose.waitForIdle()
         compose.onNodeWithText("设备明确不支持当前规格。").assertDoesNotExist()
-        compose.onNodeWithTag("editor-top-export").assertIsEnabled()
+        compose.onNodeWithTag("workspace.export").assertIsEnabled()
     }
 
     @Test
@@ -199,6 +199,6 @@ class EditorCapabilityUiTest {
         compose.onNodeWithText("1080p").assertExists()
         compose.onNodeWithText("当前规格尚未通过设备验证，可尝试导出。").assertDoesNotExist()
         compose.onNodeWithText("当前规格尚未通过设备验证。").assertDoesNotExist()
-        compose.onNodeWithTag("editor-top-export").assertIsEnabled()
+        compose.onNodeWithTag("workspace.export").assertIsEnabled()
     }
 }

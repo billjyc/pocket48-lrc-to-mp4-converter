@@ -1395,6 +1395,91 @@ class EditorViewModelTest {
     }
 
     @Test
+    fun pickPanelKeepsProjectStateAndRestoresPanelAfterRecreation() {
+        val savedState = SavedStateHandle()
+        val draft = restoredDraft(source = CommentSource.File("content://a")).copy(
+            id = "project-a",
+            clips = listOf(ProjectClip("clip-1", "第一段", ExportRange(1_000_000, 3_000_000), true)),
+        )
+        val firstDrafts = RecordingDrafts(draft)
+        exercise(drafts = firstDrafts, savedState = savedState) { model, _ ->
+            val initial = model.uiState.value
+            assertEquals(Panel.Style, initial.panel)
+            model.onEvent(EditorUiEvent.OffsetChanged("1.5"))
+            model.onEvent(EditorUiEvent.ExportRangeChanged(ExportRange(500_000, 3_000_000)))
+            Panel.entries.forEach { panel ->
+                model.onEvent(EditorUiEvent.PickPanel(panel))
+                advanceUntilIdle()
+                val current = model.uiState.value
+                assertEquals(panel, current.panel)
+                assertEquals("project-a", current.projectId)
+                assertEquals(initial.document, current.document)
+                assertEquals("1.5", current.offsetInput)
+                assertEquals(1_500, current.style.offsetMs)
+                assertEquals(ExportRange(500_000, 3_000_000), current.exportRange)
+                assertEquals(initial.clips, current.clips)
+            }
+        }
+        // 屏幕/进程重建后从 SavedStateHandle 恢复上次面板与临时输入。
+        exercise(drafts = firstDrafts, savedState = savedState) { recreated, _ ->
+            val state = recreated.uiState.value
+            assertEquals(Panel.Ai, state.panel)
+            assertEquals("project-a", state.projectId)
+            assertEquals("1.5", state.offsetInput)
+            assertEquals(1_500, state.style.offsetMs)
+            assertEquals(ExportRange(500_000, 3_000_000), state.exportRange)
+        }
+    }
+
+    @Test
+    fun transientTimingInputIsIsolatedPerProjectAndRestoredForOwner() {
+        val savedState = SavedStateHandle()
+        val draftA = restoredDraft(source = CommentSource.File("content://a")).copy(id = "project-a")
+        exercise(drafts = RecordingDrafts(draftA), savedState = savedState) { model, _ ->
+            model.onEvent(EditorUiEvent.OffsetChanged("1.."))
+            assertEquals("1..", model.uiState.value.offsetInput)
+            assertTrue(model.uiState.value.offsetError)
+
+            model.openFileFixture("content://b")
+            advanceUntilIdle()
+            val projectB = model.uiState.value
+            assertTrue(projectB.projectId != "project-a")
+            assertEquals("0", projectB.offsetInput)
+            assertFalse(projectB.offsetError)
+            assertEquals(Panel.Style, projectB.panel)
+        }
+        // 返回 A 时恢复 A 的未提交输入，而不是 B 的默认值。
+        exercise(drafts = RecordingDrafts(draftA), savedState = savedState) { restoredA, _ ->
+            assertEquals("project-a", restoredA.uiState.value.projectId)
+            assertEquals("1..", restoredA.uiState.value.offsetInput)
+            assertTrue(restoredA.uiState.value.offsetError)
+        }
+    }
+
+    @Test
+    fun styleUpdatesAreDebouncedAndFlushedOnPanelSwitch() {
+        val drafts = RecordingDrafts(restoredDraft())
+        exercise(drafts = drafts) { model, _ ->
+            model.onEvent(EditorUiEvent.StyleChanged(model.uiState.value.style.copy(offsetMs = 100)))
+            model.onEvent(EditorUiEvent.StyleChanged(model.uiState.value.style.copy(offsetMs = 200)))
+            testScheduler.advanceTimeBy(200)
+            runCurrent()
+            assertTrue("拖动期间不得高频写入：${drafts.styleEdits}", drafts.styleEdits.isEmpty())
+
+            testScheduler.advanceTimeBy(60)
+            advanceUntilIdle()
+            assertEquals(1, drafts.styleEdits.size)
+            assertEquals(200, drafts.styleEdits.single().second.offsetMs)
+
+            model.onEvent(EditorUiEvent.StyleChanged(model.uiState.value.style.copy(offsetMs = 300)))
+            model.onEvent(EditorUiEvent.PickPanel(Panel.Video))
+            advanceUntilIdle()
+            assertEquals(2, drafts.styleEdits.size)
+            assertEquals(300, drafts.styleEdits.last().second.offsetMs)
+        }
+    }
+
+    @Test
     fun unavailableVideoShowsRelinkSheetAndRejectsMismatchedFileWithoutChangingDraft() = exerciseWithModel { model, drafts, videos ->
         advanceUntilIdle()
         val state = model.uiState.value
@@ -1458,7 +1543,8 @@ class EditorViewModelTest {
             advanceUntilIdle()
 
             assertEquals("project-target", model.uiState.value.projectId)
-            assertEquals(Panel.Ai, model.uiState.value.pendingPanel)
+            assertEquals(Panel.Ai, model.uiState.value.panel)
+            assertNull(model.uiState.value.pendingPanel)
             assertEquals(1, drafts.replaced.size)
 
             // 相同 requestId 重复投递不再重新打开或创建副本。
@@ -1684,20 +1770,28 @@ class EditorViewModelTest {
     }
 
     private class RecordingDrafts(
-        private val draft: com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft? = null,
+        draft: com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft? = null,
     ) : com.pockt48.lrc_to_cc_video.domain.repository.ProjectDrafts {
+        private var persisted = draft
         val exportModes = mutableListOf<ExportMode>()
         val frameRates = mutableListOf<Pair<String, Int?>>()
         val videoRefs = mutableListOf<Pair<String, String?>>()
+        val styleEdits = mutableListOf<Triple<String, VideoStyle, ExportRange?>>()
         val replaced = mutableListOf<com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft>()
-        override suspend fun restore() = draft
+        override suspend fun restore() = persisted
         override suspend fun open(id: String) = replaced.lastOrNull { it.id == id }
         override suspend fun replace(draft: com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft) {
             replaced += draft
         }
         override suspend fun rename(id: String, name: String) = Unit
         override suspend fun delete(id: String) = Unit
-        override suspend fun updateStyle(id: String, style: VideoStyle, range: ExportRange?) = Unit
+        override suspend fun updateStyle(id: String, style: VideoStyle, range: ExportRange?) {
+            styleEdits += Triple(id, style, range)
+            val current = persisted
+            if (current?.id == id) {
+                persisted = current.copy(style = style, exportRange = range ?: current.exportRange)
+            }
+        }
         override suspend fun updateVideo(id: String, videoSourceId: String?) {
             videoRefs += id to videoSourceId
         }

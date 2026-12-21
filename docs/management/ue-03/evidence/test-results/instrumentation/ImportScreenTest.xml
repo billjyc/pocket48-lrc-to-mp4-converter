@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="3" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-20T18:08:17" hostname="localhost">
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.ImportScreenTest" tests="3" failures="0" errors="0" skipped="0" time="14.677" timestamp="2026-12-20T18:08:17" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="recentProjectMenuRenamesAndDeletesTheSelectedRow" classname="com.pockt48.lrc_to_cc_video.ui.editor.ImportScreenTest" time="11.003" />
+    <testcase name="creationUsesOnlyLinksAndTemplatesAreReachedFromHome" classname="com.pockt48.lrc_to_cc_video.ui.editor.ImportScreenTest" time="1.814" />
+    <testcase name="pastingAnInvalidLinkDisplaysAnErrorOnTheForm" classname="com.pockt48.lrc_to_cc_video.ui.editor.ImportScreenTest" time="1.860" />
+  </testsuite>
+</testsuites>

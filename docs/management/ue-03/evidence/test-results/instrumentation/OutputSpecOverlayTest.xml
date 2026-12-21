@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="13" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-20T18:04:21" hostname="localhost">
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.OutputSpecOverlayTest" tests="13" failures="0" errors="0" skipped="0" time="27.966" timestamp="2026-12-20T18:04:21" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="diagnosticStatesNeverDisplayDeviceGates" classname="com.pockt48.lrc_to_cc_video.ui.editor.OutputSpecOverlayTest" time="3.460" />
+    <testcase name="resolutionSliderDragCommitsOnceOnRelease" classname="com.pockt48.lrc_to_cc_video.ui.editor.OutputSpecOverlayTest" time="1.455" />
+    <testcase name="projectSwitchResetsOverlayTransientStateAndReadsNewProjectFps" classname="com.pockt48.lrc_to_cc_video.ui.editor.OutputSpecOverlayTest" time="2.077" />
+    <testcase name="customDimensionsRequireAspectConfirmationAndCancelHasNoSideEffects" classname="com.pockt48.lrc_to_cc_video.ui.editor.OutputSpecOverlayTest" time="4.235" />
+    <testcase name="verified24FpsDoesNotRestrictOtherOptions" classname="com.pockt48.lrc_to_cc_video.ui.editor.OutputSpecOverlayTest" time="1.402" />
+    <testcase name="exportModeAndKeepAudioRemainAvailableInOverlay" classname="com.pockt48.lrc_to_cc_video.ui.editor.OutputSpecOverlayTest" time="2.163" />
+    <testcase name="fpsSliderAllowsCurrentEnabled24And25InProductionOverlay" classname="com.pockt48.lrc_to_cc_video.ui.editor.OutputSpecOverlayTest" time="1.433" />
+    <testcase name="fpsSliderIgnoresDisabledSlotsAndCommitsEnabledReleaseOnce" classname="com.pockt48.lrc_to_cc_video.ui.editor.OutputSpecOverlayTest" time="1.027" />
+    <testcase name="aspectChangeRequiresConfirmationAndCancelLeavesConfigurationUntouched" classname="com.pockt48.lrc_to_cc_video.ui.editor.OutputSpecOverlayTest" time="2.977" />
+    <testcase name="fpsSelectionUpdatesExactProjectFrameRateAndAllows24And25" classname="com.pockt48.lrc_to_cc_video.ui.editor.OutputSpecOverlayTest" time="1.709" />
+    <testcase name="fpsSliderDragCancelAndVerticalPreemptionDoNotCommit" classname="com.pockt48.lrc_to_cc_video.ui.editor.OutputSpecOverlayTest" time="1.865" />
+    <testcase name="topSpecEntryOpensAndClosesOverlayWithoutProjectSideEffects" classname="com.pockt48.lrc_to_cc_video.ui.editor.OutputSpecOverlayTest" time="2.488" />
+    <testcase name="overlayRemainsUsableAt360DpLargeFontInLightTheme" classname="com.pockt48.lrc_to_cc_video.ui.editor.OutputSpecOverlayTest" time="1.675" />
+  </testsuite>
+</testsuites>

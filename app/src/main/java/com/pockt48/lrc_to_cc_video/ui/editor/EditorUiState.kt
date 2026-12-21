@@ -77,7 +77,9 @@ internal data class EditorUiState(
     val relink: EditorRelinkUi? = null,
     /** 一次性提示（例如原片关联恢复成功），由界面消费后清空。 */
     val videoNotice: String? = null,
-    /** 最近一次 OpenTarget 指定的面板，供后续统一工作台消费。 */
+    /** 统一编辑工作台当前功能面板；由项目 ID 隔离并持久化，切换面板保留画布/播放/输入。 */
+    val panel: Panel = Panel.Style,
+    /** 最近一次 OpenTarget 指定的面板，消费后清空。 */
     val pendingPanel: Panel? = null,
     /** 项目级帧率（PD-1）；历史迁移与新建项目均显式落盘，null 仅保留为兼容诊断态。 */
     val frameRateFps: Int? = null,
@@ -219,6 +221,8 @@ internal sealed interface EditorUiEvent {
     data object DismissRelink : EditorUiEvent
     /** 重新打开「恢复关联」弹层。 */
     data object RequestRelinkVideo : EditorUiEvent
+    /** 切换统一工作台功能面板；只替换操作面板，不重载素材、不重置播放位置。 */
+    data class PickPanel(val panel: Panel) : EditorUiEvent
     data class RenameProject(val name: String, val recentSource: CommentSource? = null) : EditorUiEvent
     data object DeleteCurrentProject : EditorUiEvent
     data class DeleteRecentProject(val source: CommentSource) : EditorUiEvent

@@ -1,0 +1,14 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="6" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-20T18:29:33" hostname="localhost">
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.EditorVideoRegionWalkthroughTest" tests="6" failures="0" errors="0" skipped="0" time="10.718" timestamp="2026-12-20T18:29:33" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="draggingPausesPlaybackAndResumesOnRelease" classname="com.pockt48.lrc_to_cc_video.ui.editor.EditorVideoRegionWalkthroughTest" time="2.349" />
+    <testcase name="rapidDragThenSwitchFitModeCommitsImmediately" classname="com.pockt48.lrc_to_cc_video.ui.editor.EditorVideoRegionWalkthroughTest" time="2.036" />
+    <testcase name="rapidDragThenExportPlanUsesTheLatestCommittedRegion" classname="com.pockt48.lrc_to_cc_video.ui.editor.EditorVideoRegionWalkthroughTest" time="1.192" />
+    <testcase name="restoredDraftRegionIsTheBaseForFurtherEdits" classname="com.pockt48.lrc_to_cc_video.ui.editor.EditorVideoRegionWalkthroughTest" time="1.628" />
+    <testcase name="fullscreenEditingKeepsRegionAndPlaybackPositionOnReturn" classname="com.pockt48.lrc_to_cc_video.ui.editor.EditorVideoRegionWalkthroughTest" time="1.804" />
+    <testcase name="switchingToolsKeepsTheVideoEditableOnTheCanvas" classname="com.pockt48.lrc_to_cc_video.ui.editor.EditorVideoRegionWalkthroughTest" time="1.709" />
+  </testsuite>
+</testsuites>

@@ -48,6 +48,7 @@ internal fun VideoDimensions(
     size: VideoFrameSize,
     enabled: Boolean = true,
     supported: Set<VideoFrameSize>? = null,
+    showSizeChoices: Boolean = true,
     onSelect: (VideoFrameSize) -> Unit,
 ) {
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -60,7 +61,7 @@ internal fun VideoDimensions(
         onSelect(candidate)
     }
     val sizes = preset?.aspect?.sizes?.filter { supported == null || it in supported }.orEmpty()
-    if (sizes.isNotEmpty()) {
+    if (sizes.isNotEmpty() && showSizeChoices) {
         Choices(R.string.editor_resolution, sizes, preset, { it.toString() }, enabled, onSelect = onSelect)
     }
     TextButton(onClick = { editing = true }, enabled = enabled) {

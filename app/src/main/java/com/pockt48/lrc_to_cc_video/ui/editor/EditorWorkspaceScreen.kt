@@ -25,18 +25,20 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,12 +53,15 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -68,54 +73,29 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.pockt48.lrc_to_cc_video.R
-import com.pockt48.lrc_to_cc_video.ui.components.Choices
-import com.pockt48.lrc_to_cc_video.ui.components.DanmuStyleEditor
-import com.pockt48.lrc_to_cc_video.ui.components.DanmuStyleSection
 import com.pockt48.lrc_to_cc_video.domain.model.BackgroundImage
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.NormalizedRect
+import com.pockt48.lrc_to_cc_video.domain.model.Panel
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFitMode
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import com.pockt48.lrc_to_cc_video.ui.ai.AiWorkspaceUiState
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceMessage
-import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceScaffold
-import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceSecondaryTabs
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceSlider
 import com.pockt48.lrc_to_cc_video.ui.theme.ViewerAccent
-import com.pockt48.lrc_to_cc_video.ui.theme.ViewerMatte
 import com.pockt48.lrc_to_cc_video.ui.theme.ViewerForeground
+import com.pockt48.lrc_to_cc_video.ui.theme.ViewerMatte
 import com.pockt48.lrc_to_cc_video.ui.theme.ViewerSecondary
 import com.pockt48.lrc_to_cc_video.ui.theme.ViewerTrack
 import com.pockt48.lrc_to_cc_video.ui.theme.WorkspaceSpacing
-
-private enum class EditorTool(@param:StringRes val title: Int, val glyph: Glyph) {
-    Style(R.string.workbench_style, Glyph.Type), Video(R.string.workbench_video, Glyph.Video),
-    Canvas(R.string.workbench_canvas, Glyph.Layout),
-    Time(R.string.workbench_time, Glyph.Time),
-}
-
-internal enum class StyleTab(@param:StringRes val label: Int) {
-    Presets(R.string.workbench_style_presets),
-    Font(R.string.workbench_style_font),
-    Color(R.string.workbench_style_color),
-}
-
-private enum class CanvasTab(@param:StringRes val label: Int) {
-    Background(R.string.workbench_background),
-    Ratio(R.string.workbench_ratio),
-    Layout(R.string.workbench_comment_layout),
-}
-
-private enum class TimeTab(@param:StringRes val label: Int) {
-    Range(R.string.workbench_export_range),
-    Sync(R.string.workbench_time_sync),
-}
 
 private enum class PanelHeight(@param:StringRes val label: Int) {
     Collapsed(R.string.workbench_collapsed), Normal(R.string.workbench_regular), Expanded(R.string.workbench_expanded),
@@ -127,6 +107,30 @@ internal fun outputSpecLabel(size: VideoFrameSize): String = when {
     size == VideoSize.LANDSCAPE_MEDIUM -> "720p"
     size == VideoSize.LANDSCAPE_LARGE -> "1080p"
     else -> "${size.width}×${size.height}"
+}
+
+private fun Panel.titleRes(): Int = when (this) {
+    Panel.Style -> R.string.workbench_style
+    Panel.Video -> R.string.workbench_video
+    Panel.Canvas -> R.string.workbench_canvas
+    Panel.Clips -> R.string.workbench_clips
+    Panel.Ai -> R.string.workbench_ai
+}
+
+private fun Panel.panelDescriptionRes(): Int = when (this) {
+    Panel.Style -> R.string.workspace_panel_style
+    Panel.Video -> R.string.workspace_panel_video
+    Panel.Canvas -> R.string.workspace_panel_canvas
+    Panel.Clips -> R.string.workspace_panel_clips
+    Panel.Ai -> R.string.workspace_panel_ai
+}
+
+private fun Panel.semanticKey(): String = when (this) {
+    Panel.Style -> "style"
+    Panel.Video -> "video"
+    Panel.Canvas -> "canvas"
+    Panel.Clips -> "clips"
+    Panel.Ai -> "ai"
 }
 
 @Composable
@@ -148,15 +152,14 @@ internal fun EditorWorkspaceScreen(
     videoPlayer: VideoPlayer? = null,
     onAnalyze: (() -> Unit)? = null,
     aiNeedsReplayDownload: Boolean = false,
+    aiState: AiWorkspaceUiState? = null,
+    onOpenAiWorkspace: (() -> Unit)? = null,
+    onOpenAiLogin: (() -> Unit)? = null,
 ) {
-    var tool by rememberSaveable { mutableStateOf(EditorTool.Style) }
-    var styleTab by rememberSaveable { mutableStateOf(StyleTab.Presets) }
-    var canvasTab by rememberSaveable { mutableStateOf(CanvasTab.Background) }
-    var timeTab by rememberSaveable { mutableStateOf(TimeTab.Range) }
+    val panel = state.panel
     var height by rememberSaveable { mutableStateOf(PanelHeight.Normal) }
     var showSolidRegion by rememberSaveable(state.importRevision) { mutableStateOf(false) }
     var showOutputOverlay by rememberSaveable { mutableStateOf(false) }
-    var showMenu by rememberSaveable { mutableStateOf(false) }
     var confirmReset by rememberSaveable { mutableStateOf(false) }
     var confirmApplyDefaults by rememberSaveable { mutableStateOf(false) }
     var confirmAiDownload by rememberSaveable { mutableStateOf(false) }
@@ -177,197 +180,221 @@ internal fun EditorWorkspaceScreen(
 
     val startExportLabel = stringResource(
         if (state.effectiveExportMode == ExportMode.Composition) R.string.workbench_start_composition_export
-        else R.string.workbench_start_danmu_export
+        else R.string.workbench_start_danmu_export,
     )
     val outputSpec = outputSpecLabel(style.size)
     val outputSpecDescription = stringResource(R.string.workbench_output_spec_entry, outputSpec)
-    WorkspaceScaffold(
-        title = state.sourceName.ifBlank { stringResource(R.string.studio_edit_title) },
-        onBack = onBack,
-        actions = {
-            // 顶栏空间有限，操作区限制字体放大上限，避免 360dp + 大字体时挤压标题和控件。
-            val density = LocalDensity.current
-            CompositionLocalProvider(
-                LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.3f)),
-            ) {
+    val requestAnalyze: (() -> Unit)? = onAnalyze?.let { analyze ->
+        {
+            if (aiNeedsReplayDownload) confirmAiDownload = true else analyze()
+        }
+    }
+    val openAiWorkspace: () -> Unit = { onOpenAiWorkspace?.invoke() }
+    val openAiLogin: () -> Unit = { if (onOpenAiLogin != null) onOpenAiLogin() else onOpenAiWorkspace?.invoke() }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.surface,
+        topBar = {
+            Column(Modifier.background(MaterialTheme.colorScheme.surface)) {
                 Row(
-                    modifier = Modifier.padding(end = 8.dp),
+                    Modifier.fillMaxWidth().statusBarsPadding().height(56.dp)
+                        .padding(start = 4.dp, end = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Box {
-                        IconButton(onClick = { showMenu = true }) {
-                            WorkspaceGlyph(Glyph.More, stringResource(R.string.workbench_project_actions))
-                        }
-                        DropdownMenu(showMenu, onDismissRequest = { showMenu = false }) {
-                            if (onAnalyze != null) DropdownMenuItem(
-                                text = { Text("AI 分析") },
-                                onClick = {
-                                    showMenu = false
-                                    if (aiNeedsReplayDownload) confirmAiDownload = true else onAnalyze()
-                                },
-                            )
-                            DropdownMenuItem(text = { Text(stringResource(R.string.style_apply_defaults)) }, onClick = {
-                                showMenu = false
-                                confirmApplyDefaults = true
-                            })
-                            if (onSaveDefaults != null) DropdownMenuItem(
-                                text = { Text(stringResource(R.string.style_make_default)) },
-                                onClick = { showMenu = false; onSaveDefaults() },
-                            )
-                            DropdownMenuItem(text = { Text(stringResource(R.string.workbench_save_template)) }, onClick = {
-                                showMenu = false
-                                if (picture == null) chooseTemplatePicture = true else onTemplate(TemplateEditorAction.Save)
-                            })
-                            DropdownMenuItem(text = { Text(stringResource(R.string.style_restore_project)) }, onClick = {
-                                showMenu = false
-                                confirmReset = true
-                            })
-                        }
-                    }
-                    // 输出规格入口：展开顶栏下方覆盖式浮层；不挤压预览，再次点击收起。
-                    Surface(
-                        onClick = { showOutputOverlay = !showOutputOverlay },
-                        shape = MaterialTheme.shapes.medium,
-                        color = Color.Transparent,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier.heightIn(min = WorkspaceSpacing.touch)
-                            .testTag("editor-output-spec")
-                            .semantics(mergeDescendants = true) {
-                                contentDescription = outputSpecDescription
-                                role = Role.Button
-                            },
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            Text(
-                                outputSpec,
-                                style = MaterialTheme.typography.labelMedium,
-                                maxLines = 1,
-                                softWrap = false,
-                            )
-                            WorkspaceGlyph(Glyph.Down, null, Modifier.size(16.dp), MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                    Button(
-                        onClick = {
-                            showOutputOverlay = false
-                            onGenerate()
-                        },
-                        enabled = state.canExport && state.frameRateAuthorizedForExport,
-                        modifier = Modifier.heightIn(min = WorkspaceSpacing.touch)
-                            .testTag("editor-top-export")
-                            .semantics { contentDescription = startExportLabel },
-                        shape = MaterialTheme.shapes.medium,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    ) {
-                        Text(
-                            stringResource(R.string.workbench_export),
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            softWrap = false,
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            painterResource(R.drawable.ic_workspace_back),
+                            contentDescription = stringResource(R.string.workspace_back),
                         )
                     }
+                    Text(
+                        state.sourceName.ifBlank { stringResource(R.string.studio_edit_title) },
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    val density = LocalDensity.current
+                    CompositionLocalProvider(
+                        LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.3f)),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Surface(
+                                onClick = { showOutputOverlay = !showOutputOverlay },
+                                shape = MaterialTheme.shapes.large,
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                modifier = Modifier.heightIn(min = WorkspaceSpacing.touch)
+                                    .testTag("editor-output-spec")
+                                    .semantics(mergeDescendants = true) {
+                                        contentDescription = outputSpecDescription
+                                        role = Role.Button
+                                    },
+                            ) {
+                                Row(
+                                    Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(
+                                        outputSpec,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                    WorkspaceGlyph(
+                                        Glyph.Down, null, Modifier.size(14.dp),
+                                        MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                            Button(
+                                onClick = {
+                                    showOutputOverlay = false
+                                    onGenerate()
+                                },
+                                enabled = state.canExport && state.frameRateAuthorizedForExport,
+                                modifier = Modifier.heightIn(min = WorkspaceSpacing.touch)
+                                    .testTag("workspace.export")
+                                    .semantics { contentDescription = startExportLabel },
+                                shape = MaterialTheme.shapes.large,
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                            ) {
+                                Text(
+                                    stringResource(R.string.workbench_export),
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
+                        }
+                    }
                 }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
         },
         bottomBar = {
             Surface(color = MaterialTheme.colorScheme.surface) {
-                // 导出入口已迁移至顶栏，底部只保留四个一级工具，不再占用固定主按钮空间。
                 Column(Modifier.navigationBarsPadding().testTag("editor-tool-bar")) {
-                    HorizontalDivider()
-                    EditorTools(tool) {
-                        tool = it
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    EditorPanelBar(panel) { target ->
                         showOutputOverlay = false
                         if (height == PanelHeight.Collapsed) height = PanelHeight.Normal
+                        onEvent(EditorUiEvent.PickPanel(target))
                     }
                 }
             }
         },
     ) { insets ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(insets).imePadding()) {
-            val wide = maxWidth >= 700.dp
-            val viewport = maxHeight
-            val monitorLimit = when {
-                wide -> (viewport - 72.dp).coerceIn(0.dp, 540.dp)
-                height == PanelHeight.Collapsed -> (viewport - 118.dp).coerceIn(0.dp, 440.dp)
-                height == PanelHeight.Expanded -> (viewport * .25f - 48.dp).coerceIn(24.dp, 160.dp)
-                else -> (viewport * .43f - 48.dp).coerceIn(32.dp, 234.dp)
+            val wide = maxWidth >= 600.dp
+            val fontScale = LocalDensity.current.fontScale
+            val compactPreviewLimit = when {
+                maxWidth <= 360.dp || fontScale >= 1.3f -> 152.dp
+                else -> 240.dp
             }
-            val monitor: @Composable (Modifier) -> Unit = { modifier ->
-                WorkspaceMonitor(state, createPreview, playback, monitorLimit, onFullscreen, modifier, videoPlayer, onEvent,
-                    showFitControls = tool != EditorTool.Video,
+            val previewLimit = when {
+                wide -> (maxHeight - 170.dp).coerceIn(120.dp, 360.dp)
+                height == PanelHeight.Collapsed -> (maxWidth / style.size.ratio).coerceAtMost(320.dp)
+                else -> compactPreviewLimit
+            }
+            val preview: @Composable () -> Unit = {
+                WorkspacePreview(
+                    state = state,
+                    createPreview = createPreview,
+                    playback = playback,
+                    heightLimit = previewLimit,
+                    onFullscreen = onFullscreen,
+                    onEvent = onEvent,
+                    videoPlayer = videoPlayer,
                 )
             }
-            val inspector: @Composable (Modifier) -> Unit = { modifier ->
-                Surface(modifier, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
-                    Column {
+            val transport: @Composable () -> Unit = {
+                WorkspaceTransportBar(state, playback, onFullscreen, onEvent)
+            }
+            val timeline: @Composable () -> Unit = {
+                WorkspaceTimeline(state, playback)
+            }
+            val panelSurface: @Composable (Modifier) -> Unit = { modifier ->
+                Surface(
+                    modifier,
+                    shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                ) {
+                    Column(Modifier.fillMaxSize()) {
                         PanelHandle(height) { height = it }
-                        if (height != PanelHeight.Collapsed) panelStates.SaveableStateProvider(tool.name) {
-                            Column(Modifier.fillMaxWidth().weight(1f).testTag("editor-parameters")
-                                .verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 20.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                when (tool) {
-                                    EditorTool.Style -> {
-                                        WorkspaceSecondaryTabs(StyleTab.entries, styleTab, { stringResource(it.label) }, { styleTab = it })
-                                        key(state.importRevision) {
-                                            DanmuStyleEditor(
-                                                style = style.text,
-                                                onStyleChange = { onEvent(EditorUiEvent.TextStyleChanged(it)) },
-                                                enabled = state.ready,
-                                                section = when (styleTab) {
-                                                    StyleTab.Presets -> DanmuStyleSection.Presets
-                                                    StyleTab.Font -> DanmuStyleSection.Font
-                                                    StyleTab.Color -> DanmuStyleSection.Color
+                        if (height != PanelHeight.Collapsed) {
+                            panelStates.SaveableStateProvider(panel.name) {
+                                val scroll = rememberScrollState()
+                                Column(
+                                    Modifier.fillMaxWidth().weight(1f).testTag("editor-parameters")
+                                        .verticalScroll(scroll)
+                                        .padding(start = 16.dp, end = 16.dp, bottom = 20.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    key(state.projectId, panel) {
+                                        when (panel) {
+                                            Panel.Style -> StylePanelContent(
+                                                state = state,
+                                                onEvent = onEvent,
+                                                onSaveTemplate = {
+                                                    if (picture == null) chooseTemplatePicture = true
+                                                    else onTemplate(TemplateEditorAction.Save)
                                                 },
+                                                onApplyDefaults = { confirmApplyDefaults = true },
+                                                onSaveDefaults = onSaveDefaults,
+                                                onReset = { confirmReset = true },
                                             )
-                                        }
-                                    }
-                                    EditorTool.Video -> VideoAssetPanel(
-                                        state = state,
-                                        onEvent = onEvent,
-                                        loadThumbnail = loadVideoThumbnail,
-                                        onAdjustRange = {
-                                            tool = EditorTool.Time
-                                            timeTab = TimeTab.Range
-                                        },
-                                    )
-                                    EditorTool.Canvas -> {
-                                        WorkspaceSecondaryTabs(CanvasTab.entries, canvasTab, { stringResource(it.label) }, { canvasTab = it })
-                                        when (canvasTab) {
-                                            CanvasTab.Background -> BackgroundControls(style,
-                                                onSolid = { onEvent(EditorUiEvent.SolidBackgroundChanged(it)) },
-                                                onTemplate = onTemplate, onLibrary = onLibrary, loadImage = loadImage)
-                                            CanvasTab.Ratio -> CanvasRatioControls(state, outputChoices, onEvent)
-                                            CanvasTab.Layout -> {
-                                                ToolRow(stringResource(R.string.workbench_region)) {
+                                            Panel.Video -> VideoAssetPanel(
+                                                state = state,
+                                                onEvent = onEvent,
+                                                loadThumbnail = loadVideoThumbnail,
+                                                onAdjustRange = { onEvent(EditorUiEvent.PickPanel(Panel.Clips)) },
+                                            )
+                                            Panel.Canvas -> CanvasPanelContent(
+                                                state = state,
+                                                outputChoices = outputChoices,
+                                                onEvent = onEvent,
+                                                onTemplate = onTemplate,
+                                                onLibrary = onLibrary,
+                                                loadImage = loadImage,
+                                                onEditCommentRegion = {
                                                     playback.pause()
                                                     if (picture == null) showSolidRegion = true
                                                     else onTemplate(TemplateEditorAction.Region)
-                                                }
-                                                CommentLayoutControls(state.styleFields, onEvent)
-                                            }
+                                                },
+                                                onFullscreen = onFullscreen,
+                                            )
+                                            Panel.Clips -> ClipsPanelContent(
+                                                state = state,
+                                                playback = playback,
+                                                onEvent = onEvent,
+                                                onViewAi = { onEvent(EditorUiEvent.PickPanel(Panel.Ai)) },
+                                            )
+                                            Panel.Ai -> AiPanelContent(
+                                                state = state,
+                                                aiState = aiState,
+                                                callbacks = AiPanelCallbacks(
+                                                    onOpenWorkspace = openAiWorkspace,
+                                                    onOpenLogin = openAiLogin,
+                                                    onOpenVideoPanel = { onEvent(EditorUiEvent.PickPanel(Panel.Video)) },
+                                                    onContinueEditing = { onEvent(EditorUiEvent.PickPanel(Panel.Clips)) },
+                                                    onStartAnalysis = if (aiState != null && aiState.serviceEnabled) requestAnalyze else null,
+                                                    onOpenSettings = null,
+                                                ),
+                                            )
                                         }
                                     }
-                                    EditorTool.Time -> {
-                                        WorkspaceSecondaryTabs(TimeTab.entries, timeTab, { stringResource(it.label) }, { timeTab = it })
-                                        when (timeTab) {
-                                            TimeTab.Range -> ExportRangeControls(state, playback) {
-                                                onEvent(EditorUiEvent.ExportRangeChanged(it))
-                                            }
-                                            TimeTab.Sync -> TimeSyncControls(state, onEvent, playback)
-                                        }
+                                    state.settingsError?.let { WorkspaceMessage(it, error = true) }
+                                    if (panel != Panel.Clips && state.clip == null && !state.preparingTimeline) {
+                                        WorkspaceMessage(stringResource(R.string.range_needs_repair), error = true)
                                     }
-                                }
-                                state.settingsError?.let { WorkspaceMessage(it, error = true) }
-                                if (tool != EditorTool.Time && state.clip == null && !state.preparingTimeline) {
-                                    WorkspaceMessage(stringResource(R.string.range_needs_repair), error = true)
-                                }
-                                if (!state.formValid && tool != EditorTool.Time) {
-                                    WorkspaceMessage(stringResource(R.string.editor_invalid_fields), error = true)
+                                    if (!state.formValid && panel != Panel.Clips) {
+                                        WorkspaceMessage(stringResource(R.string.editor_invalid_fields), error = true)
+                                    }
                                 }
                             }
                         }
@@ -375,28 +402,40 @@ internal fun EditorWorkspaceScreen(
                 }
             }
             if (wide) {
+                val panelWidth = when (height) {
+                    PanelHeight.Collapsed -> 48.dp
+                    PanelHeight.Expanded -> (maxWidth * 0.48f).coerceIn(340.dp, 400.dp)
+                    PanelHeight.Normal -> (maxWidth * 0.42f).coerceIn(320.dp, 380.dp)
+                }
                 Row(Modifier.fillMaxSize()) {
-                    Box(Modifier.weight(1.12f).fillMaxHeight(), contentAlignment = Alignment.Center) { monitor(Modifier) }
-                    inspector(when (height) {
-                        PanelHeight.Collapsed -> Modifier.width(48.dp).fillMaxHeight()
-                        PanelHeight.Normal -> Modifier.weight(1f).fillMaxHeight()
-                        PanelHeight.Expanded -> Modifier.weight(1.4f).fillMaxHeight()
-                    })
+                    Column(Modifier.weight(1f).fillMaxHeight()) {
+                        preview()
+                        transport()
+                        timeline()
+                        Spacer(Modifier.weight(1f))
+                    }
+                    panelSurface(Modifier.width(panelWidth).fillMaxHeight())
                 }
             } else {
                 Column(Modifier.fillMaxSize()) {
                     if (height == PanelHeight.Collapsed) {
-                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { monitor(Modifier) }
-                        inspector(Modifier.fillMaxWidth())
+                        Column(Modifier.fillMaxWidth()) {
+                            preview()
+                            transport()
+                            timeline()
+                            Spacer(Modifier.weight(1f))
+                        }
+                        panelSurface(Modifier.fillMaxWidth())
                     } else {
-                        monitor(Modifier.fillMaxWidth())
-                        inspector(Modifier.fillMaxWidth().weight(1f))
+                        preview()
+                        transport()
+                        timeline()
+                        panelSurface(Modifier.fillMaxWidth().weight(1f))
                     }
                 }
             }
             if (showOutputOverlay) {
                 val scrimInteraction = remember { MutableInteractionSource() }
-                // 遮罩与浮层都位于内容区域内：不覆盖顶栏，不挤压预览布局，点击外部只收起浮层。
                 Box(
                     Modifier.matchParentSize()
                         .testTag("output-spec-scrim")
@@ -407,7 +446,6 @@ internal fun EditorWorkspaceScreen(
                             onClick = { showOutputOverlay = false },
                         ),
                 )
-                // 项目切换后不继承上一项目的浮层临时选择（展开态、待确认尺寸等）。
                 key(state.projectId) {
                     OutputSpecOverlay(
                         state = state,
@@ -415,7 +453,7 @@ internal fun EditorWorkspaceScreen(
                         modifier = Modifier.align(Alignment.TopCenter)
                             .padding(horizontal = 12.dp, vertical = 8.dp)
                             .fillMaxWidth()
-                            .heightIn(max = (viewport - 16.dp).coerceAtLeast(120.dp)),
+                            .heightIn(max = (maxHeight - 16.dp).coerceAtLeast(120.dp)),
                     )
                 }
             }
@@ -466,28 +504,25 @@ internal fun EditorWorkspaceScreen(
 }
 
 @Composable
-private fun WorkspaceMonitor(
+private fun WorkspacePreview(
     state: EditorUiState,
     createPreview: (List<Comment>, VideoStyle) -> PreviewPainter,
     playback: EditorPlayback,
     heightLimit: Dp,
     onFullscreen: () -> Unit,
-    modifier: Modifier = Modifier,
-    videoPlayer: VideoPlayer? = null,
-    onEvent: (EditorUiEvent) -> Unit = {},
-    showFitControls: Boolean,
+    onEvent: (EditorUiEvent) -> Unit,
+    videoPlayer: VideoPlayer?,
 ) {
     val asset = state.video?.takeIf { it.available }
     val player = videoPlayer
     if (player != null) {
-        // 只按素材标识重载，改样式不会重建播放器。
+        // 只按素材标识重载，改样式/切面板不会重建播放器。
         LaunchedEffect(player, asset?.id) { if (asset == null) player.detachSurface() else player.load(asset) }
         val hasAudio = asset?.metadata?.hasAudio == true
         LaunchedEffect(player, asset?.id, state.style.videoKeepAudio, hasAudio) {
             player.setMuted(!state.style.videoKeepAudio || !hasAudio)
         }
         if (asset != null) {
-            // 从未设置过位置时从首条弹幕进入画面的时刻开始，与纯弹幕预览一致。
             val initialUs = state.restoredPositionUs
                 ?: ((state.timeline.firstOrNull()?.timeMs ?: 0L) + state.style.animationMs) * 1_000
             RunVideoPlayback(player, playback, true, initialUs, state.durationUs)
@@ -499,9 +534,7 @@ private fun WorkspaceMonitor(
     val effectiveRegion = gestureRegion ?: state.style.videoRegion
     val video: MonitorVideoLayer? = if (player != null && asset != null) {
         { _, width -> VideoSurfaceLayer(player, asset, state.style, width, effectiveRegion) }
-    } else {
-        null
-    }
+    } else null
     val overlay: MonitorVideoLayer? = if (player != null && asset != null) {
         { _, width ->
             VideoRegionEditorOverlay(
@@ -527,28 +560,91 @@ private fun WorkspaceMonitor(
                         if (!playback.playing) playback.toggle(state.durationUs)
                     }
                 },
-                // 浮层必须铺满画布：默认 Modifier 下 Box 尺寸为 0，既画不出选中框也收不到手势。
                 modifier = Modifier.fillMaxSize(),
             )
         }
-    } else {
-        null
-    }
-    Column(modifier.fillMaxWidth().background(ViewerMatte).padding(horizontal = 8.dp, vertical = 4.dp)
-        .testTag("editor-fixed-monitor")) {
-        val frame = rememberProjectMonitorFrame(state.timeline, state.style, createPreview, playback)
-        MonitorCanvas(state.style.size, frame, playback.simulate && state.style.customBackground == null, heightLimit,
-            video = video, overlay = overlay)
-        if (videoSelected && asset != null) {
-            VideoSelectionBar(state.style, onEvent, showFitControls = showFitControls, onReset = {
-                videoSelected = false
-                gestureRegion = null
-                onEvent(EditorUiEvent.StyleChanged(state.style.copy(videoRegion = NormalizedRect.Full, videoFitMode = VideoFitMode.Fit)))
-            }, onDeselect = { videoSelected = false })
+    } else null
+    val frame = rememberProjectMonitorFrame(state.timeline, state.style, createPreview, playback)
+    Box(Modifier.fillMaxWidth().background(ViewerMatte).testTag("workspace.preview")) {
+        Column(Modifier.fillMaxWidth().testTag("editor-fixed-monitor")) {
+            MonitorCanvas(
+                state.style.size,
+                frame,
+                playback.simulate && state.style.customBackground == null,
+                heightLimit,
+                video = video,
+                overlay = overlay,
+            )
+            if (videoSelected && asset != null) {
+                VideoSelectionBar(state.style, onEvent, onReset = {
+                    videoSelected = false
+                    gestureRegion = null
+                    onRestoreFullFrame(state.style, onEvent)
+                }, onDeselect = { videoSelected = false })
+            }
+            if (playback.clip != null) {
+                Text(
+                    stringResource(R.string.range_preview_mode),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = ViewerSecondary,
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                )
+            }
         }
-        if (playback.clip != null) Text(stringResource(R.string.range_preview_mode),
-            style = MaterialTheme.typography.labelSmall, color = ViewerSecondary)
-        WorkspaceTransport(playback, state.durationUs, true, onFullscreen)
+    }
+}
+
+@Composable
+private fun WorkspaceTransportBar(
+    state: EditorUiState,
+    playback: EditorPlayback,
+    onFullscreen: () -> Unit,
+    onEvent: (EditorUiEvent) -> Unit,
+) {
+    val durationUs = state.durationUs
+    val length = (playback.endUs(durationUs) - playback.startUs).coerceAtLeast(1L)
+    val elapsedUs by remember(playback, durationUs) {
+        derivedStateOf { (playback.timeUs() - playback.startUs).coerceIn(0L, length) }
+    }
+    val asset = state.video
+    val hasAudio = asset?.available == true && asset.metadata.hasAudio
+    val audioEnabled = hasAudio && state.style.videoKeepAudio
+    Row(
+        Modifier.fillMaxWidth().height(48.dp).background(ViewerMatte)
+            .padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        IconButton(onClick = { playback.toggle(durationUs) }, enabled = state.ready) {
+            WorkspaceGlyph(
+                if (playback.playing) Glyph.Pause else Glyph.Play,
+                stringResource(if (playback.playing) R.string.editor_pause else R.string.editor_play),
+                tint = ViewerForeground,
+            )
+        }
+        Text(
+            "${formatTimelineTime(elapsedUs)} / ${formatTimelineTime(length)}",
+            modifier = Modifier.weight(1f).padding(start = 4.dp),
+            fontFamily = FontFamily.Monospace,
+            style = MaterialTheme.typography.labelMedium,
+            color = ViewerForeground,
+            maxLines = 1,
+        )
+        IconButton(
+            onClick = {
+                if (hasAudio) onEvent(EditorUiEvent.StyleChanged(state.style.copy(videoKeepAudio = !state.style.videoKeepAudio)))
+            },
+            enabled = hasAudio,
+        ) {
+            WorkspaceGlyph(
+                Glyph.Sound,
+                stringResource(if (audioEnabled) R.string.workbench_audio_original else R.string.workspace_audio_muted),
+                tint = if (audioEnabled) ViewerForeground else ViewerSecondary,
+            )
+        }
+        IconButton(onClick = onFullscreen, enabled = state.ready) {
+            WorkspaceGlyph(Glyph.Fullscreen, stringResource(R.string.workbench_fullscreen), tint = ViewerForeground)
+        }
     }
 }
 
@@ -558,25 +654,21 @@ internal fun VideoSelectionBar(
     onEvent: (EditorUiEvent) -> Unit,
     onReset: () -> Unit,
     onDeselect: () -> Unit,
-    showFitControls: Boolean = true,
 ) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (showFitControls) {
-            VideoRegionWarning(style) { onReset() }
-            Choices(
-                R.string.video_fit_title,
-                listOf(VideoFitMode.Fit, VideoFitMode.Crop),
-                style.videoFitMode,
-                { stringResource(if (it == VideoFitMode.Fit) R.string.video_fit_contain else R.string.video_fit_cover) },
-            ) { onEvent(EditorUiEvent.StyleChanged(style.copy(videoFitMode = it))) }
-        }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        VideoRegionWarning(style) { onReset() }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = onReset, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.workbench_region_full)) }
-            TextButton(onClick = onDeselect, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.video_region_deselect)) }
+            TextButton(onClick = onReset, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.workbench_region_full), color = ViewerForeground)
+            }
+            TextButton(onClick = onDeselect, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.video_region_deselect), color = ViewerSecondary)
+            }
         }
     }
 }
 
+/** 全屏预览复用播控栏：保留滑动条，退出后回到工作台面板与播放位置。 */
 @Composable
 internal fun WorkspaceTransport(playback: EditorPlayback, durationUs: Long, enabled: Boolean, onFullscreen: (() -> Unit)? = null) {
     val length = playback.endUs(durationUs) - playback.startUs
@@ -603,27 +695,69 @@ internal fun WorkspaceTransport(playback: EditorPlayback, durationUs: Long, enab
 }
 
 @Composable
-private fun EditorTools(selected: EditorTool, onSelect: (EditorTool) -> Unit) {
-    Row(Modifier.fillMaxWidth().selectableGroup().padding(horizontal = 4.dp)) {
-        EditorTool.entries.forEach { tool ->
-            val active = tool == selected
-            val tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-            Column(Modifier.weight(1f).heightIn(min = 58.dp).testTag("editor-tool-${tool.name}")
-                .selectable(active, role = Role.Tab, onClick = { onSelect(tool) })
-                .padding(horizontal = 1.dp, vertical = 4.dp),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                // 仅在图标胶囊上使用品牌绿选中容器，避免整列重复强调。
-                Box(Modifier.size(width = 36.dp, height = 27.dp)
-                    .background(if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                        MaterialTheme.shapes.small), contentAlignment = Alignment.Center) {
-                    if (tool == EditorTool.Style) Text("Aa", style = MaterialTheme.typography.labelMedium,
-                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal, color = tint)
-                    else WorkspaceGlyph(tool.glyph, null, Modifier.size(19.dp), tint)
+private fun EditorPanelBar(selected: Panel, onSelect: (Panel) -> Unit) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(
+        LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.3f)),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().selectableGroup().padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Panel.entries.forEach { panel ->
+                val active = panel == selected
+                val label = stringResource(panel.titleRes())
+                val description = stringResource(panel.panelDescriptionRes())
+                val tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                Column(
+                    Modifier.weight(1f).heightIn(min = 60.dp)
+                        .testTag("workspace.panel.${panel.semanticKey()}")
+                        .selectable(selected = active, role = Role.Tab, onClick = { onSelect(panel) })
+                        .semantics { contentDescription = description }
+                        .padding(horizontal = 1.dp, vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Box(
+                        Modifier.size(width = 54.dp, height = 28.dp)
+                            .background(
+                                if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                                RoundedCornerShape(14.dp),
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (panel == Panel.Style) {
+                            Text(
+                                "T",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                color = tint,
+                            )
+                        } else {
+                            WorkspaceGlyph(
+                                when (panel) {
+                                    Panel.Video -> Glyph.Video
+                                    Panel.Canvas -> Glyph.Layout
+                                    Panel.Clips -> Glyph.Clip
+                                    Panel.Ai -> Glyph.Ai
+                                    Panel.Style -> Glyph.Type
+                                },
+                                null,
+                                Modifier.size(20.dp),
+                                tint,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = tint,
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                    )
                 }
-                Spacer(Modifier.height(2.dp))
-                Text(stringResource(tool.title), style = MaterialTheme.typography.labelMedium, color = tint,
-                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                    textAlign = TextAlign.Center, maxLines = 1)
             }
         }
     }
@@ -635,7 +769,7 @@ private fun PanelHandle(height: PanelHeight, onChange: (PanelHeight) -> Unit) {
     val change by rememberUpdatedState(onChange)
     val labels = PanelHeight.entries.map { stringResource(it.label) }
     val description = stringResource(R.string.workbench_resize)
-    Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics {
+    Box(Modifier.fillMaxWidth().heightIn(min = WorkspaceSpacing.touch).semantics {
         contentDescription = description
         stateDescription = labels[height.ordinal]
         customActions = PanelHeight.entries.map { target ->
@@ -655,7 +789,10 @@ private fun PanelHandle(height: PanelHeight, onChange: (PanelHeight) -> Unit) {
             }
         }, contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(34.dp, 4.dp)) {
-            drawRoundRect(color = Color(0xFF818A95), cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2))
+            drawRoundRect(
+                color = Color(0xFF818A95),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2),
+            )
         }
     }
 }

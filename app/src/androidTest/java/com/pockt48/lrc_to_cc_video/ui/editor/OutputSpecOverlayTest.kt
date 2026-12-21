@@ -371,7 +371,7 @@ class OutputSpecOverlayTest {
         compose.onNodeWithTag("output-spec-summary-value").assertTextEquals("1280×720 · 24 fps")
         compose.onNodeWithTag("output-fps-24").assertIsEnabled().assertIsSelected()
         compose.onNodeWithTag("output-fps-25").assertIsEnabled()
-        compose.onNodeWithTag("editor-top-export").assertIsEnabled()
+        compose.onNodeWithTag("workspace.export").assertIsEnabled()
     }
 
     @Test
@@ -485,7 +485,7 @@ class OutputSpecOverlayTest {
         )
         compose.onNodeWithTag("output-capability-state").assertDoesNotExist()
         compose.onNodeWithTag("output-capability-notice").assertDoesNotExist()
-        compose.onNodeWithTag("editor-top-export").assertIsEnabled()
+        compose.onNodeWithTag("workspace.export").assertIsEnabled()
     }
 
     @Test
@@ -514,7 +514,7 @@ class OutputSpecOverlayTest {
             assertEquals(initial.style, editor.value.style)
         }
 
-        compose.onNodeWithTag("output-custom-apply").performClick()
+        compose.onNodeWithTag("output-custom-apply").performScrollTo().performClick()
         compose.onNodeWithTag("output-aspect-confirm").performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("output-spec-summary-value").assertTextEquals("1600×1200 · 30 fps")

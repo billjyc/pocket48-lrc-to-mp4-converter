@@ -160,14 +160,17 @@ internal fun DefaultStyleScreen(
                     if (state.status == PreferencesStatus.SaveFailed) {
                         WorkspaceMessage(stringResource(R.string.workspace_preferences_save_failed), error = true)
                     }
-                    WorkspaceSecondaryTabs(StyleTab.entries, styleTab, { stringResource(it.label) }, { styleTab = it })
+                    val styleTabs = listOf(StyleTab.Presets, StyleTab.Font, StyleTab.Color)
+                    val activeTab = styleTab.takeIf { it in styleTabs } ?: StyleTab.Presets
+                    WorkspaceSecondaryTabs(styleTabs, activeTab, { stringResource(it.label) }, { styleTab = it })
                     DanmuStyleEditor(
                         state.defaults.text, model::changeText,
                         Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), enabled,
-                        section = when (styleTab) {
+                        section = when (activeTab) {
                             StyleTab.Presets -> DanmuStyleSection.Presets
                             StyleTab.Font -> DanmuStyleSection.Font
                             StyleTab.Color -> DanmuStyleSection.Color
+                            StyleTab.Scroll -> DanmuStyleSection.Font
                         },
                     )
                 }

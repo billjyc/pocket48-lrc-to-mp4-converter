@@ -1,0 +1,12 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="4" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-20T18:06:47" hostname="localhost">
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.VideoRegionWarningTest" tests="4" failures="0" errors="0" skipped="0" time="4.777" timestamp="2026-12-20T18:06:47" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="healthyRegionShowsNoWarning" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoRegionWarningTest" time="1.466" />
+    <testcase name="restoreFullFrameInvokesCallback" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoRegionWarningTest" time="1.171" />
+    <testcase name="thinBottomStripShowsWarningAndKeepDismissesIt" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoRegionWarningTest" time="1.152" />
+    <testcase name="restoreActionResetsRegionAndFitMode" classname="com.pockt48.lrc_to_cc_video.ui.editor.VideoRegionWarningTest" time="0.988" />
+  </testsuite>
+</testsuites>

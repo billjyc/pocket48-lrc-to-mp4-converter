@@ -1,0 +1,8 @@
+   IDE, provides a quickfix to performing the operation automatically).
+
+0 errors, 131 warnings, 1 hint
+命令: ./gradlew :app:lintDebug
+
+RELEASE-01 main 同步后复验 (e8c8b4c, merge 35828b7, 2026-12-21):
+命令: ./gradlew :app:lintDebug
+0 errors, 131 warnings, 1 hint

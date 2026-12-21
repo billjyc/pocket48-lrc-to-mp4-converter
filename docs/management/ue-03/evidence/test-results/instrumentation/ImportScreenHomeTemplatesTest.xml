@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="2" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-20T18:09:06" hostname="localhost">
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.ImportScreenHomeTemplatesTest" tests="2" failures="0" errors="0" skipped="0" time="4.407" timestamp="2026-12-20T18:09:06" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="emptyTemplateLibraryHidesViewAllAndOffersOneClickCreation" classname="com.pockt48.lrc_to_cc_video.ui.editor.ImportScreenHomeTemplatesTest" time="2.653" />
+    <testcase name="homeCreationEntryStaysVisibleAndClickableAt360DpWithLargeFont" classname="com.pockt48.lrc_to_cc_video.ui.editor.ImportScreenHomeTemplatesTest" time="1.754" />
+  </testsuite>
+</testsuites>

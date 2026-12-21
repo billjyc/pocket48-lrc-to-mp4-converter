@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="3" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-20T18:08:42" hostname="localhost">
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.ImportScreenAccessibilityTest" tests="3" failures="0" errors="0" skipped="0" time="9.131" timestamp="2026-12-20T18:08:42" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="everyClickableNodeOnHomeHasASpokenLabel" classname="com.pockt48.lrc_to_cc_video.ui.editor.ImportScreenAccessibilityTest" time="4.508" />
+    <testcase name="importSheetKeepsPrimaryActionInsideTheWindow" classname="com.pockt48.lrc_to_cc_video.ui.editor.ImportScreenAccessibilityTest" time="1.641" />
+    <testcase name="recentProjectRowSpeaksItsNameAndEditMetaAsOneItem" classname="com.pockt48.lrc_to_cc_video.ui.editor.ImportScreenAccessibilityTest" time="2.982" />
+  </testsuite>
+</testsuites>

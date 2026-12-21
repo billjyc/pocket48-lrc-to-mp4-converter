@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="2" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-20T18:07:07" hostname="localhost">
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.FullscreenPreviewZoomTest" tests="2" failures="0" errors="0" skipped="0" time="4.921" timestamp="2026-12-20T18:07:07" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="landscapeCanvasZoomsPansAndResetsWithoutChangingPlaybackState" classname="com.pockt48.lrc_to_cc_video.ui.editor.FullscreenPreviewZoomTest" time="2.939" />
+    <testcase name="portraitCanvasZoomsPansAndResetsWithoutChangingPlaybackState" classname="com.pockt48.lrc_to_cc_video.ui.editor.FullscreenPreviewZoomTest" time="1.982" />
+  </testsuite>
+</testsuites>

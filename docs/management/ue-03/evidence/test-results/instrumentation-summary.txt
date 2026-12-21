@@ -1,0 +1,39 @@
+设备: NOH-AN00 (Android 12), 序列号 PQY5T20B19007228
+命令: ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=<ClassName>
+汇总: 测试类 18, 用例 90, 失败 0, 错误 0, 跳过 0
+
+- EditorCapabilityUiTest: tests=2, failures=0, errors=0, skipped=0
+- EditorVideoRegionWalkthroughTest: tests=6, failures=0, errors=0, skipped=0
+- EditorWorkspaceScreenTest: tests=9, failures=0, errors=0, skipped=0
+- ExportRangeControlsTest: tests=2, failures=0, errors=0, skipped=0
+- FullscreenPreviewZoomTest: tests=2, failures=0, errors=0, skipped=0
+- ImportScreenAccessibilityTest: tests=3, failures=0, errors=0, skipped=0
+- ImportScreenHomeTemplatesTest: tests=2, failures=0, errors=0, skipped=0
+- ImportScreenTest: tests=3, failures=0, errors=0, skipped=0
+- OutputSpecOverlayTest: tests=13, failures=0, errors=0, skipped=0
+- ProjectFrameRateViewModelPersistenceTest: tests=8, failures=0, errors=0, skipped=0
+- RelinkSheetTest: tests=2, failures=0, errors=0, skipped=0
+- UnifiedWorkspaceTest: tests=6, failures=0, errors=0, skipped=0
+- Ux03B03EvidenceTest: tests=7, failures=0, errors=0, skipped=0
+- VideoAssetPanelTest: tests=9, failures=0, errors=0, skipped=0
+- VideoRegionEditorOverlayTest: tests=2, failures=0, errors=0, skipped=0
+- VideoRegionGestureTest: tests=9, failures=0, errors=0, skipped=0
+- VideoRegionWarningTest: tests=4, failures=0, errors=0, skipped=0
+- VideoSelectionBarTest: tests=1, failures=0, errors=0, skipped=0
+
+RELEASE-01 main 同步后定向真机回归 (e8c8b4c, merge 35828b7, 2026-12-21):
+设备: OPPO PGFM10 (Android 16), 序列号 Q8798X794L65TS9P
+- OutputSettingsTest: tests=3, failures=0, errors=0, skipped=0
+- ImportScreenAccessibilityTest: tests=3, failures=0, errors=0, skipped=0
+- Mp4PresentationDurationDeviceTest: tests=6, failures=0, errors=0, skipped=0
+- EditorCapabilityUiTest: tests=2, failures=0, errors=0, skipped=0
+- OutputSpecOverlayTest: tests=13, failures=1, errors=0, skipped=0 (customDimensionsRequireAspectConfirmationAndCancelHasNoSideEffects)
+- EditorWorkspaceScreenTest: tests=9, failures=3, errors=0, skipped=0 (presetAndTextTargetCardsKeepEqualHeightWithoutLayoutShift / ux04TimePanelSetsRangeFromPlayheadSelectsAllAndResetsOffset / secondaryTabsStayReachableAt360And390DpWithLargeFont)
+- UnifiedWorkspaceTest: tests=6, failures=1, errors=0, skipped=0 (fiveEntriesStayReachableAtSmallScreenLargeFontAndWideLayout)
+以上 5 个失败用例在合并前基线 6fd60b7 上同设备复跑同样失败，确认非本次同步引入。
+
+测试用例修复后定向真机复验 (OPPO PGFM10 / Android 16, 2026-12-21):
+- EditorWorkspaceScreenTest: tests=9, failures=0, errors=0, skipped=0
+- OutputSpecOverlayTest: tests=13, failures=0, errors=0, skipped=0
+- UnifiedWorkspaceTest: tests=6, failures=0, errors=0, skipped=0
+合计 28 个用例全部通过；仅修复测试夹具的环境依赖，未修改生产代码。

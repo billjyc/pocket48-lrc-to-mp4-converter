@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="2" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-20T18:05:37" hostname="localhost">
+  <testsuite name="com.pockt48.lrc_to_cc_video.ui.editor.RelinkSheetTest" tests="2" failures="0" errors="0" skipped="0" time="3.986" timestamp="2026-12-20T18:05:37" hostname="localhost">
+    <properties>
+      <property name="device" value="PQY5T20B19007228" />
+    </properties>
+    <testcase name="showsInlineErrorAndDisablesSelectionWhileVerifying" classname="com.pockt48.lrc_to_cc_video.ui.editor.RelinkSheetTest" time="2.191" />
+    <testcase name="rendersDesignCopyAndDispatchesSelectAndDismiss" classname="com.pockt48.lrc_to_cc_video.ui.editor.RelinkSheetTest" time="1.795" />
+  </testsuite>
+</testsuites>
