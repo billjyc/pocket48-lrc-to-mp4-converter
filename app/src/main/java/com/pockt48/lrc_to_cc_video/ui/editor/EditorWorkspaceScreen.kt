@@ -614,7 +614,7 @@ private fun WorkspacePreview(
                     onRestoreFullFrame(state.style, onEvent)
                 }, onDeselect = { videoSelected = false })
             }
-            PlaybackPreviewBanner(playback)
+            PlaybackPreviewBanner(playback, onRetry = { playback.toggle(state.playbackDurationUs) })
         }
     }
 }

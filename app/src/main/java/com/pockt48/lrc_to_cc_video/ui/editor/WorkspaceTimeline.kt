@@ -364,18 +364,44 @@ internal fun WorkspaceTimeline(
 }
 
 /**
- * 临时预览横幅：显示当前定位/预览目标与定位错误，并提供显式「退出预览」恢复首次锚点。
+ * 临时预览横幅：显示当前定位/预览目标、定位错误与播放器失败提示，
+ * 并提供显式「退出预览」恢复首次锚点及失败重试入口。
  */
 @Composable
-internal fun PlaybackPreviewBanner(playback: EditorPlayback, modifier: Modifier = Modifier) {
+internal fun PlaybackPreviewBanner(
+    playback: EditorPlayback,
+    modifier: Modifier = Modifier,
+    onRetry: (() -> Unit)? = null,
+) {
     val label = playback.previewLabel
     val error = playback.locateError
+    val playbackError = playback.playbackError
     val clipActive = playback.clip != null
-    if (!clipActive && error == null) return
+    if (!clipActive && error == null && playbackError == null) return
     Column(
         modifier.fillMaxWidth().padding(horizontal = 12.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
+        if (playbackError != null) {
+            Row(
+                Modifier.fillMaxWidth().testTag("playback.playbackError"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = playbackError,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+                if (onRetry != null) {
+                    TextButton(
+                        onClick = onRetry,
+                        modifier = Modifier.heightIn(min = WorkspaceSpacing.touch).testTag("playback.retry"),
+                    ) { Text(stringResource(R.string.playback_retry)) }
+                }
+            }
+        }
         if (clipActive) {
             Row(
                 Modifier.fillMaxWidth().testTag("playback.previewBanner"),

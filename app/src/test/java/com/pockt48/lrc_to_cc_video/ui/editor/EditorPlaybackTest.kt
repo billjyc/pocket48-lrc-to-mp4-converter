@@ -129,6 +129,44 @@ class EditorPlaybackTest {
     }
 
     @Test
+    fun playbackFailureStopsPlaybackAndExplicitRetryBumpsVersionOnce() {
+        val playback = playback(2_000_000L)
+        playback.toggle(10_000_000L)
+        assertTrue(playback.playing)
+
+        playback.reportPlaybackError("原视频无法播放")
+        assertNotNull(playback.playbackError)
+        // 失败由播放器绑定暂停时间轴；再次播放视为显式重试并清除过期错误。
+        playback.pause()
+        playback.toggle(10_000_000L)
+        assertNull(playback.playbackError)
+        assertEquals(1, playback.retryVersion)
+        assertTrue(playback.playing)
+
+        // 无错误时的播放/暂停不触发重试。
+        playback.toggle(10_000_000L)
+        playback.toggle(10_000_000L)
+        assertEquals(1, playback.retryVersion)
+
+        // 重播在失败态下同样触发一次重试。
+        playback.reportPlaybackError("原视频无法播放")
+        playback.pause()
+        playback.replay()
+        assertNull(playback.playbackError)
+        assertEquals(2, playback.retryVersion)
+        assertTrue(playback.playing)
+    }
+
+    @Test
+    fun projectContextChangeClearsStalePlaybackError() {
+        val playback = playback(1_000_000L)
+        playback.onProjectContextChanged("project-a", "video-a", "fp-a")
+        playback.reportPlaybackError("原视频无法播放")
+        playback.onProjectContextChanged("project-b", "video-b", "fp-b")
+        assertNull(playback.playbackError)
+    }
+
+    @Test
     fun projectContextChangeDropsStaleLocatePreviewAndError() {
         val playback = playback(1_000_000L)
         playback.onProjectContextChanged("project-a", "video-a", "fp-a")

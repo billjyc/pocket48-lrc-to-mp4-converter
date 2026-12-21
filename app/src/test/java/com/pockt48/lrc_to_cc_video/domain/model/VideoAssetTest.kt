@@ -59,6 +59,24 @@ class VideoAssetTest {
         assertTrue(!metadata(videoMime = "video/avc", audioMime = "audio/opus").supportedForComposition)
     }
 
+    @Test
+    fun playbackKeyCoversIdVersionFingerprintAndAccess() {
+        val base = testAsset()
+        assertEquals(base.playbackKey, base.copy().playbackKey)
+        assertNotEquals(base.playbackKey, base.copy(access = VideoAssetAccess.Uri("content://media/video/2")).playbackKey)
+        assertNotEquals(base.playbackKey, base.copy(access = VideoAssetAccess.File("/other/b.mp4")).playbackKey)
+        assertNotEquals(base.playbackKey, base.copy(access = VideoAssetAccess.Unavailable).playbackKey)
+        assertNotEquals(base.playbackKey, base.copy(fingerprint = "fp-2").playbackKey)
+        assertNotEquals(base.playbackKey, base.copy(version = 2).playbackKey)
+    }
+
+    private fun testAsset() = VideoAsset(
+        id = "video-1",
+        fingerprint = "fp-1",
+        access = VideoAssetAccess.File("/data/test/a.mp4"),
+        metadata = metadata(videoMime = "video/avc", audioMime = "audio/mp4a-latm"),
+    )
+
     private fun metadata(
         videoMime: String?,
         audioMime: String?,

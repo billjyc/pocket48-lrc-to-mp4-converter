@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -28,21 +29,29 @@ internal fun RunVideoAsset(
     durationUs: Long,
 ) {
     if (player == null) return
-    var lastAssetId by remember(player) { mutableStateOf<String?>(null) }
-    LaunchedEffect(player, asset?.id) {
-        val nextId = asset?.id
-        val changed = lastAssetId != null && lastAssetId != nextId
-        lastAssetId = nextId
-        if (changed || asset == null) playback.pause()
+    val assetKey = asset?.playbackKey
+    var lastAssetKey by remember(player) { mutableStateOf<String?>(null) }
+    var boundOnce by remember(player) { mutableStateOf(false) }
+    LaunchedEffect(player, assetKey) {
+        // 同一 id 的素材重新关联后 URI/路径/指纹/版本会变化，必须与 Exo 播放器共用同一身份口径重载。
+        val changed = boundOnce && lastAssetKey != assetKey
+        lastAssetKey = assetKey
+        boundOnce = true
+        if (changed || asset == null) {
+            playback.pause()
+            // 旧素材的失败提示不得污染当前素材；新素材加载成功后由播放状态再次确认清除。
+            playback.clearPlaybackError()
+        }
         if (asset == null) {
-            player.pause()
+            player.unload()
             player.detachSurface()
-        } else {
+        } else if (changed || player.loadedAssetKey != assetKey) {
+            // 工作台 ↔ 全屏交接时同一素材已在播放器中，不重复 load；身份变化才重载。
             player.load(asset)
         }
     }
     val hasAudio = asset?.metadata?.hasAudio == true
-    LaunchedEffect(player, asset?.id, style.videoKeepAudio, hasAudio) {
+    LaunchedEffect(player, assetKey, style.videoKeepAudio, hasAudio) {
         player.setMuted(!style.videoKeepAudio || !hasAudio)
     }
     if (asset != null) RunVideoPlayback(player, playback, active = true, initialUs = initialUs, durationUs = durationUs)
@@ -66,16 +75,19 @@ internal fun RunVideoPlayback(
 ) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val status by player.status.collectAsStateWithLifecycle()
+    val playerState = status.state
     val ready = status.canPlay
+    val failed = playerState == VideoPlayerStatus.PlaybackState.Failed
     val failureMessage = androidx.compose.ui.res.stringResource(
         com.pockt48.lrc_to_cc_video.R.string.video_playback_failed,
     )
     val seekHandler = remember(player, playback) { { targetUs: Long -> player.seekTo(targetUs) } }
+    val bindingToken = remember(playback, player) { playback.beginPlaybackBinding() }
     DisposableEffect(playback, player) {
         playback.onSeek = seekHandler
         onDispose {
             if (playback.onSeek === seekHandler) playback.onSeek = null
-            player.pause()
+            if (playback.releasePlaybackBinding(bindingToken)) player.pause()
         }
     }
     DisposableEffect(lifecycle, playback, player) {
@@ -91,10 +103,42 @@ internal fun RunVideoPlayback(
     LaunchedEffect(playback, active, initialUs, durationUs, playback.clip) {
         if (active) playback.initialize(initialUs, durationUs)
     }
+    // 失败反馈独立于播放循环：首次加载失败、暂停态失败与播放中失败都必须执行，
+    // 不能依赖 ready 或播放协程是否已启动。恢复 Ready/Ended 后清除过期错误。
+    LaunchedEffect(playback, player, active, playerState) {
+        if (!active) return@LaunchedEffect
+        when (playerState) {
+            VideoPlayerStatus.PlaybackState.Failed -> {
+                player.pause()
+                playback.pause()
+                playback.reportPlaybackError(failureMessage)
+            }
+            VideoPlayerStatus.PlaybackState.Ready,
+            VideoPlayerStatus.PlaybackState.Ended -> playback.clearPlaybackError()
+            VideoPlayerStatus.PlaybackState.Idle -> Unit
+        }
+    }
+    // 仅在用户显式再次播放/重播（retryVersion 递增）时重新加载一次，不自动循环重试。
+    val retryVersion = playback.retryVersion
+    var handledRetryVersion by remember(playback, player) { mutableIntStateOf(retryVersion) }
+    LaunchedEffect(playback, player, active, retryVersion) {
+        if (!active || retryVersion == handledRetryVersion) return@LaunchedEffect
+        handledRetryVersion = retryVersion
+        player.retry()
+        if (player.status.value.state == VideoPlayerStatus.PlaybackState.Failed) {
+            player.pause()
+            playback.pause()
+            playback.reportPlaybackError(failureMessage)
+        }
+    }
     val playing = playback.playing
     val run = playback.run
-    LaunchedEffect(playback, player, lifecycle, active, ready, playing, run, durationUs, playback.clip) {
+    LaunchedEffect(playback, player, lifecycle, active, ready, failed, playing, run, durationUs, playback.clip) {
         if (!active || durationUs <= 0L) {
+            player.pause()
+            return@LaunchedEffect
+        }
+        if (failed) {
             player.pause()
             return@LaunchedEffect
         }
@@ -125,7 +169,7 @@ internal fun RunVideoPlayback(
                     val current = player.status.value
                     if (current.state == VideoPlayerStatus.PlaybackState.Failed) {
                         playback.pause()
-                        playback.reportLocateError(failureMessage)
+                        playback.reportPlaybackError(failureMessage)
                         break
                     }
                     if (current.state == VideoPlayerStatus.PlaybackState.Ended) {
@@ -160,8 +204,9 @@ internal fun RunVideoPlayback(
                 }
             }
         } finally {
-            // 离开前台、页面切换或播放被暂停/定位打断时，播放器必须停下来，否则后台仍会出声。
-            player.pause()
+            // 离开前台、页面切换或播放被暂停/定位打断时，播放器必须停下来，否则后台仍会出声；
+            // 但全屏/工作台已由新绑定接管同一播放器时，旧绑定的延迟清理不得打断新页面播放。
+            if (playback.isCurrentPlaybackBinding(bindingToken)) player.pause()
         }
     }
 }
