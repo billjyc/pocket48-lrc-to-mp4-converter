@@ -210,6 +210,10 @@ internal fun EditorScreen(
     }
     val previewActive = (page == WorkspacePage.Style || page == WorkspacePage.Preview) &&
         state.document != null && !state.preparingTimeline
+    LaunchedEffect(page) {
+        // 离开工作台/全屏去其他页面时保持编辑位置但默认暂停，避免返回后自动出声。
+        if (page != WorkspacePage.Style && page != WorkspacePage.Preview) playback.pause()
+    }
     LaunchedEffect(state.clip, state.preparingTimeline, playback) {
         if (!state.preparingTimeline) playback.updateClip(state.clip)
     }
@@ -217,19 +221,22 @@ internal fun EditorScreen(
     val videoDrivesPlayback = state.video?.available == true
     RunEditorPlayback(playback, previewActive && !videoDrivesPlayback,
         state.restoredPositionUs ?: ((state.timeline.firstOrNull()?.timeMs ?: 0) + state.style.animationMs) * 1_000,
-        state.durationUs)
-    LaunchedEffect(previewActive, playback) {
-        if (previewActive) snapshotFlow { if (playback.playing || previewPosition.longValue < 0) null else playback.timeUs() }
+        state.playbackDurationUs)
+    LaunchedEffect(previewActive, playback, state.projectId) {
+        val projectId = state.projectId
+        if (previewActive) snapshotFlow {
+            if (playback.playing || previewPosition.longValue < 0) null else playback.savedPositionUs()
+        }
             .filterNotNull().collectLatest { position ->
                 delay(350)
-                model.savePreviewPosition(position)
+                model.savePreviewPosition(projectId, position)
             }
-        else if (previewPosition.longValue >= 0) model.savePreviewPosition(playback.timeUs())
+        else if (previewPosition.longValue >= 0) model.savePreviewPosition(projectId, playback.savedPositionUs())
     }
     DisposableEffect(lifecycle, playback) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP && previewPosition.longValue >= 0) {
-                model.savePreviewPosition(playback.timeUs())
+                model.savePreviewPosition(model.uiState.value.projectId, playback.savedPositionUs())
             }
             if (event == Lifecycle.Event.ON_RESUME) {
                 model.refreshCapabilityEnvironment()
@@ -301,6 +308,7 @@ internal fun EditorScreen(
         if (page == WorkspacePage.Ai) {
             aiWorkspace.onEvent(AiEvent.Back)
         } else {
+            if (page == WorkspacePage.Preview) videoPlayer?.detachSurface()
             page = when (page) {
                 WorkspacePage.Preview -> if (previewFromStyle && state.document != null) WorkspacePage.Style else WorkspacePage.Home
                 WorkspacePage.HistoryResult -> WorkspacePage.History
@@ -456,6 +464,8 @@ internal fun EditorScreen(
                 outputChoices = templateState.workspaceOutput,
                 onOutputRequest = { templates.onEvent(CustomTemplateEvent.QueryWorkspaceOutput(it)) },
                 onGenerate = requestExport, onSaveDefaults = { confirmDefaults = true }, onFullscreen = {
+                    // 进入全屏先 detachSurface，再让全屏 TextureView 绑定同一播放器实例，保持同一音轨与位置。
+                    videoPlayer?.detachSurface()
                     previewFromStyle = true
                     page = WorkspacePage.Preview
                 }, videoPlayer = videoPlayer,
@@ -479,7 +489,10 @@ internal fun EditorScreen(
             onActionHandled = { initialTemplateAction = TemplateEditorAction.Region },
             showOutputSettings = templateFrom != WorkspacePage.Style)
     } else if (page == WorkspacePage.Preview && state.document != null) {
-        if (previewFromStyle) FullscreenEditorPreview(state, createPreview, playback, back, videoPlayer, model::onEvent)
+        if (previewFromStyle) FullscreenEditorPreview(state, createPreview, playback, {
+            videoPlayer?.detachSurface()
+            back()
+        }, videoPlayer, model::onEvent)
         else PreviewScreen(state, createPreview, playback, back, onGenerate = requestExport,
             onEdit = { page = WorkspacePage.Style })
     } else if (page == WorkspacePage.SettingsSection) {

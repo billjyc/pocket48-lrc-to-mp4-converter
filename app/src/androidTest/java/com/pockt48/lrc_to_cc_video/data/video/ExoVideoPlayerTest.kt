@@ -112,6 +112,96 @@ class ExoVideoPlayerTest {
     }
 
     @Test
+    fun reloadingTheSameAssetKeepsPositionAndReadyState() {
+        onMain { player.load(asset(SAMPLE)) }
+        awaitStatus("未进入 Ready") { it.state == VideoPlayerStatus.PlaybackState.Ready }
+        onMain { player.seekTo(500_500L) }
+        awaitPosition(500_500L)
+
+        // 工作台 ↔ 全屏交接会对同一素材再次 load，不得重载、回到 0 或进入 Idle。
+        onMain { player.load(asset(SAMPLE)) }
+        await(
+            message = "重复加载同一素材后状态或位置被重置：${player.status.value} / ${positionUs()}",
+            timeoutMs = 1_500L,
+        ) {
+            player.status.value.state == VideoPlayerStatus.PlaybackState.Ready &&
+                abs(positionUs() - 500_500L) <= 50_000L
+        }
+    }
+
+    @Test
+    fun rapidSeeksAndSeekBeforeReadyLandOnTheLatestTarget() {
+        onMain { player.load(asset(SAMPLE)) }
+        awaitStatus("未进入 Ready") { it.state == VideoPlayerStatus.PlaybackState.Ready }
+
+        // 快速连续 seek：只有最后一次目标生效，中间旧位置不得回写。
+        onMain {
+            player.seekTo(300_000L)
+            player.seekTo(1_800_000L)
+            player.seekTo(700_000L)
+        }
+        awaitPosition(700_000L)
+
+        // 重新加载后在 Ready 前 seek：就绪后仍落到请求位置。
+        onMain {
+            player.load(asset(SWITCH))
+            player.seekTo(1_500_000L)
+        }
+        awaitStatus("切换素材后未进入 Ready") { it.state == VideoPlayerStatus.PlaybackState.Ready }
+        awaitPosition(1_500_000L)
+    }
+
+    @Test
+    fun staleSurfaceDetachDoesNotClearTheNewlyAttachedSurface() {
+        val (first, second) = attachTwoSurfaces()
+        onMain {
+            player.attachSurface(first)
+            player.load(asset(SWITCH))
+        }
+        awaitStatus("未进入 Ready") { it.state == VideoPlayerStatus.PlaybackState.Ready }
+        onMain {
+            player.attachSurface(second)
+            player.seekTo(500_000L)
+            player.play()
+        }
+        awaitPixel(second) { it == Pixel.Red }
+
+        // 旧页面的销毁回调晚于新页面绑定：只能解绑自己持有的输出面。
+        onMain {
+            player.detachSurface(first)
+            player.pause()
+            player.seekTo(1_500_000L)
+            player.play()
+        }
+        awaitPixel(second) { it == Pixel.Blue }
+    }
+
+    private fun attachTwoSurfaces(): Pair<TextureView, TextureView> {
+        val activity = requireNotNull(activityOf(scenario)) { "测试宿主 Activity 不可用" }
+        lateinit var first: TextureView
+        lateinit var second: TextureView
+        onMain {
+            val container = android.widget.FrameLayout(activity)
+            first = TextureView(activity).apply {
+                layoutParams = android.widget.FrameLayout.LayoutParams(240, 320)
+            }
+            second = TextureView(activity).apply {
+                layoutParams = android.widget.FrameLayout.LayoutParams(240, 320).apply { leftMargin = 260 }
+            }
+            container.addView(first)
+            container.addView(second)
+            activity.addContentView(
+                container,
+                ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
+            )
+        }
+        await("双输出面未完成布局") {
+            first.width == 240 && first.height == 320 && second.width == 240 && second.height == 320
+        }
+        return first to second
+    }
+
+    @Test
     fun callsAfterReleaseAreIgnoredInsteadOfThrowing() {
         onMain { player.load(asset(SAMPLE)) }
         awaitStatus("未进入 Ready") { it.state == VideoPlayerStatus.PlaybackState.Ready }

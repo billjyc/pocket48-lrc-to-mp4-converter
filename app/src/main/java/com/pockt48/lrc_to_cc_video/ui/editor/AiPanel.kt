@@ -1,24 +1,36 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.pockt48.lrc_to_cc_video.R
+import com.pockt48.lrc_to_cc_video.domain.ai.AiHighlightRules
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAnalysisResult
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiHighlight
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobState
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiSessionState
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiSummaryChapter
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
 import com.pockt48.lrc_to_cc_video.ui.ai.AiLabels
 import com.pockt48.lrc_to_cc_video.ui.ai.AiScreen
@@ -33,6 +45,9 @@ internal data class AiPanelCallbacks(
     val onStartAnalysis: (() -> Unit)?,
     val onViewVideoAi: (() -> Unit)? = null,
     val onOpenSettings: (() -> Unit)? = null,
+    /** 高光/章节点击定位到共享播放器；仅宿主执行，面板本身不触发网络或付费。 */
+    val onLocateHighlight: ((AiHighlight) -> Unit)? = null,
+    val onLocateChapter: ((Int, AiSummaryChapter) -> Unit)? = null,
 )
 
 /** AI 面板任务归属：只有账号、项目与素材绑定均匹配时才展示任务、结果和错误。 */
@@ -231,7 +246,126 @@ internal fun AiPanelContent(
                 footer = stringResource(R.string.ai_panel_footer),
             )
         }
+        if (bound && result != null && (callbacks.onLocateHighlight != null || callbacks.onLocateChapter != null)) {
+            AiPanelLocateSection(
+                result = result,
+                sourceAvailable = state.video?.available == true,
+                callbacks = callbacks,
+            )
+        }
     }
+}
+
+@Composable
+private fun AiPanelLocateSection(
+    result: AiAnalysisResult,
+    sourceAvailable: Boolean,
+    callbacks: AiPanelCallbacks,
+) {
+    val highlights = result.highlights.filter { AiHighlightRules.isPlayable(it, result.durationMs) }
+    val chapters = result.summary.chapters.mapIndexedNotNull { index, chapter ->
+        chapter.takeIf { AiHighlightRules.isPlayable(chapter, result.durationMs) }?.let { index to it }
+    }
+    val hasInvalidRange = highlights.size != result.highlights.size ||
+        chapters.size != result.summary.chapters.size
+    Column(
+        Modifier.fillMaxWidth().testTag("ai-panel-locate"),
+        verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.small),
+    ) {
+        Text(stringResource(R.string.ai_panel_locate_title), style = MaterialTheme.typography.titleMedium)
+        if (!sourceAvailable) {
+            Text(
+                stringResource(R.string.ai_panel_locate_source_unavailable),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        if (hasInvalidRange) {
+            Text(
+                stringResource(R.string.ai_panel_locate_range_invalid),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        if (highlights.isNotEmpty() && callbacks.onLocateHighlight != null) {
+            Text(
+                stringResource(R.string.ai_panel_locate_highlights),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            highlights.forEach { highlight ->
+                AiLocateRow(
+                    tag = "ai-panel-locate-highlight-${highlight.id}",
+                    title = highlight.title,
+                    rangeText = formatLocateRange(highlight.startMs, highlight.endMs),
+                    description = stringResource(R.string.ai_panel_locate_highlight, highlight.title),
+                    enabled = sourceAvailable,
+                    onClick = { callbacks.onLocateHighlight?.invoke(highlight) },
+                )
+            }
+        }
+        if (chapters.isNotEmpty() && callbacks.onLocateChapter != null) {
+            Text(
+                stringResource(R.string.ai_panel_locate_chapters),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            chapters.forEach { (index, chapter) ->
+                AiLocateRow(
+                    tag = "ai-panel-locate-chapter-$index",
+                    title = chapter.title,
+                    rangeText = formatLocateRange(chapter.startMs, chapter.endMs),
+                    description = stringResource(R.string.ai_panel_locate_chapter, chapter.title),
+                    enabled = sourceAvailable,
+                    onClick = { callbacks.onLocateChapter?.invoke(index, chapter) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AiLocateRow(
+    tag: String,
+    title: String,
+    rangeText: String,
+    description: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val tint = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = WorkspaceSpacing.touch)
+            .testTag(tag)
+            .semantics { contentDescription = description }
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        WorkspaceGlyph(Glyph.Play, null, Modifier.size(18.dp), tint)
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                rangeText,
+                style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+private fun formatLocateRange(startMs: Long, endMs: Long): String {
+    val maxMs = Long.MAX_VALUE / 1_000L
+    val startUs = startMs.coerceIn(0L, maxMs) * 1_000L
+    return formatTimelineTime(startUs) +
+        if (endMs > startMs) " – " + formatTimelineTime(endMs.coerceIn(0L, maxMs) * 1_000L) else ""
 }
 
 @Composable

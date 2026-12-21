@@ -12,6 +12,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.OutputPresets
 import com.pockt48.lrc_to_cc_video.domain.model.OutputSpec
 import com.pockt48.lrc_to_cc_video.domain.model.Panel
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectClip
+import com.pockt48.lrc_to_cc_video.domain.model.ProjectDurationPolicy
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectFrameRate
 import com.pockt48.lrc_to_cc_video.domain.model.OpenTarget
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadState
@@ -111,12 +112,18 @@ internal data class EditorUiState(
     val export: ExportState = ExportState.Idle,
 ) {
     /**
-     * 存在可用视频时以视频时长为基准；用户显式设置时长（Phase 9 语义）仍然优先。
-     * LRC 提前结束不影响基准，超出视频的留言由 [hasCommentsBeyondDuration] 提示。
+     * 输出时长（导出/预检/区间校验口径）：可用原片存在时自动时长以视频时长为基准，
+     * 用户显式设置时长仍然优先；LRC 提前结束不影响基准，超出视频的留言由 [hasCommentsBeyondDuration] 提示。
      */
-    val durationMs get() = if (style.durationMs == 0) videoDurationMs ?: style.duration(timeline) else style.duration(timeline)
+    val durationMs get() = ProjectDurationPolicy.outputDurationMs(style, timeline, video)
     val durationUs get() = durationMs * 1_000
     val videoDurationMs get() = video?.metadata?.durationUs?.div(1_000)?.takeIf { it > 0 }
+
+    /**
+     * 可访问/可定位时长：取输出时长、原片时长与留言有效时长的最大值。
+     * 播放、时间轴拖动与定位使用该时长，显式短时长只约束输出，不限制浏览原片尾部。
+     */
+    val playbackDurationUs get() = ProjectDurationPolicy.accessibleDurationUs(style, timeline, video)
     /** 项目级帧率状态：明确区分尚未初始化、类型非法、业务非法与合法。 */
     val projectFrameRateStatus: ProjectFrameRateStatus
         get() = when {

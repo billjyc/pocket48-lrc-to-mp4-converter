@@ -30,6 +30,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -159,9 +161,10 @@ internal fun ClipsPanelContent(
     playback: EditorPlayback,
     onEvent: (EditorUiEvent) -> Unit,
     onViewAi: () -> Unit,
+    onPreviewClip: (com.pockt48.lrc_to_cc_video.domain.model.ProjectClip) -> Unit = {},
 ) {
     var clipTab by rememberSaveable { mutableStateOf(ClipTab.Range) }
-    ClipsListSection(state, onViewAi)
+    ClipsListSection(state, onViewAi, onPreviewClip)
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     Text(
         stringResource(R.string.clips_time_settings),
@@ -178,7 +181,11 @@ internal fun ClipsPanelContent(
 }
 
 @Composable
-private fun ClipsListSection(state: EditorUiState, onViewAi: () -> Unit) {
+private fun ClipsListSection(
+    state: EditorUiState,
+    onViewAi: () -> Unit,
+    onPreviewClip: (com.pockt48.lrc_to_cc_video.domain.model.ProjectClip) -> Unit,
+) {
     val clips = state.clips
     Column(Modifier.fillMaxWidth().testTag("clips-list"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -218,6 +225,7 @@ private fun ClipsListSection(state: EditorUiState, onViewAi: () -> Unit) {
             ) { Text(stringResource(R.string.clips_view_ai)) }
         } else {
             clips.forEachIndexed { index, clip ->
+                val locateDescription = stringResource(R.string.clips_locate, clip.title)
                 Surface(
                     Modifier.fillMaxWidth().testTag("clip.${clip.id}.row"),
                     shape = MaterialTheme.shapes.medium,
@@ -261,6 +269,22 @@ private fun ClipsListSection(state: EditorUiState, onViewAi: () -> Unit) {
                                 "AI",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        TextButton(
+                            onClick = { onPreviewClip(clip) },
+                            enabled = state.ready,
+                            modifier = Modifier.heightIn(min = WorkspaceSpacing.touch)
+                                .testTag("clip.${clip.id}.locate")
+                                .semantics {
+                                    contentDescription = locateDescription
+                                },
+                        ) {
+                            WorkspaceGlyph(
+                                Glyph.Play,
+                                null,
+                                Modifier.size(20.dp),
+                                MaterialTheme.colorScheme.primary,
                             )
                         }
                     }

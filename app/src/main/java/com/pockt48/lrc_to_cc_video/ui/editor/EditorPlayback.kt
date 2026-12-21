@@ -1,20 +1,30 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableLongState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.pockt48.lrc_to_cc_video.domain.model.ExportClip
+import com.pockt48.lrc_to_cc_video.domain.model.LocateTarget
 import kotlin.math.roundToLong
 
+/**
+ * 工作台、全屏与时间轴共用的唯一播放状态。
+ *
+ * 进度由播放器（有视频时）或帧时钟（纯弹幕时）驱动；临时定位/片段预览
+ * 首次进入时记录编辑位置、播放意图与选区，连续点击只更新目标，退出时恢复首次锚点。
+ */
 @Stable
 internal class EditorPlayback(private val position: MutableLongState) {
     var playing by mutableStateOf(false)
@@ -24,6 +34,34 @@ internal class EditorPlayback(private val position: MutableLongState) {
         private set
     var clip by mutableStateOf<ExportClip?>(null)
         private set
+    /** 临时预览的目标名称（高光/章节/手动片段）；null 表示导出区间预览。 */
+    var previewLabel by mutableStateOf<String?>(null)
+        private set
+    var locateError by mutableStateOf<String?>(null)
+        private set
+    var revealVersion by mutableIntStateOf(0)
+        private set
+    var revealTimeUs by mutableLongStateOf(0L)
+        private set
+
+    private var previewAnchor: PreviewAnchor? = null
+    private var previewOwner: PreviewOwner? = null
+    private var contextKey: Triple<String?, String?, String?>? = null
+
+    private data class PreviewAnchor(
+        val positionUs: Long,
+        val playing: Boolean,
+        val clip: ExportClip?,
+        val label: String?,
+    )
+
+    private data class PreviewOwner(
+        val projectId: String?,
+        val assetId: String?,
+        val fingerprint: String?,
+    )
+
+    val previewActive: Boolean get() = previewAnchor != null
 
     /** 用户主动改变位置时回调，用于把 seek 透传给视频播放器；播放中的自然推进不触发。 */
     var onSeek: ((Long) -> Unit)? = null
@@ -33,15 +71,31 @@ internal class EditorPlayback(private val position: MutableLongState) {
     fun timeUs(initialUs: Long = 0L) = position.longValue.takeIf { it >= 0 } ?: initialUs
     fun previewTimeUs() = clip?.previewTimeUs(timeUs()) ?: timeUs()
 
-    fun initialize(initialUs: Long, projectDurationUs: Long) {
-        position.longValue = timeUs(initialUs).coerceIn(startUs, endUs(projectDurationUs))
-        onSeek?.invoke(position.longValue)
+    /** 需要持久化的编辑位置：临时预览中保存首次锚点，避免进程重建后恢复到片段内部。 */
+    fun savedPositionUs(): Long = previewAnchor?.positionUs ?: timeUs().coerceAtLeast(0L)
+
+    fun initialize(initialUs: Long, durationUs: Long) {
+        val activeClip = clip
+        val current = position.longValue
+        val target = if (current >= 0) current else initialUs
+        val clamped = if (activeClip != null) target.coerceIn(activeClip.startUs, activeClip.endUs)
+            else target.coerceIn(0L, durationUs.coerceAtLeast(0L))
+        if (current < 0 || clamped != current) {
+            position.longValue = clamped
+            onSeek?.invoke(clamped)
+        }
     }
 
+    /**
+     * 用户主动定位/拖动：结束临时预览但不恢复旧锚点，并暂停播放，
+     * 防止播放器进度回调与拖动定位互相覆盖。
+     */
     fun seek(timeUs: Long) {
+        clearTemporaryPreview()
+        locateError = null
         playing = false
-        position.longValue = timeUs
-        onSeek?.invoke(timeUs)
+        position.longValue = timeUs.coerceAtLeast(0L)
+        onSeek?.invoke(position.longValue)
     }
 
     fun seekFraction(fraction: Float, projectDurationUs: Long) {
@@ -49,17 +103,148 @@ internal class EditorPlayback(private val position: MutableLongState) {
     }
 
     fun startClip(value: ExportClip) {
+        previewRange(value, label = null, play = true)
+    }
+
+    /**
+     * 临时定位/预览区间：首次调用记录编辑位置、播放意图与选区；后续连续点击只替换目标。
+     * 播放到区间末尾自动停止；[exitPreview] 恢复首次锚点。
+     */
+    fun previewRange(value: ExportClip, label: String?, play: Boolean = true) {
+        previewRange(value, label, play, owner = null)
+    }
+
+    /** 定位高光/章节/片段：记录项目与素材归属，跨项目或素材变化时自动丢弃，避免旧目标污染新项目。 */
+    fun previewLocate(target: LocateTarget, value: ExportClip, play: Boolean = true) {
+        previewRange(
+            value = value,
+            label = target.title,
+            play = play,
+            owner = PreviewOwner(target.projectId, target.assetId, target.assetFingerprint),
+        )
+    }
+
+    private fun previewRange(value: ExportClip, label: String?, play: Boolean, owner: PreviewOwner?) {
+        if (previewAnchor == null) {
+            previewAnchor = PreviewAnchor(
+                positionUs = timeUs().coerceAtLeast(0L),
+                playing = playing,
+                clip = clip,
+                label = previewLabel,
+            )
+        }
+        locateError = null
+        previewOwner = owner
         clip = value
-        replay()
+        previewLabel = label
+        position.longValue = value.startUs
+        run++
+        playing = play
+        revealAt(value.startUs)
+        onSeek?.invoke(value.startUs)
+    }
+
+    /** 退出临时预览并恢复首次锚点（位置、播放意图与选区）。 */
+    fun exitPreview() {
+        val anchor = previewAnchor
+        if (anchor == null) {
+            locateError = null
+            pause()
+            return
+        }
+        previewAnchor = null
+        previewOwner = null
+        locateError = null
+        clip = anchor.clip
+        previewLabel = anchor.label
+        position.longValue = anchor.positionUs.coerceAtLeast(0L)
+        playing = anchor.playing
+        run++
+        revealAt(position.longValue)
+        onSeek?.invoke(position.longValue)
+    }
+
+    /** 播放到末尾或被用户切换后取消临时预览，不恢复旧锚点。 */
+    private fun clearTemporaryPreview() {
+        if (previewAnchor == null) return
+        previewAnchor = null
+        previewOwner = null
+        clip = null
+        previewLabel = null
+    }
+
+    /**
+     * 项目或可用素材变化时清理旧定位目标与错误提示；旧项目的高光/播放器状态不得污染当前项目。
+     * 首次调用只记录上下文，不清理初始范围预览。
+     */
+    fun onProjectContextChanged(projectId: String?, assetId: String?, fingerprint: String?) {
+        val key = Triple(projectId, assetId, fingerprint)
+        val previous = contextKey
+        contextKey = key
+        if (previous == null || previous == key) return
+        locateError = null
+        val anchor = previewAnchor ?: return
+        val owner = previewOwner
+        val stale = if (owner != null) {
+            val projectMismatch = owner.projectId != null && owner.projectId != projectId
+            val assetMismatch = owner.assetId != null && owner.assetId != assetId
+            val fingerprintMismatch = owner.fingerprint != null && fingerprint != null && owner.fingerprint != fingerprint
+            projectMismatch || assetMismatch || fingerprintMismatch
+        } else {
+            // 普通导出区间预览：仅项目切换时失效，同项目素材异步加载不打断。
+            previous.first != projectId
+        }
+        if (!stale) return
+        previewAnchor = null
+        previewOwner = null
+        clip = null
+        previewLabel = null
+        position.longValue = anchor.positionUs.coerceAtLeast(0L)
+        playing = false
+        run++
     }
 
     fun updateClip(value: ExportClip?) {
-        if (clip == null || clip == value) return
+        if (value == null) {
+            if (previewAnchor != null) exitPreview() else pause()
+            return
+        }
+        val current = clip
+        if (previewAnchor != null) {
+            // 高光/章节/片段定位预览与导出区间独立：编辑导出区间不得覆盖当前定位目标。
+            if (previewOwner != null) return
+            if (current == value) return
+            clip = value
+            val now = timeUs()
+            val clamped = now.coerceIn(value.startUs, value.endUs)
+            if (clamped != now) {
+                playing = false
+                position.longValue = clamped
+                onSeek?.invoke(clamped)
+            }
+            return
+        }
+        if (current == null || current == value) return
         clip = value
-        if (value != null) seek(timeUs().coerceIn(value.startUs, value.endUs)) else pause()
+        val now = timeUs()
+        val clamped = now.coerceIn(value.startUs, value.endUs)
+        if (clamped != now) {
+            playing = false
+            position.longValue = clamped
+            onSeek?.invoke(clamped)
+        }
+    }
+
+    fun reportLocateError(message: String) {
+        locateError = message
+    }
+
+    fun clearLocateError() {
+        locateError = null
     }
 
     fun toggle(projectDurationUs: Long) {
+        locateError = null
         if (!playing && timeUs() >= endUs(projectDurationUs)) {
             position.longValue = startUs
             onSeek?.invoke(startUs)
@@ -68,6 +253,7 @@ internal class EditorPlayback(private val position: MutableLongState) {
     }
 
     fun replay() {
+        locateError = null
         position.longValue = startUs
         run++
         playing = true
@@ -80,17 +266,33 @@ internal class EditorPlayback(private val position: MutableLongState) {
 
     fun advance(targetUs: Long, projectDurationUs: Long) {
         val end = endUs(projectDurationUs)
-        position.longValue = targetUs.coerceAtMost(end)
+        position.longValue = targetUs.coerceIn(0L, end.coerceAtLeast(0L))
         if (targetUs >= end) pause()
+    }
+
+    fun revealAt(timeUs: Long) {
+        revealTimeUs = timeUs.coerceAtLeast(0L)
+        revealVersion++
     }
 }
 
+/**
+ * 纯弹幕/无视频时由单调帧时钟推进播放位置。
+ * 退出前台时暂停并停止推进；恢复前台默认保持暂停，不把后台时长计入进度。
+ */
 @Composable
 internal fun RunEditorPlayback(playback: EditorPlayback, active: Boolean, initialUs: Long, durationUs: Long) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val clip = playback.clip
     LaunchedEffect(playback, active, initialUs, durationUs, clip) {
         if (active) playback.initialize(initialUs, durationUs)
+    }
+    DisposableEffect(lifecycle, playback) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) playback.pause()
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
     }
     val playing = playback.playing
     val run = playback.run
@@ -102,7 +304,8 @@ internal fun RunEditorPlayback(playback: EditorPlayback, active: Boolean, initia
             while (playback.playing && playback.run == run) {
                 withFrameNanos { nowNs ->
                     if (playback.playing && playback.run == run) {
-                        playback.advance(fromUs + (nowNs - fromNs) / 1_000, durationUs)
+                        val elapsedUs = (nowNs - fromNs).coerceAtLeast(0L) / 1_000
+                        playback.advance(fromUs + elapsedUs, durationUs)
                     }
                 }
             }

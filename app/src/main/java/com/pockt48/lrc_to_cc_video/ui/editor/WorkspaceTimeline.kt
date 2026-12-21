@@ -4,13 +4,28 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -19,33 +34,46 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pockt48.lrc_to_cc_video.R
+import com.pockt48.lrc_to_cc_video.domain.model.TimelineViewport
 import com.pockt48.lrc_to_cc_video.ui.theme.ViewerAccent
 import com.pockt48.lrc_to_cc_video.ui.theme.ViewerForeground
 import com.pockt48.lrc_to_cc_video.ui.theme.ViewerMatte
 import com.pockt48.lrc_to_cc_video.ui.theme.ViewerSecondary
 import com.pockt48.lrc_to_cc_video.ui.theme.ViewerTrack
+import com.pockt48.lrc_to_cc_video.ui.theme.WorkspaceSpacing
 import java.util.Locale
-import kotlin.math.roundToLong
+import kotlin.math.abs
+import kotlinx.coroutines.flow.filterNotNull
 
 internal val WorkspaceTimelineHeight = 70.dp
 
+private enum class TimelineGesture { Pending, Seek, Pan, Transform }
+
 /**
- * 统一工作台项目时间轴（约 70dp）：真实留言密度、项目选区与播放头。
- * 点击/拖动定位只会更新共享 EditorPlayback，不写回整个 EditorUiState。
- * 完整缩放窗口、多片段轨与高光定位由 #102/#104 在此基础上扩展。
+ * 统一工作台项目时间轴（约 70dp）：真实留言密度、项目选区、可见窗口与播放头。
+ *
+ * - 时间换算统一走 [TimelineViewport]：x = (timeUs - visibleStartUs) * width / visibleDurationUs；
+ * - 点击跳转精确 seek；拖动播放头按帧合并 seek，松手精确定位；单指在其他区域平移视口；
+ *   双指缩放固定焦点；定位跳转后自动确保目标在可见窗口内；
+ * - 播放头读取 `playback.timeUs()` 留在 Canvas 绘制阶段，不触发整页重组，也不写回 ViewModel。
  */
 @Composable
 internal fun WorkspaceTimeline(
@@ -53,19 +81,25 @@ internal fun WorkspaceTimeline(
     playback: EditorPlayback,
     modifier: Modifier = Modifier,
 ) {
-    val durationUs = state.durationUs.coerceAtLeast(1L)
-    val rangeStart = state.exportRange.startUs.coerceIn(0L, durationUs)
-    val rangeEnd = (state.exportRange.endUs ?: durationUs).coerceIn(rangeStart, durationUs)
+    val totalUs = state.playbackDurationUs.coerceAtLeast(1L)
+    val outputUs = state.durationUs.coerceAtLeast(1L)
+    val rangeStart = state.exportRange.startUs.coerceIn(0L, outputUs)
+    val rangeEnd = (state.exportRange.endUs ?: outputUs).coerceIn(rangeStart, outputUs)
     val density = state.timelineDensity
     val fps = state.effectiveFrameRateFps
     val frameUs = (1_000_000L / fps).coerceAtLeast(1L)
-    val currentUs by remember(playback, durationUs) {
-        derivedStateOf { playback.timeUs().coerceIn(0L, durationUs) }
+    val viewportState = remember(totalUs) { mutableStateOf(TimelineViewport.full(totalUs)) }
+    LaunchedEffect(playback.revealVersion) {
+        viewportState.value = viewportState.value.normalized().reveal(playback.revealTimeUs)
     }
-    val tickLabels = remember(durationUs) {
-        List(5) { index ->
-            val valueUs = if (index == 4) durationUs else durationUs * index / 4
-            formatTimelineTime(valueUs)
+    val scrubTarget = remember(playback) { mutableStateOf<Long?>(null) }
+    LaunchedEffect(playback) {
+        // 拖动期间每帧最多向播放器提交一次 seek，避免高频 seek 互相覆盖或卡顿。
+        snapshotFlow { scrubTarget.value }.filterNotNull().collect { target ->
+            withFrameNanos { }
+            val latest = scrubTarget.value ?: return@collect
+            playback.seek(latest)
+            if (scrubTarget.value == latest) scrubTarget.value = null
         }
     }
     val description = stringResource(R.string.workspace_timeline)
@@ -74,13 +108,25 @@ internal fun WorkspaceTimeline(
     val nextFrameLabel = stringResource(R.string.workspace_timeline_next_frame)
     val previousFrameLabel = stringResource(R.string.workspace_timeline_previous_frame)
     val measure = rememberTextMeasurer()
-    val labelStyle = TextStyle(
-        color = ViewerSecondary,
-        fontSize = 10.sp,
-        fontFamily = FontFamily.Monospace,
+    val fontScale = LocalDensity.current.fontScale.coerceAtLeast(0.1f)
+    val tickFontSize = remember(fontScale) {
+        // 刻度字号随系统字体放大但限制到 1.4 倍视觉上限，避免 2.0 字体压到密度柱/选区。
+        (10f * minOf(fontScale, MAX_TICK_FONT_SCALE) / fontScale).sp
+    }
+    val labelStyle = remember(tickFontSize) {
+        TextStyle(color = ViewerSecondary, fontSize = tickFontSize, fontFamily = FontFamily.Monospace)
+    }
+    val tickCache = remember(measure, labelStyle) { TimelineTickCache(measure, labelStyle) }
+    val viewport = viewportState.value.normalized()
+    val windowDescription = stringResource(
+        R.string.workspace_timeline_window,
+        formatTimelineTime(viewport.visibleStartUs),
+        formatTimelineTime(viewport.visibleEndUs.coerceAtMost(totalUs)),
     )
-    val seekTo = { targetUs: Long ->
-        playback.seek(targetUs.coerceIn(0L, durationUs))
+    val seekAndReveal = { targetUs: Long ->
+        val target = targetUs.coerceIn(0L, totalUs)
+        playback.seek(target)
+        playback.revealAt(target)
     }
 
     Box(
@@ -92,41 +138,112 @@ internal fun WorkspaceTimeline(
                 .testTag("timeline.seek")
                 .semantics {
                     contentDescription = description
+                    stateDescription = windowDescription
                     customActions = listOf(
                         CustomAccessibilityAction(backwardLabel) {
-                            seekTo(currentUs - 1_000_000L); true
+                            seekAndReveal(playback.timeUs().coerceIn(0L, totalUs) - 1_000_000L); true
                         },
                         CustomAccessibilityAction(forwardLabel) {
-                            seekTo(currentUs + 1_000_000L); true
+                            seekAndReveal(playback.timeUs().coerceIn(0L, totalUs) + 1_000_000L); true
                         },
                         CustomAccessibilityAction(previousFrameLabel) {
-                            seekTo(currentUs - frameUs); true
+                            seekAndReveal(playback.timeUs().coerceIn(0L, totalUs) - frameUs); true
                         },
                         CustomAccessibilityAction(nextFrameLabel) {
-                            seekTo(currentUs + frameUs); true
+                            seekAndReveal(playback.timeUs().coerceIn(0L, totalUs) + frameUs); true
                         },
                     )
                 }
-                .pointerInput(durationUs, playback) {
-                    fun seekAt(x: Float) {
-                        val fraction = (x / size.width.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
-                        playback.seek((fraction * durationUs).roundToLong().coerceIn(0L, durationUs))
-                    }
+                .pointerInput(playback, totalUs) {
+                    val handleSlop = 24.dp.toPx()
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
-                        seekAt(down.position.x)
-                        down.consume()
+                        val width = size.width.coerceAtLeast(1).toFloat()
+                        val startX = down.position.x
+                        val playheadX = viewportState.value.normalized()
+                            .xForTime(playback.timeUs().coerceIn(0L, totalUs), width)
+                        val nearPlayhead = abs(startX - playheadX) <= handleSlop
+                        var mode = TimelineGesture.Pending
+                        var moved = false
+                        var lastX = startX
+                        var lastCentroid = Offset.Unspecified
                         while (true) {
                             val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            if (!change.pressed) break
-                            seekAt(change.position.x)
-                            change.consume()
+                            val pressed = event.changes.count { it.pressed }
+                            if (pressed == 0) {
+                                val upX = event.changes.firstOrNull { it.id == down.id }?.position?.x
+                                    ?: event.changes.firstOrNull()?.position?.x
+                                    ?: lastX
+                                if (!moved || mode == TimelineGesture.Seek) {
+                                    val target = viewportState.value.normalized().timeAtX(upX, width)
+                                    scrubTarget.value = null
+                                    playback.seek(target)
+                                }
+                                break
+                            }
+                            if (pressed >= 2) {
+                                moved = true
+                                if (mode != TimelineGesture.Transform) {
+                                    mode = TimelineGesture.Transform
+                                    lastCentroid = event.calculateCentroid(useCurrent = false)
+                                }
+                                val centroid = event.calculateCentroid(useCurrent = false)
+                                if (centroid != Offset.Unspecified) {
+                                    if (lastCentroid == Offset.Unspecified || lastCentroid == Offset.Zero) {
+                                        lastCentroid = centroid
+                                    }
+                                    var next = viewportState.value.normalized()
+                                    val focusTime = next.timeAtX(lastCentroid.x, width)
+                                    next = next.zoomed(event.calculateZoom(), focusTime)
+                                    val panDelta = centroid.x - lastCentroid.x
+                                    if (panDelta != 0f) next = next.panByPixels(panDelta, width)
+                                    viewportState.value = next
+                                    lastCentroid = centroid
+                                }
+                                event.changes.forEach { it.consume() }
+                                continue
+                            }
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                                ?: event.changes.firstOrNull() ?: break
+                            if (mode == TimelineGesture.Transform) {
+                                // 双指抬起后剩下的手指继续平移。
+                                mode = if (change.pressed) TimelineGesture.Pan else TimelineGesture.Pending
+                                lastX = change.position.x
+                            }
+                            if (mode == TimelineGesture.Pending) {
+                                val dx = change.position.x - startX
+                                if (abs(dx) >= viewConfiguration.touchSlop) {
+                                    moved = true
+                                    mode = if (nearPlayhead) TimelineGesture.Seek else TimelineGesture.Pan
+                                    lastX = startX
+                                }
+                            }
+                            when (mode) {
+                                TimelineGesture.Seek -> {
+                                    scrubTarget.value = viewportState.value.normalized()
+                                        .timeAtX(change.position.x, width)
+                                    change.consume()
+                                }
+                                TimelineGesture.Pan -> {
+                                    val dx = change.position.x - lastX
+                                    if (dx != 0f) {
+                                        viewportState.value = viewportState.value.normalized()
+                                            .panByPixels(dx, width)
+                                    }
+                                    lastX = change.position.x
+                                    change.consume()
+                                }
+                                TimelineGesture.Transform -> change.consume()
+                                TimelineGesture.Pending -> Unit
+                            }
                         }
                     }
                 },
         ) {
-            val width = size.width
+            // 在绘制阶段读取当前视口与播放位置：视口/播放头变化只重绘，不重组整页。
+            val activeViewport = viewportState.value.normalized()
+            val currentUs = playback.timeUs().coerceIn(0L, totalUs)
+            val width = size.width.coerceAtLeast(1f)
             val height = size.height
             val rulerBottom = 22.dp.toPx()
             val barTop = 28.dp.toPx()
@@ -134,82 +251,91 @@ internal fun WorkspaceTimeline(
             val barCenter = (barTop + barBottom) / 2f
             val barArea = (barBottom - barTop).coerceAtLeast(1f)
 
-            // 刻度与时间标签：按真实项目时长等分。
-            for (index in 0..4) {
-                val x = width * index / 4f
-                drawLine(ViewerTrack, Offset(x, rulerBottom), Offset(x, rulerBottom + 3.dp.toPx()), 1.dp.toPx())
-                val layout = measure.measure(tickLabels[index], labelStyle)
+            // 刻度与时间标签：随可见窗口更新，布局按标签缓存复用，播放期间不重复测量文字。
+            val ticks = activeViewport.tickTimes(4)
+            val tickLayouts = tickCache.layoutsFor(ticks)
+            ticks.forEachIndexed { index, timeUs ->
+                val x = activeViewport.xForTime(timeUs, width)
+                if (x in -1f..(width + 1f)) {
+                    drawLine(ViewerTrack, Offset(x, rulerBottom), Offset(x, rulerBottom + 3.dp.toPx()), 1.dp.toPx())
+                }
+                val layout = tickLayouts.getOrNull(index) ?: return@forEachIndexed
                 val labelX = when (index) {
-                    0 -> 8.dp.toPx()
-                    4 -> width - layout.size.width - 8.dp.toPx()
-                    else -> (x - layout.size.width / 2f).coerceIn(0f, width - layout.size.width)
+                    0 -> if (activeViewport.visibleStartUs == 0L) 8.dp.toPx() else (x + 2.dp.toPx())
+                        .coerceIn(0f, (width - layout.size.width).coerceAtLeast(0f))
+                    ticks.lastIndex -> (x - layout.size.width - 4.dp.toPx())
+                        .coerceIn(0f, (width - layout.size.width).coerceAtLeast(0f))
+                    else -> (x - layout.size.width / 2f)
+                        .coerceIn(0f, (width - layout.size.width).coerceAtLeast(0f))
                 }
                 drawText(layout, topLeft = Offset(labelX, 2.dp.toPx()))
             }
 
-            // 留言密度（没有数据时保持空白，不绘制虚构波形）。
+            // 留言密度（没有数据时保持空白，不绘制虚构波形），按项目时间映射到可见窗口。
+            val peak = density.maxOrNull()?.coerceAtLeast(1) ?: 1
+            val binDurationUs = totalUs.toDouble() / density.size.coerceAtLeast(1)
             if (density.isNotEmpty()) {
-                val peak = density.maxOrNull()?.coerceAtLeast(1) ?: 1
-                val bin = width / density.size
-                val barWidth = (bin * 0.56f).coerceAtLeast(1.5f)
                 density.forEachIndexed { index, count ->
                     if (count <= 0) return@forEachIndexed
+                    val centerTimeUs = (index * binDurationUs + binDurationUs / 2.0).toLong()
+                    val x = activeViewport.xForTime(centerTimeUs, width)
+                    if (x < -2.dp.toPx() || x > width + 2.dp.toPx()) return@forEachIndexed
+                    val binWidthPx = (binDurationUs / activeViewport.visibleDurationUs * width).toFloat()
+                    val barWidth = (binWidthPx * 0.56f).coerceAtLeast(1.5f)
                     val h = (barArea * count / peak).coerceAtLeast(3.dp.toPx())
                     drawLine(
                         color = ViewerTrack,
-                        start = Offset(index * bin + bin / 2f, barCenter - h / 2f),
-                        end = Offset(index * bin + bin / 2f, barCenter + h / 2f),
+                        start = Offset(x, barCenter - h / 2f),
+                        end = Offset(x, barCenter + h / 2f),
                         strokeWidth = barWidth,
                         cap = StrokeCap.Round,
                     )
                 }
             }
 
-            // 选区与外部遮罩：选区使用品牌荧光绿 + 形状双编码。
-            val startX = width * (rangeStart.toFloat() / durationUs)
-            val endX = width * (rangeEnd.toFloat() / durationUs)
-            val selectionWidth = (endX - startX).coerceAtLeast(2.dp.toPx())
-            if (rangeStart > 0L || rangeEnd < durationUs) {
-                drawRect(Color.Black.copy(alpha = 0.35f), Offset(0f, rulerBottom), Size(startX, height - rulerBottom))
+            // 选区与外部遮罩：导出区间按输出时长口径绘制，超出导出范围的区域保持遮罩。
+            val startX = activeViewport.xForTime(rangeStart, width)
+            val endX = activeViewport.xForTime(rangeEnd, width)
+            val selectionLeft = startX.coerceIn(0f, width)
+            val selectionRight = endX.coerceIn(0f, width)
+            val selectionWidth = (selectionRight - selectionLeft).coerceAtLeast(2.dp.toPx())
+            if (rangeStart > 0L || rangeEnd < outputUs || outputUs < totalUs) {
                 drawRect(
                     Color.Black.copy(alpha = 0.35f),
-                    Offset(endX, rulerBottom),
-                    Size((width - endX).coerceAtLeast(0f), height - rulerBottom),
+                    Offset(0f, rulerBottom),
+                    Size(selectionLeft, height - rulerBottom),
+                )
+                val maskStart = if (rangeEnd < totalUs) selectionRight else width
+                drawRect(
+                    Color.Black.copy(alpha = 0.35f),
+                    Offset(maskStart, rulerBottom),
+                    Size((width - maskStart).coerceAtLeast(0f), height - rulerBottom),
                 )
             }
             drawRoundRect(
                 color = ViewerAccent.copy(alpha = 0.14f),
-                topLeft = Offset(startX, barTop),
+                topLeft = Offset(selectionLeft, barTop),
                 size = Size(selectionWidth, barBottom - barTop),
                 cornerRadius = CornerRadius(6.dp.toPx()),
             )
             drawRoundRect(
                 color = ViewerAccent,
-                topLeft = Offset(startX, barTop),
+                topLeft = Offset(selectionLeft, barTop),
                 size = Size(selectionWidth, barBottom - barTop),
                 cornerRadius = CornerRadius(6.dp.toPx()),
                 style = Stroke(width = 2.dp.toPx()),
             )
 
-            // 播放头：白色竖线 + 顶部圆点，与选区颜色区分。
-            val playheadX = width * (currentUs.toFloat() / durationUs)
-            drawLine(
-                color = ViewerForeground,
-                start = Offset(playheadX, rulerBottom),
-                end = Offset(playheadX, height - 4.dp.toPx()),
-                strokeWidth = 2.dp.toPx(),
-                cap = StrokeCap.Round,
-            )
-            drawCircle(ViewerForeground, radius = 3.dp.toPx(), center = Offset(playheadX, rulerBottom))
-
             // 密度柱在选区内的部分叠加一层品牌绿，帮助识别当前导出范围。
             if (density.isNotEmpty()) {
-                val peak = density.maxOrNull()?.coerceAtLeast(1) ?: 1
-                val bin = width / density.size
-                val barWidth = (bin * 0.56f).coerceAtLeast(1.5f)
                 density.forEachIndexed { index, count ->
-                    val x = index * bin + bin / 2f
-                    if (count <= 0 || x < startX || x > endX) return@forEachIndexed
+                    if (count <= 0) return@forEachIndexed
+                    val centerTimeUs = (index * binDurationUs + binDurationUs / 2.0).toLong()
+                    if (centerTimeUs < rangeStart || centerTimeUs > rangeEnd) return@forEachIndexed
+                    val x = activeViewport.xForTime(centerTimeUs, width)
+                    if (x < -2.dp.toPx() || x > width + 2.dp.toPx()) return@forEachIndexed
+                    val binWidthPx = (binDurationUs / activeViewport.visibleDurationUs * width).toFloat()
+                    val barWidth = (binWidthPx * 0.56f).coerceAtLeast(1.5f)
                     val h = (barArea * count / peak).coerceAtLeast(3.dp.toPx())
                     drawLine(
                         color = ViewerAccent.copy(alpha = 0.82f),
@@ -220,7 +346,89 @@ internal fun WorkspaceTimeline(
                     )
                 }
             }
+
+            // 播放头：白色竖线 + 顶部圆点，与选区颜色区分。
+            val playheadX = activeViewport.xForTime(currentUs, width)
+            if (playheadX in -8.dp.toPx()..(width + 8.dp.toPx())) {
+                drawLine(
+                    color = ViewerForeground,
+                    start = Offset(playheadX, rulerBottom),
+                    end = Offset(playheadX, height - 4.dp.toPx()),
+                    strokeWidth = 2.dp.toPx(),
+                    cap = StrokeCap.Round,
+                )
+                drawCircle(ViewerForeground, radius = 3.dp.toPx(), center = Offset(playheadX, rulerBottom))
+            }
         }
+    }
+}
+
+/**
+ * 临时预览横幅：显示当前定位/预览目标与定位错误，并提供显式「退出预览」恢复首次锚点。
+ */
+@Composable
+internal fun PlaybackPreviewBanner(playback: EditorPlayback, modifier: Modifier = Modifier) {
+    val label = playback.previewLabel
+    val error = playback.locateError
+    val clipActive = playback.clip != null
+    if (!clipActive && error == null) return
+    Column(
+        modifier.fillMaxWidth().padding(horizontal = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        if (clipActive) {
+            Row(
+                Modifier.fillMaxWidth().testTag("playback.previewBanner"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = if (label != null) stringResource(R.string.playback_preview_label, label)
+                    else stringResource(R.string.range_preview_mode),
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = ViewerSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                TextButton(
+                    onClick = { playback.exitPreview() },
+                    modifier = Modifier.heightIn(min = WorkspaceSpacing.touch).testTag("playback.exitPreview"),
+                ) { Text(stringResource(R.string.playback_exit_preview)) }
+            }
+        }
+        if (error != null) {
+            Text(
+                text = error,
+                modifier = Modifier.testTag("playback.locateError"),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+    }
+}
+
+private const val MAX_TICK_FONT_SCALE = 1.4f
+private const val MAX_CACHED_TICK_LABELS = 64
+
+/** 时间尺刻度文字布局缓存：同一组刻度（播放推进期间不变）直接复用，避免逐帧测量文字。 */
+private class TimelineTickCache(
+    private val measure: TextMeasurer,
+    private val style: TextStyle,
+) {
+    private var lastTicks: List<Long> = emptyList()
+    private var lastLayouts: List<TextLayoutResult> = emptyList()
+    private val byLabel = HashMap<String, TextLayoutResult>()
+
+    fun layoutsFor(ticks: List<Long>): List<TextLayoutResult> {
+        if (ticks == lastTicks) return lastLayouts
+        lastTicks = ticks
+        if (byLabel.size > MAX_CACHED_TICK_LABELS) byLabel.clear()
+        lastLayouts = ticks.map { tick ->
+            val label = formatTimelineTime(tick)
+            byLabel.getOrPut(label) { measure.measure(label, style) }
+        }
+        return lastLayouts
     }
 }
 

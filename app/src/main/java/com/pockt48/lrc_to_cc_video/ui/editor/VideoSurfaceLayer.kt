@@ -37,6 +37,10 @@ import com.pockt48.lrc_to_cc_video.domain.model.videoRegionBounds
  * 下解码帧按视图尺寸填满 TextureView，FILL 的非等比缩放还原视频正确宽高比。矩阵参数见
  * [videoPreviewMatrix]，纯数值、可 JVM 单测。
  */
+private class SurfaceAttachment {
+    var view: TextureView? = null
+}
+
 @Composable
 internal fun VideoSurfaceLayer(
     player: VideoPlayer,
@@ -73,16 +77,19 @@ internal fun VideoSurfaceLayer(
     val matrix = remember(content, visibleLeft, visibleTop, visibleWidth, visibleHeight, physicalPerOutputPx) {
         videoPreviewMatrix(content, visibleLeft, visibleTop, visibleWidth, visibleHeight, physicalPerOutputPx)
     }
+    val attachment = remember(player) { SurfaceAttachment() }
 
     AndroidView(
         factory = { context ->
             TextureView(context).also { view ->
+                attachment.view = view
                 view.outlineProvider = viewportOutline
                 view.clipToOutline = true
                 player.attachSurface(view)
             }
         },
         update = { view ->
+            attachment.view = view
             player.attachSurface(view)
             // 视口尺寸随视频区域变化，轮廓要重算，否则裁剪边界会停留在旧尺寸。
             view.invalidateOutline()
@@ -92,7 +99,13 @@ internal fun VideoSurfaceLayer(
             .offset(x = (visibleLeft * dpPerOutputPx).dp, y = (visibleTop * dpPerOutputPx).dp)
             .size(width = (visibleWidth * dpPerOutputPx).dp, height = (visibleHeight * dpPerOutputPx).dp),
     )
-    DisposableEffect(player) { onDispose { player.detachSurface() } }
+    DisposableEffect(player, attachment) {
+        onDispose {
+            // 仅解绑本图层持有的输出面，避免旧工作台/全屏销毁时误清理新页面刚绑定的画面。
+            attachment.view?.let(player::detachSurface) ?: player.detachSurface()
+            attachment.view = null
+        }
+    }
 }
 
 /** 视口轮廓 = 视图自身矩形，配合 [View.setClipToOutline] 把纹理裁到视口边界。 */

@@ -35,6 +35,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pockt48.lrc_to_cc_video.domain.ai.AiHighlightRules
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceScaffold
+import com.pockt48.lrc_to_cc_video.ui.editor.PauseVideoOnBackground
 import com.pockt48.lrc_to_cc_video.ui.editor.VideoPlayer
 import com.pockt48.lrc_to_cc_video.ui.editor.VideoPlayerStatus
 import com.pockt48.lrc_to_cc_video.ui.theme.WorkspaceSpacing
@@ -58,6 +59,8 @@ internal fun AiPreviewScreen(
     val durationMs = state.job.result?.durationMs ?: (asset?.metadata?.durationUs?.div(1_000) ?: 0L)
     val positionMs = remember { mutableLongStateOf(0L) }
     var seeked by remember(asset?.id, target?.startMs) { mutableStateOf(false) }
+    val surfaceView = remember { mutableStateOf<TextureView?>(null) }
+    PauseVideoOnBackground(videoPlayer)
 
     LaunchedEffect(videoPlayer, asset?.id, canPlay) {
         if (videoPlayer == null) return@LaunchedEffect
@@ -87,7 +90,8 @@ internal fun AiPreviewScreen(
     DisposableEffect(videoPlayer) {
         onDispose {
             videoPlayer?.pause()
-            videoPlayer?.detachSurface()
+            surfaceView.value?.let { videoPlayer?.detachSurface(it) } ?: videoPlayer?.detachSurface()
+            surfaceView.value = null
         }
     }
 
@@ -128,9 +132,15 @@ internal fun AiPreviewScreen(
                                 val aspect = videoAspect ?: AiPreviewLayout.DEFAULT_ASPECT
                                 AndroidView(
                                     factory = { context ->
-                                        TextureView(context).also { view -> videoPlayer.attachSurface(view) }
+                                        TextureView(context).also { view ->
+                                            surfaceView.value = view
+                                            videoPlayer.attachSurface(view)
+                                        }
                                     },
-                                    update = { view -> videoPlayer.attachSurface(view) },
+                                    update = { view ->
+                                        surfaceView.value = view
+                                        videoPlayer.attachSurface(view)
+                                    },
                                     modifier = Modifier
                                         .aspectRatio(
                                             aspect,
