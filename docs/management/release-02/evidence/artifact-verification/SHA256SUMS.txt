@@ -1,2 +1,2 @@
-ad76319737ca0c0a0c14bfa13d8df06eae9b667042790bbc16ab423027605206  app/build/outputs/apk/release/app-release.apk
-6e91cf6560b1230f1e51b121946ec4dff2555060b8bcf706e64c51d2d57716e4  app/build/outputs/bundle/release/app-release.aab
+6173a874cac3f430672707561b3a0d9abb27c01acd6519baa2e6e9993f3598c6  app/build/outputs/apk/release/app-release.apk
+d9ce8d194922debc1759bab9d72c628bcec32b7024492f0cdcc566f0847004a0  app/build/outputs/bundle/release/app-release.aab

@@ -16,17 +16,18 @@
 
 ## 2. 非阻塞但需发布前补验（CONDITIONAL / 正式密钥到位后）
 
-1. **正式签名构建与覆盖升级**：必须用正式 keystore 重新执行 `assembleRelease`/`bundleRelease`、`verify_release_artifacts.sh`、真实历史正式包覆盖安装与数据保留检查；临时测试签名 v1→v2（及 v3 若执行）仅证明机制。
+1. **正式签名构建与覆盖升级**：必须用正式 keystore 重新执行 `assembleRelease`/`bundleRelease`、`verify_release_artifacts.sh`、真实历史正式包覆盖安装与数据保留检查；临时测试签名 v1→v2 升级与 v4 最终源码静态构建仅证明机制。
 2. **GitHub Actions 受保护流水线实跑**：`.github/workflows/android-release.yml` 仅静态配置与本地等价步骤验证；需配置 `release-signing` Environment Required reviewers 与 Secrets 后执行一次人工触发验证（不自动发布商店/Release）。
 3. **Release 包专项手工走查**：最终代码的临时签名 Release 已复跑构建/签名/SDK 工具检查与冒烟；剪映导入、系统分享、系统播放器首播、真实 AI 历史任务（正式门禁默认关闭）、模板创建恢复在 Release 上未逐一复测（Debug/UE100 历史证据存在）。
-4. **多版本连续升级**：若只完成 v1→v2（或 v2→v3）短链，需在正式密钥后补长链升级与回退失败保护验证。
+4. **多版本连续升级**：本轮仅完成 v1→v2 覆盖升级（v4 最终源码仅完成静态构建/SDK 校验，未覆盖安装设备），需在正式密钥后补多轮连续升级与失败回退保护验证。
 5. **其他厂商系统与机型**：真机仅 HUAWEI NOH-AN00（HarmonyOS 4.2 / API 31）；OPPO/vivo/小米/荣耀等仅代码级 OEM 提示与单元测试，未逐一真机验证后台策略。
 6. **30 分钟 1080p30 / 10 分钟 1080p60 设备能力**：以本轮实测结果为准（见 [long-video-test-report.md](long-video-test-report.md)）；不同编码器性能与温升可能不同。
 7. **故障注入直接性**：真实写满存储中途 `ENOSPC` 与 `MediaStore.insert/update` 抛错未直接注入（不填满真实设备存储），采用异常映射/队列/校验等价测试；如具备系统级故障注入实验室可补。
 8. **其余恢复路径**：强杀恢复、整机重启恢复、AI 批量强制终止恢复、5 分钟熄屏冻结恢复均已实测 PASS；编码器异常退出/发布阶段中断由 `ExportArtifactVerifierTest`/`ExportCoordinatorGateTest` 的异常注入与失败校验覆盖（未真实拔电/破坏系统）。
 9. **通知栏取消按钮人工点击**：服务取消路径已由自动化测试覆盖，本轮未人工点击通知按钮走查。
 10. **`testReleaseUnitTest`**：当前 Gradle 工程未生成该任务（仅 `testDebugUnitTest`），按 N/A 记录，未用其他任务冒充执行。
-11. **测试工具观察**：`ExportCoordinatorEngineTest` 部分启动真实 ExportService 的用例组合运行时出现过 instrumentation 进程测试完成后未自行退出的现象（6 个用例均打印通过点，最终 force-stop 收尾）；不影响生产进程生命周期（独立导出 30 分钟/冻结恢复/强杀测试服务均正常 stop），后续可单独排查测试侧非守护线程。
+11. **已修复：长视频 Finalizing 校验防误杀**：`ExportArtifactVerifier` 将容器扫描与 FFmpeg 完整解码进展回传给卡死检测器，避免慢速设备/长视频校验超过 180s 被误判卡死；真正失去进展仍会超时失败。
+12. **已复核：测试环境挂起**：`ExportCoordinatorEngineTest` 恢复/取消/重复提交 6 用例组合复测两次均 `OK (6 tests)` 干净退出，前期一次挂起为设备环境因素，无需生产代码修改。
 
 ## 3. 已确认非阻塞/可接受项
 

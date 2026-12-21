@@ -14,7 +14,7 @@
 
 ## B. 代码质量门禁
 
-- [ ] `./gradlew :app:testDebugUnitTest` 通过且无删除/弱化测试。 **状态：PASS（132 类 / 992 用例）**
+- [ ] `./gradlew :app:testDebugUnitTest` 通过且无删除/弱化测试。 **状态：PASS（132 类 / 994 用例）**
 - [ ] `./gradlew :app:lintDebug` 无 errors 且未关闭检测器。 **状态：PASS（0 errors / 143 warnings / 1 hint）**
 - [ ] `./gradlew :app:assembleDebug :app:assembleDebugAndroidTest` 通过。 **状态：PASS**
 - [ ] `./gradlew :app:lintRelease` 通过。 **状态：PASS（0 errors / 142 warnings / 1 hint）**

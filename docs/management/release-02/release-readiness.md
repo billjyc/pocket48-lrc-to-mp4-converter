@@ -55,4 +55,5 @@
 | 其他厂商后台策略差异 | 低-中 | OEM 列表提示 + 统一卡死超时兜底；未真机覆盖 |
 | 真实 ENOSPC/MediaStore insert 直接注入缺失 | 低 | 等价注入/校验失败不发布覆盖；发布前可补实验室注入 |
 | Release 手工项未全量复验 | 低（需补验） | 正式密钥到位后按清单复验 |
-| 测试工程 `ExportCoordinatorEngineTest` 组合运行挂起 | 低（测试工具） | 生产服务生命周期已由 30m 导出/冻结恢复/强杀测试验证；可后续单独排查 |
+| 长视频 Finalizing 校验误判卡死 | 已修复 | 容器扫描/FFmpeg 解码进展回传检测器；真卡住仍会超时失败（JVM+设备断言） |
+| 测试环境挂起（ExportCoordinatorEngineTest） | 已复核关闭 | 6 用例组合复测两次 `OK (6 tests)` 干净退出 |

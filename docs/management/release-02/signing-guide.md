@@ -67,7 +67,7 @@
 本轮在 `/tmp` 生成了**仅用于隔离构建流程验证**的临时自签名密钥（从未提交、从未作为正式发布身份）：
 
 - 早期临时密钥 `CN=Muke Release02 Temporary Test Only`（SHA-256 `d439c577dca5c78bb05d77db5fcee05f5a06aa9beb03f0c1542897d2f51ffb3d`）：用于 v1/v2 构建、运行冒烟与覆盖升级验证；
-- 最终源码临时密钥 `CN=Muke Release02 Temporary Test Only Final`（SHA-256 `2e52bb61c9740aa6a11e44527542db5f1c0074b0fbe0b483b1566595a9648826`）：用于最终源码 v3 APK/AAB 构建与 SDK 工具校验。
+- 最终源码临时密钥 `CN=Muke Release02 Temporary Test Only Final`（SHA-256 `09bf50dc00d740c353723054495e6c20f77c88bd3401646451ba3a61189becf2`）：用于最终源码 v4 APK/AAB 构建与 SDK 工具校验。
 
 验证结果见 [build-verification.md](build-verification.md)。正式签名到位后必须以正式 keystore 重新构建、验证指纹并重新签发 RC；任何临时密钥产物不得作为正式发布包。
 

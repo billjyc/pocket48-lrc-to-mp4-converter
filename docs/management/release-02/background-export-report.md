@@ -52,6 +52,7 @@
 - 双条件：`sinceProgress ≥ 阈值 && sinceOutput ≥ 阈值`（无进度且输出文件字节不增长）才判定不活跃卡死。
 - 冻结 gap：`sinceHeartbeat ≥ 阈值` 同样判定卡死，覆盖 HarmonyOS 解冻瞬间编码器先回调一次进度、随后心跳才执行的情况（否则会被误当作正常推进）。
 - 进度推进、阶段切换、输出增长、异常记录都会刷新活跃时间；测试覆盖正常慢速导出 360 秒不被误杀、无进度但文件持续增长 600 秒不被误杀。
+- **长视频 Finalizing 校验防误杀（本轮修复）**：Finalizing 阶段会对成片执行容器全 sample 扫描与 FFmpeg 完整解码，30m 1080p30 实测该校验已耗时约 89s；低端设备或更长/更高帧率视频校验超过 180s 时，仅靠进度百分比/输出大小会误判卡死。`ExportArtifactVerifier` 现将容器扫描（每 1024 个 sample）与 FFmpeg 解码进度（`onProgress`）通过 `onActivity` 回传给 `ExportStallDetector`，刷新活跃时间但不改变对外 99% 进度；校验真正失去进展（无回调、无进度、无输出增长）超过阈值时仍判定卡死。新增 JVM 用例 `verificationActivityKeepsSlowFinalizingAliveButDetectsTrueHang` 与设备断言（校验期间进展回调次数 >0）。
 - 诊断字段：`taskId`、`stage`、`progress`、`elapsedMs`、`sinceProgressMs`、`sinceOutputMs`、`sinceHeartbeatMs`、`outputBytes`、`outputByteDelta`、`framesEstimate`、`audioProgressMsEstimate`、`lastErrorType`、`stalled`；不包含弹幕文本、素材路径、账号等敏感信息。
 - 每次心跳写入 `noBackupFilesDir/last_export_diagnostics.json`（原子写入），并输出单行日志供 logcat/现场诊断。
 - 判定卡死后抛 `ExportStalledException : CancellationException`；`ExportService` 通过 `coordinator.consumeStalled(id)` 归类为 `Failed(kind=Timeout)`，清理缓存临时文件、不发布半成品、释放服务与 WakeLock；UI 保持可重试，不永久停在处理中。

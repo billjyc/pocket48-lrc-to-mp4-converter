@@ -1,4 +1,4 @@
-package: name='com.pockt48.lrc_to_cc_video' versionCode='3' versionName='1.0.2-release02-test' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
+package: name='com.pockt48.lrc_to_cc_video' versionCode='4' versionName='1.0.3-release02-test' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
 minSdkVersion:'28'
 targetSdkVersion:'37'
 uses-permission: name='android.permission.INTERNET'

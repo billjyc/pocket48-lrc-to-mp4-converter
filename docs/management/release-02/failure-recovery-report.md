@@ -26,7 +26,7 @@
 
 - `ExportStallDetector` / `ExportDiagnosticsStore`：10 秒心跳、默认 180 秒阈值；无进度且文件不增长或心跳 gap 超阈值才判定卡死；结构化诊断不含用户敏感内容；持久化 `last_export_diagnostics.json`。
 - `ExportCoordinator` watchdog：判定卡死后取消编码协程并记为 `stalled`，由 `ExportService` 转为 `Failed(kind=Timeout, message="导出长时间无进度…请重试")`，清理临时文件、不发布半成品、释放 WakeLock/FGS。
-- JVM 测试 `ExportStallDetectorTest`：7/7 PASS（含慢速导出 360s 不误杀、无进度但输出增长 600s 不误杀、无进度无增长 180s 判定、阶段推进重置、冻结 gap 检测、诊断字段与可操作错误文案、生产阈值 ≥180s）。
+- JVM 测试 `ExportStallDetectorTest`：8/8 PASS（含慢速导出 360s 不误杀、无进度但输出增长 600s 不误杀、无进度无增长 180s 判定、阶段推进重置、冻结 gap 检测、Finalizing 校验进展防误杀与真卡死判定、诊断字段与可操作错误文案、生产阈值 ≥180s）。
 - 真机 5 分钟熄屏冻结恢复：`Failed(Timeout)`、`tempExists=false`、`wakeLockStillHeld=false`、journal 非 `saved`、短导出重试 `Saved` 且可读（PASS，证据见 [evidence/freeze-recovery.txt](evidence/freeze-recovery.txt)）。
 
 ## 3. 进程死亡与重启恢复
@@ -89,14 +89,15 @@ afterRetry:
 | `ExportCoordinatorEngineTest#restoreDeletesPendingGalleryRecordLeftByKilledProcess` | 1 | PASS：清理被杀进程遗留的 `IS_PENDING=1` 相册记录 |
 | `ExportJournalTest` | 8 | PASS：engine/mode/批量记录读写、旧记录回落、按任务 ID 回查 |
 | `ExportCoordinatorGateTest` | 11 | PASS：并发/取消租约/回滚不串任务日志、校验失败不发布不留临时文件 |
-| `ExportArtifactVerifierTest` | 9 | PASS：容器/帧数/解码校验、损坏文件 fail-closed、取消清理 |
+| `ExportArtifactVerifierTest` | 9 | PASS：容器/帧数/解码校验、损坏文件 fail-closed、取消清理、Finalizing 校验进展回调 >0 |
 | `Phase105MediaSpecsDeviceTest` | 1 | PASS：竖屏 720×1280@30 60 帧、PTS 0/1.967s、无残留 |
+| `ExportCoordinatorEngineTest`（恢复/取消/重复提交/缺失素材 6 用例组合） | 6 | PASS：`OK (6 tests)`，11.2s 干净退出 |
 
-> 说明：`ExportCoordinatorEngineTest` 中部分启动真实 ExportService 的取消/通知用例如在本轮组合运行时出现测试进程退出挂起（6 个用例结果已打印为通过点，但 instrumentation 未自行退出，最终 `am force-stop` 收尾），未将其作为本轮通过证据；取消/重复提交行为由上述 Gate/Verifier/JVM 协调器测试覆盖。该挂起不影响生产导出进程（独立 `ExportService` 生命周期正常结束）。
+> 说明：`ExportCoordinatorEngineTest` 上述 6 用例组合在首次运行后曾出现 instrumentation 进程未自行退出的环境性挂起；在保持屏幕唤醒/主界面可见后复测两次均 `OK (6 tests)` 干净退出，未修改生产服务逻辑。
 
 ### 3.4 历史/自动化覆盖（既有实现，本轮回归执行）
 
-- `ExportCoordinatorEngineTest` 相关逻辑在既有 phase-10.5 报告中有完整覆盖；本轮通过 JVM 993 用例与设备 Gate/Verifier/Journal 回归确认未破坏。
+- `ExportCoordinatorEngineTest` 相关逻辑在既有 phase-10.5 报告中有完整覆盖；本轮通过 JVM 994 用例与设备 Gate/Verifier/Journal 与 EngineTest 6 用例组合回归确认未破坏。
 - 取消/重试/幂等不重复发布：`ProjectExportCoordinatorTest`（`restorePublishedTaskWithoutBatchSuccessRecordMapsSucceededWithoutDuplicate`、`restoredOnlyRetriesDefinitelyUnsuccessfulItemsAndIsIdempotent`、`repeatedRestoreAndRetryDoNotRepublishPublishedWork` 等）、`AiClipExportCoordinatorTest`（`restoreReconcilesInterruptedClipsPersistsAndIsolatesAccounts`、`resumePendingAndRetryInterruptedOnlySubmitsUnfinishedClips`）。
 - 重启/强停策略：编码器不支持可靠断点续编码，恢复策略明确为「标记 `Interrupted` / 可重试 `Failed(Timeout)` + 清理临时文件 + 从头重新导出」，不伪造断点续传；原项目与原始素材不受影响。
 

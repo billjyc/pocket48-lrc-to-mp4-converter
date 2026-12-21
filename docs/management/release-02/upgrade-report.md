@@ -27,7 +27,7 @@
 | 历史作品查看 | 相册目录与作品历史数据源存在升级前导出作品 | **PASS（数据源存在；历史页/分享未重复 UI 走查）**：`/sdcard/Movies/直播弹幕/幕刻_20261222_004106_645_349cf3ba.mp4` 未受影响 | 相册列表 |
 | AI 历史任务恢复 | Release 正式 AI 门禁关闭，首页明确显示“正式 AI 服务尚未启用”；Debug `Ai02CacheAndAccountDeviceTest` 负责 AI 历史任务恢复回归 | **PASS（Release 门禁）/ 真实 AI 历史任务 NOT TESTED** | 首页截图；JVM/设备 AI 测试 |
 | 素材恢复/模板恢复 | 项目素材路径与最近项目在升级后保留；模板未创建，模板恢复依赖 Debug/历史专项测试 | **PASS（项目与素材）/ 模板创建恢复 NOT TESTED（本轮 Release 未创建模板）** | 升级截图 |
-| 多版本连续升级 | 本轮仅验证 v1→v2 一次连续覆盖；未执行 v2→v3 长链 | **PARTIAL / NOT TESTED（多轮）** | — |
+| 多版本连续升级 | 本轮仅验证 v1→v2 一次连续覆盖；最终源码 v4 为不同临时密钥仅静态验证，未覆盖安装 | **PARTIAL / NOT TESTED（多轮）** | — |
 | 缓存清理/权限重新授权 | 升级后未清除应用数据；通知权限在升级后仍授予；素材权限撤销恢复由 Debug `RelinkSheetTest`/`VideoAssetStoreTest` 覆盖 | **PASS（数据保留/通知）**；Release 素材撤销未重复 | — |
 | 低存储空间场景 | 不填充用户真实存储；失败注入由 `ExportCoordinatorGateTest`/`ExportArtifactVerifierTest`/`B05AcceptanceTest` 历史覆盖，本轮未在 Release 包注入 | **NOT TESTED（Release）** | — |
 | 正式签名覆盖升级兼容 | 需要正式历史 APK 与正式 keystore 证书指纹 | **BLOCKED（#116）** | [signing-guide.md](signing-guide.md) |

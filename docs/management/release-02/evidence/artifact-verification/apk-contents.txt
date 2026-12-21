@@ -3,9 +3,9 @@ Archive:  app/build/outputs/apk/release/app-release.apk
 ---------  ---------- -----   ----
        56  01-01-1981 01:01   META-INF/com/android/build/gradle/app-metadata.properties
        42  01-01-1981 01:01   META-INF/version-control-info.textproto
-     9960  01-01-1981 01:01   assets/dexopt/baseline.prof
+     9957  01-01-1981 01:01   assets/dexopt/baseline.prof
      1269  01-01-1981 01:01   assets/dexopt/baseline.profm
- 11834812  01-01-1981 01:01   classes.dex
+ 11838620  01-01-1981 01:01   classes.dex
   4346296  01-01-1981 01:01   classes2.dex
     10096  01-01-1981 01:01   lib/arm64-v8a/libandroidx.graphics.path.so
   8293592  01-01-1981 01:01   lib/arm64-v8a/libavcodec.so
@@ -193,4 +193,4 @@ Archive:  app/build/outputs/apk/release/app-release.apk
       718  01-01-1981 01:01   res/yw.webp
    538080  01-01-1981 01:01   resources.arsc
 ---------                     -------
- 45600527                     191 files
+ 45604332                     191 files

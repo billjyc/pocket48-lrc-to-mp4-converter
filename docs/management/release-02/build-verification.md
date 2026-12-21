@@ -18,7 +18,7 @@
 本轮使用两个仅在 `/tmp` 下生成、未入库未提交的临时测试自签名密钥（均非正式发布身份）：
 
 1. 早期临时密钥 `/tmp/release02-temp.keystore`：`CN=Muke Release02 Temporary Test Only, OU=QA, O=Test Only`，证书 SHA-256 `d439c577dca5c78bb05d77db5fcee05f5a06aa9beb03f0c1542897d2f51ffb3d`，用于 v1/v2 构建、Release 运行冒烟与 v1→v2 覆盖升级验证。
-2. 最终代码（含 #129 heartbeat gap 最终改动）临时密钥 `/tmp/release02-temp-final.keystore`：`CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only`，证书 SHA-256 `2e52bb61c9740aa6a11e44527542db5f1c0074b0fbe0b483b1566595a9648826`，用于最终源码的 Release APK/AAB 构建与 SDK 工具验证。
+2. 最终代码（含 #129 心跳 gap 与 Finalizing 校验进展上报修复）临时密钥 `/tmp/release02-temp-final.keystore`：`CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only`，证书 SHA-256 `09bf50dc00d740c353723054495e6c20f77c88bd3401646451ba3a61189becf2`，用于最终源码的 Release APK/AAB 构建与 SDK 工具验证。
 
 最终代码构建命令（密码通过环境变量注入，不落库、不打印）：
 
@@ -26,15 +26,15 @@
 MUKE_RELEASE_STORE_FILE=/tmp/release02-temp-final.keystore \
 MUKE_RELEASE_STORE_PASSWORD=*** MUKE_RELEASE_KEY_ALIAS=release02-temp MUKE_RELEASE_KEY_PASSWORD=*** \
 ./gradlew :app:assembleRelease :app:bundleRelease \
-  -PmukeVersionCode=3 -PmukeVersionName=1.0.2-release02-test
+  -PmukeVersionCode=4 -PmukeVersionName=1.0.3-release02-test
 ```
 
-结果：**BUILD SUCCESSFUL**（R8 minify/资源优化/lintVitalRelease/package/signReleaseBundle 全部完成，耗时 2m59s）。
+结果：**BUILD SUCCESSFUL**（R8 minify/资源优化/lintVitalRelease/package/signReleaseBundle 全部完成，耗时 2m33s）。
 
 | 产物 | 大小 | SHA-256 | 备注 |
 |---|---:|---|---|
-| **最终源码** `app-release.apk`（v3 临时构建，versionCode=3 / 1.0.2-release02-test） | 45,702,166 B（44MB） | `ad76319737ca0c0a0c14bfa13d8df06eae9b667042790bbc16ab423027605206` | `apksigner`/`zipalign`/`aapt2`/Manifest 校验全部通过；运行冒烟见第 4 节说明 |
-| **最终源码** `app-release.aab`（v3 临时构建） | 24,157,360 B（23MB） | `6e91cf6560b1230f1e51b121946ec4dff2555060b8bcf706e64c51d2d57716e4` | `jarsigner` 验证通过；不自动发布 |
+| **最终源码** `app-release.apk`（v4 临时构建，versionCode=4 / 1.0.3-release02-test） | 45,702,166 B（44MB） | `6173a874cac3f430672707561b3a0d9abb27c01acd6519baa2e6e9993f3598c6` | `apksigner`/`zipalign`/`aapt2`/Manifest 校验全部通过；运行冒烟见第 4 节说明 |
+| **最终源码** `app-release.aab`（v4 临时构建） | 24,158,043 B（23MB） | `d9ce8d194922debc1759bab9d72c628bcec32b7024492f0cdcc566f0847004a0` | `jarsigner` 验证通过；不自动发布 |
 | 早期 `app-release.apk`（v1 临时构建） | 44MB | `d191b71b9237c3111ae25c909f93ad1dc14acae2a2c44cf0cd294d641f70c96a` | 用于 Release 运行冒烟 |
 | 升级测试 APK（v2，versionCode=2） | — | `2bd5f6ee76887698a2ea8219d399b14c20eea304ac60070c72a75e86b0d8f634` | 用于 v1→v2 覆盖升级与升级后运行验证 |
 | `mapping.txt` | 42MB / 347,518 行 | — | R8 mapping 已归档（`app/build/outputs/mapping/release/`） |
@@ -48,9 +48,9 @@ MUKE_RELEASE_STORE_PASSWORD=*** MUKE_RELEASE_KEY_ALIAS=release02-temp MUKE_RELEA
 
 | 检查项 | 命令 | 结果 |
 |---|---|---|
-| APK 签名 | `apksigner verify --verbose --print-certs app-release.apk` | **PASS**：`Verifies`；v2 scheme `true`（minSdk 28 无需 v1）；1 个签名者，证书与最终临时测试密钥一致（SHA-256 `2e52bb61...9648826`） |
+| APK 签名 | `apksigner verify --verbose --print-certs app-release.apk` | **PASS**：`Verifies`；v2 scheme `true`（minSdk 28 无需 v1）；1 个签名者，证书与最终临时测试密钥一致（SHA-256 `09bf50dc...becf2`） |
 | 4 字节/16KB 对齐 | `zipalign -c -P 16 -v 4 app-release.apk` | **PASS**：`Verification successful`（`zipalign.txt` 归档） |
-| 包名/版本/SDK | `aapt2 dump badging app-release.apk` | `package='com.pockt48.lrc_to_cc_video'`、`versionCode='3'`、`versionName='1.0.2-release02-test'`、`minSdkVersion='28'`、`targetSdkVersion='37'`、`compileSdkVersion='37'` |
+| 包名/版本/SDK | `aapt2 dump badging app-release.apk` | `package='com.pockt48.lrc_to_cc_video'`、`versionCode='4'`、`versionName='1.0.3-release02-test'`、`minSdkVersion='28'`、`targetSdkVersion='37'`、`compileSdkVersion='37'` |
 | 权限 | aapt2 badging | `INTERNET`、`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_DATA_SYNC`、`FOREGROUND_SERVICE_MEDIA_PROCESSING`、`POST_NOTIFICATIONS`、`WAKE_LOCK`、`ACCESS_NETWORK_STATE`、`WRITE_EXTERNAL_STORAGE(maxSdk=28)`；无新增敏感权限 |
 | Manifest 安全属性 | `aapt2 dump xmltree` | `allowBackup=false`、`usesCleartextTraffic=false`、存在 `networkSecurityConfig`；无 `debuggable=true`/`testOnly=true` |
 | 前台服务类型 | xmltree | `ExportService` `foregroundServiceType=0x00002001`（`dataSync` + `mediaProcessing`）；其他导出/通知服务类型符合预期；Launcher Activity exported=true，其余业务组件 exported=false |
@@ -61,7 +61,7 @@ MUKE_RELEASE_STORE_PASSWORD=*** MUKE_RELEASE_KEY_ALIAS=release02-temp MUKE_RELEA
 
 ## 4. Release 构建专项运行验证（临时签名，R8 生效）
 
-在 HUAWEI NOH-AN00 / Android 12 上安装早期临时签名 Release APK（v1/v2，正式包名 `com.pockt48.lrc_to_cc_video`，未安装历史正式 Release；最终源码 v3 已使用新临时密钥完成构建与 SDK 静态验证，因与设备上已装临时 v2 签名不同未覆盖安装，其运行时主链路与 v2 的差异仅为本轮 #129 心跳诊断改动，已由 Debug 真机冻结恢复/长视频测试覆盖）：
+在 HUAWEI NOH-AN00 / Android 12 上安装早期临时签名 Release APK（v1/v2，正式包名 `com.pockt48.lrc_to_cc_video`，未安装历史正式 Release；最终源码 v4 已使用新临时密钥完成构建与 SDK 静态验证，因与设备上已装临时 v2 签名不同未覆盖安装，其运行时主链路与 v2 的差异仅为本轮 #129 诊断/冻结校验进展上报改动，已由 Debug 真机冻结恢复/长视频/短导出回归测试与校验器设备测试覆盖）：
 
 | 项 | 结果 | 证据 |
 |---|---|---|

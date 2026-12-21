@@ -50,7 +50,7 @@
 |---|---|
 | 无签名/部分/keystore 不存在时打包 Release | FAIL-fast 明确报错（未生成 fallback 包） |
 | Debug / 测试 / Lint 不依赖正式签名 | PASS |
-| 最终源码临时签名 `assembleRelease`/`bundleRelease` + SDK 校验 | PASS（v3 APK SHA-256 `ad763197...7605206`；AAB `6e91cf65...d57716e4`；v2 签名、16KB 对齐、无 debuggable、仅 arm64-v8a/armeabi-v7a、无 Debug 入口、`AI_USE_FAKE=false`） |
+| 最终源码临时签名 `assembleRelease`/`bundleRelease` + SDK 校验 | PASS（v4 APK SHA-256 `6173a874...93598c6`；AAB `d9ce8d19...47004a0`；v2 签名、16KB 对齐、无 debuggable、仅 arm64-v8a/armeabi-v7a、无 Debug 入口、`AI_USE_FAKE=false`） |
 | 5 分钟熄屏冻结恢复（30m 720p 导出，301s 冻结） | PASS：`Failed(Timeout)`、清理临时文件、无半成品、WakeLock 释放、3s 重试 `Saved` 可读 |
 | 主导出强杀恢复 / AI 批量强杀恢复 | PASS：`Interrupted`/部分成功不重复导出，仅重试失败/待处理片段 |
 | 长视频矩阵 | 30s/3m/10m/30m 前台、10m 1080p60 前台 PASS；10m 后台/30m 熄屏 BLOCKED（OEM 策略，安全收敛已验） |
