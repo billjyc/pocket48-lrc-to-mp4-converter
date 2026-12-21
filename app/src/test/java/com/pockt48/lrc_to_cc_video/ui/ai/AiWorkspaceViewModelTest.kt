@@ -793,6 +793,46 @@ class AiWorkspaceViewModelTest {
         }
 
     @Test
+    fun inFlightReplayDownloadStartedByEditorIsSharedWithoutSecondTaskOrRegistration() = exerciseCustom(
+        replay = FakeReplayDownloads().apply {
+            downloadable = true
+            taskIdValue = "replay-task-1"
+            resolveResult = { replayMedia }
+        },
+    ) { h ->
+        val asset = h.assets.addReusable("shared-1", "replay:$liveId")
+        // 普通编辑入口已发起同一场回放下载，AI 入口随后进入。
+        h.replay.startFromOtherEntry(replayMedia)
+        h.vm.onEvent(AiEvent.LinkSubmitted("https://h5.48.cn/2019appshare/memberLiveShare/?id=$liveId"))
+        settle()
+        assertEquals("AI 入口应尝试提交但合并进在途任务", 1, h.replay.submitCalls)
+        assertEquals("同一来源只允许一个有效下载任务", 1, h.replay.startedTasks.size)
+        assertEquals(AiScreen.Source, h.vm.uiState.value.screen)
+        assertTrue(h.vm.uiState.value.source.loading is AiSourceLoad.Downloading)
+
+        val progress = ReplayDownloadProgress(
+            stage = ReplayDownloadStage.Downloading,
+            downloadedBytes = 123_456L,
+            totalBytes = 654_000L,
+            totalBytesEstimated = true,
+            completedSegments = 1,
+            segmentCount = 4,
+        )
+        h.replay.emit(ReplayDownloadState.Working("replay-task-1", replayMedia, progress))
+        settle()
+        assertEquals(
+            progress,
+            (h.vm.uiState.value.source.loading as AiSourceLoad.Downloading).progress,
+        )
+
+        // 下载完成：共享结果只登记一次，AI 直接复用同一素材。
+        h.replay.emit(ReplayDownloadState.Saved("replay-task-1", asset.id, "回放.mp4", 2_048L))
+        settle()
+        assertEquals(asset.id, h.vm.uiState.value.source.asset?.id)
+        assertEquals(1, h.replay.startedTasks.size)
+    }
+
+    @Test
     fun linkDownloadReusesExistingReplayAssetAndBindsProjectWithoutSubmitting() = exerciseCustom(
         replay = FakeReplayDownloads().apply {
             downloadable = true
@@ -2714,6 +2754,8 @@ class AiWorkspaceViewModelTest {
         var reusableAssetIdValue: String? = null
         var resolveResult: suspend (String) -> ReplayMediaSource = { error("not used") }
         val submitted = mutableListOf<ReplayMediaSource>()
+        val startedTasks = mutableListOf<ReplayMediaSource>()
+        var submitCalls = 0
         val cancelled = mutableListOf<String>()
         val discarded = mutableListOf<String>()
         override fun downloadable(address: String): Boolean = downloadable
@@ -2721,10 +2763,27 @@ class AiWorkspaceViewModelTest {
         override suspend fun reusableAssetId(address: String): String? = reusableAssetIdValue
         override suspend fun resolve(address: String): ReplayMediaSource = resolveResult(address)
         override suspend fun submit(source: ReplayMediaSource) {
+            submitCalls += 1
+            val current = mutable.value
+            val targetId = taskIdValue ?: "replay-task"
+            if (current is ReplayDownloadState.Working && current.id == targetId && !current.cancelling) {
+                return
+            }
             submitted += source
+            startedTasks += source
+            mutable.value = ReplayDownloadState.Working(
+                id = targetId,
+                source = source,
+                progress = ReplayDownloadProgress(ReplayDownloadStage.Preparing),
+            )
+        }
+
+        fun startFromOtherEntry(source: ReplayMediaSource) {
+            val media = source
+            startedTasks += media
             mutable.value = ReplayDownloadState.Working(
                 id = taskIdValue ?: "replay-task",
-                source = source,
+                source = media,
                 progress = ReplayDownloadProgress(ReplayDownloadStage.Preparing),
             )
         }

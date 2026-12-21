@@ -1,0 +1,38 @@
+Success
+Success
+Performing Streamed Install
+Success
+Performing Streamed Install
+Success
+
+com.pockt48.lrc_to_cc_video.UpgradeProbe:.
+
+Time: 0.817
+
+OK (1 test)
+
+
+    versionCode=1 minSdk=28 targetSdk=37
+    firstInstallTime=2026-12-21 22:05:46
+    lastUpdateTime=2026-12-21 22:05:46
+Performing Streamed Install
+Success
+Performing Streamed Install
+Success
+    versionCode=2 minSdk=28 targetSdk=37
+    firstInstallTime=2026-12-21 22:05:46
+    lastUpdateTime=2026-12-21 22:05:54
+
+com.pockt48.lrc_to_cc_video.UpgradeProbe:.
+
+Time: 0.555
+
+OK (1 test)
+
+
+
+com.pockt48.lrc_to_cc_video.UpgradeProbe:.
+
+Time: 0.573
+
+OK (1 test)

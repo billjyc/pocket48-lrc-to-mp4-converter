@@ -127,6 +127,18 @@ internal class ReplayDownloadCoordinator @Inject constructor(
                     if (current.id == id && !current.cancelling) return@withLock null
                     throw ReplayDownloadException("已有回放正在下载，请先取消或等待完成")
                 }
+                if (current is ReplayDownloadState.Saved && current.id == id && current.assetId.isNotBlank()) {
+                    // 另一入口在本次提交前已完成同一场回放：素材仍有效时直接复用，不重复下载与登记。
+                    val leftoverValid = try {
+                        assets.verify(current.assetId)?.available == true
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        Log.w(TAG, "Could not verify saved replay asset before merging submit", error)
+                        false
+                    }
+                    if (leftoverValid) return@withLock null
+                }
                 journal.write(
                     ReplayDownloadJournal.Record(
                         id = id,
