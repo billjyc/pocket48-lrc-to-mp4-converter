@@ -29,6 +29,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.ReplayMediaSource
 import com.pockt48.lrc_to_cc_video.domain.model.SharedLink
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess
+import com.pockt48.lrc_to_cc_video.domain.model.VideoSelection
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
@@ -122,11 +123,14 @@ internal class EditorViewModel @Inject constructor(
     private var importWork: Job? = null
     private var videoWork: Job? = null
     private var draftId: String? = null
-    private var awaitingReplayAsset = false
     private var lastReplayDownload: ReplayDownloadState = ReplayDownloadState.Idle
     private var currentReplayTaskId: String? = null
     private var savedPositionUs: Long? = null
     private var videoSourceId: String? = null
+    /** 当前项目持久的底片绑定来源；区分自动关联、手动选择/替换与主动移除。 */
+    private var videoSelection: VideoSelection = VideoSelection.Automatic
+    /** 底片绑定代际：项目切换或用户/自动更换底片时递增，异步校验结果必须复核。 */
+    private var videoBindingGeneration = 0L
     private var pendingOpenTarget: OpenTarget? = null
     private var pendingPermission: PendingPermission? = null
     private var pendingProjectExport: PendingProjectExport? = null
@@ -262,7 +266,10 @@ internal class EditorViewModel @Inject constructor(
                         }
                     }
                     videoSourceId = draft.videoSourceId
+                    videoSelection = draft.videoSelection
+                    videoBindingGeneration++
                     syncReplayTask(draft.source)
+                    maybeAdoptSavedReplay()
                     draft.videoSourceId?.let { restoreVideo(it, draft) }
                     if (draft.videoSourceId != null) restoreRelinkPromptIfNeeded(draft, state.value.video)
                     draft.source?.let { source ->
@@ -330,18 +337,9 @@ internal class EditorViewModel @Inject constructor(
             replayDownloads.state.collect { download ->
                 lastReplayDownload = download
                 applyReplayDownload()
-                when (download) {
-                    is ReplayDownloadState.Saved -> {
-                        // 同一回放可能由 AI 分析或编辑器任一方发起；完成时统一登记到当前项目。
-                        if (download.id == currentReplayTaskId) {
-                            adoptDownloadedReplay(download.assetId)
-                        }
-                        awaitingReplayAsset = false
-                    }
-                    is ReplayDownloadState.Failed,
-                    is ReplayDownloadState.Cancelled,
-                    is ReplayDownloadState.Interrupted -> awaitingReplayAsset = false
-                    else -> Unit
+                // 同场回放可由 AI 或编辑器发起，用户手动选择的底片优先。
+                if (download is ReplayDownloadState.Saved && download.id == currentReplayTaskId) {
+                    adoptDownloadedReplay(download.assetId)
                 }
             }
         }
@@ -1474,10 +1472,14 @@ internal class EditorViewModel @Inject constructor(
 
     private fun restoreVideo(id: String, draft: ProjectDraft) {
         val project = draftId
+        val generation = videoBindingGeneration
+        fun stillOwnsBinding() = draftId == project && videoSourceId == id &&
+            videoBindingGeneration == generation
         viewModelScope.launch {
             try {
                 val asset = videos.verify(id)
-                if (draftId != project) return@launch
+                // 校验挂起期间发生替换/移除或切换项目时，旧校验结果不得覆盖最新选择。
+                if (!stillOwnsBinding()) return@launch
                 state.update {
                     val updated = it.copy(
                         video = asset,
@@ -1491,7 +1493,7 @@ internal class EditorViewModel @Inject constructor(
                 throw cancelled
             } catch (error: Exception) {
                 Log.w(TAG, "Could not refresh the video asset", error)
-                if (draftId == project) {
+                if (stillOwnsBinding()) {
                     state.update {
                         it.copy(
                             videoError = "无法验证视频素材，请重新授权",
@@ -1519,12 +1521,15 @@ internal class EditorViewModel @Inject constructor(
                 state.update { it.copy(committingImport = true) }
                 withContext(NonCancellable) {
                     drafts.replace(ProjectDraft(id, imported, style, source = source, baseline = baseline, videoSourceId = asset.id,
+                        videoSelection = VideoSelection.ManualPick,
                         frameRateFps = ProjectFrameRate.DEFAULT_FPS, frameRateFieldState = FrameRateFieldState.Parsed))
                     clearPendingExport()
                     projectBaseline = baseline
                     activeSource = source
                     draftId = id
                     videoSourceId = asset.id
+                    videoSelection = VideoSelection.ManualPick
+                    videoBindingGeneration++
                     savedPositionUs = null
                     manualExportMode = null
                     pendingTemplate = null
@@ -1588,8 +1593,11 @@ internal class EditorViewModel @Inject constructor(
                 }
                 // 切换项目后返回的旧导入结果不得回写到当前项目。
                 if (!isOwner()) return@launch
-                videoSourceId = asset.id
-                saveVideoReference(asset.id)
+                val selection = when (mode) {
+                    VideoPick.Import -> VideoSelection.ManualPick
+                    VideoPick.Replace, VideoPick.Reauthorize -> VideoSelection.ManualReplace
+                }
+                saveVideoBinding(asset.id, selection)
                 state.update {
                     val withVideo = it.copy(
                         video = asset,
@@ -1635,7 +1643,7 @@ internal class EditorViewModel @Inject constructor(
 
     private fun removeVideo() {
         if (state.value.video == null) return
-        videoSourceId = null
+        saveVideoBinding(null, VideoSelection.Removed)
         state.update {
             val updated = it.copy(
                 video = null,
@@ -1653,7 +1661,6 @@ internal class EditorViewModel @Inject constructor(
             updated.copy(timelineDensity = updated.densityForTimeline())
         }
         // 解除当前项目引用；已提交的 AI 任务和其他草稿仍可能依赖该素材。
-        saveVideoReference(null)
     }
 
     /** 视频/时长变化后按统一可访问时长重算时间轴密度。 */
@@ -1712,6 +1719,32 @@ internal class EditorViewModel @Inject constructor(
         state.update { it.copy(replayDownload = visible) }
     }
 
+    /**
+     * 项目恢复/切换回已绑定同一回放的项目时，如果共享下载任务已经完成，
+     * 补一次自动关联（仍遵守手动选择与主动移除保护）。
+     */
+    private fun maybeAdoptSavedReplay() {
+        if (videoSelection != VideoSelection.Automatic) return
+        val saved = lastReplayDownload as? ReplayDownloadState.Saved
+        if (saved != null && saved.id == currentReplayTaskId) {
+            adoptDownloadedReplay(saved.assetId)
+            return
+        }
+        // 共享任务只记录最后一场下载。返回空底片项目时按来源找回已完成的回放。
+        if (videoSourceId != null) return
+        val project = draftId ?: return
+        val link = activeSource as? CommentSource.Link ?: return
+        val generation = videoBindingGeneration
+        viewModelScope.launch {
+            val asset = reusableReplayAsset(link) ?: return@launch
+            if (draftId == project && activeSource == link && videoBindingGeneration == generation &&
+                videoSourceId == null && videoSelection == VideoSelection.Automatic
+            ) {
+                attachReplayAsset(asset)
+            }
+        }
+    }
+
     private fun resolveReplayVideo() {
         val current = state.value
         if (current.replayResolving || current.replayDownload is ReplayDownloadState.Working) return
@@ -1721,6 +1754,10 @@ internal class EditorViewModel @Inject constructor(
             try {
                 val reusable = reusableReplayAsset(link)
                 if (state.value.projectId != current.projectId) return@launch
+                if (current.video?.id != state.value.video?.id) {
+                    state.update { it.copy(replayResolving = false) }
+                    return@launch
+                }
                 if (reusable != null) {
                     state.update { it.copy(replayResolving = false, replaySource = null, replayError = null) }
                     attachReplayAsset(reusable)
@@ -1765,8 +1802,7 @@ internal class EditorViewModel @Inject constructor(
     }
 
     private fun attachReplayAsset(asset: VideoAsset) {
-        videoSourceId = asset.id
-        saveVideoReference(asset.id)
+        saveVideoBinding(asset.id, VideoSelection.Automatic)
         state.update {
             val updated = it.copy(
                 video = asset,
@@ -1802,17 +1838,27 @@ internal class EditorViewModel @Inject constructor(
 
     private fun submitReplayDownload(source: ReplayMediaSource) {
         if (state.value.replayDownload is ReplayDownloadState.Working) return
-        awaitingReplayAsset = true
+        // 用户明确重新下载时解除手动保护，允许完成后的回放恢复自动关联。
+        if (videoSelection != VideoSelection.Automatic) {
+            saveVideoBinding(videoSourceId, VideoSelection.Automatic)
+        }
         state.update { it.copy(replaySource = null, replayError = null) }
         viewModelScope.launch {
             try {
                 replayDownloads.submit(source)
+                // 提交被合并时状态流不会重复发射，主动同步一次共享结果（含已由另一入口完成的情况）。
+                val latest = replayDownloads.state.value
+                if (latest.taskIdOrNull == currentReplayTaskId) {
+                    lastReplayDownload = latest
+                    applyReplayDownload()
+                    if (latest is ReplayDownloadState.Saved) {
+                        adoptDownloadedReplay(latest.assetId)
+                    }
+                }
             } catch (cancelled: CancellationException) {
-                awaitingReplayAsset = false
                 throw cancelled
             } catch (error: Exception) {
                 Log.w(TAG, "Could not submit the replay download", error)
-                awaitingReplayAsset = false
                 state.update { it.copy(replayError = error.localizedMessage ?: "无法开始下载，请重试") }
             }
         }
@@ -1820,11 +1866,19 @@ internal class EditorViewModel @Inject constructor(
 
     /** 下载完成后把登记好的素材设为当前底片，复用本地导入的落点。 */
     private fun adoptDownloadedReplay(assetId: String) {
-        val project = draftId
+        val project = draftId ?: return
+        // 项目已经绑定同一回放素材时无需重复关联与回写，避免无意义 revision 推进。
+        if (videoSourceId == assetId) return
+        val previousVideo = videoSourceId
+        val generation = videoBindingGeneration
+        fun canAttach() = draftId == project && videoSourceId == previousVideo &&
+            videoSelection == VideoSelection.Automatic &&
+            videoBindingGeneration == generation
+        if (!canAttach()) return
         viewModelScope.launch {
             try {
                 val asset = videos.verify(assetId)
-                if (draftId != project) return@launch
+                if (!canAttach()) return@launch
                 if (asset == null || !asset.available) {
                     state.update { it.copy(replayError = "下载已完成，但未找到视频素材，请重试") }
                     return@launch
@@ -1834,7 +1888,9 @@ internal class EditorViewModel @Inject constructor(
                 throw cancelled
             } catch (error: Exception) {
                 Log.w(TAG, "Could not adopt the downloaded replay", error)
-                if (draftId == project) state.update { it.copy(replayError = "无法载入已下载的回放视频，请重试") }
+                if (canAttach()) {
+                    state.update { it.copy(replayError = "无法载入已下载的回放视频，请重试") }
+                }
             }
         }
     }
@@ -1881,12 +1937,14 @@ internal class EditorViewModel @Inject constructor(
         }
     }
 
-    private fun saveVideoReference(videoSourceId: String?) {
+    private fun saveVideoBinding(videoSourceId: String?, selection: VideoSelection) {
         this.videoSourceId = videoSourceId
+        this.videoSelection = selection
+        videoBindingGeneration++
         val id = draftId ?: return
         viewModelScope.launch {
             try {
-                drafts.updateVideo(id, videoSourceId)
+                drafts.updateVideoBinding(id, videoSourceId, selection)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -2221,6 +2279,8 @@ internal class EditorViewModel @Inject constructor(
             draftId = null
             activeSource = null
             videoSourceId = null
+            videoSelection = VideoSelection.Automatic
+            videoBindingGeneration++
             savedPositionUs = null
             manualExportMode = null
             pendingTemplate = null
@@ -2359,6 +2419,7 @@ internal class EditorViewModel @Inject constructor(
                 var nextFrameRateInvalidType = current.frameRateInvalidType
                 val nextRevision = if (newProject) 0L else current.revision + 1
                 val nextVideoSourceId = if (newProject) reusableAsset?.id else current.video?.id ?: videoSourceId
+                val nextVideoSelection = if (newProject) VideoSelection.Automatic else videoSelection
                 var targetPanel = current.panel
                 withContext(NonCancellable) {
                     if (imported.document.comments.isNotEmpty()) {
@@ -2378,6 +2439,7 @@ internal class EditorViewModel @Inject constructor(
                             id, imported.copy(name = projectName), projectStyle, source,
                             baseline, exportRange = projectRange, replay = replay,
                             videoSourceId = nextVideoSourceId,
+                            videoSelection = nextVideoSelection,
                             exportMode = if (newProject) null else manualExportMode,
                             previewPositionUs = if (newProject) null else savedPositionUs,
                             frameRateFps = projectFrameRate,
@@ -2389,7 +2451,9 @@ internal class EditorViewModel @Inject constructor(
                         activeSource = source
                         draftId = id
                         videoSourceId = nextVideoSourceId
+                        videoSelection = nextVideoSelection
                         if (newProject) {
+                            videoBindingGeneration++
                             savedPositionUs = null
                             manualExportMode = null
                         }
@@ -2443,6 +2507,7 @@ internal class EditorViewModel @Inject constructor(
                         )
                     }
                     syncReplayTask(source)
+                    maybeAdoptSavedReplay()
                     computeTimeline(imported.document)
                     if (newProject) restoreProjectExportQueue(nextProjectId)
                 }
@@ -2499,6 +2564,8 @@ internal class EditorViewModel @Inject constructor(
         draftId = draft.id
         activeSource = draft.source
         videoSourceId = draft.videoSourceId
+        videoSelection = draft.videoSelection
+        videoBindingGeneration++
         projectBaseline = draft.baseline
         manualExportMode = draft.exportMode
         savedPositionUs = draft.previewPositionUs
@@ -2531,6 +2598,7 @@ internal class EditorViewModel @Inject constructor(
             )
         }
         syncReplayTask(draft.source)
+        maybeAdoptSavedReplay()
         computeTimeline(draft.imported.document)
         restoreProjectExportQueue(draft.id)
     }

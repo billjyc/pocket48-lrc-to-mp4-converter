@@ -4,6 +4,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.ClipOrigin
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectClip
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
+import com.pockt48.lrc_to_cc_video.domain.model.VideoSelection
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
 import com.pockt48.lrc_to_cc_video.domain.repository.RecentImport
 import java.util.UUID
@@ -22,6 +23,16 @@ internal object ProjectDraftRecordRules {
         val revision = record.optLong("revision", 0L)
         require(revision >= 0L) { "草稿版本号无效" }
         return revision
+    }
+
+    /** 旧记录无法区分自动和手动来源。已有底片时优先保留，避免恢复回放时覆盖。 */
+    fun videoSelection(record: JSONObject): VideoSelection =
+        VideoSelection.fromWire(record.optString("videoSelection"))
+            ?: if (record.videoSourceId() != null) VideoSelection.ManualPick else VideoSelection.Automatic
+
+    fun storeVideoSelection(record: JSONObject, selection: VideoSelection) {
+        // 显式保存自动来源，确保新项目下次读取时不会被当作旧绑定保护。
+        record.put("videoSelection", selection.wire)
     }
 
     fun encodeClips(clips: List<ProjectClip>): JSONArray = JSONArray().apply {

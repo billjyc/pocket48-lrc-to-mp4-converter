@@ -55,6 +55,25 @@ internal data class EditList(
 internal enum class Panel { Style, Video, Canvas, Clips, Ai }
 
 /**
+ * 项目底片绑定来源：区分自动关联（回放下载/复用）、手动选择、手动替换与主动移除。
+ * 手动选择、手动替换与主动移除均受保护，迟到的回放下载或异步校验结果不得覆盖。
+ */
+internal enum class VideoSelection(val wire: String) {
+    Automatic("automatic"),
+    ManualPick("manual_pick"),
+    ManualReplace("manual_replace"),
+    Removed("removed"),
+    ;
+
+    /** 是否属于用户手动决定的绑定（选择或替换），用于保护最新选择不被迟到结果覆盖。 */
+    val isManual: Boolean get() = this == ManualPick || this == ManualReplace
+
+    companion object {
+        fun fromWire(value: String?): VideoSelection? = entries.firstOrNull { it.wire == value }
+    }
+}
+
+/**
  * 打开项目目标：由首页最近项目或 AI 历史任务发出，宿主在编辑器 ready 后消费一次。
  * [requestId] 持久化在 SavedStateHandle 中，旋转重建不重复消费。
  */

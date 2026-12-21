@@ -1,0 +1,87 @@
+device=NOH-AN00 android=12 sdk=31
+tool=ffprobe/ffmpeg 8.1.2 (host macOS), full decode `ffmpeg -v error -xerror`
+
+[ai-closeout-evidence/clip-1.mp4]
+  video=h264 960x540 r_fps=30/1 avg_fps=30/1 frames=120 duration=4.000s pts=0.000..3.967s monotonic=True step_ms=33.33..33.33
+  audio=aac 2ch 44100Hz duration=3.994s
+  decode_ok=True first={'red': 0, 'green': 0, 'blue': 516802, 'white': 734} last={'red': 0, 'green': 0, 'blue': 514688, 'white': 1712}
+
+[ai-closeout-evidence/clip-2.mp4]
+  video=h264 960x540 r_fps=30/1 avg_fps=30/1 frames=114 duration=3.800s pts=0.000..3.767s monotonic=True step_ms=33.33..33.33
+  audio=aac 2ch 44100Hz duration=3.785s
+  decode_ok=True first={'red': 0, 'green': 0, 'blue': 514706, 'white': 1734} last={'red': 0, 'green': 0, 'blue': 512616, 'white': 2618}
+
+[ue100-b-export-evidence/01-concat-composition-720p30.mp4]
+  video=h264 1280x720 r_fps=30/1 avg_fps=30/1 frames=285 duration=9.500s pts=0.000..9.467s monotonic=True step_ms=33.33..33.33
+  audio=aac 2ch 44100Hz duration=9.461s
+  decode_ok=True first={'red': 0, 'green': 0, 'blue': 910820, 'white': 5790} last={'red': 0, 'green': 0, 'blue': 907488, 'white': 7670}
+
+[ue100-b-export-evidence/02-separate-1-m1.mp4]
+  video=h264 1280x720 r_fps=30/1 avg_fps=30/1 frames=45 duration=1.500s pts=0.000..1.467s monotonic=True step_ms=33.33..33.33
+  audio=aac 2ch 44100Hz duration=1.509s
+  decode_ok=True first={'red': 0, 'green': 0, 'blue': 917854, 'white': 2082} last={'red': 0, 'green': 0, 'blue': 914414, 'white': 3888}
+
+[ue100-b-export-evidence/02-separate-2-a1.mp4]
+  video=h264 1280x720 r_fps=30/1 avg_fps=30/1 frames=45 duration=1.500s pts=0.000..1.467s monotonic=True step_ms=33.33..33.33
+  audio=aac 2ch 44100Hz duration=1.486s
+  decode_ok=True first={'red': 0, 'green': 0, 'blue': 921600, 'white': 0} last={'red': 0, 'green': 0, 'blue': 917830, 'white': 2054}
+
+[ue100-b-export-evidence/03-source-only-1080p30.mp4]
+  video=h264 1920x1080 r_fps=30/1 avg_fps=30/1 frames=60 duration=2.000s pts=0.000..1.967s monotonic=True step_ms=33.33..33.33
+  audio=aac 2ch 44100Hz duration=1.997s
+  decode_ok=True first={'red': 2073600, 'green': 0, 'blue': 0, 'white': 0} last={'red': 0, 'green': 0, 'blue': 2073600, 'white': 0}
+
+[ue100-b-export-evidence/04-pure-danmu-720p30.mp4]
+  video=h264 1280x720 r_fps=30/1 avg_fps=30/1 frames=60 duration=2.000s pts=0.000..1.967s monotonic=True step_ms=33.33..33.33
+  audio=none
+  decode_ok=True first={'red': 0, 'green': 921600, 'blue': 0, 'white': 0} last={'red': 0, 'green': 919268, 'blue': 0, 'white': 1196}
+
+[ue100-b-export-evidence/05-long-video-mid-tail-concat-720p30.mp4]
+  video=h264 1280x720 r_fps=30/1 avg_fps=30/1 frames=120 duration=4.000s pts=0.000..3.967s monotonic=True step_ms=33.33..33.33
+  audio=aac 2ch 44100Hz duration=3.958s
+  decode_ok=True first={'red': 290880, 'green': 629294, 'blue': 0, 'white': 0} last={'red': 0, 'green': 625870, 'blue': 290880, 'white': 1012}
+
+[ue100-b-export-evidence/06-non-frame-aligned-concat-720p30.mp4]
+  video=h264 1280x720 r_fps=30/1 avg_fps=30/1 frames=91 duration=3.033s pts=0.000..3.000s monotonic=True step_ms=33.33..33.33
+  audio=aac 2ch 44100Hz duration=2.982s
+  decode_ok=True first={'red': 0, 'green': 0, 'blue': 921600, 'white': 0} last={'red': 0, 'green': 0, 'blue': 917366, 'white': 2256}
+
+[ue100-b-export-evidence/08-concat-retry-after-failure-720p30.mp4]
+  video=h264 1280x720 r_fps=30/1 avg_fps=30/1 frames=180 duration=6.000s pts=0.000..5.967s monotonic=True step_ms=33.33..33.33
+  audio=aac 2ch 44100Hz duration=5.978s
+  decode_ok=True first={'red': 0, 'green': 0, 'blue': 921600, 'white': 0} last={'red': 0, 'green': 0, 'blue': 921600, 'white': 0}
+
+[ue100-d-evidence/r1-composition-1080p30-positive-offset.mp4]
+  video=h264 1920x1080 r_fps=30/1 avg_fps=30/1 frames=90 duration=3.000s pts=0.000..2.967s monotonic=True step_ms=33.33..33.33
+  audio=aac 2ch 44100Hz duration=2.995s
+  decode_ok=True first={'red': 0, 'green': 0, 'blue': 2073600, 'white': 0} last={'red': 0, 'green': 0, 'blue': 2066570, 'white': 4020}
+
+[ue100-d-evidence/r1-composition-720p60.mp4]
+  video=h264 1280x720 r_fps=60/1 avg_fps=60/1 frames=90 duration=1.500s pts=0.000..1.483s monotonic=True step_ms=16.67..16.67
+  audio=aac 2ch 44100Hz duration=1.509s
+  decode_ok=True first={'red': 921600, 'green': 0, 'blue': 0, 'white': 0} last={'red': 0, 'green': 0, 'blue': 919096, 'white': 1212}
+
+[ue100-d-evidence/r1-pure-danmu-720p30-negative-offset.mp4]
+  video=h264 1280x720 r_fps=30/1 avg_fps=30/1 frames=60 duration=2.000s pts=0.000..1.967s monotonic=True step_ms=33.33..33.33
+  audio=none
+  decode_ok=True first={'red': 0, 'green': 921600, 'blue': 0, 'white': 0} last={'red': 0, 'green': 918834, 'blue': 0, 'white': 1378}
+
+=== R1 synchronized marker checks (host ffmpeg) ===
+  CHECK PASS 1080p30 range 9.5-12.5s +500ms flash at 0.5s: red@0.52=2073600 red@0.30=0
+  CHECK PASS 1080p30 danmaku at 1.0s after +500ms offset: white@1.10=602 white@0.52=0
+  CHECK PASS 1080p30 audio pulse at 0.5s: rms@0.50=20982.2 rms@0.25=0.0
+  CHECK PASS 720p60 frame rate and frame count: fps=60.000 frames=90
+  CHECK PASS 720p60 first frame red flash at 0.0s: red@0.0=921600
+  CHECK PASS 720p60 danmaku visible at 0.5s: white@0.5=1210
+  CHECK PASS 720p60 audio pulse at 0.0s: rms@0.0=18423.4 rms@0.40=0.0
+  CHECK PASS 720p30 pure danmu green background + no audio: green@0.20=921600 audio_tracks=['video']
+  CHECK PASS 720p30 pure danmu negative offset appears at 0.5s: white@0.80=1364 white@0.20=0
+  CHECK PASS concat marker at 1.0s: red=911384 rms=14075.3 base=0.0
+  CHECK PASS concat marker at 4.0s: red=921600 rms=11487.2 base=0.0
+  CHECK PASS concat marker at 9.0s: red=907426 rms=13111.0 base=0.0
+  CHECK PASS source-only 1080p30 starts at source 10s red flash: red@0.02=2073600
+  CHECK PASS pure 720p30 green background + danmaku at 0.5s + no audio: green@0.2=921600 white@0.75=1194 tracks=['video']
+  CHECK PASS 02-separate-1-m1.mp4 flash+audio at 0.5s: red=914772 rms=17915.1 base=0.0
+  CHECK PASS 02-separate-2-a1.mp4 flash+audio at 0.5s: red=917870 rms=20982.2 base=0.0
+
+OVERALL_HOST_VERIFICATION=PASS

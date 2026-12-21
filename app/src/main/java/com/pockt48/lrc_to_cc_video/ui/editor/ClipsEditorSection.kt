@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -30,6 +31,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -208,23 +210,44 @@ internal fun ClipsEditorSection(
             }
         }
         if (clips.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val largeFont = LocalDensity.current.fontScale >= 1.5f
+            val totalDuration: @Composable (Modifier) -> Unit = { modifier ->
                 Text(
                     stringResource(R.string.clips_total_duration, clipTimeInput(contract.totalSelectedDurationUs)),
                     style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f).testTag("clips-total-duration"),
+                    modifier = modifier.testTag("clips-total-duration"),
                 )
+            }
+            val selectAll: @Composable () -> Unit = {
                 TextButton(
                     onClick = { onEvent(EditorUiEvent.SelectAllClips) },
                     enabled = clips.any { !it.selected },
                     modifier = Modifier.heightIn(min = WorkspaceSpacing.touch).testTag("clips-select-all"),
                 ) { Text(stringResource(R.string.clips_select_all)) }
+            }
+            val clearSelection: @Composable () -> Unit = {
                 TextButton(
                     onClick = { onEvent(EditorUiEvent.ClearClipSelection) },
                     enabled = clips.any { it.selected },
                     modifier = Modifier.heightIn(min = WorkspaceSpacing.touch).testTag("clips-clear-selection"),
                 ) { Text(stringResource(R.string.clips_clear_selection)) }
+            }
+            // 大字体下总时长单独成行，避免等宽时间被按钮挤压后在数字中间换行。
+            if (largeFont) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    totalDuration(Modifier.fillMaxWidth())
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        selectAll()
+                        clearSelection()
+                    }
+                }
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    totalDuration(Modifier.weight(1f))
+                    selectAll()
+                    clearSelection()
+                }
             }
             if (contract.invalidSelected.isNotEmpty()) {
                 Text(
@@ -543,6 +566,8 @@ private fun ClipRow(
                 TextButton(
                     onClick = onEdit,
                     enabled = enabled,
+                    shape = MaterialTheme.shapes.extraSmall,
+                    contentPadding = PaddingValues(vertical = 8.dp),
                     modifier = Modifier.weight(1f).heightIn(min = WorkspaceSpacing.touch)
                         .testTag("clip.${clip.id}.edit")
                         .semantics { contentDescription = editDescription },
@@ -558,8 +583,6 @@ private fun ClipRow(
                             "${formatTimelineTime(clip.range.startUs)} – ${formatTimelineTime(clip.range.endUs ?: 0L)}",
                             style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }

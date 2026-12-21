@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -38,7 +37,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.model.BackgroundImage
-import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
@@ -216,65 +214,6 @@ private fun OffsetSteps(offsetMs: Int, onChange: (Int) -> Unit) {
 private val OFFSET_STEPS_MS = listOf(100, 1_000)
 
 @Composable
-internal fun OutputTool(
-    state: EditorUiState,
-    result: WorkspaceOutput?,
-    playback: EditorPlayback,
-    onEvent: (EditorUiEvent) -> Unit,
-) {
-    var advanced by rememberSaveable { mutableStateOf(false) }
-    val style = state.style
-    val mode = state.effectiveExportMode
-    val current = result?.takeIf { it.selected == style.size && it.image == style.customBackground?.image }
-    val audio = audioStateOf(mode, state.video, style.videoKeepAudio)
-
-    // ② 导出模式
-    val modes = state.exportModeOptions
-    Choices(R.string.workbench_export_mode, modes, mode, {
-        stringResource(
-            if (it == ExportMode.Composition) R.string.workbench_mode_composition
-            else R.string.workbench_mode_pure_danmu
-        )
-    }) { onEvent(EditorUiEvent.ExportModeChanged(it)) }
-    WorkspaceMessage(stringResource(exportModeHelpOf(modes, mode)))
-
-    // ③ 分辨率和帧率
-    ResolutionOptions(state, result, showUnsupported = true, onEvent = onEvent)
-    ToolRow(stringResource(R.string.workbench_other_sizes), expanded = advanced) { advanced = !advanced }
-    if (advanced) VideoDimensions(style.size, supported = current?.takeUnless { it.failed }?.supported) {
-        onEvent(EditorUiEvent.StyleChanged(style.copy(size = it)))
-    }
-    ToolRow(stringResource(R.string.workbench_frame_rate), "${state.effectiveFrameRateFps} FPS", onClick = null)
-
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-    // ④ 导出区间与实际时长
-    ExportRangeControls(state, playback) { onEvent(EditorUiEvent.ExportRangeChanged(it)) }
-
-    // ⑤ 保留原声：纯弹幕不读取视频，因此不展示该行
-    if (mode == ExportMode.Composition) {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        KeepAudioRow(checked = audio == ExportAudioState.Original, enabled = state.video?.metadata?.hasAudio == true) {
-            onEvent(EditorUiEvent.StyleChanged(style.copy(videoKeepAudio = it)))
-        }
-    }
-
-    // ⑥ 最终输出规格
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-    Text(stringResource(R.string.workbench_output_summary), style = MaterialTheme.typography.titleMedium)
-    ToolRow(stringResource(R.string.editor_resolution), style.size.toString(), onClick = null)
-    ToolRow(stringResource(R.string.workbench_frame_rate), "${state.effectiveFrameRateFps} FPS", onClick = null)
-    ToolRow(
-        stringResource(R.string.workbench_format),
-        if (audio == ExportAudioState.Original) "MP4 · H.264 / AAC" else "MP4 · H.264",
-        onClick = null,
-    )
-    ToolRow(stringResource(R.string.workbench_duration), timestamp(state.clip?.durationUs?.div(1_000) ?: state.durationMs), onClick = null)
-    ToolRow(stringResource(R.string.workbench_audio), stringResource(audio.label), onClick = null)
-}
-
-/** 保留原声开关。素材无音轨时禁用并说明原因，不当作错误处理。 */
-@Composable
 internal fun KeepAudioRow(checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth()
@@ -299,7 +238,7 @@ internal fun CanvasRatioControls(
 ) {
     val style = state.style
     val current = result?.takeIf { it.selected == style.size && it.image == style.customBackground?.image }
-    ResolutionOptions(state, result, showUnsupported = false, onEvent = onEvent)
+    ResolutionOptions(state, result, onEvent)
     VideoDimensions(style.size, supported = current?.takeUnless { it.failed }?.supported, showSizeChoices = false) {
         onEvent(EditorUiEvent.StyleChanged(style.copy(size = it)))
     }
@@ -309,7 +248,6 @@ internal fun CanvasRatioControls(
 private fun ResolutionOptions(
     state: EditorUiState,
     result: WorkspaceOutput?,
-    showUnsupported: Boolean,
     onEvent: (EditorUiEvent) -> Unit,
 ) {
     val style = state.style
@@ -324,9 +262,6 @@ private fun ResolutionOptions(
             ((style.size as? VideoSize) ?: VideoSize.MEDIUM).aspect.sizes
         } else current.recommended
         val options = suggested.filter { it in current.supported }
-        if (showUnsupported && style.size !in current.supported) {
-            WorkspaceMessage(stringResource(R.string.workbench_unsupported_size), error = true)
-        }
         if (options.isEmpty()) WorkspaceMessage(stringResource(R.string.workbench_no_sizes))
         options.forEach { size ->
             val title = when (size) {
