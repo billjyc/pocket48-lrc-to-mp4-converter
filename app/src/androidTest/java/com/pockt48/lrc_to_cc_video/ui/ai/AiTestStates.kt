@@ -44,7 +44,7 @@ internal object AiTestStates {
 
     val asset = VideoAsset(
         id = "asset-1",
-        fingerprint = "fp-main",
+        fingerprint = "demo-fingerprint",
         access = VideoAssetAccess.Uri("content://video/main"),
         metadata = VideoMetadata(
             displayName = "直播回放",

@@ -1,6 +1,7 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
 import androidx.compose.runtime.Immutable
+import com.pockt48.lrc_to_cc_video.domain.model.AiClipImport
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.DanmuTextStyle
 import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
@@ -36,6 +37,27 @@ internal data class EditorRelinkUi(
     val clipCount: Int = 0,
     val error: String? = null,
     val busy: Boolean = false,
+)
+
+internal data class ClipFeedback(
+    val projectId: String,
+    val notice: String? = null,
+    val error: String? = null,
+)
+
+internal data class ClipUndo(
+    val projectId: String,
+    val clip: ProjectClip,
+    val index: Int,
+)
+
+internal data class ClipOperationResult(
+    val projectId: String,
+    val requestId: String,
+    val clipId: String?,
+    val success: Boolean,
+    val message: String?,
+    val duplicateClipId: String? = null,
 )
 
 internal data class EditorUiState(
@@ -74,6 +96,12 @@ internal data class EditorUiState(
     /** 当前项目片段列表；物理顺序即导出顺序。 */
     val clips: List<ProjectClip> = emptyList(),
     val activeClipId: String? = null,
+    /** 片段操作的就地反馈（按项目隔离，不污染切换后的项目）。 */
+    val clipFeedback: ClipFeedback? = null,
+    /** 最近一次删除的可撤销记录；切换项目后不再显示或生效。 */
+    val clipUndo: ClipUndo? = null,
+    /** 针对带 requestId 的片段操作结果，供编辑弹层决定关闭或保留草稿输入重试。 */
+    val clipOperationResult: ClipOperationResult? = null,
     /** 素材权限失效或来源不明时展示「恢复关联」弹层（设计稿 12）。 */
     val relink: EditorRelinkUi? = null,
     /** 一次性提示（例如原片关联恢复成功），由界面消费后清空。 */
@@ -252,6 +280,27 @@ internal sealed interface EditorUiEvent {
     /** 修改当前项目级帧率（业务合法性由 ViewModel 校验；本阶段无新增 UI 入口）。 */
     data class FrameRateChanged(val frameRateFps: Int) : EditorUiEvent
     data class ExportRangeChanged(val value: ExportRange) : EditorUiEvent
+    /** 保存新建或编辑后的片段；片段区间与素材归属由 ViewModel 再次校验并条件提交草稿。 */
+    data class SaveClip(val clip: ProjectClip, val requestId: String = "") : EditorUiEvent
+    /** 按目标片段 ID 调整顺序（拖拽/上移/下移共用）；顺序即导出顺序。 */
+    data class MoveClip(
+        val clipId: String,
+        val anchorClipId: String?,
+        val placeAfter: Boolean,
+        val requestId: String = "",
+    ) : EditorUiEvent
+    data class RemoveClip(val clipId: String, val requestId: String = "") : EditorUiEvent
+    data object UndoRemoveClip : EditorUiEvent
+    data class SetClipSelected(val clipId: String, val selected: Boolean) : EditorUiEvent
+    data object SelectAllClips : EditorUiEvent
+    data object ClearClipSelection : EditorUiEvent
+    /** 仅重置所选片段到 AI 原始推荐区间，不改变 AI 原始结果或其它片段。 */
+    data class RestoreRecommendation(val clipId: String, val requestId: String = "") : EditorUiEvent
+    /** UE-05 独立接口：加入已验证的 AI 高光本地片段导入数据。 */
+    data class AddAiClip(val import: AiClipImport, val requestId: String = "") : EditorUiEvent
+    /** 界面消费带 requestId 的片段操作结果，避免重复关闭或重复报错。 */
+    data class AckClipOperation(val requestId: String) : EditorUiEvent
+    data object ClearClipFeedback : EditorUiEvent
     data class OffsetChanged(val input: String) : EditorUiEvent
     data class DurationChanged(val input: String) : EditorUiEvent
     data class Generate(val permission: ExportPermission?) : EditorUiEvent

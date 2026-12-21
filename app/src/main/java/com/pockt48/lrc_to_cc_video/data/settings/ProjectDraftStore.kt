@@ -333,7 +333,8 @@ internal class ProjectDraftStore(
                     return@withLock ProjectEditResult.Conflict(latest)
                 }
                 val mutated = mutation.apply(latest)
-                if (!conflict && mutated == latest) return@withLock ProjectEditResult.Applied(latest)
+                // 无实际变更（含冲突重放后仍无变更）不得写盘或推进 revision。
+                if (mutated == latest) return@withLock ProjectEditResult.Applied(latest)
                 val revision = latest.revision + 1
                 val updated = applyDraft(original, latest, mutated, revision)
                 val styleChanged = mutated.style != latest.style

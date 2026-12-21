@@ -19,6 +19,8 @@ import com.pockt48.lrc_to_cc_video.domain.model.OutputPresets
 import com.pockt48.lrc_to_cc_video.domain.model.OutputSpec
 import com.pockt48.lrc_to_cc_video.domain.model.OpenTarget
 import com.pockt48.lrc_to_cc_video.domain.model.Panel
+import com.pockt48.lrc_to_cc_video.domain.model.ProjectClip
+import com.pockt48.lrc_to_cc_video.domain.model.ProjectClipRules
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectDurationPolicy
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectFrameRate
 import com.pockt48.lrc_to_cc_video.domain.model.RegistryVersion
@@ -44,7 +46,10 @@ import com.pockt48.lrc_to_cc_video.domain.repository.FrameRateFieldState
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportProgress
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportVideoProgress
 import com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft
+import com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraftMutation
 import com.pockt48.lrc_to_cc_video.domain.repository.ProjectDrafts
+import com.pockt48.lrc_to_cc_video.domain.repository.ProjectEditRepository
+import com.pockt48.lrc_to_cc_video.domain.repository.ProjectEditResult
 import com.pockt48.lrc_to_cc_video.domain.repository.RecentImport
 import com.pockt48.lrc_to_cc_video.domain.repository.RecentImports
 import com.pockt48.lrc_to_cc_video.domain.repository.ReplayDownloads
@@ -99,6 +104,9 @@ internal class EditorViewModel @Inject constructor(
     private val pendingStyleEdits = LinkedHashMap<String, StyleEdit>()
     private val styleSaveJobs = HashMap<String, Job>()
     private val styleSaveMutex = Mutex()
+    /** 片段增删改排串行执行，避免同一项目的连续操作互相冲突。 */
+    private val clipEditMutex = Mutex()
+    private val projectEdits: ProjectEditRepository? get() = drafts as? ProjectEditRepository
     private var importWork: Job? = null
     private var videoWork: Job? = null
     private var draftId: String? = null
@@ -213,6 +221,13 @@ internal class EditorViewModel @Inject constructor(
                     if (migrateFrameRate) {
                         try {
                             drafts.updateFrameRate(draft.id, frameRateFps)
+                            // 迁移写入会推进磁盘 revision，同步到状态避免首次片段严格操作误判冲突。
+                            val migratedRevision = projectEdits?.read(draft.id)?.revision
+                            if (migratedRevision != null) {
+                                state.update {
+                                    if (it.projectId == draft.id) it.copy(revision = migratedRevision) else it
+                                }
+                            }
                         } catch (cancelled: CancellationException) {
                             throw cancelled
                         } catch (error: Exception) {
@@ -677,6 +692,23 @@ internal class EditorViewModel @Inject constructor(
                 (state.value.replayDownload as? ReplayDownloadState.Working)?.let { replayDownloads.cancel(it.id) }
             }
             EditorUiEvent.ResumeReplayDownload -> resumeReplayDownload()
+            is EditorUiEvent.SaveClip -> saveClip(event)
+            is EditorUiEvent.MoveClip -> moveClip(event)
+            is EditorUiEvent.RemoveClip -> removeClip(event)
+            EditorUiEvent.UndoRemoveClip -> undoRemoveClip()
+            is EditorUiEvent.SetClipSelected -> setClipSelected(event)
+            EditorUiEvent.SelectAllClips -> selectAllClips()
+            EditorUiEvent.ClearClipSelection -> clearClipSelection()
+            is EditorUiEvent.RestoreRecommendation -> restoreRecommendation(event)
+            is EditorUiEvent.AddAiClip -> addAiClip(event)
+            is EditorUiEvent.AckClipOperation -> state.update { current ->
+                if (current.clipOperationResult?.requestId == event.requestId) {
+                    current.copy(clipOperationResult = null)
+                } else current
+            }
+            EditorUiEvent.ClearClipFeedback -> state.update {
+                it.copy(clipFeedback = null, clipOperationResult = null)
+            }
             EditorUiEvent.DismissReplayResult -> {
                 state.update { it.copy(replayError = null, replayDownload = ReplayDownloadState.Idle) }
                 currentReplayTaskId?.let { taskId ->
@@ -703,6 +735,600 @@ internal class EditorViewModel @Inject constructor(
     /** 界面消费一次原片关联结果提示。 */
     fun takeVideoNotice(): String? =
         state.getAndUpdate { current -> current.copy(videoNotice = null) }.videoNotice
+
+    // ---- 统一片段集合（手动片段与 AI 高光共用） ----
+
+    private fun launchClipOperation(
+        requestId: String,
+        fallbackClipId: String? = null,
+        operation: suspend (base: EditorUiState, projectId: String) -> Unit,
+    ) {
+        val current = state.value
+        val projectId = current.projectId
+        if (!current.ready || projectId.isNullOrBlank() || draftId != projectId) {
+            publishClipFailure(
+                projectId = projectId ?: state.value.projectId,
+                requestId = requestId,
+                clipId = fallbackClipId,
+                message = "当前项目尚未就绪，无法修改片段",
+            )
+            return
+        }
+        viewModelScope.launch {
+            clipEditMutex.withLock {
+                // 与样式保存串行并先刷新待写样式，保证条件提交读取到最新 revision。
+                styleSaveMutex.withLock {
+                    try {
+                        flushPendingStyleEditsLocked()
+                        if (state.value.projectId != projectId || draftId != projectId) return@withLock
+                        if (projectEdits == null) {
+                            publishClipFailure(projectId, requestId, fallbackClipId, "项目存储不可用，无法保存片段")
+                            return@withLock
+                        }
+                        val base = state.value
+                        if (base.projectId != projectId) return@withLock
+                        operation(base, projectId)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        Log.w(TAG, "Clip operation failed", error)
+                        publishClipFailure(projectId, requestId, fallbackClipId, "保存片段失败，请重试")
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun commitClipMutation(
+        base: EditorUiState,
+        projectId: String,
+        requestId: String,
+        clipId: String?,
+        successNotice: String?,
+        undo: ClipUndo?,
+        mutation: ProjectDraftMutation,
+        rejection: () -> String? = { null },
+    ) {
+        val repo = projectEdits ?: run {
+            publishClipFailure(projectId, requestId, clipId, "项目存储不可用，无法保存片段")
+            return
+        }
+        when (val result = repo.commit(projectId, base.revision, mutation)) {
+            is ProjectEditResult.Applied -> {
+                val rejected = rejection()
+                if (rejected != null) {
+                    syncClipSnapshot(projectId, result.snapshot, requestId, clipId, rejected)
+                } else {
+                    publishClipApplied(projectId, requestId, clipId, result.snapshot, successNotice, undo)
+                }
+            }
+            is ProjectEditResult.Conflict -> {
+                publishClipConflict(projectId, requestId, clipId, result.latest, rejection())
+            }
+            ProjectEditResult.Missing -> publishClipFailure(
+                projectId, requestId, clipId, "当前项目草稿不存在，无法保存片段",
+            )
+            is ProjectEditResult.StorageFailure -> {
+                Log.w(TAG, "Could not commit clip edit", result.cause)
+                publishClipFailure(projectId, requestId, clipId, "保存片段失败，请重试")
+            }
+        }
+    }
+
+    private fun syncClipSnapshot(
+        projectId: String,
+        snapshot: ProjectDraft,
+        requestId: String,
+        clipId: String?,
+        message: String,
+    ) {
+        if (state.value.projectId != projectId || draftId != projectId) return
+        state.update { cur ->
+            cur.copy(
+                revision = snapshot.revision,
+                clips = snapshot.clips,
+                activeClipId = snapshot.activeClipId,
+                clipFeedback = ClipFeedback(projectId, error = message),
+                clipOperationResult = if (requestId.isNotBlank()) {
+                    ClipOperationResult(projectId, requestId, clipId, success = false, message = message)
+                } else cur.clipOperationResult,
+                clipUndo = null,
+            )
+        }
+    }
+
+    private fun publishClipApplied(
+        projectId: String,
+        requestId: String,
+        clipId: String?,
+        snapshot: ProjectDraft,
+        successNotice: String?,
+        undo: ClipUndo?,
+    ) {
+        if (state.value.projectId != projectId || draftId != projectId) return
+        state.update { cur ->
+            cur.copy(
+                revision = snapshot.revision,
+                clips = snapshot.clips,
+                activeClipId = snapshot.activeClipId,
+                clipFeedback = ClipFeedback(projectId, notice = successNotice, error = null),
+                clipOperationResult = if (requestId.isNotBlank()) {
+                    ClipOperationResult(projectId, requestId, clipId, success = true, message = successNotice)
+                } else cur.clipOperationResult,
+                clipUndo = undo,
+            )
+        }
+    }
+
+    private fun publishClipConflict(
+        projectId: String,
+        requestId: String,
+        clipId: String?,
+        latest: ProjectDraft,
+        overrideMessage: String? = null,
+    ) {
+        if (state.value.projectId != projectId || draftId != projectId) return
+        val message = overrideMessage ?: "片段已被其他修改更新，请重试当前操作"
+        state.update { cur ->
+            cur.copy(
+                revision = latest.revision,
+                clips = latest.clips,
+                activeClipId = latest.activeClipId,
+                clipFeedback = ClipFeedback(projectId, error = message),
+                clipOperationResult = if (requestId.isNotBlank()) {
+                    ClipOperationResult(projectId, requestId, clipId, success = false, message = message)
+                } else cur.clipOperationResult,
+                clipUndo = null,
+            )
+        }
+    }
+
+    private fun publishClipFailure(
+        projectId: String?,
+        requestId: String,
+        clipId: String?,
+        message: String,
+    ) {
+        val target = projectId ?: return
+        if (state.value.projectId != target) return
+        state.update { cur ->
+            cur.copy(
+                clipFeedback = ClipFeedback(target, error = message),
+                clipOperationResult = if (requestId.isNotBlank()) {
+                    ClipOperationResult(target, requestId, clipId, success = false, message = message)
+                } else cur.clipOperationResult,
+            )
+        }
+    }
+
+    private fun saveClip(event: EditorUiEvent.SaveClip) {
+        val input = event.clip
+        launchClipOperation(event.requestId, input.id.takeIf { it.isNotBlank() }) { base, projectId ->
+            // 非空 ID 明确表示编辑既有片段；目标不存在时失败重试，不得静默降级为新的手动片段。
+            val isEdit = input.id.isNotBlank()
+            val existing = if (isEdit) base.clips.firstOrNull { it.id == input.id } else null
+            if (isEdit && existing == null) {
+                publishClipFailure(projectId, event.requestId, input.id, "片段不存在，可能已被删除")
+                return@launchClipOperation
+            }
+            val clipId = existing?.id ?: UUID.randomUUID().toString()
+            val video = base.video?.takeIf { it.available }
+            if (!isEdit && ((base.video != null && !base.video.available) || base.relink != null)) {
+                publishClipFailure(projectId, event.requestId, null, "原片不可用，重新关联后才能创建片段")
+                return@launchClipOperation
+            }
+            val rangeLimitUs = ProjectClipRules.rangeDurationUs(base.video, base.playbackDurationUs)
+            val check = ProjectClipRules.validateRange(
+                startUs = input.range.startUs,
+                endUs = input.range.endUs,
+                durationUs = rangeLimitUs,
+                frameRateFps = base.effectiveFrameRateFps,
+            )
+            if (!check.valid) {
+                publishClipFailure(
+                    projectId, event.requestId, clipId,
+                    "片段区间无效：${check.error?.message ?: "请调整起止时间"}",
+                )
+                return@launchClipOperation
+            }
+            val title = input.title.trim().ifBlank {
+                existing?.title?.takeIf { it.isNotBlank() } ?: ProjectClipRules.nextDefaultTitle(base.clips)
+            }
+            val range = ExportRange(
+                startUs = check.startUs,
+                endUs = check.endUs,
+                keepContext = existing?.range?.keepContext ?: input.range.keepContext,
+            )
+            val newClip = if (!isEdit) {
+                ProjectClipRules.manualClip(
+                    id = clipId,
+                    title = title,
+                    range = range,
+                    assetId = video?.id,
+                    fingerprint = video?.fingerprint,
+                )
+            } else null
+            var rejection: String? = null
+            val mutation = object : ProjectDraftMutation {
+                override fun apply(latest: ProjectDraft): ProjectDraft {
+                    val target = latest.clips.firstOrNull { it.id == clipId }
+                    return if (!isEdit) {
+                        if (target != null || newClip == null) {
+                            rejection = "片段 ID 冲突，请重试"
+                            latest
+                        } else {
+                            latest.copy(clips = latest.clips + newClip, activeClipId = clipId)
+                        }
+                    } else {
+                        if (target == null) {
+                            rejection = "片段不存在，可能已被删除"
+                            latest
+                        } else {
+                            latest.copy(
+                                clips = latest.clips.map {
+                                    if (it.id == clipId) ProjectClipRules.editedClip(it, title, range) else it
+                                },
+                                activeClipId = clipId,
+                            )
+                        }
+                    }
+                }
+
+                override fun canReplayOnConflict(latest: ProjectDraft): Boolean =
+                    if (!isEdit) latest.clips.none { it.id == clipId }
+                    else existing != null && ProjectClipRules.clipUnchanged(latest.clips, existing)
+            }
+            commitClipMutation(
+                base = base,
+                projectId = projectId,
+                requestId = event.requestId,
+                clipId = clipId,
+                successNotice = if (!isEdit) "已创建片段「$title」" else "已保存片段「$title」",
+                undo = null,
+                mutation = mutation,
+                rejection = { rejection },
+            )
+        }
+    }
+
+    private fun addAiClip(event: EditorUiEvent.AddAiClip) {
+        val import = event.import
+        launchClipOperation(event.requestId) { base, projectId ->
+            if (import.projectId != null && import.projectId != projectId) {
+                publishClipFailure(projectId, event.requestId, null, "AI 高光不属于当前项目，无法加入片段")
+                return@launchClipOperation
+            }
+            val existing = base.clips.firstOrNull { it.recommendationRef == import.recommendationRef }
+            if (existing != null) {
+                publishClipDuplicate(projectId, event.requestId, existing.id, "该 AI 推荐已在片段列表中")
+                return@launchClipOperation
+            }
+            val video = base.video?.takeIf { it.available }
+            if (video == null || import.assetId == null || import.assetId != video.id ||
+                import.fingerprint != video.fingerprint
+            ) {
+                publishClipFailure(projectId, event.requestId, null, "AI 高光与原片不一致或原片不可用，无法加入片段")
+                return@launchClipOperation
+            }
+            val rangeLimitUs = ProjectClipRules.rangeDurationUs(base.video, base.playbackDurationUs)
+            val effectiveCheck = ProjectClipRules.validateRange(
+                import.effectiveRange.startUs, import.effectiveRange.endUs,
+                rangeLimitUs, base.effectiveFrameRateFps,
+            )
+            val originalCheck = ProjectClipRules.validateRange(
+                import.originalRange.startUs, import.originalRange.endUs,
+                rangeLimitUs, base.effectiveFrameRateFps,
+            )
+            if (!effectiveCheck.valid || !originalCheck.valid) {
+                publishClipFailure(projectId, event.requestId, null, "AI 高光区间无效或超出当前素材范围，无法加入片段")
+                return@launchClipOperation
+            }
+            val normalizedImport = import.copy(
+                effectiveRange = import.effectiveRange.copy(
+                    startUs = effectiveCheck.startUs, endUs = effectiveCheck.endUs,
+                ),
+                originalRange = import.originalRange.copy(
+                    startUs = originalCheck.startUs, endUs = originalCheck.endUs,
+                ),
+            )
+            val clipId = UUID.randomUUID().toString()
+            var appliedTitle = ProjectClipRules.nextDefaultTitle(base.clips)
+            var duplicate: ProjectClip? = null
+            val mutation = object : ProjectDraftMutation {
+                override fun apply(latest: ProjectDraft): ProjectDraft {
+                    latest.clips.firstOrNull { it.recommendationRef == normalizedImport.recommendationRef }?.let {
+                        duplicate = it
+                        return latest
+                    }
+                    // 标题基于最新草稿重新计算，避免冲突重放后与其他新片段重名。
+                    appliedTitle = ProjectClipRules.nextDefaultTitle(latest.clips)
+                    val newClip = ProjectClipRules.aiClip(clipId, appliedTitle, normalizedImport)
+                    return latest.copy(clips = latest.clips + newClip, activeClipId = clipId)
+                }
+
+                override fun canReplayOnConflict(latest: ProjectDraft): Boolean =
+                    latest.clips.none { it.id == clipId }
+            }
+            val repo = projectEdits ?: run {
+                publishClipFailure(projectId, event.requestId, clipId, "项目存储不可用，无法保存片段")
+                return@launchClipOperation
+            }
+            when (val result = repo.commit(projectId, base.revision, mutation)) {
+                is ProjectEditResult.Applied -> {
+                    duplicate?.let { existingClip ->
+                        if (state.value.projectId == projectId && draftId == projectId) {
+                            state.update { cur ->
+                                cur.copy(
+                                    revision = result.snapshot.revision,
+                                    clips = result.snapshot.clips,
+                                    activeClipId = result.snapshot.activeClipId,
+                                )
+                            }
+                        }
+                        publishClipDuplicate(projectId, event.requestId, existingClip.id, "该 AI 推荐已在片段列表中")
+                    } ?: publishClipApplied(
+                        projectId, event.requestId, clipId, result.snapshot,
+                        "已加入片段「$appliedTitle」", undo = null,
+                    )
+                }
+                is ProjectEditResult.Conflict ->
+                    publishClipConflict(projectId, event.requestId, clipId, result.latest)
+                ProjectEditResult.Missing ->
+                    publishClipFailure(projectId, event.requestId, clipId, "当前项目草稿不存在，无法保存片段")
+                is ProjectEditResult.StorageFailure -> {
+                    Log.w(TAG, "Could not add AI clip", result.cause)
+                    publishClipFailure(projectId, event.requestId, clipId, "保存片段失败，请重试")
+                }
+            }
+        }
+    }
+
+    private fun publishClipDuplicate(
+        projectId: String,
+        requestId: String,
+        existingClipId: String,
+        message: String,
+    ) {
+        if (state.value.projectId != projectId || draftId != projectId) return
+        state.update { cur ->
+            cur.copy(
+                clipFeedback = ClipFeedback(projectId, notice = message, error = null),
+                clipOperationResult = if (requestId.isNotBlank()) {
+                    ClipOperationResult(
+                        projectId, requestId, existingClipId,
+                        success = false, message = message, duplicateClipId = existingClipId,
+                    )
+                } else cur.clipOperationResult,
+            )
+        }
+    }
+
+    private fun moveClip(event: EditorUiEvent.MoveClip) {
+        launchClipOperation(event.requestId, event.clipId) { base, projectId ->
+            if (base.clips.none { it.id == event.clipId }) {
+                publishClipFailure(projectId, event.requestId, event.clipId, "片段不存在，可能已被删除")
+                return@launchClipOperation
+            }
+            if (event.anchorClipId != null && base.clips.none { it.id == event.anchorClipId }) {
+                publishClipFailure(projectId, event.requestId, event.clipId, "目标片段不存在，无法调整顺序")
+                return@launchClipOperation
+            }
+            val movedPreview = ProjectClipRules.moveClip(base.clips, event.clipId, event.anchorClipId, event.placeAfter)
+            if (movedPreview == base.clips) return@launchClipOperation
+            var missing: String? = null
+            val mutation = object : ProjectDraftMutation {
+                override fun apply(latest: ProjectDraft): ProjectDraft {
+                    val moved = ProjectClipRules.moveClip(latest.clips, event.clipId, event.anchorClipId, event.placeAfter)
+                    if (moved == latest.clips) {
+                        missing = "片段不存在，可能已被删除"
+                        return latest
+                    }
+                    return latest.copy(clips = moved)
+                }
+            }
+            commitClipMutation(
+                base, projectId, event.requestId, event.clipId,
+                successNotice = "已调整片段顺序", undo = null,
+                mutation = mutation, rejection = { missing },
+            )
+        }
+    }
+
+    private fun removeClip(event: EditorUiEvent.RemoveClip) {
+        launchClipOperation(event.requestId, event.clipId) { base, projectId ->
+            val index = base.clips.indexOfFirst { it.id == event.clipId }
+            if (index < 0) {
+                publishClipFailure(projectId, event.requestId, event.clipId, "片段不存在，可能已被删除")
+                return@launchClipOperation
+            }
+            val removed = base.clips[index]
+            var missing = false
+            val mutation = object : ProjectDraftMutation {
+                override fun apply(latest: ProjectDraft): ProjectDraft {
+                    val targetIndex = latest.clips.indexOfFirst { it.id == event.clipId }
+                    if (targetIndex < 0) {
+                        missing = true
+                        return latest
+                    }
+                    return latest.copy(
+                        clips = latest.clips.filterNot { it.id == event.clipId },
+                        activeClipId = if (latest.activeClipId == event.clipId) null else latest.activeClipId,
+                    )
+                }
+            }
+            commitClipMutation(
+                base, projectId, event.requestId, event.clipId,
+                successNotice = "已删除片段「${removed.title}」",
+                undo = ClipUndo(projectId, removed, index),
+                mutation = mutation,
+                rejection = { if (missing) "片段不存在，可能已被删除" else null },
+            )
+        }
+    }
+
+    private fun undoRemoveClip() {
+        val undo = state.value.clipUndo ?: return
+        val projectId = state.value.projectId ?: return
+        if (undo.projectId != projectId) return
+        launchClipOperation("", undo.clip.id) { base, currentProject ->
+            if (base.clips.any { it.id == undo.clip.id }) {
+                publishClipDuplicate(currentProject, "", undo.clip.id, "片段已存在，无需撤销")
+                return@launchClipOperation
+            }
+            var collision = false
+            val mutation = object : ProjectDraftMutation {
+                override fun apply(latest: ProjectDraft): ProjectDraft {
+                    if (latest.clips.any { it.id == undo.clip.id }) {
+                        collision = true
+                        return latest
+                    }
+                    val targetIndex = undo.index.coerceIn(0, latest.clips.size)
+                    val inserted = latest.clips.toMutableList().apply { add(targetIndex, undo.clip) }
+                    return latest.copy(
+                        clips = inserted,
+                        activeClipId = latest.activeClipId ?: undo.clip.id,
+                    )
+                }
+
+                override fun canReplayOnConflict(latest: ProjectDraft): Boolean =
+                    latest.clips.none { it.id == undo.clip.id }
+            }
+            commitClipMutation(
+                base, currentProject, "", undo.clip.id,
+                successNotice = "已恢复片段「${undo.clip.title}」",
+                undo = null,
+                mutation = mutation,
+                rejection = { if (collision) "片段已存在，无法撤销" else null },
+            )
+        }
+    }
+
+    private fun setClipSelected(event: EditorUiEvent.SetClipSelected) {
+        launchClipOperation("", event.clipId) { base, projectId ->
+            val target = base.clips.firstOrNull { it.id == event.clipId } ?: run {
+                publishClipFailure(projectId, "", event.clipId, "片段不存在，可能已被删除")
+                return@launchClipOperation
+            }
+            var missing = false
+            val mutation = object : ProjectDraftMutation {
+                override fun apply(latest: ProjectDraft): ProjectDraft {
+                    if (latest.clips.none { it.id == event.clipId }) {
+                        missing = true
+                        return latest
+                    }
+                    return latest.copy(clips = ProjectClipRules.withSelection(latest.clips, event.clipId, event.selected))
+                }
+
+                override fun canReplayOnConflict(latest: ProjectDraft): Boolean =
+                    ProjectClipRules.clipUnchanged(latest.clips, target)
+            }
+            commitClipMutation(
+                base, projectId, "", event.clipId,
+                successNotice = null, undo = base.clipUndo,
+                mutation = mutation,
+                rejection = { if (missing) "片段不存在，可能已被删除" else null },
+            )
+        }
+    }
+
+    private fun selectAllClips() {
+        launchClipOperation("") { base, projectId ->
+            if (base.clips.all { it.selected }) return@launchClipOperation
+            val mutation = object : ProjectDraftMutation {
+                override fun apply(latest: ProjectDraft): ProjectDraft =
+                    latest.copy(clips = ProjectClipRules.selectAll(latest.clips))
+                override fun canReplayOnConflict(latest: ProjectDraft): Boolean = true
+            }
+            commitClipMutation(
+                base, projectId, "", null,
+                successNotice = null, undo = base.clipUndo, mutation = mutation,
+            )
+        }
+    }
+
+    private fun clearClipSelection() {
+        launchClipOperation("") { base, projectId ->
+            if (base.clips.none { it.selected }) return@launchClipOperation
+            val mutation = object : ProjectDraftMutation {
+                override fun apply(latest: ProjectDraft): ProjectDraft =
+                    latest.copy(clips = ProjectClipRules.clearSelection(latest.clips))
+                override fun canReplayOnConflict(latest: ProjectDraft): Boolean = true
+            }
+            commitClipMutation(
+                base, projectId, "", null,
+                successNotice = null, undo = base.clipUndo, mutation = mutation,
+            )
+        }
+    }
+
+    private fun restoreRecommendation(event: EditorUiEvent.RestoreRecommendation) {
+        launchClipOperation(event.requestId, event.clipId) { base, projectId ->
+            val target = base.clips.firstOrNull { it.id == event.clipId } ?: run {
+                publishClipFailure(projectId, event.requestId, event.clipId, "片段不存在，可能已被删除")
+                return@launchClipOperation
+            }
+            if (!target.isAiHighlight) {
+                publishClipFailure(projectId, event.requestId, event.clipId, "手动片段没有可恢复的 AI 推荐范围")
+                return@launchClipOperation
+            }
+            if (target.originalRange == null) {
+                publishClipFailure(projectId, event.requestId, event.clipId, "该片段没有保存 AI 原始推荐范围")
+                return@launchClipOperation
+            }
+            val restoreLimitUs = ProjectClipRules.rangeDurationUs(base.video, base.playbackDurationUs)
+            val restoredPreview = ProjectClipRules.restoredRecommendation(
+                target, restoreLimitUs, base.effectiveFrameRateFps,
+            )
+            if (restoredPreview == null) {
+                publishClipFailure(projectId, event.requestId, event.clipId, "原始推荐区间超出当前素材范围，暂无法恢复")
+                return@launchClipOperation
+            }
+            if (restoredPreview.range == target.range) {
+                if (state.value.projectId == projectId) {
+                    state.update { cur ->
+                        cur.copy(
+                            clipFeedback = ClipFeedback(projectId, notice = "当前已是 AI 推荐区间"),
+                            clipOperationResult = if (event.requestId.isNotBlank()) {
+                                ClipOperationResult(
+                                    projectId, event.requestId, event.clipId,
+                                    success = true, message = "当前已是 AI 推荐区间",
+                                )
+                            } else cur.clipOperationResult,
+                        )
+                    }
+                }
+                return@launchClipOperation
+            }
+            var invalid = false
+            val mutation = object : ProjectDraftMutation {
+                override fun apply(latest: ProjectDraft): ProjectDraft {
+                    val current = latest.clips.firstOrNull { it.id == event.clipId } ?: run {
+                        invalid = true
+                        return latest
+                    }
+                    val restored = ProjectClipRules.restoredRecommendation(
+                        current, restoreLimitUs, base.effectiveFrameRateFps,
+                    ) ?: run {
+                        invalid = true
+                        return latest
+                    }
+                    return latest.copy(
+                        clips = latest.clips.map { if (it.id == event.clipId) restored else it },
+                        activeClipId = event.clipId,
+                    )
+                }
+
+                override fun canReplayOnConflict(latest: ProjectDraft): Boolean =
+                    ProjectClipRules.clipUnchanged(latest.clips, target)
+            }
+            commitClipMutation(
+                base, projectId, event.requestId, event.clipId,
+                successNotice = "已恢复 AI 推荐区间", undo = null,
+                mutation = mutation,
+                rejection = { if (invalid) "原始推荐区间无效或超出当前素材范围，暂无法恢复" else null },
+            )
+        }
+    }
 
     private fun EditorUiState.videoSourceIdOrNull(): String? = videoSourceId
 
@@ -1862,10 +2488,16 @@ internal class EditorViewModel @Inject constructor(
 
     /** 切项目、切面板等提交点刷新全部待写样式；按项目保留各自最后一次编辑。 */
     private suspend fun flushPendingStyleEdits() {
+        styleSaveMutex.withLock { flushPendingStyleEditsLocked() }
+    }
+
+    /** 调用方已持有 styleSaveMutex 时刷新全部待写样式。 */
+    private suspend fun flushPendingStyleEditsLocked() {
         val pendingIds = pendingStyleEdits.keys.toList()
         for (id in pendingIds) {
             styleSaveJobs.remove(id)?.cancel()
-            flushStyleEdit(id)
+            val edit = pendingStyleEdits.remove(id) ?: continue
+            save(edit)
         }
     }
 

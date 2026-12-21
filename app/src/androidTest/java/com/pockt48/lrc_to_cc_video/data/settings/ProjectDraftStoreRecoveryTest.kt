@@ -10,6 +10,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.CustomBackground
 import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectClip
+import com.pockt48.lrc_to_cc_video.domain.model.ProjectClipRules
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
@@ -336,6 +337,99 @@ class ProjectDraftStoreRecoveryTest {
             assertEquals("indexed", readJson(journalFile(directory, thirdId)).getString("stage"))
             assertEquals(1, brokenRecent.all.count { it.projectId == thirdId })
             assertEquals(200_000L, failingStore.restore()?.previewPositionUs)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun ue06ClipCommitPersistsAiMetadataOrderSelectionAndRestoresAfterRestart() = runBlocking {
+        val (directory, _, images) = testEnv()
+        try {
+            val recent = FakeRecent()
+            val store = ProjectDraftStore(directoryContext(directory), images, Dispatchers.Default, recent)
+            val id = UUID.randomUUID().toString()
+            val aiClip = ProjectClip(
+                id = "ai-1",
+                title = "片段 1",
+                range = ExportRange(1_500_000L, 3_500_000L, keepContext = true),
+                selected = true,
+                assetId = "asset-1",
+                fingerprint = "fp-1",
+                recommendationRef = "ai:opaque-ref",
+                origin = com.pockt48.lrc_to_cc_video.domain.model.ClipOrigin.AiHighlight,
+                originalRange = ExportRange(1_000_000L, 4_000_000L, keepContext = true),
+                sourceResultVersion = 3L,
+            )
+            val manual = ProjectClip(
+                id = "manual-1",
+                title = "手动片段",
+                range = ExportRange(5_000_000L, 6_000_000L, keepContext = false),
+                selected = false,
+                assetId = "asset-1",
+                fingerprint = "fp-1",
+            )
+            store.replace(
+                ProjectDraft(
+                    id = id,
+                    imported = rawLrc(),
+                    style = VideoStyle(),
+                    source = CommentSource.File("content://a"),
+                    clips = listOf(aiClip, manual),
+                    activeClipId = "ai-1",
+                    revision = 0L,
+                ),
+            )
+
+            // 手调 AI 片段区间不会覆盖原推荐区间；重排与选择推进 revision。
+            val edited = store.commit(id, expectedRevision = 0L, mutation = ProjectDraftMutation { latest ->
+                latest.copy(
+                    clips = ProjectClipRules.editedClip(
+                        latest.clips.first { it.id == "ai-1" },
+                        "本地改名",
+                        ExportRange(1_800_000L, 3_200_000L, keepContext = true),
+                    ).let { changed -> latest.clips.map { if (it.id == "ai-1") changed else it } },
+                )
+            })
+            assertTrue(edited is ProjectEditResult.Applied)
+            val reordered = store.commit(
+                id,
+                expectedRevision = (edited as ProjectEditResult.Applied).snapshot.revision,
+                mutation = ProjectDraftMutation { latest ->
+                    latest.copy(
+                        clips = ProjectClipRules.moveClip(latest.clips, "manual-1", "ai-1", placeAfter = false),
+                        activeClipId = "manual-1",
+                    )
+                },
+            )
+            assertTrue(reordered is ProjectEditResult.Applied)
+            val latest = (reordered as ProjectEditResult.Applied).snapshot
+            val selected = store.commit(id, expectedRevision = latest.revision, mutation = ProjectDraftMutation { current ->
+                current.copy(clips = ProjectClipRules.withSelection(current.clips, "manual-1", true))
+            })
+            assertTrue(selected is ProjectEditResult.Applied)
+
+            // 模拟进程重启/重新打开：新 Store 实例从同一目录恢复片段的顺序、选择、来源与原推荐区间。
+            val reopened = ProjectDraftStore(directoryContext(directory), images, Dispatchers.Default, recent)
+            val restored = checkNotNull(reopened.read(id))
+            assertEquals(listOf("manual-1", "ai-1"), restored.clips.map { it.id })
+            assertEquals(listOf(true, true), restored.clips.map { it.selected })
+            assertEquals("manual-1", restored.activeClipId)
+            val restoredAi = restored.clips.first { it.id == "ai-1" }
+            assertEquals("本地改名", restoredAi.title)
+            assertEquals(1_800_000L, restoredAi.range.startUs)
+            assertEquals(3_200_000L, restoredAi.range.endUs)
+            assertEquals(com.pockt48.lrc_to_cc_video.domain.model.ClipOrigin.AiHighlight, restoredAi.origin)
+            assertEquals(ExportRange(1_000_000L, 4_000_000L, keepContext = true), restoredAi.originalRange)
+            assertEquals(3L, restoredAi.sourceResultVersion)
+            assertEquals("ai:opaque-ref", restoredAi.recommendationRef)
+            val restoredManual = restored.clips.first { it.id == "manual-1" }
+            assertEquals(com.pockt48.lrc_to_cc_video.domain.model.ClipOrigin.Manual, restoredManual.origin)
+            assertFalse(restoredManual.range.keepContext)
+            // JSON 中不写入 AI 标题或云端总结。
+            val raw = activeManifest(directory).readText(Charsets.UTF_8)
+            assertFalse(raw.contains("jobId"))
+            assertFalse(raw.contains("summary"))
         } finally {
             directory.deleteRecursively()
         }
