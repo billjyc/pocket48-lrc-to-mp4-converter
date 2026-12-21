@@ -207,5 +207,5 @@
 - 同步后本地复验：
   - `./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug` → BUILD SUCCESSFUL；
   - JVM 120 个测试类 / 855 用例全部通过；Lint 0 errors / 131 warnings / 1 hint；
-  - 定向真机回归：NOT TESTED（无连接真机/可用 AVD）。
+  - 定向真机回归（OPPO PGFM10，Android 16，序列号 `Q8798X794L65TS9P`）：`OutputSettingsTest` 3/3、`ImportScreenAccessibilityTest` 3/3、`Mp4PresentationDurationDeviceTest` 6/6、`EditorCapabilityUiTest` 2/2 通过；`OutputSpecOverlayTest` 12/13、`EditorWorkspaceScreenTest` 6/9、`UnifiedWorkspaceTest` 5/6。5 个失败用例在合并前基线 `6fd60b7` 上同设备复跑同样失败（设备 354dp 宽 / 792dp 高 / Android 16 与测试夹具宽高/字体假设不匹配），非本次同步引入，本轮未改动。
 - 合入后 PR #128 转为 Ready for review，等待最新 HEAD 的 Android CI 结果。

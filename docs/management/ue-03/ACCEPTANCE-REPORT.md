@@ -128,6 +128,10 @@
   - JVM 单元测试：120 个测试类 / 855 用例通过，0 失败、0 错误、0 跳过（含 RELEASE-01 新增测试）；
   - Lint：0 errors，131 warnings，1 hint（既有）；
   - Debug APK 与 Debug AndroidTest APK 构建成功；
-  - 冲突影响定向真机回归：**NOT TESTED**（当前环境无连接真机且无可用 AVD）；相关 UI/导出交互已由 JVM 与 Compose/仪器化测试覆盖，待设备可用后补跑。
+  - 冲突影响定向真机回归（设备：OPPO PGFM10，Android 16，序列号 `Q8798X794L65TS9P`）：
+    - `OutputSettingsTest` 3/3、`ImportScreenAccessibilityTest` 3/3、`Mp4PresentationDurationDeviceTest` 6/6、`EditorCapabilityUiTest` 2/2 全部通过；
+    - `OutputSpecOverlayTest` 12/13、`EditorWorkspaceScreenTest` 6/9、`UnifiedWorkspaceTest` 5/6；
+    - 5 个失败用例在合并前基线 `6fd60b7` 上使用同一设备复跑同样失败，确认与本次 `main` 同步无关（设备为 354dp 宽 / 792dp 高 / Android 16，测试夹具的固定宽高与字体缩放假设不适用）；本轮未修改相关测试与生产代码；
+    - 失败用例：`OutputSpecOverlayTest.customDimensionsRequireAspectConfirmationAndCancelHasNoSideEffects`、`EditorWorkspaceScreenTest.presetAndTextTargetCardsKeepEqualHeightWithoutLayoutShift`、`EditorWorkspaceScreenTest.ux04TimePanelSetsRangeFromPlayheadSelectsAllAndResetsOffset`、`EditorWorkspaceScreenTest.secondaryTabsStayReachableAt360And390DpWithLargeFont`、`UnifiedWorkspaceTest.fiveEntriesStayReachableAtSmallScreenLargeFontAndWideLayout`。
 - UE-03 功能未回退：五面板、共享播放器、真实时间轴、项目状态恢复与 AI 导航代码在合并中完整保留；自动化回归覆盖 `EditorViewModelTest`、`EditorAiReturnRuleTest`、`UnifiedWorkspaceTest` 等。
 - 审核结论：满足正式审核条件，Draft PR #128 转为 Ready for review，等待最新 HEAD 的 Android CI 通过。
