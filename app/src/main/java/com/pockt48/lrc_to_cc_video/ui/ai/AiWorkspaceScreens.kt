@@ -300,7 +300,7 @@ internal fun AiSourceScreen(
     }
 }
 
-private fun sourceLoadingTitle(loading: AiSourceLoad): String = when (loading) {
+internal fun sourceLoadingTitle(loading: AiSourceLoad): String = when (loading) {
     AiSourceLoad.ResolvingLink -> "正在解析回放链接"
     is AiSourceLoad.Downloading -> when (loading.progress.stage) {
         ReplayDownloadStage.Preparing -> "正在准备回放下载"
@@ -316,7 +316,7 @@ private fun sourceLoadingTitle(loading: AiSourceLoad): String = when (loading) {
     }
 }
 
-private fun sourceLoadingDetail(loading: AiSourceLoad): String? = when (loading) {
+internal fun sourceLoadingDetail(loading: AiSourceLoad): String? = when (loading) {
     AiSourceLoad.ResolvingLink -> null
     is AiSourceLoad.Downloading -> {
         val progress = loading.progress
@@ -356,7 +356,7 @@ private fun sourceLoadingDetail(loading: AiSourceLoad): String? = when (loading)
     }
 }
 
-private fun sourceLoadingProgress(loading: AiSourceLoad): Float? = when (loading) {
+internal fun sourceLoadingProgress(loading: AiSourceLoad): Float? = when (loading) {
     AiSourceLoad.ResolvingLink -> null
     is AiSourceLoad.Downloading -> when (loading.progress.stage) {
         // 只有分片传输阶段使用字节进度；封装/校验阶段使用独立状态与不确定进度，避免误显示为 100% 已就绪。
@@ -370,7 +370,7 @@ private fun sourceLoadingProgress(loading: AiSourceLoad): Float? = when (loading
     }
 }
 
-private fun canUploadDanmakuOnConsent(state: AiWorkspaceUiState): Boolean {
+internal fun canUploadDanmakuOnConsent(state: AiWorkspaceUiState): Boolean {
     val snapshot = state.danmakuSnapshot ?: return false
     if (snapshot.danmaku.items.isEmpty()) return false
     if (!state.gate.canSubmitInlineDanmaku) return false

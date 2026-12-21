@@ -34,6 +34,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import com.pockt48.lrc_to_cc_video.domain.ai.buildProjectDanmakuSnapshot
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.ExportAudioTrack
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
@@ -184,18 +185,15 @@ internal fun EditorScreen(
             page = if (state.document != null) WorkspacePage.Style else WorkspacePage.Home
         }
     }
-    LaunchedEffect(page) {
-        if (page == WorkspacePage.Ai) {
-            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                aiWorkspace.onForeground(true)
-                try {
-                    awaitCancellation()
-                } finally {
-                    aiWorkspace.onForeground(false)
-                }
+    LaunchedEffect(lifecycle, aiWorkspace) {
+        // AI 任务与工作台 AI 面板共用同一后台任务：只要应用在前台就允许同步与轮询，切面板不取消。
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            aiWorkspace.onForeground(true)
+            try {
+                awaitCancellation()
+            } finally {
+                aiWorkspace.onForeground(false)
             }
-        } else {
-            aiWorkspace.onForeground(false)
         }
     }
     var handledImportRevision by rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
@@ -448,12 +446,28 @@ internal fun EditorScreen(
                 onAnalyze = when {
                     !aiState.serviceEnabled -> null
                     video?.available == true -> ({
-                        aiWorkspace.analyzeVideo(video, state.projectId)
-                        enterAiWorkspace(false)
+                        // 面板内准备授权：绑定当前项目素材与不可变弹幕快照，不上传、不创建任务。
+                        aiWorkspace.prepareProjectAnalysis(
+                            asset = video,
+                            projectId = state.projectId,
+                            danmakuSnapshot = buildProjectDanmakuSnapshot(
+                                state.document?.comments.orEmpty(),
+                                state.style.offsetMs,
+                            ),
+                        )
                     })
                     link != null && state.replayDownloadable -> ({
-                        aiWorkspace.onEvent(AiEvent.LinkSubmitted(link.address, state.projectId))
-                        enterAiWorkspace(false)
+                        // 回放下载、授权与后续分析全部留在 AI 面板内，不跳转独立页面。
+                        aiWorkspace.onEvent(
+                            AiEvent.LinkSubmitted(
+                                raw = link.address,
+                                projectId = state.projectId,
+                                danmakuSnapshot = buildProjectDanmakuSnapshot(
+                                    state.document?.comments.orEmpty(),
+                                    state.style.offsetMs,
+                                ),
+                            ),
+                        )
                     })
                     else -> null
                 },
@@ -461,6 +475,7 @@ internal fun EditorScreen(
                 onOpenAiWorkspace = openAiWorkspace,
                 onOpenAiLogin = openAiLogin,
                 onOpenAiSettings = { openSettings(SettingsPage.AiService) },
+                onAiEvent = aiWorkspace::onEvent,
                 outputChoices = templateState.workspaceOutput,
                 onOutputRequest = { templates.onEvent(CustomTemplateEvent.QueryWorkspaceOutput(it)) },
                 onGenerate = requestExport, onSaveDefaults = { confirmDefaults = true }, onFullscreen = {
