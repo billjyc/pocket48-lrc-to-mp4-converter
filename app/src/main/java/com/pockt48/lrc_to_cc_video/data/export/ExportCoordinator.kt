@@ -334,7 +334,11 @@ internal class ExportCoordinator @Inject constructor(
                     "source=${capture.captureSource}",
             )
             val spec = OutputSpec(active.plan.style.size.width, active.plan.style.size.height, active.plan.frameRateFps)
-            val verification = artifactVerifier.verify(file, active.plan, spec)
+            // Finalizing 阶段会对成片做容器全 sample 扫描与完整解码，长视频在慢速设备上可能超过
+            // 180 秒；将校验内部的真实进展回传给卡死检测器，避免把正常校验误判为卡死。
+            val verification = artifactVerifier.verify(file, active.plan, spec) {
+                detector.onActivity()
+            }
             val stats = verification.ptsStats
             Log.i(
                 TAG,

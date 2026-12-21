@@ -328,8 +328,10 @@ class ExportArtifactVerifierTest {
                 video = CompositionVideo(Uri.fromFile(input), metadata),
                 images = null,
             ) {}
-            val result = verifier.verify(output, plan, OutputSpec(1280, 720, 30))
+            var activityReports = 0
+            val result = verifier.verify(output, plan, OutputSpec(1280, 720, 30)) { activityReports++ }
             assertTrue("合成产物应通过完整验证：${result.failures}", result.passed)
+            assertTrue("产物校验应持续回传进展，避免长视频 Finalizing 被误判卡死", activityReports > 0)
             val stats = checkNotNull(result.ptsStats)
             assertEquals(plan.frameCount, stats.expectedFrameCount)
             assertEquals("合成产物实际帧数应与计划一致", plan.frameCount, stats.actualFrameCount)

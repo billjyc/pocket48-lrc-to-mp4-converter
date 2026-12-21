@@ -53,9 +53,10 @@ internal open class ExportArtifactVerifier @Inject constructor(
         plan: ExportPlan,
         spec: OutputSpec,
         decodeTimeoutMs: Long? = null,
+        onActivity: () -> Unit = {},
     ): Result {
-        val container = inspectContainer(file, plan, spec)
-        val decode = decodeFully(file, decodeTimeoutMs)
+        val container = inspectContainer(file, plan, spec, onActivity)
+        val decode = decodeFully(file, decodeTimeoutMs, onActivity)
         val failures = container.failures + if (decode.passed) emptyList() else listOf(decode.failure)
         return Result(
             containerPassed = container.passed,
@@ -68,7 +69,12 @@ internal open class ExportArtifactVerifier @Inject constructor(
         )
     }
 
-    suspend fun inspectContainer(file: File, plan: ExportPlan, spec: OutputSpec): ContainerResult =
+    suspend fun inspectContainer(
+        file: File,
+        plan: ExportPlan,
+        spec: OutputSpec,
+        onActivity: () -> Unit = {},
+    ): ContainerResult =
         withContext(Dispatchers.IO) {
             val expectedAudio = expectedAudio(plan)
             val expectedFrameCount = plan.frameCount
@@ -133,7 +139,7 @@ internal open class ExportArtifactVerifier @Inject constructor(
                         failures += "video-duration-missing"
                     }
                     try {
-                        val scan = scanTrack(extractor, videoTracks.first())
+                        val scan = scanTrack(extractor, videoTracks.first(), onActivity)
                         if (scan.sampleCount == 0) failures += "video-samples-empty"
                         val stats = PtsInspector.inspect(
                             ptsUs = scan.ptsUs,
@@ -161,7 +167,9 @@ internal open class ExportArtifactVerifier @Inject constructor(
                 }
                 if (audioTracks.isNotEmpty()) {
                     try {
-                        if (scanTrack(extractor, audioTracks.first()).sampleCount == 0) failures += "audio-samples-empty"
+                        if (scanTrack(extractor, audioTracks.first(), onActivity).sampleCount == 0) {
+                            failures += "audio-samples-empty"
+                        }
                     } catch (error: Exception) {
                         failures += "audio-sample-read-failed:${error.message.orEmpty()}"
                     }
@@ -211,15 +219,22 @@ internal open class ExportArtifactVerifier @Inject constructor(
             }
         }
 
-    private suspend fun decodeFully(file: File, timeoutMs: Long?): DecodeResult {
+    private suspend fun decodeFully(
+        file: File,
+        timeoutMs: Long?,
+        onActivity: () -> Unit,
+    ): DecodeResult {
         // Issue #12：加入 -xerror，让解码错误以非零退出码暴露；同时检查 -v error 下捕获的错误级日志。
         val command = listOf("-v", "error", "-xerror", "-i", file.absolutePath, "-f", "null", "-")
         val startedAt = System.nanoTime()
         return try {
+            val execute: suspend () -> FfmpegEngine.Outcome = {
+                ffmpeg.execute(command, onProgress = { onActivity() })
+            }
             val outcome = if (timeoutMs != null) {
-                withTimeout(timeoutMs) { ffmpeg.execute(command) }
+                withTimeout(timeoutMs) { execute() }
             } else {
-                ffmpeg.execute(command)
+                execute()
             }
             DecodeResult(
                 succeeded = outcome.succeeded,
@@ -254,7 +269,11 @@ internal open class ExportArtifactVerifier @Inject constructor(
 
     private data class TrackScan(val sampleCount: Int, val keyFrameCount: Int, val ptsUs: List<Long>)
 
-    private fun scanTrack(extractor: MediaExtractor, trackIndex: Int): TrackScan {
+    private fun scanTrack(
+        extractor: MediaExtractor,
+        trackIndex: Int,
+        onActivity: () -> Unit = {},
+    ): TrackScan {
         val buffer = ByteBuffer.allocateDirect(SAMPLE_BUFFER_BYTES)
         val pts = ArrayList<Long>()
         var keyFrames = 0
@@ -269,6 +288,7 @@ internal open class ExportArtifactVerifier @Inject constructor(
                 if (ptsUs >= 0) {
                     pts += ptsUs
                     samples++
+                    if (samples % ACTIVITY_REPORT_SAMPLES == 0) onActivity()
                     if (extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) keyFrames++
                 }
                 if (!extractor.advance()) break
@@ -433,6 +453,9 @@ internal open class ExportArtifactVerifier @Inject constructor(
 
     internal companion object {
         const val SAMPLE_BUFFER_BYTES = 4 * 1024 * 1024
+
+        /** 容器全 sample 扫描期间向卡死检测器报告活跃的采样间隔。 */
+        const val ACTIVITY_REPORT_SAMPLES = 1_024
 
         fun normalizeVideoRotation(degrees: Int): Int = ((degrees % 360) + 360) % 360
 

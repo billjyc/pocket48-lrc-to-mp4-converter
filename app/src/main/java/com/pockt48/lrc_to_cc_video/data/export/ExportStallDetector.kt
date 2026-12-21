@@ -92,6 +92,15 @@ internal class ExportStallDetector(
         lastProgressAtMs = clock()
     }
 
+    /**
+     * 阶段内部仍有可观测工作推进（如 Finalizing 的全量解码校验逐个 sample/媒体时间前进）。
+     * 仅刷新活跃时间，不改变对外进度百分比，避免慢速设备长视频校验超过 180 秒被误判卡死。
+     */
+    @Synchronized
+    fun onActivity() {
+        lastProgressAtMs = clock()
+    }
+
     @Synchronized
     fun heartbeat(outputBytes: Long): ExportDiagnostics {
         val now = clock()

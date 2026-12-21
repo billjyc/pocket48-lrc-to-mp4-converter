@@ -120,6 +120,30 @@ class ExportStallDetectorTest {
     }
 
     @Test
+    fun verificationActivityKeepsSlowFinalizingAliveButDetectsTrueHang() {
+        val detector = detector(thresholdMs = 10_000L)
+        detector.onStage(ExportStage.Encoding)
+        detector.onProgress(99)
+        detector.onStage(ExportStage.Finalizing)
+        // 慢速设备上 30 分钟长视频全量解码校验可持续超过阈值：FFmpeg/扫描进度回调应刷新活跃时间。
+        var last = detector.snapshot()
+        repeat(8) { step ->
+            now += 4_000
+            detector.onActivity()
+            last = detector.heartbeat(outputBytes = 1_000_000L)
+            assertFalse("第 ${step + 1} 次校验进展回调后不应误判卡死", last.stalled)
+        }
+        assertEquals(ExportStage.Finalizing, last.stage)
+        assertEquals(99, last.progressPercent)
+        assertTrue(last.sinceLastProgressMs < 10_000L)
+        // 校验真正失去进展（无回调、无进度、无输出增长）超过阈值时仍必须判定卡死。
+        now += 10_001
+        val stalled = detector.heartbeat(outputBytes = 1_000_000L)
+        assertTrue("校验真正卡住时必须判定卡死", stalled.stalled)
+        assertEquals(ExportStage.Finalizing, stalled.stage)
+    }
+
+    @Test
     fun stallExceptionMessageIsActionableAndProductionThresholdIsLong() {
         val diagnostics = ExportDiagnostics(
             taskId = "task-2",
