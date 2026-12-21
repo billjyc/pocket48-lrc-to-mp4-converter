@@ -9,6 +9,7 @@
   - `8ad50ef` fix(editor): persist manual video choice and share replay results across entries（P0-01、P0-02）
   - `9ec46df` fix(clips): keep total duration on one line at large font sizes（P1-04 走查修复）
   - `74cf1d6` test(ue100-d): add R1 export matrix and UI evidence coverage
+  - `453064a` fix(editor): skip redundant replay binding when project already owns asset（代码自查补充）
   - 文档与探针：本分支最后一次 `docs(ue100-d)` 提交（包含本目录、`UpgradeProbeD.kt`、`isolated.gradle` 与截图）。
 - 真机：HUAWEI NOH-AN00，Android 12（API 31），Debug 构建；升级探针使用独立 applicationId 后缀 `.ue100d`。
 
