@@ -1457,6 +1457,185 @@ class EditorViewModelTest {
     }
 
     @Test
+    fun resetStyleClearsCachedTimingInputsAcrossProjectSwitchAndRecreation() {
+        val savedState = SavedStateHandle()
+        val draftA = restoredDraft(source = CommentSource.File("content://a"), videoSourceId = null).copy(id = "project-a")
+        val drafts = RecordingDrafts(draftA)
+        val recent = FakeRecent()
+        exercise(drafts = drafts, recent = recent, savedState = savedState) { model, _ ->
+            model.onEvent(EditorUiEvent.OffsetChanged("5"))
+            model.onEvent(EditorUiEvent.DurationChanged("12"))
+            advanceUntilIdle()
+            assertEquals("5", model.uiState.value.offsetInput)
+            assertEquals("12", model.uiState.value.durationInput)
+
+            model.onEvent(EditorUiEvent.ResetStyle)
+            advanceUntilIdle()
+            val reset = model.uiState.value
+            assertEquals("project-a", reset.projectId)
+            assertEquals("0", reset.offsetInput)
+            assertEquals("", reset.durationInput)
+            assertFalse(reset.offsetError)
+            assertFalse(reset.durationError)
+            assertEquals(0, reset.style.offsetMs)
+            assertEquals(0, reset.style.durationMs)
+            assertTrue(reset.formValid)
+
+            model.openFileFixture("content://b")
+            advanceUntilIdle()
+            assertNotEquals("project-a", model.uiState.value.projectId)
+            val entryA = model.uiState.value.recentImports.first { it.projectId == "project-a" }
+            model.onEvent(EditorUiEvent.ImportRecent(entryA))
+            advanceUntilIdle()
+            val backA = model.uiState.value
+            assertEquals("project-a", backA.projectId)
+            assertEquals("0", backA.offsetInput)
+            assertEquals("", backA.durationInput)
+            assertFalse(backA.offsetError)
+            assertFalse(backA.durationError)
+        }
+        exercise(drafts = drafts, recent = recent, savedState = savedState) { recreated, _ ->
+            val state = recreated.uiState.value
+            assertEquals("project-a", state.projectId)
+            assertEquals("0", state.offsetInput)
+            assertEquals("", state.durationInput)
+            assertFalse(state.offsetError)
+            assertFalse(state.durationError)
+            assertTrue(state.formValid)
+        }
+    }
+
+    @Test
+    fun resetStyleClearsInvalidTimingErrorsAcrossRecreation() {
+        val savedState = SavedStateHandle()
+        val draftA = restoredDraft(source = CommentSource.File("content://a"), videoSourceId = null).copy(id = "project-a")
+        val drafts = RecordingDrafts(draftA)
+        exercise(drafts = drafts, savedState = savedState) { model, _ ->
+            model.onEvent(EditorUiEvent.OffsetChanged("1.."))
+            model.onEvent(EditorUiEvent.DurationChanged("abc"))
+            advanceUntilIdle()
+            assertTrue(model.uiState.value.offsetError)
+            assertTrue(model.uiState.value.durationError)
+            assertFalse(model.uiState.value.formValid)
+
+            model.onEvent(EditorUiEvent.ResetStyle)
+            advanceUntilIdle()
+            val reset = model.uiState.value
+            assertEquals("0", reset.offsetInput)
+            assertEquals("", reset.durationInput)
+            assertFalse(reset.offsetError)
+            assertFalse(reset.durationError)
+            assertTrue(reset.formValid)
+        }
+        exercise(drafts = drafts, savedState = savedState) { recreated, _ ->
+            val state = recreated.uiState.value
+            assertEquals("0", state.offsetInput)
+            assertEquals("", state.durationInput)
+            assertFalse(state.offsetError)
+            assertFalse(state.durationError)
+            assertTrue(state.formValid)
+        }
+    }
+
+    @Test
+    fun templateApplyClearsCachedTimingInputsForKeptAndOverriddenTimeAndKeepsExportSnapshot() {
+        val savedState = SavedStateHandle()
+        val draftA = restoredDraft(source = CommentSource.File("content://a"), videoSourceId = null).copy(id = "project-a")
+        val drafts = RecordingDrafts(draftA)
+        exercise(drafts = drafts, savedState = savedState) { model, exports ->
+            model.onEvent(EditorUiEvent.OffsetChanged("5"))
+            model.onEvent(EditorUiEvent.DurationChanged("12"))
+            advanceUntilIdle()
+            model.onEvent(EditorUiEvent.OffsetChanged("1.."))
+            model.onEvent(EditorUiEvent.DurationChanged("abc"))
+            advanceUntilIdle()
+            assertTrue(model.uiState.value.offsetError)
+            assertTrue(model.uiState.value.durationError)
+
+            val template = VideoStyle(size = VideoSize.LANDSCAPE_LARGE, offsetMs = 300, durationMs = 9_000)
+            model.onEvent(EditorUiEvent.ApplyTemplate(template, keepProjectTiming = true, keepProjectLayout = false))
+            advanceUntilIdle()
+            val kept = model.uiState.value
+            assertEquals(5_000, kept.style.offsetMs)
+            assertEquals(12_000, kept.style.durationMs)
+            assertEquals("5", kept.offsetInput)
+            assertEquals("12", kept.durationInput)
+            assertFalse(kept.offsetError)
+            assertFalse(kept.durationError)
+            assertTrue(kept.formValid)
+            assertEquals(6_000L, kept.timeline.single().timeMs)
+
+            model.onEvent(EditorUiEvent.ApplyTemplate(template, keepProjectTiming = false, keepProjectLayout = false))
+            advanceUntilIdle()
+            val overridden = model.uiState.value
+            assertEquals(300, overridden.style.offsetMs)
+            assertEquals(9_000, overridden.style.durationMs)
+            assertEquals("0.3", overridden.offsetInput)
+            assertEquals("9", overridden.durationInput)
+            assertFalse(overridden.offsetError)
+            assertFalse(overridden.durationError)
+            assertTrue(overridden.formValid)
+            assertEquals(1_300L, overridden.timeline.single().timeMs)
+
+            model.onEvent(EditorUiEvent.Generate(null))
+            advanceUntilIdle()
+            val plan = exports.plans.single()
+            assertEquals(300, plan.style.offsetMs)
+            assertEquals(9_000, plan.style.durationMs)
+            assertEquals(1_300L, plan.timeline.single().timeMs)
+        }
+        exercise(drafts = drafts, savedState = savedState) { recreated, _ ->
+            val state = recreated.uiState.value
+            assertEquals("project-a", state.projectId)
+            assertEquals(300, state.style.offsetMs)
+            assertEquals(9_000, state.style.durationMs)
+            assertEquals("0.3", state.offsetInput)
+            assertEquals("9", state.durationInput)
+            assertFalse(state.offsetError)
+            assertFalse(state.durationError)
+            assertTrue(state.formValid)
+        }
+    }
+
+    @Test
+    fun repeatedAiHistoryOpenWithFreshRequestIdsReturnsToTargetProject() {
+        val recent = FakeRecent()
+        val drafts = RecordingDrafts()
+        exercise(drafts = drafts, recent = recent) { model, _ ->
+            model.openFileFixture("content://a")
+            advanceUntilIdle()
+            val projectA = requireNotNull(model.uiState.value.projectId)
+            model.openFileFixture("content://b")
+            advanceUntilIdle()
+            val projectB = requireNotNull(model.uiState.value.projectId)
+            assertNotEquals(projectA, projectB)
+
+            // 第一次主动打开 A 的历史任务。
+            model.onEvent(
+                EditorUiEvent.OpenProjectTarget(
+                    OpenTarget(projectA, panel = Panel.Ai, jobId = "job-1", requestId = "ai-history:req-1"),
+                ),
+            )
+            advanceUntilIdle()
+            assertEquals(projectA, model.uiState.value.projectId)
+            assertEquals(Panel.Ai, model.uiState.value.panel)
+
+            // 切到 B 后再次点击同一历史任务：新的 requestId 必须再次定位 A 与 AI 面板。
+            model.onEvent(EditorUiEvent.ImportRecent(model.uiState.value.recentImports.first { it.projectId == projectB }))
+            advanceUntilIdle()
+            assertEquals(projectB, model.uiState.value.projectId)
+            model.onEvent(
+                EditorUiEvent.OpenProjectTarget(
+                    OpenTarget(projectA, panel = Panel.Ai, jobId = "job-1", requestId = "ai-history:req-2"),
+                ),
+            )
+            advanceUntilIdle()
+            assertEquals(projectA, model.uiState.value.projectId)
+            assertEquals(Panel.Ai, model.uiState.value.panel)
+        }
+    }
+
+    @Test
     fun styleUpdatesAreDebouncedAndFlushedOnPanelSwitch() {
         val drafts = RecordingDrafts(restoredDraft())
         exercise(drafts = drafts) { model, _ ->
@@ -1779,7 +1958,8 @@ class EditorViewModelTest {
         val styleEdits = mutableListOf<Triple<String, VideoStyle, ExportRange?>>()
         val replaced = mutableListOf<com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft>()
         override suspend fun restore() = persisted
-        override suspend fun open(id: String) = replaced.lastOrNull { it.id == id }
+        override suspend fun open(id: String) =
+            replaced.lastOrNull { it.id == id } ?: persisted?.takeIf { it.id == id }
         override suspend fun replace(draft: com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft) {
             replaced += draft
         }

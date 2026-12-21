@@ -37,8 +37,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.ExportAudioTrack
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
-import com.pockt48.lrc_to_cc_video.domain.model.OpenTarget
-import com.pockt48.lrc_to_cc_video.domain.model.Panel
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
@@ -324,23 +322,13 @@ internal fun EditorScreen(
     BackHandler(enabled = page != WorkspacePage.Home && page != WorkspacePage.TemplateEditor && !relinkVisible, onBack = back)
     val openAiWorkspace: () -> Unit = {
         if (aiState.screen == null && aiState.hasJobState) aiWorkspace.onEvent(AiEvent.ResumeTask)
-        enterAiWorkspace(false)
+        if (EditorAiNavigation.canEnterWorkspace(aiState)) enterAiWorkspace(false)
     }
     val openAiLogin: () -> Unit = { enterAiWorkspace(true) }
     val openAiFromHome: () -> Unit = {
         val latest = aiWorkspace.uiState.value
-        val targetProject = latest.projectId
-        if (targetProject != null) {
-            model.onEvent(
-                EditorUiEvent.OpenProjectTarget(
-                    OpenTarget(
-                        projectId = targetProject,
-                        panel = Panel.Ai,
-                        jobId = latest.job.jobId,
-                        requestId = "ai-history:$targetProject:${latest.job.jobId ?: latest.job.uploadTaskId ?: "task"}",
-                    ),
-                ),
-            )
+        EditorAiNavigation.historyTarget(latest, EditorAiNavigation.newHistoryRequestId())?.let { target ->
+            model.onEvent(EditorUiEvent.OpenProjectTarget(target))
         }
         enterAiWorkspace(false)
     }
@@ -464,6 +452,7 @@ internal fun EditorScreen(
                 aiState = aiState,
                 onOpenAiWorkspace = openAiWorkspace,
                 onOpenAiLogin = openAiLogin,
+                onOpenAiSettings = { openSettings(SettingsPage.AiService) },
                 outputChoices = templateState.workspaceOutput,
                 onOutputRequest = { templates.onEvent(CustomTemplateEvent.QueryWorkspaceOutput(it)) },
                 onGenerate = requestExport, onSaveDefaults = { confirmDefaults = true }, onFullscreen = {

@@ -2,6 +2,7 @@ package com.pockt48.lrc_to_cc_video.ui.ai
 
 import com.pockt48.lrc_to_cc_video.domain.ai.AiEvidenceMode
 import com.pockt48.lrc_to_cc_video.domain.ai.AiHighlightSort
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAccountScope
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAnalysisResult
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudioUploadRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiClipExportPreparation
@@ -195,6 +196,8 @@ internal data class AiWorkspaceUiState(
     val screen: AiScreen? = null,
     /** 关联的本地稳定项目 ID；从编辑器项目启动分析时绑定，恢复 AI 任务时可据此定位对应项目。 */
     val projectId: String? = null,
+    /** 项目/任务绑定的账号范围；仅与当前活动账号一致时才允许在当前项目 AI 面板展示任务与结果。 */
+    val projectScope: AiAccountScope? = null,
     val session: AiSessionState = AiSessionState.LoggedOut,
     val capabilities: AiCapabilitiesState = AiCapabilitiesState.Disabled,
     val fakeMode: Boolean = false,

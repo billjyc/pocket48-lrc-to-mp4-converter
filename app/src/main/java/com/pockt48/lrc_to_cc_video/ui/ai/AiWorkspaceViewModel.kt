@@ -496,6 +496,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
         mutableState.update {
             it.copy(
                 projectId = null,
+                projectScope = null,
                 job = AiJobUi(),
                 results = AiResultsUi(),
                 reanalysis = AiReanalysisUi(evidenceMode = defaultEvidenceMode()),
@@ -548,7 +549,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
             linkedAssetFingerprint = savedState.get(KEY_ASSET_FP)
             resultSourceFingerprint = savedState.get(KEY_RESULT_FP)
             savedState.get<String>(KEY_PROJECT_ID)?.let { projectId ->
-                mutableState.update { it.copy(projectId = projectId) }
+                mutableState.update { it.copy(projectId = projectId, projectScope = context.scope) }
             }
         }
         val restoredAsset = if (savedMatches) {
@@ -761,6 +762,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
                 it.copy(
                     screen = AiScreen.Source,
                     projectId = projectId ?: it.projectId,
+                    projectScope = if (projectId != null) activeScope else it.projectScope,
                     source = AiSourceUi(error = "请输入有效的口袋48成员直播回放链接"),
                 )
             }
@@ -773,6 +775,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
             it.copy(
                 screen = AiScreen.Source,
                 projectId = projectId ?: it.projectId,
+                projectScope = if (projectId != null) activeScope else it.projectScope,
                 source = AiSourceUi(loading = AiSourceLoad.ResolvingLink),
                 consent = AiConsentUi(),
             )
@@ -1011,6 +1014,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
             it.copy(
                 screen = AiScreen.Source,
                 projectId = projectId,
+                projectScope = projectId?.let { activeScope },
                 source = AiSourceUi(asset = asset, fromReplay = fromReplay, error = null),
                 consent = AiConsentUi(),
                 job = AiJobUi(),
@@ -3249,7 +3253,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
         binding.taskId?.let { bindingOperationIds[it] = binding.operationId }
         mutableState.update { state ->
             if (!isCurrent(context) || state.projectId != null) state
-            else state.copy(projectId = binding.projectId)
+            else state.copy(projectId = binding.projectId, projectScope = context.scope)
         }
     }
 

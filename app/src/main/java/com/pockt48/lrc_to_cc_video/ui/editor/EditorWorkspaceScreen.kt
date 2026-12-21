@@ -155,6 +155,7 @@ internal fun EditorWorkspaceScreen(
     aiState: AiWorkspaceUiState? = null,
     onOpenAiWorkspace: (() -> Unit)? = null,
     onOpenAiLogin: (() -> Unit)? = null,
+    onOpenAiSettings: (() -> Unit)? = null,
 ) {
     val panel = state.panel
     var height by rememberSaveable { mutableStateOf(PanelHeight.Normal) }
@@ -383,7 +384,7 @@ internal fun EditorWorkspaceScreen(
                                                     onOpenVideoPanel = { onEvent(EditorUiEvent.PickPanel(Panel.Video)) },
                                                     onContinueEditing = { onEvent(EditorUiEvent.PickPanel(Panel.Clips)) },
                                                     onStartAnalysis = if (aiState != null && aiState.serviceEnabled) requestAnalyze else null,
-                                                    onOpenSettings = null,
+                                                    onOpenSettings = onOpenAiSettings,
                                                 ),
                                             )
                                         }

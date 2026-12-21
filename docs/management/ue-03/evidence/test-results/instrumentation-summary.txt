@@ -37,3 +37,8 @@ RELEASE-01 main 同步后定向真机回归 (e8c8b4c, merge 35828b7, 2026-12-21)
 - OutputSpecOverlayTest: tests=13, failures=0, errors=0, skipped=0
 - UnifiedWorkspaceTest: tests=6, failures=0, errors=0, skipped=0
 合计 28 个用例全部通过；仅修复测试夹具的环境依赖，未修改生产代码。
+
+审查问题 #130–#133 修复后真机复验 (OPPO PGFM10 / Android 16, 2026-12-21):
+- UnifiedWorkspaceTest: tests=7, failures=0, errors=0, skipped=0
+- EditorWorkspaceScreenTest: tests=11, failures=0, errors=0, skipped=0
+合计 18 个用例通过；覆盖 AI 面板跨项目/账号/未绑定隔离、当前项目播放保持、服务不可用设置入口与历史结果可达。
