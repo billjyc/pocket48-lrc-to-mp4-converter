@@ -272,6 +272,43 @@ class ProjectExportUiTest {
     }
 
     @Test
+    fun projectExportFailureStaysVisibleAfterSettingsSheetCloses() {
+        val state = state().copy(projectExportError = "上次导出结果尚未确认，请先重新核对状态")
+        showWorkspace(state)
+        compose.onNodeWithTag("workspace.export.error").assertIsDisplayed()
+        compose.onNodeWithText("上次导出结果尚未确认，请先重新核对状态").assertIsDisplayed()
+    }
+
+    @Test
+    fun unknownExportItemsBlockStartAndExplainWhy() {
+        var started: ProjectExportChoice? = null
+        val batch = ProjectExportBatch(
+            batchId = "batch-unknown",
+            projectId = "export-project",
+            content = ExportContent.Composition,
+            delivery = Delivery.Separate,
+            items = listOf(
+                ProjectExportItem(
+                    itemId = "c1", clipId = "c1", index = 1, title = "海边的第一束光",
+                    startUs = 1_000_000L, endUs = 4_000_000L, durationUs = 3_000_000L, outputName = "a.mp4",
+                    status = ProjectExportItemStatus.Unknown, progress = 100,
+                    exportTaskId = "task-1",
+                    message = "上次导出结果未知，请重新核对状态",
+                ),
+            ),
+        )
+        showWorkspace(state(projectExport = batch, projectExportVisible = false), onExportRequest = { started = it })
+        compose.onNodeWithTag("workspace.export").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("export.unknown-block").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("上次导出结果未知", substring = true).assertExists()
+        compose.onNodeWithTag("export.start").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag("export.start").performClick()
+        compose.waitForIdle()
+        assertEquals(null, started)
+    }
+
+    @Test
     fun outputSpecAdjustReusesExistingOverlayWithoutDuplicateControls() {
         showWorkspace(state())
         compose.onNodeWithTag("workspace.export").performClick()

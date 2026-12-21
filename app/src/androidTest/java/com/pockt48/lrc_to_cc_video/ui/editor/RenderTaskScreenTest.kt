@@ -19,6 +19,23 @@ class RenderTaskScreenTest {
     val compose = createComposeRule()
 
     @Test
+    fun projectExportValidationFailureIsVisibleOnRenderPage() {
+        compose.setContent {
+            RenderTaskScreen(
+                state = EditorUiState(
+                    ready = true,
+                    projectExportError = "项目保存的输出帧率无效，请重新选择帧率后再导出",
+                ),
+                onBack = {},
+                onHome = {},
+                onRetry = {},
+                onCancel = {},
+            )
+        }
+        compose.onNodeWithText("项目保存的输出帧率无效，请重新选择帧率后再导出").assertExists()
+    }
+
+    @Test
     fun renderPageKeepsScreenOnAndRestoresItWhenLeaving() {
         val showing = mutableStateOf(false)
         lateinit var view: View

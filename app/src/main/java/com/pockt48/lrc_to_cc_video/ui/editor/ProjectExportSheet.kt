@@ -78,6 +78,7 @@ internal fun ProjectExportSettingsContent(
     )
     val choice = ProjectExportRules.normalizeChoice(input, rawChoice)
     val preview = ProjectExportRules.preview(input, choice)
+    val unknownCount = state.projectExport?.unknownCount ?: 0
 
     if (mergeConfirm && preview.canSubmit && choice.delivery == Delivery.Concatenate) {
         MergeConfirmContent(
@@ -167,6 +168,13 @@ internal fun ProjectExportSettingsContent(
         if (preview.blockedReason != null && preview.invalidIssues.isEmpty()) {
             WorkspaceMessage(preview.blockedReason, Modifier.testTag("export.blocked"), error = true)
         }
+        if (unknownCount > 0) {
+            WorkspaceMessage(
+                stringResource(R.string.project_export_batch_unknown_hint, unknownCount),
+                Modifier.testTag("export.unknown-block"),
+                error = true,
+            )
+        }
         state.projectExportError?.let { WorkspaceMessage(it, Modifier.testTag("export.error"), error = true) }
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -190,7 +198,7 @@ internal fun ProjectExportSettingsContent(
             onClick = {
                 if (choice.delivery == Delivery.Concatenate) mergeConfirm = true else onStart(choice)
             },
-            enabled = preview.canSubmit && !state.exportInProgress && !state.submitting,
+            enabled = preview.canSubmit && !state.exportInProgress && !state.submitting && unknownCount == 0,
             modifier = Modifier.fillMaxWidth().heightIn(min = WorkspaceSpacing.action).testTag("export.start"),
             shape = MaterialTheme.shapes.medium,
         ) {
@@ -338,7 +346,8 @@ private fun MergeConfirmContent(
         WorkspaceMessage(stringResource(R.string.project_export_merge_note))
         Button(
             onClick = onConfirm,
-            enabled = preview.canSubmit && !state.exportInProgress && !state.submitting,
+            enabled = preview.canSubmit && !state.exportInProgress && !state.submitting &&
+                (state.projectExport?.unknownCount ?: 0) == 0,
             modifier = Modifier.fillMaxWidth().heightIn(min = WorkspaceSpacing.action)
                 .testTag("export.merge.confirm"),
             shape = MaterialTheme.shapes.medium,

@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.unit.dp
@@ -103,7 +104,10 @@ internal fun RenderTaskScreen(
                         else -> Unit
                     }
                 }
-                state.exportError?.let { WorkspaceMessage(it, error = true) }
+                state.exportError?.let { WorkspaceMessage(it, Modifier.testTag("render.export.error"), error = true) }
+                state.projectExportError?.let {
+                    WorkspaceMessage(it, Modifier.testTag("render.project-export-error"), error = true)
+                }
                 if (task !is ExportState.Working && task !is ExportState.Saved && !state.canExport &&
                     !state.submitting && !state.awaitingPermission
                 ) {

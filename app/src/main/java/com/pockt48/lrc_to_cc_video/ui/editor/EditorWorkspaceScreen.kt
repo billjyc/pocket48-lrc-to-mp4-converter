@@ -166,6 +166,7 @@ internal fun EditorWorkspaceScreen(
     onAiEvent: ((AiEvent) -> Unit)? = null,
 ) {
     val panel = state.panel
+    val activeBatch = state.projectExport?.takeIf { state.projectExportVisible }
     BackHandler(enabled = playback.previewActive) { playback.exitPreview() }
     LaunchedEffect(state.projectId, state.video?.takeIf { it.available }?.id, state.video?.takeIf { it.available }?.fingerprint) {
         val usable = state.video?.takeIf { it.available }
@@ -355,6 +356,17 @@ internal fun EditorWorkspaceScreen(
                 ) {
                     Column(Modifier.fillMaxSize()) {
                         PanelHandle(height) { height = it }
+                        // 导出设置/批量面板关闭后，提交前校验或启动失败的错误仍需在当前工作台可见。
+                        if (activeBatch == null && !showExportSettings) {
+                            state.projectExportError?.let { message ->
+                                WorkspaceMessage(
+                                    message,
+                                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
+                                        .testTag("workspace.export.error"),
+                                    error = true,
+                                )
+                            }
+                        }
                         if (height != PanelHeight.Collapsed) {
                             panelStates.SaveableStateProvider(panel.name) {
                                 val scroll = rememberScrollState()
@@ -511,7 +523,6 @@ internal fun EditorWorkspaceScreen(
                     }
                 }
             }
-            val activeBatch = state.projectExport?.takeIf { state.projectExportVisible }
             if (activeBatch != null) {
                 val scrimInteraction = remember { MutableInteractionSource() }
                 Box(
@@ -812,17 +823,36 @@ internal fun WorkspaceTransport(playback: EditorPlayback, durationUs: Long, enab
     val length = playback.endUs(durationUs) - playback.startUs
     val end = timestamp(length.coerceAtLeast(0L) / 1_000).substringBefore('.')
     val seekLabel = stringResource(R.string.workspace_seek)
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { playback.toggle(durationUs) }, enabled = enabled) {
-            WorkspaceGlyph(if (playback.playing) Glyph.Pause else Glyph.Play,
-                stringResource(if (playback.playing) R.string.editor_pause else R.string.editor_play), tint = ViewerForeground)
+    val largeFont = LocalDensity.current.fontScale >= 1.5f
+    if (largeFont) {
+        // 大字号下把滑动条放到第二行，时间保持单行不拆字，避免与播放/全屏按钮挤压。
+        Column(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { playback.toggle(durationUs) }, enabled = enabled) {
+                    WorkspaceGlyph(if (playback.playing) Glyph.Pause else Glyph.Play,
+                        stringResource(if (playback.playing) R.string.editor_pause else R.string.editor_play), tint = ViewerForeground)
+                }
+                TransportTimeText(playback, length, Modifier.weight(1f))
+                if (onFullscreen != null) IconButton(onClick = onFullscreen, enabled = enabled) {
+                    WorkspaceGlyph(Glyph.Fullscreen, stringResource(R.string.workbench_fullscreen), tint = ViewerForeground)
+                }
+            }
+            TransportSeekSlider(playback, durationUs, length, enabled, seekLabel,
+                Modifier.fillMaxWidth().padding(horizontal = 10.dp))
         }
-        TransportTimeText(playback, length, Modifier)
-        TransportSeekSlider(playback, durationUs, length, enabled, seekLabel, Modifier.weight(1f).padding(horizontal = 6.dp))
-        Text(end, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelMedium,
-            color = ViewerSecondary)
-        if (onFullscreen != null) IconButton(onClick = onFullscreen, enabled = enabled) {
-            WorkspaceGlyph(Glyph.Fullscreen, stringResource(R.string.workbench_fullscreen), tint = ViewerForeground)
+    } else {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { playback.toggle(durationUs) }, enabled = enabled) {
+                WorkspaceGlyph(if (playback.playing) Glyph.Pause else Glyph.Play,
+                    stringResource(if (playback.playing) R.string.editor_pause else R.string.editor_play), tint = ViewerForeground)
+            }
+            TransportTimeText(playback, length, Modifier)
+            TransportSeekSlider(playback, durationUs, length, enabled, seekLabel, Modifier.weight(1f).padding(horizontal = 6.dp))
+            Text(end, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelMedium,
+                color = ViewerSecondary, maxLines = 1, softWrap = false)
+            if (onFullscreen != null) IconButton(onClick = onFullscreen, enabled = enabled) {
+                WorkspaceGlyph(Glyph.Fullscreen, stringResource(R.string.workbench_fullscreen), tint = ViewerForeground)
+            }
         }
     }
 }
@@ -839,6 +869,7 @@ private fun TransportTimeText(playback: EditorPlayback, length: Long, modifier: 
         style = MaterialTheme.typography.labelMedium,
         color = ViewerForeground,
         maxLines = 1,
+        softWrap = false,
     )
 }
 
