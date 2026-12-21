@@ -316,11 +316,16 @@ internal fun ClipsEditorSection(
                     onEdit = { openEdit(clip) },
                     onPreview = {
                         // 只有校验通过的片段才更新当前预览高亮；失效片段只报错，不覆盖已有有效预览。
-                        if (state.resolveClipLocate(clip) is LocateResolution.Valid) {
-                            previewingClipId = clip.id
-                            appliedPreviewClip = clip
+                        val issue = issueByClip[clip.id]
+                        if (issue != null) {
+                            playback.reportLocateError(issue.message)
+                        } else {
+                            if (state.resolveClipLocate(clip) is LocateResolution.Valid) {
+                                previewingClipId = clip.id
+                                appliedPreviewClip = clip
+                            }
+                            onPreviewClip(clip)
                         }
-                        onPreviewClip(clip)
                     },
                     onMoveUp = {
                         if (index > 0) {
