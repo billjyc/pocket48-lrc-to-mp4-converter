@@ -1,7 +1,7 @@
 # UE-06 / Issue #104 验收报告
 
 - 验收对象：手动剪辑与 AI 高光共用片段列表（Issue #104，Epic #100）
-- 分支：`codex/ue-06-unified-clip-list`（基线 `e831ff0`，提交 `3b0b7d9` + `5a4797b`）
+- 分支：`codex/ue-06-unified-clip-list`（基线 `e831ff0`，提交 `3b0b7d9` + `5a4797b`；合并最新 main `8d3b4e6` 并整合 AI 面板片段入口）
 - 环境：OPPO PGFM10，Android 16（API 36），debug 构建；全部测试使用夹具/Fake，零真实付费调用
 - 总体结论：**通过（自动化与真机夹具路径）**；真实 AI 付费/真实长视频导出/人工无障碍专项列为 NOT TESTED。
 
@@ -66,13 +66,14 @@
 
 | 层级 | 范围 | 结果 |
 | --- | --- | --- |
-| JVM | `./gradlew :app:testDebugUnitTest` | **910 用例**全部通过（0 失败/错误） |
+| JVM | `./gradlew :app:testDebugUnitTest` | **931 用例**全部通过（0 失败/错误；合并 main 后） |
 | 构建 | `./gradlew :app:assembleDebug :app:assembleDebugAndroidTest` | BUILD SUCCESSFUL |
 | Lint | `./gradlew :app:lintDebug` | BUILD SUCCESSFUL，0 errors；132 项为基线既有警告级检查 |
 | 真机新增 | `ClipsPanelWorkflowTest` 17、`Ue06EvidenceTest` 5 | 22/22 PASS |
 | 真机核心工作台/播放器/预览 | `UnifiedWorkspaceTest` 7、`EditorWorkspaceScreenTest` 11、`UnifiedPlaybackTimelineTest` 6、`PlaybackLifecycleTest` 1、`ExportRangeControlsTest` 2、`FullscreenPreviewZoomTest` 2、`VideoAssetPanelTest` 9、`RelinkSheetTest` 2 | 40/40 PASS |
 | 真机存储/AI 回归 | `ProjectDraftStoreRecoveryTest` 6、`ProjectDraftStoreTest` 1、`AiWorkspaceScreenTest` 26 | 33/33 PASS |
 | 合计真机 | 上述全部 | **95/95 PASS** |
+| 合并 main 后复验 | JVM 931；真机 `ClipsPanelWorkflowTest`/`AiPanelWorkflowTest`/`Ue06EvidenceTest`/`UnifiedWorkspaceTest`/`EditorWorkspaceScreenTest`/`UnifiedPlaybackTimelineTest`/`ProjectDraftStoreRecoveryTest` 67 + `ExoVideoPlayerTest`/`PlaybackReviewRegressionTest`/`AiWorkspaceScreenTest` 57 | **931/931 JVM PASS、124/124 真机 PASS** |
 
 ## 4. 真机验证记录
 

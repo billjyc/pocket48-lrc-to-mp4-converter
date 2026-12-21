@@ -4,7 +4,7 @@
 - 分支：`codex/ue-06-unified-clip-list`
 - 独立 worktree：`/Users/xli62/AndroidStudioProjects/Lrctoccvideo-ue06`
 - 基线：`origin/main` `e831ff0`（包含 UE-04 合并提交 `c317b1f`）
-- 实现提交：`3b0b7d9`；审查修复提交：`5a4797b`
+- 实现提交：`3b0b7d9`；审查修复提交：`5a4797b`；合并最新 main（含 UE-04/UE-05）并整合 AI 面板片段入口：`8d3b4e6`
 - 范围：统一 `ProjectClip` / `EditList` 片段集合、手动片段 CRUD 与精确时间编辑、AI 高光加入与原始推荐隔离、排序/选择/撤销/总时长、草稿持久化与兼容、统一播放器定位预览、为 UE-07/UE-08 提供只读导出契约；未重构导出引擎、未修改播放器底层实现，未依赖未合并的 UE-05 分支。
 
 ## 1. ProjectClip 与 EditList 最终数据契约
@@ -108,7 +108,7 @@ data class EditList(val revision: Long, val clips: List<ProjectClip>) // 物理�
 
 | 检查 | 命令 | 结果 |
 | --- | --- | --- |
-| JVM 单元测试 | `./gradlew :app:testDebugUnitTest` | **910 用例全部通过**，0 失败/错误（基线 887 + 本轮 23） |
+| JVM 单元测试 | `./gradlew :app:testDebugUnitTest` | **931 用例全部通过**，0 失败/错误（基线 887 + 本轮 23 + 合并带入 UE-04/UE-05 21） |
 | Debug APK | `./gradlew :app:assembleDebug` | BUILD SUCCESSFUL |
 | AndroidTest APK | `./gradlew :app:assembleDebugAndroidTest` | BUILD SUCCESSFUL |
 | Lint | `./gradlew :app:lintDebug` | BUILD SUCCESSFUL，0 errors；132 项均基线既有警告级检查，本次文件无新增功能性错误（已处理 LocalContext/自动装箱告警） |
@@ -119,6 +119,7 @@ data class EditList(val revision: Long, val clips: List<ProjectClip>) // 物理�
 - 既有核心：`UnifiedWorkspaceTest` 7、`EditorWorkspaceScreenTest` 11、`UnifiedPlaybackTimelineTest` 6、`PlaybackLifecycleTest` 1、`ExportRangeControlsTest` 2、`FullscreenPreviewZoomTest` 2、`VideoAssetPanelTest` 9、`RelinkSheetTest` 2
 - 草稿与 AI 回归：`ProjectDraftStoreRecoveryTest` 6、`ProjectDraftStoreTest` 1、`AiWorkspaceScreenTest` 26
 - 合计 **95/95 PASS**（最终 `ClipsPanelWorkflowTest` + `UnifiedPlaybackTimelineTest` 在最后一次预览逻辑修复后复跑 23/23 PASS）
+- **合并最新 main（含 UE-04/UE-05）后复验**：JVM **931/931 PASS**；构建/Lint 通过（0 errors，132 项基线警告）；真机 `ClipsPanelWorkflowTest` 17、`AiPanelWorkflowTest` 15、`Ue06EvidenceTest` 5、`UnifiedWorkspaceTest` 7、`EditorWorkspaceScreenTest` 11、`UnifiedPlaybackTimelineTest` 6、`ProjectDraftStoreRecoveryTest` 6 = **67/67 PASS**；`ExoVideoPlayerTest` 16、`PlaybackReviewRegressionTest` 15、`AiWorkspaceScreenTest` 26 = **57/57 PASS**（合并后真机合计 124/124 PASS）。
 - 真机冷启动未单独重跑（本轮未修改应用入口/启动流程）；所有截图来自真机夹具渲染。
 
 ## 5. 已知风险与限制

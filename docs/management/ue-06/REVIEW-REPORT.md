@@ -1,6 +1,6 @@
 # UE-06 / Issue #104 独立审查与修复记录
 
-- 审查对象：`codex/ue-06-unified-clip-list`（基线 `e831ff0`，提交 `3b0b7d9` + `5a4797b`）
+- 审查对象：`codex/ue-06-unified-clip-list`（基线 `e831ff0`，提交 `3b0b7d9` + `5a4797b`；合并最新 main `8d3b4e6` 后保持 AI 面板 `onAddHighlight` 最大兼容）
 - 审查方式：独立只读子 Agent 静态审查未提交改动与相关源码，重点检查数据丢失、时间精度、排序、持久化、跨项目污染、预览状态和导出兼容性；实施者修复后补充测试并全量回归。
 - 首轮结论：未发现 P0；发现 P1×5、P2×8、P3 若干。确认有效的 P1/P2 已修复并补充回归（见下表）。
 
@@ -38,9 +38,9 @@
 
 ## 3. 修复后验证
 
-- JVM：`./gradlew :app:testDebugUnitTest` → **910 用例全部通过**。
+- JVM：`./gradlew :app:testDebugUnitTest` → **931 用例全部通过**（合并 main 后，含 UE-04/UE-05 回归）。
 - 构建/Lint：`assembleDebug`、`assembleDebugAndroidTest`、`lintDebug` 通过；Lint 0 errors，132 项均为基线既有警告级检查。
-- 真机（OPPO PGFM10，Android 16）：新增 `ClipsPanelWorkflowTest` 17/17、`Ue06EvidenceTest` 5/5；核心/存储/AI 回归共 **95/95 PASS**（最后预览逻辑修复后复跑 23/23 PASS）。
+- 真机（OPPO PGFM10，Android 16）：新增 `ClipsPanelWorkflowTest` 17/17、`Ue06EvidenceTest` 5/5；核心/存储/AI 回归共 **95/95 PASS**（最后预览逻辑修复后复跑 23/23 PASS）；合并 main 后 `ClipsPanelWorkflowTest`/`AiPanelWorkflowTest` 等 67 + `ExoVideoPlayerTest`/`PlaybackReviewRegressionTest`/`AiWorkspaceScreenTest` 57 = **124/124 PASS**。
 - 证据：`docs/management/ue-06/evidence/`（5 张真机夹具截图 + 结果摘要）。
 
 ## 4. 剩余风险
