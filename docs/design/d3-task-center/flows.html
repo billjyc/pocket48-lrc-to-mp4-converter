@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>幕刻 · 跨页面任务体验</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101214;color:#f5f6f7;font:15px/1.55 "PingFang SC","Noto Sans CJK SC",sans-serif}
+main{max-width:1280px;margin:auto;padding:30px 24px}
+header,.row,nav,footer,.controls,.tabs{display:flex;align-items:center;gap:12px}
+header,.row,footer{justify-content:space-between}
+header,footer,.controls{flex-wrap:wrap}
+h1,h2,h3,p{margin:0}
+h1{font-size:28px}h2{font-size:23px}h3{font-size:16px;font-weight:550}
+small,footer,.caption{font-size:13px;color:#adb4be}
+small,a,.caption b{color:#c9f66c}small{letter-spacing:2px}
+button,input{font:inherit;color:inherit;border:none;background:transparent;min-height:48px}
+button,a{cursor:pointer;touch-action:manipulation}
+button{border-radius:13px;padding:0 10px}
+button:hover{background:#8882}
+:focus-visible{outline:2px solid #82cfff}
+.controls button{background:#252a30}.controls .on{background:#c9f66c;color:#19210d}
+section{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin:22px 0}
+.caption{margin:0 4px 10px}.caption b{font:14px monospace;margin-right:12px}
+.phone{--bg:#15171b;--card:#1d2025;--soft:#252a30;--edge:#353b43;--muted:#adb4be;--lime:#c9f66c;--on:#19210d;--amber:#ffcf8c;--red:#ff9b9b;--blue:#82cfff;background:var(--bg);border:1px solid #41464d;border-radius:30px;overflow:hidden;height:768px;display:flex;flex-direction:column;position:relative}
+.light .phone{--bg:#f4f5f1;--card:#fff;--soft:#e2e6dd;--edge:#d1d6ca;--muted:#48515a;--lime:#314719;--on:#f0ffd4;--amber:#895100;--red:#a43139;--blue:#004f73;color:#191c20}
+.top{flex:none;padding:10px 18px 6px;min-height:68px;display:flex;align-items:center;gap:8px}
+.top button:first-child{margin-left:-10px}
+.top h2{flex:1;font-size:21px}
+.content{overflow:auto;scrollbar-width:none;flex:1;padding:6px 18px 18px}
+.phone p,.muted{color:var(--muted);font-size:13px}
+.phone p{margin-top:4px}
+button.card{display:block;width:100%;text-align:left}
+.card{padding:16px;background:var(--card);border-radius:18px;margin-bottom:10px}
+button.card:hover{background:var(--soft)}
+.accent{color:var(--lime)}.warn{color:var(--amber)}.error{color:var(--red)}.blue{color:var(--blue)}
+.primary,.secondary{min-height:52px;font-weight:550;border-radius:30px;width:100%;margin-top:12px}
+.primary,.primary:hover{background:var(--lime);color:var(--on)}.secondary{background:var(--soft)}
+.label{min-height:48px;margin:6px 0}.label button{margin-right:-9px;color:var(--lime)}
+.grow{flex:1;min-width:0}
+.line{padding:14px 0;border-bottom:1px solid var(--edge)}
+.line:last-child{border:none}
+.bar{height:5px;background:var(--edge);border-radius:10px;overflow:hidden;margin:14px 0 3px}
+.bar div{background:var(--lime);height:100%}
+svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+.glyph{width:40px;height:40px;border-radius:14px;display:grid;place-items:center;background:var(--soft)}
+.hero{background:#263127;padding:18px;border-radius:20px;color:#f0ffd4;position:relative;overflow:hidden;margin-bottom:10px}
+.hero h2{font-size:19px}.hero p{max-width:68%;color:#cedcc2}
+.hero button{border-radius:24px;background:#c9f66c;color:#19210d;padding:0 20px;margin-top:14px;font-weight:600}
+.hero:after,.hero:before{content:"";position:absolute;width:95px;height:125px;border:2px solid #c9f66c;right:-8px;top:30px;border-radius:18px;transform:rotate(20deg);background:repeating-linear-gradient(0deg,#c9f66c25 0 8px,transparent 8px 18px);pointer-events:none}
+.hero:before{right:-34px;top:10px;opacity:.45}
+nav{flex:none;border-top:1px solid var(--edge);padding:10px 8px 14px;gap:4px;justify-content:space-around;background:var(--card)}
+nav button{font-size:13px;color:var(--muted);padding:0 4px;flex:1}
+nav span{display:block;width:52px;border-radius:25px;padding:3px;margin:auto auto 3px}
+nav .sel{color:var(--lime)}nav .sel span{background:var(--lime);color:var(--on)}
+.tabs{justify-content:space-around;margin:8px 0 13px;gap:3px}
+.tabs button{font-size:14px;padding:0 7px;border-radius:0;color:var(--muted);border-bottom:2px solid transparent}
+.tabs .sel{border-color:var(--lime);color:var(--lime)}
+input{background:var(--soft);border-radius:14px;padding:0 16px;width:100%}
+input::placeholder{color:var(--muted)}
+.frame{display:block;width:100%;height:auto;stroke:none;border-radius:12px;margin-bottom:10px}
+.thumb{width:96px;flex:none}.thumb .frame{margin:0}
+.project{padding:4px 0 12px}.project .frame{border-radius:4px}
+.ruler{height:38px;background:repeating-linear-gradient(90deg,var(--edge) 0 1px,transparent 1px 12px) 0 10px/100% 14px no-repeat;position:relative}
+.ruler:after{content:"";position:absolute;inset:0 auto 0 39%;width:2px;background:var(--lime)}
+.num{font:56px/1.6 ui-monospace,monospace;letter-spacing:-3px}
+.center{text-align:center;padding:38px 0}
+.toast{position:absolute;bottom:80px;left:18px;right:18px;background:var(--soft);border:1px solid var(--edge);padding:12px 16px;border-radius:16px;font-size:14px;box-shadow:0 8px 16px #0002}
+@media(max-width:1080px){section{grid-template-columns:1fr}main{max-width:450px;padding:20px 8px}.controls{gap:4px}.controls button{font-size:14px}.phone{height:740px}.caption{margin-top:6px}}
+</style>
+<main>
+<header><div><small>幕刻　/　D3　·　037</small><h1>任务中心 · 跨页体验</h1></div>
+<div class="controls"><button onclick="reset(0)">主要入口</button><button onclick="reset(1)">处理中</button><button onclick="reset(2)">查看结果</button><button onclick="reset(3)">异常恢复</button><button onclick="reset(4)">前台导出</button><button onclick="document.body.classList.toggle('light')">明暗</button></div></header>
+<section></section>
+<footer><span>每屏可独立操作 · 点上方场景重置示例。原型不执行下载、付费或媒体操作。</span><a href="index.html">查看任务中心异常场景 ↗</a></footer>
+</main>
+<script>
+const paths={
+ back:'M15 5l-7 7 7 7',next:'M9 5l7 7-7 7',home:'M3 10l9-7 9 7v11h-6v-8H9v8H3z',
+ video:'M3 5h18v14H3z M10 9l5 3-5 3z',settings:'M4 7h16M4 17h16M8 4v6M16 14v6',
+ ai:'M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z',
+ download:'M12 3v12 M6 10l6 6 6-6 M4 17v4h16v-4',clips:'M4 5h16v14H4z M9 5v14 M15 5v14',
+ style:'M4 5h16M12 5v14M8 19h8',canvas:'M4 4h16v16H4zM4 15l5-5 4 4 3-3 4 4',
+ play:'M7 4l12 8-12 8z',tasks:'M9 5h12M9 12h12M9 19h12M3 5h1M3 12h1M3 19h1'
+}
+function icon(key){return '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[key]+'"/></svg>'}
+function frame(j=0){
+ const [sky,sun,far,near]=[['#eeae78','#fff0b7','#915f69','#392f46'],['#85bfd5','#e3fcff','#558199','#183950'],['#c6c59f','#ffeca8','#6e8871','#284334']][j]
+ return '<svg class="frame" viewBox="0 0 320 160" aria-hidden="true"><rect width="320" height="160" fill="'+sky+'"/><circle cx="'+[226,88,165][j]+'" cy="63" r="31" fill="'+sun+'"/><path fill="'+far+'" d="M0 66L24 55 65 79 111 69 150 88 189 74 236 95 300 68 320 72V160H0Z"/><path fill="'+near+'" d="M0 76L40 81 73 106 131 116 170 131 240 110 310 86 320 88V160H0Z"/><path stroke="'+sun+'" stroke-width="1" d="M92 41q5-4 9 2q3-6 8-4M130 27q3-2 6 1q3-4 6-3M63 31q3-3 6 1q3-4 6-3"/></svg>'
+}
+const scenarios=[
+ [['创作首页 · 快捷任务','home'],['作品 · 常驻入口','works'],['工作台 · 视频面板','video']],
+ [['单次导出 · 进度','render'],['批量导出 · 核对','batch'],['工作台 · AI 面板','panel']],
+ [['成片 · 从任务打开','result'],['AI 分析 · 原请求','verify'],['作品 · 空库','empty']],
+ [['视频 · 保留分片','video'],['视频 · 分片失效','video'],['首页 · 登录过期','home']],
+ [['单次导出','render'],['批量导出','multi'],['AI 片段导出','clips']]
+]
+let apps=[]
+function reset(n){
+ document.querySelectorAll('.controls button').forEach((b,j)=>b.classList.toggle('on',j===n))
+ document.querySelector('section').innerHTML=scenarios[n].map(([t],i)=>'<article><div class="caption"><b>0'+(i+1)+'</b>'+t+(n===4?'<button style="float:right;color:#c9f66c;min-height:20px" onclick="interrupt('+i+')">模拟切后台并返回</button>':'')+'</div><div class="phone"></div></article>').join('')
+ apps=scenarios[n].map(([,id],i)=>({i,stack:n===2&&i<2?['works','center',i===0?'d4':'d1',id]:[id],filter:0,tab:0,query:'',scroll:{},empty:id==='empty',recovery:n===3&&i<2?(i===0?'resume':'restart'):'',expired:n===3&&i===2}))
+ apps.forEach(render)
+}
+function interrupt(i){
+ const s=apps[i]
+ if(!['render','multi','clips'].includes(s.stack.at(-1))||s.stopped||s.interrupted)return
+ s.interrupted=true
+ render(s)
+}
+function tasks(s){
+ return [
+ ['video','暮色电台',s.stopped&&!s.batchStopped?'已取消':'已中断',s.stopped&&!s.batchStopped?3:2,s.stopped&&!s.batchStopped?'已停止编码':'单次导出 · 已离开前台'],
+ ['ai','周五电台','待核验',2,'AI 分析 · 未收到云端回执'],
+ ['download','剧场日记',s.cancelled?'已取消':s.recovery?'已中断':'下载中',s.cancelled?3:s.recovery?2:1,s.cancelled?'下载已停止':s.recovery?'回放下载 · 连接中断':s.fromStart?'回放下载 · 0%':'回放下载 · 64%'],
+ ['clips','冬日公演',s.checked?'已完成':'待核对',s.checked?3:2,s.checked?'3 个片段均已保存':'批量导出 · 2 个已保存，1 个未知'],
+ ['video','安可曲','已完成',3,'单次导出 · 18:40']
+ ]
+}
+function render(s){
+ const el=document.querySelectorAll('.phone')[s.i],id=s.stack.at(-1),rows=tasks(s)
+ const btn=(to,t,c='')=>'<button data-to="'+to+'" class="'+c+'">'+t+'</button>'
+ const back=btn('back','<span aria-label="返回">'+icon('back')+'</span>')
+ const top=(title,action='',root=false)=>'<div class="top">'+(root?'':back)+'<h2>'+title+'</h2>'+action+'</div>'
+ const link=(to,text)=>btn(to,text,'accent')
+ const label=(t,action='')=>'<div class="row label"><h3>'+t+'</h3>'+action+'</div>'
+ const bar=n=>'<div class="bar"><div style="width:'+n+'%"></div></div>'
+ const card=t=>'<div class="card">'+t+'</div>'
+ const nav=(items,active)=>'<nav>'+items.map(([to,key,text])=>btn(to,'<span>'+icon(key)+'</span>'+text,active===key?'sel':'')).join('')+'</nav>'
+ const tabs=(values,selected,prefix)=>'<div class="tabs">'+values.map((t,j)=>btn(prefix+j,t,selected===j?'sel':'')).join('')+'</div>'
+ const primary=(to,t)=>btn(to,t,'primary'),secondary=(to,t)=>btn(to,t,'secondary')
+ const line=(t,v,c='muted')=>'<div class="row line"><span>'+t+'</span><span class="'+c+'">'+v+'</span></div>'
+ const task=(j,to='d'+j)=>{let [key,name,status,bucket,info]=rows[j];return btn(to,'<div class="row"><span class="glyph '+(bucket===2?'warn':'accent')+'">'+icon(key)+'</span><div class="grow"><b>'+name+'</b><p>'+info+'</p></div><span class="'+(bucket===2?'warn':'accent')+'">'+status+'</span></div>'+(bucket!==1?'':bar(j===0?46:s.fromStart?0:64)),'card')}
+ const all=s.stack.includes('center')?'':link('center','全部任务')
+ const project=(t,j,sub,to)=>btn(to,'<div class="row"><div class="thumb">'+frame(j)+'</div><div class="grow"><b>'+t+'</b><p>'+sub+'</p></div>'+icon('next')+'</div>','card')
+ let head='',body='',foot=''
+ if(['home','works','empty','settings'].includes(id)){
+   foot=nav([['root-home','home','创作'],['root-works','video','作品'],['root-settings','settings','设置']],id==='home'?'home':id==='settings'?'settings':'video')
+ }
+ if(id==='home'){
+   head=top('幕刻',link('stop','帮助'),true)
+   body='<div class="hero"><h2>让每一场直播留下精彩</h2><p>导入直播链接、直播 ID 或本地视频，剪辑精彩片段。</p>'+btn('stop','开始创作 ＋')+'</div>'
+   body+=label('任务动态',link('center','查看全部 '+icon('next')))+(s.stopped?'':task(0))+(s.expired?task(2):task(1,'verify'))
+   if(s.expired)body+=card('<h3>AI 登录已失效</h3><p>重新登录后查看该账号的分析任务。</p>'+secondary('stop','重新登录'))
+   body+=label('最近项目')+project('剧场日记',1,'更新于 18:48 · 12:36','video')+(s.expired?'':project('周五电台',2,'更新于 18:35 · 42:18','panel'))
+ }else if(id==='works'||id==='empty'){
+   head=top('作品',link('center',icon('tasks')+' 任务中心'),true)
+   if(s.empty)body='<div class="center">'+icon('video')+'<h2>还没有生成记录</h2><p>导出完成后，视频会显示在这里。</p>'+primary('root-home','开始创作')+'</div>'
+   else {
+     body='<input aria-label="搜索作品" placeholder="搜索作品">'+tabs(['全部','已完成','文件失效'],s.filter,'filter')
+     body+='<div id="library">'+(!s.filter&&!s.stopped?'<div data-work="">'+task(0)+'</div>':'')
+     const works=[['安可曲',0,'1080p · 02:16','result'],['山谷来信',1,'1080p · 04:35','stop'],['夏夜散步',2,'720p · 03:52','stop'],['午后剧场',1,'文件失效','stop']]
+     works.forEach(([t,j,sub,to],k)=>{if(!s.filter||(s.filter===1)===(k<3))body+='<div data-work="'+t+'">'+project(t,j,sub,to)+'</div>'})
+     body+='<p hidden>没有匹配的作品</p></div>'
+   }
+ }else if(id==='settings'){
+   head=top('设置','',true);body=label('AI 服务')+card('账号与服务设置<p>退出后将隐藏此账号关联的任务。</p>')+secondary('root-home','返回创作')
+ }else if(id==='video'||id==='panel'){
+   let ai=id==='panel'
+   head=top(ai?'周五电台':'剧场日记',link('stop','导出'))
+   body='<div class="project">'+(ai?frame(2):'<div style="background:#133625;color:#edffd2;padding:52px 16px;border-radius:8px">今晚的舞台好漂亮<br>　期待下一首歌！</div>')+'<div class="row">'+icon('play')+'<span class="grow">04:56　<span class="muted">/ '+(ai?'42:18':'12:36')+'</span></span> 1.0×</div><div class="ruler"></div></div>'
+   body+=label(ai?'AI 分析':'回放视频',link(ai?'d1':'d2','任务详情 '+icon('next')))
+   if(ai)body+=card('<h3 class="warn">提交结果待核验</h3><p>未收到云端回执，原请求可能已受理。请先核验，避免重复计费。</p>'+primary('verify','核验原请求'))
+   else if(s.recovery)body+=card('<h3 class="warn">下载已中断</h3>'+(s.recovery==='resume'?'<p>已检查上次保留的分片，可从断点继续。</p>'+primary('resume','继续下载'):'<p>上次分片不可用。重新下载将从头开始，需重新确认回放信息。</p>'+primary('restart','重新下载')))
+   else body+=card(s.cancelled?'<h3>已取消下载</h3>'+secondary('stop','重新下载'):'<div class="row"><b>正在下载分片</b><b class="accent">'+(s.fromStart?0:64)+'%</b></div>'+bar(s.fromStart?0:64)+'<p>'+(s.fromStart?0:640)+' MB / 1,000 MB</p>'+secondary('cancel','取消下载'))
+   foot=nav([['stop','clips','剪辑'],['stop','style','样式'],[ai?'stop':'video','video','视频'],['stop','canvas','画面'],[ai?'panel':'stop','ai','AI']],ai?'ai':'video')
+ }else if(['render','multi','clips'].includes(id)){
+   const single=id==='render',ai=id==='clips',finished=s.stopped||s.interrupted
+   const title=single?'视频生成':ai?'AI 片段导出':'批量导出'
+   const info=single?'暮色电台':ai?'周五电台':'冬日公演'
+   head=top(title)
+   if(finished){
+     body=label(info)+card('<h2>'+(s.stopped?'已取消导出':'导出已中断')+'</h2><p>'+(s.interrupted?'已离开前台。核对完成，':'')+(single?'未保存成片。':'已保存第 1 段，第 2 段未保存，第 3 段未开始。')+'</p>')+primary('stop','返回导出设置')+secondary('root-home','返回首页')
+   }else{
+     const progress=single?46:ai?23:68
+     body=label(info)+card('<b class="warn">请保持幕刻在前台</b><p>切换应用或锁屏会中断导出。</p>')+'<div class="center"><div class="num accent">'+progress+'%</div>'+bar(progress)+'<p>'+(single?'正在编码 · 已用时 00:32':'正在导出第 2 / 3 段 · 当前片段进度')+'</p></div>'
+     body+=card(single?line('分辨率','1920 × 1080')+line('帧率','30 FPS')+line('时长','03:28'):line('01　'+(ai?'问候':'开场'),'已保存','accent')+line('02　'+(ai?'分享':'互动'),'导出中','accent')+line('03　'+(ai?'收尾':'安可'),'等待中'))
+     body+=secondary('cancelExport',single?'取消导出':'取消当前及剩余导出')
+   }
+ }else if(id==='batch'){
+   head=top('导出结果',all)
+   body='<h2>冬日公演</h2>'+label('已完成 '+(s.checked?3:2)+' / 3')+card(line('01　开场','已保存','accent')+line('02　互动','已保存','accent')+line('03　安可',s.checked?'已保存':'发布结果未知',s.checked?'accent':'warn'))
+   body+=s.checked?'<p>已保存到相册</p>':card('上次导出结果尚未确认<p>请先核对相册记录，避免重复保存。</p>'+primary('check','重新核对状态'))
+   body+=secondary('back','关闭')
+ }else if(id==='center'){
+   head=top('任务中心');body='<p>仅显示本机仍有记录的任务</p>'+tabs(['全部','进行中','待处理','已结束'],s.tab,'tab')
+   const items=(s.empty?[1,2]:s.expired?[3,0,2,4]:[3,1,0,2,4]).filter(j=>!s.tab||rows[j][3]===s.tab).sort((a,b)=>[2,1,3].indexOf(rows[a][3])-[2,1,3].indexOf(rows[b][3]))
+   body+=items.map(j=>task(j)).join('')||'<p>暂无此类任务</p>'
+ }else if(/^d\d$/.test(id)){
+   let j=+id[1],r=rows[j]
+   head=top('任务详情');body=label(r[1]) + task(j,id).replace(/^<button[^>]*>/,'<div class="card">').replace('</button>','</div>')
+   body+= [
+     s.stopped?'':card('导出期间离开了幕刻。已确认没有保存成片。请回到原项目，从头导出。')+primary('stop','返回导出设置'),
+     card('请先核验原请求<p>云端可能已经受理，不要重复提交。</p>')+primary('verify','前往 AI 核验'),
+     s.cancelled?'':s.recovery?primary('video',s.recovery==='resume'?'前往继续下载':'前往重新下载'):secondary('cancel','取消下载'),
+     s.checked?'':primary('check','重新核对状态'),
+     primary('result','查看作品')
+   ][j]+secondary('back',s.stack.at(-2)==='center'?'返回任务中心':'返回来源页')
+ }else if(id==='result'){
+   head=top('作品详情')
+   body=frame(0)+label('安可曲')+card(line('时长','02:16')+line('分辨率','1920 × 1080')+line('帧率','30 FPS'))+primary('stop','播放视频')+secondary('back',s.stack.at(-2)==='d4'?'返回任务详情':'返回作品')
+ }else if(id==='verify'){
+   head=top('AI 分析',all)
+   body=label('周五电台')+card(line('提取音频','已完成','accent')+line('上传音频','已验证','accent')+line('创建分析任务','待核验','warn'))+card('<h3>核验原请求</h3><p>没有收到云端回执。核验会复用原请求，可能完成原分析并产生原授权费用。不会创建另一笔分析。</p>'+primary('boundary','确认核验原请求'))+secondary('back','暂不核验')
+ }
+ el.innerHTML=head+'<div class="content">'+body+'</div>'+foot
+ const area=el.querySelector('.content'),input=el.querySelector('input')
+ if(input){
+   input.value=s.query
+   input.oninput=()=>{s.query=input.value;let any=false;el.querySelectorAll('[data-work]').forEach(node=>{node.hidden=!node.dataset.work.includes(s.query.trim());any ||= !node.hidden});el.querySelector('#library>p').hidden=any}
+   input.oninput()
+ }
+ area.scrollTop=s.scroll[id]||0
+ el.onclick=e=>{
+   const b=e.target.closest('button');if(!b)return
+   const to=b.dataset.to
+   s.scroll[id]=area.scrollTop
+   if(to==='stop'||to==='boundary'){
+     el.querySelector('.toast')?.remove()
+     const msg=document.createElement('div');msg.className='toast';msg.role='status'
+     msg.textContent=to==='boundary'?'原型终点 · 未发送核验请求，未计费。':'此处沿用原页面，本稿仅演示任务相关操作。'
+     el.append(msg);setTimeout(()=>msg.remove(),2100);return
+   }
+   if(to==='restart'){
+     el.insertAdjacentHTML('beforeend','<div class="toast" role="dialog"><b>下载回放视频</b><p>剧场日记 · 12:36</p><p>将从头下载并用于当前项目。</p>'+primary('resume','开始下载')+secondary('stay','暂不下载')+'</div>')
+     el.querySelectorAll('.top,.content,nav').forEach(n=>n.inert=true)
+     el.querySelector('.toast button').focus();return
+   }
+   if(to==='cancel'||to==='cancelExport'||(to==='back'&&['render','multi','clips'].includes(id)&&!s.stopped&&!s.interrupted)){
+     const downloading=to==='cancel'
+     el.querySelector('.toast')?.remove()
+     el.insertAdjacentHTML('beforeend','<div class="toast" role="dialog"><b>确认取消'+(downloading?'下载':'导出')+'？</b>'+(!downloading&&id!=='render'?'<p>已保存的片段会保留，当前及剩余片段将停止导出。</p>':'')+primary(downloading?'cancelled':'stopped','确认取消')+secondary('stay','继续'+(downloading?'下载':'导出'))+'</div>')
+     el.querySelectorAll('.top,.content,nav').forEach(n=>n.inert=true)
+     el.querySelector('.toast button').focus();return
+   }
+   if(to==='back'){if(s.stack.length>1)s.stack.pop();else s.stack=['home']}
+   else if(to.startsWith('root-'))s.stack=[to.slice(5)]
+   else if(to==='check')s.checked=true
+   else if(to==='resume'){s.fromStart=s.recovery==='restart';s.recovery=''}
+   else if(to==='cancelled'||to==='stopped'){s[to]=true;if(to==='stopped'&&id!=='render')s.batchStopped=true}
+   else if(to.startsWith('tab'))s.tab=+to.slice(-1)
+   else if(to.startsWith('filter'))s.filter=+to.slice(-1)
+   else if(to!=='stay'){
+     if(s.stack.includes(to))s.stack=s.stack.slice(0,s.stack.indexOf(to)+1)
+     else {if(to==='center'){s.tab=0;s.scroll.center=0}s.stack.push(to)}
+   }
+   render(s)
+ }
+}
+reset(0)
+</script>
+</html>

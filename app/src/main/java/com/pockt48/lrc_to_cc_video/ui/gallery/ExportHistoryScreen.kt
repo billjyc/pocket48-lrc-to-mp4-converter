@@ -86,6 +86,8 @@ internal fun ExportHistoryScreen(
     onStart: () -> Unit,
     task: ExportState,
     onTask: () -> Unit,
+    onOpenTaskCenter: (() -> Unit)? = null,
+    taskCenterEnabled: Boolean = true,
 ) {
     val state by model.history.collectAsStateWithLifecycle()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -108,12 +110,29 @@ internal fun ExportHistoryScreen(
     // 首次进入且无记录、无任务、无错误时，隐藏无意义的搜索与筛选，仅展示空态和创作入口。
     val bareEmpty = state.videos.isEmpty() && !hasTask && state.error == null
     val showTask = hasTask && (filter == WorkFilter.All || filter == WorkFilter.Active)
-    WorkspaceScaffold(title = stringResource(R.string.phase8_works), bottomBar = navigation) { padding ->
+    val taskCenterDisabledLabel = stringResource(R.string.d3_task_center_entry_disabled)
+    WorkspaceScaffold(
+        title = stringResource(R.string.phase8_works),
+        bottomBar = navigation,
+        actions = {
+            if (onOpenTaskCenter != null) {
+                TextButton(
+                    onClick = onOpenTaskCenter,
+                    enabled = taskCenterEnabled,
+                    modifier = Modifier.heightIn(min = WorkspaceSpacing.touch)
+                        .testTag("works-task-center")
+                        .semantics {
+                            if (!taskCenterEnabled) contentDescription = taskCenterDisabledLabel
+                        },
+                ) { Text(stringResource(R.string.d3_task_center_entry)) }
+            }
+        },
+    ) { padding ->
         WorkspaceWidth(Modifier.padding(padding)) { inset ->
             LazyColumn(
                 contentPadding = PaddingValues(horizontal = inset, vertical = WorkspaceSpacing.large),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().testTag("works-list"),
             ) {
                 if (!bareEmpty) item {
                     OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth().testTag("works-search"),

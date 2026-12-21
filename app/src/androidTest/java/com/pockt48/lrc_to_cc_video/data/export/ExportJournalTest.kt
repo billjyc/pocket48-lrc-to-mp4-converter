@@ -4,6 +4,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.pockt48.lrc_to_cc_video.domain.model.ExportEngineKind
 import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
+import com.pockt48.lrc_to_cc_video.domain.model.ExportSource
 import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -81,6 +82,45 @@ class ExportJournalTest {
         file.writeText("""{"id":"odd","status":"failed","message":"x","mode":"FutureMode"}""")
         val record = checkNotNull(journal.read())
         assertEquals(ExportMode.PureDanmu, record.mode)
+    }
+
+    @Test
+    fun exportSourceIdentitySurvivesRoundTripAndLegacyRecordsDecodeCompatibly() {
+        journal.write(
+            ExportJournal.Record(
+                id = "ai-task-1",
+                status = "saved",
+                uri = "content://saved/ai.mp4",
+                outputName = "ai.mp4",
+                source = ExportSource.AiClip("scope-hash", "job-1", "clip-1"),
+            ),
+        )
+        val ai = checkNotNull(journal.read())
+        assertEquals(ExportSource.AiClip("scope-hash", "job-1", "clip-1"), ai.source)
+
+        journal.write(
+            ExportJournal.Record(
+                id = "single-task-1",
+                status = "saved",
+                outputName = "single.mp4",
+                source = ExportSource.Single,
+            ),
+        )
+        assertEquals(ExportSource.Single, checkNotNull(journal.read()).source)
+
+        // 旧版本普通记录（无 sourceKind 且无 batch 标记）兼容为 Single。
+        file.writeText("""{"id":"legacy","status":"saved","uri":"content://legacy","bytes":1,"message":"","outputName":"legacy.mp4"}""")
+        val legacy = checkNotNull(journal.read())
+        assertEquals(ExportSource.Single, legacy.source)
+
+        // 旧批量记录按 batchId/itemId 识别。
+        file.writeText(
+            """{"id":"legacy-batch","status":"saved","message":"","batchId":"batch-1","itemId":"item-1","projectId":"project-1"}""",
+        )
+        assertEquals(
+            ExportSource.ProjectBatch("batch-1", "item-1", "project-1"),
+            checkNotNull(journal.read()).source,
+        )
     }
 
     @Test

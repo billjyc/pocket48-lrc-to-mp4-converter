@@ -46,11 +46,15 @@ internal object Mp4Exporter {
         images: BackgroundImageFiles?,
         expectedCodecName: String?,
         onProgress: (Int) -> Unit,
-    ): String = withContext(Dispatchers.IO) { encodeOnWorker(file, plan, images, expectedCodecName, onProgress) }
+        foregroundGate: ExportForegroundGate = ExportForegroundGate.Allow,
+    ): String = withContext(Dispatchers.IO) {
+        encodeOnWorker(file, plan, images, expectedCodecName, onProgress, foregroundGate)
+    }
 
     private suspend fun encodeOnWorker(
         file: File, plan: ExportPlan, images: BackgroundImageFiles?,
         expectedCodecName: String?, onProgress: (Int) -> Unit,
+        foregroundGate: ExportForegroundGate,
     ): String {
         checkWorkingSpace(file)
         val selected = createEncoder(plan, expectedCodecName)
@@ -77,7 +81,7 @@ internal object Mp4Exporter {
                         }
                     }
                     try {
-                        render(file, input, plan, images, progress, coroutineContext.job)
+                        render(file, input, plan, images, progress, coroutineContext.job, foregroundGate)
                         progress.checkHealthy()
                         codec.signalEndOfInputStream()
                         output.await()
@@ -91,9 +95,9 @@ internal object Mp4Exporter {
         return selected.codecName
     }
 
-    private fun render(
+    private suspend fun render(
         file: File, input: Surface, plan: ExportPlan, images: BackgroundImageFiles?,
-        progress: EncoderProgress, job: Job,
+        progress: EncoderProgress, job: Job, foregroundGate: ExportForegroundGate,
     ) {
         val style = plan.style
         val width = style.size.width
@@ -126,6 +130,10 @@ internal object Mp4Exporter {
                 } else null
                 var previousUs = -1L
                 for (frame in 0 until plan.frameCount) {
+                    // P2-01：每帧提交前在安全边界等待前台准入；临时失焦挂起，系统撤销/用户取消立即中断。
+                    if (!foregroundGate.awaitAdmission()) {
+                        throw ExportForegroundInterruptedException()
+                    }
                     do {
                         job.ensureActive()
                         progress.checkHealthy()

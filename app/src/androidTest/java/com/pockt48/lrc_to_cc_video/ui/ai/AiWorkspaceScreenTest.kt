@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -21,6 +22,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.test.espresso.Espresso
 import com.pockt48.lrc_to_cc_video.domain.ai.AiEvidenceMode
 import com.pockt48.lrc_to_cc_video.domain.ai.AiHighlightSort
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilitiesState
@@ -483,6 +485,12 @@ class AiWorkspaceScreenTest {
         compose.onNodeWithTag("ai-clip-retry-h3").performScrollTo().performClick()
         assertEquals(AiEvent.RetryClip("job_demo:h3"), events.last())
         compose.onNodeWithTag("ai-batch-cancel").performClick()
+        compose.onNodeWithTag("ai.batch.cancel.dialog").assertExists()
+        assertFalse(events.contains(AiEvent.CancelBatchExport))
+        compose.onNodeWithTag("ai.batch.cancel.continue").performClick()
+        assertFalse(events.contains(AiEvent.CancelBatchExport))
+        compose.onNodeWithTag("ai-batch-cancel").performClick()
+        compose.onNodeWithTag("ai.batch.cancel.confirm").performClick()
         assertEquals(AiEvent.CancelBatchExport, events.last())
 
         // 无运行中片段且存在可重试失败：显示“继续 / 重试未完成片段”。
@@ -496,6 +504,58 @@ class AiWorkspaceScreenTest {
         compose.waitForIdle()
         compose.onNodeWithTag("ai-batch-retry").performClick()
         assertEquals(AiEvent.RetryFailedClips, events.last())
+    }
+
+    @Test
+    fun activeBatchQueueShowsForegroundNoticeAndRequiresCancelConfirmationOnBackAndCancel() {
+        val events = mutableListOf<AiEvent>()
+        val clip1 = AiTestStates.clipSnapshot(id = "h1", title = "第一段")
+        val clip2 = AiTestStates.clipSnapshot(id = "h2", title = "第二段")
+        val queue = AiClipExportQueue(
+            jobId = "job_demo",
+            items = listOf(
+                AiClipExportItem(
+                    clip = clip1, status = AiClipExportStatus.Running,
+                    progress = 30, stage = com.pockt48.lrc_to_cc_video.domain.model.ExportStage.Encoding,
+                    exportTaskId = "task-1",
+                ),
+                AiClipExportItem(clip = clip2, status = AiClipExportStatus.Pending),
+            ),
+        )
+        val state = mutableStateOf(AiTestStates.batchQueueState(queue))
+        compose.setContent {
+            LrcToCcVideoTheme(darkTheme = true) {
+                AiWorkspaceScreen(
+                    state = state.value,
+                    onEvent = { events += it },
+                    onPickVideo = {},
+                    onOpenSettings = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("导出时请保持幕刻在前台，切换应用或锁屏会中断导出。").assertExists()
+        compose.onNodeWithText("正在导出第 1 / 2 个 · 第一段").assertExists()
+        compose.onNodeWithTag("ai-batch-current").assertExists()
+        // 运行中顶部返回打开取消确认，不直接回到结果页。
+        compose.onNodeWithContentDescription("返回").performClick()
+        compose.onNodeWithTag("ai.batch.cancel.dialog").assertExists()
+        assertTrue(events.none { it == AiEvent.Back })
+        compose.onNodeWithTag("ai.batch.cancel.continue").performClick()
+        assertTrue(events.none { it == AiEvent.Back })
+        assertTrue(events.none { it == AiEvent.CancelBatchExport })
+        // 系统返回键同样只能打开取消确认。
+        Espresso.pressBack()
+        compose.waitForIdle()
+        compose.onNodeWithTag("ai.batch.cancel.dialog").assertExists()
+        compose.onNodeWithTag("ai.batch.cancel.continue").performClick()
+        assertTrue(events.none { it == AiEvent.Back })
+        compose.onNodeWithTag("ai-batch-cancel").performClick()
+        compose.onNodeWithTag("ai.batch.cancel.confirm").performClick()
+        assertEquals(AiEvent.CancelBatchExport, events.last())
+        // 等待真实停止期间禁用重复取消。
+        compose.onNodeWithTag("ai-batch-cancel").assertIsNotEnabled()
+        assertEquals(1, events.count { it == AiEvent.CancelBatchExport })
     }
 
     @Test

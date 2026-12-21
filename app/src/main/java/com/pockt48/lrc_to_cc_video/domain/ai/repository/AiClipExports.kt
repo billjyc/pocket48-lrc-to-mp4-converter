@@ -14,11 +14,19 @@ internal sealed interface AiClipQueueLoad {
     data object Unreadable : AiClipQueueLoad
 }
 
+internal data class AiClipQueueListResult(
+    val queues: List<AiClipExportQueue> = emptyList(),
+    val unreadable: List<String> = emptyList(),
+)
+
 /** 高光批量导出队列持久化：按账号作用域隔离，失败/取消/成功状态可跨进程恢复。 */
 internal interface AiClipQueueStore {
     suspend fun load(scope: AiAccountScope, jobId: String): AiClipQueueLoad
 
     suspend fun save(scope: AiAccountScope, queue: AiClipExportQueue)
+
+    /** D3-02 只读枚举当前账号导出队列；不触发恢复、重试或导出。 */
+    suspend fun listReadOnly(scope: AiAccountScope): AiClipQueueListResult = AiClipQueueListResult()
 }
 
 /**
