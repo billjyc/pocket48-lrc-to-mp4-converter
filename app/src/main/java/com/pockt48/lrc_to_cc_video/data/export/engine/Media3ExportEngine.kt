@@ -83,6 +83,24 @@ internal class Media3ExportEngine @Inject constructor(
     ): ExportEncoderCapture {
         val videoCaptured = AtomicReference<String?>(null)
         val audioCaptured = AtomicReference<String?>(null)
+        plan.concatenation?.let { concatenated ->
+            val video = if (plan.composition) {
+                val asset = requireNotNull(plan.video) { "完整合成缺少视频素材" }
+                CompositionVideo(uriOf(asset.access), asset.metadata)
+            } else null
+            encodeConcatenated(
+                file = file,
+                plan = plan,
+                concatenated = concatenated,
+                video = video,
+                images = images,
+                encoderControl = encoderControl,
+                videoCaptured = videoCaptured,
+                audioCaptured = audioCaptured,
+                onProgress = onProgress,
+            )
+            return captureOf(encoderControl, videoCaptured, audioCaptured)
+        }
         if (plan.composition) {
             val video = requireNotNull(plan.video) { "完整合成缺少视频素材" }
             encodeComposition(
@@ -237,10 +255,209 @@ internal class Media3ExportEngine @Inject constructor(
         }
     }
 
+    /**
+     * 多片段合并导出：单次 Composition 渲染 + 单次编码/封装，不拼接压缩文件。
+     * - 视频序列按用户顺序放置裁剪后的多个 item（重叠片段重复出现），每段保留预滚与首帧保持；
+     * - 音频同样按段顺序串行并统一重编码为 AAC，避免直接复用带间隙的压缩包；
+     * - 弹幕层按全局输出 PTS 映射到对应片段的源时间，重建每段弹幕上下文。
+     */
+    private suspend fun encodeConcatenated(
+        file: File,
+        plan: ExportPlan,
+        concatenated: com.pockt48.lrc_to_cc_video.domain.model.ConcatenatedPlan,
+        video: CompositionVideo?,
+        images: BackgroundImageFiles?,
+        encoderControl: ExportEncoderControl,
+        videoCaptured: AtomicReference<String?>,
+        audioCaptured: AtomicReference<String?>,
+        onProgress: (Int) -> Unit,
+    ) {
+        val style = plan.style
+        val picture = style.customBackground
+        val background = withContext(Dispatchers.IO) {
+            if (picture != null) {
+                stagedBackground(requireNotNull(images) { "缺少背景图访问器" }.path(picture.image))
+            } else {
+                solidBackground(style)
+            }
+        }
+        try {
+            val region = style.commentBounds
+            val renderers = concatenated.segments.map { segment ->
+                val clip = com.pockt48.lrc_to_cc_video.domain.model.ExportClip(
+                    startUs = segment.startUs,
+                    endUs = segment.endUs,
+                    keepContext = segment.keepContext,
+                    frameRateFps = plan.frameRateFps,
+                )
+                segment to CommentRenderer(clip.comments(plan.timeline), style, region.width, region.height)
+            }
+            val overlay = ConcatenatedDanmuOverlay(renderers, region, concatenated)
+                .apply { setCanvasSize(style.size.width, style.size.height) }
+            if (video == null) {
+                // 纯弹幕合并：单张背景图片作为时钟，由弹幕层按全局 PTS 映射各段弹幕。
+                val outputDurationMs = (plan.presentationEndUs + 999) / 1_000
+                val edited = EditedMediaItem.Builder(
+                    MediaItem.Builder()
+                        .setUri(Uri.fromFile(background))
+                        .setImageDurationMs(outputDurationMs)
+                        .build(),
+                )
+                    .setDurationUs(plan.presentationEndUs)
+                    .setFrameRate(plan.frameRateFps)
+                    .setEffects(
+                        Effects(
+                            emptyList(),
+                            listOf(
+                                Presentation.createForWidthAndHeight(
+                                    style.size.width,
+                                    style.size.height,
+                                    Presentation.LAYOUT_SCALE_TO_FIT,
+                                ),
+                                OverlayEffect(listOf(overlay)),
+                            ),
+                        ),
+                    )
+                    .build()
+                run(
+                    file = file,
+                    plan = plan,
+                    overlay = overlay,
+                    totalUs = concatenated.totalDurationUs.coerceAtLeast(1L),
+                    composition = false,
+                    onProgress = onProgress,
+                    encoderControl = encoderControl,
+                    videoCaptured = videoCaptured,
+                    audioCaptured = audioCaptured,
+                ) { transformer -> transformer.start(edited, file.path) }
+                return
+            }
+            val segmentPlans = withContext(Dispatchers.IO) {
+                concatenated.segments.map { segment ->
+                    val clip = com.pockt48.lrc_to_cc_video.domain.model.ExportClip(
+                        startUs = segment.startUs,
+                        endUs = segment.endUs,
+                        keepContext = segment.keepContext,
+                        frameRateFps = plan.frameRateFps,
+                    )
+                    CompositionPlan.of(
+                        clip = clip,
+                        style = style,
+                        metadata = video.metadata,
+                        videoStartUs = prerollStartUs(video.uri, segment.startUs),
+                    )
+                }
+            }
+            val geometry = segmentPlans.first()
+            fun canvasImage() = EditedMediaItem.Builder(
+                MediaItem.Builder()
+                    .setUri(Uri.fromFile(background))
+                    .setImageDurationMs((plan.presentationEndUs + 999) / 1_000)
+                    .build(),
+            )
+                .setDurationUs(plan.presentationEndUs)
+                .setFrameRate(plan.frameRateFps)
+                .setEffects(
+                    Effects(
+                        emptyList(),
+                        listOf(
+                            Presentation.createForWidthAndHeight(
+                                style.size.width,
+                                style.size.height,
+                                Presentation.LAYOUT_SCALE_TO_FIT,
+                            ),
+                        ),
+                    ),
+                )
+                .build()
+            fun clipped(fromUs: Long, toUs: Long) = MediaItem.Builder()
+                .setUri(video.uri)
+                .setClippingConfiguration(
+                    MediaItem.ClippingConfiguration.Builder()
+                        .setStartPositionUs(fromUs)
+                        .setEndPositionUs(toUs)
+                        .build(),
+                )
+                .build()
+            val videoItems = segmentPlans.mapIndexed { index, segmentPlan ->
+                EditedMediaItem.Builder(clipped(segmentPlan.videoStartUs, segmentPlan.videoEndUs))
+                    .setEffects(
+                        Effects(
+                            emptyList(),
+                            listOf(
+                                Crop(segmentPlan.cropLeft, segmentPlan.cropRight, segmentPlan.cropBottom, segmentPlan.cropTop),
+                                FrameCache(2),
+                                PreviousFrameEffect(
+                                    segmentPlan.preRollUs,
+                                    segmentPlan.durationUs,
+                                    plan.frameRateFps,
+                                    outputStartUs = concatenated.segments[index].outputOffsetUs,
+                                ),
+                            ),
+                        ),
+                    )
+                    .setRemoveAudio(true)
+                    .build()
+            }
+            val sequences = mutableListOf(
+                EditedMediaItemSequence.withVideoFrom(listOf(canvasImage())),
+                EditedMediaItemSequence.withVideoFrom(videoItems),
+                EditedMediaItemSequence.withVideoFrom(listOf(canvasImage())),
+            )
+            val keepAudio = plan.audio == com.pockt48.lrc_to_cc_video.domain.model.ExportAudioTrack.Original
+            if (keepAudio) {
+                val audioItems = concatenated.segments.map { segment ->
+                    EditedMediaItem.Builder(clipped(segment.startUs, segment.endUs))
+                        .setRemoveVideo(true)
+                        .build()
+                }
+                sequences.add(EditedMediaItemSequence.withAudioFrom(audioItems))
+            }
+            val settings = object : VideoCompositorSettings {
+                override fun getOutputSize(inputSizes: List<Size>) =
+                    Size(geometry.canvasWidthPx, geometry.canvasHeightPx)
+
+                override fun getOverlaySettings(
+                    inputId: Int,
+                    presentationTimeUs: Long,
+                ): StaticOverlaySettings {
+                    val builder = StaticOverlaySettings.Builder()
+                    if (inputId == CLOCK_INPUT_ID) builder.setAlphaScale(0f)
+                    if (inputId == VIDEO_INPUT_ID) {
+                        builder.setBackgroundFrameAnchor(geometry.overlayAnchorX, geometry.overlayAnchorY)
+                            .setScale(geometry.scaleX, geometry.scaleY)
+                    }
+                    return builder.build()
+                }
+            }
+            val composition = Composition.Builder(sequences)
+                .setVideoCompositorSettings(settings)
+                // 合并边界必须统一重编码音频，不能直接透传各段压缩包。
+                .setTransmuxAudio(false)
+                .setEffects(Effects(emptyList(), listOf(OverlayEffect(listOf(overlay)))))
+                .build()
+            run(
+                file = file,
+                plan = plan,
+                overlay = overlay,
+                totalUs = concatenated.totalDurationUs.coerceAtLeast(1L),
+                composition = true,
+                onProgress = onProgress,
+                encoderControl = encoderControl,
+                videoCaptured = videoCaptured,
+                audioCaptured = audioCaptured,
+            ) { transformer -> transformer.start(composition, file.path) }
+        } finally {
+            withContext(NonCancellable + Dispatchers.IO) {
+                if (background.exists()) background.delete()
+            }
+        }
+    }
+
     private suspend fun run(
         file: File,
         plan: ExportPlan,
-        overlay: DanmuOverlay,
+        overlay: ProgressOverlay,
         totalUs: Long,
         composition: Boolean,
         onProgress: (Int) -> Unit,
@@ -572,13 +789,17 @@ internal class Media3ExportEngine @Inject constructor(
         return file
     }
 
+    private interface ProgressOverlay {
+        /** 最近一次绘制的输出时间轴位置，供进度估算使用；-1 表示尚未绘制任何帧。 */
+        val renderedUs: Long
+    }
+
     private class DanmuOverlay(
         private val renderer: CommentRenderer,
         private val region: PixelBounds,
         private val exportStartUs: Long,
-    ) : CanvasOverlay(false) {
-        /** 最近一次绘制的输出时间轴位置，供进度估算使用；-1 表示尚未绘制任何帧。 */
-        @Volatile var renderedUs: Long = -1L
+    ) : CanvasOverlay(false), ProgressOverlay {
+        @Volatile override var renderedUs: Long = -1L
             private set
 
         override fun onDraw(canvas: Canvas, presentationTimeUs: Long) {
@@ -587,6 +808,31 @@ internal class Media3ExportEngine @Inject constructor(
             canvas.translate(region.left.toFloat(), region.top.toFloat())
             renderer.draw(canvas, exportStartUs + presentationTimeUs, CommentRenderer.TRANSPARENT)
             canvas.restore()
+            renderedUs = presentationTimeUs
+        }
+    }
+
+    private class ConcatenatedDanmuOverlay(
+        private val renderers: List<Pair<com.pockt48.lrc_to_cc_video.domain.model.ConcatenatedSegment, CommentRenderer>>,
+        private val region: PixelBounds,
+        private val plan: com.pockt48.lrc_to_cc_video.domain.model.ConcatenatedPlan,
+    ) : CanvasOverlay(false), ProgressOverlay {
+        @Volatile override var renderedUs: Long = -1L
+            private set
+
+        override fun onDraw(canvas: Canvas, presentationTimeUs: Long) {
+            canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
+            val sourceTimeUs = plan.sourceTimeUs(presentationTimeUs)
+            if (sourceTimeUs != null) {
+                val segment = plan.segmentAt(presentationTimeUs) ?: plan.segments.last()
+                val renderer = renderers.firstOrNull { it.first.clipId == segment.clipId }?.second
+                if (renderer != null) {
+                    canvas.save()
+                    canvas.translate(region.left.toFloat(), region.top.toFloat())
+                    renderer.draw(canvas, sourceTimeUs, CommentRenderer.TRANSPARENT)
+                    canvas.restore()
+                }
+            }
             renderedUs = presentationTimeUs
         }
     }

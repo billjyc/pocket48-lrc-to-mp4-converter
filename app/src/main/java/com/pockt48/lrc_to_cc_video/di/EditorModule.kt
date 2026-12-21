@@ -2,7 +2,9 @@ package com.pockt48.lrc_to_cc_video.di
 
 import android.content.Context
 import com.pockt48.lrc_to_cc_video.data.export.AndroidExportRepository
+import com.pockt48.lrc_to_cc_video.data.export.FileProjectExportQueueStore
 import com.pockt48.lrc_to_cc_video.data.export.MediaStoreVideos
+import com.pockt48.lrc_to_cc_video.data.export.ProjectExportQueueStore
 import com.pockt48.lrc_to_cc_video.data.image.BackgroundImageFiles
 import com.pockt48.lrc_to_cc_video.data.lrc.LrcRepository
 import com.pockt48.lrc_to_cc_video.data.settings.AppPreferencesStore
@@ -33,7 +35,9 @@ import java.util.concurrent.TimeUnit
 import javax.inject.Named
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import okhttp3.OkHttpClient
 
 @Module
@@ -81,6 +85,33 @@ internal abstract class EditorModule {
 
         @Provides
         fun projectEditRepository(store: ProjectDraftStore): ProjectEditRepository = store
+
+        @Provides
+        @Singleton
+        fun projectExportQueueStore(@ApplicationContext context: Context): ProjectExportQueueStore =
+            FileProjectExportQueueStore(context)
+
+        @Provides
+        @Singleton
+        @Named("projectExportScope")
+        fun projectExportScope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+        @Provides
+        @Singleton
+        fun projectExportCoordinator(
+            exports: ExportRepository,
+            assets: VideoAssets,
+            planner: com.pockt48.lrc_to_cc_video.domain.usecase.ProjectExportPlanner,
+            store: ProjectExportQueueStore,
+            @Named("projectExportScope") scope: CoroutineScope,
+        ): com.pockt48.lrc_to_cc_video.data.export.ProjectExportCoordinator =
+            com.pockt48.lrc_to_cc_video.data.export.ProjectExportCoordinator(
+                exports = exports,
+                assets = assets,
+                planner = planner,
+                store = store,
+                taskScope = scope,
+            )
 
         @Provides
         @Named("cpu")

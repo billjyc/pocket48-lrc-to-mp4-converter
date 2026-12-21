@@ -28,4 +28,10 @@ internal class AndroidExportRepository @Inject constructor(
             Log.w("ExportRepository", "Could not send cancellation to export $id", error)
         }
     }
+
+    override suspend fun reconcileTask(taskId: String) = coordinator.reconcileTask(taskId)
+
+    override suspend fun reconcileTaskStatus(taskId: String) = coordinator.reconcileTaskStatus(taskId)
+
+    override suspend fun clearTaskRecord(taskId: String) = coordinator.clearTaskRecord(taskId)
 }

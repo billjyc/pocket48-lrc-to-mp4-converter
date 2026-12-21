@@ -107,3 +107,18 @@ internal fun EditorUiState.clipExportContract() = ProjectClipRules.buildContract
     durationUs = playbackDurationUs,
     frameRateFps = effectiveFrameRateFps,
 )
+
+/** 统一导出输入快照：界面预览与 ViewModel 实际提交共用同一份状态投影。 */
+internal fun EditorUiState.projectExportInput() = com.pockt48.lrc_to_cc_video.domain.usecase.ProjectExportInput(
+    projectId = projectId,
+    projectName = sourceName.ifBlank { "幕刻" },
+    style = style,
+    exportRange = exportRange,
+    timeline = timeline,
+    video = video,
+    clips = clips,
+    output = output,
+    frameRateFps = effectiveFrameRateFps,
+    frameRateAuthorized = frameRateAuthorizedForExport,
+    accessibleDurationUs = playbackDurationUs,
+)

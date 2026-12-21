@@ -36,8 +36,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.pockt48.lrc_to_cc_video.domain.ai.buildProjectDanmakuSnapshot
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
+import com.pockt48.lrc_to_cc_video.domain.model.Delivery
 import com.pockt48.lrc_to_cc_video.domain.model.ExportAudioTrack
+import com.pockt48.lrc_to_cc_video.domain.model.ExportScope
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
+import com.pockt48.lrc_to_cc_video.domain.model.ProjectExportChoice
+import com.pockt48.lrc_to_cc_video.domain.usecase.ProjectExportRules
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
@@ -368,6 +372,36 @@ internal fun EditorScreen(
             if (state.exportRange.isFull) openExport() else if (!confirmExport) confirmExport = true
         }
     }
+    val onExportRequest: (ProjectExportChoice) -> Unit = { choice ->
+        if (!state.exportInProgress) {
+            val preview = ProjectExportRules.preview(state.projectExportInput(), choice)
+            val permission = when {
+                Build.VERSION.SDK_INT == 28 && context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED ->
+                    ExportPermission.Storage
+                Build.VERSION.SDK_INT >= 33 && !askedNotifications &&
+                    context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED ->
+                    ExportPermission.Notifications
+                else -> null
+            }
+            model.onEvent(
+                EditorUiEvent.StartProjectExport(
+                    content = choice.content,
+                    scope = choice.scope,
+                    delivery = choice.delivery,
+                    permission = permission,
+                ),
+            )
+            if (preview.canSubmit) {
+                val isBatch = preview.choice.scope == ExportScope.Selected &&
+                    preview.choice.delivery == Delivery.Separate && preview.outputCount > 1
+                if (!isBatch && !exportStarting) {
+                    exportStarting = true
+                    playback.pause()
+                    showTask()
+                }
+            }
+        }
+    }
     val settingsStatus by appSettings.uiState.collectAsStateWithLifecycle()
     var confirmDefaults by rememberSaveable { mutableStateOf(false) }
     var awaitingDefaultSave by rememberSaveable { mutableStateOf(false) }
@@ -478,7 +512,8 @@ internal fun EditorScreen(
                 onAiEvent = aiWorkspace::onEvent,
                 outputChoices = templateState.workspaceOutput,
                 onOutputRequest = { templates.onEvent(CustomTemplateEvent.QueryWorkspaceOutput(it)) },
-                onGenerate = requestExport, onSaveDefaults = { confirmDefaults = true }, onFullscreen = {
+                onGenerate = requestExport, onExportRequest = onExportRequest,
+                onSaveDefaults = { confirmDefaults = true }, onFullscreen = {
                     // 进入全屏先 detachSurface，再让全屏 TextureView 绑定同一播放器实例，保持同一音轨与位置。
                     videoPlayer?.detachSurface()
                     previewFromStyle = true

@@ -31,6 +31,7 @@ class ExportJournalTest {
 
     @After
     fun restoreExistingRecord() {
+        journal.clearTask("batch-task-1")
         val saved = backup
         if (saved != null) file.writeBytes(saved) else file.delete()
     }
@@ -80,5 +81,37 @@ class ExportJournalTest {
         file.writeText("""{"id":"odd","status":"failed","message":"x","mode":"FutureMode"}""")
         val record = checkNotNull(journal.read())
         assertEquals(ExportMode.PureDanmu, record.mode)
+    }
+
+    @Test
+    fun batchTaskRecordSurvivesSubsequentNormalExportOverwrite() {
+        // 批量任务 A 发布后，普通导出 B 覆盖 last_export.json；任务 A 的关联记录仍可按 ID 核对。
+        journal.write(
+            ExportJournal.Record(
+                id = "batch-task-1",
+                status = "saved",
+                uri = "content://saved/batch.mp4",
+                outputName = "batch.mp4",
+                batchId = "batch-1",
+                itemId = "c1",
+                projectId = "project-1",
+            ),
+        )
+        journal.write(ExportJournal.Record("normal-task-2", "saved", uri = "content://saved/normal.mp4"))
+        assertEquals("normal-task-2", journal.read()?.id)
+        val batchRecord = checkNotNull(journal.readTask("batch-task-1"))
+        assertEquals("batch-1", batchRecord.batchId)
+        assertEquals("c1", batchRecord.itemId)
+        assertEquals("project-1", batchRecord.projectId)
+        assertEquals("content://saved/batch.mp4", batchRecord.uri)
+        journal.clearTask("batch-task-1")
+        assertEquals(null, journal.readTask("batch-task-1"))
+    }
+
+    @Test
+    fun readTaskFallsBackToLastJournalWhenIdMatches() {
+        journal.write(ExportJournal.Record("plain-task-3", "saved", uri = "content://saved/plain.mp4"))
+        assertEquals("plain-task-3", journal.readTask("plain-task-3")?.id)
+        assertEquals(null, journal.readTask("missing-task"))
     }
 }

@@ -20,17 +20,27 @@ internal class PreviousFrameEffect(
     private val preRollUs: Long,
     private val durationUs: Long,
     private val frameRateFps: Int,
+    /** 该项在序列输出时间轴上的起点；普通单段导出为 0，合并导出的第 i 段为累计时长。 */
+    private val outputStartUs: Long = 0L,
 ) : GlEffect {
     init {
         require(preRollUs >= 0)
         require(durationUs > 0)
         require(frameRateFps > 0)
+        require(outputStartUs >= 0)
     }
 
     override fun toGlShaderProgram(context: Context, useHdr: Boolean): GlShaderProgram {
         require(!useHdr) { "暂不支持 HDR/HLG" }
         return HoldProgram(FrameCache(2).toGlShaderProgram(context, false))
     }
+
+    /**
+     * 视频项的时间轴包含为取首帧而前移的预滚区间；输出只消费 [preRollUs, preRollUs + durationUs)，
+     * 因此该项在序列中的实际展示时长必须扣除预滚，否则多片段序列的后续项偏移会被预滚拉长。
+     */
+    override fun getDurationAfterEffectApplied(durationUs: Long): Long =
+        (durationUs - preRollUs).coerceAtLeast(0L)
 
     private class Frame(val provider: GlObjectsProvider, val texture: GlTextureInfo, val ptsUs: Long)
 
@@ -56,7 +66,8 @@ internal class PreviousFrameEffect(
 
         override fun queueInputFrame(provider: GlObjectsProvider, texture: GlTextureInfo, ptsUs: Long) {
             check(!ended && next == null)
-            val frame = Frame(provider, texture, ptsUs - preRollUs)
+            // VideoGraph 会把该项在序列中的累计偏移加到输入 PTS 上，先减去输出起点还原为项内本地时间。
+            val frame = Frame(provider, texture, ptsUs - outputStartUs - preRollUs)
             val previous = current
             if (previous == null) {
                 current = frame
@@ -77,7 +88,7 @@ internal class PreviousFrameEffect(
                     if (slots == 0) return
                     slots--
                     index++
-                    copy.queueInputFrame(frame.provider, frame.texture, outputUs)
+                    copy.queueInputFrame(frame.provider, frame.texture, outputStartUs + outputUs)
                 } else {
                     current = next
                     next = null

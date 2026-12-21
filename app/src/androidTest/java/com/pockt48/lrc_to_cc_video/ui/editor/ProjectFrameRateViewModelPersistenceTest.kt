@@ -97,9 +97,16 @@ class ProjectFrameRateViewModelPersistenceTest {
             registryVersionSource = BuiltinVerifiedRegistrySource.builtIn(),
             tracker = RequestGenerationTracker(),
         )
+        val planner = com.pockt48.lrc_to_cc_video.domain.usecase.ProjectExportPlanner(PrepareExportUseCase())
+        val exports = FixtureExports()
+        val projectExports = com.pockt48.lrc_to_cc_video.data.export.ProjectExportCoordinator(
+            exports, FixtureVideos, planner,
+            com.pockt48.lrc_to_cc_video.data.export.InMemoryProjectExportQueueStore(),
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob()),
+        )
         return EditorViewModel(
             comments = FixtureComments,
-            exports = FixtureExports(),
+            exports = exports,
             prepareExport = PrepareExportUseCase(),
             cpuDispatcher = Dispatchers.Default,
             recent = FixtureRecent,
@@ -110,6 +117,8 @@ class ProjectFrameRateViewModelPersistenceTest {
             environmentCollector = FixtureEnvironmentCollector,
             declarationQuery = FixtureDeclarationQuery,
             capabilityCoordinator = coordinator,
+            projectExportPlanner = planner,
+            projectExports = projectExports,
         )
     }
 

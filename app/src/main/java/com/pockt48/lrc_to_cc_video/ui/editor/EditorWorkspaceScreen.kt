@@ -7,6 +7,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -86,6 +87,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.LocateKind
 import com.pockt48.lrc_to_cc_video.domain.model.NormalizedRect
 import com.pockt48.lrc_to_cc_video.domain.model.Panel
+import com.pockt48.lrc_to_cc_video.domain.model.ProjectExportChoice
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFitMode
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
@@ -149,7 +151,9 @@ internal fun EditorWorkspaceScreen(
     loadVideoThumbnail: suspend (String, Int) -> ByteArray?,
     outputChoices: WorkspaceOutput?,
     onOutputRequest: (VideoStyle) -> Unit,
-    onGenerate: () -> Unit,
+    onGenerate: () -> Unit = {},
+    /** UE-07 统一导出设置入口；提供时顶栏导出按钮打开统一设置面板。 */
+    onExportRequest: ((ProjectExportChoice) -> Unit)? = null,
     onFullscreen: () -> Unit,
     onSaveDefaults: (() -> Unit)? = null,
     videoPlayer: VideoPlayer? = null,
@@ -170,6 +174,7 @@ internal fun EditorWorkspaceScreen(
     var height by rememberSaveable { mutableStateOf(PanelHeight.Normal) }
     var showSolidRegion by rememberSaveable(state.importRevision) { mutableStateOf(false) }
     var showOutputOverlay by rememberSaveable { mutableStateOf(false) }
+    var showExportSettings by rememberSaveable { mutableStateOf(false) }
     var confirmReset by rememberSaveable { mutableStateOf(false) }
     var confirmApplyDefaults by rememberSaveable { mutableStateOf(false) }
     var confirmAiDownload by rememberSaveable { mutableStateOf(false) }
@@ -182,6 +187,12 @@ internal fun EditorWorkspaceScreen(
     val picture = style.customBackground
     LaunchedEffect(picture?.image, style.size) { onOutputRequest(style) }
     BackHandler(enabled = showOutputOverlay) { showOutputOverlay = false }
+    BackHandler(enabled = state.projectExportVisible && state.projectExport != null) {
+        onEvent(EditorUiEvent.DismissProjectExport)
+    }
+    BackHandler(enabled = showExportSettings && !state.projectExportVisible) {
+        showExportSettings = false
+    }
 
     if (showSolidRegion) {
         SolidRegionScreen(style, onBack = { showSolidRegion = false }, onApply = { region ->
@@ -267,7 +278,11 @@ internal fun EditorWorkspaceScreen(
                             Button(
                                 onClick = {
                                     showOutputOverlay = false
-                                    onGenerate()
+                                    if (onExportRequest != null) {
+                                        showExportSettings = true
+                                    } else {
+                                        onGenerate()
+                                    }
                                 },
                                 enabled = state.canExport && state.frameRateAuthorizedForExport,
                                 modifier = Modifier.heightIn(min = WorkspaceSpacing.touch)
@@ -295,6 +310,7 @@ internal fun EditorWorkspaceScreen(
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     EditorPanelBar(panel) { target ->
                         showOutputOverlay = false
+                        showExportSettings = false
                         if (height == PanelHeight.Collapsed) height = PanelHeight.Normal
                         onEvent(EditorUiEvent.PickPanel(target))
                     }
@@ -492,6 +508,88 @@ internal fun EditorWorkspaceScreen(
                         transport()
                         timeline()
                         panelSurface(Modifier.fillMaxWidth().weight(1f))
+                    }
+                }
+            }
+            val activeBatch = state.projectExport?.takeIf { state.projectExportVisible }
+            if (activeBatch != null) {
+                val scrimInteraction = remember { MutableInteractionSource() }
+                Box(
+                    Modifier.matchParentSize()
+                        .testTag("export.batch.scrim")
+                        .background(Color.Black.copy(alpha = 0.32f))
+                        .clickable(
+                            interactionSource = scrimInteraction,
+                            indication = null,
+                            onClick = { onEvent(EditorUiEvent.DismissProjectExport) },
+                        ),
+                )
+                Surface(
+                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                        .heightIn(max = (maxHeight * 0.9f).coerceAtLeast(180.dp))
+                        .imePadding().navigationBarsPadding()
+                        .pointerInput(Unit) { detectTapGestures { } }
+                        .testTag("export.batch.surface"),
+                    shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    tonalElevation = 3.dp,
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+                    ) {
+                        ProjectExportBatchContent(
+                            batch = activeBatch,
+                            error = state.projectExportError,
+                            onRetry = { itemId -> onEvent(EditorUiEvent.RetryProjectExportItem(itemId)) },
+                            onRecheck = { itemId -> onEvent(EditorUiEvent.RecheckProjectExportItem(itemId)) },
+                            onCancel = { onEvent(EditorUiEvent.CancelProjectExport) },
+                            onDismiss = { onEvent(EditorUiEvent.DismissProjectExport) },
+                        )
+                    }
+                }
+            } else if (showExportSettings && onExportRequest != null) {
+                val scrimInteraction = remember { MutableInteractionSource() }
+                Box(
+                    Modifier.matchParentSize()
+                        .testTag("export.settings.scrim")
+                        .background(Color.Black.copy(alpha = 0.32f))
+                        .clickable(
+                            interactionSource = scrimInteraction,
+                            indication = null,
+                            onClick = {
+                                showExportSettings = false
+                                onEvent(EditorUiEvent.DismissProjectExport)
+                            },
+                        ),
+                )
+                Surface(
+                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                        .heightIn(max = (maxHeight * 0.9f).coerceAtLeast(180.dp))
+                        .imePadding().navigationBarsPadding()
+                        .pointerInput(Unit) { detectTapGestures { } }
+                        .testTag("export.sheet.surface"),
+                    shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    tonalElevation = 3.dp,
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+                    ) {
+                        key(state.projectId) {
+                            ProjectExportSettingsContent(
+                                state = state,
+                                onEvent = onEvent,
+                                onStart = { choice ->
+                                    showExportSettings = false
+                                    onExportRequest(choice)
+                                },
+                                onAdjustSpec = { showOutputOverlay = true },
+                                onDismiss = {
+                                    showExportSettings = false
+                                    onEvent(EditorUiEvent.DismissProjectExport)
+                                },
+                            )
+                        }
                     }
                 }
             }

@@ -16,6 +16,14 @@ internal data class ExportPlan(
     val warningConfirmationToken: String? = null,
     /** 显式输出文件名（AI 高光片段等）；null 时沿用默认「幕刻_时间戳_UUID」命名。 */
     val outputName: String? = null,
+    /** 多片段合并导出计划；非 null 时由 Media3 引擎按片段顺序单次编码输出。 */
+    val concatenation: ConcatenatedPlan? = null,
+    /** 调用方预先分配的任务标识；批量导出在提交前持久化该标识以建立稳定关联。 */
+    val requestId: String? = null,
+    /** 批量导出批次/片段归属，供导出日志与恢复对账使用；普通导出为 null。 */
+    val batchId: String? = null,
+    val itemId: String? = null,
+    val projectId: String? = null,
 ) {
     init {
         require(mode.allowedFor(video)) { "缺少可用的视频素材，无法导出完整合成" }
@@ -30,6 +38,8 @@ internal data class ExportPlan(
         this(timeline, style, ExportClip(0, durationMs * 1_000, true), projectName)
 
     val composition get() = mode == ExportMode.Composition
+
+    val concatenated get() = concatenation != null
 
     /** 成片实际音轨，与 [CompositionPlan] 的 AAC 直通判定保持一致。 */
     val audio: ExportAudioTrack

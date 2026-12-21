@@ -4,9 +4,13 @@ import androidx.compose.runtime.Immutable
 import com.pockt48.lrc_to_cc_video.domain.model.AiClipImport
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.DanmuTextStyle
+import com.pockt48.lrc_to_cc_video.domain.model.Delivery
+import com.pockt48.lrc_to_cc_video.domain.model.ExportContent
 import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
+import com.pockt48.lrc_to_cc_video.domain.model.ExportScope
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
+import com.pockt48.lrc_to_cc_video.domain.model.ProjectExportBatch
 import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
 import com.pockt48.lrc_to_cc_video.domain.model.OutputPreferences
 import com.pockt48.lrc_to_cc_video.domain.model.OutputPresets
@@ -96,6 +100,12 @@ internal data class EditorUiState(
     /** 当前项目片段列表；物理顺序即导出顺序。 */
     val clips: List<ProjectClip> = emptyList(),
     val activeClipId: String? = null,
+    /** UE-07 批量分别导出队列状态（按当前项目恢复）。 */
+    val projectExport: ProjectExportBatch? = null,
+    /** 批量导出进度/失败恢复面板是否可见。 */
+    val projectExportVisible: Boolean = false,
+    /** 统一导出设置校验或提交错误（当前视口可见）。 */
+    val projectExportError: String? = null,
     /** 片段操作的就地反馈（按项目隔离，不污染切换后的项目）。 */
     val clipFeedback: ClipFeedback? = null,
     /** 最近一次删除的可撤销记录；切换项目后不再显示或生效。 */
@@ -194,7 +204,8 @@ internal data class EditorUiState(
             editorCapabilityPermitsExport(capability)
     val clip get() = exportRange.resolve(durationUs, effectiveFrameRateFps)
     val formValid get() = !offsetError && !durationError
-    val exportInProgress get() = export is ExportState.Working || awaitingPermission || submitting
+    val exportInProgress get() = export is ExportState.Working || awaitingPermission || submitting ||
+        projectExport?.active == true
     val canImport get() = ready && !loading && !updatingProject && !exportInProgress
 
     /** 素材未失效时才允许选择完整合成。 */
@@ -304,6 +315,18 @@ internal sealed interface EditorUiEvent {
     data class OffsetChanged(val input: String) : EditorUiEvent
     data class DurationChanged(val input: String) : EditorUiEvent
     data class Generate(val permission: ExportPermission?) : EditorUiEvent
+    /** UE-07 统一导出设置提交：内容、范围、交付方式由设置面板选择，片段读取 clipExportContract。 */
+    data class StartProjectExport(
+        val content: ExportContent,
+        val scope: ExportScope,
+        val delivery: Delivery,
+        val permission: ExportPermission? = null,
+    ) : EditorUiEvent
+    data class RetryProjectExportItem(val itemId: String? = null) : EditorUiEvent
+    /** 重新核对状态未知的导出片段；只读任务日志，不提交新导出。 */
+    data class RecheckProjectExportItem(val itemId: String? = null) : EditorUiEvent
+    data object CancelProjectExport : EditorUiEvent
+    data object DismissProjectExport : EditorUiEvent
     data class PermissionReturned(val permission: ExportPermission, val granted: Boolean) : EditorUiEvent
     data class PermissionLaunchFailed(val permission: ExportPermission) : EditorUiEvent
     data class CancelExport(val id: String) : EditorUiEvent

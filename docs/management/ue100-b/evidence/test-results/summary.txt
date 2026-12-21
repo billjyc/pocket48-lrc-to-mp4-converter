@@ -1,0 +1,62 @@
+UE100-B 测试与验收执行摘要（含 PR #141 集中审核修复）
+分支：feature/ue100-b-export-integration
+首轮基线：5fb8287ff68c86eeac33cb3493a9dc96a4190e09（PR #140 基线 8d19b11）
+
+[构建/静态检查]
+./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
+- JVM: 130 类 / 963 用例，0 failures / 0 errors / 0 skipped
+  （首轮 951 + 审核修复新增 12 项：P1-01 跨项目隔离 6 项 + P1-02 持久化故障/恢复 6 项）
+- assembleDebug / assembleDebugAndroidTest: BUILD SUCCESSFUL
+- lintDebug: BUILD SUCCESSFUL，0 errors（130 warnings + 1 hint，既有基线级检查）
+
+[真机：OPPO PGFM10 / Android 16 / API 36 / Debug]
+am instrument 定向执行（com.pockt48.lrc_to_cc_video.debug.test）：
+- Ue07ProjectExportDeviceTest: OK (7 tests)  # 原 4 + 审核补充：非整帧合并/取消清理/失败重试
+- ExportJournalTest: OK (8 tests)             # 含批量任务旁路日志 2 项
+- ProjectExportUiTest: OK (8 tests)
+- Ue100bEvidenceTest: OK (4 tests)
+- Ue06EndToEndFlowTest: OK (1 test)
+- ClipsPanelWorkflowTest: OK (17 tests)
+- AiClipExportDeviceTest: OK (1 test)
+- 首轮已通过并保留：CompositionMediaRegressionTest 2/2、VideoRegionExportTest 9/9、
+  CustomBackgroundExportTest 2/2、UnifiedWorkspaceTest 7/7、EditorWorkspaceScreenTest 11/11、
+  ProjectDraftStoreRecoveryTest 6/6、Mp4PresentationDurationDeviceTest 6/6、
+  VideoAssetStoreTest 10/10、Ai02CacheAndAccountDeviceTest 4/4
+
+[审核修复定向结果]
+- P1-01: cancelOtherProjectDoesNotAffectRunningBatch / retryOtherProjectWhileRunningRejectedWithoutOrphanPending /
+  switchBackToProjectRestoresLatestProgressAndOwnership / staleBatchCancelAndRetryCallbacksDoNotAffectNewBatch /
+  cancelDuringAssetVerificationAbortsBeforeSubmit / cancelDuringSubmitSuspensionCancelsLateTaskAndDoesNotPublish -> PASS
+- P1-02: persistentBindingFailureBeforeSubmitProducesNoExport /
+  restorePublishedTaskWithoutBatchSuccessRecordMapsSucceededWithoutDuplicate /
+  terminalPersistFailureKeepsPublishedSuccessTraceableWithoutDuplicate /
+  criticalPersistFailureOnSecondItemStopsBeforeItsSubmitAndRetryOnlyThatItem /
+  restoreOnlyRetriesDefinitelyUnsuccessfulItemsAndIsIdempotent /
+  concurrentNormalExportDoesNotCrossTaskIdOrTerminal / queueCodecRoundTrip -> PASS
+- 真机审核补充：06 非整帧合并 PASS（91 帧/轨差 30.2ms≤150ms）、07 取消清理 PASS、08 失败重试 PASS
+
+[已知设备限制]
+- Ux05OffsetClipExportTest 在 OPPO PGFM10 API36 上因 MediaMetadataRetriever 1.7s 取帧偏差失败（2 tests）；
+  同产物宿主机 ffmpeg 全分辨率核对 1.7s 红字像素 1000、2.966s 1002、1.0s 0，内容正确。
+  纯弹幕编码路径未修改，RELEASE-01 已在 NOH-AN00 通过。本轮未修改该既有断言。
+
+[真机真实媒体导出产物（宿主机 ffprobe 8.1.2 / ffmpeg 复核；共 8 个 MP4）]
+01-concat-composition-720p30.mp4: H.264 1280x720@30 + AAC 44.1k/2ch, 285 帧/9.500s, PTS 单调, 完整解码 rc=0, 0 黑帧
+02-separate-1-m1.mp4: H.264 1280x720@30 + AAC, 45 帧/1.500s, 完整解码 rc=0
+02-separate-2-a1.mp4: H.264 1280x720@30 + AAC, 45 帧/1.500s, 完整解码 rc=0
+03-source-only-1080p30.mp4: H.264 1920x1080@30 + AAC, 60 帧/2.000s, 完整解码 rc=0
+04-pure-danmu-720p30.mp4: H.264 1280x720@30, 60 帧/2.000s, 无音轨, 完整解码 rc=0
+05-long-video-mid-tail-concat-720p30.mp4: H.264 1280x720@30 + AAC, 120 帧/4.000s, 完整解码 rc=0
+06-non-frame-aligned-concat-720p30.mp4: H.264 1280x720@30 + AAC, 91 帧/视频 3.033s/音频 3.063s, 完整解码 rc=0, 红闪/音频/弹幕映射正确
+08-concat-retry-after-failure-720p30.mp4: H.264 1280x720@30 + AAC, 180 帧/6.000s, 完整解码 rc=0
+07-concat-cancel-cleanup.txt: 取消前临时文件存在→取消后删除，journal cancelled/uri 空，MediaStore 无记录
+详细逐流/逐帧/音频脉冲/弹幕像素结果见 ../media/ffprobe-verification.txt
+
+[真机交互验证]
+- 系统相册播放：01 推送 /sdcard/Movies，ACTION_VIEW 打开系统视频播放器 SysVideoPlayActivity，截图 05-gallery-playback.png
+- 剪映导入：ACTION_SEND video/mp4 打开 com.lemon.lv EditShareActivity → EditActivity，截图 06-jianying-import.png（进入编辑页/时间线；未做剪映内二次导出）
+
+[UE-09 审核补充门禁]
+- 仓库/工作区未找到可用旧版本 APK，无独立安全测试环境；真实旧 APK 覆盖安装验证未执行，
+  明确列为 UE100-C 删除旧入口之前的验收门禁（不重新开发迁移模块、不清空真实用户数据、不执行真实付费 AI）。
+- 真实 ENOSPC/发布前强杀合并未执行：以队列存储故障注入、任务旁路日志恢复及 submit 故障注入覆盖，未伪造 PASS。

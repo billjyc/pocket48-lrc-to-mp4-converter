@@ -156,6 +156,12 @@ class EditorCapabilityViewModelTest {
             registryVersionSource = registrySource,
             tracker = RequestGenerationTracker(),
         )
+        val planner = com.pockt48.lrc_to_cc_video.domain.usecase.ProjectExportPlanner(PrepareExportUseCase())
+        val projectExports = com.pockt48.lrc_to_cc_video.data.export.ProjectExportCoordinator(
+            exports, videos, planner,
+            com.pockt48.lrc_to_cc_video.data.export.InMemoryProjectExportQueueStore(),
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob()),
+        )
         val model = EditorViewModel(
             comments = TestComments,
             exports = exports,
@@ -169,6 +175,8 @@ class EditorCapabilityViewModelTest {
             environmentCollector = collector,
             declarationQuery = declaration,
             capabilityCoordinator = coordinator,
+            projectExportPlanner = planner,
+            projectExports = projectExports,
         )
         val harness = Harness(model, collector, declaration, registrySource, preferences, drafts, coordinator)
         try {

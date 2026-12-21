@@ -58,6 +58,21 @@ internal enum class ExportAudioTrack {
     }
 }
 
+/**
+ * 按任务 ID 对账的结果：明确区分已发布、确定未发布与无法确认。
+ * 读取异常、记录缺失/损坏或终态写入失败必须归为 [Unknown]，不得视为可安全重试。
+ */
+internal sealed interface ExportTaskReconciliation {
+    /** 已确认发布，可恢复原任务 URI。 */
+    data class Published(val state: ExportState.Saved) : ExportTaskReconciliation
+
+    /** 已确认未发布；携带底层失败/取消/中断语义。 */
+    data class NotPublished(val state: ExportState) : ExportTaskReconciliation
+
+    /** 无法确认是否已发布，不得开放重试或清理任务日志。 */
+    data object Unknown : ExportTaskReconciliation
+}
+
 internal sealed interface ExportState {
     data object Idle : ExportState
     data class Working(

@@ -31,13 +31,17 @@ internal class PrepareExportUseCase @Inject constructor() {
         warningConfirmationToken: String? = null,
         /** 允许无弹幕片段（仅 AI 高光视频片段导出使用）；普通项目保持必须存在留言的约束。 */
         allowEmptyTimeline: Boolean = false,
+        /** 合并导出显式总时长（µs）；非 null 时以其为时间轴长度校验区间，不改变既有单段调用语义。 */
+        explicitDurationUs: Long? = null,
     ): ExportPlan {
         // 编辑器、预检与实际导出计划共用同一 ProjectDurationPolicy，避免预览与导出时长不一致。
         val durationMs = ProjectDurationPolicy.outputDurationMs(style, timeline, video)
         require(allowEmptyTimeline || timeline.isNotEmpty()) { "请先导入可用的留言" }
-        require(!range.isFull || timeline.isEmpty() || timeline.first().timeMs < durationMs) { "所选时长内没有留言" }
+        require(explicitDurationUs != null || !range.isFull || timeline.isEmpty() || timeline.first().timeMs < durationMs) {
+            "所选时长内没有留言"
+        }
         val maxDurationMs = if (style.durationMs == 0) MAX_DURATION_MS + VideoStyle.DEFAULT_TAIL_MS else MAX_DURATION_MS
-        require(!range.isFull || durationMs <= maxDurationMs) { "单段视频最多 4 小时，请缩短总时长" }
+        require(explicitDurationUs != null || !range.isFull || durationMs <= maxDurationMs) { "单段视频最多 4 小时，请缩短总时长" }
         require(style.font in 18..40 && style.row in 34..100 && style.visible in 3..8) {
             "字号、行高或显示条数超出允许范围"
         }
@@ -46,7 +50,8 @@ internal class PrepareExportUseCase @Inject constructor() {
         }
         require(frameRateFps in OutputPresets.FRAME_RATES) { "输出帧率无效" }
         require(frameRateAuthorized) { "项目保存的输出帧率无效，请重新选择帧率后再导出" }
-        val clip = requireNotNull(range.resolve(durationMs * 1_000, frameRateFps)) { "导出区间无效，请调整起止时间" }
+        val durationUs = explicitDurationUs ?: (durationMs * 1_000L)
+        val clip = requireNotNull(range.resolve(durationUs, frameRateFps)) { "导出区间无效，请调整起止时间" }
         require(clip.durationUs <= maxDurationMs * 1_000) { "单段视频最多 4 小时，请缩短导出区间" }
         // 完整合成在编码阶段才会发现「内容完全出画布」，这里提前给出可恢复提示。
         requireVideoVisible(style, video, mode)

@@ -98,9 +98,16 @@ class Ue06EndToEndFlowTest {
             registryVersionSource = BuiltinVerifiedRegistrySource.builtIn(),
             tracker = RequestGenerationTracker(),
         )
+        val planner = com.pockt48.lrc_to_cc_video.domain.usecase.ProjectExportPlanner(PrepareExportUseCase())
+        val exports = Ue06Exports()
+        val projectExports = com.pockt48.lrc_to_cc_video.data.export.ProjectExportCoordinator(
+            exports, Ue06Videos(asset), planner,
+            com.pockt48.lrc_to_cc_video.data.export.InMemoryProjectExportQueueStore(),
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob()),
+        )
         return EditorViewModel(
             comments = Ue06Comments,
-            exports = Ue06Exports(),
+            exports = exports,
             prepareExport = PrepareExportUseCase(),
             cpuDispatcher = Dispatchers.Default,
             recent = Ue06Recent,
@@ -111,6 +118,8 @@ class Ue06EndToEndFlowTest {
             environmentCollector = Ue06EnvironmentCollector,
             declarationQuery = Ue06DeclarationQuery,
             capabilityCoordinator = coordinator,
+            projectExportPlanner = planner,
+            projectExports = projectExports,
         )
     }
 
