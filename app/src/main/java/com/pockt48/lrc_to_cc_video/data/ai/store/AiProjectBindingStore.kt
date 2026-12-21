@@ -7,6 +7,10 @@ import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -22,6 +26,8 @@ internal class FileAiProjectBindingStore(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : AiProjectBindingStore {
     private val mutex = Mutex()
+    private val revisions = MutableStateFlow(0L)
+    override val changes: Flow<Unit> = revisions.drop(1).map { }
 
     override suspend fun save(scope: AiAccountScope, binding: AiProjectBinding) {
         withContext(ioDispatcher) {
@@ -40,6 +46,7 @@ internal class FileAiProjectBindingStore(
                         }
                     }
                 }
+                revisions.value = revisions.value + 1L
             }
         }
     }
@@ -90,6 +97,7 @@ internal class FileAiProjectBindingStore(
             val current = readFile(fileFor(dir, taskId), taskId = taskId) ?: return@withLock null
             val updated = current.copy(jobId = jobId, updatedAtMs = updatedAtMs)
             writeAtomic(fileFor(dir, taskId), encode(updated))
+            revisions.value = revisions.value + 1L
             updated
         }
     }
@@ -110,6 +118,7 @@ internal class FileAiProjectBindingStore(
                 updatedAtMs = updatedAtMs,
             )
             writeAtomic(found.file, encode(updated))
+            revisions.value = revisions.value + 1L
             updated
         }
     }
@@ -122,6 +131,7 @@ internal class FileAiProjectBindingStore(
                 if (file.exists() && !file.delete()) throw IOException("绑定记录删除失败")
                 readAll(dir).filter { it.binding.taskId == taskId }
                     .forEach { if (it.file.exists() && !it.file.delete()) throw IOException("绑定记录删除失败") }
+                revisions.value = revisions.value + 1L
             }
         }
     }
@@ -130,6 +140,32 @@ internal class FileAiProjectBindingStore(
         File(rootDirectory, sha256Hex(scope.key()))
 
     private fun fileFor(dir: File, key: String): File = File(dir, "${sha256Hex(key)}.json")
+
+    override suspend fun listReadOnly(scope: AiAccountScope): com.pockt48.lrc_to_cc_video.domain.ai.repository.AiProjectBindingListResult =
+        withContext(ioDispatcher) {
+            mutex.withLock {
+                val dir = scopeDirectory(scope)
+                if (!dir.exists()) {
+                    return@withLock com.pockt48.lrc_to_cc_video.domain.ai.repository.AiProjectBindingListResult()
+                }
+                if (!dir.isDirectory) {
+                    return@withLock com.pockt48.lrc_to_cc_video.domain.ai.repository.AiProjectBindingListResult(
+                        unreadable = listOf("绑定目录不可读"),
+                    )
+                }
+                val files = dir.listFiles { file -> file.isFile && file.name.endsWith(".json") }
+                    ?: return@withLock com.pockt48.lrc_to_cc_video.domain.ai.repository.AiProjectBindingListResult(
+                        unreadable = listOf("无法列出绑定目录"),
+                    )
+                val bindings = ArrayList<AiProjectBinding>(files.size)
+                val errors = ArrayList<String>()
+                for (file in files) {
+                    val parsed = readFile(file, taskId = null)
+                    if (parsed == null) errors += "绑定记录损坏" else bindings += parsed
+                }
+                com.pockt48.lrc_to_cc_video.domain.ai.repository.AiProjectBindingListResult(bindings, errors)
+            }
+        }
 
     private data class Stored(val file: File, val binding: AiProjectBinding)
 
@@ -184,6 +220,8 @@ internal class FileAiProjectBindingStore(
 internal class InMemoryAiProjectBindingStore : AiProjectBindingStore {
     private val mutex = Mutex()
     private val records = LinkedHashMap<Pair<String, String>, AiProjectBinding>()
+    private val revisions = MutableStateFlow(0L)
+    override val changes: Flow<Unit> = revisions.drop(1).map { }
 
     private fun key(scope: AiAccountScope, binding: AiProjectBinding): Pair<String, String> =
         scope.key() to (binding.taskId ?: "op:${binding.operationId}")
@@ -194,6 +232,7 @@ internal class InMemoryAiProjectBindingStore : AiProjectBindingStore {
                 records.entries.removeAll { (k, v) -> k.first == scope.key() && v.taskId == null && v.operationId == binding.operationId }
             }
             records[key(scope, binding)] = binding
+            revisions.value = revisions.value + 1L
         }
     }
 
@@ -223,6 +262,7 @@ internal class InMemoryAiProjectBindingStore : AiProjectBindingStore {
                 ?: return@withLock null
             val updated = entry.value.copy(jobId = jobId, updatedAtMs = updatedAtMs)
             records[entry.key] = updated
+            revisions.value = revisions.value + 1L
             updated
         }
 
@@ -241,10 +281,21 @@ internal class InMemoryAiProjectBindingStore : AiProjectBindingStore {
             updatedAtMs = updatedAtMs,
         )
         records[entry.key] = updated
+        revisions.value = revisions.value + 1L
         updated
     }
 
     override suspend fun deleteByTask(scope: AiAccountScope, taskId: String) {
-        mutex.withLock { records.entries.removeAll { it.key.first == scope.key() && it.value.taskId == taskId } }
+        mutex.withLock {
+            val removed = records.entries.removeAll { it.key.first == scope.key() && it.value.taskId == taskId }
+            if (removed) revisions.value = revisions.value + 1L
+        }
     }
+
+    override suspend fun listReadOnly(scope: AiAccountScope): com.pockt48.lrc_to_cc_video.domain.ai.repository.AiProjectBindingListResult =
+        mutex.withLock {
+            com.pockt48.lrc_to_cc_video.domain.ai.repository.AiProjectBindingListResult(
+                bindings = records.filterKeys { it.first == scope.key() }.values.toList(),
+            )
+        }
 }

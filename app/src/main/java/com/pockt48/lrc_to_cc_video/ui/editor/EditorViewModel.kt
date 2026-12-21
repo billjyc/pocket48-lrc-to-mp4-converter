@@ -110,6 +110,8 @@ internal class EditorViewModel @Inject constructor(
     private val projectExportPlanner: ProjectExportPlanner,
     private val projectExports: ProjectExportCoordinator,
     private val savedState: SavedStateHandle = SavedStateHandle(),
+    private val foreground: com.pockt48.lrc_to_cc_video.data.export.ExportForegroundSession =
+        com.pockt48.lrc_to_cc_video.data.export.ExportForegroundSession(),
 ) : ViewModel() {
     private val state = MutableStateFlow(EditorUiState())
     val uiState = state.asStateFlow()
@@ -2195,6 +2197,11 @@ internal class EditorViewModel @Inject constructor(
                 failProjectExport("Android 9 需要存储权限才能保存到相册")
                 return
             }
+            if (!foreground.canRequestStart()) {
+                pendingProjectExport = null
+                failProjectExport("请保持幕刻在前台后再开始导出")
+                return
+            }
             if (state.value.projectExportInput() != pendingNew.input) {
                 failProjectExport("项目或导出设置已变更，请重新导出")
                 return
@@ -2206,6 +2213,12 @@ internal class EditorViewModel @Inject constructor(
         val pending = pendingPermission?.takeIf { it.permission == event.permission } ?: return
         if (event.permission == ExportPermission.Storage && !event.granted) {
             failExport("Android 9 需要存储权限才能保存到相册")
+            return
+        }
+        // 权限对话框返回时应用可能已进入后台：只允许在交互前台实际提交，不把后台/锁屏当成用户取消。
+        if (!foreground.canRequestStart()) {
+            pendingPermission = null
+            failExport("请保持幕刻在前台后再开始导出")
             return
         }
         if (!isSnapshotCurrent(pending.snapshot)) {

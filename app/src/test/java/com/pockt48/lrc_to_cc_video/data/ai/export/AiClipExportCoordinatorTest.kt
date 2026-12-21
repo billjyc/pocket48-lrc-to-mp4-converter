@@ -1,5 +1,9 @@
 package com.pockt48.lrc_to_cc_video.data.ai.export
 
+import com.pockt48.lrc_to_cc_video.data.ai.store.key
+import com.pockt48.lrc_to_cc_video.data.ai.store.sha256Hex
+import com.pockt48.lrc_to_cc_video.data.export.ExportForegroundSession
+import com.pockt48.lrc_to_cc_video.data.export.ExportStopReason
 import com.pockt48.lrc_to_cc_video.domain.ai.AiClipPlanFactory
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAccountScope
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiClipAuthorizeResult
@@ -34,6 +38,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -124,6 +129,9 @@ class AiClipExportCoordinatorTest {
     private class MemoryQueueStore : AiClipQueueStore {
         private val map = mutableMapOf<String, AiClipExportQueue>()
         var unreadable = false
+        var saveError: Exception? = null
+        var saveGate: CompletableDeferred<Unit>? = null
+        var saveCount = 0
         private fun key(scope: AiAccountScope, jobId: String) = "${scope.server.baseUrl}\n${scope.account}\n$jobId"
         override suspend fun load(scope: AiAccountScope, jobId: String): AiClipQueueLoad {
             if (unreadable) return AiClipQueueLoad.Unreadable
@@ -131,7 +139,16 @@ class AiClipExportCoordinatorTest {
         }
 
         override suspend fun save(scope: AiAccountScope, queue: AiClipExportQueue) {
+            saveGate?.let { gate ->
+                saveGate = null
+                gate.await()
+            }
+            saveError?.let { error ->
+                saveError = null
+                throw error
+            }
             map[key(scope, queue.jobId)] = queue
+            saveCount++
         }
 
         fun put(scope: AiAccountScope, queue: AiClipExportQueue) {
@@ -175,7 +192,9 @@ class AiClipExportCoordinatorTest {
         val coordinator: AiClipExportCoordinator,
     )
 
-    private fun kotlinx.coroutines.test.TestScope.build(): Holder {
+    private fun kotlinx.coroutines.test.TestScope.build(
+        foreground: ExportForegroundSession = ExportForegroundSession(),
+    ): Holder {
         val exports = FakeExportRepository()
         val authorizer = FakeAuthorizer()
         val assets = FakeClipAssets(asset())
@@ -189,8 +208,61 @@ class AiClipExportCoordinatorTest {
             store = store,
             taskScope = backgroundScope,
             clock = { clock++ },
+            foreground = foreground,
         )
         return Holder(exports, authorizer, assets, store, coordinator)
+    }
+
+    @Test
+    fun systemInterruptionStopsRemainingClipsAndKeepsSucceededFile() = runTest {
+        val session = ExportForegroundSession().apply {
+            attachHost()
+            onActivityResumed()
+            setProgressUiReady(true)
+        }
+        val h = build(foreground = session)
+        val clips = listOf(clip("job:h1", "第一段"), clip("job:h2", "第二段"), clip("job:h3", "第三段"))
+
+        h.coordinator.start(scope, "job", clips, acceptWarning = false)
+        val runId = requireNotNull(session.currentRunId())
+        pump()
+        assertEquals(1, h.exports.plans.size)
+        h.exports.complete(ExportState.Saved("task-1", "content://saved/1", "one.mp4"))
+        pump()
+        assertEquals(2, h.exports.plans.size)
+
+        // 切后台/锁屏：停止当前片段且不得启动第三段；已成功片段保留。
+        session.onActivityPaused()
+        session.onActivityStopped(changingConfigurations = false)
+        pump()
+        assertTrue(h.exports.cancelled.contains("task-2"))
+        h.exports.complete(ExportState.Interrupted("task-2"))
+        pump()
+
+        assertEquals(2, h.exports.plans.size)
+        assertEquals(ExportStopReason.LeftForeground, session.stopReasonFor(runId))
+        assertNull(session.currentRunId())
+        val queue = requireNotNull(h.store.get(scope, "job"))
+        assertEquals(AiClipExportStatus.Succeeded, queue.items[0].status)
+        assertEquals("content://saved/1", queue.items[0].outputUri)
+        assertEquals(AiClipExportStatus.Failed, queue.items[1].status)
+        assertTrue(queue.items[1].retryable)
+        assertEquals(AiClipExportStatus.Failed, queue.items[2].status)
+        assertTrue(queue.items[2].retryable)
+        assertTrue(queue.items[2].message.orEmpty().contains("中断"))
+        assertFalse(queue.active)
+    }
+
+    @Test
+    fun backgroundSessionDeniesStartingClipBatch() = runTest {
+        val session = ExportForegroundSession().apply { attachHost() }
+        val h = build(foreground = session)
+        val error = runCatching {
+            h.coordinator.start(scope, "job", listOf(clip()), acceptWarning = false)
+        }.exceptionOrNull()
+        assertTrue(error is IllegalStateException)
+        assertTrue(error?.message.orEmpty().contains("前台"))
+        assertTrue(h.exports.plans.isEmpty())
     }
 
     private fun kotlinx.coroutines.test.TestScope.pump() {
@@ -580,4 +652,202 @@ class AiClipExportCoordinatorTest {
             assertEquals(2, queue.succeededCount)
             assertEquals("content://media/done", queue.items[0].outputUri)
         }
+
+    private fun failedQueue(message: String = "原失败") = AiClipExportQueue(
+        jobId = "job",
+        items = listOf(
+            AiClipExportItem(
+                clip = clip("job:h1", "失败段"),
+                status = AiClipExportStatus.Failed,
+                message = message,
+                retryable = true,
+                updatedAtMs = 1L,
+            ),
+        ),
+        updatedAtMs = 1L,
+    )
+
+    private fun foregroundSession(
+        resumed: Boolean = true,
+        screenOn: Boolean = true,
+        locked: Boolean = false,
+    ) = ExportForegroundSession().apply {
+        attachHost()
+        if (resumed) onActivityResumed() else onActivityPaused()
+        onScreenState(screenOn, locked)
+    }
+
+    @Test
+    fun retryDeniedByBusyBackgroundAndLockKeepsFailedStateWithoutOrphanPending() = runTest {
+        val session = foregroundSession()
+        val h = build(foreground = session)
+        h.store.put(scope, failedQueue())
+        h.coordinator.restore(scope, "job")
+
+        // 存在其他导出任务：拒绝重试，保留原失败状态且不占用新运行。
+        val otherRun = (session.beginRun(com.pockt48.lrc_to_cc_video.data.export.ExportRunKind.ProjectBatch) as
+            com.pockt48.lrc_to_cc_video.data.export.ExportRunStart.Started).runId
+        val busyError = runCatching { h.coordinator.retry(null) }.exceptionOrNull()
+        assertTrue(busyError is IllegalStateException)
+        assertTrue(busyError?.message.orEmpty().isNotBlank())
+        var queue = h.coordinator.state.value!!
+        assertEquals(AiClipExportStatus.Failed, queue.items.single().status)
+        assertEquals("原失败", queue.items.single().message)
+        assertFalse(queue.active)
+        assertTrue(h.exports.plans.isEmpty())
+        assertEquals(otherRun, session.currentRunId())
+        session.finishRun(otherRun)
+
+        // 应用在后台：拒绝重试。
+        session.onActivityPaused()
+        session.onActivityStopped(changingConfigurations = false)
+        val backgroundError = runCatching { h.coordinator.retry(null) }.exceptionOrNull()
+        assertTrue(backgroundError is IllegalStateException)
+        assertTrue(backgroundError?.message.orEmpty().contains("前台"))
+        queue = h.coordinator.state.value!!
+        assertEquals(AiClipExportStatus.Failed, queue.items.single().status)
+        assertTrue(h.exports.plans.isEmpty())
+        assertNull(session.currentRunId())
+
+        // 锁屏：拒绝重试。
+        session.onActivityResumed()
+        session.onScreenState(screenInteractive = false, keyguardLocked = false)
+        val lockedError = runCatching { h.coordinator.retry(null) }.exceptionOrNull()
+        assertTrue(lockedError is IllegalStateException)
+        queue = h.coordinator.state.value!!
+        assertEquals(AiClipExportStatus.Failed, queue.items.single().status)
+        assertTrue(h.exports.plans.isEmpty())
+        assertNull(session.currentRunId())
+
+        // 恢复中景前台后再次重试成功，且不会自动执行之前被拒绝的请求。
+        session.onScreenState(screenInteractive = true, keyguardLocked = false)
+        session.onActivityResumed()
+        assertNull(session.currentRunId())
+        h.coordinator.retry(null)
+        pump()
+        assertEquals(1, h.exports.plans.size)
+        val plan = h.exports.plans.single()
+        assertTrue(plan.source is com.pockt48.lrc_to_cc_video.domain.model.ExportSource.AiClip)
+        val source = plan.source as com.pockt48.lrc_to_cc_video.domain.model.ExportSource.AiClip
+        assertEquals("job", source.jobId)
+        assertEquals("job:h1", source.clipId)
+        assertEquals(sha256Hex(scope.key()), source.scopeKeyHash)
+        h.exports.complete(ExportState.Saved("task-1", "content://media/ok", "ok.mp4"))
+        pump()
+        queue = h.coordinator.state.value!!
+        assertEquals(AiClipExportStatus.Succeeded, queue.items.single().status)
+        assertFalse(queue.active)
+        assertNull(session.currentRunId())
+    }
+
+    @Test
+    fun retryPersistenceFailureAndCancellationReleaseForegroundRun() = runTest {
+        val session = foregroundSession()
+        val h = build(foreground = session)
+        h.store.put(scope, failedQueue())
+        h.coordinator.restore(scope, "job")
+
+        // 申请运行成功后模拟写盘失败：回滚、释放运行身份、保留失败状态。
+        h.store.saveError = java.io.IOException("disk full")
+        val saveError = runCatching { h.coordinator.retry(null) }.exceptionOrNull()
+        assertTrue(saveError is java.io.IOException)
+        var queue = h.coordinator.state.value!!
+        assertEquals(AiClipExportStatus.Failed, queue.items.single().status)
+        assertEquals("原失败", queue.items.single().message)
+        assertNull(session.currentRunId())
+        assertTrue(h.exports.plans.isEmpty())
+        assertEquals(AiClipExportStatus.Failed, h.store.get(scope, "job")?.items?.single()?.status)
+
+        // 重试期间协程取消：释放运行身份，不落半完成 Pending。
+        val gate = CompletableDeferred<Unit>()
+        h.store.saveGate = gate
+        val job = launch { h.coordinator.retry(null) }
+        runCurrent()
+        assertNotNull(session.currentRunId())
+        job.cancel()
+        runCurrent()
+        gate.complete(Unit)
+        runCurrent()
+        queue = h.coordinator.state.value!!
+        assertEquals(AiClipExportStatus.Failed, queue.items.single().status)
+        assertNull(session.currentRunId())
+        assertTrue(h.exports.plans.isEmpty())
+        assertEquals(AiClipExportStatus.Failed, h.store.get(scope, "job")?.items?.single()?.status)
+
+        // 取消后再次重试可成功，不留永久 active 队列。
+        h.coordinator.retry(null)
+        pump()
+        assertEquals(1, h.exports.plans.size)
+        h.exports.complete(ExportState.Saved("task-1", "content://media/1", "1.mp4"))
+        pump()
+        queue = h.coordinator.state.value!!
+        assertEquals(AiClipExportStatus.Succeeded, queue.items.single().status)
+        assertFalse(queue.active)
+        assertNull(session.currentRunId())
+    }
+
+    @Test
+    fun rapidDoubleRetryCreatesSingleWorkerAndRejectedRetryDoesNotAutoRunAfterRestart() = runTest {
+        val session = foregroundSession()
+        val h = build(foreground = session)
+        h.store.put(scope, failedQueue())
+        h.coordinator.restore(scope, "job")
+
+        val gate = CompletableDeferred<Unit>()
+        h.store.saveGate = gate
+        val first = launch { h.coordinator.retry(null) }
+        val second = launch { h.coordinator.retry(null) }
+        runCurrent()
+        gate.complete(Unit)
+        runCurrent()
+        pump()
+        assertEquals(1, h.exports.plans.size)
+        h.exports.complete(ExportState.Saved("task-1", "content://media/1", "1.mp4"))
+        pump()
+        assertEquals(1, h.exports.plans.size)
+        assertEquals(AiClipExportStatus.Succeeded, h.coordinator.state.value!!.items.single().status)
+        assertFalse(h.coordinator.state.value!!.active)
+        first.cancel()
+        second.cancel()
+
+        // 模拟应用重启：之前被拒绝的重试不会自动执行。
+        val restartSession = foregroundSession(resumed = false)
+        val restarted = AiClipExportCoordinator(
+            exports = h.exports,
+            assets = h.assets,
+            prepare = PrepareExportUseCase(),
+            authorizer = h.authorizer,
+            store = h.store,
+            taskScope = backgroundScope,
+            clock = { 9_000L },
+            foreground = restartSession,
+        )
+        h.store.put(scope, failedQueue("被拒绝的原失败"))
+        val rejected = runCatching {
+            runTestRestartRejected(restartSession, h.store, restarted)
+        }
+        // 上面仅构造重启场景；先验证拒绝状态保持，再 restore 不会自动执行。
+        assertTrue(rejected.isSuccess)
+        val queue = restarted.state.value
+        assertEquals(AiClipExportStatus.Failed, queue?.items?.single()?.status)
+        assertEquals("被拒绝的原失败", queue?.items?.single()?.message)
+        assertFalse(queue?.active ?: true)
+    }
+
+    private suspend fun runTestRestartRejected(
+        session: ExportForegroundSession,
+        store: MemoryQueueStore,
+        coordinator: AiClipExportCoordinator,
+    ) {
+        coordinator.restore(scope, "job")
+        // 应用在后台：重试被拒绝，队列保持失败。
+        session.onActivityPaused()
+        session.onActivityStopped(changingConfigurations = false)
+        val denied = runCatching { coordinator.retry(null) }.exceptionOrNull()
+        assertTrue(denied is IllegalStateException)
+        assertEquals(AiClipExportStatus.Failed, coordinator.state.value?.items?.single()?.status)
+        assertEquals("被拒绝的原失败", coordinator.state.value?.items?.single()?.message)
+        assertFalse(coordinator.state.value?.active ?: true)
+        assertEquals(AiClipExportStatus.Failed, store.get(scope, "job")?.items?.single()?.status)
+    }
 }

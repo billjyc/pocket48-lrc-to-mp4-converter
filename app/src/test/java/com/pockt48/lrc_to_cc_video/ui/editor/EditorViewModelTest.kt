@@ -2145,6 +2145,33 @@ class EditorViewModelTest {
         }
     }
 
+    @Test
+    fun permissionReturnedAfterAppEnteredBackgroundDoesNotStartExport() {
+        val foreground = com.pockt48.lrc_to_cc_video.data.export.ExportForegroundSession().apply {
+            attachHost()
+            onActivityResumed()
+        }
+        exercise(foreground = foreground) { model, exports ->
+            model.openFileFixture("content://permission-background")
+            advanceUntilIdle()
+            model.onEvent(EditorUiEvent.Generate(ExportPermission.Notifications))
+            advanceUntilIdle()
+            assertTrue(model.takePermissionRequest(ExportPermission.Notifications))
+
+            // 权限对话框返回时应用已进入后台/锁屏：不得提交导出，也不把后台当成用户取消。
+            foreground.onActivityPaused()
+            foreground.onActivityStopped(changingConfigurations = false)
+            model.onEvent(EditorUiEvent.PermissionReturned(ExportPermission.Notifications, true))
+            advanceUntilIdle()
+
+            assertTrue(exports.plans.isEmpty())
+            val state = model.uiState.value
+            assertTrue(state.exportError.orEmpty().contains("前台"))
+            assertFalse(state.submitting)
+            assertFalse(state.awaitingPermission)
+        }
+    }
+
     private fun exerciseWithVideos(
         videos: com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets,
         style: VideoStyle = VideoStyle(),
@@ -2888,6 +2915,8 @@ class EditorViewModelTest {
             tracker = RequestGenerationTracker(),
         ),
         savedState: SavedStateHandle = SavedStateHandle(),
+        foreground: com.pockt48.lrc_to_cc_video.data.export.ExportForegroundSession =
+            com.pockt48.lrc_to_cc_video.data.export.ExportForegroundSession(),
         test: suspend TestScope.(EditorViewModel, FakeExports) -> Unit) = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
@@ -2914,6 +2943,7 @@ class EditorViewModelTest {
             projectExportPlanner = planner,
             projectExports = projectExports,
             savedState = savedState,
+            foreground = foreground,
         )
         try {
             advanceUntilIdle()

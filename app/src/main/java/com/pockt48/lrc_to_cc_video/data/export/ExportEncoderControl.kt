@@ -11,6 +11,8 @@ internal data class ExportEncoderControl(
     val taskId: String,
     /** 已验证记录的期望编码器名；null 表示路径 B（只记录、不核验）。 */
     val expectedCodecName: String?,
+    /** P2-01：编码期间前台准入闸门；未接入宿主或旧测试默认放行。 */
+    val foregroundGate: ExportForegroundGate = ExportForegroundGate.Allow,
 )
 
 /** 一次导出实际使用的编码器身份，绑定唯一任务 ID。 */

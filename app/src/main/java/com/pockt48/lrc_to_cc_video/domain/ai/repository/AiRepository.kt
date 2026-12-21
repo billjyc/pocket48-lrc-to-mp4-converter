@@ -15,7 +15,9 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiSessionState
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadGrant
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiVerifiedUpload
 import com.pockt48.lrc_to_cc_video.domain.ai.model.StoredAiCredentials
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emptyFlow
 
 /**
  * AI 功能唯一共享 Repository 契约（AI-01 交付，供 AI-02/后续阶段复用）。
@@ -88,11 +90,22 @@ internal interface AiCredentialStore {
     suspend fun clear()
 }
 
+internal data class AiSnapshotListResult(
+    val snapshots: List<AiJobSnapshot> = emptyList(),
+    val unreadable: List<String> = emptyList(),
+)
+
 /** 按账号隔离的任务快照存储。 */
 internal interface AiSnapshotStore {
+    /** D3 Review P1-02：持久化成功后的变更通知；仅通知，不触发网络或业务同步。 */
+    val changes: Flow<Unit> get() = emptyFlow()
+
     suspend fun load(scope: AiAccountScope, jobId: String): AiJobSnapshot?
 
     suspend fun save(scope: AiAccountScope, snapshot: AiJobSnapshot)
+
+    /** D3-02 只读枚举当前账号快照；不触发服务端同步或恢复任务。 */
+    suspend fun listReadOnly(scope: AiAccountScope): AiSnapshotListResult = AiSnapshotListResult()
 }
 
 internal sealed interface AiJournalLoadResult {

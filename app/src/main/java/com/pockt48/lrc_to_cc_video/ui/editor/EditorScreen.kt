@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,6 +30,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -43,6 +45,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectExportChoice
 import com.pockt48.lrc_to_cc_video.domain.usecase.ProjectExportRules
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import com.pockt48.lrc_to_cc_video.domain.task.TaskKey
 import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
 import com.pockt48.lrc_to_cc_video.ui.ai.AiEvent
@@ -58,14 +61,20 @@ import com.pockt48.lrc_to_cc_video.ui.settings.AppSettingsScreen
 import com.pockt48.lrc_to_cc_video.ui.settings.AppSettingsViewModel
 import com.pockt48.lrc_to_cc_video.ui.settings.PreferencesStatus
 import com.pockt48.lrc_to_cc_video.ui.settings.SettingsPage
+import com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterScreen
+import com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterUiEvent
+import com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterUiState
+import com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterViewModel
+import com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskDetailScreen
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
-private enum class WorkspacePage { Home, Style, Preview, Render, History, HistoryResult, Settings, SettingsSection, Templates, TemplateEditor, Ai }
+private enum class WorkspacePage { Home, Style, Preview, Render, History, HistoryResult, Settings, SettingsSection, Templates, TemplateEditor, Ai, TaskCenter, TaskDetail }
 
 @Composable
 internal fun EditorScreen(
@@ -80,7 +89,9 @@ internal fun EditorScreen(
     createStyleSample: (List<Comment>, VideoStyle) -> PreviewPainter,
     videoPlayer: VideoPlayer? = null,
     aiWorkspace: AiWorkspaceViewModel,
+    taskCenter: TaskCenterViewModel,
     modifier: Modifier = Modifier,
+    onExportProgressSurfaceVisible: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val state by model.uiState.collectAsStateWithLifecycle()
@@ -171,6 +182,39 @@ internal fun EditorScreen(
     }
     val playback = androidx.compose.runtime.remember(previewPosition) { EditorPlayback(previewPosition) }
     var page by rememberSaveable { mutableStateOf(WorkspacePage.Home) }
+    var pendingTaskDetail by rememberSaveable { mutableStateOf(false) }
+    var taskDetailReturn by rememberSaveable { mutableStateOf(WorkspacePage.TaskCenter) }
+    // P2-02：只在任务中心相关页面订阅只读聚合，离开后停止无意义的来源读取与刷新。
+    val observingTaskCenter = page == WorkspacePage.TaskCenter || page == WorkspacePage.TaskDetail || pendingTaskDetail
+    val taskCenterStateFlow = remember(observingTaskCenter) {
+        if (observingTaskCenter) taskCenter.uiState else flowOf(TaskCenterUiState(loading = false))
+    }
+    val taskCenterState by taskCenterStateFlow.collectAsStateWithLifecycle(
+        initialValue = TaskCenterUiState(loading = observingTaskCenter),
+    )
+    val exportBusy = state.exportInProgress || aiState.clipExport.queue?.active == true
+    val aiClipExportActive = aiState.clipExport.queue?.active == true
+    val openTaskDetail: (TaskKey) -> Unit = { key ->
+        if (page != WorkspacePage.TaskDetail) {
+            taskDetailReturn = if (page == WorkspacePage.TaskCenter) WorkspacePage.TaskCenter else page
+            taskCenter.onEvent(TaskCenterUiEvent.OpenTask(key))
+            pendingTaskDetail = true
+        }
+    }
+    LaunchedEffect(taskCenterState.selectedKey, pendingTaskDetail, page) {
+        when {
+            pendingTaskDetail && taskCenterState.selectedKey != null -> {
+                pendingTaskDetail = false
+                page = WorkspacePage.TaskDetail
+            }
+            page == WorkspacePage.TaskDetail && taskCenterState.selectedKey == null -> {
+                // 账号切换或任务选择被清除后，立即离开旧账号详情并清理导航目标。
+                pendingTaskDetail = false
+                taskDetailReturn = WorkspacePage.TaskCenter
+                page = WorkspacePage.TaskCenter
+            }
+        }
+    }
     var aiReturnToWorkspace by rememberSaveable { mutableStateOf(false) }
     // AI 页面只由用户显式操作打开；后台结果到达或 projectId 变化不自动切页/切项目。
     val enterAiWorkspace: (Boolean) -> Unit = { openLogin ->
@@ -310,6 +354,10 @@ internal fun EditorScreen(
             aiWorkspace.onEvent(AiEvent.Back)
         } else {
             if (page == WorkspacePage.Preview) videoPlayer?.detachSurface()
+            if (page == WorkspacePage.TaskDetail) {
+                pendingTaskDetail = false
+                taskCenter.onEvent(TaskCenterUiEvent.CloseTask)
+            }
             page = when (page) {
                 WorkspacePage.Preview -> if (state.document != null) WorkspacePage.Style else WorkspacePage.Home
                 WorkspacePage.HistoryResult -> WorkspacePage.History
@@ -317,9 +365,33 @@ internal fun EditorScreen(
                 WorkspacePage.SettingsSection -> settingsFrom
                 WorkspacePage.Templates -> libraryFrom
                 WorkspacePage.TemplateEditor -> templateFrom
+                WorkspacePage.TaskDetail -> {
+                    val target = taskDetailReturn
+                    if (target == WorkspacePage.TaskDetail) WorkspacePage.TaskCenter else target
+                }
+                WorkspacePage.TaskCenter -> WorkspacePage.History
                 else -> WorkspacePage.Home
             }
         }
+    }
+    // D3-01/P2-01：进度界面就绪信号按当前任务身份重新上报，避免旧运行的就绪布尔误放行新运行。
+    val exportProgressSurfaceKey: String? = when {
+        page == WorkspacePage.Render && state.export is ExportState.Working ->
+            "single:${(state.export as ExportState.Working).id}"
+        page == WorkspacePage.Render && (state.submitting || state.awaitingPermission) ->
+            "single:preparing"
+        state.projectExportVisible && state.projectExport?.active == true ->
+            "batch:${state.projectExport?.batchId}"
+        page == WorkspacePage.Ai && aiState.screen == com.pockt48.lrc_to_cc_video.ui.ai.AiScreen.Batch &&
+            !aiState.clipExport.confirming && aiState.clipExport.queue?.active == true ->
+            "ai:${aiState.clipExport.queue?.jobId}"
+        else -> null
+    }
+    LaunchedEffect(exportProgressSurfaceKey) {
+        onExportProgressSurfaceVisible(exportProgressSurfaceKey != null)
+    }
+    DisposableEffect(Unit) {
+        onDispose { onExportProgressSurfaceVisible(false) }
     }
     val relinkVisible = page == WorkspacePage.Style && state.document != null && state.relink != null
     LaunchedEffect(state.videoNotice) {
@@ -358,7 +430,7 @@ internal fun EditorScreen(
         if (page != WorkspacePage.Render) exportStarting = false
     }
     val openExport = {
-        if (!exportStarting) {
+        if (!exportStarting && !aiClipExportActive) {
             exportStarting = true
             playback.pause()
             showTask()
@@ -367,12 +439,12 @@ internal fun EditorScreen(
     }
     var confirmExport by rememberSaveable { mutableStateOf(false) }
     val requestExport = {
-        if (!exportStarting && !state.exportInProgress) {
+        if (!exportStarting && !state.exportInProgress && !aiClipExportActive) {
             if (state.exportRange.isFull) openExport() else if (!confirmExport) confirmExport = true
         }
     }
     val onExportRequest: (ProjectExportChoice) -> Unit = { choice ->
-        if (!state.exportInProgress) {
+        if (!state.exportInProgress && !aiClipExportActive) {
             val preview = ProjectExportRules.preview(state.projectExportInput(), choice)
             val permission = when {
                 Build.VERSION.SDK_INT == 28 && context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED ->
@@ -444,6 +516,10 @@ internal fun EditorScreen(
                 val clip = state.clip
                 val durationMs = clip?.durationUs?.div(1_000) ?: state.durationMs
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        stringResource(R.string.d3_export_foreground_notice),
+                        modifier = Modifier.testTag("export.confirm.foreground"),
+                    )
                     Text(stringResource(R.string.phase8_confirm_export_message, state.sourceName,
                         output.size.toString(), timestamp(durationMs), background, state.effectiveFrameRateFps, state.output.folder))
                     if (!state.exportRange.isFull && clip != null) {
@@ -454,7 +530,7 @@ internal fun EditorScreen(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { confirmExport = false; openExport() }, enabled = state.canExport) {
+            confirmButton = { TextButton(onClick = { confirmExport = false; openExport() }, enabled = state.canExport && !aiClipExportActive) {
                 Text(stringResource(R.string.phase8_start_export))
             } },
             dismissButton = { TextButton(onClick = { confirmExport = false }) { Text(stringResource(android.R.string.cancel)) } },
@@ -576,24 +652,47 @@ internal fun EditorScreen(
         ExportResultScreen(uri, gallery, back, R.string.workspace_back_history, startPlayback = true, background = saved?.background)
     } else {
         val destination = when (page) {
-            WorkspacePage.History -> WorkspaceDestination.History
+            WorkspacePage.History, WorkspacePage.TaskCenter, WorkspacePage.TaskDetail -> WorkspaceDestination.History
             WorkspacePage.Settings -> WorkspaceDestination.Settings
             else -> WorkspaceDestination.Home
         }
         WorkspaceNavigation(destination, onSelect = {
+            if (page == WorkspacePage.TaskDetail) {
+                pendingTaskDetail = false
+                taskCenter.onEvent(TaskCenterUiEvent.CloseTask)
+            }
             page = when (it) {
                 WorkspaceDestination.Home -> WorkspacePage.Home
                 WorkspaceDestination.History -> WorkspacePage.History
                 WorkspaceDestination.Settings -> WorkspacePage.Settings
             }
         }, modifier = modifier) { navigation ->
-            routeState.SaveableStateProvider(destination.name) {
-                if (page == WorkspacePage.History) {
+            val routeKey = when (page) {
+                WorkspacePage.TaskCenter -> "TaskCenter"
+                WorkspacePage.TaskDetail -> "TaskDetail"
+                else -> destination.name
+            }
+            routeState.SaveableStateProvider(routeKey) {
+                if (page == WorkspacePage.TaskCenter) {
+                    TaskCenterScreen(
+                        state = taskCenterState,
+                        onEvent = taskCenter::onEvent,
+                        onBack = back,
+                        onOpenTask = openTaskDetail,
+                        navigation = navigation,
+                    )
+                } else if (page == WorkspacePage.TaskDetail) {
+                    TaskDetailScreen(state = taskCenterState, onBack = back)
+                } else if (page == WorkspacePage.History) {
                     ExportHistoryScreen(gallery, onOpen = { video ->
                         historyUri = video.uri
                         page = WorkspacePage.HistoryResult
                     }, navigation = navigation, onStart = { page = WorkspacePage.Home },
-                        task = state.export, onTask = showTask)
+                        task = state.export, onTask = showTask,
+                        onOpenTaskCenter = {
+                            if (!exportBusy) page = WorkspacePage.TaskCenter
+                        },
+                        taskCenterEnabled = !exportBusy)
                 } else if (page == WorkspacePage.Settings) {
                     AppSettingsScreen(appSettings, versionName, navigation, onSection = openSettings,
                         aiState = aiState, onAiEvent = aiWorkspace::onEvent)

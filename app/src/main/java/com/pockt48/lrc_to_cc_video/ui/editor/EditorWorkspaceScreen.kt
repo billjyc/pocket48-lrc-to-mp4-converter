@@ -167,6 +167,7 @@ internal fun EditorWorkspaceScreen(
 ) {
     val panel = state.panel
     val activeBatch = state.projectExport?.takeIf { state.projectExportVisible }
+    val exportLocked = activeBatch?.active == true
     BackHandler(enabled = playback.previewActive) { playback.exitPreview() }
     LaunchedEffect(state.projectId, state.video?.takeIf { it.available }?.id, state.video?.takeIf { it.available }?.fingerprint) {
         val usable = state.video?.takeIf { it.available }
@@ -176,6 +177,12 @@ internal fun EditorWorkspaceScreen(
     var showSolidRegion by rememberSaveable(state.importRevision) { mutableStateOf(false) }
     var showOutputOverlay by rememberSaveable { mutableStateOf(false) }
     var showExportSettings by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(exportLocked) {
+        if (exportLocked) {
+            showOutputOverlay = false
+            showExportSettings = false
+        }
+    }
     var confirmReset by rememberSaveable { mutableStateOf(false) }
     var confirmApplyDefaults by rememberSaveable { mutableStateOf(false) }
     var confirmAiDownload by rememberSaveable { mutableStateOf(false) }
@@ -189,7 +196,8 @@ internal fun EditorWorkspaceScreen(
     LaunchedEffect(picture?.image, style.size) { onOutputRequest(style) }
     BackHandler(enabled = showOutputOverlay) { showOutputOverlay = false }
     BackHandler(enabled = state.projectExportVisible && state.projectExport != null) {
-        onEvent(EditorUiEvent.DismissProjectExport)
+        // 运行中由批量导出面板内部的确认对话框处理，不能直接收起。
+        if (state.projectExport?.active != true) onEvent(EditorUiEvent.DismissProjectExport)
     }
     BackHandler(enabled = showExportSettings && !state.projectExportVisible) {
         showExportSettings = false
@@ -227,7 +235,7 @@ internal fun EditorWorkspaceScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = { if (!exportLocked) onBack() }, enabled = !exportLocked) {
                         Icon(
                             painterResource(R.drawable.ic_workspace_back),
                             contentDescription = stringResource(R.string.workspace_back),
@@ -249,7 +257,8 @@ internal fun EditorWorkspaceScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Surface(
-                                onClick = { showOutputOverlay = !showOutputOverlay },
+                                onClick = { if (!exportLocked) showOutputOverlay = !showOutputOverlay },
+                                enabled = !exportLocked,
                                 shape = MaterialTheme.shapes.large,
                                 color = MaterialTheme.colorScheme.surfaceVariant,
                                 modifier = Modifier.heightIn(min = WorkspaceSpacing.touch)
@@ -285,7 +294,7 @@ internal fun EditorWorkspaceScreen(
                                         onGenerate()
                                     }
                                 },
-                                enabled = state.canExport && state.frameRateAuthorizedForExport,
+                                enabled = state.canExport && state.frameRateAuthorizedForExport && !exportLocked,
                                 modifier = Modifier.heightIn(min = WorkspaceSpacing.touch)
                                     .testTag("workspace.export")
                                     .semantics { contentDescription = startExportLabel },
@@ -309,7 +318,7 @@ internal fun EditorWorkspaceScreen(
             Surface(color = MaterialTheme.colorScheme.surface) {
                 Column(Modifier.navigationBarsPadding().testTag("editor-tool-bar")) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    EditorPanelBar(panel) { target ->
+                    EditorPanelBar(panel, enabled = !exportLocked) { target ->
                         showOutputOverlay = false
                         showExportSettings = false
                         if (height == PanelHeight.Collapsed) height = PanelHeight.Normal
@@ -532,7 +541,9 @@ internal fun EditorWorkspaceScreen(
                         .clickable(
                             interactionSource = scrimInteraction,
                             indication = null,
-                            onClick = { onEvent(EditorUiEvent.DismissProjectExport) },
+                            onClick = {
+                                if (!activeBatch.active) onEvent(EditorUiEvent.DismissProjectExport)
+                            },
                         ),
                 )
                 Surface(
@@ -555,6 +566,7 @@ internal fun EditorWorkspaceScreen(
                             onRecheck = { itemId -> onEvent(EditorUiEvent.RecheckProjectExportItem(itemId)) },
                             onCancel = { onEvent(EditorUiEvent.CancelProjectExport) },
                             onDismiss = { onEvent(EditorUiEvent.DismissProjectExport) },
+                            outputSpec = "${state.style.size.width}×${state.style.size.height} · ${state.effectiveFrameRateFps} FPS",
                         )
                     }
                 }
@@ -898,7 +910,7 @@ private fun TransportSeekSlider(
 }
 
 @Composable
-private fun EditorPanelBar(selected: Panel, onSelect: (Panel) -> Unit) {
+private fun EditorPanelBar(selected: Panel, enabled: Boolean = true, onSelect: (Panel) -> Unit) {
     val density = LocalDensity.current
     CompositionLocalProvider(
         LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.3f)),
@@ -915,7 +927,7 @@ private fun EditorPanelBar(selected: Panel, onSelect: (Panel) -> Unit) {
                 Column(
                     Modifier.weight(1f).heightIn(min = 60.dp)
                         .testTag("workspace.panel.${panel.semanticKey()}")
-                        .selectable(selected = active, role = Role.Tab, onClick = { onSelect(panel) })
+                        .selectable(selected = active, enabled = enabled, role = Role.Tab, onClick = { onSelect(panel) })
                         .semantics { contentDescription = description }
                         .padding(horizontal = 1.dp, vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,

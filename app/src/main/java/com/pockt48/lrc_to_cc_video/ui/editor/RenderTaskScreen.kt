@@ -1,20 +1,21 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
 import android.os.SystemClock
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableStateOf
@@ -22,12 +23,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.HorizontalDivider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -50,26 +49,49 @@ internal fun RenderTaskScreen(
     onRetry: () -> Unit,
     onCancel: (String) -> Unit,
 ) {
-    val view = LocalView.current
-    DisposableEffect(view) {
-        val previous = view.keepScreenOn
-        view.keepScreenOn = true
-        onDispose { view.keepScreenOn = previous }
-    }
     val task = state.export
-    var confirmCancel by rememberSaveable((task as? ExportState.Working)?.id) { mutableStateOf(false) }
+    val working = task as? ExportState.Working
+    val running = working != null || state.submitting || state.awaitingPermission
+    KeepScreenOn(running)
+    val taskKey = working?.id ?: "preparing"
+    var confirmCancel by rememberSaveable(taskKey) { mutableStateOf(false) }
+    var cancelRequested by rememberSaveable(taskKey) { mutableStateOf(false) }
+    LaunchedEffect(task) {
+        if (task !is ExportState.Working) cancelRequested = false
+    }
     val retryable = (task as? ExportState.Failed)?.kind?.retryable ?: true
+    val stopping = task is ExportState.Working && (task.cancelling || cancelRequested)
+    // D3-03：导出运行中拦截系统返回，转为取消确认；准备阶段同样禁止离开。
+    BackHandler(enabled = running) {
+        if (task is ExportState.Working && !stopping) confirmCancel = true
+    }
     WorkspaceScaffold(
         title = stringResource(R.string.workspace_render_title),
-        onBack = onBack,
+        onBack = {
+            if (running) {
+                if (task is ExportState.Working && !stopping) confirmCancel = true
+            } else {
+                onBack()
+            }
+        },
         bottomBar = {
             WorkspaceFooter {
                 when {
                     task is ExportState.Working -> OutlinedButton(
-                        enabled = !task.cancelling,
+                        enabled = !stopping && !confirmCancel,
                         onClick = { confirmCancel = true },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                    ) { Text(stringResource(R.string.editor_cancel), color = if (task.cancelling) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error) }
+                        modifier = Modifier.fillMaxWidth().heightIn(min = WorkspaceSpacing.action)
+                            .testTag("export.cancel"),
+                    ) {
+                        Text(
+                            stringResource(
+                                if (stopping) R.string.d3_export_cancelling
+                                else R.string.d3_export_cancel_action,
+                            ),
+                            color = if (stopping) MaterialTheme.colorScheme.onSurfaceVariant
+                            else MaterialTheme.colorScheme.error,
+                        )
+                    }
                     state.canExport && retryable -> WorkspacePrimaryButton(
                         stringResource(R.string.phase8_retry_current), onRetry, Modifier.fillMaxWidth(),
                     )
@@ -87,8 +109,9 @@ internal fun RenderTaskScreen(
                 verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.medium),
             ) {
                 when {
-                    task is ExportState.Working -> ActiveTask(task, onHome)
+                    task is ExportState.Working -> ActiveTask(task)
                     state.submitting || state.awaitingPermission -> {
+                        ExportForegroundNotice()
                         Text(stringResource(R.string.workspace_waiting), style = MaterialTheme.typography.headlineSmall)
                         LinearProgressIndicator(Modifier.fillMaxWidth())
                     }
@@ -100,7 +123,10 @@ internal fun RenderTaskScreen(
                             WorkspaceMessage(task.message)
                         }
                         is ExportState.Cancelled -> Text(stringResource(R.string.editor_cancelled), style = MaterialTheme.typography.headlineSmall)
-                        is ExportState.Interrupted -> WorkspaceMessage(stringResource(R.string.editor_interrupted), error = true)
+                        is ExportState.Interrupted -> WorkspaceMessage(
+                            stringResource(R.string.d3_export_interrupted),
+                            error = true,
+                        )
                         else -> Unit
                     }
                 }
@@ -116,23 +142,31 @@ internal fun RenderTaskScreen(
             }
         }
     }
-    if (task is ExportState.Working && confirmCancel && !task.cancelling) AlertDialog(
-        onDismissRequest = { confirmCancel = false },
-        title = { Text(stringResource(R.string.phase8_confirm_cancel_task)) },
-        text = { Text(stringResource(R.string.phase8_confirm_cancel_task_message)) },
-        confirmButton = { TextButton(onClick = { confirmCancel = false; onCancel(task.id) }) {
-            Text(stringResource(R.string.editor_cancel), color = MaterialTheme.colorScheme.error)
-        } },
-        dismissButton = { TextButton(onClick = { confirmCancel = false }) { Text(stringResource(android.R.string.cancel)) } },
-    )
-
+    if (task is ExportState.Working && confirmCancel) {
+        ExportCancelDialog(
+            title = stringResource(R.string.d3_export_cancel_title),
+            message = stringResource(R.string.d3_export_cancel_message),
+            confirmEnabled = !stopping,
+            onConfirm = {
+                confirmCancel = false
+                cancelRequested = true
+                onCancel(task.id)
+            },
+            onContinue = { confirmCancel = false },
+            tagPrefix = "export.cancel",
+        )
+    }
 }
 
 @Composable
-private fun ActiveTask(task: ExportState.Working, onHome: () -> Unit) {
-    Text(stringResource(taskStageLabel(task)), style = MaterialTheme.typography.headlineMedium)
+private fun ActiveTask(task: ExportState.Working) {
+    Text(
+        stringResource(taskStageLabel(task)),
+        style = MaterialTheme.typography.headlineMedium,
+        modifier = Modifier.testTag("export.stage"),
+    )
     task.projectName?.let { WorkspaceMessage(it) }
-    WorkspaceMessage(stringResource(R.string.phase8_background_task))
+    ExportForegroundNotice()
     when (progressModeOf(task.stage, task.progress)) {
         ExportProgressMode.Determinate -> {
             Text(stringResource(R.string.workspace_progress_value, task.progress), style = MaterialTheme.typography.displayLarge, fontFamily = FontFamily.Monospace)
@@ -158,7 +192,6 @@ private fun ActiveTask(task: ExportState.Working, onHome: () -> Unit) {
     }
     TaskElapsed(task)
     WorkspaceMessage(stringResource(R.string.studio_progress_size_hint))
-    TextButton(onClick = onHome) { Text(stringResource(R.string.workspace_home)) }
 }
 
 internal fun taskStageLabel(task: ExportState.Working): Int = when {

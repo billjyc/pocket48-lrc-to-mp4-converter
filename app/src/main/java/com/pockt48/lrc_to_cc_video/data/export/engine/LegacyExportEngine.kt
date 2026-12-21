@@ -28,6 +28,7 @@ internal open class LegacyExportEngine @Inject constructor() : ExportEngine {
             images,
             encoderControl.expectedCodecName,
             onProgress,
+            foregroundGate = encoderControl.foregroundGate,
         )
         return ExportEncoderCapture(
             taskId = encoderControl.taskId,

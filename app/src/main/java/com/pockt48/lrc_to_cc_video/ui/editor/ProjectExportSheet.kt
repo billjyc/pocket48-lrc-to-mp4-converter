@@ -1,5 +1,6 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,6 +16,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -194,6 +196,7 @@ internal fun ProjectExportSettingsContent(
                 Modifier.testTag("export.waiting-permission"),
             )
         }
+        ExportForegroundNotice()
         Button(
             onClick = {
                 if (choice.delivery == Delivery.Concatenate) mergeConfirm = true else onStart(choice)
@@ -344,6 +347,7 @@ private fun MergeConfirmContent(
             preview.outputFileName ?: stringResource(R.string.project_export_auto_name),
         )
         WorkspaceMessage(stringResource(R.string.project_export_merge_note))
+        ExportForegroundNotice()
         Button(
             onClick = onConfirm,
             enabled = preview.canSubmit && !state.exportInProgress && !state.submitting &&
@@ -370,11 +374,20 @@ internal fun ProjectExportBatchContent(
     onCancel: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    outputSpec: String? = null,
 ) {
     val context = LocalContext.current
     var openError by remember { mutableStateOf<String?>(null) }
+    var confirmCancel by rememberSaveable(batch.batchId) { mutableStateOf(false) }
+    var cancelRequested by rememberSaveable(batch.batchId) { mutableStateOf(false) }
+    LaunchedEffect(batch.active) {
+        if (!batch.active) cancelRequested = false
+    }
+    KeepScreenOn(batch.active)
+    BackHandler(enabled = batch.active) { confirmCancel = true }
     val failedRetryable = batch.items.count { it.status == ProjectExportItemStatus.Failed && it.retryable }
     val done = batch.items.isNotEmpty() && batch.items.all { it.status == ProjectExportItemStatus.Succeeded }
+    val runningItem = batch.items.firstOrNull { it.status == ProjectExportItemStatus.Running }
     val title = when {
         batch.failedCount > 0 && !batch.active -> stringResource(R.string.project_export_batch_failed_title)
         batch.unknownCount > 0 && !batch.active -> stringResource(R.string.project_export_batch_unknown_title)
@@ -384,14 +397,17 @@ internal fun ProjectExportBatchContent(
     Column(modifier.testTag("export.batch.sheet"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier.testTag("export.batch.dismiss")
-                    .semantics { contentDescription = "关闭导出任务" },
-            ) { Text(stringResource(android.R.string.cancel)) }
+            if (!batch.active) {
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.testTag("export.batch.dismiss")
+                        .semantics { contentDescription = "关闭导出任务" },
+                ) { Text(stringResource(android.R.string.cancel)) }
+            }
         }
         error?.let { WorkspaceMessage(it, Modifier.testTag("export.batch.error"), error = true) }
         batch.loadError?.let { WorkspaceMessage(it, Modifier.testTag("export.batch.load-error"), error = true) }
+        if (batch.active) ExportForegroundNotice()
         Surface(
             Modifier.fillMaxWidth().testTag("export.batch.summary"),
             shape = MaterialTheme.shapes.medium,
@@ -414,10 +430,26 @@ internal fun ProjectExportBatchContent(
                     )
                 }
                 if (batch.active) {
+                    runningItem?.let { item ->
+                        Text(
+                            stringResource(R.string.d3_batch_current_clip, item.index, batch.totalCount, item.title),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testTag("export.batch.current"),
+                        )
+                    }
                     LinearProgressIndicator(
                         progress = { batch.overallProgress / 100f },
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    outputSpec?.takeIf { it.isNotBlank() }?.let { spec ->
+                        Text(
+                            stringResource(R.string.d3_batch_output_spec, spec),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testTag("export.batch.spec"),
+                        )
+                    }
                 }
                 if (batch.failedCount > 0) {
                     Text(
@@ -507,6 +539,7 @@ internal fun ProjectExportBatchContent(
                                         maxLines = 1,
                                     )
                                     TextButton(
+                                        enabled = !batch.active,
                                         onClick = {
                                             if (!openVideo(context, saved, share = false)) {
                                                 openError = "无法打开成片，请确认相册文件可用"
@@ -524,7 +557,7 @@ internal fun ProjectExportBatchContent(
                                 color = MaterialTheme.colorScheme.error,
                                 modifier = Modifier.testTag("export.batch.item-error.${item.itemId}"),
                             )
-                            if (item.retryable) {
+                            if (item.retryable && !batch.active) {
                                 TextButton(
                                     onClick = { onRetry(item.itemId) },
                                     modifier = Modifier.testTag("export.batch.retry.${item.itemId}"),
@@ -544,6 +577,7 @@ internal fun ProjectExportBatchContent(
                                 modifier = Modifier.testTag("export.batch.item-unknown.${item.itemId}"),
                             )
                             TextButton(
+                                enabled = !batch.active,
                                 onClick = { onRecheck(item.itemId) },
                                 modifier = Modifier.testTag("export.batch.recheck.${item.itemId}"),
                             ) { Text(stringResource(R.string.project_export_batch_recheck_item)) }
@@ -556,16 +590,21 @@ internal fun ProjectExportBatchContent(
         openError?.let { WorkspaceMessage(it, error = true) }
         if (batch.active) {
             OutlinedButton(
-                onClick = onCancel,
+                enabled = !cancelRequested && !confirmCancel,
+                onClick = { confirmCancel = true },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("export.batch.cancel"),
             ) {
                 Text(
-                    stringResource(R.string.project_export_batch_cancel),
-                    color = MaterialTheme.colorScheme.error,
+                    stringResource(
+                        if (cancelRequested) R.string.d3_export_cancelling
+                        else R.string.project_export_batch_cancel,
+                    ),
+                    color = if (cancelRequested) MaterialTheme.colorScheme.onSurfaceVariant
+                    else MaterialTheme.colorScheme.error,
                 )
             }
         }
-        if (!batch.running && failedRetryable > 0) {
+        if (!batch.active && failedRetryable > 0) {
             Button(
                 onClick = { onRetry(null) },
                 modifier = Modifier.fillMaxWidth().heightIn(min = WorkspaceSpacing.action)
@@ -575,10 +614,26 @@ internal fun ProjectExportBatchContent(
                 Text(stringResource(R.string.project_export_batch_retry_failed, failedRetryable))
             }
         }
-        TextButton(
-            onClick = onDismiss,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("export.batch.back"),
-        ) { Text(stringResource(R.string.project_export_batch_back)) }
+        if (!batch.active) {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("export.batch.back"),
+            ) { Text(stringResource(R.string.project_export_batch_back)) }
+        }
+    }
+    if (batch.active && confirmCancel) {
+        ExportCancelDialog(
+            title = stringResource(R.string.d3_batch_cancel_title),
+            message = stringResource(R.string.d3_batch_cancel_message),
+            confirmEnabled = !cancelRequested,
+            onConfirm = {
+                confirmCancel = false
+                cancelRequested = true
+                onCancel()
+            },
+            onContinue = { confirmCancel = false },
+            tagPrefix = "export.batch.cancel",
+        )
     }
 }
 

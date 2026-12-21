@@ -7,16 +7,20 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
+import androidx.test.espresso.Espresso
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.Delivery
 import com.pockt48.lrc_to_cc_video.domain.model.ExportContent
@@ -306,6 +310,69 @@ class ProjectExportUiTest {
         compose.onNodeWithTag("export.start").performClick()
         compose.waitForIdle()
         assertEquals(null, started)
+    }
+
+    @Test
+    fun runningBatchSheetBlocksScrimDismissAndRequiresCancelConfirmationOnce() {
+        val events = mutableListOf<EditorUiEvent>()
+        val batch = ProjectExportBatch(
+            batchId = "batch-running",
+            projectId = "export-project",
+            content = ExportContent.Composition,
+            delivery = Delivery.Separate,
+            items = listOf(
+                ProjectExportItem(
+                    "c1", "c1", 1, "第一段", 0L, 1_000_000L, 1_000_000L, "a.mp4",
+                    ProjectExportItemStatus.Succeeded, 100,
+                    outputUri = "content://saved/a", filename = "a.mp4",
+                ),
+                ProjectExportItem(
+                    "c2", "c2", 2, "正在导出的第二段", 1_000_000L, 2_000_000L, 1_000_000L, "b.mp4",
+                    ProjectExportItemStatus.Running, 35,
+                    stage = com.pockt48.lrc_to_cc_video.domain.model.ExportStage.Encoding,
+                ),
+                ProjectExportItem(
+                    "c3", "c3", 3, "等待中的第三段", 2_000_000L, 3_000_000L, 1_000_000L, "c.mp4",
+                    ProjectExportItemStatus.Pending, 0,
+                ),
+            ),
+        )
+        showWorkspace(state(projectExport = batch, projectExportVisible = true), onEvent = { events += it })
+        compose.onNodeWithTag("export.batch.sheet").assertIsDisplayed()
+        compose.onNodeWithText("导出时请保持幕刻在前台，切换应用或锁屏会中断导出。").assertExists()
+        compose.onNodeWithText("正在导出第 2 / 3 个 · 正在导出的第二段").assertExists()
+        compose.onNodeWithTag("export.batch.spec").assertExists()
+        // 运行中不能通过关闭按钮、返回按钮或遮罩收起面板，也不能穿透点击编辑器。
+        compose.onNodeWithTag("export.batch.dismiss").assertDoesNotExist()
+        compose.onNodeWithTag("export.batch.back").assertDoesNotExist()
+        compose.onNodeWithTag("export.batch.scrim").performTouchInput { click(Offset(8f, 8f)) }
+        compose.waitForIdle()
+        assertTrue(events.isEmpty())
+        // 系统返回键只打开取消确认，不收起面板。
+        Espresso.pressBack()
+        compose.waitForIdle()
+        compose.onNodeWithTag("export.batch.cancel.dialog").assertExists()
+        compose.onNodeWithTag("export.batch.cancel.continue").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("export.batch.sheet").assertIsDisplayed()
+        assertTrue(events.isEmpty())
+        // 取消必须二次确认，保留继续导出选项，确认后只发送一次取消。
+        compose.onNodeWithTag("export.batch.cancel").performScrollTo().performClick()
+        compose.onNodeWithTag("export.batch.cancel.dialog").assertExists()
+        compose.onNodeWithText("已保存的片段会保留", substring = true).assertExists()
+        assertTrue(events.none { it == EditorUiEvent.CancelProjectExport })
+        compose.onNodeWithTag("export.batch.cancel.continue").performClick()
+        assertTrue(events.none { it == EditorUiEvent.CancelProjectExport })
+        compose.onNodeWithTag("export.batch.cancel").performScrollTo().performClick()
+        compose.onNodeWithTag("export.batch.cancel.confirm").performClick()
+        assertEquals(EditorUiEvent.CancelProjectExport, events.last())
+        compose.onNodeWithTag("export.batch.cancel").performScrollTo().assertIsNotEnabled()
+        assertEquals(1, events.count { it == EditorUiEvent.CancelProjectExport })
+        // 已保存项仍保留查看入口，不被取消删除。
+        compose.onNodeWithTag("export.batch.open.c1").performScrollTo().assertIsNotEnabled()
+        // 运行中顶部返回、输出规格、导出与底部面板切换均被锁定，禁止切回编辑器。
+        compose.onNodeWithTag("workspace.export").assertIsNotEnabled()
+        compose.onNodeWithTag("workspace.panel.video").assertIsNotEnabled()
     }
 
     @Test

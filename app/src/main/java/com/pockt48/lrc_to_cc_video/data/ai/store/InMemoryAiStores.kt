@@ -3,11 +3,16 @@ package com.pockt48.lrc_to_cc_video.data.ai.store
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAccountScope
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobSnapshot
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiOperationRecord
+import com.pockt48.lrc_to_cc_video.domain.ai.AiJobSnapshotRules
 import com.pockt48.lrc_to_cc_video.domain.ai.model.StoredAiCredentials
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiCredentialStore
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiJournalLoadResult
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiOperationJournal
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiSnapshotStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -30,14 +35,29 @@ internal class InMemoryAiCredentialStore : AiCredentialStore {
 internal class InMemoryAiSnapshotStore : AiSnapshotStore {
     private val mutex = Mutex()
     private val snapshots = HashMap<Pair<String, String>, AiJobSnapshot>()
+    private val revisions = MutableStateFlow(0L)
+    override val changes: Flow<Unit> = revisions.drop(1).map { }
 
     override suspend fun load(scope: AiAccountScope, jobId: String): AiJobSnapshot? = mutex.withLock {
         snapshots[scope.key() to jobId]
     }
 
     override suspend fun save(scope: AiAccountScope, snapshot: AiJobSnapshot) {
-        mutex.withLock { snapshots[scope.key() to snapshot.jobId] = snapshot }
+        mutex.withLock {
+            val key = scope.key() to snapshot.jobId
+            if (!AiJobSnapshotRules.acceptsSnapshotWrite(snapshots[key], snapshot)) return@withLock
+            snapshots[key] = snapshot
+            // 与文件存储一致：写入成功后再发出变更通知。
+            revisions.value = revisions.value + 1L
+        }
     }
+
+    override suspend fun listReadOnly(scope: AiAccountScope): com.pockt48.lrc_to_cc_video.domain.ai.repository.AiSnapshotListResult =
+        mutex.withLock {
+            com.pockt48.lrc_to_cc_video.domain.ai.repository.AiSnapshotListResult(
+                snapshots = snapshots.filterKeys { it.first == scope.key() }.values.toList(),
+            )
+        }
 
     /** 测试/场景重置用：清空全部账号快照。 */
     suspend fun clear() {
