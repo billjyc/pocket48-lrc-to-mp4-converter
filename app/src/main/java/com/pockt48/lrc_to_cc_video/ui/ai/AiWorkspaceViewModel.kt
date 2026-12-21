@@ -30,6 +30,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.ProjectFrameRate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCallResult
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateOptions
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmaku
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmakuSnapshot
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiErrorCodes
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiFailure
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobSnapshot
@@ -96,6 +97,8 @@ internal class AiWorkspaceViewModel @Inject constructor(
     private var pendingLinkTaskId: String? = null
     /** 记录最近一次回放链接，下载取消/失败后可直接重试。 */
     private var pendingLinkAddress: String? = null
+    /** 回放项目下载期间保留本次项目弹幕快照，下载完成后用于授权提交，避免退回全局示例或空快照。 */
+    private var pendingLinkDanmakuSnapshot: AiDanmakuSnapshot? = null
     private var linkedAssetFingerprint: String? = null
     private var resultSourceFingerprint: String? = null
     private var lastRequest: AiAudioUploadRequest? = null
@@ -183,7 +186,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
                     AiPickPurpose.Relink -> relinkSource(event.uri)
                 }
             }
-            is AiEvent.LinkSubmitted -> startLinkDownload(event.raw, event.projectId)
+            is AiEvent.LinkSubmitted -> startLinkDownload(event.raw, event.projectId, event.danmakuSnapshot)
             AiEvent.CancelSourceLoad -> cancelSourceLoad()
             AiEvent.RetryLinkDownload -> pendingLinkAddress?.let { startLinkDownload(it) }
             is AiEvent.ServerAddressChanged -> mutableState.update {
@@ -407,9 +410,10 @@ internal class AiWorkspaceViewModel @Inject constructor(
         }
         val current = mutableState.value
         val jobId = current.job.jobId ?: return
-        if (current.screen == AiScreen.Running && current.job.status?.status?.isTerminal != true &&
+        // 工作台 AI 面板与全屏 AI 页面共用同一后台任务；只要应用在前台且任务未终态就恢复同步。
+        val active = current.job.status?.status?.isTerminal != true &&
             current.job.fakeSimulation == null && current.job.simulatedOffline.not()
-        ) {
+        if (active) {
             val context = currentContext() ?: return
             viewModelScope.launch { syncJobInternal(context, jobId) }
             schedulePoll(context, jobId)
@@ -479,6 +483,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
         sourceJob?.cancel()
         pendingLinkTaskId = null
         pendingLinkAddress = null
+        pendingLinkDanmakuSnapshot = null
         linkedAssetFingerprint = null
         resultSourceFingerprint = null
         lastRequest = null
@@ -492,11 +497,12 @@ internal class AiWorkspaceViewModel @Inject constructor(
         restoredDanmaku = null
         bindingOperationIds.clear()
         hasFreshSourceSelection = false
-        if (clearSaved) clearSavedJob()
+        if (clearSaved) clearSavedJob(disableRestore = false)
         mutableState.update {
             it.copy(
                 projectId = null,
                 projectScope = null,
+                danmakuSnapshot = runtime.danmakuSnapshot,
                 job = AiJobUi(),
                 results = AiResultsUi(),
                 reanalysis = AiReanalysisUi(evidenceMode = defaultEvidenceMode()),
@@ -543,6 +549,8 @@ internal class AiWorkspaceViewModel @Inject constructor(
         val savedServer = savedState.get<String>(KEY_SERVER)
         val savedAccount = savedState.get<String>(KEY_ACCOUNT)
         val savedMatches = savedServer == context.scope.server.baseUrl && savedAccount == context.scope.account
+        // 用户已显式选择新素材/项目准备授权后进程重建：不得回退恢复账号历史任务。
+        if (savedMatches && savedState.get<Boolean>(KEY_RESTORE_DISABLED) == true) return
         val savedTaskId = if (savedMatches) savedState.get<String>(KEY_TASK_ID) else null
         val savedJobId = if (savedMatches) savedState.get<String>(KEY_JOB_ID) else null
         if (savedMatches) {
@@ -698,6 +706,22 @@ internal class AiWorkspaceViewModel @Inject constructor(
         loadReanalysisGuardFor(context, jobId)
         snapshot?.result?.let { ensureJobExtras(context, jobId, it) }
         confirmRestoredResult(context, jobId, snapshot)
+        resumeRestoredJobIfActive(context, jobId)
+    }
+
+    /** 进程重建恢复出非终态任务且应用已在前台时，补一次同步并恢复轮询，避免进度停住。 */
+    private suspend fun resumeRestoredJobIfActive(context: ActionContext, jobId: String) {
+        if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return
+        val status = mutableState.value.job.status?.status ?: return
+        if (status.isTerminal || !foreground) return
+        val now = currentContext()?.takeIf { it.scope == context.scope } ?: return
+        syncJobInternal(now, jobId)
+        if (isCurrent(now) && mutableState.value.job.jobId == jobId &&
+            mutableState.value.job.status?.status?.isTerminal != true &&
+            mutableState.value.job.fakeSimulation == null
+        ) {
+            schedulePoll(now, jobId)
+        }
     }
 
     private suspend fun applyRestoredCompletedTask(
@@ -741,6 +765,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
         loadReanalysisGuardFor(context, jobId)
         snapshot?.result?.let { ensureJobExtras(context, jobId, it) }
         confirmRestoredResult(context, jobId, snapshot)
+        resumeRestoredJobIfActive(context, jobId)
     }
 
     /** 已恢复终态缓存后做一次只读状态同步：成功则在线，失败由 handleSyncFailure 标记离线缓存。 */
@@ -754,8 +779,45 @@ internal class AiWorkspaceViewModel @Inject constructor(
 
     // ---- Source material ----
 
-    private fun startLinkDownload(raw: String, projectId: String? = null) {
+    private fun startLinkDownload(
+        raw: String,
+        projectId: String? = null,
+        danmakuSnapshot: AiDanmakuSnapshot? = null,
+    ) {
+        // 其他项目在途任务仍由当前 VM 跟踪：禁止直接覆盖其状态并另起下载/分析。
+        if (mutableState.value.hasActiveAiWork()) return
         val address = SharedLink.urlIn(raw) ?: raw.trim()
+        val snapshot = danmakuSnapshot ?: pendingLinkDanmakuSnapshot ?: runtime.danmakuSnapshot
+        pendingLinkDanmakuSnapshot = snapshot
+        val switchingProject = projectId != null && projectId != mutableState.value.projectId
+        if (switchingProject) {
+            fakeSimulationJob?.cancel()
+            fakeSimulationJob = null
+            pollJob?.cancel()
+            pollJob = null
+            lastRequest = null
+            lastTaskId = null
+            reanalysisOperationId = null
+            pendingReanalysisRequest = null
+            reanalysisGuard = null
+            reanalysisGuardLoadFailed = false
+            extrasSyncedFor = null
+            queueOwnerJob = null
+            restoredDanmaku = null
+            bindingOperationIds.clear()
+            clearSavedJob()
+            mutableState.update { state ->
+                state.copy(
+                    job = AiJobUi(),
+                    results = AiResultsUi(),
+                    reanalysis = AiReanalysisUi(evidenceMode = defaultEvidenceMode()),
+                    preview = AiPreviewUi(),
+                    review = AiReviewUi(),
+                    clipExport = AiClipExportUi(),
+                    consent = AiConsentUi(),
+                )
+            }
+        }
         if (!replayDownloads.downloadable(address)) {
             pendingLinkAddress = null
             mutableState.update {
@@ -764,6 +826,8 @@ internal class AiWorkspaceViewModel @Inject constructor(
                     projectId = projectId ?: it.projectId,
                     projectScope = if (projectId != null) activeScope else it.projectScope,
                     source = AiSourceUi(error = "请输入有效的口袋48成员直播回放链接"),
+                    consent = AiConsentUi(),
+                    danmakuSnapshot = snapshot,
                 )
             }
             return
@@ -778,6 +842,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
                 projectScope = if (projectId != null) activeScope else it.projectScope,
                 source = AiSourceUi(loading = AiSourceLoad.ResolvingLink),
                 consent = AiConsentUi(),
+                danmakuSnapshot = snapshot,
             )
         }
         val epoch = scopeEpoch
@@ -941,7 +1006,14 @@ internal class AiWorkspaceViewModel @Inject constructor(
             }
             return
         }
-        applySelectedAsset(asset, fromReplay = true, projectId = mutableState.value.projectId)
+        val snapshot = pendingLinkDanmakuSnapshot ?: runtime.danmakuSnapshot
+        applySelectedAsset(
+            asset = asset,
+            fromReplay = true,
+            projectId = mutableState.value.projectId,
+            danmakuSnapshot = snapshot,
+        )
+        pendingLinkDanmakuSnapshot = null
     }
 
     private fun importSource(uri: String) {
@@ -994,10 +1066,38 @@ internal class AiWorkspaceViewModel @Inject constructor(
         }
     }
 
-    private fun applySelectedAsset(asset: VideoAsset, fromReplay: Boolean, projectId: String? = null) {
+    /**
+     * 工作台 AI 面板的显式开始入口：绑定当前项目素材与不可变弹幕快照，并直接进入分析授权。
+     * 只做本地状态准备，不上传、不创建任务、不产生费用；未登录或能力不足时由既有门禁路由到对应状态。
+     */
+    fun prepareProjectAnalysis(
+        asset: VideoAsset,
+        projectId: String?,
+        danmakuSnapshot: AiDanmakuSnapshot? = runtime.danmakuSnapshot,
+    ) {
+        if (!runtime.serviceEnabled || !asset.available) return
+        // 保留在途任务跟踪，禁止开始新分析时静默覆盖上传/云端任务。
+        if (mutableState.value.hasActiveAiWork()) return
+        applySelectedAsset(
+            asset = asset,
+            fromReplay = false,
+            projectId = projectId,
+            danmakuSnapshot = danmakuSnapshot,
+        )
+        confirmSource()
+    }
+
+    private fun applySelectedAsset(
+        asset: VideoAsset,
+        fromReplay: Boolean,
+        projectId: String? = null,
+        danmakuSnapshot: AiDanmakuSnapshot? = runtime.danmakuSnapshot,
+    ) {
         // 更换/重新选择素材视为新流程：旧任务结果与授权状态不沿用，避免跨素材串台。
         fakeSimulationJob?.cancel()
         pollJob?.cancel()
+        sourceJob?.cancel()
+        sourceJob = null
         linkedAssetFingerprint = asset.fingerprint
         resultSourceFingerprint = null
         lastRequest = null
@@ -1009,12 +1109,14 @@ internal class AiWorkspaceViewModel @Inject constructor(
         hasFreshSourceSelection = true
         pendingLinkTaskId = null
         pendingLinkAddress = null
+        pendingLinkDanmakuSnapshot = null
         clearSavedJob()
         mutableState.update {
             it.copy(
                 screen = AiScreen.Source,
                 projectId = projectId,
                 projectScope = projectId?.let { activeScope },
+                danmakuSnapshot = danmakuSnapshot,
                 source = AiSourceUi(asset = asset, fromReplay = fromReplay, error = null),
                 consent = AiConsentUi(),
                 job = AiJobUi(),
@@ -1096,7 +1198,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
     }
 
     private fun canUploadDanmaku(state: AiWorkspaceUiState): Boolean {
-        val snapshot = runtime.danmakuSnapshot ?: return false
+        val snapshot = state.danmakuSnapshot ?: return false
         val asset = state.source.asset ?: return false
         if (snapshot.danmaku.items.isEmpty()) return false
         if (!state.gate.canSubmitInlineDanmaku) return false
@@ -1108,7 +1210,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
 
     private fun buildRequest(state: AiWorkspaceUiState): AiAudioUploadRequest? {
         val asset = state.source.asset ?: return null
-        val snapshot = runtime.danmakuSnapshot
+        val snapshot = state.danmakuSnapshot
         val danmaku = if (state.consent.uploadDanmaku && snapshot != null && canUploadDanmaku(state)) {
             snapshot.danmaku
         } else {
@@ -3172,6 +3274,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
     private fun persistJobIdentity() {
         val current = mutableState.value
         val scope = current.activeScope ?: return
+        savedState[KEY_RESTORE_DISABLED] = false
         savedState[KEY_SERVER] = scope.server.baseUrl
         savedState[KEY_ACCOUNT] = scope.account
         savedState[KEY_JOB_ID] = current.job.jobId
@@ -3257,7 +3360,8 @@ internal class AiWorkspaceViewModel @Inject constructor(
         }
     }
 
-    private fun clearSavedJob() {
+    private fun clearSavedJob(disableRestore: Boolean = true) {
+        savedState[KEY_RESTORE_DISABLED] = disableRestore
         savedState.remove<String>(KEY_PROJECT_ID)
         savedState.remove<String>(KEY_JOB_ID)
         savedState.remove<String>(KEY_TASK_ID)
@@ -3310,6 +3414,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
         private const val KEY_ASSET_FP = "ai_asset_fp"
         private const val KEY_RESULT_FP = "ai_result_fp"
         private const val KEY_PROJECT_ID = "ai_project_id"
+        private const val KEY_RESTORE_DISABLED = "ai_restore_disabled"
         private const val REVIEW_LOAD_FAILED = "无法读取已保存的审核记录，请稍后重试"
     }
 }

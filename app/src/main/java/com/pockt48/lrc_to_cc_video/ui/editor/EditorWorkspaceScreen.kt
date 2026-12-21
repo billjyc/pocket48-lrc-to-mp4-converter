@@ -50,6 +50,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import com.pockt48.lrc_to_cc_video.ui.ai.AiEvent
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -157,6 +158,7 @@ internal fun EditorWorkspaceScreen(
     onOpenAiWorkspace: (() -> Unit)? = null,
     onOpenAiLogin: (() -> Unit)? = null,
     onOpenAiSettings: (() -> Unit)? = null,
+    onAiEvent: ((AiEvent) -> Unit)? = null,
 ) {
     val panel = state.panel
     BackHandler(enabled = playback.previewActive) { playback.exitPreview() }
@@ -394,6 +396,7 @@ internal fun EditorWorkspaceScreen(
                                                     onContinueEditing = { onEvent(EditorUiEvent.PickPanel(Panel.Clips)) },
                                                     onStartAnalysis = if (aiState != null && aiState.serviceEnabled) requestAnalyze else null,
                                                     onOpenSettings = onOpenAiSettings,
+                                                    onAiEvent = onAiEvent,
                                                     onLocateHighlight = aiState?.let { ai ->
                                                         { highlight ->
                                                             playback.applyLocate(

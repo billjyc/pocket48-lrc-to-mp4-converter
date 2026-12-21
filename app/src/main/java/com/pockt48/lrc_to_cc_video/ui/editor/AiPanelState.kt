@@ -1,0 +1,196 @@
+package com.pockt48.lrc_to_cc_video.ui.editor
+
+import com.pockt48.lrc_to_cc_video.domain.ai.AiHighlightReviewRules
+import com.pockt48.lrc_to_cc_video.domain.ai.AiHighlightRules
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobState
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiModuleState
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReviewStatus
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiSessionState
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadTaskState
+import com.pockt48.lrc_to_cc_video.ui.ai.AiScreen
+import com.pockt48.lrc_to_cc_video.ui.ai.AiWorkspaceUiState
+import com.pockt48.lrc_to_cc_video.ui.ai.hasActiveAiWork
+
+/**
+ * AI 面板的单一展示状态；由 Editor 项目状态与已有 [AiWorkspaceUiState] 派生，不另建任务状态。
+ */
+internal enum class AiPanelStage {
+    Disabled,
+    Expired,
+    SignedOut,
+    Unlinked,
+    Unavailable,
+    OtherActiveTask,
+    SourceMissing,
+    SourceUnavailable,
+    SourceUnsupported,
+    SourceLoading,
+    SourceConfirm,
+    Consent,
+    Uploading,
+    Running,
+    UploadRecovery,
+    Failed,
+    Cancelled,
+    SyncPending,
+    Result,
+    Partial,
+    Offline,
+    FailedResult,
+    NoRecommendation,
+    Ready,
+}
+
+/**
+ * 解析当前项目 AI 面板应展示的阶段。
+ *
+ * - 先保证账号/服务门禁与跨项目/账号/素材隔离：其他项目或账号的任务不会在此展示；
+ * - 已绑定结果优先于能力门禁，保证历史/离线结果仍可查看与定位；
+ * - 打开面板本身不产生任何副作用，仅做状态映射。
+ */
+internal fun resolveAiPanelStage(editor: EditorUiState, ai: AiWorkspaceUiState?): AiPanelStage {
+    if (ai == null || !ai.serviceEnabled) return AiPanelStage.Disabled
+    when (ai.session) {
+        is AiSessionState.Expired -> return AiPanelStage.Expired
+        is AiSessionState.Active -> Unit
+        AiSessionState.LoggedOut -> return AiPanelStage.SignedOut
+    }
+    val activeScope = ai.activeScope
+    // 面板发起的回放下载/解析属于当前项目且尚未产出素材：在面板内展示下载状态，而不是误报「未关联」。
+    if (ai.screen == AiScreen.Source && ai.source.asset == null &&
+        ai.projectId != null && ai.projectId == editor.projectId &&
+        ai.projectScope != null && ai.projectScope == activeScope &&
+        (ai.source.loading != null || ai.source.error != null || ai.source.canRetryLink)
+    ) {
+        return AiPanelStage.SourceLoading
+    }
+    val scope = resolveAiPanelTaskScope(editor, ai)
+    if (scope == AiPanelTaskScope.CurrentProject) {
+        val job = ai.job
+        val status = job.status
+        val result = job.result
+        if (result != null) {
+            if (job.offline) return AiPanelStage.Offline
+            if (status?.status == AiJobState.Failed) return AiPanelStage.FailedResult
+            if (status?.status == AiJobState.PartialFailed ||
+                result.modules.highlights == AiModuleState.Failed
+            ) {
+                return AiPanelStage.Partial
+            }
+            val playable = result.highlights.filter { AiHighlightRules.isPlayable(it, result.durationMs) }
+            return if (playable.isEmpty()) AiPanelStage.NoRecommendation else AiPanelStage.Result
+        }
+        when (val upload = job.uploadTask) {
+            is AiUploadTaskState.Failed,
+            is AiUploadTaskState.Interrupted,
+            is AiUploadTaskState.Cancelled,
+            -> return AiPanelStage.UploadRecovery
+            else -> Unit
+        }
+        if (job.jobId == null && (job.uploadTaskId != null || job.uploadTask != null)) {
+            return AiPanelStage.Uploading
+        }
+        if (job.jobId != null) {
+            return when (status?.status) {
+                null -> AiPanelStage.Running
+                AiJobState.Completed -> AiPanelStage.SyncPending
+                AiJobState.Failed, AiJobState.PartialFailed -> AiPanelStage.Failed
+                AiJobState.Cancelled -> AiPanelStage.Cancelled
+                else -> AiPanelStage.Running
+            }
+        }
+        if (ai.screen == AiScreen.Consent || ai.screen == AiScreen.Source) {
+            val asset = ai.source.asset ?: return AiPanelStage.Ready
+            return when {
+                !asset.available -> AiPanelStage.SourceUnavailable
+                !asset.metadata.hasAudio -> AiPanelStage.SourceUnsupported
+                ai.screen == AiScreen.Consent -> AiPanelStage.Consent
+                else -> AiPanelStage.SourceConfirm
+            }
+        }
+    }
+    if (scope != AiPanelTaskScope.CurrentProject && ai.hasActiveAiWork()) {
+        // 不展示其他项目的任务内容，也不允许在面板内直接发起新分析覆盖其跟踪。
+        return AiPanelStage.OtherActiveTask
+    }
+    if (scope == AiPanelTaskScope.Unbound) {
+        return AiPanelStage.Unlinked
+    }
+    if (!ai.gate.canAnalyze) return AiPanelStage.Unavailable
+    val video = editor.video
+    return when {
+        video == null -> AiPanelStage.SourceMissing
+        !video.available -> AiPanelStage.SourceUnavailable
+        !video.metadata.hasAudio -> AiPanelStage.SourceUnsupported
+        else -> AiPanelStage.Ready
+    }
+}
+
+/** 面板内的素材就绪状态；与 [resolveAiPanelStage] 共用判定，供文案与操作选择。 */
+internal fun aiPanelSourceUnavailable(editor: EditorUiState): Boolean =
+    editor.video?.let { !it.available } == true
+
+/**
+ * UE-06 加入片段列表所需的只读候选接口：只输出当前项目/账号/素材绑定一致且区间有效的高光，
+ * 不创建 ProjectClip 或 EditList，避免与片段管理能力重复实现。
+ */
+internal data class AiPanelHighlightCandidate(
+    val jobId: String,
+    val resultVersion: Long,
+    val highlightId: String,
+    val title: String,
+    val reason: String,
+    val category: String,
+    val score: Int,
+    val startMs: Long,
+    val endMs: Long,
+    val originalStartMs: Long,
+    val originalEndMs: Long,
+    val assetId: String,
+    val assetFingerprint: String,
+    val reviewStatus: AiReviewStatus,
+    val edited: Boolean,
+)
+
+internal fun resolveAiPanelHighlightCandidates(
+    editor: EditorUiState,
+    ai: AiWorkspaceUiState,
+): List<AiPanelHighlightCandidate> {
+    if (resolveAiPanelTaskScope(editor, ai) != AiPanelTaskScope.CurrentProject) return emptyList()
+    val result = ai.job.result ?: return emptyList()
+    val asset = ai.source.asset ?: return emptyList()
+    if (!asset.available) return emptyList()
+    editor.video?.let { if (!it.available) return emptyList() }
+    val jobId = ai.job.jobId ?: result.jobId
+    return result.highlights.mapNotNull { highlight ->
+        val review = ai.review.reviews[highlight.id]
+        if (review?.status == AiReviewStatus.Rejected) return@mapNotNull null
+        val effective = AiHighlightReviewRules.effectiveRange(
+            highlight,
+            review,
+            result.durationMs,
+        ) ?: return@mapNotNull null
+        if (!AiHighlightRules.isValidRange(effective.startMs, effective.endMs, result.durationMs)) {
+            return@mapNotNull null
+        }
+        AiPanelHighlightCandidate(
+            jobId = jobId,
+            resultVersion = result.resultVersion,
+            highlightId = highlight.id,
+            title = highlight.title,
+            reason = highlight.reason,
+            category = highlight.category,
+            score = highlight.score,
+            startMs = effective.startMs,
+            endMs = effective.endMs,
+            originalStartMs = highlight.startMs,
+            originalEndMs = highlight.endMs,
+            assetId = asset.id,
+            assetFingerprint = asset.fingerprint,
+            reviewStatus = review?.status ?: AiReviewStatus.Pending,
+            edited = review?.modified == true,
+        )
+    }
+}
+
+

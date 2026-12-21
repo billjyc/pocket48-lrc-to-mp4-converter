@@ -230,7 +230,11 @@ internal sealed interface AiEvent {
 
     data class VideoPicked(val uri: String, val purpose: AiPickPurpose) : AiEvent
 
-    data class LinkSubmitted(val raw: String, val projectId: String? = null) : AiEvent
+    data class LinkSubmitted(
+        val raw: String,
+        val projectId: String? = null,
+        val danmakuSnapshot: AiDanmakuSnapshot? = null,
+    ) : AiEvent
 
     data object CancelSourceLoad : AiEvent
 
@@ -359,6 +363,22 @@ internal sealed interface AiEvent {
 
     /** 仅 Debug Fake 链路可用的离线模拟开关，用于验证缓存与无网络展示。 */
     data object ToggleSimulatedOffline : AiEvent
+}
+
+/**
+ * 当前账号是否存在仍需保留跟踪的 AI 工作（运行中任务、可恢复上传或创建中任务）。
+ * 用于阻止切换项目后发起新分析时静默覆盖其他项目的在途任务，避免重复计费或丢失进度。
+ */
+internal fun AiWorkspaceUiState.hasActiveAiWork(): Boolean {
+    val upload = job.uploadTask
+    if (upload is AiUploadTaskState.Working) return true
+    if (upload is AiUploadTaskState.Interrupted && upload.recoverable) return true
+    if (upload is AiUploadTaskState.Completed && job.jobId == null) return true
+    if (job.jobId == null) return false
+    if (job.fakeSimulation != null) return true
+    val statusState = job.status?.status
+    if (statusState != null) return !statusState.isTerminal
+    return screen == AiScreen.Running
 }
 
 /** 上传阶段在界面上的稳定顺序（A05）。 */
