@@ -17,6 +17,10 @@
     {
       "name": "muke-quality-assurance",
       "path": "skills/muke-quality-assurance/SKILL.md"
+    },
+    {
+      "name": "muke-oppo-install-automation",
+      "path": "skills/muke-oppo-install-automation/SKILL.md"
     }
   ],
   "format": "Portable SKILL.md with YAML frontmatter; verify TRAE CN import support in the installed version."

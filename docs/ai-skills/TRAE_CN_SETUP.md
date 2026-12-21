@@ -2,7 +2,7 @@
 
 ## 建议配置
 
-先保留一个主智能体：`MuKe Developer`。暂时不需要为四个 Skill 分别创建四个智能体。
+先保留一个主智能体：`MuKe Developer`。暂时不需要为五个 Skill 分别创建五个智能体。
 
 ## 导入方式
 
@@ -12,6 +12,7 @@
 - `skills/muke-ai-workflow/`
 - `skills/muke-android-ui/`
 - `skills/muke-quality-assurance/`
+- `skills/muke-oppo-install-automation/`
 
 按当前版本实际 UI 和官方说明操作。
 
@@ -22,7 +23,7 @@
 
 当前 TRAE CN 支持项目级 Skills，安装目录为工作区根目录下的 `.trae/skills/<name>/SKILL.md`。
 
-已安装并验证四个 Skill：
+已安装 Skill：
 
 | Skill | 安装路径 |
 |---|---|
@@ -30,8 +31,10 @@
 | `muke-ai-workflow` | `.trae/skills/muke-ai-workflow/SKILL.md` |
 | `muke-android-ui` | `.trae/skills/muke-android-ui/SKILL.md` |
 | `muke-quality-assurance` | `.trae/skills/muke-quality-assurance/SKILL.md` |
+| `muke-oppo-install-automation` | `.trae/skills/muke-oppo-install-automation/SKILL.md` |
 
-- 已验证：四个 Skill 均可被 Skill 工具按名称加载，`SKILL.md` frontmatter（`name` + `description`）解析正常。
+- 已验证：原有四个 Skill 均可被 Skill 工具按名称加载，`SKILL.md` frontmatter（`name` + `description`）解析正常。
+- `muke-oppo-install-automation` 于 2026-12-21 新增到 `.trae/skills/`；需在新会话或重新加载项目 Skills 后验证 Skill 工具发现，当前已按相同格式同步到 `docs/ai-skills/skills/`。
 - 已新增 `.trae/rules/06-skills.md` 承载按需路由规则，使智能体根据任务选择 1～3 个 Skill。
 - `docs/ai-skills/skills/` 保留为源文档包；修改 Skill 内容时需同步 `.trae/skills/`。
 - 若需全局可用，也可复制到用户级 `~/.trae-cn/skills/<name>/`，但本项目不要求。
@@ -49,7 +52,7 @@
 
 ```text
 请检查幕刻专属 Skills 是否已正确导入，或是否能从项目文档读取。
-分别报告四个 Skill 的名称、description、实际可读取位置和触发条件。
+分别报告五个 Skill 的名称、description、实际可读取位置和触发条件。
 不要修改代码，不要声称未验证的 Skill 已安装成功。
 然后根据 SKILL_ROUTING.md 判断 Phase 9.1 应使用哪些 Skill，并说明原因。
 ```

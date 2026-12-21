@@ -6,12 +6,13 @@ description: 幕刻专属 Skills 的项目级安装位置与按需路由规则�
 
 ## 安装位置
 
-四个幕刻专属 Skill 已按 TRAE CN 项目级 Skill 目录安装，每个技能由同名目录下的 `SKILL.md` 提供：
+五个幕刻专属 Skill 已按 TRAE CN 项目级 Skill 目录安装，每个技能由同名目录下的 `SKILL.md` 提供：
 
 - `.trae/skills/muke-video-rendering/SKILL.md`
 - `.trae/skills/muke-ai-workflow/SKILL.md`
 - `.trae/skills/muke-android-ui/SKILL.md`
 - `.trae/skills/muke-quality-assurance/SKILL.md`
+- `.trae/skills/muke-oppo-install-automation/SKILL.md`
 
 `docs/ai-skills/` 是同一套 Skill 的源文档包、路由表和配置说明。
 

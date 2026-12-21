@@ -17,6 +17,7 @@
 | 高光审核、批量导出 | `muke-video-rendering` | `muke-ai-workflow`、`muke-quality-assurance` |
 | UI 改版 | `muke-android-ui` | `muke-quality-assurance` |
 | Phase 验收和回归 | `muke-quality-assurance` | 对应领域 Skill |
+| OPPO/ColorOS 真机安装 APK、安装弹窗阻塞 | `muke-oppo-install-automation` | `muke-quality-assurance` |
 
 ## Phase 9.1 当前建议
 1. `muke-video-rendering`：审计现有渲染器、Media3 API、PoC 实现。

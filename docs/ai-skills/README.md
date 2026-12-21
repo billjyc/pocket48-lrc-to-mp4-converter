@@ -2,7 +2,7 @@
 
 版本：1.0｜项目：幕刻（MuKe / Danmu Studio）
 
-## 包含的四个专属 Skills
+## 包含的五个专属 Skills
 
 | Skill | 用途 | 典型任务 |
 |---|---|---|
@@ -10,6 +10,7 @@
 | `muke-ai-workflow` | 手机音频提取、OSS 直传、ASR、LLM、高光识别和任务编排 | Phase 11.1～11.5 |
 | `muke-android-ui` | Compose 页面、导航、设计系统、交互状态 | 新页面、编辑器、AI 工作台 |
 | `muke-quality-assurance` | 自动化测试、媒体测试、性能基准和 Phase 验收 | 每个 Phase 的测试与交付 |
+| `muke-oppo-install-automation` | OPPO/ColorOS 测试机安装验证自动绕过与确认页处理 | adb 安装 APK、真机 `connectedDebugAndroidTest` |
 
 另含 TRAE CN 配置说明、Skill 路由表、智能体补充提示词和任务示例。
 
