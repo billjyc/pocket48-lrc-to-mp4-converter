@@ -1752,6 +1752,154 @@ class EditorViewModelTest {
         }
     }
 
+    @Test
+    fun projectSwitchDuringVideoImportDoesNotWriteResultIntoNewProject() {
+        val drafts = RecordingDrafts(restoredDraft(videoSourceId = null))
+        val videos = GatedImportVideos()
+        exercise(drafts = drafts, videos = videos) { model, _ ->
+            model.onEvent(EditorUiEvent.VideoPicked("content://slow"))
+            videos.started.await()
+            assertTrue(model.uiState.value.videoLoading)
+            val projectA = model.uiState.value.projectId
+
+            model.openFileFixture("content://b")
+            advanceUntilIdle()
+            val projectB = model.uiState.value.projectId
+            assertNotEquals(projectA, projectB)
+            videos.gate.complete(Unit)
+            advanceUntilIdle()
+
+            val state = model.uiState.value
+            assertEquals(projectB, state.projectId)
+            assertNull("旧项目导入结果不得回写到新项目", state.video)
+            assertFalse(state.videoLoading)
+            assertTrue("旧项目导入不得写入新项目草稿引用", drafts.videoRefs.isEmpty())
+        }
+    }
+
+
+    @Test
+    fun longerVideoAndOffsetShareDurationPolicyBetweenPreviewAndExport() = exerciseWithVideos(LongVideoAssets()) { model, exports, _ ->
+        val initial = model.uiState.value
+        assertEquals(1_816_000L, initial.durationMs)
+        assertEquals(1_816_000_000L, initial.playbackDurationUs)
+        assertEquals(54, initial.timelineDensity.size)
+        assertEquals(2, initial.timelineDensity.sum())
+        assertEquals(1_816_000_000L, initial.clip?.endUs)
+
+        // 偏移 -500ms：只应用一次，原片时长与时轴可浏览范围不变。
+        model.onEvent(EditorUiEvent.OffsetChanged("-0.5"))
+        advanceUntilIdle()
+        val negative = model.uiState.value
+        assertEquals(1_787_065L, negative.timeline.last().timeMs)
+        assertEquals(1_816_000L, negative.durationMs)
+        assertEquals(1_816_000_000L, negative.playbackDurationUs)
+
+        // 偏移 +500ms：预览时间与导出计划使用同一时长与时间线。
+        model.onEvent(EditorUiEvent.OffsetChanged("0.5"))
+        advanceUntilIdle()
+        val positive = model.uiState.value
+        assertEquals(1_788_065L, positive.timeline.last().timeMs)
+        assertEquals(1_816_000L, positive.durationMs)
+        assertEquals(1_816_000_000L, positive.clip?.endUs)
+
+        model.onEvent(EditorUiEvent.Generate(null))
+        advanceUntilIdle()
+        val plan = exports.plans.single()
+        assertEquals(1_816_000L, plan.durationMs)
+        assertEquals(1_816_000_000L, plan.clip.endUs)
+        assertEquals(listOf(13_028L, 1_788_065L), plan.timeline.map { it.timeMs })
+    }
+
+    @Test
+    fun timelineDensityUsesAccessibleDurationWhenExplicitOutputIsShort() =
+        exerciseWithVideos(LongVideoAssets(), style = VideoStyle(durationMs = 60_000)) { model, _, _ ->
+            val state = model.uiState.value
+            assertEquals(60_000L, state.durationMs)
+            assertEquals(60_000_000L, state.durationUs)
+            assertEquals(1_816_000_000L, state.playbackDurationUs)
+            assertEquals(60_000_000L, state.clip?.endUs)
+            assertEquals("原片尾部留言也必须进入时间轴密度", 2, state.timelineDensity.sum())
+            assertEquals(1, state.timelineDensity.last())
+        }
+
+    @Test
+    fun previewPositionSaveIgnoresStaleProjectId() {
+        val drafts = RecordingDrafts(restoredDraft(videoSourceId = null))
+        exercise(drafts = drafts) { model, _ ->
+            val currentDraftId = requireNotNull(model.uiState.value.projectId)
+            model.savePreviewPosition("other-project", 123_000L)
+            advanceUntilIdle()
+            assertTrue("旧项目 ID 的播放位置不得写入当前草稿", drafts.positions.isEmpty())
+            model.savePreviewPosition(currentDraftId, 456_000L)
+            advanceUntilIdle()
+            assertEquals(listOf(currentDraftId to 456_000L), drafts.positions)
+        }
+    }
+
+    private fun exerciseWithVideos(
+        videos: com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets,
+        style: VideoStyle = VideoStyle(),
+        test: suspend TestScope.(EditorViewModel, FakeExports, RecordingDrafts) -> Unit,
+    ) {
+        val timeline = listOf(Comment(12_528L, "甲", "开始"), Comment(1_787_565L, "乙", "结束"))
+        val draft = restoredDraft(videoSourceId = "video-long").copy(
+            imported = ImportedComments("30分回放", LrcDocument(timeline, emptyList())),
+            style = style,
+        )
+        val drafts = RecordingDrafts(draft)
+        exercise(drafts = drafts, videos = videos) { model, exports ->
+            test(model, exports, drafts)
+        }
+    }
+
+    private class LongVideoAssets : com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets {
+        private val asset = availableVideo("video-long").copy(
+            fingerprint = "fp-video-long",
+            metadata = availableVideo("video-long").metadata.copy(durationUs = 1_816_000_000L),
+        )
+        override suspend fun import(
+            uri: String,
+            onProgress: (com.pockt48.lrc_to_cc_video.domain.repository.ImportVideoProgress) -> Unit,
+        ) = asset
+        override suspend fun reauthorize(
+            id: String,
+            uri: String,
+            onProgress: (com.pockt48.lrc_to_cc_video.domain.repository.ImportVideoProgress) -> Unit,
+        ) = asset
+        override suspend fun verify(id: String) = asset.takeIf { it.id == id }
+        override suspend fun remove(id: String) = Unit
+        override suspend fun thumbnail(id: String, maxSidePx: Int): ByteArray? = null
+        override suspend fun lease(id: String) = null
+        override suspend fun adopt(file: java.io.File, displayName: String, sourceId: String) = error("unused")
+    }
+
+    private class GatedImportVideos : com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val started = kotlinx.coroutines.CompletableDeferred<Unit>()
+        private val asset = availableVideo("slow-video")
+
+        override suspend fun import(
+            uri: String,
+            onProgress: (com.pockt48.lrc_to_cc_video.domain.repository.ImportVideoProgress) -> Unit,
+        ): VideoAsset {
+            started.complete(Unit)
+            gate.await()
+            return asset
+        }
+
+        override suspend fun reauthorize(
+            id: String,
+            uri: String,
+            onProgress: (com.pockt48.lrc_to_cc_video.domain.repository.ImportVideoProgress) -> Unit,
+        ) = asset
+        override suspend fun verify(id: String) = null
+        override suspend fun remove(id: String) = Unit
+        override suspend fun thumbnail(id: String, maxSidePx: Int): ByteArray? = null
+        override suspend fun lease(id: String) = null
+        override suspend fun adopt(file: java.io.File, displayName: String, sourceId: String) = error("unused")
+    }
+
     private fun exerciseWithModel(
         test: suspend TestScope.(EditorViewModel, RecordingDrafts, RelinkVideos) -> Unit,
     ) {
@@ -1955,6 +2103,7 @@ class EditorViewModelTest {
         val exportModes = mutableListOf<ExportMode>()
         val frameRates = mutableListOf<Pair<String, Int?>>()
         val videoRefs = mutableListOf<Pair<String, String?>>()
+        val positions = mutableListOf<Pair<String, Long>>()
         val styleEdits = mutableListOf<Triple<String, VideoStyle, ExportRange?>>()
         val replaced = mutableListOf<com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft>()
         override suspend fun restore() = persisted
@@ -1975,7 +2124,9 @@ class EditorViewModelTest {
         override suspend fun updateVideo(id: String, videoSourceId: String?) {
             videoRefs += id to videoSourceId
         }
-        override suspend fun updatePosition(id: String, positionUs: Long) = Unit
+        override suspend fun updatePosition(id: String, positionUs: Long) {
+            positions += id to positionUs
+        }
         override suspend fun updateExportMode(id: String, mode: ExportMode) {
             exportModes += mode
         }

@@ -68,6 +68,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onDestroy() {
+        // 宿主销毁时释放播放器、解码器与音频焦点资源；配置变更重建时保留单例，避免新页面黑屏。
+        if (!isChangingConfigurations) videoPlayer.release()
+        super.onDestroy()
+    }
+
     private val previewImages = PreviewImageCache()
 
     private inner class PreviewImageCache {

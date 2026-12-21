@@ -1,0 +1,8 @@
+
+com.pockt48.lrc_to_cc_video.ui.editor.Ue04EvidenceTest:.....
+
+Time: 8.519
+
+OK (5 tests)
+
+

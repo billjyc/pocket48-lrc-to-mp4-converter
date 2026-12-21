@@ -49,6 +49,41 @@ class EditorUiStateDurationTest {
     }
 
     @Test
+    fun longerVideoAllowsBrowsingTailWhileOutputUsesVideoDuration() {
+        val longTimeline = listOf(Comment(0, "甲", "开始"), Comment(1_787_565, "乙", "结束"))
+        val state = EditorUiState(timeline = longTimeline, style = VideoStyle(), video = video(durationUs = 1_816_000_000L))
+        assertEquals(1_816_000L, state.durationMs)
+        assertEquals(1_816_000_000L, state.playbackDurationUs)
+        val clip = state.clip
+        assertEquals(1_816_000_000L, clip?.endUs)
+    }
+
+    @Test
+    fun explicitDurationOnlyConstrainsOutputNotBrowsing() {
+        val state = EditorUiState(
+            timeline = timeline,
+            style = VideoStyle(durationMs = 9_000),
+            video = video(durationUs = 1_816_000_000L),
+        )
+        assertEquals(9_000L, state.durationMs)
+        assertEquals(9_000_000L, state.durationUs)
+        assertEquals(1_816_000_000L, state.playbackDurationUs)
+        assertEquals(9_000_000L, state.clip?.endUs)
+    }
+
+    @Test
+    fun commentsLongerThanVideoRemainBrowsable() {
+        val longComments = listOf(Comment(0, "甲", "开始"), Comment(3_000_000, "乙", "很久以后"))
+        val state = EditorUiState(
+            timeline = longComments,
+            style = VideoStyle(durationMs = 1_800_000),
+            video = video(durationUs = 1_000_000_000L),
+        )
+        assertEquals(1_800_000L, state.durationMs)
+        assertEquals(3_003_000_000L, state.playbackDurationUs)
+    }
+
+    @Test
     fun exportModeFollowsTheAvailableVideo() {
         assertEquals(ExportMode.Composition, EditorUiState(timeline = timeline, video = video()).effectiveExportMode)
         assertEquals(ExportMode.PureDanmu, EditorUiState(timeline = timeline).effectiveExportMode)

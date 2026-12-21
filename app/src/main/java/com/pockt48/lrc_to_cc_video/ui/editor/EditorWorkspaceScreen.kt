@@ -81,6 +81,7 @@ import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.model.BackgroundImage
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
+import com.pockt48.lrc_to_cc_video.domain.model.LocateKind
 import com.pockt48.lrc_to_cc_video.domain.model.NormalizedRect
 import com.pockt48.lrc_to_cc_video.domain.model.Panel
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFitMode
@@ -158,6 +159,11 @@ internal fun EditorWorkspaceScreen(
     onOpenAiSettings: (() -> Unit)? = null,
 ) {
     val panel = state.panel
+    BackHandler(enabled = playback.previewActive) { playback.exitPreview() }
+    LaunchedEffect(state.projectId, state.video?.takeIf { it.available }?.id, state.video?.takeIf { it.available }?.fingerprint) {
+        val usable = state.video?.takeIf { it.available }
+        playback.onProjectContextChanged(state.projectId, usable?.id, usable?.fingerprint)
+    }
     var height by rememberSaveable { mutableStateOf(PanelHeight.Normal) }
     var showSolidRegion by rememberSaveable(state.importRevision) { mutableStateOf(false) }
     var showOutputOverlay by rememberSaveable { mutableStateOf(false) }
@@ -374,6 +380,9 @@ internal fun EditorWorkspaceScreen(
                                                 playback = playback,
                                                 onEvent = onEvent,
                                                 onViewAi = { onEvent(EditorUiEvent.PickPanel(Panel.Ai)) },
+                                                onPreviewClip = { clip ->
+                                                    playback.applyLocate(state.resolveClipLocate(clip))
+                                                },
                                             )
                                             Panel.Ai -> AiPanelContent(
                                                 state = state,
@@ -385,6 +394,32 @@ internal fun EditorWorkspaceScreen(
                                                     onContinueEditing = { onEvent(EditorUiEvent.PickPanel(Panel.Clips)) },
                                                     onStartAnalysis = if (aiState != null && aiState.serviceEnabled) requestAnalyze else null,
                                                     onOpenSettings = onOpenAiSettings,
+                                                    onLocateHighlight = aiState?.let { ai ->
+                                                        { highlight ->
+                                                            playback.applyLocate(
+                                                                state.resolveAiLocate(
+                                                                    ai = ai,
+                                                                    startMs = highlight.startMs,
+                                                                    endMs = highlight.endMs,
+                                                                    title = highlight.title,
+                                                                    kind = LocateKind.Highlight,
+                                                                ),
+                                                            )
+                                                        }
+                                                    },
+                                                    onLocateChapter = aiState?.let { ai ->
+                                                        { _, chapter ->
+                                                            playback.applyLocate(
+                                                                state.resolveAiLocate(
+                                                                    ai = ai,
+                                                                    startMs = chapter.startMs,
+                                                                    endMs = chapter.endMs,
+                                                                    title = chapter.title,
+                                                                    kind = LocateKind.Chapter,
+                                                                ),
+                                                            )
+                                                        }
+                                                    },
                                                 ),
                                             )
                                         }
@@ -516,19 +551,15 @@ private fun WorkspacePreview(
 ) {
     val asset = state.video?.takeIf { it.available }
     val player = videoPlayer
-    if (player != null) {
-        // 只按素材标识重载，改样式/切面板不会重建播放器。
-        LaunchedEffect(player, asset?.id) { if (asset == null) player.detachSurface() else player.load(asset) }
-        val hasAudio = asset?.metadata?.hasAudio == true
-        LaunchedEffect(player, asset?.id, state.style.videoKeepAudio, hasAudio) {
-            player.setMuted(!state.style.videoKeepAudio || !hasAudio)
-        }
-        if (asset != null) {
-            val initialUs = state.restoredPositionUs
-                ?: ((state.timeline.firstOrNull()?.timeMs ?: 0L) + state.style.animationMs) * 1_000
-            RunVideoPlayback(player, playback, true, initialUs, state.durationUs)
-        }
-    }
+    RunVideoAsset(
+        player = player,
+        asset = asset,
+        playback = playback,
+        style = state.style,
+        initialUs = state.restoredPositionUs
+            ?: ((state.timeline.firstOrNull()?.timeMs ?: 0L) + state.style.animationMs) * 1_000,
+        durationUs = state.playbackDurationUs,
+    )
     var videoSelected by rememberSaveable(asset?.id) { mutableStateOf(false) }
     var gestureRegion by remember { mutableStateOf<NormalizedRect?>(null) }
     var resumeOnRelease by remember { mutableStateOf(false) }
@@ -558,7 +589,7 @@ private fun WorkspacePreview(
                     onEvent(EditorUiEvent.StyleChanged(state.style.copy(videoRegion = region)))
                     if (resumeOnRelease) {
                         resumeOnRelease = false
-                        if (!playback.playing) playback.toggle(state.durationUs)
+                        if (!playback.playing) playback.toggle(state.playbackDurationUs)
                     }
                 },
                 modifier = Modifier.fillMaxSize(),
@@ -583,14 +614,7 @@ private fun WorkspacePreview(
                     onRestoreFullFrame(state.style, onEvent)
                 }, onDeselect = { videoSelected = false })
             }
-            if (playback.clip != null) {
-                Text(
-                    stringResource(R.string.range_preview_mode),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = ViewerSecondary,
-                    modifier = Modifier.padding(horizontal = 12.dp),
-                )
-            }
+            PlaybackPreviewBanner(playback)
         }
     }
 }
@@ -602,11 +626,8 @@ private fun WorkspaceTransportBar(
     onFullscreen: () -> Unit,
     onEvent: (EditorUiEvent) -> Unit,
 ) {
-    val durationUs = state.durationUs
+    val durationUs = state.playbackDurationUs
     val length = (playback.endUs(durationUs) - playback.startUs).coerceAtLeast(1L)
-    val elapsedUs by remember(playback, durationUs) {
-        derivedStateOf { (playback.timeUs() - playback.startUs).coerceIn(0L, length) }
-    }
     val asset = state.video
     val hasAudio = asset?.available == true && asset.metadata.hasAudio
     val audioEnabled = hasAudio && state.style.videoKeepAudio
@@ -623,14 +644,7 @@ private fun WorkspaceTransportBar(
                 tint = ViewerForeground,
             )
         }
-        Text(
-            "${formatTimelineTime(elapsedUs)} / ${formatTimelineTime(length)}",
-            modifier = Modifier.weight(1f).padding(start = 4.dp),
-            fontFamily = FontFamily.Monospace,
-            style = MaterialTheme.typography.labelMedium,
-            color = ViewerForeground,
-            maxLines = 1,
-        )
+        TransportTimeText(playback, length, Modifier.weight(1f).padding(start = 4.dp))
         IconButton(
             onClick = {
                 if (hasAudio) onEvent(EditorUiEvent.StyleChanged(state.style.copy(videoKeepAudio = !state.style.videoKeepAudio)))
@@ -673,26 +687,60 @@ internal fun VideoSelectionBar(
 @Composable
 internal fun WorkspaceTransport(playback: EditorPlayback, durationUs: Long, enabled: Boolean, onFullscreen: (() -> Unit)? = null) {
     val length = playback.endUs(durationUs) - playback.startUs
-    val elapsed = (playback.timeUs() - playback.startUs).coerceIn(0L, length)
-    val timestamp = timestamp(elapsed / 1_000).substringBefore('.')
-    val end = timestamp(length / 1_000).substringBefore('.')
+    val end = timestamp(length.coerceAtLeast(0L) / 1_000).substringBefore('.')
     val seekLabel = stringResource(R.string.workspace_seek)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = { playback.toggle(durationUs) }, enabled = enabled) {
             WorkspaceGlyph(if (playback.playing) Glyph.Pause else Glyph.Play,
                 stringResource(if (playback.playing) R.string.editor_pause else R.string.editor_play), tint = ViewerForeground)
         }
-        Text(timestamp, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelMedium,
-            color = ViewerForeground)
-        WorkspaceSlider((elapsed.toDouble() / length.coerceAtLeast(1)).toFloat(), { playback.seekFraction(it, durationUs) }, 0f..1f,
-            Modifier.weight(1f).padding(horizontal = 6.dp).semantics { contentDescription = seekLabel }, enabled,
-            activeColor = ViewerAccent, disabledColor = ViewerSecondary, trackColor = ViewerTrack)
+        TransportTimeText(playback, length, Modifier)
+        TransportSeekSlider(playback, durationUs, length, enabled, seekLabel, Modifier.weight(1f).padding(horizontal = 6.dp))
         Text(end, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelMedium,
             color = ViewerSecondary)
         if (onFullscreen != null) IconButton(onClick = onFullscreen, enabled = enabled) {
             WorkspaceGlyph(Glyph.Fullscreen, stringResource(R.string.workbench_fullscreen), tint = ViewerForeground)
         }
     }
+}
+
+@Composable
+private fun TransportTimeText(playback: EditorPlayback, length: Long, modifier: Modifier = Modifier) {
+    val elapsedUs by remember(playback, length) {
+        derivedStateOf { (playback.timeUs() - playback.startUs).coerceIn(0L, length.coerceAtLeast(0L)) }
+    }
+    Text(
+        "${formatTimelineTime(elapsedUs)} / ${formatTimelineTime(length)}",
+        modifier = modifier,
+        fontFamily = FontFamily.Monospace,
+        style = MaterialTheme.typography.labelMedium,
+        color = ViewerForeground,
+        maxLines = 1,
+    )
+}
+
+@Composable
+private fun TransportSeekSlider(
+    playback: EditorPlayback,
+    durationUs: Long,
+    length: Long,
+    enabled: Boolean,
+    seekLabel: String,
+    modifier: Modifier = Modifier,
+) {
+    val elapsedUs by remember(playback, length) {
+        derivedStateOf { (playback.timeUs() - playback.startUs).coerceIn(0L, length.coerceAtLeast(0L)) }
+    }
+    WorkspaceSlider(
+        (elapsedUs.toDouble() / length.coerceAtLeast(1)).toFloat(),
+        { playback.seekFraction(it, durationUs) },
+        0f..1f,
+        modifier.semantics { contentDescription = seekLabel },
+        enabled,
+        activeColor = ViewerAccent,
+        disabledColor = ViewerSecondary,
+        trackColor = ViewerTrack,
+    )
 }
 
 @Composable

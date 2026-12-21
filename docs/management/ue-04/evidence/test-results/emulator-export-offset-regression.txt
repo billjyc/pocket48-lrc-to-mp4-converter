@@ -1,0 +1,8 @@
+
+com.pockt48.lrc_to_cc_video.data.export.engine.Ux05OffsetClipExportTest:..
+
+Time: 10.036
+
+OK (2 tests)
+
+

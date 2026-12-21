@@ -6,6 +6,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.OutputPreferences
 import com.pockt48.lrc_to_cc_video.domain.model.OutputPresets
+import com.pockt48.lrc_to_cc_video.domain.model.ProjectDurationPolicy
 import com.pockt48.lrc_to_cc_video.domain.model.PictureBounds
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFitMode
@@ -31,9 +32,8 @@ internal class PrepareExportUseCase @Inject constructor() {
         /** 允许无弹幕片段（仅 AI 高光视频片段导出使用）；普通项目保持必须存在留言的约束。 */
         allowEmptyTimeline: Boolean = false,
     ): ExportPlan {
-        val durationMs = if (allowEmptyTimeline && timeline.isEmpty() && style.durationMs == 0 && video != null) {
-            video.metadata.durationUs / 1_000
-        } else style.duration(timeline)
+        // 编辑器、预检与实际导出计划共用同一 ProjectDurationPolicy，避免预览与导出时长不一致。
+        val durationMs = ProjectDurationPolicy.outputDurationMs(style, timeline, video)
         require(allowEmptyTimeline || timeline.isNotEmpty()) { "请先导入可用的留言" }
         require(!range.isFull || timeline.isEmpty() || timeline.first().timeMs < durationMs) { "所选时长内没有留言" }
         val maxDurationMs = if (style.durationMs == 0) MAX_DURATION_MS + VideoStyle.DEFAULT_TAIL_MS else MAX_DURATION_MS

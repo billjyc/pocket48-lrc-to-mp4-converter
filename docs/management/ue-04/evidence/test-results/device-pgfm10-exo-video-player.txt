@@ -1,0 +1,8 @@
+
+com.pockt48.lrc_to_cc_video.data.video.ExoVideoPlayerTest:...........
+
+Time: 17.158
+
+OK (11 tests)
+
+

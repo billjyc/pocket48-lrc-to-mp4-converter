@@ -1,0 +1,13 @@
+
+com.pockt48.lrc_to_cc_video.ui.editor.UnifiedPlaybackTimelineTest:......
+com.pockt48.lrc_to_cc_video.ui.editor.PlaybackLifecycleTest:.
+com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest:.......
+com.pockt48.lrc_to_cc_video.ui.editor.EditorWorkspaceScreenTest:...........
+com.pockt48.lrc_to_cc_video.ui.editor.ExportRangeControlsTest:..
+com.pockt48.lrc_to_cc_video.ui.editor.FullscreenPreviewZoomTest:..
+
+Time: 89.836
+
+OK (29 tests)
+
+

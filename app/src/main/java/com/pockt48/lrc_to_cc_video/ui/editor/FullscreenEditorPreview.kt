@@ -55,18 +55,15 @@ internal fun FullscreenEditorPreview(
     val style = state.style
     val asset = state.video?.takeIf { it.available }
     val player = videoPlayer
-    if (player != null) {
-        LaunchedEffect(player, asset?.id) { if (asset == null) player.detachSurface() else player.load(asset) }
-        val hasAudio = asset?.metadata?.hasAudio == true
-        LaunchedEffect(player, asset?.id, style.videoKeepAudio, hasAudio) {
-            player.setMuted(!style.videoKeepAudio || !hasAudio)
-        }
-        if (asset != null) {
-            val initialUs = state.restoredPositionUs
-                ?: ((state.timeline.firstOrNull()?.timeMs ?: 0L) + style.animationMs) * 1_000
-            RunVideoPlayback(player, playback, true, initialUs, state.durationUs)
-        }
-    }
+    RunVideoAsset(
+        player = player,
+        asset = asset,
+        playback = playback,
+        style = style,
+        initialUs = state.restoredPositionUs
+            ?: ((state.timeline.firstOrNull()?.timeMs ?: 0L) + style.animationMs) * 1_000,
+        durationUs = state.playbackDurationUs,
+    )
     var videoSelected by rememberSaveable(asset?.id) { mutableStateOf(false) }
     var gestureRegion by remember { mutableStateOf<NormalizedRect?>(null) }
     var resumeOnRelease by remember { mutableStateOf(false) }
@@ -91,7 +88,7 @@ internal fun FullscreenEditorPreview(
                 onRegionCommit = { region ->
                     gestureRegion = null
                     onEvent(EditorUiEvent.StyleChanged(style.copy(videoRegion = region)))
-                    if (resumeOnRelease) { resumeOnRelease = false; if (!playback.playing) playback.toggle(state.durationUs) }
+                    if (resumeOnRelease) { resumeOnRelease = false; if (!playback.playing) playback.toggle(state.playbackDurationUs) }
                 },
                 // 浮层必须铺满画布：默认 Modifier 下 Box 尺寸为 0，既画不出选中框也收不到手势。
                 modifier = Modifier.fillMaxSize(),
@@ -154,7 +151,9 @@ internal fun FullscreenEditorPreview(
                             ) { Text(if (zoom > 1f) "恢复适屏" else "放大查看") }
                         }
                     }
-                    WorkspaceTransport(playback, state.durationUs, enabled = true)
+                    PlaybackPreviewBanner(playback)
+                    WorkspaceTimeline(state, playback)
+                    WorkspaceTransport(playback, state.playbackDurationUs, enabled = true)
                 }
             }
         },

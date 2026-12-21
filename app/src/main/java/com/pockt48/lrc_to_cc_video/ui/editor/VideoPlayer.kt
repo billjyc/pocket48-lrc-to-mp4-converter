@@ -1,6 +1,11 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
 import android.view.TextureView
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
 import kotlinx.coroutines.flow.StateFlow
 
@@ -8,6 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 internal data class VideoPlayerStatus(
     val state: PlaybackState = PlaybackState.Idle,
     val isPlaying: Boolean = false,
+    val playWhenReady: Boolean = false,
     val durationUs: Long = 0,
     val hasVideo: Boolean = false,
 ) {
@@ -48,5 +54,26 @@ internal interface VideoPlayer {
 
     fun detachSurface()
 
+    /**
+     * 仅当 [owner] 仍是当前绑定的输出面时才解绑，避免旧页面/Float 在销毁时误清理新页面的画面。
+     */
+    fun detachSurface(owner: TextureView) = detachSurface()
+
     fun release()
+}
+
+/** 退到后台时暂停播放器，避免切后台后继续出声；回前台默认保持暂停。 */
+@Composable
+internal fun PauseVideoOnBackground(player: VideoPlayer?, onPaused: (() -> Unit)? = null) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle, player) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                player?.pause()
+                onPaused?.invoke()
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
 }

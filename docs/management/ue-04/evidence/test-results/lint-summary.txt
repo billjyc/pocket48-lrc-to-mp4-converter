@@ -1,0 +1,5 @@
+命令：./gradlew :app:lintDebug --offline
+结果：BUILD SUCCESSFUL
+报告：app/build/reports/lint-results-debug.xml
+汇总：0 errors，121 warnings，1 hint（均为工程既有类型告警；本轮改动文件未新增 Lint 错误）。
+本轮改动文件告警核对：EditorScreen.kt 2 条（InlinedApi POST_NOTIFICATIONS / ModifierParameter，既有）、ExoVideoPlayer.kt 1 条（UseKtx Uri.parse，既有），无新增功能性告警。

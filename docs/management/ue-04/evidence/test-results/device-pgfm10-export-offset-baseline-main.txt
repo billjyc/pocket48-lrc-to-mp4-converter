@@ -1,0 +1,72 @@
+
+com.pockt48.lrc_to_cc_video.data.export.engine.Ux05OffsetClipExportTest:
+Error in pureDanmuAppliesOffsetOnceAtNonZeroStart(com.pockt48.lrc_to_cc_video.data.export.engine.Ux05OffsetClipExportTest):
+java.lang.AssertionError: 偏移重复应用或未渲染：1.7s 应出现留言，实际红色像素=0
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.pockt48.lrc_to_cc_video.data.export.engine.Ux05OffsetClipExportTest$exportAndCheck$1.invokeSuspend(Ux05OffsetClipExportTest.kt:96)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at com.pockt48.lrc_to_cc_video.data.export.engine.Ux05OffsetClipExportTest.exportAndCheck(Ux05OffsetClipExportTest.kt:48)
+	at com.pockt48.lrc_to_cc_video.data.export.engine.Ux05OffsetClipExportTest.pureDanmuAppliesOffsetOnceAtNonZeroStart(Ux05OffsetClipExportTest.kt:43)
+
+Error in compositionAppliesOffsetOnceAtNonZeroStart(com.pockt48.lrc_to_cc_video.data.export.engine.Ux05OffsetClipExportTest):
+java.lang.AssertionError: 偏移重复应用或未渲染：1.7s 应出现留言，实际红色像素=0
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.pockt48.lrc_to_cc_video.data.export.engine.Ux05OffsetClipExportTest$exportAndCheck$1.invokeSuspend(Ux05OffsetClipExportTest.kt:96)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at com.pockt48.lrc_to_cc_video.data.export.engine.Ux05OffsetClipExportTest.exportAndCheck(Ux05OffsetClipExportTest.kt:48)
+	at com.pockt48.lrc_to_cc_video.data.export.engine.Ux05OffsetClipExportTest.compositionAppliesOffsetOnceAtNonZeroStart(Ux05OffsetClipExportTest.kt:46)
+
+
+Time: 7.126
+There were 2 failures:
+1) pureDanmuAppliesOffsetOnceAtNonZeroStart(com.pockt48.lrc_to_cc_video.data.export.engine.Ux05OffsetClipExportTest)
+java.lang.AssertionError: 偏移重复应用或未渲染：1.7s 应出现留言，实际红色像素=0
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.pockt48.lrc_to_cc_video.data.export.engine.Ux05OffsetClipExportTest$exportAndCheck$1.invokeSuspend(Ux05OffsetClipExportTest.kt:96)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at com.pockt48.lrc_to_cc_video.data.export.engine.Ux05OffsetClipExportTest.exportAndCheck(Ux05OffsetClipExportTest.kt:48)
+	at com.pockt48.lrc_to_cc_video.data.export.engine.Ux05OffsetClipExportTest.pureDanmuAppliesOffsetOnceAtNonZeroStart(Ux05OffsetClipExportTest.kt:43)
+2) compositionAppliesOffsetOnceAtNonZeroStart(com.pockt48.lrc_to_cc_video.data.export.engine.Ux05OffsetClipExportTest)
+java.lang.AssertionError: 偏移重复应用或未渲染：1.7s 应出现留言，实际红色像素=0
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.pockt48.lrc_to_cc_video.data.export.engine.Ux05OffsetClipExportTest$exportAndCheck$1.invokeSuspend(Ux05OffsetClipExportTest.kt:96)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at com.pockt48.lrc_to_cc_video.data.export.engine.Ux05OffsetClipExportTest.exportAndCheck(Ux05OffsetClipExportTest.kt:48)
+	at com.pockt48.lrc_to_cc_video.data.export.engine.Ux05OffsetClipExportTest.compositionAppliesOffsetOnceAtNonZeroStart(Ux05OffsetClipExportTest.kt:46)
+
+FAILURES!!!
+Tests run: 2,  Failures: 2
+
+
