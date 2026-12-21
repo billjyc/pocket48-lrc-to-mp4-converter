@@ -5,6 +5,7 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.provider.MediaStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import androidx.test.platform.app.InstrumentationRegistry
@@ -16,6 +17,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.ClipOrigin
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.Delivery
 import com.pockt48.lrc_to_cc_video.domain.model.ExportContent
+import com.pockt48.lrc_to_cc_video.domain.model.ExportFailureKind
 import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
@@ -40,8 +42,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
@@ -463,6 +469,258 @@ class Ue07ProjectExportDeviceTest {
             runCatching { assets.remove(asset.id) }
             temp.delete()
         }
+    }
+
+    /**
+     * UE100-B 审核补充：非整帧对齐起止点的多片段合并（累计取整 91 帧）+ 弹幕映射 + 轨道时长差记录。
+     * 边界/红闪/音频/弹幕逐帧由宿主机 ffmpeg 复核 `06-non-frame-aligned-concat-720p30.mp4`。
+     */
+    @Test
+    fun nonFrameAlignedConcatUsesCumulativeFramesAndRecordsTrackDurations() = runBlocking {
+        grantNotificationPermission()
+        val exports = entry.exportRepository()
+        val assets = entry.videoAssets()
+        val temp = copyAsset("drift_30s.mp4")
+        val asset = adopt(assets, temp, "ue100b-nonframe-${UUID.randomUUID().toString().take(6)}.mp4")
+        val published = mutableListOf<String>()
+        try {
+            val style = VideoStyle(
+                size = VideoSize.LANDSCAPE_MEDIUM,
+                background = VideoStyle.GREEN,
+                offsetMs = 300,
+                videoKeepAudio = true,
+            )
+            val rawComments = listOf(
+                Comment(2_500L, "观众甲", "非整帧第一段弹幕映射验证"),
+                Comment(10_200L, "观众乙", "非整帧第二段弹幕映射验证"),
+                Comment(19_500L, "观众丙", "非整帧第三段弹幕映射验证"),
+            )
+            val timeline = style.timeline(rawComments)
+            // 每段长度分别为 1_005_000 / 1_010_000 / 1_005_000µs，合计 3_020_000µs。
+            // 30fps 累计 ceil(3_020_000×30/1e6)=91 帧（逐段向上取整会得到 31+31+31=93 帧）。
+            val clips = listOf(
+                ProjectClip("f1", "非整帧-蓝底", ExportRange(2_010_000L, 3_015_000L, false), true, asset.id, asset.fingerprint),
+                ProjectClip("f2", "非整帧-红闪", ExportRange(9_990_000L, 11_000_000L, false), true, asset.id, asset.fingerprint),
+                ProjectClip("f3", "非整帧-尾部红闪", ExportRange(19_010_000L, 20_015_000L, false), true, asset.id, asset.fingerprint),
+            )
+            val input = input(asset, style, timeline, clips, name = "非整帧合并验收.mp4")
+            val plan = planner.buildSinglePlan(
+                input,
+                ProjectExportChoice(ExportContent.Composition, ExportScope.Selected, Delivery.Concatenate),
+            )
+            assertEquals(3_020_000L, plan.concatenation!!.totalDurationUs)
+            assertEquals(91L, plan.frameCount)
+            assertEquals(3_033_333L, plan.presentationEndUs)
+
+            val saved = awaitSaved(exports, plan)
+            published += saved.uri
+            val local = copyPublished(saved.uri, File(evidence, "06-non-frame-aligned-concat-720p30.mp4"))
+            val container = ExportArtifactVerifier(FfmpegEngine()).inspectContainer(
+                local, plan, OutputSpec(1280, 720, 30),
+            )
+            assertTrue("非整帧合并容器/帧数检查失败：${container.failures}", container.passed)
+            val report = StringBuilder()
+            report.appendLine("non-frame filename=${saved.filename} bytes=${local.length()} tracks=${tracks(local)} container=$container")
+            var videoDurationUs = 0L
+            var audioDurationUs = 0L
+            val extractor = MediaExtractor()
+            try {
+                extractor.setDataSource(local.path)
+                for (index in 0 until extractor.trackCount) {
+                    val format = extractor.getTrackFormat(index)
+                    val mime = format.getString(MediaFormat.KEY_MIME).orEmpty()
+                    val durationUs = if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) else 0L
+                    if (mime.startsWith("video/")) videoDurationUs = durationUs
+                    if (mime.startsWith("audio/")) audioDurationUs = durationUs
+                }
+            } finally {
+                extractor.release()
+            }
+            val diffUs = kotlin.math.abs(videoDurationUs - audioDurationUs)
+            report.appendLine("videoDurationUs=$videoDurationUs audioDurationUs=$audioDurationUs diffUs=$diffUs toleranceUs=150000")
+            withRetriever(local) { retriever ->
+                report.appendLine(videoStats(retriever))
+                val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong()
+                assertTrue("非整帧合并时长应约 3033ms：$duration", duration in 2_900L..3_150L)
+                assertEquals("1280", retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH))
+                assertEquals("720", retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT))
+                assertEquals("yes", retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO))
+            }
+            if (videoDurationUs > 0 && audioDurationUs > 0) {
+                assertTrue(
+                    "音视频轨时长差应在容差内（帧取整+1 帧≈33ms+AAC priming+容器/尾帧）：video=$videoDurationUs audio=$audioDurationUs diff=$diffUs",
+                    diffUs <= 150_000L,
+                )
+            }
+            File(evidence, "06-non-frame-aligned-concat-720p30.txt").writeText(report.toString())
+            println("UE100B_NONFRAME_OK ${report.toString().replace('\n', ' ')}")
+        } finally {
+            published.forEach { uri -> runCatching { context.contentResolver.delete(Uri.parse(uri), null, null) } }
+            runCatching { assets.remove(asset.id) }
+            temp.delete()
+        }
+    }
+
+    /** UE100-B 审核补充：合并过程中取消，验证未完成临时文件清理、不发布半成品且不残留相册记录。 */
+    @Test
+    fun cancellingConcatCleansIncompleteFileAndDoesNotPublish() = runBlocking {
+        grantNotificationPermission()
+        val exports = entry.exportRepository()
+        val assets = entry.videoAssets()
+        val temp = copyAsset("drift_30s.mp4")
+        val asset = adopt(assets, temp, "ue100b-cancel-${UUID.randomUUID().toString().take(6)}.mp4")
+        val published = mutableListOf<String>()
+        try {
+            val style = VideoStyle(size = VideoSize.LANDSCAPE_LARGE, background = VideoStyle.GREEN, offsetMs = 0, videoKeepAudio = true)
+            val clips = listOf(
+                ProjectClip("k1", "取消段1", ExportRange(10_000_000L, 25_000_000L, true), true, asset.id, asset.fingerprint),
+                ProjectClip("k2", "取消段2", ExportRange(0L, 5_000_000L, true), true, asset.id, asset.fingerprint),
+            )
+            val plan = planner.buildSinglePlan(
+                input(asset, style, emptyList(), clips, name = "取消合并验收.mp4"),
+                ProjectExportChoice(ExportContent.Composition, ExportScope.Selected, Delivery.Concatenate),
+            ).copy(outputName = "取消合并验收.mp4")
+            val beforeId = exports.state.value.taskIdOf()
+            exports.submit(plan)
+            val started = exports.state.value.taskIdOf()
+            check(started != null && started != beforeId) { "合并任务未启动：${exports.state.value}" }
+            val tempFile = File(context.cacheDir, "comments-$started.mp4")
+            // 等待进入实际编码并已产生临时文件后再取消。
+            withTimeout(60_000L) {
+                while (true) {
+                    val s = exports.state.value
+                    if (s is ExportState.Working && s.id == started && (s.progress >= 2 || tempFile.exists())) break
+                    if (s is ExportState.Saved || s is ExportState.Failed) break
+                    delay(50L)
+                }
+            }
+            val stateBefore = exports.state.value
+            assertTrue("应在编码完成前取消，当前状态：$stateBefore", stateBefore is ExportState.Working && stateBefore.id == started)
+            val tempExistedBeforeCancel = tempFile.exists()
+            exports.cancel(started)
+            val terminal = awaitTerminal(exports, started)
+            assertTrue("取消后应进入 Cancelled：$terminal", terminal is ExportState.Cancelled)
+            assertTrue("取消后必须清理未完成临时文件：$tempFile", !tempFile.exists())
+            val journal = ExportJournal(context)
+            val record = journal.readTask(started)
+            val report = StringBuilder()
+            report.appendLine("cancel task=$started tempExistedBeforeCancel=$tempExistedBeforeCancel tempExistsAfter=${tempFile.exists()}")
+            report.appendLine("journalStatus=${record?.status} journalUri='${record?.uri}' bytes=${record?.bytes}")
+            val remaining = context.contentResolver.query(
+                MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                arrayOf(MediaStore.Video.Media._ID, MediaStore.Video.Media.DISPLAY_NAME),
+                "${MediaStore.Video.Media.DISPLAY_NAME} LIKE ?",
+                arrayOf("取消合并验收%"),
+                null,
+            )?.use { cursor ->
+                buildList { while (cursor.moveToNext()) add(cursor.getString(1)) }
+            } ?: emptyList()
+            report.appendLine("publishedMatches=$remaining")
+            assertTrue("取消的合并导出不得发布到相册：$remaining", remaining.isEmpty())
+            assertTrue("取消后的任务日志不得指向已发布文件：${record?.uri}", record?.uri.isNullOrEmpty())
+            File(evidence, "07-concat-cancel-cleanup.txt").writeText(report.toString())
+            println("UE100B_CANCEL_CLEANUP_OK ${report.toString().replace('\n', ' ')}")
+        } finally {
+            published.forEach { uri -> runCatching { context.contentResolver.delete(Uri.parse(uri), null, null) } }
+            runCatching { assets.remove(asset.id) }
+            temp.delete()
+        }
+    }
+
+    /** UE100-B 审核补充：合并首次失败（故障注入）后同参数重试成功，最终仅一个完整产物。 */
+    @Test
+    fun mergeFailureThenRetryProducesSingleCompleteFile() = runBlocking {
+        grantNotificationPermission()
+        val delegate = entry.exportRepository()
+        val wrapperScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val wrapper = FailOnceExportRepository(delegate, wrapperScope)
+        val assets = entry.videoAssets()
+        val temp = copyAsset("drift_30s.mp4")
+        val asset = adopt(assets, temp, "ue100b-retry-${UUID.randomUUID().toString().take(6)}.mp4")
+        val published = mutableListOf<String>()
+        try {
+            val style = VideoStyle(size = VideoSize.LANDSCAPE_MEDIUM, background = VideoStyle.GREEN, offsetMs = 0, videoKeepAudio = true)
+            val clips = listOf(
+                ProjectClip("r1", "重试段1", ExportRange(19_000_000L, 22_000_000L, true), true, asset.id, asset.fingerprint),
+                ProjectClip("r2", "重试段2", ExportRange(9_000_000L, 12_000_000L, true), true, asset.id, asset.fingerprint),
+            )
+            val plan = planner.buildSinglePlan(
+                input(asset, style, emptyList(), clips, name = "合并失败重试验收.mp4"),
+                ProjectExportChoice(ExportContent.Composition, ExportScope.Selected, Delivery.Concatenate),
+            ).copy(outputName = "合并失败重试验收.mp4")
+
+            wrapper.submit(plan)
+            val failed = withTimeout(30_000L) { wrapper.state.first { it is ExportState.Failed } }
+            assertTrue(failed is ExportState.Failed)
+            assertTrue((failed as ExportState.Failed).message.contains("模拟合并编码失败"))
+
+            wrapper.submit(plan)
+            val saved = withTimeout(300_000L) {
+                wrapper.state.first { it is ExportState.Saved && it.id != failed.id }
+            } as ExportState.Saved
+            published += saved.uri
+            val local = copyPublished(saved.uri, File(evidence, "08-concat-retry-after-failure-720p30.mp4"))
+            val container = ExportArtifactVerifier(FfmpegEngine()).inspectContainer(
+                local, plan, OutputSpec(1280, 720, 30),
+            )
+            assertTrue("失败重试后的合并产物检查失败：${container.failures}", container.passed)
+            val report = StringBuilder()
+            report.appendLine("retry failedId=${failed.id} message=${failed.message}; savedId=${saved.id} filename=${saved.filename}")
+            report.appendLine("bytes=${local.length()} tracks=${tracks(local)} container=$container")
+            withRetriever(local) { retriever ->
+                report.appendLine(videoStats(retriever))
+                val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong()
+                assertTrue("重试后合并时长应约 6000ms：$duration", duration in 5_800L..6_250L)
+            }
+            File(evidence, "08-concat-retry-after-failure-720p30.txt").writeText(report.toString())
+            println("UE100B_RETRY_OK ${report.toString().replace('\n', ' ')}")
+        } finally {
+            published.forEach { uri -> runCatching { context.contentResolver.delete(Uri.parse(uri), null, null) } }
+            runCatching { assets.remove(asset.id) }
+            temp.delete()
+            wrapperScope.cancel()
+        }
+    }
+
+    private fun ExportState.taskIdOf(): String? = when (this) {
+        is ExportState.Working -> id
+        is ExportState.Saved -> id
+        is ExportState.Failed -> id
+        is ExportState.Cancelled -> id
+        is ExportState.Interrupted -> id
+        ExportState.Idle -> null
+    }
+
+    /** 仅首次 submit 故障注入，其余完整委托真实 ExportRepository/ExportService。 */
+    private class FailOnceExportRepository(
+        private val delegate: ExportRepository,
+        private val scope: CoroutineScope,
+    ) : ExportRepository {
+        private val _state = MutableStateFlow<ExportState>(ExportState.Idle)
+        override val state: StateFlow<ExportState> = _state
+        private var failNext = true
+        private var collecting = false
+
+        override suspend fun restore() = delegate.restore()
+
+        override suspend fun submit(plan: ExportPlan) {
+            if (failNext) {
+                failNext = false
+                val id = plan.requestId ?: "injected-fail-${System.nanoTime()}"
+                _state.value = ExportState.Failed(id, "模拟合并编码失败", ExportFailureKind.Internal)
+                return
+            }
+            delegate.submit(plan)
+            _state.value = delegate.state.value
+            if (!collecting) {
+                collecting = true
+                scope.launch { delegate.state.collect { _state.value = it } }
+            }
+        }
+
+        override fun cancel(id: String) = delegate.cancel(id)
+        override suspend fun reconcileTask(taskId: String) = delegate.reconcileTask(taskId)
+        override suspend fun clearTaskRecord(taskId: String) = delegate.clearTaskRecord(taskId)
     }
 
     @Test

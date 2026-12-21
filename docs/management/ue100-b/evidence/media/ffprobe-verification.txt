@@ -118,3 +118,35 @@ video t=1.900 red=0/144 blue=54/144 green=90/144
 video t=2.000 red=0/144 blue=54/144 green=90/144
 video t=2.500 red=0/144 blue=54/144 green=90/144
 video t=3.900 red=0/144 blue=54/144 green=90/144
+
+=== 审核补充：非整帧对齐合并 06-non-frame-aligned-concat-720p30.mp4 ===
+expected: segments [2.01,3.015)+[9.99,11.0)+[19.01,20.015) = 3.020s; cumulative 91 frames; PTS 0..3.000s; presentationEnd 3.033333s
+stream codec_type=audio codec=aac profile=LC width=None height=None r_frame_rate=0/0 nb_frames=133 duration=3.063492 start_time=0.000000 sample_rate=44100 channels=2
+stream codec_type=video codec=h264 profile=High width=1280 height=720 r_frame_rate=30/1 nb_frames=91 duration=3.033333 start_time=0.000000 sample_rate=None channels=None
+format duration=3.063492
+full_decode rc=0 errors=''
+video_pts frames=91 first=0.0 last=3.0 monotonic=True min_step=0.033333 max_step=0.033334
+red flash expected S2 output ~1.015-1.115s; S3 tail ~3.005s
+t=1.000 red=0/144 blue=141/144 text_px=1613
+t=1.033 red=144/144 blue=0/144 text_px=0
+t=1.067 red=144/144 blue=0/144 text_px=0
+t=1.100 red=144/144 blue=0/144 text_px=0
+t=1.133 red=0/144 blue=144/144 text_px=0
+t=1.500 red=0/144 blue=144/144 text_px=0
+t=1.800 red=0/144 blue=144/144 text_px=1659
+t=2.000 red=0/144 blue=144/144 text_px=1654
+t=2.400 red=0/144 blue=144/144 text_px=0
+t=2.800 red=0/144 blue=144/144 text_px=0
+t=2.900 red=0/144 blue=144/144 text_px=0
+t=3.000 red=143/144 blue=0/144 text_px=1582
+audio RMS: 1.000=7780.4, 1.030=18864.5, 1.080=21978.1, 1.500=0.0, 2.990=0.0, 3.020=0.0
+
+=== 审核补充：失败后重试 08-concat-retry-after-failure-720p30.mp4 ===
+stream codec_type=audio codec=aac width=None height=None r_frame_rate=0/0 nb_frames=262 duration=6.050499 start_time=0.000000
+stream codec_type=video codec=h264 width=1280 height=720 r_frame_rate=30/1 nb_frames=180 duration=6.000000 start_time=0.000000
+full_decode rc=0 errors=''
+red flashes expected at output 1.0s (source 20s in [19,22)) and 4.0s (source 10s in [9,12))
+t=1.000 red=144/144 blue=0/144 text_px=0
+t=1.067 red=0/144 blue=144/144 text_px=0
+t=4.000 red=144/144 blue=0/144 text_px=0
+t=4.067 red=0/144 blue=144/144 text_px=0

@@ -2881,11 +2881,11 @@ class EditorViewModelTest {
         override suspend fun submit(plan: ExportPlan) {
             plans += plan
             if (autoSaved) {
-                val id = "saved-${++counter}"
+                val id = plan.requestId ?: "saved-${++counter}"
                 val name = plan.outputName ?: "$id.mp4"
                 state.value = ExportState.Saved(id, "content://saved/$name", name)
             } else {
-                state.value = ExportState.Working("test-id")
+                state.value = ExportState.Working(plan.requestId ?: "test-id")
             }
         }
 

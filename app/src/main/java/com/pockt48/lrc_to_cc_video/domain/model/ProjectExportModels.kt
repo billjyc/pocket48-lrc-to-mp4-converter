@@ -255,6 +255,13 @@ internal data class ConcatenatedPlan(
     }
 }
 
+/** 批量导出取消/重试操作结果：显式区分接受、过期回调和拒绝，不静默修改队列。 */
+internal sealed interface ProjectExportActionResult {
+    data object Accepted : ProjectExportActionResult
+    data object Ignored : ProjectExportActionResult
+    data class Rejected(val message: String) : ProjectExportActionResult
+}
+
 /** 统一导出命名：安全清洗，避免非法字符；实际写入由导出协调器负责冲突消解。 */
 internal object ProjectExportNaming {
     private val ILLEGAL = Regex("""[\\/:*?"<>|\p{Cntrl}]""")

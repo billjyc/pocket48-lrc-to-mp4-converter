@@ -1,19 +1,21 @@
 package com.pockt48.lrc_to_cc_video.data.export
 
-import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
-import com.pockt48.lrc_to_cc_video.domain.model.ExportState
+import android.util.Log
+import com.pockt48.lrc_to_cc_video.domain.model.ProjectExportActionResult
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectExportBatch
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectExportBatchSpec
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectExportItem
-import com.pockt48.lrc_to_cc_video.domain.model.ProjectExportItemSpec
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectExportItemStatus
+import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import com.pockt48.lrc_to_cc_video.domain.repository.ExportRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets
 import com.pockt48.lrc_to_cc_video.domain.usecase.ProjectExportPlanner
+import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,14 +24,15 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import android.util.Log
 
 /**
  * UE-07 项目片段批量分别导出协调器：
  * - 每个片段按冻结快照构建独立 ExportPlan，串行复用现有 ExportRepository / 单编码器入口；
  * - 队列以 projectId 持久化，记录每项状态、失败原因、重试与已发布 URI；
- * - 部分失败不阻断后续片段，已成功项保持终态不重复写入；重启后对账为可重试失败；
- * - 手动片段不构造假账号或假 jobId，不依赖 AI 服务。
+ * - 取消/重试显式绑定 projectId + batchId，查看项目与实际执行项目分离，跨项目操作互不影响；
+ * - 提交前先持久化稳定 taskId 与 batchId/itemId 绑定，导出日志保存独立任务记录，
+ *   发布后中断可通过任务 ID 对账恢复，避免批次记录滞后导致重复生成；
+ * - 关键持久化失败在产生不可追踪输出前中止，已发布作品不因本地记录滞后而重复生成。
  */
 internal class ProjectExportCoordinator(
     private val exports: ExportRepository,
@@ -38,48 +41,72 @@ internal class ProjectExportCoordinator(
     private val store: ProjectExportQueueStore,
     private val taskScope: CoroutineScope,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val taskIdFactory: () -> String = { "ue100b-${UUID.randomUUID()}" },
 ) {
+    private data class BatchKey(val projectKey: String, val batchId: String)
+
     private val mutex = Mutex()
     private val records = mutableMapOf<String, ProjectExportQueueRecord>()
     private val activeKey = AtomicReference<String?>(null)
     private val _state = MutableStateFlow<ProjectExportBatch?>(null)
     val state: StateFlow<ProjectExportBatch?> = _state.asStateFlow()
     private var worker: Job? = null
-    private var workerKey: String? = null
+    private var workerBatch: BatchKey? = null
     private var cancelRequested = false
-    private var restored = false
 
     private fun key(projectId: String?): String = projectId?.takeIf { it.isNotBlank() } ?: "default"
 
-    /** 恢复某项目最近一批导出队列；进程重启时先恢复 ExportJournal 再对账中断项。 */
+    /** 恢复某项目最近一批导出队列；不改变其他项目的执行中批次。 */
     suspend fun restore(projectId: String?) {
-        val key = key(projectId)
+        val projectKey = key(projectId)
+        activeKey.set(projectKey)
+        val live = mutex.withLock {
+            val existing = records[projectKey]
+            if (existing != null) _state.value = existing.batch
+            existing
+        }
+        if (live != null) return
+        runCatching { exports.restore() }
+        val loaded = store.load(projectId) ?: run {
+            mutex.withLock {
+                if (activeKey.get() == projectKey) _state.value = records[projectKey]?.batch
+            }
+            return
+        }
+        val reconciled = reconcileRecord(loaded)
+        val applied = mutex.withLock {
+            val existing = records[projectKey]
+            if (existing == null) {
+                records[projectKey] = reconciled
+                true
+            } else false
+        }
+        if (applied && reconciled != loaded) {
+            val persisted = try {
+                store.save(reconciled)
+                true
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not persist reconciled project export queue", error)
+                false
+            }
+            // 仅在批次终态成功落盘后清理任务关联，否则保留旁路日志供下次恢复对账。
+            if (persisted) reconciled.batch.items
+                .filter { it.status == ProjectExportItemStatus.Succeeded || it.status == ProjectExportItemStatus.Cancelled || it.status == ProjectExportItemStatus.Failed }
+                .mapNotNull { it.exportTaskId }
+                .forEach { taskId -> clearTaskRecordQuietly(taskId) }
+        }
         mutex.withLock {
-            activeKey.set(key)
-            val live = records[key]
-            if (live != null) {
-                _state.value = live.batch
-                return@withLock
-            }
-            runCatching { exports.restore() }
-            val loaded = store.load(projectId)
-            if (loaded == null) {
-                _state.value = null
-                return@withLock
-            }
-            val reconciled = reconcile(loaded, exports.state.value, clock())
-            records[key] = reconciled
-            if (reconciled != loaded) {
-                runCatching { store.save(reconciled) }
-            }
-            _state.value = reconciled.batch
+            if (activeKey.get() == projectKey) _state.value = records[projectKey]?.batch
         }
     }
 
-    /** 启动或替换当前项目的一批分别导出；已有运行中的任务时拒绝重复启动。 */
+    /** 启动一批分别导出；全局同时只允许一个批次执行，运行中重复启动明确拒绝。 */
     suspend fun start(spec: ProjectExportBatchSpec): ProjectExportBatch {
         if (spec.items.isEmpty()) throw IllegalArgumentException("没有可导出的片段")
-        val key = key(spec.projectId)
+        val projectKey = key(spec.projectId)
+        val batchKey = BatchKey(projectKey, spec.batchId)
         mutex.withLock {
             check(worker?.isActive != true) { "已有导出任务正在进行，请等待完成后再开始" }
             val now = clock()
@@ -105,48 +132,72 @@ internal class ProjectExportCoordinator(
                 updatedAtMs = now,
             )
             val record = ProjectExportQueueRecord(spec, batch)
-            records[key] = record
+            // 先可靠落盘再发布状态/启动执行，写盘失败不产生任何导出。
             store.save(record)
-            activeKey.set(key)
+            records[projectKey] = record
+            activeKey.set(projectKey)
             _state.value = batch
             cancelRequested = false
-            workerKey = key
-            worker = taskScope.launch { runQueue(key) }
+            workerBatch = batchKey
+            worker = taskScope.launch { runQueue(batchKey) }
             return batch
         }
     }
 
-    /** 取消：未开始项标记取消，运行中项立即取消并清理临时文件；迟到任务 ID 立即取消。 */
-    suspend fun cancel() {
-        val key = activeKey.get() ?: return
+    /**
+     * 取消指定项目批次：未开始项标记取消，运行中项立即取消并清理临时文件。
+     * 仅当执行中的 worker 正属于该批次时才设置取消标记并取消底层任务，其他项目批次不受影响。
+     */
+    suspend fun cancel(projectId: String?, batchId: String?): ProjectExportActionResult {
+        val projectKey = key(projectId)
+        val requestedBatch = batchId?.takeIf { it.isNotBlank() }
+            ?: return ProjectExportActionResult.Ignored
+        val batchKey = BatchKey(projectKey, requestedBatch)
         var runningId: String? = null
+        var accepted = false
         mutex.withLock {
-            cancelRequested = true
-            val record = records[key] ?: return@withLock
+            val record = records[projectKey]
+            if (record == null || record.batch.batchId != requestedBatch) return ProjectExportActionResult.Ignored
+            accepted = true
+            val sameWorker = worker?.isActive == true && workerBatch == batchKey
+            if (sameWorker) cancelRequested = true
+            val now = clock()
             val updated = record.batch.copy(
                 items = record.batch.items.map { item ->
                     if (item.status == ProjectExportItemStatus.Pending) {
-                        item.copy(status = ProjectExportItemStatus.Cancelled, message = null, retryable = false, updatedAtMs = clock())
+                        item.copy(status = ProjectExportItemStatus.Cancelled, message = null, retryable = false, updatedAtMs = now)
                     } else item
                 },
-                updatedAtMs = clock(),
+                updatedAtMs = now,
             )
-            runningId = updated.items.firstOrNull { it.status == ProjectExportItemStatus.Running }?.exportTaskId
+            if (sameWorker) {
+                runningId = updated.items.firstOrNull { it.status == ProjectExportItemStatus.Running }?.exportTaskId
+            }
             if (updated != record.batch) {
                 val saved = record.copy(batch = updated)
-                records[key] = saved
-                publish(key)
+                records[projectKey] = saved
+                publish(projectKey)
                 persistQuietly(saved)
             }
         }
         if (runningId != null) exports.cancel(runningId)
+        return if (accepted) ProjectExportActionResult.Accepted else ProjectExportActionResult.Ignored
     }
 
-    /** 仅重试可重试失败项；clipId/itemId 为 null 时重试全部失败项；已成功文件保持终态。 */
-    suspend fun retry(itemId: String? = null) {
-        val key = activeKey.get() ?: return
+    /**
+     * 重试指定项目批次的可重试失败项；执行器被其他批次占用时明确拒绝，不把失败项改为无人执行的 Pending。
+     */
+    suspend fun retry(projectId: String?, batchId: String?, itemId: String? = null): ProjectExportActionResult {
+        val projectKey = key(projectId)
+        val requestedBatch = batchId?.takeIf { it.isNotBlank() }
+            ?: return ProjectExportActionResult.Ignored
+        val batchKey = BatchKey(projectKey, requestedBatch)
         mutex.withLock {
-            val record = records[key] ?: return@withLock
+            val record = records[projectKey]
+            if (record == null || record.batch.batchId != requestedBatch) return ProjectExportActionResult.Ignored
+            if (worker?.isActive == true) {
+                return ProjectExportActionResult.Rejected("已有导出任务正在进行，请等待完成后再重试")
+            }
             val now = clock()
             var changed = false
             val items = record.batch.items.map { item ->
@@ -165,34 +216,98 @@ internal class ProjectExportCoordinator(
                     updatedAtMs = now,
                 )
             }
-            if (!changed) return@withLock
+            if (!changed) return ProjectExportActionResult.Ignored
             val updated = record.batch.copy(items = items, updatedAtMs = now)
             val saved = record.copy(batch = updated)
-            records[key] = saved
-            persistQuietly(saved)
-            publish(key)
-            if (worker?.isActive != true && updated.items.any { it.status == ProjectExportItemStatus.Pending }) {
-                cancelRequested = false
-                workerKey = key
-                worker = taskScope.launch { runQueue(key) }
+            // 关键状态先落盘，失败则不启动 worker，避免产生孤立 Pending。
+            try {
+                store.save(saved)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.e(TAG, "Could not persist retry state", error)
+                return ProjectExportActionResult.Rejected("无法保存重试状态，请稍后重试")
             }
+            records[projectKey] = saved
+            publish(projectKey)
+            cancelRequested = false
+            workerBatch = batchKey
+            worker = taskScope.launch { runQueue(batchKey) }
+            return ProjectExportActionResult.Accepted
         }
     }
 
-    private fun reconcile(record: ProjectExportQueueRecord, exportState: ExportState, now: Long): ProjectExportQueueRecord {
+    private suspend fun reconcileRecord(record: ProjectExportQueueRecord): ProjectExportQueueRecord {
+        val now = clock()
         var changed = false
         val items = record.batch.items.map { item ->
             when (item.status) {
                 ProjectExportItemStatus.Running -> {
                     changed = true
-                    terminalItem(item, exportState)?.copy(updatedAtMs = now) ?: item.copy(
-                        status = ProjectExportItemStatus.Failed,
-                        stage = null,
-                        message = "上次导出被中断，可重试",
-                        retryable = true,
-                        progress = 0,
-                        updatedAtMs = now,
-                    )
+                    val taskId = item.exportTaskId
+                    if (taskId == null) {
+                        // 提交前中断：尚未创建底层任务，可直接重试。
+                        item.copy(
+                            status = ProjectExportItemStatus.Failed,
+                            stage = null,
+                            message = "上次导出未完成，可重试",
+                            retryable = true,
+                            progress = 0,
+                            updatedAtMs = now,
+                        )
+                    } else {
+                        val taskState = try {
+                            exports.reconcileTask(taskId)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            Log.w(TAG, "Could not reconcile export task $taskId", error)
+                            null
+                        }
+                        when (taskState) {
+                            is ExportState.Saved -> item.copy(
+                                status = ProjectExportItemStatus.Succeeded,
+                                progress = 100,
+                                stage = null,
+                                message = null,
+                                retryable = false,
+                                filename = taskState.filename,
+                                outputUri = taskState.uri,
+                                updatedAtMs = now,
+                            )
+                            is ExportState.Failed -> item.copy(
+                                status = ProjectExportItemStatus.Failed,
+                                stage = null,
+                                message = taskState.message,
+                                retryable = taskState.kind.retryable,
+                                progress = 0,
+                                updatedAtMs = now,
+                            )
+                            is ExportState.Cancelled -> item.copy(
+                                status = ProjectExportItemStatus.Cancelled,
+                                stage = null,
+                                message = null,
+                                retryable = false,
+                                updatedAtMs = now,
+                            )
+                            is ExportState.Interrupted -> item.copy(
+                                status = ProjectExportItemStatus.Failed,
+                                stage = null,
+                                message = "上次导出被中断，可重试",
+                                retryable = true,
+                                progress = 0,
+                                updatedAtMs = now,
+                            )
+                            else -> item.copy(
+                                status = ProjectExportItemStatus.Failed,
+                                stage = null,
+                                message = "上次导出结果未知，可重试",
+                                retryable = true,
+                                progress = 0,
+                                updatedAtMs = now,
+                            )
+                        }
+                    }
                 }
                 ProjectExportItemStatus.Pending -> {
                     changed = true
@@ -211,32 +326,19 @@ internal class ProjectExportCoordinator(
         return record.copy(batch = record.batch.copy(items = items, updatedAtMs = now))
     }
 
-    private suspend fun publish(key: String) {
-        if (activeKey.get() == key) _state.value = records[key]?.batch
+    private fun publish(projectKey: String) {
+        if (activeKey.get() == projectKey) _state.value = records[projectKey]?.batch
     }
 
-    private suspend fun updateBatch(
-        key: String,
-        persist: Boolean = true,
-        transform: (ProjectExportBatch) -> ProjectExportBatch,
-    ) {
-        mutex.withLock {
-            val record = records[key] ?: return@withLock
-            val updated = transform(record.batch)
-            if (updated == record.batch) return@withLock
-            val saved = record.copy(batch = updated)
-            records[key] = saved
-            if (persist) persistQuietly(saved)
-            publish(key)
-        }
-    }
-
-    private suspend fun runQueue(key: String) {
+    private suspend fun runQueue(batchKey: BatchKey) {
+        val projectKey = batchKey.projectKey
+        val selfJob = currentCoroutineContext()[Job]
         try {
             while (true) {
-                if (cancelRequested) break
+                if (isCancelling(batchKey)) break
                 val next = mutex.withLock {
-                    val record = records[key] ?: return@withLock null
+                    val record = records[projectKey]?.takeIf { it.batch.batchId == batchKey.batchId }
+                        ?: return@withLock null
                     val pending = record.batch.items.firstOrNull { it.status == ProjectExportItemStatus.Pending }
                         ?: return@withLock null
                     val running = pending.copy(
@@ -247,26 +349,28 @@ internal class ProjectExportCoordinator(
                         exportTaskId = null,
                         updatedAtMs = clock(),
                     )
-                    updatedRecord(key, record, record.batch.copy(
-                        items = record.batch.items.map { if (it.itemId == running.itemId) running else it },
-                        updatedAtMs = clock(),
-                    ))
+                    val updatedRecord = record.copy(
+                        batch = record.batch.copy(
+                            items = record.batch.items.map { if (it.itemId == running.itemId) running else it },
+                            updatedAtMs = clock(),
+                        ),
+                    )
+                    records[projectKey] = updatedRecord
+                    persistQuietly(updatedRecord)
+                    publish(projectKey)
                     running
                 } ?: break
-                val finished = exportOne(key, next)
-                updateBatch(key) { batch ->
-                    batch.copy(
-                        items = batch.items.map { if (it.itemId == finished.itemId) finished.copy(updatedAtMs = clock()) else it },
-                        updatedAtMs = clock(),
-                    )
-                }
+                val finished = exportOne(batchKey, next)
+                finishItem(batchKey, finished)
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } finally {
             mutex.withLock {
-                val record = records[key]
-                if (record != null && cancelRequested && record.batch.items.any { it.status == ProjectExportItemStatus.Pending }) {
+                val record = records[projectKey]?.takeIf { it.batch.batchId == batchKey.batchId }
+                if (record != null && isCancellingLocked(batchKey) &&
+                    record.batch.items.any { it.status == ProjectExportItemStatus.Pending }
+                ) {
                     val cleared = record.batch.copy(
                         items = record.batch.items.map { item ->
                             if (item.status == ProjectExportItemStatus.Pending) {
@@ -276,13 +380,13 @@ internal class ProjectExportCoordinator(
                         updatedAtMs = clock(),
                     )
                     val saved = record.copy(batch = cleared)
-                    records[key] = saved
-                    runCatching { store.save(saved) }
-                    publish(key)
+                    records[projectKey] = saved
+                    persistQuietly(saved)
+                    publish(projectKey)
                 }
-                if (workerKey == key) {
+                if (worker === selfJob) {
                     worker = null
-                    workerKey = null
+                    workerBatch = null
                     cancelRequested = false
                 }
             }
@@ -299,24 +403,17 @@ internal class ProjectExportCoordinator(
         }
     }
 
-    private suspend fun updatedRecord(
-        key: String,
-        record: ProjectExportQueueRecord,
-        batch: ProjectExportBatch,
-    ) {
-        val saved = record.copy(batch = batch)
-        records[key] = saved
-        persistQuietly(saved)
-        publish(key)
-    }
-
-    private suspend fun exportOne(key: String, item: ProjectExportItem): ProjectExportItem {
-        if (isCancelling(key)) return cancelled(item)
-        val record = mutex.withLock { records[key] } ?: return failed(item, "导出队列已丢失，请重新开始导出", retryable = false)
+    private suspend fun exportOne(batchKey: BatchKey, item: ProjectExportItem): ProjectExportItem {
+        val projectKey = batchKey.projectKey
+        if (isCancelling(batchKey)) return cancelled(item)
+        val record = mutex.withLock {
+            records[projectKey]?.takeIf { it.batch.batchId == batchKey.batchId }
+        } ?: return failed(item, "导出队列已丢失，请重新开始导出", retryable = false)
         val spec = record.spec
         val itemSpec = spec.items.firstOrNull { it.itemId == item.itemId }
             ?: return failed(item, "找不到片段导出快照，请重新开始导出", retryable = false)
         val asset = spec.videoAssetId?.let { verifyAsset(it) }
+        if (isCancelling(batchKey)) return cancelled(item)
         val plan = try {
             planner.buildPlanForSpec(spec, itemSpec, asset)
         } catch (cancelled: CancellationException) {
@@ -326,57 +423,98 @@ internal class ProjectExportCoordinator(
         } catch (error: Exception) {
             return failed(item, error.localizedMessage ?: "无法生成导出计划", retryable = false)
         }
-        if (isCancelling(key)) return cancelled(item)
+        if (isCancelling(batchKey)) return cancelled(item)
         val before = exports.state.value
         if (before is ExportState.Working) {
             return failed(item, "已有其他导出任务正在进行，请等待完成后重试", retryable = true)
         }
-        val beforeTaskId = before.taskIdOrNull()
+        val taskId = taskIdFactory()
+        val boundPlan = plan.copy(
+            requestId = taskId,
+            batchId = batchKey.batchId,
+            itemId = item.itemId,
+            projectId = record.batch.projectId,
+        )
+        // 提交前关键持久化：稳定 taskId 与 batchId/itemId 关联必须先落盘；失败则不提交导出。
+        val boundPersisted = mutex.withLock {
+            val current = records[projectKey]?.takeIf { it.batch.batchId == batchKey.batchId }
+                ?: return@withLock false
+            val currentItem = current.batch.items.firstOrNull { it.itemId == item.itemId }
+                ?: return@withLock false
+            val bound = currentItem.copy(
+                status = ProjectExportItemStatus.Running,
+                progress = 0,
+                stage = null,
+                message = null,
+                exportTaskId = taskId,
+                updatedAtMs = clock(),
+            )
+            val updatedRecord = current.copy(
+                batch = current.batch.copy(
+                    items = current.batch.items.map { if (it.itemId == bound.itemId) bound else it },
+                    updatedAtMs = clock(),
+                ),
+            )
+            try {
+                store.save(updatedRecord)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.e(TAG, "Could not persist task binding before submit", error)
+                return@withLock false
+            }
+            records[projectKey] = updatedRecord
+            publish(projectKey)
+            true
+        }
+        if (!boundPersisted) {
+            return failed(item, "无法保存导出任务记录，未提交导出", retryable = true)
+        }
+        if (isCancelling(batchKey)) return cancelled(item.copy(exportTaskId = taskId))
         try {
-            exports.submit(plan)
+            exports.submit(boundPlan)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            return failed(item, error.localizedMessage ?: "无法启动导出任务", retryable = true)
+            clearTaskRecordQuietly(taskId)
+            return failed(item.copy(exportTaskId = taskId), error.localizedMessage ?: "无法启动导出任务", retryable = true)
         }
         val afterSubmit = exports.state.value
         val startedId = afterSubmit.taskIdOrNull()
-        if (startedId == null || startedId == beforeTaskId) {
-            return failed(item, "导出任务未能启动，请稍后重试", retryable = true)
-        }
-        val withTask = item.copy(exportTaskId = startedId, status = ProjectExportItemStatus.Running)
-        updateBatch(key) { batch ->
-            batch.copy(
-                items = batch.items.map { if (it.itemId == withTask.itemId) withTask else it },
-                updatedAtMs = clock(),
+        if (startedId != taskId) {
+            if (startedId != null) exports.cancel(startedId)
+            return failed(
+                item.copy(exportTaskId = taskId),
+                "导出任务标识不一致，已中止",
+                retryable = false,
             )
         }
-        val cancelStartedTask = mutex.withLock { workerKey == key && cancelRequested }
-        if (cancelStartedTask) exports.cancel(startedId)
+        if (isCancelling(batchKey)) exports.cancel(taskId)
         val terminal: ExportState = if (afterSubmit is ExportState.Working) {
             coroutineScope {
                 val progressJob = launch {
                     exports.state.collect { state ->
-                        if (state is ExportState.Working && state.id == startedId) {
+                        if (state is ExportState.Working && state.id == taskId) {
                             mutex.withLock {
-                                val current = records[key] ?: return@collect
+                                val current = records[projectKey]?.takeIf { it.batch.batchId == batchKey.batchId }
+                                    ?: return@collect
                                 val updated = current.batch.copy(
                                     items = current.batch.items.map { existing ->
-                                        if (existing.itemId == withTask.itemId) {
+                                        if (existing.itemId == item.itemId) {
                                             existing.copy(progress = state.progress.coerceIn(0, 100), stage = state.stage)
                                         } else existing
                                     },
                                 )
                                 if (updated != current.batch) {
-                                    records[key] = current.copy(batch = updated)
-                                    publish(key)
+                                    records[projectKey] = current.copy(batch = updated)
+                                    publish(projectKey)
                                 }
                             }
                         }
                     }
                 }
                 try {
-                    exports.state.first { it.isTerminal && it.taskIdOrNull() == startedId }
+                    exports.state.first { it.isTerminal && it.taskIdOrNull() == taskId }
                 } finally {
                     progressJob.cancel()
                 }
@@ -384,8 +522,50 @@ internal class ProjectExportCoordinator(
         } else {
             afterSubmit
         }
-        return terminalItem(withTask, terminal)
-            ?: failed(item.copy(exportTaskId = startedId), "导出结果状态无法识别，请重试", retryable = true)
+        return terminalItem(item.copy(exportTaskId = taskId), terminal)
+            ?: failed(item.copy(exportTaskId = taskId), "导出结果状态无法识别，请重试", retryable = true)
+    }
+
+    /** 写入单项终态；成功发布已写盘时清理任务关联旁路日志，写盘失败则保留以便重启对账。 */
+    private suspend fun finishItem(batchKey: BatchKey, finished: ProjectExportItem) {
+        val projectKey = batchKey.projectKey
+        var clearTaskId: String? = null
+        mutex.withLock {
+            val record = records[projectKey]?.takeIf { it.batch.batchId == batchKey.batchId } ?: return
+            val existing = record.batch.items.firstOrNull { it.itemId == finished.itemId }
+            if (existing?.status == ProjectExportItemStatus.Succeeded) return
+            val updatedRecord = record.copy(
+                batch = record.batch.copy(
+                    items = record.batch.items.map {
+                        if (it.itemId == finished.itemId) finished.copy(updatedAtMs = clock()) else it
+                    },
+                    updatedAtMs = clock(),
+                ),
+            )
+            val persisted = try {
+                store.save(updatedRecord)
+                true
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.e(TAG, "Could not persist terminal state for ${finished.itemId}", error)
+                false
+            }
+            records[projectKey] = updatedRecord
+            publish(projectKey)
+            if (persisted) clearTaskId = finished.exportTaskId
+        }
+        if (clearTaskId != null) clearTaskRecordQuietly(clearTaskId!!)
+    }
+
+    private suspend fun clearTaskRecordQuietly(taskId: String) {
+        try {
+            exports.clearTaskRecord(taskId)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w(TAG, "Could not clear task record $taskId", error)
+        }
     }
 
     private fun terminalItem(item: ProjectExportItem, state: ExportState): ProjectExportItem? {
@@ -439,8 +619,11 @@ internal class ProjectExportCoordinator(
             retryable = false,
         )
 
-    private suspend fun isCancelling(key: String): Boolean =
-        mutex.withLock { workerKey == key && cancelRequested }
+    private fun isCancellingLocked(batchKey: BatchKey): Boolean =
+        workerBatch == batchKey && cancelRequested
+
+    private suspend fun isCancelling(batchKey: BatchKey): Boolean =
+        mutex.withLock { isCancellingLocked(batchKey) }
 
     private suspend fun verifyAsset(assetId: String) = try {
         assets.verify(assetId)

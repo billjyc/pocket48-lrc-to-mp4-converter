@@ -9,7 +9,8 @@
   - **#106（多片段合并导出，P2 独立记录）通过**：按顺序单次编码合并、重叠保留、非零起点、尾部、弹幕映射、音频统一重编码、异常恢复沿用既有发布/验证链路；JVM 与真机真实合并产物 + ffprobe/ffmpeg 复核通过。
   - **#107（旧项目兼容与安全恢复）通过**：复用既有 v1→v2 幂等迁移、索引修复、损坏/高版本隔离、账号隔离、素材指纹/重新关联与 MP4 展示时长修复；既有相关 JVM 与真机回归全部通过。
   - **UE-06 导出补齐通过**：手动/AI 混合片段、分别/合并、保存重开参数顺序、无效阻止、失败重试均以真实 MP4 与自动化验证。
-  - 剩余明确项：真实付费 AI/真实服务链路、iQOO/NOH 其他设备、真实 ENOSPC 强杀合并、真实直播长回放、剪映二次导出、TalkBack 人工走查标记为未验证/阻塞（见 §7）。
+  - **PR #141 集中审核修复通过**：P1-01 跨项目取消/重试隔离与 P1-02 任务持久化/中断恢复已修复并通过 12 项新增确定性故障测试与真机定向验收；UE-08 审核补充（非整帧对齐合并、取消清理、失败重试）通过。
+  - 剩余明确项：真实旧 APK 覆盖安装（列为 UE100-C 删除旧入口前门禁）、真实付费 AI/真实服务链路、iQOO/NOH 其他设备、真实 ENOSPC 强杀合并、真实直播长回放、剪映二次导出、TalkBack 人工走查标记为未验证/阻塞（见 §7）。
 
 ## 1. 需求与结论对照
 
@@ -20,13 +21,14 @@
 
 | 层级 | 命令/范围 | 结果 |
 | --- | --- | --- |
-| 全量 JVM | `./gradlew :app:testDebugUnitTest` | **130 类 / 951 用例 PASS**（0 失败/错误/跳过；基线 931 + 本轮 20） |
+| 全量 JVM | `./gradlew :app:testDebugUnitTest` | **130 类 / 963 用例 PASS**（0 失败/错误/跳过；基线 931 + 首轮 20 + 审核故障/隔离 12） |
 | Debug 构建 | `./gradlew :app:assembleDebug` | BUILD SUCCESSFUL |
 | AndroidTest 构建 | `./gradlew :app:assembleDebugAndroidTest` | BUILD SUCCESSFUL |
-| Lint | `./gradlew :app:lintDebug` | BUILD SUCCESSFUL，**0 errors**；警告为既有基线级检查（仅资源未使用/依赖版本等），本轮无新增功能性错误 |
+| Lint | `./gradlew :app:lintDebug` | BUILD SUCCESSFUL，**0 errors**（130 warnings + 1 hint，均为既有基线级检查） |
 | 真机新增 UI | `ProjectExportUiTest` | **8 / 8 PASS** |
 | 真机证据截图 | `Ue100bEvidenceTest` | **4 / 4 PASS** |
-| 真机真实媒体导出 | `Ue07ProjectExportDeviceTest` | **4 / 4 PASS** |
+| 真机真实媒体导出 | `Ue07ProjectExportDeviceTest` | **7 / 7 PASS**（原 4 + 审核补充 3） |
+| 真机导出日志恢复 | `ExportJournalTest` | **8 / 8 PASS**（含批量旁路记录 2 项） |
 | 真机导出引擎回归 | `CompositionMediaRegressionTest` 2/2、`VideoRegionExportTest` 9/9、`CustomBackgroundExportTest` 2/2、`AiClipExportDeviceTest` 1/1 | **14 / 14 PASS** |
 | 真机工作台/片段/端到端 | `UnifiedWorkspaceTest` 7/7、`EditorWorkspaceScreenTest` 11/11、`Ue06EndToEndFlowTest` 1/1、`ClipsPanelWorkflowTest`（若本轮复跑见命令摘要） | 见 `evidence/test-results/summary.txt` |
 | 真机旧项目兼容/素材/账号 | `ProjectDraftStoreRecoveryTest` 6/6、`Mp4PresentationDurationDeviceTest` 6/6、`VideoAssetStoreTest` 10/10、`Ai02CacheAndAccountDeviceTest` 4/4 | **26 / 26 PASS** |
@@ -34,6 +36,31 @@
 ### 2.1 已知设备测试限制（非本次功能回归）
 
 `Ux05OffsetClipExportTest`（既有 UX-05 偏移回归）在 OPPO PGFM10 / Android 16 上 `MediaMetadataRetriever.getFrameAtTime(1.7s, OPTION_CLOSEST)` 返回了较早帧，报告纯弹幕红字像素 0；同一产物由宿主机 ffmpeg 全分辨率解码核对：1.0s 红字像素 0、1.7s 红字像素 1000、2.966s 红字像素 1002，内容正确。该现象与我们在合并导出测试中观察到的同设备 `MediaMetadataRetriever` 在 B 帧/CFR 文件上的取帧偏差一致；纯弹幕编码路径本轮未改动，RELEASE-01 已在 NOH-AN00 通过该用例。判定为 OPPO 设备取帧器测试采样限制，未修改该既有测试断言。
+
+## 2.2 PR #141 集中审核修复对照
+
+### P1-01 批量导出跨项目操作隔离
+
+| 要求 | 修复结果 | 测试证据 |
+| --- | --- | --- |
+| cancel/retry 绑定 projectId、batchId；查看项目与执行项目分离 | `ProjectExportCoordinator.cancel(projectId,batchId)` / `retry(projectId,batchId,itemId)`；新增 `ProjectExportActionResult(Accepted/Ignored/Rejected)`；`activeKey` 与 `workerBatch` 分离 | `ProjectExportCoordinatorTest` |
+| 取消 B 不影响 A | 仅当执行 worker 属于该批次才设置取消标记/调用底层 cancel | `cancelOtherProjectDoesNotAffectRunningBatch` PASS |
+| A 运行时重试 B 不产生孤立 Pending | 全局 worker 占用时 `retry` 返回 Rejected，不修改队列、不启动 worker | `retryOtherProjectWhileRunningRejectedWithoutOrphanPending` PASS |
+| A→B→A 进度与归属正确 | 进度按项目写入内存队列，仅当前查看项目 publish；`restore(A)` 恢复最新进度/taskId | `switchBackToProjectRestoresLatestProgressAndOwnership` PASS |
+| 旧批次回调不影响新批次 | 回调按 batchId 校验，旧 batch cancel/retry 返回 Ignored | `staleBatchCancelAndRetryCallbacksDoNotAffectNewBatch` PASS |
+| 素材校验及 submit 挂起期间取消、迟到任务处理 | 校验后/持久化后/submit 返回后检查取消；提交前已持久化 taskId，返回后再次 cancel 迟到任务 | `cancelDuringAssetVerificationAbortsBeforeSubmit`、`cancelDuringSubmitSuspensionCancelsLateTaskAndDoesNotPublish` PASS |
+
+### P1-02 任务持久化及中断恢复
+
+| 故障注入窗口 | 修复结果 | 测试证据 |
+| --- | --- | --- |
+| 提交前持久化失败 | 任务绑定保存失败直接中止，不调用 `submit`，无不可追踪输出 | `persistentBindingFailureBeforeSubmitProducesNoExport`、`criticalPersistFailureOnSecondItemStopsBeforeItsSubmitAndRetryOnlyThatItem` PASS |
+| submit 成功但批次 taskId 未更新时中断 | 任务绑定先于 submit 落盘；恢复按持久 taskId 对账，不重复生成 | `restorePublishedTaskWithoutBatchSuccessRecordMapsSucceededWithoutDuplicate` PASS |
+| 底层任务已发布但批次未记录 Succeeded | `ExportJournal` 批量旁路日志按 taskId 保存发布结果；恢复映射 Succeeded 并清除待重试 | 同上 + `ExportJournalTest.batchTaskRecordSurvivesSubsequentNormalExportOverwrite` PASS |
+| 批次成功状态写盘失败 | 保留内存终态与任务旁路日志；重启按 taskId 对账为 Succeeded，不重复生成 | `terminalPersistFailureKeepsPublishedSuccessTraceableWithoutDuplicate` PASS |
+| 恢复后重复执行 restore | 恢复/重复 restore 幂等，无新增导出 | `restoreReconcilesInterruptedAndPendingItemsToRetryableWithoutDuplicates`、`restoreOnlyRetriesDefinitelyUnsuccessfulItemsAndIsIdempotent` PASS |
+| 重试仅执行确定未成功片段 | 仅 Failed && retryable 重置 Pending；已成功/发布项不重新提交 | `restoreOnlyRetriesDefinitelyUnsuccessfulItemsAndIsIdempotent`、`separateBatchExportsInOrderPersistsSnapshotsAndIsolatesPartialFailure` PASS |
+| 普通导出/AI 导出/批量竞争不串用任务 ID 与终态 | 任务 ID 显式绑定 `plan.requestId`，校验 startedId 一致；其他导出进行中时批量失败可重试且不读取他人终态 | `concurrentNormalExportDoesNotCrossTaskIdOrTerminal` PASS |
 
 ## 3. UE-06 实际导出补充验收
 
@@ -50,7 +77,7 @@
 ## 4. 真机真实媒体质量验收
 
 - 设备：OPPO PGFM10（Android 16）；导出链路：真实 `ProjectExportPlanner → ExportRepository → ExportCoordinator → ExportService → Media3ExportEngine` → `ExportArtifactVerifier` → MediaStore 相册发布。
-- 证据：`evidence/media/*.mp4`（5 个真实输出）与 `evidence/media/ffprobe-verification.txt`（宿主机 ffprobe 8.1.2 + ffmpeg 全量分析）。
+- 证据：`evidence/media/*.mp4`（**8 个真实输出 MP4**：01、02 两份、03、04、05、06、08）与 `evidence/media/ffprobe-verification.txt`（宿主机 ffprobe 8.1.2 + ffmpeg 全量分析，含审核补充产物）。
 
 | 文件 | 说明 | 关键核验 |
 | --- | --- | --- |
@@ -59,6 +86,10 @@
 | `03-source-only-1080p30.mp4` | 原片剪辑 1080p30 [10,12) | 1920×1080@30、H.264+AAC、60 帧/2.000s、完整解码；首帧源 10s 红闪，0.5/1.0s 无弹幕文字；音频脉冲保留 |
 | `04-pure-danmu-720p30.mp4` | 纯弹幕 720p30 [0,2) | 1280×720@30、仅 H.264 无音频轨、60 帧/2.000s、完整解码；绿幕背景；0.3s 无文字、0.7s 出现弹幕 |
 | `05-long-video-mid-tail-concat-720p30.mp4` | 30 分钟夹具中段 [15:00,15:02) + 尾部 [29:58,30:00) 合并 | 1280×720@30、H.264+AAC、120 帧/4.000s、完整解码、0 黑帧、PTS 单调 |
+| `06-non-frame-aligned-concat-720p30.mp4` | 审核补充：非整帧对齐三段 [2.01,3.015)+[9.99,11.0)+[19.01,20.015)=3.020s | 累计取整 **91 帧**（逐段取整会 93）；PTS 0..3.000s、步长 33.333/33.334ms、0 重复/非单调；视频 3.033333s / 音频 3.063492s，轨差 **30.2ms ≤ 150ms 容差**（合理容差 150ms 说明：1 帧取整≈33ms + AAC 1024 采样帧/priming + 尾帧容器跨度）；红闪 1.033–1.100s、尾帧 3.000s 红闪，音频脉冲 1.0–1.1s；弹幕 S1 0.79s→1.0s 出现、S2 1.515s→1.8s 出现、S3 2.805s→3.0s 出现；完整解码 rc=0 |
+| `07-concat-cancel-cleanup.txt` | 审核补充：合并过程中取消 | 取消前临时文件 `comments-<id>.mp4` 已存在；取消后进入 `Cancelled`，临时文件删除，任务日志 `status=cancelled/uri=''`，MediaStore 无匹配记录，未发布半成品 |
+| `08-concat-retry-after-failure-720p30.mp4` | 审核补充：合并首次 submit 故障注入失败（Internal 可重试）后同参数重试 | 失败后重试成功生成完整单文件：1280×720@30、H.264+AAC、180 帧/6.000s、完整解码 rc=0、红闪 1.0s/4.0s 正确；无重复产物 |
+| 普通导出与分别导出不受影响 | 回归确认 | 既有 `AiClipExportDeviceTest` 1/1、`CompositionMediaRegressionTest` 2/2、`Ue07ProjectExportDeviceTest` 原 4 项（含分别导出 02）与 `ProjectExportUiTest` 8/8 全部通过 |
 
 - 系统相册播放：将 `01` 推送到 `/sdcard/Movies` 并经 MediaStore `ACTION_VIEW` 打开，前台为 OPPO 系统视频播放器 `com.heytap.yoli/SysVideoPlayActivity`，显示 `00:02 / 00:10` 与弹幕画面（截图 `evidence/screenshots/05-gallery-playback.png`）。
 - 剪映导入：经 `ACTION_SEND video/mp4` 导入剪映，进入 `com.lemon.lv/...EditActivity`，显示 720P、时间线片段与时长（截图 `evidence/screenshots/06-jianying-import.png`）；未在剪映内继续编辑或二次导出。
@@ -82,9 +113,10 @@
 - 既有 JVM 全量通过：`ProjectDraftRecordRulesTest`、`ProjectDraftStoreCompatTest`、`CustomTemplateStoreCompatTest`、`ProjectClipRulesTest`、`AiWorkspaceViewModelTest.legacyIndependentTaskRestoresReviewedAdjustmentsOnlyForOwnerWithoutUploadsOrCreation` 等。
 - 真机素材/指纹/账号：`Mp4PresentationDurationDeviceTest` 6/6、`VideoAssetStoreTest` 10/10、`Ai02CacheAndAccountDeviceTest` 4/4。
 - 未引入清空用户数据逻辑；迁移失败保留可重试日志与备份。
+- **真实旧版本 APK 覆盖安装门禁**：已核查仓库/工作区未找到可用旧 APK，且无独立安全测试环境，因此本轮未执行真实旧 APK 覆盖安装到本版本的全流程验证。该项明确列为 **UE100-C 删除旧入口之前必须完成的验收门禁**（需覆盖普通项目、独立 AI 历史任务、已调整片段、模板、素材和历史作品）；本轮不重新开发迁移模块，不使用真实用户数据，不执行真实付费 AI。
 
 ## 7. 未验证事项与阻塞
 
-- **NOT TESTED**：真实付费 AI 分析/真实云端服务（按约束零真实请求）；真实直播长视频素材（使用 30 分钟合成夹具）；剪映内二次编辑/导出；TalkBack 人工语音与软键盘人工遮挡走查；真实 ENOSPC/发布前强杀合并任务。
+- **NOT TESTED**：真实付费 AI 分析/真实云端服务（按约束零真实请求）；真实直播长视频素材（使用 30 分钟合成夹具）；剪映内二次编辑/导出；TalkBack 人工语音与软键盘人工遮挡走查；真实 ENOSPC/发布前强杀合并任务（本轮以队列存储故障注入、任务旁路日志恢复及 submit 故障注入覆盖，不伪造 PASS）；真实旧 APK 覆盖安装（缺旧 APK/安全环境，列为 UE100-C 门禁）。
 - **BLOCKED**：iQOO Neo 10、HUAWEI NOH-AN00 等设备本轮未连接，仅 OPPO PGFM10 真机。
 - **已知限制**：OPPO API36 `MediaMetadataRetriever` 在既有 `Ux05OffsetClipExportTest` 上的取帧偏差（产物经宿主机 ffmpeg 核验正确，见 §2.1）。

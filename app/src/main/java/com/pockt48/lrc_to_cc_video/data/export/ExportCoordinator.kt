@@ -15,6 +15,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
 import com.pockt48.lrc_to_cc_video.domain.model.ExportStage
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
+import com.pockt48.lrc_to_cc_video.domain.model.OutputPreferences
 import com.pockt48.lrc_to_cc_video.domain.model.OutputPresets
 import com.pockt48.lrc_to_cc_video.domain.model.OutputSpec
 import com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets
@@ -114,15 +115,29 @@ internal class ExportCoordinator @Inject constructor(
                 try {
                     val timestamp = SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.ROOT).format(Date())
                     val token = UUID.randomUUID().toString()
-                    val id = "$timestamp-$token"
+                    val requestedId = plan.requestId
+                    val id = requestedId ?: "$timestamp-$token"
+                    if (requestedId != null) {
+                        require(requestedId.matches(TASK_ID_PATTERN)) { "导出任务标识格式无效" }
+                    }
                     val defaultName = "幕刻_${timestamp.replace('-', '_')}_${token.take(8)}.mp4"
                     // 显式命名（AI 高光片段）必须避免覆盖已有文件；冲突时追加序号。
                     val filename = plan.outputName?.let { desired ->
                         withContext(Dispatchers.IO) { gallery.resolveUniqueName(desired, plan.outputFolder) }
                     } ?: defaultName
                     val kind = engines.read()
-                    val record = ExportJournal.Record(id, outputName = filename, background = ExportBackground.from(plan.style),
-                        folder = plan.outputFolder, engine = kind, mode = plan.mode, audio = plan.audio)
+                    val record = ExportJournal.Record(
+                        id = id,
+                        outputName = filename,
+                        background = ExportBackground.from(plan.style),
+                        folder = plan.outputFolder,
+                        engine = kind,
+                        mode = plan.mode,
+                        audio = plan.audio,
+                        batchId = plan.batchId,
+                        itemId = plan.itemId,
+                        projectId = plan.projectId,
+                    )
                     imageId = "task-$id"
                     val snapshot = if (picture == null) plan else {
                         val image = images.copy(picture.image, imageId)
@@ -158,6 +173,10 @@ internal class ExportCoordinator @Inject constructor(
                     if (!accepted) {
                         // 回滚与新任务接受共享同一导出互斥：失败任务 A 的回滚不会覆盖/删除之后任务 B 的 Journal。
                         withContext(NonCancellable) {
+                            val failedId = runCatching { plan.requestId }.getOrNull()
+                            if (failedId != null) {
+                                withContext(Dispatchers.IO) { journal.clearTask(failedId) }
+                            }
                             if (journalWritten) {
                                 val previous = previousJournal
                                 withContext(Dispatchers.IO) {
@@ -332,20 +351,76 @@ internal class ExportCoordinator @Inject constructor(
     }
 
     private fun saveTerminal(id: String, result: ExportState) {
-        val previous = journal.read()?.takeIf { it.id == id }
+        val previous = journal.readTask(id) ?: journal.read()?.takeIf { it.id == id }
         val engine = previous?.engine ?: ExportEngineKind.Legacy
         val mode = previous?.mode ?: ExportMode.PureDanmu
         val audio = previous?.audio ?: ExportAudioTrack.PureDanmu
+        val folder = previous?.folder ?: OutputPreferences.DefaultFolder
+        val outputName = previous?.outputName
+        val batchId = previous?.batchId
+        val itemId = previous?.itemId
+        val projectId = previous?.projectId
         val record = when (result) {
-            is ExportState.Saved -> ExportJournal.Record(id, "saved", uri = result.uri, outputName = result.filename,
-                background = result.background, engine = engine, mode = mode, audio = result.audio)
-            is ExportState.Failed -> ExportJournal.Record(id, "failed", message = result.message, engine = engine, mode = mode,
-                audio = audio, failure = result.kind)
-            is ExportState.Cancelled -> ExportJournal.Record(id, "cancelled", engine = engine, mode = mode, audio = audio)
-            is ExportState.Interrupted -> ExportJournal.Record(id, "interrupted", engine = engine, mode = mode, audio = audio)
+            is ExportState.Saved -> ExportJournal.Record(
+                id, "saved", uri = result.uri, outputName = result.filename,
+                background = result.background ?: previous?.background, folder = folder,
+                engine = engine, mode = mode, audio = result.audio,
+                batchId = batchId, itemId = itemId, projectId = projectId,
+            )
+            is ExportState.Failed -> ExportJournal.Record(
+                id, "failed", message = result.message, outputName = outputName, background = previous?.background,
+                folder = folder, engine = engine, mode = mode, audio = audio, failure = result.kind,
+                batchId = batchId, itemId = itemId, projectId = projectId,
+            )
+            is ExportState.Cancelled -> ExportJournal.Record(
+                id, "cancelled", outputName = outputName, background = previous?.background,
+                folder = folder, engine = engine, mode = mode, audio = audio,
+                batchId = batchId, itemId = itemId, projectId = projectId,
+            )
+            is ExportState.Interrupted -> ExportJournal.Record(
+                id, "interrupted", outputName = outputName, background = previous?.background,
+                folder = folder, engine = engine, mode = mode, audio = audio,
+                batchId = batchId, itemId = itemId, projectId = projectId,
+            )
             else -> error("Export $id has not reached a terminal state")
         }
         journal.write(record)
+    }
+
+    /** 按任务 ID 核对持久化记录与相册发布结果；不依赖全局最新状态。 */
+    suspend fun reconcileTask(taskId: String): ExportState? = withContext(Dispatchers.IO) {
+        val record = try {
+            journal.readTask(taskId)
+        } catch (error: Exception) {
+            Log.w(TAG, "Could not read task journal for $taskId", error)
+            null
+        } ?: return@withContext null
+        when (record.status) {
+            "saved" -> record.terminalState()
+            "failed" -> record.terminalState()
+            "cancelled" -> ExportState.Cancelled(taskId)
+            "interrupted" -> ExportState.Interrupted(taskId)
+            "active" -> {
+                val recovered = if (record.bytes > 0) {
+                    gallery.recover(record)
+                } else {
+                    ExportState.Interrupted(taskId)
+                }
+                when (recovered) {
+                    is ExportState.Saved -> journal.writeTask(
+                        record.copy(status = "saved", uri = recovered.uri, outputName = recovered.filename, background = recovered.background, audio = recovered.audio),
+                    )
+                    is ExportState.Interrupted -> journal.writeTask(record.copy(status = "interrupted"))
+                    else -> Unit
+                }
+                recovered
+            }
+            else -> null
+        }
+    }
+
+    suspend fun clearTaskRecord(taskId: String) {
+        withContext(Dispatchers.IO) { journal.clearTask(taskId) }
     }
 
     /** 合成与合并导出只有 Media3 实现，Legacy 引擎没有该路径，因此不受引擎开关影响。 */
@@ -368,5 +443,6 @@ internal class ExportCoordinator @Inject constructor(
 
     private companion object {
         const val TAG = "ExportCoordinator"
+        val TASK_ID_PATTERN = Regex("[A-Za-z0-9._-]{1,96}")
     }
 }

@@ -18,6 +18,12 @@ internal data class ExportPlan(
     val outputName: String? = null,
     /** 多片段合并导出计划；非 null 时由 Media3 引擎按片段顺序单次编码输出。 */
     val concatenation: ConcatenatedPlan? = null,
+    /** 调用方预先分配的任务标识；批量导出在提交前持久化该标识以建立稳定关联。 */
+    val requestId: String? = null,
+    /** 批量导出批次/片段归属，供导出日志与恢复对账使用；普通导出为 null。 */
+    val batchId: String? = null,
+    val itemId: String? = null,
+    val projectId: String? = null,
 ) {
     init {
         require(mode.allowedFor(video)) { "缺少可用的视频素材，无法导出完整合成" }

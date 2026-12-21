@@ -59,6 +59,7 @@ import com.pockt48.lrc_to_cc_video.data.export.ProjectExportCoordinator
 import com.pockt48.lrc_to_cc_video.domain.model.Delivery
 import com.pockt48.lrc_to_cc_video.domain.model.ExportContent
 import com.pockt48.lrc_to_cc_video.domain.model.ExportScope
+import com.pockt48.lrc_to_cc_video.domain.model.ProjectExportActionResult
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectExportChoice
 import com.pockt48.lrc_to_cc_video.domain.usecase.PrepareExportUseCase
 import com.pockt48.lrc_to_cc_video.domain.usecase.ProjectExportInput
@@ -676,11 +677,31 @@ internal class EditorViewModel @Inject constructor(
             }
             is EditorUiEvent.Generate -> requestExport(event.permission)
             is EditorUiEvent.StartProjectExport -> requestProjectExport(event)
-            is EditorUiEvent.RetryProjectExportItem -> viewModelScope.launch {
-                state.update { it.copy(projectExportVisible = true, projectExportError = null) }
-                projectExports.retry(event.itemId)
+            is EditorUiEvent.RetryProjectExportItem -> {
+                val current = state.value
+                val projectId = current.projectId
+                val batchId = current.projectExport?.batchId
+                viewModelScope.launch {
+                    state.update { it.copy(projectExportVisible = true, projectExportError = null) }
+                    when (val result = projectExports.retry(projectId, batchId, event.itemId)) {
+                        is ProjectExportActionResult.Rejected -> state.update {
+                            if (it.projectId == projectId) it.copy(projectExportError = result.message) else it
+                        }
+                        ProjectExportActionResult.Accepted,
+                        ProjectExportActionResult.Ignored -> state.update {
+                            if (it.projectId == projectId) it.copy(projectExportVisible = true, projectExportError = null) else it
+                        }
+                    }
+                }
             }
-            EditorUiEvent.CancelProjectExport -> viewModelScope.launch { projectExports.cancel() }
+            EditorUiEvent.CancelProjectExport -> {
+                val current = state.value
+                val projectId = current.projectId
+                val batchId = current.projectExport?.batchId
+                viewModelScope.launch {
+                    projectExports.cancel(projectId, batchId)
+                }
+            }
             EditorUiEvent.DismissProjectExport -> state.update {
                 it.copy(projectExportVisible = false, projectExportError = null)
             }
