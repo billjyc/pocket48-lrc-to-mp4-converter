@@ -54,6 +54,12 @@ internal data class VideoMetadata(
     val hdr: Boolean,
     val seekable: Boolean,
     val modifiedMs: Long,
+    /**
+     * 用于素材指纹的时长（展示时长修正前从 MediaMetadataRetriever 读取的值）。
+     * 仅用于保持旧草稿重新关联/重复导入时的指纹兼容，不作为编辑或导出边界。
+     * 旧记录无此字段时回退为 [durationUs]。
+     */
+    val fingerprintDurationUs: Long = durationUs,
 ) {
     /** 首版合成仅验证 SDR H.264/AAC；其他格式允许导入但提示「合成支持待验证」。 */
     val supportedForComposition: Boolean

@@ -1,0 +1,8 @@
+[
+  {"batch": "r01_720_1m", "source": "long_30m", "height": 720, "durationMs": 60000, "rounds": 3},
+  {"batch": "r01_720_5m", "source": "long_30m", "height": 720, "durationMs": 300000, "rounds": 3},
+  {"batch": "r01_1080_1m", "source": "long_30m", "height": 1080, "durationMs": 60000, "rounds": 3},
+  {"batch": "r01_1080_5m", "source": "long_30m", "height": 1080, "durationMs": 300000, "rounds": 3},
+  {"batch": "r01_720_30m", "source": "long_30m", "height": 720, "durationMs": 1800000, "rounds": 1},
+  {"batch": "r01_1080_30m", "source": "long_30m", "height": 1080, "durationMs": 1800000, "rounds": 1}
+]

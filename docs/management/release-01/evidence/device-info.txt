@@ -1,0 +1,26 @@
+RELEASE-01 设备信息（采集：2026-12-20 23:41:01 CST）
+设备序列号：REDACTED
+ro.product.model=NOH-AN00
+ro.product.manufacturer=HUAWEI
+ro.product.brand=HUAWEI
+ro.build.version.release=12
+ro.build.version.sdk=31
+ro.product.cpu.abi=arm64-v8a
+ro.build.display.id=NOH-AN00 4.2.0.196(C00E182R6P6)
+ro.board.platform=kirin9000
+屏幕/密度：Physical size: 1344x2772 / Physical density: 560
+字体缩放：1.0
+可用存储：/dev/block/sdd79 226G 59G 167G 27% /data/user/0
+内存：MemTotal: 7668608 kB
+电池：
+  AC powered: true
+  USB powered: false
+  status: 5
+  level: 100
+  temperature: 300
+热状态：Thermal Status: 0
+剪映包：    versionName=22.6.0
+Debug APK SHA-256：675a79879094076c6746f5a6f7cac129a40f3d9facd211ec007892de6b0dbc1e
+AndroidTest APK SHA-256：501f451574e90acd223e43be50bfd17b4eb43227f87a0338f5045fb90e1ce533
+Release APK SHA-256：6924f5787bc5d3e8ae2d20241e43990a2065d75f383c4d0aff2739dda781b543
+adb devices（序列号脱敏）：REDACTED（1 台 Huawei NOH-AN00）

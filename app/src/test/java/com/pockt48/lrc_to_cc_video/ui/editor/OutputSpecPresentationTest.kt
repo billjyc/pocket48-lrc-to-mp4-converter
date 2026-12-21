@@ -96,6 +96,29 @@ class OutputSpecPresentationTest {
     }
 
     @Test
+    fun exportModeHelpDistinguishesMissingVideoFromNoCommentsCompositionOnly() {
+        // 没有可用视频：只有纯弹幕，提示先导入视频。
+        assertEquals(
+            R.string.workbench_mode_locked_help,
+            exportModeHelpOf(listOf(ExportMode.PureDanmu), ExportMode.PureDanmu),
+        )
+        // 有视频但没有弹幕：只有完整合成，不应提示「导入视频后才能切换」。
+        assertEquals(
+            R.string.workbench_mode_composition_only_help,
+            exportModeHelpOf(listOf(ExportMode.Composition), ExportMode.Composition),
+        )
+        // 两种模式都可用：按当前选择给出对应说明。
+        assertEquals(
+            R.string.workbench_mode_composition_help,
+            exportModeHelpOf(ExportMode.entries, ExportMode.Composition),
+        )
+        assertEquals(
+            R.string.workbench_mode_pure_danmu_help,
+            exportModeHelpOf(ExportMode.entries, ExportMode.PureDanmu),
+        )
+    }
+
+    @Test
     fun capabilityStateLabelsCoverFiveStatesAndLifecycleWithoutCollapsingIntoPolicy() {
         fun labelFor(
             state: CapabilityState?,

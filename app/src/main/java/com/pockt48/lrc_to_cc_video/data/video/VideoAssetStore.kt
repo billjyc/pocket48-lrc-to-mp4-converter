@@ -9,6 +9,7 @@ import android.os.Build
 import android.util.AtomicFile
 import android.util.Log
 import android.util.Size
+import androidx.core.net.toUri
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFingerprint
@@ -129,7 +130,8 @@ internal class VideoAssetStore @Inject constructor(
 
     override suspend fun verify(id: String): VideoAsset? = withContext(Dispatchers.IO) {
         val asset = mutex.withLock { read().firstOrNull { it.id == id } } ?: return@withContext null
-        if (readable(asset)) asset else asset.copy(access = VideoAssetAccess.Unavailable)
+        if (!readable(asset)) return@withContext asset.copy(access = VideoAssetAccess.Unavailable)
+        correctedPresentationDuration(asset) ?: asset
     }
 
     override suspend fun findReusableBySourceId(sourceId: String): VideoAsset? = withContext(Dispatchers.IO) {
@@ -137,19 +139,49 @@ internal class VideoAssetStore @Inject constructor(
             drainPendingLocked()
             read().filter { it.sourceId == sourceId }
         }
-        candidates.sortedByDescending { it.version }.firstOrNull(::readable)
+        val reusable = candidates.sortedByDescending { it.version }.firstOrNull(::readable) ?: return@withContext null
+        correctedPresentationDuration(reusable) ?: reusable
     }
 
     override suspend fun lease(id: String): VideoLease? = withContext(Dispatchers.IO) {
-        val asset = mutex.withLock {
+        val stored = mutex.withLock {
             drainPendingLocked()
             read().firstOrNull { it.id == id }
         } ?: return@withContext null
-        if (!readable(asset)) {
-            return@withContext VideoLease(asset.copy(access = VideoAssetAccess.Unavailable)) {}
+        if (!readable(stored)) {
+            return@withContext VideoLease(stored.copy(access = VideoAssetAccess.Unavailable)) {}
         }
+        val asset = correctedPresentationDuration(stored) ?: stored
         mutex.withLock { leases[id] = (leases[id] ?: 0) + 1 }
         VideoLease(asset) { releaseLease(id) }
+    }
+
+    /**
+     * Issue #124 兼容：旧版导入的 MP4 记录可能仍以 MediaMetadataRetriever 的媒体时长（mdhd）
+     * 作为 durationUs，且缺少 fingerprintDurationUs。这里仅按容器展示时长（mvhd）纠正可编辑/
+     * 可导出边界并回写登记表，保留素材 ID、原指纹、version、access 及草稿数据；
+     * fingerprintDurationUs 沿用旧记录值，确保旧草稿原片重新关联与重复导入的指纹不变。
+     */
+    private suspend fun correctedPresentationDuration(asset: VideoAsset): VideoAsset? {
+        val metadata = asset.metadata
+        val presentationUs = when (val access = asset.access) {
+            is VideoAssetAccess.Uri -> Mp4PresentationDuration.read(context, access.uri.toUri(), null)
+            is VideoAssetAccess.File -> Mp4PresentationDuration.read(
+                context,
+                Uri.fromFile(File(access.path)),
+                access.path,
+            )
+            VideoAssetAccess.Unavailable -> null
+        } ?: return null
+        if (presentationUs <= 0 || presentationUs >= metadata.durationUs) return null
+        val corrected = asset.copy(metadata = metadata.copy(durationUs = presentationUs))
+        return mutex.withLock {
+            val records = read()
+            val current = records.firstOrNull { it.id == asset.id } ?: return@withLock null
+            if (current != asset) return@withLock null
+            write(records.map { if (it.id == asset.id) corrected else it })
+            corrected
+        }
     }
 
     override suspend fun adopt(file: File, displayName: String, sourceId: String): VideoAsset =
@@ -327,7 +359,7 @@ internal class VideoAssetStore @Inject constructor(
         displayName = metadata.displayName,
         sizeBytes = metadata.sizeBytes,
         modifiedMs = metadata.modifiedMs,
-        durationUs = metadata.durationUs,
+        durationUs = metadata.fingerprintDurationUs,
         displayWidth = metadata.displayWidth,
         displayHeight = metadata.displayHeight,
     )
@@ -429,6 +461,7 @@ internal class VideoAssetStore @Inject constructor(
             val metadata = asset.metadata
             put("displayName", metadata.displayName)
             put("durationUs", metadata.durationUs)
+            put("fingerprintDurationUs", metadata.fingerprintDurationUs)
             put("rotation", metadata.rotationDegrees)
             put("displayWidth", metadata.displayWidth)
             put("displayHeight", metadata.displayHeight)
@@ -470,6 +503,7 @@ internal class VideoAssetStore @Inject constructor(
                 hdr = metadata.optBoolean("hdr"),
                 seekable = metadata.optBoolean("seekable", true),
                 modifiedMs = metadata.optLong("modifiedMs"),
+                fingerprintDurationUs = metadata.optLong("fingerprintDurationUs", metadata.optLong("durationUs")),
             ),
             version = value.optInt("version", 1),
             sourceId = value.optString("sourceId").takeUnless(String::isEmpty),

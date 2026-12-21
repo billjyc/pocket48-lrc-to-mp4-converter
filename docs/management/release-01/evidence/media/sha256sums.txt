@@ -1,0 +1,3 @@
+340c93386118df77453947ee09bfec0a663866a619956f599203cba36045e663  docs/management/release-01/evidence/media/export-composition-5s.mp4
+45d09b5e44a17d87499d686ab869ba0bb24c322275f14ce34dee00c52bc48c25  docs/management/release-01/evidence/media/export-editlist-tail.mp4
+8f17a1c83687299c1fec57ec6e7f7b86ed1f2d836981d485752e3b398ea8fd06  docs/management/release-01/evidence/media/export-puredanmu-sample.mp4
