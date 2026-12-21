@@ -1436,6 +1436,28 @@ class EditorViewModelTest {
     }
 
     @Test
+    fun savedReplayAlreadyBoundToProjectIsNotAdoptedOrRewrittenAgain() {
+        val downloads = FakeReplayDownloads(downloadables = setOf(replayLink))
+        downloads.state.value = ReplayDownloadState.Saved("replay-123456", "video-1", "回放.mp4", 1_024L)
+        val drafts = RecordingDrafts(
+            restoredDraft(videoSourceId = "video-1", source = CommentSource.Link(replayLink)),
+        )
+        exercise(drafts = drafts, videos = ImportableVideos(), replayDownloads = downloads) { model, _ ->
+            assertEquals("video-1", model.uiState.value.video?.id)
+            advanceUntilIdle()
+            assertTrue("已绑定同一素材时不得重复写入回放绑定", drafts.videoBindings.isEmpty())
+            model.onEvent(
+                EditorUiEvent.SaveClip(
+                    ProjectClip("", "片段", ExportRange(1_000_000L, 2_000_000L)),
+                    requestId = "after-replay",
+                ),
+            )
+            advanceUntilIdle()
+            assertTrue(model.uiState.value.clipOperationResult?.success == true)
+        }
+    }
+
+    @Test
     fun manualReplacementIsPersistedAndSurvivesForceStopRestore() {
         val downloads = FakeReplayDownloads(downloadables = setOf(replayLink))
         val drafts = RecordingDrafts(

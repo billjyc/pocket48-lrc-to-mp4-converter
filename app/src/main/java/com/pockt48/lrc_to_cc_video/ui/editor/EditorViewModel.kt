@@ -1851,6 +1851,8 @@ internal class EditorViewModel @Inject constructor(
     /** 下载完成后把登记好的素材设为当前底片，复用本地导入的落点。 */
     private fun adoptDownloadedReplay(assetId: String) {
         val project = draftId ?: return
+        // 项目已经绑定同一回放素材时无需重复关联与回写，避免无意义 revision 推进。
+        if (videoSourceId == assetId) return
         val previousVideo = videoSourceId
         val generation = videoBindingGeneration
         fun canAttach() = draftId == project && videoSourceId == previousVideo &&
