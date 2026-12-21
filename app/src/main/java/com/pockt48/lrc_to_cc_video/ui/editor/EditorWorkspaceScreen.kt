@@ -63,6 +63,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -174,6 +175,9 @@ internal fun EditorWorkspaceScreen(
     var confirmAiDownload by rememberSaveable { mutableStateOf(false) }
     var chooseTemplatePicture by rememberSaveable { mutableStateOf(false) }
     val panelStates = rememberSaveableStateHolder()
+    val resources = LocalResources.current
+    val clipAddedMessage = stringResource(R.string.ai_clip_added)
+    val clipInvalidDefault = stringResource(R.string.ai_clip_invalid_default)
     val style = state.style
     val picture = style.customBackground
     LaunchedEffect(picture?.image, style.size) { onOutputRequest(style) }
@@ -421,6 +425,24 @@ internal fun EditorWorkspaceScreen(
                                                                     kind = LocateKind.Chapter,
                                                                 ),
                                                             )
+                                                        }
+                                                    },
+                                                    onAddHighlight = aiState?.let { ai ->
+                                                        { highlight ->
+                                                            when (val resolved = state.resolveAiHighlightClip(ai, highlight.id)) {
+                                                                is AiClipImportResolution.Ready -> {
+                                                                    onEvent(EditorUiEvent.AddAiClip(resolved.import))
+                                                                    onEvent(EditorUiEvent.PickPanel(Panel.Clips))
+                                                                    clipAddedMessage
+                                                                }
+                                                                is AiClipImportResolution.Duplicate ->
+                                                                    resources.getString(
+                                                                        R.string.ai_clip_duplicate,
+                                                                        resolved.existingClipTitle,
+                                                                    )
+                                                                is AiClipImportResolution.Invalid ->
+                                                                    resolved.message.ifBlank { clipInvalidDefault }
+                                                            }
                                                         }
                                                     },
                                                 ),

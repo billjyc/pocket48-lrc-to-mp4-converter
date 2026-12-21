@@ -1,0 +1,60 @@
+UE-06 (#104) 验证结果摘要（2026-12-21，worktree /Users/xli62/AndroidStudioProjects/Lrctoccvideo-ue06）
+
+基线: origin/main e831ff0（包含 UE-04 c317b1f）
+实现提交: 3b0b7d9；审查修复提交: 5a4797b；合并最新 main 提交: 8d3b4e6
+设备: OPPO PGFM10, Android 16 (API 36)，约 354dp 宽
+
+1) JVM 单元测试
+命令: ./gradlew :app:testDebugUnitTest
+结果: BUILD SUCCESSFUL; 931 个用例，0 失败/错误（合并 main 后，含 UE-04/UE-05 回归）
+新增/扩展: ProjectClipRulesTest(11), ClipAiImportTest(5), ProjectDraftRecordRulesTest(+3),
+           EditorViewModelTest(+4: 片段 CRUD/冲突/撤销、AI 添加去重恢复、编辑已删失败、存储失败重试)
+
+2) 构建与 Lint
+命令: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
+结果: BUILD SUCCESSFUL; Lint 0 errors，132 项基线既有警告级检查
+
+3) 真机仪器化（最终代码）
+新增:
+  ClipsPanelWorkflowTest 17/17 PASS
+  Ue06EvidenceTest 5/5 PASS
+核心/预览/导出一轮回归:
+  UnifiedWorkspaceTest 7, EditorWorkspaceScreenTest 11, UnifiedPlaybackTimelineTest 6,
+  PlaybackLifecycleTest 1, ExportRangeControlsTest 2, FullscreenPreviewZoomTest 2,
+  VideoAssetPanelTest 9, RelinkSheetTest 2  -> 40/40 PASS
+存储/AI:
+  ProjectDraftStoreRecoveryTest 6, ProjectDraftStoreTest 1, AiWorkspaceScreenTest 26 -> 33/33 PASS
+合计: 95/95 PASS
+最后预览逻辑修复后复跑: ClipsPanelWorkflowTest(17)+UnifiedPlaybackTimelineTest(6) = 23/23 PASS
+
+合并最新 main（含 UE-04/UE-05）后复验:
+  JVM 931/931 PASS；assembleDebug/AndroidTest 与 lintDebug 通过（0 errors，132 项基线警告）
+  真机批次1: ClipsPanelWorkflowTest 17 + AiPanelWorkflowTest 15 + Ue06EvidenceTest 5 +
+            UnifiedWorkspaceTest 7 + EditorWorkspaceScreenTest 11 + UnifiedPlaybackTimelineTest 6 +
+            ProjectDraftStoreRecoveryTest 6 = 67/67 PASS
+  真机批次2: ExoVideoPlayerTest 16 + PlaybackReviewRegressionTest 15 + AiWorkspaceScreenTest 26 = 57/57 PASS
+  合并后真机合计 124/124 PASS
+
+交付收尾补充（合并 main 后新增真实 Store + 真实 EditorViewModel 端到端）:
+  Ue06EndToEndFlowTest 1/1 PASS（AI 推荐 resolveAiHighlightClip → AddAiClip → 编辑保留原推荐 →
+  手动新建 → 顺序调整 → 选择 → 预览终点停止/退出锚点恢复 → 保存 → 重新打开恢复顺序/选择/契约；
+  跨项目/跨素材 AI 结果拒绝）
+  按类复跑: ClipsPanelWorkflowTest 17, AiPanelWorkflowTest 15, UnifiedWorkspaceTest 7,
+  EditorWorkspaceScreenTest 11, UnifiedPlaybackTimelineTest 6, ProjectDraftStoreRecoveryTest 6,
+  PlaybackReviewRegressionTest 15, PlaybackLifecycleTest 1, RelinkSheetTest 2,
+  VideoAssetPanelTest 9, ProjectDraftStoreTest 1 + Ue06EndToEndFlowTest 1 = 91/91 PASS
+  （OPPO 安装校验绕过已 restore，设备状态恢复正常）
+
+4) 证据截图（真机脱敏夹具）
+docs/management/ue-06/evidence/screenshots-device/
+  01-clips-empty.png
+  02-clips-mixed-list.png
+  03-clip-edit-dialog.png
+  04-clips-order-selection.png
+  05-clips-compact-large-font.png
+
+NOT TESTED:
+- 真实在线 AI 分析/付费与真实结果加入
+- 真实 30 分钟+ 长视频真机剪辑/导出/播放端到端
+- 物理旋转/TalkBack 人工语音/软键盘专项
+- 实际导出文件校验（本阶段未改导出引擎，沿用既有导出证据）

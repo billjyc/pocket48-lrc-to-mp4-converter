@@ -1,5 +1,6 @@
 package com.pockt48.lrc_to_cc_video.data.settings
 
+import com.pockt48.lrc_to_cc_video.domain.model.ClipOrigin
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectClip
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
@@ -37,6 +38,17 @@ internal object ProjectDraftRecordRules {
                 clip.assetId?.let { put("assetId", it) }
                 clip.fingerprint?.let { put("fingerprint", it) }
                 clip.recommendationRef?.let { put("recommendationRef", it) }
+                put("origin", clip.origin.wire)
+                clip.originalRange?.let { original ->
+                    original.endUs?.let { originalEnd ->
+                        put("originalRange", JSONObject().apply {
+                            put("startUs", original.startUs)
+                            put("endUs", originalEnd)
+                            put("keepContext", original.keepContext)
+                        })
+                    }
+                }
+                clip.sourceResultVersion?.let { put("sourceResultVersion", it) }
             })
         }
     }
@@ -52,6 +64,21 @@ internal object ProjectDraftRecordRules {
             val startUs = range.getLong("startUs")
             val endUs = range.getLong("endUs")
             require(startUs >= 0L && endUs > startUs) { "片段区间无效" }
+            val recommendationRef = item.optString("recommendationRef").takeIf { it.isNotBlank() }
+            val origin = ClipOrigin.fromWire(item.optString("origin").takeIf { it.isNotBlank() })
+                ?: if (recommendationRef != null) ClipOrigin.AiHighlight else ClipOrigin.Manual
+            val isAi = origin == ClipOrigin.AiHighlight
+            val originalRange = if (!isAi) null else item.optJSONObject("originalRange")?.let { original ->
+                val originalStart = original.optLong("startUs", -1L)
+                val originalEnd = original.optLong("endUs", -1L)
+                // 可选审计字段损坏时安全忽略，不丢弃整个片段。
+                if (originalStart >= 0L && originalEnd > originalStart) {
+                    ExportRange(originalStart, originalEnd, original.optBoolean("keepContext", true))
+                } else null
+            }
+            val sourceResultVersion = if (!isAi) null else {
+                item.optLong("sourceResultVersion", -1L).takeIf { it >= 0L }
+            }
             ProjectClip(
                 id = id,
                 title = item.getString("title"),
@@ -59,7 +86,10 @@ internal object ProjectDraftRecordRules {
                 selected = item.optBoolean("selected", true),
                 assetId = item.optString("assetId").takeIf { it.isNotBlank() },
                 fingerprint = item.optString("fingerprint").takeIf { it.isNotBlank() },
-                recommendationRef = item.optString("recommendationRef").takeIf { it.isNotBlank() },
+                recommendationRef = if (isAi) recommendationRef else null,
+                origin = if (isAi) ClipOrigin.AiHighlight else ClipOrigin.Manual,
+                originalRange = originalRange,
+                sourceResultVersion = sourceResultVersion,
             )
         }
     }
@@ -122,5 +152,5 @@ internal object ProjectDraftRecordRules {
 
     /** 片段编辑冲突重放规则：目标片段在最新草稿中完全未变才允许重放。 */
     fun clipUnchanged(latest: List<ProjectClip>, target: ProjectClip): Boolean =
-        latest.firstOrNull { it.id == target.id } == target
+        com.pockt48.lrc_to_cc_video.domain.model.ProjectClipRules.clipUnchanged(latest, target)
 }

@@ -36,6 +36,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
 import com.pockt48.lrc_to_cc_video.domain.model.OpenTarget
 import com.pockt48.lrc_to_cc_video.domain.model.Panel
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectClip
+import com.pockt48.lrc_to_cc_video.domain.model.ProjectClipRules
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadState
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayMediaSource
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
@@ -1959,6 +1960,347 @@ class EditorViewModelTest {
         override suspend fun adopt(file: java.io.File, displayName: String, sourceId: String) = error("unused")
     }
 
+    @Test
+    fun clipCrudMoveSelectionUndoAndConflictPersistInUserOrder() = runTest {
+        val drafts = RecordingDrafts(restoredDraft(videoSourceId = "video-1"))
+        exercise(drafts = drafts, videos = AvailableVideos) { model, _ ->
+            assertTrue(model.uiState.value.playbackDurationUs >= 10_000_000L)
+            assertTrue(model.uiState.value.clips.isEmpty())
+
+            model.onEvent(
+                EditorUiEvent.SaveClip(
+                    ProjectClip("", "   ", ExportRange(1_000_000L, 4_000_000L)),
+                    requestId = "req-save-1",
+                ),
+            )
+            advanceUntilIdle()
+            val afterFirst = model.uiState.value
+            assertEquals(1, afterFirst.clips.size)
+            val first = afterFirst.clips.single()
+            assertTrue(first.id.isNotBlank())
+            assertEquals("片段 1", first.title)
+            assertEquals(com.pockt48.lrc_to_cc_video.domain.model.ClipOrigin.Manual, first.origin)
+            assertTrue(first.selected)
+            assertEquals("video-1", first.assetId)
+            assertEquals("fp-1", first.fingerprint)
+            assertEquals(1L, afterFirst.revision)
+            assertTrue(afterFirst.clipOperationResult?.success == true)
+            assertEquals("req-save-1", afterFirst.clipOperationResult?.requestId)
+
+            // 手动片段允许重叠/相同范围；每个片段使用稳定 UUID，不依赖列表下标。
+            model.onEvent(
+                EditorUiEvent.SaveClip(
+                    ProjectClip("", "手动二", ExportRange(2_000_000L, 4_000_000L)),
+                    requestId = "req-save-2",
+                ),
+            )
+            advanceUntilIdle()
+            val two = model.uiState.value
+            assertEquals(2, two.clips.size)
+            val second = two.clips[1]
+            assertEquals("手动二", second.title)
+            assertTrue(second.id != first.id)
+
+            model.onEvent(
+                EditorUiEvent.SaveClip(
+                    ProjectClip("", "坏区间", ExportRange(-1L, 1_000_000L)),
+                    requestId = "req-bad",
+                ),
+            )
+            advanceUntilIdle()
+            val afterBad = model.uiState.value
+            assertEquals(2, afterBad.clips.size)
+            assertEquals("req-bad", afterBad.clipOperationResult?.requestId)
+            assertEquals(false, afterBad.clipOperationResult?.success)
+            assertTrue(afterBad.clipFeedback?.error?.contains("区间无效") == true)
+
+            // 编辑仅修改本地标题与区间，身份、来源和顺序不变。
+            model.onEvent(
+                EditorUiEvent.SaveClip(
+                    ProjectClipRules.editedClip(first, "改名", ExportRange(1_500_000L, 3_500_000L)),
+                    requestId = "req-edit",
+                ),
+            )
+            advanceUntilIdle()
+            val editedState = model.uiState.value
+            val edited = editedState.clips.first { it.id == first.id }
+            assertEquals("改名", edited.title)
+            assertEquals(1_500_000L, edited.range.startUs)
+            assertEquals(3_500_000L, edited.range.endUs)
+            assertEquals(first.assetId, edited.assetId)
+            assertEquals(first.origin, edited.origin)
+            assertEquals(first.id, editedState.activeClipId)
+            assertEquals(listOf(first.id, second.id), editedState.clips.map { it.id })
+
+            model.onEvent(EditorUiEvent.SetClipSelected(second.id, false))
+            advanceUntilIdle()
+            assertTrue(model.uiState.value.clips[1].selected.not())
+            assertEquals(first.id, model.uiState.value.clips[0].id)
+
+            model.onEvent(EditorUiEvent.SelectAllClips)
+            advanceUntilIdle()
+            assertTrue(model.uiState.value.clips.all { it.selected })
+            model.onEvent(EditorUiEvent.ClearClipSelection)
+            advanceUntilIdle()
+            assertTrue(model.uiState.value.clips.none { it.selected })
+            model.onEvent(EditorUiEvent.SetClipSelected(first.id, true))
+            advanceUntilIdle()
+            assertTrue(model.uiState.value.clips.first { it.id == first.id }.selected)
+
+            // 按 ID 重排：把第二段移到第一段之前；选择状态随 ID 保持。
+            model.onEvent(EditorUiEvent.MoveClip(second.id, first.id, placeAfter = false))
+            advanceUntilIdle()
+            val movedState = model.uiState.value
+            assertEquals(listOf(second.id, first.id), movedState.clips.map { it.id })
+            assertTrue(movedState.clips.first { it.id == first.id }.selected)
+            assertTrue(movedState.clips.first { it.id == second.id }.selected.not())
+
+            // 删除当前 active 片段：activeClipId 清理，并提供可撤销副本。
+            model.onEvent(EditorUiEvent.RemoveClip(first.id))
+            advanceUntilIdle()
+            val removedState = model.uiState.value
+            assertEquals(listOf(second.id), removedState.clips.map { it.id })
+            assertNull(removedState.activeClipId)
+            val undo = removedState.clipUndo
+            assertNotNull(undo)
+            assertEquals(first.id, undo?.clip?.id)
+            assertEquals(1, undo?.index)
+
+            model.onEvent(EditorUiEvent.UndoRemoveClip)
+            advanceUntilIdle()
+            val undone = model.uiState.value
+            assertEquals(listOf(second.id, first.id), undone.clips.map { it.id })
+            assertNull(undone.clipUndo)
+            assertTrue(undone.clips.first { it.id == first.id }.selected)
+
+            // 外部修改造成 revision 冲突：重排不静默覆盖，重载最新草稿并提示重试。
+            drafts.simulateExternalEdit { latest ->
+                latest.copy(
+                    revision = latest.revision + 1,
+                    clips = latest.clips.map { clip ->
+                        if (clip.id == second.id) clip.copy(title = "外部更新标题") else clip
+                    },
+                )
+            }
+            model.onEvent(EditorUiEvent.MoveClip(first.id, second.id, placeAfter = false))
+            advanceUntilIdle()
+            val conflictState = model.uiState.value
+            assertEquals("外部更新标题", conflictState.clips.first { it.id == second.id }.title)
+            assertEquals(listOf(second.id, first.id), conflictState.clips.map { it.id })
+            assertTrue(conflictState.clipFeedback?.error?.contains("更新") == true)
+            assertEquals(drafts.currentDraft?.revision, conflictState.revision)
+
+            // 编辑已有片段可基于最新草稿重放一次（目标片段未变时）。
+            val currentSecond = conflictState.clips.first { it.id == second.id }
+            drafts.simulateExternalEdit { latest -> latest.copy(revision = latest.revision + 1) }
+            model.onEvent(
+                EditorUiEvent.SaveClip(
+                    ProjectClipRules.editedClip(currentSecond, "重新保存", ExportRange(2_100_000L, 3_900_000L)),
+                    requestId = "req-replay",
+                ),
+            )
+            advanceUntilIdle()
+            val replayed = model.uiState.value
+            assertEquals("重新保存", replayed.clips.first { it.id == second.id }.title)
+            assertEquals(2_100_000L, replayed.clips.first { it.id == second.id }.range.startUs)
+            assertEquals(drafts.currentDraft?.revision, replayed.revision)
+        }
+    }
+
+    @Test
+    fun aiHighlightClipsDedupePreserveOriginalRangeAndSupportRestore() = runTest {
+        val drafts = RecordingDrafts(restoredDraft(videoSourceId = "video-1"))
+        exercise(drafts = drafts, videos = AvailableVideos) { model, _ ->
+            val import = com.pockt48.lrc_to_cc_video.domain.model.AiClipImport(
+                recommendationRef = ProjectClipRules.recommendationRef("s|demo", "job-1", 2L, "h1"),
+                effectiveRange = ExportRange(1_500_000L, 3_500_000L, keepContext = true),
+                originalRange = ExportRange(1_000_000L, 4_000_000L, keepContext = true),
+                sourceResultVersion = 2L,
+                assetId = "video-1",
+                fingerprint = "fp-1",
+            )
+            model.onEvent(EditorUiEvent.AddAiClip(import, requestId = "add-1"))
+            advanceUntilIdle()
+            val added = model.uiState.value
+            assertEquals(1, added.clips.size)
+            val aiClip = added.clips.single()
+            assertEquals(com.pockt48.lrc_to_cc_video.domain.model.ClipOrigin.AiHighlight, aiClip.origin)
+            assertEquals("片段 1", aiClip.title)
+            assertEquals(1_500_000L, aiClip.range.startUs)
+            assertEquals(ExportRange(1_000_000L, 4_000_000L, keepContext = true), aiClip.originalRange)
+            assertEquals(2L, aiClip.sourceResultVersion)
+            assertTrue(aiClip.recommendationRef!!.startsWith("ai:"))
+            assertEquals("video-1", aiClip.assetId)
+            assertTrue(aiClip.selected)
+
+            // 同一推荐重复加入：仅反馈，不新增片段。
+            model.onEvent(EditorUiEvent.AddAiClip(import, requestId = "add-dup"))
+            advanceUntilIdle()
+            val dup = model.uiState.value
+            assertEquals(1, dup.clips.size)
+            assertEquals("add-dup", dup.clipOperationResult?.requestId)
+            assertEquals(false, dup.clipOperationResult?.success)
+            assertEquals(aiClip.id, dup.clipOperationResult?.duplicateClipId)
+            assertTrue(dup.clipFeedback?.notice?.contains("已在片段列表") == true)
+
+            // 用户编辑不覆盖 AI 原始推荐区间。
+            model.onEvent(
+                EditorUiEvent.SaveClip(
+                    ProjectClipRules.editedClip(aiClip, "我的高光", ExportRange(2_000_000L, 3_000_000L)),
+                    requestId = "edit-ai",
+                ),
+            )
+            advanceUntilIdle()
+            val edited = model.uiState.value.clips.single()
+            assertEquals("我的高光", edited.title)
+            assertEquals(2_000_000L, edited.range.startUs)
+            assertEquals(aiClip.originalRange, edited.originalRange)
+            assertEquals(aiClip.recommendationRef, edited.recommendationRef)
+            assertEquals(com.pockt48.lrc_to_cc_video.domain.model.ClipOrigin.AiHighlight, edited.origin)
+
+            // 恢复推荐区间只重置当前区间，不改其它本地字段。
+            model.onEvent(EditorUiEvent.RestoreRecommendation(aiClip.id, requestId = "restore"))
+            advanceUntilIdle()
+            val restored = model.uiState.value.clips.single()
+            assertEquals(1_000_000L, restored.range.startUs)
+            assertEquals(4_000_000L, restored.range.endUs)
+            assertEquals("我的高光", restored.title)
+            assertEquals(aiClip.originalRange, restored.originalRange)
+
+            // 重新分析产生新版本推荐：不覆盖旧片段；新推荐单独加入。
+            val newVersionImport = import.copy(
+                recommendationRef = ProjectClipRules.recommendationRef("s|demo", "job-1", 3L, "h1"),
+                effectiveRange = ExportRange(1_200_000L, 3_800_000L),
+                sourceResultVersion = 3L,
+            )
+            model.onEvent(EditorUiEvent.AddAiClip(newVersionImport, requestId = "add-v3"))
+            advanceUntilIdle()
+            val afterReanalysis = model.uiState.value
+            assertEquals(2, afterReanalysis.clips.size)
+            assertEquals("我的高光", afterReanalysis.clips.first { it.id == aiClip.id }.title)
+            assertEquals(1_000_000L, afterReanalysis.clips.first { it.id == aiClip.id }.range.startUs)
+            assertEquals(3L, afterReanalysis.clips[1].sourceResultVersion)
+
+            // 混入手动片段并调整顺序/选择，持久化快照保持用户顺序与选择。
+            model.onEvent(
+                EditorUiEvent.SaveClip(
+                    ProjectClip("", "手动片段", ExportRange(5_000_000L, 6_000_000L)),
+                    requestId = "manual",
+                ),
+            )
+            advanceUntilIdle()
+            val mixed = model.uiState.value
+            val manual = mixed.clips.last()
+            assertEquals(3, mixed.clips.size)
+            assertEquals(com.pockt48.lrc_to_cc_video.domain.model.ClipOrigin.Manual, manual.origin)
+            model.onEvent(EditorUiEvent.MoveClip(manual.id, aiClip.id, placeAfter = false))
+            advanceUntilIdle()
+            model.onEvent(EditorUiEvent.SetClipSelected(afterReanalysis.clips[1].id, false))
+            advanceUntilIdle()
+            val finalState = model.uiState.value
+            assertEquals(listOf(manual.id, aiClip.id, afterReanalysis.clips[1].id), finalState.clips.map { it.id })
+            val persisted = drafts.currentDraft
+            assertNotNull(persisted)
+            assertEquals(finalState.clips, persisted?.clips)
+            assertEquals(listOf(true, true, false), persisted?.clips?.map { it.selected })
+            assertEquals(ExportRange(1_000_000L, 4_000_000L, keepContext = true), persisted?.clips?.first { it.id == aiClip.id }?.originalRange)
+
+            // 来源不一致的导入不得进入当前项目片段。
+            model.onEvent(
+                EditorUiEvent.AddAiClip(import.copy(recommendationRef = "ai:other", assetId = "other-asset"), requestId = "bad-asset"),
+            )
+            advanceUntilIdle()
+            assertEquals(3, model.uiState.value.clips.size)
+            assertEquals(false, model.uiState.value.clipOperationResult?.success)
+            assertTrue(model.uiState.value.clipFeedback?.error?.contains("不一致") == true)
+
+            // 超出素材范围的导入被拒绝。
+            model.onEvent(
+                EditorUiEvent.AddAiClip(
+                    import.copy(
+                        recommendationRef = "ai:oob",
+                        effectiveRange = ExportRange(9_900_000L, 12_000_000L),
+                        originalRange = ExportRange(9_900_000L, 12_000_000L),
+                    ),
+                    requestId = "bad-range",
+                ),
+            )
+            advanceUntilIdle()
+            assertEquals(3, model.uiState.value.clips.size)
+            assertTrue(model.uiState.value.clipFeedback?.error?.contains("区间无效") == true)
+        }
+    }
+
+    @Test
+    fun editingDeletedClipFailsInsteadOfCreatingManualReplacement() = runTest {
+        val drafts = RecordingDrafts(restoredDraft(videoSourceId = "video-1"))
+        exercise(drafts = drafts, videos = AvailableVideos) { model, _ ->
+            model.onEvent(
+                EditorUiEvent.SaveClip(
+                    ProjectClip("", "待删除", ExportRange(1_000_000L, 2_000_000L)),
+                    requestId = "create",
+                ),
+            )
+            advanceUntilIdle()
+            val created = model.uiState.value.clips.single()
+            model.onEvent(EditorUiEvent.RemoveClip(created.id))
+            advanceUntilIdle()
+            assertTrue(model.uiState.value.clips.isEmpty())
+
+            model.onEvent(
+                EditorUiEvent.SaveClip(
+                    ProjectClipRules.editedClip(created, "改名", ExportRange(1_200_000L, 1_800_000L)),
+                    requestId = "edit-deleted",
+                ),
+            )
+            advanceUntilIdle()
+            val after = model.uiState.value
+            assertTrue("编辑已被删除的片段不得静默创建新的手动片段", after.clips.isEmpty())
+            assertEquals("edit-deleted", after.clipOperationResult?.requestId)
+            assertEquals(false, after.clipOperationResult?.success)
+            assertTrue(after.clipFeedback?.error?.contains("不存在") == true)
+            assertEquals(created.assetId, created.copy(title = "待删除").assetId)
+        }
+    }
+
+    @Test
+    fun clipStorageFailureKeepsStateAndAllowsRetry() = runTest {
+        val drafts = RecordingDrafts(restoredDraft(videoSourceId = "video-1"))
+        exercise(drafts = drafts, videos = AvailableVideos) { model, _ ->
+            val before = model.uiState.value
+            drafts.failNextCommit = com.pockt48.lrc_to_cc_video.domain.repository.ProjectEditResult.StorageFailure(
+                IllegalStateException("disk full"),
+            )
+            model.onEvent(
+                EditorUiEvent.SaveClip(
+                    ProjectClip("", "待重试片段", ExportRange(1_000_000L, 2_000_000L)),
+                    requestId = "retry-save",
+                ),
+            )
+            advanceUntilIdle()
+            val failed = model.uiState.value
+            assertTrue(failed.clips.isEmpty())
+            assertEquals(before.revision, failed.revision)
+            assertEquals("retry-save", failed.clipOperationResult?.requestId)
+            assertEquals(false, failed.clipOperationResult?.success)
+            assertTrue(failed.clipFeedback?.error?.contains("保存片段失败") == true)
+
+            model.onEvent(
+                EditorUiEvent.SaveClip(
+                    ProjectClip("", "待重试片段", ExportRange(1_000_000L, 2_000_000L)),
+                    requestId = "retry-save-2",
+                ),
+            )
+            advanceUntilIdle()
+            val recovered = model.uiState.value
+            assertEquals(1, recovered.clips.size)
+            assertEquals("待重试片段", recovered.clips.single().title)
+            assertEquals(true, recovered.clipOperationResult?.success)
+            assertEquals(1L, recovered.revision)
+            assertEquals(recovered.clips, drafts.currentDraft?.clips)
+        }
+    }
+
     private fun restoredDraft(
         exportMode: ExportMode? = null,
         source: CommentSource? = null,
@@ -2098,8 +2440,42 @@ class EditorViewModelTest {
 
     private class RecordingDrafts(
         draft: com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft? = null,
-    ) : com.pockt48.lrc_to_cc_video.domain.repository.ProjectDrafts {
+    ) : com.pockt48.lrc_to_cc_video.domain.repository.ProjectDrafts,
+        com.pockt48.lrc_to_cc_video.domain.repository.ProjectEditRepository {
         private var persisted = draft
+        val currentDraft: com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft?
+            get() = persisted
+        var failNextCommit: com.pockt48.lrc_to_cc_video.domain.repository.ProjectEditResult? = null
+        val commitRevisions = mutableListOf<Long>()
+        fun simulateExternalEdit(transform: (com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft) -> com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft) {
+            persisted?.let { persisted = transform(it) }
+        }
+        override suspend fun read(id: String): com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft? =
+            persisted?.takeIf { it.id == id }
+        override suspend fun commit(
+            id: String,
+            expectedRevision: Long,
+            mutation: com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraftMutation,
+        ): com.pockt48.lrc_to_cc_video.domain.repository.ProjectEditResult {
+            failNextCommit?.let { failure ->
+                failNextCommit = null
+                return failure
+            }
+            val latest = persisted?.takeIf { it.id == id }
+                ?: return com.pockt48.lrc_to_cc_video.domain.repository.ProjectEditResult.Missing
+            commitRevisions += expectedRevision
+            val conflict = latest.revision != expectedRevision
+            if (conflict && !mutation.canReplayOnConflict(latest)) {
+                return com.pockt48.lrc_to_cc_video.domain.repository.ProjectEditResult.Conflict(latest)
+            }
+            val mutated = mutation.apply(latest)
+            if (mutated == latest) {
+                return com.pockt48.lrc_to_cc_video.domain.repository.ProjectEditResult.Applied(latest)
+            }
+            val updated = mutated.copy(revision = latest.revision + 1)
+            persisted = updated
+            return com.pockt48.lrc_to_cc_video.domain.repository.ProjectEditResult.Applied(updated)
+        }
         val exportModes = mutableListOf<ExportMode>()
         val frameRates = mutableListOf<Pair<String, Int?>>()
         val videoRefs = mutableListOf<Pair<String, String?>>()

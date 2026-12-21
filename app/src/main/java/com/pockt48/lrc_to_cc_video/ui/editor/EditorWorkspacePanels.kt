@@ -164,7 +164,13 @@ internal fun ClipsPanelContent(
     onPreviewClip: (com.pockt48.lrc_to_cc_video.domain.model.ProjectClip) -> Unit = {},
 ) {
     var clipTab by rememberSaveable { mutableStateOf(ClipTab.Range) }
-    ClipsListSection(state, onViewAi, onPreviewClip)
+    ClipsEditorSection(
+        state = state,
+        playback = playback,
+        onEvent = onEvent,
+        onViewAi = onViewAi,
+        onPreviewClip = onPreviewClip,
+    )
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     Text(
         stringResource(R.string.clips_time_settings),
@@ -177,120 +183,6 @@ internal fun ClipsPanelContent(
             onEvent(EditorUiEvent.ExportRangeChanged(it))
         }
         ClipTab.Sync -> TimeSyncControls(state, onEvent, playback)
-    }
-}
-
-@Composable
-private fun ClipsListSection(
-    state: EditorUiState,
-    onViewAi: () -> Unit,
-    onPreviewClip: (com.pockt48.lrc_to_cc_video.domain.model.ProjectClip) -> Unit,
-) {
-    val clips = state.clips
-    Column(Modifier.fillMaxWidth().testTag("clips-list"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                if (clips.isEmpty()) stringResource(R.string.clips_title)
-                else stringResource(R.string.clips_count, clips.size),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f),
-            )
-            if (clips.isNotEmpty()) {
-                Text(
-                    stringResource(R.string.clips_selected_count, clips.count { it.selected }),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        if (clips.isEmpty()) {
-            Surface(
-                Modifier.fillMaxWidth().testTag("clips-empty"),
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.surfaceVariant,
-            ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(stringResource(R.string.clips_empty_title), style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        stringResource(R.string.clips_empty_hint),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            OutlinedButton(
-                onClick = onViewAi,
-                modifier = Modifier.fillMaxWidth().heightIn(min = WorkspaceSpacing.touch),
-                shape = MaterialTheme.shapes.medium,
-            ) { Text(stringResource(R.string.clips_view_ai)) }
-        } else {
-            clips.forEachIndexed { index, clip ->
-                val locateDescription = stringResource(R.string.clips_locate, clip.title)
-                Surface(
-                    Modifier.fillMaxWidth().testTag("clip.${clip.id}.row"),
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                ) {
-                    Row(
-                        Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Box(
-                            Modifier.size(28.dp).clip(CircleShape)
-                                .background(
-                                    if (clip.selected) MaterialTheme.colorScheme.primaryContainer
-                                    else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                ),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                "${index + 1}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (clip.selected) MaterialTheme.colorScheme.onPrimaryContainer
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                clip.title,
-                                style = MaterialTheme.typography.titleMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                "${formatTimelineTime(clip.range.startUs)} – ${formatTimelineTime(clip.range.endUs ?: 0L)}",
-                                style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        if (clip.recommendationRef != null) {
-                            Text(
-                                "AI",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                        TextButton(
-                            onClick = { onPreviewClip(clip) },
-                            enabled = state.ready,
-                            modifier = Modifier.heightIn(min = WorkspaceSpacing.touch)
-                                .testTag("clip.${clip.id}.locate")
-                                .semantics {
-                                    contentDescription = locateDescription
-                                },
-                        ) {
-                            WorkspaceGlyph(
-                                Glyph.Play,
-                                null,
-                                Modifier.size(20.dp),
-                                MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 

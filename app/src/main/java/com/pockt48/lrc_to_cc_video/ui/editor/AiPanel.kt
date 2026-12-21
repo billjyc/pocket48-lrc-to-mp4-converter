@@ -13,7 +13,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -49,6 +54,11 @@ internal data class AiPanelCallbacks(
     /** 高光/章节点击定位到共享播放器；仅宿主执行，面板本身不触发网络或付费。 */
     val onLocateHighlight: ((AiHighlight) -> Unit)? = null,
     val onLocateChapter: ((Int, AiSummaryChapter) -> Unit)? = null,
+    /**
+     * UE-06 独立回调：把已绑定的 AI 高光加入统一片段列表；返回值用于面板即时反馈
+     * （成功/重复/无效原因）。为 null 时不显示加入按钮，保持旧面板行为兼容。
+     */
+    val onAddHighlight: ((AiHighlight) -> String?)? = null,
 )
 
 /** AI 面板任务归属：只有账号、项目与素材绑定均匹配时才展示任务、结果和错误。 */
@@ -293,6 +303,9 @@ internal fun AiPanelLocateSection(
     }
     val hasInvalidRange = highlights.size != result.highlights.size ||
         chapters.size != result.summary.chapters.size
+    var addFeedback by remember(result.jobId, result.resultVersion, callbacks.onAddHighlight != null) {
+        mutableStateOf<String?>(null)
+    }
     Column(
         Modifier.fillMaxWidth().testTag("ai-panel-locate"),
         verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.small),
@@ -312,13 +325,18 @@ internal fun AiPanelLocateSection(
                 color = MaterialTheme.colorScheme.error,
             )
         }
-        if (highlights.isNotEmpty() && callbacks.onLocateHighlight != null) {
+        if (highlights.isNotEmpty() && (callbacks.onLocateHighlight != null || callbacks.onAddHighlight != null)) {
             Text(
                 stringResource(R.string.ai_panel_locate_highlights),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             highlights.forEach { highlight ->
+                val add = callbacks.onAddHighlight?.let { callback ->
+                    {
+                        addFeedback = callback(highlight)
+                    }
+                }
                 AiLocateRow(
                     tag = "ai-panel-locate-highlight-${highlight.id}",
                     title = highlight.title,
@@ -326,6 +344,17 @@ internal fun AiPanelLocateSection(
                     description = stringResource(R.string.ai_panel_locate_highlight, highlight.title),
                     enabled = sourceAvailable,
                     onClick = { callbacks.onLocateHighlight?.invoke(highlight) },
+                    onAdd = add,
+                    addEnabled = sourceAvailable && callbacks.onAddHighlight != null,
+                    addTag = "ai-panel-add-highlight-${highlight.id}",
+                )
+            }
+            addFeedback?.let { message ->
+                Text(
+                    message,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.testTag("ai-panel-add-feedback"),
                 )
             }
         }
@@ -357,6 +386,9 @@ private fun AiLocateRow(
     description: String,
     enabled: Boolean,
     onClick: () -> Unit,
+    onAdd: (() -> Unit)? = null,
+    addEnabled: Boolean = false,
+    addTag: String? = null,
 ) {
     val tint = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
     Row(
@@ -382,6 +414,16 @@ private fun AiLocateRow(
                 style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+        if (onAdd != null) {
+            val addDescription = stringResource(R.string.ai_panel_add_clip_desc, title)
+            TextButton(
+                onClick = onAdd,
+                enabled = addEnabled,
+                modifier = Modifier.heightIn(min = WorkspaceSpacing.touch)
+                    .then(if (addTag != null) Modifier.testTag(addTag) else Modifier)
+                    .semantics { contentDescription = addDescription },
+            ) { Text(stringResource(R.string.ai_panel_add_clip)) }
         }
     }
 }

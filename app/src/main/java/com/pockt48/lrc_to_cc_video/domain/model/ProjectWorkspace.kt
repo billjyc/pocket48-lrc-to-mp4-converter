@@ -11,6 +11,17 @@ internal data class ProjectContext(
     val fingerprint: String? = null,
 )
 
+/** 片段来源：手动创建或从 AI 高光显式加入；两者共用同一项目片段集合。 */
+internal enum class ClipOrigin(val wire: String) {
+    Manual("manual"),
+    AiHighlight("ai"),
+    ;
+
+    companion object {
+        fun fromWire(value: String?): ClipOrigin? = entries.firstOrNull { it.wire == value }
+    }
+}
+
 /**
  * 项目片段：只引用素材与推荐记录，不保存位图、视频内容或整份留言。
  * 列表物理顺序即导出顺序；[range] 为半开区间 [startUs, endUs)。
@@ -24,7 +35,16 @@ internal data class ProjectClip(
     val fingerprint: String? = null,
     /** 账号私有推荐记录的不透明引用；手动片段为 null。 */
     val recommendationRef: String? = null,
-)
+    /** 来源标识；旧草稿缺失时按 recommendationRef 推导。 */
+    val origin: ClipOrigin = if (recommendationRef != null) ClipOrigin.AiHighlight else ClipOrigin.Manual,
+    /** AI 原始推荐区间（只读审计与恢复推荐用）；用户编辑 range 不会改写此字段。 */
+    val originalRange: ExportRange? = null,
+    /** 加入片段时对应的 AI 结果版本。 */
+    val sourceResultVersion: Long? = null,
+) {
+    val isAiHighlight: Boolean get() = origin == ClipOrigin.AiHighlight
+    val endUs: Long? get() = range.endUs
+}
 
 internal data class EditList(
     val revision: Long,

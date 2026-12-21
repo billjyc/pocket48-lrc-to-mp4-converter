@@ -938,7 +938,9 @@ internal fun AiPanelResultContent(
                 Text(overview, style = MaterialTheme.typography.bodyMedium)
             }
         }
-        if (callbacks.onLocateHighlight != null || callbacks.onLocateChapter != null) {
+        if (callbacks.onLocateHighlight != null || callbacks.onLocateChapter != null ||
+            callbacks.onAddHighlight != null
+        ) {
             AiPanelLocateSection(
                 result = result,
                 sourceAvailable = sourceAvailable,
