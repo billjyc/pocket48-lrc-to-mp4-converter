@@ -1,0 +1,7 @@
+device=model=NOH-AN00 sdk=31
+supported720p60=true
+encoders=[OMX.hisi.video.encoder.avc:supports720p60=true, c2.android.avc.encoder:supports720p60=true, OMX.google.h264.encoder:supports720p60=true]
+filename=幕刻_20261221_232505_672_d6349078.mp4 bytes=428690 tracks=[audio/mp4a-latm, video/avc:1280x720]
+container=ContainerResult(passed=true, failures=[], ptsStats=PtsStats(sampleCount=90, firstPtsUs=0, lastPtsUs=1483333, spanUs=1483333, averageFps=60.0000134831491, minIntervalUs=16666, maxIntervalUs=16667, meanIntervalUs=16666.662921348314, intervalDistributionUs={16666=30, 16667=59}, duplicateTimestampCount=0, nonMonotonicCount=0, strictlyIncreasing=true, expectedFrameCount=90, actualFrameCount=90, missingFrameCount=0, extraFrameCount=0, targetDurationUs=1500000, actualDurationUs=1500000, durationDeltaUs=0, frameRateTolerancePolicy=PENDING), expectedFrameCount=90, targetDurationUs=1500000, actualDurationUs=1500000, codedWidthPx=1280, codedHeightPx=720, rotationDegrees=0, displayWidthPx=1280, displayHeightPx=720, actualFrameCount=90, missingFrameCount=0, extraFrameCount=0, frameRateTolerancePolicy=PENDING)
+durationMs=1509 width=1280 height=720 hasAudio=yes
+expected=1280x720@60fps,h264+aac,1.500s,90frames
