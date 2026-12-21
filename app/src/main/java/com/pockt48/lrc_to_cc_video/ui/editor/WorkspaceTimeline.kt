@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.sp
 import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.model.TimelineViewport
 import com.pockt48.lrc_to_cc_video.ui.theme.ViewerAccent
+import com.pockt48.lrc_to_cc_video.ui.theme.ViewerError
 import com.pockt48.lrc_to_cc_video.ui.theme.ViewerForeground
 import com.pockt48.lrc_to_cc_video.ui.theme.ViewerMatte
 import com.pockt48.lrc_to_cc_video.ui.theme.ViewerSecondary
@@ -392,13 +393,13 @@ internal fun PlaybackPreviewBanner(
                     text = playbackError,
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.error,
+                    color = ViewerError,
                 )
                 if (onRetry != null) {
                     TextButton(
                         onClick = onRetry,
                         modifier = Modifier.heightIn(min = WorkspaceSpacing.touch).testTag("playback.retry"),
-                    ) { Text(stringResource(R.string.playback_retry)) }
+                    ) { Text(stringResource(R.string.playback_retry), color = ViewerAccent) }
                 }
             }
         }
@@ -420,7 +421,7 @@ internal fun PlaybackPreviewBanner(
                 TextButton(
                     onClick = { playback.exitPreview() },
                     modifier = Modifier.heightIn(min = WorkspaceSpacing.touch).testTag("playback.exitPreview"),
-                ) { Text(stringResource(R.string.playback_exit_preview)) }
+                ) { Text(stringResource(R.string.playback_exit_preview), color = ViewerAccent) }
             }
         }
         if (error != null) {
@@ -428,7 +429,7 @@ internal fun PlaybackPreviewBanner(
                 text = error,
                 modifier = Modifier.testTag("playback.locateError"),
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.error,
+                color = ViewerError,
             )
         }
     }

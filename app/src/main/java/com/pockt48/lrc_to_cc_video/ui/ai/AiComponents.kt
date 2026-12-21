@@ -162,7 +162,12 @@ internal fun AiNotice(
 
 @Composable
 internal fun AiFakeBadge(modifier: Modifier = Modifier) {
-    AiPill("模拟数据 · Fake", modifier.testTag("ai-fake-badge"), AiNoticeTone.Warning)
+    val largeFont = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
+    AiPill(
+        if (largeFont) "Fake" else "模拟数据 · Fake",
+        modifier.testTag("ai-fake-badge").semantics { contentDescription = "模拟数据 · Fake" },
+        AiNoticeTone.Warning,
+    )
 }
 
 @Composable

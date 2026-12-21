@@ -332,8 +332,11 @@ internal fun VideoThumbnail(
         color = MaterialTheme.colorScheme.surfaceVariant) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             val image = thumbnail
-            if (image == null) Text(stringResource(R.string.phase8_cover_unavailable), style = MaterialTheme.typography.labelSmall)
-            else Image(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+            if (image == null && onPlay == null) {
+                Text(stringResource(R.string.phase8_cover_unavailable), style = MaterialTheme.typography.labelSmall)
+            } else if (image != null) {
+                Image(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+            }
             if (onPlay != null) Surface(shape = CircleShape, color = ViewerMatte, modifier = Modifier.size(if (compact) 25.dp else 44.dp)) {
                 Box(contentAlignment = Alignment.Center) {
                     WorkspaceGlyph(Glyph.Play, null, Modifier.size(if (compact) 14.dp else 22.dp), tint = ViewerForeground)

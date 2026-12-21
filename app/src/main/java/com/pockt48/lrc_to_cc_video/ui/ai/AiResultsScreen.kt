@@ -571,22 +571,40 @@ private fun HighlightCard(
                 Text("勾选参与批量导出", Modifier.padding(start = 8.dp))
             }
         }
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            AiSecondaryButton(
-                "审核 / 调整",
-                onReview,
-                Modifier.weight(1f).testTag("ai-review-${highlight.id}"),
-                enabled = reviewEditable && effective != null,
-            )
-            AiPrimaryButton(
-                "预览原片",
-                onPreview,
-                Modifier.weight(1f).testTag("ai-preview-${highlight.id}"),
-                enabled = canPreview,
-            )
+        val stackActions = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
+        if (stackActions) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                AiSecondaryButton(
+                    "审核 / 调整",
+                    onReview,
+                    Modifier.fillMaxWidth().testTag("ai-review-${highlight.id}"),
+                    enabled = reviewEditable && effective != null,
+                )
+                AiPrimaryButton(
+                    "预览原片",
+                    onPreview,
+                    Modifier.fillMaxWidth().testTag("ai-preview-${highlight.id}"),
+                    enabled = canPreview,
+                )
+            }
+        } else {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                AiSecondaryButton(
+                    "审核 / 调整",
+                    onReview,
+                    Modifier.weight(1f).testTag("ai-review-${highlight.id}"),
+                    enabled = reviewEditable && effective != null,
+                )
+                AiPrimaryButton(
+                    "预览原片",
+                    onPreview,
+                    Modifier.weight(1f).testTag("ai-preview-${highlight.id}"),
+                    enabled = canPreview,
+                )
+            }
         }
     }
 }
