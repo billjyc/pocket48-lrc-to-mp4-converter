@@ -348,9 +348,9 @@ internal class ExportCoordinator @Inject constructor(
         journal.write(record)
     }
 
-    /** 合成只有 Media3 实现，Legacy 引擎没有该路径，因此不受引擎开关影响。 */
+    /** 合成与合并导出只有 Media3 实现，Legacy 引擎没有该路径，因此不受引擎开关影响。 */
     private fun engineFor(kind: ExportEngineKind, plan: ExportPlan): ExportEngine =
-        if (plan.composition) {
+        if (plan.composition || plan.concatenated) {
             media3Engine
         } else {
             when (kind) {

@@ -28,7 +28,10 @@ import com.pockt48.lrc_to_cc_video.domain.model.TextFormat
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
+import com.pockt48.lrc_to_cc_video.domain.model.Delivery
+import com.pockt48.lrc_to_cc_video.domain.model.ExportContent
 import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
+import com.pockt48.lrc_to_cc_video.domain.model.ExportScope
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
@@ -2325,6 +2328,173 @@ class EditorViewModelTest {
         previewPositionUs = previewPositionUs,
     )
 
+    @Test
+    fun startProjectExportFullDanmuSubmitsUnifiedPlan() = exercise { model, exports ->
+        model.openFileFixture("content://sample")
+        advanceUntilIdle()
+        model.onEvent(
+            EditorUiEvent.StartProjectExport(
+                ExportContent.PureDanmu,
+                ExportScope.Full,
+                Delivery.Separate,
+            ),
+        )
+        advanceUntilIdle()
+        val plan = exports.plans.single()
+        assertEquals(ExportMode.PureDanmu, plan.mode)
+        assertEquals(8_000L, plan.durationMs)
+        assertNull(plan.concatenation)
+        assertNull(model.uiState.value.projectExportError)
+    }
+
+    @Test
+    fun startProjectExportSelectedClipsUsesContractOrderNamesAndBatchQueue() {
+        val draft = com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft(
+            id = "clip-project",
+            imported = ImportedComments(
+                name = "片段项目",
+                document = LrcDocument(
+                    listOf(Comment(500, "甲", "一"), Comment(2_500, "乙", "二")),
+                    emptyList(),
+                ),
+            ),
+            style = VideoStyle(size = VideoSize.MEDIUM),
+            source = CommentSource.File("content://clip-project"),
+            clips = listOf(
+                ProjectClip("c1", "第一段", ExportRange(2_500_000L, 5_000_000L), selected = true),
+                ProjectClip("c2", "第二段", ExportRange(500_000L, 2_000_000L), selected = true),
+                ProjectClip("c3", "未选", ExportRange(0L, 500_000L), selected = false),
+            ),
+            frameRateFps = 30,
+        )
+        exercise(drafts = RecordingDrafts(draft)) { clipModel, clipExports ->
+            clipExports.autoSaved = true
+            clipModel.onEvent(
+                EditorUiEvent.StartProjectExport(
+                    ExportContent.PureDanmu,
+                    ExportScope.Selected,
+                    Delivery.Separate,
+                ),
+            )
+            advanceUntilIdle()
+            assertEquals(2, clipExports.plans.size)
+            assertEquals(listOf(2_500_000L, 500_000L), clipExports.plans.map { it.clip.startUs })
+            assertEquals(2, clipExports.plans.mapNotNull { it.outputName }.distinct().size)
+            val batch = clipModel.uiState.value.projectExport
+            assertNotNull(batch)
+            assertEquals(listOf("c1", "c2"), batch!!.items.map { it.itemId })
+            assertEquals(2, batch.succeededCount)
+            assertTrue(clipModel.uiState.value.projectExportVisible)
+        }
+    }
+
+    @Test
+    fun startProjectExportConcatenateSubmitsOneMergedPlanInUserOrder() {
+        val draft = com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft(
+            id = "merge-project",
+            imported = ImportedComments(
+                name = "合并项目",
+                document = LrcDocument(
+                    listOf(Comment(500, "甲", "一"), Comment(2_500, "乙", "二")),
+                    emptyList(),
+                ),
+            ),
+            style = VideoStyle(size = VideoSize.MEDIUM),
+            source = CommentSource.File("content://merge-project"),
+            clips = listOf(
+                ProjectClip("c1", "第一段", ExportRange(2_500_000L, 5_000_000L), selected = true),
+                ProjectClip("c2", "第二段", ExportRange(500_000L, 2_000_000L), selected = true),
+            ),
+            frameRateFps = 30,
+        )
+        exercise(drafts = RecordingDrafts(draft)) { clipModel, clipExports ->
+            clipModel.onEvent(
+                EditorUiEvent.StartProjectExport(
+                    ExportContent.PureDanmu,
+                    ExportScope.Selected,
+                    Delivery.Concatenate,
+                ),
+            )
+            advanceUntilIdle()
+            val plan = clipExports.plans.single()
+            val concat = plan.concatenation
+            assertNotNull(concat)
+            assertEquals(listOf("c1", "c2"), concat!!.segments.map { it.clipId })
+            assertEquals(4_000_000L, concat.totalDurationUs)
+            assertEquals(120L, concat.frameCount)
+            assertEquals(4_000_000L, plan.clip.durationUs)
+            assertTrue(plan.outputName!!.endsWith("_合并.mp4"))
+        }
+    }
+
+    @Test
+    fun startProjectExportInvalidSelectedBlocksWithClipTitleAndReason() {
+        val draft = com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft(
+            id = "invalid-project",
+            imported = ImportedComments(
+                name = "无效片段项目",
+                document = LrcDocument(listOf(Comment(500, "甲", "一"), Comment(2_500, "乙", "二")), emptyList()),
+            ),
+            style = VideoStyle(size = VideoSize.MEDIUM),
+            source = CommentSource.File("content://invalid-project"),
+            clips = listOf(ProjectClip("bad", "越界片段", ExportRange(0L, 60_000_000L), selected = true)),
+            frameRateFps = 30,
+        )
+        exercise(drafts = RecordingDrafts(draft)) { clipModel, clipExports ->
+            clipModel.onEvent(
+                EditorUiEvent.StartProjectExport(
+                    ExportContent.PureDanmu,
+                    ExportScope.Selected,
+                    Delivery.Separate,
+                ),
+            )
+            advanceUntilIdle()
+            assertTrue(clipExports.plans.isEmpty())
+            val error = clipModel.uiState.value.projectExportError.orEmpty()
+            assertTrue(error.contains("越界片段"))
+            assertTrue(error.contains("超出"))
+            assertNull(clipModel.uiState.value.projectExport)
+        }
+    }
+
+    @Test
+    fun projectExportPermissionRevalidatesSnapshotAndSubmitsOnce() = exercise { model, exports ->
+        model.openFileFixture("content://sample")
+        advanceUntilIdle()
+        model.onEvent(
+            EditorUiEvent.StartProjectExport(
+                ExportContent.PureDanmu,
+                ExportScope.Full,
+                Delivery.Separate,
+                ExportPermission.Notifications,
+            ),
+        )
+        advanceUntilIdle()
+        assertTrue(model.uiState.value.awaitingPermission)
+        assertTrue(model.takePermissionRequest(ExportPermission.Notifications))
+        // 权限等待期间修改参数：旧快照必须失效，不得静默用新参数提交。
+        model.onEvent(EditorUiEvent.OffsetChanged("1"))
+        advanceUntilIdle()
+        model.onEvent(EditorUiEvent.PermissionReturned(ExportPermission.Notifications, true))
+        advanceUntilIdle()
+        assertTrue(exports.plans.isEmpty())
+        assertTrue(model.uiState.value.projectExportError!!.contains("已变更"))
+
+        model.onEvent(
+            EditorUiEvent.StartProjectExport(
+                ExportContent.PureDanmu,
+                ExportScope.Full,
+                Delivery.Separate,
+                ExportPermission.Notifications,
+            ),
+        )
+        advanceUntilIdle()
+        assertTrue(model.takePermissionRequest(ExportPermission.Notifications))
+        model.onEvent(EditorUiEvent.PermissionReturned(ExportPermission.Notifications, true))
+        advanceUntilIdle()
+        assertEquals(1, exports.plans.size)
+    }
+
     private fun EditorViewModel.openFileFixture(uri: String) {
         onEvent(EditorUiEvent.ImportRecent(RecentImport("样例", CommentSource.File(uri))))
     }
@@ -2349,9 +2519,28 @@ class EditorViewModelTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
         val exports = FakeExports()
+        val planner = com.pockt48.lrc_to_cc_video.domain.usecase.ProjectExportPlanner(PrepareExportUseCase())
+        val projectExports = com.pockt48.lrc_to_cc_video.data.export.ProjectExportCoordinator(
+            exports, videos, planner,
+            com.pockt48.lrc_to_cc_video.data.export.InMemoryProjectExportQueueStore(),
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + dispatcher),
+        )
         val model = EditorViewModel(
-            FakeComments, exports, PrepareExportUseCase(), dispatcher, recent, prefs, drafts, videos, replayDownloads,
-            environmentCollector, declarationQuery, coordinator, savedState,
+            comments = FakeComments,
+            exports = exports,
+            prepareExport = PrepareExportUseCase(),
+            cpuDispatcher = dispatcher,
+            recent = recent,
+            preferences = prefs,
+            drafts = drafts,
+            videos = videos,
+            replayDownloads = replayDownloads,
+            environmentCollector = environmentCollector,
+            declarationQuery = declarationQuery,
+            capabilityCoordinator = coordinator,
+            projectExportPlanner = planner,
+            projectExports = projectExports,
+            savedState = savedState,
         )
         try {
             advanceUntilIdle()
@@ -2684,12 +2873,20 @@ class EditorViewModelTest {
     private class FakeExports : ExportRepository {
         override val state = MutableStateFlow<ExportState>(ExportState.Idle)
         val plans = mutableListOf<ExportPlan>()
+        var autoSaved = false
+        private var counter = 0
 
         override suspend fun restore() = Unit
 
         override suspend fun submit(plan: ExportPlan) {
             plans += plan
-            state.value = ExportState.Working("test-id")
+            if (autoSaved) {
+                val id = "saved-${++counter}"
+                val name = plan.outputName ?: "$id.mp4"
+                state.value = ExportState.Saved(id, "content://saved/$name", name)
+            } else {
+                state.value = ExportState.Working("test-id")
+            }
         }
 
         override fun cancel(id: String) {

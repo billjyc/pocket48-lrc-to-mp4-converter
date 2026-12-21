@@ -1,0 +1,120 @@
+HOST FFMPEG / FFPROBE VERIFICATION — UE100-B
+tool: ffprobe version 8.1.2 Copyright (c) 2007-2026 the FFmpeg developers
+note: duplicate-frame check: drift/long fixtures are static solid-color marker clips by design; frame counts, PTS and boundary samples are checked instead of raw adjacent-frame equality.
+
+=== 01-concat-composition-720p30.mp4 ===
+stream codec_type=audio codec=aac profile=LC width=None height=None r_frame_rate=0/0 avg_frame_rate=0/0 nb_frames=412 duration=9.550499 sample_rate=44100 channels=2 start_time=0.000000
+stream codec_type=video codec=h264 profile=High width=1280 height=720 r_frame_rate=30/1 avg_frame_rate=30/1 nb_frames=285 duration=9.500000 sample_rate=None channels=None start_time=0.000000
+format duration=9.550499 size=936953 bit_rate=784841
+full_decode rc=0 errors=''
+video_pts: frames=285 first=0.0 last=9.466667 monotonic=True min_step=0.033333 max_step=0.033334
+black_frames=0 luma_min=28.0 luma_max=76.4
+final order: [19,22) 3s -> [9,12) 3s -> [11,13) 2s overlap -> [28.5,30) 1.5s tail = 9.5s / 285 frames
+video t=1.000 red=141/144 blue=0/144 green=0/144
+video t=1.033 red=141/144 blue=0/144 green=0/144
+video t=2.000 red=0/144 blue=141/144 green=0/144
+video t=3.000 red=0/144 blue=144/144 green=0/144
+video t=4.000 red=144/144 blue=0/144 green=0/144
+video t=4.033 red=144/144 blue=0/144 green=0/144
+video t=5.000 red=0/144 blue=144/144 green=0/144
+video t=6.000 red=0/144 blue=144/144 green=0/144
+video t=8.000 red=0/144 blue=141/144 green=0/144
+video t=9.000 red=140/144 blue=0/144 green=0/144
+video t=9.033 red=143/144 blue=0/144 green=0/144
+danmu t=0.100 text_pixels=4159
+danmu t=0.500 text_pixels=4206
+danmu t=3.000 text_pixels=0
+danmu t=5.000 text_pixels=0
+danmu t=5.400 text_pixels=84
+danmu t=6.800 text_pixels=2793
+danmu t=7.400 text_pixels=4220
+danmu t=8.400 text_pixels=4193
+danmu t=9.200 text_pixels=5514
+audio RMS: 0.50=0.0, 0.95=0.0, 1.00=11622.6, 1.05=22166.8, 3.50=0.0, 3.95=0.0, 4.00=7514.0, 4.05=22113.0, 8.50=0.0, 8.95=0.0, 9.00=10202.0, 9.05=22130.0
+
+=== 02-separate-1-m1.mp4 ===
+stream codec_type=audio codec=aac profile=LC width=None height=None r_frame_rate=0/0 avg_frame_rate=0/0 nb_frames=65 duration=1.509297 sample_rate=44100 channels=2 start_time=0.004807
+stream codec_type=video codec=h264 profile=High width=1280 height=720 r_frame_rate=30/1 avg_frame_rate=30/1 nb_frames=45 duration=1.500000 sample_rate=None channels=None start_time=0.000000
+format duration=1.514104 size=477118 bit_rate=2520925
+full_decode rc=0 errors=''
+video_pts: frames=45 first=0.0 last=1.466667 monotonic=True min_step=0.033333 max_step=0.033334
+black_frames=0 luma_min=28.6 luma_max=75.7
+clip m1=[19.5,21.0) manual tail; flash source20s -> 0.5s; negative offset -500ms comment raw20.1->19.6 -> 0.1s
+video t=0.000 red=0/144 blue=144/144 green=0/144
+video t=0.500 red=142/144 blue=0/144 green=0/144
+video t=0.533 red=142/144 blue=0/144 green=0/144
+video t=1.000 red=0/144 blue=142/144 green=0/144
+video t=1.450 red=0/144 blue=142/144 green=0/144
+danmu t=0.000 text_pixels=1455
+danmu t=0.400 text_pixels=2773
+danmu t=1.000 text_pixels=2820
+audio RMS: 0.45=0.0, 0.50=16967.5, 0.55=22016.0, 1.00=0.0
+
+=== 02-separate-2-a1.mp4 ===
+stream codec_type=audio codec=aac profile=LC width=None height=None r_frame_rate=0/0 avg_frame_rate=0/0 nb_frames=64 duration=1.486077 sample_rate=44100 channels=2 start_time=0.020204
+stream codec_type=video codec=h264 profile=High width=1280 height=720 r_frame_rate=30/1 avg_frame_rate=30/1 nb_frames=45 duration=1.500000 sample_rate=None channels=None start_time=0.000000
+format duration=1.506281 size=440002 bit_rate=2336891
+full_decode rc=0 errors=''
+video_pts: frames=45 first=0.0 last=1.466667 monotonic=True min_step=0.033333 max_step=0.033334
+black_frames=0 luma_min=28.0 luma_max=75.4
+clip a1=[9.5,11.0) AI-adjusted; flash source10s -> 0.5s; negative offset -500ms comment raw10.3->9.8 -> 0.3s
+video t=0.000 red=0/144 blue=144/144 green=0/144
+video t=0.500 red=141/144 blue=0/144 green=0/144
+video t=0.533 red=143/144 blue=0/144 green=0/144
+video t=1.000 red=0/144 blue=144/144 green=0/144
+video t=1.450 red=0/144 blue=144/144 green=0/144
+danmu t=0.000 text_pixels=0
+danmu t=0.600 text_pixels=1467
+danmu t=0.900 text_pixels=1473
+danmu t=1.200 text_pixels=1480
+audio RMS: 0.45=0.4, 0.50=20770.2, 0.55=21948.5, 1.00=0.0
+
+=== 03-source-only-1080p30.mp4 ===
+stream codec_type=audio codec=aac profile=LC width=None height=None r_frame_rate=0/0 avg_frame_rate=0/0 nb_frames=86 duration=1.996916 sample_rate=44100 channels=2 start_time=0.007800
+stream codec_type=video codec=h264 profile=High width=1920 height=1080 r_frame_rate=30/1 avg_frame_rate=30/1 nb_frames=60 duration=2.000000 sample_rate=None channels=None start_time=0.000000
+format duration=2.004716 size=408408 bit_rate=1629788
+full_decode rc=0 errors=''
+video_pts: frames=60 first=0.0 last=1.966667 monotonic=True min_step=0.033333 max_step=0.033334
+black_frames=0 luma_min=28.0 luma_max=75.0
+source-only range [10,12) 1080p30; no danmaku; flash source10s -> 0.0s; audio kept
+video t=0.000 red=144/144 blue=0/144 green=0/144
+video t=0.033 red=144/144 blue=0/144 green=0/144
+video t=0.500 red=0/144 blue=144/144 green=0/144
+video t=1.000 red=0/144 blue=144/144 green=0/144
+video t=1.900 red=0/144 blue=144/144 green=0/144
+danmu t=0.500 text_pixels=0
+danmu t=1.000 text_pixels=0
+audio RMS: 0.00=17622.8, 0.05=22004.5, 0.50=0.0, 1.00=0.0
+
+=== 04-pure-danmu-720p30.mp4 ===
+stream codec_type=video codec=h264 profile=High width=1280 height=720 r_frame_rate=30/1 avg_frame_rate=30/1 nb_frames=60 duration=2.000000 sample_rate=None channels=None start_time=0.000000
+format duration=2.000000 size=423547 bit_rate=1694188
+full_decode rc=0 errors=''
+video_pts: frames=60 first=0.0 last=1.966667 monotonic=True min_step=0.033333 max_step=0.033334
+black_frames=0 luma_min=149.0 luma_max=149.1
+pure danmu 720p30 range [0,2); green background; no audio; comment at 0.5s
+video t=0.000 red=0/144 blue=0/144 green=144/144
+video t=0.300 red=0/144 blue=0/144 green=144/144
+video t=0.700 red=0/144 blue=0/144 green=141/144
+video t=1.000 red=0/144 blue=0/144 green=144/144
+video t=1.900 red=0/144 blue=0/144 green=144/144
+danmu t=0.000 text_pixels=0
+danmu t=0.300 text_pixels=0
+danmu t=0.700 text_pixels=857
+danmu t=1.000 text_pixels=891
+danmu t=1.900 text_pixels=899
+
+=== 05-long-video-mid-tail-concat-720p30.mp4 ===
+stream codec_type=audio codec=aac profile=LC width=None height=None r_frame_rate=0/0 avg_frame_rate=0/0 nb_frames=175 duration=4.038798 sample_rate=44100 channels=2 start_time=0.000000
+stream codec_type=video codec=h264 profile=High width=1280 height=720 r_frame_rate=30/1 avg_frame_rate=30/1 nb_frames=120 duration=4.000000 sample_rate=None channels=None start_time=0.000000
+format duration=4.038798 size=506585 bit_rate=1003437
+full_decode rc=0 errors=''
+video_pts: frames=120 first=0.0 last=3.966667 monotonic=True min_step=0.033333 max_step=0.033334
+black_frames=0 luma_min=114.4 luma_max=129.9
+long 30m fixture mid [15:00,15:02) + tail [29:58,30:00) concat 720p30; 4s / 120 frames
+video t=0.000 red=54/144 blue=0/144 green=90/144
+video t=0.500 red=0/144 blue=54/144 green=90/144
+video t=1.900 red=0/144 blue=54/144 green=90/144
+video t=2.000 red=0/144 blue=54/144 green=90/144
+video t=2.500 red=0/144 blue=54/144 green=90/144
+video t=3.900 red=0/144 blue=54/144 green=90/144

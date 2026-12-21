@@ -55,7 +55,16 @@ import com.pockt48.lrc_to_cc_video.domain.repository.RecentImports
 import com.pockt48.lrc_to_cc_video.domain.repository.ReplayDownloads
 import com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets
 import com.pockt48.lrc_to_cc_video.domain.repository.VideoRelinkMismatchException
+import com.pockt48.lrc_to_cc_video.data.export.ProjectExportCoordinator
+import com.pockt48.lrc_to_cc_video.domain.model.Delivery
+import com.pockt48.lrc_to_cc_video.domain.model.ExportContent
+import com.pockt48.lrc_to_cc_video.domain.model.ExportScope
+import com.pockt48.lrc_to_cc_video.domain.model.ProjectExportChoice
 import com.pockt48.lrc_to_cc_video.domain.usecase.PrepareExportUseCase
+import com.pockt48.lrc_to_cc_video.domain.usecase.ProjectExportInput
+import com.pockt48.lrc_to_cc_video.domain.usecase.ProjectExportPlanner
+import com.pockt48.lrc_to_cc_video.domain.usecase.ProjectExportRules
+import com.pockt48.lrc_to_cc_video.domain.usecase.displayText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.net.URI
 import java.util.UUID
@@ -96,6 +105,8 @@ internal class EditorViewModel @Inject constructor(
     private val environmentCollector: DeviceEnvironmentCollector,
     private val declarationQuery: DeclarationCapabilityQuery,
     private val capabilityCoordinator: CapabilityQueryCoordinator,
+    private val projectExportPlanner: ProjectExportPlanner,
+    private val projectExports: ProjectExportCoordinator,
     private val savedState: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
     private val state = MutableStateFlow(EditorUiState())
@@ -117,6 +128,7 @@ internal class EditorViewModel @Inject constructor(
     private var videoSourceId: String? = null
     private var pendingOpenTarget: OpenTarget? = null
     private var pendingPermission: PendingPermission? = null
+    private var pendingProjectExport: PendingProjectExport? = null
     /** 当前已签发但尚未被确认/提交消费的警告确认令牌；失败、取消、权限拒绝或快照失效时撤销。 */
     private var timelineWork: Job? = null
     private var timelineGeneration = 0L
@@ -151,6 +163,12 @@ internal class EditorViewModel @Inject constructor(
 
     private data class PendingPermission(val permission: ExportPermission, val snapshot: ExportSnapshot)
 
+    private data class PendingProjectExport(
+        val permission: ExportPermission,
+        val input: ProjectExportInput,
+        val choice: ProjectExportChoice,
+    )
+
     /** 能力查询触发上下文：项目身份 + 当前项目实际输出规格 + 生效导出模式。 */
     private data class CapabilityTrigger(
         val projectId: String?,
@@ -176,6 +194,13 @@ internal class EditorViewModel @Inject constructor(
             }
         }
         viewModelScope.launch { exports.state.collect { task -> state.update { it.copy(export = task) } } }
+        viewModelScope.launch {
+            projectExports.state.collect { batch ->
+                state.update { current ->
+                    if (current.projectExport == batch) current else current.copy(projectExport = batch)
+                }
+            }
+        }
         viewModelScope.launch {
             try {
                 exports.restore()
@@ -262,6 +287,7 @@ internal class EditorViewModel @Inject constructor(
                     }
                 }
                 computeTimeline()
+                restoreProjectExportQueue(draftId)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -649,9 +675,20 @@ internal class EditorViewModel @Inject constructor(
                 state.value.projectId?.let { savedState[durationKey(it)] = event.input }
             }
             is EditorUiEvent.Generate -> requestExport(event.permission)
+            is EditorUiEvent.StartProjectExport -> requestProjectExport(event)
+            is EditorUiEvent.RetryProjectExportItem -> viewModelScope.launch {
+                state.update { it.copy(projectExportVisible = true, projectExportError = null) }
+                projectExports.retry(event.itemId)
+            }
+            EditorUiEvent.CancelProjectExport -> viewModelScope.launch { projectExports.cancel() }
+            EditorUiEvent.DismissProjectExport -> state.update {
+                it.copy(projectExportVisible = false, projectExportError = null)
+            }
             is EditorUiEvent.PermissionReturned -> onPermissionReturned(event)
             is EditorUiEvent.PermissionLaunchFailed -> {
-                if (pendingPermission?.permission == event.permission) {
+                if (pendingProjectExport?.permission == event.permission) {
+                    failProjectExport("无法打开权限请求，请重试")
+                } else if (pendingPermission?.permission == event.permission) {
                     failExport("无法打开权限请求，请重试")
                 }
             }
@@ -1859,6 +1896,7 @@ internal class EditorViewModel @Inject constructor(
 
     private fun clearPendingExport() {
         pendingPermission = null
+        pendingProjectExport = null
     }
 
     private fun failExport(message: String) {
@@ -1870,6 +1908,121 @@ internal class EditorViewModel @Inject constructor(
                 permissionToLaunch = null,
                 exportError = message,
             )
+        }
+    }
+
+    private fun failProjectExport(message: String) {
+        clearPendingExport()
+        state.update {
+            it.copy(
+                submitting = false,
+                awaitingPermission = false,
+                permissionToLaunch = null,
+                projectExportError = message,
+            )
+        }
+    }
+
+    private fun previewErrorMessage(preview: com.pockt48.lrc_to_cc_video.domain.model.ProjectExportPreview): String {
+        val issues = preview.invalidIssues.joinToString("\n") { it.displayText() }
+        val blocked = preview.blockedReason.orEmpty()
+        return when {
+            blocked.isNotBlank() && issues.isNotBlank() -> "$blocked\n$issues"
+            blocked.isNotBlank() -> blocked
+            issues.isNotBlank() -> issues
+            else -> "导出参数无效"
+        }
+    }
+
+    /** UE-07 统一导出入口：校验当前快照与权限，再按交付方式提交单段或批量队列。 */
+    private fun requestProjectExport(event: EditorUiEvent.StartProjectExport) {
+        val current = state.value
+        if (!current.ready || current.exportInProgress) return
+        if (!current.frameRateAuthorizedForExport) {
+            failProjectExport("项目保存的输出帧率无效，请重新选择帧率后再导出")
+            return
+        }
+        val input = current.projectExportInput()
+        val preview = ProjectExportRules.preview(input, ProjectExportChoice(event.content, event.scope, event.delivery))
+        if (!preview.canSubmit) {
+            failProjectExport(previewErrorMessage(preview))
+            return
+        }
+        if (event.permission != null) {
+            pendingProjectExport = PendingProjectExport(event.permission, input, preview.choice)
+            state.update {
+                it.copy(
+                    awaitingPermission = true,
+                    permissionToLaunch = event.permission,
+                    projectExportError = null,
+                    exportError = null,
+                )
+            }
+        } else {
+            executeProjectExport(input, preview.choice)
+        }
+    }
+
+    private fun executeProjectExport(input: ProjectExportInput, choice: ProjectExportChoice) {
+        viewModelScope.launch {
+            try {
+                state.update { it.copy(submitting = true, awaitingPermission = false, projectExportError = null, exportError = null) }
+                val preview = ProjectExportRules.preview(input, choice)
+                if (!preview.canSubmit) throw IllegalArgumentException(previewErrorMessage(preview))
+                val normalized = preview.choice
+                if (normalized.scope == ExportScope.Selected && normalized.delivery == Delivery.Separate && preview.outputCount > 1) {
+                    val spec = withContext(cpuDispatcher) {
+                        projectExportPlanner.buildBatchSpec(
+                            input = input,
+                            rawChoice = normalized,
+                            batchId = UUID.randomUUID().toString(),
+                            nowMs = System.currentTimeMillis(),
+                        )
+                    }
+                    projectExports.start(spec)
+                    state.update {
+                        it.copy(
+                            submitting = false,
+                            awaitingPermission = false,
+                            projectExportVisible = true,
+                            projectExportError = null,
+                        )
+                    }
+                } else {
+                    val plan = withContext(cpuDispatcher) { projectExportPlanner.buildSinglePlan(input, normalized) }
+                    exports.submit(plan)
+                    state.update {
+                        it.copy(
+                            submitting = false,
+                            awaitingPermission = false,
+                            projectExportVisible = false,
+                            export = exports.state.value,
+                        )
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                state.update { it.copy(submitting = false, awaitingPermission = false) }
+                throw cancelled
+            } catch (invalid: IllegalArgumentException) {
+                state.update {
+                    it.copy(
+                        submitting = false,
+                        awaitingPermission = false,
+                        projectExportError = invalid.message ?: "导出参数无效",
+                    )
+                }
+            } catch (error: Exception) {
+                Log.e(TAG, "Could not submit project export", error)
+                state.update {
+                    it.copy(
+                        submitting = false,
+                        awaitingPermission = false,
+                        projectExportError = error.localizedMessage ?: "无法启动导出",
+                    )
+                }
+            } finally {
+                state.update { it.copy(export = exports.state.value) }
+            }
         }
     }
 
@@ -1914,9 +2067,22 @@ internal class EditorViewModel @Inject constructor(
         }.permissionToLaunch == permission
 
     private fun onPermissionReturned(event: EditorUiEvent.PermissionReturned) {
-        val pending = pendingPermission?.takeIf {
-            it.permission == event.permission && state.value.permissionToLaunch == null
-        } ?: return
+        if (state.value.permissionToLaunch != null) return
+        val pendingNew = pendingProjectExport?.takeIf { it.permission == event.permission }
+        if (pendingNew != null) {
+            if (event.permission == ExportPermission.Storage && !event.granted) {
+                failProjectExport("Android 9 需要存储权限才能保存到相册")
+                return
+            }
+            if (state.value.projectExportInput() != pendingNew.input) {
+                failProjectExport("项目或导出设置已变更，请重新导出")
+                return
+            }
+            pendingProjectExport = null
+            executeProjectExport(pendingNew.input, pendingNew.choice)
+            return
+        }
+        val pending = pendingPermission?.takeIf { it.permission == event.permission } ?: return
         if (event.permission == ExportPermission.Storage && !event.granted) {
             failExport("Android 9 需要存储权限才能保存到相册")
             return
@@ -2042,6 +2208,9 @@ internal class EditorViewModel @Inject constructor(
                     revision = 0L,
                     clips = emptyList(),
                     activeClipId = null,
+                    projectExport = null,
+                    projectExportVisible = false,
+                    projectExportError = null,
                     relink = null,
                     videoNotice = null,
                     panel = Panel.Style,
@@ -2218,6 +2387,9 @@ internal class EditorViewModel @Inject constructor(
                             revision = nextRevision,
                             clips = if (newProject) emptyList() else it.clips,
                             activeClipId = if (newProject) null else it.activeClipId,
+                            projectExport = if (newProject) null else it.projectExport,
+                            projectExportVisible = if (newProject) false else it.projectExportVisible,
+                            projectExportError = null,
                             relink = if (newProject) null else it.relink,
                             videoNotice = null,
                             videoLoading = if (newProject) false else it.videoLoading,
@@ -2230,6 +2402,7 @@ internal class EditorViewModel @Inject constructor(
                     }
                     syncReplayTask(source)
                     computeTimeline(imported.document)
+                    if (newProject) restoreProjectExportQueue(nextProjectId)
                 }
                 if (imported.document.comments.isNotEmpty()) {
                     try {
@@ -2301,6 +2474,9 @@ internal class EditorViewModel @Inject constructor(
                 revision = draft.revision,
                 clips = draft.clips,
                 activeClipId = draft.activeClipId,
+                projectExport = null,
+                projectExportVisible = false,
+                projectExportError = null,
                 relink = if (draft.videoSourceId != null && (asset == null || !asset.available)) {
                     relinkUi(draft, asset)
                 } else null,
@@ -2314,6 +2490,33 @@ internal class EditorViewModel @Inject constructor(
         }
         syncReplayTask(draft.source)
         computeTimeline(draft.imported.document)
+        restoreProjectExportQueue(draft.id)
+    }
+
+    /** 切换/恢复项目时加载该项目最近一批分别导出状态；中断项对账为可重试。 */
+    private fun restoreProjectExportQueue(projectId: String?) {
+        viewModelScope.launch {
+            try {
+                projectExports.restore(projectId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not restore project export queue", error)
+                state.update {
+                    if (it.projectId == projectId) it.copy(projectExportError = "无法恢复上次导出状态") else it
+                }
+                return@launch
+            }
+            val batch = projectExports.state.value
+            state.update { current ->
+                if (current.projectId == projectId) {
+                    current.copy(
+                        projectExport = batch,
+                        projectExportVisible = batch != null && (batch.active || batch.failedCount > 0),
+                    )
+                } else current
+            }
+        }
     }
 
     private fun openProject(projectId: String) {

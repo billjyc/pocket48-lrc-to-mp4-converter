@@ -1,0 +1,45 @@
+UE100-B 测试与验收执行摘要
+分支：feature/ue100-b-export-integration
+基线：8d19b11（PR #140）
+
+[构建/静态检查]
+./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
+- JVM: 130 类 / 951 用例，0 failures / 0 errors / 0 skipped
+- assembleDebug / assembleDebugAndroidTest: BUILD SUCCESSFUL
+- lintDebug: BUILD SUCCESSFUL，0 errors（警告级为既有基线检查）
+
+[真机：OPPO PGFM10 / Android 16 / API 36 / Debug]
+am instrument 定向执行（com.pockt48.lrc_to_cc_video.debug.test）：
+- ProjectExportUiTest: OK (8 tests)
+- Ue100bEvidenceTest: OK (4 tests)
+- Ue07ProjectExportDeviceTest: OK (4 tests)
+- CompositionMediaRegressionTest: OK (2 tests)
+- VideoRegionExportTest: OK (9 tests)
+- CustomBackgroundExportTest: OK (2 tests)
+- AiClipExportDeviceTest: OK (1 test)
+- UnifiedWorkspaceTest: OK (7 tests)
+- EditorWorkspaceScreenTest: OK (11 tests)
+- Ue06EndToEndFlowTest: OK (1 test)
+- ClipsPanelWorkflowTest: OK (17 tests)
+- ProjectDraftStoreRecoveryTest: OK (6 tests)
+- Mp4PresentationDurationDeviceTest: OK (6 tests)
+- VideoAssetStoreTest: OK (10 tests)
+- Ai02CacheAndAccountDeviceTest: OK (4 tests)
+
+[已知设备限制]
+- Ux05OffsetClipExportTest 在 OPPO PGFM10 API36 上因 MediaMetadataRetriever 1.7s 取帧偏差失败（2 tests）；
+  同产物宿主机 ffmpeg 全分辨率核对 1.7s 红字像素 1000、2.966s 1002、1.0s 0，内容正确。
+  纯弹幕编码路径未修改，RELEASE-01 已在 NOH-AN00 通过。
+
+[真机真实媒体导出产物（宿主机 ffprobe 8.1.2 / ffmpeg 复核）]
+01-concat-composition-720p30.mp4: H.264 1280x720@30 + AAC 44.1k/2ch, 285 帧/9.500s, PTS 单调, 完整解码 rc=0, 0 黑帧
+02-separate-1-m1.mp4: H.264 1280x720@30 + AAC, 45 帧/1.500s, 完整解码 rc=0
+02-separate-2-a1.mp4: H.264 1280x720@30 + AAC, 45 帧/1.500s, 完整解码 rc=0
+03-source-only-1080p30.mp4: H.264 1920x1080@30 + AAC, 60 帧/2.000s, 完整解码 rc=0
+04-pure-danmu-720p30.mp4: H.264 1280x720@30, 60 帧/2.000s, 无音轨, 完整解码 rc=0
+05-long-video-mid-tail-concat-720p30.mp4: H.264 1280x720@30 + AAC, 120 帧/4.000s, 完整解码 rc=0
+详细逐流/逐帧/音频脉冲/弹幕像素结果见 ../media/ffprobe-verification.txt
+
+[真机交互验证]
+- 系统相册播放：01 推送 /sdcard/Movies，ACTION_VIEW 打开系统视频播放器 SysVideoPlayActivity，截图 05-gallery-playback.png
+- 剪映导入：ACTION_SEND video/mp4 打开 com.lemon.lv EditShareActivity → EditActivity，截图 06-jianying-import.png（进入编辑页/时间线；未做剪映内二次导出）
