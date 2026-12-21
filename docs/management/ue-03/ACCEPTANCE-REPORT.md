@@ -113,3 +113,21 @@
 - 生产代码未改动签名、applicationId、后端服务、付费调用与生产渲染引擎；未引入真实密钥；未提前实现 #102–#106/#108。
 - 后续阶段接入点见 `IMPLEMENTATION-REPORT.md` §7。
 - 结论：**满足 #101 交付标准，建议以 Draft PR 评审并合入后进入 #102/#103/#104 的依赖排期。**
+
+## 7. RELEASE-01 主分支同步与正式审核准备
+
+- 同步日期：2026-12-21（Asia/Shanghai）。
+- 合入的 `main`：`e8c8b4c`（PR #127 / RELEASE-01 正式合入，main CI #185 SUCCESS）。
+- 分支合并提交：`35828b7`（`Merge remote-tracking branch 'origin/main' into codex/ue-03-unified-workspace`）。
+- 冲突处理：Git 自动合并无文本冲突；仅 `EditorToolPanels.kt` 与 `editor_workspace_strings.xml` 被两侧同时改动，已核对合并结果同时保留：
+  - RELEASE-01 的 `exportModeHelpOf` 模式说明收口与 `workbench_mode_composition_only_help` 文案（#125）；
+  - UE-03 的 `showSizeChoices = false` 画面去重与统一工作台字符串。
+- 保留全部 RELEASE-01 生产修复、测试修复与验收证据（#124 `Mp4PresentationDuration` 边界、#125 模式文案、#126 测试隔离；`docs/management/release-01/` 与 `docs/optimization/phase-10.5/` 证据未改动）。
+- 同步后复验（本地，合并提交 + 报告更新）：
+  - `./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug` → **BUILD SUCCESSFUL**；
+  - JVM 单元测试：120 个测试类 / 855 用例通过，0 失败、0 错误、0 跳过（含 RELEASE-01 新增测试）；
+  - Lint：0 errors，131 warnings，1 hint（既有）；
+  - Debug APK 与 Debug AndroidTest APK 构建成功；
+  - 冲突影响定向真机回归：**NOT TESTED**（当前环境无连接真机且无可用 AVD）；相关 UI/导出交互已由 JVM 与 Compose/仪器化测试覆盖，待设备可用后补跑。
+- UE-03 功能未回退：五面板、共享播放器、真实时间轴、项目状态恢复与 AI 导航代码在合并中完整保留；自动化回归覆盖 `EditorViewModelTest`、`EditorAiReturnRuleTest`、`UnifiedWorkspaceTest` 等。
+- 审核结论：满足正式审核条件，Draft PR #128 转为 Ready for review，等待最新 HEAD 的 Android CI 通过。

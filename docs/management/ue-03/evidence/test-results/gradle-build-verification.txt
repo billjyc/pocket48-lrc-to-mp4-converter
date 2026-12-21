@@ -10,3 +10,9 @@ Configuration cache entry reused.
 
 JVM 单元测试: 848 通过 / 0 失败 / 0 错误 / 0 跳过
 Lint: 0 errors, 131 warnings, 1 hint (既有)
+
+RELEASE-01 main 同步后复验 (e8c8b4c, merge 35828b7, 2026-12-21):
+命令: ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
+结果: BUILD SUCCESSFUL
+JVM 单元测试: 855 通过 / 0 失败 / 0 错误 / 0 跳过 (120 个测试类)
+Lint: 0 errors, 131 warnings, 1 hint (既有)

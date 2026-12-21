@@ -196,3 +196,16 @@
 - **#103 AI 内嵌流程**：在 `AiPanelContent` 的 `ai-panel-*` 状态插槽中接入 `AiWorkspace` 的登录/授权/任务/结果组件；`AiPanelCallbacks` 已将打开工作台、登录、切视频面板、继续编辑、开始分析（回放需二次确认）独立为回调，可直接复用；若要嵌入完整流程，可替换 `onOpenWorkspace` 为面板内展开。
 - **#104 高光/片段编辑**：在 `ClipsPanelContent` 的 `ClipsListSection` 列表插槽接入选择、排序、新增与「导出所选」，数据契约使用 `ProjectClip` / `EditList` / `ProjectEditRepository`；导出所选可复用 `EditorUiEvent.ExportRangeChanged` 与既有导出服务。
 - **通用**：新增面板状态与持久化沿用 `EditorUiState.panel` + `PickPanel` + `SavedStateHandle(editor_panel_<projectId>)`；新增用户可见字符串统一放入 `editor_workspace_strings.xml`；新增仪器化测试若直接渲染 `EditorWorkspaceScreen`，测试 `onEvent` 需要处理 `PickPanel`。
+
+## 8. RELEASE-01 主分支同步记录
+
+- 合入 `main` `e8c8b4c`（PR #127 / RELEASE-01），合并提交 `35828b7`；无文本冲突，Git 自动合并成功。
+- 重叠文件核对：
+  - `EditorToolPanels.kt`：保留 RELEASE-01 `exportModeHelpOf(modes, mode)` 调用与 UE-03 `VideoDimensions(..., showSizeChoices = false)`。
+  - `editor_workspace_strings.xml`：保留 RELEASE-01 `workbench_mode_composition_only_help` 与 UE-03 新增字符串。
+- 未改动 RELEASE-01 的任何生产修复、测试修复与验收证据目录（`docs/management/release-01/`、`docs/optimization/phase-10.5/` 等）。
+- 同步后本地复验：
+  - `./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug` → BUILD SUCCESSFUL；
+  - JVM 120 个测试类 / 855 用例全部通过；Lint 0 errors / 131 warnings / 1 hint；
+  - 定向真机回归：NOT TESTED（无连接真机/可用 AVD）。
+- 合入后 PR #128 转为 Ready for review，等待最新 HEAD 的 Android CI 结果。
