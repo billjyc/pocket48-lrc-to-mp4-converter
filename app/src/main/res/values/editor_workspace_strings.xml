@@ -76,6 +76,7 @@
     <string name="workspace_timeline_previous_frame">上一帧</string>
     <string name="workspace_timeline_window">显示 %1$s 至 %2$s</string>
     <string name="playback_exit_preview">退出预览</string>
+    <string name="playback_retry">重试</string>
     <string name="playback_preview_label">正在预览：%1$s</string>
     <string name="video_playback_failed">原视频无法播放，请检查文件或重新关联</string>
     <string name="clips_locate">定位并预览片段「%1$s」</string>

@@ -39,6 +39,12 @@ internal class EditorPlayback(private val position: MutableLongState) {
         private set
     var locateError by mutableStateOf<String?>(null)
         private set
+    /** 播放器加载/播放失败提示；与定位错误分离，恢复 Ready 或切换素材后清除。 */
+    var playbackError by mutableStateOf<String?>(null)
+        private set
+    /** 显式重试请求计数：失败后用户再次播放/重播时递增，播放器绑定据此重新加载一次。 */
+    var retryVersion by mutableIntStateOf(0)
+        private set
     var revealVersion by mutableIntStateOf(0)
         private set
     var revealTimeUs by mutableLongStateOf(0L)
@@ -65,6 +71,29 @@ internal class EditorPlayback(private val position: MutableLongState) {
 
     /** 用户主动改变位置时回调，用于把 seek 透传给视频播放器；播放中的自然推进不触发。 */
     var onSeek: ((Long) -> Unit)? = null
+
+    private var nextBindingToken = 0
+    private var currentBindingToken = 0
+
+    /**
+     * 登记视频播放绑定（工作台/全屏各算一次）。新绑定接管同一播放器后，
+     * 旧绑定的延迟清理不得再暂停播放器，避免页面交接时把新页面刚启动的播放停掉。
+     */
+    fun beginPlaybackBinding(): Int {
+        nextBindingToken++
+        currentBindingToken = nextBindingToken
+        return nextBindingToken
+    }
+
+    /** 释放绑定；仅当它仍是当前绑定（无后继接管）时返回 true，由调用方暂停播放器。 */
+    fun releasePlaybackBinding(token: Int): Boolean {
+        if (currentBindingToken != token) return false
+        currentBindingToken = 0
+        return true
+    }
+
+    /** 当前绑定仍是播放器所有者。 */
+    fun isCurrentPlaybackBinding(token: Int): Boolean = currentBindingToken == token
 
     val startUs get() = clip?.startUs ?: 0L
     fun endUs(projectDurationUs: Long) = clip?.endUs ?: projectDurationUs
@@ -183,6 +212,7 @@ internal class EditorPlayback(private val position: MutableLongState) {
         contextKey = key
         if (previous == null || previous == key) return
         locateError = null
+        playbackError = null
         val anchor = previewAnchor ?: return
         val owner = previewOwner
         val stale = if (owner != null) {
@@ -243,8 +273,21 @@ internal class EditorPlayback(private val position: MutableLongState) {
         locateError = null
     }
 
+    fun reportPlaybackError(message: String) {
+        playbackError = message
+    }
+
+    fun clearPlaybackError() {
+        playbackError = null
+    }
+
     fun toggle(projectDurationUs: Long) {
         locateError = null
+        val retryFailedPlayback = !playing && playbackError != null
+        if (retryFailedPlayback) {
+            playbackError = null
+            retryVersion++
+        }
         if (!playing && timeUs() >= endUs(projectDurationUs)) {
             position.longValue = startUs
             onSeek?.invoke(startUs)
@@ -254,6 +297,10 @@ internal class EditorPlayback(private val position: MutableLongState) {
 
     fun replay() {
         locateError = null
+        if (playbackError != null) {
+            playbackError = null
+            retryVersion++
+        }
         position.longValue = startUs
         run++
         playing = true

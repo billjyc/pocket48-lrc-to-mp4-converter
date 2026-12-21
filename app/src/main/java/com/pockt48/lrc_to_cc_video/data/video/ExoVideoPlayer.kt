@@ -46,8 +46,10 @@ internal class ExoVideoPlayer @Inject constructor(
     private var boundSurfaceTexture: SurfaceTexture? = null
     private var boundNativeSurface: Surface? = null
     private var loadedKey: String? = null
+    private var loadedAsset: VideoAsset? = null
     private val mutableStatus = MutableStateFlow(VideoPlayerStatus())
     override val status: StateFlow<VideoPlayerStatus> = mutableStatus.asStateFlow()
+    override val loadedAssetKey: String? get() = loadedKey
 
     /** 由 [attachSurface] 挂到 TextureView 上，表面销毁/重建时重新绑定并补一次重绘。 */
     private val surfaceTextureListener = object : TextureView.SurfaceTextureListener {
@@ -123,38 +125,49 @@ internal class ExoVideoPlayer @Inject constructor(
     private fun isCurrentMedia(active: ExoPlayer): Boolean =
         loadedKey != null && active.currentMediaItem?.mediaId == loadedKey
 
-    private fun assetKey(asset: VideoAsset): String {
-        val access = when (val value = asset.access) {
-            is VideoAssetAccess.Uri -> value.uri
-            is VideoAssetAccess.File -> value.path
-            VideoAssetAccess.Unavailable -> "unavailable"
-        }
-        return "${asset.id}:${asset.fingerprint}:$access"
+    private fun assetKey(asset: VideoAsset): String = asset.playbackKey
+
+    override fun load(asset: VideoAsset) = loadInternal(asset, force = false)
+
+    override fun retry() {
+        val asset = loadedAsset ?: return
+        loadInternal(asset, force = true)
     }
 
-    override fun load(asset: VideoAsset) {
-        val uri = when (val access = asset.access) {
+    private fun loadInternal(asset: VideoAsset, force: Boolean) {
+        val access = asset.access
+        if (access is VideoAssetAccess.Unavailable) {
+            unload()
+            return
+        }
+        val uri = when (access) {
             is VideoAssetAccess.Uri -> Uri.parse(access.uri)
             is VideoAssetAccess.File -> Uri.fromFile(File(access.path))
-            VideoAssetAccess.Unavailable -> {
-                player?.pause()
-                loadedKey = null
-                mutableStatus.value = VideoPlayerStatus()
-                return
-            }
+            VideoAssetAccess.Unavailable -> return
         }
         val key = assetKey(asset)
         // 同一素材重复加载（工作台 ↔ 全屏、切页返回）不重载、不重置播放位置；失败态允许重试。
-        if (loadedKey == key && player != null &&
+        if (!force && loadedKey == key && player != null &&
             mutableStatus.value.state != VideoPlayerStatus.PlaybackState.Failed &&
             mutableStatus.value.state != VideoPlayerStatus.PlaybackState.Idle
         ) return
         val active = obtainPlayer()
         active.pause()
         loadedKey = key
+        loadedAsset = asset
         mutableStatus.value = VideoPlayerStatus()
         active.setMediaItem(MediaItem.Builder().setUri(uri).setMediaId(key).build())
         active.prepare()
+    }
+
+    override fun unload() {
+        loadedKey = null
+        loadedAsset = null
+        mutableStatus.value = VideoPlayerStatus()
+        val active = player ?: return
+        active.pause()
+        active.stop()
+        active.clearMediaItems()
     }
 
     override fun play() {
@@ -231,6 +244,7 @@ internal class ExoVideoPlayer @Inject constructor(
         textureView = null
         boundSurfaceTexture = null
         loadedKey = null
+        loadedAsset = null
         releaseNativeSurface()
         player?.let { active ->
             active.removeListener(listener)

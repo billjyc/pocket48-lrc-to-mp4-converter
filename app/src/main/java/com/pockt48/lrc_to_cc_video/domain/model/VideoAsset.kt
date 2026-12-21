@@ -20,6 +20,20 @@ internal data class VideoAsset(
     val sourceId: String? = null,
 ) {
     val available get() = access !is VideoAssetAccess.Unavailable
+
+    /**
+     * 播放器素材身份：同一 [id] 的素材在重新关联/重新授权后，版本、指纹或访问方式任一变化
+     * 都必须视为新素材重新加载。Compose 绑定与播放器实现共用此口径，避免身份判断不一致。
+     */
+    internal val playbackKey: String
+        get() {
+            val accessKey = when (val value = access) {
+                is VideoAssetAccess.Uri -> "uri:${value.uri}"
+                is VideoAssetAccess.File -> "file:${value.path}"
+                VideoAssetAccess.Unavailable -> "unavailable"
+            }
+            return "$id:$version:$fingerprint:$accessKey"
+        }
 }
 
 /** 素材访问方式：优先引用相册 URI，必要时使用私有副本。 */
