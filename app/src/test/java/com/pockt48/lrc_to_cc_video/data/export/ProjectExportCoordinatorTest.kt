@@ -8,6 +8,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.ExportScope
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
+import com.pockt48.lrc_to_cc_video.domain.model.ExportTaskReconciliation
 import com.pockt48.lrc_to_cc_video.domain.model.OutputPreferences
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectClip
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectExportActionResult
@@ -146,6 +147,37 @@ class ProjectExportCoordinatorTest {
         return ProjectExportQueueRecord(spec, batch)
     }
 
+    private fun runningRecord(
+        projectId: String = "project-1",
+        batchId: String = "batch-1",
+        taskId: String = "task-running",
+        clipCount: Int = 1,
+    ): ProjectExportQueueRecord {
+        val spec = spec(projectId = projectId, batchId = batchId, clipCount = clipCount)
+        val batch = ProjectExportBatch(
+            batchId = batchId,
+            projectId = projectId,
+            content = ExportContent.Composition,
+            delivery = Delivery.Separate,
+            items = spec.items.mapIndexed { index, item ->
+                ProjectExportItem(
+                    itemId = item.itemId,
+                    clipId = item.clipId,
+                    index = item.index,
+                    title = item.title,
+                    startUs = item.range.startUs,
+                    endUs = item.range.endUs,
+                    durationUs = item.durationUs,
+                    outputName = item.outputName,
+                    status = if (index == 0) ProjectExportItemStatus.Running else ProjectExportItemStatus.Pending,
+                    exportTaskId = if (index == 0) taskId else null,
+                    updatedAtMs = 100L + index,
+                )
+            },
+        )
+        return ProjectExportQueueRecord(spec, batch)
+    }
+
     private class FakeExports : ExportRepository {
         private val _state = MutableStateFlow<ExportState>(ExportState.Idle)
         override val state: StateFlow<ExportState> = _state
@@ -153,6 +185,8 @@ class ProjectExportCoordinatorTest {
         val cancelled = mutableListOf<String>()
         val clearedTasks = mutableListOf<String>()
         val taskStates = mutableMapOf<String, ExportState>()
+        var reconcileFailure: ((String) -> Boolean)? = null
+        var reconcileOverride: ((String) -> ExportTaskReconciliation?)? = null
         var nextBehavior: (ExportPlan, String) -> ExportState = { plan, id ->
             ExportState.Saved(id, "content://saved/${plan.outputName ?: id}", plan.outputName ?: "$id.mp4")
         }
@@ -198,8 +232,17 @@ class ProjectExportCoordinatorTest {
             }
         }
 
-        override suspend fun reconcileTask(taskId: String): ExportState? =
-            taskStates[taskId]?.takeIf { it !is ExportState.Working }
+        override suspend fun reconcileTaskStatus(taskId: String): ExportTaskReconciliation {
+            if (reconcileFailure?.invoke(taskId) == true) throw IOException("模拟读取任务日志失败")
+            reconcileOverride?.invoke(taskId)?.let { return it }
+            return when (val state = taskStates[taskId]) {
+                is ExportState.Saved -> ExportTaskReconciliation.Published(state)
+                is ExportState.Failed,
+                is ExportState.Cancelled,
+                is ExportState.Interrupted -> ExportTaskReconciliation.NotPublished(state)
+                else -> ExportTaskReconciliation.Unknown
+            }
+        }
 
         override suspend fun clearTaskRecord(taskId: String) {
             clearedTasks += taskId
@@ -378,7 +421,9 @@ class ProjectExportCoordinatorTest {
         )
         store.save(ProjectExportQueueRecord(initialSpec, batch))
 
-        val exports = FakeExports()
+        val exports = FakeExports().apply {
+            taskStates["task-crashed"] = ExportState.Interrupted("task-crashed")
+        }
         val h = harness(exports, store)
         h.coordinator.restore("project-1")
         val restored = h.coordinator.state.value!!
@@ -386,7 +431,7 @@ class ProjectExportCoordinatorTest {
         assertEquals("content://saved/c1", restored.items[0].outputUri)
         assertEquals(ProjectExportItemStatus.Failed, restored.items[1].status)
         assertTrue(restored.items[1].retryable)
-        assertTrue(restored.items[1].message!!.contains("结果未知"))
+        assertTrue(restored.items[1].message!!.contains("中断"))
         assertEquals(ProjectExportItemStatus.Failed, restored.items[2].status)
         assertTrue(restored.items[2].retryable)
         assertTrue(exports.submitted.isEmpty())
@@ -740,17 +785,19 @@ class ProjectExportCoordinatorTest {
         store.save(ProjectExportQueueRecord(spec, batch))
         val exports = FakeExports().apply {
             taskStates["old-task-1"] = ExportState.Failed("old-task-1", "存储空间不足", ExportFailureKind.StorageFull)
-            // old-task-2 无持久记录：结果未知，只能重试
+            // old-task-2 无持久记录：状态未知，禁止重试，保留任务 ID 供后续核对。
             nextBehavior = { plan, id -> savedResult(plan, id) }
         }
         val h = harness(exports, store)
         h.coordinator.restore("project-1")
         val restored = h.coordinator.state.value!!
         assertEquals(
-            listOf(ProjectExportItemStatus.Succeeded, ProjectExportItemStatus.Failed, ProjectExportItemStatus.Failed),
+            listOf(ProjectExportItemStatus.Succeeded, ProjectExportItemStatus.Failed, ProjectExportItemStatus.Unknown),
             restored.items.map { it.status },
         )
         assertTrue(restored.items[2].message!!.contains("结果未知"))
+        assertFalse(restored.items[2].retryable)
+        assertEquals("old-task-2", restored.items[2].exportTaskId)
         assertEquals(0, exports.submitted.size)
 
         h.coordinator.restore("project-1")
@@ -759,20 +806,31 @@ class ProjectExportCoordinatorTest {
         second.coordinator.restore("project-1")
         assertEquals(0, exports.submitted.size)
         assertEquals(
-            listOf(ProjectExportItemStatus.Succeeded, ProjectExportItemStatus.Failed, ProjectExportItemStatus.Failed),
+            listOf(ProjectExportItemStatus.Succeeded, ProjectExportItemStatus.Failed, ProjectExportItemStatus.Unknown),
             second.coordinator.state.value!!.items.map { it.status },
         )
 
         assertEquals(ProjectExportActionResult.Accepted, second.coordinator.retry("project-1", "batch-1", null))
         advanceUntilIdle()
-        assertEquals(2, exports.submitted.size)
-        assertEquals(listOf("c2", "c3"), exports.submitted.map { it.itemId })
+        assertEquals(1, exports.submitted.size)
+        assertEquals(listOf("c2"), exports.submitted.map { it.itemId })
+        assertEquals(2, second.coordinator.state.value!!.succeededCount)
+        assertEquals(ProjectExportItemStatus.Unknown, second.coordinator.state.value!!.items[2].status)
+        // 重复重试不得再次提交状态未知项。
+        assertTrue(second.coordinator.retry("project-1", "batch-1", "c3") is ProjectExportActionResult.Rejected)
+        assertEquals(1, exports.submitted.size)
+
+        // 后续任务日志可读后重新核对：恢复 Succeeded，不产生新导出。
+        exports.taskStates["old-task-2"] = ExportState.Saved("old-task-2", "content://saved/c3", "c3.mp4")
+        assertEquals(ProjectExportActionResult.Accepted, second.coordinator.recheck("project-1", "batch-1", "c3"))
         assertEquals(3, second.coordinator.state.value!!.succeededCount)
+        assertEquals("content://saved/c3", second.coordinator.state.value!!.items[2].outputUri)
+        assertEquals(1, exports.submitted.size)
         // 再次恢复幂等：全部已成功，不产生新导出。
         val third = harness(exports, store)
         third.coordinator.restore("project-1")
         assertEquals(3, third.coordinator.state.value!!.succeededCount)
-        assertEquals(2, exports.submitted.size)
+        assertEquals(1, exports.submitted.size)
         h.scope.cancel(); second.scope.cancel(); third.scope.cancel()
     }
 
@@ -804,6 +862,214 @@ class ProjectExportCoordinatorTest {
         assertEquals("content://saved/${plan.outputName}", item.outputUri)
         assertFalse("不得清除普通导出的任务记录", exports.clearedTasks.contains("normal-task"))
         h.scope.cancel()
+    }
+
+    @Test
+    fun journalReadFailureAfterPublishBlocksRetryAndKeepsTaskLog() = runTest {
+        val initialSpec = spec(clipCount = 1)
+        val taskId = "published-task-1"
+        val store = FaultyStore(listOf(runningRecord(taskId = taskId)))
+        val exports = FakeExports().apply {
+            taskStates[taskId] = ExportState.Saved(taskId, "content://saved/published.mp4", "published.mp4")
+            reconcileFailure = { it == taskId }
+        }
+        val h = harness(exports, store)
+        h.coordinator.restore("project-1")
+        val item = h.coordinator.state.value!!.items.single()
+        assertEquals(ProjectExportItemStatus.Unknown, item.status)
+        assertFalse(item.retryable)
+        assertTrue(item.message!!.contains("结果未知"))
+        assertEquals(taskId, item.exportTaskId)
+        assertEquals(initialSpec.items.single().itemId, item.itemId)
+        assertTrue(exports.submitted.isEmpty())
+        assertTrue(exports.clearedTasks.isEmpty())
+        assertEquals(taskId, exports.taskStates.keys.singleOrNull())
+
+        val stored = store.peek("project-1")!!
+        assertEquals("batch-1", stored.batch.batchId)
+        assertEquals(ProjectExportItemStatus.Unknown, stored.batch.items.single().status)
+        assertEquals(taskId, stored.batch.items.single().exportTaskId)
+        assertEquals(initialSpec.items.single().itemId, stored.batch.items.single().itemId)
+
+        assertTrue(h.coordinator.retry("project-1", "batch-1", null) is ProjectExportActionResult.Rejected)
+        assertTrue(h.coordinator.retry("project-1", "batch-1", item.itemId) is ProjectExportActionResult.Rejected)
+        val startFailure = try {
+            h.coordinator.start(spec(batchId = "batch-2", clipCount = 1))
+            null
+        } catch (error: IllegalStateException) {
+            error
+        }
+        assertNotNull("状态未知时不得直接启动新导出", startFailure)
+        assertTrue(startFailure!!.message!!.contains("尚未确认"))
+        assertTrue(exports.submitted.isEmpty())
+
+        // 日志恢复可读后重新核对：恢复 Succeeded 与原 URI，不提交新导出。
+        exports.reconcileFailure = null
+        assertEquals(ProjectExportActionResult.Accepted, h.coordinator.recheck("project-1", "batch-1", null))
+        val recovered = h.coordinator.state.value!!.items.single()
+        assertEquals(ProjectExportItemStatus.Succeeded, recovered.status)
+        assertEquals("content://saved/published.mp4", recovered.outputUri)
+        assertEquals(taskId, recovered.exportTaskId)
+        assertTrue(exports.submitted.isEmpty())
+        h.scope.cancel()
+    }
+
+    @Test
+    fun temporaryJournalUnreadableThenRecoveredByRestoreMapsSucceededWithoutNewExport() = runTest {
+        val taskId = "temporarily-unreadable-1"
+        val store = FaultyStore(listOf(runningRecord(taskId = taskId)))
+        val exports = FakeExports().apply {
+            taskStates[taskId] = ExportState.Saved(taskId, "content://saved/recovered.mp4", "recovered.mp4")
+            reconcileFailure = { it == taskId }
+        }
+        val first = harness(exports, store)
+        first.coordinator.restore("project-1")
+        assertEquals(ProjectExportItemStatus.Unknown, first.coordinator.state.value!!.items.single().status)
+        assertEquals(ProjectExportItemStatus.Unknown, store.peek("project-1")!!.batch.items.single().status)
+        assertEquals(taskId, store.peek("project-1")!!.batch.items.single().exportTaskId)
+        first.scope.cancel()
+        advanceUntilIdle()
+
+        exports.reconcileFailure = null
+        val second = harness(exports, store)
+        second.coordinator.restore("project-1")
+        val recovered = second.coordinator.state.value!!.items.single()
+        assertEquals(ProjectExportItemStatus.Succeeded, recovered.status)
+        assertEquals("content://saved/recovered.mp4", recovered.outputUri)
+        assertEquals("recovered.mp4", recovered.filename)
+        assertEquals(taskId, recovered.exportTaskId)
+        assertEquals(ProjectExportItemStatus.Succeeded, store.peek("project-1")!!.batch.items.single().status)
+        assertTrue(exports.submitted.isEmpty())
+        assertEquals(ProjectExportActionResult.Ignored, second.coordinator.recheck("project-1", "batch-1", null))
+        second.scope.cancel()
+    }
+
+    @Test
+    fun underlyingTerminalWriteFailureKeepsUnknownStateNotRetryable() = runTest {
+        val taskId = "terminal-write-failed-1"
+        val store = FaultyStore(listOf(runningRecord(taskId = taskId)))
+        val exports = FakeExports().apply {
+            // 底层已发布，但终态日志写入失败时对账只能返回未知。
+            taskStates[taskId] = ExportState.Saved(taskId, "content://saved/terminal.mp4", "terminal.mp4")
+            reconcileOverride = { if (it == taskId) ExportTaskReconciliation.Unknown else null }
+        }
+        val h = harness(exports, store)
+        h.coordinator.restore("project-1")
+        val item = h.coordinator.state.value!!.items.single()
+        assertEquals(ProjectExportItemStatus.Unknown, item.status)
+        assertFalse(item.retryable)
+        assertTrue(item.message!!.contains("结果未知"))
+        assertEquals(taskId, item.exportTaskId)
+        assertTrue(exports.clearedTasks.isEmpty())
+        assertTrue(h.coordinator.retry("project-1", "batch-1", null) is ProjectExportActionResult.Rejected)
+        assertTrue(h.coordinator.retry("project-1", "batch-1", item.itemId) is ProjectExportActionResult.Rejected)
+        assertTrue(exports.submitted.isEmpty())
+
+        exports.reconcileOverride = null
+        assertEquals(ProjectExportActionResult.Accepted, h.coordinator.recheck("project-1", "batch-1", item.itemId))
+        val recovered = h.coordinator.state.value!!.items.single()
+        assertEquals(ProjectExportItemStatus.Succeeded, recovered.status)
+        assertEquals("content://saved/terminal.mp4", recovered.outputUri)
+        assertTrue(exports.submitted.isEmpty())
+        h.scope.cancel()
+    }
+
+    @Test
+    fun confirmedNotPublishedTaskRemainsRetryable() = runTest {
+        val taskId = "confirmed-failed-1"
+        val store = FaultyStore(listOf(runningRecord(taskId = taskId)))
+        val exports = FakeExports().apply {
+            taskStates[taskId] = ExportState.Failed(taskId, "存储空间不足", ExportFailureKind.StorageFull)
+            nextBehavior = { plan, id -> savedResult(plan, id) }
+        }
+        val h = harness(exports, store)
+        h.coordinator.restore("project-1")
+        val restored = h.coordinator.state.value!!.items.single()
+        assertEquals(ProjectExportItemStatus.Failed, restored.status)
+        assertTrue(restored.retryable)
+        assertEquals("存储空间不足", restored.message)
+
+        assertEquals(ProjectExportActionResult.Accepted, h.coordinator.retry("project-1", "batch-1", restored.itemId))
+        advanceUntilIdle()
+        assertEquals(1, exports.submitted.size)
+        assertEquals(restored.itemId, exports.submitted.single().itemId)
+        val done = h.coordinator.state.value!!.items.single()
+        assertEquals(ProjectExportItemStatus.Succeeded, done.status)
+        assertEquals("content://saved/${exports.submitted.single().outputName}", done.outputUri)
+        h.scope.cancel()
+    }
+
+    @Test
+    fun repeatedRestoreAndRetryDoNotRepublishPublishedWork() = runTest {
+        val taskId = "published-repeat-1"
+        val store = FaultyStore(listOf(runningRecord(taskId = taskId)))
+        val exports = FakeExports().apply {
+            taskStates[taskId] = ExportState.Saved(taskId, "content://saved/repeat.mp4", "repeat.mp4")
+        }
+        val h = harness(exports, store)
+        h.coordinator.restore("project-1")
+        assertEquals(ProjectExportItemStatus.Succeeded, h.coordinator.state.value!!.items.single().status)
+        h.coordinator.restore("project-1")
+        assertEquals(ProjectExportActionResult.Ignored, h.coordinator.recheck("project-1", "batch-1", null))
+        assertEquals(ProjectExportActionResult.Ignored, h.coordinator.retry("project-1", "batch-1", null))
+        advanceUntilIdle()
+        assertTrue(exports.submitted.isEmpty())
+        val second = harness(exports, store)
+        second.coordinator.restore("project-1")
+        assertEquals(ProjectExportItemStatus.Succeeded, second.coordinator.state.value!!.items.single().status)
+        assertTrue(exports.submitted.isEmpty())
+
+        val retryExports = FakeExports().apply { nextBehavior = { plan, id -> savedResult(plan, id) } }
+        val retryStore = FaultyStore(listOf(failedRecord(projectId = "project-2", batchId = "batch-b", clipCount = 1)))
+        val retryHarness = harness(retryExports, retryStore)
+        retryHarness.coordinator.restore("project-2")
+        assertEquals(ProjectExportActionResult.Accepted, retryHarness.coordinator.retry("project-2", "batch-b", null))
+        assertTrue(retryHarness.coordinator.retry("project-2", "batch-b", null) is ProjectExportActionResult.Rejected)
+        advanceUntilIdle()
+        assertEquals(1, retryExports.submitted.size)
+        assertEquals(ProjectExportItemStatus.Succeeded, retryHarness.coordinator.state.value!!.items.single().status)
+        assertEquals(ProjectExportActionResult.Ignored, retryHarness.coordinator.retry("project-2", "batch-b", null))
+        advanceUntilIdle()
+        assertEquals(1, retryExports.submitted.size)
+        h.scope.cancel(); second.scope.cancel(); retryHarness.scope.cancel()
+    }
+
+    @Test
+    fun queueCodecRoundTripPreservesUnknownStatusAndTaskId() {
+        val initialSpec = spec(clipCount = 1)
+        val record = ProjectExportQueueRecord(
+            spec = initialSpec,
+            batch = ProjectExportBatch(
+                batchId = "batch-unknown",
+                projectId = "project-1",
+                content = ExportContent.Composition,
+                delivery = Delivery.Separate,
+                items = initialSpec.items.map { item ->
+                    ProjectExportItem(
+                        itemId = item.itemId,
+                        clipId = item.clipId,
+                        index = item.index,
+                        title = item.title,
+                        startUs = item.range.startUs,
+                        endUs = item.range.endUs,
+                        durationUs = item.durationUs,
+                        outputName = item.outputName,
+                        status = ProjectExportItemStatus.Unknown,
+                        message = "上次导出结果未知，请重新核对状态",
+                        retryable = false,
+                        exportTaskId = "task-unknown-1",
+                    )
+                },
+            ),
+        )
+        val decoded = ProjectExportQueueCodec.decode(ProjectExportQueueCodec.encode(record))
+        assertNotNull(decoded)
+        val item = decoded!!.batch.items.single()
+        assertEquals(ProjectExportItemStatus.Unknown, item.status)
+        assertEquals("task-unknown-1", item.exportTaskId)
+        assertEquals("上次导出结果未知，请重新核对状态", item.message)
+        assertFalse(item.retryable)
+        assertEquals("batch-unknown", decoded.batch.batchId)
     }
 
     @Test

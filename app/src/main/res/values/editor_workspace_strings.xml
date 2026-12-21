@@ -437,6 +437,10 @@
     <string name="project_export_status_succeeded">已保存</string>
     <string name="project_export_status_failed">失败</string>
     <string name="project_export_status_cancelled">已取消</string>
+    <string name="project_export_status_unknown">待核对</string>
+    <string name="project_export_batch_unknown_title">部分结果待核对</string>
+    <string name="project_export_batch_unknown_hint">%1$d 个片段上次导出结果未知，确认前不会重新导出</string>
+    <string name="project_export_batch_recheck_item">重新核对状态</string>
     <string name="project_export_open_saved">打开成片</string>
     <string name="project_export_source_only_hint">原片按画面等比适应输出尺寸，比例不一致时留黑边；仅保留原片与所选原声。</string>
 </resources>

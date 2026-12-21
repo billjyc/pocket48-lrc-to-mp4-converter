@@ -541,6 +541,7 @@ internal fun EditorWorkspaceScreen(
                             batch = activeBatch,
                             error = state.projectExportError,
                             onRetry = { itemId -> onEvent(EditorUiEvent.RetryProjectExportItem(itemId)) },
+                            onRecheck = { itemId -> onEvent(EditorUiEvent.RecheckProjectExportItem(itemId)) },
                             onCancel = { onEvent(EditorUiEvent.CancelProjectExport) },
                             onDismiss = { onEvent(EditorUiEvent.DismissProjectExport) },
                         )

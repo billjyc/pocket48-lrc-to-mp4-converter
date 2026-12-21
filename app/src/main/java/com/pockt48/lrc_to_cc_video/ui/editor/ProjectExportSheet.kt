@@ -357,6 +357,7 @@ internal fun ProjectExportBatchContent(
     batch: ProjectExportBatch,
     error: String?,
     onRetry: (String?) -> Unit,
+    onRecheck: (String?) -> Unit,
     onCancel: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
@@ -367,6 +368,7 @@ internal fun ProjectExportBatchContent(
     val done = batch.items.isNotEmpty() && batch.items.all { it.status == ProjectExportItemStatus.Succeeded }
     val title = when {
         batch.failedCount > 0 && !batch.active -> stringResource(R.string.project_export_batch_failed_title)
+        batch.unknownCount > 0 && !batch.active -> stringResource(R.string.project_export_batch_unknown_title)
         done -> stringResource(R.string.project_export_batch_done)
         else -> stringResource(R.string.project_export_batch_title)
     }
@@ -416,6 +418,14 @@ internal fun ProjectExportBatchContent(
                         modifier = Modifier.testTag("export.batch.failed-count"),
                     )
                 }
+                if (batch.unknownCount > 0) {
+                    Text(
+                        stringResource(R.string.project_export_batch_unknown_hint, batch.unknownCount),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.testTag("export.batch.unknown-count"),
+                    )
+                }
             }
         }
         batch.items.forEach { item ->
@@ -442,11 +452,13 @@ internal fun ProjectExportBatchContent(
                                 ProjectExportItemStatus.Succeeded -> stringResource(R.string.project_export_status_succeeded)
                                 ProjectExportItemStatus.Failed -> stringResource(R.string.project_export_status_failed)
                                 ProjectExportItemStatus.Cancelled -> stringResource(R.string.project_export_status_cancelled)
+                                ProjectExportItemStatus.Unknown -> stringResource(R.string.project_export_status_unknown)
                             },
                             style = MaterialTheme.typography.labelMedium,
                             color = when (item.status) {
                                 ProjectExportItemStatus.Succeeded -> MaterialTheme.colorScheme.primary
-                                ProjectExportItemStatus.Failed -> MaterialTheme.colorScheme.error
+                                ProjectExportItemStatus.Failed,
+                                ProjectExportItemStatus.Unknown -> MaterialTheme.colorScheme.error
                                 else -> MaterialTheme.colorScheme.onSurfaceVariant
                             },
                         )
@@ -515,6 +527,18 @@ internal fun ProjectExportBatchContent(
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        ProjectExportItemStatus.Unknown -> {
+                            Text(
+                                item.message ?: "上次导出结果未知，请重新核对状态",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.testTag("export.batch.item-unknown.${item.itemId}"),
+                            )
+                            TextButton(
+                                onClick = { onRecheck(item.itemId) },
+                                modifier = Modifier.testTag("export.batch.recheck.${item.itemId}"),
+                            ) { Text(stringResource(R.string.project_export_batch_recheck_item)) }
+                        }
                         else -> Unit
                     }
                 }

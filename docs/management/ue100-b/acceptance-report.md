@@ -9,7 +9,7 @@
   - **#106（多片段合并导出，P2 独立记录）通过**：按顺序单次编码合并、重叠保留、非零起点、尾部、弹幕映射、音频统一重编码、异常恢复沿用既有发布/验证链路；JVM 与真机真实合并产物 + ffprobe/ffmpeg 复核通过。
   - **#107（旧项目兼容与安全恢复）通过**：复用既有 v1→v2 幂等迁移、索引修复、损坏/高版本隔离、账号隔离、素材指纹/重新关联与 MP4 展示时长修复；既有相关 JVM 与真机回归全部通过。
   - **UE-06 导出补齐通过**：手动/AI 混合片段、分别/合并、保存重开参数顺序、无效阻止、失败重试均以真实 MP4 与自动化验证。
-  - **PR #141 集中审核修复通过**：P1-01 跨项目取消/重试隔离与 P1-02 任务持久化/中断恢复已修复并通过 12 项新增确定性故障测试与真机定向验收；UE-08 审核补充（非整帧对齐合并、取消清理、失败重试）通过。
+  - **PR #141 集中审核修复通过**：P1-01 跨项目取消/重试隔离与 P1-02 任务持久化/中断恢复已修复并通过 12 项新增确定性故障测试与真机定向验收；UE-08 审核补充（非整帧对齐合并、取消清理、失败重试）通过；P1-02 发布状态未知补充修复通过 6 项新增确定性 JVM 测试（确认已发布/确定未发布/状态未知显式区分，未知禁止重试并支持重新核对）。
   - 剩余明确项：真实旧 APK 覆盖安装（列为 UE100-C 删除旧入口前门禁）、真实付费 AI/真实服务链路、iQOO/NOH 其他设备、真实 ENOSPC 强杀合并、真实直播长回放、剪映二次导出、TalkBack 人工走查标记为未验证/阻塞（见 §7）。
 
 ## 1. 需求与结论对照
@@ -21,10 +21,10 @@
 
 | 层级 | 命令/范围 | 结果 |
 | --- | --- | --- |
-| 全量 JVM | `./gradlew :app:testDebugUnitTest` | **130 类 / 963 用例 PASS**（0 失败/错误/跳过；基线 931 + 首轮 20 + 审核故障/隔离 12） |
+| 全量 JVM | `./gradlew :app:testDebugUnitTest` | **130 类 / 969 用例 PASS**（0 失败/错误/跳过；基线 931 + 首轮 20 + 审核故障/隔离 12 + 发布状态未知 6） |
 | Debug 构建 | `./gradlew :app:assembleDebug` | BUILD SUCCESSFUL |
 | AndroidTest 构建 | `./gradlew :app:assembleDebugAndroidTest` | BUILD SUCCESSFUL |
-| Lint | `./gradlew :app:lintDebug` | BUILD SUCCESSFUL，**0 errors**（130 warnings + 1 hint，均为既有基线级检查） |
+| Lint | `./gradlew :app:lintDebug` | BUILD SUCCESSFUL，**0 errors**（136 warnings + 1 hint，均为既有基线级检查） |
 | 真机新增 UI | `ProjectExportUiTest` | **8 / 8 PASS** |
 | 真机证据截图 | `Ue100bEvidenceTest` | **4 / 4 PASS** |
 | 真机真实媒体导出 | `Ue07ProjectExportDeviceTest` | **7 / 7 PASS**（原 4 + 审核补充 3） |
@@ -61,6 +61,23 @@
 | 恢复后重复执行 restore | 恢复/重复 restore 幂等，无新增导出 | `restoreReconcilesInterruptedAndPendingItemsToRetryableWithoutDuplicates`、`restoreOnlyRetriesDefinitelyUnsuccessfulItemsAndIsIdempotent` PASS |
 | 重试仅执行确定未成功片段 | 仅 Failed && retryable 重置 Pending；已成功/发布项不重新提交 | `restoreOnlyRetriesDefinitelyUnsuccessfulItemsAndIsIdempotent`、`separateBatchExportsInOrderPersistsSnapshotsAndIsolatesPartialFailure` PASS |
 | 普通导出/AI 导出/批量竞争不串用任务 ID 与终态 | 任务 ID 显式绑定 `plan.requestId`，校验 startedId 一致；其他导出进行中时批量失败可重试且不读取他人终态 | `concurrentNormalExportDoesNotCrossTaskIdOrTerminal` PASS |
+
+### P1-02 补充：发布状态未知对账（本轮审核阻塞修复）
+
+| 要求 | 修复结果 | 测试证据 |
+| --- | --- | --- |
+| 显式区分已发布、确定未发布、状态未知 | 新增领域结果 `ExportTaskReconciliation(Published/NotPublished/Unknown)` 与队列项状态 `ProjectExportItemStatus.Unknown`；`ExportCoordinator.reconcileTaskStatus` 仅对确定终态返回确定结果 | `ProjectExportCoordinatorTest`、`queueCodecRoundTripPreservesUnknownStatusAndTaskId` PASS |
+| Journal 读取异常不得等同于确定未发布 | 任务日志读取异常、记录缺失/损坏/任务 ID 不一致、终态日志写入失败统一返回 `Unknown`，不再落为 `Failed/retryable=true` | `journalReadFailureAfterPublishBlocksRetryAndKeepsTaskLog` PASS |
+| 状态未知时禁止直接重新提交导出 | `Unknown` 项 `retryable=false`；单片段/整批重试均 `Rejected` 并提示先重新核对；存在未知项时禁止直接启动新批次 | 同上 PASS |
+| 保留原 taskId、batchId、itemId 及相关 Journal | 未知项保留 `exportTaskId` / `batchId` / `itemId` 与持久化队列；恢复只清理已确认终态项，不清理 `Unknown` 项任务日志 | 同上 + `temporaryJournalUnreadableThenRecoveredByRestoreMapsSucceededWithoutNewExport` PASS |
+| 提供重新核对状态能力及明确用户提示 | 新增 `ProjectExportCoordinator.recheck`、`EditorUiEvent.RecheckProjectExportItem` 与面板「重新核对状态」入口；未知项展示「上次导出结果未知，请重新核对状态」，仍未知时给出明确错误提示 | `ProjectExportCoordinatorTest`、`ProjectExportSheet` UI 分支 |
+| 重新对账确认已发布恢复 Succeeded 与原 URI | `recheck`/再次 `restore` 读取任务日志后恢复 `Succeeded`、原 `outputUri` 与 `filename`，不提交新导出 | `journalReadFailureAfterPublishBlocksRetryAndKeepsTaskLog`、`temporaryJournalUnreadableThenRecoveredByRestoreMapsSucceededWithoutNewExport` PASS |
+| 仅在确认未发布且允许重试时开放重试 | `NotPublished(Failed)` 按底层 `ExportFailureKind.retryable` 开放；`Unknown` 永不开放 | `confirmedNotPublishedTaskRemainsRetryable`、`restoreOnlyRetriesDefinitelyUnsuccessfulItemsAndIsIdempotent` PASS |
+| 底层终态写入失败后的恢复 | 对账终态日志写入失败返回 `Unknown` 并保留日志，不误判可安全重试；待写入恢复后重新核对为 `Succeeded` | `underlyingTerminalWriteFailureKeepsUnknownStateNotRetryable` PASS |
+| 不通过文件名猜测任务身份、不删除已有作品 | 批量对账使用只读 `GalleryPublisher.checkPublished`，仅信任任务日志 URI 核对发布状态，不按文件名回退且不删除/修改相册记录 | `GalleryPublisher.checkPublished` 实现审查 |
+| 重复恢复与重试不重复发布 | 已发布项重复 `restore`/`recheck`/`retry` 均 Ignored；失败项重复重试被拒绝或忽略，仅产生一次新提交 | `repeatedRestoreAndRetryDoNotRepublishPublishedWork` PASS |
+
+本轮验证命令：`./gradlew :app:testDebugUnitTest --tests 'com.pockt48.lrc_to_cc_video.data.export.ProjectExportCoordinatorTest'`（定向 PASS）、`./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug`（全量 JVM 130 类 / 969 用例 PASS，构建成功，Lint 0 errors）。未重新执行真机媒体矩阵，未修改既有真实媒体证据。
 
 ## 3. UE-06 实际导出补充验收
 

@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.util.Log
+import androidx.core.net.toUri
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -98,6 +99,41 @@ internal class GalleryPublisher @Inject constructor(
         }
         deleteIncomplete(uri)
         return ExportState.Interrupted(record.id)
+    }
+
+    /**
+     * 批量任务对账专用：只读核对日志记录的发布结果。
+     * 仅信任任务日志中记录的 URI，不按文件名猜测任务身份，不删除或修改任何相册记录；
+     * 返回 Saved 表示确认已发布，Interrupted 表示确认未发布，null 表示无法确认。
+     */
+    fun checkPublished(record: ExportJournal.Record): ExportState? {
+        val rawUri = record.uri.takeIf(String::isNotBlank) ?: return ExportState.Interrupted(record.id)
+        val uri = rawUri.toUri()
+        val columns = if (Build.VERSION.SDK_INT >= 29) {
+            arrayOf(MediaStore.Video.Media.DISPLAY_NAME, MediaStore.Video.Media.IS_PENDING)
+        } else {
+            arrayOf(MediaStore.Video.Media.DISPLAY_NAME)
+        }
+        val cursor = try {
+            resolver.query(uri, columns, null, null, null)
+        } catch (error: Exception) {
+            Log.w(TAG, "Could not verify published record for ${record.id}", error)
+            return null
+        } ?: return null
+        val complete = cursor.use { value ->
+            if (!value.moveToFirst() || value.getString(0) != record.filename) {
+                false
+            } else if (Build.VERSION.SDK_INT >= 29) {
+                value.getInt(1) == 0
+            } else {
+                record.bytes > 0 && legacyOutput(record).length() == record.bytes
+            }
+        }
+        return if (complete) {
+            ExportState.Saved(record.id, uri.toString(), record.filename, record.background, record.audio)
+        } else {
+            ExportState.Interrupted(record.id)
+        }
     }
 
     /**

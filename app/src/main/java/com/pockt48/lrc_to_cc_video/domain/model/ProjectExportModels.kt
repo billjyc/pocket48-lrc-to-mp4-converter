@@ -6,6 +6,9 @@ internal enum class ProjectExportItemStatus(val wire: String) {
     Succeeded("succeeded"),
     Failed("failed"),
     Cancelled("cancelled"),
+
+    /** 底层任务终态无法确认是否已发布；禁止直接重试，需重新核对并按任务日志对账。 */
+    Unknown("unknown"),
     ;
 
     companion object {
@@ -127,12 +130,13 @@ internal data class ProjectExportBatch(
     val succeededCount: Int get() = items.count { it.status == ProjectExportItemStatus.Succeeded }
     val failedCount: Int get() = items.count { it.status == ProjectExportItemStatus.Failed }
     val cancelledCount: Int get() = items.count { it.status == ProjectExportItemStatus.Cancelled }
+    val unknownCount: Int get() = items.count { it.status == ProjectExportItemStatus.Unknown }
     val active: Boolean get() = items.any {
         it.status == ProjectExportItemStatus.Running || it.status == ProjectExportItemStatus.Pending
     }
     val running: Boolean get() = items.any { it.status == ProjectExportItemStatus.Running }
 
-    /** 按总计划帧数加权：成功/失败/取消计满，运行中按实际进度，待导出为 0。 */
+    /** 按总计划帧数加权：成功/失败/取消/待核对计满，运行中按实际进度，待导出为 0。 */
     val overallProgress: Int
         get() {
             val totalFrames = items.sumOf { framesOf(it.durationUs) }.coerceAtLeast(1L)
@@ -140,7 +144,7 @@ internal data class ProjectExportBatch(
                 val frames = framesOf(item.durationUs)
                 when (item.status) {
                     ProjectExportItemStatus.Succeeded, ProjectExportItemStatus.Failed,
-                    ProjectExportItemStatus.Cancelled -> frames
+                    ProjectExportItemStatus.Cancelled, ProjectExportItemStatus.Unknown -> frames
                     ProjectExportItemStatus.Running -> frames * item.progress.coerceIn(0, 100) / 100
                     ProjectExportItemStatus.Pending -> 0L
                 }

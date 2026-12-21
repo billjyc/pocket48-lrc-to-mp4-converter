@@ -15,6 +15,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
 import com.pockt48.lrc_to_cc_video.domain.model.ExportStage
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
+import com.pockt48.lrc_to_cc_video.domain.model.ExportTaskReconciliation
 import com.pockt48.lrc_to_cc_video.domain.model.OutputPreferences
 import com.pockt48.lrc_to_cc_video.domain.model.OutputPresets
 import com.pockt48.lrc_to_cc_video.domain.model.OutputSpec
@@ -387,35 +388,70 @@ internal class ExportCoordinator @Inject constructor(
         journal.write(record)
     }
 
-    /** 按任务 ID 核对持久化记录与相册发布结果；不依赖全局最新状态。 */
-    suspend fun reconcileTask(taskId: String): ExportState? = withContext(Dispatchers.IO) {
+    /** 兼容入口：无法确认时返回 null；需要区分确定未发布与状态未知时使用 [reconcileTaskStatus]。 */
+    suspend fun reconcileTask(taskId: String): ExportState? = when (val result = reconcileTaskStatus(taskId)) {
+        is ExportTaskReconciliation.Published -> result.state
+        is ExportTaskReconciliation.NotPublished -> result.state
+        ExportTaskReconciliation.Unknown -> null
+    }
+
+    /**
+     * 按任务 ID 核对持久化记录与相册发布结果；不依赖全局最新状态。
+     * 读取异常、记录缺失/损坏、状态无法识别或终态写入失败均返回 [ExportTaskReconciliation.Unknown]，
+     * 绝不作为确定未发布处理；确认未发布时才返回 [ExportTaskReconciliation.NotPublished]。
+     */
+    suspend fun reconcileTaskStatus(taskId: String): ExportTaskReconciliation = withContext(Dispatchers.IO) {
         val record = try {
             journal.readTask(taskId)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: Exception) {
             Log.w(TAG, "Could not read task journal for $taskId", error)
-            null
-        } ?: return@withContext null
+            return@withContext ExportTaskReconciliation.Unknown
+        } ?: return@withContext ExportTaskReconciliation.Unknown
+        if (record.id != taskId) return@withContext ExportTaskReconciliation.Unknown
         when (record.status) {
-            "saved" -> record.terminalState()
-            "failed" -> record.terminalState()
-            "cancelled" -> ExportState.Cancelled(taskId)
-            "interrupted" -> ExportState.Interrupted(taskId)
+            "saved" -> (record.terminalState() as? ExportState.Saved)
+                ?.let { ExportTaskReconciliation.Published(it) }
+                ?: ExportTaskReconciliation.Unknown
+            "failed" -> ExportTaskReconciliation.NotPublished(record.terminalState())
+            "cancelled" -> ExportTaskReconciliation.NotPublished(ExportState.Cancelled(taskId))
+            "interrupted" -> ExportTaskReconciliation.NotPublished(ExportState.Interrupted(taskId))
             "active" -> {
                 val recovered = if (record.bytes > 0) {
-                    gallery.recover(record)
+                    gallery.checkPublished(record) ?: return@withContext ExportTaskReconciliation.Unknown
                 } else {
                     ExportState.Interrupted(taskId)
                 }
-                when (recovered) {
-                    is ExportState.Saved -> journal.writeTask(
-                        record.copy(status = "saved", uri = recovered.uri, outputName = recovered.filename, background = recovered.background, audio = recovered.audio),
-                    )
-                    is ExportState.Interrupted -> journal.writeTask(record.copy(status = "interrupted"))
-                    else -> Unit
+                val persisted = try {
+                    when (recovered) {
+                        is ExportState.Saved -> journal.writeTask(
+                            record.copy(
+                                status = "saved",
+                                uri = recovered.uri,
+                                outputName = recovered.filename,
+                                background = recovered.background,
+                                audio = recovered.audio,
+                            ),
+                        )
+                        is ExportState.Interrupted -> journal.writeTask(record.copy(status = "interrupted"))
+                        else -> Unit
+                    }
+                    true
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    Log.w(TAG, "Could not persist reconciled task journal for $taskId", error)
+                    false
                 }
-                recovered
+                if (!persisted) return@withContext ExportTaskReconciliation.Unknown
+                when (recovered) {
+                    is ExportState.Saved -> ExportTaskReconciliation.Published(recovered)
+                    is ExportState.Interrupted -> ExportTaskReconciliation.NotPublished(recovered)
+                    else -> ExportTaskReconciliation.Unknown
+                }
             }
-            else -> null
+            else -> ExportTaskReconciliation.Unknown
         }
     }
 

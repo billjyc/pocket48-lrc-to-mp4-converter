@@ -7,6 +7,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.ProjectExportBatchSpec
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectExportItem
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectExportItemStatus
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
+import com.pockt48.lrc_to_cc_video.domain.model.ExportTaskReconciliation
 import com.pockt48.lrc_to_cc_video.domain.repository.ExportRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets
 import com.pockt48.lrc_to_cc_video.domain.usecase.ProjectExportPlanner
@@ -91,11 +92,8 @@ internal class ProjectExportCoordinator(
                 Log.w(TAG, "Could not persist reconciled project export queue", error)
                 false
             }
-            // 仅在批次终态成功落盘后清理任务关联，否则保留旁路日志供下次恢复对账。
-            if (persisted) reconciled.batch.items
-                .filter { it.status == ProjectExportItemStatus.Succeeded || it.status == ProjectExportItemStatus.Cancelled || it.status == ProjectExportItemStatus.Failed }
-                .mapNotNull { it.exportTaskId }
-                .forEach { taskId -> clearTaskRecordQuietly(taskId) }
+            // 仅在批次终态成功落盘后清理已确认终态的任务关联；状态未知项保留相关日志供继续对账。
+            if (persisted) clearResolvedTaskRecords(reconciled)
         }
         mutex.withLock {
             if (activeKey.get() == projectKey) _state.value = records[projectKey]?.batch
@@ -109,6 +107,10 @@ internal class ProjectExportCoordinator(
         val batchKey = BatchKey(projectKey, spec.batchId)
         mutex.withLock {
             check(worker?.isActive != true) { "已有导出任务正在进行，请等待完成后再开始" }
+            val existing = records[projectKey] ?: store.load(projectKey)
+            check(existing?.batch?.items?.any { it.status == ProjectExportItemStatus.Unknown } != true) {
+                UNKNOWN_RESULT_BLOCK_MESSAGE
+            }
             val now = clock()
             val items = spec.items.map { item ->
                 ProjectExportItem(
@@ -195,6 +197,13 @@ internal class ProjectExportCoordinator(
         mutex.withLock {
             val record = records[projectKey]
             if (record == null || record.batch.batchId != requestedBatch) return ProjectExportActionResult.Ignored
+            val unknownTarget = if (itemId != null) {
+                record.batch.items.any { it.itemId == itemId && it.status == ProjectExportItemStatus.Unknown }
+            } else {
+                record.batch.items.any { it.status == ProjectExportItemStatus.Unknown } &&
+                    record.batch.items.none { it.status == ProjectExportItemStatus.Failed && it.retryable }
+            }
+            if (unknownTarget) return ProjectExportActionResult.Rejected(UNKNOWN_RESULT_BLOCK_MESSAGE)
             if (worker?.isActive == true) {
                 return ProjectExportActionResult.Rejected("已有导出任务正在进行，请等待完成后再重试")
             }
@@ -237,6 +246,72 @@ internal class ProjectExportCoordinator(
         }
     }
 
+    /**
+     * 重新核对状态未知的片段：只读任务日志与发布记录，不提交新导出；
+     * 确认已发布恢复 Succeeded 与原 URI，确认未发布才转为可按失败原因重试的 Failed。
+     */
+    suspend fun recheck(
+        projectId: String?,
+        batchId: String?,
+        itemId: String? = null,
+    ): ProjectExportActionResult {
+        val projectKey = key(projectId)
+        val requestedBatch = batchId?.takeIf { it.isNotBlank() }
+            ?: return ProjectExportActionResult.Ignored
+        mutex.withLock {
+            val record = records[projectKey]
+            if (record == null || record.batch.batchId != requestedBatch) return ProjectExportActionResult.Ignored
+            val targets = record.batch.items
+                .filter { it.status == ProjectExportItemStatus.Unknown && (itemId == null || it.itemId == itemId) }
+                .map { it.itemId }
+                .toSet()
+            if (targets.isEmpty()) return ProjectExportActionResult.Ignored
+            val now = clock()
+            var changed = false
+            var stillUnknown = false
+            val items = record.batch.items.map { item ->
+                if (item.itemId !in targets) return@map item
+                val taskId = item.exportTaskId
+                if (taskId == null) {
+                    stillUnknown = true
+                    return@map item
+                }
+                val result = reconcileTaskResult(taskId)
+                val updated = applyReconciliation(item, result, now)
+                if (updated.status == ProjectExportItemStatus.Unknown) stillUnknown = true
+                if (updated != item) changed = true
+                updated
+            }
+            if (!changed) {
+                return if (stillUnknown) {
+                    ProjectExportActionResult.Rejected(STILL_UNKNOWN_MESSAGE)
+                } else {
+                    ProjectExportActionResult.Accepted
+                }
+            }
+            val updatedRecord = record.copy(batch = record.batch.copy(items = items, updatedAtMs = now))
+            records[projectKey] = updatedRecord
+            publish(projectKey)
+            val persisted = try {
+                store.save(updatedRecord)
+                true
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.e(TAG, "Could not persist reconciled project export queue", error)
+                false
+            }
+            if (!persisted) return ProjectExportActionResult.Rejected("无法保存核对结果，请稍后重试")
+            // 仅清理已确认终态项的任务日志；仍为 Unknown 的项继续保留对账依据。
+            clearResolvedTaskRecords(updatedRecord)
+            return if (stillUnknown) {
+                ProjectExportActionResult.Rejected(STILL_UNKNOWN_MESSAGE)
+            } else {
+                ProjectExportActionResult.Accepted
+            }
+        }
+    }
+
     private suspend fun reconcileRecord(record: ProjectExportQueueRecord): ProjectExportQueueRecord {
         val now = clock()
         var changed = false
@@ -256,57 +331,7 @@ internal class ProjectExportCoordinator(
                             updatedAtMs = now,
                         )
                     } else {
-                        val taskState = try {
-                            exports.reconcileTask(taskId)
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (error: Exception) {
-                            Log.w(TAG, "Could not reconcile export task $taskId", error)
-                            null
-                        }
-                        when (taskState) {
-                            is ExportState.Saved -> item.copy(
-                                status = ProjectExportItemStatus.Succeeded,
-                                progress = 100,
-                                stage = null,
-                                message = null,
-                                retryable = false,
-                                filename = taskState.filename,
-                                outputUri = taskState.uri,
-                                updatedAtMs = now,
-                            )
-                            is ExportState.Failed -> item.copy(
-                                status = ProjectExportItemStatus.Failed,
-                                stage = null,
-                                message = taskState.message,
-                                retryable = taskState.kind.retryable,
-                                progress = 0,
-                                updatedAtMs = now,
-                            )
-                            is ExportState.Cancelled -> item.copy(
-                                status = ProjectExportItemStatus.Cancelled,
-                                stage = null,
-                                message = null,
-                                retryable = false,
-                                updatedAtMs = now,
-                            )
-                            is ExportState.Interrupted -> item.copy(
-                                status = ProjectExportItemStatus.Failed,
-                                stage = null,
-                                message = "上次导出被中断，可重试",
-                                retryable = true,
-                                progress = 0,
-                                updatedAtMs = now,
-                            )
-                            else -> item.copy(
-                                status = ProjectExportItemStatus.Failed,
-                                stage = null,
-                                message = "上次导出结果未知，可重试",
-                                retryable = true,
-                                progress = 0,
-                                updatedAtMs = now,
-                            )
-                        }
+                        applyReconciliation(item, reconcileTaskResult(taskId), now)
                     }
                 }
                 ProjectExportItemStatus.Pending -> {
@@ -319,11 +344,118 @@ internal class ProjectExportCoordinator(
                         updatedAtMs = now,
                     )
                 }
+                ProjectExportItemStatus.Unknown -> {
+                    val taskId = item.exportTaskId
+                    if (taskId == null) {
+                        item
+                    } else {
+                        val updated = applyReconciliation(item, reconcileTaskResult(taskId), now)
+                        if (updated != item) changed = true
+                        updated
+                    }
+                }
                 else -> item
             }
         }
         if (!changed) return record
         return record.copy(batch = record.batch.copy(items = items, updatedAtMs = now))
+    }
+
+    private suspend fun reconcileTaskResult(taskId: String): ExportTaskReconciliation =
+        try {
+            exports.reconcileTaskStatus(taskId)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w(TAG, "Could not reconcile export task $taskId", error)
+            ExportTaskReconciliation.Unknown
+        }
+
+    private fun applyReconciliation(
+        item: ProjectExportItem,
+        result: ExportTaskReconciliation,
+        now: Long,
+    ): ProjectExportItem = when (result) {
+        is ExportTaskReconciliation.Published -> {
+            val saved = result.state
+            item.copy(
+                status = ProjectExportItemStatus.Succeeded,
+                progress = 100,
+                stage = null,
+                message = null,
+                retryable = false,
+                filename = saved.filename,
+                outputUri = saved.uri,
+                updatedAtMs = now,
+            )
+        }
+        is ExportTaskReconciliation.NotPublished -> when (val state = result.state) {
+            is ExportState.Saved -> item.copy(
+                status = ProjectExportItemStatus.Succeeded,
+                progress = 100,
+                stage = null,
+                message = null,
+                retryable = false,
+                filename = state.filename,
+                outputUri = state.uri,
+                updatedAtMs = now,
+            )
+            is ExportState.Failed -> item.copy(
+                status = ProjectExportItemStatus.Failed,
+                stage = null,
+                message = state.message,
+                retryable = state.kind.retryable,
+                progress = 0,
+                updatedAtMs = now,
+            )
+            is ExportState.Cancelled -> item.copy(
+                status = ProjectExportItemStatus.Cancelled,
+                stage = null,
+                message = null,
+                retryable = false,
+                updatedAtMs = now,
+            )
+            is ExportState.Interrupted -> item.copy(
+                status = ProjectExportItemStatus.Failed,
+                stage = null,
+                message = "上次导出被中断，可重试",
+                retryable = true,
+                progress = 0,
+                updatedAtMs = now,
+            )
+            else -> unknownItem(item, now)
+        }
+        ExportTaskReconciliation.Unknown -> unknownItem(item, now)
+    }
+
+    private fun unknownItem(item: ProjectExportItem, now: Long): ProjectExportItem {
+        if (item.status == ProjectExportItemStatus.Unknown &&
+            item.message == UNKNOWN_RESULT_MESSAGE &&
+            !item.retryable &&
+            item.stage == null &&
+            item.progress == 0
+        ) {
+            return item
+        }
+        return item.copy(
+            status = ProjectExportItemStatus.Unknown,
+            stage = null,
+            message = UNKNOWN_RESULT_MESSAGE,
+            retryable = false,
+            progress = 0,
+            updatedAtMs = now,
+        )
+    }
+
+    private suspend fun clearResolvedTaskRecords(record: ProjectExportQueueRecord) {
+        record.batch.items
+            .filter {
+                it.status == ProjectExportItemStatus.Succeeded ||
+                    it.status == ProjectExportItemStatus.Cancelled ||
+                    it.status == ProjectExportItemStatus.Failed
+            }
+            .mapNotNull { it.exportTaskId }
+            .forEach { taskId -> clearTaskRecordQuietly(taskId) }
     }
 
     private fun publish(projectKey: String) {
@@ -648,5 +780,8 @@ internal class ProjectExportCoordinator(
 
     private companion object {
         const val TAG = "ProjectExportCoordinator"
+        const val UNKNOWN_RESULT_MESSAGE = "上次导出结果未知，请重新核对状态"
+        const val UNKNOWN_RESULT_BLOCK_MESSAGE = "上次导出结果尚未确认，请先重新核对状态"
+        const val STILL_UNKNOWN_MESSAGE = "仍无法确认上次导出结果，请稍后重新核对"
     }
 }

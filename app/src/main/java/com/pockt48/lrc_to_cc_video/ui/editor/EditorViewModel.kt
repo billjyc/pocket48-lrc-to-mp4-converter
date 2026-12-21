@@ -694,6 +694,23 @@ internal class EditorViewModel @Inject constructor(
                     }
                 }
             }
+            is EditorUiEvent.RecheckProjectExportItem -> {
+                val current = state.value
+                val projectId = current.projectId
+                val batchId = current.projectExport?.batchId
+                viewModelScope.launch {
+                    state.update { it.copy(projectExportVisible = true, projectExportError = null) }
+                    when (val result = projectExports.recheck(projectId, batchId, event.itemId)) {
+                        is ProjectExportActionResult.Rejected -> state.update {
+                            if (it.projectId == projectId) it.copy(projectExportError = result.message) else it
+                        }
+                        ProjectExportActionResult.Accepted,
+                        ProjectExportActionResult.Ignored -> state.update {
+                            if (it.projectId == projectId) it.copy(projectExportVisible = true, projectExportError = null) else it
+                        }
+                    }
+                }
+            }
             EditorUiEvent.CancelProjectExport -> {
                 val current = state.value
                 val projectId = current.projectId
@@ -1959,6 +1976,10 @@ internal class EditorViewModel @Inject constructor(
     private fun requestProjectExport(event: EditorUiEvent.StartProjectExport) {
         val current = state.value
         if (!current.ready || current.exportInProgress) return
+        if (current.projectExport?.items?.any { it.status == com.pockt48.lrc_to_cc_video.domain.model.ProjectExportItemStatus.Unknown } == true) {
+            failProjectExport("上次导出结果尚未确认，请先重新核对状态")
+            return
+        }
         if (!current.frameRateAuthorizedForExport) {
             failProjectExport("项目保存的输出帧率无效，请重新选择帧率后再导出")
             return
@@ -2533,7 +2554,7 @@ internal class EditorViewModel @Inject constructor(
                 if (current.projectId == projectId) {
                     current.copy(
                         projectExport = batch,
-                        projectExportVisible = batch != null && (batch.active || batch.failedCount > 0),
+                        projectExportVisible = batch != null && (batch.active || batch.failedCount > 0 || batch.unknownCount > 0),
                     )
                 } else current
             }

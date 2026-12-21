@@ -323,6 +323,8 @@ internal sealed interface EditorUiEvent {
         val permission: ExportPermission? = null,
     ) : EditorUiEvent
     data class RetryProjectExportItem(val itemId: String? = null) : EditorUiEvent
+    /** 重新核对状态未知的导出片段；只读任务日志，不提交新导出。 */
+    data class RecheckProjectExportItem(val itemId: String? = null) : EditorUiEvent
     data object CancelProjectExport : EditorUiEvent
     data object DismissProjectExport : EditorUiEvent
     data class PermissionReturned(val permission: ExportPermission, val granted: Boolean) : EditorUiEvent
