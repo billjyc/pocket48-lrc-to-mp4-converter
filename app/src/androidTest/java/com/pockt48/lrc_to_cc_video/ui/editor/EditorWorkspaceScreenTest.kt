@@ -1,8 +1,7 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -10,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
@@ -25,8 +25,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
@@ -109,6 +111,26 @@ class EditorWorkspaceScreenTest {
         }
     }
 
+    /** 二级 Tab 位于横向滚动容器内，需要驱动外层参数面板滚动才能稳定触达。 */
+    private fun scrollPanelToTop() {
+        compose.onNodeWithTag("editor-parameters").performSemanticsAction(SemanticsActions.ScrollBy) {
+            it(0f, -100_000f)
+        }
+    }
+
+    private fun scrollToClipsTabs(tabTag: String) {
+        compose.onNodeWithTag("clips-time-settings").performScrollTo()
+        repeat(12) {
+            val bounds = compose.onNodeWithTag(tabTag).fetchSemanticsNode().boundsInRoot
+            val panel = compose.onNodeWithTag("editor-parameters").fetchSemanticsNode().boundsInRoot
+            if (bounds.width > 0f && bounds.height > 0f && bounds.top >= panel.top && bounds.bottom <= panel.bottom) return
+            compose.onNodeWithTag("editor-parameters").performSemanticsAction(SemanticsActions.ScrollBy) {
+                it(0f, panel.height / 3f)
+            }
+            compose.waitForIdle()
+        }
+    }
+
     private fun initialState() = listOf(Comment(1_000, "甲", "演示")).let { timeline ->
         EditorUiState(
             ready = true,
@@ -145,6 +167,7 @@ class EditorWorkspaceScreenTest {
         compose.runOnIdle { assertEquals(6_789_000L, editor.value.exportRange.endUs) }
         compose.onNodeWithText("选择全部").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(ExportRange(), editor.value.exportRange) }
+        scrollToClipsTabs("editor-secondary-tab-时间同步")
         compose.onNodeWithTag("editor-secondary-tab-时间同步").performClick()
         compose.onNodeWithTag("offset-reset").performScrollTo().assertIsNotEnabled()
         compose.onNodeWithText("+1s").performScrollTo().performClick()
@@ -323,7 +346,7 @@ class EditorWorkspaceScreenTest {
 
         val presetTags = listOf("Gold", "Peach", "Champagne", "Pink", "Mint", "Forest").map { "editor-preset-$it" }
         fun heights(tags: List<String>) = tags.associateWith {
-            compose.onNodeWithTag(it).fetchSemanticsNode().boundsInRoot.height
+            compose.onNodeWithTag(it).fetchSemanticsNode().size.height.toFloat()
         }
         val before = heights(presetTags)
         assertEquals(1, before.values.map { it.toInt() }.distinct().size)
@@ -334,7 +357,8 @@ class EditorWorkspaceScreenTest {
         val after = heights(presetTags)
         presetTags.forEach { assertEquals(before.getValue(it), after.getValue(it), 0.5f) }
 
-        compose.onNodeWithTag("editor-secondary-tab-颜色").performScrollTo().performClick()
+        scrollPanelToTop()
+        compose.onNodeWithTag("editor-secondary-tab-颜色").performClick()
         val targetTags = listOf("editor-target-Nickname", "editor-target-Message")
         val targetBefore = heights(targetTags)
         assertEquals(targetBefore.getValue(targetTags[0]), targetBefore.getValue(targetTags[1]), 0.5f)
@@ -360,8 +384,12 @@ class EditorWorkspaceScreenTest {
         var width by mutableStateOf(360.dp)
         compose.setContent {
             val density = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 1.6f)) {
-                Box(Modifier.requiredWidth(width).fillMaxHeight()) {
+            val screenWidthDp = LocalConfiguration.current.screenWidthDp.toFloat()
+            val widthScale = width.value / screenWidthDp
+            CompositionLocalProvider(
+                LocalDensity provides Density(density.density * widthScale, fontScale = 1.6f),
+            ) {
+                Box(Modifier.fillMaxSize()) {
                     EditorWorkspaceScreen(
                         state = editor.value,
                         createPreview = { _, _ ->
@@ -415,7 +443,8 @@ class EditorWorkspaceScreenTest {
             // 样式二级 Tab 与内容均可触达，内容区独立滚动。
             compose.onNodeWithTag("workspace.panel.style").performClick()
             compose.onNodeWithTag("editor-secondary-tab-预设").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
-            compose.onNodeWithTag("editor-secondary-tab-颜色").performScrollTo().performClick()
+            scrollPanelToTop()
+            compose.onNodeWithTag("editor-secondary-tab-颜色").performClick()
             compose.onNodeWithText("颜色与文字格式").performScrollTo().assertIsDisplayed()
             compose.onNodeWithText("正在编辑", substring = true).performScrollTo().assertIsDisplayed()
             compose.onNodeWithTag("editor-fixed-monitor").assertIsDisplayed()
@@ -430,8 +459,9 @@ class EditorWorkspaceScreenTest {
 
             // 剪辑二级 Tab 全部可触达。
             compose.onNodeWithTag("workspace.panel.clips").performClick()
+            scrollToClipsTabs("editor-secondary-tab-导出区间")
             compose.onNodeWithTag("editor-secondary-tab-导出区间").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
-            compose.onNodeWithTag("editor-secondary-tab-时间同步").performScrollTo().performClick()
+            compose.onNodeWithTag("editor-secondary-tab-时间同步").performClick()
             compose.onNodeWithText("时间偏移", substring = true).performScrollTo().assertIsDisplayed()
 
             // 长项目名称与较大的自定义尺寸文案不会挤压顶栏控件。

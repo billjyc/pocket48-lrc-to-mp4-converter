@@ -31,3 +31,9 @@ RELEASE-01 main 同步后定向真机回归 (e8c8b4c, merge 35828b7, 2026-12-21)
 - EditorWorkspaceScreenTest: tests=9, failures=3, errors=0, skipped=0 (presetAndTextTargetCardsKeepEqualHeightWithoutLayoutShift / ux04TimePanelSetsRangeFromPlayheadSelectsAllAndResetsOffset / secondaryTabsStayReachableAt360And390DpWithLargeFont)
 - UnifiedWorkspaceTest: tests=6, failures=1, errors=0, skipped=0 (fiveEntriesStayReachableAtSmallScreenLargeFontAndWideLayout)
 以上 5 个失败用例在合并前基线 6fd60b7 上同设备复跑同样失败，确认非本次同步引入。
+
+测试用例修复后定向真机复验 (OPPO PGFM10 / Android 16, 2026-12-21):
+- EditorWorkspaceScreenTest: tests=9, failures=0, errors=0, skipped=0
+- OutputSpecOverlayTest: tests=13, failures=0, errors=0, skipped=0
+- UnifiedWorkspaceTest: tests=6, failures=0, errors=0, skipped=0
+合计 28 个用例全部通过；仅修复测试夹具的环境依赖，未修改生产代码。

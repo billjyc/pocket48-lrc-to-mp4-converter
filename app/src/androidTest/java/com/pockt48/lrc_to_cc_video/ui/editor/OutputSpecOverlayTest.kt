@@ -514,7 +514,7 @@ class OutputSpecOverlayTest {
             assertEquals(initial.style, editor.value.style)
         }
 
-        compose.onNodeWithTag("output-custom-apply").performClick()
+        compose.onNodeWithTag("output-custom-apply").performScrollTo().performClick()
         compose.onNodeWithTag("output-aspect-confirm").performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("output-spec-summary-value").assertTextEquals("1600×1200 · 30 fps")

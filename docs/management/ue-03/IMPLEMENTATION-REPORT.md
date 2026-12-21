@@ -207,5 +207,6 @@
 - 同步后本地复验：
   - `./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug` → BUILD SUCCESSFUL；
   - JVM 120 个测试类 / 855 用例全部通过；Lint 0 errors / 131 warnings / 1 hint；
-  - 定向真机回归（OPPO PGFM10，Android 16，序列号 `Q8798X794L65TS9P`）：`OutputSettingsTest` 3/3、`ImportScreenAccessibilityTest` 3/3、`Mp4PresentationDurationDeviceTest` 6/6、`EditorCapabilityUiTest` 2/2 通过；`OutputSpecOverlayTest` 12/13、`EditorWorkspaceScreenTest` 6/9、`UnifiedWorkspaceTest` 5/6。5 个失败用例在合并前基线 `6fd60b7` 上同设备复跑同样失败（设备 354dp 宽 / 792dp 高 / Android 16 与测试夹具宽高/字体假设不匹配），非本次同步引入，本轮未改动。
+  - 定向真机回归（OPPO PGFM10，Android 16，序列号 `Q8798X794L65TS9P`）：`OutputSettingsTest` 3/3、`ImportScreenAccessibilityTest` 3/3、`Mp4PresentationDurationDeviceTest` 6/6、`EditorCapabilityUiTest` 2/2 通过；`OutputSpecOverlayTest`、`EditorWorkspaceScreenTest`、`UnifiedWorkspaceTest` 首次共 5 个用例因 Android 16 Edge-to-Edge Insets、354dp 窄屏及二级 Tab 横向滚动容器的测试夹具假设失败，基线 `6fd60b7` 同设备复跑同样失败，确认非本次同步引入。
+  - 已修复 5 个仪器化用例（仅测试夹具，不改生产行为）：二级 Tab 通过外层参数面板滚动触达；卡片高度改用未裁剪布局尺寸；360/390dp 宽度模拟改为密度缩放；固定逻辑视口测试消费系统 Insets；OutputSpec 二次应用前先滚动到按钮。修复后 `EditorWorkspaceScreenTest` 9/9、`OutputSpecOverlayTest` 13/13、`UnifiedWorkspaceTest` 6/6（共 28 用例）全部通过；本地 JVM 测试、Debug/AndroidTest 构建与 Lint 复验通过。
 - 合入后 PR #128 转为 Ready for review，等待最新 HEAD 的 Android CI 结果。

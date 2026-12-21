@@ -129,9 +129,14 @@
   - Lint：0 errors，131 warnings，1 hint（既有）；
   - Debug APK 与 Debug AndroidTest APK 构建成功；
   - 冲突影响定向真机回归（设备：OPPO PGFM10，Android 16，序列号 `Q8798X794L65TS9P`）：
-    - `OutputSettingsTest` 3/3、`ImportScreenAccessibilityTest` 3/3、`Mp4PresentationDurationDeviceTest` 6/6、`EditorCapabilityUiTest` 2/2 全部通过；
-    - `OutputSpecOverlayTest` 12/13、`EditorWorkspaceScreenTest` 6/9、`UnifiedWorkspaceTest` 5/6；
-    - 5 个失败用例在合并前基线 `6fd60b7` 上使用同一设备复跑同样失败，确认与本次 `main` 同步无关（设备为 354dp 宽 / 792dp 高 / Android 16，测试夹具的固定宽高与字体缩放假设不适用）；本轮未修改相关测试与生产代码；
-    - 失败用例：`OutputSpecOverlayTest.customDimensionsRequireAspectConfirmationAndCancelHasNoSideEffects`、`EditorWorkspaceScreenTest.presetAndTextTargetCardsKeepEqualHeightWithoutLayoutShift`、`EditorWorkspaceScreenTest.ux04TimePanelSetsRangeFromPlayheadSelectsAllAndResetsOffset`、`EditorWorkspaceScreenTest.secondaryTabsStayReachableAt360And390DpWithLargeFont`、`UnifiedWorkspaceTest.fiveEntriesStayReachableAtSmallScreenLargeFontAndWideLayout`。
+    - 4 个 RELEASE-01 相关测试类全部通过：`OutputSettingsTest` 3/3、`ImportScreenAccessibilityTest` 3/3、`Mp4PresentationDurationDeviceTest` 6/6、`EditorCapabilityUiTest` 2/2；
+    - 首次回归中 `OutputSpecOverlayTest`、`EditorWorkspaceScreenTest`、`UnifiedWorkspaceTest` 共 5 个用例失败，已用合并前基线 `6fd60b7` 同设备复跑确认非本次 `main` 同步引入（PGFM10 为 354dp 宽 / 792dp 高 / Android 16，测试夹具对系统 Insets、屏幕宽度、滚动容器与可见高度存在设备假设）；
+    - 已修复全部 5 个用例的环境依赖（仅调整仪器化测试夹具，不修改生产行为、不弱化原有断言）：
+      - `OutputSpecOverlayTest.customDimensionsRequireAspectConfirmationAndCancelHasNoSideEffects`：二次点击应用前先滚动到按钮；
+      - `EditorWorkspaceScreenTest.presetAndTextTargetCardsKeepEqualHeightWithoutLayoutShift`：卡片高度使用未裁剪布局尺寸；切换样式二级 Tab 前将参数面板滚动回顶部；
+      - `EditorWorkspaceScreenTest.ux04TimePanelSetsRangeFromPlayheadSelectsAllAndResetsOffset`、`EditorWorkspaceScreenTest.secondaryTabsStayReachableAt360And390DpWithLargeFont`：通过外层参数面板滚动驱动横向滚动容器内的二级 Tab 触达；360/390dp 宽度模拟改用密度缩放，避免在 354dp 真机上溢出居中偏移；
+      - `UnifiedWorkspaceTest.fiveEntriesStayReachableAtSmallScreenLargeFontAndWideLayout`：测试夹具消费系统窗口 Insets，隔离 Android 16 Edge-to-Edge 对固定逻辑视口模拟的影响；
+    - 修复后复跑三个测试类全部通过：`EditorWorkspaceScreenTest` 9/9、`OutputSpecOverlayTest` 13/13、`UnifiedWorkspaceTest` 6/6（3 类共 28 用例）；
+    - 复验构建与 Lint：`./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug` → BUILD SUCCESSFUL，Lint 0 errors / 131 warnings / 1 hint。
 - UE-03 功能未回退：五面板、共享播放器、真实时间轴、项目状态恢复与 AI 导航代码在合并中完整保留；自动化回归覆盖 `EditorViewModelTest`、`EditorAiReturnRuleTest`、`UnifiedWorkspaceTest` 等。
 - 审核结论：满足正式审核条件，Draft PR #128 转为 Ready for review，等待最新 HEAD 的 Android CI 通过。

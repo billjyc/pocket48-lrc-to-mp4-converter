@@ -1,10 +1,13 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -484,7 +487,7 @@ class UnifiedWorkspaceTest {
                 val density = LocalDensity.current
                 if (compact) {
                     CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2.0f)) {
-                        Box(Modifier.requiredWidth(360.dp).fillMaxHeight()) {
+                        Box(Modifier.requiredWidth(360.dp).fillMaxHeight().consumeWindowInsets(WindowInsets.systemBars)) {
                             EditorWorkspaceScreen(
                                 state = state.value,
                                 createPreview = preview(),
@@ -504,7 +507,10 @@ class UnifiedWorkspaceTest {
                     }
                 } else {
                     CompositionLocalProvider(LocalDensity provides Density(1f, 1f)) {
-                        Box(Modifier.requiredWidth(844.dp).requiredHeight(390.dp)) {
+                        Box(
+                            Modifier.requiredWidth(844.dp).requiredHeight(390.dp)
+                                .consumeWindowInsets(WindowInsets.systemBars),
+                        ) {
                         EditorWorkspaceScreen(
                             state = state.value,
                             createPreview = preview(),
