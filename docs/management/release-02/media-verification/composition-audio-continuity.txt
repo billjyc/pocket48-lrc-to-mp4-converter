@@ -1,0 +1,24 @@
+### 3m1080p30_composition_audio.mp4
+[Parsed_volumedetect_1 @ 0x75c504c240] n_samples: 0
+[Parsed_silencedetect_0 @ 0x75c504ca80] silence_start: 0.000408163
+[Parsed_silencedetect_0 @ 0x75c504ca80] silence_end: 90.025918 | silence_duration: 90.02551
+[Parsed_silencedetect_0 @ 0x75c504ca80] silence_start: 90.120658
+[Parsed_silencedetect_0 @ 0x75c504ca80] silence_end: 180.001497 | silence_duration: 89.880839
+[Parsed_volumedetect_1 @ 0x75c504cb40] n_samples: 15876096
+[Parsed_volumedetect_1 @ 0x75c504cb40] mean_volume: -45.9 dB
+[Parsed_volumedetect_1 @ 0x75c504cb40] max_volume: -6.1 dB
+### 10m1080p30_composition_audio.mp4
+[Parsed_volumedetect_1 @ 0x76bcc48240] n_samples: 0
+[Parsed_silencedetect_0 @ 0x76bcc48a80] silence_start: 0.000408163
+[Parsed_silencedetect_0 @ 0x76bcc48a80] silence_end: 90.025918 | silence_duration: 90.02551
+[Parsed_silencedetect_0 @ 0x76bcc48a80] silence_start: 90.120658
+[Parsed_silencedetect_0 @ 0x76bcc48a80] silence_end: 240.025828 | silence_duration: 149.90517
+[Parsed_silencedetect_0 @ 0x76bcc48a80] silence_start: 240.120771
+[Parsed_silencedetect_0 @ 0x76bcc48a80] silence_end: 390.026236 | silence_duration: 149.905465
+[Parsed_silencedetect_0 @ 0x76bcc48a80] silence_start: 390.120317
+[Parsed_silencedetect_0 @ 0x76bcc48a80] silence_end: 540.0261 | silence_duration: 149.905782
+[Parsed_silencedetect_0 @ 0x76bcc48a80] silence_start: 540.120454
+[Parsed_silencedetect_0 @ 0x76bcc48a80] silence_end: 600.004036 | silence_duration: 59.883583
+[Parsed_volumedetect_1 @ 0x76bcc48b40] n_samples: 52920320
+[Parsed_volumedetect_1 @ 0x76bcc48b40] mean_volume: -45.1 dB
+[Parsed_volumedetect_1 @ 0x76bcc48b40] max_volume: -6.1 dB

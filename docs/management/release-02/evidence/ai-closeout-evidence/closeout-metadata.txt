@@ -1,0 +1,15 @@
+device=model=NOH-AN00 manufacturer=HUAWEI release=12 sdk=31
+dataSource=LOCAL_TEST_FIXTURE (not real cloud AI highlights)
+jobId=job_ai03_closeout_3f0707 source=ai03-closeout-3f0707.mp4 assetId=8fe5d6a8-a481-4d1e-b384-a28196ead614 fingerprint=b828a9239aa076858faceab0829fd017 durationMs=30000
+highlights=h1:开场互动:3000-7000:开场弹幕密集互动，适合作为引入片段; h2:红闪时刻:10000-15000:标记点与弹幕峰值重合; h3:结尾回顾:20000-24000:情绪递进与弹幕呼应
+preview: prepared=true target=3000-7000 sourceMissing=false
+h1Review: status=Adopted original=AiTimeRange(startMs=3000, endMs=7000) edited=AiTimeRange(startMs=3500, endMs=7500) modified=true
+h2Review: edited=AiTimeRange(startMs=9800, endMs=13600) h3Review: status=Rejected
+selectedBeforeRestart=[h1, h2]
+coldStartRestore: statuses={h1=Adopted, h2=Adopted, h3=Rejected} edits={h1=AiTimeRange(startMs=3500, endMs=7500), h2=AiTimeRange(startMs=9800, endMs=13600), h3=null}
+prepared: 开场互动 range=AiTimeRange(startMs=3500, endMs=7500) edited=true style=960x540 offset=500 danmaku=3; 红闪时刻 range=AiTimeRange(startMs=9800, endMs=13600) edited=true style=960x540 offset=500 danmaku=3
+clip1: title=开场互动 filename=ai03-closeout-3f0707_开场互动_00h00m03s-00h00m07s.mp4 uri=content://media/external/video/media/118665 sha256=cd86f8519dbca075ce7c8d82b4624c13a7a96f60ea59677ab081466ea946fda1 bytes=442127 durationMs=4000 tracks=[audio/mp4a-latm:0x0, video/avc:960x540] first=[pixels=518400 red=0 blue=516666 text=1015] danmakuBefore=1016 danmakuAfter=2350
+clip1Timing: video=TrackTiming(track=video/avc, firstUs=0, lastUs=3966666) audio=TrackTiming(track=audio/mp4a-latm, firstUs=6190, lastUs=3976802)
+clip2: title=红闪时刻 filename=ai03-closeout-3f0707_红闪时刻_00h00m09s-00h00m13s.mp4 uri=content://media/external/video/media/118666 sha256=950218e765059de43392034444ee4d0f6318c138b0c4a38ecda323cab9ce4d88 bytes=479450 durationMs=3800 tracks=[audio/mp4a-latm:0x0, video/avc:960x540] first=[pixels=518400 red=0 blue=514324 text=2335] danmakuBefore=2335 danmakuAfter=3666
+clip2Timing: video=TrackTiming(track=video/avc, firstUs=0, lastUs=3766666) audio=TrackTiming(track=audio/mp4a-latm, firstUs=21995, lastUs=3783628)
+exportQueue: succeeded=2/2 expectedNames=[ai03-closeout-3f0707_开场互动_00h00m03s-00h00m07s.mp4, ai03-closeout-3f0707_红闪时刻_00h00m09s-00h00m13s.mp4]

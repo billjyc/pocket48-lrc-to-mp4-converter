@@ -1,0 +1,17 @@
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): false
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+Signer #1 certificate DN: CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+Signer #1 certificate SHA-256 digest: 2e52bb61c9740aa6a11e44527542db5f1c0074b0fbe0b483b1566595a9648826
+Signer #1 certificate SHA-1 digest: 0e0492e036d24fcb23d263f78efa4df8e26a56a5
+Signer #1 certificate MD5 digest: 95a65f5b6222d3fa8b0fc53ab14ed9cb
+Signer #1 key algorithm: RSA
+Signer #1 key size (bits): 2048
+Signer #1 public key SHA-256 digest: d91cc162e9b588a1d6100fe2ade71b8efd2f8343ea0e95c117f7c583b944c9c2
+Signer #1 public key SHA-1 digest: 374255411eb2edc3864b8801a903404f16601539
+Signer #1 public key MD5 digest: 9cbf77659f46b9c3521e842dc357f000

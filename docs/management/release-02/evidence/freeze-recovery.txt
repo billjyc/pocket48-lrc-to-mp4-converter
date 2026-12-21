@@ -1,0 +1,8 @@
+device=model=NOH-AN00 brand=HUAWEI sdk=31
+test=frozenScreenOffExportFailsSafelyAndAllowsRetry
+taskId=20261222-010651-379-d34f921c-6144-469e-b886-c342a41c72a6 beforeOff=Working(id=20261222-010651-379-d34f921c-6144-469e-b886-c342a41c72a6, progress=2, stage=Encoding, cancelling=false, size=1280×720, durationMs=1800000, frameRateFps=30, startedAtMs=142206792, templateName=null, projectName=RELEASE02-freeze-recovery, clip=null)
+freezeWindowMs=301962
+terminal=Failed(id=20261222-010651-379-d34f921c-6144-469e-b886-c342a41c72a6, message=导出长时间无进度（阶段 Encoding，进度 2%，已 301 秒无新进展），已安全停止，请重试。, kind=Timeout) journalStatus=failed tempExists=false wakeLockStillHeld=false
+diagnostics=task=20261222-010651-379-d34f921c-6144-469e-b886-c342a41c72a6 stage=Encoding progress=2 elapsedMs=308929 sinceProgressMs=301445 sinceOutputMs=0 sinceHeartbeatMs=298924 outputBytes=2598813 outputByteDelta=344937 framesEstimate=1080 audioProgressMsEstimate=36000 lastErrorType=none stalled=true
+retryPlan=frames=90 retrySaved=Saved(id=20261222-011201-246-7ead52ed-4bd8-474d-98b6-93b2782a2368, uri=content://media/external/video/media/118684, filename=幕刻_20261222_011201_246_7ead52ed.mp4, background=Green, audio=PureDanmu) readable=true
+note=HarmonyOS SWAP_Scene FREEZE force-releases PARTIAL_WAKE_LOCK on screen off; stall watchdog converts long freeze into retryable Timeout failure after app returns foreground

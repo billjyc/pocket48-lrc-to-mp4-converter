@@ -1,0 +1,8 @@
+
+com.pockt48.lrc_to_cc_video.data.export.Release02FreezeRecoveryDeviceTest:.
+
+Time: 316.005
+
+OK (1 test)
+
+
