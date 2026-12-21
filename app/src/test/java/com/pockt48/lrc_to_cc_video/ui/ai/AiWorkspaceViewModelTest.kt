@@ -30,6 +30,8 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiErrorInfo
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiFailure
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiHighlightCategory
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobSnapshot
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiModuleState
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiModules
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobState
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobStatus
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReanalysisGuard
@@ -2120,6 +2122,240 @@ class AiWorkspaceViewModelTest {
             } finally {
                 Dispatchers.resetMain()
             }
+        }
+    }
+
+    @Test
+    fun panelPrepareBindsProjectSnapshotAndRequiresExplicitConsentBeforeUpload() = exercise { h ->
+        h.vm.onEvent(AiEvent.VideoPicked("content://video/main", AiPickPurpose.Source))
+        settle()
+        login(h.vm, "demo", "example")
+        val asset = h.assets.addReusable("asset-panel", "source-panel")
+        val projectSnapshot = AiDanmakuSnapshot(
+            label = "本项目弹幕（2 条）",
+            danmaku = AiDanmaku.Inline(
+                offsetMs = 500L,
+                items = listOf(
+                    AiDanmakuItem("c0", 1_000L, "甲", "你好"),
+                    AiDanmakuItem("c1", 2_000L, "乙", "来了"),
+                ),
+            ),
+        )
+
+        h.vm.prepareProjectAnalysis(asset, projectId = "project-panel", danmakuSnapshot = projectSnapshot)
+        runCurrent()
+        val prepared = h.vm.uiState.value
+        assertEquals(AiScreen.Consent, prepared.screen)
+        assertEquals("project-panel", prepared.projectId)
+        assertEquals(projectSnapshot, prepared.danmakuSnapshot)
+        assertFalse("准备授权阶段不得自动勾选同意", prepared.consent.agreed)
+        assertTrue("打开授权前不得上传或创建任务", h.uploads.states.value.isEmpty())
+
+        // 未确认同意时不提交且不创建任务。
+        h.vm.onEvent(AiEvent.ConfirmAnalysis)
+        settle()
+        assertEquals(AiScreen.Consent, h.vm.uiState.value.screen)
+        assertNotNull(h.vm.uiState.value.consent.error)
+        assertTrue(h.uploads.states.value.isEmpty())
+
+        h.vm.onEvent(AiEvent.ToggleDanmakuUpload)
+        h.vm.onEvent(AiEvent.ToggleAgreement)
+        assertTrue(h.vm.uiState.value.consent.uploadDanmaku)
+        h.vm.onEvent(AiEvent.ConfirmAnalysis)
+        settle()
+        val submitted = h.vm.uiState.value
+        assertEquals(AiScreen.Partial, submitted.screen)
+        assertEquals("project-panel", submitted.projectId)
+        val inline = submitted.job.request!!.danmaku as AiDanmaku.Inline
+        assertEquals("必须提交本项目弹幕而不是全局示例快照", 500L, inline.offsetMs)
+        assertEquals(listOf("c0", "c1"), inline.items.map { it.id })
+        assertEquals(1, h.uploads.states.value.size)
+
+        // 退出登录后项目快照与项目绑定一并清理，避免残留到其他项目/账号。
+        h.vm.onEvent(AiEvent.Logout)
+        settle()
+        val loggedOut = h.vm.uiState.value
+        assertNull(loggedOut.projectId)
+        assertEquals(h.runtime.danmakuSnapshot, loggedOut.danmakuSnapshot)
+    }
+
+    @Test
+    fun linkDownloadBindsProjectDanmakuSnapshotAndSubmitsProjectSnapshot() = exerciseCustom(
+        replay = FakeReplayDownloads().apply {
+            downloadable = true
+            taskIdValue = "replay-task-1"
+            reusableAssetIdValue = "reused-1"
+        },
+    ) { h ->
+        login(h.vm, "demo", "example")
+        h.assets.addReusable("reused-1", "replay:$liveId")
+        val projectSnapshot = AiDanmakuSnapshot(
+            label = "本项目弹幕（1 条）",
+            danmaku = AiDanmaku.Inline(
+                offsetMs = 600L,
+                items = listOf(AiDanmakuItem("c0", 2_000L, "小满", "项目弹幕")),
+            ),
+        )
+        h.vm.onEvent(
+            AiEvent.LinkSubmitted(
+                raw = "https://h5.48.cn/2019appshare/memberLiveShare/?id=$liveId",
+                projectId = "project-link",
+                danmakuSnapshot = projectSnapshot,
+            ),
+        )
+        settle()
+        val ready = h.vm.uiState.value
+        assertEquals(AiScreen.Source, ready.screen)
+        assertEquals("project-link", ready.projectId)
+        assertEquals("reused-1", ready.source.asset?.id)
+        assertEquals(projectSnapshot, ready.danmakuSnapshot)
+        assertTrue("下载/复用回放不得自动上传", h.uploads.states.value.isEmpty())
+
+        h.vm.onEvent(AiEvent.SourceConfirmed)
+        assertEquals(AiScreen.Consent, h.vm.uiState.value.screen)
+        h.vm.onEvent(AiEvent.ToggleDanmakuUpload)
+        h.vm.onEvent(AiEvent.ToggleAgreement)
+        h.vm.onEvent(AiEvent.ConfirmAnalysis)
+        settle()
+        val submitted = h.vm.uiState.value
+        val inline = submitted.job.request!!.danmaku as AiDanmaku.Inline
+        assertEquals(600L, inline.offsetMs)
+        assertEquals(listOf("c0"), inline.items.map { it.id })
+        assertEquals("project-link", submitted.projectId)
+        assertEquals(1, h.uploads.states.value.size)
+    }
+
+    @Test
+    fun activeTaskGuardPreventsCrossProjectOverwriteAndParallelTask() = exerciseCustom(fakeCloudDelayMs = 1_000L) { h ->
+        h.vm.onEvent(AiEvent.VideoPicked("content://video/main", AiPickPurpose.Source))
+        settle()
+        login(h.vm, "demo", "example")
+        h.vm.onEvent(AiEvent.SourceConfirmed)
+        h.vm.onEvent(AiEvent.ToggleAgreement)
+        h.vm.onEvent(AiEvent.ConfirmAnalysis)
+        runCurrent()
+        advanceTimeBy(50L)
+        runCurrent()
+        val running = h.vm.uiState.value
+        assertNotNull("面板发起分析后应进入后台运行任务", running.job.jobId)
+        assertNotNull(running.job.fakeSimulation)
+        val uploadsBefore = h.uploads.states.value.size
+
+        val assetB = h.assets.addReusable("asset-b", "replay:b")
+        h.vm.prepareProjectAnalysis(assetB, projectId = "project-b")
+        runCurrent()
+        val afterPrepare = h.vm.uiState.value
+        assertEquals("启动新项目分析不得覆盖在途任务所在项目", running.projectId, afterPrepare.projectId)
+        assertEquals("不得丢失在途任务跟踪", running.job.jobId, afterPrepare.job.jobId)
+        assertEquals(uploadsBefore, h.uploads.states.value.size)
+
+        h.vm.onEvent(AiEvent.LinkSubmitted("https://h5.48.cn/?id=1", projectId = "project-b"))
+        runCurrent()
+        val afterLink = h.vm.uiState.value
+        assertEquals(running.projectId, afterLink.projectId)
+        assertEquals(running.job.jobId, afterLink.job.jobId)
+        assertTrue("在途任务未结束时不得另起回放下载", h.replay.submitted.isEmpty())
+        // 结束测试前完成模拟任务，避免遗留主线程协程。
+        settle()
+    }
+
+    @Test
+    fun processRecreationRestoresRunningJobAndResumesSyncAndPolling() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val saved = SavedStateHandle()
+            val first = newHarness(savedState = saved)
+            settle()
+            login(first.vm, "demo", "example")
+            val scope = first.vm.uiState.value.activeScope!!
+            val runningStatus = AiJobStatus(
+                schemaVersion = 1,
+                jobId = "job_demo",
+                status = AiJobState.Highlighting,
+                revision = 3L,
+                resultVersion = 0L,
+                progress = 30,
+                modules = AiModules(AiModuleState.Completed, AiModuleState.Completed, AiModuleState.Running),
+                warnings = emptyList(),
+                error = null,
+            )
+            val runningSnapshot = AiJobSnapshot(
+                jobId = "job_demo",
+                status = runningStatus,
+                source = null,
+                result = null,
+                resultVersion = 0L,
+                resultSyncPending = false,
+                updatedAtMs = 1L,
+            )
+            saved["ai_server"] = scope.server.baseUrl
+            saved["ai_account"] = scope.account
+            saved["ai_job_id"] = "job_demo"
+            saved["ai_task_id"] = "task-1"
+            saved["ai_project_id"] = "project-restored"
+            saved["ai_asset_id"] = "asset-1"
+            var syncCalls = 0
+            val second = newHarness(
+                savedState = saved,
+                existingRepository = first.baseRepository,
+                assets = first.assets,
+                wrapRepository = { delegate ->
+                    object : AiRepository by delegate {
+                        override suspend fun jobSnapshot(jobId: String): AiJobSnapshot? = runningSnapshot
+                        override suspend fun syncJob(jobId: String): AiCallResult<AiJobSnapshot> {
+                            syncCalls++
+                            return AiCallResult.Success(runningSnapshot)
+                        }
+                    }
+                },
+            )
+            second.vm.onForeground(true)
+            runCurrent()
+            val restored = second.vm.uiState.value
+            assertEquals("project-restored", restored.projectId)
+            assertEquals("job_demo", restored.job.jobId)
+            assertEquals(AiJobState.Highlighting, restored.job.status?.status)
+            assertTrue("恢复运行中任务后应立即补一次同步", syncCalls >= 1)
+            val callsAfterRestore = syncCalls
+            advanceTimeBy(3_100L)
+            runCurrent()
+            assertTrue("恢复运行中任务后应继续轮询", syncCalls > callsAfterRestore)
+            second.vm.onForeground(false)
+            runCurrent()
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun clearedSavedJobDoesNotFallbackRestoreOldAccountTaskAfterRecreation() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val saved = SavedStateHandle()
+            val first = newHarness(savedState = saved)
+            settle()
+            login(first.vm, "demo", "example")
+            val scope = first.vm.uiState.value.activeScope!!
+            saved["ai_server"] = scope.server.baseUrl
+            saved["ai_account"] = scope.account
+            saved["ai_project_id"] = "old-project"
+            val asset = first.assets.addReusable("asset-new", "replay:new")
+            first.vm.prepareProjectAnalysis(asset, projectId = "new-project")
+            runCurrent()
+            assertEquals("new-project", first.vm.uiState.value.projectId)
+            assertNull(first.vm.uiState.value.job.jobId)
+
+            val second = newHarness(
+                savedState = saved,
+                existingRepository = first.baseRepository,
+                assets = first.assets,
+            )
+            settle()
+            val restored = second.vm.uiState.value
+            assertNull("新素材授权准备态重启后不得恢复旧任务", restored.job.jobId)
+            assertNull("不得恢复旧项目绑定", restored.projectId)
+        } finally {
+            Dispatchers.resetMain()
         }
     }
 

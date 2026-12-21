@@ -22,4 +22,7 @@ internal object SharedLink {
         val url = match.takeWhile { it.code <= 0x7F }.trimEnd { it in Trailing }
         return url.takeIf { it.length > "https://".length }
     }
+
+    /** 从已规范化的直播回放分享链接中提取 liveId，用于校验 AI 任务与原片来源一致。 */
+    fun liveIdInUrl(url: String): String? = liveId.find(url)?.value
 }

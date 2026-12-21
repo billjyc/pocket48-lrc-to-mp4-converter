@@ -135,6 +135,34 @@ class AiPanelTaskScopeTest {
     }
 
     @Test
+    fun replayLinkProjectWithoutBoundVideoStillOwnsPanelTask() {
+        val liveId = "1341159893559480320"
+        val replayAsset = video("video-a").copy(sourceId = "replay:$liveId")
+        val bound = ai(asset = replayAsset)
+        val linkEditor = editor("project-a", null).copy(
+            replayDownloadable = true,
+            currentSource = com.pockt48.lrc_to_cc_video.domain.repository.CommentSource.Link(
+                "https://h5.48.cn/2019appshare/memberLiveShare/?id=$liveId",
+            ),
+        )
+        assertEquals(
+            "回放链接项目在编辑器尚未绑定视频时仍应展示本项目 AI 任务",
+            AiPanelTaskScope.CurrentProject,
+            resolveAiPanelTaskScope(linkEditor, bound),
+        )
+        assertEquals(
+            "与原片来源不一致的历史任务不得展示在当前回放链接项目",
+            AiPanelTaskScope.Other,
+            resolveAiPanelTaskScope(linkEditor, ai(asset = replayAsset.copy(sourceId = "replay:9999999999"))),
+        )
+        assertEquals(
+            "普通项目移除原片后仍不得展示旧任务",
+            AiPanelTaskScope.Other,
+            resolveAiPanelTaskScope(editor("project-a", null), bound),
+        )
+    }
+
+    @Test
     fun taskBelongingToCurrentProjectRestoresAfterSwitchingBack() {
         val videoA = video("video-a")
         val videoB = video("video-b")

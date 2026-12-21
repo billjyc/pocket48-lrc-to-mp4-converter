@@ -151,7 +151,7 @@ internal fun FullscreenEditorPreview(
                             ) { Text(if (zoom > 1f) "恢复适屏" else "放大查看") }
                         }
                     }
-                    PlaybackPreviewBanner(playback)
+                    PlaybackPreviewBanner(playback, onRetry = { playback.toggle(state.playbackDurationUs) })
                     WorkspaceTimeline(state, playback)
                     WorkspaceTransport(playback, state.playbackDurationUs, enabled = true)
                 }

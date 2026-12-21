@@ -30,7 +30,16 @@ internal data class VideoPlayerStatus(
 internal interface VideoPlayer {
     val status: StateFlow<VideoPlayerStatus>
 
+    /** 当前已绑定素材身份；null 表示未加载或已解除，用于跨页面交接时跳过重复加载。 */
+    val loadedAssetKey: String? get() = null
+
     fun load(asset: VideoAsset)
+
+    /** 加载/播放失败后重新准备当前素材；仅由显式用户重试触发，不自动循环重试。 */
+    fun retry() = Unit
+
+    /** 素材被移除或不可用时解除当前媒体并回到 Idle，避免继续持有旧素材。 */
+    fun unload() = Unit
 
     fun play()
 

@@ -1,0 +1,53 @@
+UE-05 (#103) 验证结果摘要（2026-12-21，worktree /Users/xli62/AndroidStudioProjects/Lrctoccvideo-ue05）
+
+基线: origin/main e831ff0（包含 UE-04 merge c317b1f）
+实现提交: 4915898
+设备: OPPO PGFM10, Android 16 (API 36), 约 354dp 宽
+
+1) JVM 单元测试
+命令: ./gradlew :app:testDebugUnitTest
+结果: BUILD SUCCESSFUL; 126 个测试类 / 905 个用例，0 失败，0 错误，0 跳过
+新增/扩展: AiProjectDanmakuTest(3), AiPanelStateTest(9), AiPanelTaskScopeTest(+1), AiWorkspaceViewModelTest(+4)
+
+2) 构建与 Lint
+命令: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
+结果: BUILD SUCCESSFUL; Lint 0 errors，132 项既有警告级检查，修改文件未新增功能性告警
+
+3) 真机 Compose/播放器仪器化（最终代码）
+adb shell am instrument -w -e class \
+  com.pockt48.lrc_to_cc_video.ui.editor.AiPanelWorkflowTest,\
+  com.pockt48.lrc_to_cc_video.ui.editor.Ue05EvidenceTest,\
+  com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest,\
+  com.pockt48.lrc_to_cc_video.ui.editor.EditorWorkspaceScreenTest,\
+  com.pockt48.lrc_to_cc_video.ui.editor.UnifiedPlaybackTimelineTest,\
+  com.pockt48.lrc_to_cc_video.ui.ai.AiWorkspaceScreenTest \
+  com.pockt48.lrc_to_cc_video.debug.test/androidx.test.runner.AndroidJUnitRunner
+结果: OK (72 tests)
+分项: AiPanelWorkflowTest 15, Ue05EvidenceTest 7, UnifiedWorkspaceTest 7,
+      EditorWorkspaceScreenTest 11, UnifiedPlaybackTimelineTest 6, AiWorkspaceScreenTest 26
+
+4) 真机 AI 缓存/账号/恢复设备测试
+类: com.pockt48.lrc_to_cc_video.ui.ai.Ai02WorkspaceDeviceTest,
+    com.pockt48.lrc_to_cc_video.data.ai.Ai02RecoveryDeviceTest,
+    com.pockt48.lrc_to_cc_video.data.ai.Ai02CacheAndAccountDeviceTest
+结果: OK (10 tests)
+
+5) 真机冷启动冒烟
+adb shell am start -W -n com.pockt48.lrc_to_cc_video.debug/com.pockt48.lrc_to_cc_video.MainActivity
+结果: Status ok; LaunchState COLD; TotalTime 460ms; crash buffer 无记录
+
+6) 证据截图（脱敏 Fake/夹具）
+docs/management/ue-05/evidence/screenshots-device/
+  01-ai-consent.png
+  02-ai-upload-progress.png
+  03-ai-running.png
+  04-ai-partial.png
+  05-ai-result-locators.png
+  06-ai-no-recommendation.png
+  07-ai-consent-compact.png
+
+NOT TESTED:
+- 真实在线 AI 登录/上传/ASR/LLM/计费/真实历史任务
+- 真实口袋48回放链接下载与系统文件选择器完整手工链路
+- 真机物理旋转/TalkBack 语音/软键盘专项手工走查
+- 完整 UI 导出与相册发布（本阶段未修改导出引擎，沿用 UE-03/UE-04 证据）

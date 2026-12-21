@@ -33,11 +33,10 @@ import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.ai.AiHighlightRules
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAnalysisResult
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiHighlight
-import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobState
-import com.pockt48.lrc_to_cc_video.domain.ai.model.AiSessionState
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiSummaryChapter
+import com.pockt48.lrc_to_cc_video.domain.model.SharedLink
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
-import com.pockt48.lrc_to_cc_video.ui.ai.AiLabels
+import com.pockt48.lrc_to_cc_video.ui.ai.AiEvent
 import com.pockt48.lrc_to_cc_video.ui.ai.AiScreen
 import com.pockt48.lrc_to_cc_video.ui.ai.AiWorkspaceUiState
 import com.pockt48.lrc_to_cc_video.ui.theme.WorkspaceSpacing
@@ -50,6 +49,8 @@ internal data class AiPanelCallbacks(
     val onStartAnalysis: (() -> Unit)?,
     val onViewVideoAi: (() -> Unit)? = null,
     val onOpenSettings: (() -> Unit)? = null,
+    /** 面板内授权、进度、取消、重试与结果同步事件；全部转发到既有 AI ViewModel，不在此实现业务。 */
+    val onAiEvent: ((AiEvent) -> Unit)? = null,
     /** 高光/章节点击定位到共享播放器；仅宿主执行，面板本身不触发网络或付费。 */
     val onLocateHighlight: ((AiHighlight) -> Unit)? = null,
     val onLocateChapter: ((Int, AiSummaryChapter) -> Unit)? = null,
@@ -81,7 +82,21 @@ internal fun resolveAiPanelTaskScope(editor: EditorUiState, ai: AiWorkspaceUiSta
     if (activeScope == null || bindingScope != activeScope) return AiPanelTaskScope.Other
     if (editor.projectId == null || editor.projectId != projectId) return AiPanelTaskScope.Other
     val boundAsset = ai.source.asset ?: return AiPanelTaskScope.Unbound
-    val currentVideo = editor.video ?: return AiPanelTaskScope.Other
+    val currentVideo = editor.video
+    if (currentVideo == null) {
+        // 可下载回放链接项目仅允许与当前链接 liveId 对应的回放素材任务绑定；
+        // 普通项目缺失原片或不匹配当前链接的旧素材任务仍按 Other 隔离。
+        val link = editor.currentSource as? CommentSource.Link
+        val expectedSourceId = link?.let { SharedLink.liveIdInUrl(it.address) }
+            ?.let { "replay:$it" }
+        return if (editor.replayDownloadable && link != null && expectedSourceId != null &&
+            boundAsset.sourceId == expectedSourceId
+        ) {
+            AiPanelTaskScope.CurrentProject
+        } else {
+            AiPanelTaskScope.Other
+        }
+    }
     if (currentVideo.id != boundAsset.id || currentVideo.fingerprint != boundAsset.fingerprint) {
         return AiPanelTaskScope.Other
     }
@@ -89,8 +104,8 @@ internal fun resolveAiPanelTaskScope(editor: EditorUiState, ai: AiWorkspaceUiSta
 }
 
 /**
- * #101 AI 面板基础状态：只展示当前 AI 服务/登录/素材/任务/结果状态并派发显式回调。
- * 打开面板本身不会登录、上传、创建任务或调用付费服务；完整内嵌流程由 #103 接入。
+ * #103 AI 面板：在统一编辑工作台内展示素材准备、分析授权、后台进度与结果定位；
+ * 打开面板本身不会登录、上传、创建任务或调用付费服务，所有操作由显式用户事件触发。
  */
 @Composable
 internal fun AiPanelContent(
@@ -99,30 +114,25 @@ internal fun AiPanelContent(
     callbacks: AiPanelCallbacks,
     modifier: Modifier = Modifier,
 ) {
-    val hasVideo = state.video?.available == true
-    val replayLinkAvailable = state.replayDownloadable && state.currentSource is CommentSource.Link
-    val session = aiState?.session
+    val stage = resolveAiPanelStage(state, aiState)
     val taskScope = aiState?.let { resolveAiPanelTaskScope(state, it) } ?: AiPanelTaskScope.None
     val bound = taskScope == AiPanelTaskScope.CurrentProject
-    val job = if (bound) aiState?.job else null
-    val result = job?.result
     val errorMessage = if (bound) aiState?.let { ai ->
         ai.job.status?.error?.message?.takeIf { it.isNotBlank() }
             ?: ai.job.syncError?.takeIf { it.isNotBlank() }
             ?: ai.consent.error?.takeIf { it.isNotBlank() }
             ?: ai.source.error?.takeIf { it.isNotBlank() }
     } else null
-    val failed = job?.status?.status == AiJobState.Failed || job?.status?.status == AiJobState.PartialFailed
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.medium)) {
-        when {
-            aiState == null || !aiState.serviceEnabled -> AiPanelMessage(
+        when (stage) {
+            AiPanelStage.Disabled -> AiPanelMessage(
                 tag = "ai-panel-disabled",
                 title = stringResource(R.string.ai_panel_disabled_title),
                 body = stringResource(R.string.ai_panel_disabled_body),
                 primary = stringResource(R.string.ai_panel_go_clips),
                 onPrimary = callbacks.onContinueEditing,
             )
-            session is AiSessionState.Expired -> AiPanelMessage(
+            AiPanelStage.Expired -> AiPanelMessage(
                 tag = "ai-panel-expired",
                 title = stringResource(R.string.ai_panel_expired_title),
                 body = stringResource(R.string.ai_panel_expired_body),
@@ -131,7 +141,7 @@ internal fun AiPanelContent(
                 secondary = stringResource(R.string.ai_panel_back_to_editor),
                 onSecondary = callbacks.onContinueEditing,
             )
-            session !is AiSessionState.Active -> AiPanelMessage(
+            AiPanelStage.SignedOut -> AiPanelMessage(
                 tag = "ai-panel-signed-out",
                 title = stringResource(R.string.ai_panel_signed_out_title),
                 body = stringResource(R.string.ai_panel_signed_out_body),
@@ -140,51 +150,7 @@ internal fun AiPanelContent(
                 secondary = stringResource(R.string.ai_panel_back_to_editor),
                 onSecondary = callbacks.onContinueEditing,
             )
-            result != null -> AiPanelMessage(
-                tag = "ai-panel-result",
-                title = stringResource(R.string.ai_panel_result_title),
-                body = stringResource(R.string.ai_panel_result_body),
-                detail = stringResource(
-                    R.string.ai_panel_result_detail,
-                    result.highlights.size,
-                    result.summary.chapters.size,
-                ),
-                primary = stringResource(R.string.ai_panel_view_result),
-                onPrimary = callbacks.onOpenWorkspace,
-                secondary = stringResource(R.string.ai_panel_back_to_editor),
-                onSecondary = callbacks.onContinueEditing,
-            )
-            failed -> AiPanelMessage(
-                tag = "ai-panel-error",
-                title = stringResource(R.string.ai_panel_error_title),
-                body = errorMessage ?: stringResource(R.string.ai_panel_error_body),
-                primary = stringResource(R.string.ai_panel_view_task),
-                onPrimary = callbacks.onOpenWorkspace,
-                secondary = stringResource(R.string.ai_panel_back_to_editor),
-                onSecondary = callbacks.onContinueEditing,
-            )
-            job?.jobId != null || job?.uploadTaskId != null -> AiPanelMessage(
-                tag = "ai-panel-task",
-                title = stringResource(R.string.ai_panel_task_title),
-                body = errorMessage ?: stringResource(R.string.ai_panel_task_body),
-                detail = job.status?.status?.let { AiLabels.jobState(it) }
-                    ?: job.uploadTask?.let { stringResource(R.string.ai_panel_upload_preparing) }
-                    ?: stringResource(R.string.ai_panel_task_linked),
-                primary = stringResource(R.string.ai_panel_view_task),
-                onPrimary = callbacks.onOpenWorkspace,
-                secondary = stringResource(R.string.ai_panel_back_to_editor),
-                onSecondary = callbacks.onContinueEditing,
-            )
-            bound && aiState.screen != null && aiState.screen != AiScreen.Blocked -> AiPanelMessage(
-                tag = "ai-panel-task",
-                title = stringResource(R.string.ai_panel_task_title),
-                body = errorMessage ?: stringResource(R.string.ai_panel_task_body),
-                primary = stringResource(R.string.ai_panel_view_task),
-                onPrimary = callbacks.onOpenWorkspace,
-                secondary = stringResource(R.string.ai_panel_back_to_editor),
-                onSecondary = callbacks.onContinueEditing,
-            )
-            taskScope == AiPanelTaskScope.Unbound -> AiPanelMessage(
+            AiPanelStage.Unlinked -> AiPanelMessage(
                 tag = "ai-panel-unlinked",
                 title = stringResource(R.string.ai_panel_unlinked_title),
                 body = stringResource(R.string.ai_panel_unlinked_body),
@@ -193,9 +159,19 @@ internal fun AiPanelContent(
                 secondary = stringResource(R.string.ai_panel_back_to_editor),
                 onSecondary = callbacks.onContinueEditing,
             )
-            !aiState.gate.canAnalyze -> {
+            AiPanelStage.OtherActiveTask -> AiPanelMessage(
+                tag = "ai-panel-other-active",
+                title = stringResource(R.string.ai_panel_other_active_title),
+                body = stringResource(R.string.ai_panel_other_active_body),
+                primary = stringResource(R.string.ai_panel_view_task),
+                onPrimary = callbacks.onOpenWorkspace,
+                secondary = stringResource(R.string.ai_panel_back_to_editor),
+                onSecondary = callbacks.onContinueEditing,
+                footer = stringResource(R.string.ai_panel_other_active_footer),
+            )
+            AiPanelStage.Unavailable -> {
                 val settings = callbacks.onOpenSettings
-                val canOpenWorkspace = aiState.hasJobState
+                val canOpenWorkspace = aiState?.hasJobState == true
                 val primary = when {
                     canOpenWorkspace -> stringResource(R.string.ai_panel_open_workspace)
                     settings != null -> stringResource(R.string.ai_panel_service_settings)
@@ -219,59 +195,104 @@ internal fun AiPanelContent(
                     onSecondary = if (secondary != null) callbacks.onContinueEditing else null,
                 )
             }
-            hasVideo -> {
-                AiPanelMessage(
-                    tag = "ai-panel-ready",
-                    title = stringResource(R.string.ai_panel_start_title),
-                    body = stringResource(R.string.ai_panel_start_body),
-                    detail = state.video?.metadata?.let { metadata ->
-                        "${metadata.displayName} · ${formatTimelineTime(metadata.durationUs)}"
-                    },
-                    detailLabel = stringResource(R.string.ai_panel_current_video),
-                    primary = stringResource(R.string.ai_panel_start_with_video),
-                    onPrimary = callbacks.onStartAnalysis,
-                    secondary = stringResource(R.string.ai_panel_back_to_editor),
-                    onSecondary = callbacks.onContinueEditing,
-                    footer = stringResource(R.string.ai_panel_footer),
-                )
+            AiPanelStage.SourceMissing -> {
+                val replayLinkAvailable = state.replayDownloadable && state.currentSource is CommentSource.Link
+                if (replayLinkAvailable) {
+                    AiPanelMessage(
+                        tag = "ai-panel-need-video",
+                        title = stringResource(R.string.ai_panel_need_replay_title),
+                        body = stringResource(R.string.ai_panel_need_replay_body),
+                        primary = stringResource(R.string.ai_panel_download_and_analyze),
+                        onPrimary = callbacks.onStartAnalysis,
+                        secondary = stringResource(R.string.ai_panel_go_video),
+                        onSecondary = callbacks.onOpenVideoPanel,
+                        footer = stringResource(R.string.ai_panel_footer),
+                    )
+                } else {
+                    AiPanelMessage(
+                        tag = "ai-panel-need-video",
+                        title = stringResource(R.string.ai_panel_need_video_title),
+                        body = stringResource(R.string.ai_panel_need_video_body),
+                        primary = stringResource(R.string.ai_panel_go_video),
+                        onPrimary = callbacks.onOpenVideoPanel,
+                        secondary = stringResource(R.string.ai_panel_back_to_editor),
+                        onSecondary = callbacks.onContinueEditing,
+                        footer = stringResource(R.string.ai_panel_footer),
+                    )
+                }
             }
-            replayLinkAvailable -> AiPanelMessage(
-                tag = "ai-panel-need-video",
-                title = stringResource(R.string.ai_panel_need_replay_title),
-                body = stringResource(R.string.ai_panel_need_replay_body),
-                primary = stringResource(R.string.ai_panel_download_and_analyze),
-                onPrimary = callbacks.onStartAnalysis,
-                secondary = stringResource(R.string.ai_panel_go_video),
-                onSecondary = callbacks.onOpenVideoPanel,
+            AiPanelStage.SourceUnavailable -> AiPanelMessage(
+                tag = "ai-panel-source-unavailable",
+                title = stringResource(R.string.ai_panel_source_unavailable_title),
+                body = stringResource(R.string.ai_panel_source_unavailable_body),
+                primary = stringResource(R.string.ai_panel_source_unavailable_action),
+                onPrimary = callbacks.onOpenVideoPanel,
+                secondary = stringResource(R.string.ai_panel_back_to_editor),
+                onSecondary = callbacks.onContinueEditing,
                 footer = stringResource(R.string.ai_panel_footer),
             )
-            else -> AiPanelMessage(
-                tag = "ai-panel-need-video",
-                title = stringResource(R.string.ai_panel_need_video_title),
-                body = stringResource(R.string.ai_panel_need_video_body),
+            AiPanelStage.SourceUnsupported -> AiPanelMessage(
+                tag = "ai-panel-unsupported",
+                title = stringResource(R.string.ai_panel_unsupported_title),
+                body = stringResource(R.string.ai_panel_unsupported_body),
                 primary = stringResource(R.string.ai_panel_go_video),
                 onPrimary = callbacks.onOpenVideoPanel,
                 secondary = stringResource(R.string.ai_panel_back_to_editor),
                 onSecondary = callbacks.onContinueEditing,
                 footer = stringResource(R.string.ai_panel_footer),
             )
-        }
-        if (bound && result != null && (
-                callbacks.onLocateHighlight != null || callbacks.onLocateChapter != null ||
-                    callbacks.onAddHighlight != null
-                )
-        ) {
-            AiPanelLocateSection(
-                result = result,
-                sourceAvailable = state.video?.available == true,
-                callbacks = callbacks,
+            AiPanelStage.SourceLoading -> aiState?.let {
+                AiPanelSourceLoadingContent(ai = it, callbacks = callbacks)
+            }
+            AiPanelStage.SourceConfirm -> aiState?.let {
+                AiPanelSourceConfirmContent(state = state, ai = it, callbacks = callbacks)
+            }
+            AiPanelStage.Consent -> aiState?.let {
+                AiPanelConsentContent(state = state, ai = it, callbacks = callbacks)
+            }
+            AiPanelStage.Uploading, AiPanelStage.Running -> aiState?.let {
+                AiPanelTaskContent(state = state, ai = it, callbacks = callbacks)
+            }
+            AiPanelStage.UploadRecovery -> aiState?.let {
+                AiPanelUploadRecoveryContent(ai = it, callbacks = callbacks)
+            }
+            AiPanelStage.Failed -> aiState?.let {
+                AiPanelFailedContent(ai = it, errorMessage = errorMessage, callbacks = callbacks)
+            }
+            AiPanelStage.Cancelled -> aiState?.let {
+                AiPanelCancelledContent(ai = it, errorMessage = errorMessage, callbacks = callbacks)
+            }
+            AiPanelStage.SyncPending -> aiState?.let {
+                AiPanelSyncPendingContent(ai = it, callbacks = callbacks)
+            }
+            AiPanelStage.Result,
+            AiPanelStage.Partial,
+            AiPanelStage.Offline,
+            AiPanelStage.FailedResult,
+            AiPanelStage.NoRecommendation,
+            -> aiState?.let {
+                AiPanelResultContent(state = state, ai = it, callbacks = callbacks)
+            }
+            AiPanelStage.Ready -> AiPanelMessage(
+                tag = "ai-panel-ready",
+                title = stringResource(R.string.ai_panel_start_title),
+                body = stringResource(R.string.ai_panel_start_body),
+                detail = state.video?.metadata?.let { metadata ->
+                    "${metadata.displayName} · ${formatTimelineTime(metadata.durationUs)}"
+                },
+                detailLabel = stringResource(R.string.ai_panel_current_video),
+                primary = stringResource(R.string.ai_panel_start_with_video),
+                onPrimary = callbacks.onStartAnalysis,
+                secondary = stringResource(R.string.ai_panel_back_to_editor),
+                onSecondary = callbacks.onContinueEditing,
+                footer = stringResource(R.string.ai_panel_footer),
             )
         }
     }
 }
 
 @Composable
-private fun AiPanelLocateSection(
+internal fun AiPanelLocateSection(
     result: AiAnalysisResult,
     sourceAvailable: Boolean,
     callbacks: AiPanelCallbacks,

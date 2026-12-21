@@ -20,6 +20,7 @@ import kotlin.math.sqrt
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -149,6 +150,105 @@ class ExoVideoPlayerTest {
         }
         awaitStatus("切换素材后未进入 Ready") { it.state == VideoPlayerStatus.PlaybackState.Ready }
         awaitPosition(1_500_000L)
+    }
+
+    @Test
+    fun unloadResetsStateAndAllowsLoadingAgain() {
+        onMain { player.load(asset(SAMPLE)) }
+        awaitStatus("未进入 Ready") { it.state == VideoPlayerStatus.PlaybackState.Ready }
+        onMain { player.play() }
+        await("播放器未开始播放") { player.status.value.playWhenReady }
+
+        onMain { player.unload() }
+        assertEquals(VideoPlayerStatus.PlaybackState.Idle, player.status.value.state)
+        assertEquals(0L, positionUs())
+        assertNull(player.loadedAssetKey)
+
+        onMain { player.load(asset(SAMPLE)) }
+        awaitStatus("卸载后无法重新加载") { it.state == VideoPlayerStatus.PlaybackState.Ready }
+        assertTrue(player.status.value.hasVideo)
+    }
+
+    @Test
+    fun failedLoadCanBeRetriedAfterSourceBecomesReadable() {
+        val missing = File(directory, "retry-later.mp4")
+        val retryAsset = asset(SAMPLE).copy(
+            id = "retry-later",
+            access = VideoAssetAccess.File(missing.absolutePath),
+        )
+        onMain { player.load(retryAsset) }
+        awaitStatus("缺失文件未进入失败态") { it.state == VideoPlayerStatus.PlaybackState.Failed }
+        assertEquals("retry-later", player.loadedAssetKey?.substringBefore(":"))
+
+        File(directory, SAMPLE).copyTo(missing)
+        onMain { player.retry() }
+        awaitStatus("重试后未恢复 Ready") { it.state == VideoPlayerStatus.PlaybackState.Ready }
+        assertTrue("重试后未识别到视频轨", player.status.value.hasVideo)
+        assertNear(2_000_000L, player.status.value.durationUs)
+    }
+
+    @Test
+    fun sameIdWithDifferentPathReplacesFailedMedia() {
+        val missing = File(directory, "missing.mp4")
+        val broken = asset(SAMPLE).copy(
+            id = "shared-id",
+            fingerprint = "fp-broken",
+            access = VideoAssetAccess.File(missing.absolutePath),
+        )
+        onMain { player.load(broken) }
+        awaitStatus("旧素材未进入失败态") { it.state == VideoPlayerStatus.PlaybackState.Failed }
+
+        val replacement = asset(VFR).copy(id = "shared-id", fingerprint = "fp-vfr")
+        onMain { player.load(replacement) }
+        awaitStatus("同 ID 换路径后未恢复 Ready") { it.state == VideoPlayerStatus.PlaybackState.Ready }
+        assertNear(2_900_000L, player.status.value.durationUs)
+        assertTrue("旧素材失败态不得污染新媒体", player.status.value.hasVideo)
+    }
+
+    @Test
+    fun sameIdWithDifferentPathReplacesLoadedMediaAndVersionBumpReloads() {
+        val first = asset(SAMPLE).copy(id = "shared-id", fingerprint = "fp-sample")
+        onMain { player.load(first) }
+        awaitStatus("首个素材未进入 Ready") { it.state == VideoPlayerStatus.PlaybackState.Ready }
+        assertNear(2_000_000L, player.status.value.durationUs)
+
+        val second = asset(VFR).copy(id = "shared-id", fingerprint = "fp-vfr")
+        onMain { player.load(second) }
+        await("同 ID 换路径后未加载新媒体") {
+            player.status.value.state == VideoPlayerStatus.PlaybackState.Ready &&
+                abs(player.status.value.durationUs - 2_900_000L) <= 50_000L
+        }
+
+        // 重新关联会递增 version：即使路径/指纹不变也必须重新加载，而不是沿用旧进度。
+        onMain { player.seekTo(1_400_000L) }
+        awaitPosition(1_400_000L)
+        onMain { player.load(second.copy(version = 2)) }
+        await("版本变化后未重新加载") {
+            player.status.value.state == VideoPlayerStatus.PlaybackState.Ready &&
+                abs(positionUs()) <= 200_000L
+        }
+    }
+
+    @Test
+    fun rapidSameIdSwitchKeepsCurrentMediaState() {
+        val missing = File(directory, "rapid-missing.mp4")
+        val broken = asset(SAMPLE).copy(
+            id = "rapid-id",
+            fingerprint = "fp-broken",
+            access = VideoAssetAccess.File(missing.absolutePath),
+        )
+        val good = asset(VFR).copy(id = "rapid-id", fingerprint = "fp-good")
+        onMain {
+            player.load(broken)
+            player.load(good)
+        }
+        awaitStatus("快速切换后未进入 Ready") { it.state == VideoPlayerStatus.PlaybackState.Ready }
+        assertNear(2_900_000L, player.status.value.durationUs)
+        // 旧素材迟到的异步错误不得把当前状态改回 Failed。
+        repeat(10) {
+            Thread.sleep(50L)
+            assertEquals(VideoPlayerStatus.PlaybackState.Ready, player.status.value.state)
+        }
     }
 
     @Test
