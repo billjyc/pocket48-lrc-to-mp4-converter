@@ -1,0 +1,8 @@
+allprojects {
+    plugins.withId("com.android.application") {
+        androidComponents.finalizeDsl { dsl ->
+            dsl.buildTypes.getByName("debug").applicationIdSuffix = ".ue100c"
+            dsl.defaultConfig.versionCode = rootProject.projectDir.name == "ue100c-old" ? 1 : 2
+        }
+    }
+}

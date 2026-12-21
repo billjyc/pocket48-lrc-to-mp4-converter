@@ -1387,6 +1387,42 @@ class EditorViewModelTest {
     }
 
     @Test
+    fun manualReplacementWinsBeforeReplayCompletion() = checkLateReplay(false)
+
+    @Test
+    fun manualReplacementWinsDuringReplayVerification() = checkLateReplay(true)
+
+    private fun checkLateReplay(replaceDuringVerification: Boolean) {
+        val downloads = FakeReplayDownloads(downloadables = setOf(replayLink))
+        val drafts = RecordingDrafts(
+            restoredDraft(videoSourceId = "video-1", source = CommentSource.Link(replayLink)),
+        )
+        val videos = ImportableVideos(listOf("video-1", "video-2", "replay-video").associateWith { availableVideo(it) })
+        val gate = CompletableDeferred<Unit>()
+        videos.replayVerification = gate
+        exercise(drafts = drafts, videos = videos, replayDownloads = downloads) { model, _ ->
+            model.onEvent(EditorUiEvent.ResolveReplayVideo)
+            advanceUntilIdle()
+            model.onEvent(EditorUiEvent.ConfirmReplayDownload)
+            advanceUntilIdle()
+            val saved = ReplayDownloadState.Saved("replay-123456", "replay-video", "回放.mp4", 1_024L)
+            if (replaceDuringVerification) {
+                downloads.state.value = saved
+                runCurrent()
+            }
+            model.onEvent(EditorUiEvent.ReplaceVideo)
+            assertTrue(model.takeVideoPick(VideoPick.Replace))
+            model.onEvent(EditorUiEvent.VideoPicked("video-2"))
+            advanceUntilIdle()
+            if (!replaceDuringVerification) downloads.state.value = saved
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals("video-2", model.uiState.value.video?.id)
+            assertEquals("restored" to "video-2", drafts.videoRefs.last())
+        }
+    }
+
+    @Test
     fun replayCompletedByAnotherInitiatorIsAdoptedIntoBoundProject() {
         val downloads = FakeReplayDownloads(downloadables = setOf(replayLink))
         val drafts = RecordingDrafts(restoredDraft(source = CommentSource.Link(replayLink)))
@@ -2762,7 +2798,11 @@ class EditorViewModelTest {
             uri: String,
             onProgress: (com.pockt48.lrc_to_cc_video.domain.repository.ImportVideoProgress) -> Unit,
         ) = assets.getValue(id)
-        override suspend fun verify(id: String) = assets[id]
+        var replayVerification: CompletableDeferred<Unit>? = null
+        override suspend fun verify(id: String): VideoAsset? {
+            if (id == "replay-video") replayVerification?.await()
+            return assets[id]
+        }
         override suspend fun findReusableBySourceId(sourceId: String): VideoAsset? =
             assets.values.firstOrNull { it.sourceId == sourceId && it.available }
         override suspend fun remove(id: String) { removed += id }

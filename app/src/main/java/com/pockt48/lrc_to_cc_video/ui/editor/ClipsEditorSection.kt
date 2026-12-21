@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -543,6 +544,8 @@ private fun ClipRow(
                 TextButton(
                     onClick = onEdit,
                     enabled = enabled,
+                    shape = MaterialTheme.shapes.extraSmall,
+                    contentPadding = PaddingValues(vertical = 8.dp),
                     modifier = Modifier.weight(1f).heightIn(min = WorkspaceSpacing.touch)
                         .testTag("clip.${clip.id}.edit")
                         .semantics { contentDescription = editDescription },
@@ -558,8 +561,6 @@ private fun ClipRow(
                             "${formatTimelineTime(clip.range.startUs)} – ${formatTimelineTime(clip.range.endUs ?: 0L)}",
                             style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }

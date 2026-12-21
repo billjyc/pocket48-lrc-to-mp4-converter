@@ -105,12 +105,13 @@ class Ue06EvidenceTest {
         clips: List<ProjectClip>,
         fontScale: Float = 1f,
         compact: Boolean = false,
+        darkTheme: Boolean = true,
         onClickTag: String? = null,
     ) {
         val state = editor(clips)
         val playback = EditorPlayback(mutableLongStateOf(2_345_678L))
         compose.setContent {
-            LrcToCcVideoTheme(darkTheme = true) {
+            LrcToCcVideoTheme(darkTheme = darkTheme) {
                 val density = LocalDensity.current
                 CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
                     Box(Modifier.fillMaxSize()) {
@@ -197,5 +198,13 @@ class Ue06EvidenceTest {
         compose.onNodeWithTag("clip.manual-1.row").performScrollTo()
         compose.waitForIdle()
         capture("05-clips-compact-large-font")
+    }
+
+    @Test
+    fun captureCompactLargeFontClipsLight() {
+        show(clips(), fontScale = 1.3f, compact = true, darkTheme = false)
+        compose.onNodeWithTag("clip.manual-1.row").performScrollTo()
+        compose.waitForIdle()
+        capture("06-clips-compact-large-font-light")
     }
 }

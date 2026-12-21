@@ -122,7 +122,6 @@ internal class EditorViewModel @Inject constructor(
     private var importWork: Job? = null
     private var videoWork: Job? = null
     private var draftId: String? = null
-    private var awaitingReplayAsset = false
     private var lastReplayDownload: ReplayDownloadState = ReplayDownloadState.Idle
     private var currentReplayTaskId: String? = null
     private var savedPositionUs: Long? = null
@@ -330,18 +329,9 @@ internal class EditorViewModel @Inject constructor(
             replayDownloads.state.collect { download ->
                 lastReplayDownload = download
                 applyReplayDownload()
-                when (download) {
-                    is ReplayDownloadState.Saved -> {
-                        // 同一回放可能由 AI 分析或编辑器任一方发起；完成时统一登记到当前项目。
-                        if (download.id == currentReplayTaskId) {
-                            adoptDownloadedReplay(download.assetId)
-                        }
-                        awaitingReplayAsset = false
-                    }
-                    is ReplayDownloadState.Failed,
-                    is ReplayDownloadState.Cancelled,
-                    is ReplayDownloadState.Interrupted -> awaitingReplayAsset = false
-                    else -> Unit
+                // 同场回放可由 AI 或编辑器发起，用户手动选择的底片优先。
+                if (download is ReplayDownloadState.Saved && download.id == currentReplayTaskId) {
+                    adoptDownloadedReplay(download.assetId)
                 }
             }
         }
@@ -1407,6 +1397,7 @@ internal class EditorViewModel @Inject constructor(
 
     private fun EditorUiState.videoSourceIdOrNull(): String? = videoSourceId
 
+    private fun manualVideoKey(id: String) = "editor_manual_video_$id"
     private fun panelKey(id: String) = "editor_panel_$id"
     private fun offsetKey(id: String) = "editor_offset_input_$id"
     private fun durationKey(id: String) = "editor_duration_input_$id"
@@ -1588,6 +1579,7 @@ internal class EditorViewModel @Inject constructor(
                 }
                 // 切换项目后返回的旧导入结果不得回写到当前项目。
                 if (!isOwner()) return@launch
+                ownerDraft?.let { savedState[manualVideoKey(it)] = true }
                 videoSourceId = asset.id
                 saveVideoReference(asset.id)
                 state.update {
@@ -1635,6 +1627,7 @@ internal class EditorViewModel @Inject constructor(
 
     private fun removeVideo() {
         if (state.value.video == null) return
+        draftId?.let { savedState[manualVideoKey(it)] = true }
         videoSourceId = null
         state.update {
             val updated = it.copy(
@@ -1721,6 +1714,10 @@ internal class EditorViewModel @Inject constructor(
             try {
                 val reusable = reusableReplayAsset(link)
                 if (state.value.projectId != current.projectId) return@launch
+                if (current.video?.id != state.value.video?.id) {
+                    state.update { it.copy(replayResolving = false) }
+                    return@launch
+                }
                 if (reusable != null) {
                     state.update { it.copy(replayResolving = false, replaySource = null, replayError = null) }
                     attachReplayAsset(reusable)
@@ -1802,17 +1799,15 @@ internal class EditorViewModel @Inject constructor(
 
     private fun submitReplayDownload(source: ReplayMediaSource) {
         if (state.value.replayDownload is ReplayDownloadState.Working) return
-        awaitingReplayAsset = true
+        draftId?.let { savedState.remove<Boolean>(manualVideoKey(it)) }
         state.update { it.copy(replaySource = null, replayError = null) }
         viewModelScope.launch {
             try {
                 replayDownloads.submit(source)
             } catch (cancelled: CancellationException) {
-                awaitingReplayAsset = false
                 throw cancelled
             } catch (error: Exception) {
                 Log.w(TAG, "Could not submit the replay download", error)
-                awaitingReplayAsset = false
                 state.update { it.copy(replayError = error.localizedMessage ?: "无法开始下载，请重试") }
             }
         }
@@ -1820,11 +1815,15 @@ internal class EditorViewModel @Inject constructor(
 
     /** 下载完成后把登记好的素材设为当前底片，复用本地导入的落点。 */
     private fun adoptDownloadedReplay(assetId: String) {
-        val project = draftId
+        val project = draftId ?: return
+        val previousVideo = videoSourceId
+        fun canAttach() = draftId == project && videoSourceId == previousVideo &&
+            savedState.get<Boolean>(manualVideoKey(project)) != true
+        if (!canAttach()) return
         viewModelScope.launch {
             try {
                 val asset = videos.verify(assetId)
-                if (draftId != project) return@launch
+                if (!canAttach()) return@launch
                 if (asset == null || !asset.available) {
                     state.update { it.copy(replayError = "下载已完成，但未找到视频素材，请重试") }
                     return@launch
@@ -1834,7 +1833,9 @@ internal class EditorViewModel @Inject constructor(
                 throw cancelled
             } catch (error: Exception) {
                 Log.w(TAG, "Could not adopt the downloaded replay", error)
-                if (draftId == project) state.update { it.copy(replayError = "无法载入已下载的回放视频，请重试") }
+                if (canAttach()) {
+                    state.update { it.copy(replayError = "无法载入已下载的回放视频，请重试") }
+                }
             }
         }
     }
@@ -2202,6 +2203,7 @@ internal class EditorViewModel @Inject constructor(
         val replayTaskId = currentReplayTaskId
         styleSaveJobs.remove(id)?.cancel()
         pendingStyleEdits.remove(id)
+        savedState.remove<Boolean>(manualVideoKey(id))
         savedState.remove<String>(panelKey(id))
         savedState.remove<String>(offsetKey(id))
         savedState.remove<String>(durationKey(id))

@@ -247,7 +247,6 @@ internal fun EditorScreen(
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
-    var previewFromStyle by rememberSaveable { mutableStateOf(false) }
     var historyUri by rememberSaveable { mutableStateOf<String?>(null) }
     var renderFrom by rememberSaveable { mutableStateOf(WorkspacePage.Home) }
     val showTask = {
@@ -312,7 +311,7 @@ internal fun EditorScreen(
         } else {
             if (page == WorkspacePage.Preview) videoPlayer?.detachSurface()
             page = when (page) {
-                WorkspacePage.Preview -> if (previewFromStyle && state.document != null) WorkspacePage.Style else WorkspacePage.Home
+                WorkspacePage.Preview -> if (state.document != null) WorkspacePage.Style else WorkspacePage.Home
                 WorkspacePage.HistoryResult -> WorkspacePage.History
                 WorkspacePage.Render -> renderFrom
                 WorkspacePage.SettingsSection -> settingsFrom
@@ -516,7 +515,6 @@ internal fun EditorScreen(
                 onSaveDefaults = { confirmDefaults = true }, onFullscreen = {
                     // 进入全屏先 detachSurface，再让全屏 TextureView 绑定同一播放器实例，保持同一音轨与位置。
                     videoPlayer?.detachSurface()
-                    previewFromStyle = true
                     page = WorkspacePage.Preview
                 }, videoPlayer = videoPlayer,
                 aiNeedsReplayDownload = link != null && state.replayDownloadable && video?.available != true)
@@ -539,12 +537,7 @@ internal fun EditorScreen(
             onActionHandled = { initialTemplateAction = TemplateEditorAction.Region },
             showOutputSettings = templateFrom != WorkspacePage.Style)
     } else if (page == WorkspacePage.Preview && state.document != null) {
-        if (previewFromStyle) FullscreenEditorPreview(state, createPreview, playback, {
-            videoPlayer?.detachSurface()
-            back()
-        }, videoPlayer, model::onEvent)
-        else PreviewScreen(state, createPreview, playback, back, onGenerate = requestExport,
-            onEdit = { page = WorkspacePage.Style })
+        FullscreenEditorPreview(state, createPreview, playback, back, videoPlayer, model::onEvent)
     } else if (page == WorkspacePage.SettingsSection) {
         routeState.SaveableStateProvider("settings-${settingsSection.name}") {
             AppSettingsScreen(appSettings, versionName, navigation = {}, onSection = openSettings,
