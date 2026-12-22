@@ -44,8 +44,8 @@ import okhttp3.Request
  */
 @Singleton
 internal class ReplayDownloadCoordinator @Inject constructor(
-    private val journal: ReplayDownloadJournal,
-    private val files: ReplayDownloadFiles,
+    private val journal: ReplayDownloadRecordStore,
+    private val files: ReplayDownloadWorkspace,
     private val remuxer: ReplayRemuxer,
     private val assets: VideoAssets,
     @param:Named("download") private val client: OkHttpClient,
@@ -56,7 +56,12 @@ internal class ReplayDownloadCoordinator @Inject constructor(
     val state: StateFlow<ReplayDownloadState> = _state.asStateFlow()
 
     @Volatile private var activeId: String? = null
+    @Volatile private var activeAttempt: Long = 0L
+    private val attemptCounter = AtomicLong(0L)
     private var restored = false
+
+    /** 一次提交对应的内部运行身份：同一 liveId 连续重试时用于隔离旧的启动失败回调。 */
+    private data class Started(val id: String, val attempt: Long)
 
     /**
      * 进程重启时保留失败/取消任务的分片目录，便于用户重试时复用仍有效的分片；
@@ -186,19 +191,74 @@ internal class ReplayDownloadCoordinator @Inject constructor(
                         status = ReplayDownloadJournal.ACTIVE,
                     ),
                 )
+                val attempt = attemptCounter.incrementAndGet()
+                activeAttempt = attempt
                 activeId = id
                 _state.value = ReplayDownloadState.Working(
                     id,
                     source,
                     ReplayDownloadProgress(ReplayDownloadStage.Preparing),
                 )
-                id
+                Started(id, attempt)
             }
         }
-        if (started != null) withContext(Dispatchers.Main.immediate) { startService(started) }
+        if (started != null) {
+            try {
+                withContext(Dispatchers.Main.immediate) { startService(started.id) }
+            } catch (cancelled: CancellationException) {
+                // 启动过程被取消同样不能把任务留在 Working：先回滚本次尝试，再继续传播取消。
+                failStartedTask(started, "下载服务启动被取消，请重试")
+                throw cancelled
+            } catch (error: Exception) {
+                val message = serviceStartFailureMessage(error)
+                Log.w(TAG, "Could not start replay download service for ${started.id}", error)
+                failStartedTask(started, message)
+                throw ReplayDownloadException(message, error)
+            }
+        }
+    }
+
+    /**
+     * 前台服务启动失败后的状态回滚：仅在本次尝试仍是当前运行身份时生效，
+     * 避免旧尝试的迟到失败覆盖新任务或已保存/已取消终态。
+     * 保留已下载的有效分片与可信 manifest，只清理本次失败产生的派生大文件。
+     */
+    private suspend fun failStartedTask(started: Started, message: String) = withContext(NonCancellable) {
+        withContext(Dispatchers.IO) {
+            mutex.withLock {
+                if (activeAttempt != started.attempt) return@withLock
+                val current = _state.value
+                if (current !is ReplayDownloadState.Working || current.id != started.id) return@withLock
+                if (activeId == started.id) activeId = null
+                files.deleteDerived(started.id)
+                val terminal = if (current.cancelling) {
+                    ReplayDownloadState.Cancelled(started.id)
+                } else {
+                    ReplayDownloadState.Failed(started.id, message)
+                }
+                _state.value = terminal
+                saveRecord(started.id, terminal)
+            }
+        }
+    }
+
+    private fun serviceStartFailureMessage(error: Exception): String = when {
+        // 通过类名判断避免在 minSdk 28 下直接引用 API 31 类型；运行时仍是系统真实异常实例。
+        error.javaClass.name == FOREGROUND_SERVICE_START_NOT_ALLOWED ->
+            "系统限制在后台启动下载服务，请将应用切回前台后重试"
+        error is IllegalStateException -> "下载服务暂时无法启动，请重试"
+        error is SecurityException -> "缺少启动下载服务的权限，请检查系统设置后重试"
+        else -> "无法启动下载服务，请重试"
     }
 
     fun hasWork(id: String): Boolean = activeId == id
+
+    /** 服务/取消 Intent 携带运行身份时，只有身份仍匹配才视为当前有效任务。 */
+    fun hasWork(id: String, attempt: Long?): Boolean =
+        activeId == id && (attempt == null || activeAttempt == attempt)
+
+    /** 当前运行身份，供启动前台服务时写入 Intent，防止旧请求误取消或覆盖新任务。 */
+    fun activeAttemptFor(id: String): Long? = if (activeId == id) activeAttempt else null
 
     /**
      * D3-06 断点续传前置校验：当前状态必须为可续中断、journal 来源与当前回放一致、
@@ -235,8 +295,13 @@ internal class ReplayDownloadCoordinator @Inject constructor(
 
     /**
      * 由服务在任务协程收尾时调用，用于写入终态（含服务侧的超时改写）。
+     * 携带 [attempt] 时仅对当前运行身份生效，防止旧服务的迟到终态污染新任务。
      */
-    suspend fun complete(id: String, state: ReplayDownloadState) = finish(id, state)
+    suspend fun complete(
+        id: String,
+        state: ReplayDownloadState,
+        attempt: Long? = null,
+    ) = finish(id, state, expectedAttempt = attempt)
 
     fun markCancelling(id: String) {
         val current = _state.value
@@ -454,8 +519,12 @@ internal class ReplayDownloadCoordinator @Inject constructor(
         id: String,
         state: ReplayDownloadState,
         save: Boolean = true,
+        expectedAttempt: Long? = null,
     ): ReplayDownloadState = withContext(NonCancellable) {
         mutex.withLock {
+            if (expectedAttempt != null && (activeId != id || activeAttempt != expectedAttempt)) {
+                return@withLock
+            }
             if (activeId == id) activeId = null
             _state.value = state
             if (save) saveRecord(id, state)
@@ -497,5 +566,7 @@ internal class ReplayDownloadCoordinator @Inject constructor(
     private companion object {
         const val TAG = "ReplayDownload"
         const val MAX_PLAYLIST_BYTES = 512L * 1024
+        const val FOREGROUND_SERVICE_START_NOT_ALLOWED =
+            "android.app.ForegroundServiceStartNotAllowedException"
     }
 }
