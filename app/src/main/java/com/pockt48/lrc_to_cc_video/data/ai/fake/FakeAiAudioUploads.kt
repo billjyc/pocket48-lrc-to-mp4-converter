@@ -300,7 +300,12 @@ internal class FakeAiAudioUploads(
                 // 与真实协调器一致：创建结果未知时不标记取消，保持待核验中断。
                 existing.job?.cancel()
                 existing.job = null
-                existing.state = AiUploadTaskState.Interrupted(taskId, AiAudioUploadStage.CreatingJob, recoverable = true)
+                existing.state = AiUploadTaskState.Interrupted(
+                    taskId,
+                    AiAudioUploadStage.CreatingJob,
+                    recoverable = true,
+                    needsVerification = true,
+                )
                 existing.phase = FakeAiUploadStore.Phase.NeedsVerification
                 persistLocked(existing)
                 publishLocked()
@@ -368,6 +373,7 @@ internal class FakeAiAudioUploads(
             taskId = stored.taskId,
             stage = if (createPending) AiAudioUploadStage.CreatingJob else workingStage,
             recoverable = true,
+            needsVerification = createPending,
         )
         val record = TaskRecord(
             taskId = stored.taskId,
@@ -497,7 +503,12 @@ internal class FakeAiAudioUploads(
                     if (step.stage == AiAudioUploadStage.CreatingJob && record.createOutcomeUnknown) {
                         record.job = null
                         record.phase = FakeAiUploadStore.Phase.NeedsVerification
-                        record.state = AiUploadTaskState.Interrupted(taskId, AiAudioUploadStage.CreatingJob, recoverable = true)
+                        record.state = AiUploadTaskState.Interrupted(
+                            taskId,
+                            AiAudioUploadStage.CreatingJob,
+                            recoverable = true,
+                            needsVerification = true,
+                        )
                         persistLocked(record)
                         publishLocked()
                         return@withLock false
@@ -519,7 +530,12 @@ internal class FakeAiAudioUploads(
                     record.job = null
                     record.createOutcomeUnknown = true
                     record.phase = FakeAiUploadStore.Phase.NeedsVerification
-                    record.state = AiUploadTaskState.Interrupted(taskId, AiAudioUploadStage.CreatingJob, recoverable = true)
+                    record.state = AiUploadTaskState.Interrupted(
+                        taskId,
+                        AiAudioUploadStage.CreatingJob,
+                        recoverable = true,
+                        needsVerification = true,
+                    )
                     persistLocked(record)
                     publishLocked()
                     return@withLock

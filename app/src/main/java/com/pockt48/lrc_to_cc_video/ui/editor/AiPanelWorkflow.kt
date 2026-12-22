@@ -38,6 +38,7 @@ import com.pockt48.lrc_to_cc_video.ui.ai.AiSourceLoad
 import com.pockt48.lrc_to_cc_video.ui.ai.AiStepList
 import com.pockt48.lrc_to_cc_video.ui.ai.AiStepProgressBar
 import com.pockt48.lrc_to_cc_video.ui.ai.AiSteps
+import com.pockt48.lrc_to_cc_video.ui.ai.AiVerifyOriginalDialog
 import com.pockt48.lrc_to_cc_video.ui.ai.AiWarningText
 import com.pockt48.lrc_to_cc_video.ui.ai.AiWorkspaceUiState
 import com.pockt48.lrc_to_cc_video.ui.ai.canUploadDanmakuOnConsent
@@ -525,33 +526,44 @@ internal fun AiPanelUploadRecoveryContent(
 ) {
     val job = ai.job
     val task = job.uploadTask
+    val decision = com.pockt48.lrc_to_cc_video.domain.ai.AiRecoveryRules.classify(
+        task,
+        job.request != null,
+    )
+    val createUnknown = decision.kind == com.pockt48.lrc_to_cc_video.domain.ai.AiRecoveryKind.CreateOutcomeUnknown
     val title = when (task) {
-        is AiUploadTaskState.Failed -> stringResource(R.string.ai_panel_upload_failed_title)
-        is AiUploadTaskState.Interrupted -> stringResource(R.string.ai_panel_upload_interrupted_title)
+        is AiUploadTaskState.Failed -> stringResource(
+            if (createUnknown) R.string.d3_ai_verify_title else R.string.ai_panel_upload_failed_title,
+        )
+        is AiUploadTaskState.Interrupted -> stringResource(
+            if (createUnknown) R.string.d3_ai_verify_title else R.string.ai_panel_upload_interrupted_title,
+        )
         is AiUploadTaskState.Cancelled -> stringResource(R.string.ai_panel_upload_cancelled_title)
         else -> stringResource(R.string.ai_panel_upload_failed_title)
     }
-    val message = when (task) {
-        is AiUploadTaskState.Failed -> task.error.message
-        is AiUploadTaskState.Interrupted ->
+    val message = when {
+        createUnknown -> stringResource(R.string.d3_ai_verify_unknown_body)
+        task is AiUploadTaskState.Failed -> task.error.message
+        task is AiUploadTaskState.Interrupted ->
             if (task.recoverable) stringResource(R.string.ai_panel_upload_interrupted_body)
             else "任务已中断且当前素材不可用，请返回重新选择素材发起分析。"
-        is AiUploadTaskState.Cancelled -> if (job.request != null) {
+        task is AiUploadTaskState.Cancelled -> if (job.request != null) {
             "源视频没有被修改。可重新提交本次分析，或返回创作页。"
         } else "原任务已取消且参数未恢复，请返回重新选择素材发起分析。"
         else -> null
     }
     val retryLabel = when {
+        createUnknown -> if (job.verifyingOriginal) {
+            stringResource(R.string.d3_ai_verify_in_progress)
+        } else {
+            stringResource(R.string.d3_ai_verify_action)
+        }
         task is AiUploadTaskState.Cancelled -> stringResource(R.string.ai_panel_resubmit)
         task is AiUploadTaskState.Interrupted -> stringResource(R.string.ai_panel_resume_upload)
         else -> stringResource(R.string.ai_panel_retry_upload)
     }
-    val retryable = when (task) {
-        is AiUploadTaskState.Failed -> task.retryable
-        is AiUploadTaskState.Interrupted -> task.recoverable
-        is AiUploadTaskState.Cancelled -> job.request != null
-        else -> false
-    }
+    val retryable = decision.hasRecoveryAction
+    val eventEnabled = callbacks.onAiEvent != null && !job.verifyingOriginal
     Column(
         Modifier.fillMaxWidth().testTag("ai-panel-upload-recovery"),
         verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.medium),
@@ -566,7 +578,7 @@ internal fun AiPanelUploadRecoveryContent(
             tone = if (task is AiUploadTaskState.Cancelled) AiNoticeTone.Warning else AiNoticeTone.Error,
             modifier = Modifier.testTag("ai-panel-upload-error"),
         )
-        if (task is AiUploadTaskState.Failed) {
+        if (task is AiUploadTaskState.Failed && !createUnknown) {
             Text(
                 stringResource(
                     if (task.retryable) R.string.ai_panel_upload_failed_retryable
@@ -580,8 +592,11 @@ internal fun AiPanelUploadRecoveryContent(
             AiPrimaryButton(
                 label = retryLabel,
                 onClick = { callbacks.emit(AiEvent.RetryLocalUpload) },
-                modifier = Modifier.fillMaxWidth().testTag("ai-panel-retry-upload"),
-                enabled = callbacks.onAiEvent != null,
+                modifier = Modifier.fillMaxWidth().testTag(
+                    if (createUnknown) "ai-panel-verify-original" else "ai-panel-retry-upload",
+                ),
+                enabled = eventEnabled,
+                loading = createUnknown && job.verifyingOriginal,
             )
         }
         AiPrimaryButton(
@@ -597,6 +612,12 @@ internal fun AiPanelUploadRecoveryContent(
         job.actionMessage?.let { AiNotice(it, tone = AiNoticeTone.Error) }
         AiCard { AiStepList(AiSteps.upload(task)) }
     }
+    AiVerifyOriginalDialog(
+        visible = job.showVerifyOriginalDialog,
+        verifying = job.verifyingOriginal,
+        onConfirm = { callbacks.emit(AiEvent.ConfirmVerifyOriginalRequest) },
+        onDismiss = { callbacks.emit(AiEvent.DismissVerifyOriginalDialog) },
+    )
 }
 
 @Composable

@@ -989,6 +989,7 @@ class AiWorkspaceViewModelTest {
             assertEquals("task-1", interrupted.taskId)
             assertEquals(com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudioUploadStage.CreatingJob, interrupted.stage)
             assertTrue(interrupted.recoverable)
+            assertTrue(interrupted.needsVerification)
             assertTrue(store.createdJobs.isEmpty())
             assertEquals(1, store.createKeysByTask.getValue("task-1").size)
             assertEquals(1, first.uploads.states.value.size)
@@ -1011,12 +1012,24 @@ class AiWorkspaceViewModelTest {
                 restoredTask.stage,
             )
             assertTrue(restoredTask.recoverable)
+            assertTrue(restoredTask.needsVerification)
             assertTrue(store.createdJobs.isEmpty())
             assertEquals(1, second.uploads.states.value.size)
 
+            // 创建结果未知：首次点击只展示费用确认，不发送任何请求。
             second.vm.onEvent(AiEvent.RetryLocalUpload)
             settle()
+            val pending = second.vm.uiState.value
+            assertTrue(pending.job.showVerifyOriginalDialog)
+            assertTrue(store.createdJobs.isEmpty())
+            assertEquals(1, second.uploads.states.value.size)
+            assertEquals(1, store.createKeysByTask.getValue("task-1").size)
+
+            // 用户明确确认后，复用原幂等键与冻结参数核验原请求。
+            second.vm.onEvent(AiEvent.ConfirmVerifyOriginalRequest)
+            settle()
             val done = second.vm.uiState.value
+            assertFalse(done.job.showVerifyOriginalDialog)
             assertEquals(AiScreen.Partial, done.screen)
             assertEquals("task-1", done.job.uploadTaskId)
             assertEquals("job_demo", done.job.jobId)
@@ -2397,6 +2410,58 @@ class AiWorkspaceViewModelTest {
         } finally {
             Dispatchers.resetMain()
         }
+    }
+
+    @Test
+    fun openingTaskFromCenterForKnownJobReusesLocalSnapshotWithoutNewAnalysisRequest() = exerciseCustom { h ->
+        reachResults(h)
+        val before = h.vm.uiState.value
+        val jobId = requireNotNull(before.job.jobId)
+        val taskId = before.job.uploadTaskId
+        val scope = requireNotNull(before.activeScope)
+        val createdBefore = h.uploadStore.createdJobs.toSet()
+        val keysBefore = h.uploadStore.createKeysByTask.mapValues { it.value.toList() }
+        val resumedBefore = h.uploadStore.createKeysByTask.values.sumOf { it.size }
+
+        h.vm.onEvent(
+            AiEvent.OpenTaskFromCenter(
+                scope = scope,
+                taskId = taskId,
+                jobId = jobId,
+                projectId = before.projectId,
+            ),
+        )
+        settle()
+        val after = h.vm.uiState.value
+        // 只读打开已知 jobId：结果可见，不新建分析任务，也不新增创建幂等键。
+        assertEquals(AiScreen.Results, after.screen)
+        assertEquals(jobId, after.job.jobId)
+        assertEquals(taskId, after.job.uploadTaskId)
+        assertEquals(createdBefore, h.uploadStore.createdJobs.toSet())
+        assertEquals(keysBefore, h.uploadStore.createKeysByTask.mapValues { it.value.toList() })
+        assertEquals(resumedBefore, h.uploadStore.createKeysByTask.values.sumOf { it.size })
+    }
+
+    @Test
+    fun openingTaskFromCenterRejectsAnotherAccountScopeWithoutClearingCurrentState() = exerciseCustom { h ->
+        reachResults(h)
+        val before = h.vm.uiState.value
+        val otherScope = com.pockt48.lrc_to_cc_video.domain.ai.model.AiAccountScope.of(
+            requireNotNull(before.activeScope).server,
+            "other",
+        )
+        h.vm.onEvent(
+            AiEvent.OpenTaskFromCenter(
+                scope = otherScope,
+                jobId = before.job.jobId,
+                projectId = "other-project",
+            ),
+        )
+        settle()
+        val after = h.vm.uiState.value
+        assertEquals(AiScreen.Results, after.screen)
+        assertEquals(before.job.jobId, after.job.jobId)
+        assertEquals(before.projectId, after.projectId)
     }
 
     // ---- helpers ----

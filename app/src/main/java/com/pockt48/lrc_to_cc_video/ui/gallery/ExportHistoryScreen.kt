@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -74,7 +75,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 private enum class WorkFilter(val title: Int) {
-    All(R.string.phase8_all_works), Active(R.string.phase8_active_works), Completed(R.string.phase8_completed_works)
+    All(R.string.phase8_all_works),
+    Completed(R.string.phase8_completed_works),
+    Invalid(R.string.d3_gallery_filter_invalid),
 }
 private enum class WorkAction { Rename, Hide, Delete }
 
@@ -99,17 +102,30 @@ internal fun ExportHistoryScreen(
     var search by rememberSaveable { mutableStateOf("") }
     var pending by remember { mutableStateOf<Pair<GalleryVideo, WorkAction>?>(null) }
     var shareError by remember { mutableStateOf(false) }
+    val listState = rememberLazyListState()
     val visible = remember(state.videos, search, filter) {
-        if (filter == WorkFilter.Active) emptyList()
-        else state.videos.filter {
-            (filter == WorkFilter.All || it.available) &&
-                (it.title.contains(search.trim(), ignoreCase = true) || it.name.contains(search.trim(), ignoreCase = true))
+        state.videos.filter { video ->
+            val matchesFilter = when (filter) {
+                WorkFilter.All -> true
+                WorkFilter.Completed -> video.available
+                WorkFilter.Invalid -> !video.available
+            }
+            matchesFilter && (
+                video.title.contains(search.trim(), ignoreCase = true) ||
+                    video.name.contains(search.trim(), ignoreCase = true)
+                )
         }
     }
-    val hasTask = task != ExportState.Idle && task !is ExportState.Saved
+    // 前台导出期间不展示运行中进度；仅在“全部”且无搜索时保留最近独立导出的失败/中断快捷卡。
+    val shortcutTask = task.takeIf {
+        it is ExportState.Failed || it is ExportState.Cancelled || it is ExportState.Interrupted
+    }
+    val hasTask = shortcutTask != null
+    val hasVideos = state.videos.isNotEmpty()
     // 首次进入且无记录、无任务、无错误时，隐藏无意义的搜索与筛选，仅展示空态和创作入口。
-    val bareEmpty = state.videos.isEmpty() && !hasTask && state.error == null
-    val showTask = hasTask && (filter == WorkFilter.All || filter == WorkFilter.Active)
+    val bareEmpty = !hasVideos && !hasTask && state.error == null
+    val showTask = hasTask && filter == WorkFilter.All && search.isBlank()
+    val showFilters = hasVideos
     val taskCenterDisabledLabel = stringResource(R.string.d3_task_center_entry_disabled)
     WorkspaceScaffold(
         title = stringResource(R.string.phase8_works),
@@ -130,11 +146,12 @@ internal fun ExportHistoryScreen(
     ) { padding ->
         WorkspaceWidth(Modifier.padding(padding)) { inset ->
             LazyColumn(
+                state = listState,
                 contentPadding = PaddingValues(horizontal = inset, vertical = WorkspaceSpacing.large),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth().testTag("works-list"),
             ) {
-                if (!bareEmpty) item {
+                if (showFilters) item {
                     OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth().testTag("works-search"),
                         singleLine = true, label = { Text(stringResource(R.string.phase8_search_works)) })
                     Spacer(Modifier.height(WorkspaceSpacing.small))
@@ -144,7 +161,7 @@ internal fun ExportHistoryScreen(
                 if (showTask) {
                     item(key = "task") { TaskSummary(task, onTask) }
                 }
-                if (state.loading && visible.isEmpty() && filter != WorkFilter.Active) {
+                if (state.loading && visible.isEmpty()) {
                     item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
                 }
                 state.error?.let { error -> item {
@@ -160,19 +177,7 @@ internal fun ExportHistoryScreen(
                     }
                 } }
                 if (shareError) item { WorkspaceMessage(stringResource(R.string.workspace_video_action_failed), error = true) }
-                if (filter == WorkFilter.Active && !showTask) {
-                    item {
-                        Column(Modifier.fillMaxWidth().padding(top = 20.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            WorkspaceMessage(stringResource(R.string.phase8_no_running_task))
-                            if (state.videos.isNotEmpty()) {
-                                TextButton(onClick = { filter = WorkFilter.All }, modifier = Modifier.testTag("works-view-all")) {
-                                    Text(stringResource(R.string.workspace_history_view_all))
-                                }
-                            }
-                        }
-                    }
-                } else if (filter != WorkFilter.Active && !state.loading && visible.isEmpty()) {
+                if (!state.loading && visible.isEmpty()) {
                     item {
                         Column(Modifier.fillMaxWidth().padding(top = 20.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -192,13 +197,13 @@ internal fun ExportHistoryScreen(
                                         ) { Text(stringResource(R.string.workspace_history_view_all)) }
                                     }
                                 }
-                                state.videos.isNotEmpty() -> {
+                                hasVideos -> {
                                     Text(stringResource(R.string.workspace_history_filter_empty),
                                         style = MaterialTheme.typography.titleMedium)
                                     WorkspaceMessage(
                                         stringResource(
                                             if (filter == WorkFilter.Completed) R.string.workspace_history_completed_empty_hint
-                                            else R.string.workspace_history_no_match_hint,
+                                            else R.string.ux05_incomplete_hint,
                                         ),
                                     )
                                     TextButton(

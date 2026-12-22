@@ -18,11 +18,9 @@
 %4$s · H.264 MP4 · %5$d FPS\nMovies/%6$s</string>
     <string name="phase8_start_export">开始生成</string>
     <string name="phase8_all_works">全部</string>
-    <string name="phase8_active_works">生成中</string>
     <string name="phase8_completed_works">已完成</string>
     <string name="phase8_search_works">搜索作品</string>
     <string name="phase8_no_matching_works">没有匹配的作品</string>
-    <string name="phase8_no_running_task">当前没有生成任务</string>
     <string name="phase8_display_name">显示名称</string>
     <string name="phase8_rename_work">重命名显示名</string>
     <string name="phase8_rename_failed">无法保存作品名称</string>

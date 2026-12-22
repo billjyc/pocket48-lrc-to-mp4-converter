@@ -90,6 +90,19 @@ internal class ReplayDownloadFiles @Inject constructor(
         }
     }
 
+    internal data class SegmentInspection(
+        val segmentCount: Int = 0,
+        val valid: Boolean = false,
+        val reason: String? = null,
+    )
+
+    /**
+     * 只读检查已下载分片：必须存在至少一个 `.ts`，每个分片非空、长度为 TS 包长整数倍且以同步字节开头。
+     * 半截 `.part` 属于正在续传的残片，不视为有效完整分片，但允许保留供重试。
+     */
+    fun inspectSegments(taskId: String): SegmentInspection =
+        ReplaySegmentInspector.inspect(segmentsDirectory(taskId))
+
     /** 任务成功：删除整个工作目录。 */
     fun deleteTask(taskId: String) {
         val directory = workDirectory(taskId)

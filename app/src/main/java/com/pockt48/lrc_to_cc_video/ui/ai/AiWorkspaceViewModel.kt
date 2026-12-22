@@ -10,6 +10,8 @@ import com.pockt48.lrc_to_cc_video.domain.ai.AiEvidenceMode
 import com.pockt48.lrc_to_cc_video.domain.ai.AiHighlightReviewRules
 import com.pockt48.lrc_to_cc_video.domain.ai.AiHighlightRules
 import com.pockt48.lrc_to_cc_video.domain.ai.AiPreferenceRules
+import com.pockt48.lrc_to_cc_video.domain.ai.AiRecoveryKind
+import com.pockt48.lrc_to_cc_video.domain.ai.AiRecoveryRules
 import com.pockt48.lrc_to_cc_video.domain.ai.AiResultRules
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAccountScope
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAnalysisResult
@@ -249,6 +251,11 @@ internal class AiWorkspaceViewModel @Inject constructor(
             }
             AiEvent.CancelLocalUpload -> cancelLocalUpload()
             AiEvent.RetryLocalUpload -> retryLocalUpload()
+            AiEvent.ConfirmVerifyOriginalRequest -> confirmVerifyOriginalRequest()
+            AiEvent.DismissVerifyOriginalDialog -> mutableState.update {
+                it.copy(job = it.job.copy(showVerifyOriginalDialog = false))
+            }
+            is AiEvent.OpenTaskFromCenter -> openTaskFromCenter(event)
             AiEvent.LeaveToHome -> mutableState.update { it.copy(screen = null) }
             AiEvent.ResumeTask -> resumeTask()
             AiEvent.SyncJob -> syncCurrentJob()
@@ -393,6 +400,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
         AiEvent.LeaveToHome,
         AiEvent.Logout,
         AiEvent.ToggleSimulatedOffline,
+        is AiEvent.OpenTaskFromCenter,
         is AiEvent.ServerAddressChanged,
         is AiEvent.UsernameChanged,
         is AiEvent.PasswordChanged,
@@ -1388,9 +1396,17 @@ internal class AiWorkspaceViewModel @Inject constructor(
         if (current.consent.submitting) return
         val taskId = current.job.uploadTaskId
         val task = current.job.uploadTask
-        when (task) {
-            is AiUploadTaskState.Interrupted -> {
-                if (task.recoverable && taskId != null) {
+        val decision = AiRecoveryRules.classify(task, lastRequest ?: current.job.request != null)
+        when (decision.kind) {
+            AiRecoveryKind.CreateOutcomeUnknown -> {
+                // 创建结果未知：必须先向用户说明可能产生费用并获得明确确认，再复用原幂等键核验。
+                if (current.job.verifyingOriginal) return
+                mutableState.update {
+                    it.copy(job = it.job.copy(showVerifyOriginalDialog = true, actionMessage = null))
+                }
+            }
+            AiRecoveryKind.ResumeUpload, AiRecoveryKind.RetryableFailure -> {
+                if (taskId != null) {
                     resumeLocalUpload(taskId)
                 } else {
                     mutableState.update {
@@ -1398,19 +1414,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
                     }
                 }
             }
-            is AiUploadTaskState.Failed -> {
-                if (task.retryable && taskId != null) {
-                    resumeLocalUpload(taskId)
-                } else {
-                    mutableState.update {
-                        it.copy(job = it.job.copy(actionMessage = "当前任务失败且不可重试；请返回重新选择素材发起分析"))
-                    }
-                }
-            }
-            is AiUploadTaskState.Working -> if (taskId != null) resumeLocalUpload(taskId)
-            is AiUploadTaskState.Completed -> Unit
-            is AiUploadTaskState.Cancelled, null -> {
-                // 仅已取消或缺少任务记录时允许用户显式重新提交相同请求；不自动创建付费任务。
+            AiRecoveryKind.CancelledResubmit -> {
                 val request = lastRequest ?: current.job.request
                 if (request != null) {
                     submitCurrentRequestFromRetry(request)
@@ -1420,16 +1424,58 @@ internal class AiWorkspaceViewModel @Inject constructor(
                     }
                 }
             }
+            AiRecoveryKind.NotRecoverable -> when (task) {
+                is AiUploadTaskState.Working -> if (taskId != null) resumeLocalUpload(taskId)
+                is AiUploadTaskState.Completed -> Unit
+                is AiUploadTaskState.Failed -> mutableState.update {
+                    it.copy(
+                        job = it.job.copy(
+                            actionMessage = if (!task.retryable) {
+                                "当前任务失败且不可重试；请返回重新选择素材发起分析"
+                            } else {
+                                "当前任务不可恢复；请返回重新选择素材发起分析"
+                            },
+                        ),
+                    )
+                }
+                else -> mutableState.update {
+                    it.copy(job = it.job.copy(actionMessage = "当前任务不可恢复；请返回重新选择素材发起分析"))
+                }
+            }
         }
+    }
+
+    private fun confirmVerifyOriginalRequest() {
+        val current = mutableState.value
+        val taskId = current.job.uploadTaskId ?: return
+        if (current.job.verifyingOriginal || current.consent.submitting) return
+        val decision = AiRecoveryRules.classify(
+            current.job.uploadTask,
+            lastRequest ?: current.job.request != null,
+        )
+        if (!decision.canVerifyOriginal) return
+        mutableState.update {
+            it.copy(job = it.job.copy(showVerifyOriginalDialog = false, actionMessage = null))
+        }
+        resumeLocalUpload(taskId, verifying = true)
     }
 
     /**
      * 对已有的可恢复本地任务调用 [AiAudioUploads.resume]，复用原 taskId 与幂等创建身份。
      * 不复用新 submit，避免真实协调器返回原失败/中断记录而不启动，或重复创建付费任务。
      */
-    private fun resumeLocalUpload(taskId: String) {
+    private fun resumeLocalUpload(taskId: String, verifying: Boolean = false) {
         val context = currentContext() ?: return
-        mutableState.update { it.copy(job = it.job.copy(actionMessage = null)) }
+        val current = mutableState.value
+        if (verifying && current.job.verifyingOriginal) return
+        mutableState.update {
+            it.copy(
+                job = it.job.copy(
+                    actionMessage = null,
+                    verifyingOriginal = verifying || it.job.verifyingOriginal,
+                ),
+            )
+        }
         viewModelScope.launch {
             val resumed = try {
                 uploads.resume(taskId)
@@ -1442,7 +1488,12 @@ internal class AiWorkspaceViewModel @Inject constructor(
             if (!isCurrent(context) || mutableState.value.job.uploadTaskId != taskId) return@launch
             if (!resumed) {
                 mutableState.update {
-                    it.copy(job = it.job.copy(actionMessage = "当前任务无法恢复；请返回重新选择素材发起分析"))
+                    it.copy(
+                        job = it.job.copy(
+                            actionMessage = "当前任务无法恢复；请返回重新选择素材发起分析",
+                            verifyingOriginal = false,
+                        ),
+                    )
                 }
                 return@launch
             }
@@ -1456,13 +1507,189 @@ internal class AiWorkspaceViewModel @Inject constructor(
                         } else {
                             state.screen
                         },
-                        job = state.job.copy(uploadTask = latest, actionMessage = null),
+                        job = state.job.copy(
+                            uploadTask = latest,
+                            actionMessage = null,
+                            verifyingOriginal = false,
+                        ),
                     )
                 }
                 if (latest is AiUploadTaskState.Completed && mutableState.value.job.jobId == null) {
                     beginJob(context, taskId, latest.jobId)
                 }
+            } else {
+                mutableState.update {
+                    it.copy(job = it.job.copy(verifyingOriginal = false))
+                }
             }
+        }
+    }
+
+    /**
+     * 从任务中心定向打开原 AI 任务：只读取当前账号的本地绑定/快照/上传记录，
+     * 不调用 submit/resume/create/retry，也不切换编辑器项目。
+     */
+    private fun openTaskFromCenter(event: AiEvent.OpenTaskFromCenter) {
+        val current = mutableState.value
+        val activeScope = current.activeScope ?: return
+        if (activeScope != event.scope) return
+        val context = currentContext() ?: return
+        pollJob?.cancel()
+        pollJob = null
+        fakeSimulationJob?.cancel()
+        fakeSimulationJob = null
+        viewModelScope.launch {
+            if (!isCurrent(context)) return@launch
+            var jobId = event.jobId
+            var uploadState: AiUploadTaskState? = null
+            if (jobId == null && event.taskId != null) {
+                uploadState = try {
+                    uploads.taskState(event.scope, event.taskId)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    Log.w(TAG, "Could not read AI upload task for task center", error)
+                    null
+                }
+                if (uploadState is AiUploadTaskState.Completed) jobId = uploadState.jobId
+            }
+            if (!isCurrent(context)) return@launch
+            if (jobId != null) {
+                val snapshot = try {
+                    repository.jobSnapshot(jobId)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    Log.w(TAG, "Could not read AI job snapshot for task center", error)
+                    null
+                }
+                if (!isCurrent(context)) return@launch
+                val state = snapshot?.status?.status
+                val terminalSnapshot = snapshot?.takeIf { it.status.status.isTerminal }
+                val screen = when {
+                    !runtime.serviceEnabled ->
+                        if (snapshot?.result != null) {
+                            if (state == AiJobState.PartialFailed || state == AiJobState.Failed) {
+                                AiScreen.Partial
+                            } else {
+                                AiScreen.Results
+                            }
+                        } else {
+                            AiScreen.Blocked
+                        }
+                    snapshot == null -> AiScreen.Running
+                    state == AiJobState.Completed -> AiScreen.Results
+                    state == AiJobState.PartialFailed || state == AiJobState.Failed || state == AiJobState.Cancelled ->
+                        AiScreen.Partial
+                    else -> AiScreen.Running
+                }
+                mutableState.update { existing ->
+                    if (!isCurrent(context)) existing
+                    else existing.copy(
+                        projectId = event.projectId ?: existing.projectId,
+                        projectScope = if (event.projectId != null) event.scope else existing.projectScope ?: event.scope,
+                        screen = screen,
+                        results = if (terminalSnapshot != null) {
+                            existing.results.copy(
+                                tab = defaultResultTab(terminalSnapshot.status, terminalSnapshot.result),
+                            )
+                        } else {
+                            existing.results
+                        },
+                        job = AiJobUi(
+                            uploadTaskId = event.taskId,
+                            uploadTask = uploadState,
+                            jobId = jobId,
+                            status = snapshot?.status,
+                            snapshot = snapshot,
+                            result = snapshot?.result,
+                            revision = snapshot?.status?.revision ?: 0L,
+                            resultVersion = snapshot?.latestResultVersion ?: 0L,
+                            offline = false,
+                            syncError = null,
+                        ),
+                        reanalysis = AiReanalysisUi(evidenceMode = defaultEvidenceMode()),
+                        preview = AiPreviewUi(),
+                        review = AiReviewUi(),
+                        clipExport = AiClipExportUi(),
+                    )
+                }
+                extrasSyncedFor = null
+                restoredDanmaku = null
+                loadReanalysisGuardFor(context, jobId)
+                snapshot?.result?.let { ensureJobExtras(context, jobId, it) }
+                if (event.openClipQueue) {
+                    restoreClipQueueForTask(context, jobId)
+                }
+                if (snapshot == null && foreground && runtime.serviceEnabled) {
+                    syncJobInternal(context, jobId)
+                    if (isCurrent(context) && mutableState.value.job.jobId == jobId &&
+                        mutableState.value.job.status?.status?.isTerminal != true
+                    ) {
+                        schedulePoll(context, jobId)
+                    }
+                }
+            } else if (event.taskId != null && uploadState != null) {
+                val assetId = try {
+                    uploads.assetIdFor(event.taskId)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    Log.w(TAG, "Could not read AI upload asset", error)
+                    null
+                }
+                val asset = assetId?.let { id ->
+                    try {
+                        assets.verify(id)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        null
+                    }
+                }
+                if (!isCurrent(context)) return@launch
+                mutableState.update { existing ->
+                    if (!isCurrent(context)) existing
+                    else existing.copy(
+                        projectId = event.projectId ?: existing.projectId,
+                        projectScope = if (event.projectId != null) event.scope else existing.projectScope ?: event.scope,
+                        screen = if (!runtime.serviceEnabled) AiScreen.Blocked else AiScreen.Transfer,
+                        source = if (asset != null) existing.source.copy(asset = asset) else existing.source,
+                        job = AiJobUi(uploadTaskId = event.taskId, uploadTask = uploadState),
+                        reanalysis = AiReanalysisUi(evidenceMode = defaultEvidenceMode()),
+                        preview = AiPreviewUi(),
+                        review = AiReviewUi(),
+                        clipExport = AiClipExportUi(),
+                    )
+                }
+            }
+        }
+    }
+
+    private suspend fun restoreClipQueueForTask(context: ActionContext, jobId: String) {
+        try {
+            clipExports.restore(context.scope, jobId)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w(TAG, "Could not restore AI clip export queue", error)
+        }
+        if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return
+        queueOwnerJob = jobId
+        val restoredQueue = clipExports.state.value?.takeIf { it.jobId == jobId }
+        mutableState.update { state ->
+            if (state.job.jobId != jobId) state
+            else state.copy(
+                screen = AiScreen.Batch,
+                clipExport = state.clipExport.copy(
+                    confirming = false,
+                    preparing = false,
+                    starting = false,
+                    preparation = null,
+                    queue = restoredQueue,
+                    queueError = restoredQueue?.loadError,
+                ),
+            )
         }
     }
 

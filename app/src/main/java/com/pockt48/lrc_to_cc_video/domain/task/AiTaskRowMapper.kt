@@ -118,6 +118,8 @@ internal object AiTaskRowMapper {
                     freshness = TaskFreshness.Live,
                     actions = baseActions,
                     version = updatedAt,
+                    sourceTaskId = record.taskId,
+                    sourceJobId = jobId,
                 )
             }
             is AiUploadTaskState.Completed -> {
@@ -133,25 +135,37 @@ internal object AiTaskRowMapper {
                     reason = TaskReason("awaiting_cloud_snapshot", retryable = false),
                     actions = setOf(TaskAction.OpenSource),
                     version = updatedAt,
+                    sourceTaskId = record.taskId,
+                    sourceJobId = jobId,
                 )
             }
             is AiUploadTaskState.Failed -> {
+                val needsVerify = live.needsVerification || live.error.code == "create_pending_verification"
                 return TaskRow(
                     key = key,
                     projectId = binding?.projectId,
                     title = null,
-                    stage = TaskStage(TaskKind.AiAudioUpload, "ai.upload.failed"),
+                    stage = TaskStage(TaskKind.AiAudioUpload, if (needsVerify) "ai.upload.needs_verification" else "ai.upload.failed"),
                     bucket = TaskBucket.Pending,
                     progress = TaskProgress.Unknown,
                     updatedAtMs = updatedAt.takeIf { it > 0L },
                     freshness = TaskFreshness.Live,
-                    reason = TaskReason(live.error.code, live.error.message, live.error.retryable),
+                    reason = TaskReason(
+                        code = if (needsVerify) "create_outcome_unknown" else live.error.code,
+                        message = live.error.message,
+                        retryable = if (needsVerify) false else live.retryable,
+                    ),
                     actions = buildSet {
                         add(TaskAction.OpenSource)
-                        if (live.retryable) add(TaskAction.Retry)
-                        if (live.error.code == "create_pending_verification") add(TaskAction.VerifyRequest)
+                        if (needsVerify) {
+                            add(TaskAction.VerifyRequest)
+                        } else if (live.retryable) {
+                            add(TaskAction.Retry)
+                        }
                     },
                     version = updatedAt,
+                    sourceTaskId = record.taskId,
+                    sourceJobId = jobId,
                 )
             }
             is AiUploadTaskState.Cancelled -> {
@@ -166,10 +180,13 @@ internal object AiTaskRowMapper {
                     freshness = TaskFreshness.Live,
                     actions = setOf(TaskAction.OpenSource),
                     version = updatedAt,
+                    sourceTaskId = record.taskId,
+                    sourceJobId = jobId,
                 )
             }
             is AiUploadTaskState.Interrupted -> {
-                val needsVerify = record.createOutcomeUnknown || live.stage == com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudioUploadStage.CreatingJob
+                val needsVerify = live.needsVerification || record.createOutcomeUnknown ||
+                    live.stage == com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudioUploadStage.CreatingJob
                 return TaskRow(
                     key = key,
                     projectId = binding?.projectId,
@@ -188,6 +205,8 @@ internal object AiTaskRowMapper {
                         if (needsVerify) add(TaskAction.VerifyRequest) else if (live.recoverable) add(TaskAction.Resume)
                     },
                     version = updatedAt,
+                    sourceTaskId = record.taskId,
+                    sourceJobId = jobId,
                 )
             }
             null -> Unit
@@ -235,6 +254,8 @@ internal object AiTaskRowMapper {
                 else if (phase == AiUploadTaskPhase.Interrupted) add(TaskAction.Resume)
             },
             version = updatedAt,
+            sourceTaskId = record.taskId,
+            sourceJobId = jobId,
         )
     }
 
@@ -313,13 +334,15 @@ internal object AiTaskRowMapper {
                 if (bucket == TaskBucket.Pending && status.error?.retryable == true) add(TaskAction.Retry)
             },
             version = status.revision,
+            sourceTaskId = binding?.taskId ?: live?.taskId,
+            sourceJobId = jobId,
         )
     }
 
     private fun recordNeedsVerification(live: AiUploadTaskState?, binding: AiProjectBinding?): Boolean =
-        live is AiUploadTaskState.Interrupted &&
-            live.stage == com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudioUploadStage.CreatingJob ||
-            live is AiUploadTaskState.Failed && live.error.code == "create_pending_verification"
+        live is AiUploadTaskState.Interrupted && live.needsVerification ||
+            live is AiUploadTaskState.Failed &&
+            (live.needsVerification || live.error.code == "create_pending_verification")
 
     private fun clipQueueRow(owner: TaskOwner, queue: AiClipExportQueue): TaskRow {
         val children = queue.items.map { item ->
@@ -374,6 +397,7 @@ internal object AiTaskRowMapper {
             },
             version = queue.updatedAtMs,
             children = children,
+            sourceJobId = queue.jobId,
         )
     }
 

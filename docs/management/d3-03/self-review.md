@@ -1,0 +1,44 @@
+# 独立自审记录
+
+## 审查范围
+
+本批全部生产与测试改动：`TaskCrossPage`、`TaskDetailScreen`、`HomeTaskDynamics`、`EditorScreen`、`ExportHistoryScreen`、`ExportResultScreen`、`EditorViewModel`、`ReplayDownload*`、`AiRecoveryRules`、`AiTaskRowMapper`、`AiWorkspaceViewModel`、`AiPanelWorkflow`、`AiWorkspaceScreens`、`AiRecoveryDialog` 及对应测试与资源。
+
+## 自审清单与结论
+
+| 检查项 | 结果 | 说明 |
+| --- | --- | --- |
+| 是否存在重复任务来源 | 否 | 首页直接复用 `TaskCenterReadModel` 聚合结果；未新增来源 |
+| 是否存在重复业务状态机 | 否 | 仅新增只读规则（`TaskActionRules`/`ReplayResumeRules`/`AiRecoveryRules`），业务状态仍由原协调器持有 |
+| 是否绕过前台导出限制 | 否 | 未修改导出协调器/准入；重新导出需回原项目前台流程 |
+| 卡死检测是否失效 | 未涉及 | 未修改 `ExportStallDetector`/前台会话 |
+| 旧任务是否污染新任务 | 已防护 | 回放取消按任务 ID 去重；迟到状态按 `currentReplayTaskId` 过滤；任务动作执行前按权威版本/动作重新校验 |
+| 是否存在跨项目误操作 | 已防护 | 跨项目打开项目需确认；查看回放任务仅匹配当前项目；AI 任务携带 projectId 不自动切换项目 |
+| 是否存在账号数据泄露 | 已防护 | `TaskCenterViewModel` 既有净化；`OpenTaskFromCenter` 拒绝其他账号；离开详情/成片页清理 UA |
+| 是否存在自动上传或重复计费 | 已防护 | 所有跨页路径不调用 submit/createJob/retryJob；未知创建仅打开确认弹窗；确认后才 `resume` 同键同请求 |
+| 是否存在 Unknown 直接重试 | 已防护 | `TaskActionRules` 拒绝 Unknown Retry；详情 UI 过滤未知重试按钮；AI 未知走核验 |
+| 恢复时是否覆盖用户编辑 | 未涉及 | 未修改项目恢复/样式/片段保存逻辑；项目切换保留当前草稿 |
+| 已成功文件重复发布 | 未涉及 | 未修改发布/对账；任务视图只读 |
+| Compose 重组重复触发业务动作 | 已检查 | LaunchedEffect 仅观察状态并更新导航；按钮点击才派发动作；无 Composable 直接业务调用 |
+| 导航返回状态丢失 | 已检查 | `taskCenterReturn`/`taskDetailReturn`/`taskResultUri`/`pendingOpenProjectId` 使用 `rememberSaveable`；测试覆盖快速往返 |
+| 仅测试模拟宿主遗漏真实页面 | 已检查 | 真实页面 Compose/设备测试覆盖；`TaskDetailScreen` 无 `TestHost` 复制的导航逻辑 |
+| 测试结果与报告一致 | 已核对 | 114 项真机结果来自 `adb am instrument` 实际输出；JVM 1079 来自测试 XML 计数 |
+
+## 自审发现与整改
+
+1. **Lint 本地资源读取错误（P1 门禁）**：`EditorScreen` 在 `LaunchedEffect` 中调用 `context.getString` 触发 `LocalContextGetResourceValueCall` error。
+   - 已整改：提前用 `stringResource` 取值，门禁恢复 0 errors。
+2. **Lint 新增未使用资源（P2 门禁）**：新增/替换后产生 12 条 `UnusedResources` 告警。
+   - 已整改：复用既有 `phase8_all_works`、`phase8_completed_works`、`ux05_incomplete_hint`、`video_download_interrupted_hint` 等资源；删除不再使用的新增/旧资源；Debug/Release 告警数恢复到基线 157/155。
+3. **AI 可重试失败按钮缺失（P1 功能回归）**：`AiRecoveryRules` 初版对 `RetryableFailure` 的 `canResumeUpload` 为 false，导致 AI 面板/Transfer 的“重试恢复”按钮消失，真机回归发现 2 项失败。
+   - 已整改：`RetryableFailure` 标记 `canResumeUpload=true`；复跑 `AiPanelWorkflowTest` + `AiWorkspaceScreenTest` 42 项通过，并纳入最终 114 项回归。
+4. **AI 失败待核验行同时暴露 Retry（P1 一致性）**：`AiTaskRowMapper` 的 Failed 分支对 `create_pending_verification` 同时添加 Retry 与 VerifyRequest。
+   - 已整改：`needsVerification` 优先，仅添加 `VerifyRequest`，原因码归一为 `create_outcome_unknown`，禁止直接重试。
+5. **真机测试统计误计（证据一致性）**：首次 Gradle `connectedDebugAndroidTest` 多类参数只执行首类 3 项。
+   - 已整改：改用 `adb shell am instrument` 完整类列表，获得真实 114 项通过日志，并保留该日志作为证据。
+6. **Compose 新测试选择器歧义（P2 测试问题）**：`重新下载`/`核验原请求` 文案在弹窗与按钮重复导致多节点断言失败。
+   - 已整改：测试改为断言弹窗确认 tag 与唯一说明文案，复跑通过。
+
+## 结论
+
+未发现剩余 P0/P1 缺陷；P2 问题已在本批范围内整改。仍存在的外部验证限制记录在 `remaining-issues.md`，未将未执行项标记为 PASS。

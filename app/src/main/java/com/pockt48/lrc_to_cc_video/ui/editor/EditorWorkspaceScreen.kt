@@ -164,6 +164,7 @@ internal fun EditorWorkspaceScreen(
     onOpenAiLogin: (() -> Unit)? = null,
     onOpenAiSettings: (() -> Unit)? = null,
     onAiEvent: ((AiEvent) -> Unit)? = null,
+    onOpenReplayTaskDetail: (() -> Unit)? = null,
 ) {
     val panel = state.panel
     val activeBatch = state.projectExport?.takeIf { state.projectExportVisible }
@@ -403,6 +404,7 @@ internal fun EditorWorkspaceScreen(
                                                 onEvent = onEvent,
                                                 loadThumbnail = loadVideoThumbnail,
                                                 onAdjustRange = { onEvent(EditorUiEvent.PickPanel(Panel.Clips)) },
+                                                onOpenTaskDetail = onOpenReplayTaskDetail,
                                             )
                                             Panel.Canvas -> CanvasPanelContent(
                                                 state = state,

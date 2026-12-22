@@ -149,4 +149,44 @@
     <string name="d3_task_back_to_works">返回作品页</string>
     <string name="d3_video_denied">没有读取此视频的权限，请检查相册访问权限。</string>
     <string name="d3_video_unknown">暂时无法确认视频状态，请稍后重新进入详情。</string>
+
+    <!-- D3 第三批：跨页面业务联动 -->
+    <string name="d3_home_task_dynamics">任务动态</string>
+    <string name="d3_home_task_view_all">查看全部</string>
+    <string name="d3_home_task_unknown_progress">进度未知</string>
+    <string name="d3_task_action_verify">前往核验原请求</string>
+    <string name="d3_task_action_open_project">前往原项目</string>
+    <string name="d3_task_action_open_source">打开原业务流程</string>
+    <string name="d3_task_action_replay_source">查看回放任务</string>
+    <string name="d3_task_action_ai_source">前往 AI 工作台</string>
+    <string name="d3_task_action_recheck">返回原流程核对</string>
+    <string name="d3_task_action_retry">前往原项目重试</string>
+    <string name="d3_task_action_open_ai_result">查看分析结果</string>
+    <string name="d3_task_action_stale">任务状态已更新，请刷新后重新操作。</string>
+    <string name="d3_task_action_missing_project">找不到原项目或项目已被删除，请返回原业务流程处理。</string>
+    <string name="d3_task_action_replay_not_current">原回放项目不是当前项目，请先在最近项目中打开对应项目，避免替换当前底片。</string>
+    <string name="d3_task_action_ai_scope_changed">当前账号已变化，请重新打开任务详情。</string>
+    <string name="d3_task_result_task_title">成片结果</string>
+    <string name="d3_task_result_task_hint">该成片来自任务记录，不会自动播放、打开编辑项目或重新导出。</string>
+    <string name="d3_task_result_task_failed">无法打开结果文件，请确认文件是否仍可用。</string>
+    <string name="d3_task_back_to_detail">返回任务详情</string>
+    <string name="d3_task_project_switch_title">切换到其他项目？</string>
+    <string name="d3_task_project_switch_message">当前项目可能仍有未保存的编辑。切换后将保留当前项目草稿，并打开任务所属项目；不会自动开始导出或重试。</string>
+    <string name="d3_task_project_switch_confirm">切换项目</string>
+    <string name="d3_task_project_switch_missing">找不到任务所属项目，可能已被删除或移除。</string>
+    <string name="d3_gallery_filter_invalid">文件失效</string>
+    <string name="d3_replay_resume_checking">正在检查分片…</string>
+    <string name="d3_replay_resume_unavailable">上次分片不可用或已丢失，无法断点续传，需要重新解析并下载。</string>
+    <string name="d3_replay_redownload">重新下载</string>
+    <string name="d3_replay_redownload_title">重新解析并下载？</string>
+    <string name="d3_replay_redownload_message">重新下载不会复用上次分片，不会自动替换当前项目已选择的素材，也不会覆盖已有有效成片。是否继续？</string>
+    <string name="d3_replay_redownload_confirm">重新下载</string>
+    <string name="d3_replay_task_detail">任务详情</string>
+    <string name="d3_ai_verify_title">核验原请求</string>
+    <string name="d3_ai_verify_message">原创建请求是否已被服务端受理尚不确定。核验会使用相同的幂等键和冻结参数重放原请求：若原请求已成功会返回原任务，不会新建第二个任务；若原请求未送达，可能完成一次分析并产生费用。查看任务本身不会发起核验，是否继续？</string>
+    <string name="d3_ai_verify_confirm">确认核验原请求</string>
+    <string name="d3_ai_verify_cancel">暂不核验</string>
+    <string name="d3_ai_verify_in_progress">正在核验原请求…</string>
+    <string name="d3_ai_verify_action">核验原请求</string>
+    <string name="d3_ai_verify_unknown_body">创建分析请求的结果未知，可能已受理。请先核验原请求，不要创建新任务。</string>
 </resources>

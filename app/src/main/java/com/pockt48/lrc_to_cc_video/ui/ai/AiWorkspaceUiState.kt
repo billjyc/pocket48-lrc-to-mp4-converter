@@ -113,6 +113,9 @@ internal data class AiJobUi(
     val showCancelDialog: Boolean = false,
     val fakeSimulation: AiFakeCloudSimulation? = null,
     val simulatedOffline: Boolean = false,
+    /** 创建结果未知时的核验确认弹窗；用户明确确认前不得重放原收费请求。 */
+    val showVerifyOriginalDialog: Boolean = false,
+    val verifyingOriginal: Boolean = false,
 ) {
     val statusState: AiJobState? get() = status?.status
     val isTerminal: Boolean get() = statusState?.isTerminal == true
@@ -267,6 +270,20 @@ internal sealed interface AiEvent {
     data object CancelLocalUpload : AiEvent
 
     data object RetryLocalUpload : AiEvent
+
+    /** 用户明确确认：复用同一幂等键与冻结参数核验原创建请求。 */
+    data object ConfirmVerifyOriginalRequest : AiEvent
+
+    data object DismissVerifyOriginalDialog : AiEvent
+
+    /** 从任务中心定向打开原 AI 任务；只读取本地快照/记录，不提交、不续跑、不创建收费任务。 */
+    data class OpenTaskFromCenter(
+        val scope: AiAccountScope,
+        val taskId: String? = null,
+        val jobId: String? = null,
+        val projectId: String? = null,
+        val openClipQueue: Boolean = false,
+    ) : AiEvent
 
     data object LeaveToHome : AiEvent
 

@@ -155,20 +155,20 @@ class Ux05WorksEvidenceTest {
 
     @Test
     fun worksPageWithActualRunningStateFixture() {
-        show(listOf(completedA), task = runningTask())
-        compose.onNodeWithText("正在渲染并写入 MP4").assertIsDisplayed()
-        compose.onNodeWithText("42%").assertIsDisplayed()
-        compose.onNodeWithText("测试夹具 · 生成中状态（非生产记录）").assertIsDisplayed()
+        show(listOf(completedA, missing), task = runningTask())
+        // 前台导出运行中不在作品页展示进度摘要，作品页只筛选文件状态。
+        compose.onNodeWithText("正在渲染并写入 MP4").assertDoesNotExist()
+        compose.onNodeWithText("42%").assertDoesNotExist()
+        compose.onNodeWithText("测试夹具 · 生成中状态（非生产记录）").assertDoesNotExist()
         compose.onNodeWithText("测试夹具 · 已完成作品 A").assertIsDisplayed()
+        compose.onNodeWithText("生成中").assertDoesNotExist()
         compose.waitForIdle()
         capture("works-running-all-fixture.png")
 
-        compose.onNodeWithText("生成中").performClick()
+        compose.onNodeWithText("文件失效").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("正在渲染并写入 MP4").assertIsDisplayed()
-        compose.onNodeWithText("42%").assertIsDisplayed()
+        compose.onNodeWithText("测试夹具 · 失效记录").assertIsDisplayed()
         compose.onNodeWithText("测试夹具 · 已完成作品 A").assertDoesNotExist()
-        compose.onNodeWithText("当前没有生成任务").assertDoesNotExist()
         capture("works-running-active-fixture.png")
     }
 

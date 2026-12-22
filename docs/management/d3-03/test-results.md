@@ -1,0 +1,73 @@
+# 自动化测试与构建结果
+
+- 执行日期：2026-12-22（Asia/Shanghai）
+- 基线：`origin/main` `066641c`；开发分支：`feature/d3-03-cross-page-integration`
+- 设备：HUAWEI NOH-AN00 / Android 12 / API 31 / `NOH-AN00 4.2.0.196(C00E182R6P6)`
+
+## 1. JVM 单元测试
+
+命令：`./gradlew :app:testDebugUnitTest --rerun-tasks --console=plain`
+
+| 项 | 数值 |
+| --- | ---: |
+| 基线用例 | 1066 |
+| 本轮新增 | 13 |
+| 最终用例 | **1079** |
+| 失败 / 错误 | **0** |
+| 跳过 | **0** |
+
+新增用例：
+
+- `ui/taskcenter/TaskActionRulesTest.kt`（3）：首页动态排序/去重/上限、动作重校验与未知重试拒绝、子项动作校验
+- `domain/ai/AiRecoveryRulesTest.kt`（4）：createOutcomeUnknown 确认与禁止重提、普通中断恢复、失败/取消分类、持久记录未知判定
+- `domain/task/AiTaskRowMapperRecoveryTest.kt`（2）：未知创建行仅核验且带任务的真实身份、已知 jobId 行带结果且无新建动作
+- `domain/model/ReplayResumeRulesTest.kt`（2）：续传规则证据组合、分片目录/空文件/截断/坏同步字节校验
+- `ui/ai/AiWorkspaceViewModelTest.kt`（+2）：已知 jobId 从任务中心只读打开零新建、其他账号作用域拒绝
+
+修改的既有测试（不删除、不跳过、不弱化）：
+
+- `ExportHistoryScreenTest`：按新需求更新为“运行中不展示、失败快捷卡可打开”
+- `Ux05WorksEvidenceTest`：作品页运行中夹具改为验证不展示与文件失效筛选
+- `TaskCenterScreenTest`：适配 `TaskDetailScreen` 新增参数
+- `AiWorkspaceViewModelTest`：创建结果未知流程增加“先确认再核验”的断言
+- `EditorViewModelTest`：Fake 回放仓储增加 `checkResumable` 实现
+
+## 2. 构建与 Lint
+
+| 命令 | 结果 |
+| --- | --- |
+| `./gradlew :app:assembleDebug` | BUILD SUCCESSFUL |
+| `./gradlew :app:assembleDebugAndroidTest` | BUILD SUCCESSFUL |
+| `./gradlew :app:lintDebug` | 0 errors，157 warnings，1 hint（与基线一致，无新增告警） |
+| `./gradlew :app:lintRelease` | 0 errors，155 warnings，1 hint（与基线一致，无新增告警） |
+| `git diff --check` | 通过（无空白错误） |
+
+## 3. Compose / 真机定向回归
+
+通过 `adb install` 安装 Debug 与 AndroidTest APK 后执行 AndroidJUnitRunner 定向批次：
+
+命令（类列表见日志）：`adb shell am instrument -w -e class "..." com.pockt48.lrc_to_cc_video.debug.test/androidx.test.runner.AndroidJUnitRunner`
+
+| 批次 | 用例数 | 结果 | 日志 |
+| --- | ---: | --- | --- |
+| 新增 + 受影响 UI 批次（D3CrossPageUiTest、D3RecoveryUiTest、D3AiRecoveryUiTest、ExportHistoryScreenTest、Ux05WorksEvidenceTest、AiHomeIntegrationTest） | 21 | OK (21 tests) | `evidence/test-logs/d3-03-focused-ui.log` |
+| 最终回归批次（上述 + TaskCenter*、AiWorkspaceScreenTest、AiPanelWorkflowTest、VideoAssetPanelTest、ImportScreenTest、AiHomeIntegrationTest、D3TaskFoundationDeviceTest、RenderTaskScreenTest、ProjectExportUiTest、D3CrossPageEvidenceTest） | **114** | **OK (114 tests)** | `evidence/test-logs/d3-03-device-regression.log` |
+
+其中本轮新增真机测试 10 项：
+
+- `D3CrossPageUiTest`（3）：任务详情动作派发与错误提示、首页最多两条与点击、任务来源成片不自动播放/不显示成功提示
+- `D3RecoveryUiTest`（2）：回放中断检查中/可续/需重下三种状态与重下确认弹窗
+- `D3AiRecoveryUiTest`（1）：AI 提交未知在 Transfer 页显示核验按钮、确认弹窗与核验中文案
+- `D3CrossPageEvidenceTest`（4）：真机截图采集（见下）
+
+> 说明：一次通过 Gradle `connectedDebugAndroidTest -P...class=多类` 运行时只执行了首个测试类（3 项），因此改用 `adb shell am instrument` 直接传入完整类列表获得真实 114 项结果；未将 Gradle 单类结果作为完整回归证据。
+
+## 4. 媒体验证
+
+本轮未生成新的真实导出成片，`ffprobe/ffmpeg` 媒体验证未执行（NOT TESTED），详见 `device-acceptance.md` 与 `remaining-issues.md`。既有导出引擎/媒体验证基线见 `docs/management/d3-closeout/evidence/media-verification/`。
+
+## 5. 证据
+
+- 截图：`evidence/screenshots/11_home_task_dynamics.png`、`12_task_detail_actions.png`、`13_ai_verify_original_dialog.png`、`14_replay_reparse_required.png`
+- 日志：`evidence/test-logs/d3-03-focused-ui.log`、`d3-03-device-regression.log`、`jvm-unit-test-summary.txt`、`build-and-lint-summary.txt`
+- AI Mock 验证说明：`evidence/ai-mock-verification/README.md`

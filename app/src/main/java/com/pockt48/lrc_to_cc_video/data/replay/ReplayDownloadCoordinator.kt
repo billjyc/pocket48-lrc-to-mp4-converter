@@ -165,6 +165,32 @@ internal class ReplayDownloadCoordinator @Inject constructor(
     fun hasWork(id: String): Boolean = activeId == id
 
     /**
+     * D3-06 断点续传前置校验：当前状态必须为可续中断、journal 来源与当前回放一致、
+     * 分片目录存在且全部完整有效。仅校验本地权威记录，不触发网络解析或下载。
+     */
+    suspend fun checkResumable(
+        id: String,
+        expectedLiveId: String? = null,
+    ): com.pockt48.lrc_to_cc_video.domain.model.ReplayResumeCheck = withContext(Dispatchers.IO) {
+        val current = _state.value as? ReplayDownloadState.Interrupted
+        val record = journal.read()
+        val inspection = files.inspectSegments(id)
+        val evidence = com.pockt48.lrc_to_cc_video.domain.model.ReplayResumeEvidence(
+            interruptedId = current?.id,
+            interruptedResumable = current?.resumable == true,
+            journalId = record?.id,
+            journalLiveId = record?.liveId,
+            journalHasSource = record?.source() != null,
+            expectedLiveId = expectedLiveId,
+            segmentsValid = inspection.valid,
+            segmentCount = inspection.segmentCount,
+            journalSegmentCount = record?.segmentCount ?: 0,
+            segmentFailureReason = inspection.reason,
+        )
+        com.pockt48.lrc_to_cc_video.domain.model.ReplayResumeRules.evaluate(id, evidence)
+    }
+
+    /**
      * 由服务在任务协程收尾时调用，用于写入终态（含服务侧的超时改写）。
      */
     suspend fun complete(id: String, state: ReplayDownloadState) = finish(id, state)

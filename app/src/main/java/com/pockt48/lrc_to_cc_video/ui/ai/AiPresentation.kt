@@ -244,8 +244,17 @@ internal object AiHomePresentation {
         if (state.activeScope == null) return null
         return when (val upload = state.job.uploadTask) {
             is AiUploadTaskState.Working -> "正在处理音频"
-            is AiUploadTaskState.Interrupted -> if (upload.recoverable) "上传已中断 · 可恢复" else "上传已中断"
-            is AiUploadTaskState.Failed -> if (upload.retryable) "上传失败 · 可重试恢复" else "上传失败"
+            is AiUploadTaskState.Interrupted -> when {
+                upload.needsVerification -> "提交结果未知 · 待核验"
+                upload.recoverable -> "上传已中断 · 可恢复"
+                else -> "上传已中断"
+            }
+            is AiUploadTaskState.Failed -> when {
+                upload.needsVerification || upload.error.code == "create_pending_verification" ->
+                    "提交结果未知 · 待核验"
+                upload.retryable -> "上传失败 · 可重试恢复"
+                else -> "上传失败"
+            }
             is AiUploadTaskState.Cancelled -> "已取消上传"
             else -> when {
                 state.job.offline && state.job.result != null -> "离线缓存"

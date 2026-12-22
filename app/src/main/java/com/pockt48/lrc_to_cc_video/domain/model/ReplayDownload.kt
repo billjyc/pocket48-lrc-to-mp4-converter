@@ -101,6 +101,57 @@ internal sealed interface ReplayDownloadState {
     data class Interrupted(val id: String, val resumable: Boolean) : ReplayDownloadState
 }
 
+/** D3-06 续传能力判定：只有权威记录与本地分片都通过校验时才允许“继续下载”。 */
+internal enum class ReplayResumeStatus { Checking, Available, NeedsReparse }
+
+internal data class ReplayResumeCheck(
+    val status: ReplayResumeStatus,
+    val reason: String? = null,
+) {
+    val resumable: Boolean get() = status == ReplayResumeStatus.Available
+}
+
+/** 续传判定所需的只读证据；由 Data 层从权威状态、journal 与分片目录采集。 */
+internal data class ReplayResumeEvidence(
+    val interruptedId: String?,
+    val interruptedResumable: Boolean,
+    val journalId: String?,
+    val journalLiveId: String?,
+    val journalHasSource: Boolean,
+    val expectedLiveId: String?,
+    val segmentsValid: Boolean,
+    val segmentCount: Int,
+    val journalSegmentCount: Int,
+    val segmentFailureReason: String? = null,
+)
+
+internal object ReplayResumeRules {
+    fun evaluate(requestedId: String, evidence: ReplayResumeEvidence): ReplayResumeCheck {
+        if (evidence.interruptedId != requestedId || !evidence.interruptedResumable) {
+            return ReplayResumeCheck(ReplayResumeStatus.NeedsReparse, "not_interrupted")
+        }
+        if (evidence.journalId != requestedId) {
+            return ReplayResumeCheck(ReplayResumeStatus.NeedsReparse, "journal_missing")
+        }
+        if (evidence.journalLiveId.isNullOrBlank() || !evidence.journalHasSource) {
+            return ReplayResumeCheck(ReplayResumeStatus.NeedsReparse, "source_missing")
+        }
+        if (evidence.expectedLiveId != null && evidence.journalLiveId != evidence.expectedLiveId) {
+            return ReplayResumeCheck(ReplayResumeStatus.NeedsReparse, "source_mismatch")
+        }
+        if (!evidence.segmentsValid || evidence.segmentCount <= 0) {
+            return ReplayResumeCheck(
+                ReplayResumeStatus.NeedsReparse,
+                evidence.segmentFailureReason ?: "invalid_segments",
+            )
+        }
+        if (evidence.journalSegmentCount > 0 && evidence.segmentCount > evidence.journalSegmentCount) {
+            return ReplayResumeCheck(ReplayResumeStatus.NeedsReparse, "segment_count_mismatch")
+        }
+        return ReplayResumeCheck(ReplayResumeStatus.Available)
+    }
+}
+
 /** 下载失败（播放列表不支持、分片失败、空间不足、封装校验失败等）。 */
 internal class ReplayDownloadException(
     message: String,

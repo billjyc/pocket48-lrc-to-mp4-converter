@@ -40,4 +40,13 @@ internal interface ReplayDownloads {
 
     /** 进程重启后恢复上次任务（幂等）。 */
     suspend fun restore()
+
+    /** 只读校验当前中断任务是否具备断点续传条件；不触发网络解析或提交下载。 */
+    suspend fun checkResumable(
+        id: String,
+        expectedLiveId: String? = null,
+    ): com.pockt48.lrc_to_cc_video.domain.model.ReplayResumeCheck =
+        com.pockt48.lrc_to_cc_video.domain.model.ReplayResumeCheck(
+            com.pockt48.lrc_to_cc_video.domain.model.ReplayResumeStatus.NeedsReparse,
+        )
 }
