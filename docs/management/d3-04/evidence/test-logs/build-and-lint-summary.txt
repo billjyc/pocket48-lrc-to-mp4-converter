@@ -1,0 +1,23 @@
+D3-04 build & lint summary (2026-12-22)
+
+Command:
+  ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug :app:lintRelease --console=plain
+
+Result:
+  BUILD SUCCESSFUL in 22m 33s
+  103 actionable tasks: 19 executed, 84 up-to-date
+
+Lint:
+  lintDebug   : 0 errors, 147 warnings, 1 hint
+  lintRelease : 0 errors, 145 warnings, 1 hint
+
+Changed-file lint check:
+  - ReplayDownloadFiles.kt:48 UsableSpace warning is pre-existing usableSpace read,
+    same check existed before refactor.
+  - EditorViewModel.kt:114 VisibleForTests is pre-existing.
+  - No valid lint warnings introduced by new tests or production changes.
+
+Environment note:
+  - One earlier --rerun-tasks test build failed on macOS .DS_Store generated inside
+    app/build output during compilation; removed generated .DS_Store files and reran
+    successfully. No code/test failure.

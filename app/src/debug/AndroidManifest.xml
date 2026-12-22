@@ -12,5 +12,10 @@
                 <action android:name="com.pockt48.lrc_to_cc_video.DEBUG_EXPORT_ENGINE" />
             </intent-filter>
         </receiver>
+        <!-- 仅 Debug 使用的受控 ContentProvider：真机测试 URI 读取授权撤销/恢复，不导出、不进入 Release。 -->
+        <provider
+            android:name=".debug.ReviewPermissionProvider"
+            android:authorities="${applicationId}.review-permission"
+            android:exported="false" />
     </application>
 </manifest>

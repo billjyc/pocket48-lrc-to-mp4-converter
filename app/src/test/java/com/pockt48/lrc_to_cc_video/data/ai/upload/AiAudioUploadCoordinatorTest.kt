@@ -1205,6 +1205,48 @@ class AiAudioUploadCoordinatorTest {
     }
 
     @Test
+    fun repeatedVerificationTimeoutsKeepUnknownOutcomeFrozenKeyAndOriginalRequest() = runTest {
+        val h = newHarness()
+        login(h)
+        var attempts = 0
+        h.api.onCreate = { _, _, _, _ ->
+            attempts += 1
+            AiCallResult.Failure(AiFailure.Network("timeout"))
+        }
+        val taskId = startAndWait(h, uploadRequest(highlights = true))
+        val originalCall = h.api.createCalls.single()
+        val originalKey = originalCall.idempotencyKey
+        assertTrue(h.record(demoScope, taskId)!!.createOutcomeUnknown)
+
+        // 上传完成后用户又改了选项再进入：不能借新参数重新创建，仍受待核验保护。
+        val changed = h.coordinator.submit(uploadRequest(highlights = false), forceNew = true)
+        assertTrue(changed is AiUploadTaskStart.Rejected)
+        assertEquals("create_pending_verification", (changed as AiUploadTaskStart.Rejected).error.code)
+        testScheduler.advanceUntilIdle()
+        assertEquals(1, h.api.createCalls.size)
+
+        // D14：核验请求连续两次超时，均保持 unknown，复用同一键与冻结参数，不重复上传/提取。
+        repeat(2) {
+            assertTrue(h.coordinator.resume(taskId))
+            testScheduler.advanceUntilIdle()
+        }
+        assertEquals(3, attempts)
+        assertEquals(3, h.api.createCalls.size)
+        assertEquals("同一任务只能复用原幂等键", setOf(originalKey), h.api.createCalls.map { it.idempotencyKey }.toSet())
+        assertTrue(
+            "核验必须复用冻结的原始请求参数",
+            h.api.createCalls.all { it.request == originalCall.request },
+        )
+        val record = h.record(demoScope, taskId)!!
+        assertTrue(record.createOutcomeUnknown)
+        assertEquals(AiUploadTaskPhase.NeedsVerification, record.phase)
+        assertTrue(h.coordinator.observe(taskId).value is AiUploadTaskState.Interrupted)
+        assertEquals(1, h.extractor.calls.size)
+        assertEquals(1, h.oss.calls.size)
+        assertEquals(1, h.records(demoScope).size)
+    }
+
+    @Test
     fun completeObjectMismatchFailsWithoutCreatingJobAndReplayDoesNotRePut() = runTest {
         val h = newHarness()
         login(h)

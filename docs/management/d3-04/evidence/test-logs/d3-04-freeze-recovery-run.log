@@ -1,0 +1,14 @@
+waiting for handoff pid...
+freezing pid=23436 for 200s via run-as SIGSTOP...
+resuming pid=23436 via run-as SIGCONT...
+instrument exit=0
+
+com.pockt48.lrc_to_cc_video.data.export.Release02FreezeRecoveryDeviceTest:.
+
+Time: 215.269
+
+OK (1 test)
+
+
+log saved to /tmp/d3-04-stop-freeze.logcat
+docs/management/release-02/scripts/run_stop_freeze_recovery.sh: line 17: 47685 Terminated: 15          adb logcat -v time > "${OUT_PREFIX}.host.logcat" 2>&1

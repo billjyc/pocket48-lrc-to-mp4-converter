@@ -1,0 +1,12 @@
+  RootTask #7: type=standard mode=split-screen-secondary
+    mResumedActivity: ActivityRecord{4158818 u0 com.android.settings/.Settings$HomeAndUnlockSettingsActivity t5042}
+    * Task{2f0f5c4 #5042 type=standard A=1000:com.android.settings U=0 rootTaskId=7 visible=true mode=split-screen-secondary translucent=false sz=2}
+          rootOfTask=false task=Task{2f0f5c4 #5042 type=standard A=1000:com.android.settings U=0 rootTaskId=7 visible=true mode=split-screen-secondary translucent=false sz=2}
+          rootOfTask=true task=Task{2f0f5c4 #5042 type=standard A=1000:com.android.settings U=0 rootTaskId=7 visible=true mode=split-screen-secondary translucent=false sz=2}
+    * Task{6012c17 #2 type=home A=10082:com.huawei.android.launcher U=0 rootTaskId=7 visible=false mode=split-screen-secondary translucent=true sz=1}
+          rootOfTask=true task=Task{6012c17 #2 type=home A=10082:com.huawei.android.launcher U=0 rootTaskId=7 visible=false mode=split-screen-secondary translucent=true sz=1}
+    * Task{194b2d4 #5040 type=standard A=10022:com.huawei.search U=0 rootTaskId=7 visible=false mode=split-screen-secondary translucent=true sz=1}
+          rootOfTask=true task=Task{194b2d4 #5040 type=standard A=10022:com.huawei.search U=0 rootTaskId=7 visible=false mode=split-screen-secondary translucent=true sz=1}
+  RootTask #6: type=standard mode=split-screen-primary
+    mResumedActivity: ActivityRecord{d0e9ae4 u0 com.pockt48.lrc_to_cc_video.debug/com.pockt48.lrc_to_cc_video.MainActivity t7016}
+    * Task{44ec602 #7016 type=undefined A=10799:com.pockt48.lrc_to_cc_video.debug U=0 rootTaskId=6 visible=true mode=split-screen-primary translucent=false sz=1}

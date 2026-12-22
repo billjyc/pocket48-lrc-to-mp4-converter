@@ -611,7 +611,7 @@ internal fun AiTransferScreen(
                         TextButton(
                             onClick = { onEvent(AiEvent.RetryLocalUpload) },
                             enabled = !verifying,
-                            modifier = Modifier.testTag(
+                            modifier = Modifier.heightIn(min = 48.dp).testTag(
                                 if (pendingCreate) "ai-transfer-pending-create" else "ai-transfer-verify-original",
                             ),
                         ) {
@@ -647,7 +647,7 @@ internal fun AiTransferScreen(
                         TextButton(
                             onClick = { onEvent(AiEvent.RetryLocalUpload) },
                             enabled = !verifying,
-                            modifier = Modifier.testTag(
+                            modifier = Modifier.heightIn(min = 48.dp).testTag(
                                 if (pendingCreate) "ai-transfer-pending-create" else "ai-transfer-verify-original",
                             ),
                         ) {

@@ -1,5 +1,9 @@
 package com.pockt48.lrc_to_cc_video.di
 
+import com.pockt48.lrc_to_cc_video.data.replay.ReplayDownloadFiles
+import com.pockt48.lrc_to_cc_video.data.replay.ReplayDownloadJournal
+import com.pockt48.lrc_to_cc_video.data.replay.ReplayDownloadRecordStore
+import com.pockt48.lrc_to_cc_video.data.replay.ReplayDownloadWorkspace
 import com.pockt48.lrc_to_cc_video.data.replay.ReplayDownloadsImpl
 import com.pockt48.lrc_to_cc_video.data.replay.ffmpeg.FfmpegRemuxer
 import com.pockt48.lrc_to_cc_video.domain.repository.ReplayDownloads
@@ -24,4 +28,10 @@ internal abstract class ReplayModule {
 
     @Binds
     abstract fun replayDownloads(implementation: ReplayDownloadsImpl): ReplayDownloads
+
+    @Binds
+    abstract fun replayDownloadRecordStore(implementation: ReplayDownloadJournal): ReplayDownloadRecordStore
+
+    @Binds
+    abstract fun replayDownloadWorkspace(implementation: ReplayDownloadFiles): ReplayDownloadWorkspace
 }

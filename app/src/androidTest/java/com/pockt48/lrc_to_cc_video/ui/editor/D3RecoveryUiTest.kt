@@ -1,13 +1,21 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadState
 import com.pockt48.lrc_to_cc_video.ui.theme.LrcToCcVideoTheme
 import org.junit.Assert.assertTrue
@@ -83,5 +91,34 @@ class D3RecoveryUiTest {
         compose.onNodeWithText("不会覆盖已有有效成片", substring = true).assertExists()
         compose.onNodeWithTag("replay.redownload.confirm").performClick()
         assertTrue(events.lastOrNull() == EditorUiEvent.ConfirmReplayDownload)
+    }
+
+    @Test
+    fun replayRecoveryActionsRemainReachableAtNarrowWidthAndFontScale2() {
+        val events = mutableListOf<EditorUiEvent>()
+        compose.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2.0f)) {
+                LrcToCcVideoTheme(darkTheme = true) {
+                    Box(Modifier.size(360.dp, 760.dp)) {
+                        VideoAssetPanel(
+                            state = EditorUiState(
+                                replayDownload = interrupted,
+                                replayResume = ReplayResumeState.NeedsReparse("truncated_segment"),
+                            ),
+                            onEvent = { events += it },
+                            loadThumbnail = { _, _ -> null },
+                            onAdjustRange = {},
+                        )
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        // 字号 2.0 + 360dp：重新下载仍可点击，且不会误显示“继续下载”。
+        compose.onNodeWithText("重新下载").assertExists().assertHasClickAction().performClick()
+        assertTrue(events.lastOrNull() == EditorUiEvent.RedownloadReplay)
+        assertTrue(compose.onAllNodesWithText("继续下载").fetchSemanticsNodes().isEmpty())
+        compose.onNodeWithText("知道了").assertExists().assertHasClickAction()
     }
 }

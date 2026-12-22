@@ -1,0 +1,1413 @@
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.replay.ReplayNetworkMatrixDeviceTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+com.pockt48.lrc_to_cc_video.data.replay.ReplayNetworkMatrixDeviceTest:
+INSTRUMENTATION_STATUS: test=refreshedPlaylistWithNewTokensRedownloadsSegments
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.replay.ReplayNetworkMatrixDeviceTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=refreshedPlaylistWithNewTokensRedownloadsSegments
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.replay.ReplayNetworkMatrixDeviceTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=legacyManifestWithoutSourceIdentityRedownloadsAllViaExplicitPath
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.replay.ReplayNetworkMatrixDeviceTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=legacyManifestWithoutSourceIdentityRedownloadsAllViaExplicitPath
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.replay.ReplayNetworkMatrixDeviceTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=segmentHttp403FailsTaskAndKeepsCompletedSegments
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.replay.ReplayNetworkMatrixDeviceTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=segmentHttp403FailsTaskAndKeepsCompletedSegments
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.replay.ReplayNetworkMatrixDeviceTest
+INSTRUMENTATION_STATUS: current=4
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=normalDownloadCompletesWithRealHttpAndRemovesTaskDirectory
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.replay.ReplayNetworkMatrixDeviceTest
+INSTRUMENTATION_STATUS: current=4
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=normalDownloadCompletesWithRealHttpAndRemovesTaskDirectory
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.replay.ReplayNetworkMatrixDeviceTest
+INSTRUMENTATION_STATUS: current=5
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=cancelAndTargetReplacementDoNotCorruptNewTask
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.replay.ReplayNetworkMatrixDeviceTest
+INSTRUMENTATION_STATUS: current=5
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=cancelAndTargetReplacementDoNotCorruptNewTask
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.replay.ReplayNetworkMatrixDeviceTest
+INSTRUMENTATION_STATUS: current=6
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=playlistHttp403FailsWithoutDownloadingAnySegment
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.replay.ReplayNetworkMatrixDeviceTest
+INSTRUMENTATION_STATUS: current=6
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=playlistHttp403FailsWithoutDownloadingAnySegment
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.replay.ReplayNetworkMatrixDeviceTest
+INSTRUMENTATION_STATUS: current=7
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=playlistShrinkDropsStaleSegmentAndReusesRemainingOnResume
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.replay.ReplayNetworkMatrixDeviceTest
+INSTRUMENTATION_STATUS: current=7
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=playlistShrinkDropsStaleSegmentAndReusesRemainingOnResume
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.replay.ReplayNetworkMatrixDeviceTest
+INSTRUMENTATION_STATUS: current=8
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=interruptedTaskWithCorruptSegmentRequiresExplicitRedownloadAndReusesOthers
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.replay.ReplayNetworkMatrixDeviceTest
+INSTRUMENTATION_STATUS: current=8
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=interruptedTaskWithCorruptSegmentRequiresExplicitRedownloadAndReusesOthers
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.replay.ReplayNetworkMatrixDeviceTest
+INSTRUMENTATION_STATUS: current=9
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=failedDownloadKeepsValidSegmentsAcrossRestartAndReusesThemOnRetry
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.replay.ReplayNetworkMatrixDeviceTest
+INSTRUMENTATION_STATUS: current=9
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=failedDownloadKeepsValidSegmentsAcrossRestartAndReusesThemOnRetry
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.replay.ReplayNetworkMatrixDeviceTest
+INSTRUMENTATION_STATUS: current=10
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=insufficientStorageFailsBeforeAnyNetworkRequest
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.replay.ReplayNetworkMatrixDeviceTest
+INSTRUMENTATION_STATUS: current=10
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=insufficientStorageFailsBeforeAnyNetworkRequest
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.replay.ReplayNetworkMatrixDeviceTest
+INSTRUMENTATION_STATUS: current=11
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=interruptedActiveTaskWithMissingSegmentResumesAndRedownloadsOnlyMissing
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.replay.ReplayNetworkMatrixDeviceTest
+INSTRUMENTATION_STATUS: current=11
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=interruptedActiveTaskWithMissingSegmentResumesAndRedownloadsOnlyMissing
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.replay.ReplayResumeDeviceTest
+INSTRUMENTATION_STATUS: current=12
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+com.pockt48.lrc_to_cc_video.data.replay.ReplayResumeDeviceTest:
+INSTRUMENTATION_STATUS: test=submitRevalidatesBeforeExecutionWithoutDeletingChangedSegments
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.replay.ReplayResumeDeviceTest
+INSTRUMENTATION_STATUS: current=12
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=submitRevalidatesBeforeExecutionWithoutDeletingChangedSegments
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.replay.ReplayResumeDeviceTest
+INSTRUMENTATION_STATUS: current=13
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=concurrentSegmentProofsAreMergedWithoutLosingOtherProofs
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.replay.ReplayResumeDeviceTest
+INSTRUMENTATION_STATUS: current=13
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=concurrentSegmentProofsAreMergedWithoutLosingOtherProofs
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.replay.ReplayResumeDeviceTest
+INSTRUMENTATION_STATUS: current=14
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=resumeRequiresValidStructureIndexesAndAuthoritativeIntegrityEvidence
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.replay.ReplayResumeDeviceTest
+INSTRUMENTATION_STATUS: current=14
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=resumeRequiresValidStructureIndexesAndAuthoritativeIntegrityEvidence
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.video.ReplayAssetReuseTest
+INSTRUMENTATION_STATUS: current=15
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+com.pockt48.lrc_to_cc_video.data.video.ReplayAssetReuseTest:
+INSTRUMENTATION_STATUS: test=newestReadableAssetForSourceIsReusedAndRemovalInvalidatesIt
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.video.ReplayAssetReuseTest
+INSTRUMENTATION_STATUS: current=15
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=newestReadableAssetForSourceIsReusedAndRemovalInvalidatesIt
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.editor.D3RecoveryUiTest
+INSTRUMENTATION_STATUS: current=16
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+com.pockt48.lrc_to_cc_video.ui.editor.D3RecoveryUiTest:
+INSTRUMENTATION_STATUS: test=interruptedDownloadShowsCheckingThenResumeOrRedownload
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.editor.D3RecoveryUiTest
+INSTRUMENTATION_STATUS: current=16
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=interruptedDownloadShowsCheckingThenResumeOrRedownload
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.editor.D3RecoveryUiTest
+INSTRUMENTATION_STATUS: current=17
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=replayRecoveryActionsRemainReachableAtNarrowWidthAndFontScale2
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.editor.D3RecoveryUiTest
+INSTRUMENTATION_STATUS: current=17
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=replayRecoveryActionsRemainReachableAtNarrowWidthAndFontScale2
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.editor.D3RecoveryUiTest
+INSTRUMENTATION_STATUS: current=18
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=redownloadConfirmationIsExplicitAndDoesNotClaimResume
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.editor.D3RecoveryUiTest
+INSTRUMENTATION_STATUS: current=18
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=redownloadConfirmationIsExplicitAndDoesNotClaimResume
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.taskcenter.D3CrossPageUiTest
+INSTRUMENTATION_STATUS: current=19
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+com.pockt48.lrc_to_cc_video.ui.taskcenter.D3CrossPageUiTest:
+INSTRUMENTATION_STATUS: test=taskOriginResultDoesNotAutoPlayOrShowNewExportSuccess
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.taskcenter.D3CrossPageUiTest
+INSTRUMENTATION_STATUS: current=19
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=taskOriginResultDoesNotAutoPlayOrShowNewExportSuccess
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.taskcenter.D3CrossPageUiTest
+INSTRUMENTATION_STATUS: current=20
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=homeDynamicsShowsOnlyTwoRowsAndOpensDetail
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.taskcenter.D3CrossPageUiTest
+INSTRUMENTATION_STATUS: current=20
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=homeDynamicsShowsOnlyTwoRowsAndOpensDetail
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.taskcenter.D3CrossPageUiTest
+INSTRUMENTATION_STATUS: current=21
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=homeDynamicsHidesWithoutTasksAndShowsSingleTaskOnly
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.taskcenter.D3CrossPageUiTest
+INSTRUMENTATION_STATUS: current=21
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=homeDynamicsHidesWithoutTasksAndShowsSingleTaskOnly
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.taskcenter.D3CrossPageUiTest
+INSTRUMENTATION_STATUS: current=22
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=taskDetailEmitsRevalidatedActionAndShowsHostError
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.taskcenter.D3CrossPageUiTest
+INSTRUMENTATION_STATUS: current=22
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=taskDetailEmitsRevalidatedActionAndShowsHostError
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterScreenTest
+INSTRUMENTATION_STATUS: current=23
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterScreenTest:
+INSTRUMENTATION_STATUS: test=fontScale2NarrowScreenKeepsTaskListAndDetailReachable
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterScreenTest
+INSTRUMENTATION_STATUS: current=23
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=fontScale2NarrowScreenKeepsTaskListAndDetailReachable
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterScreenTest
+INSTRUMENTATION_STATUS: current=24
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=offlineLoadingExpiredAndStaleStatesAreVisible
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterScreenTest
+INSTRUMENTATION_STATUS: current=24
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=offlineLoadingExpiredAndStaleStatesAreVisible
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterScreenTest
+INSTRUMENTATION_STATUS: current=25
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=listShowsRealStageStatusProgressReasonAndOrdersVerificationFirst
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterScreenTest
+INSTRUMENTATION_STATUS: current=25
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=listShowsRealStageStatusProgressReasonAndOrdersVerificationFirst
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterScreenTest
+INSTRUMENTATION_STATUS: current=26
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=filterEmptyShowsViewAllAndEmitsFilterEvent
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterScreenTest
+INSTRUMENTATION_STATUS: current=26
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=filterEmptyShowsViewAllAndEmitsFilterEvent
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterScreenTest
+INSTRUMENTATION_STATUS: current=27
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=detailShowsAiSubmissionUnknownAndInvalidTaskState
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterScreenTest
+INSTRUMENTATION_STATUS: current=27
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=detailShowsAiSubmissionUnknownAndInvalidTaskState
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterScreenTest
+INSTRUMENTATION_STATUS: current=28
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=emptyStateAndSourceFailureAreDistinct
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterScreenTest
+INSTRUMENTATION_STATUS: current=28
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=emptyStateAndSourceFailureAreDistinct
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterScreenTest
+INSTRUMENTATION_STATUS: current=29
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=narrowLargeFontAndLightThemeKeepTaskListAndDetailReachable
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterScreenTest
+INSTRUMENTATION_STATUS: current=29
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=narrowLargeFontAndLightThemeKeepTaskListAndDetailReachable
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterScreenTest
+INSTRUMENTATION_STATUS: current=30
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=deletedMediaStoreResultIsDetectedWithoutOpeningAPlayer
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterScreenTest
+INSTRUMENTATION_STATUS: current=30
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=deletedMediaStoreResultIsDetectedWithoutOpeningAPlayer
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterScreenTest
+INSTRUMENTATION_STATUS: current=31
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=detailShowsSourceChildrenUnknownFileDeletedAndNoFakeExportControls
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterScreenTest
+INSTRUMENTATION_STATUS: current=31
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=detailShowsSourceChildrenUnknownFileDeletedAndNoFakeExportControls
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterNavigationStateTest
+INSTRUMENTATION_STATUS: current=32
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterNavigationStateTest:
+INSTRUMENTATION_STATUS: test=directOpenedDetailReturnsToSourcePageAndRapidOpenBackStaysConsistent
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterNavigationStateTest
+INSTRUMENTATION_STATUS: current=32
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=directOpenedDetailReturnsToSourcePageAndRapidOpenBackStaysConsistent
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterNavigationStateTest
+INSTRUMENTATION_STATUS: current=33
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=deletedSelectedTaskShowsInvalidDetailAndBackReturnsToList
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterNavigationStateTest
+INSTRUMENTATION_STATUS: current=33
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=deletedSelectedTaskShowsInvalidDetailAndBackReturnsToList
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterNavigationStateTest
+INSTRUMENTATION_STATUS: current=34
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=stateRestorationKeepsFilterSelectionAndBackTarget
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterNavigationStateTest
+INSTRUMENTATION_STATUS: current=34
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=stateRestorationKeepsFilterSelectionAndBackTarget
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterNavigationStateTest
+INSTRUMENTATION_STATUS: current=35
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=rapidAccountSwitchWithLateCallbacksNeverShowsForeignTasksAndKeepsDeviceRows
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterNavigationStateTest
+INSTRUMENTATION_STATUS: current=35
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=rapidAccountSwitchWithLateCallbacksNeverShowsForeignTasksAndKeepsDeviceRows
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterNavigationStateTest
+INSTRUMENTATION_STATUS: current=36
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=logoutAndExpiryWhileAiDetailShowsImmediatelyClearsContentAndReturnsToList
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterNavigationStateTest
+INSTRUMENTATION_STATUS: current=36
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=logoutAndExpiryWhileAiDetailShowsImmediatelyClearsContentAndReturnsToList
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterNavigationDeviceTest
+INSTRUMENTATION_STATUS: current=37
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterNavigationDeviceTest:
+INSTRUMENTATION_STATUS: test=worksEntryOpensTaskCenterAndBackReturnsToWorks
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterNavigationDeviceTest
+INSTRUMENTATION_STATUS: current=37
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=worksEntryOpensTaskCenterAndBackReturnsToWorks
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterNavigationDeviceTest
+INSTRUMENTATION_STATUS: current=38
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=seededStoppedBatchOpensDetailFromRealListAndReturnsWithBack
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterNavigationDeviceTest
+INSTRUMENTATION_STATUS: current=38
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=seededStoppedBatchOpensDetailFromRealListAndReturnsWithBack
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest
+INSTRUMENTATION_STATUS: current=39
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest:
+INSTRUMENTATION_STATUS: test=unauthorizedProjectFrameRateRejectsBeforeEnvironmentCollection
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest
+INSTRUMENTATION_STATUS: current=39
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=unauthorizedProjectFrameRateRejectsBeforeEnvironmentCollection
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest
+INSTRUMENTATION_STATUS: current=40
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=failedRollbackRestoresPreviousJournalWithoutOverwritingConcurrentTask
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest
+INSTRUMENTATION_STATUS: current=40
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=failedRollbackRestoresPreviousJournalWithoutOverwritingConcurrentTask
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest
+INSTRUMENTATION_STATUS: current=41
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=illegalFrameRateOutsideFrozenPresetsRejectedAtExecutionLayer
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest
+INSTRUMENTATION_STATUS: current=41
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=illegalFrameRateOutsideFrozenPresetsRejectedAtExecutionLayer
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest
+INSTRUMENTATION_STATUS: current=42
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=legacyExportsWithoutDeviceRecordAndPublishesAfterArtifactVerification
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest
+INSTRUMENTATION_STATUS: current=42
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=legacyExportsWithoutDeviceRecordAndPublishesAfterArtifactVerification
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest
+INSTRUMENTATION_STATUS: current=43
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=cancellingDuringLeaseAcquisitionReleasesOwnershipOnceReturned
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest
+INSTRUMENTATION_STATUS: current=43
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=cancellingDuringLeaseAcquisitionReleasesOwnershipOnceReturned
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest
+INSTRUMENTATION_STATUS: current=44
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=artifactVerificationFailureDoesNotPublishOrLeaveTemporaryFile
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest
+INSTRUMENTATION_STATUS: current=44
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=artifactVerificationFailureDoesNotPublishOrLeaveTemporaryFile
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest
+INSTRUMENTATION_STATUS: current=45
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=cancellingWhileWaitingForExportLockReleasesAcquiredLease
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest
+INSTRUMENTATION_STATUS: current=45
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=cancellingWhileWaitingForExportLockReleasesAcquiredLease
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest
+INSTRUMENTATION_STATUS: current=46
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=failedRollbackDoesNotDeleteConcurrentTaskJournalWithoutPrevious
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest
+INSTRUMENTATION_STATUS: current=46
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=failedRollbackDoesNotDeleteConcurrentTaskJournalWithoutPrevious
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest
+INSTRUMENTATION_STATUS: current=47
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=compositionRequiresAnAccessibleAssetEvenWithoutDeviceVerification
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest
+INSTRUMENTATION_STATUS: current=47
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=compositionRequiresAnAccessibleAssetEvenWithoutDeviceVerification
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest
+INSTRUMENTATION_STATUS: current=48
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=invalidEncoderOutputDoesNotPublishOrLeaveTemporaryFile
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest
+INSTRUMENTATION_STATUS: current=48
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=invalidEncoderOutputDoesNotPublishOrLeaveTemporaryFile
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest
+INSTRUMENTATION_STATUS: current=49
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=validPresetsSubmitWithoutDeviceVerification
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorGateTest
+INSTRUMENTATION_STATUS: current=49
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=validPresetsSubmitWithoutDeviceVerification
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest
+INSTRUMENTATION_STATUS: current=50
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest:
+INSTRUMENTATION_STATUS: test=restoreDeletesPendingGalleryRecordLeftByKilledProcess
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest
+INSTRUMENTATION_STATUS: current=50
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=restoreDeletesPendingGalleryRecordLeftByKilledProcess
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest
+INSTRUMENTATION_STATUS: current=51
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=repeatedExportsKeepResourcesBounded
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest
+INSTRUMENTATION_STATUS: current=51
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stack=java.lang.IllegalStateException: 导出需要保持幕刻在前台，请返回应用后重试
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinator.submit(ExportCoordinator.kt:134)
+	at com.pockt48.lrc_to_cc_video.data.export.AndroidExportRepository.submit(AndroidExportRepository.kt:19)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest$repeatedExportsKeepResourcesBounded$1$1.invokeSuspend(ExportCoordinatorEngineTest.kt:352)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.UndispatchedCoroutine.afterResume(CoroutineContext.kt:266)
+	at kotlinx.coroutines.AbstractCoroutine.resumeWith(AbstractCoroutine.kt:100)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:47)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest.repeatedExportsKeepResourcesBounded(ExportCoordinatorEngineTest.kt:350)
+
+INSTRUMENTATION_STATUS: stream=
+Error in repeatedExportsKeepResourcesBounded(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest):
+java.lang.IllegalStateException: 导出需要保持幕刻在前台，请返回应用后重试
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinator.submit(ExportCoordinator.kt:134)
+	at com.pockt48.lrc_to_cc_video.data.export.AndroidExportRepository.submit(AndroidExportRepository.kt:19)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest$repeatedExportsKeepResourcesBounded$1$1.invokeSuspend(ExportCoordinatorEngineTest.kt:352)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.UndispatchedCoroutine.afterResume(CoroutineContext.kt:266)
+	at kotlinx.coroutines.AbstractCoroutine.resumeWith(AbstractCoroutine.kt:100)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:47)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest.repeatedExportsKeepResourcesBounded(ExportCoordinatorEngineTest.kt:350)
+
+INSTRUMENTATION_STATUS: test=repeatedExportsKeepResourcesBounded
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest
+INSTRUMENTATION_STATUS: current=52
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=compositionSubmitRejectsUnavailableAssetAtEarliestStage
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest
+INSTRUMENTATION_STATUS: current=52
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=compositionSubmitRejectsUnavailableAssetAtEarliestStage
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest
+INSTRUMENTATION_STATUS: current=53
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=defaultSubmissionUsesMedia3WithoutStoredPreference
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest
+INSTRUMENTATION_STATUS: current=53
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stack=java.lang.IllegalStateException: 导出需要保持幕刻在前台，请返回应用后重试
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinator.submit(ExportCoordinator.kt:134)
+	at com.pockt48.lrc_to_cc_video.data.export.AndroidExportRepository.submit(AndroidExportRepository.kt:19)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest$defaultSubmissionUsesMedia3WithoutStoredPreference$2.invokeSuspend(ExportCoordinatorEngineTest.kt:221)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest.defaultSubmissionUsesMedia3WithoutStoredPreference(ExportCoordinatorEngineTest.kt:221)
+
+INSTRUMENTATION_STATUS: stream=
+Error in defaultSubmissionUsesMedia3WithoutStoredPreference(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest):
+java.lang.IllegalStateException: 导出需要保持幕刻在前台，请返回应用后重试
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinator.submit(ExportCoordinator.kt:134)
+	at com.pockt48.lrc_to_cc_video.data.export.AndroidExportRepository.submit(AndroidExportRepository.kt:19)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest$defaultSubmissionUsesMedia3WithoutStoredPreference$2.invokeSuspend(ExportCoordinatorEngineTest.kt:221)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest.defaultSubmissionUsesMedia3WithoutStoredPreference(ExportCoordinatorEngineTest.kt:221)
+
+INSTRUMENTATION_STATUS: test=defaultSubmissionUsesMedia3WithoutStoredPreference
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest
+INSTRUMENTATION_STATUS: current=54
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=cancelsRunningExportAndLeavesNoResidue
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest
+INSTRUMENTATION_STATUS: current=54
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stack=java.lang.IllegalStateException: 导出需要保持幕刻在前台，请返回应用后重试
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinator.submit(ExportCoordinator.kt:134)
+	at com.pockt48.lrc_to_cc_video.data.export.AndroidExportRepository.submit(AndroidExportRepository.kt:19)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest$cancelsRunningExportAndLeavesNoResidue$1.invokeSuspend(ExportCoordinatorEngineTest.kt:135)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.UndispatchedCoroutine.afterResume(CoroutineContext.kt:266)
+	at kotlinx.coroutines.AbstractCoroutine.resumeWith(AbstractCoroutine.kt:100)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:47)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest.cancelsRunningExportAndLeavesNoResidue(ExportCoordinatorEngineTest.kt:133)
+
+INSTRUMENTATION_STATUS: stream=
+Error in cancelsRunningExportAndLeavesNoResidue(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest):
+java.lang.IllegalStateException: 导出需要保持幕刻在前台，请返回应用后重试
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinator.submit(ExportCoordinator.kt:134)
+	at com.pockt48.lrc_to_cc_video.data.export.AndroidExportRepository.submit(AndroidExportRepository.kt:19)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest$cancelsRunningExportAndLeavesNoResidue$1.invokeSuspend(ExportCoordinatorEngineTest.kt:135)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.UndispatchedCoroutine.afterResume(CoroutineContext.kt:266)
+	at kotlinx.coroutines.AbstractCoroutine.resumeWith(AbstractCoroutine.kt:100)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:47)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest.cancelsRunningExportAndLeavesNoResidue(ExportCoordinatorEngineTest.kt:133)
+
+INSTRUMENTATION_STATUS: test=cancelsRunningExportAndLeavesNoResidue
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest
+INSTRUMENTATION_STATUS: current=55
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=exportSurvivesConcurrentAudioPlayback
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest
+INSTRUMENTATION_STATUS: current=55
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stack=java.lang.IllegalStateException: 导出需要保持幕刻在前台，请返回应用后重试
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinator.submit(ExportCoordinator.kt:134)
+	at com.pockt48.lrc_to_cc_video.data.export.AndroidExportRepository.submit(AndroidExportRepository.kt:19)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest$exportSurvivesConcurrentAudioPlayback$1.invokeSuspend(ExportCoordinatorEngineTest.kt:445)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.UndispatchedCoroutine.afterResume(CoroutineContext.kt:266)
+	at kotlinx.coroutines.AbstractCoroutine.resumeWith(AbstractCoroutine.kt:100)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:47)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest.exportSurvivesConcurrentAudioPlayback(ExportCoordinatorEngineTest.kt:443)
+
+INSTRUMENTATION_STATUS: stream=
+Error in exportSurvivesConcurrentAudioPlayback(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest):
+java.lang.IllegalStateException: 导出需要保持幕刻在前台，请返回应用后重试
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinator.submit(ExportCoordinator.kt:134)
+	at com.pockt48.lrc_to_cc_video.data.export.AndroidExportRepository.submit(AndroidExportRepository.kt:19)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest$exportSurvivesConcurrentAudioPlayback$1.invokeSuspend(ExportCoordinatorEngineTest.kt:445)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.UndispatchedCoroutine.afterResume(CoroutineContext.kt:266)
+	at kotlinx.coroutines.AbstractCoroutine.resumeWith(AbstractCoroutine.kt:100)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:47)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest.exportSurvivesConcurrentAudioPlayback(ExportCoordinatorEngineTest.kt:443)
+
+INSTRUMENTATION_STATUS: test=exportSurvivesConcurrentAudioPlayback
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest
+INSTRUMENTATION_STATUS: current=56
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=legacyEngineCompletesFullExport
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest
+INSTRUMENTATION_STATUS: current=56
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stack=java.lang.IllegalStateException: 导出需要保持幕刻在前台，请返回应用后重试
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinator.submit(ExportCoordinator.kt:134)
+	at com.pockt48.lrc_to_cc_video.data.export.AndroidExportRepository.submit(AndroidExportRepository.kt:19)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest$legacyEngineCompletesFullExport$1.invokeSuspend(ExportCoordinatorEngineTest.kt:121)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.UndispatchedCoroutine.afterResume(CoroutineContext.kt:266)
+	at kotlinx.coroutines.AbstractCoroutine.resumeWith(AbstractCoroutine.kt:100)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:47)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest.legacyEngineCompletesFullExport(ExportCoordinatorEngineTest.kt:119)
+
+INSTRUMENTATION_STATUS: stream=
+Error in legacyEngineCompletesFullExport(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest):
+java.lang.IllegalStateException: 导出需要保持幕刻在前台，请返回应用后重试
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinator.submit(ExportCoordinator.kt:134)
+	at com.pockt48.lrc_to_cc_video.data.export.AndroidExportRepository.submit(AndroidExportRepository.kt:19)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest$legacyEngineCompletesFullExport$1.invokeSuspend(ExportCoordinatorEngineTest.kt:121)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.UndispatchedCoroutine.afterResume(CoroutineContext.kt:266)
+	at kotlinx.coroutines.AbstractCoroutine.resumeWith(AbstractCoroutine.kt:100)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:47)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest.legacyEngineCompletesFullExport(ExportCoordinatorEngineTest.kt:119)
+
+INSTRUMENTATION_STATUS: test=legacyEngineCompletesFullExport
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest
+INSTRUMENTATION_STATUS: current=57
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=exportKeepsProgressingWhileScreenOff
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest
+INSTRUMENTATION_STATUS: current=57
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stack=java.lang.IllegalStateException: 导出需要保持幕刻在前台，请返回应用后重试
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinator.submit(ExportCoordinator.kt:134)
+	at com.pockt48.lrc_to_cc_video.data.export.AndroidExportRepository.submit(AndroidExportRepository.kt:19)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest$exportKeepsProgressingWhileScreenOff$1.invokeSuspend(ExportCoordinatorEngineTest.kt:402)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.UndispatchedCoroutine.afterResume(CoroutineContext.kt:266)
+	at kotlinx.coroutines.AbstractCoroutine.resumeWith(AbstractCoroutine.kt:100)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:47)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest.exportKeepsProgressingWhileScreenOff(ExportCoordinatorEngineTest.kt:400)
+
+INSTRUMENTATION_STATUS: stream=
+Error in exportKeepsProgressingWhileScreenOff(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest):
+java.lang.IllegalStateException: 导出需要保持幕刻在前台，请返回应用后重试
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinator.submit(ExportCoordinator.kt:134)
+	at com.pockt48.lrc_to_cc_video.data.export.AndroidExportRepository.submit(AndroidExportRepository.kt:19)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest$exportKeepsProgressingWhileScreenOff$1.invokeSuspend(ExportCoordinatorEngineTest.kt:402)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.UndispatchedCoroutine.afterResume(CoroutineContext.kt:266)
+	at kotlinx.coroutines.AbstractCoroutine.resumeWith(AbstractCoroutine.kt:100)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:47)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest.exportKeepsProgressingWhileScreenOff(ExportCoordinatorEngineTest.kt:400)
+
+INSTRUMENTATION_STATUS: test=exportKeepsProgressingWhileScreenOff
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest
+INSTRUMENTATION_STATUS: current=58
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=engineSwitchDefaultsToMedia3WhenUnset
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest
+INSTRUMENTATION_STATUS: current=58
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=engineSwitchDefaultsToMedia3WhenUnset
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest
+INSTRUMENTATION_STATUS: current=59
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=duplicateSubmitKeepsSingleTaskThenAcceptsNewTask
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest
+INSTRUMENTATION_STATUS: current=59
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stack=java.lang.IllegalStateException: 导出需要保持幕刻在前台，请返回应用后重试
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinator.submit(ExportCoordinator.kt:134)
+	at com.pockt48.lrc_to_cc_video.data.export.AndroidExportRepository.submit(AndroidExportRepository.kt:19)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest$duplicateSubmitKeepsSingleTaskThenAcceptsNewTask$1.invokeSuspend(ExportCoordinatorEngineTest.kt:291)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.UndispatchedCoroutine.afterResume(CoroutineContext.kt:266)
+	at kotlinx.coroutines.AbstractCoroutine.resumeWith(AbstractCoroutine.kt:100)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:47)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest.duplicateSubmitKeepsSingleTaskThenAcceptsNewTask(ExportCoordinatorEngineTest.kt:289)
+
+INSTRUMENTATION_STATUS: stream=
+Error in duplicateSubmitKeepsSingleTaskThenAcceptsNewTask(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest):
+java.lang.IllegalStateException: 导出需要保持幕刻在前台，请返回应用后重试
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinator.submit(ExportCoordinator.kt:134)
+	at com.pockt48.lrc_to_cc_video.data.export.AndroidExportRepository.submit(AndroidExportRepository.kt:19)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest$duplicateSubmitKeepsSingleTaskThenAcceptsNewTask$1.invokeSuspend(ExportCoordinatorEngineTest.kt:291)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.UndispatchedCoroutine.afterResume(CoroutineContext.kt:266)
+	at kotlinx.coroutines.AbstractCoroutine.resumeWith(AbstractCoroutine.kt:100)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:47)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest.duplicateSubmitKeepsSingleTaskThenAcceptsNewTask(ExportCoordinatorEngineTest.kt:289)
+
+INSTRUMENTATION_STATUS: test=duplicateSubmitKeepsSingleTaskThenAcceptsNewTask
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest
+INSTRUMENTATION_STATUS: current=60
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=notificationReportsRealProgressDuringExport
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest
+INSTRUMENTATION_STATUS: current=60
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stack=java.lang.IllegalStateException: 导出需要保持幕刻在前台，请返回应用后重试
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinator.submit(ExportCoordinator.kt:134)
+	at com.pockt48.lrc_to_cc_video.data.export.AndroidExportRepository.submit(AndroidExportRepository.kt:19)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest$notificationReportsRealProgressDuringExport$1.invokeSuspend(ExportCoordinatorEngineTest.kt:164)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.UndispatchedCoroutine.afterResume(CoroutineContext.kt:266)
+	at kotlinx.coroutines.AbstractCoroutine.resumeWith(AbstractCoroutine.kt:100)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:47)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest.notificationReportsRealProgressDuringExport(ExportCoordinatorEngineTest.kt:162)
+
+INSTRUMENTATION_STATUS: stream=
+Error in notificationReportsRealProgressDuringExport(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest):
+java.lang.IllegalStateException: 导出需要保持幕刻在前台，请返回应用后重试
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinator.submit(ExportCoordinator.kt:134)
+	at com.pockt48.lrc_to_cc_video.data.export.AndroidExportRepository.submit(AndroidExportRepository.kt:19)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest$notificationReportsRealProgressDuringExport$1.invokeSuspend(ExportCoordinatorEngineTest.kt:164)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.UndispatchedCoroutine.afterResume(CoroutineContext.kt:266)
+	at kotlinx.coroutines.AbstractCoroutine.resumeWith(AbstractCoroutine.kt:100)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:47)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest.notificationReportsRealProgressDuringExport(ExportCoordinatorEngineTest.kt:162)
+
+INSTRUMENTATION_STATUS: test=notificationReportsRealProgressDuringExport
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest
+INSTRUMENTATION_STATUS: current=61
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=cancelReachesTerminalStateWithinBudget
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest
+INSTRUMENTATION_STATUS: current=61
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stack=java.lang.IllegalStateException: 导出需要保持幕刻在前台，请返回应用后重试
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinator.submit(ExportCoordinator.kt:134)
+	at com.pockt48.lrc_to_cc_video.data.export.AndroidExportRepository.submit(AndroidExportRepository.kt:19)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest$cancelReachesTerminalStateWithinBudget$1.invokeSuspend(ExportCoordinatorEngineTest.kt:270)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.UndispatchedCoroutine.afterResume(CoroutineContext.kt:266)
+	at kotlinx.coroutines.AbstractCoroutine.resumeWith(AbstractCoroutine.kt:100)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:47)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest.cancelReachesTerminalStateWithinBudget(ExportCoordinatorEngineTest.kt:268)
+
+INSTRUMENTATION_STATUS: stream=
+Error in cancelReachesTerminalStateWithinBudget(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest):
+java.lang.IllegalStateException: 导出需要保持幕刻在前台，请返回应用后重试
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinator.submit(ExportCoordinator.kt:134)
+	at com.pockt48.lrc_to_cc_video.data.export.AndroidExportRepository.submit(AndroidExportRepository.kt:19)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest$cancelReachesTerminalStateWithinBudget$1.invokeSuspend(ExportCoordinatorEngineTest.kt:270)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.UndispatchedCoroutine.afterResume(CoroutineContext.kt:266)
+	at kotlinx.coroutines.AbstractCoroutine.resumeWith(AbstractCoroutine.kt:100)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:47)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest.cancelReachesTerminalStateWithinBudget(ExportCoordinatorEngineTest.kt:268)
+
+INSTRUMENTATION_STATUS: test=cancelReachesTerminalStateWithinBudget
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest
+INSTRUMENTATION_STATUS: current=62
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=media3EngineCompletesFullExportWithSnapshot
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest
+INSTRUMENTATION_STATUS: current=62
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stack=java.lang.IllegalStateException: 导出需要保持幕刻在前台，请返回应用后重试
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinator.submit(ExportCoordinator.kt:134)
+	at com.pockt48.lrc_to_cc_video.data.export.AndroidExportRepository.submit(AndroidExportRepository.kt:19)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest$media3EngineCompletesFullExportWithSnapshot$1.invokeSuspend(ExportCoordinatorEngineTest.kt:103)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.UndispatchedCoroutine.afterResume(CoroutineContext.kt:266)
+	at kotlinx.coroutines.AbstractCoroutine.resumeWith(AbstractCoroutine.kt:100)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:47)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest.media3EngineCompletesFullExportWithSnapshot(ExportCoordinatorEngineTest.kt:101)
+
+INSTRUMENTATION_STATUS: stream=
+Error in media3EngineCompletesFullExportWithSnapshot(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest):
+java.lang.IllegalStateException: 导出需要保持幕刻在前台，请返回应用后重试
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinator.submit(ExportCoordinator.kt:134)
+	at com.pockt48.lrc_to_cc_video.data.export.AndroidExportRepository.submit(AndroidExportRepository.kt:19)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest$media3EngineCompletesFullExportWithSnapshot$1.invokeSuspend(ExportCoordinatorEngineTest.kt:103)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.UndispatchedCoroutine.afterResume(CoroutineContext.kt:266)
+	at kotlinx.coroutines.AbstractCoroutine.resumeWith(AbstractCoroutine.kt:100)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:47)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest.media3EngineCompletesFullExportWithSnapshot(ExportCoordinatorEngineTest.kt:101)
+
+INSTRUMENTATION_STATUS: test=media3EngineCompletesFullExportWithSnapshot
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest
+INSTRUMENTATION_STATUS: current=63
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=restoreMarksActiveRecordAsInterrupted
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest
+INSTRUMENTATION_STATUS: current=63
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=63
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=restoreMarksActiveRecordAsInterrupted
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 45.15
+There were 10 failures:
+1) repeatedExportsKeepResourcesBounded(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest)
+java.lang.IllegalStateException: 导出需要保持幕刻在前台，请返回应用后重试
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinator.submit(ExportCoordinator.kt:134)
+	at com.pockt48.lrc_to_cc_video.data.export.AndroidExportRepository.submit(AndroidExportRepository.kt:19)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest$repeatedExportsKeepResourcesBounded$1$1.invokeSuspend(ExportCoordinatorEngineTest.kt:352)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.UndispatchedCoroutine.afterResume(CoroutineContext.kt:266)
+	at kotlinx.coroutines.AbstractCoroutine.resumeWith(AbstractCoroutine.kt:100)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:47)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest.repeatedExportsKeepResourcesBounded(ExportCoordinatorEngineTest.kt:350)
+2) defaultSubmissionUsesMedia3WithoutStoredPreference(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest)
+java.lang.IllegalStateException: 导出需要保持幕刻在前台，请返回应用后重试
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinator.submit(ExportCoordinator.kt:134)
+	at com.pockt48.lrc_to_cc_video.data.export.AndroidExportRepository.submit(AndroidExportRepository.kt:19)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest$defaultSubmissionUsesMedia3WithoutStoredPreference$2.invokeSuspend(ExportCoordinatorEngineTest.kt:221)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest.defaultSubmissionUsesMedia3WithoutStoredPreference(ExportCoordinatorEngineTest.kt:221)
+3) cancelsRunningExportAndLeavesNoResidue(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest)
+java.lang.IllegalStateException: 导出需要保持幕刻在前台，请返回应用后重试
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinator.submit(ExportCoordinator.kt:134)
+	at com.pockt48.lrc_to_cc_video.data.export.AndroidExportRepository.submit(AndroidExportRepository.kt:19)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest$cancelsRunningExportAndLeavesNoResidue$1.invokeSuspend(ExportCoordinatorEngineTest.kt:135)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.UndispatchedCoroutine.afterResume(CoroutineContext.kt:266)
+	at kotlinx.coroutines.AbstractCoroutine.resumeWith(AbstractCoroutine.kt:100)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:47)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest.cancelsRunningExportAndLeavesNoResidue(ExportCoordinatorEngineTest.kt:133)
+4) exportSurvivesConcurrentAudioPlayback(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest)
+java.lang.IllegalStateException: 导出需要保持幕刻在前台，请返回应用后重试
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinator.submit(ExportCoordinator.kt:134)
+	at com.pockt48.lrc_to_cc_video.data.export.AndroidExportRepository.submit(AndroidExportRepository.kt:19)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest$exportSurvivesConcurrentAudioPlayback$1.invokeSuspend(ExportCoordinatorEngineTest.kt:445)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.UndispatchedCoroutine.afterResume(CoroutineContext.kt:266)
+	at kotlinx.coroutines.AbstractCoroutine.resumeWith(AbstractCoroutine.kt:100)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:47)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest.exportSurvivesConcurrentAudioPlayback(ExportCoordinatorEngineTest.kt:443)
+5) legacyEngineCompletesFullExport(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest)
+java.lang.IllegalStateException: 导出需要保持幕刻在前台，请返回应用后重试
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinator.submit(ExportCoordinator.kt:134)
+	at com.pockt48.lrc_to_cc_video.data.export.AndroidExportRepository.submit(AndroidExportRepository.kt:19)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest$legacyEngineCompletesFullExport$1.invokeSuspend(ExportCoordinatorEngineTest.kt:121)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.UndispatchedCoroutine.afterResume(CoroutineContext.kt:266)
+	at kotlinx.coroutines.AbstractCoroutine.resumeWith(AbstractCoroutine.kt:100)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:47)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest.legacyEngineCompletesFullExport(ExportCoordinatorEngineTest.kt:119)
+6) exportKeepsProgressingWhileScreenOff(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest)
+java.lang.IllegalStateException: 导出需要保持幕刻在前台，请返回应用后重试
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinator.submit(ExportCoordinator.kt:134)
+	at com.pockt48.lrc_to_cc_video.data.export.AndroidExportRepository.submit(AndroidExportRepository.kt:19)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest$exportKeepsProgressingWhileScreenOff$1.invokeSuspend(ExportCoordinatorEngineTest.kt:402)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.UndispatchedCoroutine.afterResume(CoroutineContext.kt:266)
+	at kotlinx.coroutines.AbstractCoroutine.resumeWith(AbstractCoroutine.kt:100)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:47)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest.exportKeepsProgressingWhileScreenOff(ExportCoordinatorEngineTest.kt:400)
+7) duplicateSubmitKeepsSingleTaskThenAcceptsNewTask(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest)
+java.lang.IllegalStateException: 导出需要保持幕刻在前台，请返回应用后重试
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinator.submit(ExportCoordinator.kt:134)
+	at com.pockt48.lrc_to_cc_video.data.export.AndroidExportRepository.submit(AndroidExportRepository.kt:19)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest$duplicateSubmitKeepsSingleTaskThenAcceptsNewTask$1.invokeSuspend(ExportCoordinatorEngineTest.kt:291)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.UndispatchedCoroutine.afterResume(CoroutineContext.kt:266)
+	at kotlinx.coroutines.AbstractCoroutine.resumeWith(AbstractCoroutine.kt:100)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:47)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest.duplicateSubmitKeepsSingleTaskThenAcceptsNewTask(ExportCoordinatorEngineTest.kt:289)
+8) notificationReportsRealProgressDuringExport(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest)
+java.lang.IllegalStateException: 导出需要保持幕刻在前台，请返回应用后重试
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinator.submit(ExportCoordinator.kt:134)
+	at com.pockt48.lrc_to_cc_video.data.export.AndroidExportRepository.submit(AndroidExportRepository.kt:19)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest$notificationReportsRealProgressDuringExport$1.invokeSuspend(ExportCoordinatorEngineTest.kt:164)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.UndispatchedCoroutine.afterResume(CoroutineContext.kt:266)
+	at kotlinx.coroutines.AbstractCoroutine.resumeWith(AbstractCoroutine.kt:100)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:47)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest.notificationReportsRealProgressDuringExport(ExportCoordinatorEngineTest.kt:162)
+9) cancelReachesTerminalStateWithinBudget(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest)
+java.lang.IllegalStateException: 导出需要保持幕刻在前台，请返回应用后重试
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinator.submit(ExportCoordinator.kt:134)
+	at com.pockt48.lrc_to_cc_video.data.export.AndroidExportRepository.submit(AndroidExportRepository.kt:19)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest$cancelReachesTerminalStateWithinBudget$1.invokeSuspend(ExportCoordinatorEngineTest.kt:270)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.UndispatchedCoroutine.afterResume(CoroutineContext.kt:266)
+	at kotlinx.coroutines.AbstractCoroutine.resumeWith(AbstractCoroutine.kt:100)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:47)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest.cancelReachesTerminalStateWithinBudget(ExportCoordinatorEngineTest.kt:268)
+10) media3EngineCompletesFullExportWithSnapshot(com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest)
+java.lang.IllegalStateException: 导出需要保持幕刻在前台，请返回应用后重试
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinator.submit(ExportCoordinator.kt:134)
+	at com.pockt48.lrc_to_cc_video.data.export.AndroidExportRepository.submit(AndroidExportRepository.kt:19)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest$media3EngineCompletesFullExportWithSnapshot$1.invokeSuspend(ExportCoordinatorEngineTest.kt:103)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.UndispatchedCoroutine.afterResume(CoroutineContext.kt:266)
+	at kotlinx.coroutines.AbstractCoroutine.resumeWith(AbstractCoroutine.kt:100)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:47)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at com.pockt48.lrc_to_cc_video.data.export.ExportCoordinatorEngineTest.media3EngineCompletesFullExportWithSnapshot(ExportCoordinatorEngineTest.kt:101)
+
+FAILURES!!!
+Tests run: 63,  Failures: 10
+
+
+INSTRUMENTATION_CODE: -1

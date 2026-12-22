@@ -1819,6 +1819,9 @@ internal class EditorViewModel @Inject constructor(
         val current = state.value
         if (current.replayResolving || current.replayDownload is ReplayDownloadState.Working) return
         val link = current.currentSource as? CommentSource.Link ?: return
+        val redownload = current.replayRedownload
+        // 显式重新下载承诺不自动替换当前已选素材；手动选择/主动移除同样受保护，不静默改绑。
+        val protectedSelection = videoSelection != VideoSelection.Automatic
         state.update { it.copy(replayResolving = true, replayError = null, replaySource = null) }
         viewModelScope.launch {
             try {
@@ -1828,7 +1831,7 @@ internal class EditorViewModel @Inject constructor(
                     state.update { it.copy(replayResolving = false) }
                     return@launch
                 }
-                if (reusable != null) {
+                if (reusable != null && !redownload && !protectedSelection) {
                     state.update { it.copy(replayResolving = false, replaySource = null, replayError = null) }
                     attachReplayAsset(reusable)
                     return@launch
@@ -1962,10 +1965,7 @@ internal class EditorViewModel @Inject constructor(
         val current = state.value
         if (current.replayDownload is ReplayDownloadState.Working) return
         val redownload = current.replayRedownload
-        // 用户明确重新下载时解除手动保护，允许完成后的回放恢复自动关联。
-        if (videoSelection != VideoSelection.Automatic) {
-            saveVideoBinding(videoSourceId, VideoSelection.Automatic)
-        }
+        val bindingGeneration = videoBindingGeneration
         state.update { it.copy(replaySource = null, replayRedownload = false, replayError = null) }
         viewModelScope.launch {
             if (redownload) {
@@ -1974,7 +1974,15 @@ internal class EditorViewModel @Inject constructor(
                 applyReplayDownload()
             }
             try {
-                replayDownloads.submit(source)
+                // 显式“重新下载”允许在旧分片不可续传时继续；普通提交仍执行严格续传复核。
+                if (redownload) replayDownloads.redownload(source) else replayDownloads.submit(source)
+                // 普通下载确认文案承诺“将自动作为当前合成底片”：仅在提交已被接受且期间未改选素材时解除手动保护。
+                // 显式重新下载文案承诺“不会自动替换当前项目已选择的素材”，因此绝不清除手动保护。
+                if (!redownload && videoBindingGeneration == bindingGeneration &&
+                    videoSelection != VideoSelection.Automatic
+                ) {
+                    saveVideoBinding(videoSourceId, VideoSelection.Automatic)
+                }
                 // 提交被合并时状态流不会重复发射，主动同步一次共享结果（含已由另一入口完成的情况）。
                 val latest = replayDownloads.state.value
                 if (latest.taskIdOrNull == currentReplayTaskId) {

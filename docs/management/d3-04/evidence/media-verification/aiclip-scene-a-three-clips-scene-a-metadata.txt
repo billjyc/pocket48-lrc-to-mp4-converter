@@ -1,0 +1,10 @@
+device=model=NOH-AN00 manufacturer=HUAWEI release=12 sdk=31
+jobId=ai03-batch-a-8401c8 source=ai03-batch-8401c8.mp4 offsetMs=500
+maxConcurrentRunning=1 runningOrder=[批量第一段, 批量第二段, 批量第三段]
+queue:
+title=批量第一段 range=[9000,14000) status=Succeeded progress=100 taskId=20261222-135051-685-c26c2c82-0c4c-48cd-a63c-8f6605203a19 filename=ai03-batch-8401c8_批量第一段_00h00m09s-00h00m14s.mp4 uri=content://media/external/video/media/118869 retryable=false message=null
+title=批量第二段 range=[18000,23000) status=Succeeded progress=100 taskId=20261222-135053-871-a0c046d2-e5e3-42fc-8517-18d56638946a filename=ai03-batch-8401c8_批量第二段_00h00m18s-00h00m23s.mp4 uri=content://media/external/video/media/118870 retryable=false message=null
+title=批量第三段 range=[27000,30000) status=Succeeded progress=100 taskId=20261222-135056-771-de614029-ca1c-4d64-906b-8c8347eb1e5d filename=ai03-batch-8401c8_批量第三段_00h00m27s-00h00m30s.mp4 uri=content://media/external/video/media/118871 retryable=false message=null
+clip1 title=批量第一段 filename=ai03-batch-8401c8_批量第一段_00h00m09s-00h00m14s.mp4 sha256=ba6bd8ecf5f4a6218313fbce1a8f62f34d2fe04acdb87a8a7fbcc9ee4f663220 bytes=453063 durationMs=5000 tracks=[audio/mp4a-latm:0x0, video/avc:960x540] first=[pixels=518400 red=0 blue=516763 text=936] pulse=[pixels=518400 red=516890 blue=0 text=973] danmaku[before=953 after=2193]
+clip2 title=批量第二段 filename=ai03-batch-8401c8_批量第二段_00h00m18s-00h00m23s.mp4 sha256=8c7a0aa2d23db616498817aa9474150fbc49383d0bcffbb5fe8a2f4c7579112a bytes=483897 durationMs=5000 tracks=[audio/mp4a-latm:0x0, video/avc:960x540] first=[pixels=518400 red=0 blue=514544 text=2180] pulse=[pixels=518400 red=514812 blue=0 text=2207] danmaku[before=2199 after=3445]
+clip3 title=批量第三段 filename=ai03-batch-8401c8_批量第三段_00h00m27s-00h00m30s.mp4 sha256=1a3120d06e25ca440d56ffb3b7968719593628ea2f2516827c0570cf03a9eb3e bytes=498054 durationMs=3000 tracks=[audio/mp4a-latm:0x0, video/avc:960x540] first=[pixels=518400 red=0 blue=512290 text=3417] pulse=[pixels=518400 red=510567 blue=0 text=4779] danmaku[before=3445 after=4720]

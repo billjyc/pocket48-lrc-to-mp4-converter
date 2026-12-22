@@ -41,6 +41,8 @@ import com.pockt48.lrc_to_cc_video.domain.model.OpenTarget
 import com.pockt48.lrc_to_cc_video.domain.model.Panel
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectClip
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectClipRules
+import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadProgress
+import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadStage
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadState
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayMediaSource
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
@@ -998,6 +1000,296 @@ class EditorViewModelTest {
             assertEquals(resolvedBefore, downloads.resolved.size)
             assertEquals(1, downloads.submitted.size)
             assertEquals("123456", downloads.submitted.first().liveId)
+        }
+    }
+
+    @Test
+    fun redownloadReplayFromNeedsReparseUsesExplicitRedownloadPath() {
+        val downloads = FakeReplayDownloads(downloadables = setOf(replayLink))
+        exercise(replayDownloads = downloads) { model, _ ->
+            model.onEvent(EditorUiEvent.ImportRecent(RecentImport("回放", CommentSource.Link(replayLink))))
+            advanceUntilIdle()
+
+            // 中断任务分片不可续传：必须落到“重新下载”，且提交走 redownload 而不是严格续传提交。
+            downloads.state.value = ReplayDownloadState.Interrupted("replay-123456", resumable = false)
+            advanceUntilIdle()
+            assertTrue(model.uiState.value.replayResume is ReplayResumeState.NeedsReparse)
+
+            model.onEvent(EditorUiEvent.RedownloadReplay)
+            advanceUntilIdle()
+            // 重新解析来源并展示显式确认弹窗。
+            assertEquals(ReplayDownloadState.Idle, model.uiState.value.replayDownload)
+            val resolvedSource = model.uiState.value.replaySource
+            assertTrue("重新下载必须重新解析来源", resolvedSource != null)
+
+            model.onEvent(EditorUiEvent.ConfirmReplayDownload)
+            advanceUntilIdle()
+            assertEquals(1, downloads.redownloads.size)
+            assertEquals(0, downloads.submitted.size)
+        }
+    }
+
+    @Test
+    fun redownloadWithManualVideoNeverClearsProtectionOrAutoReplaces() {
+        val downloads = FakeReplayDownloads(downloadables = setOf(replayLink))
+        val drafts = RecordingDrafts(
+            restoredDraft(
+                videoSourceId = "video-2",
+                source = CommentSource.Link(replayLink),
+                videoSelection = VideoSelection.ManualReplace,
+            ),
+        )
+        val videos = ImportableVideos(
+            listOf("video-1", "video-2", "replay-video").associateWith { availableVideo(it) },
+        )
+        exercise(drafts = drafts, videos = videos, replayDownloads = downloads) { model, _ ->
+            downloads.state.value = ReplayDownloadState.Interrupted("replay-123456", resumable = false)
+            advanceUntilIdle()
+            model.onEvent(EditorUiEvent.RedownloadReplay)
+            advanceUntilIdle()
+            assertEquals("重新解析期间手动素材保持不变", "video-2", model.uiState.value.video?.id)
+            assertNotNull(model.uiState.value.replaySource)
+            assertTrue("重新解析不得改写手动素材绑定", drafts.videoBindings.isEmpty())
+
+            model.onEvent(EditorUiEvent.ConfirmReplayDownload)
+            advanceUntilIdle()
+            assertEquals(1, downloads.redownloads.size)
+            assertTrue("提交重新下载不得清除手动保护", drafts.videoBindings.isEmpty())
+            assertEquals(VideoSelection.ManualReplace, drafts.currentDraft?.videoSelection)
+
+            downloads.state.value = ReplayDownloadState.Saved("replay-123456", "replay-video", "回放.mp4", 1_024L)
+            advanceUntilIdle()
+            assertEquals("完成回调不得覆盖手动素材", "video-2", model.uiState.value.video?.id)
+            assertEquals(VideoSelection.ManualReplace, drafts.currentDraft?.videoSelection)
+        }
+    }
+
+    @Test
+    fun reusableReplayAssetDoesNotSilentlyReplaceManualSelectionAndDismissKeepsBinding() {
+        val downloads = FakeReplayDownloads(downloadables = setOf(replayLink)).apply {
+            reusableAssetIdValue = "replay-video"
+        }
+        val drafts = RecordingDrafts(
+            restoredDraft(
+                videoSourceId = "video-2",
+                source = CommentSource.Link(replayLink),
+                videoSelection = VideoSelection.ManualPick,
+            ),
+        )
+        val videos = ImportableVideos(
+            listOf("video-1", "video-2", "replay-video").associateWith { availableVideo(it) },
+        )
+        exercise(drafts = drafts, videos = videos, replayDownloads = downloads) { model, _ ->
+            downloads.state.value = ReplayDownloadState.Interrupted("replay-123456", resumable = false)
+            advanceUntilIdle()
+            model.onEvent(EditorUiEvent.RedownloadReplay)
+            advanceUntilIdle()
+            assertEquals("已有可复用文件也不得自动替换手动素材", "video-2", model.uiState.value.video?.id)
+            assertNotNull("显式重新下载仍需确认来源", model.uiState.value.replaySource)
+            assertTrue("不得静默改写手动绑定", drafts.videoBindings.isEmpty())
+
+            model.onEvent(EditorUiEvent.DismissReplayConfirm)
+            advanceUntilIdle()
+            assertTrue("取消确认框不得提交下载", downloads.redownloads.isEmpty())
+            assertEquals("video-2", model.uiState.value.video?.id)
+            assertEquals(VideoSelection.ManualPick, drafts.currentDraft?.videoSelection)
+            assertTrue(drafts.videoBindings.isEmpty())
+        }
+    }
+
+    @Test
+    fun replaySubmitFailureKeepsOriginalBindingUnchanged() {
+        val downloads = FakeReplayDownloads(downloadables = setOf(replayLink)).apply {
+            submitError = IllegalStateException("service start failed")
+        }
+        val drafts = RecordingDrafts(
+            restoredDraft(
+                videoSourceId = null,
+                source = CommentSource.Link(replayLink),
+                videoSelection = VideoSelection.Removed,
+            ),
+        )
+        exercise(
+            drafts = drafts,
+            videos = ImportableVideos(listOf("replay-video").associateWith { availableVideo(it) }),
+            replayDownloads = downloads,
+        ) { model, _ ->
+            model.onEvent(EditorUiEvent.ResolveReplayVideo)
+            advanceUntilIdle()
+            assertNotNull(model.uiState.value.replaySource)
+            model.onEvent(EditorUiEvent.ConfirmReplayDownload)
+            advanceUntilIdle()
+            assertEquals(1, downloads.submitted.size)
+            assertTrue("提交失败不得改写原视频绑定", drafts.videoBindings.isEmpty())
+            assertEquals(VideoSelection.Removed, drafts.currentDraft?.videoSelection)
+            assertNotNull(model.uiState.value.replayError)
+        }
+    }
+
+    @Test
+    fun redownloadSubmitFailureKeepsManualBinding() {
+        val downloads = FakeReplayDownloads(downloadables = setOf(replayLink)).apply {
+            redownloadError = IllegalStateException("service start failed")
+        }
+        val drafts = RecordingDrafts(
+            restoredDraft(
+                videoSourceId = "video-2",
+                source = CommentSource.Link(replayLink),
+                videoSelection = VideoSelection.ManualReplace,
+            ),
+        )
+        val videos = ImportableVideos(
+            listOf("video-1", "video-2", "replay-video").associateWith { availableVideo(it) },
+        )
+        exercise(drafts = drafts, videos = videos, replayDownloads = downloads) { model, _ ->
+            downloads.state.value = ReplayDownloadState.Interrupted("replay-123456", resumable = false)
+            advanceUntilIdle()
+            model.onEvent(EditorUiEvent.RedownloadReplay)
+            advanceUntilIdle()
+            model.onEvent(EditorUiEvent.ConfirmReplayDownload)
+            advanceUntilIdle()
+            assertEquals(1, downloads.redownloads.size)
+            assertTrue("重新下载提交失败不得改写原视频绑定", drafts.videoBindings.isEmpty())
+            assertEquals(VideoSelection.ManualReplace, drafts.currentDraft?.videoSelection)
+            assertEquals("video-2", model.uiState.value.video?.id)
+            assertNotNull(model.uiState.value.replayError)
+        }
+    }
+
+    @Test
+    fun manualChangeDuringRedownloadResolveAndDownloadIsNeverOverwritten() {
+        val downloads = FakeReplayDownloads(downloadables = setOf(replayLink))
+        val gate = CompletableDeferred<Unit>()
+        downloads.resolveGate = gate
+        val drafts = RecordingDrafts(
+            restoredDraft(videoSourceId = "video-1", source = CommentSource.Link(replayLink)),
+        )
+        val videos = ImportableVideos(
+            listOf("video-1", "video-2", "replay-video").associateWith { availableVideo(it) },
+        )
+        exercise(drafts = drafts, videos = videos, replayDownloads = downloads) { model, _ ->
+            downloads.state.value = ReplayDownloadState.Interrupted("replay-123456", resumable = false)
+            advanceUntilIdle()
+            model.onEvent(EditorUiEvent.RedownloadReplay)
+            advanceUntilIdle()
+            assertTrue(model.uiState.value.replayResolving)
+
+            // 重新解析期间用户手动更换素材。
+            model.onEvent(EditorUiEvent.ReplaceVideo)
+            assertTrue(model.takeVideoPick(VideoPick.Replace))
+            model.onEvent(EditorUiEvent.VideoPicked("video-2"))
+            advanceUntilIdle()
+            assertEquals("video-2", model.uiState.value.video?.id)
+            assertEquals(VideoSelection.ManualReplace, drafts.currentDraft?.videoSelection)
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals("重新解析结果不得替换手动素材", "video-2", model.uiState.value.video?.id)
+            assertNotNull(model.uiState.value.replaySource)
+
+            model.onEvent(EditorUiEvent.ConfirmReplayDownload)
+            advanceUntilIdle()
+            assertEquals(1, downloads.redownloads.size)
+            downloads.state.value = ReplayDownloadState.Saved("replay-123456", "replay-video", "回放.mp4", 1_024L)
+            advanceUntilIdle()
+            assertEquals("旧下载完成回调不得覆盖新素材选择", "video-2", model.uiState.value.video?.id)
+            assertEquals(VideoSelection.ManualReplace, drafts.currentDraft?.videoSelection)
+        }
+    }
+
+    @Test
+    fun redownloadCompletionBeforeProjectSwitchDoesNotBindIntoOtherProject() {
+        val downloads = FakeReplayDownloads(downloadables = setOf(replayLink, otherReplayLink))
+        val draftA = restoredDraft(
+            videoSourceId = "video-2",
+            source = CommentSource.Link(replayLink),
+            videoSelection = VideoSelection.ManualReplace,
+        ).copy(id = "project-a")
+        val drafts = RecordingDrafts(draftA)
+        val videos = ImportableVideos(
+            listOf("video-1", "video-2", "replay-video").associateWith { availableVideo(it) },
+        )
+        exercise(drafts = drafts, videos = videos, replayDownloads = downloads) { model, _ ->
+            downloads.state.value = ReplayDownloadState.Interrupted("replay-123456", resumable = false)
+            advanceUntilIdle()
+            model.onEvent(EditorUiEvent.RedownloadReplay)
+            advanceUntilIdle()
+            model.onEvent(EditorUiEvent.ConfirmReplayDownload)
+            advanceUntilIdle()
+            assertEquals(1, downloads.redownloads.size)
+
+            model.onEvent(EditorUiEvent.ImportRecent(RecentImport("项目B", CommentSource.Link(otherReplayLink))))
+            advanceUntilIdle()
+            assertNotEquals("project-a", model.uiState.value.projectId)
+            downloads.state.value = ReplayDownloadState.Saved("replay-123456", "replay-video", "A 回放.mp4", 2_048L)
+            advanceUntilIdle()
+            assertNull("项目 B 不得被 A 的重新下载结果污染", model.uiState.value.video)
+
+            val entryA = model.uiState.value.recentImports.first { it.projectId == "project-a" }
+            model.onEvent(EditorUiEvent.ImportRecent(entryA))
+            advanceUntilIdle()
+            assertEquals("project-a", model.uiState.value.projectId)
+            assertEquals("返回 A 后仍保留手动素材", "video-2", model.uiState.value.video?.id)
+            assertEquals(VideoSelection.ManualReplace, drafts.currentDraft?.videoSelection)
+        }
+    }
+
+    @Test
+    fun cancelReplayDownloadDoubleClickIsDeduplicatedPerTask() {
+        val downloads = FakeReplayDownloads(downloadables = setOf(replayLink))
+        exercise(replayDownloads = downloads) { model, _ ->
+            model.onEvent(EditorUiEvent.ImportRecent(RecentImport("回放", CommentSource.Link(replayLink))))
+            advanceUntilIdle()
+            val source = ReplayMediaSource(
+                liveId = "123456",
+                playlistUrl = "https://idol-vod.48.cn/x.m3u8",
+                title = "标题",
+                streamerName = "主播",
+                startedAtMs = 0L,
+            )
+            downloads.state.value = ReplayDownloadState.Working(
+                id = "replay-123456",
+                source = source,
+                progress = ReplayDownloadProgress(ReplayDownloadStage.Downloading),
+            )
+            advanceUntilIdle()
+
+            model.onEvent(EditorUiEvent.CancelReplayDownload)
+            model.onEvent(EditorUiEvent.CancelReplayDownload)
+            advanceUntilIdle()
+            assertEquals(listOf("replay-123456"), downloads.cancelled)
+        }
+    }
+
+    @Test
+    fun rapidReplayProjectSwitchKeepsDownloadCardBoundToCurrentProject() {
+        val downloads = FakeReplayDownloads(downloadables = setOf(replayLink, otherReplayLink))
+        exercise(replayDownloads = downloads) { model, _ ->
+            model.onEvent(EditorUiEvent.ImportRecent(RecentImport("回放", CommentSource.Link(replayLink))))
+            advanceUntilIdle()
+            val source = ReplayMediaSource(
+                liveId = "123456",
+                playlistUrl = "https://idol-vod.48.cn/x.m3u8",
+                title = "标题",
+                streamerName = "主播",
+                startedAtMs = 0L,
+            )
+            downloads.state.value = ReplayDownloadState.Working(
+                id = "replay-123456",
+                source = source,
+                progress = ReplayDownloadProgress(ReplayDownloadStage.Downloading),
+            )
+            advanceUntilIdle()
+            assertTrue(model.uiState.value.replayDownload is ReplayDownloadState.Working)
+
+            // 快速切到另一场回放项目：本项目的下载进度不得串入。
+            model.onEvent(EditorUiEvent.ImportRecent(RecentImport("另一场回放", CommentSource.Link(otherReplayLink))))
+            advanceUntilIdle()
+            assertEquals(ReplayDownloadState.Idle, model.uiState.value.replayDownload)
+
+            model.onEvent(EditorUiEvent.ImportRecent(RecentImport("回放", CommentSource.Link(replayLink))))
+            advanceUntilIdle()
+            assertTrue(model.uiState.value.replayDownload is ReplayDownloadState.Working)
         }
     }
 
@@ -3292,9 +3584,14 @@ class EditorViewModelTest {
         override val state = MutableStateFlow<ReplayDownloadState>(ReplayDownloadState.Idle)
         val resolved = mutableListOf<String>()
         val submitted = mutableListOf<ReplayMediaSource>()
+        val redownloads = mutableListOf<ReplayMediaSource>()
+        val cancelled = mutableListOf<String>()
         val discarded = mutableListOf<String>()
         var reusableAssetIdValue: String? = null
         var resolveError: Exception? = null
+        var submitError: Exception? = null
+        var redownloadError: Exception? = null
+        var resolveGate: CompletableDeferred<Unit>? = null
 
         override fun downloadable(address: String) = address in downloadables
 
@@ -3305,6 +3602,7 @@ class EditorViewModelTest {
 
         override suspend fun resolve(address: String): ReplayMediaSource {
             resolved += address
+            resolveGate?.await()
             resolveError?.let { throw it }
             return ReplayMediaSource(
                 liveId = "123456",
@@ -3317,9 +3615,17 @@ class EditorViewModelTest {
 
         override suspend fun submit(source: ReplayMediaSource) {
             submitted += source
+            submitError?.let { throw it }
         }
 
-        override fun cancel(id: String) = Unit
+        override suspend fun redownload(source: ReplayMediaSource) {
+            redownloads += source
+            redownloadError?.let { throw it }
+        }
+
+        override fun cancel(id: String) {
+            cancelled += id
+        }
         override suspend fun discard(id: String) {
             discarded += id
         }

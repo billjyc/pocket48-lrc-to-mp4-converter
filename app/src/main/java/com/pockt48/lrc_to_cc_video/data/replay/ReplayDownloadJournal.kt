@@ -20,7 +20,7 @@ import org.json.JSONObject
 @Singleton
 internal class ReplayDownloadJournal @Inject constructor(
     @param:ApplicationContext context: Context,
-) {
+) : ReplayDownloadRecordStore {
     private val file = AtomicFile(File(context.noBackupFilesDir, "last_replay_download.json"))
 
     data class Record(
@@ -54,7 +54,7 @@ internal class ReplayDownloadJournal @Inject constructor(
         }
     }
 
-    fun read(): Record? = try {
+    override fun read(): Record? = try {
         if (!file.baseFile.exists()) {
             null
         } else {
@@ -80,7 +80,7 @@ internal class ReplayDownloadJournal @Inject constructor(
         null
     }
 
-    fun write(record: Record) {
+    override fun write(record: Record) {
         val json = JSONObject()
             .put("id", record.id)
             .put("liveId", record.liveId)
@@ -107,7 +107,7 @@ internal class ReplayDownloadJournal @Inject constructor(
     }
 
     /** 清空快照（丢弃任务时调用）。 */
-    fun clear() {
+    override fun clear() {
         try {
             file.delete()
         } catch (error: Exception) {

@@ -24,24 +24,33 @@ import kotlin.coroutines.coroutineContext
  * - `output.mp4`：remux 产物（登记素材时移入素材目录）
  */
 @Singleton
-internal class ReplayDownloadFiles @Inject constructor(
-    @param:ApplicationContext private val context: Context,
-) {
+internal class ReplayDownloadFiles private constructor(
+    private val context: Context,
+    private val availableSpaceOverride: (() -> Long)?,
+) : ReplayDownloadWorkspace {
+    @Inject
+    constructor(@ApplicationContext context: Context) : this(context, null)
+
+    /** 测试用：注入可用空间读数，验证存储不足时的失败分支。 */
+    internal constructor(context: Context, availableSpaceBytes: Long) : this(context, { availableSpaceBytes })
+
     private val root = File(context.noBackupFilesDir, "replay-downloads")
 
-    fun workDirectory(taskId: String): File = File(root, taskId)
+    override fun workDirectory(taskId: String): File = File(root, taskId)
 
-    fun segmentsDirectory(taskId: String): File = File(workDirectory(taskId), "segments")
+    override fun segmentsDirectory(taskId: String): File = File(workDirectory(taskId), "segments")
 
-    fun joinedFile(taskId: String): File = File(workDirectory(taskId), "joined.ts")
+    override fun joinedFile(taskId: String): File = File(workDirectory(taskId), "joined.ts")
 
-    fun outputFile(taskId: String): File = File(workDirectory(taskId), "output.mp4")
+    override fun outputFile(taskId: String): File = File(workDirectory(taskId), "output.mp4")
+
+    private fun availableBytes(): Long = availableSpaceOverride?.invoke()
+        ?: (root.takeIf { it.isDirectory } ?: context.noBackupFilesDir).usableSpace
 
     /** 拼接后的可用空间要求：一份拼接产物 + 余量。 */
-    suspend fun ensureSpaceForJoin(segmentsBytes: Long) = withContext(Dispatchers.IO) {
-        val directory = root.takeIf { it.isDirectory } ?: context.noBackupFilesDir
+    override suspend fun ensureSpaceForJoin(segmentsBytes: Long) = withContext(Dispatchers.IO) {
         val required = segmentsBytes + JOIN_MARGIN_BYTES
-        val usable = directory.usableSpace
+        val usable = availableBytes()
         if (usable < required) {
             throw IOException(
                 "存储空间不足：拼接需要 ${formatByteSize(required)}，当前可用 ${formatByteSize(usable)}",
@@ -50,9 +59,8 @@ internal class ReplayDownloadFiles @Inject constructor(
     }
 
     /** 起链前的粗检：只要低于最低可用空间就直接拒绝，避免下载到一半才失败。 */
-    suspend fun ensureMinimumFreeSpace() = withContext(Dispatchers.IO) {
-        val directory = root.takeIf { it.isDirectory } ?: context.noBackupFilesDir
-        val usable = directory.usableSpace
+    override suspend fun ensureMinimumFreeSpace() = withContext(Dispatchers.IO) {
+        val usable = availableBytes()
         if (usable < MIN_FREE_BYTES) {
             throw IOException("存储空间不足：至少需要 ${formatByteSize(MIN_FREE_BYTES)} 可用空间")
         }
@@ -62,7 +70,7 @@ internal class ReplayDownloadFiles @Inject constructor(
      * 按分片顺序拼接为单个 TS。先写 `.partial`，fsync 后原子改名；
      * 失败或取消时删除 `.partial`，已下载分片保留以便重试。
      */
-    suspend fun join(taskId: String, segments: List<File>): File = withContext(Dispatchers.IO) {
+    override suspend fun join(taskId: String, segments: List<File>): File = withContext(Dispatchers.IO) {
         if (segments.isEmpty()) throw IOException("没有可拼接的分片")
         val target = joinedFile(taskId)
         val partial = joinedPartialFile(taskId)
@@ -102,10 +110,10 @@ internal class ReplayDownloadFiles @Inject constructor(
      * 完整性已确认还需权威 journal 清单中的长度与 SHA-256 证据全部匹配。
      * 半截 `.part` 属于未完成残片，不视为有效完整分片，也不会被当作可续传证据。
      */
-    fun inspectSegments(
+    override fun inspectSegments(
         taskId: String,
-        expectedSegmentCount: Int? = null,
-        proofs: Map<Int, ReplaySegmentProof> = emptyMap(),
+        expectedSegmentCount: Int?,
+        proofs: Map<Int, ReplaySegmentProof>,
     ): SegmentInspection = ReplaySegmentInspector.inspect(
         directory = segmentsDirectory(taskId),
         expectedSegmentCount = expectedSegmentCount,
@@ -113,7 +121,7 @@ internal class ReplayDownloadFiles @Inject constructor(
     )
 
     /** 任务成功：删除整个工作目录。 */
-    fun deleteTask(taskId: String) {
+    override fun deleteTask(taskId: String) {
         val directory = workDirectory(taskId)
         if (directory.exists() && !directory.deleteRecursively()) {
             Log.w(TAG, "无法清理回放下载目录：${directory.name}")
@@ -126,7 +134,7 @@ internal class ReplayDownloadFiles @Inject constructor(
      * journal 只跟踪一个回放任务，其余目录（快照丢失、旧版本残留、已删除项目放弃的分片）
      * 没有任何入口能续传，属于孤儿缓存，启动时必须回收，否则会长期占用 GB 级空间。
      */
-    fun pruneExcept(keepTaskId: String?) {
+    override fun pruneExcept(keepTaskId: String?) {
         val entries = root.listFiles() ?: return
         for (entry in entries) {
             if (keepTaskId != null && entry.name == keepTaskId) continue
@@ -139,7 +147,7 @@ internal class ReplayDownloadFiles @Inject constructor(
     }
 
     /** 失败/取消：删除派生产物，保留分片以便断点重试。 */
-    fun deleteDerived(taskId: String) {
+    override fun deleteDerived(taskId: String) {
         listOf(
             joinedFile(taskId),
             joinedPartialFile(taskId),
