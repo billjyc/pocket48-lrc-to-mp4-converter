@@ -16,7 +16,7 @@
 | --- | --- |
 | Android 仓库 / 基线 | `billjyc/pocket48-lrc-to-mp4-converter`；`main` = `origin/main` = `4b43a863b6de6403b632e083d8b341cc6fb6ece5`（PR #158 merge commit） |
 | Android 工作区 | 干净；无未提交修改；`git fetch origin --prune` 后快进至 `4b43a86` |
-| 本地/远端分支 | 无待合并重要分支；OPEN PR：**0** |
+| 本地/远端分支 | 代码基线无待合并重要分支；OPEN PR：采集时 0，本次文档交付创建 PR #161（`docs/ue-final-release-readiness`，仅文档，未合并） |
 | Tags / Releases | **0 个 Tag、0 个 Release** |
 | Android CI | **#233**（run `51008524624`，`head_sha=4b43a86`）**success**；job：Unit tests, Lint and Debug APK（2026-12-22T08:21:03Z） |
 | Backend 仓库 / 基线 | `billjyc/pocket48-summarizer`；`main` = `origin/main` = `c3fc00cff425fc5e8b0c3595d3876caaf3b83ad6`；工作区干净；OPEN PR：0 |
@@ -157,7 +157,7 @@
 
 ## 12. OPEN PR / Issue
 
-- **OPEN PR：0**
+- **OPEN PR（代码基线采集时）：0**；本次文档交付创建 [PR #161](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/pull/161)（分支 `docs/ue-final-release-readiness`，仅文档/证据，不自动合并）
 - **OPEN Issue：10**（采集时实际状态 + 本次新建 2 个）：
 
 | Issue | 标题 | 优先级/状态 | 发布影响 |

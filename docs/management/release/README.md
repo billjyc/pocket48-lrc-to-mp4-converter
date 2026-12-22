@@ -20,6 +20,8 @@
 
 本次本地执行证据摘要：[ue-final/evidence/2026-12-22-gate-summary.txt](ue-final/evidence/2026-12-22-gate-summary.txt)。
 
+本次文档交付：[PR #161](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/pull/161)（分支 `docs/ue-final-release-readiness`，仅文档/证据；未自动合并）。
+
 ## 2. UE 最终验收文档（`ue-final/`）
 
 > 目录说明：`docs/management/release/` 已存在 Phase 10.5 历史大写文档（如 `SECURITY-REVIEW.md`、`ROLLBACK-PLAN.md`）。当前 macOS 文件系统大小写不敏感，为避免覆盖历史文档，本次 UE 最终验收文档统一放在 `ue-final/` 子目录；根目录保留本 README 与最终报告 `FINAL-RELEASE-READINESS.md`。

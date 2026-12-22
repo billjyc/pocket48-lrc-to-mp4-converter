@@ -13,7 +13,7 @@
 | PR #158 | 已合并且已关闭；merge commit `4b43a863b6de6403b632e083d8b341cc6fb6ece5`（2026-12-22T08:15:28Z） | PASS |
 | 工作区 | 干净，无未提交修改（验收开始时 `git status --short --branch` 仅显示 `## main...origin/main`） | PASS |
 | 本地分支 | `main`、`feature/d3-03-cross-page-integration`、`fix/d3-02-export-stability-closeout`、`fix/d3-04-final-acceptance`（均已合入或保留，无待合并新分支） | PASS |
-| OPEN PR | 0 个 | PASS |
+| OPEN PR | 0 个（验收采集时）；本次文档交付创建 PR #161（`docs/ue-final-release-readiness`，仅文档，未合并） | PASS（代码基线）/ 待审核 |
 | Tags / Releases | 0 个 Tag、0 个 Release | 未正式发布 |
 | 既有未合并重要分支 | 无 | PASS |
 

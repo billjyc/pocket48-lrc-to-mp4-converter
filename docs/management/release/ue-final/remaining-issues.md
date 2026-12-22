@@ -3,6 +3,7 @@
 - 采集日期：2026-12-22（Asia/Shanghai）
 - 基线：Android `main` @ `4b43a86`；Backend `main` @ `c3fc00c`。
 - 原则：已完成议题必须有代码/测试/证据；未完成不强行关闭；不重复创建已有 Issue；**本轮未自动关闭任何 Issue、未自动合并 PR**。
+- 本次文档交付：[PR #161](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/pull/161)（仅文档/证据，等待审核；未自动合并）。
 
 ## 1. OPEN Issue 清单（采集时实际状态）
 
