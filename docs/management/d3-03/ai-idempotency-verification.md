@@ -39,6 +39,17 @@
 - 幂等冲突（`idempotency_conflict`）不生成新键绕过；
 - 响应丢失/超时进入 `NeedsVerification` 并保留原键。
 
+## PR #157 独立审核补充验证（Mock 计数）
+
+| 场景 | 验证与结果 |
+| --- | --- |
+| 同账号连续打开任务 A/B（A 迟到） | `openingTaskDropsLateResponse...`：B 先返回、A 后返回，最终仍为 B；打开/切换过程 `submitted` 为空、`createdJobs` 为空；PASS |
+| A→B→A 快速切换 | 旧 A1/B 响应均被导航代次丢弃，最终展示最新 A2；PASS |
+| 打开 A 后切换到已取消 B | `switchingFromTaskAToCancelledTaskB...`：B 不继承 A 的项目/素材/请求；对 B 重试只提交 B 的权威请求，绝不提交 A；PASS |
+| 已取消任务缺少权威请求 | `cancelledTaskWithoutAuthoritativeRequestRefusesResubmit`：`submitted` 为空，提示缺少权威请求；PASS |
+| 上传完成但尚未创建分析任务 | `pendingCreateRequiresExplicitCostConfirmationAndBindsTaskIdentity`：首次点击仅显示费用确认，`resumed/submitted` 为空；确认后只恢复当前 taskId，`submitted` 为空，幂等键去重后 ≤1；重复确认不重复恢复；PASS |
+| 确认绑定任务身份 | `verifyConfirmationInvalidAfterTaskSwitchAndDoubleConfirmOnlyRunsOnce`：任务切换/退出页面/登出后迟到确认不触发恢复；双击确认只恢复一次；PASS |
+
 ## 计数口径（Mock）
 
 | 指标 | 期望 | 证据 |

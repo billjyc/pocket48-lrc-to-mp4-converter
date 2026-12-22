@@ -525,6 +525,8 @@ internal fun AiTransferScreen(
         state.job.request != null,
     )
     val createUnknown = decision.kind == com.pockt48.lrc_to_cc_video.domain.ai.AiRecoveryKind.CreateOutcomeUnknown
+    val pendingCreate = decision.kind == com.pockt48.lrc_to_cc_video.domain.ai.AiRecoveryKind.PendingCreate
+    val needsConfirmation = decision.requiresExplicitConfirmation
     val verifying = state.job.verifyingOriginal
     val steps = AiSteps.upload(task)
     val progress = working?.let { current ->
@@ -590,11 +592,15 @@ internal fun AiTransferScreen(
                 }
                 if (task is AiUploadTaskState.Failed) {
                     AiNotice(
-                        title = if (createUnknown) "AI 提交结果未知" else "无法完成本地处理",
-                        text = if (createUnknown) {
-                            stringResource(R.string.d3_ai_verify_unknown_body)
-                        } else {
-                            task.error.message + if (task.retryable) {
+                        title = when {
+                            createUnknown -> "AI 提交结果未知"
+                            pendingCreate -> stringResource(R.string.d3_ai_pending_create_title)
+                            else -> "无法完成本地处理"
+                        },
+                        text = when {
+                            createUnknown -> stringResource(R.string.d3_ai_verify_unknown_body)
+                            pendingCreate -> stringResource(R.string.d3_ai_pending_create_body)
+                            else -> task.error.message + if (task.retryable) {
                                 "。已保留原任务，可恢复原任务继续，不会新建付费任务。"
                             } else {
                                 "。该失败不可重试，请返回重新选择素材发起分析。"
@@ -605,12 +611,17 @@ internal fun AiTransferScreen(
                         TextButton(
                             onClick = { onEvent(AiEvent.RetryLocalUpload) },
                             enabled = !verifying,
-                            modifier = Modifier.testTag("ai-transfer-verify-original"),
+                            modifier = Modifier.testTag(
+                                if (pendingCreate) "ai-transfer-pending-create" else "ai-transfer-verify-original",
+                            ),
                         ) {
                             Text(
                                 when {
                                     createUnknown && verifying -> stringResource(R.string.d3_ai_verify_in_progress)
                                     createUnknown -> stringResource(R.string.d3_ai_verify_action)
+                                    pendingCreate && verifying ->
+                                        stringResource(R.string.d3_ai_pending_create_progress)
+                                    pendingCreate -> stringResource(R.string.d3_ai_pending_create_action)
                                     else -> "重试恢复"
                                 },
                             )
@@ -619,24 +630,34 @@ internal fun AiTransferScreen(
                 }
                 if (task is AiUploadTaskState.Interrupted) {
                     AiNotice(
-                        title = if (createUnknown) "AI 提交结果未知" else "上传任务已中断",
+                        title = when {
+                            createUnknown -> "AI 提交结果未知"
+                            pendingCreate -> stringResource(R.string.d3_ai_pending_create_title)
+                            else -> "上传任务已中断"
+                        },
                         text = when {
                             createUnknown -> stringResource(R.string.d3_ai_verify_unknown_body)
+                            pendingCreate -> stringResource(R.string.d3_ai_pending_create_body)
                             task.recoverable ->
                                 "已保留原任务与幂等身份；恢复后将复用原任务继续，不会自动创建新的付费任务。"
                             else -> "任务已中断且当前素材不可用，请返回重新选择素材发起分析。"
                         },
-                        tone = if (createUnknown) AiNoticeTone.Error else AiNoticeTone.Warning,
+                        tone = if (needsConfirmation) AiNoticeTone.Error else AiNoticeTone.Warning,
                     ) { if (decision.hasRecoveryAction) {
                         TextButton(
                             onClick = { onEvent(AiEvent.RetryLocalUpload) },
                             enabled = !verifying,
-                            modifier = Modifier.testTag("ai-transfer-verify-original"),
+                            modifier = Modifier.testTag(
+                                if (pendingCreate) "ai-transfer-pending-create" else "ai-transfer-verify-original",
+                            ),
                         ) {
                             Text(
                                 when {
                                     createUnknown && verifying -> stringResource(R.string.d3_ai_verify_in_progress)
                                     createUnknown -> stringResource(R.string.d3_ai_verify_action)
+                                    pendingCreate && verifying ->
+                                        stringResource(R.string.d3_ai_pending_create_progress)
+                                    pendingCreate -> stringResource(R.string.d3_ai_pending_create_action)
                                     else -> "恢复上传"
                                 },
                             )
@@ -675,6 +696,16 @@ internal fun AiTransferScreen(
     AiVerifyOriginalDialog(
         visible = state.job.showVerifyOriginalDialog,
         verifying = verifying,
+        title = stringResource(
+            if (pendingCreate) R.string.d3_ai_pending_create_title else R.string.d3_ai_verify_title,
+        ),
+        message = stringResource(
+            if (pendingCreate) R.string.d3_ai_pending_create_message else R.string.d3_ai_verify_message,
+        ),
+        confirmLabel = stringResource(
+            if (pendingCreate) R.string.d3_ai_pending_create_confirm else R.string.d3_ai_verify_confirm,
+        ),
+        cancelLabel = stringResource(R.string.d3_ai_verify_cancel),
         onConfirm = { onEvent(AiEvent.ConfirmVerifyOriginalRequest) },
         onDismiss = { onEvent(AiEvent.DismissVerifyOriginalDialog) },
     )

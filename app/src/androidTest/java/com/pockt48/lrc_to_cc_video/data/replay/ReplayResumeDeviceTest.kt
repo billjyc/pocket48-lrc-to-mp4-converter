@@ -5,7 +5,9 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.pockt48.lrc_to_cc_video.domain.model.RemuxProgress
 import com.pockt48.lrc_to_cc_video.domain.model.RemuxResult
+import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadException
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadState
+import com.pockt48.lrc_to_cc_video.domain.model.ReplayMediaSource
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayResumeStatus
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportVideoProgress
@@ -18,13 +20,15 @@ import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
  * D3-06 真机续传判定：使用真实 journal / 分片目录与协调器状态，
- * 验证只有来源、状态与分片全部匹配才允许“继续下载”。
+ * 验证只有来源、状态、结构有效且权威完整性清单匹配时才允许“继续下载”。
  */
 @RunWith(AndroidJUnit4::class)
 class ReplayResumeDeviceTest {
@@ -43,6 +47,8 @@ class ReplayResumeDeviceTest {
     private fun record(
         recordLiveId: String = liveId,
         status: String = ReplayDownloadJournal.ACTIVE,
+        segmentCount: Int = 2,
+        manifest: String = "",
     ) = ReplayDownloadJournal.Record(
         id = taskId,
         liveId = recordLiveId,
@@ -50,12 +56,20 @@ class ReplayResumeDeviceTest {
         title = "续传样例",
         streamerName = "主播",
         startedAtMs = 0L,
-        segmentCount = 2,
+        segmentCount = segmentCount,
         completedSegments = 1,
         status = status,
+        segmentManifest = manifest,
     )
 
-    private fun validSegment() = ByteArray(188).also { it[0] = 0x47 }
+    private fun validSegment(packets: Int = 2): ByteArray =
+        ByteArray(188 * packets).also { bytes ->
+            var offset = 0
+            while (offset < bytes.size) {
+                bytes[offset] = 0x47
+                offset += 188
+            }
+        }
 
     private fun coordinator(): ReplayDownloadCoordinator = ReplayDownloadCoordinator(
         journal = journal,
@@ -85,46 +99,109 @@ class ReplayResumeDeviceTest {
         client = OkHttpClient(),
     )
 
+    private fun manifestFor(vararg files: Pair<Int, File>): String =
+        ReplaySegmentManifest.encode(
+            files.associate { (index, file) ->
+                index to requireNotNull(ReplaySegmentManifest.proofFor(file, index))
+            },
+        )
+
     @Test
-    fun resumeRequiresMatchingStateJournalSourceAndValidSegments() = runBlocking {
+    fun resumeRequiresValidStructureIndexesAndAuthoritativeIntegrityEvidence() = runBlocking {
         journal.clear()
         val segments = files.segmentsDirectory(taskId).apply { mkdirs() }
-        File(segments, "0.ts").writeBytes(validSegment())
-        journal.write(record())
+        val segmentFile = File(segments, "0.ts").apply { writeBytes(validSegment()) }
+        journal.write(record(manifest = manifestFor(0 to segmentFile)))
 
         val coordinator = coordinator()
         coordinator.restore()
         val restored = coordinator.state.value
         assertTrue(restored is ReplayDownloadState.Interrupted && restored.resumable)
 
-        // 状态、journal、来源与分片全部匹配：唯一允许续传的组合。
+        // 状态、journal、来源、结构有效且权威摘要匹配：唯一允许续传的组合。
         assertEquals(ReplayResumeStatus.Available, coordinator.checkResumable(taskId, liveId).status)
         // 其他回放/项目不得接管同一任务。
         assertEquals(ReplayResumeStatus.NeedsReparse, coordinator.checkResumable(taskId, "other-live").status)
 
-        // 截断分片：即使状态与 journal 匹配也必须重新解析，不能显示继续下载。
-        File(segments, "1.ts").writeBytes(ByteArray(100).also { it[0] = 0x47 })
-        assertEquals(ReplayResumeStatus.NeedsReparse, coordinator.checkResumable(taskId, liveId).status)
-        File(segments, "1.ts").delete()
-
-        // 非 TS 同步字节同样拒绝。
-        File(segments, "1.ts").writeBytes(ByteArray(188))
-        assertEquals(ReplayResumeStatus.NeedsReparse, coordinator.checkResumable(taskId, liveId).status)
-        File(segments, "1.ts").delete()
-
-        // 分片数量超过 journal 记录。
-        journal.write(record().copy(segmentCount = 1))
-        File(segments, "1.ts").writeBytes(validSegment())
-        assertEquals(ReplayResumeStatus.NeedsReparse, coordinator.checkResumable(taskId, liveId).status)
-        File(segments, "1.ts").delete()
-        journal.write(record())
-
-        // journal 来源不一致：拒绝续传。
-        journal.write(record(recordLiveId = "another-live"))
+        // 后续 TS 包同步字节损坏（首字节仍合法）必须拒绝。
+        val corrupt = validSegment()
+        corrupt[188] = 0x00
+        segmentFile.writeBytes(corrupt)
         assertEquals(ReplayResumeStatus.NeedsReparse, coordinator.checkResumable(taskId, liveId).status)
 
-        // journal 丢失：拒绝续传。
+        // 完整包边界截断：长度仍为 188 整数倍，但权威长度/摘要不匹配。
+        segmentFile.writeBytes(validSegment(packets = 1))
+        val truncated = coordinator.checkResumable(taskId, liveId)
+        assertEquals(ReplayResumeStatus.NeedsReparse, truncated.status)
+        assertEquals("integrity_mismatch", truncated.reason)
+
+        // 非整包长度截断。
+        segmentFile.writeBytes(ByteArray(100).also { it[0] = 0x47 })
+        assertEquals("truncated_segment", coordinator.checkResumable(taskId, liveId).reason)
+
+        // 恢复合法分片后验证校验后内容变化（同长度不同字节）被摘要检测。
+        segmentFile.writeBytes(validSegment())
+        assertEquals(ReplayResumeStatus.Available, coordinator.checkResumable(taskId, liveId).status)
+        val changed = validSegment()
+        changed[changed.lastIndex] = 0x01
+        segmentFile.writeBytes(changed)
+        val mismatch = coordinator.checkResumable(taskId, liveId)
+        assertEquals(ReplayResumeStatus.NeedsReparse, mismatch.status)
+        assertEquals("integrity_mismatch", mismatch.reason)
+        segmentFile.writeBytes(validSegment())
+
+        // 非法索引文件名与越界索引。
+        val badName = File(segments, "01.ts").apply { writeBytes(validSegment(packets = 1)) }
+        assertEquals("invalid_segment_name", coordinator.checkResumable(taskId, liveId).reason)
+        badName.delete()
+        val outOfRange = File(segments, "5.ts").apply { writeBytes(validSegment(packets = 1)) }
+        assertEquals("invalid_segment_index", coordinator.checkResumable(taskId, liveId).reason)
+        outOfRange.delete()
+
+        // 缺少权威完整性清单（如旧版本记录）：结构有效但必须保守判定为不可续传。
+        journal.write(record(manifest = ""))
+        val unconfirmed = coordinator.checkResumable(taskId, liveId)
+        assertEquals(ReplayResumeStatus.NeedsReparse, unconfirmed.status)
+        assertEquals("integrity_unconfirmed", unconfirmed.reason)
+
+        // journal 来源不一致 / 丢失：拒绝续传。
+        val goodManifest = manifestFor(0 to segmentFile)
+        journal.write(record(recordLiveId = "another-live", manifest = goodManifest))
+        assertEquals(ReplayResumeStatus.NeedsReparse, coordinator.checkResumable(taskId, liveId).status)
         journal.clear()
         assertEquals(ReplayResumeStatus.NeedsReparse, coordinator.checkResumable(taskId, liveId).status)
+    }
+
+    @Test
+    fun submitRevalidatesBeforeExecutionWithoutDeletingChangedSegments() = runBlocking {
+        journal.clear()
+        val segments = files.segmentsDirectory(taskId).apply { mkdirs() }
+        val segmentFile = File(segments, "0.ts").apply { writeBytes(validSegment()) }
+        journal.write(record(manifest = manifestFor(0 to segmentFile)))
+        val coordinator = coordinator()
+        coordinator.restore()
+        assertEquals(ReplayResumeStatus.Available, coordinator.checkResumable(taskId, liveId).status)
+
+        // 打开详情校验通过后，文件发生变化；实际执行续传前必须再次校验并拒绝。
+        val changed = validSegment()
+        changed[changed.lastIndex] = 0x02
+        segmentFile.writeBytes(changed)
+        val source = ReplayMediaSource(
+            liveId = liveId,
+            playlistUrl = "https://idol-vod.48.cn/$liveId/index.m3u8",
+            title = "续传样例",
+            streamerName = "主播",
+            startedAtMs = 0L,
+        )
+        try {
+            coordinator.submit(source) {}
+            fail("分片完整性校验失败时不得开始续传")
+        } catch (_: ReplayDownloadException) {
+            // expected
+        }
+        // 不删除已存在分片、不覆盖当前状态，由用户确认重新解析/下载。
+        assertTrue(segmentFile.isFile)
+        assertTrue(coordinator.state.value is ReplayDownloadState.Interrupted)
+        assertFalse(coordinator.hasWork(taskId))
     }
 }

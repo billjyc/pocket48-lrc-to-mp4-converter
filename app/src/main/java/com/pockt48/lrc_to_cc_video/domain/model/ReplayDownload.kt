@@ -119,7 +119,8 @@ internal data class ReplayResumeEvidence(
     val journalLiveId: String?,
     val journalHasSource: Boolean,
     val expectedLiveId: String?,
-    val segmentsValid: Boolean,
+    val segmentsStructureValid: Boolean,
+    val segmentsIntegrityConfirmed: Boolean,
     val segmentCount: Int,
     val journalSegmentCount: Int,
     val segmentFailureReason: String? = null,
@@ -139,10 +140,17 @@ internal object ReplayResumeRules {
         if (evidence.expectedLiveId != null && evidence.journalLiveId != evidence.expectedLiveId) {
             return ReplayResumeCheck(ReplayResumeStatus.NeedsReparse, "source_mismatch")
         }
-        if (!evidence.segmentsValid || evidence.segmentCount <= 0) {
+        if (!evidence.segmentsStructureValid || evidence.segmentCount <= 0) {
             return ReplayResumeCheck(
                 ReplayResumeStatus.NeedsReparse,
                 evidence.segmentFailureReason ?: "invalid_segments",
+            )
+        }
+        // 缺少权威完整性证据或校验值不一致时，结构有效也不能开放续传（保守策略）。
+        if (!evidence.segmentsIntegrityConfirmed) {
+            return ReplayResumeCheck(
+                ReplayResumeStatus.NeedsReparse,
+                evidence.segmentFailureReason ?: "integrity_unconfirmed",
             )
         }
         if (evidence.journalSegmentCount > 0 && evidence.segmentCount > evidence.journalSegmentCount) {

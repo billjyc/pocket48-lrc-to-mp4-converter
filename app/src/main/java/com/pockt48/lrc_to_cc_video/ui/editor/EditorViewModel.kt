@@ -2006,7 +2006,18 @@ internal class EditorViewModel @Inject constructor(
                 throw cancelled
             } catch (error: Exception) {
                 Log.w(TAG, "Could not submit the replay download", error)
-                state.update { it.copy(replayError = error.localizedMessage ?: "无法开始下载，请重试") }
+                state.update {
+                    val stillInterrupted = it.replayDownload is ReplayDownloadState.Interrupted
+                    it.copy(
+                        replayError = error.localizedMessage ?: "无法开始下载，请重试",
+                        // 实际执行续传前校验失败或文件已变化时，回到需要重新解析/下载的状态。
+                        replayResume = if (stillInterrupted) {
+                            ReplayResumeState.NeedsReparse(error.localizedMessage)
+                        } else {
+                            it.replayResume
+                        },
+                    )
+                }
             }
         }
     }

@@ -48,6 +48,8 @@ internal class ReplaySegmentDownloader(
         playlist: ReplayPlaylist,
         tracker: SegmentProgressTracker,
         onProgress: (SegmentProgressTracker.Snapshot) -> Unit = {},
+        onSegmentReady: suspend (ReplaySegment, File) -> Unit = { _, _ -> },
+        reusableExisting: (ReplaySegment, File) -> Boolean = { _, file -> file.isFile && file.length() > 0L },
     ): List<File> = coroutineScope {
         ensureDirectory()
         seedTracker(playlist, tracker)
@@ -59,7 +61,9 @@ internal class ReplaySegmentDownloader(
         playlist.segments
             .map { segment ->
                 async(Dispatchers.IO) {
-                    semaphore.withPermit { fetchSegment(segment, tracker, onProgress) }
+                    semaphore.withPermit {
+                        fetchSegment(segment, tracker, onProgress, onSegmentReady, reusableExisting)
+                    }
                 }
             }
             .awaitAll()
@@ -85,9 +89,15 @@ internal class ReplaySegmentDownloader(
         segment: ReplaySegment,
         tracker: SegmentProgressTracker,
         onProgress: (SegmentProgressTracker.Snapshot) -> Unit,
+        onSegmentReady: suspend (ReplaySegment, File) -> Unit,
+        reusableExisting: (ReplaySegment, File) -> Boolean,
     ): File {
         val target = File(directory, "${segment.index}.ts")
-        if (target.isFile && target.length() > 0L) return target
+        if (target.isFile && target.length() > 0L) {
+            if (reusableExisting(segment, target)) return target
+            // 无权威完整性证据或摘要不一致的旧分片：保守地仅重新下载当前任务该分片。
+            target.delete()
+        }
         val partial = File(directory, "${segment.index}.ts.part")
         var lastError: Exception? = null
         for (attempt in 1..MAX_ATTEMPTS) {
@@ -96,6 +106,7 @@ internal class ReplaySegmentDownloader(
                 downloadOnce(segment, partial, tracker, onProgress)
                 if (partial.length() <= 0L) throw IOException("分片 ${segment.index} 内容为空")
                 if (!partial.renameTo(target)) throw IOException("无法保存分片 ${segment.index}")
+                onSegmentReady(segment, target)
                 tracker.segmentCompleted(segment.durationMs)
                 onProgress(tracker.snapshot())
                 return target

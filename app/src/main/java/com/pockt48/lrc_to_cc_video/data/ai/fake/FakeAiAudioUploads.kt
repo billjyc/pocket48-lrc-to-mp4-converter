@@ -238,6 +238,58 @@ internal class FakeAiAudioUploads(
         }
     }
 
+    override suspend fun taskState(scope: AiAccountScope, taskId: String): AiUploadTaskState? {
+        if (activeScope() != scope) return null
+        return mutex.withLock {
+            if (activeScope() != scope) return@withLock null
+            loadScopeLocked(scope)
+            records[taskId]?.takeIf { it.owner == scope }?.state
+        }
+    }
+
+    override suspend fun taskRecord(
+        scope: AiAccountScope,
+        taskId: String,
+    ): com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadTaskRecord? {
+        if (activeScope() != scope) return null
+        return mutex.withLock {
+            if (activeScope() != scope) return@withLock null
+            loadScopeLocked(scope)
+            val record = records[taskId]?.takeIf { it.owner == scope } ?: return@withLock null
+            com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadTaskRecord(
+                taskId = record.taskId,
+                assetId = record.request.assetId,
+                sourceId = record.request.assetId,
+                sourceFingerprint = "",
+                sourceDurationMs = 0L,
+                sourceUri = null,
+                request = record.request,
+                phase = when (record.phase) {
+                    FakeAiUploadStore.Phase.Working ->
+                        if (record.createAttempted) {
+                            com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadTaskPhase.CreatingJob
+                        } else {
+                            com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadTaskPhase.Uploading
+                        }
+                    FakeAiUploadStore.Phase.Interrupted ->
+                        com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadTaskPhase.Interrupted
+                    FakeAiUploadStore.Phase.Failed ->
+                        com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadTaskPhase.Failed
+                    FakeAiUploadStore.Phase.NeedsVerification ->
+                        com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadTaskPhase.NeedsVerification
+                    FakeAiUploadStore.Phase.Completed ->
+                        com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadTaskPhase.Completed
+                    FakeAiUploadStore.Phase.Cancelled ->
+                        com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadTaskPhase.Cancelled
+                },
+                createAttempted = record.createAttempted,
+                createOutcomeUnknown = record.createOutcomeUnknown,
+                jobId = record.jobId,
+                updatedAtMs = 0L,
+            )
+        }
+    }
+
     override suspend fun resume(taskId: String): Boolean {
         val active = activeScope() ?: return false
         var alreadyActive = false

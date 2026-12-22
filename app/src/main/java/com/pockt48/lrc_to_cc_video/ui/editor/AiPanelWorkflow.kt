@@ -531,18 +531,29 @@ internal fun AiPanelUploadRecoveryContent(
         job.request != null,
     )
     val createUnknown = decision.kind == com.pockt48.lrc_to_cc_video.domain.ai.AiRecoveryKind.CreateOutcomeUnknown
+    val pendingCreate = decision.kind == com.pockt48.lrc_to_cc_video.domain.ai.AiRecoveryKind.PendingCreate
+    val needsConfirmation = decision.requiresExplicitConfirmation
     val title = when (task) {
         is AiUploadTaskState.Failed -> stringResource(
-            if (createUnknown) R.string.d3_ai_verify_title else R.string.ai_panel_upload_failed_title,
+            when {
+                createUnknown -> R.string.d3_ai_verify_title
+                pendingCreate -> R.string.d3_ai_pending_create_title
+                else -> R.string.ai_panel_upload_failed_title
+            },
         )
         is AiUploadTaskState.Interrupted -> stringResource(
-            if (createUnknown) R.string.d3_ai_verify_title else R.string.ai_panel_upload_interrupted_title,
+            when {
+                createUnknown -> R.string.d3_ai_verify_title
+                pendingCreate -> R.string.d3_ai_pending_create_title
+                else -> R.string.ai_panel_upload_interrupted_title
+            },
         )
         is AiUploadTaskState.Cancelled -> stringResource(R.string.ai_panel_upload_cancelled_title)
         else -> stringResource(R.string.ai_panel_upload_failed_title)
     }
     val message = when {
         createUnknown -> stringResource(R.string.d3_ai_verify_unknown_body)
+        pendingCreate -> stringResource(R.string.d3_ai_pending_create_body)
         task is AiUploadTaskState.Failed -> task.error.message
         task is AiUploadTaskState.Interrupted ->
             if (task.recoverable) stringResource(R.string.ai_panel_upload_interrupted_body)
@@ -557,6 +568,11 @@ internal fun AiPanelUploadRecoveryContent(
             stringResource(R.string.d3_ai_verify_in_progress)
         } else {
             stringResource(R.string.d3_ai_verify_action)
+        }
+        pendingCreate -> if (job.verifyingOriginal) {
+            stringResource(R.string.d3_ai_pending_create_progress)
+        } else {
+            stringResource(R.string.d3_ai_pending_create_action)
         }
         task is AiUploadTaskState.Cancelled -> stringResource(R.string.ai_panel_resubmit)
         task is AiUploadTaskState.Interrupted -> stringResource(R.string.ai_panel_resume_upload)
@@ -578,7 +594,7 @@ internal fun AiPanelUploadRecoveryContent(
             tone = if (task is AiUploadTaskState.Cancelled) AiNoticeTone.Warning else AiNoticeTone.Error,
             modifier = Modifier.testTag("ai-panel-upload-error"),
         )
-        if (task is AiUploadTaskState.Failed && !createUnknown) {
+        if (task is AiUploadTaskState.Failed && !needsConfirmation) {
             Text(
                 stringResource(
                     if (task.retryable) R.string.ai_panel_upload_failed_retryable
@@ -593,10 +609,14 @@ internal fun AiPanelUploadRecoveryContent(
                 label = retryLabel,
                 onClick = { callbacks.emit(AiEvent.RetryLocalUpload) },
                 modifier = Modifier.fillMaxWidth().testTag(
-                    if (createUnknown) "ai-panel-verify-original" else "ai-panel-retry-upload",
+                    when {
+                        createUnknown -> "ai-panel-verify-original"
+                        pendingCreate -> "ai-panel-pending-create"
+                        else -> "ai-panel-retry-upload"
+                    },
                 ),
                 enabled = eventEnabled,
-                loading = createUnknown && job.verifyingOriginal,
+                loading = needsConfirmation && job.verifyingOriginal,
             )
         }
         AiPrimaryButton(
@@ -615,6 +635,16 @@ internal fun AiPanelUploadRecoveryContent(
     AiVerifyOriginalDialog(
         visible = job.showVerifyOriginalDialog,
         verifying = job.verifyingOriginal,
+        title = stringResource(
+            if (pendingCreate) R.string.d3_ai_pending_create_title else R.string.d3_ai_verify_title,
+        ),
+        message = stringResource(
+            if (pendingCreate) R.string.d3_ai_pending_create_message else R.string.d3_ai_verify_message,
+        ),
+        confirmLabel = stringResource(
+            if (pendingCreate) R.string.d3_ai_pending_create_confirm else R.string.d3_ai_verify_confirm,
+        ),
+        cancelLabel = stringResource(R.string.d3_ai_verify_cancel),
         onConfirm = { callbacks.emit(AiEvent.ConfirmVerifyOriginalRequest) },
         onDismiss = { callbacks.emit(AiEvent.DismissVerifyOriginalDialog) },
     )

@@ -53,6 +53,18 @@ class AiRecoveryRulesTest {
     }
 
     @Test
+    fun uploadedButNotCreatedTaskRequiresExplicitCostConfirmation() {
+        val pending = decision(
+            AiUploadTaskState.Interrupted("task-1", AiAudioUploadStage.CreatingJob, recoverable = true),
+        )
+        assertEquals(AiRecoveryKind.PendingCreate, pending.kind)
+        assertTrue(pending.canResumeUpload)
+        assertTrue(pending.requiresExplicitConfirmation)
+        assertTrue(pending.mayIncurCost)
+        assertFalse(pending.canResubmit)
+    }
+
+    @Test
     fun failedCancelledAndWorkingStatesAreClassifiedConservatively() {
         val retryable = decision(
             AiUploadTaskState.Failed(

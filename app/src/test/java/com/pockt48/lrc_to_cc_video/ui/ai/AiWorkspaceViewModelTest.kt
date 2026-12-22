@@ -42,8 +42,12 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiRuntimeConfig
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiServiceAddress
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiSessionState
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadGrant
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadTaskError
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadTaskRecord
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadTaskStart
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadTaskState
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiProjectBinding
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudioUploadStage
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiVerifiedUpload
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiClipExportItem
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiClipExportPreparation
@@ -76,6 +80,8 @@ import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -2464,7 +2470,415 @@ class AiWorkspaceViewModelTest {
         assertEquals(before.projectId, after.projectId)
     }
 
+    @Test
+    fun openingTaskDropsLateResponseFromPreviousTaskAndSupportsRapidTaskSwitch() = exerciseCustom(
+        wrapRepository = { delegate -> gatedSnapshots.attach(delegate) },
+    ) { h ->
+        login(h.vm, "demo", "example")
+        val scope = requireNotNull(h.vm.uiState.value.activeScope)
+        val snapshotA1 = snapshotFor("job-A", AiJobState.Completed, progress = 11, revision = 1L)
+        val snapshotB = snapshotFor("job-B", AiJobState.Completed, progress = 22, revision = 2L)
+        val snapshotA2 = snapshotFor("job-A", AiJobState.Completed, progress = 33, revision = 3L)
+        val gateA1 = CompletableDeferred<AiJobSnapshot>()
+        val gateB = CompletableDeferred<AiJobSnapshot>()
+        val gateA2 = CompletableDeferred<AiJobSnapshot>()
+        gatedSnapshots.gate("job-A", gateA1)
+        h.vm.onEvent(AiEvent.OpenTaskFromCenter(scope, jobId = "job-A"))
+        runCurrent()
+        assertTrue(gatedSnapshots.awaitEntered("job-A"))
+
+        // A 请求尚未返回时打开 B：B 先返回，A 随后迟到，最终必须保留 B。
+        gatedSnapshots.gate("job-B", gateB)
+        h.vm.onEvent(AiEvent.OpenTaskFromCenter(scope, jobId = "job-B"))
+        runCurrent()
+        assertTrue(gatedSnapshots.awaitEntered("job-B"))
+        gateB.complete(snapshotB)
+        settle()
+        assertEquals("job-B", h.vm.uiState.value.job.jobId)
+        assertEquals(22, h.vm.uiState.value.job.status?.progress)
+
+        gateA1.complete(snapshotA1)
+        settle()
+        assertEquals("job-B", h.vm.uiState.value.job.jobId)
+        assertEquals(22, h.vm.uiState.value.job.status?.progress)
+
+        // A -> B -> A 快速切换：旧 A1/B 响应均不得覆盖最新 A2。
+        gatedSnapshots.clearGate("job-B")
+        gatedSnapshots.gate("job-A", gateA2)
+        h.vm.onEvent(AiEvent.OpenTaskFromCenter(scope, jobId = "job-A"))
+        runCurrent()
+        assertTrue(gatedSnapshots.awaitEntered("job-A"))
+        gateA2.complete(snapshotA2)
+        settle()
+        assertEquals("job-A", h.vm.uiState.value.job.jobId)
+        assertEquals(33, h.vm.uiState.value.job.status?.progress)
+    }
+
+    @Test
+    fun leavingTaskPageBeforeResponseDropsLateReadAndClearsConfirmation() = exerciseCustom(
+        wrapRepository = { delegate -> gatedSnapshots.attach(delegate) },
+    ) { h ->
+        login(h.vm, "demo", "example")
+        val scope = requireNotNull(h.vm.uiState.value.activeScope)
+        val gate = CompletableDeferred<AiJobSnapshot>()
+        gatedSnapshots.gate("job-A", gate)
+        h.vm.onEvent(AiEvent.OpenTaskFromCenter(scope, jobId = "job-A"))
+        runCurrent()
+        assertTrue(gatedSnapshots.awaitEntered("job-A"))
+        h.vm.onEvent(AiEvent.LeaveToHome)
+        settle()
+        gate.complete(snapshotFor("job-A", AiJobState.Completed, progress = 44))
+        settle()
+        // 退出页面后旧读取不得再覆盖当前界面或重新设定任务/页面。
+        assertNull(h.vm.uiState.value.screen)
+        assertNull(h.vm.uiState.value.job.jobId)
+    }
+
+    @Test
+    fun switchingFromTaskAToCancelledTaskBNeverResubmitsTaskARequestOrInheritsContext() = exerciseCustom(
+        wrapUploads = { delegate ->
+            RecordingRecoveryUploads(delegate, rejectSubmit = true).also { recordingUploads = it }
+        },
+    ) { h ->
+        login(h.vm, "demo", "example")
+        val scope = requireNotNull(h.vm.uiState.value.activeScope)
+        val assetA = h.assets.addReusable("asset-A", "replay:a")
+        val requestA = AiAudioUploadRequest(assetA.id, options = com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateOptions("zh", highlights = true))
+        val requestB = AiAudioUploadRequest("asset-B", options = com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateOptions("zh", highlights = false))
+        h.uploadStore.save(
+            FakeAiUploadStore.StoredTask(
+                taskId = "task-A",
+                owner = scope,
+                request = requestA,
+                phase = FakeAiUploadStore.Phase.Interrupted,
+                state = AiUploadTaskState.Interrupted("task-A", AiAudioUploadStage.Uploading, recoverable = true),
+            ),
+        )
+        h.uploadStore.save(
+            FakeAiUploadStore.StoredTask(
+                taskId = "task-B",
+                owner = scope,
+                request = requestB,
+                phase = FakeAiUploadStore.Phase.Cancelled,
+                state = AiUploadTaskState.Cancelled("task-B"),
+            ),
+        )
+        h.projectBindings.save(
+            scope,
+            AiProjectBinding(
+                operationId = "op-A",
+                projectId = "project-A",
+                assetId = "asset-A",
+                fingerprint = assetA.fingerprint,
+                taskId = "task-A",
+                updatedAtMs = 1L,
+            ),
+        )
+        h.vm.onEvent(AiEvent.OpenTaskFromCenter(scope, taskId = "task-A"))
+        settle()
+        assertEquals("project-A", h.vm.uiState.value.projectId)
+        assertEquals("asset-A", h.vm.uiState.value.source.asset?.id)
+        assertEquals(requestA, h.vm.uiState.value.job.request)
+
+        // 切换到已取消的 B：A 的请求、素材、项目关联与确认状态全部清除。
+        h.vm.onEvent(AiEvent.OpenTaskFromCenter(scope, taskId = "task-B"))
+        settle()
+        val openedB = h.vm.uiState.value
+        assertEquals("task-B", openedB.job.uploadTaskId)
+        assertEquals(requestB, openedB.job.request)
+        assertNull("B 无项目绑定，不得继承 A 的项目", openedB.projectId)
+        assertNull("B 素材缺失，不得继承 A 的素材", openedB.source.asset)
+        assertTrue(openedB.job.actionMessage?.contains("素材") == true)
+        // 打开任务与切换页面本身不产生任何提交或新分析任务。
+        assertTrue(recordingUploads!!.submitted.isEmpty())
+        assertTrue(h.uploadStore.createdJobs.isEmpty())
+
+        // 对 B 重试只允许使用 B 的权威请求，绝不能提交 A 的请求。
+        h.vm.onEvent(AiEvent.RetryLocalUpload)
+        settle()
+        assertEquals(listOf(requestB), recordingUploads?.submitted)
+        assertFalse(recordingUploads!!.submitted.contains(requestA))
+    }
+
+    @Test
+    fun cancelledTaskWithoutAuthoritativeRequestRefusesResubmit() = exerciseCustom(
+        wrapUploads = { delegate ->
+            RecordingRecoveryUploads(delegate, hiddenRecords = setOf("task-C")).also { recordingUploads = it }
+        },
+    ) { h ->
+        login(h.vm, "demo", "example")
+        val scope = requireNotNull(h.vm.uiState.value.activeScope)
+        val assetA = h.assets.addReusable("asset-A", "replay:a")
+        val requestA = AiAudioUploadRequest(assetA.id)
+        val requestC = AiAudioUploadRequest("asset-C")
+        h.uploadStore.save(
+            FakeAiUploadStore.StoredTask(
+                taskId = "task-A",
+                owner = scope,
+                request = requestA,
+                phase = FakeAiUploadStore.Phase.Interrupted,
+                state = AiUploadTaskState.Interrupted("task-A", AiAudioUploadStage.Uploading, recoverable = true),
+            ),
+        )
+        h.uploadStore.save(
+            FakeAiUploadStore.StoredTask(
+                taskId = "task-C",
+                owner = scope,
+                request = requestC,
+                phase = FakeAiUploadStore.Phase.Cancelled,
+                state = AiUploadTaskState.Cancelled("task-C"),
+            ),
+        )
+        h.vm.onEvent(AiEvent.OpenTaskFromCenter(scope, taskId = "task-A"))
+        settle()
+        h.vm.onEvent(AiEvent.OpenTaskFromCenter(scope, taskId = "task-C"))
+        settle()
+        val opened = h.vm.uiState.value
+        assertEquals("task-C", opened.job.uploadTaskId)
+        assertNull("权威请求不可读时不得回退到旧任务请求", opened.job.request)
+        h.vm.onEvent(AiEvent.RetryLocalUpload)
+        settle()
+        assertTrue(recordingUploads!!.submitted.isEmpty())
+        assertTrue(h.vm.uiState.value.job.actionMessage?.contains("权威请求") == true)
+    }
+
+    @Test
+    fun pendingCreateRequiresExplicitCostConfirmationAndBindsTaskIdentity() = exerciseCustom(
+        wrapUploads = { delegate ->
+            RecordingRecoveryUploads(delegate).also { recordingUploads = it }
+        },
+    ) { h ->
+        login(h.vm, "demo", "example")
+        val scope = requireNotNull(h.vm.uiState.value.activeScope)
+        val assetD = h.assets.addReusable("asset-D", "replay:d")
+        val requestD = AiAudioUploadRequest(assetD.id)
+        h.uploadStore.save(
+            FakeAiUploadStore.StoredTask(
+                taskId = "task-D",
+                owner = scope,
+                request = requestD,
+                phase = FakeAiUploadStore.Phase.Interrupted,
+                state = AiUploadTaskState.Interrupted(
+                    "task-D",
+                    AiAudioUploadStage.CreatingJob,
+                    recoverable = true,
+                    needsVerification = false,
+                ),
+            ),
+        )
+        h.vm.onEvent(AiEvent.OpenTaskFromCenter(scope, taskId = "task-D"))
+        settle()
+        assertEquals(requestD, h.vm.uiState.value.job.request)
+
+        // 上传完成尚未创建分析任务：首次点击只展示费用确认，不恢复/不提交。
+        h.vm.onEvent(AiEvent.RetryLocalUpload)
+        settle()
+        assertTrue(h.vm.uiState.value.job.showVerifyOriginalDialog)
+        assertTrue(recordingUploads!!.resumed.isEmpty())
+        assertTrue(recordingUploads!!.submitted.isEmpty())
+
+        // 确认后仅恢复当前任务 D，并复用原任务身份，不产生额外分析任务。
+        h.vm.onEvent(AiEvent.ConfirmVerifyOriginalRequest)
+        settle()
+        assertEquals(listOf("task-D"), recordingUploads!!.resumed)
+        assertTrue(recordingUploads!!.submitted.isEmpty())
+        assertTrue(h.uploadStore.createdJobs.size <= 1)
+        assertTrue(h.uploadStore.createKeysByTask["task-D"].orEmpty().distinct().size <= 1)
+
+        // 重复确认不得再次触发恢复。
+        h.vm.onEvent(AiEvent.ConfirmVerifyOriginalRequest)
+        settle()
+        assertEquals(1, recordingUploads!!.resumed.size)
+    }
+
+    @Test
+    fun verifyConfirmationInvalidAfterTaskSwitchAndDoubleConfirmOnlyRunsOnce() = exerciseCustom(
+        wrapUploads = { delegate ->
+            RecordingRecoveryUploads(delegate).also { recordingUploads = it }
+        },
+    ) { h ->
+        login(h.vm, "demo", "example")
+        val scope = requireNotNull(h.vm.uiState.value.activeScope)
+        val assetA = h.assets.addReusable("asset-A", "replay:a")
+        val assetB = h.assets.addReusable("asset-B", "replay:b")
+        val requestA = AiAudioUploadRequest(assetA.id)
+        val requestB = AiAudioUploadRequest(assetB.id)
+        h.uploadStore.save(
+            FakeAiUploadStore.StoredTask(
+                taskId = "task-A",
+                owner = scope,
+                request = requestA,
+                phase = FakeAiUploadStore.Phase.NeedsVerification,
+                state = AiUploadTaskState.Interrupted(
+                    "task-A",
+                    AiAudioUploadStage.CreatingJob,
+                    recoverable = true,
+                    needsVerification = true,
+                ),
+                createAttempted = true,
+                createOutcomeUnknown = true,
+            ),
+        )
+        h.uploadStore.save(
+            FakeAiUploadStore.StoredTask(
+                taskId = "task-B",
+                owner = scope,
+                request = requestB,
+                phase = FakeAiUploadStore.Phase.Interrupted,
+                state = AiUploadTaskState.Interrupted("task-B", AiAudioUploadStage.Uploading, recoverable = true),
+            ),
+        )
+        h.uploadStore.save(
+            FakeAiUploadStore.StoredTask(
+                taskId = "task-E",
+                owner = scope,
+                request = requestB,
+                phase = FakeAiUploadStore.Phase.NeedsVerification,
+                state = AiUploadTaskState.Interrupted(
+                    "task-E",
+                    AiAudioUploadStage.CreatingJob,
+                    recoverable = true,
+                    needsVerification = true,
+                ),
+                createAttempted = true,
+                createOutcomeUnknown = true,
+            ),
+        )
+        h.vm.onEvent(AiEvent.OpenTaskFromCenter(scope, taskId = "task-A"))
+        settle()
+        h.vm.onEvent(AiEvent.RetryLocalUpload)
+        settle()
+        assertTrue(h.vm.uiState.value.job.showVerifyOriginalDialog)
+
+        // 任务切换后旧确认失效，迟到的确认事件不得核验/恢复任务 A。
+        h.vm.onEvent(AiEvent.OpenTaskFromCenter(scope, taskId = "task-B"))
+        settle()
+        assertFalse(h.vm.uiState.value.job.showVerifyOriginalDialog)
+        h.vm.onEvent(AiEvent.ConfirmVerifyOriginalRequest)
+        settle()
+        assertTrue(recordingUploads!!.resumed.isEmpty())
+        assertTrue(recordingUploads!!.submitted.isEmpty())
+
+        // 切回 A 后重新发起确认；连续双击确认只允许一次恢复。
+        h.vm.onEvent(AiEvent.OpenTaskFromCenter(scope, taskId = "task-A"))
+        settle()
+        h.vm.onEvent(AiEvent.RetryLocalUpload)
+        settle()
+        h.vm.onEvent(AiEvent.ConfirmVerifyOriginalRequest)
+        h.vm.onEvent(AiEvent.ConfirmVerifyOriginalRequest)
+        settle()
+        assertEquals(listOf("task-A"), recordingUploads!!.resumed)
+
+        // 退出页面后旧确认同样失效（使用未处理的任务 E 验证）。
+        h.vm.onEvent(AiEvent.OpenTaskFromCenter(scope, taskId = "task-E"))
+        settle()
+        h.vm.onEvent(AiEvent.RetryLocalUpload)
+        settle()
+        assertTrue(h.vm.uiState.value.job.showVerifyOriginalDialog)
+        h.vm.onEvent(AiEvent.LeaveToHome)
+        settle()
+        assertFalse(h.vm.uiState.value.job.showVerifyOriginalDialog)
+        h.vm.onEvent(AiEvent.ConfirmVerifyOriginalRequest)
+        settle()
+        assertEquals(1, recordingUploads!!.resumed.size)
+
+        // 退出登录/账号切换后旧确认同样失效：重新打开任务 E 的确认弹窗后登出再迟到确认。
+        h.vm.onEvent(AiEvent.OpenTaskFromCenter(scope, taskId = "task-E"))
+        settle()
+        h.vm.onEvent(AiEvent.RetryLocalUpload)
+        settle()
+        assertTrue(h.vm.uiState.value.job.showVerifyOriginalDialog)
+        h.vm.onEvent(AiEvent.Logout)
+        settle()
+        assertFalse(h.vm.uiState.value.job.showVerifyOriginalDialog)
+        h.vm.onEvent(AiEvent.ConfirmVerifyOriginalRequest)
+        settle()
+        assertEquals(1, recordingUploads!!.resumed.size)
+    }
+
     // ---- helpers ----
+
+    private fun snapshotFor(
+        jobId: String,
+        state: AiJobState,
+        progress: Int? = null,
+        revision: Long = 1L,
+    ): AiJobSnapshot = AiJobSnapshot(
+        jobId = jobId,
+        status = AiJobStatus(
+            schemaVersion = 1,
+            jobId = jobId,
+            status = state,
+            revision = revision,
+            resultVersion = 0L,
+            progress = progress,
+            modules = AiModules(AiModuleState.Completed, AiModuleState.Completed, AiModuleState.Completed),
+            warnings = emptyList(),
+            error = null,
+        ),
+        source = null,
+        result = null,
+        resultVersion = 0L,
+        resultSyncPending = false,
+        updatedAtMs = 1L,
+    )
+
+    private class PerJobGatedSnapshotRepository {
+        private val gatesByJob = HashMap<String, CompletableDeferred<AiJobSnapshot>>()
+        private val enteredByJob = HashMap<String, MutableList<CompletableDeferred<Unit>>>()
+
+        fun gate(jobId: String, gate: CompletableDeferred<AiJobSnapshot>) {
+            gatesByJob[jobId] = gate
+            enteredByJob.getOrPut(jobId) { mutableListOf() } += CompletableDeferred()
+        }
+
+        fun clearGate(jobId: String) {
+            gatesByJob.remove(jobId)
+        }
+
+        fun awaitEntered(jobId: String): Boolean =
+            enteredByJob[jobId]?.lastOrNull()?.isCompleted == true
+
+        fun attach(delegate: AiRepository): AiRepository = object : AiRepository by delegate {
+            override suspend fun jobSnapshot(jobId: String): AiJobSnapshot? {
+                val gate = gatesByJob[jobId] ?: return delegate.jobSnapshot(jobId)
+                enteredByJob[jobId]?.lastOrNull()?.complete(Unit)
+                // 模拟真实网络/磁盘读取迟到：即使调用方取消也不中断底层读取，让其最终返回以验证代次隔离。
+                return withContext(NonCancellable) { gate.await() }
+            }
+        }
+    }
+
+    private class RecordingRecoveryUploads(
+        private val delegate: AiAudioUploads,
+        private val hiddenRecords: Set<String> = emptySet(),
+        private val rejectSubmit: Boolean = false,
+    ) : AiAudioUploads by delegate {
+        val submitted = mutableListOf<AiAudioUploadRequest>()
+        val resumed = mutableListOf<String>()
+
+        override suspend fun submit(request: AiAudioUploadRequest, forceNew: Boolean): AiUploadTaskStart {
+            submitted += request
+            if (rejectSubmit) {
+                return AiUploadTaskStart.Rejected(AiUploadTaskError("test_reject", "记录后中止", true))
+            }
+            return delegate.submit(request, forceNew)
+        }
+
+        override suspend fun resume(taskId: String): Boolean {
+            resumed += taskId
+            return delegate.resume(taskId)
+        }
+
+        override suspend fun taskRecord(
+            scope: AiAccountScope,
+            taskId: String,
+        ): AiUploadTaskRecord? = if (taskId in hiddenRecords) null else delegate.taskRecord(scope, taskId)
+    }
+
+    private val gatedSnapshots by lazy { PerJobGatedSnapshotRepository() }
+    private var recordingUploads: RecordingRecoveryUploads? = null
+
 
     private fun TestScope.settle() {
         runCurrent()

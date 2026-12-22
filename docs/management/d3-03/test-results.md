@@ -11,8 +11,8 @@
 | 项 | 数值 |
 | --- | ---: |
 | 基线用例 | 1066 |
-| 本轮新增 | 13 |
-| 最终用例 | **1079** |
+| 本轮新增 | 21 |
+| 最终用例 | **1087** |
 | 失败 / 错误 | **0** |
 | 跳过 | **0** |
 
@@ -22,7 +22,8 @@
 - `domain/ai/AiRecoveryRulesTest.kt`（4）：createOutcomeUnknown 确认与禁止重提、普通中断恢复、失败/取消分类、持久记录未知判定
 - `domain/task/AiTaskRowMapperRecoveryTest.kt`（2）：未知创建行仅核验且带任务的真实身份、已知 jobId 行带结果且无新建动作
 - `domain/model/ReplayResumeRulesTest.kt`（2）：续传规则证据组合、分片目录/空文件/截断/坏同步字节校验
-- `ui/ai/AiWorkspaceViewModelTest.kt`（+2）：已知 jobId 从任务中心只读打开零新建、其他账号作用域拒绝
+- `ui/ai/AiWorkspaceViewModelTest.kt`（+8）：已知 jobId 从任务中心只读打开零新建、其他账号作用域拒绝；P1-01 迟到响应/快速切换/退出页面；P1-02 任务上下文隔离/无权威请求拒绝；PendingCreate 费用确认；P2-04 迟到确认/重复确认失效
+- **PR #157 审核修复新增（相对 1079 基线新增 8 项）**：`AiWorkspaceViewModelTest` +6、`AiRecoveryRulesTest` +1（PendingCreate）、`ReplayResumeRulesTest` +1（清单编解码与完整性校验）
 
 修改的既有测试（不删除、不跳过、不弱化）：
 
@@ -55,13 +56,15 @@
 | 继续验证：真实导出与 AI 片段导出（Ue07 5 项 + AiClipBatch 2 项） | **7** | **OK (7 tests)** | `evidence/test-logs/d3-03-real-export-device.log` |
 | 继续验证：回放续传判定与共享下载（ReplayResumeDeviceTest + SharedReplayDownloadDeviceTest） | **2** | **OK (2 tests)** | `evidence/test-logs/d3-03-replay-device.log` |
 | 继续验证：AI 片段强杀恢复（phase1 进程崩溃为预期，phase2 断言） | **1 + phase1** | **OK (1 test)** | `evidence/test-logs/d3-03-ai-recovery-phase1.log`、`d3-03-ai-recovery-phase2.log` |
+| PR #157 审核修复后受影响真机回归（D3AiRecoveryUiTest、D3CrossPageUiTest、D3RecoveryUiTest、AiPanelWorkflowTest、VideoAssetPanelTest、AiWorkspaceScreenTest、D3CrossPageEvidenceTest、ReplayResumeDeviceTest、SharedReplayDownloadDeviceTest、D3TaskFoundationDeviceTest、TaskCenterNavigationStateTest、TaskCenterScreenTest） | **81** | **OK (81 tests)** | `evidence/test-logs/d3-03-review-fix-device.log` |
 
-其中本轮新增真机测试 10 项：
+其中本轮新增真机测试 13 项：
 
 - `D3CrossPageUiTest`（3）：任务详情动作派发与错误提示、首页最多两条与点击、任务来源成片不自动播放/不显示成功提示
 - `D3RecoveryUiTest`（2）：回放中断检查中/可续/需重下三种状态与重下确认弹窗
-- `D3AiRecoveryUiTest`（1）：AI 提交未知在 Transfer 页显示核验按钮、确认弹窗与核验中文案
+- `D3AiRecoveryUiTest`（2）：创建未知核验按钮/确认弹窗/核验中；PendingCreate 费用确认弹窗
 - `D3CrossPageEvidenceTest`（4）：真机截图采集（见下）
+- `ReplayResumeDeviceTest`（2）：真实 journal/分片目录续传门禁、非法索引/后续 TS 包损坏/完整包边界截断/校验后变化、提交前复核不删分片
 
 > 说明：一次通过 Gradle `connectedDebugAndroidTest -P...class=多类` 运行时只执行了首个测试类（3 项），因此改用 `adb shell am instrument` 直接传入完整类列表获得真实 114 项结果；未将 Gradle 单类结果作为完整回归证据。
 

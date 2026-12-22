@@ -189,4 +189,10 @@
     <string name="d3_ai_verify_in_progress">正在核验原请求…</string>
     <string name="d3_ai_verify_action">核验原请求</string>
     <string name="d3_ai_verify_unknown_body">创建分析请求的结果未知，可能已受理。请先核验原请求，不要创建新任务。</string>
+    <string name="d3_ai_pending_create_title">继续创建分析任务？</string>
+    <string name="d3_ai_pending_create_message">音频已上传完成，但尚未创建分析任务。继续会复用原任务与幂等键创建分析任务，可能产生分析费用，不会生成额外的分析任务。是否继续？</string>
+    <string name="d3_ai_pending_create_confirm">确认并继续创建</string>
+    <string name="d3_ai_pending_create_action">继续创建分析任务</string>
+    <string name="d3_ai_pending_create_body">音频已上传完成，尚未创建分析任务。继续将复用原任务与幂等键创建分析任务，可能产生分析费用。</string>
+    <string name="d3_ai_pending_create_progress">正在创建分析任务…</string>
 </resources>

@@ -15,9 +15,12 @@
   1. 当前状态为 `Interrupted` 且 `resumable=true`；
   2. journal 任务 ID 与当前任务一致；
   3. journal 回放来源存在且 liveId 匹配当前项目回放；
-  4. 分片目录存在且所有 `.ts` 分片非空、长度为 188 字节整数倍、以 `0x47` 同步字节开头；
-  5. 分片数不超过 journal 记录的 segmentCount。
-- 新增 `ReplaySegmentInspector`（纯文件校验，可 JVM 测试），`ReplayDownloadCoordinator.checkResumable` 读取权威状态 + journal + 分片证据后返回结论；`ReplayDownloads.checkResumable` 只读接口供 UI 调用，不触发网络解析或下载。
+  4. 分片文件名匹配合法索引（无前导零/非数字），索引唯一且小于 journal 分片总数；
+  5. 每个 `.ts` 分片非空、长度为 188 字节整数倍，且每个 TS 包同步字节均为 `0x47`（遍历整个文件）；
+  6. 权威 journal 清单存在同索引、同长度、同 SHA-256 的完成证据（`structureValid` 与 `integrityConfirmed` 均通过）。
+- 新增 `ReplaySegmentInspector`（纯文件校验，可 JVM 测试）与 `ReplaySegmentManifest`（证据编解码/SHA-256）；下载器分片完成后回调协调器持久化分片长度与摘要。旧记录缺少权威清单时只判定结构有效，续传保守返回 `integrity_unconfirmed` 并显示“重新下载”。
+- `ReplayDownloadCoordinator.checkResumable` 读取权威状态 + journal + 分片证据后返回结论；`ReplayDownloads.checkResumable` 只读接口供 UI 调用，不触发网络解析或下载。
+- 点击“继续下载”时 ViewModel 重新校验；协调器 `submit` 在检测到同任务 `Interrupted` 时再次校验，校验失败抛错并保留原分片；下载器仅复用与权威清单匹配的现有分片，否则仅重新下载当前任务该分片。
 - UI 状态：`Checking` 仅显示“正在检查分片…”且无操作按钮；`Available` 才显示“继续下载”；`NeedsReparse` 明确提示分片不可用并显示“重新下载”。
 - 点击“继续下载”时再次执行 `checkResumable` 复核，只有通过才提交；不通过则切换为 `NeedsReparse`，不把重新下载描述为断点续传。
 - “重新下载”先丢弃旧分片与 journal（显式用户动作），再走原 `resolveReplayVideo` 解析与确认流程；确认弹窗使用独立文案说明不会复用分片、不会替换当前底片、不会覆盖已有有效成片。
@@ -47,7 +50,8 @@
 | 取消双击、目标被替换、完成抢先不误操作 | PASS | 取消请求按 ID 去重；`ReplayDownloadService.cancel` 仅作用于匹配 active ID；`ReplayDownloadCoordinator.markCancelling` 幂等 |
 | 未知项仅核对；重做回原项目确认并进入前台导出 | PASS | `TaskActionRulesTest`、`D3CrossPageUiTest`、`ExportResultScreen`/任务详情无自动重导；原项目确认弹窗 |
 | 批量部分成功重试与跨项目隔离 | PASS（既有+路由） | 任务详情跳原项目既有批次面板（`ProjectExportUiTest` 通过）；项目切换确认弹窗 |
-| 下载中断/分片丢失/地址失效/重解析确认 | PASS（本地/规则/UI/真机） | `ReplayResumeRulesTest`、`D3RecoveryUiTest`、截图 `14_replay_reparse_required.png`；`ReplayResumeDeviceTest` 真机使用真实 journal/分片目录验证续传门禁与拒绝场景 |
+| 下载中断/分片丢失/地址失效/重解析确认 | PASS（本地/规则/UI/真机） | `ReplayResumeRulesTest`、`D3RecoveryUiTest`、截图 `14_replay_reparse_required.png`；`ReplayResumeDeviceTest` 真机使用真实 journal/分片目录验证续传门禁、后续 TS 包损坏、完整包边界截断、非法索引、校验后文件变化及提交前复核 |
+| P2-03 分片完整性保守策略 | PASS | 结构有效与完整性已确认字段分离；缺权威清单 `integrity_unconfirmed`；实际提交前协调器复核失败保留分片且不进入下载 |
 | 真实导出媒体校验 | PASS（继续验证） | `Ue07ProjectExportDeviceTest` 5 项真实导出，产物 ffprobe/ffmpeg 全量解码 OK、PTS 单调、0 黑段 |
 
 ## 剩余限制

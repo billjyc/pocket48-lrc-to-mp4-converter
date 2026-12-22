@@ -21,7 +21,14 @@
 - AI 工作台全量 Compose 页面（`AiWorkspaceScreenTest` 27 项）、AI 面板工作流（`AiPanelWorkflowTest` 15 项）、AI 首页集成（`AiHomeIntegrationTest` 4 项）
 - 视频素材面板（`VideoAssetPanelTest`）、导入首页（`ImportScreenTest`）、前台导出（`RenderTaskScreenTest`）、批量导出面板（`ProjectExportUiTest`）、第一批任务基础（`D3TaskFoundationDeviceTest`）
 
-汇总：最终定向回归 **114 项全部通过**（日志 `evidence/test-logs/d3-03-device-regression.log`）。
+汇总：最终定向回归 **114 项全部通过**（日志 `evidence/test-logs/d3-03-device-regression.log`）；PR #157 审核修复后受影响真机回归 **81 项全部通过**（日志 `evidence/test-logs/d3-03-review-fix-device.log`）。
+
+### PR #157 独立审核修复后验证（PASS）
+
+- P1-01：同账号 A→B 迟到响应丢弃、A→B→A 快速切换、退出页面迟到读取清理（JVM 可控延迟测试）
+- P1-02：打开 A 切换已取消 B 不继承项目/素材/请求；B 缺少权威请求拒绝重提；PendingCreate 费用确认但复用原幂等键（JVM）
+- P2-03：`ReplayResumeDeviceTest` 真机验证合法索引、逐 TS 包同步字节、完整包边界截断、后续包损坏、校验后分片变化、提交前复核不删除分片（真机）
+- P2-04：任务切换/退出页面/登出后旧确认失效、双击确认仅恢复一次（JVM + Compose）
 
 ### 继续验证（PASS）
 

@@ -318,6 +318,19 @@ internal class AiAudioUploadCoordinator(
         }
     }
 
+    override suspend fun taskRecord(scope: AiAccountScope, taskId: String): AiUploadTaskRecord? {
+        if (activeScope() != scope) return null
+        return taskMutex.withLock {
+            if (activeScope() != scope) return@withLock null
+            when (val loaded = taskStore.load(scope, taskId)) {
+                is AiUploadTaskLoadResult.Found -> loaded.record
+                AiUploadTaskLoadResult.Missing,
+                is AiUploadTaskLoadResult.Unreadable,
+                -> null
+            }
+        }
+    }
+
     override suspend fun assetIdFor(taskId: String): String? {
         val scope = activeScope() ?: return null
         return taskMutex.withLock {

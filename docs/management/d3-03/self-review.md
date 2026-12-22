@@ -39,6 +39,19 @@
 6. **Compose 新测试选择器歧义（P2 测试问题）**：`重新下载`/`核验原请求` 文案在弹窗与按钮重复导致多节点断言失败。
    - 已整改：测试改为断言弹窗确认 tag 与唯一说明文案，复跑通过。
 
+## PR #157 独立审核问题修复（第二轮自审）
+
+| 审核项 | 发现 | 修复 | 验证 |
+| --- | --- | --- | --- |
+| P1-01 同账号任务异步隔离 | 仅 scope/scopeEpoch 无法区分同账号连续打开任务，迟到 A 响应可能覆盖 B | `ActionContext` 增导航代次；打开/退出/切换推进代次并取消旧页面读取/同步/确认；snapshot/uploadState/asset/review/clipQueue/extras/guard/poll 写入前重新校验 | `openingTaskDropsLateResponseFromPreviousTaskAndSupportsRapidTaskSwitch`、`leavingTaskPageBeforeResponseDropsLateReadAndClearsConfirmation` |
+| P1-02 请求/素材上下文隔离 | 打开新任务保留旧 source/project/lastRequest；已取消任务可能用旧请求重提；缺少上传完成未创建分析的确认 | 打开前清空任务上下文与 saved job；从权威 record/binding 恢复；`lastRequestTaskId` 绑定任务；无权威请求拒绝重提；新增 `PendingCreate` 费用确认 | `switchingFromTaskAToCancelledTaskB...`、`cancelledTaskWithoutAuthoritativeRequestRefusesResubmit`、`pendingCreateRequiresExplicitCostConfirmation...` |
+| P2-03 回放续传分片校验 | 只校验首字节与结构长度，缺权威完整性信息仍可续传；执行前未重复校验 | 合法索引文件名/范围；全量 TS 包同步字节；journal 分片长度+SHA-256 证据；区分结构与完整性；点击续传与协调器 submit 双重校验；下载器仅复用证据匹配分片 | `ReplayResumeRulesTest`、`ReplayResumeDeviceTest`（含后续包损坏/完整包边界截断/非法索引/校验后变化/提交前复核） |
+| P2-04 确认绑定任务身份 | `showVerifyOriginalDialog` 布尔状态在切换任务后迟到确认可能触发当前任务恢复 | `RecoveryConfirmation` 绑定 epoch+scope+taskId+navigation+kind；切换/退出/登出失效；确认前复核状态；同步消费令牌防双击；账号/任务隔离 | `verifyConfirmationInvalidAfterTaskSwitchAndDoubleConfirmOnlyRunsOnce`、`D3AiRecoveryUiTest` |
+
+- 根因修复：`ReplayDownloadCoordinator.submit` 写新 journal 时曾会清空既有 `segmentManifest`，已改为同任务同来源时保留 `downloadedBytes/segmentCount/completedSegments/segmentManifest`，并在执行真正续传前再次校验。
+- 根因修复：`ensureJobExtras` 原独立协程未随导航取消，已改用可取消 `extrasJob` 并在 `clipExports.restore` 前后重新校验导航代次与 jobId。
+- 根因修复：实际提交续传失败时 ViewModel 将 `replayResume` 置回 `NeedsReparse`，避免 UI 仍显示“继续下载”。
+
 ## 结论
 
-未发现剩余 P0/P1 缺陷；P2 问题已在本批范围内整改。仍存在的外部验证限制记录在 `remaining-issues.md`，未将未执行项标记为 PASS。
+未发现剩余 P0/P1 缺陷；P2 问题已在本批范围内整改。PR #157 独立审核四项问题均已集中修复并通过 JVM（1087 项）、受影响真机回归（81 项）、构建与 Lint 门禁。仍存在的外部验证限制记录在 `remaining-issues.md`，未将未执行项标记为 PASS。

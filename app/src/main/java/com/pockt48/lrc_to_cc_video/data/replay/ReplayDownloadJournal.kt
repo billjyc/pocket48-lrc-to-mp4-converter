@@ -37,6 +37,8 @@ internal class ReplayDownloadJournal @Inject constructor(
         /** active / saved / failed / cancelled */
         val status: String = ACTIVE,
         val message: String = "",
+        /** 已完成分片的权威完整性清单（长度 + SHA-256），旧版本记录为空表示无法确认完整性。 */
+        val segmentManifest: String = "",
     ) {
         fun source(): ReplayMediaSource? = if (playlistUrl.isBlank()) {
             null
@@ -70,6 +72,7 @@ internal class ReplayDownloadJournal @Inject constructor(
                 assetId = json.optString("assetId"),
                 status = json.optString("status", ACTIVE),
                 message = json.optString("message"),
+                segmentManifest = json.optString("segmentManifest"),
             ).takeIf { it.id.isNotBlank() }
         }
     } catch (error: Exception) {
@@ -91,6 +94,7 @@ internal class ReplayDownloadJournal @Inject constructor(
             .put("assetId", record.assetId)
             .put("status", record.status)
             .put("message", record.message)
+            .put("segmentManifest", record.segmentManifest)
         var stream: java.io.FileOutputStream? = null
         try {
             stream = file.startWrite()

@@ -28,6 +28,34 @@
 - `AiUploadTaskState.Interrupted` 增加 `needsVerification`；`Failed` 增加 `needsVerification`（均有默认值，保持兼容）。
 - `ReplayResumeStatus` / `ReplayResumeCheck` / `ReplayResumeEvidence` / `ReplayResumeRules`：纯领域续传判定。
 - `ResultOrigin`：成片页进入来源，替代单个全局布尔变量。
+- 回放 journal 增加 `segmentManifest`（分片索引、长度、SHA-256 清单）；`ReplaySegmentProof` / `ReplaySegmentManifest` 负责编解码与摘要计算。
+- `ReplayDownloadFiles.SegmentInspection` 区分 `structureValid` 与 `integrityConfirmed`，缺权威证据时保守返回 `NeedsReparse`。
+
+## 3.1 PR #157 独立审核修复设计
+
+### P1-01 同账号任务异步隔离
+- `ActionContext` 新增 `navigation` 代次；`isCurrent(context)` 同时校验账号 scopeEpoch、scope 与任务导航代次。
+- `openTaskFromCenter` 先推进 `taskNavEpoch`、取消 `taskOpenJob` / `pollJob` / `fakeSimulationJob`，再创建新读取；所有 snapshot、uploadState、asset、binding、record、review、clipQueue、extras、guard、poll 写入前都经 `isCurrent` + job/task 身份校验。
+- `extrasJob` 单独跟踪并在导航变化时取消；`ensureJobExtras` 在任何外部状态写入和 `clipExports.restore` 前重新校验。
+- `LeaveToHome` / `handleBack` 退出任务页时推进代次并清理确认，不取消真实后台上传或导出任务。
+
+### P1-02 AI 任务请求及素材上下文隔离
+- 打开任务前 `resetTaskScopedContextForOpen` 清空 `lastRequest/lastTaskId/lastRequestTaskId`、素材指纹、`source`、`consent`、`job`、`results`、`review`、`preview`、`reanalysis`、`clipExport`、确认与重分析临时字段，并清除旧 saved job。
+- 从 `AiAudioUploads.taskRecord`、`AiProjectBindingStore`、`assets.verify` 恢复当前任务真实 request / asset / project；缺少绑定不继承旧 projectId；缺少素材显示待关联/不可用提示。
+- `currentAuthoritativeRequest` 只在 `lastRequestTaskId == 当前 uploadTaskId` 时允许兜底；已取消任务无权威请求时拒绝重新提交；提交前校验当前任务身份与请求一致性，执行后再次校验身份。
+- `AiRecoveryRules` 新增 `PendingCreate`：上传完成尚未创建分析任务时，恢复必须经费用确认弹窗，复用原 taskId 与原幂等键。
+
+### P2-03 回放续传分片校验
+- 分片文件名必须匹配 `^(0|[1-9][0-9]*)\.ts$`，索引唯一且小于 journal 记录的分片总数。
+- 校验每个 188 字节 TS 包的同步字节（扫描整个文件），而非仅首字节。
+- 下载器在分片改名成功后回调协调器，持久化 `{index, bytes, sha256}` 证据及下载字节/完成数；旧记录无清单时只判定结构有效、完整性未确认。
+- 校验时同时输出结构有效性与完整性确认结果；`ReplayResumeRules` 仅在两者均通过且来源/状态匹配时返回 `Available`。
+- 用户点击继续下载时 ViewModel 重新校验；协调器 `submit` 在状态为同任务 `Interrupted` 时再次校验，失败抛错且不删除分片；下载器仅复用与权威清单匹配的现有分片，否则只重新下载当前任务该分片。
+
+### P2-04 核验确认绑定任务身份
+- `RecoveryConfirmation` 绑定 `epoch + accountScope + taskId + navigation + kind`；弹窗仅表示存在待确认动作。
+- 任务切换、账号切换/登出、退出页面、新任务打开均清除确认并推进导航代次。
+- 确认事件执行前重新校验账号、代次、当前任务 ID、未在处理中且当前状态仍为同类需确认动作；同步消费确认令牌后再恢复，双击/重复事件不会发起第二次请求。
 
 ## 4. 恢复判定统一
 

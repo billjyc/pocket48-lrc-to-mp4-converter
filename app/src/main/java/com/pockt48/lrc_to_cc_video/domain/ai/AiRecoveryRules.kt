@@ -1,5 +1,6 @@
 package com.pockt48.lrc_to_cc_video.domain.ai
 
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudioUploadStage
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadTaskRecord
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadTaskState
 
@@ -10,6 +11,9 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadTaskState
 internal enum class AiRecoveryKind {
     /** 创建分析请求可能已受理，只能核验原请求（复用冻结参数与原幂等键）。 */
     CreateOutcomeUnknown,
+
+    /** 上传已完成但尚未创建分析任务，继续可能产生分析费用，需要显式确认。 */
+    PendingCreate,
 
     /** 普通上传/提取中断，可按原任务恢复。 */
     ResumeUpload,
@@ -44,6 +48,14 @@ internal object AiRecoveryRules {
                 AiRecoveryDecision(
                     kind = AiRecoveryKind.CreateOutcomeUnknown,
                     canVerifyOriginal = true,
+                    requiresExplicitConfirmation = true,
+                    mayIncurCost = true,
+                )
+            } else if (task.stage == AiAudioUploadStage.CreatingJob && task.recoverable) {
+                // 上传/核验已完成，但尚未真正创建云端分析任务：继续会触发创建并可能计费。
+                AiRecoveryDecision(
+                    kind = AiRecoveryKind.PendingCreate,
+                    canResumeUpload = true,
                     requiresExplicitConfirmation = true,
                     mayIncurCost = true,
                 )
