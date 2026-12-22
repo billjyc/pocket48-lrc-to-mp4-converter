@@ -234,8 +234,8 @@ class Ai03CloseoutDeviceTest {
         resultByJob[jobId] = result
     }
 
-    private fun saveFrame(retriever: MediaMetadataRetriever, timeUs: Long, file: File) {
-        val bitmap = support.frameAt(retriever, timeUs)
+    private fun saveFrame(source: File, timeUs: Long, file: File) {
+        val bitmap = support.frameAt(source, timeUs)
         try {
             file.parentFile?.mkdirs()
             FileOutputStream(file).use { out -> bitmap.compress(Bitmap.CompressFormat.PNG, 100, out) }
@@ -547,25 +547,25 @@ class Ai03CloseoutDeviceTest {
                     assertEquals("yes", retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO))
                     assertEquals("960", retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH))
                     assertEquals("540", retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT))
-                    val first = support.frameStats(retriever, 33_000L)
+                    val first = support.frameStats(local, 33_000L)
                     assertTrue("片段首帧应为原片区间内蓝底（非源 0s 红闪）：$first", first.red < first.pixels / 10 && first.blue > first.pixels * 8 / 10)
-                    saveFrame(retriever, 33_000L, File(evidence, "clip-${index + 1}-first-33ms.png"))
+                    saveFrame(local, 33_000L, File(evidence, "clip-${index + 1}-first-33ms.png"))
                     if (index == 1) {
-                        val beforePulse = support.frameStats(retriever, 100_000L)
-                        val pulse = support.frameStats(retriever, 233_000L)
+                        val beforePulse = support.frameStats(local, 100_000L)
+                        val pulse = support.frameStats(local, 233_000L)
                         assertTrue("第二段红闪前(100ms)应为蓝底：$beforePulse", beforePulse.blue > beforePulse.pixels * 6 / 10)
                         assertTrue("源 10.0s 红闪应映射到编辑后片段的 200ms：$pulse", pulse.red > pulse.pixels * 6 / 10)
-                        saveFrame(retriever, 233_000L, File(evidence, "clip-2-pulse-233ms.png"))
+                        saveFrame(local, 233_000L, File(evidence, "clip-2-pulse-233ms.png"))
                     }
                     val appear = if (index == 0) 1_000L else 2_200L
-                    val beforeAppear = support.frameStats(retriever, (appear - 250L) * 1_000L)
-                    val afterAppear = support.frameStats(retriever, (appear + 450L) * 1_000L)
+                    val beforeAppear = support.frameStats(local, (appear - 250L) * 1_000L)
+                    val afterAppear = support.frameStats(local, (appear + 450L) * 1_000L)
                     assertTrue(
                         "弹幕应在编辑后片段 ${appear}ms 后出现且偏移只应用一次：before=$beforeAppear after=$afterAppear",
                         afterAppear.text >= beforeAppear.text + 150,
                     )
-                    saveFrame(retriever, (appear - 250L) * 1_000L, File(evidence, "clip-${index + 1}-before-danmaku.png"))
-                    saveFrame(retriever, (appear + 450L) * 1_000L, File(evidence, "clip-${index + 1}-after-danmaku.png"))
+                    saveFrame(local, (appear - 250L) * 1_000L, File(evidence, "clip-${index + 1}-before-danmaku.png"))
+                    saveFrame(local, (appear + 450L) * 1_000L, File(evidence, "clip-${index + 1}-after-danmaku.png"))
                     metadata.appendLine(
                         "clip${index + 1}: title=${item.clip.title} filename=${item.filename} uri=$uri sha256=$sha " +
                             "bytes=${local.length()} durationMs=$actualDuration tracks=$tracks first=[$first] " +
