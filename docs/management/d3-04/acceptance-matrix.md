@@ -84,3 +84,15 @@
 | 专项 D（D01–D25） | 25 项客户端/Mock 可验证 | 0 | 真实付费服务与生产库验证（按范围禁止） | 与真实供应商计费等价结论 | 0 |
 | 专项 E | 已执行语义/尺寸/字体项 | 0 | 0 | 横屏全页、人工 TalkBack、真实键盘 | 0 |
 | 专项 F | 19 MP4 本轮 + 3 历史 | 0 | 0 | 10m/30m 长视频本轮未重跑（历史基线） | 0 |
+
+## 八、Review Fix 01（PR #158 审核整改）
+
+完整整改表与证据索引见 [REVIEW-FIX-01.md](REVIEW-FIX-01.md)。
+
+| 编号 | 场景 | 结果 | 本轮证据 |
+| --- | --- | --- | --- |
+| P1-01 | 下载服务启动失败回滚/重提/竞态/运行身份隔离 | **PASS** | `ReplayDownloadCoordinatorStartFailureTest` T01–T15（修复前 11/15 失败，修复后 15/15 通过）；JVM 1139 通过；既有设备回归通过 |
+| P2-01 | 真实可解码 HLS 下载/恢复/remux/adopt/预览/导出 + 主机校验 | **PASS**（真实供应商外网 BLOCKED） | `RealHlsMediaDeviceTest` 13/13；`RealHlsProcessDeathDeviceTest` H10 强杀恢复；14 个真实 MP4 `ffprobe`/`ffmpeg` 全量 PASS（见 [real-hls-media-verification.md](real-hls-media-verification.md)） |
+| P2-02 | Python 后端隔离环境、后端完整测试、AI01–AI20 模拟计费矩阵 | **PASS**（真实计费 BLOCKED，物理 Android↔本地 API 跨进程 NOT TESTED） | 775 passed/3 skipped/0 failed；AI 矩阵 21 行 PASS；真实供应商调用 0、付费 0 元（见 [backend-isolated-verification.md](backend-isolated-verification.md)） |
+| P2-03 | 390dp 矩阵、横屏/重建、真实 URI 权限撤销恢复、分屏入口、Compose 无障碍 | **PASS WITH NOTES**（真实 TalkBack 人工听审/语音听审 NOT TESTED） | 新增 21 项设备/Compose 测试通过；分屏 dumpsys/截图；人工步骤记录（见 [ui-accessibility-review-fix.md](ui-accessibility-review-fix.md)） |
+| EXTRA-01 | 重新下载与手动素材绑定一致性 | **PASS**（修复 P1 缺陷 D3-04-D05） | `EditorViewModelTest` 新增 6 项回归通过；行为与确认文案一致 |

@@ -1,0 +1,24 @@
+WARNING:pocket48_summarizer.mobile.worker:Mobile stage failed: stage=transcribing code=remote_outcome_unknown retryable=False
+WARNING:pocket48_summarizer.mobile.worker:Mobile stage failed: stage=transcribing code=budget_exceeded retryable=False
+[AI01] 同一幂等键连续提交 -> PASS {"httpCreateRequests": 2, "httpQueryRequests": 0, "jobsAdded": 1, "uploadIdReused": true, "jobIdSame": true, "idempotencyKeyConsistent": true}
+[AI02] 同一幂等键并发提交 -> PASS {"httpCreateRequests": 5, "statuses": [202], "jobsAdded": 1, "distinctJobIds": 1}
+[AI03] 服务端创建成功但客户端响应丢失 -> PASS {"httpCreateRequests": 2, "jobsAdded": 1, "jobIdReused": true, "uploadIdReused": true}
+[AI04] 首次请求未发送成功 -> PASS {"attemptedCreate": 1, "httpCreateRequests": 1, "jobsAdded": 1, "uploadIdReused": true, "idempotencyKeyConsistent": true}
+[AI05] 创建结果未知后重新进入任务中心 -> PASS {"httpCreateRequests": 2, "httpQueryRequests": 0, "jobsAdded": 1, "jobIdReused": true, "clientFinalState": "queued"}
+[AI06] 原请求核验 -> PASS {"requestDigestSame": true, "resourceIdSame": true, "idempotencyKeySame": true}
+[AI07] 原请求核验再次超时 -> PASS {"httpCreateRequests": 4, "jobsAdded": 1, "distinctIdempotencyKeys": 1, "jobIdReused": true, "uploadIdReused": true}
+[AI08] 同幂等键不同参数 -> PASS {"httpCreateRequests": 2, "conflictStatus": 409, "errorCode": "idempotency_conflict", "jobsAdded": 1, "frozenParamsUnchanged": true}
+[AI09] 已知 jobId 只读同步 -> PASS {"httpCreateRequests": 1, "httpQueryRequests": 0, "jobsAdded": 0, "fakeAsrCalls": 0, "fakeLlmCalls": 0, "clientFinalState": "queued"}
+[AI10] Android 进程重启 -> PASS {"httpCreateRequests": 1, "jobsAdded": 0, "jobIdReused": true, "uploadIdReused": true, "clientFinalState": "queued"}
+[AI11] API 重启 -> PASS {"httpCreateRequestsAfterRestart": 1, "jobsAdded": 0, "jobIdReused": true, "resultStable": true, "statusBefore": "completed", "statusAfter": "completed"}
+[AI12] Worker 重启 -> PASS {"fakeAsrCallsDelta": 0, "fakeLlmCallsDelta": 0, "jobsAdded": 0, "autoReplay": false}
+[AI13] 上传已完成但未创建分析任务 -> PASS {"httpCreateRequests": 1, "jobsBeforeCreate": 0, "uploadsAdded": 1, "completeIdempotent": true, "jobsAddedAfterCreate": 1, "uploadIdReused": true}
+[AI14] 用户退出登录后重新登录 -> PASS {"httpCreateRequests": 1, "jobsAdded": 1, "jobVisibleAfterRelogin": true, "uploadIdReused": true}
+[AI15] A→B→A 账号切换 -> PASS {"bobCanReadAliceJob": false, "aliceRestoredJob": true, "jobsAdded": 0, "tokensIsolated": true}
+[AI16] 旧账号请求迟到 -> PASS {"lateOldTokenStatus": 401, "dataLeaked": false, "jobsAdded": 0}
+[AI17] AI 分析完成后重复查看 -> PASS {"httpCreateRequests": 1, "httpResultQueries": 3, "jobsAdded": 0, "fakeAsrCalls": 0, "fakeLlmCalls": 0, "resultVersionStable": true}
+[AI18] AI 片段重复导出 -> PASS {"httpCreateRequests": 1, "jobsAdded": 0, "fakeAsrCalls": 0, "fakeLlmCalls": 0, "note": "后端无片段导出接口；Android 片段导出只复用结果快照，不创建新分析任务"}
+[AI19] 模拟供应商请求结果未知 -> PASS {"fakeAsrCalls": 1, "fakeAsrCallsAfterRetry": 1, "autoReplay": false, "clientFinalState": "failed", "errorCode": "remote_outcome_unknown", "budgetLedger": {"id": 1, "currency": "CNY", "limit_micros": 5000000, "spent_micros": 0, "reserved_micros": 0, "unknown_micros": 1440000, "guard_state": "ok", "pricing_version": "cn-2026-12", "updated_ms": 1797924739688}, "budgetCallStates": [["asr", "unknown"]], "httpCreateRequests": 1}
+[AI20-BUDGET] 模拟预算不足 -> PASS {"httpCreateRequests": 1, "fakeAsrCalls": 0, "fakeLlmCalls": 0, "clientFinalState": "failed", "errorCode": "budget_exceeded", "budgetLedger": {"id": 1, "currency": "CNY", "limit_micros": 5000000, "spent_micros": 0, "reserved_micros": 3600000, "unknown_micros": 0, "guard_state": "ok", "pricing_version": "cn-2026-12", "updated_ms": 1}, "reservedMicros": 3600000, "spentMicros": 0}
+[AI20-AUTH] 模拟预算不足及授权已消费（一次性授权） -> PASS {"httpCreateRequests": 2, "secondCreateStatus": 409, "errorCode": "one_job_limit_reached", "jobsAdded": 1, "gateState": "consumed", "gateJobMatchesFirst": true, "httpCreateActions": 1}
+{"passedRows": 21, "json": "docs/management/d3-04/evidence/review-fix-01/backend-isolated/ai-matrix.json"}

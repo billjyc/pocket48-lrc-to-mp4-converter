@@ -46,3 +46,14 @@
 3. 零重复计费/幂等/账号隔离：满足（零真实付费；Mock/Fake 证据边界已明确）。
 4. 真实导出媒体质量：满足（19 个本轮 MP4 + 历史强杀 3 个）。
 5. UI/无障碍：核心显示矩阵与 Compose 语义通过；人工/横屏子项 NOT TESTED 已记录，建议后续补齐但不阻塞本阶段关闭。
+
+## Review Fix 01 更新（PR #158 独立审核整改）
+
+| 原缺口/问题 | 本轮整改与证据 | 更新状态 |
+| --- | --- | --- |
+| 后端隔离验证/AI 防重复计费未执行（P2-02） | 独立 Python 3.12 环境（`/tmp/pocket48-d3-04-review-python`）安装锁定依赖；后端完整 pytest **775 passed / 3 skipped / 0 failed**；隔离 API + 临时 SQLite + 隔离 Worker + Fake ASR/LLM 的 AI01–AI20 矩阵 **21 行 PASS**；真实调用 0、付费 0 元。详见 [backend-isolated-verification.md](backend-isolated-verification.md) | 后端隔离与矩阵 **PASS**；真实供应商计费仍 BLOCKED（范围禁止）；物理 Android 客户端↔本地 API 跨进程联调 **NOT TESTED** |
+| 390dp 独立夹具、横屏新页面、真实权限撤销、分屏、TalkBack（P2-03） | 新增 390dp×3 字体×浅深色 11 项、844×390 横屏 1 项、真机旋转/重建 1 项、真实 URI `SecurityException`/权限撤销恢复 3 项、Compose 无障碍语义 5 项，共 **21 项设备/Compose 测试通过**；真机分屏主窗入口 dumpsys + 截图；AI 恢复按钮触控高度修复为 ≥48dp。详见 [ui-accessibility-review-fix.md](ui-accessibility-review-fix.md) | 390dp/横屏/权限/Compose 语义 **PASS**；分屏入口已实测，导出中动态切换全组合 **NOT TESTED**（人工步骤已给出）；真实 TalkBack/语音听审 **NOT TESTED**（设备无 TalkBack，未擅自启用） |
+| 下载服务启动失败永久卡住（P1-01） | attempt 运行身份 + 启动失败回滚 + 服务回执身份校验；T01–T15 回归；保留有效分片/manifest。详见 [service-start-failure-recovery.md](service-start-failure-recovery.md) | 修复并回归 **PASS** |
+| 重新下载与素材绑定违反确认文案（EXTRA-01） | 修复手动保护提前清除、重下路径清除保护、可复用素材静默替换；新增 6 项 JVM 回归 | 修复并回归 **PASS** |
+
+更新后结论：**建议关闭（PASS WITH NOTES）**；X1–X8 与 Review Fix 01 项均有本轮证据；真实付费/真实供应商外网链路按范围 BLOCKED，真实 TalkBack 人工听审与分屏长导出人工组合为 NOT TESTED（提供步骤），无未解决 P0/P1。

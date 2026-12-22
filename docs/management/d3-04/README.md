@@ -59,3 +59,16 @@
 - 未直接合并 main、未关闭 GitHub Issue、未发布正式版本。
 - 仓库不提交 APK、AAB、MP4 原始文件、缓存或真实凭据；媒体只保留脱敏 `.verify.txt` 与元数据。
 - 网络/外部限制与未验证事项详见 [remaining-issues.md](remaining-issues.md)。
+
+## Review Fix 01（PR #158 独立审核整改）
+
+- 审核基线 `58529cd85ce384e2d2ef8ea2fe5d32e86945e033` → 本次整改见 [REVIEW-FIX-01.md](REVIEW-FIX-01.md)。
+- 新增文档：[service-start-failure-recovery.md](service-start-failure-recovery.md)、[real-hls-media-verification.md](real-hls-media-verification.md)、[backend-isolated-verification.md](backend-isolated-verification.md)、[ui-accessibility-review-fix.md](ui-accessibility-review-fix.md)。
+- 新增证据目录：`evidence/review-fix-01/`（`service-start`、`real-hls`、`backend-isolated`、`device`、`accessibility`、`screenshots`、`test-logs`）。
+- 结果摘要：
+  - P1-01 下载服务启动失败回滚与 attempt 运行身份隔离已修复（修复前 11/15 失败 → 修复后 15/15 通过）；
+  - EXTRA-01 重新下载/可复用素材静默清除手动保护并替换底片缺陷已修复（新增 6 项 JVM 回归）；
+  - P2-01 真实 FFmpeg HLS 媒体端到端设备矩阵 H01–H14 全部通过（含真实 `am force-stop` 进程强杀恢复），14 个真实 MP4 主机 `ffprobe`/`ffmpeg` 全量校验 PASS；
+  - P2-02 独立 Python 3.12 环境后端完整 pytest **775 passed / 3 skipped / 0 failed**；隔离 API + 临时 SQLite + 隔离 Worker + Fake ASR/LLM 的 AI01–AI20 矩阵 21 行全部 PASS；真实付费 0 元；
+  - P2-03 390dp×3 字体×浅深色、844×390 横屏、真机旋转/重建、真实 URI 权限撤销/恢复、Compose 无障碍语义共 21 项新增设备测试通过；真实 TalkBack 人工听审/语音听审 NOT TESTED 并附人工步骤。
+- 实测门禁：JVM **1139 tests / 0 failures / 0 errors / 0 skipped**（基线 1118 + 新增 21）；Debug/AndroidTest APK 构建成功；Debug/Release Lint **0 errors**；既有设备回归 63 项通过。

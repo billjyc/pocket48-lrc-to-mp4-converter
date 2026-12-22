@@ -1,0 +1,11 @@
+== 生成 a_720p30_30s：1280x720@30 30s hls_time=3s
+   segments=10 bytes=6191780 probe=1280x720@30/1 v=h264 a=aac/48000
+== 生成 b_1080p30_60s：1920x1080@30 60s hls_time=4s
+   segments=15 bytes=26170540 probe=1920x1080@30/1 v=h264 a=aac/48000
+== 生成 c_720p30_30s_variant：1280x720@30 30s hls_time=3s
+   segments=10 bytes=6190464 probe=1280x720@30/1 v=h264 a=aac/48000
+真实 HLS 夹具已生成：/tmp/pocket48-d3-04-real-hls
+a_720p30_30s
+b_1080p30_60s
+c_720p30_30s_variant
+fixtures.properties

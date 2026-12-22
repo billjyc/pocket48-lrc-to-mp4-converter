@@ -97,3 +97,15 @@
 | AI 操作确认框打开期间账号变化 | PASS | `verifyConfirmationInvalidAfterTaskSwitchAndDoubleConfirmOnlyRunsOnce`（登出/切任务后迟到确认失效） |
 
 结论：本轮测试未发现旧账号任务、摘要、素材、确认或导航短暂展示给其他账号的路径；`AiWorkspaceViewModel` 与 `TaskCenterViewModel` 的所有可见状态写入均按账号作用域和代次校验。真实登录态与真实服务端隔离依赖真实服务（本轮 BLOCKED/未调用）。
+
+## Review Fix 01 补充（P2-02：隔离后端验证与 AI01–AI20 矩阵）
+
+原“后端离线依赖缺失无法运行测试”已解决，但历史客户端/Mock 结论保留为历史证据，本轮新增独立执行结果如下：
+
+- 隔离环境：`/tmp/pocket48-d3-04-review-python`（Python 3.12.12，`uv venv` + `requirements.lock` + `--no-deps -e`），未改系统 Python/正式环境/生产 `.env`；后端提交 `c3fc00c` 工作区干净、未修改后端生产代码。
+- 后端完整 pytest：**775 passed / 3 skipped / 0 failed**（118.07s；临时 DATA_DIR/SQLite，provider 全 Fake/Mock/`httpx.MockTransport`；`evidence/review-fix-01/backend-isolated/pytest-full.log`）。
+- 隔离端到端矩阵：正式 FastAPI 路由 + `MobileService`/`MobileRepository` + 临时 SQLite + 正式 `MobileWorker` + Fake ASR/LLM（AI19/20 用真实 `MobileAnalysis` + `httpx.MockTransport`）：
+  - 覆盖 AI01–AI20（AI20 拆预算不足与一次性授权两行）共 **21 行 PASS**，逐行 HTTP 创建/查询次数、DB 新增 Job/upload 复用/jobId 复用、幂等键、冻结参数、Fake ASR/LLM 调用次数、账本 reserved/spent/unknown、是否自动重放、最终状态均记录于 `evidence/review-fix-01/backend-isolated/ai-matrix.log` 与 `ai-matrix.json`。
+  - 关键结果：同键/并发/响应丢失/再次超时均 1 Job；同键不同参数 409；重开/API重启/Worker重启/登出重登/A→B→A 切换/旧 token 迟到均不新建、不泄露；AI19 结果未知仅调用 1 次 ASR、`unknown_micros=1,440,000`、无自动重放；AI20 预算不足零供应商调用、`budget_exceeded`；一次性授权消费后第二任务 409 `one_job_limit_reached`。
+- 边界：所有供应商调用均为模拟/Fake，**不等价真实供应商计费流水**；真实付费 0 元，真实计费流水 BLOCKED（按范围禁止）。物理 Android 客户端（adb reverse）与本地隔离 API 的跨进程联合执行 **NOT TESTED**；Android 客户端幂等/账号隔离由既有 JVM 测试覆盖，未绕过正式 HTTPS/作用域契约。
+- 复现：`docs/management/d3-04/scripts/backend-isolated/run_isolated_backend_verification.sh`；详细说明 [backend-isolated-verification.md](backend-isolated-verification.md)。

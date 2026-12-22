@@ -103,3 +103,19 @@
 - `evidence/media-verification/*.verify.txt` 与设备端元数据文本
 - `evidence/screenshots/11–14*.png`
 - `evidence/device/device-info.txt`
+
+## Review Fix 01（PR #158 独立审核整改）实测结果
+
+- 审核基线：`58529cd85ce384e2d2ef8ea2fe5d32e86945e033`；开发分支 `fix/d3-04-final-acceptance`。
+- **JVM**：`./gradlew :app:testDebugUnitTest --rerun-tasks --console=plain` → **147 类 / 1139 tests / 0 failures / 0 errors / 0 skipped**（原 1118 基线 + 新增 21：`ReplayDownloadCoordinatorStartFailureTest` 15、`EditorViewModelTest` 6）。日志 `evidence/review-fix-01/test-logs/jvm-full-tests.log`。
+- **构建与 Lint**：`assembleDebug`、`assembleDebugAndroidTest` 成功；最终 `lintDebug` 0 errors / 155 warnings / 1 hint；`lintRelease` 0 errors / 153 warnings / 1 hint；本轮新增测试的配置宽度 Lint 警告已改用 `LocalWindowInfo` 消除；`ReplayDownloadCoordinator` API 31 类型判断改用类名避免 NewApi；本轮修改/新增文件无新增有效 Lint 警告（剩余为既有 `EditorViewModel:114 VisibleForTests`、Debug 既有 `DebugExportEngineReceiver ExportedReceiver`、`ReplayDownloadFiles:48 UsableSpace`）。日志 `evidence/review-fix-01/test-logs/final-gate.log`（首次 `build-and-lint.log` 因 NewApi 失败已修复并复跑通过）。
+- **真实 HLS 设备验收**：
+  - `RealHlsMediaDeviceTest` 13/13 OK；
+  - `RealHlsProcessDeathDeviceTest` H10 两阶段（stage2 `OK (1 test)`，stage1 由 `adb am force-stop` 真实强杀）；
+  - 14 个真实 MP4 主机 `ffprobe`/`ffmpeg` 全量校验 PASS（13 个 1280×720@30/900 帧/30.037s + H14 导出 1280×480@30/150 帧/5.013s）；
+  - 证据 `evidence/review-fix-01/real-hls/`。
+- **新增 UI/权限/横屏/无障碍设备测试**：`D3ReviewFix390DpUiTest`（11）、`D3AccessibilityReviewTest`（5）、`D3LandscapeFixturesReviewTest`（1）、`D3PermissionAccessReviewTest`（3）、`D3OrientationDeviceTest`（1）共 **21 项 OK (21 tests)**；日志 `evidence/review-fix-01/device/ui-review-fix-tests.log`。
+- **既有设备回归**：`ReplayNetworkMatrixDeviceTest`、`ReplayResumeDeviceTest`、`ReplayAssetReuseTest`、`D3RecoveryUiTest`、`D3CrossPageUiTest`、`TaskCenterScreenTest`、`TaskCenterNavigationStateTest`、`TaskCenterNavigationDeviceTest`、`ExportCoordinatorGateTest`、`ExportCoordinatorEngineTest` 共 63 项；批跑中 `ExportCoordinatorEngineTest` 10 项因同一 instrumentation 进程先前 MainActivity 场景遗留 host attached/未 resumed 被前台门禁拒绝，单独在新进程复跑 `ExportCoordinatorEngineTest` **OK (14 tests)**，其余 53 项批跑通过；无代码缺陷。日志 `evidence/review-fix-01/device/existing-device-regression.log`、`export-coordinator-engine-alone.log`。
+- **Python 后端隔离验证**：Python 3.12.12 / 后端 `c3fc00c`；`pytest -q` **775 passed / 3 skipped / 0 failed**（118.07s）；隔离 AI01–AI20 矩阵 **21 行 PASS**；真实供应商调用 0、真实付费 0 元。日志 `evidence/review-fix-01/backend-isolated/`。
+- **安全与清理**：测试结束恢复 Debug Provider 授权状态、清空测试创建的素材/任务/临时记录；设备退出分屏并恢复竖屏/字体 1.0；未修改正式应用/其他应用权限；未上传用户真实素材；未产生真实计费。
+- **Git 检查**：`git diff --check` / `git diff --cached --check` / 提交后 `git diff --check origin/main...HEAD` 见提交记录（最终提交后执行）。

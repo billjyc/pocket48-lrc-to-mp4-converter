@@ -51,3 +51,12 @@
 | #37 | 建议关闭（PASS WITH NOTES） | 子 Issue 全部完成/满足或可选未启动；无未解决 P0/P1；外部计费/部分人工场景作为后续验证项保留 |
 | 是否具备进入 UE 最终验收条件 | 具备（建议） | 核心功能、跨页、导出稳定性、媒体产物与账号安全均达标；建议 UE 验收时补人工 TalkBack/横屏/权限撤销与真实环境说明 |
 | 是否存在影响正式发布的 P0/P1 | 否（本批范围） | D3-04-D01 已修复；其余 P2 已处理/记录；正式签名与真实付费属发布/授权外部条件 |
+
+## Review Fix 01 补充（PR #158 独立审核整改）
+
+- 新增修复：D3-04-D04（P1 下载服务启动失败永久卡住，attempt 运行身份 + 回滚 + 服务回执校验）、D3-04-D05（P1 重新下载/可复用素材违反“不自动替换当前素材”文案）。
+- 新增验证：
+  - 真实 FFmpeg HLS 媒体 H01–H14 真机链路 + H10 真实 `am force-stop` 进程强杀恢复 + 14 个真实 MP4 主机 `ffprobe`/`ffmpeg` 全量校验 PASS（[real-hls-media-verification.md](real-hls-media-verification.md)）；
+  - 独立 Python 3.12 环境后端完整 pytest 775 passed/3 skipped/0 failed；AI01–AI20 隔离矩阵 21 行 PASS，零真实付费（[backend-isolated-verification.md](backend-isolated-verification.md)）；
+  - 390dp/横屏/真机旋转重建/真实 URI 权限撤销恢复/Compose 无障碍语义 21 项设备测试 PASS；真机分屏入口 dumpsys/截图（[ui-accessibility-review-fix.md](ui-accessibility-review-fix.md)）。
+- 更新后结论：**仍无未解决 P0/P1**；Epic #37 仍具备收尾条件（PASS WITH NOTES）；剩余限制为真实供应商外网/真实计费（按范围禁止或 BLOCKED）、真实 TalkBack 人工听审与语音听审及分屏长导出人工组合（NOT TESTED，步骤已提供）；未实施 #153。

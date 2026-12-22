@@ -1,0 +1,26 @@
+12-22 15:26:21.323 13640 13663 I System.out: REAL_HLS_OUTPUT name=h13_editor_preview.mp4 path=/storage/emulated/0/Android/data/com.pockt48.lrc_to_cc_video.debug/files/d304-real-hls-out/h13_editor_preview.mp4 bytes=5939922
+12-22 15:26:22.118 13640 13663 I System.out: REAL_HLS_STATS h13 previewReady=true durationUs=30038000 seekPositionUs=5000000
+12-22 15:26:23.786 13640 13663 I System.out: REAL_HLS_OUTPUT name=h14_downloaded_asset_only.mp4 path=/storage/emulated/0/Android/data/com.pockt48.lrc_to_cc_video.debug/files/d304-real-hls-out/h14_downloaded_asset_only.mp4 bytes=5939922
+12-22 15:26:27.323 13640 13663 I System.out: REAL_HLS_OUTPUT name=h14_export_composition.mp4 path=/storage/emulated/0/Android/data/com.pockt48.lrc_to_cc_video.debug/files/d304-real-hls-out/h14_export_composition.mp4 bytes=2029574
+12-22 15:26:27.323 13640 13663 I System.out: REAL_HLS_STATS h14 exportSaved=true uri=content://media/external/video/media/118883 outputBytes=2029574 durationUs=5000000
+12-22 15:26:29.035 13640 13663 I System.out: REAL_HLS_OUTPUT name=h02_resumed_after_30pct.mp4 path=/storage/emulated/0/Android/data/com.pockt48.lrc_to_cc_video.debug/files/d304-real-hls-out/h02_resumed_after_30pct.mp4 bytes=5939922
+12-22 15:26:29.036 13640 13663 I System.out: REAL_HLS_STATS h02 firstCompleted=3 reused=3 redownloaded=7 httpRequestsPhase1=3 bytesPhase1=2061232 httpRequestsPhase2=8 bytesPhase2=4130979
+12-22 15:26:30.757 13640 13663 I System.out: REAL_HLS_OUTPUT name=h03_resumed_after_70pct.mp4 path=/storage/emulated/0/Android/data/com.pockt48.lrc_to_cc_video.debug/files/d304-real-hls-out/h03_resumed_after_70pct.mp4 bytes=5939922
+12-22 15:26:30.758 13640 13663 I System.out: REAL_HLS_STATS h03 firstCompleted=7 reused=7 redownloaded=3 httpRequestsPhase1=7 bytesPhase1=4550164 httpRequestsPhase2=4 bytesPhase2=1642047
+12-22 15:26:32.328 13640 13663 I System.out: REAL_HLS_OUTPUT name=h05_deleted_single_segment.mp4 path=/storage/emulated/0/Android/data/com.pockt48.lrc_to_cc_video.debug/files/d304-real-hls-out/h05_deleted_single_segment.mp4 bytes=5939922
+12-22 15:26:32.329 13640 13663 I System.out: REAL_HLS_STATS h05 reused=4 redownloaded=6 httpRequestsPhase2=6 bytesPhase2=3720575
+12-22 15:26:34.140 13640 13663 I System.out: REAL_HLS_OUTPUT name=h09_same_url_content_change.mp4 path=/storage/emulated/0/Android/data/com.pockt48.lrc_to_cc_video.debug/files/d304-real-hls-out/h09_same_url_content_change.mp4 bytes=5939943
+12-22 15:26:34.142 13640 13663 I System.out: REAL_HLS_STATS h09 reused=6 redownloaded=4 sameUrlContentChangeDetectable=false requiresAuthoritativeProof=ETag-or-version
+12-22 15:26:35.843 13640 13663 I System.out: REAL_HLS_OUTPUT name=h06_playlist_403_reparse.mp4 path=/storage/emulated/0/Android/data/com.pockt48.lrc_to_cc_video.debug/files/d304-real-hls-out/h06_playlist_403_reparse.mp4 bytes=5939922
+12-22 15:26:35.843 13640 13663 I System.out: REAL_HLS_STATS h06 playlistRequests=1 segments=10 bytes=6192211
+12-22 15:26:37.490 13640 13663 I System.out: REAL_HLS_OUTPUT name=h01_720p30_30s.mp4 path=/storage/emulated/0/Android/data/com.pockt48.lrc_to_cc_video.debug/files/d304-real-hls-out/h01_720p30_30s.mp4 bytes=5939922
+12-22 15:26:37.492 13640 13663 I System.out: REAL_HLS_STATS h01 segments=10 completed=10 reused=0 redownloaded=10 httpRequests=11 bytes=6192211 outputBytes=5939922
+12-22 15:26:39.237 13640 13663 I System.out: REAL_HLS_OUTPUT name=h04_corrupt_single_segment.mp4 path=/storage/emulated/0/Android/data/com.pockt48.lrc_to_cc_video.debug/files/d304-real-hls-out/h04_corrupt_single_segment.mp4 bytes=5939922
+12-22 15:26:39.238 13640 13663 I System.out: REAL_HLS_STATS h04 reused=4 redownloaded=6 httpRequestsPhase2=6 bytesPhase2=3714183
+12-22 15:26:40.778 13640 13663 I System.out: REAL_HLS_STATS h12 duplicateStarts=0 httpRequests=0 assetReused=true assetVersion=1
+12-22 15:26:42.538 13640 13663 I System.out: REAL_HLS_OUTPUT name=h11_cancel_resubmit.mp4 path=/storage/emulated/0/Android/data/com.pockt48.lrc_to_cc_video.debug/files/d304-real-hls-out/h11_cancel_resubmit.mp4 bytes=5939922
+12-22 15:26:42.539 13640 13663 I System.out: REAL_HLS_STATS h11 cancelledCompleted=3 reused=3 redownloaded=7 httpRequestsPhase2=8 bytesPhase2=4130979
+12-22 15:26:44.290 13640 13663 I System.out: REAL_HLS_OUTPUT name=h08_query_change_single.mp4 path=/storage/emulated/0/Android/data/com.pockt48.lrc_to_cc_video.debug/files/d304-real-hls-out/h08_query_change_single.mp4 bytes=5939922
+12-22 15:26:44.291 13640 13663 I System.out: REAL_HLS_STATS h08 reused=4 redownloaded=6 httpRequestsPhase2=7 bytesPhase2=3714273
+12-22 15:26:45.954 13640 13663 I System.out: REAL_HLS_OUTPUT name=h07_expired_url_reparse.mp4 path=/storage/emulated/0/Android/data/com.pockt48.lrc_to_cc_video.debug/files/d304-real-hls-out/h07_expired_url_reparse.mp4 bytes=5939922
+12-22 15:26:45.954 13640 13663 I System.out: REAL_HLS_STATS h07 reused=0 redownloaded=10 httpRequestsPhase2=11 bytesPhase2=6192301

@@ -1,0 +1,4 @@
+Python 3.12.12
+backend_commit=c3fc00cff425fc5e8b0c3595d3876caaf3b83ad6
+backend_status=0 dirty files
+venv=/tmp/pocket48-d3-04-review-python

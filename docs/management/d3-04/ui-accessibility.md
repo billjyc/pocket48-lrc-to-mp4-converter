@@ -70,3 +70,18 @@
 - `D3RecoveryUiTest.replayRecoveryActionsRemainReachableAtNarrowWidthAndFontScale2`：360dp + 2.0 字体下“重新下载/知道了”可点击，且不误显示“继续下载”。
 
 以上两项已在本轮真机批次通过（`d3-04-device-regression.log`、`d3-04-ui-evidence.log`）。
+
+## Review Fix 01 补充（P2-03 专项补验）
+
+历史章节保留；本轮针对原 NOT TESTED 项新增执行结果（详见 [ui-accessibility-review-fix.md](ui-accessibility-review-fix.md)）：
+
+| 原缺口 | 本轮新增验证 | 更新状态 |
+| --- | --- | --- |
+| 390dp 独立夹具 NOT TESTED | `D3ReviewFix390DpUiTest`：390×844dp 独立夹具覆盖创作首页、作品库、任务中心列表/详情、下载恢复、重新下载确认、导出进度/取消确认、项目批量导出、AI 上传核验、AI 批量导出；字体 1.0/1.5/2.0 × 浅/深色；长标题/长文件名/空/错误状态 | **PASS**（11 项） |
+| 横屏新页面 NOT TESTED | 真机 `D3OrientationDeviceTest` 真实 MainActivity 横竖屏切换+横屏 Activity 重建+返回路径；`D3LandscapeFixturesReviewTest` 844×390 覆盖 8 类页面/弹窗，字体 1.0/2.0 | **PASS** |
+| 真实系统权限撤销 NOT TESTED | Debug 受控 `ReviewPermissionProvider` 真实构造 `SecurityException`/`FileNotFoundException`；真实 MediaStore 删除；`TaskDetailScreen` 前台 RESUMED 自动复核与点击打开前复核；恢复授权后恢复按钮；未撤销系统相册权限读取自有媒体代替真实拒绝 | **PASS**（3 项） |
+| 真机分屏临时失焦 NOT TESTED | 真机实际进入分屏（应用主窗 + 系统设置副窗），`dumpsys` 记录应用主窗 visible/resumed 与截图证据；临时失焦/后台/取消规则由 `ExportForegroundSession` JVM 测试、真机旋转/重建与既有设备测试覆盖；**导出运行期主动切换分屏/锁屏/旋转全组合未自动化**，提供人工步骤 | **PARTIAL**：分屏入口实测 PASS；长导出人工组合 NOT TESTED |
+| 真实 TalkBack 人工听审 NOT TESTED | 设备 `accessibility_enabled=0`、无 TalkBack，未擅自启用第三方无障碍；新增 `D3AccessibilityReviewTest` 5 项 Compose 语义/节点/选中态/禁用态/进度/弹窗模态/阅读顺序验证；AI 恢复按钮触控高度修复为 `heightIn(min=48.dp)`；提供人工听审步骤与预期 | Compose 语义 **PASS**；真实读屏/人工语音听审 **NOT TESTED** |
+| 触控高度 | 390dp 与横屏测试对主操作/恢复按钮断言 ≥44dp（生产主要按钮 48/52dp）；AI 恢复按钮由 40dp 提升至 ≥48dp | **PASS** |
+
+新增 21 项设备/Compose 测试日志：`evidence/review-fix-01/device/ui-review-fix-tests.log`（OK (21 tests)）。

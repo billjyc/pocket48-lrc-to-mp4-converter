@@ -40,3 +40,10 @@
 - 日志：`evidence/test-logs/d3-04-targeted-jvm.log`、`d3-04-replay-device.log`、`d3-04-device-regression.log`、`d3-04-ui-evidence.log`、`d3-04-ui-supplement.log`。
 - 截图：`evidence/screenshots/14_replay_reparse_required.png`、`11_home_task_dynamics.png`。
 - 文档：`replay-network-recovery.md`、`defect-register.md`、`test-results.md`。
+
+## Review Fix 01 补充（PR #158 独立审核整改）
+
+- **P1-01 下载服务启动失败**：成立并修复（缺陷 D3-04-D04）。新增 attempt 运行身份、启动异常分类与互斥回滚、保留有效分片/可信 manifest、服务回执携带 attempt 防旧终态覆盖；`ReplayDownloadCoordinatorStartFailureTest` T01–T15 修复前 11/15 失败、修复后全部通过。详见 [service-start-failure-recovery.md](service-start-failure-recovery.md)。
+- **P2-01 真实 HLS 媒体**：补齐真实 FFmpeg m3u8/MPEG-TS 夹具与 H01–H14 设备链路；H10 通过 `adb am force-stop` 真实强杀后恢复；14 个真实 MP4 经主机 `ffprobe`/`ffmpeg` 全量校验通过。H09 明确同 URL 内容替换缺少 ETag/版本证明时不可检测，不夸大能力。详见 [real-hls-media-verification.md](real-hls-media-verification.md)。
+- **EXTRA-01 重新下载与素材绑定**：成立并修复 P1（缺陷 D3-04-D05）——显式重新下载不再清除手动保护、可复用素材不再静默替换当前手动素材、提交失败不改写绑定；新增 6 项 JVM 回归。
+- 更新后结论：**建议关闭**；#150 全部 A01–A28 + Review Fix 01 项 PASS；真实供应商外网链路仍 BLOCKED，真实付费仍 BLOCKED（按范围禁止）。

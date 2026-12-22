@@ -1,0 +1,254 @@
+{
+  "environment": {
+    "python": "3.12.12",
+    "backendDir": "/Users/xli62/PycharmProjects/pocket48-summarizer",
+    "sandbox": "/var/folders/2p/sc66xm793kg456lhz8vl1tnw0000gp/T/p48-d304-review-ai-3tae6dxw",
+    "realProviderCalls": 0,
+    "realPaidAmountCny": 0
+  },
+  "rows": [
+    {
+      "code": "AI01",
+      "scenario": "同一幂等键连续提交",
+      "conclusion": "PASS",
+      "httpCreateRequests": 2,
+      "httpQueryRequests": 0,
+      "jobsAdded": 1,
+      "uploadIdReused": true,
+      "jobIdSame": true,
+      "idempotencyKeyConsistent": true
+    },
+    {
+      "code": "AI02",
+      "scenario": "同一幂等键并发提交",
+      "conclusion": "PASS",
+      "httpCreateRequests": 5,
+      "statuses": [
+        202
+      ],
+      "jobsAdded": 1,
+      "distinctJobIds": 1
+    },
+    {
+      "code": "AI03",
+      "scenario": "服务端创建成功但客户端响应丢失",
+      "conclusion": "PASS",
+      "httpCreateRequests": 2,
+      "jobsAdded": 1,
+      "jobIdReused": true,
+      "uploadIdReused": true
+    },
+    {
+      "code": "AI04",
+      "scenario": "首次请求未发送成功",
+      "conclusion": "PASS",
+      "attemptedCreate": 1,
+      "httpCreateRequests": 1,
+      "jobsAdded": 1,
+      "uploadIdReused": true,
+      "idempotencyKeyConsistent": true
+    },
+    {
+      "code": "AI05",
+      "scenario": "创建结果未知后重新进入任务中心",
+      "conclusion": "PASS",
+      "httpCreateRequests": 2,
+      "httpQueryRequests": 0,
+      "jobsAdded": 1,
+      "jobIdReused": true,
+      "clientFinalState": "queued"
+    },
+    {
+      "code": "AI06",
+      "scenario": "原请求核验",
+      "conclusion": "PASS",
+      "requestDigestSame": true,
+      "resourceIdSame": true,
+      "idempotencyKeySame": true
+    },
+    {
+      "code": "AI07",
+      "scenario": "原请求核验再次超时",
+      "conclusion": "PASS",
+      "httpCreateRequests": 4,
+      "jobsAdded": 1,
+      "distinctIdempotencyKeys": 1,
+      "jobIdReused": true,
+      "uploadIdReused": true
+    },
+    {
+      "code": "AI08",
+      "scenario": "同幂等键不同参数",
+      "conclusion": "PASS",
+      "httpCreateRequests": 2,
+      "conflictStatus": 409,
+      "errorCode": "idempotency_conflict",
+      "jobsAdded": 1,
+      "frozenParamsUnchanged": true
+    },
+    {
+      "code": "AI09",
+      "scenario": "已知 jobId 只读同步",
+      "conclusion": "PASS",
+      "httpCreateRequests": 1,
+      "httpQueryRequests": 0,
+      "jobsAdded": 0,
+      "fakeAsrCalls": 0,
+      "fakeLlmCalls": 0,
+      "clientFinalState": "queued"
+    },
+    {
+      "code": "AI10",
+      "scenario": "Android 进程重启",
+      "conclusion": "PASS",
+      "httpCreateRequests": 1,
+      "jobsAdded": 0,
+      "jobIdReused": true,
+      "uploadIdReused": true,
+      "clientFinalState": "queued"
+    },
+    {
+      "code": "AI11",
+      "scenario": "API 重启",
+      "conclusion": "PASS",
+      "httpCreateRequestsAfterRestart": 1,
+      "jobsAdded": 0,
+      "jobIdReused": true,
+      "resultStable": true,
+      "statusBefore": "completed",
+      "statusAfter": "completed"
+    },
+    {
+      "code": "AI12",
+      "scenario": "Worker 重启",
+      "conclusion": "PASS",
+      "fakeAsrCallsDelta": 0,
+      "fakeLlmCallsDelta": 0,
+      "jobsAdded": 0,
+      "autoReplay": false
+    },
+    {
+      "code": "AI13",
+      "scenario": "上传已完成但未创建分析任务",
+      "conclusion": "PASS",
+      "httpCreateRequests": 1,
+      "jobsBeforeCreate": 0,
+      "uploadsAdded": 1,
+      "completeIdempotent": true,
+      "jobsAddedAfterCreate": 1,
+      "uploadIdReused": true
+    },
+    {
+      "code": "AI14",
+      "scenario": "用户退出登录后重新登录",
+      "conclusion": "PASS",
+      "httpCreateRequests": 1,
+      "jobsAdded": 1,
+      "jobVisibleAfterRelogin": true,
+      "uploadIdReused": true
+    },
+    {
+      "code": "AI15",
+      "scenario": "A→B→A 账号切换",
+      "conclusion": "PASS",
+      "bobCanReadAliceJob": false,
+      "aliceRestoredJob": true,
+      "jobsAdded": 0,
+      "tokensIsolated": true
+    },
+    {
+      "code": "AI16",
+      "scenario": "旧账号请求迟到",
+      "conclusion": "PASS",
+      "lateOldTokenStatus": 401,
+      "dataLeaked": false,
+      "jobsAdded": 0
+    },
+    {
+      "code": "AI17",
+      "scenario": "AI 分析完成后重复查看",
+      "conclusion": "PASS",
+      "httpCreateRequests": 1,
+      "httpResultQueries": 3,
+      "jobsAdded": 0,
+      "fakeAsrCalls": 0,
+      "fakeLlmCalls": 0,
+      "resultVersionStable": true
+    },
+    {
+      "code": "AI18",
+      "scenario": "AI 片段重复导出",
+      "conclusion": "PASS",
+      "httpCreateRequests": 1,
+      "jobsAdded": 0,
+      "fakeAsrCalls": 0,
+      "fakeLlmCalls": 0,
+      "note": "后端无片段导出接口；Android 片段导出只复用结果快照，不创建新分析任务"
+    },
+    {
+      "code": "AI19",
+      "scenario": "模拟供应商请求结果未知",
+      "conclusion": "PASS",
+      "fakeAsrCalls": 1,
+      "fakeAsrCallsAfterRetry": 1,
+      "autoReplay": false,
+      "clientFinalState": "failed",
+      "errorCode": "remote_outcome_unknown",
+      "budgetLedger": {
+        "id": 1,
+        "currency": "CNY",
+        "limit_micros": 5000000,
+        "spent_micros": 0,
+        "reserved_micros": 0,
+        "unknown_micros": 1440000,
+        "guard_state": "ok",
+        "pricing_version": "cn-2026-12",
+        "updated_ms": 1797924739688
+      },
+      "budgetCallStates": [
+        [
+          "asr",
+          "unknown"
+        ]
+      ],
+      "httpCreateRequests": 1
+    },
+    {
+      "code": "AI20-BUDGET",
+      "scenario": "模拟预算不足",
+      "conclusion": "PASS",
+      "httpCreateRequests": 1,
+      "fakeAsrCalls": 0,
+      "fakeLlmCalls": 0,
+      "clientFinalState": "failed",
+      "errorCode": "budget_exceeded",
+      "budgetLedger": {
+        "id": 1,
+        "currency": "CNY",
+        "limit_micros": 5000000,
+        "spent_micros": 0,
+        "reserved_micros": 3600000,
+        "unknown_micros": 0,
+        "guard_state": "ok",
+        "pricing_version": "cn-2026-12",
+        "updated_ms": 1
+      },
+      "reservedMicros": 3600000,
+      "spentMicros": 0
+    },
+    {
+      "code": "AI20-AUTH",
+      "scenario": "模拟预算不足及授权已消费（一次性授权）",
+      "conclusion": "PASS",
+      "httpCreateRequests": 2,
+      "secondCreateStatus": 409,
+      "errorCode": "one_job_limit_reached",
+      "jobsAdded": 1,
+      "gateState": "consumed",
+      "gateJobMatchesFirst": true,
+      "httpCreateActions": 1
+    }
+  ],
+  "passed": 21,
+  "failed": 0
+}

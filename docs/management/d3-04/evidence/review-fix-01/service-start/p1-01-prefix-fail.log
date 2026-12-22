@@ -1,0 +1,90 @@
+Calculating task graph as no cached configuration is available for tasks: :app:testDebugUnitTest --tests com.pockt48.lrc_to_cc_video.data.replay.ReplayDownloadCoordinatorStartFailureTest
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:javaPreCompileDebug UP-TO-DATE
+> Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:generateDebugBuildConfig UP-TO-DATE
+> Task :app:createDebugCompatibleScreenManifests UP-TO-DATE
+> Task :app:extractDeepLinksDebug UP-TO-DATE
+> Task :app:mapDebugSourceSetPaths UP-TO-DATE
+> Task :app:generateDebugResources UP-TO-DATE
+> Task :app:javaPreCompileDebugUnitTest UP-TO-DATE
+> Task :app:packageDebugResources UP-TO-DATE
+> Task :app:checkDebugAarMetadata UP-TO-DATE
+> Task :app:mergeDebugResources UP-TO-DATE
+> Task :app:processDebugNavigationResources UP-TO-DATE
+> Task :app:compileDebugNavigationResources UP-TO-DATE
+> Task :app:parseDebugLocalResources UP-TO-DATE
+> Task :app:generateDebugRFile UP-TO-DATE
+> Task :app:processDebugMainManifest UP-TO-DATE
+> Task :app:processDebugManifest UP-TO-DATE
+> Task :app:processDebugManifestForPackage UP-TO-DATE
+> Task :app:processDebugResources UP-TO-DATE
+> Task :app:kspDebugKotlin
+> Task :app:compileDebugKotlin
+> Task :app:processDebugJavaRes UP-TO-DATE
+> Task :app:compileDebugJavaWithJavac
+> Task :app:hiltSyncDebug
+> Task :app:hiltAggregateDepsDebug UP-TO-DATE
+> Task :app:hiltJavaCompileDebug
+> Task :app:transformDebugClassesWithAsm
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:kspDebugUnitTestKotlin
+> Task :app:compileDebugUnitTestKotlin UP-TO-DATE
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:hiltSyncDebugUnitTest
+> Task :app:processDebugUnitTestJavaRes UP-TO-DATE
+> Task :app:hiltAggregateDepsDebugUnitTest UP-TO-DATE
+> Task :app:hiltJavaCompileDebugUnitTest NO-SOURCE
+> Task :app:transformDebugUnitTestClassesWithAsm
+
+> Task :app:testDebugUnitTest FAILED
+
+ReplayDownloadCoordinatorStartFailureTest > t06_resubmitSameTaskAfterStartFailureSucceeds FAILED
+    java.lang.AssertionError at ReplayDownloadCoordinatorStartFailureTest.kt:83
+
+ReplayDownloadCoordinatorStartFailureTest > t09_validSegmentsAndManifestSurviveStartFailure FAILED
+    java.lang.AssertionError at ReplayDownloadCoordinatorStartFailureTest.kt:83
+
+ReplayDownloadCoordinatorStartFailureTest > t08_processRecreationRestoresExplicitFailureNotDownloading FAILED
+    java.lang.AssertionError at ReplayDownloadCoordinatorStartFailureTest.kt:83
+
+ReplayDownloadCoordinatorStartFailureTest > t12_sameLiveIdConsecutiveRetriesKeepIndependentAttempts FAILED
+    java.lang.AssertionError at ReplayDownloadCoordinatorStartFailureTest.kt:338
+
+ReplayDownloadCoordinatorStartFailureTest > t02_redownloadStartFailureRollsBackToTerminalState FAILED
+    java.lang.AssertionError at ReplayDownloadCoordinatorStartFailureTest.kt:106
+
+ReplayDownloadCoordinatorStartFailureTest > t01_submitStartFailureRollsBackToTerminalState FAILED
+    java.lang.AssertionError at ReplayDownloadCoordinatorStartFailureTest.kt:97
+
+ReplayDownloadCoordinatorStartFailureTest > t03_foregroundServiceStartNotAllowedIsMappedToExplicitFailure FAILED
+    java.lang.AssertionError at ReplayDownloadCoordinatorStartFailureTest.kt:115
+
+ReplayDownloadCoordinatorStartFailureTest > t04_securityExceptionIsMappedToExplicitFailure FAILED
+    java.lang.AssertionError at ReplayDownloadCoordinatorStartFailureTest.kt:125
+
+ReplayDownloadCoordinatorStartFailureTest > t05_startFailureNeverStaysWorking FAILED
+    java.lang.AssertionError at ReplayDownloadCoordinatorStartFailureTest.kt:134
+
+ReplayDownloadCoordinatorStartFailureTest > t10_startFailureConcurrentWithUserCancelEndsCancelledAndResubmittable FAILED
+    java.lang.AssertionError at ReplayDownloadCoordinatorStartFailureTest.kt:267
+
+ReplayDownloadCoordinatorStartFailureTest > t07_submitDifferentTaskAfterStartFailureSucceeds FAILED
+    java.lang.AssertionError at ReplayDownloadCoordinatorStartFailureTest.kt:83
+
+15 tests completed, 11 failed
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:testDebugUnitTest'.
+> There were failing tests. See the report at: file:///Users/xli62/AndroidStudioProjects/Lrctoccvideo-d3-04/app/build/reports/tests/testDebugUnitTest/index.html
+
+* Try:
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+
+BUILD FAILED in 13s
+33 actionable tasks: 10 executed, 23 up-to-date
+Configuration cache entry stored.

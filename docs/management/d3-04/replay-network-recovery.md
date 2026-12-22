@@ -78,3 +78,18 @@
 | 真实回放供应商外网下载与真实播放列表切换 | BLOCKED | 无授权真实回放源且环境无法访问外网；使用本地真实 HTTP 链路完整替代验证 |
 | 真实 OS 杀进程后回放恢复 | NOT TESTED（本专项以新协调器实例 + 真实 journal/分片模拟重启） | 等价验证 `restore()` 状态恢复与文件复用；真实强杀进程此前在导出/AI 片段专项已有独立设备证据 |
 | 连接超时黑洞注入 | NOT TESTED（单独） | 读取超时已真实注入；连接超时与读取超时共用同一 OkHttp 客户端超时配置 |
+
+## Review Fix 01 补充（PR #158 独立审核整改）
+
+### P1-01 下载服务启动失败恢复
+
+- 复核成立并修复：`ReplayDownloadCoordinator.submitInternal()` 启动前台服务异常未回滚、无运行身份。新增 attempt 运行身份、异常分类、互斥回滚（保留有效分片/manifest、清理派生大文件、落 Failed/Cancelled 并持久化）、服务 Intent/回执携带 attempt、服务 `onCreate` 通道异常保护与 `onStartCommand` 失败回执。
+- 回滚与并发规则详见 [service-start-failure-recovery.md](service-start-failure-recovery.md)；回归 `ReplayDownloadCoordinatorStartFailureTest` T01–T15：修复前 11/15 失败，修复后 15/15 通过；JVM 全量 1139 通过；既有设备回归 `ReplayNetworkMatrixDeviceTest`/`ReplayResumeDeviceTest`/`ReplayAssetReuseTest` 通过。
+- EXTRA-01 素材绑定修复与回归见 [REVIEW-FIX-01.md](REVIEW-FIX-01.md)（原确认文案承诺与实际行为不一致的 P1 缺陷 D3-04-D05 已修复）。
+
+### P2-01 真实可解码 HLS 媒体链路（独立于模拟 TS 结构测试）
+
+- 使用 FFmpeg 生成真实 H.264/AAC m3u8 + MPEG-TS 夹具（30s 720p30 10 段、60s 1080p30 15 段、variant 对照），真机本地真实 HTTP → 生产解析/分片下载/`FfmpegRemuxer`/`VideoAssetStore.adopt`/`ExoVideoPlayer`/真实 Media3 导出。
+- H01–H09、H11–H14 共 13 项 `RealHlsMediaDeviceTest` PASS；H10 真实 `adb am force-stop` 两阶段进程强杀恢复 PASS；14 个真实 MP4 主机 `ffprobe`/`ffmpeg -f null -` 全量校验 PASS；无重复素材登记、无意外替换。
+- **H09 边界**：同索引同 URL 仅远端字节变化且无 ETag/版本/签名清单证明时**不可检测**（复用了已完成分片）；可检测的是 URL/查询参数、mediaSequence、分片数量变化。不得声称能识别所有远端内容变更。
+- 详细矩阵、网络计数与字节统计见 [real-hls-media-verification.md](real-hls-media-verification.md) 与 `evidence/review-fix-01/real-hls/`。
