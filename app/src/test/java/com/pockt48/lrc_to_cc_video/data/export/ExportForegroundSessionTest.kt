@@ -1,5 +1,6 @@
 package com.pockt48.lrc_to_cc_video.data.export
 
+import com.pockt48.lrc_to_cc_video.domain.model.ExportStage
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -254,6 +255,74 @@ class ExportForegroundSessionTest {
     }
 
     @Test
+    fun permissionReturnBeforeWindowFocusRestoredAllowsStartRequestButEncodingStillWaits() = runTest {
+        val session = foregroundSession()
+        session.attachHost()
+        session.onActivityResumed()
+        // 权限弹窗关闭瞬间窗口焦点可能尚未恢复：允许发起导出请求，但不能在失焦时开始编码。
+        session.onWindowFocusChanged(false)
+        assertTrue("权限回调瞬间焦点尚未恢复不应误拒绝前台导出", session.canRequestStart())
+        val started = session.beginRun(ExportRunKind.Single)
+        assertTrue(started is ExportRunStart.Started)
+        val runId = (started as ExportRunStart.Started).runId
+        session.setProgressUiReady(true)
+        assertFalse(session.canStartEncoding(runId))
+        val wait = async { session.awaitEncodingStart(runId) }
+        runCurrent()
+        assertFalse("失焦期间不得开始编码", wait.isCompleted)
+        session.onWindowFocusChanged(true)
+        runCurrent()
+        assertTrue(wait.await())
+
+        // 真正进入后台/锁屏时仍必须拒绝发起导出。
+        session.finishRun(runId)
+        session.onActivityPaused()
+        assertFalse(session.canRequestStart())
+        session.onActivityResumed()
+        session.onScreenState(screenInteractive = false, keyguardLocked = true)
+        assertFalse(session.canRequestStart())
+        session.onScreenState(screenInteractive = true, keyguardLocked = true)
+        assertFalse(session.canRequestStart())
+    }
+
+    @Test
+    fun temporarySuspensionIsTrueOnlyForActiveUnrevokedRun() {
+        val session = foregroundSession()
+        session.attachHost()
+        session.onActivityResumed()
+        val runId = (session.beginRun(ExportRunKind.Single) as ExportRunStart.Started).runId
+        assertFalse(session.isTemporarilySuspended(runId))
+
+        // 取消确认框/权限弹窗/分屏失焦/旋转：仅挂起等待，不标记系统中断。
+        session.onWindowFocusChanged(false)
+        assertTrue(session.isTemporarilySuspended(runId))
+        assertTrue(session.isTemporarilySuspended(runId))
+        session.onActivityPaused()
+        assertTrue(session.isTemporarilySuspended(runId))
+        session.onActivityStopped(changingConfigurations = true)
+        assertTrue(session.isTemporarilySuspended(runId))
+        assertNull(session.stopReasonFor(runId))
+        session.onActivityResumed(windowFocused = true)
+        assertFalse(session.isTemporarilySuspended(runId))
+
+        // 系统撤销/用户取消/运行结束或旧运行 ID 均不属于临时挂起。
+        session.onScreenState(screenInteractive = false, keyguardLocked = true)
+        assertFalse(session.isTemporarilySuspended(runId))
+        session.finishRun(runId)
+        assertFalse(session.isTemporarilySuspended(runId))
+
+        session.onScreenState(screenInteractive = true, keyguardLocked = false)
+        session.onActivityResumed()
+        val next = (session.beginRun(ExportRunKind.ProjectBatch) as ExportRunStart.Started).runId
+        session.onWindowFocusChanged(false)
+        assertTrue(session.isTemporarilySuspended(next))
+        assertFalse("旧运行 ID 不得影响新运行判断", session.isTemporarilySuspended(runId))
+        session.markUserCancelled(next)
+        assertFalse(session.isTemporarilySuspended(next))
+        session.finishRun(next)
+    }
+
+    @Test
     fun unattachedLegacySessionRemainsPermissiveForPureJvmTests() {
         val session = ExportForegroundSession()
         val started = session.beginRun(ExportRunKind.Single)
@@ -262,5 +331,33 @@ class ExportForegroundSessionTest {
         assertTrue(session.canStartEncoding(runId))
         assertTrue(session.canContinueRun(runId))
         assertTrue(session.canRequestStart())
+    }
+
+    @Test
+    fun onlyAnActualAdmissionWaitCanSuspendTheWatchdog() = runTest {
+        val session = foregroundSession()
+        session.attachHost()
+        session.onActivityResumed()
+        val run = session.beginRun(ExportRunKind.Single) as ExportRunStart.Started
+        val gate = ExportAdmissionGate(session, run.runId)
+        session.onWindowFocusChanged(false)
+        assertFalse(gate.waiting)
+        val pending = async { gate.awaitAdmission() }
+        runCurrent()
+        assertTrue(gate.waiting)
+        pending.cancel()
+        pending.join()
+        assertFalse(gate.waiting)
+
+        for (stage in listOf(ExportStage.Encoding, ExportStage.Finalizing, ExportStage.Saving)) {
+            var now = 0L
+            val detector = ExportStallDetector("test", 1000000L, 30, 180000L) { now }
+            detector.onStage(stage)
+            repeat(18) {
+                now += 10000L
+                if (gate.waiting) detector.onActivity()
+                assertEquals(it == 17, detector.heartbeat(0).stalled)
+            }
+        }
     }
 }

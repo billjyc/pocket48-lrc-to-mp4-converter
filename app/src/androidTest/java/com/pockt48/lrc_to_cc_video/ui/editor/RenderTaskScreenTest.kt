@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.espresso.Espresso
 import androidx.test.platform.app.InstrumentationRegistry
 import com.pockt48.lrc_to_cc_video.R
+import com.pockt48.lrc_to_cc_video.domain.model.ExportStage
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -117,5 +118,51 @@ class RenderTaskScreenTest {
         compose.runOnIdle { state.value = ExportState.Cancelled("task-1") }
         compose.waitForIdle()
         compose.onNodeWithText("已取消生成").assertExists()
+    }
+
+    @Test
+    fun finalizingAndSavingStagesKeepCancelConfirmationAndOldCancelStateDoesNotLeak() {
+        val cancelled = mutableListOf<String>()
+        val state = mutableStateOf<ExportState>(
+            ExportState.Working("task-1", progress = 99, stage = ExportStage.Finalizing),
+        )
+        compose.setContent {
+            RenderTaskScreen(
+                state = EditorUiState(export = state.value),
+                onBack = {},
+                onHome = {},
+                onRetry = {},
+                onCancel = { cancelled += it },
+            )
+        }
+        compose.waitForIdle()
+        compose.onNodeWithTag("export.stage").assertExists()
+        compose.onNodeWithTag("export.cancel").performClick()
+        compose.onNodeWithTag("export.cancel.dialog").assertExists()
+        compose.onNodeWithTag("export.cancel.continue").performClick()
+        assertTrue("继续导出不得取消任务", cancelled.isEmpty())
+
+        // 发布阶段（Saving）取消同样走确认与真实停止回执，不提前退出。
+        compose.runOnIdle {
+            state.value = ExportState.Working("task-1", progress = 99, stage = ExportStage.Saving)
+        }
+        compose.waitForIdle()
+        compose.onNodeWithTag("export.cancel").performClick()
+        compose.onNodeWithTag("export.cancel.confirm").performClick()
+        assertEquals(listOf("task-1"), cancelled)
+        compose.onNodeWithTag("export.cancel").assertIsNotEnabled()
+
+        // 旧任务终态后新任务开始：旧取消请求不得污染新任务的按钮与状态。
+        compose.runOnIdle { state.value = ExportState.Cancelled("task-1") }
+        compose.waitForIdle()
+        compose.runOnIdle {
+            state.value = ExportState.Working("task-2", progress = 1, stage = ExportStage.Initializing)
+        }
+        compose.waitForIdle()
+        compose.onNodeWithTag("export.cancel").assertExists()
+        compose.onNodeWithText("取消导出").assertExists()
+        compose.onNodeWithTag("export.cancel").performClick()
+        compose.onNodeWithTag("export.cancel.confirm").performClick()
+        assertEquals(listOf("task-1", "task-2"), cancelled)
     }
 }

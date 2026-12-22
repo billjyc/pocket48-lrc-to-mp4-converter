@@ -130,10 +130,15 @@ internal class ExportForegroundSession(
 
     fun isHostAttached(): Boolean = _host.value.attached
 
-    /** 当前是否处于允许发起导出的交互前台（权限由调用方另行校验）。 */
+    /**
+     * 当前是否处于允许发起导出的前台（权限由调用方另行校验）。
+     * 权限对话框返回瞬间窗口焦点可能尚未恢复，因此此处与 [beginRun] 一致，
+     * 只要求已 resume、屏幕可交互且未锁定；真正的编码准入仍由 [awaitEncodingStart]/[awaitAdmission]
+     * 等待窗口焦点恢复，不会在失焦期间开始编码。
+     */
     fun canRequestStart(): Boolean {
         val host = _host.value
-        return !host.attached || host.interactiveForeground
+        return !host.attached || (host.resumed && host.screenInteractive && !host.keyguardLocked)
     }
 
     /**
@@ -216,6 +221,19 @@ internal class ExportForegroundSession(
         if (current == null || current.id != runId) return false
         if (_stopReason.value?.first == runId) return false
         _host.value.allowsForegroundWork
+    }
+
+    /**
+     * 当前运行是否仅处于「临时失焦/旋转/权限弹窗」挂起状态：
+     * 运行仍有效且未被撤销，但宿主暂时不处于交互前台。
+     * 卡死检测在此期间不应把等待准入计为无进展，系统撤销或用户取消仍按停止原因处理。
+     */
+    fun isTemporarilySuspended(runId: String): Boolean = synchronized(lock) {
+        val current = _run.value
+        if (current == null || current.id != runId) return false
+        if (_stopReason.value?.first == runId) return false
+        val host = _host.value
+        host.attached && !host.interactiveForeground
     }
 
     /** 编码开始前等待界面就绪/前台可用；被撤销或运行结束时返回 false。 */

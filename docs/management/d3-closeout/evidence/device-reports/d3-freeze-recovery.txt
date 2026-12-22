@@ -1,0 +1,8 @@
+device=model=NOH-AN00 brand=HUAWEI sdk=31
+test=frozenScreenOffExportFailsSafelyAndAllowsRetry
+policy=D3 foreground export; screen off revokes foreground eligibility and interrupts safely
+taskId=20261222-095152-960-a0e2a20d-a363-447e-8cd9-9dadf33d09e9 beforeOff=Working(id=20261222-095152-960-a0e2a20d-a363-447e-8cd9-9dadf33d09e9, progress=2, stage=Encoding, cancelling=false, size=1280×720, durationMs=1800000, frameRateFps=30, startedAtMs=28529209, templateName=null, projectName=RELEASE02-freeze-recovery, clip=null)
+freezeWindowMs=807
+terminal=Interrupted(id=20261222-095152-960-a0e2a20d-a363-447e-8cd9-9dadf33d09e9) journalStatus=interrupted tempExists=false wakeLockStillHeld=false publishedCount=0
+diagnostics=task=20261222-093802-298-4a761db5-3382-49d3-bcc2-0b9d9d01be3a stage=Saving progress=99 elapsedMs=290287 sinceProgressMs=86 sinceOutputMs=30025 sinceHeartbeatMs=10009 outputBytes=80240232 outputByteDelta=0 framesEstimate=17820 audioProgressMsEstimate=594000 lastErrorType=none stalled=false
+retryPlan=frames=90 retrySaved=Saved(id=20261222-095701-714-325975bf-8417-47ec-8e8f-c8d4113a35c7, uri=content://media/external/video/media/118767, filename=幕刻_20261222_095701_714_325975bf.mp4, background=Green, audio=PureDanmu) readable=true

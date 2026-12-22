@@ -1,0 +1,47 @@
+=== media-verification: 10m1080p30_foreground ===
+generatedAt=2026-12-22T01:43:29Z
+file=10m1080p30_foreground.mp4
+bytes=80240232
+sha256=56e487991da204d461031b6320d22d418c1943df0aaef822f3cfc9b08696b4c9
+--- format/streams ---
+index=0
+codec_name=h264
+profile=High
+codec_type=video
+width=1920
+height=1080
+sample_aspect_ratio=1:1
+pix_fmt=yuv420p
+r_frame_rate=30/1
+avg_frame_rate=810000000/26999999
+time_base=1/90000
+start_time=0.000000
+duration=599.999978
+bit_rate=1064535
+nb_frames=18000
+format_name=mov,mp4,m4a,3gp,3g2,mj2
+start_time=0.000000
+duration=599.999978
+bit_rate=1069869
+--- full-decode ---
+ffmpeg_decode=OK
+--- video-frames ---
+width=1920
+height=1080
+r_frame_rate=30/1
+avg_frame_rate=810000000/26999999
+duration=599.999978
+nb_frames=18000
+nb_read_frames=18000
+--- video-pts ---
+video_packets=18000 first_pts=0.000000 last_pts=599.966644 backwards=0 duplicates=0 max_gap=0.000000
+--- audio-pts ---
+audio_stream=none
+--- blackdetect ---
+black_segments_ge_0_1s=0
+--- first-last-frame-luma ---
+first_frame_YAVG=172
+last_frame_YAVG=169.624
+--- sample-frame-md5 ---
+first_frame_md5=MD5=ab758b392f7efea1606bff8a2cd2bf00
+last_frame_md5=MD5=4965a877736996bef06e021e860f5087

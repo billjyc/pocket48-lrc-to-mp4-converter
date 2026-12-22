@@ -43,7 +43,7 @@ internal class ExportService : Service() {
     private var pendingCancellation: String? = null
     private var timedOutId: String? = null
     private val wakeLock by lazy { ExportWakeLock(this) }
-    private var wakeRenewal: Job? = null
+    @Volatile private var wakeRenewal: Job? = null
 
     private data class Running(val id: String, val job: Job, val runId: String?)
 
@@ -127,18 +127,19 @@ internal class ExportService : Service() {
             } catch (cancelled: CancellationException) {
                 val stalled = coordinator.consumeStalled(id)
                 val reason = runId?.let { foreground.stopReasonFor(it) }
-                when {
-                    stalled != null -> {
-                        Log.e(TAG, "Export $id stopped after stall: ${stalled.diagnostics.logLine()}", stalled)
-                        result = ExportState.Failed(id, stalled.message ?: "导出长时间无进度，已安全停止，请重试。", ExportFailureKind.Timeout)
-                    }
-                    reason == ExportStopReason.UserCancelled -> result = ExportState.Cancelled(id)
-                    reason != null || cancelled is ExportForegroundInterruptedException -> {
-                        Log.i(TAG, "Export $id interrupted: ${reason ?: "foreground"}")
-                        result = ExportState.Interrupted(id)
-                    }
-                    else -> throw cancelled
+                if (stalled != null) {
+                    Log.e(TAG, "Export $id stopped after stall: ${stalled.diagnostics.logLine()}", stalled)
                 }
+                val classified = classifyExportCancellation(
+                    taskId = id,
+                    stopReason = reason,
+                    stalled = stalled,
+                    foregroundInterrupted = cancelled is ExportForegroundInterruptedException,
+                ) ?: throw cancelled
+                if (reason != null && reason != ExportStopReason.UserCancelled) {
+                    Log.i(TAG, "Export $id interrupted: $reason")
+                }
+                result = classified
             } catch (error: OutOfMemoryError) {
                 Log.e(TAG, "Export $id exhausted memory", error)
                 result = ExportState.Failed(id, "渲染内存不足，请降低分辨率后重试", ExportFailureKind.Internal)
@@ -153,11 +154,7 @@ internal class ExportService : Service() {
                     if (active?.id == id) active = null
                     stopForeground(STOP_FOREGROUND_REMOVE)
                     stopSelf()
-                    val terminal = if (timedOutId == id && result is ExportState.Cancelled) {
-                        ExportState.Failed(id, "后台生成超时，请缩短视频后重试", ExportFailureKind.Timeout)
-                    } else {
-                        result
-                    }
+                    val terminal = resolveExportServiceTerminal(id, result, timedOutId)
                     coordinator.complete(id, terminal)
                 }
             }
@@ -240,3 +237,40 @@ internal class ExportService : Service() {
         fun cancelIntent(context: Context, id: String): Intent = intent(context, id).setAction(CANCEL)
     }
 }
+
+/**
+ * 取消/系统中断/冻结超时的终态归类（纯函数，便于 JVM 回归）：
+ * - 用户主动取消记为 Cancelled；
+ * - 已记录的系统撤销（切后台/锁屏/进程中断/FGS 超时）记为 Interrupted，
+ *   即使解冻瞬间卡死检测同时触发也保持系统中断语义，不再被改写成超时或用户取消；
+ * - 仅真正发生冻结且达到超时条件（无系统撤销）时归类为可重试 Timeout；
+ * - 无停止原因的前台中断异常同样记为 Interrupted；其余取消返回 null 由上层继续传播。
+ */
+internal fun classifyExportCancellation(
+    taskId: String,
+    stopReason: ExportStopReason?,
+    stalled: ExportStalledException?,
+    foregroundInterrupted: Boolean,
+): ExportState? = when {
+    stopReason == ExportStopReason.UserCancelled -> ExportState.Cancelled(taskId)
+    stopReason != null -> ExportState.Interrupted(taskId)
+    stalled != null -> ExportState.Failed(
+        taskId,
+        stalled.message ?: "导出长时间无进度，已安全停止，请重试。",
+        ExportFailureKind.Timeout,
+    )
+    foregroundInterrupted -> ExportState.Interrupted(taskId)
+    else -> null
+}
+
+/** 前台服务系统超时（FGS onTimeout）即使被标记为系统中断，也必须归类为可重试 Timeout。 */
+internal fun resolveExportServiceTerminal(
+    taskId: String,
+    result: ExportState,
+    timedOutId: String?,
+): ExportState =
+    if (timedOutId == taskId && (result is ExportState.Cancelled || result is ExportState.Interrupted)) {
+        ExportState.Failed(taskId, "后台生成超时，请缩短视频后重试", ExportFailureKind.Timeout)
+    } else {
+        result
+    }

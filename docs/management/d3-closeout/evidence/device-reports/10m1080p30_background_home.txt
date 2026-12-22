@@ -1,0 +1,10 @@
+device=model=NOH-AN00 brand=HUAWEI sdk=31
+profile=10m1080p30_background_home taskId=20261222-094545-748-30dfa567-ada1-4913-a1fb-a74bf3e952a7 engine=Media3
+policy=D3 foreground export; leaving foreground revokes encoding safely
+beforeHome=Working(id=20261222-094545-748-30dfa567-ada1-4913-a1fb-a74bf3e952a7, progress=2, stage=Encoding, cancelling=false, size=1920×1080, durationMs=600000, frameRateFps=30, startedAtMs=28162023, templateName=null, projectName=RELEASE02-16:9-30, clip=null) elapsedToStopMs=1402
+terminal=Interrupted(id=20261222-094545-748-30dfa567-ada1-4913-a1fb-a74bf3e952a7) journalStatus=interrupted tempExists=false publishedCount=0
+wakeLockHeldAfterStop=false
+retrySaved=Saved(id=20261222-094552-955-c6e75496-05e5-444a-a215-8148d482be96, uri=content://media/external/video/media/118766, filename=幕刻_20261222_094552_955_c6e75496.mp4, background=Green, audio=PureDanmu) retryBytes=454526 retrySha256=60416ca3d819fbcbfeee6cf4b92344d64b50c8d7dda2cff63b689fd137eb1e09
+retryMetadata=durationMs=3000 width=1920 height=1080 hasAudio=null
+retryTracks=[video/avc:1920x1080]
+diagnostics=task=20261222-093802-298-4a761db5-3382-49d3-bcc2-0b9d9d01be3a stage=Saving progress=99 elapsedMs=290287 sinceProgressMs=86 sinceOutputMs=30025 sinceHeartbeatMs=10009 outputBytes=80240232 outputByteDelta=0 framesEstimate=17820 audioProgressMsEstimate=594000 lastErrorType=none stalled=false

@@ -20,6 +20,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,7 +33,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.pockt48.lrc_to_cc_video.R
+import com.pockt48.lrc_to_cc_video.data.task.TaskVideoAccess
+import com.pockt48.lrc_to_cc_video.data.task.checkTaskVideo
 import com.pockt48.lrc_to_cc_video.domain.model.GalleryVideo
 import com.pockt48.lrc_to_cc_video.domain.task.TaskAction
 import com.pockt48.lrc_to_cc_video.domain.task.TaskBucket
@@ -308,6 +314,30 @@ private fun DetailResult(
     testTag: String,
     onOpen: (TaskResultRef) -> Unit,
 ) {
+    val video = target.kind == TaskResultKind.VideoFile || target.kind == TaskResultKind.ClipFile
+    val uri = target.uri
+    val resolver = LocalContext.current.contentResolver
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var access by remember(target) { mutableStateOf<TaskVideoAccess?>(null) }
+    var opening by remember(target) { mutableStateOf(false) }
+    if (video && !uri.isNullOrBlank() && target.available != false) {
+        LaunchedEffect(target, lifecycle) {
+            if (target.available == null) {
+                lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                    access = checkTaskVideo(resolver, uri)
+                }
+            }
+        }
+        LaunchedEffect(target, opening) {
+            if (opening) {
+                access = checkTaskVideo(resolver, uri)
+                opening = false
+                if (access == TaskVideoAccess.Readable && lifecycle.currentState == Lifecycle.State.RESUMED) {
+                    onOpen(target)
+                }
+            }
+        }
+    }
     Column(
         Modifier.fillMaxWidth().testTag(testTag),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -319,7 +349,13 @@ private fun DetailResult(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         when {
-            target.available == false -> WorkspaceMessage(
+            access == TaskVideoAccess.Denied -> WorkspaceMessage(
+                stringResource(R.string.d3_video_denied), error = true,
+            )
+            access == TaskVideoAccess.Unknown -> WorkspaceMessage(
+                stringResource(R.string.d3_video_unknown), error = true,
+            )
+            target.available == false || access == TaskVideoAccess.Missing -> WorkspaceMessage(
                 stringResource(R.string.d3_task_result_missing_file),
                 Modifier.testTag("$testTag.missing"),
                 error = true,
@@ -337,9 +373,10 @@ private fun DetailResult(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (target.kind == TaskResultKind.VideoFile || target.kind == TaskResultKind.ClipFile) {
+                if (video) {
                     TextButton(
-                        onClick = { onOpen(target) },
+                        onClick = { opening = true },
+                        enabled = !opening && (target.available == true || access == TaskVideoAccess.Readable),
                         modifier = Modifier.heightIn(min = WorkspaceSpacing.touch)
                             .testTag("$testTag.open"),
                     ) { Text(stringResource(R.string.d3_task_open_result)) }

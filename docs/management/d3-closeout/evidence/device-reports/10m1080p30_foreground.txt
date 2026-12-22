@@ -1,0 +1,12 @@
+device=model=NOH-AN00 brand=HUAWEI sdk=31
+profile=10m1080p30_foreground taskId=20261222-093802-298-4a761db5-3382-49d3-bcc2-0b9d9d01be3a engine=Media3
+startedAtMs=1797903482194 finishedAtMs=1797903773192 elapsedMs=290998
+requested=1920x1080@30fps durationMs=600000 frames=18000
+backgroundMode=Foreground screenOffAt=-1 screenOnAt=-1 backgroundAt=-1
+wakeLockObserved=false wakefulnessDuringOff= heartbeats=0
+memoryStart=pssKb=97734 nativeKb=11070 graphicsKb=5456 memoryEnd=pssKb=124171 nativeKb=22773 graphicsKb=5620
+progressSamples=
+saved=幕刻_20261222_093802_298_4a761db5.mp4 bytes=80240232 sha256=56e487991da204d461031b6320d22d418c1943df0aaef822f3cfc9b08696b4c9
+metadata=durationMs=600000 width=1920 height=1080 hasAudio=null
+tracks=[video/avc:1920x1080]
+diagnostics=task=20261222-093802-298-4a761db5-3382-49d3-bcc2-0b9d9d01be3a stage=Saving progress=99 elapsedMs=290287 sinceProgressMs=86 sinceOutputMs=30025 sinceHeartbeatMs=10009 outputBytes=80240232 outputByteDelta=0 framesEstimate=17820 audioProgressMsEstimate=594000 lastErrorType=none stalled=false

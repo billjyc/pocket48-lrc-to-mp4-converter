@@ -1,0 +1,10 @@
+Build & Lint gates (2026-12-22)
+- ./gradlew :app:testDebugUnitTest --rerun-tasks :app:assembleDebug :app:assembleDebugAndroidTest
+  Result: BUILD SUCCESSFUL; JVM 140 classes / 1064 tests / 0 failed / 0 ignored
+- ./gradlew :app:lintDebug
+  Result: 0 errors, 157 warnings, 1 hint
+- ./gradlew :app:lintRelease
+  Result: 0 errors, 155 warnings, 1 hint
+- Changed-file lint audit: only 2 pre-existing warnings remain in EditorScreen.kt (line 93 ModifierParameter, line 163 POST_NOTIFICATIONS InlinedApi); all newly added/modified files have 0 new lint warnings.
+- git diff --check: pass (no whitespace errors)
+- Device: HUAWEI NOH-AN00 / Android 12 / API 31 / HarmonyOS 4.2.0.196 (EmotionUI_14.2.0), debug package com.pockt48.lrc_to_cc_video.debug.
