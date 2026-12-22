@@ -1,0 +1,99 @@
+Starting a Gradle Daemon, 1 busy Daemon could not be reused, use --status for details
+Calculating task graph as configuration cache cannot be reused because JVM has changed.
+
+> Configure project :app
+w: file:///Users/xli62/AndroidStudioProjects/Lrctoccvideo-final-audit/app/build.gradle.kts:176:41: 'fun srcDir(srcDir: Any): Any' is deprecated. Use `directories` mutable set instead.
+
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:generateDebugResources UP-TO-DATE
+> Task :app:generateDebugBuildConfig UP-TO-DATE
+> Task :app:packageDebugResources UP-TO-DATE
+> Task :app:javaPreCompileDebug UP-TO-DATE
+> Task :app:processDebugNavigationResources UP-TO-DATE
+> Task :app:checkDebugAarMetadata UP-TO-DATE
+> Task :app:mapDebugSourceSetPaths UP-TO-DATE
+> Task :app:compileDebugNavigationResources UP-TO-DATE
+> Task :app:parseDebugLocalResources UP-TO-DATE
+> Task :app:generateDebugRFile UP-TO-DATE
+> Task :app:mergeDebugResources UP-TO-DATE
+> Task :app:createDebugCompatibleScreenManifests UP-TO-DATE
+> Task :app:extractDeepLinksDebug UP-TO-DATE
+> Task :app:processDebugMainManifest UP-TO-DATE
+> Task :app:processDebugManifest UP-TO-DATE
+> Task :app:processDebugManifestForPackage UP-TO-DATE
+> Task :app:processDebugResources UP-TO-DATE
+> Task :app:preDebugAndroidTestBuild SKIPPED
+> Task :app:extractProguardFiles UP-TO-DATE
+> Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:preReleaseBuild UP-TO-DATE
+> Task :app:generateReleaseBuildConfig UP-TO-DATE
+> Task :app:generateReleaseResources UP-TO-DATE
+> Task :app:packageReleaseResources UP-TO-DATE
+> Task :app:processReleaseNavigationResources UP-TO-DATE
+> Task :app:parseReleaseLocalResources UP-TO-DATE
+> Task :app:generateReleaseRFile UP-TO-DATE
+> Task :app:kspDebugKotlin
+> Task :app:kspReleaseKotlin
+> Task :app:compileDebugKotlin
+> Task :app:compileReleaseKotlin
+w: file:///Users/xli62/AndroidStudioProjects/Lrctoccvideo-final-audit/app/src/main/java/com/pockt48/lrc_to_cc_video/data/export/Mp4Exporter.kt:146:35 Condition is always 'true'.
+w: file:///Users/xli62/AndroidStudioProjects/Lrctoccvideo-final-audit/app/src/main/java/com/pockt48/lrc_to_cc_video/data/export/ProjectExportCoordinator.kt:749:68 Unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.
+w: file:///Users/xli62/AndroidStudioProjects/Lrctoccvideo-final-audit/app/src/main/java/com/pockt48/lrc_to_cc_video/data/replay/ReplayDownloadJournal.kt:22:5 Redundant annotation target 'param'.
+w: file:///Users/xli62/AndroidStudioProjects/Lrctoccvideo-final-audit/app/src/main/java/com/pockt48/lrc_to_cc_video/data/settings/ExportEngineSwitch.kt:18:5 Redundant annotation target 'param'.
+w: file:///Users/xli62/AndroidStudioProjects/Lrctoccvideo-final-audit/app/src/main/java/com/pockt48/lrc_to_cc_video/domain/task/TaskCenterAggregator.kt:115:14 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///Users/xli62/AndroidStudioProjects/Lrctoccvideo-final-audit/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiClipExportScreens.kt:90:24 Condition is always 'true'.
+w: file:///Users/xli62/AndroidStudioProjects/Lrctoccvideo-final-audit/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiPreviewScreen.kt:67:24 Condition is always 'true'.
+w: file:///Users/xli62/AndroidStudioProjects/Lrctoccvideo-final-audit/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiWorkspaceViewModel.kt:858:45 Unnecessary non-null assertion (!!) on a non-null receiver of type 'AiJobSnapshot'.
+w: file:///Users/xli62/AndroidStudioProjects/Lrctoccvideo-final-audit/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiWorkspaceViewModel.kt:863:71 Unnecessary non-null assertion (!!) on a non-null receiver of type 'AiJobSnapshot'.
+w: file:///Users/xli62/AndroidStudioProjects/Lrctoccvideo-final-audit/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiWorkspaceViewModel.kt:2266:30 Condition is always 'true'.
+w: file:///Users/xli62/AndroidStudioProjects/Lrctoccvideo-final-audit/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/editor/AiPanel.kt:374:58 Unnecessary safe call on a non-null receiver of type '(Int, AiSummaryChapter) -> Unit'.
+w: file:///Users/xli62/AndroidStudioProjects/Lrctoccvideo-final-audit/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/editor/ImportScreen.kt:183:55 Unnecessary safe call on a non-null receiver of type 'LrcDocument'.
+
+> Task :app:compileDebugKotlin
+w: file:///Users/xli62/AndroidStudioProjects/Lrctoccvideo-final-audit/app/src/main/java/com/pockt48/lrc_to_cc_video/data/export/Mp4Exporter.kt:146:35 Condition is always 'true'.
+w: file:///Users/xli62/AndroidStudioProjects/Lrctoccvideo-final-audit/app/src/main/java/com/pockt48/lrc_to_cc_video/data/export/ProjectExportCoordinator.kt:749:68 Unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.
+w: file:///Users/xli62/AndroidStudioProjects/Lrctoccvideo-final-audit/app/src/main/java/com/pockt48/lrc_to_cc_video/data/replay/ReplayDownloadJournal.kt:22:5 Redundant annotation target 'param'.
+w: file:///Users/xli62/AndroidStudioProjects/Lrctoccvideo-final-audit/app/src/main/java/com/pockt48/lrc_to_cc_video/data/settings/ExportEngineSwitch.kt:18:5 Redundant annotation target 'param'.
+w: file:///Users/xli62/AndroidStudioProjects/Lrctoccvideo-final-audit/app/src/main/java/com/pockt48/lrc_to_cc_video/domain/task/TaskCenterAggregator.kt:115:14 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///Users/xli62/AndroidStudioProjects/Lrctoccvideo-final-audit/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiClipExportScreens.kt:90:24 Condition is always 'true'.
+w: file:///Users/xli62/AndroidStudioProjects/Lrctoccvideo-final-audit/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiPreviewScreen.kt:67:24 Condition is always 'true'.
+w: file:///Users/xli62/AndroidStudioProjects/Lrctoccvideo-final-audit/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiWorkspaceViewModel.kt:858:45 Unnecessary non-null assertion (!!) on a non-null receiver of type 'AiJobSnapshot'.
+w: file:///Users/xli62/AndroidStudioProjects/Lrctoccvideo-final-audit/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiWorkspaceViewModel.kt:863:71 Unnecessary non-null assertion (!!) on a non-null receiver of type 'AiJobSnapshot'.
+w: file:///Users/xli62/AndroidStudioProjects/Lrctoccvideo-final-audit/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/ai/AiWorkspaceViewModel.kt:2266:30 Condition is always 'true'.
+w: file:///Users/xli62/AndroidStudioProjects/Lrctoccvideo-final-audit/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/editor/AiPanel.kt:374:58 Unnecessary safe call on a non-null receiver of type '(Int, AiSummaryChapter) -> Unit'.
+w: file:///Users/xli62/AndroidStudioProjects/Lrctoccvideo-final-audit/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/editor/ImportScreen.kt:183:55 Unnecessary safe call on a non-null receiver of type 'LrcDocument'.
+
+> Task :app:javaPreCompileRelease UP-TO-DATE
+> Task :app:compileDebugJavaWithJavac
+> Task :app:compileReleaseJavaWithJavac
+> Task :app:hiltSyncDebug
+> Task :app:generateDebugLintReportModel UP-TO-DATE
+> Task :app:hiltAggregateDepsDebug UP-TO-DATE
+> Task :app:hiltJavaCompileDebug
+> Task :app:bundleDebugClassesToCompileJar UP-TO-DATE
+> Task :app:generateDebugAndroidTestLintModel UP-TO-DATE
+> Task :app:generateDebugUnitTestLintModel UP-TO-DATE
+> Task :app:lintAnalyzeDebug
+> Task :app:lintAnalyzeDebugAndroidTest
+> Task :app:lintAnalyzeDebugUnitTest
+> Task :app:extractDeepLinksRelease UP-TO-DATE
+> Task :app:processReleaseMainManifest UP-TO-DATE
+> Task :app:generateReleaseLintReportModel
+> Task :app:lintAnalyzeRelease
+
+> Task :app:lintReportDebug
+Wrote HTML report to file:///Users/xli62/AndroidStudioProjects/Lrctoccvideo-final-audit/app/build/reports/lint-results-debug.html
+Wrote SARIF report to file:///Users/xli62/AndroidStudioProjects/Lrctoccvideo-final-audit/app/build/reports/lint-results-debug.sarif
+
+> Task :app:lintDebug
+
+> Task :app:lintReportRelease
+Wrote HTML report to file:///Users/xli62/AndroidStudioProjects/Lrctoccvideo-final-audit/app/build/reports/lint-results-release.html
+Wrote SARIF report to file:///Users/xli62/AndroidStudioProjects/Lrctoccvideo-final-audit/app/build/reports/lint-results-release.sarif
+
+> Task :app:lintRelease
+
+BUILD SUCCESSFUL in 4m 53s
+48 actionable tasks: 16 executed, 32 up-to-date
+Configuration cache entry stored.

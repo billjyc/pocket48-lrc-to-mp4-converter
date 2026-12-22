@@ -1,0 +1,6 @@
+Read-only probes, 2026-12-22 20:59 CST (UTC 12:59), no authentication:
+[api.snh48stats.top] GET https://api.snh48stats.top/healthz -> HTTP/2 200 (server: nginx)
+{"status":"ok","release":"c3fc00cff425fc5e8b0c3595d3876caaf3b83ad6","worker_enabled":false,"missing_configuration":[],"emoji_font":"Noto Color Emoji"}
+[p48.ruokezhang.com] GET https://p48.ruokezhang.com/healthz -> HTTP/2 200 (via: Caddy)
+{"status":"ok","release":"77c3e013d3861ae4c7b7b7fbc0e0d6c63e4d7c56","worker_enabled":false,"missing_configuration":[],"emoji_font":"Noto Color Emoji"}
+Note: release 77c3e013d3861ae4c7b7b7fbc0e0d6c63e4d7c56 is not present in the audited backend repository history; production topology/domain relationship requires owner clarification (#159).
