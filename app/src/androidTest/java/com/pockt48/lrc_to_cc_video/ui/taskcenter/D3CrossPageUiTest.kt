@@ -163,4 +163,29 @@ class D3CrossPageUiTest {
         assertTrue(compose.onAllNodesWithText(context.getString(R.string.editor_saved)).fetchSemanticsNodes().isEmpty())
         assertTrue(compose.onAllNodesWithText(context.getString(R.string.workspace_home)).fetchSemanticsNodes().isEmpty())
     }
+
+    @Test
+    fun homeDynamicsHidesWithoutTasksAndShowsSingleTaskOnly() {
+        val opened = mutableListOf<TaskKey>()
+        var current by mutableStateOf(emptyList<TaskRow>())
+        compose.setContent {
+            LrcToCcVideoTheme(darkTheme = true) {
+                HomeTaskDynamicsSection(
+                    rows = current,
+                    onOpenTask = { opened += it.key },
+                    onOpenTaskCenter = {},
+                )
+            }
+        }
+        // 无活动/待处理任务：不显示动态区域。
+        assertTrue(compose.onAllNodesWithTag("home.task-dynamics").fetchSemanticsNodes().isEmpty())
+
+        val single = row("only", actions = setOf(TaskAction.OpenSource))
+        compose.runOnIdle { current = listOf(single) }
+        compose.waitForIdle()
+        compose.onNodeWithTag("home.task-dynamics").assertIsDisplayed()
+        assertEquals(1, compose.onAllNodesWithText("失败导出", substring = true).fetchSemanticsNodes().size)
+        compose.onAllNodesWithText("失败导出", substring = true)[0].performClick()
+        assertEquals(listOf(single.key), opened)
+    }
 }
