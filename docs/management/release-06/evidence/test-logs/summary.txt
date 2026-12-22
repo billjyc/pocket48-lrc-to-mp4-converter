@@ -1,0 +1,13 @@
+command: ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug :app:lintRelease --console=plain
+result: BUILD SUCCESSFUL in 15m 7s (111 actionable tasks: 103 executed, 8 up-to-date)
+branch: fix/release-06-signed-rc (baseline dc5b881)
+jvm_test_classes: 147
+jvm_tests: 1139
+jvm_failures: 0
+jvm_errors: 0
+jvm_skipped: 0
+lint_debug: 0 errors, 156 warnings, 1 hint
+lint_release: 0 errors, 150 warnings, 1 hint
+debug_apk: app/build/outputs/apk/debug/app-debug.apk, 112035804 bytes
+android_test_apk: app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk, 11978662 bytes
+note: release assembleRelease/bundleRelease with formal signing is BLOCKED (#116); temporary test-signed release artifacts are archived outside the repo.

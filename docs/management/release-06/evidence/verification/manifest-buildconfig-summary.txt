@@ -1,0 +1,24 @@
+=== merged manifest (release) key attrs ===
+   1 android:allowBackup="false"
+   3 android:exported="false"
+   2 android:exported="true"
+   1 android:foregroundServiceType="dataSync"
+   1 android:foregroundServiceType="dataSync|mediaProcessing"
+   1 android:minSdkVersion="28"
+   1 android:networkSecurityConfig="@xml/network_security_config"
+   1 android:targetSdkVersion="37"
+   1 android:usesCleartextTraffic="false"
+   1 android:versionCode="2"
+   1 android:versionName="1.0.1"
+--- test/debug grep ---
+NO_MATCH
+=== release BuildConfig ===
+file=app/build/generated/source/buildConfig/release/com/pockt48/lrc_to_cc_video/BuildConfig.java
+  public static final boolean DEBUG = false;
+  public static final String APPLICATION_ID = "com.pockt48.lrc_to_cc_video";
+  public static final int VERSION_CODE = 1;
+  public static final String VERSION_NAME = "1.0";
+  public static final String AI_ALLOWED_HOST = "";
+  public static final boolean AI_PRODUCTION_ENABLED = false;
+  public static final boolean AI_USE_FAKE = false;
+NOTE: merged manifest intermediate was last produced by temporary-test v2 (versionCode=2/versionName=1.0.1) upgrade mechanism build; archived RC-test artifact verification (badging/apksigner/sha256) is for v1 (versionCode=1/versionName=1.0). BuildConfig release fields above come from v1 compile (constant version values in manifest override).

@@ -212,6 +212,14 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+      - name: Remove temporary signing material
+        if: always()
+        shell: bash
+        run: |
+          if [ -n "${RUNNER_TEMP:-}" ]; then
+            rm -f "$RUNNER_TEMP/release.keystore"
+          fi
+
       - name: Record failure summary
         if: failure()
         shell: bash

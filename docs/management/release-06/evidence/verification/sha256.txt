@@ -1,0 +1,2 @@
+48275958f26114c8da33f0cc97ecaa618f0e7b2782446ae34f98c7097d6ba4f9  app/build/outputs/apk/release/app-release.apk
+5acf45663c2acefebc3d8ebfd88ad245b37d088e98f7b1854211a4a16f474093  app/build/outputs/bundle/release/app-release.aab
