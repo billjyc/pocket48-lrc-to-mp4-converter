@@ -93,6 +93,11 @@ internal abstract class EditorModule {
 
         @Provides
         @Singleton
+        fun exportForegroundSession(): com.pockt48.lrc_to_cc_video.data.export.ExportForegroundSession =
+            com.pockt48.lrc_to_cc_video.data.export.ExportForegroundSession()
+
+        @Provides
+        @Singleton
         @Named("projectExportScope")
         fun projectExportScope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -104,6 +109,7 @@ internal abstract class EditorModule {
             planner: com.pockt48.lrc_to_cc_video.domain.usecase.ProjectExportPlanner,
             store: ProjectExportQueueStore,
             @Named("projectExportScope") scope: CoroutineScope,
+            foreground: com.pockt48.lrc_to_cc_video.data.export.ExportForegroundSession,
         ): com.pockt48.lrc_to_cc_video.data.export.ProjectExportCoordinator =
             com.pockt48.lrc_to_cc_video.data.export.ProjectExportCoordinator(
                 exports = exports,
@@ -111,6 +117,7 @@ internal abstract class EditorModule {
                 planner = planner,
                 store = store,
                 taskScope = scope,
+                foreground = foreground,
             )
 
         @Provides

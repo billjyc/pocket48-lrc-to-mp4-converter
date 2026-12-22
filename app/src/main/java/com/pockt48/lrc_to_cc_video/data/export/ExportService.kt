@@ -36,6 +36,7 @@ import kotlinx.coroutines.withContext
 @AndroidEntryPoint
 internal class ExportService : Service() {
     @Inject lateinit var coordinator: ExportCoordinator
+    @Inject lateinit var foreground: ExportForegroundSession
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var notifications: NotificationManager
     private var active: Running? = null
@@ -44,7 +45,7 @@ internal class ExportService : Service() {
     private val wakeLock by lazy { ExportWakeLock(this) }
     private var wakeRenewal: Job? = null
 
-    private data class Running(val id: String, val job: Job)
+    private data class Running(val id: String, val job: Job, val runId: String?)
 
     override fun onCreate() {
         super.onCreate()
@@ -56,6 +57,17 @@ internal class ExportService : Service() {
                 NotificationManager.IMPORTANCE_LOW,
             ),
         )
+        // 系统中断（切后台/锁屏）时由会话撤销运行资格并停止当前编码；用户取消由 cancel 路径标记，两者分开记录。
+        scope.launch {
+            foreground.stopReason.collect { stop ->
+                if (stop != null && stop.second != ExportStopReason.UserCancelled) {
+                    active?.takeIf { it.runId == stop.first }?.let { running ->
+                        Log.i(TAG, "Export ${running.id} interrupted by ${stop.second}")
+                        running.job.cancel(ExportForegroundInterruptedException())
+                    }
+                }
+            }
+        }
     }
 
     override fun onBind(intent: Intent?) = null
@@ -92,32 +104,40 @@ internal class ExportService : Service() {
             return START_NOT_STICKY
         }
 
-        // 真正开始编码前才持有 PARTIAL_WAKE_LOCK，长导出通过定期续期避免熄屏/后台 CPU 休眠。
-        wakeLock.acquire(id, ExportWakeLock.DEFAULT_TIMEOUT_MS)
-        wakeRenewal?.cancel()
-        wakeRenewal = scope.launch {
-            while (isActive) {
-                delay(ExportWakeLock.RENEW_INTERVAL_MS)
-                wakeLock.renew(id, ExportWakeLock.DEFAULT_TIMEOUT_MS)
-            }
-        }
+        val runId = coordinator.foregroundRunId(id)
         val job = scope.launch(Dispatchers.IO, start = CoroutineStart.ATOMIC) {
             var result: ExportState = ExportState.Cancelled(id)
             try {
-                result = coordinator.encodeAndPublish(id, currentCoroutineContext().job) { progress ->
-                    if (progress % 5 == 0) updateNotification(id, progress)
+                if (runId != null && !foreground.awaitEncodingStart(runId)) {
+                    // 尚未开始编码就失去前台/界面未就绪：标记系统中断，不创建未完成输出。
+                    result = ExportState.Interrupted(id)
+                } else {
+                    wakeLock.acquire(id, ExportWakeLock.DEFAULT_TIMEOUT_MS)
+                    wakeRenewal?.cancel()
+                    wakeRenewal = scope.launch {
+                        while (isActive) {
+                            delay(ExportWakeLock.RENEW_INTERVAL_MS)
+                            wakeLock.renew(id, ExportWakeLock.DEFAULT_TIMEOUT_MS)
+                        }
+                    }
+                    result = coordinator.encodeAndPublish(id, currentCoroutineContext().job) { progress ->
+                        if (progress % 5 == 0) updateNotification(id, progress)
+                    }
                 }
             } catch (cancelled: CancellationException) {
                 val stalled = coordinator.consumeStalled(id)
-                if (stalled != null) {
-                    Log.e(TAG, "Export $id stopped after stall: ${stalled.diagnostics.logLine()}", stalled)
-                    result = ExportState.Failed(
-                        id,
-                        stalled.message ?: "导出长时间无进度，已安全停止，请重试。",
-                        ExportFailureKind.Timeout,
-                    )
-                } else {
-                    throw cancelled
+                val reason = runId?.let { foreground.stopReasonFor(it) }
+                when {
+                    stalled != null -> {
+                        Log.e(TAG, "Export $id stopped after stall: ${stalled.diagnostics.logLine()}", stalled)
+                        result = ExportState.Failed(id, stalled.message ?: "导出长时间无进度，已安全停止，请重试。", ExportFailureKind.Timeout)
+                    }
+                    reason == ExportStopReason.UserCancelled -> result = ExportState.Cancelled(id)
+                    reason != null || cancelled is ExportForegroundInterruptedException -> {
+                        Log.i(TAG, "Export $id interrupted: ${reason ?: "foreground"}")
+                        result = ExportState.Interrupted(id)
+                    }
+                    else -> throw cancelled
                 }
             } catch (error: OutOfMemoryError) {
                 Log.e(TAG, "Export $id exhausted memory", error)
@@ -142,7 +162,12 @@ internal class ExportService : Service() {
                 }
             }
         }
-        active = Running(id, job)
+        active = Running(id, job, runId)
+        // 补发在 active 赋值前已发生的撤销事件，避免竞态漏停。
+        val alreadyStopped = runId?.let { foreground.stopReasonFor(it) }
+        if (alreadyStopped != null && alreadyStopped != ExportStopReason.UserCancelled) {
+            job.cancel(ExportForegroundInterruptedException())
+        }
         if (pendingCancellation == id) {
             pendingCancellation = null
             cancel(id)
@@ -152,12 +177,16 @@ internal class ExportService : Service() {
 
     private fun cancel(id: String) {
         val running = active?.takeIf { it.id == id } ?: return
+        // 若已因切后台/锁屏撤销，不覆盖系统中断原因；否则记为用户主动取消。
+        running.runId?.let { foreground.markUserCancelled(it) }
         coordinator.markCancelling(id)
         running.job.cancel()
     }
 
     override fun onTimeout(startId: Int, fgsType: Int) {
         active?.let {
+            // 前台服务系统超时属于系统中断，不得在后续 cancel 中改写为用户主动取消。
+            it.runId?.let { runId -> foreground.markProcessInterrupted(runId) }
             timedOutId = it.id
             cancel(it.id)
         }

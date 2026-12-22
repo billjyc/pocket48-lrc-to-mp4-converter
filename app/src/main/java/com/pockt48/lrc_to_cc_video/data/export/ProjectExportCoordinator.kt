@@ -43,6 +43,7 @@ internal class ProjectExportCoordinator(
     private val taskScope: CoroutineScope,
     private val clock: () -> Long = System::currentTimeMillis,
     private val taskIdFactory: () -> String = { "ue100b-${UUID.randomUUID()}" },
+    private val foreground: ExportForegroundSession = ExportForegroundSession(),
 ) {
     private data class BatchKey(val projectKey: String, val batchId: String)
 
@@ -53,6 +54,7 @@ internal class ProjectExportCoordinator(
     val state: StateFlow<ProjectExportBatch?> = _state.asStateFlow()
     private var worker: Job? = null
     private var workerBatch: BatchKey? = null
+    private var workerRunId: String? = null
     private var cancelRequested = false
 
     private fun key(projectId: String?): String = projectId?.takeIf { it.isNotBlank() } ?: "default"
@@ -134,14 +136,24 @@ internal class ProjectExportCoordinator(
                 updatedAtMs = now,
             )
             val record = ProjectExportQueueRecord(spec, batch)
-            // 先可靠落盘再发布状态/启动执行，写盘失败不产生任何导出。
-            store.save(record)
+            val runId = when (val start = foreground.beginRun(ExportRunKind.ProjectBatch, ownerId = "$projectKey:${spec.batchId}")) {
+                is ExportRunStart.Started -> start.runId
+                is ExportRunStart.Denied -> throw IllegalStateException(ExportForegroundSession.denialMessage(start.reason))
+            }
+            try {
+                // 先可靠落盘再发布状态/启动执行，写盘失败不产生任何导出。
+                store.save(record)
+            } catch (error: Exception) {
+                foreground.finishRun(runId)
+                throw error
+            }
             records[projectKey] = record
             activeKey.set(projectKey)
             _state.value = batch
             cancelRequested = false
             workerBatch = batchKey
-            worker = taskScope.launch { runQueue(batchKey) }
+            workerRunId = runId
+            worker = taskScope.launch { runQueue(batchKey, runId) }
             return batch
         }
     }
@@ -162,7 +174,10 @@ internal class ProjectExportCoordinator(
             if (record == null || record.batch.batchId != requestedBatch) return ProjectExportActionResult.Ignored
             accepted = true
             val sameWorker = worker?.isActive == true && workerBatch == batchKey
-            if (sameWorker) cancelRequested = true
+            if (sameWorker) {
+                cancelRequested = true
+                workerRunId?.let { foreground.markUserCancelled(it) }
+            }
             val now = clock()
             val updated = record.batch.copy(
                 items = record.batch.items.map { item ->
@@ -226,14 +241,20 @@ internal class ProjectExportCoordinator(
                 )
             }
             if (!changed) return ProjectExportActionResult.Ignored
+            val runId = when (val start = foreground.beginRun(ExportRunKind.ProjectBatch, ownerId = "$projectKey:${requestedBatch}")) {
+                is ExportRunStart.Started -> start.runId
+                is ExportRunStart.Denied -> return ProjectExportActionResult.Rejected(ExportForegroundSession.denialMessage(start.reason))
+            }
             val updated = record.batch.copy(items = items, updatedAtMs = now)
             val saved = record.copy(batch = updated)
             // 关键状态先落盘，失败则不启动 worker，避免产生孤立 Pending。
             try {
                 store.save(saved)
             } catch (cancelled: CancellationException) {
+                foreground.finishRun(runId)
                 throw cancelled
             } catch (error: Exception) {
+                foreground.finishRun(runId)
                 Log.e(TAG, "Could not persist retry state", error)
                 return ProjectExportActionResult.Rejected("无法保存重试状态，请稍后重试")
             }
@@ -241,7 +262,8 @@ internal class ProjectExportCoordinator(
             publish(projectKey)
             cancelRequested = false
             workerBatch = batchKey
-            worker = taskScope.launch { runQueue(batchKey) }
+            workerRunId = runId
+            worker = taskScope.launch { runQueue(batchKey, runId) }
             return ProjectExportActionResult.Accepted
         }
     }
@@ -462,12 +484,15 @@ internal class ProjectExportCoordinator(
         if (activeKey.get() == projectKey) _state.value = records[projectKey]?.batch
     }
 
-    private suspend fun runQueue(batchKey: BatchKey) {
+    private suspend fun runQueue(batchKey: BatchKey, runId: String) {
         val projectKey = batchKey.projectKey
         val selfJob = currentCoroutineContext()[Job]
         try {
             while (true) {
                 if (isCancelling(batchKey)) break
+                if (foreground.stopReasonFor(runId) != null) break
+                // 首项/后续项都需保持交互前台且进度界面就绪；被撤销则不再启动下一项。
+                if (!foreground.awaitContinue(runId)) break
                 val next = mutex.withLock {
                     val record = records[projectKey]?.takeIf { it.batch.batchId == batchKey.batchId }
                         ?: return@withLock null
@@ -492,36 +517,54 @@ internal class ProjectExportCoordinator(
                     publish(projectKey)
                     running
                 } ?: break
-                val finished = exportOne(batchKey, next)
+                val finished = exportOne(batchKey, next, runId)
                 finishItem(batchKey, finished)
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } finally {
+            val stopReason = foreground.stopReasonFor(runId)
             mutex.withLock {
                 val record = records[projectKey]?.takeIf { it.batch.batchId == batchKey.batchId }
-                if (record != null && isCancellingLocked(batchKey) &&
-                    record.batch.items.any { it.status == ProjectExportItemStatus.Pending }
-                ) {
-                    val cleared = record.batch.copy(
-                        items = record.batch.items.map { item ->
-                            if (item.status == ProjectExportItemStatus.Pending) {
-                                item.copy(status = ProjectExportItemStatus.Cancelled, retryable = false, message = null, updatedAtMs = clock())
-                            } else item
-                        },
-                        updatedAtMs = clock(),
-                    )
-                    val saved = record.copy(batch = cleared)
-                    records[projectKey] = saved
-                    persistQuietly(saved)
-                    publish(projectKey)
+                if (record != null && record.batch.items.any { it.status == ProjectExportItemStatus.Pending }) {
+                    val userCancelled = isCancellingLocked(batchKey) || stopReason == ExportStopReason.UserCancelled
+                    if (userCancelled || stopReason != null) {
+                        val cleared = record.batch.copy(
+                            items = record.batch.items.map { item ->
+                                when {
+                                    item.status != ProjectExportItemStatus.Pending -> item
+                                    userCancelled -> item.copy(
+                                        status = ProjectExportItemStatus.Cancelled,
+                                        retryable = false,
+                                        message = null,
+                                        updatedAtMs = clock(),
+                                    )
+                                    else -> item.copy(
+                                        status = ProjectExportItemStatus.Failed,
+                                        stage = null,
+                                        message = "因离开应用或锁屏中断，未执行，可重试",
+                                        retryable = true,
+                                        progress = 0,
+                                        updatedAtMs = clock(),
+                                    )
+                                }
+                            },
+                            updatedAtMs = clock(),
+                        )
+                        val saved = record.copy(batch = cleared)
+                        records[projectKey] = saved
+                        persistQuietly(saved)
+                        publish(projectKey)
+                    }
                 }
                 if (worker === selfJob) {
                     worker = null
                     workerBatch = null
+                    workerRunId = null
                     cancelRequested = false
                 }
             }
+            foreground.finishRun(runId)
         }
     }
 
@@ -535,9 +578,9 @@ internal class ProjectExportCoordinator(
         }
     }
 
-    private suspend fun exportOne(batchKey: BatchKey, item: ProjectExportItem): ProjectExportItem {
+    private suspend fun exportOne(batchKey: BatchKey, item: ProjectExportItem, runId: String): ProjectExportItem {
         val projectKey = batchKey.projectKey
-        if (isCancelling(batchKey)) return cancelled(item)
+        if (isCancelling(batchKey) || foreground.stopReasonFor(runId) != null) return interrupted(item)
         val record = mutex.withLock {
             records[projectKey]?.takeIf { it.batch.batchId == batchKey.batchId }
         } ?: return failed(item, "导出队列已丢失，请重新开始导出", retryable = false)
@@ -566,6 +609,12 @@ internal class ProjectExportCoordinator(
             batchId = batchKey.batchId,
             itemId = item.itemId,
             projectId = record.batch.projectId,
+            foregroundRunId = runId,
+            source = com.pockt48.lrc_to_cc_video.domain.model.ExportSource.ProjectBatch(
+                batchId = batchKey.batchId,
+                itemId = item.itemId,
+                projectId = record.batch.projectId,
+            ),
         )
         // 提交前关键持久化：稳定 taskId 与 batchId/itemId 关联必须先落盘；失败则不提交导出。
         val boundPersisted = mutex.withLock {
@@ -624,6 +673,15 @@ internal class ProjectExportCoordinator(
         if (isCancelling(batchKey)) exports.cancel(taskId)
         val terminal: ExportState = if (afterSubmit is ExportState.Working) {
             coroutineScope {
+                val stopWatchJob = launch {
+                    foreground.stopReason.collect { stop ->
+                        if (stop?.first == runId && stop.second != ExportStopReason.UserCancelled &&
+                            foreground.stopReasonFor(runId) != null
+                        ) {
+                            exports.cancel(taskId)
+                        }
+                    }
+                }
                 val progressJob = launch {
                     exports.state.collect { state ->
                         if (state is ExportState.Working && state.id == taskId) {
@@ -649,6 +707,7 @@ internal class ProjectExportCoordinator(
                     exports.state.first { it.isTerminal && it.taskIdOrNull() == taskId }
                 } finally {
                     progressJob.cancel()
+                    stopWatchJob.cancel()
                 }
             }
         } else {
@@ -749,6 +808,15 @@ internal class ProjectExportCoordinator(
             stage = null,
             message = null,
             retryable = false,
+        )
+
+    private fun interrupted(item: ProjectExportItem): ProjectExportItem =
+        item.copy(
+            status = ProjectExportItemStatus.Failed,
+            stage = null,
+            message = "因离开应用或锁屏中断，可重试",
+            retryable = true,
+            progress = 0,
         )
 
     private fun isCancellingLocked(batchKey: BatchKey): Boolean =

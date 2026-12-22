@@ -558,43 +558,43 @@ private fun ClipRow(
                     modifier = Modifier.testTag("clip.${clip.id}.select")
                         .semantics { contentDescription = selectDescription },
                 )
-                Text(
-                    "${index + 1}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
                 TextButton(
                     onClick = onEdit,
                     enabled = enabled,
                     shape = MaterialTheme.shapes.extraSmall,
-                    contentPadding = PaddingValues(vertical = 8.dp),
+                    contentPadding = PaddingValues(horizontal = 2.dp, vertical = 8.dp),
                     modifier = Modifier.weight(1f).heightIn(min = WorkspaceSpacing.touch)
                         .testTag("clip.${clip.id}.edit")
                         .semantics { contentDescription = editDescription },
                 ) {
                     Column(Modifier.fillMaxWidth()) {
-                        Text(
-                            clip.title,
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                "${index + 1}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                clip.title,
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                         Text(
                             "${formatTimelineTime(clip.range.startUs)} – ${formatTimelineTime(clip.range.endUs ?: 0L)}",
                             style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false,
                         )
                     }
                 }
-                Text(
-                    sourceLabel,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (clip.isAiHighlight) {
-                        MaterialTheme.colorScheme.primary
-                    } else MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.testTag("clip.${clip.id}.source"),
-                )
                 TextButton(
                     onClick = onPreview,
                     enabled = enabled,
@@ -623,6 +623,15 @@ private fun ClipRow(
                 horizontalArrangement = Arrangement.End,
                 verticalArrangement = Arrangement.Center,
             ) {
+                Text(
+                    sourceLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (clip.isAiHighlight) {
+                        MaterialTheme.colorScheme.primary
+                    } else MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.testTag("clip.${clip.id}.source"),
+                )
                 if (canRestore) {
                     TextButton(
                         onClick = onRestoreRecommendation,

@@ -2,11 +2,13 @@ package com.pockt48.lrc_to_cc_video.data.ai.store
 
 import com.pockt48.lrc_to_cc_video.data.ai.contract.AiContractException
 import com.pockt48.lrc_to_cc_video.data.ai.contract.AiJsonCodec
+import com.pockt48.lrc_to_cc_video.domain.ai.AiJobSnapshotRules
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAccountScope
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobSnapshot
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiOperationRecord
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiJournalLoadResult
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiOperationJournal
+import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiSnapshotListResult
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiSnapshotStore
 import java.io.File
 import java.io.FileOutputStream
@@ -18,6 +20,10 @@ import java.security.MessageDigest
 import java.util.UUID
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -28,6 +34,8 @@ internal class FileAiSnapshotStore(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : AiSnapshotStore {
     private val mutex = Mutex()
+    private val revisions = MutableStateFlow(0L)
+    override val changes: Flow<Unit> = revisions.drop(1).map { }
 
     override suspend fun load(scope: AiAccountScope, jobId: String): AiJobSnapshot? = withContext(ioDispatcher) {
         val file = fileFor(scope, jobId)
@@ -49,8 +57,39 @@ internal class FileAiSnapshotStore(
         val file = fileFor(scope, snapshot.jobId)
         val encoded = AiJsonCodec.encodeSnapshot(snapshot).toByteArray(Charsets.UTF_8)
         withContext(ioDispatcher) {
-            mutex.withLock { writeAtomic(file, encoded) }
+            mutex.withLock {
+                val existing = if (file.isFile) {
+                    try {
+                        AiJsonCodec.decodeSnapshot(file.readText(Charsets.UTF_8))
+                    } catch (_: Exception) {
+                        null
+                    }
+                } else null
+                if (!AiJobSnapshotRules.acceptsSnapshotWrite(existing, snapshot)) return@withLock
+                file.parentFile?.takeIf { !it.isDirectory }?.mkdirs()
+                writeAtomic(file, encoded)
+                // 持久化成功后再通知只读消费者，避免读取半完成记录。
+                revisions.value = revisions.value + 1L
+            }
         }
+    }
+
+    override suspend fun listReadOnly(scope: AiAccountScope): AiSnapshotListResult = withContext(ioDispatcher) {
+        val dir = File(rootDirectory, sha256Hex(scope.key()))
+        if (!dir.exists()) return@withContext AiSnapshotListResult()
+        if (!dir.isDirectory) return@withContext AiSnapshotListResult(unreadable = listOf("快照目录不可读"))
+        val files = dir.listFiles { file -> file.isFile && file.name.endsWith(".json") }
+            ?: return@withContext AiSnapshotListResult(unreadable = listOf("无法列出快照目录"))
+        val snapshots = ArrayList<AiJobSnapshot>(files.size)
+        val errors = ArrayList<String>()
+        for (file in files) {
+            try {
+                snapshots += AiJsonCodec.decodeSnapshot(file.readText(Charsets.UTF_8))
+            } catch (_: Exception) {
+                errors += "快照记录损坏"
+            }
+        }
+        AiSnapshotListResult(snapshots, errors)
     }
 
     private fun fileFor(scope: AiAccountScope, jobId: String): File =

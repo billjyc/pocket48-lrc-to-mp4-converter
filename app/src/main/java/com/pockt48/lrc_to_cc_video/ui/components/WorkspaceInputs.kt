@@ -150,40 +150,6 @@ internal fun WorkspaceChoiceChip(
     )
 }
 
-private val nicknameColors = listOf(
-    R.string.studio_color_lime to 0xFFC8DF78.toInt(),
-    R.string.studio_color_gold to 0xFFF7D470.toInt(),
-    R.string.studio_color_sky to 0xFF74D9FF.toInt(),
-    R.string.studio_color_pink to 0xFFF8A9DB.toInt(),
-)
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun NicknameColorField(
-    color: Int,
-    enabled: Boolean = true,
-    showValue: Boolean = false,
-    onChange: (String) -> Unit,
-) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(stringResource(R.string.editor_nickname))
-        if (showValue) Text(formatRgbColor(color), style = MaterialTheme.typography.labelMedium,
-            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
-    }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(WorkspaceSpacing.small)) {
-        nicknameColors.forEach { (label, value) ->
-            WorkspaceChoiceChip(
-                enabled = enabled,
-                selected = color == value,
-                onClick = { onChange(formatRgbColor(value)) },
-                label = { Text(stringResource(label)) },
-                leadingIcon = { ColorSample(value) },
-            )
-        }
-    }
-    CustomColorButton(color, enabled) { onChange(formatRgbColor(it)) }
-}
-
 @Composable
 internal fun GroupTitle(@StringRes label: Int, separate: Boolean = false) {
     if (separate) HorizontalDivider(Modifier.padding(vertical = WorkspaceSpacing.small))

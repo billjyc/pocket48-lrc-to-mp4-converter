@@ -1,5 +1,6 @@
 package com.pockt48.lrc_to_cc_video.debug
 
+import com.pockt48.lrc_to_cc_video.data.export.ExportForegroundSession
 import com.pockt48.lrc_to_cc_video.data.settings.ExportEngineSwitch
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiClipExports
 import com.pockt48.lrc_to_cc_video.domain.policy.ExportWarningAuthority
@@ -23,4 +24,5 @@ internal interface DebugExportEntryPoint {
     fun exportWarningAuthority(): ExportWarningAuthority
     fun videoAssets(): VideoAssets
     fun aiClipExports(): AiClipExports
+    fun exportForegroundSession(): ExportForegroundSession
 }

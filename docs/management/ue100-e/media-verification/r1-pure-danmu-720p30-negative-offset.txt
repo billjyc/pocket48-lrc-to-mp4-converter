@@ -1,0 +1,5 @@
+device=model=NOH-AN00 sdk=31
+filename=幕刻_20261221_232508_109_d46f0866.mp4 bytes=434868 tracks=[video/avc:1280x720]
+container=ContainerResult(passed=true, failures=[], ptsStats=PtsStats(sampleCount=60, firstPtsUs=0, lastPtsUs=1966666, spanUs=1966666, averageFps=30.000010169494974, minIntervalUs=33333, maxIntervalUs=33334, meanIntervalUs=33333.32203389831, intervalDistributionUs={33333=40, 33334=19}, duplicateTimestampCount=0, nonMonotonicCount=0, strictlyIncreasing=true, expectedFrameCount=60, actualFrameCount=60, missingFrameCount=0, extraFrameCount=0, targetDurationUs=2000000, actualDurationUs=2000000, durationDeltaUs=0, frameRateTolerancePolicy=PENDING), expectedFrameCount=60, targetDurationUs=2000000, actualDurationUs=2000000, codedWidthPx=1280, codedHeightPx=720, rotationDegrees=0, displayWidthPx=1280, displayHeightPx=720, actualFrameCount=60, missingFrameCount=0, extraFrameCount=0, frameRateTolerancePolicy=PENDING)
+durationMs=2000 width=1280 height=720 hasAudio=null
+expected=1280x720@30fps,h264-only-no-audio,2.000s,60frames,danmakuAt0.5s

@@ -1,6 +1,14 @@
 package com.pockt48.lrc_to_cc_video.ui.gallery
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -8,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import com.pockt48.lrc_to_cc_video.domain.model.GalleryVideo
@@ -131,6 +140,78 @@ class ExportHistoryScreenTest {
         compose.onNodeWithTag("works-view-all").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText("失效的回放").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("全部").assertExists()
+    }
+
+    @Test
+    fun taskCenterEntryIsVisibleEvenWhenWorksIsEmptyAndDisabledDuringExport() {
+        val model = GalleryViewModel(FakeGallery(emptyList()))
+        val enabled = mutableStateOf(true)
+        var opened = 0
+        compose.setContent {
+            ExportHistoryScreen(
+                model, onOpen = {}, navigation = {}, onStart = {}, task = ExportState.Idle, onTask = {},
+                onOpenTaskCenter = { opened++ },
+                taskCenterEnabled = enabled.value,
+            )
+        }
+        compose.waitUntil(5_000) { !model.history.value.loading }
+        compose.waitForIdle()
+        // 空作品状态仍常驻任务中心入口，且不会新增第四个底部导航。
+        compose.onNodeWithText("还没有生成记录").assertExists()
+        compose.onNodeWithTag("works-task-center").assertIsDisplayed().performClick()
+        assertEquals(1, opened)
+        compose.runOnIdle { enabled.value = false }
+        compose.waitForIdle()
+        compose.onNodeWithTag("works-task-center").assertIsNotEnabled()
+    }
+
+    @Test
+    fun taskCenterRoundTripPreservesSearchFilterAndListAnchor() {
+        val videos = (1..20).map { index ->
+            val label = index.toString().padStart(2, '0')
+            GalleryVideo(
+                "content://v$label", "v$label.mp4", 10_000, 1_000, 1280, 720, "Movies",
+                createdAtMs = index.toLong() * 1_000,
+                displayName = "作品-$label",
+            )
+        }
+        val model = GalleryViewModel(FakeGallery(videos))
+        val page = mutableStateOf("history")
+        compose.setContent {
+            val holder = rememberSaveableStateHolder()
+            if (page.value == "history") {
+                holder.SaveableStateProvider("history") {
+                    ExportHistoryScreen(
+                        model, onOpen = {}, navigation = {}, onStart = {}, task = ExportState.Idle, onTask = {},
+                        onOpenTaskCenter = { page.value = "taskcenter" },
+                        taskCenterEnabled = true,
+                    )
+                }
+            } else {
+                holder.SaveableStateProvider("taskcenter") {
+                    Column {
+                        Text("任务中心页")
+                        Button(onClick = { page.value = "history" }) { Text("返回作品") }
+                    }
+                }
+            }
+        }
+        compose.waitUntil(5_000) { model.history.value.videos.size == 20 }
+        compose.waitForIdle()
+        compose.onNodeWithTag("works-search").performTextInput("作品-1")
+        compose.onNodeWithText("已完成").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("works-list").performScrollToNode(hasText("作品-10"))
+        compose.onNodeWithText("作品-10").assertExists()
+
+        compose.onNodeWithTag("works-task-center").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("任务中心页").assertExists()
+        compose.onNodeWithText("返回作品").performClick()
+        compose.waitForIdle()
+        // 返回作品页后保留搜索词、筛选与列表锚点。
+        compose.onNodeWithTag("works-search").assertTextContains("作品-1")
+        compose.onNodeWithText("作品-10").assertExists()
     }
 
     private class FakeGallery(private val videos: List<GalleryVideo>) : GalleryVideos {

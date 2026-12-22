@@ -60,6 +60,7 @@ internal class ExportCoordinator @Inject constructor(
     private val media3Engine: Media3ExportEngine,
     private val assets: VideoAssets,
     private val artifactVerifier: ExportArtifactVerifier,
+    private val foreground: ExportForegroundSession = ExportForegroundSession(),
 ) {
     private val mutex = Mutex()
     private val status = MutableStateFlow<ExportState>(ExportState.Idle)
@@ -75,6 +76,8 @@ internal class ExportCoordinator @Inject constructor(
         val engine: ExportEngine,
         val lease: VideoLease? = null,
         val encoderControl: ExportEncoderControl,
+        val foregroundRunId: String? = null,
+        val ownsForegroundRun: Boolean = false,
     )
 
     suspend fun restore() {
@@ -115,6 +118,23 @@ internal class ExportCoordinator @Inject constructor(
             }
             mutex.withLock {
                 if (work != null) return@withLock
+                // 运行身份在互斥区内申请/释放，保证并发回滚任务完成后下一任务能按序获得同一入口。
+                val requestedRun = plan.foregroundRunId
+                val (runId, ownsRun) = if (requestedRun != null) {
+                    // 真实宿主接入后必须绑定到仍有效的前台运行；未接入宿主的旧测试/工具实例保持兼容。
+                    if (foreground.isHostAttached() && !foreground.isRunActive(requestedRun)) {
+                        throw IllegalStateException("导出运行已中断，请重新开始导出")
+                    }
+                    requestedRun to false
+                } else {
+                    when (val started = foreground.beginRun(ExportRunKind.Single, ownerId = plan.projectId ?: plan.requestId)) {
+                        is ExportRunStart.Started -> started.runId to true
+                        is ExportRunStart.Denied -> {
+                            if (started.reason == ExportStartDenial.Busy) return@withLock
+                            throw IllegalStateException(ExportForegroundSession.denialMessage(started.reason))
+                        }
+                    }
+                }
                 var accepted = false
                 var previousJournal: ExportJournal.Record? = null
                 var journalWritten = false
@@ -144,24 +164,35 @@ internal class ExportCoordinator @Inject constructor(
                         batchId = plan.batchId,
                         itemId = plan.itemId,
                         projectId = plan.projectId,
+                        source = plan.source,
                     )
                     imageId = "task-$id"
-                    val snapshot = if (picture == null) plan else {
+                    val baseSnapshot = if (picture == null) plan else {
                         val image = images.copy(picture.image, imageId)
                         plan.copy(style = plan.style.copy(customBackground = picture.copy(image = image)))
                     }
+                    val snapshot = baseSnapshot.copy(foregroundRunId = runId)
                     previousJournal = withContext(Dispatchers.IO) { journal.read() }
                     withContext(NonCancellable) {
                         withContext(Dispatchers.IO) { journal.write(record) }
                     }
                     journalWritten = true
                     currentCoroutineContext().ensureActive()
+                    val foregroundGate = object : ExportForegroundGate {
+                        override suspend fun awaitAdmission(): Boolean = foreground.awaitAdmission(runId)
+                    }
                     work = Work(
                         id,
                         snapshot,
                         engineFor(kind, plan),
                         lease,
-                        ExportEncoderControl(taskId = id, expectedCodecName = null),
+                        ExportEncoderControl(
+                            taskId = id,
+                            expectedCodecName = null,
+                            foregroundGate = foregroundGate,
+                        ),
+                        foregroundRunId = runId,
+                        ownsForegroundRun = ownsRun,
                     )
                     accepted = true
                     leaseTransferred = true
@@ -194,6 +225,7 @@ internal class ExportCoordinator @Inject constructor(
                                 val cleanupId = imageId
                                 withContext(Dispatchers.IO) { images.delete(cleanupId) }
                             }
+                            if (ownsRun) foreground.finishRun(runId)
                         }
                     }
                 }
@@ -207,6 +239,9 @@ internal class ExportCoordinator @Inject constructor(
             }
         }
     }
+
+    /** 返回任务绑定的前台运行身份；未绑定（旧任务/恢复记录）返回 null。 */
+    fun foregroundRunId(id: String): String? = work?.takeIf { it.id == id }?.foregroundRunId
 
     /**
      * 取得素材租约。[ExportMode.Composition] 缺少可用素材时直接拒绝提交，
@@ -309,21 +344,46 @@ internal class ExportCoordinator @Inject constructor(
                 }
             }
             logStage(ExportStage.Initializing)
-            val capture = active.engine.encode(
-                file,
-                active.plan,
-                images,
-                active.encoderControl,
-            ) { progress ->
-                if (encodingLogged.compareAndSet(false, true)) {
-                    detector.onStage(ExportStage.Encoding)
-                    logStage(ExportStage.Encoding)
+            val runId = active.foregroundRunId
+            // P2-01：编码期间并发监听系统撤销（后台/锁屏/进程中断），不再仅依赖进度回调或发布前检查。
+            val capture = coroutineScope {
+                val scopeJob = coroutineContext[Job]
+                val stopWatcher = if (runId == null) null else launch {
+                    foreground.stopReason.collect { stop ->
+                        if (stop != null && stop.first == runId && stop.second != ExportStopReason.UserCancelled) {
+                            Log.i(TAG, "Export $id interrupted by ${stop.second}")
+                            scopeJob?.cancel(ExportForegroundInterruptedException())
+                        }
+                    }
                 }
-                detector.onProgress(progress)
-                updateProgress(id, progress, ExportStage.Encoding)
-                onProgress(progress)
+                try {
+                    if (runId != null && !foreground.awaitAdmission(runId)) {
+                        throw ExportForegroundInterruptedException()
+                    }
+                    job.ensureActive()
+                    active.engine.encode(
+                        file,
+                        active.plan,
+                        images,
+                        active.encoderControl,
+                    ) { progress ->
+                        if (encodingLogged.compareAndSet(false, true)) {
+                            detector.onStage(ExportStage.Encoding)
+                            logStage(ExportStage.Encoding)
+                        }
+                        detector.onProgress(progress)
+                        updateProgress(id, progress, ExportStage.Encoding)
+                        onProgress(progress)
+                    }
+                } finally {
+                    stopWatcher?.cancel()
+                }
             }
             job.ensureActive()
+            // 编码完成进入验证/发布前：临时失焦等待恢复；系统撤销立即中断。
+            if (runId != null && !foreground.awaitAdmission(runId)) {
+                throw ExportForegroundInterruptedException()
+            }
             detector.onStage(ExportStage.Finalizing)
             logStage(ExportStage.Finalizing)
             updateProgress(id, 99, ExportStage.Finalizing)
@@ -355,6 +415,11 @@ internal class ExportCoordinator @Inject constructor(
                 throw IllegalStateException("产物验证失败：${verification.failures.joinToString("；")}")
             }
             job.ensureActive()
+            // 发布提交点前再次校验交互前台准入：切后台/锁屏撤销运行后不得继续发布；
+            // 若已跨过发布提交点则交由 finishLocked/recover 对账，绝不重复发布。
+            if (runId != null && !foreground.awaitAdmission(runId)) {
+                throw ExportForegroundInterruptedException()
+            }
             val record = checkNotNull(journal.read()?.takeIf { it.id == id }).copy(bytes = file.length())
             journal.write(record)
             return try {
@@ -408,9 +473,11 @@ internal class ExportCoordinator @Inject constructor(
             Log.e(TAG, "Could not reconcile terminal state for $id", error)
         }
         val lease = work?.lease
+        val finishedRun = work?.takeIf { it.ownsForegroundRun }?.foregroundRunId
         work = null
         if (stalled?.first == id) stalled = null
         lease?.release()
+        if (finishedRun != null) foreground.finishRun(finishedRun)
         status.update { terminal }
     }
 
@@ -438,27 +505,28 @@ internal class ExportCoordinator @Inject constructor(
         val batchId = previous?.batchId
         val itemId = previous?.itemId
         val projectId = previous?.projectId
+        val source = previous?.source ?: com.pockt48.lrc_to_cc_video.domain.model.ExportSource.Single
         val record = when (result) {
             is ExportState.Saved -> ExportJournal.Record(
                 id, "saved", uri = result.uri, outputName = result.filename,
                 background = result.background ?: previous?.background, folder = folder,
                 engine = engine, mode = mode, audio = result.audio,
-                batchId = batchId, itemId = itemId, projectId = projectId,
+                batchId = batchId, itemId = itemId, projectId = projectId, source = source,
             )
             is ExportState.Failed -> ExportJournal.Record(
                 id, "failed", message = result.message, outputName = outputName, background = previous?.background,
                 folder = folder, engine = engine, mode = mode, audio = audio, failure = result.kind,
-                batchId = batchId, itemId = itemId, projectId = projectId,
+                batchId = batchId, itemId = itemId, projectId = projectId, source = source,
             )
             is ExportState.Cancelled -> ExportJournal.Record(
                 id, "cancelled", outputName = outputName, background = previous?.background,
                 folder = folder, engine = engine, mode = mode, audio = audio,
-                batchId = batchId, itemId = itemId, projectId = projectId,
+                batchId = batchId, itemId = itemId, projectId = projectId, source = source,
             )
             is ExportState.Interrupted -> ExportJournal.Record(
                 id, "interrupted", outputName = outputName, background = previous?.background,
                 folder = folder, engine = engine, mode = mode, audio = audio,
-                batchId = batchId, itemId = itemId, projectId = projectId,
+                batchId = batchId, itemId = itemId, projectId = projectId, source = source,
             )
             else -> error("Export $id has not reached a terminal state")
         }

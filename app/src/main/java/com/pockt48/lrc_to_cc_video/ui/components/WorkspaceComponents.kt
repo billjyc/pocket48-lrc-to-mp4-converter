@@ -44,24 +44,33 @@ internal fun WorkspaceScaffold(
     Scaffold(
         topBar = {
             Column {
-                TopAppBar(
-                    title = {
-                        if (branded) {
-                            WorkspaceBrandIdentity(title)
-                        } else {
-                            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1,
-                                overflow = TextOverflow.Ellipsis)
-                        }
-                    },
-                    navigationIcon = {
-                        if (onBack != null) {
-                            IconButton(onClick = onBack) {
-                                Icon(painterResource(R.drawable.ic_workspace_back), stringResource(R.string.workspace_back))
+                // 顶栏高度固定：字体放大上限与大字号工作台一致，避免 2.0 字体下标题/操作被挤成省略号或裁切。
+                val density = androidx.compose.ui.platform.LocalDensity.current
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
+                        density.density,
+                        density.fontScale.coerceAtMost(1.3f),
+                    ),
+                ) {
+                    TopAppBar(
+                        title = {
+                            if (branded) {
+                                WorkspaceBrandIdentity(title)
+                            } else {
+                                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis)
                             }
-                        }
-                    },
-                    actions = { actions() },
-                )
+                        },
+                        navigationIcon = {
+                            if (onBack != null) {
+                                IconButton(onClick = onBack) {
+                                    Icon(painterResource(R.drawable.ic_workspace_back), stringResource(R.string.workspace_back))
+                                }
+                            }
+                        },
+                        actions = { actions() },
+                    )
+                }
                 HorizontalDivider()
             }
         },

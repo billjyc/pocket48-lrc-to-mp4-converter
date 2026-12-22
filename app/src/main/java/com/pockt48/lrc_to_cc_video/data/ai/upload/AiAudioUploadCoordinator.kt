@@ -126,6 +126,21 @@ internal class AiAudioUploadCoordinator(
         flows.getOrPut(taskId) { MutableStateFlow(_states.value[taskId]) }
     }
 
+    override suspend fun taskRecords(scope: AiAccountScope): com.pockt48.lrc_to_cc_video.domain.ai.repository.AiUploadTaskRecordsResult =
+        when (val listed = taskStore.list(scope)) {
+            is com.pockt48.lrc_to_cc_video.data.ai.upload.AiUploadTaskListResult.Loaded ->
+                com.pockt48.lrc_to_cc_video.domain.ai.repository.AiUploadTaskRecordsResult(records = listed.records)
+            is com.pockt48.lrc_to_cc_video.data.ai.upload.AiUploadTaskListResult.Unreadable ->
+                com.pockt48.lrc_to_cc_video.domain.ai.repository.AiUploadTaskRecordsResult(
+                    unreadable = listOf(listed.reason),
+                )
+        }
+
+    override fun liveTaskStates(scope: AiAccountScope): Map<String, AiUploadTaskState> =
+        synchronized(metaLock) {
+            if (visibleScope == scope) _states.value else emptyMap()
+        }
+
     override suspend fun submit(
         request: AiAudioUploadRequest,
         forceNew: Boolean,

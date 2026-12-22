@@ -40,6 +40,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -192,6 +193,7 @@ class ProjectExportCoordinatorTest {
         }
         var submitGate: CompletableDeferred<Unit>? = null
         var submitEntered: CompletableDeferred<Unit>? = null
+        var cancelStateFactory: ((String) -> ExportState)? = null
         private var counter = 0
 
         fun completeTask(id: String, result: ExportState) {
@@ -226,7 +228,7 @@ class ProjectExportCoordinatorTest {
             cancelled += id
             val current = _state.value
             if (current is ExportState.Working && current.id == id) {
-                val cancelled = ExportState.Cancelled(id)
+                val cancelled = cancelStateFactory?.invoke(id) ?: ExportState.Cancelled(id)
                 _state.value = cancelled
                 taskStates[id] = cancelled
             }
@@ -335,6 +337,7 @@ class ProjectExportCoordinatorTest {
         }
         val batch = h.coordinator.start(spec())
         advanceUntilIdle()
+        assertTrue(exports.submitted.all { it.source is com.pockt48.lrc_to_cc_video.domain.model.ExportSource.ProjectBatch })
         assertEquals(listOf("c1", "c2", "c3"), batch.items.map { it.itemId })
         assertEquals(3, exports.submitted.size)
         assertEquals(
@@ -1110,5 +1113,106 @@ class ProjectExportCoordinatorTest {
         assertEquals("存储空间不足", decoded.batch.items[1].message)
         assertEquals("file-0.mp4", decoded.batch.items[0].filename)
         assertEquals(record.spec.timeline, decoded.spec.timeline)
+    }
+
+    @Test
+    fun systemInterruptionStopsQueueKeepsPublishedItemAndBlocksNextItem() = runTest {
+        val session = ExportForegroundSession().apply {
+            attachHost()
+            onActivityResumed()
+            setProgressUiReady(true)
+        }
+        val exports = FakeExports()
+        val store = FaultyStore()
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val scope = CoroutineScope(SupervisorJob() + dispatcher)
+        val coordinator = ProjectExportCoordinator(
+            exports = exports,
+            assets = FakeVideos(video),
+            planner = planner,
+            store = store,
+            taskScope = scope,
+            clock = { 5_000L },
+            foreground = session,
+        )
+        var calls = 0
+        exports.nextBehavior = { plan, id ->
+            calls++
+            if (calls == 1) savedResult(plan, id) else ExportState.Working(id)
+        }
+        exports.cancelStateFactory = { id -> ExportState.Interrupted(id) }
+
+        coordinator.start(spec())
+        val runId = requireNotNull(session.currentRunId())
+        repeat(10) { runCurrent() }
+        assertEquals(2, exports.submitted.size)
+        val state = coordinator.state.value!!
+        assertEquals(ProjectExportItemStatus.Succeeded, state.items[0].status)
+        assertEquals(ProjectExportItemStatus.Running, state.items[1].status)
+        val publishedFile = state.items[0].filename
+
+        // 切后台：系统中断当前项并停止调度后续片段，不把系统中断落成用户取消。
+        session.onActivityPaused()
+        session.onActivityStopped(changingConfigurations = false)
+        repeat(20) { runCurrent() }
+
+        assertEquals(2, exports.submitted.size)
+        val stopped = coordinator.state.value!!
+        assertEquals(ProjectExportItemStatus.Succeeded, stopped.items[0].status)
+        assertEquals(publishedFile, stopped.items[0].filename)
+        assertEquals(ProjectExportItemStatus.Failed, stopped.items[1].status)
+        assertTrue(stopped.items[1].retryable)
+        assertEquals("导出被中断，可重试", stopped.items[1].message)
+        assertEquals(ProjectExportItemStatus.Failed, stopped.items[2].status)
+        assertTrue(stopped.items[2].retryable)
+        assertTrue(stopped.items[2].message.orEmpty().contains("中断"))
+        assertFalse(stopped.active)
+        assertEquals(ExportStopReason.LeftForeground, session.stopReasonFor(runId))
+        assertNull(session.currentRunId())
+        scope.cancel()
+    }
+
+    @Test
+    fun backgroundSessionDeniesStartingProjectBatch() = runTest {
+        val session = ExportForegroundSession().apply { attachHost() }
+        val exports = FakeExports()
+        val coordinator = ProjectExportCoordinator(
+            exports = exports,
+            assets = FakeVideos(video),
+            planner = planner,
+            store = FaultyStore(),
+            taskScope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler)),
+            foreground = session,
+        )
+        val error = runCatching { coordinator.start(spec()) }.exceptionOrNull()
+        assertTrue(error is IllegalStateException)
+        assertTrue(error?.message.orEmpty().contains("前台"))
+        assertTrue(exports.submitted.isEmpty())
+    }
+
+    @Test
+    fun backgroundSessionDeniesRetryAndKeepsFailedQueueWithoutOrphanPending() = runTest {
+        val session = ExportForegroundSession().apply { attachHost() }
+        val exports = FakeExports()
+        val store = FaultyStore(listOf(failedRecord(projectId = "project-r", batchId = "batch-r")))
+        val coordinator = ProjectExportCoordinator(
+            exports = exports,
+            assets = FakeVideos(video),
+            planner = planner,
+            store = store,
+            taskScope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler)),
+            foreground = session,
+        )
+        coordinator.restore("project-r")
+        val result = coordinator.retry("project-r", "batch-r", null)
+        assertTrue(result is ProjectExportActionResult.Rejected)
+        assertTrue((result as ProjectExportActionResult.Rejected).message.contains("前台"))
+        val state = coordinator.state.value!!
+        assertEquals(ProjectExportItemStatus.Failed, state.items.first().status)
+        assertEquals(listOf(false, false), state.items.map { it.status == ProjectExportItemStatus.Pending })
+        assertFalse(state.active)
+        assertTrue(exports.submitted.isEmpty())
+        assertNull(session.currentRunId())
+        assertEquals(ProjectExportItemStatus.Failed, store.peek("project-r")?.batch?.items?.first()?.status)
     }
 }
