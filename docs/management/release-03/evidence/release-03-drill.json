@@ -1,0 +1,112 @@
+{
+  "drill": "RELEASE-03 isolated ops readiness",
+  "isolated": true,
+  "production_access": false,
+  "monitoring": {
+    "duration_ms": 1707.7,
+    "scenarios": {
+      "api_unavailable": {
+        "first_active": {
+          "api_unavailable": "P0"
+        },
+        "first_delivered": 1,
+        "duplicate_delivered": 0,
+        "recovery_events": [
+          "api_unavailable"
+        ],
+        "receiver_events": [
+          ["firing", "api_unavailable", "P0"],
+          ["recovery", "api_unavailable", "P0"]
+        ]
+      },
+      "api_timeout": {
+        "reason_is_timeout": true,
+        "url_leaked": false
+      },
+      "worker_lost_and_maintenance": {
+        "lost_active": {
+          "worker_unhealthy": "P1"
+        },
+        "during_maintenance_active": {},
+        "suppressed_keys": [
+          "queue_backlog",
+          "worker_heartbeat_stale",
+          "worker_unhealthy"
+        ],
+        "recovered": ["worker_unhealthy"]
+      },
+      "queue_backlog": {
+        "active": {"queue_backlog": "P1"},
+        "recovered": ["queue_backlog"],
+        "user_content_redacted": true
+      },
+      "backup_stale": {
+        "active": {"backup_stale": "P1"},
+        "recovered": ["backup_stale"]
+      },
+      "budget": {
+        "active": {
+          "budget_guard": "P1",
+          "budget_unknown_calls": "P1",
+          "budget_usage_high": "P1"
+        },
+        "recovered": [
+          "budget_guard",
+          "budget_unknown_calls",
+          "budget_usage_high"
+        ],
+        "unknown_alert": true,
+        "guard_alert": true,
+        "usage_alert": true
+      },
+      "receiver_outage_retry": {
+        "failed_attempts": 1,
+        "pending_after_failure": 1,
+        "delivered_after_retry": 1,
+        "receiver_events": [["firing", "api_unavailable", "P0"]]
+      },
+      "monitor_interruption": {
+        "active": {"monitor_interrupted": "P1"},
+        "recovered": ["monitor_interrupted"]
+      },
+      "redaction": {
+        "receiver_token_in_payloads": false,
+        "token_in_state": false
+      }
+    }
+  },
+  "backup_restore": {
+    "duration_ms": 953.8,
+    "backup_script_ok": true,
+    "backup_duration_ms": 638.5,
+    "verify_duration_ms": 11.5,
+    "restore_duration_ms": 18.7,
+    "wal_committed_data_present": true,
+    "integrity": "ok",
+    "tables": 61,
+    "migrations": 45,
+    "restored_state_matches": true,
+    "restored_migrations": 45,
+    "corrupt_backup_rejected": true,
+    "migration_incompatibility_rejected": true,
+    "restore_failure_rejected": true,
+    "removed_side_files": []
+  },
+  "rollback": {
+    "duration_ms": 1999.0,
+    "new_release_startup_ok": true,
+    "new_slot_health_ok": false,
+    "old_slot_health_ok": true,
+    "rollback_choice": "old",
+    "old_release_restored_startup_ok": true,
+    "pending_task_preserved": true,
+    "single_worker_second_instance_rejected": true,
+    "calling_budget_after_restart": {
+      "reserved_micros": 0,
+      "unknown_micros": 2000,
+      "states": ["unknown"]
+    },
+    "repeat_restart_idempotent": true,
+    "schema_migrations": 45
+  }
+}

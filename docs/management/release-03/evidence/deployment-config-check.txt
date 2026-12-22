@@ -1,0 +1,18 @@
+Baseline/working repo: billjyc/pocket48-summarizer @ c3fc00cff425fc5e8b0c3595d3876caaf3b83ad6
+Branch: release-03/ops-readiness (PR #8, head e2831a529917bec002dc49f29ff1861e7ddd4b9a)
+Date: 2026-12-22 (Asia/Shanghai)
+
+$ python3 scripts/check_deployment_config.py
+OK: deployment domain configuration is consistent: api.snh48stats.top (https://api.snh48stats.top)
+
+$ bash -n scripts/deploy-common.sh scripts/deploy-release.sh scripts/rollback-release.sh \
+    scripts/bootstrap-github-actions-deploy.sh scripts/github-actions-deploy-command.sh \
+    scripts/mobile-preflight.sh scripts/backup-sqlite.sh scripts/install-server.sh
+(exit 0)
+
+$ .venv/bin/python -m py_compile scripts/check_deployment_config.py scripts/ops_restore.py scripts/ops_readiness_drill.py
+(exit 0)
+
+Public read-only probes (no production modification):
+- https://api.snh48stats.top/healthz -> HTTP 200, status=ok, release=c3fc00cff425fc5e8b0c3595d3876caaf3b83ad6, missing_configuration=[]
+- https://p48.ruokezhang.com/healthz -> DNS 47.76.255.186, connection timeout (10s); retired host no longer used by current deploy/health checks

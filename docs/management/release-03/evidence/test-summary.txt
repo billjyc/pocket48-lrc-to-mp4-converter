@@ -1,0 +1,29 @@
+Backend repo: billjyc/pocket48-summarizer
+Baseline: c3fc00cff425fc5e8b0c3595d3876caaf3b83ad6 (origin/main == local main before worktree)
+Final (PR #8): e2831a529917bec002dc49f29ff1861e7ddd4b9a
+Date: 2026-12-22 (Asia/Shanghai)
+
+Full test suite (isolated, no network/payed calls):
+$ .venv/bin/python -m pytest -q
+818 passed, 3 skipped, 2 warnings in 201.99s
+
+New focused tests (included in full suite):
+- tests/test_deployment_domain.py: domain consistency, config rendering/override/rejection, HTTPS+CA, timeout, cert error, 5xx, version mismatch, missing_configuration
+- tests/test_ops_metrics.py: metrics disabled/404, token auth/403, aggregate counts without paths/secrets, buckets
+- tests/test_ops_monitor.py: health/dedup/recovery/timeout/TLS/version, worker idle/maintenance/lost/stale, queue, backup stale/invalid, budget unknown/guard/usage/spend, monitor gap/corrupt, receiver retry/dead-letter, metrics 5xx/4xx/P95 window, redaction, heartbeat loop
+- tests/test_backup_restore.py: WAL committed backup, integrity/foreign keys, restore integrity/data, corrupt backup, migration incompatibility, restore failure leaves target, production overwrite guard
+- tests/test_rollback_ops.py: schema 045 old-release query compatibility, calling budget freeze once/idempotent, single mobile worker lock, queued task preserve + restored startup healthz
+
+Static/workflow checks:
+$ python3 scripts/check_deployment_config.py -> OK
+$ bash -n ... (deploy/rollback/install/backup/github-actions scripts) -> exit 0
+$ .venv/bin/python -m compileall -q src -> exit 0
+
+Isolated drill:
+$ .venv/bin/python scripts/ops_readiness_drill.py --output /tmp/release-03-drill-final.json -> rc=0
+Sanitized result: docs/management/release-03/evidence/release-03-drill.json
+
+Android repo:
+Baseline: d83f8054738888d94e13f7ce84e6f8ae49d2deda (origin/main == local before worktree)
+Final: current release-03/ops-readiness PR head (see PR page)
+Docs-only changes; no Android app source/runtime behavior changed. No production deployment/DNS/real notification/payed call performed.
