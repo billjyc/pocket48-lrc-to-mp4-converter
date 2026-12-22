@@ -13,6 +13,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import okhttp3.OkHttpClient
 
 /**
@@ -41,12 +42,14 @@ internal class DeviceHlsHttpServer : Closeable {
     }
     private val running = AtomicBoolean(true)
     private val counts = ConcurrentHashMap<String, AtomicInteger>()
+    private val servedBytes = AtomicLong(0L)
 
     @Volatile
     var handler: (Request) -> Response = { Response(status = 404) }
 
     val port: Int get() = server.localPort
     val requests = CopyOnWriteArrayList<Request>()
+    val bytesServed: Long get() = servedBytes.get()
 
     init {
         pool.submit {
@@ -74,6 +77,7 @@ internal class DeviceHlsHttpServer : Closeable {
     fun resetCounters() {
         counts.clear()
         requests.clear()
+        servedBytes.set(0L)
     }
 
     private fun serve(socket: Socket) {
@@ -108,7 +112,10 @@ internal class DeviceHlsHttpServer : Closeable {
         val output = socket.getOutputStream()
         output.write(headerText.toByteArray(Charsets.ISO_8859_1))
         val limit = response.dropAfterBytes?.coerceIn(0, body.size) ?: body.size
-        if (limit > 0) output.write(body, 0, limit)
+        if (limit > 0) {
+            output.write(body, 0, limit)
+            servedBytes.addAndGet(limit.toLong())
+        }
         output.flush()
         if (response.dropAfterBytes != null) runCatching { socket.setSoLinger(true, 0) }
     }
