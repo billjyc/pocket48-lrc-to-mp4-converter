@@ -1974,7 +1974,8 @@ internal class EditorViewModel @Inject constructor(
                 applyReplayDownload()
             }
             try {
-                replayDownloads.submit(source)
+                // 显式“重新下载”允许在旧分片不可续传时继续；普通提交仍执行严格续传复核。
+                if (redownload) replayDownloads.redownload(source) else replayDownloads.submit(source)
                 // 提交被合并时状态流不会重复发射，主动同步一次共享结果（含已由另一入口完成的情况）。
                 val latest = replayDownloads.state.value
                 if (latest.taskIdOrNull == currentReplayTaskId) {

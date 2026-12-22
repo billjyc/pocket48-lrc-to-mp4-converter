@@ -58,6 +58,15 @@ internal class ReplayDownloadCoordinator @Inject constructor(
     @Volatile private var activeId: String? = null
     private var restored = false
 
+    /**
+     * 进程重启时保留失败/取消任务的分片目录，便于用户重试时复用仍有效的分片；
+     * 成功任务与孤儿目录仍被回收。派生的大体积中间产物始终清理。
+     */
+    private fun retainedTaskIdOnRestore(record: ReplayDownloadJournal.Record): String? =
+        record.id.takeIf {
+            record.status == ReplayDownloadJournal.FAILED || record.status == ReplayDownloadJournal.CANCELLED
+        }
+
     fun taskId(liveId: String): String = "replay-$liveId"
 
     /** 进程重启后还原上次任务。只做一次。 */
@@ -67,7 +76,9 @@ internal class ReplayDownloadCoordinator @Inject constructor(
             restored = true
             val record = journal.read()
             record?.terminalState()?.let { terminal ->
-                files.pruneExcept(null)
+                val keep = retainedTaskIdOnRestore(record)
+                if (keep != null) files.deleteDerived(keep)
+                files.pruneExcept(keep)
                 _state.value = terminal
                 return@withLock
             }
@@ -118,7 +129,18 @@ internal class ReplayDownloadCoordinator @Inject constructor(
      *
      * @throws ReplayDownloadException 已有任务在跑。
      */
-    suspend fun submit(source: ReplayMediaSource, startService: (String) -> Unit) = withContext(NonCancellable) {
+    suspend fun submit(source: ReplayMediaSource, startService: (String) -> Unit) =
+        submitInternal(source, startService, allowUnverifiedRedownload = false)
+
+    /** 用户显式“重新下载”：跳过续传前置硬门禁，由下载器按当前播放列表逐片校验复用/重下。 */
+    suspend fun redownload(source: ReplayMediaSource, startService: (String) -> Unit) =
+        submitInternal(source, startService, allowUnverifiedRedownload = true)
+
+    private suspend fun submitInternal(
+        source: ReplayMediaSource,
+        startService: (String) -> Unit,
+        allowUnverifiedRedownload: Boolean,
+    ) = withContext(NonCancellable) {
         restore()
         val id = taskId(source.liveId)
         val started = withContext(Dispatchers.IO) {
@@ -141,7 +163,7 @@ internal class ReplayDownloadCoordinator @Inject constructor(
                     }
                     if (leftoverValid) return@withLock null
                 }
-                if (current is ReplayDownloadState.Interrupted && current.id == id) {
+                if (current is ReplayDownloadState.Interrupted && current.id == id && !allowUnverifiedRedownload) {
                     // 实际执行续传前再次校验权威记录与分片证据；校验失败时保留原文件，要求重新解析/下载。
                     val check = checkResumable(id, source.liveId)
                     if (!check.resumable) {

@@ -44,6 +44,10 @@ internal class ReplayDownloadsImpl @Inject constructor(
         ContextCompat.startForegroundService(context, ReplayDownloadService.intent(context, id))
     }
 
+    override suspend fun redownload(source: ReplayMediaSource) = coordinator.redownload(source) { id ->
+        ContextCompat.startForegroundService(context, ReplayDownloadService.intent(context, id))
+    }
+
     override fun cancel(id: String) {
         try {
             context.startService(ReplayDownloadService.cancelIntent(context, id))

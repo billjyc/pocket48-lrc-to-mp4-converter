@@ -24,9 +24,16 @@ import kotlin.coroutines.coroutineContext
  * - `output.mp4`：remux 产物（登记素材时移入素材目录）
  */
 @Singleton
-internal class ReplayDownloadFiles @Inject constructor(
-    @param:ApplicationContext private val context: Context,
+internal class ReplayDownloadFiles private constructor(
+    private val context: Context,
+    private val availableSpaceOverride: (() -> Long)?,
 ) {
+    @Inject
+    constructor(@ApplicationContext context: Context) : this(context, null)
+
+    /** 测试用：注入可用空间读数，验证存储不足时的失败分支。 */
+    internal constructor(context: Context, availableSpaceBytes: Long) : this(context, { availableSpaceBytes })
+
     private val root = File(context.noBackupFilesDir, "replay-downloads")
 
     fun workDirectory(taskId: String): File = File(root, taskId)
@@ -37,11 +44,13 @@ internal class ReplayDownloadFiles @Inject constructor(
 
     fun outputFile(taskId: String): File = File(workDirectory(taskId), "output.mp4")
 
+    private fun availableBytes(): Long = availableSpaceOverride?.invoke()
+        ?: (root.takeIf { it.isDirectory } ?: context.noBackupFilesDir).usableSpace
+
     /** 拼接后的可用空间要求：一份拼接产物 + 余量。 */
     suspend fun ensureSpaceForJoin(segmentsBytes: Long) = withContext(Dispatchers.IO) {
-        val directory = root.takeIf { it.isDirectory } ?: context.noBackupFilesDir
         val required = segmentsBytes + JOIN_MARGIN_BYTES
-        val usable = directory.usableSpace
+        val usable = availableBytes()
         if (usable < required) {
             throw IOException(
                 "存储空间不足：拼接需要 ${formatByteSize(required)}，当前可用 ${formatByteSize(usable)}",
@@ -51,8 +60,7 @@ internal class ReplayDownloadFiles @Inject constructor(
 
     /** 起链前的粗检：只要低于最低可用空间就直接拒绝，避免下载到一半才失败。 */
     suspend fun ensureMinimumFreeSpace() = withContext(Dispatchers.IO) {
-        val directory = root.takeIf { it.isDirectory } ?: context.noBackupFilesDir
-        val usable = directory.usableSpace
+        val usable = availableBytes()
         if (usable < MIN_FREE_BYTES) {
             throw IOException("存储空间不足：至少需要 ${formatByteSize(MIN_FREE_BYTES)} 可用空间")
         }

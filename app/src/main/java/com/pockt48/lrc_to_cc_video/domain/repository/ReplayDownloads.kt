@@ -29,6 +29,12 @@ internal interface ReplayDownloads {
     /** 提交下载任务；内部启动前台服务。 */
     suspend fun submit(source: ReplayMediaSource)
 
+    /**
+     * 用户显式“重新下载”：允许在中断任务分片不可续传时重新解析并下载；
+     * 下载器仍按当前播放列表逐片校验复用，只重下缺失、损坏或来源不匹配的分片。
+     */
+    suspend fun redownload(source: ReplayMediaSource) = submit(source)
+
     /** 取消进行中的任务。 */
     fun cancel(id: String)
 
