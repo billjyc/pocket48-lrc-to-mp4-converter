@@ -2,6 +2,7 @@ package com.pockt48.lrc_to_cc_video.data.ai.export
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.media.MediaExtractor
 import android.media.MediaFormat
@@ -10,6 +11,8 @@ import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
 import androidx.test.platform.app.InstrumentationRegistry
+import com.arthenica.ffmpegkit.FFmpegKit
+import com.arthenica.ffmpegkit.ReturnCode
 import com.pockt48.lrc_to_cc_video.domain.ai.AiClipStyleRules
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiClipDanmaku
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiClipExportQueue
@@ -23,6 +26,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
 import com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets
 import java.io.File
 import java.security.MessageDigest
+import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
@@ -165,14 +169,44 @@ internal object AiClipBatchDeviceSupport {
     fun videoDurationMs(retriever: MediaMetadataRetriever): Long =
         retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
 
-    fun frameAt(retriever: MediaMetadataRetriever, timeUs: Long): Bitmap =
-        checkNotNull(retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST)) {
-            "无法解码 ${timeUs}us 帧"
+    /**
+     * 按时间戳精确抽帧。部分 ColorOS / Android 16 设备的 `MediaMetadataRetriever.getFrameAtTime`
+     * 会返回错误时间点的帧（同一文件在宿主机 ffmpeg 上时间正确），因此统一改用随包附带的
+     * FFmpegKit 按 PTS 定位抽取，保证像素断言与设备 ROM 的 seek 实现无关。
+     */
+    fun frameAt(file: File, timeUs: Long): Bitmap {
+        val out = File(context.cacheDir, "ai03-frame-${UUID.randomUUID()}.png")
+        try {
+            val seconds = String.format(Locale.US, "%.6f", timeUs / 1_000_000.0)
+            val session = FFmpegKit.executeWithArguments(
+                arrayOf(
+                    "-hide_banner",
+                    "-loglevel",
+                    "error",
+                    "-y",
+                    "-ss",
+                    seconds,
+                    "-i",
+                    file.absolutePath,
+                    "-frames:v",
+                    "1",
+                    out.absolutePath,
+                ),
+            )
+            check(ReturnCode.isSuccess(session.returnCode)) {
+                "FFmpeg 抽帧失败（${session.returnCode?.value}）：${session.output?.takeLast(400)}"
+            }
+            return checkNotNull(BitmapFactory.decodeFile(out.absolutePath)) {
+                "无法解码 ${timeUs}us 帧 PNG"
+            }
+        } finally {
+            out.delete()
         }
+    }
 
     /** 统计单帧中红/蓝/弹幕浅色文字像素；drift 夹具只有蓝底、红色闪光，弹幕文字为浅色。 */
-    fun frameStats(retriever: MediaMetadataRetriever, timeUs: Long): FrameStats {
-        val frame = frameAt(retriever, timeUs)
+    fun frameStats(file: File, timeUs: Long): FrameStats {
+        val frame = frameAt(file, timeUs)
         try {
             val pixels = IntArray(frame.width * frame.height)
             frame.getPixels(pixels, 0, frame.width, 0, 0, frame.width, frame.height)

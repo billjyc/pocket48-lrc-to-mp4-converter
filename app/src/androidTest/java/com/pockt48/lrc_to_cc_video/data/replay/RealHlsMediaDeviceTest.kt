@@ -725,6 +725,10 @@ class RealHlsMediaDeviceTest {
         assertTrue("取消后保留已确认分片", segmentFiles(taskId).containsAll(beforeCancel))
         assertFalse("取消后不得留下拼接产物", files.joinedFile(taskId).exists())
         assertFalse("取消后不得留下封装产物", files.outputFile(taskId).exists())
+        // 以取消落定后 journal 中的权威分片证明为准：文件已原子改名但证明尚未写入的极窄窗口
+        // 在设备性能差异下可能出现在取消临界点，由恢复流程安全地重新获取，不应误判为已确认分片。
+        val confirmedAfterCancel = ReplaySegmentManifest.decode(journal.read()?.segmentManifest).keys.toSet()
+        assertTrue("取消后应至少保留 3 个已确认分片证明：$confirmedAfterCancel", confirmedAfterCancel.size >= 3)
 
         server.resetCounters()
         installHandler(liveId, fixture)
@@ -732,14 +736,13 @@ class RealHlsMediaDeviceTest {
         assertTrue("取消后重新提交应完成：$resumed", resumed is ReplayDownloadState.Saved)
         val (asset, output) = savedOutput(resumed as ReplayDownloadState.Saved)
         verifyRealMedia(asset, output, fixture, "h11_cancel_resubmit")
-        val beforeCancelIndexes = beforeCancel.map { it.removeSuffix(".ts").toInt() }.toSet()
         val requested = requestedIndexes(fixture)
-        beforeCancelIndexes.forEach { index ->
+        confirmedAfterCancel.forEach { index ->
             assertTrue("已确认分片 $index 不应再次请求", index !in requested)
         }
-        val reused = beforeCancel.size
+        val reused = confirmedAfterCancel.size
         assertEquals(fixture.segmentCount - reused, segmentRequests().size)
-        assertEquals((0 until fixture.segmentCount).toSet() - beforeCancelIndexes, requested)
+        assertEquals((0 until fixture.segmentCount).toSet() - confirmedAfterCancel, requested)
         println(
             "REAL_HLS_STATS h11 cancelledCompleted=$reused reused=$reused " +
                 "redownloaded=${fixture.segmentCount - reused} httpRequestsPhase2=${server.requests.size} " +

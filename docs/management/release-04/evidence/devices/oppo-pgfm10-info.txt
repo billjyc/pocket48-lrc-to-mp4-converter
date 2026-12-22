@@ -1,0 +1,14 @@
+device=OPPO PGFM10 (serial 已脱敏)
+brand=OPPO model=PGFM10
+android=16 API=36
+coloros=V16.0.0 build=PGFM10_16.0.5.701(CN01)
+abi=arm64-v8a
+ram_total_kb=11644592 (~11.1 GiB)
+display=1240x2772 density=560dpi (~354dp 宽)
+font_scale=0.9
+storage_avail_at_start=~140 GiB
+video_encoder=c2.mtk.avc.encoder / OMX.MTK.VIDEO.ENCODER.AVC
+video_decoder=c2.mtk.avc.decoder / OMX.google.h264.decoder
+app_package_tested=com.pockt48.lrc_to_cc_video.debug (versionName=1.0 versionCode=1 minSdk=28 targetSdk=37)
+firstInstallTime=2026-12-21 15:50:57
+lastUpdateTime_after_cover_install=2026-12-22 17:42:44 (firstInstallTime 保持不变)

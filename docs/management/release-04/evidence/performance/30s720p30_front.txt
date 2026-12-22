@@ -1,0 +1,12 @@
+device=model=PGFM10 brand=OPPO sdk=36
+profile=30s720p30_front taskId=20261222-180935-721-ec5bcf78-1364-42f9-b1bb-1d768c710a85 engine=Media3
+startedAtMs=1797934175607 finishedAtMs=1797934184771 elapsedMs=9164
+requested=1280x720@30fps durationMs=30000 frames=900
+backgroundMode=Foreground screenOffAt=-1 screenOnAt=-1 backgroundAt=-1
+wakeLockObserved=false wakefulnessDuringOff= heartbeats=0
+memoryStart=pssKb=116967 nativeKb=21457 graphicsKb=8032 memoryEnd=pssKb=140199 nativeKb=28712 graphicsKb=10248
+progressSamples=
+saved=幕刻_20261222_180935_721_ec5bcf78.mp4 bytes=2247805 sha256=9931f211c835b5afc5b8abfcc5741e7ba25b7d26ce042fc6c9c030ad9e95c270
+metadata=durationMs=30000 width=1280 height=720 hasAudio=null
+tracks=[video/avc:1280x720]
+diagnostics=null

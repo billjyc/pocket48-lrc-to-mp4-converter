@@ -72,8 +72,8 @@ class AiClipBatchExportDeviceTest {
         uris.forEach { uri -> runCatching { context.contentResolver.delete(Uri.parse(uri), null, null) } }
     }
 
-    private fun saveFrame(retriever: MediaMetadataRetriever, timeUs: Long, file: File) {
-        val bitmap = support.frameAt(retriever, timeUs)
+    private fun saveFrame(source: File, timeUs: Long, file: File) {
+        val bitmap = support.frameAt(source, timeUs)
         try {
             file.parentFile?.mkdirs()
             FileOutputStream(file).use { out -> bitmap.compress(Bitmap.CompressFormat.PNG, 100, out) }
@@ -179,23 +179,23 @@ class AiClipBatchExportDeviceTest {
                     assertEquals("540", retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT))
 
                     // 非零起点 + 首帧上下文：源 0s 为红闪，但三个片段首帧都应对应源 9/18/27s 的蓝底。
-                    val first = support.frameStats(retriever, 33_000L)
+                    val first = support.frameStats(local, 33_000L)
                     assertTrue("${item.clip.title} 首帧应为蓝底上下文：$first", first.red < first.pixels / 10 && first.blue > first.pixels * 8 / 10)
-                    saveFrame(retriever, 33_000L, File(evidence, "${index + 1}-first-context.png"))
+                    saveFrame(local, 33_000L, File(evidence, "${index + 1}-first-context.png"))
 
                     val pulseTimeUs = pulseTimesUs[index]
-                    val beforePulse = support.frameStats(retriever, pulseTimeUs - 200_000L)
-                    val pulse = support.frameStats(retriever, pulseTimeUs)
+                    val beforePulse = support.frameStats(local, pulseTimeUs - 200_000L)
+                    val pulse = support.frameStats(local, pulseTimeUs)
                     assertTrue("${item.clip.title} 闪光前应为蓝底：$beforePulse", beforePulse.blue > beforePulse.pixels * 6 / 10)
                     assertTrue("${item.clip.title} 源红闪应映射到输出 ${pulseTimeUs / 1000}ms：$pulse", pulse.red > pulse.pixels * 6 / 10)
-                    saveFrame(retriever, pulseTimeUs, File(evidence, "${index + 1}-pulse-${pulseTimeUs / 1000}ms.png"))
+                    saveFrame(local, pulseTimeUs, File(evidence, "${index + 1}-pulse-${pulseTimeUs / 1000}ms.png"))
 
                     // 弹幕原始时间 + offset(500ms) 仅应用一次：应在输出 2.0s 出现。
                     // 2.0s 前不得提前出现（未应用偏移），2.45s 必须已出现（重复应用偏移会在 2.5s 才出现）。
                     val appear = textAppearUs[index]
-                    val baseline = support.frameStats(retriever, appear - 900_000L)
-                    val beforeAppear = support.frameStats(retriever, appear - 250_000L)
-                    val afterAppear = support.frameStats(retriever, appear + 450_000L)
+                    val baseline = support.frameStats(local, appear - 900_000L)
+                    val beforeAppear = support.frameStats(local, appear - 250_000L)
+                    val afterAppear = support.frameStats(local, appear + 450_000L)
                     val tolerance = maxOf(60, baseline.text / 10)
                     assertTrue(
                         "${item.clip.title} 弹幕不得提前出现（偏移未应用）：baseline=${baseline.text} before=${beforeAppear.text}",
@@ -205,8 +205,8 @@ class AiClipBatchExportDeviceTest {
                         "${item.clip.title} 弹幕应在 2.0s 后显示（偏移仅应用一次）：baseline=${baseline.text} after=${afterAppear.text}",
                         afterAppear.text >= baseline.text + 150,
                     )
-                    saveFrame(retriever, appear - 250_000L, File(evidence, "${index + 1}-before-danmaku.png"))
-                    saveFrame(retriever, appear + 450_000L, File(evidence, "${index + 1}-after-danmaku.png"))
+                    saveFrame(local, appear - 250_000L, File(evidence, "${index + 1}-before-danmaku.png"))
+                    saveFrame(local, appear + 450_000L, File(evidence, "${index + 1}-after-danmaku.png"))
                     metadata.appendLine(
                         "clip${index + 1} title=${item.clip.title} filename=${item.clip.title.let { item.filename }} " +
                             "sha256=$sha bytes=${local.length()} durationMs=$durationMs tracks=$tracks " +
