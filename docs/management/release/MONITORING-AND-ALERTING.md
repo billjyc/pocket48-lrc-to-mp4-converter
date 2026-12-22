@@ -1,8 +1,10 @@
 # 幕刻正式发布 · 监控与告警方案
 
 日期：2026-12-20（CST）
-状态：**现状 FAIL（未实现）；本文件为待所有者确认并实施的方案**
+状态：**存量方案文档；2026-12-22 RELEASE-03 已在 Backend PR #8 落地实现并在隔离环境验证，生产接收渠道/负责人/送达验证仍待所有者授权，不能标记为生产已验证**
 证据：[05-monitoring-audit.txt](evidence/production-readiness/05-monitoring-audit.txt)、[01-server-probe.txt](evidence/production-readiness/01-server-probe.txt)
+RELEASE-03 实施与验证：[acceptance-report.md](../release-03/acceptance-report.md)、[operations-runbook.md](../release-03/operations-runbook.md)、[REVIEW-FIX-01.md](../release-03/REVIEW-FIX-01.md)
+> **REVIEW-FIX-01 更新**：当前腾讯云 Mobile API + Nginx 架构使用 `pocket48-ops-monitor-mobile.{service,timer}`（Mobile 专用 env 模板、从当前 Release 运行、按 `app.env DATA_DIR+DATABASE_NAME` 解析库、分别采集独立 API/Worker 状态与心跳、`worker_enabled=false` 角色校验，不依赖 Caddy/蓝绿槽位）；补齐内存/OOM/进程 RSS、TLS 证书 30/14/7 分级与域名校验、备份 SHA-256 周期复核、独立 deadman（本机主 timer 停摆；整机失联外部 watchdog 仍待所有者授权配置）。真实接收渠道/负责人/生产送达验证与阈值标定仍未完成，发布阻塞保持。
 
 ## 1. 结论与现状
 
@@ -76,7 +78,7 @@
 
 | 级别 | 告警 | 触发条件（建议） | 持续/窗口 | 处理 |
 |---|---|---|---|---|
-| P0 | 站点不可用 | 外部 `https://p48.ruokezhang.com/healthz` 非 200 或 `status!=ok` 或 `missing_configuration` 非空 | 连续 2 次（1 分钟间隔） | 立即通知；检查 Caddy/槽位/磁盘；必要时回滚 |
+| P0 | 站点不可用 | 外部 `https://api.snh48stats.top/healthz` 非 200 或 `status!=ok` 或 `missing_configuration` 非空 | 连续 2 次（1 分钟间隔） | 立即通知；检查 Caddy/槽位/磁盘；必要时回滚 |
 | P0 | API 5xx 激增 | 5xx 比例 > 5%（5 分钟窗口）且请求数 ≥ 20 | 连续 2 个窗口 | 立即止血/回滚评估 |
 | P1 | API 延迟恶化 | P95 > 2s（非静态接口，5 分钟窗口） | 连续 2 个窗口 | 排查 DB/供应商/资源 |
 | P1 | Worker 不健康 | `pocket48-worker.service` 非 active 或心跳/就绪文件超时 > 2 分钟 | 1 分钟确认 2 次 | 检查 Worker/队列/磁盘；必要时重启/回滚 |

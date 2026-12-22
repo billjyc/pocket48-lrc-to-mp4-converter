@@ -1,0 +1,78 @@
+RELEASE-03-REVIEW-FIX-01 test and drill summary
+Date: 2026-12-22 (Asia/Shanghai)
+
+Backend repo: billjyc/pocket48-summarizer
+PR #8 branch: release-03/ops-readiness
+Pre-fix baseline: e2831a529917bec002dc49f29ff1861e7ddd4b9a
+Synced origin/main: f6ba90ff... (RELEASE-05 merged main)
+Review-fix commit: a8429ec6a066d45fcf948d3fb3161d6c987cc353
+(WORKTREES: backend ops worktree merged origin/main before fix; no force push)
+
+Full test suite (isolated, no network/payed calls) — REVIEW-FIX-02:
+$ .venv/bin/python -m pytest -q
+851 passed, 3 skipped, 2 warnings in 164.59s
+
+REVIEW-FIX-02 targeted additions (4 tests):
+- tests/test_review_fix_restore.py::test_local_no_diff_with_unverified_external_state_keeps_gate
+  (local DB no diff but external provider/OSS/in-flight unverified -> persistent restore-safety-gate reason=external_reconciliation_pending; explicit --confirm-external-reconciliation + reference avoids new gate)
+- tests/test_review_fix_restore.py::test_proc_scan_unverifiable_errors_fail_closed
+  (PermissionError / EIO on /proc readlink -> writer_check proc_unverifiable refusal, target unchanged)
+- tests/test_review_fix_restore.py::test_proc_scan_enoent_process_exit_is_ignored
+  (ENOENT from exited process ignored; restore succeeds)
+- Mobile ops tests updated to known production venv `/opt/pocket48-mobile/.venv`; preflight/install templates render @VENV_DIR@.
+
+REVIEW-FIX-02 final targeted boundary fix (`_check_writers_stopped` /proc root enumeration):
+- tests/test_review_fix_restore.py -k proc -> 7 passed
+- tests/test_review_fix_restore.py -> 25 passed
+- py_compile scripts/ops_restore.py -> OK
+- New parametrized test `test_proc_root_iterdir_failure_fails_closed` covers FileNotFoundError and PermissionError on
+  proc_root.iterdir() after proc_root.is_dir() returns True; asserts VerifyError stage=writer_check,
+  outcome=pre_switch_failed, details contain unverifiable, original DB bytes unchanged, no switch/preserve/journal/temp.
+- /proc root enumeration errors are now always unverifiable; only single-PID fd directory/link ENOENT/ESRCH may be ignored.
+
+Previous REVIEW-FIX-01 baseline (retained):
+Full test suite was 847 passed, 3 skipped, 2 warnings in 152.31s (818 prior baseline + 29 REVIEW-FIX-01 tests).
+
+New/changed tests for REVIEW-FIX-01 (29 net additional tests over 818 baseline):
+- tests/test_review_fix_restore.py (19 tests): target classification/production aliases/custom production-db, API/Worker active/activating/deactivating/reloading/failed/not-found, systemctl query failure/unavailable, process DB holder, lock contention, interrupted journal/ack, WAL/SHM quarantine and old WAL not applied, audit diff categories (settled/calling/unknown calls, authorization transition, cloud tasks/remote_id, uploads deleted state, OSS refs), corrupt current DB unknown, disaster restore gating + persistent restore-safety-gate + API/Worker paid disable + repeated restore idempotence, strict disaster with corrupt forensics, pre-switch fault injection (mkstemp/copy/verify-copy/chown/WAL/switch), post-switch validation failure journal, permissions owner/mode/access + missing service user, process killed during staging detected.
+- tests/test_review_fix_mobile_ops.py (5 tests): mobile profile DB derivation/no guessing/release resolution from systemd and link, mobile monitor independent API/Worker without legacy slots/worker_enabled=false role contract, preflight isolated mobile layout + paid gate failure + heartbeat/cert warnings + worker_enabled failure, install_mobile_ops dry-run/install/idempotent/upgrade/rollback/uninstall (nginx and other units untouched), rollback_mobile_release success/failure restore/schema incompatible refusal with DB+gate unchanged.
+- tests/test_ops_monitor.py P2 additions (5 tests): memory pressure consecutive samples + OOM kill + process RSS, TLS certificate 30/14/7 grading + hostname mismatch, backup SHA-256 tamper + 24h recheck interval, deadman stale/dedup/recovery + external watchdog pending/configured ping, performance summary fields.
+- tests/test_backup_restore.py / tests/test_rollback_ops.py updated for isolate identity, strict systemctl properties, and valid production guard setup.
+
+Other backend tests retained unchanged; no existing assertions weakened (targeted ops/domain/deploy tests also passed).
+
+Static checks:
+$ python3 scripts/check_deployment_config.py
+OK: deployment domain configuration is consistent: api.snh48stats.top (https://api.snh48stats.top)
+$ bash -n scripts/backup-sqlite.sh scripts/install-server.sh scripts/deploy-common.sh \
+    scripts/deploy-release.sh scripts/rollback-release.sh \
+    scripts/bootstrap-github-actions-deploy.sh \
+    scripts/github-actions-deploy-command.sh scripts/mobile-preflight.sh -> exit 0
+$ .venv/bin/python -m py_compile scripts/check_deployment_config.py scripts/ops_restore.py \
+    scripts/backup_sqlite.py scripts/ops_deadman.py scripts/mobile_prod_preflight.py \
+    scripts/check_mobile_deploy.py scripts/install_mobile_ops.py \
+    scripts/rollback_mobile_release.py scripts/ops_readiness_drill.py -> exit 0
+$ .venv/bin/python -m compileall -q src -> exit 0
+
+Extended isolated drill:
+$ .venv/bin/python scripts/ops_readiness_drill.py \
+    --output docs/management/release-03/evidence/release-03-drill.json
+rc=0
+Highlights (sanitized):
+- review_fix_01.mobile_layout: monitor_startup_ok/database_path_derived/independent_worker_identification/
+  service_status_unknown/memory_pressure/certificate_expiry_ok/backup_corruption_detected = true;
+  preflight_status=ok; performance duration_ms=40.0, db_query_ms=2.56, network_requests=2,
+  state_bytes=2542, monitor_peak_traced_bytes=1060754
+- deadman: stale_detected/first_delivered/deduplicated/recovery_delivered = true;
+  external_watchdog=not_configured_pending_authorization
+- release_rollback: install_installed/install_idempotent/application_rollback/database_unchanged/
+  safety_gate_unchanged = true
+- legacy monitoring/backup/rollback scenarios still pass (dedup/recovery, WAL backup, old-slot health rollback)
+
+Android repo:
+PR #162 branch: release-03/ops-readiness
+Pre-fix HEAD: 7949fa0f040186ecc1789b3f4ab816bd2a89ca9d
+Synced origin/main: dc5b881... (RELEASE-04/05 docs merged)
+Docs-only review-fix commit; final Android HEAD shown in PR #162.
+
+Boundary: no production deployment, DNS/Nginx/cert changes, real notification delivery, production data access, or paid provider calls were executed.

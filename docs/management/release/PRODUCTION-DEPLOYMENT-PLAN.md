@@ -2,6 +2,9 @@
 
 日期：2026-12-20（CST）
 状态：**方案待所有者批准；未执行任何生产操作**
+> 2026-12-22 RELEASE-03 更新：生产公网域名唯一来源为 Backend `deploy/domain.env` 的 `api.snh48stats.top`（历史域名 `p48.ruokezhang.com` 不再用于现行部署/健康检查）；实现与隔离演练见 [RELEASE-03 报告](../release-03/acceptance-report.md)。
+>
+> **RELEASE-03-REVIEW-FIX-01 架构更正**：当前正式生产为腾讯云轻量（Ubuntu 24.04，2 vCPU/4GB/70GB/6Mbps）+ **现有 Nginx** + 独立 `pocket48-mobile-api.service`（127.0.0.1:18082，`worker_enabled=false`）/`pocket48-mobile-worker.service` + `/opt/pocket48-mobile/releases/` + `/etc/pocket48-mobile/app.env` + `/var/lib/pocket48-mobile` + `/var/backups/pocket48-mobile` + `/run/pocket48-mobile` + `pocket48` 账户；不要将 Nginx 替换为 Caddy，也不要执行历史 `install-server.sh` 或迁移到本文件描述的历史 Caddy 蓝绿环境。当前生产部署/只读预检/监控/备份/回滚见 [production-mobile README](../release-03/operations-runbook.md) 与 Backend `deploy/production-mobile/README.md`；本文件的历史 ECS/Caddy 计划仅作为 legacy 兼容参考。
 关联文档：[PRODUCTION-READINESS-REPORT.md](PRODUCTION-READINESS-REPORT.md)、[ROLLBACK-PLAN.md](ROLLBACK-PLAN.md)、[SECURITY-REVIEW.md](SECURITY-REVIEW.md)、[BACKUP-RESTORE-REPORT.md](BACKUP-RESTORE-REPORT.md)、[MONITORING-AND-ALERTING.md](MONITORING-AND-ALERTING.md)
 证据：[evidence/production-readiness/](evidence/production-readiness/)
 
@@ -66,7 +69,7 @@ ps -eo pid,ppid,pcpu,pmem,rss,comm --sort=-rss | head -20
 
 | 组件 | 目标配置 |
 |---|---|
-| 反向代理 / TLS | Caddy，`p48.ruokezhang.com`，80 自动 308 到 443，Let's Encrypt 自动证书，zstd/gzip，1MB 请求体上限，静态缓存，CSP/HSTS/Referrer-Policy/nosniff/X-Frame-Options 安全头 |
+| 反向代理 / TLS | Caddy，`api.snh48stats.top`（来源 `deploy/domain.env`），80 自动 308 到 443，Let's Encrypt 自动证书，zstd/gzip，1MB 请求体上限，静态缓存，CSP/HSTS/Referrer-Policy/nosniff/X-Frame-Options 安全头 |
 | Web API | `pocket48-web@blue`（`127.0.0.1:8000`）与 `pocket48-web@green`（`127.0.0.1:8001`）蓝绿槽位，单活；`ENABLE_WORKER=false`，`ENABLE_CLIPPER=true` |
 | 上游切换 | `/etc/caddy/pocket48-upstream.caddy` 指向当前 active 槽位 |
 | Worker | 独立 `pocket48-worker.service`，单 Worker，不随 Web 槽位并发 |
@@ -123,7 +126,7 @@ sudo /opt/pocket48-summarizer/scripts/deploy-release.sh <COMMIT_SHA>
 
 ```bash
 # 只读验证（不输出密钥）
-curl -fsS https://p48.ruokezhang.com/healthz
+curl -fsS --proto '=https' --tlsv1.2 https://api.snh48stats.top/healthz
 # 期望：status=ok, release=<目标 commit>, missing_configuration=[]
 systemctl is-active pocket48-web@blue pocket48-web@green caddy
 systemctl status pocket48-worker pocket48-voice-monitor --no-pager
