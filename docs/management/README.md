@@ -9,7 +9,7 @@
 | [ROADMAP](ROADMAP.md) | 阶段依赖、Issue 与风险（含原 BACKLOG） |
 | [QUALITY_GATES](QUALITY_GATES.md) | 质量、设备矩阵与发布门禁（含原 DEVICE_MATRIX、RELEASE_CHECKLIST） |
 | [release](release/README.md) | UE 最终验收与正式发布准备总索引（结论：BLOCKED；含最终报告、门禁、回滚、Issue 整理） |
-| [ue-10](ue-10/README.md) | #108 统一工作台真机回归与旧入口清理（2026-12-23 真机证据与 BLOCKED 清单） |
+| [ue10](ue10/UE10-CLOSEOUT-REPORT.md) | #108 统一工作台真机回归与旧入口清理（2026-12-23 真机证据、兼容分析与 BLOCKED 清单） |
 | [AGENT_HANDOFF](AGENT_HANDOFF.md) | 协作权限、交付规范 |
 | [LEAN-DELIVERY-MODE-V2](LEAN-DELIVERY-MODE-V2.md) | 项目所有者批准的精简研发模式与 G4-B 当前执行规则 |
 | [B-02-A](tasks/B-02-A.md) | 当前可执行任务 #1 |
