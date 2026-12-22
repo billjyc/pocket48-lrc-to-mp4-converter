@@ -77,13 +77,15 @@
 | 相册发布 | 30s/3m/10m/30m 导出经真实 `ExportService` → MediaStore 保存并由测试校验可读（测试结束按设计删除已发布测试文件）；调试测试遗留的 `ai03-batch-*` 测试视频已从设备 MediaStore 清理 |
 | 导入 sample.lrc / 手动编辑逐项点按（A3 20 项） | 主路径由 246 项自动化在 OPPO 覆盖（含 `ImportScreenTest`、`EditorWorkspaceScreenTest` 等）；未做逐项人工点按脚本，记为部分人工 NOT TESTED |
 
-## 6. Git 检查
+## 6. Git 检查与 CI
 
-| 命令 | 结果 |
+| 项 | 结果 |
 | --- | --- |
-| `git diff --check` | 见提交前记录（通过） |
-| `git diff --cached --check` | 见提交前记录（通过） |
-| 提交后 `git diff --check origin/main...HEAD` | 提交后执行并记录于 PR |
+| `git diff --check` / `git diff --cached --check` | 通过（证据 CSV/日志已规范为 LF 且去除文件尾多余空行） |
+| 提交后 `git diff --check origin/main...HEAD` | 通过 |
+| 提交 | `191be89`（测试探针/断言修正 + README）、`f388dc8`（RELEASE-04 文档与证据） |
+| PR | #163（开放，等待独立审核） |
+| GitHub Actions Android CI | **success**（run `51034171480`，head `f388dc8`） |
 
 ## 7. 敏感数据与大型媒体
 
