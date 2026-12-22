@@ -48,7 +48,7 @@
 | 区分普通中断与 createOutcomeUnknown，不能仅依赖 recoverable | PASS | `AiRecoveryRulesTest`、`AiTaskRowMapperRecoveryTest`、`AiWorkspaceViewModelTest.unknownCreateOutcome...` |
 | 已知 jobId 只读同步、打开详情零提交 | PASS（JVM/Mock） | `AiWorkspaceViewModelTest.openingTaskFromCenterForKnownJob...`（createdJobs/幂等键均不增加）、`AiRecoveryRulesTest` |
 | 原请求核验复用冻结参数和幂等键，可能产生费用须确认 | PASS（代码+JVM+Compose） | `AiWorkspaceViewModelTest` 断言确认前不提交、确认后幂等键仅 1 个去重；`D3AiRecoveryUiTest`、截图 `13_ai_verify_original_dialog.png` |
-| 打开详情零提交 / 旋转重建 / 重启 / 网络恢复 / 账号切换不新建分析 | PASS（JVM 计数 + 代码审查） | `AiWorkspaceViewModelTest` 既有恢复/多账号/断网用例 + 新增打开任务用例；未执行真实进程重启的设备 AI 流程（见 `remaining-issues.md`） |
+| 打开详情零提交 / 旋转重建 / 重启 / 网络恢复 / 账号切换不新建分析 | PASS（JVM 计数 + 代码审查） | `AiWorkspaceViewModelTest` 既有恢复/多账号/断网用例 + 新增打开任务用例；AI 片段进程强杀恢复另由 `AiClipRecoveryDeviceTest` 真机验证通过（不重新发起 AI 分析） |
 | AI 片段导出复用前台准入、已完成片段不重复生成 | PASS（复用既有） | 既有 `AiClipExportCoordinatorTest` / `AiClipExportDeviceTest` 未改动；`AiWorkspaceViewModel` 新增只读片段队列打开 |
 | AI 导出失败重试不得重新发起 AI 分析 | PASS（复用既有） | `retryClip` 仅调用 `clipExports.retry`；本批未接入提交路径 |
 | 服务关闭展示本地已有结果及受限操作 | PASS（代码+JVM 路径） | `openTaskFromCenter` 在 `!serviceEnabled` 且有缓存结果时进入 Results/Partial；`AiRecoveryRules` / `AiWorkspaceViewModelTest` 既有 service-disabled 用例通过 |

@@ -1,8 +1,9 @@
-D3-03 真机定向回归摘要
-- 设备：HUAWEI NOH-AN00 / Android 12 / API 31 / NOH-AN00 4.2.0.196(C00E182R6P6)
-- 方式：adb shell am instrument -w -e class "<完整类列表>" com.pockt48.lrc_to_cc_video.debug.test/androidx.test.runner.AndroidJUnitRunner
-- 最终批次：OK (114 tests)
-- 日志：d3-03-device-regression.log
-- 新增真机测试：10 项（D3CrossPageUiTest 3、D3RecoveryUiTest 2、D3AiRecoveryUiTest 1、D3CrossPageEvidenceTest 4）
-- 证据截图：11_home_task_dynamics.png / 12_task_detail_actions.png / 13_ai_verify_original_dialog.png / 14_replay_reparse_required.png
+D3-03 真机验证摘要
+- 设备：HUAWEI NOH-AN00 / Android 12 / API 31 / NOH-AN00 4.2.0.196(C0E182R6P6)
+- 定向回归：OK (114 tests)，日志 d3-03-device-regression.log（含新增 10 项）
+- 继续验证：
+  - 真实导出与 AI 片段：Ue07 5 项 + AiClipBatch 2 项 -> OK (7 tests)，日志 d3-03-real-export-device.log
+  - 回放续传判定与共享下载：ReplayResumeDeviceTest + SharedReplayDownloadDeviceTest -> OK (2 tests)，日志 d3-03-replay-device.log
+  - AI 片段强杀恢复：phase1 进程崩溃（预期）-> phase2 OK (1 test)，日志 d3-03-ai-recovery-phase1.log / phase2.log
+- 媒体验证：14 个真实 MP4 经 ffprobe/ffmpeg 全量解码 OK、PTS 单调、0 黑段；详见 evidence/media-verification/README.md
 - 说明：Gradle connectedDebugAndroidTest 多类过滤只执行首个类，未作为完整统计依据

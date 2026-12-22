@@ -47,9 +47,10 @@
 | 取消双击、目标被替换、完成抢先不误操作 | PASS | 取消请求按 ID 去重；`ReplayDownloadService.cancel` 仅作用于匹配 active ID；`ReplayDownloadCoordinator.markCancelling` 幂等 |
 | 未知项仅核对；重做回原项目确认并进入前台导出 | PASS | `TaskActionRulesTest`、`D3CrossPageUiTest`、`ExportResultScreen`/任务详情无自动重导；原项目确认弹窗 |
 | 批量部分成功重试与跨项目隔离 | PASS（既有+路由） | 任务详情跳原项目既有批次面板（`ProjectExportUiTest` 通过）；项目切换确认弹窗 |
-| 下载中断/分片丢失/地址失效/重解析确认 | PASS（本地/规则/UI） | `ReplayResumeRulesTest`、`D3RecoveryUiTest`、截图 `14_replay_reparse_required.png`；远端地址失效依赖原下载失败路径，未做真实网络注入 |
+| 下载中断/分片丢失/地址失效/重解析确认 | PASS（本地/规则/UI/真机） | `ReplayResumeRulesTest`、`D3RecoveryUiTest`、截图 `14_replay_reparse_required.png`；`ReplayResumeDeviceTest` 真机使用真实 journal/分片目录验证续传门禁与拒绝场景 |
+| 真实导出媒体校验 | PASS（继续验证） | `Ue07ProjectExportDeviceTest` 5 项真实导出，产物 ffprobe/ffmpeg 全量解码 OK、PTS 单调、0 黑段 |
 
 ## 剩余限制
 
 - `checkResumable` 只校验本地权威 journal 与分片，不在进入详情时访问远端播放列表；远端链接失效时由原下载链路失败并落在 `Failed`，用户再走“重新下载”。这是为了避免查看任务产生网络请求。
-- 本次未新增真实 MediaStore 导出媒体校验；真实导出门禁与媒体校验沿用第二批已验证能力（见 `remaining-issues.md`）。
+- 真实回放源网络下载与远端链接失效注入尚未执行（NOT TESTED），需在 #152 中用可控服务补充。

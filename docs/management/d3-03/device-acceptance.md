@@ -23,6 +23,13 @@
 
 汇总：最终定向回归 **114 项全部通过**（日志 `evidence/test-logs/d3-03-device-regression.log`）。
 
+### 继续验证（PASS）
+
+- **真实本地导出 + ffprobe/ffmpeg**：`Ue07ProjectExportDeviceTest` 5 项（合并、分别、原片/纯弹幕、失败重试、取消清理）通过；产物全量解码 OK、PTS 单调、0 黑段（`evidence/media-verification/`）。
+- **AI 片段真实导出**：`AiClipBatchExportDeviceTest` 2 项（3 片段串行、部分失败仅重试失败段）通过；6 个 MP4 全量解码 OK。
+- **回放续传判定与共享下载**：`ReplayResumeDeviceTest` + `SharedReplayDownloadDeviceTest` 2 项通过；使用真实 journal/分片目录验证状态、来源与分片完整性门禁。
+- **AI 片段进程强杀恢复**：`AiClipRecoveryDeviceTest` phase1 进程崩溃（预期）→ phase2 OK (1 test)；恢复后已成功首段 URI 不变、未完成段重试成功，3 个产物全量解码 OK。
+
 ### 真机截图（生产 Composable + 测试夹具状态）
 
 | 文件 | 内容 |
@@ -38,10 +45,10 @@
 
 | 项 | 状态 | 说明 |
 | --- | --- | --- |
-| 真实本地视频导入与导出全链路 + ffprobe/ffmpeg 校验 | NOT TESTED | 本轮未新增真实导出媒体；沿用第二批已验证导出引擎与媒体基线 |
-| 真实回放网络下载/断点续传/远端链接失效注入 | NOT TESTED | 需真实回放源或可控 Mock 服务；本轮仅验证本地规则与 UI |
+| 真实本地视频导入与导出全链路 + ffprobe/ffmpeg 校验 | PASS（继续验证） | 5 个 Ue07 真实导出 MP4 + 6 个 AI 片段 MP4 全量解码 OK、PTS 单调、0 黑段 |
+| 真实回放网络下载/断点续传/远端链接失效注入 | 部分验证 | 真机验证本地 journal/分片续传判定与共享下载并发；真实回放源网络下载与远端链接失效注入仍 NOT TESTED |
 | 真实 AI 服务联调（登录/上传/云端分析） | BLOCKED（按范围禁止） | 不调用真实付费 ASR/LLM；使用 Fake/Mock 与 JVM 计数 |
-| 进程强杀后 AI 任务恢复 | NOT TESTED（本批） | 沿用既有 AI 恢复设备测试与 JVM 恢复测试；本轮未重复设备强杀 |
+| 进程强杀后 AI 任务恢复 | PASS（继续验证） | phase1 进程崩溃（预期）→ phase2 OK；已成功首段不重复发布，未完成段重试成功 |
 | TalkBack 全页面人工走查 / 360dp+200% 字体 | 部分覆盖 | 既有 `TaskCenterScreenTest` 2.0 字体/360dp 用例通过；本轮新增页面未逐一人工 TalkBack |
 | 其他 OEM 后台策略 | NOT TESTED | 仅 HUAWEI NOH-AN00 验证 |
 

@@ -52,6 +52,9 @@
 | --- | ---: | --- | --- |
 | 新增 + 受影响 UI 批次（D3CrossPageUiTest、D3RecoveryUiTest、D3AiRecoveryUiTest、ExportHistoryScreenTest、Ux05WorksEvidenceTest、AiHomeIntegrationTest） | 21 | OK (21 tests) | `evidence/test-logs/d3-03-focused-ui.log` |
 | 最终回归批次（上述 + TaskCenter*、AiWorkspaceScreenTest、AiPanelWorkflowTest、VideoAssetPanelTest、ImportScreenTest、AiHomeIntegrationTest、D3TaskFoundationDeviceTest、RenderTaskScreenTest、ProjectExportUiTest、D3CrossPageEvidenceTest） | **114** | **OK (114 tests)** | `evidence/test-logs/d3-03-device-regression.log` |
+| 继续验证：真实导出与 AI 片段导出（Ue07 5 项 + AiClipBatch 2 项） | **7** | **OK (7 tests)** | `evidence/test-logs/d3-03-real-export-device.log` |
+| 继续验证：回放续传判定与共享下载（ReplayResumeDeviceTest + SharedReplayDownloadDeviceTest） | **2** | **OK (2 tests)** | `evidence/test-logs/d3-03-replay-device.log` |
+| 继续验证：AI 片段强杀恢复（phase1 进程崩溃为预期，phase2 断言） | **1 + phase1** | **OK (1 test)** | `evidence/test-logs/d3-03-ai-recovery-phase1.log`、`d3-03-ai-recovery-phase2.log` |
 
 其中本轮新增真机测试 10 项：
 
@@ -64,10 +67,13 @@
 
 ## 4. 媒体验证
 
-本轮未生成新的真实导出成片，`ffprobe/ffmpeg` 媒体验证未执行（NOT TESTED），详见 `device-acceptance.md` 与 `remaining-issues.md`。既有导出引擎/媒体验证基线见 `docs/management/d3-closeout/evidence/media-verification/`。
+- 真机生成 5 个 Ue07 真实导出 MP4、6 个 AI 片段 MP4、3 个强杀恢复片段 MP4，使用 `verify_media.sh` 执行 ffprobe + `ffmpeg -v error -xerror -f null -` 全量解码。
+- 全部产物：`ffmpeg_decode=OK`，视频/音频 PTS 无回退与重复，0 黑段；分辨率/帧率/帧数符合预期（详见 `evidence/media-verification/README.md` 与 `*.verify.txt`）。
+- 强杀恢复：已成功首段 URI 不变，未完成段重试成功，无重复发布。
 
 ## 5. 证据
 
 - 截图：`evidence/screenshots/11_home_task_dynamics.png`、`12_task_detail_actions.png`、`13_ai_verify_original_dialog.png`、`14_replay_reparse_required.png`
-- 日志：`evidence/test-logs/d3-03-focused-ui.log`、`d3-03-device-regression.log`、`jvm-unit-test-summary.txt`、`build-and-lint-summary.txt`
+- 日志：`evidence/test-logs/d3-03-focused-ui.log`、`d3-03-device-regression.log`、`d3-03-real-export-device.log`、`d3-03-replay-device.log`、`d3-03-ai-recovery-phase1.log`、`d3-03-ai-recovery-phase2.log`、`jvm-unit-test-summary.txt`、`build-and-lint-summary.txt`
+- 媒体校验：`evidence/media-verification/README.md` 与 `*.verify.txt`
 - AI Mock 验证说明：`evidence/ai-mock-verification/README.md`
