@@ -1,0 +1,41 @@
+
+com.pockt48.lrc_to_cc_video.ui.ai.Ai02EvidenceTest:..............
+com.pockt48.lrc_to_cc_video.ui.ai.Ai02HomeEvidenceTest:.
+com.pockt48.lrc_to_cc_video.ui.ai.Ai03CloseoutDeviceTest:
+Error in fixtureHighlightReviewEditColdStartAndBatchExportOnDevice(com.pockt48.lrc_to_cc_video.ui.ai.Ai03CloseoutDeviceTest):
+java.lang.AssertionError: 批量导出队列应启动（超时 30000ms）
+	at com.pockt48.lrc_to_cc_video.ui.ai.Ai03CloseoutDeviceTest.waitFor(Ai03CloseoutDeviceTest.kt:134)
+	at com.pockt48.lrc_to_cc_video.ui.ai.Ai03CloseoutDeviceTest.access$waitFor(Ai03CloseoutDeviceTest.kt:84)
+	at com.pockt48.lrc_to_cc_video.ui.ai.Ai03CloseoutDeviceTest$fixtureHighlightReviewEditColdStartAndBatchExportOnDevice$1.invokeSuspend(Ai03CloseoutDeviceTest.kt:505)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at com.pockt48.lrc_to_cc_video.ui.ai.Ai03CloseoutDeviceTest.fixtureHighlightReviewEditColdStartAndBatchExportOnDevice(Ai03CloseoutDeviceTest.kt:282)
+
+com.pockt48.lrc_to_cc_video.data.ai.export.AiClipRecoveryDeviceTest:
+com.pockt48.lrc_to_cc_video.data.ai.export.AiClipRecoveryDeviceTest:
+
+Time: 51.932
+There was 1 failure:
+1) fixtureHighlightReviewEditColdStartAndBatchExportOnDevice(com.pockt48.lrc_to_cc_video.ui.ai.Ai03CloseoutDeviceTest)
+java.lang.AssertionError: 批量导出队列应启动（超时 30000ms）
+	at com.pockt48.lrc_to_cc_video.ui.ai.Ai03CloseoutDeviceTest.waitFor(Ai03CloseoutDeviceTest.kt:134)
+	at com.pockt48.lrc_to_cc_video.ui.ai.Ai03CloseoutDeviceTest.access$waitFor(Ai03CloseoutDeviceTest.kt:84)
+	at com.pockt48.lrc_to_cc_video.ui.ai.Ai03CloseoutDeviceTest$fixtureHighlightReviewEditColdStartAndBatchExportOnDevice$1.invokeSuspend(Ai03CloseoutDeviceTest.kt:505)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at com.pockt48.lrc_to_cc_video.ui.ai.Ai03CloseoutDeviceTest.fixtureHighlightReviewEditColdStartAndBatchExportOnDevice(Ai03CloseoutDeviceTest.kt:282)
+
+FAILURES!!!
+Tests run: 18,  Failures: 1

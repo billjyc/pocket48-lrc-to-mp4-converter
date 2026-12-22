@@ -1,0 +1,173 @@
+{
+  "results": [
+    {
+      "scenario": "main",
+      "sandbox": "/var/folders/2p/sc66xm793kg456lhz8vl1tnw0000gp/T/r05-main-rgemo4r4",
+      "D05_presend": {
+        "jobsAdded": 0,
+        "httpCreateRequestsReachedServer": 0,
+        "error": "connection_failed_before_send"
+      },
+      "capabilities": {
+        "upload_enabled": true,
+        "analysis_enabled": true,
+        "highlights_enabled": true,
+        "profiles": 1,
+        "features": [
+          "inline_danmaku",
+          "highlights",
+          "highlight_reanalysis",
+          "highlight_review_budget"
+        ]
+      },
+      "upload": {
+        "upload_id": "up_957b463c93747d7c6b6585c89c0ba11e",
+        "bytes": 366571,
+        "sha256": "eb6a5726d27917e3ce289343359349a86c8de7ded70f453d756c66f622d02334",
+        "providerCallsAfterUpload": {}
+      },
+      "create_idempotency": {
+        "httpCreateRequests": 8,
+        "concurrentReplayStatuses": [
+          [
+            202,
+            "job_238f5fbc2adfceb40a23525a89d44466"
+          ],
+          [
+            202,
+            "job_238f5fbc2adfceb40a23525a89d44466"
+          ],
+          [
+            202,
+            "job_238f5fbc2adfceb40a23525a89d44466"
+          ],
+          [
+            202,
+            "job_238f5fbc2adfceb40a23525a89d44466"
+          ],
+          [
+            202,
+            "job_238f5fbc2adfceb40a23525a89d44466"
+          ]
+        ],
+        "distinctJobIds": 1,
+        "jobsAdded": 1,
+        "replayJobIdSame": true,
+        "conflictStatus": 409,
+        "conflictCode": "idempotency_conflict",
+        "jobId": "job_238f5fbc2adfceb40a23525a89d44466"
+      },
+      "one_job_gate": {
+        "secondCreateStatus": 409,
+        "secondCreateCode": "one_job_limit_reached",
+        "jobsAdded": 1,
+        "gateState": "consumed",
+        "gateJobMatchesFirst": true
+      },
+      "happy_path": {
+        "status": "completed",
+        "statusPolls": 2,
+        "modules": {
+          "transcript": "completed",
+          "summary": "completed",
+          "highlights": "completed"
+        },
+        "result_version": 2,
+        "summary_overview": "主播与观众进行了日常互动分享，并回答了观众提问。",
+        "chapter_count": 2,
+        "first_chapter": {
+          "title": "日常分享",
+          "start_ms": 1000,
+          "end_ms": 5000
+        },
+        "highlight_count": 1,
+        "first_highlight": {
+          "title": "观众问答",
+          "category": "interaction",
+          "start_ms": 1000,
+          "end_ms": 5000,
+          "evidence_segment_ids": [
+            "s0"
+          ],
+          "evidence_danmaku_ids": []
+        },
+        "provenance": {
+          "asr_model": "paraformer-v2",
+          "llm_model": "qwen3.7-plus",
+          "prompt_version": "mobile-summary-v1"
+        },
+        "warnings": [
+          "asr_may_be_inaccurate",
+          "channel_0_only"
+        ],
+        "providerCalls": {
+          "asr_submit": 1,
+          "asr_task": 1,
+          "asr_result": 1,
+          "llm_summary": 1,
+          "llm_highlight": 1
+        }
+      },
+      "budget_after_job": {
+        "ledger": {
+          "id": 1,
+          "currency": "CNY",
+          "limit_micros": 5000000,
+          "spent_micros": 3520,
+          "reserved_micros": 0,
+          "unknown_micros": 0,
+          "guard_state": "ok",
+          "pricing_version": "cn-2026-12",
+          "updated_ms": 1797937169654
+        },
+        "calls": [
+          {
+            "stage": "asr",
+            "call_key": "asr",
+            "state": "settled",
+            "reserved_micros": 1440000,
+            "actual_micros": 2400
+          },
+          {
+            "stage": "highlight",
+            "call_key": "highlight",
+            "state": "settled",
+            "reserved_micros": 84352,
+            "actual_micros": 560
+          },
+          {
+            "stage": "summary",
+            "call_key": "summary",
+            "state": "settled",
+            "reserved_micros": 83366,
+            "actual_micros": 560
+          }
+        ]
+      },
+      "known_job_reentry": {
+        "createRequests": 0,
+        "providerCalls": {},
+        "jobsAdded": 0
+      },
+      "account_isolation": {
+        "bobJobStatus": 404,
+        "bobJobResult": 404,
+        "bobCreateStatus": 409,
+        "oldTokenAfterLogout": 401,
+        "aliceReloginVisible": true,
+        "providerCallsAfterRelogin": {},
+        "jobsAdded": 0
+      },
+      "api_restart_after_complete": {
+        "status": "completed",
+        "jobsAdded": 0,
+        "resultVersionStable": true
+      },
+      "worker_restart_after_complete": {
+        "providerCalls": {},
+        "jobsAdded": 0
+      },
+      "pass": true
+    }
+  ]
+}

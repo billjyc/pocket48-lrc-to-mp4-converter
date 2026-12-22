@@ -1,0 +1,651 @@
+{
+  "results": [
+    {
+      "scenario": "timeout_retry",
+      "firstAttempt": "ReadTimeout",
+      "secondAttempt": "ReadTimeout",
+      "thirdReplayStatus": 202,
+      "jobsAdded": 1,
+      "httpCreateRequests": 3,
+      "jobIdReused": true,
+      "providerCalls": {
+        "asr_submit": 1,
+        "asr_task": 1,
+        "asr_result": 1,
+        "llm_summary": 1,
+        "llm_highlight": 1
+      },
+      "finalStatus": "completed",
+      "budget": {
+        "ledger": {
+          "id": 1,
+          "currency": "CNY",
+          "limit_micros": 5000000,
+          "spent_micros": 3520,
+          "reserved_micros": 0,
+          "unknown_micros": 0,
+          "guard_state": "ok",
+          "pricing_version": "cn-2026-12",
+          "updated_ms": 1797937432911
+        },
+        "calls": [
+          {
+            "stage": "asr",
+            "call_key": "asr",
+            "state": "settled",
+            "reserved_micros": 1440000,
+            "actual_micros": 2400
+          },
+          {
+            "stage": "highlight",
+            "call_key": "highlight",
+            "state": "settled",
+            "reserved_micros": 84352,
+            "actual_micros": 560
+          },
+          {
+            "stage": "summary",
+            "call_key": "summary",
+            "state": "settled",
+            "reserved_micros": 83366,
+            "actual_micros": 560
+          }
+        ]
+      },
+      "pass": true
+    },
+    {
+      "scenario": "ops_restart_cancel",
+      "baseline": {
+        "status": "completed",
+        "jobs": 1
+      },
+      "D12_api_restart_mid_job": {
+        "status": "completed",
+        "providerCalls": {
+          "asr_submit": 1,
+          "asr_task": 1,
+          "asr_result": 1,
+          "llm_summary": 1,
+          "llm_highlight": 1
+        },
+        "jobsAdded": 0,
+        "budget": {
+          "ledger": {
+            "id": 1,
+            "currency": "CNY",
+            "limit_micros": 5000000,
+            "spent_micros": 7040,
+            "reserved_micros": 0,
+            "unknown_micros": 0,
+            "guard_state": "ok",
+            "pricing_version": "cn-2026-12",
+            "updated_ms": 1797937449371
+          },
+          "calls": [
+            {
+              "stage": "asr",
+              "call_key": "asr",
+              "state": "settled",
+              "reserved_micros": 1440000,
+              "actual_micros": 2400
+            },
+            {
+              "stage": "asr",
+              "call_key": "asr",
+              "state": "settled",
+              "reserved_micros": 1440000,
+              "actual_micros": 2400
+            },
+            {
+              "stage": "highlight",
+              "call_key": "highlight",
+              "state": "settled",
+              "reserved_micros": 84352,
+              "actual_micros": 560
+            },
+            {
+              "stage": "highlight",
+              "call_key": "highlight",
+              "state": "settled",
+              "reserved_micros": 84352,
+              "actual_micros": 560
+            },
+            {
+              "stage": "summary",
+              "call_key": "summary",
+              "state": "settled",
+              "reserved_micros": 83366,
+              "actual_micros": 560
+            },
+            {
+              "stage": "summary",
+              "call_key": "summary",
+              "state": "settled",
+              "reserved_micros": 83366,
+              "actual_micros": 560
+            }
+          ]
+        }
+      },
+      "D13_worker_kill_mid_llm": {
+        "status": {
+          "status": "summarizing",
+          "error_code": null,
+          "retryable": null,
+          "modules": {
+            "transcript": "completed",
+            "summary": "running",
+            "highlights": "pending"
+          }
+        },
+        "providerCalls": {
+          "asr_submit": 1,
+          "asr_task": 1,
+          "asr_result": 1,
+          "llm_summary": 1
+        },
+        "autoReplayPaidCall": false,
+        "budget": {
+          "ledger": {
+            "id": 1,
+            "currency": "CNY",
+            "limit_micros": 5000000,
+            "spent_micros": 9440,
+            "reserved_micros": 0,
+            "unknown_micros": 83366,
+            "guard_state": "ok",
+            "pricing_version": "cn-2026-12",
+            "updated_ms": 1797937452174
+          },
+          "calls": [
+            {
+              "stage": "asr",
+              "call_key": "asr",
+              "state": "settled",
+              "reserved_micros": 1440000,
+              "actual_micros": 2400
+            },
+            {
+              "stage": "asr",
+              "call_key": "asr",
+              "state": "settled",
+              "reserved_micros": 1440000,
+              "actual_micros": 2400
+            },
+            {
+              "stage": "asr",
+              "call_key": "asr",
+              "state": "settled",
+              "reserved_micros": 1440000,
+              "actual_micros": 2400
+            },
+            {
+              "stage": "highlight",
+              "call_key": "highlight",
+              "state": "settled",
+              "reserved_micros": 84352,
+              "actual_micros": 560
+            },
+            {
+              "stage": "highlight",
+              "call_key": "highlight",
+              "state": "settled",
+              "reserved_micros": 84352,
+              "actual_micros": 560
+            },
+            {
+              "stage": "summary",
+              "call_key": "summary",
+              "state": "settled",
+              "reserved_micros": 83366,
+              "actual_micros": 560
+            },
+            {
+              "stage": "summary",
+              "call_key": "summary",
+              "state": "unknown",
+              "reserved_micros": 83366,
+              "actual_micros": null
+            },
+            {
+              "stage": "summary",
+              "call_key": "summary",
+              "state": "settled",
+              "reserved_micros": 83366,
+              "actual_micros": 560
+            }
+          ]
+        }
+      },
+      "D27_cancel_queued": {
+        "cancelStatus": "cancelled",
+        "finalStatus": "cancelled",
+        "resultStatus": 409,
+        "providerCalls": {},
+        "jobs": 4
+      },
+      "pass": true
+    },
+    {
+      "scenario": "faults",
+      "cases": {
+        "D14": {
+          "name": "asr_submit_429",
+          "fault": {
+            "asr_submit": "429"
+          },
+          "status": "failed",
+          "error_code": "remote_outcome_unknown",
+          "retryable": false,
+          "modules": {
+            "transcript": "failed",
+            "summary": "pending",
+            "highlights": "pending"
+          },
+          "providerCalls": {
+            "asr_submit": 1
+          },
+          "resultStatus": 409,
+          "budget": {
+            "id": 1,
+            "currency": "CNY",
+            "limit_micros": 5000000,
+            "spent_micros": 0,
+            "reserved_micros": 0,
+            "unknown_micros": 1440000,
+            "guard_state": "ok",
+            "pricing_version": "cn-2026-12",
+            "updated_ms": 1797937519924
+          },
+          "budgetCalls": [
+            {
+              "stage": "asr",
+              "call_key": "asr",
+              "state": "unknown",
+              "reserved_micros": 1440000,
+              "actual_micros": null
+            }
+          ],
+          "jobs": 1,
+          "pass": true
+        },
+        "D15": {
+          "name": "asr_submit_5xx",
+          "fault": {
+            "asr_submit": "500"
+          },
+          "status": "failed",
+          "error_code": "remote_outcome_unknown",
+          "retryable": false,
+          "modules": {
+            "transcript": "failed",
+            "summary": "pending",
+            "highlights": "pending"
+          },
+          "providerCalls": {
+            "asr_submit": 1
+          },
+          "resultStatus": 409,
+          "budget": {
+            "id": 1,
+            "currency": "CNY",
+            "limit_micros": 5000000,
+            "spent_micros": 0,
+            "reserved_micros": 0,
+            "unknown_micros": 1440000,
+            "guard_state": "ok",
+            "pricing_version": "cn-2026-12",
+            "updated_ms": 1797937525266
+          },
+          "budgetCalls": [
+            {
+              "stage": "asr",
+              "call_key": "asr",
+              "state": "unknown",
+              "reserved_micros": 1440000,
+              "actual_micros": null
+            }
+          ],
+          "jobs": 1,
+          "pass": true
+        },
+        "D16": {
+          "name": "asr_submit_unknown_timeout",
+          "fault": {
+            "asr_submit": "timeout"
+          },
+          "status": "failed",
+          "error_code": "remote_outcome_unknown",
+          "retryable": false,
+          "modules": {
+            "transcript": "failed",
+            "summary": "pending",
+            "highlights": "pending"
+          },
+          "providerCalls": {
+            "asr_submit": 1
+          },
+          "resultStatus": 409,
+          "budget": {
+            "id": 1,
+            "currency": "CNY",
+            "limit_micros": 5000000,
+            "spent_micros": 0,
+            "reserved_micros": 0,
+            "unknown_micros": 1440000,
+            "guard_state": "ok",
+            "pricing_version": "cn-2026-12",
+            "updated_ms": 1797937530854
+          },
+          "budgetCalls": [
+            {
+              "stage": "asr",
+              "call_key": "asr",
+              "state": "unknown",
+              "reserved_micros": 1440000,
+              "actual_micros": null
+            }
+          ],
+          "jobs": 1,
+          "pass": true
+        },
+        "D17": {
+          "name": "llm_timeout",
+          "fault": {
+            "llm_summary": "timeout"
+          },
+          "status": "partial_failed",
+          "error_code": "summary_outcome_unknown",
+          "retryable": false,
+          "modules": {
+            "transcript": "completed",
+            "summary": "failed",
+            "highlights": "pending"
+          },
+          "providerCalls": {
+            "asr_submit": 1,
+            "asr_task": 1,
+            "asr_result": 1,
+            "llm_summary": 1
+          },
+          "resultStatus": 409,
+          "budget": {
+            "id": 1,
+            "currency": "CNY",
+            "limit_micros": 5000000,
+            "spent_micros": 2400,
+            "reserved_micros": 0,
+            "unknown_micros": 83366,
+            "guard_state": "ok",
+            "pricing_version": "cn-2026-12",
+            "updated_ms": 1797937535956
+          },
+          "budgetCalls": [
+            {
+              "stage": "asr",
+              "call_key": "asr",
+              "state": "settled",
+              "reserved_micros": 1440000,
+              "actual_micros": 2400
+            },
+            {
+              "stage": "summary",
+              "call_key": "summary",
+              "state": "unknown",
+              "reserved_micros": 83366,
+              "actual_micros": null
+            }
+          ],
+          "jobs": 1,
+          "pass": true
+        },
+        "D18": {
+          "name": "llm_bad_json",
+          "fault": {
+            "llm_summary": "bad_json"
+          },
+          "status": "partial_failed",
+          "error_code": "summary_invalid",
+          "retryable": false,
+          "modules": {
+            "transcript": "completed",
+            "summary": "failed",
+            "highlights": "pending"
+          },
+          "providerCalls": {
+            "asr_submit": 1,
+            "asr_task": 1,
+            "asr_result": 1,
+            "llm_summary": 1
+          },
+          "resultStatus": 409,
+          "budget": {
+            "id": 1,
+            "currency": "CNY",
+            "limit_micros": 5000000,
+            "spent_micros": 2960,
+            "reserved_micros": 0,
+            "unknown_micros": 0,
+            "guard_state": "ok",
+            "pricing_version": "cn-2026-12",
+            "updated_ms": 1797937541069
+          },
+          "budgetCalls": [
+            {
+              "stage": "asr",
+              "call_key": "asr",
+              "state": "settled",
+              "reserved_micros": 1440000,
+              "actual_micros": 2400
+            },
+            {
+              "stage": "summary",
+              "call_key": "summary",
+              "state": "settled",
+              "reserved_micros": 83366,
+              "actual_micros": 560
+            }
+          ],
+          "jobs": 1,
+          "pass": true
+        },
+        "D19": {
+          "name": "summary_semantic_invalid",
+          "fault": {
+            "llm_summary": "invalid_semantic"
+          },
+          "status": "partial_failed",
+          "error_code": "summary_invalid",
+          "retryable": false,
+          "modules": {
+            "transcript": "completed",
+            "summary": "failed",
+            "highlights": "pending"
+          },
+          "providerCalls": {
+            "asr_submit": 1,
+            "asr_task": 1,
+            "asr_result": 1,
+            "llm_summary": 1
+          },
+          "resultStatus": 409,
+          "budget": {
+            "id": 1,
+            "currency": "CNY",
+            "limit_micros": 5000000,
+            "spent_micros": 2960,
+            "reserved_micros": 0,
+            "unknown_micros": 0,
+            "guard_state": "ok",
+            "pricing_version": "cn-2026-12",
+            "updated_ms": 1797937545581
+          },
+          "budgetCalls": [
+            {
+              "stage": "asr",
+              "call_key": "asr",
+              "state": "settled",
+              "reserved_micros": 1440000,
+              "actual_micros": 2400
+            },
+            {
+              "stage": "summary",
+              "call_key": "summary",
+              "state": "settled",
+              "reserved_micros": 83366,
+              "actual_micros": 560
+            }
+          ],
+          "jobs": 1,
+          "pass": true
+        },
+        "D20": {
+          "name": "highlight_semantic_invalid",
+          "fault": {
+            "llm_highlight": "invalid_semantic"
+          },
+          "status": "partial_failed",
+          "error_code": "highlight_invalid",
+          "retryable": false,
+          "modules": {
+            "transcript": "completed",
+            "summary": "completed",
+            "highlights": "failed"
+          },
+          "providerCalls": {
+            "asr_submit": 1,
+            "asr_task": 1,
+            "asr_result": 1,
+            "llm_summary": 1,
+            "llm_highlight": 1
+          },
+          "resultStatus": 200,
+          "budget": {
+            "id": 1,
+            "currency": "CNY",
+            "limit_micros": 5000000,
+            "spent_micros": 3520,
+            "reserved_micros": 0,
+            "unknown_micros": 0,
+            "guard_state": "ok",
+            "pricing_version": "cn-2026-12",
+            "updated_ms": 1797937550854
+          },
+          "budgetCalls": [
+            {
+              "stage": "asr",
+              "call_key": "asr",
+              "state": "settled",
+              "reserved_micros": 1440000,
+              "actual_micros": 2400
+            },
+            {
+              "stage": "highlight",
+              "call_key": "highlight",
+              "state": "settled",
+              "reserved_micros": 84352,
+              "actual_micros": 560
+            },
+            {
+              "stage": "summary",
+              "call_key": "summary",
+              "state": "settled",
+              "reserved_micros": 83366,
+              "actual_micros": 560
+            }
+          ],
+          "jobs": 1,
+          "pass": true
+        },
+        "D21": {
+          "name": "llm_missing_usage",
+          "fault": {
+            "llm_summary": "missing_usage"
+          },
+          "status": "completed",
+          "error_code": null,
+          "retryable": null,
+          "modules": {
+            "transcript": "completed",
+            "summary": "completed",
+            "highlights": "completed"
+          },
+          "providerCalls": {
+            "asr_submit": 1,
+            "asr_task": 1,
+            "asr_result": 1,
+            "llm_summary": 1,
+            "llm_highlight": 1
+          },
+          "resultStatus": 200,
+          "budget": {
+            "id": 1,
+            "currency": "CNY",
+            "limit_micros": 5000000,
+            "spent_micros": 2960,
+            "reserved_micros": 0,
+            "unknown_micros": 83366,
+            "guard_state": "ok",
+            "pricing_version": "cn-2026-12",
+            "updated_ms": 1797937555932
+          },
+          "budgetCalls": [
+            {
+              "stage": "asr",
+              "call_key": "asr",
+              "state": "settled",
+              "reserved_micros": 1440000,
+              "actual_micros": 2400
+            },
+            {
+              "stage": "highlight",
+              "call_key": "highlight",
+              "state": "settled",
+              "reserved_micros": 84352,
+              "actual_micros": 560
+            },
+            {
+              "stage": "summary",
+              "call_key": "summary",
+              "state": "unknown",
+              "reserved_micros": 83366,
+              "actual_micros": null
+            }
+          ],
+          "jobs": 1,
+          "pass": true
+        }
+      },
+      "pass": true
+    },
+    {
+      "scenario": "budget_insufficient",
+      "status": "failed",
+      "error_code": "budget_exceeded",
+      "retryable": false,
+      "modules": {
+        "transcript": "failed",
+        "summary": "pending",
+        "highlights": "pending"
+      },
+      "providerCalls": {},
+      "budget": {
+        "ledger": {
+          "id": 1,
+          "currency": "CNY",
+          "limit_micros": 100,
+          "spent_micros": 0,
+          "reserved_micros": 0,
+          "unknown_micros": 0,
+          "guard_state": "ok",
+          "pricing_version": "cn-2026-12",
+          "updated_ms": 1797937558316
+        },
+        "calls": []
+      },
+      "jobs": 1,
+      "pass": true
+    }
+  ]
+}

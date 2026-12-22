@@ -1,0 +1,67 @@
+{
+  "jobs": [
+    {
+      "id": "job_d8084b0abd059e177bcca6d87c3e905f",
+      "state": "completed",
+      "owner_id": "141a02dc-6b65-4146-a3a1-4da4c9176a98",
+      "result_version": 2
+    }
+  ],
+  "jobs_count": 1,
+  "uploads": 1,
+  "actions": [
+    {
+      "operation": "create",
+      "c": 1
+    },
+    {
+      "operation": "grant",
+      "c": 1
+    }
+  ],
+  "create_actions": 1,
+  "gate": {
+    "state": "consumed",
+    "job_id": "job_d8084b0abd059e177bcca6d87c3e905f"
+  },
+  "budget": {
+    "id": 1,
+    "currency": "CNY",
+    "limit_micros": 5000000,
+    "spent_micros": 3520,
+    "reserved_micros": 0,
+    "unknown_micros": 0,
+    "guard_state": "ok",
+    "pricing_version": "cn-2026-12",
+    "updated_ms": 1797937750275
+  },
+  "budget_calls": [
+    {
+      "stage": "asr",
+      "state": "settled",
+      "reserved_micros": 1440000,
+      "actual_micros": 2400
+    },
+    {
+      "stage": "highlight",
+      "state": "settled",
+      "reserved_micros": 84352,
+      "actual_micros": 560
+    },
+    {
+      "stage": "summary",
+      "state": "settled",
+      "reserved_micros": 83366,
+      "actual_micros": 560
+    }
+  ],
+  "provider_calls": {
+    "asr_submit": 1,
+    "asr_task": 1,
+    "asr_result": 1,
+    "llm_summary": 1,
+    "llm_highlight": 1
+  },
+  "proxy_mobile_creates": 2,
+  "proxy_requests": 21
+}
