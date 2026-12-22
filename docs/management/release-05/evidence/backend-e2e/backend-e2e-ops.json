@@ -1,0 +1,177 @@
+{
+  "results": [
+    {
+      "scenario": "ops_restart_cancel",
+      "baseline": {
+        "status": "completed",
+        "jobs": 1
+      },
+      "D12_api_restart_mid_job": {
+        "status": "completed",
+        "providerCalls": {
+          "asr_submit": 1,
+          "asr_task": 1,
+          "asr_result": 1,
+          "llm_summary": 1,
+          "llm_highlight": 1
+        },
+        "jobsAdded": 0,
+        "budget": {
+          "ledger": {
+            "id": 1,
+            "currency": "CNY",
+            "limit_micros": 5000000,
+            "spent_micros": 7040,
+            "reserved_micros": 0,
+            "unknown_micros": 0,
+            "guard_state": "ok",
+            "pricing_version": "cn-2026-12",
+            "updated_ms": 1797937589036
+          },
+          "calls": [
+            {
+              "stage": "asr",
+              "call_key": "asr",
+              "state": "settled",
+              "reserved_micros": 1440000,
+              "actual_micros": 2400
+            },
+            {
+              "stage": "asr",
+              "call_key": "asr",
+              "state": "settled",
+              "reserved_micros": 1440000,
+              "actual_micros": 2400
+            },
+            {
+              "stage": "highlight",
+              "call_key": "highlight",
+              "state": "settled",
+              "reserved_micros": 84352,
+              "actual_micros": 560
+            },
+            {
+              "stage": "highlight",
+              "call_key": "highlight",
+              "state": "settled",
+              "reserved_micros": 84352,
+              "actual_micros": 560
+            },
+            {
+              "stage": "summary",
+              "call_key": "summary",
+              "state": "settled",
+              "reserved_micros": 83366,
+              "actual_micros": 560
+            },
+            {
+              "stage": "summary",
+              "call_key": "summary",
+              "state": "settled",
+              "reserved_micros": 83366,
+              "actual_micros": 560
+            }
+          ]
+        }
+      },
+      "D13_worker_kill_mid_llm": {
+        "status": {
+          "status": "partial_failed",
+          "error_code": "summary_outcome_unknown",
+          "retryable": false,
+          "modules": {
+            "transcript": "completed",
+            "summary": "failed",
+            "highlights": "pending"
+          }
+        },
+        "providerCalls": {
+          "asr_submit": 1,
+          "asr_task": 1,
+          "asr_result": 1,
+          "llm_summary": 1
+        },
+        "autoReplayPaidCall": false,
+        "budget": {
+          "ledger": {
+            "id": 1,
+            "currency": "CNY",
+            "limit_micros": 5000000,
+            "spent_micros": 9440,
+            "reserved_micros": 0,
+            "unknown_micros": 83366,
+            "guard_state": "ok",
+            "pricing_version": "cn-2026-12",
+            "updated_ms": 1797937591861
+          },
+          "calls": [
+            {
+              "stage": "asr",
+              "call_key": "asr",
+              "state": "settled",
+              "reserved_micros": 1440000,
+              "actual_micros": 2400
+            },
+            {
+              "stage": "asr",
+              "call_key": "asr",
+              "state": "settled",
+              "reserved_micros": 1440000,
+              "actual_micros": 2400
+            },
+            {
+              "stage": "asr",
+              "call_key": "asr",
+              "state": "settled",
+              "reserved_micros": 1440000,
+              "actual_micros": 2400
+            },
+            {
+              "stage": "highlight",
+              "call_key": "highlight",
+              "state": "settled",
+              "reserved_micros": 84352,
+              "actual_micros": 560
+            },
+            {
+              "stage": "highlight",
+              "call_key": "highlight",
+              "state": "settled",
+              "reserved_micros": 84352,
+              "actual_micros": 560
+            },
+            {
+              "stage": "summary",
+              "call_key": "summary",
+              "state": "settled",
+              "reserved_micros": 83366,
+              "actual_micros": 560
+            },
+            {
+              "stage": "summary",
+              "call_key": "summary",
+              "state": "unknown",
+              "reserved_micros": 83366,
+              "actual_micros": null
+            },
+            {
+              "stage": "summary",
+              "call_key": "summary",
+              "state": "settled",
+              "reserved_micros": 83366,
+              "actual_micros": 560
+            }
+          ]
+        }
+      },
+      "D27_cancel_queued": {
+        "cancelStatus": "cancelled",
+        "finalStatus": "cancelled",
+        "resultStatus": 409,
+        "providerCalls": {},
+        "jobs": 4
+      },
+      "pass": true
+    }
+  ]
+}

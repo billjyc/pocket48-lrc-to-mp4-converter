@@ -1,0 +1,38 @@
+{
+  "capabilities": {
+    "uploadEnabled": true,
+    "analysisEnabled": true,
+    "highlightsEnabled": true,
+    "profiles": 1,
+    "features": "inline_danmaku,highlights,highlight_reanalysis,highlight_review_budget"
+  },
+  "audio": {
+    "format": "m4a",
+    "sampleRateHz": 44100,
+    "channels": 2,
+    "durationMs": 30000,
+    "bytes": 25120,
+    "sha256": "23da0277f18cffd74d1371490d4f023ea569d8c5b5f680c26b89b34ce7782253"
+  },
+  "noAudioError": "no_audio_track",
+  "upload": {
+    "uploadId": "up_d871f7b7ba1b8093ca8359cb2a4ceb5c",
+    "verifiedStatus": "verified",
+    "replayRejectedCode": "already_verified",
+    "replayRejectedNoDuplicate": true
+  },
+  "analysis": {
+    "jobId": "job_d8084b0abd059e177bcca6d87c3e905f",
+    "status": "completed",
+    "resultVersion": 2,
+    "overview": "主播与观众进行了日常互动分享，并回答了观众提问。",
+    "chapters": 2,
+    "highlights": 1,
+    "firstHighlightStartMs": 1000,
+    "firstHighlightEndMs": 5000,
+    "firstHighlightCategory": "interaction",
+    "evidenceSegmentIds": "s0"
+  },
+  "accountIsolation": true,
+  "reopenedWithoutReanalysis": true
+}
