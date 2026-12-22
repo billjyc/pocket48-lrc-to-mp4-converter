@@ -4,10 +4,10 @@
 - 关联 Issue：[billjyc/pocket48-lrc-to-mp4-converter#159](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/159)、[billjyc/pocket48-lrc-to-mp4-converter#160](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/160)
 - 工作分支：两端 `release-03/ops-readiness`（独立 worktree，未改动其他开发者工作区；未自动合并/关闭 Issue）
 - 交付 PR：
-  - Android（本仓库）：本 PR（文档/验收/证据；仅文档改动）
+  - Android（本仓库）：[billjyc/pocket48-lrc-to-mp4-converter#162](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/pull/162)（文档/验收/证据；仅文档改动）
   - Backend：[billjyc/pocket48-summarizer#8](https://github.com/billjyc/pocket48-summarizer/pull/8)
 - 基线 / 最终 SHA：
-  - Android：基线 `d83f8054738888d94e13f7ce84e6f8ae49d2deda`（`origin/main`）；最终 SHA 见本 PR head
+  - Android：基线 `d83f8054738888d94e13f7ce84e6f8ae49d2deda`（`origin/main`）；最终 SHA 见 PR #162 head
   - Backend：基线 `c3fc00cff425fc5e8b0c3595d3876caaf3b83ad6`；最终 `e2831a529917bec002dc49f29ff1861e7ddd4b9a`
 - 边界：全部实现、测试与演练均在隔离环境完成。未执行任何生产部署、DNS 变更、真实通知、生产数据访问或付费调用；未启用任何推送即修改生产环境的新流程。
 

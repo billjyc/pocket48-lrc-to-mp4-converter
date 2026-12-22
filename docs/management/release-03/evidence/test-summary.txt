@@ -24,6 +24,7 @@ $ .venv/bin/python scripts/ops_readiness_drill.py --output /tmp/release-03-drill
 Sanitized result: docs/management/release-03/evidence/release-03-drill.json
 
 Android repo:
+PR: https://github.com/billjyc/pocket48-lrc-to-mp4-converter/pull/162
 Baseline: d83f8054738888d94e13f7ce84e6f8ae49d2deda (origin/main == local before worktree)
-Final: current release-03/ops-readiness PR head (see PR page)
+Final: release-03/ops-readiness PR #162 head (see PR page)
 Docs-only changes; no Android app source/runtime behavior changed. No production deployment/DNS/real notification/payed call performed.
