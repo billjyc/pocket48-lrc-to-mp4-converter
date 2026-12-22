@@ -1,0 +1,13 @@
+device=model=NOH-AN00 manufacturer=HUAWEI release=12 sdk=31
+jobId=ai03-recovery-r02a account=recovery-r02a assetId=02d9d791-eacf-48e9-a1bb-f2b4273477d4
+afterRestore:
+title=恢复第一段 range=[9000,12000) status=Succeeded progress=100 taskId=20261222-012509-157-26523605-e49d-489c-a269-69220591b82c filename=ai03-rec-r02a_恢复第一段_00h00m09s-00h00m12s.mp4 uri=content://media/external/video/media/118691 retryable=false message=null
+title=恢复第二段 range=[15000,20000) status=Failed progress=0 taskId=20261222-012511-972-07d2a977-d57c-4bc3-8e74-5908b8968016 filename=null uri=null retryable=true message=上次导出被中断，可重试
+title=恢复第三段 range=[21000,24000) status=Pending progress=0 taskId=null filename=null uri=null retryable=true message=null
+afterRetry:
+title=恢复第一段 range=[9000,12000) status=Succeeded progress=100 taskId=20261222-012509-157-26523605-e49d-489c-a269-69220591b82c filename=ai03-rec-r02a_恢复第一段_00h00m09s-00h00m12s.mp4 uri=content://media/external/video/media/118691 retryable=false message=null
+title=恢复第二段 range=[15000,20000) status=Succeeded progress=100 taskId=20261222-012518-829-6eca96fc-00ef-4b50-903a-9ee68760a29f filename=ai03-rec-r02a_恢复第二段_00h00m15s-00h00m20s.mp4 uri=content://media/external/video/media/118692 retryable=false message=null
+title=恢复第三段 range=[21000,24000) status=Succeeded progress=100 taskId=20261222-012522-459-a820ddea-8a78-4413-bcbe-8826b1c2ba22 filename=ai03-rec-r02a_恢复第三段_00h00m21s-00h00m24s.mp4 uri=content://media/external/video/media/118693 retryable=false message=null
+clip1 title=恢复第一段 filename=ai03-rec-r02a_恢复第一段_00h00m09s-00h00m12s.mp4 sha256=952e2d0d5408a37edccc65b85679b1f24ca38f4ad8b94ed42413a578b8e89413 durationMs=3000 uri=content://media/external/video/media/118691
+clip2 title=恢复第二段 filename=ai03-rec-r02a_恢复第二段_00h00m15s-00h00m20s.mp4 sha256=ad27082563a322d47de721d5cc4ab42493821f5bab23eeeb226ce01d3c2f850a durationMs=5016 uri=content://media/external/video/media/118692
+clip3 title=恢复第三段 filename=ai03-rec-r02a_恢复第三段_00h00m21s-00h00m24s.mp4 sha256=7a0213072284c186dc0a6aec3bf2c20571d01707c0199c688c57bf1ce6ef29a1 durationMs=3000 uri=content://media/external/video/media/118693

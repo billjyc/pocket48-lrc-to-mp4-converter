@@ -1,0 +1,1605 @@
+
+sm        56 Thu Jan 01 01:01:02 CST 1981 BUNDLE-METADATA/com.android.tools.build.gradle/app-metadata.properties
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm     14306 Thu Jan 01 01:01:02 CST 1981 BUNDLE-METADATA/com.android.tools.build.libraries/dependencies.pb
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm    44023713 Thu Jan 01 01:01:02 CST 1981 BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm      9957 Thu Jan 01 01:01:02 CST 1981 BUNDLE-METADATA/com.android.tools.build.profiles/baseline.prof
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm      1269 Thu Jan 01 01:01:02 CST 1981 BUNDLE-METADATA/com.android.tools.build.profiles/baseline.profm
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm      1958 Thu Jan 01 01:01:02 CST 1981 BUNDLE-METADATA/com.android.tools/r8.json
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm       628 Thu Jan 01 01:01:02 CST 1981 BundleConfig.pb
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm    11838620 Thu Jan 01 01:01:02 CST 1981 base/dex/classes.dex
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm    4346296 Thu Jan 01 01:01:02 CST 1981 base/dex/classes2.dex
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm     10096 Thu Jan 01 01:01:02 CST 1981 base/lib/arm64-v8a/libandroidx.graphics.path.so
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm    8293592 Thu Jan 01 01:01:02 CST 1981 base/lib/arm64-v8a/libavcodec.so
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm      9824 Thu Jan 01 01:01:02 CST 1981 base/lib/arm64-v8a/libavdevice.so
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm    2862280 Thu Jan 01 01:01:02 CST 1981 base/lib/arm64-v8a/libavfilter.so
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm    2033424 Thu Jan 01 01:01:02 CST 1981 base/lib/arm64-v8a/libavformat.so
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm    526568 Thu Jan 01 01:01:02 CST 1981 base/lib/arm64-v8a/libavutil.so
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm      7112 Thu Jan 01 01:01:02 CST 1981 base/lib/arm64-v8a/libdatastore_shared_counter.so
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm    470280 Thu Jan 01 01:01:02 CST 1981 base/lib/arm64-v8a/libffmpegkit.so
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm     37712 Thu Jan 01 01:01:02 CST 1981 base/lib/arm64-v8a/libffmpegkit_abidetect.so
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm     76056 Thu Jan 01 01:01:02 CST 1981 base/lib/arm64-v8a/libswresample.so
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm    314496 Thu Jan 01 01:01:02 CST 1981 base/lib/arm64-v8a/libswscale.so
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm      7252 Thu Jan 01 01:01:02 CST 1981 base/lib/armeabi-v7a/libandroidx.graphics.path.so
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm    8188168 Thu Jan 01 01:01:02 CST 1981 base/lib/armeabi-v7a/libavcodec_neon.so
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm      7628 Thu Jan 01 01:01:02 CST 1981 base/lib/armeabi-v7a/libavdevice_neon.so
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm    2532576 Thu Jan 01 01:01:02 CST 1981 base/lib/armeabi-v7a/libavfilter_neon.so
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm    1903052 Thu Jan 01 01:01:02 CST 1981 base/lib/armeabi-v7a/libavformat_neon.so
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm    431300 Thu Jan 01 01:01:02 CST 1981 base/lib/armeabi-v7a/libavutil_neon.so
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm      4416 Thu Jan 01 01:01:02 CST 1981 base/lib/armeabi-v7a/libdatastore_shared_counter.so
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm     16956 Thu Jan 01 01:01:02 CST 1981 base/lib/armeabi-v7a/libffmpegkit_abidetect.so
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm    466016 Thu Jan 01 01:01:02 CST 1981 base/lib/armeabi-v7a/libffmpegkit_armv7a_neon.so
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm     73944 Thu Jan 01 01:01:02 CST 1981 base/lib/armeabi-v7a/libswresample_neon.so
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm    316484 Thu Jan 01 01:01:02 CST 1981 base/lib/armeabi-v7a/libswscale_neon.so
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm      8225 Thu Jan 01 01:01:02 CST 1981 base/manifest/AndroidManifest.xml
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm        48 Thu Jan 01 01:01:02 CST 1981 base/native.pb
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm       291 Thu Jan 01 01:01:02 CST 1981 base/res/drawable/ic_launcher_background.xml
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm       657 Thu Jan 01 01:01:02 CST 1981 base/res/drawable/ic_launcher_foreground.xml
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm       664 Thu Jan 01 01:01:02 CST 1981 base/res/drawable/ic_launcher_monochrome.xml
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm       839 Thu Jan 01 01:01:02 CST 1981 base/res/drawable/ic_muke_notification.xml
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm       836 Thu Jan 01 01:01:02 CST 1981 base/res/drawable/ic_muke_splash.xml
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm       704 Thu Jan 01 01:01:02 CST 1981 base/res/drawable/ic_workspace_back.xml
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm       697 Thu Jan 01 01:01:02 CST 1981 base/res/drawable/ic_workspace_history.xml
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm       597 Thu Jan 01 01:01:02 CST 1981 base/res/drawable/ic_workspace_home.xml
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm       846 Thu Jan 01 01:01:02 CST 1981 base/res/drawable/ic_workspace_settings.xml
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm       615 Thu Jan 01 01:01:02 CST 1981 base/res/drawable/muke_launch_window.xml
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm       592 Thu Jan 01 01:01:02 CST 1981 base/res/mipmap-anydpi-v26/ic_launcher.xml
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm       592 Thu Jan 01 01:01:02 CST 1981 base/res/mipmap-anydpi-v26/ic_launcher_round.xml
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm       618 Thu Jan 01 01:01:02 CST 1981 base/res/mipmap-hdpi-v4/ic_launcher.webp
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm       926 Thu Jan 01 01:01:02 CST 1981 base/res/mipmap-hdpi-v4/ic_launcher_round.webp
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm       512 Thu Jan 01 01:01:02 CST 1981 base/res/mipmap-mdpi-v4/ic_launcher.webp
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm       718 Thu Jan 01 01:01:02 CST 1981 base/res/mipmap-mdpi-v4/ic_launcher_round.webp
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm       856 Thu Jan 01 01:01:02 CST 1981 base/res/mipmap-xhdpi-v4/ic_launcher.webp
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm      1286 Thu Jan 01 01:01:02 CST 1981 base/res/mipmap-xhdpi-v4/ic_launcher_round.webp
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm      1126 Thu Jan 01 01:01:02 CST 1981 base/res/mipmap-xxhdpi-v4/ic_launcher.webp
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm      1744 Thu Jan 01 01:01:02 CST 1981 base/res/mipmap-xxhdpi-v4/ic_launcher_round.webp
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm      1590 Thu Jan 01 01:01:02 CST 1981 base/res/mipmap-xxxhdpi-v4/ic_launcher.webp
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm      2764 Thu Jan 01 01:01:02 CST 1981 base/res/mipmap-xxxhdpi-v4/ic_launcher_round.webp
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm      1000 Thu Jan 01 01:01:02 CST 1981 base/res/raw/fragment_shader_alpha_scale_es2.glsl
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm       905 Thu Jan 01 01:01:02 CST 1981 base/res/raw/fragment_shader_copy_es2.glsl
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm      4404 Thu Jan 01 01:01:02 CST 1981 base/res/raw/fragment_shader_oetf_es3.glsl
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm      1110 Thu Jan 01 01:01:02 CST 1981 base/res/raw/fragment_shader_transformation_es2.glsl
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm     13490 Thu Jan 01 01:01:02 CST 1981 base/res/raw/fragment_shader_transformation_external_yuv_es3.glsl
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm     12848 Thu Jan 01 01:01:02 CST 1981 base/res/raw/fragment_shader_transformation_hdr_internal_es3.glsl
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm      5305 Thu Jan 01 01:01:02 CST 1981 base/res/raw/fragment_shader_transformation_sdr_external_es2.glsl
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm      6650 Thu Jan 01 01:01:02 CST 1981 base/res/raw/fragment_shader_transformation_sdr_internal_es2.glsl
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm      3316 Thu Jan 01 01:01:02 CST 1981 base/res/raw/fragment_shader_transformation_sdr_oetf_es2.glsl
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm      9642 Thu Jan 01 01:01:02 CST 1981 base/res/raw/fragment_shader_transformation_ultra_hdr_es3.glsl
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm       895 Thu Jan 01 01:01:02 CST 1981 base/res/raw/insert_overlay_fragment_shader_methods.glsl
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm      2828 Thu Jan 01 01:01:02 CST 1981 base/res/raw/insert_ultra_hdr.glsl
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm      7651 Thu Jan 01 01:01:02 CST 1981 base/res/raw/license.txt
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm     12876 Thu Jan 01 01:01:02 CST 1981 base/res/raw/license_cpu_features.txt
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm       700 Thu Jan 01 01:01:02 CST 1981 base/res/raw/source.txt
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm      1164 Thu Jan 01 01:01:02 CST 1981 base/res/raw/vertex_shader_transformation_es2.glsl
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm      1156 Thu Jan 01 01:01:02 CST 1981 base/res/raw/vertex_shader_transformation_es3.glsl
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm       496 Thu Jan 01 01:01:02 CST 1981 base/res/xml/backup_rules.xml
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm      1019 Thu Jan 01 01:01:02 CST 1981 base/res/xml/data_extraction_rules.xml
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm       102 Thu Jan 01 01:01:02 CST 1981 base/res/xml/network_security_config.xml
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm    219394 Thu Jan 01 01:01:02 CST 1981 base/resources.pb
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm      1728 Thu Jan 01 01:01:02 CST 1981 base/root/DebugProbesKt.bin
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm      1074 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/NOTICE.md
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm        58 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/activity-compose_release.kotlin_module
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm        75 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/activity_release.kotlin_module
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         6 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.activity_activity-compose.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         6 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.activity_activity-ktx.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         6 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.activity_activity.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         6 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.annotation_annotation-experimental.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm        67 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.arch.core_core-runtime.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         6 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.autofill_autofill.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         7 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.compose.animation_animation-core.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         7 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.compose.animation_animation.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         7 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.compose.foundation_foundation-layout.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         7 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.compose.foundation_foundation.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         6 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.compose.material3_material3.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         7 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.compose.material_material-ripple.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         7 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.compose.runtime_runtime-annotation.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         7 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.compose.runtime_runtime-retain.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         7 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.compose.runtime_runtime-saveable.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         7 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.compose.runtime_runtime.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         7 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.compose.ui_ui-geometry.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         7 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.compose.ui_ui-graphics.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         7 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.compose.ui_ui-text.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         7 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.compose.ui_ui-tooling-preview.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         7 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.compose.ui_ui-unit.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         7 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.compose.ui_ui-util.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         7 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.compose.ui_ui.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         7 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.core_core-ktx.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         6 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.core_core-viewtree.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         7 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.core_core.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         6 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.customview_customview-poolingcontainer.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         6 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.customview_customview.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         6 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.datastore_datastore-core.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         6 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.datastore_datastore-preferences-core.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         6 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.datastore_datastore-preferences.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         6 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.datastore_datastore.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         6 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.documentfile_documentfile.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         6 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.dynamicanimation_dynamicanimation.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         6 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.emoji2_emoji2.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         6 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.exifinterface_exifinterface.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         6 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.fragment_fragment.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         6 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.graphics_graphics-path.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         6 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.interpolator_interpolator.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         6 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.legacy_legacy-support-core-utils.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         7 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.lifecycle_lifecycle-livedata-core-ktx.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         7 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.lifecycle_lifecycle-livedata-core.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         7 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.lifecycle_lifecycle-livedata.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         7 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.lifecycle_lifecycle-process.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         7 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.lifecycle_lifecycle-runtime-compose.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         7 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.lifecycle_lifecycle-runtime-ktx.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         7 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.lifecycle_lifecycle-runtime.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         7 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.lifecycle_lifecycle-viewmodel-ktx.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         7 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.lifecycle_lifecycle-viewmodel-savedstate.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         7 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.lifecycle_lifecycle-viewmodel.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         6 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.loader_loader.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         6 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.localbroadcastmanager_localbroadcastmanager.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         6 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.print_print.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         6 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.profileinstaller_profileinstaller.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         6 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.savedstate_savedstate-compose.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         6 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.savedstate_savedstate-ktx.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         6 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.savedstate_savedstate.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         6 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.startup_startup-runtime.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         6 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.tracing_tracing.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         6 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.transition_transition.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         6 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.versionedparcelable_versionedparcelable.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         6 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.viewpager_viewpager.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         6 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.window_window-core.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         6 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx.window_window.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm     10175 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx/annotation/annotation/LICENSE.txt
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm     10175 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx/collection/collection-ktx/LICENSE.txt
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm     10175 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx/collection/collection/LICENSE.txt
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm     10175 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx/lifecycle/lifecycle-common-java8/LICENSE.txt
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm     10175 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/androidx/lifecycle/lifecycle-common/LICENSE.txt
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm      2624 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/app.kotlin_module
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         7 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/com.google.dagger_dagger-lint-aar.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         7 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/com.google.dagger_dagger.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         7 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/com.google.dagger_hilt-android.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         7 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/com.google.dagger_hilt-core.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm        56 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/com/android/build/gradle/app-metadata.properties
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm        65 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/datastore-preferences-core_release.kotlin_module
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm        57 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/datastore-preferences_release.kotlin_module
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm       101 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/foundation-layout.kotlin_module
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm       349 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/foundation.kotlin_module
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm        78 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/hilt-android_main_java_dagger_hilt_android_lifecycle-hilt_view_model_extensions.kotlin_module
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm       152 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/kotlin-stdlib-jdk7.kotlin_module
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm       246 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/kotlin-stdlib-jdk8.kotlin_module
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm      4933 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/kotlin-stdlib.kotlin_module
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm        71 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/kotlinx-coroutines-android.kotlin_module
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm      2779 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/kotlinx-coroutines-core.kotlin_module
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm        68 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/kotlinx-coroutines-guava.kotlin_module
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm       840 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/kotlinx-serialization-core.kotlin_module
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         5 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/kotlinx_coroutines_android.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         5 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/kotlinx_coroutines_core.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm         5 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/kotlinx_coroutines_guava.version
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm        56 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/lifecycle-runtime-compose.kotlin_module
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm        46 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/lifecycle-runtime.kotlin_module
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm        46 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/lifecycle-viewmodel-savedstate.kotlin_module
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm        46 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/lifecycle-viewmodel.kotlin_module
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm       132 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/material3.kotlin_module
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm       273 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/okhttp.kotlin_module
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm       382 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/okio.kotlin_module
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm        62 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/parcelize-runtime.kotlin_module
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm        66 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/runtime-saveable.kotlin_module
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm       107 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/runtime.kotlin_module
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm        54 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/services/kotlinx.coroutines.CoroutineExceptionHandler
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm        52 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/services/kotlinx.coroutines.internal.MainDispatcherFactory
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm        64 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/ui-graphics.kotlin_module
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm        51 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/ui-text.kotlin_module
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm        54 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/ui-unit.kotlin_module
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm       444 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/ui.kotlin_module
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm        42 Thu Jan 01 01:01:02 CST 1981 base/root/META-INF/version-control-info.textproto
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm      1022 Thu Jan 01 01:01:02 CST 1981 base/root/kotlin/annotation/annotation.kotlin_builtins
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm      8625 Thu Jan 01 01:01:02 CST 1981 base/root/kotlin/collections/collections.kotlin_builtins
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm      2882 Thu Jan 01 01:01:02 CST 1981 base/root/kotlin/concurrent/atomics/atomics.kotlin_builtins
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm       139 Thu Jan 01 01:01:02 CST 1981 base/root/kotlin/coroutines/coroutines.kotlin_builtins
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm       596 Thu Jan 01 01:01:02 CST 1981 base/root/kotlin/internal/internal.kotlin_builtins
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm     30920 Thu Jan 01 01:01:02 CST 1981 base/root/kotlin/kotlin.kotlin_builtins
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm      4353 Thu Jan 01 01:01:02 CST 1981 base/root/kotlin/ranges/ranges.kotlin_builtins
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm      4859 Thu Jan 01 01:01:02 CST 1981 base/root/kotlin/reflect/reflect.kotlin_builtins
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm       218 Thu Jan 01 01:01:02 CST 1981 base/root/okhttp3/internal/publicsuffix/NOTICE
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+sm     41394 Thu Jan 01 01:01:02 CST 1981 base/root/okhttp3/internal/publicsuffix/publicsuffixes.gz
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+       24629 Thu Jan 01 01:01:02 CST 1981 META-INF/RELEASE0.SF
+        1308 Thu Jan 01 01:01:02 CST 1981 META-INF/RELEASE0.RSA
+s      24580 Thu Jan 01 01:01:02 CST 1981 META-INF/MANIFEST.MF
+
+      >>> 签名者
+      X.509, CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only
+      Signature algorithm: SHA384withRSA, 2048 位密钥
+      [证书的有效期为2026/12/22 02:07至2054/5/9 02:07]
+      [无效的证书链: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+
+
+  s = 已验证签名 
+  m = 在清单中列出条目
+  k = 在密钥库中至少找到了一个证书
+
+- 由 "CN=Muke Release02 Temporary Test Only Final, OU=QA, O=Test Only" 签名
+    摘要算法: SHA-256
+    签名算法: SHA256withRSA, 2048 位密钥
+
+jar 已验证。
+
+警告: 
+此 jar 包含其证书链无效的条目。原因: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target
+此 jar 包含其签名者证书为自签名证书的条目。
+此 jar 包含的签名没有时间戳。如果没有时间戳, 则在其中任一签名者证书到期 (最早为 2054-05-09) 之后, 用户可能无法验证此 jar。
+检测到 POSIX 文件权限和/或 symlink 属性。这些属性在进行签名时会被忽略，不受该签名的保护。
+
+签名者证书将于 2054-05-09 到期。

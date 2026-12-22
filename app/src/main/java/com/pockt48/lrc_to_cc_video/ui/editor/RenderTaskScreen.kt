@@ -167,6 +167,16 @@ private fun ActiveTask(task: ExportState.Working) {
     )
     task.projectName?.let { WorkspaceMessage(it) }
     ExportForegroundNotice()
+    if (com.pockt48.lrc_to_cc_video.domain.model.BackgroundExportAdvisory.shouldShow(
+            android.os.Build.MANUFACTURER,
+            android.os.Build.BRAND,
+        )
+    ) {
+        WorkspaceMessage(
+            stringResource(R.string.workspace_background_oem_advisory),
+            Modifier.testTag("background-oem-advisory"),
+        )
+    }
     when (progressModeOf(task.stage, task.progress)) {
         ExportProgressMode.Determinate -> {
             Text(stringResource(R.string.workspace_progress_value, task.progress), style = MaterialTheme.typography.displayLarge, fontFamily = FontFamily.Monospace)

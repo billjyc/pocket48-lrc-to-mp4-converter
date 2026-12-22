@@ -27,6 +27,8 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -40,6 +42,8 @@ internal class ExportService : Service() {
     private var active: Running? = null
     private var pendingCancellation: String? = null
     private var timedOutId: String? = null
+    private val wakeLock by lazy { ExportWakeLock(this) }
+    private var wakeRenewal: Job? = null
 
     private data class Running(val id: String, val job: Job, val runId: String?)
 
@@ -108,13 +112,26 @@ internal class ExportService : Service() {
                     // 尚未开始编码就失去前台/界面未就绪：标记系统中断，不创建未完成输出。
                     result = ExportState.Interrupted(id)
                 } else {
+                    wakeLock.acquire(id, ExportWakeLock.DEFAULT_TIMEOUT_MS)
+                    wakeRenewal?.cancel()
+                    wakeRenewal = scope.launch {
+                        while (isActive) {
+                            delay(ExportWakeLock.RENEW_INTERVAL_MS)
+                            wakeLock.renew(id, ExportWakeLock.DEFAULT_TIMEOUT_MS)
+                        }
+                    }
                     result = coordinator.encodeAndPublish(id, currentCoroutineContext().job) { progress ->
                         if (progress % 5 == 0) updateNotification(id, progress)
                     }
                 }
             } catch (cancelled: CancellationException) {
+                val stalled = coordinator.consumeStalled(id)
                 val reason = runId?.let { foreground.stopReasonFor(it) }
                 when {
+                    stalled != null -> {
+                        Log.e(TAG, "Export $id stopped after stall: ${stalled.diagnostics.logLine()}", stalled)
+                        result = ExportState.Failed(id, stalled.message ?: "导出长时间无进度，已安全停止，请重试。", ExportFailureKind.Timeout)
+                    }
                     reason == ExportStopReason.UserCancelled -> result = ExportState.Cancelled(id)
                     reason != null || cancelled is ExportForegroundInterruptedException -> {
                         Log.i(TAG, "Export $id interrupted: ${reason ?: "foreground"}")
@@ -129,6 +146,9 @@ internal class ExportService : Service() {
                 Log.e(TAG, "Export $id failed", error)
                 result = ExportState.Failed(id, error.localizedMessage ?: "生成视频失败", exportFailureKindOf(error))
             } finally {
+                wakeRenewal?.cancel()
+                wakeRenewal = null
+                wakeLock.release(id)
                 withContext(NonCancellable + Dispatchers.Main.immediate) {
                     if (active?.id == id) active = null
                     stopForeground(STOP_FOREGROUND_REMOVE)
@@ -175,6 +195,9 @@ internal class ExportService : Service() {
     }
 
     override fun onDestroy() {
+        wakeRenewal?.cancel()
+        wakeRenewal = null
+        wakeLock.release()
         scope.cancel()
         super.onDestroy()
     }

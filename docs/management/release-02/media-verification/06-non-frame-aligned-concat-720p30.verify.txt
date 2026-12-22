@@ -1,0 +1,61 @@
+=== media-verification: 06-non-frame-aligned-concat-720p30 ===
+generatedAt=2026-12-21T17:47:07Z
+file=06-non-frame-aligned-concat-720p30.mp4
+bytes=508643
+sha256=274e69d3274494899d18fdce123eb16ac6d9ae0231534af13fc4cc78c800deb1
+--- format/streams ---
+index=0
+codec_name=aac
+profile=LC
+codec_type=audio
+sample_rate=44100
+channels=2
+r_frame_rate=0/0
+avg_frame_rate=0/0
+time_base=1/44100
+start_time=0.000000
+duration=2.982290
+bit_rate=131070
+nb_frames=130
+index=1
+codec_name=h264
+profile=High
+codec_type=video
+width=1280
+height=720
+sample_aspect_ratio=1:1
+pix_fmt=yuv420p
+r_frame_rate=30/1
+avg_frame_rate=30/1
+time_base=1/90000
+start_time=0.000000
+duration=3.033333
+bit_rate=155960
+nb_frames=91
+format_name=mov,mp4,m4a,3gp,3g2,mj2
+start_time=0.000000
+duration=3.033333
+bit_rate=1341476
+--- full-decode ---
+ffmpeg_decode=OK
+--- video-frames ---
+width=1280
+height=720
+r_frame_rate=30/1
+avg_frame_rate=30/1
+duration=3.033333
+nb_frames=91
+nb_read_frames=91
+--- video-pts ---
+video_packets=91 first_pts=0.000000 last_pts=3.000000 backwards=0 duplicates=0 max_gap=0.000000
+--- audio-pts ---
+audio_packets=130 first_pts=-0.036281 last_pts=2.959093 backwards=0 max_gap=0.000000
+tail_video_last_pts=3.000000 tail_audio_last_pts=2.959093 tail_video_end=3.033333 tail_audio_end=2.982313 tail_raw_end_offset_ms=-51.020 tail_video_span=3.033333 tail_audio_span=3.018594 tail_av_track_duration_diff_ms=-14.739
+--- blackdetect ---
+black_segments_ge_0_1s=0
+--- first-last-frame-luma ---
+first_frame_YAVG=32
+last_frame_YAVG=32
+--- sample-frame-md5 ---
+first_frame_md5=MD5=d540eaf965aeb0fd8d0014e3ce704bd6
+last_frame_md5=MD5=7ab22d15bb154cfc94c3484ec842c207

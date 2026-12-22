@@ -1,5 +1,6 @@
 package com.pockt48.lrc_to_cc_video.ui.ai
 
+import android.os.Build
 import android.view.TextureView
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -645,6 +646,17 @@ private fun AiBatchQueueScreen(state: AiWorkspaceUiState, onEvent: (AiEvent) -> 
                     )
                 }
                 AiNotice(stringResource(R.string.d3_ai_batch_notice))
+                if (queue.active && com.pockt48.lrc_to_cc_video.domain.model.BackgroundExportAdvisory.shouldShow(
+                        Build.MANUFACTURER,
+                        Build.BRAND,
+                    )
+                ) {
+                    AiNotice(
+                        stringResource(R.string.workspace_background_oem_advisory),
+                        modifier = Modifier.testTag("ai-background-oem-advisory"),
+                        tone = AiNoticeTone.Warning,
+                    )
+                }
                 AiNotice(
                     "导出成功后可在剪映中导入成片继续创作；成片不包含 ASR 语音字幕，本功能不烧录字幕。",
                 )

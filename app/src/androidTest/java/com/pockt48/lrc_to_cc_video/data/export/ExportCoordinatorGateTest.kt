@@ -464,6 +464,7 @@ class ExportCoordinatorGateTest {
             plan: ExportPlan,
             spec: OutputSpec,
             decodeTimeoutMs: Long?,
+            onActivity: () -> Unit,
         ): ExportArtifactVerifier.Result = ExportArtifactVerifier.Result(
             containerPassed = false,
             decodePassed = false,

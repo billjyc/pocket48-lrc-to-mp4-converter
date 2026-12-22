@@ -45,6 +45,40 @@ if (releaseSigningConfigured && releaseStoreFile?.isFile != true) {
     error("正式 Release keystore 文件不存在或不可读：${releaseStoreFile?.path ?: "(empty)"}")
 }
 
+// 正式发布打包门禁：请求正式 Release 打包任务但缺少完整签名资料时，在配置阶段明确失败。
+// 仅拦截正式打包；Debug / aiInt / testReleaseUnitTest / lintRelease 不依赖正式签名。
+val releasePackagingTaskNames = setOf(
+    "assembleRelease",
+    "bundleRelease",
+    "packageRelease",
+    "packageReleaseBundle",
+    "signReleaseBundle",
+    "installRelease",
+    "build",
+)
+val requestedReleasePackaging = gradle.startParameter.taskNames.any { requested ->
+    requested.substringAfterLast(':') in releasePackagingTaskNames
+}
+if (requestedReleasePackaging && !releaseSigningConfigured) {
+    throw GradleException(
+        "正式 Release 签名资料缺失，已阻止打包：请提供未入库的 keystore.properties" +
+            "（参考 keystore.properties.example）或完整设置 MUKE_RELEASE_STORE_FILE / " +
+            "MUKE_RELEASE_STORE_PASSWORD / MUKE_RELEASE_KEY_ALIAS / MUKE_RELEASE_KEY_PASSWORD " +
+            "环境变量。签名资料不得提交到仓库或在日志中打印。",
+    )
+}
+
+// 版本号支持构建参数覆盖（正式发布流水线传入），默认保持当前发布身份不变。
+// 不修改既有 applicationId 与历史版本；versionCode 必须为正整数，单调递增由发布流程保证。
+val appVersionCode = providers.gradleProperty("mukeVersionCode").orNull?.let { raw ->
+    raw.trim().toIntOrNull()?.takeIf { it > 0 }
+        ?: throw GradleException("mukeVersionCode 必须为正整数：$raw")
+} ?: 1
+val appVersionName = providers.gradleProperty("mukeVersionName").orNull?.let { raw ->
+    raw.trim().takeIf { it.matches(Regex("[0-9]+(\\.[0-9]+){1,3}([-+][A-Za-z0-9.-]+)?")) }
+        ?: throw GradleException("mukeVersionName 格式无效（示例 1.0 或 1.2.0-rc1）：$raw")
+} ?: "1.0"
+
 // AI-02 正式服务门禁：独立于 Fake 开关，默认关闭；仅在获得正式联调授权时显式传入
 // -PaiProductionEnabled=true 才允许 Release 触发真实 AI 网络/付费操作。
 val aiProductionEnabled = (providers.gradleProperty("aiProductionEnabled").orNull ?: "false")
@@ -67,8 +101,8 @@ android {
         applicationId = "com.pockt48.lrc_to_cc_video"
         minSdk = 28
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // 非空时真实 AI 网络调用仅允许访问该主机；仅 aiInt 构建会设置。
