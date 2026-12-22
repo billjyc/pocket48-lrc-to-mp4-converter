@@ -110,7 +110,7 @@
 | 门禁 | RELEASE-03 后状态 | 说明 |
 | --- | --- | --- |
 | Git 基线 | PASS（本 PR 与 Backend PR #8 待审核） | 两端独立 worktree 基于最新 `origin/main`；未自动合并/关闭 Issue |
-| Android CI / Backend CI | 隔离提交时本地通过；PR CI 结果见 PR 检查 | 等待两端 CI |
+| Android CI / Backend CI | PASS | Backend PR #8 `Test and validate` success；Android PR #162 `Unit tests, Lint and Debug APK` success（当前 head checks 见 PR 页面） |
 | 安全（#159/#160 部分） | 已实现 + 隔离验证；生产安全门禁仍 **BLOCKED** | 生产服务器/env/OSS RAM/日志/备份无法独立只读核验（SEC-UE-03）；真实报警渠道/负责人未确认（SEC-UE-02/06） |
 | 回滚 | 隔离演练 PASS；生产回滚/真实备份恢复 **NOT TESTED** | 决策人/通知渠道仍待所有者指定；生产蓝绿回滚未演练 |
 | 签名（#116） | 未在本轮范围，仍 **FAIL/BLOCKED** | 无正式 keystore，不能判定 READY |
