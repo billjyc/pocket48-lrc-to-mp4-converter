@@ -1,0 +1,12 @@
+# Android JVM smoke test selection (Gradle --tests filters, existing tests only).
+# Coverage: project management, danmaku/LRC parsing, timeline, download recovery,
+# export state/errors, and AI isolation gates.
+com.pockt48.lrc_to_cc_video.data.settings.ProjectDraftRecordRulesTest
+com.pockt48.lrc_to_cc_video.data.lrc.LrcTest
+com.pockt48.lrc_to_cc_video.domain.model.ProjectTimelineTest
+com.pockt48.lrc_to_cc_video.domain.model.ReplayResumeRulesTest
+com.pockt48.lrc_to_cc_video.data.replay.ReplayNetworkRecoveryTest.midSegmentNetworkDropFailsAndResumeOnlyRedownloadsFailedSegment
+com.pockt48.lrc_to_cc_video.data.export.ExportFailuresTest
+com.pockt48.lrc_to_cc_video.data.export.ExportForegroundSessionTest
+com.pockt48.lrc_to_cc_video.data.ai.remote.AiRemoteIsolationTest
+com.pockt48.lrc_to_cc_video.di.AiBuildGateConfigTest
