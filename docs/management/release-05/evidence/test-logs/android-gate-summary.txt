@@ -1,0 +1,6 @@
+JVM: 147 classes / 1139 tests / 0 failures / 0 errors / 0 skipped
+Debug APK: 112035804 bytes
+AndroidTest APK: 11978662 bytes
+lintDebug: 0 errors, 156 warnings, 1 hint
+lintRelease: 0 errors, 154 warnings, 1 hint
+BUILD SUCCESSFUL in 9m 27s (111 tasks)

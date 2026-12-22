@@ -1,0 +1,6 @@
+device=model=PGFM10 brand=OPPO sdk=36
+profile=3m1080p30_composition_audio taskId=20261222-181001-820-00017051-503d-4f2e-b42e-c9b2e30e6023
+startedAtMs=1797934201804 elapsedMs=58128 requested=1920x1080@30fps,range=60s-240s,audio=original
+frames=5400 saved=幕刻_20261222_181001_820_00017051.mp4 bytes=35868227 sha256=d5925382509a856aa2450348f5107a1ba429ebb91a1f99b03878992bb60a486b
+metadata=durationMs=180001 width=1920 height=1080 hasAudio=yes tracks=[audio/mp4a-latm, video/avc:1920x1080]
+diagnostics=task=20261222-181001-820-00017051-503d-4f2e-b42e-c9b2e30e6023 stage=Finalizing progress=99 elapsedMs=50021 sinceProgressMs=12 sinceOutputMs=0 sinceHeartbeatMs=10004 outputBytes=35868227 outputByteDelta=2235342 framesEstimate=5346 audioProgressMsEstimate=178200 lastErrorType=none stalled=false
