@@ -62,16 +62,14 @@ class Release02FreezeRecoveryDeviceTest {
         val journal = ExportJournal(context)
         instrumentation.uiAutomation.executeShellCommand("input keyevent 224").close()
         instrumentation.uiAutomation.executeShellCommand("wm dismiss-keyguard").close()
-        val foregroundIntent = android.content.Intent(android.content.Intent.ACTION_MAIN)
-            .addCategory(android.content.Intent.CATEGORY_LAUNCHER)
-            .setClassName(context.packageName, "com.pockt48.lrc_to_cc_video.MainActivity")
-            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        instrumentation.startActivitySync(foregroundIntent)
-        Thread.sleep(1_500)
+        shell("am start -n ${context.packageName}/com.pockt48.lrc_to_cc_video.MainActivity")
+        awaitForegroundHostReady()
 
         val longPlan = pureDanmuPlan(durationMs = 1_800_000L, comments = 300)
         val startAt = SystemClock.elapsedRealtime()
         exports.submit(longPlan)
+        // D3 前台契约：测试绕过 UI 直接提交时模拟进度页已可见，编码才会真正开始。
+        entry.exportForegroundSession().setProgressUiReady(true)
         val working = awaitWorking(exports)
         val taskId = working.id
         awaitProgress(exports, 2)
@@ -80,7 +78,7 @@ class Release02FreezeRecoveryDeviceTest {
 
         val offAt = SystemClock.elapsedRealtime()
         instrumentation.uiAutomation.executeShellCommand("input keyevent 26").close()
-        // 此后本进程会被 HarmonyOS 冻结，直到外部脚本唤醒并拉起 MainActivity。
+        // 熄屏/锁屏触发 D3 前台资格撤销：HarmonyOS 会冻结进程，外部脚本唤醒并拉起 MainActivity 后安全中断。
         val terminal = awaitTerminal(exports, timeoutMs = 900_000L)
         val resumedElapsed = SystemClock.elapsedRealtime() - offAt
         val diagnostics = ExportDiagnosticsStore(context).read()
@@ -91,19 +89,31 @@ class Release02FreezeRecoveryDeviceTest {
             .substringBefore("Suspend Blockers:")
         val wakeLockStillHeld = activeSection.contains("${ExportWakeLock.TAG_PREFIX}:$taskId")
         val tempExists = File(context.cacheDir, "comments-$taskId.mp4").exists()
-        val journalStatus = journal.read()?.takeIf { it.id == taskId }?.status
+        val journalRecord = journal.read()?.takeIf { it.id == taskId }
+        val journalStatus = journalRecord?.status
+        val publishedCount = journalRecord?.outputName?.let { name ->
+            context.contentResolver.query(
+                android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                arrayOf(android.provider.MediaStore.Video.Media._ID),
+                "${android.provider.MediaStore.Video.Media.DISPLAY_NAME} = ?",
+                arrayOf(name),
+                null,
+            )?.use { it.count } ?: 0
+        } ?: 0
         var retryUri: String? = null
         val retryPlan = pureDanmuPlan(durationMs = 3_000L, comments = 2)
         try {
-            assertTrue("冻结恢复后必须进入明确终态，实际=$terminal", terminal is ExportState.Failed)
-            val failed = terminal as ExportState.Failed
-            assertEquals("冻结超时应归类为可重试 Timeout", ExportFailureKind.Timeout, failed.kind)
-            assertTrue("失败原因应明确可操作：${failed.message}", failed.message.contains("无进度") || failed.message.contains("重试"))
-            assertFalse("失败不得发布半成品", journalStatus == "saved")
-            assertFalse("失败后应清理临时文件", tempExists)
+            assertTrue("熄屏撤销前台资格后必须安全中断，实际=$terminal", terminal is ExportState.Interrupted)
+            assertEquals("系统撤销应记录为 interrupted", "interrupted", journalStatus)
+            assertEquals("中断不得发布半成品", 0, publishedCount)
+            assertFalse("中断后应清理临时文件", tempExists)
             assertFalse("WakeLock 应在终态释放", wakeLockStillHeld)
 
+            // D3 策略下熄屏即安全中断，外部脚本保持熄屏 300 秒后才唤醒并拉起主界面；
+            // 需等待宿主重新进入交互前台后再按原参数手动重试。
+            awaitForegroundHostReady(timeoutMs = 420_000L)
             exports.submit(retryPlan)
+            entry.exportForegroundSession().setProgressUiReady(true)
             val retryTerminal = awaitTerminal(exports, timeoutMs = 120_000L)
             assertTrue("重试应成功：$retryTerminal", retryTerminal is ExportState.Saved)
             retryUri = (retryTerminal as ExportState.Saved).uri
@@ -112,13 +122,12 @@ class Release02FreezeRecoveryDeviceTest {
             val report = buildString {
                 appendLine("device=model=${Build.MODEL} brand=${Build.BRAND} sdk=${Build.VERSION.SDK_INT}")
                 appendLine("test=frozenScreenOffExportFailsSafelyAndAllowsRetry")
+                appendLine("policy=D3 foreground export; screen off revokes foreground eligibility and interrupts safely")
                 appendLine("taskId=$taskId beforeOff=$beforeOff")
                 appendLine("freezeWindowMs=$resumedElapsed")
-                appendLine("terminal=$failed journalStatus=$journalStatus tempExists=$tempExists wakeLockStillHeld=$wakeLockStillHeld")
+                appendLine("terminal=$terminal journalStatus=$journalStatus tempExists=$tempExists wakeLockStillHeld=$wakeLockStillHeld publishedCount=$publishedCount")
                 appendLine("diagnostics=${diagnostics?.logLine()}")
                 appendLine("retryPlan=frames=${retryPlan.frameCount} retrySaved=$retryTerminal readable=$readable")
-                appendLine("note=HarmonyOS SWAP_Scene FREEZE force-releases PARTIAL_WAKE_LOCK on screen off; " +
-                    "stall watchdog converts long freeze into retryable Timeout failure after app returns foreground")
             }
             File(evidence, "freeze-recovery.txt").writeText(report)
             println("RELEASE02_FREEZE_RECOVERY_OK ${report.replace('\n', ' ')}")
@@ -129,6 +138,110 @@ class Release02FreezeRecoveryDeviceTest {
             instrumentation.uiAutomation.executeShellCommand("wm dismiss-keyguard").close()
             ExportStallConfig.reset()
         }
+    }
+
+    /**
+     * 真正的进程冻结超时（#129 卡死检测）：应用仍处于交互前台，进程被外部冻结超过 180 秒阈值后恢复；
+     * 此时没有前台撤销原因，应按真正冻结归类为可重试 Timeout，清理临时文件、不发布半成品、重试成功。
+     * 由外部脚本 `run_stop_freeze_recovery.sh` 通过 run-as kill -STOP/-CONT 编排。
+     */
+    @Test
+    fun frozenProcessWhileForegroundTimesOutSafelyAndAllowsRetry() = runBlocking {
+        assumeTrue(
+            "仅在外部脚本显式传入 -e release02FreezeMode=stop 时执行",
+            args.getString("release02FreezeMode") == "stop",
+        )
+        ExportStallConfig.reset()
+        runCatching {
+            instrumentation.uiAutomation
+                .grantRuntimePermission(context.packageName, "android.permission.POST_NOTIFICATIONS")
+        }
+        val exports = entry.exportRepository()
+        entry.engineSwitch().write(com.pockt48.lrc_to_cc_video.domain.model.ExportEngineKind.Media3)
+        exports.restore()
+        check(exports.state.value !is ExportState.Working) { "存在未结束旧导出：${exports.state.value}" }
+        val journal = ExportJournal(context)
+        instrumentation.uiAutomation.executeShellCommand("input keyevent 224").close()
+        instrumentation.uiAutomation.executeShellCommand("wm dismiss-keyguard").close()
+        shell("am start -n ${context.packageName}/com.pockt48.lrc_to_cc_video.MainActivity")
+        awaitForegroundHostReady()
+
+        val longPlan = pureDanmuPlan(durationMs = 180_000L, comments = 120)
+        exports.submit(longPlan)
+        entry.exportForegroundSession().setProgressUiReady(true)
+        val working = awaitWorking(exports)
+        val taskId = working.id
+        awaitProgress(exports, 2)
+        val beforeFreeze = exports.state.value
+        File(context.filesDir, "release02-stop-handoff.txt").writeText("$taskId ${android.os.Process.myPid()}")
+        // 此后主线程/IO 线程被外部脚本 SIGSTOP 冻结 ≥阈值；恢复（SIGCONT）后 watchdog 检测心跳间隔超阈值。
+        val terminal = awaitTerminal(exports, timeoutMs = 900_000L)
+        val diagnostics = ExportDiagnosticsStore(context).read()
+        val power = shell("dumpsys power")
+        val activeSection = power.substringAfter("Wake Locks:", "")
+            .substringBefore("Suspend Blockers:")
+        val wakeLockStillHeld = activeSection.contains("${ExportWakeLock.TAG_PREFIX}:$taskId")
+        val tempExists = File(context.cacheDir, "comments-$taskId.mp4").exists()
+        val journalRecord = journal.read()?.takeIf { it.id == taskId }
+        val journalStatus = journalRecord?.status
+        val publishedCount = journalRecord?.outputName?.let { name ->
+            context.contentResolver.query(
+                android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                arrayOf(android.provider.MediaStore.Video.Media._ID),
+                "${android.provider.MediaStore.Video.Media.DISPLAY_NAME} = ?",
+                arrayOf(name),
+                null,
+            )?.use { it.count } ?: 0
+        } ?: 0
+        var retryUri: String? = null
+        val retryPlan = pureDanmuPlan(durationMs = 3_000L, comments = 2)
+        try {
+            assertTrue("真正冻结超时应归类为可重试 Timeout 失败：$terminal", terminal is ExportState.Failed)
+            val failed = terminal as ExportState.Failed
+            assertEquals("冻结超时应归类为可重试 Timeout", ExportFailureKind.Timeout, failed.kind)
+            assertTrue("失败原因应明确可操作：${failed.message}", failed.message.contains("无进度") || failed.message.contains("重试"))
+            assertEquals("冻结超时日志状态应为 failed", "failed", journalStatus)
+            assertEquals("冻结超时不得发布半成品", 0, publishedCount)
+            assertFalse("冻结超时后应清理临时文件", tempExists)
+            assertFalse("冻结超时后 WakeLock 应释放", wakeLockStillHeld)
+
+            awaitForegroundHostReady()
+            exports.submit(retryPlan)
+            entry.exportForegroundSession().setProgressUiReady(true)
+            val retryTerminal = awaitTerminal(exports, timeoutMs = 120_000L)
+            assertTrue("冻结超时后重试应成功：$retryTerminal", retryTerminal is ExportState.Saved)
+            retryUri = (retryTerminal as ExportState.Saved).uri
+            val readable = context.contentResolver.openInputStream(Uri.parse(retryUri))?.use { it.read() != -1 } ?: false
+            assertTrue("重试产物应可读取", readable)
+            val report = buildString {
+                appendLine("device=model=${Build.MODEL} brand=${Build.BRAND} sdk=${Build.VERSION.SDK_INT}")
+                appendLine("test=frozenProcessWhileForegroundTimesOutSafelyAndAllowsRetry")
+                appendLine("policy=true process freeze beyond 180s threshold without foreground revocation -> retryable Timeout")
+                appendLine("taskId=$taskId beforeFreeze=$beforeFreeze")
+                appendLine("terminal=$failed journalStatus=$journalStatus tempExists=$tempExists wakeLockStillHeld=$wakeLockStillHeld publishedCount=$publishedCount")
+                appendLine("diagnostics=${diagnostics?.logLine()}")
+                appendLine("retryPlan=frames=${retryPlan.frameCount} retrySaved=$retryTerminal readable=$readable")
+            }
+            File(evidence, "true-freeze-timeout.txt").writeText(report)
+            println("RELEASE02_TRUE_FREEZE_TIMEOUT_OK ${report.replace('\n', ' ')}")
+        } finally {
+            retryUri?.let { uri -> runCatching { context.contentResolver.delete(Uri.parse(uri), null, null) } }
+            File(context.filesDir, "release02-stop-handoff.txt").delete()
+            instrumentation.uiAutomation.executeShellCommand("input keyevent 224").close()
+            instrumentation.uiAutomation.executeShellCommand("wm dismiss-keyguard").close()
+            ExportStallConfig.reset()
+        }
+    }
+
+    private fun awaitForegroundHostReady(timeoutMs: Long = 15_000L) {
+        val session = entry.exportForegroundSession()
+        val deadline = SystemClock.elapsedRealtime() + timeoutMs
+        while (SystemClock.elapsedRealtime() < deadline) {
+            val host = session.host.value
+            if (host.attached && host.interactiveForeground) return
+            Thread.sleep(100)
+        }
+        error("主界面未进入交互前台：${session.host.value}")
     }
 
     private fun pureDanmuPlan(durationMs: Long, comments: Int): ExportPlan {

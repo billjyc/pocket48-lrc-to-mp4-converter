@@ -1,0 +1,6 @@
+device=model=NOH-AN00 brand=HUAWEI sdk=31
+profile=3m1080p30_composition_audio taskId=20261222-093607-918-8c8ca805-7a80-446d-811f-413716edf063
+startedAtMs=1797903367894 elapsedMs=103884 requested=1920x1080@30fps,range=60s-240s,audio=original
+frames=5400 saved=幕刻_20261222_093607_918_8c8ca805.mp4 bytes=25625381 sha256=19efc829ac8aff76da6292a32bacae6f22dcf840e7a7db5971b39fa652c9f744
+metadata=durationMs=180001 width=1920 height=1080 hasAudio=yes tracks=[audio/mp4a-latm, video/avc:1920x1080]
+diagnostics=task=20261222-093607-918-8c8ca805-7a80-446d-811f-413716edf063 stage=Finalizing progress=99 elapsedMs=100092 sinceProgressMs=127 sinceOutputMs=0 sinceHeartbeatMs=10007 outputBytes=25625381 outputByteDelta=234177 framesEstimate=5346 audioProgressMsEstimate=178200 lastErrorType=none stalled=false

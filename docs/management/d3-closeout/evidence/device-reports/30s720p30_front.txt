@@ -1,0 +1,12 @@
+device=model=NOH-AN00 brand=HUAWEI sdk=31
+profile=30s720p30_front taskId=20261222-093549-724-4eb22254-a207-475b-9c7a-e405ffa606a4 engine=Media3
+startedAtMs=1797903349590 finishedAtMs=1797903357964 elapsedMs=8373
+requested=1280x720@30fps durationMs=30000 frames=900
+backgroundMode=Foreground screenOffAt=-1 screenOnAt=-1 backgroundAt=-1
+wakeLockObserved=false wakefulnessDuringOff= heartbeats=0
+memoryStart=pssKb=97842 nativeKb=11201 graphicsKb=5456 memoryEnd=pssKb=117938 nativeKb=18649 graphicsKb=5900
+progressSamples=
+saved=幕刻_20261222_093549_724_4eb22254.mp4 bytes=1913447 sha256=3ad09c2b4714fb8d87471fc3221146debfb669fdb2e934152518d7733b82cfc3
+metadata=durationMs=30000 width=1280 height=720 hasAudio=null
+tracks=[video/avc:1280x720]
+diagnostics=null

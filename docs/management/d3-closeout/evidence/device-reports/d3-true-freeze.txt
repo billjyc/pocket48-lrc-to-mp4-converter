@@ -1,0 +1,7 @@
+device=model=NOH-AN00 brand=HUAWEI sdk=31
+test=frozenProcessWhileForegroundTimesOutSafelyAndAllowsRetry
+policy=true process freeze beyond 180s threshold without foreground revocation -> retryable Timeout
+taskId=20261222-095716-909-6cb905dc-8416-45b4-b553-e9d62e7ce807 beforeFreeze=Working(id=20261222-095716-909-6cb905dc-8416-45b4-b553-e9d62e7ce807, progress=2, stage=Encoding, cancelling=false, size=1280×720, durationMs=180000, frameRateFps=30, startedAtMs=28853147, templateName=null, projectName=RELEASE02-freeze-recovery, clip=null)
+terminal=Failed(id=20261222-095716-909-6cb905dc-8416-45b4-b553-e9d62e7ce807, message=导出长时间无进度（阶段 Encoding，进度 3%，已 200 秒无新进展），已安全停止，请重试。, kind=Timeout) journalStatus=failed tempExists=false wakeLockStillHeld=false publishedCount=0
+diagnostics=task=20261222-095716-909-6cb905dc-8416-45b4-b553-e9d62e7ce807 stage=Encoding progress=3 elapsedMs=201896 sinceProgressMs=200455 sinceOutputMs=0 sinceHeartbeatMs=201896 outputBytes=693232 outputByteDelta=693232 framesEstimate=162 audioProgressMsEstimate=5400 lastErrorType=none stalled=true
+retryPlan=frames=90 retrySaved=Saved(id=20261222-100039-416-33d849da-06cd-4cb7-b97a-bea8b210acd1, uri=content://media/external/video/media/118768, filename=幕刻_20261222_100039_416_33d849da.mp4, background=Green, audio=PureDanmu) readable=true

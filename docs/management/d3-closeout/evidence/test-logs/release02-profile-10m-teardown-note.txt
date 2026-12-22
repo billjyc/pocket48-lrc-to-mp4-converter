@@ -1,0 +1,10 @@
+10m1080p30_foreground device run teardown note (2026-12-22 09:42:54 CST)
+Observed logcat:
+I/TestRunner(1759): run finished: 1 tests, 0 failed, 0 ignored
+E/AndroidRuntime(1759): java.lang.RuntimeException: Error while disconnecting UiAutomation@a6d0f57[id=-1, flags=0]
+E/AndroidRuntime(1759): Caused by: android.os.DeadObjectException
+W/ActivityManager(1682): Error shutting down UiAutomationConnection
+This happened after the test run had already completed (run finished: 1 tests, 0 failed) and the
+evidence report/video had been written. It is a device/system UiAutomation teardown issue, not an
+application or test assertion failure. Evidence: evidence/device-reports/10m1080p30_foreground.txt
+and evidence/media-verification/10m1080p30_foreground.verify.txt.

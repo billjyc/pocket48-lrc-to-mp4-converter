@@ -2172,6 +2172,31 @@ class EditorViewModelTest {
         }
     }
 
+    @Test
+    fun permissionReturnedBeforeWindowFocusRestoredStillSubmitsExport() {
+        val foreground = com.pockt48.lrc_to_cc_video.data.export.ExportForegroundSession().apply {
+            attachHost()
+            onActivityResumed()
+        }
+        exercise(foreground = foreground) { model, exports ->
+            model.openFileFixture("content://permission-focus")
+            advanceUntilIdle()
+            model.onEvent(EditorUiEvent.Generate(ExportPermission.Notifications))
+            advanceUntilIdle()
+            assertTrue(model.takePermissionRequest(ExportPermission.Notifications))
+
+            // 权限对话框关闭瞬间窗口焦点可能尚未恢复：应用仍在前台，应正常提交；
+            // 编码准入会等待焦点恢复后再真正开始，不会在失焦时启动。
+            foreground.onWindowFocusChanged(false)
+            model.onEvent(EditorUiEvent.PermissionReturned(ExportPermission.Notifications, true))
+            advanceUntilIdle()
+
+            assertEquals(1, exports.plans.size)
+            assertNull(model.uiState.value.exportError)
+            assertFalse(model.uiState.value.awaitingPermission)
+        }
+    }
+
     private fun exerciseWithVideos(
         videos: com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets,
         style: VideoStyle = VideoStyle(),

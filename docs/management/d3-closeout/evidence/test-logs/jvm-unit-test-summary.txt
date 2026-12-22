@@ -1,0 +1,10 @@
+JVM unit tests (baseline vs final)
+Command: ./gradlew :app:testDebugUnitTest --rerun-tasks --console=plain
+Date: 2026-12-22 (Asia/Shanghai)
+Baseline (origin/main 71b782b): classes=139 tests=1055 failures=0 errors=0 skipped=0
+Final (fix/d3-02-export-stability-closeout): classes=140 tests=1064 failures=0 errors=0 skipped=0
+Added tests: +9
+- ExportServiceTerminalTest (6): user cancel / system revocation / true freeze timeout / foreground interruption / unrelated cancel propagation / FGS timeout conversion
+- ExportForegroundSessionTest (+2): permission return before window focus restored; temporary suspension only for active unrevoked run
+- EditorViewModelTest (+1): permission returned before window focus restored still submits export
+Regression: all baseline 1055 tests remain passing.

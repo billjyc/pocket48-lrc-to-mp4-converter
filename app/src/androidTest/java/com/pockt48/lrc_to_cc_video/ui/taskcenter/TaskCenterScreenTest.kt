@@ -446,4 +446,63 @@ class TaskCenterScreenTest {
         compose.onNodeWithTag("taskcenter.detail.back").assertIsDisplayed()
         compose.onAllNodesWithTag("taskcenter.detail.back").fetchSemanticsNodes().isNotEmpty()
     }
+
+    @Test
+    fun fontScale2NarrowScreenKeepsTaskListAndDetailReachable() {
+        val row = row(
+            TaskKind.ProjectBatchExport,
+            "batch:project-1:font2",
+            TaskBucket.Pending,
+            title = "字体缩放两倍时需要完整换行显示的任务名称",
+            stageCode = "project.batch.separate",
+            reason = TaskReason(
+                "export_result_unknown",
+                "存储空间不足且发布结果无法确认，请返回原始导出任务重新核对；任务中心不会自动重新导出或重试。",
+                retryable = false,
+            ),
+            actions = setOf(TaskAction.Recheck),
+            children = listOf(
+                TaskChild(
+                    itemId = "item-1",
+                    title = "字体缩放两倍时的批次子任务标题",
+                    stage = TaskStage(TaskKind.ProjectBatchExport, "project.batch.unknown"),
+                    bucket = TaskBucket.Pending,
+                    reason = TaskReason("export_result_unknown", retryable = false),
+                    target = TaskResultRef(TaskResultKind.VideoFile, "item-1", uri = "content://saved/1", available = false),
+                ),
+            ),
+        )
+        val state = TaskCenterUiState(
+            loading = false,
+            allRows = listOf(row),
+            rows = listOf(row),
+            account = TaskCenterAccountUi.Active,
+            selectedKey = row.key,
+            selectedTask = row,
+        )
+        val showDetail = mutableStateOf(false)
+        compose.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2.0f)) {
+                LrcToCcVideoTheme(darkTheme = true) {
+                    Box(Modifier.size(360.dp, 740.dp)) {
+                        if (showDetail.value) {
+                            TaskDetailScreen(state = state, onBack = { showDetail.value = false })
+                        } else {
+                            TaskCenterScreen(state = state, onEvent = {}, onBack = {}, onOpenTask = {})
+                        }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithTag("taskcenter.list").assertIsDisplayed()
+        compose.onNodeWithTag("taskcenter.row.ProjectBatchExport.batch:project-1:font2").assertExists()
+        compose.runOnIdle { showDetail.value = true }
+        compose.waitForIdle()
+        compose.onNodeWithTag("taskcenter.detail").assertIsDisplayed()
+        compose.onNodeWithTag("taskcenter.detail")
+            .performScrollToNode(hasTestTag("taskcenter.detail.back"))
+        compose.onNodeWithTag("taskcenter.detail.back").assertIsDisplayed()
+    }
 }

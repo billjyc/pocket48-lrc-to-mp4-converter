@@ -1,0 +1,21 @@
+Device instrumentation summary (HUAWEI NOH-AN00 / Android 12 / API 31 / HarmonyOS 4.2.0.196)
+1) Final D3/export Compose + coordinator batch: OK (89 tests)
+   Classes: RenderTaskScreenTest(4), TaskCenterNavigationStateTest(5), TaskCenterScreenTest(8),
+   TaskCenterBackNavigationTest(1), TaskCenterNavigationDeviceTest(2), ProjectExportUiTest(12),
+   ExportHistoryScreenTest(7), D3TaskFoundationDeviceTest(2), AiWorkspaceScreenTest(27),
+   ExportJournalTest(9), ExportCoordinatorGateTest(11), ExportWakeLockDeviceTest(1)
+2) ExportCoordinatorEngineTest: OK (14 tests)
+3) AiClipBatchExportDeviceTest(4) + Phase105MediaSpecsDeviceTest(1): OK (5 tests)
+4) Ue07ProjectExportDeviceTest selected batch/merge/cancel: OK (3 tests)
+5) D3UiEvidenceCaptureTest: OK (10 tests)
+6) Release02ExportStabilityDeviceTest:
+   - 30s720p30_front: OK (1 test)
+   - 3m1080p30_composition_audio: OK (1 test, 108.8s)
+   - 10m1080p30_foreground: TestRunner run finished 1 test / 0 failed (290.998s); host adb shell returned 255 during teardown because system UiAutomation disconnect threw DeadObjectException after test completion; evidence written and media verified.
+   - 10m1080p30_background_home: OK (1 test)
+7) Release02FreezeRecoveryDeviceTest:
+   - screen-off 301s + wake + retry: OK (1 test, 313.1s, external script run_freeze_recovery.sh)
+   - true process freeze (SIGSTOP 200s > 180s threshold) + retry: OK (1 test, 206.9s, external script run_stop_freeze_recovery.sh)
+8) Phase105ExportKillRecoveryDeviceTest: phase1 process killed (expected) + handoff written; phase2 OK (1 test)
+9) AiClipRecoveryDeviceTest: phase1 process killed (expected) + handoff written; phase2 OK (1 test)
+Total passed assertions/test runs: 129 (phase1 kill steps are expected process terminations, phase2 passed).

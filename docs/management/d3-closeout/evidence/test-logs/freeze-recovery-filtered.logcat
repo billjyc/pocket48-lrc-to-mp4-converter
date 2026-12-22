@@ -1,0 +1,40 @@
+12-22 09:51:50.478 I/SWAP_Scene( 1682): Entering notifySceneData notifySceneData. EventType:PROCESS_DIED pkg:com.pockt48.lrc_to_cc_video.debug uid:10793 pid:8346 proc: activity:null
+12-22 09:51:50.479 I/SWAP_Scene( 1682): This app was killed: com.pockt48.lrc_to_cc_video.debug
+12-22 09:51:50.486 I/SWAP_Scene( 1682): Entering notifySceneData notifySceneData. EventType:APP_SWITCH_FROM pkg:com.pockt48.lrc_to_cc_video.debug uid:10793 pid:0 proc: activity:null
+12-22 09:51:50.586 I/SWAP_Scene( 1682): Entering notifySceneData notifySceneData. EventType:PROCESS_CREATE pkg:com.pockt48.lrc_to_cc_video.debug uid:10793 pid:8883 proc: activity:null
+12-22 09:51:51.708 I/SWAP_Scene( 1682): Entering notifySceneData notifySceneData. EventType:SWITCH_TO_FOREGROUND pkg:com.pockt48.lrc_to_cc_video.debug uid:10793 pid:0 proc: activity:com.pockt48.lrc_to_cc_video.MainActivity
+12-22 09:51:51.754 I/SWAP_Scene( 1682): Entering notifySceneData notifySceneData. EventType:APP_SWITCH_TO pkg:com.pockt48.lrc_to_cc_video.debug uid:10793 pid:8883 proc: activity:null
+12-22 09:51:52.997 I/AppBgModeMgr( 2756): pkg:com.pockt48.lrc_to_cc_video.debug fgService:com.pockt48.lrc_to_cc_video.debug/com.pockt48.lrc_to_cc_video.data.export.ExportService serviceType:1 start
+12-22 09:51:53.007 I/SWAP_Scene( 1682): Entering notifySceneData notifySceneData. EventType:NOTIFICATION_RECEIVED pkg:com.pockt48.lrc_to_cc_video.debug uid:10793 pid:2048 proc: activity:null
+12-22 09:51:53.008 I/ExportWakeLock( 8883): wakeLockAcquired task=20261222-095152-960-a0e2a20d-a363-447e-8cd9-9dadf33d09e9 timeoutMs=600000
+12-22 09:51:53.010 I/ExportCoordinator( 8883): stage=Initializing task=20261222-095152-960-a0e2a20d-a363-447e-8cd9-9dadf33d09e9 atMs=0
+12-22 09:51:53.394 I/ExportCoordinator( 8883): stage=Encoding task=20261222-095152-960-a0e2a20d-a363-447e-8cd9-9dadf33d09e9 atMs=384
+12-22 09:52:00.890 I/ExportService( 8883): Export 20261222-095152-960-a0e2a20d-a363-447e-8cd9-9dadf33d09e9 interrupted by LeftForeground
+12-22 09:52:01.131 I/ExportService( 8883): Export 20261222-095152-960-a0e2a20d-a363-447e-8cd9-9dadf33d09e9 interrupted: LeftForeground
+12-22 09:52:01.134 I/ExportWakeLock( 8883): wakeLockReleased task=20261222-095152-960-a0e2a20d-a363-447e-8cd9-9dadf33d09e9 held=false
+12-22 09:52:01.142 I/PassThroughStats( 2756): pkg=com.pockt48.lrc_to_cc_video.debug service=com.pockt48.lrc_to_cc_video.debug/com.pockt48.lrc_to_cc_video.data.export.ExportService type=1 fg_duration=8145 bg_duration=0
+12-22 09:52:01.142 I/AppBgModeMgr( 2756): pkg:com.pockt48.lrc_to_cc_video.debug fgService:com.pockt48.lrc_to_cc_video.debug/com.pockt48.lrc_to_cc_video.data.export.ExportService serviceType:1 stop, runningTime:8145 bgRunningTime:0
+12-22 09:52:01.143 I/SWAP_Scene( 1682): Entering notifySceneData notifySceneData. EventType:NOTIFICATION_RECEIVED pkg:com.pockt48.lrc_to_cc_video.debug uid:10793 pid:2048 proc: activity:null
+12-22 09:52:01.143 I/SWAP_Scene( 1682): Entering notifySceneData notifySceneData. EventType:NOTIFICATION_RECEIVED pkg:com.pockt48.lrc_to_cc_video.debug uid:10793 pid:2048 proc: activity:null
+12-22 09:52:01.144 I/SWAP_Scene( 1682): Entering notifySceneData notifySceneData. EventType:NOTIFICATION_RECEIVED pkg:com.pockt48.lrc_to_cc_video.debug uid:10793 pid:2048 proc: activity:null
+12-22 09:52:01.144 I/SWAP_Scene( 1682): Entering notifySceneData notifySceneData. EventType:NOTIFICATION_RECEIVED pkg:com.pockt48.lrc_to_cc_video.debug uid:10793 pid:2048 proc: activity:null
+12-22 09:52:01.145 I/SWAP_Scene( 1682): Entering notifySceneData notifySceneData. EventType:NOTIFICATION_RECEIVED pkg:com.pockt48.lrc_to_cc_video.debug uid:10793 pid:2048 proc: activity:null
+12-22 09:52:01.145 I/SWAP_Scene( 1682): Entering notifySceneData notifySceneData. EventType:NOTIFICATION_RECEIVED pkg:com.pockt48.lrc_to_cc_video.debug uid:10793 pid:2048 proc: activity:null
+12-22 09:52:01.145 I/SWAP_Scene( 1682): Entering notifySceneData notifySceneData. EventType:NOTIFICATION_RECEIVED pkg:com.pockt48.lrc_to_cc_video.debug uid:10793 pid:2048 proc: activity:null
+12-22 09:52:01.146 I/SWAP_Scene( 1682): Entering notifySceneData notifySceneData. EventType:NOTIFICATION_RECEIVED pkg:com.pockt48.lrc_to_cc_video.debug uid:10793 pid:2048 proc: activity:null
+12-22 09:57:01.754 I/SWAP_Scene( 1682): Entering notifySceneData notifySceneData. EventType:SWITCH_TO_FOREGROUND pkg:com.pockt48.lrc_to_cc_video.debug uid:10793 pid:0 proc: activity:com.pockt48.lrc_to_cc_video.MainActivity
+12-22 09:57:01.764 I/AppBgModeMgr( 2756): pkg:com.pockt48.lrc_to_cc_video.debug fgService:com.pockt48.lrc_to_cc_video.debug/com.pockt48.lrc_to_cc_video.data.export.ExportService serviceType:1 start
+12-22 09:57:01.776 I/ExportWakeLock( 8883): wakeLockAcquired task=20261222-095701-714-325975bf-8417-47ec-8e8f-c8d4113a35c7 timeoutMs=600000
+12-22 09:57:01.777 I/ExportCoordinator( 8883): stage=Initializing task=20261222-095701-714-325975bf-8417-47ec-8e8f-c8d4113a35c7 atMs=1
+12-22 09:57:01.832 I/SWAP_Scene( 1682): Entering notifySceneData notifySceneData. EventType:NOTIFICATION_RECEIVED pkg:com.pockt48.lrc_to_cc_video.debug uid:10793 pid:2048 proc: activity:null
+12-22 09:57:02.245 I/ExportCoordinator( 8883): stage=Encoding task=20261222-095701-714-325975bf-8417-47ec-8e8f-c8d4113a35c7 atMs=468
+12-22 09:57:02.856 I/ExportCoordinator( 8883): stage=Finalizing task=20261222-095701-714-325975bf-8417-47ec-8e8f-c8d4113a35c7 atMs=1080
+12-22 09:57:02.857 I/ExportCoordinator( 8883): encoderCapture task=20261222-095701-714-325975bf-8417-47ec-8e8f-c8d4113a35c7 requested=null actualVideo=OMX.hisi.video.encoder.avc actualAudio=null source=media3 Codec.getName() via production CapturingEncoderFactory
+12-22 09:57:03.205 I/ExportCoordinator( 8883): artifactVerification task=20261222-095701-714-325975bf-8417-47ec-8e8f-c8d4113a35c7 passed=true containerPassed=true decodePassed=true timedOut=false expectedFrames=90 actualFrames=90 missingFrames=0 extraFrames=0 firstPtsUs=0 lastPtsUs=2966666 averageFps=30.00000674157455 targetDurationUs=3000000 actualDurationUs=3000000 durationDeltaUs=0 frameRateTolerancePolicy=PENDING failures=[]
+12-22 09:57:03.215 I/ExportCoordinator( 8883): stage=Saving task=20261222-095701-714-325975bf-8417-47ec-8e8f-c8d4113a35c7 atMs=1438
+12-22 09:57:03.347 I/ExportCoordinator( 8883): stage=Done task=20261222-095701-714-325975bf-8417-47ec-8e8f-c8d4113a35c7 atMs=1570
+12-22 09:57:03.350 I/ExportWakeLock( 8883): wakeLockReleased task=20261222-095701-714-325975bf-8417-47ec-8e8f-c8d4113a35c7 held=false
+12-22 09:57:03.353 I/PassThroughStats( 2756): pkg=com.pockt48.lrc_to_cc_video.debug service=com.pockt48.lrc_to_cc_video.debug/com.pockt48.lrc_to_cc_video.data.export.ExportService type=1 fg_duration=1588 bg_duration=0
+12-22 09:57:03.353 I/AppBgModeMgr( 2756): pkg:com.pockt48.lrc_to_cc_video.debug fgService:com.pockt48.lrc_to_cc_video.debug/com.pockt48.lrc_to_cc_video.data.export.ExportService serviceType:1 stop, runningTime:1588 bgRunningTime:0
+12-22 09:57:03.353 I/SWAP_Scene( 1682): Entering notifySceneData notifySceneData. EventType:NOTIFICATION_RECEIVED pkg:com.pockt48.lrc_to_cc_video.debug uid:10793 pid:2048 proc: activity:null
+12-22 09:57:03.354 I/SWAP_Scene( 1682): Entering notifySceneData notifySceneData. EventType:NOTIFICATION_RECEIVED pkg:com.pockt48.lrc_to_cc_video.debug uid:10793 pid:2048 proc: activity:null

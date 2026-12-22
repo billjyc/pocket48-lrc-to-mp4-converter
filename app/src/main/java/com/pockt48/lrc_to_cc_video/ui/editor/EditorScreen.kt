@@ -369,7 +369,12 @@ internal fun EditorScreen(
                     val target = taskDetailReturn
                     if (target == WorkspacePage.TaskDetail) WorkspacePage.TaskCenter else target
                 }
-                WorkspacePage.TaskCenter -> WorkspacePage.History
+                WorkspacePage.TaskCenter -> {
+                    // 快速返回时取消尚未完成的详情跳转，避免残留 pending 状态在下次进入时抢占页面。
+                    pendingTaskDetail = false
+                    taskCenter.onEvent(TaskCenterUiEvent.CloseTask)
+                    WorkspacePage.History
+                }
                 else -> WorkspacePage.Home
             }
         }
@@ -657,7 +662,7 @@ internal fun EditorScreen(
             else -> WorkspaceDestination.Home
         }
         WorkspaceNavigation(destination, onSelect = {
-            if (page == WorkspacePage.TaskDetail) {
+            if (page == WorkspacePage.TaskDetail || page == WorkspacePage.TaskCenter || pendingTaskDetail) {
                 pendingTaskDetail = false
                 taskCenter.onEvent(TaskCenterUiEvent.CloseTask)
             }

@@ -285,11 +285,17 @@ internal class ExportCoordinator @Inject constructor(
             clock = { SystemClock.elapsedRealtime() },
         )
         val heartbeatIntervalMs = ExportStallConfig.heartbeatIntervalMs.coerceAtLeast(50L)
+        val runId = active.foregroundRunId
         try {
             return coroutineScope {
                 val watchdog = launch(Dispatchers.IO) {
                     while (isActive) {
                         delay(heartbeatIntervalMs)
+                        if (runId != null && foreground.isTemporarilySuspended(runId)) {
+                            // 临时失焦（取消确认框/权限弹窗/分屏失焦/旋转）期间编码被准入闸门挂起等待，
+                            // 等待时间不得计为卡死；系统撤销由停止原因驱动，不属于此分支。
+                            detector.onActivity()
+                        }
                         val diagnostics = detector.heartbeat(file.length())
                         Log.i(TAG, "diagnostics ${diagnostics.logLine()}")
                         diagnosticsStore.write(diagnostics)

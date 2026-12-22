@@ -1,0 +1,4 @@
+device=model=NOH-AN00 brand=HUAWEI
+os=12 sdk=31 display=NOH-AN00 4.2.0.196(C00E182R6P6) emui=EmotionUI_14.2.0
+targetSdk=37 minSdk=28 debugPackage=com.pockt48.lrc_to_cc_video.debug versionName=1.0 versionCode=1
+capturedAt=2026-12-22

@@ -14,6 +14,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -373,6 +374,38 @@ class ProjectExportUiTest {
         // 运行中顶部返回、输出规格、导出与底部面板切换均被锁定，禁止切回编辑器。
         compose.onNodeWithTag("workspace.export").assertIsNotEnabled()
         compose.onNodeWithTag("workspace.panel.video").assertIsNotEnabled()
+    }
+
+    @Test
+    fun stoppedBatchAfterCancelKeepsSucceededItemOpenEnabledAndShowsCancelledItems() {
+        val batch = ProjectExportBatch(
+            batchId = "batch-cancelled",
+            projectId = "export-project",
+            content = ExportContent.Composition,
+            delivery = Delivery.Separate,
+            items = listOf(
+                ProjectExportItem(
+                    "c1", "c1", 1, "已保存的第一段", 0L, 1_000_000L, 1_000_000L, "a.mp4",
+                    ProjectExportItemStatus.Succeeded, 100,
+                    outputUri = "content://saved/a", filename = "a.mp4",
+                ),
+                ProjectExportItem(
+                    "c2", "c2", 2, "取消的当前段", 1_000_000L, 2_000_000L, 1_000_000L, "b.mp4",
+                    ProjectExportItemStatus.Cancelled, 0,
+                ),
+                ProjectExportItem(
+                    "c3", "c3", 3, "取消的剩余段", 2_000_000L, 3_000_000L, 1_000_000L, "c.mp4",
+                    ProjectExportItemStatus.Cancelled, 0,
+                ),
+            ),
+        )
+        showWorkspace(state(projectExport = batch, projectExportVisible = true))
+        compose.onNodeWithTag("export.batch.sheet").assertIsDisplayed()
+        // 停止后不再显示运行中取消按钮，已成功片段保留真实打开入口且可用。
+        compose.onNodeWithTag("export.batch.cancel").assertDoesNotExist()
+        compose.onNodeWithTag("export.batch.open.c1").performScrollTo().assertIsEnabled()
+        assertEquals(1, compose.onAllNodesWithTag("export.batch.item.c2").fetchSemanticsNodes().size)
+        assertEquals(2, compose.onAllNodesWithText("已取消，不会保存残缺产物。").fetchSemanticsNodes().size)
     }
 
     @Test

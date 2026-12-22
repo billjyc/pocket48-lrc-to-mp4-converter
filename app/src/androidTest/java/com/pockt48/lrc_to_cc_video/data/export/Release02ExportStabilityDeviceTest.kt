@@ -110,6 +110,7 @@ class Release02ExportStabilityDeviceTest {
         entry.engineSwitch().write(ExportEngineKind.Media3)
         // HarmonyOS 会冻结无可视 Activity 的后台进程；长视频矩阵执行前先拉起主界面保持可见。
         ensureAppForeground()
+        awaitForegroundHostReady()
         when (profile) {
             "30s720p30_front" -> runPureDanmu(
                 profile = profile,
@@ -214,6 +215,8 @@ class Release02ExportStabilityDeviceTest {
         val heapStart = sampleMemory()
         val progressSamples = mutableListOf<String>()
         runBlocking { exports.submit(plan) }
+        // D3-01：真实应用由导出进度页上报就绪；本测试绕过 UI 直接提交，等价模拟进度页已可见。
+        markProgressUiReadyForDirectSubmit()
         val working = awaitWorking(exports)
         val taskId = working.id
         var screenOffAt = -1L
@@ -273,26 +276,71 @@ class Release02ExportStabilityDeviceTest {
                     }
                 }
                 BackgroundMode.Home -> {
+                    // D3 前台导出契约：按 Home 离开前台会撤销编码资格并安全中断，不继续后台编码。
                     awaitProgress(exports, 2)
+                    val beforeHome = exports.state.value
                     instrumentation.uiAutomation.executeShellCommand("input keyevent 3").close()
                     backgroundAt = SystemClock.elapsedRealtime()
-                    var nextSampleAt = backgroundAt + 30_000L
-                    while (true) {
-                        val state = exports.state.value
-                        if (state.isTerminalForTest()) break
-                        Thread.sleep(5_000)
-                        val now = SystemClock.elapsedRealtime()
-                        if (state is ExportState.Working && now >= nextSampleAt) {
-                            nextSampleAt += 30_000L
-                            val power = shell("dumpsys power")
-                            val wake = power.contains(ExportWakeLock.TAG_PREFIX)
-                            wakeLockObserved = wakeLockObserved || wake
-                            val diagnostics = diagnosticsStore.read()
-                            if (diagnostics != null) heartbeats++
-                            progressSamples += "${(now - startElapsed) / 1000}s:home:${state.progress}%:wakeLock=$wake"
-                            Log.i(TAG, "backgroundSample profile=$profile state=$state wakeLock=$wake diag=${diagnostics?.logLine()}")
-                        }
+                    val interrupted = awaitTerminal(exports, timeoutMs = 120_000L)
+                    val elapsedToStop = SystemClock.elapsedRealtime() - backgroundAt
+                    assertTrue(
+                        "长时间编码期间按 Home 应按前台资格撤销安全中断：before=$beforeHome terminal=$interrupted",
+                        interrupted is ExportState.Interrupted,
+                    )
+                    val journalAfter = ExportJournal(context).read()?.takeIf { it.id == taskId }
+                    val tempExists = File(context.cacheDir, "comments-$taskId.mp4").exists()
+                    val activeSection = shell("dumpsys power")
+                        .substringAfter("Wake Locks:", "")
+                        .substringBefore("Suspend Blockers:")
+                    assertEquals("按 Home 中断后日志状态应为系统中断", "interrupted", journalAfter?.status)
+                    assertTrue("按 Home 中断后不得发布半成品", !tempExists)
+                    val publishedCount = journalAfter?.outputName?.let { name ->
+                        context.contentResolver.query(
+                            android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                            arrayOf(android.provider.MediaStore.Video.Media._ID),
+                            "${android.provider.MediaStore.Video.Media.DISPLAY_NAME} = ?",
+                            arrayOf(name),
+                            null,
+                        )?.use { it.count } ?: 0
+                    } ?: 0
+                    assertEquals("按 Home 中断后不得写入相册", 0, publishedCount)
+                    assertTrue(
+                        "按 Home 中断后 WakeLock 必须释放",
+                        !activeSection.contains("${ExportWakeLock.TAG_PREFIX}:$taskId"),
+                    )
+                    // 回到前台后按原参数（缩短时长）手动重试，验证中断后可以安全恢复。
+                    bringAppToForeground()
+                    awaitForegroundHostReady()
+                    val retryStyle = style.copy(durationMs = 3_000)
+                    val retryPlan = ExportPlan(
+                        timeline = listOf(Comment(200L, "重试验证", "中断后重试弹幕")),
+                        style = retryStyle,
+                        clip = ExportClip(0, 3_000_000L, true, fps),
+                        projectName = "RELEASE02-retry",
+                    )
+                    runBlocking { exports.submit(retryPlan) }
+                    markProgressUiReadyForDirectSubmit()
+                    val retryTerminal = awaitTerminal(exports, timeoutMs = 120_000L)
+                    assertTrue("中断后按原参数重试应成功：$retryTerminal", retryTerminal is ExportState.Saved)
+                    val saved = retryTerminal as ExportState.Saved
+                    publishedUri = saved.uri
+                    val local = File(evidence, "$profile-retry.mp4")
+                    copyPublished(saved.uri, local)
+                    val report = buildString {
+                        appendLine("device=model=${Build.MODEL} brand=${Build.BRAND} sdk=${Build.VERSION.SDK_INT}")
+                        appendLine("profile=$profile taskId=$taskId engine=${entry.engineSwitch().read()}")
+                        appendLine("policy=D3 foreground export; leaving foreground revokes encoding safely")
+                        appendLine("beforeHome=$beforeHome elapsedToStopMs=$elapsedToStop")
+                        appendLine("terminal=$interrupted journalStatus=${journalAfter?.status} tempExists=$tempExists publishedCount=$publishedCount")
+                        appendLine("wakeLockHeldAfterStop=${activeSection.contains("${ExportWakeLock.TAG_PREFIX}:$taskId")}")
+                        appendLine("retrySaved=$retryTerminal retryBytes=${local.length()} retrySha256=${sha256(local)}")
+                        appendLine("retryMetadata=${metadata(local)}")
+                        appendLine("retryTracks=${tracks(local)}")
+                        appendLine("diagnostics=${diagnosticsStore.read()?.logLine()}")
                     }
+                    File(evidence, "$profile.txt").writeText(report)
+                    println("RELEASE02_HOME_INTERRUPTION_OK $profile ${report.replace('\n', ' ')}")
+                    return
                 }
                 BackgroundMode.Foreground -> Unit
             }
@@ -389,6 +437,7 @@ class Release02ExportStabilityDeviceTest {
             val startedAt = System.currentTimeMillis()
             val startElapsed = SystemClock.elapsedRealtime()
             runBlocking { exports.submit(plan) }
+            markProgressUiReadyForDirectSubmit()
             awaitWorking(exports)
             val terminal = awaitTerminal(exports, timeoutMs = maxOf(600_000L, durationMs * 2))
             val elapsedMs = SystemClock.elapsedRealtime() - startElapsed
@@ -473,12 +522,29 @@ class Release02ExportStabilityDeviceTest {
     private fun ensureAppForeground() {
         shell("input keyevent 224")
         shell("wm dismiss-keyguard")
-        val intent = android.content.Intent(android.content.Intent.ACTION_MAIN)
-            .addCategory(android.content.Intent.CATEGORY_LAUNCHER)
-            .setClassName(context.packageName, "com.pockt48.lrc_to_cc_video.MainActivity")
-            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        instrumentation.startActivitySync(intent)
+        bringAppToForeground()
         Thread.sleep(1_500)
+    }
+
+    private fun bringAppToForeground() {
+        // 使用 shell am start 避免 startActivitySync 等待系统空闲超时（桌面过渡动画会拖长空闲等待）。
+        shell("am start -n ${context.packageName}/com.pockt48.lrc_to_cc_video.MainActivity")
+    }
+
+    private fun awaitForegroundHostReady() {
+        val session = entry.exportForegroundSession()
+        val deadline = SystemClock.elapsedRealtime() + 10_000L
+        while (SystemClock.elapsedRealtime() < deadline) {
+            val host = session.host.value
+            if (host.attached && host.interactiveForeground) return
+            Thread.sleep(100)
+        }
+        error("主界面未进入交互前台：${session.host.value}")
+    }
+
+    /** 绕过 UI 直接提交导出时，模拟真实进度页可见并上报就绪（beginRun 会先清空旧的 ready）。 */
+    private fun markProgressUiReadyForDirectSubmit() {
+        entry.exportForegroundSession().setProgressUiReady(true)
     }
 
     private fun sampleMemory(): String {
