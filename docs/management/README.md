@@ -8,6 +8,7 @@
 | [PROJECT_CONTEXT](PROJECT_CONTEXT.md) | 产品与工程约束、权威契约索引（含原 DECISION_INDEX） |
 | [ROADMAP](ROADMAP.md) | 阶段依赖、Issue 与风险（含原 BACKLOG） |
 | [QUALITY_GATES](QUALITY_GATES.md) | 质量、设备矩阵与发布门禁（含原 DEVICE_MATRIX、RELEASE_CHECKLIST） |
+| [release](release/README.md) | UE 最终验收与正式发布准备总索引（结论：BLOCKED；含最终报告、门禁、回滚、Issue 整理） |
 | [AGENT_HANDOFF](AGENT_HANDOFF.md) | 协作权限、交付规范 |
 | [LEAN-DELIVERY-MODE-V2](LEAN-DELIVERY-MODE-V2.md) | 项目所有者批准的精简研发模式与 G4-B 当前执行规则 |
 | [B-02-A](tasks/B-02-A.md) | 当前可执行任务 #1 |
