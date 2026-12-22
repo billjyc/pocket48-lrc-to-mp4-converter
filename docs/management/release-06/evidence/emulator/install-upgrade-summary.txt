@@ -1,0 +1,17 @@
+device=emulator-5554 (AVD ue04, Android 12 / API 31, arm64-v8a, 1080x2220 @420dpi, 4KB page size emulator)
+signing=CN=R06 Temporary Test Signing, O=Not For Release, C=CN (TEMPORARY TEST KEY, NOT FORMAL)
+cert_sha256=4508c7638b1a9f5ec2a2732784f7e19805dab4698615ce452e89ecb62066061d
+apk_v1: versionCode=1 versionName=1.0 sha256=48275958f26114c8da33f0cc97ecaa618f0e7b2782446ae34f98c7097d6ba4f9
+fresh_install_v1=Success; existing_release_package_before_install=absent; emulator_had_only_debug_packages
+v1_firstInstallTime=2026-12-22 19:46:51; v1_lastUpdateTime=2026-12-22 19:46:51; flags=[HAS_CODE (not DEBUGGABLE)]
+v1_cold_start: Status=ok LaunchState=COLD TotalTime=1293ms
+v1_warm_launch: (app interacted via UI; no crash); process force-stop+relaunch: LaunchState=COLD TotalTime=695ms
+v2: TEMP TEST UPGRADE MECHANISM BASELINE ONLY, versionCode=2 versionName=1.0.1 same temp key
+v2_build_result=BUILD SUCCESSFUL in 4m 2s (53 tasks)
+cover_install_v2_over_v1=Success
+after_v2: versionCode=2 versionName=1.0.1 firstInstallTime=2026-12-22 19:46:51 (preserved) lastUpdateTime=2026-12-22 19:54:02
+after_v2_data: recent project r06_source.mp4 persisted; Works page exported work 幕刻作品 00:00:06.016 1920x1080 7.12MB persisted; task center record persisted
+downgrade_install_v1_without_d=FAIL INSTALL_FAILED_VERSION_DOWNGRADE
+downgrade_install_v1_with_-d=Success (adb allows with -d; not normal user path)
+note=no historical formal release APK/tag (0 tags/releases); synthetic v2 is a test baseline, NOT a real historical release
+note=OPPO PGFM10 release package pre-existed (old DEBUGGABLE build, firstInstallTime 2026-12-11); not overwritten/uninstalled per safety rule

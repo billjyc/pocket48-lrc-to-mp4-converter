@@ -1,0 +1,34 @@
+diff --git a/.github/workflows/android-release.yml b/.github/workflows/android-release.yml
+index d72b010..d9c987b 100644
+--- a/.github/workflows/android-release.yml
++++ b/.github/workflows/android-release.yml
+@@ -212,6 +212,14 @@ jobs:
+           if-no-files-found: warn
+           retention-days: 30
+
++      - name: Remove temporary signing material
++        if: always()
++        shell: bash
++        run: |
++          if [ -n "${RUNNER_TEMP:-}" ]; then
++            rm -f "$RUNNER_TEMP/release.keystore"
++          fi
++
+       - name: Record failure summary
+         if: failure()
+         shell: bash
+diff --git a/README.md b/README.md
+index 44dab26..0f3e43e 100644
+--- a/README.md
++++ b/README.md
+@@ -22,8 +22,8 @@
+
+ 底部导航为 **创作 / 作品 / 设置** 三项。
+
+-1. **创作页**：点 **开始创作**，粘贴口袋48直播分享链接、直播 ID 或 LRC 直链后点 **读取链接**；也可以使用本地 LRC 文件。支持 `https://h5.48.cn/2019appshare/memberLiveShare/?id=…`、带 `index.html` 的分享链接和 LRC 直链。上次编辑的项目显示在 **最近项目**；**我的模板** 提供模板的新建、使用、编辑、重命名、复制和删除。
+-2. **解析与导入**：页面会显示成功导入的条数、末条时间和解析错误。LRC 使用 UTF-8，支持 BOM；每行可写成 `[00:00:12.528]昵称<Tab>正文`（`<Tab>` 为实际制表符），也支持 `[mm:ss.xxx]` 时间和省略昵称。相同时间的留言保留文件中的顺序。文件上限 8 MB，展开后的留言和错误记录合计最多 25 万条。
++1. **创作页**：点 **开始创作**，粘贴口袋48直播分享链接或直播 ID 后点 **读取链接**；也可以点 **导入本地视频** 选择相册视频创建项目。支持 `https://h5.48.cn/2019appshare/memberLiveShare/?id=…`（含带 `index.html` 的分享链接）。正式版本不提供独立的 LRC 直链或本地 LRC 文件用户入口（Debug 构建保留 `127.0.0.1`/`localhost` 自动化测试入口）。上次编辑的项目显示在 **最近项目**；**我的模板** 提供模板的新建、使用、编辑、重命名、复制和删除。
++2. **解析与导入**：读取回放时会解析该场直播的弹幕 LRC，并显示成功导入的条数、末条时间和解析错误。LRC 使用 UTF-8，支持 BOM；每行可写成 `[00:00:12.528]昵称<Tab>正文`（`<Tab>` 为实际制表符），也支持 `[mm:ss.xxx]` 时间和省略昵称。相同时间的留言保留文件中的顺序。文件上限 8 MB，展开后的留言和错误记录合计最多 25 万条。
+ 3. **统一编辑工作台**：导入后进入工作台，顶部播放、暂停或拖动时间轴；下方是 **样式、视频、画面、剪辑、AI** 五个功能面板，面板可折叠、常规、展开调整高度，右上角 **导出** 开始生成。
+    - **样式**：预设、字体、颜色、滚动、时间偏移与总时长。默认 1280×480、30 FPS、绿幕、6 条留言，末条后保留 3 秒；手动总时长上限 240 分钟。可把当前配置保存为模板。
+    - **视频**：导入本地视频素材（相册视频或回放下载结果），调整视频区域、原声开关与片段范围。来自直播链接的项目可在此下载回放并支持断点续传；下载中断后返回项目可继续，或按提示重新解析。

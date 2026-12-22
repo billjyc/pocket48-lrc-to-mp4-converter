@@ -1,0 +1,12 @@
+
+* What went wrong:
+正式 Release keystore 文件不存在或不可读：/tmp/r06-does-not-exist.keystore
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 516ms
+Configuration cache entry stored.

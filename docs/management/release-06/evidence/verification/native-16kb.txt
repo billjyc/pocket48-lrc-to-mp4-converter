@@ -1,0 +1,6 @@
+apk_so_count=22 abis=['arm64-v8a', 'armeabi-v7a']
+apk_so_zip_16kb_alignment_issues=0
+apk_elf_load_16kb_issues=0
+apk_so_files=libandroidx.graphics.path.so,libavcodec.so,libavcodec_neon.so,libavdevice.so,libavdevice_neon.so,libavfilter.so,libavfilter_neon.so,libavformat.so,libavformat_neon.so,libavutil.so,libavutil_neon.so,libdatastore_shared_counter.so,libffmpegkit.so,libffmpegkit_abidetect.so,libffmpegkit_armv7a_neon.so,libswresample.so,libswresample_neon.so,libswscale.so,libswscale_neon.so
+aab_so_count=22 aab_elf_load_16kb_issues=0
+note=API31 emulator uses 4KB pages; 16KB-page device runtime NOT TESTED; AAB->APK install NOT TESTED (bundletool unavailable offline)

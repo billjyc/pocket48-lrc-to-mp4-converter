@@ -1,0 +1,12 @@
+
+* What went wrong:
+正式 Release 签名配置不完整：请同时提供 storeFile/storePassword/keyAlias/keyPassword （keystore.properties 或 MUKE_RELEASE_* 环境变量），不得只配置其中一部分。
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 744ms
+Configuration cache entry stored.
