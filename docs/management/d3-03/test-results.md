@@ -11,8 +11,8 @@
 | 项 | 数值 |
 | --- | ---: |
 | 基线用例 | 1066 |
-| 本轮新增 | 21 |
-| 最终用例 | **1087** |
+| 本轮新增 | 34 |
+| 最终用例 | **1100** |
 | 失败 / 错误 | **0** |
 | 跳过 | **0** |
 
@@ -24,6 +24,7 @@
 - `domain/model/ReplayResumeRulesTest.kt`（2）：续传规则证据组合、分片目录/空文件/截断/坏同步字节校验
 - `ui/ai/AiWorkspaceViewModelTest.kt`（+8）：已知 jobId 从任务中心只读打开零新建、其他账号作用域拒绝；P1-01 迟到响应/快速切换/退出页面；P1-02 任务上下文隔离/无权威请求拒绝；PendingCreate 费用确认；P2-04 迟到确认/重复确认失效
 - **PR #157 审核修复新增（相对 1079 基线新增 8 项）**：`AiWorkspaceViewModelTest` +6、`AiRecoveryRulesTest` +1（PendingCreate）、`ReplayResumeRulesTest` +1（清单编解码与完整性校验）
+- **PR #157 最终定向修复新增（相对 1087 新增 13 项）**：`ReplaySegmentSourceIdentityTest` 10 项（来源身份/URL 指纹/media sequence/历史 manifest/单分片失效/并发证明/残片隔离）、`HlsMediaPlaylistTest` +3 项（media sequence 解析、缺省 0、非法序号拒绝）
 
 修改的既有测试（不删除、不跳过、不弱化）：
 
@@ -57,6 +58,7 @@
 | 继续验证：回放续传判定与共享下载（ReplayResumeDeviceTest + SharedReplayDownloadDeviceTest） | **2** | **OK (2 tests)** | `evidence/test-logs/d3-03-replay-device.log` |
 | 继续验证：AI 片段强杀恢复（phase1 进程崩溃为预期，phase2 断言） | **1 + phase1** | **OK (1 test)** | `evidence/test-logs/d3-03-ai-recovery-phase1.log`、`d3-03-ai-recovery-phase2.log` |
 | PR #157 审核修复后受影响真机回归（D3AiRecoveryUiTest、D3CrossPageUiTest、D3RecoveryUiTest、AiPanelWorkflowTest、VideoAssetPanelTest、AiWorkspaceScreenTest、D3CrossPageEvidenceTest、ReplayResumeDeviceTest、SharedReplayDownloadDeviceTest、D3TaskFoundationDeviceTest、TaskCenterNavigationStateTest、TaskCenterScreenTest） | **81** | **OK (81 tests)** | `evidence/test-logs/d3-03-review-fix-device.log` |
+| PR #157 最终定向修复真机回归（ReplayResumeDeviceTest 3、SharedReplayDownloadDeviceTest 1、D3RecoveryUiTest 2、D3CrossPageUiTest 3、AiPanelWorkflowTest 15、AiWorkspaceScreenTest 27） | **51** | **OK (51 tests)** | `evidence/test-logs/d3-03-hls-identity-device.log` |
 
 其中本轮新增真机测试 13 项：
 

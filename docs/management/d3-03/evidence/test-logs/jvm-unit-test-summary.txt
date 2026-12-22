@@ -2,7 +2,7 @@ D3-03 JVM 单元测试摘要
 - 日期：2026-12-22 (Asia/Shanghai)
 - 基线：066641c
 - 命令：./gradlew :app:testDebugUnitTest --rerun-tasks --console=plain
-- 结果：1087 tests, 0 failures, 0 errors, 0 skipped
-- 新增：21 项（TaskActionRulesTest 3、AiRecoveryRulesTest 5、AiTaskRowMapperRecoveryTest 2、ReplayResumeRulesTest 3、AiWorkspaceViewModelTest +8）
+- 结果：1100 tests, 0 failures, 0 errors, 0 skipped
+- 新增：34 项（TaskActionRulesTest 3、AiRecoveryRulesTest 5、AiTaskRowMapperRecoveryTest 2、ReplayResumeRulesTest 3、AiWorkspaceViewModelTest +8、ReplaySegmentSourceIdentityTest 10、HlsMediaPlaylistTest +3）
 - 基线：1066 项全部通过
 - 未删除/跳过/弱化有效测试；仅按新需求更新作品页运行中展示与 AI 创建未知确认流程断言

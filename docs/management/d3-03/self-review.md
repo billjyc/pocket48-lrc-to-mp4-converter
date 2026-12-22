@@ -52,6 +52,18 @@
 - 根因修复：`ensureJobExtras` 原独立协程未随导航取消，已改用可取消 `extrasJob` 并在 `clipExports.restore` 前后重新校验导航代次与 jobId。
 - 根因修复：实际提交续传失败时 ViewModel 将 `replayResume` 置回 `NeedsReparse`，避免 UI 仍显示“继续下载”。
 
+## PR #157 最终定向审核修复（第三轮自审）
+
+| 审核项 | 根因 | 修复 | 验证 |
+| --- | --- | --- | --- |
+| P1 HLS 分片来源身份未绑定 | 证明仅含 index/长度/SHA-256，只能证明本地文件未变，播放列表变化后同 index 不同媒体 URL 会被错误复用 | 证明新增 `urlFingerprint`（规范化完整 URL 含全部查询参数的 SHA-256，不持久化原始 URL）与 `mediaSequence`；`HlsMediaPlaylist` 解析 `#EXT-X-MEDIA-SEQUENCE`；`ReplaySegmentReuse.canReuse` 同时校验索引/来源身份/media sequence/长度/SHA-256/TS 结构；旧 manifest 缺来源身份解码丢弃不复用 | `ReplaySegmentSourceIdentityTest`（10 项）、`HlsMediaPlaylistTest`（+3）、`ReplayResumeDeviceTest`（并发证明） |
+| 单分片身份变化错误清空任务 | 显式重下流程先 `discard` 整个任务目录；历史证明与单分片校验缺少逐片复用决策 | 重下不再清空任务目录/journal，按当前播放列表逐片校验复用；下载器仅删除并重下失效分片，保留其他验证通过分片；协调器按当前索引过滤过期证明 | `singleSegmentIdentityChangeOnlyRedownloadsThatSegment`、`interruptedRecoveryReusesOnlyConfirmedSegments...`、`ReplayResumeDeviceTest` |
+| 并发/持久化与残片续写 | 残片名仅含 index，播放列表变化可能 Range 续写旧残片；并发证明依赖 `proofMutex` 串行合并 | 残片文件名绑定 URL 指纹 + media sequence，身份变化清理同 index 旧残片；分片改名后再持久化证明；`proofMutex` 串行读改写 journal | `partialFragmentIsBoundToSourceIdentity...`、`concurrentSegmentCompletionsDoNotLoseProofs`、`ReplayResumeDeviceTest.concurrentSegmentProofsAreMergedWithoutLosingOtherProofs` |
+
+- 修复 `ReplayDownloadCoordinator.runPipeline`：播放列表变化时过滤已不在当前播放列表内的旧证明并更新 journal，避免 `completedSegments` 与旧身份残留。
+- 修复下载器进度种子：仅已确认可复用的分片计入起始进度，避免待重下分片重复计数。
+- 未修改 AI 工作台导航/确认/素材隔离逻辑，未引入新依赖。
+
 ## 结论
 
-未发现剩余 P0/P1 缺陷；P2 问题已在本批范围内整改。PR #157 独立审核四项问题均已集中修复并通过 JVM（1087 项）、受影响真机回归（81 项）、构建与 Lint 门禁。仍存在的外部验证限制记录在 `remaining-issues.md`，未将未执行项标记为 PASS。
+未发现剩余 P0/P1 缺陷；P2 问题已在本批范围内整改。PR #157 独立审核四项问题及最终 HLS 来源身份 P1 均已修复并通过 JVM（1100 项）、真机回归（81 + 51 项）、构建与 Lint 门禁。仍存在的外部验证限制记录在 `remaining-issues.md`，未将未执行项标记为 PASS。

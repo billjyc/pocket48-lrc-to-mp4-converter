@@ -9,6 +9,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadException
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadState
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayMediaSource
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayResumeStatus
+import com.pockt48.lrc_to_cc_video.domain.model.ReplaySegment
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportVideoProgress
 import com.pockt48.lrc_to_cc_video.domain.repository.ReplayRemuxer
@@ -16,6 +17,10 @@ import com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets
 import com.pockt48.lrc_to_cc_video.domain.repository.VideoLease
 import java.io.File
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import org.junit.After
@@ -99,10 +104,22 @@ class ReplayResumeDeviceTest {
         client = OkHttpClient(),
     )
 
+    private fun segmentFor(index: Int, url: String, mediaSequence: Long = index.toLong()): ReplaySegment =
+        ReplaySegment(
+            index = index,
+            url = url,
+            durationMs = 1_000L,
+            sourceFingerprint = requireNotNull(ReplaySegmentIdentity.fingerprint(url)),
+            mediaSequence = mediaSequence,
+        )
+
+    private fun defaultSegment(index: Int): ReplaySegment =
+        segmentFor(index, "https://idol-vod.48.cn/vod/$taskId/$index.ts")
+
     private fun manifestFor(vararg files: Pair<Int, File>): String =
         ReplaySegmentManifest.encode(
             files.associate { (index, file) ->
-                index to requireNotNull(ReplaySegmentManifest.proofFor(file, index))
+                index to requireNotNull(ReplaySegmentManifest.proofFor(file, defaultSegment(index)))
             },
         )
 
@@ -203,5 +220,38 @@ class ReplayResumeDeviceTest {
         assertTrue(segmentFile.isFile)
         assertTrue(coordinator.state.value is ReplayDownloadState.Interrupted)
         assertFalse(coordinator.hasWork(taskId))
+    }
+
+    @Test
+    fun concurrentSegmentProofsAreMergedWithoutLosingOtherProofs() = runBlocking {
+        journal.clear()
+        journal.write(record(segmentCount = 3, manifest = ""))
+        val coordinator = coordinator()
+        val segmentsDir = files.segmentsDirectory(taskId).apply { mkdirs() }
+        val segments = (0..2).map { index ->
+            segmentFor(
+                index = index,
+                url = "https://idol-vod.48.cn/vod/$taskId/variant-$index.ts?token=signed-$index",
+                mediaSequence = 10L + index,
+            )
+        }
+        val segmentFiles = segments.map { segment ->
+            File(segmentsDir, "${segment.index}.ts").apply { writeBytes(validSegment(packets = segment.index + 1)) }
+        }
+        coroutineScope {
+            segments.zip(segmentFiles).map { (segment, file) ->
+                async(Dispatchers.IO) { coordinator.recordSegmentProof(taskId, 3, segment, file) }
+            }.awaitAll()
+        }
+        val stored = requireNotNull(journal.read())
+        val proofs = ReplaySegmentManifest.decode(stored.segmentManifest)
+        assertEquals(setOf(0, 1, 2), proofs.keys)
+        segments.forEach { segment ->
+            val proof = requireNotNull(proofs[segment.index])
+            assertTrue(ReplaySegmentIdentity.matchesSource(proof, segment))
+            assertEquals(segment.index, proof.index)
+        }
+        assertEquals(3, stored.completedSegments)
+        assertFalse(stored.segmentManifest.contains("token=signed"))
     }
 }

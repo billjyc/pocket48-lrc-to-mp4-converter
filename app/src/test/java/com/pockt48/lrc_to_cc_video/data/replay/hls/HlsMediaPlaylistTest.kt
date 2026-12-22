@@ -1,7 +1,9 @@
 package com.pockt48.lrc_to_cc_video.data.replay.hls
 
+import com.pockt48.lrc_to_cc_video.data.replay.ReplaySegmentIdentity
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -38,6 +40,79 @@ class HlsMediaPlaylistTest {
             "https://idol-vod.48.cn/vod/live/1337961670523031552/002.ts",
             playlist.segments[2].url,
         )
+        // #EXT-X-MEDIA-SEQUENCE:0 → 每个分片携带 0 + index 的媒体序号与确定性 URL 指纹。
+        assertEquals(listOf(0L, 1L, 2L), playlist.segments.map { it.mediaSequence })
+        playlist.segments.forEach { segment ->
+            assertTrue(ReplaySegmentIdentity.isValidFingerprint(segment.sourceFingerprint))
+            assertEquals(ReplaySegmentIdentity.fingerprint(segment.url), segment.sourceFingerprint)
+        }
+    }
+
+    @Test
+    fun `parses media sequence into segment identity and keeps query params in fingerprint`() {
+        val text = """
+            #EXTM3U
+            #EXT-X-TARGETDURATION:6
+            #EXT-X-MEDIA-SEQUENCE:100
+            #EXTINF:5.0,
+            010.ts?token=old&media=1
+            #EXTINF:5.0,
+            011.ts?token=old&media=2
+            #EXT-X-ENDLIST
+        """.trimIndent()
+
+        val playlist = HlsMediaPlaylist.parse(text, "https://idol-vod.48.cn/vod/live/1/index.m3u8")
+        assertEquals(listOf(100L, 101L), playlist.segments.map { it.mediaSequence })
+        val first = playlist.segments[0]
+        val samePathDifferentQuery = requireNotNull(
+            ReplaySegmentIdentity.fingerprint("https://idol-vod.48.cn/vod/live/1/010.ts?token=new&media=1"),
+        )
+        val samePathDifferentIdentity = requireNotNull(
+            ReplaySegmentIdentity.fingerprint("https://idol-vod.48.cn/vod/live/1/010.ts?token=old&media=2"),
+        )
+        assertFalse(first.sourceFingerprint == samePathDifferentQuery)
+        assertFalse(first.sourceFingerprint == samePathDifferentIdentity)
+        // 指纹为摘要，不包含原始签名或查询参数。
+        assertEquals(64, first.sourceFingerprint.length)
+        assertFalse(first.sourceFingerprint.contains("token"))
+    }
+
+    @Test
+    fun `defaults media sequence to zero per hls spec when tag absent`() {
+        val text = """
+            #EXTM3U
+            #EXTINF:2.0,
+            000.ts
+            #EXTINF:2.0,
+            001.ts
+            #EXT-X-ENDLIST
+        """.trimIndent()
+        val playlist = HlsMediaPlaylist.parse(text, base)
+        assertEquals(listOf(0L, 1L), playlist.segments.map { it.mediaSequence })
+    }
+
+    @Test
+    fun `rejects invalid media sequence tag`() {
+        val negative = """
+            #EXTM3U
+            #EXT-X-MEDIA-SEQUENCE:-1
+            #EXTINF:2.0,
+            000.ts
+            #EXT-X-ENDLIST
+        """.trimIndent()
+        assertTrue(
+            runCatching { HlsMediaPlaylist.parse(negative, base) }.exceptionOrNull() is ReplayDownloadException,
+        )
+        val invalid = """
+            #EXTM3U
+            #EXT-X-MEDIA-SEQUENCE:abc
+            #EXTINF:2.0,
+            000.ts
+            #EXT-X-ENDLIST
+        """.trimIndent()
+        val error = runCatching { HlsMediaPlaylist.parse(invalid, base) }.exceptionOrNull()
+        assertTrue(error is ReplayDownloadException)
+        assertTrue(error!!.message!!.contains("媒体序号"))
     }
 
     @Test

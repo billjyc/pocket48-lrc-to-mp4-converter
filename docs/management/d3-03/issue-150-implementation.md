@@ -18,9 +18,11 @@
   4. 分片文件名匹配合法索引（无前导零/非数字），索引唯一且小于 journal 分片总数；
   5. 每个 `.ts` 分片非空、长度为 188 字节整数倍，且每个 TS 包同步字节均为 `0x47`（遍历整个文件）；
   6. 权威 journal 清单存在同索引、同长度、同 SHA-256 的完成证据（`structureValid` 与 `integrityConfirmed` 均通过）。
-- 新增 `ReplaySegmentInspector`（纯文件校验，可 JVM 测试）与 `ReplaySegmentManifest`（证据编解码/SHA-256）；下载器分片完成后回调协调器持久化分片长度与摘要。旧记录缺少权威清单时只判定结构有效，续传保守返回 `integrity_unconfirmed` 并显示“重新下载”。
+- 新增 `ReplaySegmentInspector`（纯文件校验，可 JVM 测试）与 `ReplaySegmentManifest`（证据编解码/SHA-256）；下载器分片完成后回调协调器持久化分片证明。旧记录缺少权威清单或来源身份时保守不视为可信。
+- **PR #157 最终定向修复（P1：HLS 分片来源身份）**：`ReplaySegmentProof` 增加 `urlFingerprint`（规范化完整 URL 含全部查询参数的 SHA-256，不持久化原始签名 URL）与 `mediaSequence`（解析 `#EXT-X-MEDIA-SEQUENCE`，缺省按 RFC 8216 为 0 + index）。`ReplaySegmentReuse.canReuse` 仅当索引、来源身份、media sequence、长度、SHA-256 与 TS 结构全部一致才复用；相同 index 但 URL/media sequence 变化时即使旧文件 SHA-256 仍匹配也拒绝复用并仅重下该分片。
+- 分片 `.ts.part` 残片文件名绑定来源身份，播放列表变化不会错误续写旧残片；显式“重新下载”保留 journal 与已验证分片，按当前播放列表逐片复核，不再无条件清空整个任务；协调器按当前分片索引过滤过期证明并串行合并并发完成证明。
 - `ReplayDownloadCoordinator.checkResumable` 读取权威状态 + journal + 分片证据后返回结论；`ReplayDownloads.checkResumable` 只读接口供 UI 调用，不触发网络解析或下载。
-- 点击“继续下载”时 ViewModel 重新校验；协调器 `submit` 在检测到同任务 `Interrupted` 时再次校验，校验失败抛错并保留原分片；下载器仅复用与权威清单匹配的现有分片，否则仅重新下载当前任务该分片。
+- 点击“继续下载”时 ViewModel 重新校验；协调器 `submit` 在检测到同任务 `Interrupted` 时再次校验，校验失败抛错并保留原分片；下载器仅复用与当前播放列表身份及权威证明匹配的现有分片，否则仅重新下载当前任务该分片。
 - UI 状态：`Checking` 仅显示“正在检查分片…”且无操作按钮；`Available` 才显示“继续下载”；`NeedsReparse` 明确提示分片不可用并显示“重新下载”。
 - 点击“继续下载”时再次执行 `checkResumable` 复核，只有通过才提交；不通过则切换为 `NeedsReparse`，不把重新下载描述为断点续传。
 - “重新下载”先丢弃旧分片与 journal（显式用户动作），再走原 `resolveReplayVideo` 解析与确认流程；确认弹窗使用独立文案说明不会复用分片、不会替换当前底片、不会覆盖已有有效成片。
@@ -52,6 +54,7 @@
 | 批量部分成功重试与跨项目隔离 | PASS（既有+路由） | 任务详情跳原项目既有批次面板（`ProjectExportUiTest` 通过）；项目切换确认弹窗 |
 | 下载中断/分片丢失/地址失效/重解析确认 | PASS（本地/规则/UI/真机） | `ReplayResumeRulesTest`、`D3RecoveryUiTest`、截图 `14_replay_reparse_required.png`；`ReplayResumeDeviceTest` 真机使用真实 journal/分片目录验证续传门禁、后续 TS 包损坏、完整包边界截断、非法索引、校验后文件变化及提交前复核 |
 | P2-03 分片完整性保守策略 | PASS | 结构有效与完整性已确认字段分离；缺权威清单 `integrity_unconfirmed`；实际提交前协调器复核失败保留分片且不进入下载 |
+| P1 最终审核：分片来源身份绑定 | PASS | `ReplaySegmentSourceIdentityTest`（10 项，含相同 index 不同 URL 且 SHA-256 相同拒绝复用、media sequence 变化拒绝、查询参数变化拒绝、历史 manifest 缺身份丢弃、单分片失效仅重下该片、并发完成不丢证明、残片身份隔离）；`HlsMediaPlaylistTest` 新增 3 项；`ReplayResumeDeviceTest` 并发证明合并真机通过 |
 | 真实导出媒体校验 | PASS（继续验证） | `Ue07ProjectExportDeviceTest` 5 项真实导出，产物 ffprobe/ffmpeg 全量解码 OK、PTS 单调、0 黑段 |
 
 ## 剩余限制

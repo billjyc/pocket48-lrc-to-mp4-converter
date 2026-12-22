@@ -1,5 +1,6 @@
 package com.pockt48.lrc_to_cc_video.domain.model
 
+import com.pockt48.lrc_to_cc_video.data.replay.ReplaySegmentIdentity
 import com.pockt48.lrc_to_cc_video.data.replay.ReplaySegmentInspector
 import com.pockt48.lrc_to_cc_video.data.replay.ReplaySegmentManifest
 import com.pockt48.lrc_to_cc_video.data.replay.ReplaySegmentProof
@@ -8,8 +9,18 @@ import java.nio.file.Files
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+
+internal fun testSegment(index: Int, url: String, mediaSequence: Long? = index.toLong()): ReplaySegment =
+    ReplaySegment(
+        index = index,
+        url = url,
+        durationMs = 1_000L,
+        sourceFingerprint = requireNotNull(ReplaySegmentIdentity.fingerprint(url)),
+        mediaSequence = mediaSequence,
+    )
 
 class ReplayResumeRulesTest {
     private fun evidence(
@@ -89,9 +100,11 @@ class ReplayResumeRulesTest {
             assertFalse(unconfirmed.integrityConfirmed)
             assertEquals("integrity_unconfirmed", unconfirmed.reason)
 
+            val segment0 = testSegment(0, "https://idol-vod.48.cn/vod/a/000.ts")
+            val segment1 = testSegment(1, "https://idol-vod.48.cn/vod/a/001.ts")
             val proofs = mapOf(
-                0 to ReplaySegmentProof(0, 188L, ReplaySegmentManifest.proofFor(File(dir, "0.ts"), 0)!!.sha256),
-                1 to ReplaySegmentProof(1, 376L, ReplaySegmentManifest.proofFor(File(dir, "1.ts"), 1)!!.sha256),
+                0 to requireNotNull(ReplaySegmentManifest.proofFor(File(dir, "0.ts"), segment0)),
+                1 to requireNotNull(ReplaySegmentManifest.proofFor(File(dir, "1.ts"), segment1)),
             )
             val good = ReplaySegmentInspector.inspect(dir, expectedSegmentCount = 2, proofs = proofs)
             assertTrue(good.structureValid)
@@ -157,17 +170,27 @@ class ReplayResumeRulesTest {
         val root = Files.createTempDirectory("replay-proof").toFile()
         try {
             val file = File(root, "0.ts").apply { writeBytes(ByteArray(376).also { it[0] = 0x47; it[188] = 0x47 }) }
-            val proof = ReplaySegmentManifest.proofFor(file, 0)
+            val segment = testSegment(0, "https://idol-vod.48.cn/vod/a/000.ts?token=abc")
+            val proof = ReplaySegmentManifest.proofFor(file, segment)
             assertNotNull(proof)
             assertEquals(376L, proof!!.bytes)
             assertEquals(64, proof.sha256.length)
+            assertEquals(segment.sourceFingerprint, proof.urlFingerprint)
+            assertEquals(segment.mediaSequence, proof.mediaSequence)
 
             val encoded = ReplaySegmentManifest.encode(mapOf(0 to proof))
             val decoded = ReplaySegmentManifest.decode(encoded)
             assertEquals(mapOf(0 to proof), decoded)
+            // 缺少可靠来源身份时不得伪造默认值生成证明。
+            assertNull(ReplaySegmentManifest.proofFor(file, ReplaySegment(0, segment.url, 1_000L)))
+            // 持久化内容不包含原始签名 URL/查询参数。
+            assertFalse(encoded.contains("token=abc"))
             // 损坏/旧版空清单不能证明完整性。
             assertTrue(ReplaySegmentManifest.decode("").isEmpty())
             assertTrue(ReplaySegmentManifest.decode("not-json").isEmpty())
+            // 历史 manifest 缺少 urlFingerprint：解码时丢弃，不视为可信证明。
+            val legacy = """[{"index":0,"bytes":376,"sha256":"${"a".repeat(64)}"}]"""
+            assertTrue(ReplaySegmentManifest.decode(legacy).isEmpty())
         } finally {
             root.deleteRecursively()
         }

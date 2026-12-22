@@ -28,7 +28,9 @@
 - `AiUploadTaskState.Interrupted` 增加 `needsVerification`；`Failed` 增加 `needsVerification`（均有默认值，保持兼容）。
 - `ReplayResumeStatus` / `ReplayResumeCheck` / `ReplayResumeEvidence` / `ReplayResumeRules`：纯领域续传判定。
 - `ResultOrigin`：成片页进入来源，替代单个全局布尔变量。
-- 回放 journal 增加 `segmentManifest`（分片索引、长度、SHA-256 清单）；`ReplaySegmentProof` / `ReplaySegmentManifest` 负责编解码与摘要计算。
+- 回放 journal 增加 `segmentManifest`（分片索引、完整 URL 指纹、HLS media sequence、长度、SHA-256 清单）；`ReplaySegmentProof` / `ReplaySegmentManifest` 负责编解码与摘要计算。
+- `ReplaySegmentIdentity` 使用规范化完整 URL（保留全部查询参数）的 SHA-256 与 media sequence 绑定分片来源身份；不持久化原始签名 URL/敏感查询参数。
+- `ReplaySegmentReuse.canReuse` 仅当索引、来源身份、media sequence、长度、SHA-256 与 TS 结构全部一致时允许复用；任何不确定项只重下该分片。
 - `ReplayDownloadFiles.SegmentInspection` 区分 `structureValid` 与 `integrityConfirmed`，缺权威证据时保守返回 `NeedsReparse`。
 
 ## 3.1 PR #157 独立审核修复设计
@@ -48,9 +50,12 @@
 ### P2-03 回放续传分片校验
 - 分片文件名必须匹配 `^(0|[1-9][0-9]*)\.ts$`，索引唯一且小于 journal 记录的分片总数。
 - 校验每个 188 字节 TS 包的同步字节（扫描整个文件），而非仅首字节。
-- 下载器在分片改名成功后回调协调器，持久化 `{index, bytes, sha256}` 证据及下载字节/完成数；旧记录无清单时只判定结构有效、完整性未确认。
+- 下载器在分片改名成功后回调协调器，持久化 `{index, urlFingerprint, mediaSequence, bytes, sha256}` 证据及下载字节/完成数；旧记录无清单或缺少来源身份字段时保守不视为可信。
+- `HlsMediaPlaylist` 解析 `#EXT-X-MEDIA-SEQUENCE`（缺省按 RFC 8216 为 0）并为每个分片生成完整 URL 摘要指纹与 `mediaSequence = 起始序号 + index`。
 - 校验时同时输出结构有效性与完整性确认结果；`ReplayResumeRules` 仅在两者均通过且来源/状态匹配时返回 `Available`。
-- 用户点击继续下载时 ViewModel 重新校验；协调器 `submit` 在状态为同任务 `Interrupted` 时再次校验，失败抛错且不删除分片；下载器仅复用与权威清单匹配的现有分片，否则只重新下载当前任务该分片。
+- 用户点击继续下载时 ViewModel 重新校验；协调器 `submit` 在状态为同任务 `Interrupted` 时再次校验，失败抛错且不删除分片。
+- 下载器逐分片执行 `ReplaySegmentReuse.canReuse`：索引、当前播放列表 URL 指纹、media sequence、长度、SHA-256、TS 结构全部一致才复用；否则仅删除并重下该分片，保留其余已验证分片；残片文件名绑定来源身份，播放列表变化时不会续写旧残片。
+- 播放列表变化时协调器按当前分片索引过滤过期证明；显式“重新下载”不再清空整个任务分片目录，而是按当前播放列表逐片复核复用/重下。
 
 ### P2-04 核验确认绑定任务身份
 - `RecoveryConfirmation` 绑定 `epoch + accountScope + taskId + navigation + kind`；弹窗仅表示存在待确认动作。

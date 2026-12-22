@@ -28,6 +28,10 @@ internal data class ReplaySegment(
     val index: Int,
     val url: String,
     val durationMs: Long,
+    /** 当前分片 URL 的稳定指纹（规范化完整 URL 的 SHA-256），不保留原始签名 URL/查询参数。 */
+    val sourceFingerprint: String = "",
+    /** 可用时的 HLS Media Sequence；播放列表未声明时按 RFC 8216 默认 0 + index。 */
+    val mediaSequence: Long? = null,
 )
 
 /** 下载任务的阶段，与 UI 文案一一对应。 */

@@ -5,7 +5,7 @@
 - 开发分支：`feature/d3-03-cross-page-integration`
 - 工作树：`/Users/xli62/AndroidStudioProjects/Lrctoccvideo-d3-03`
 - 范围：仅实施 #149、#150、#151；未修改 Python 后端、未调用真实付费 ASR/LLM、未修改签名/applicationId/发布配置、未删除用户数据。
-- 交付门禁：JVM 1087 项 0 失败；Debug / AndroidTest 构建通过；Debug / Release Lint 0 errors，且告警数与基线一致（157 / 155）；真机定向回归 114 项通过；PR #157 审核修复后受影响真机回归 81 项通过。
+- 交付门禁：JVM 1100 项 0 失败；Debug / AndroidTest 构建通过；Debug / Release Lint 0 errors，且告警数与基线一致（157 / 155）；真机定向回归 114 项通过；PR #157 审核修复后受影响真机回归 81 项通过；最终 HLS 来源身份修复真机回归 51 项通过。
 - 继续验证：真机真实导出/片段导出 7 项、回放续传与共享下载 2 项、AI 片段强杀恢复（phase1 崩溃预期 + phase2 1 项）通过；14 个真实导出 MP4 经 ffprobe/ffmpeg 全量解码 OK、PTS 单调、0 黑段。
 - PR #157 独立审核定向修复（基于 `4c0523a`）：P1-01 同账号任务异步隔离、P1-02 任务请求/素材上下文隔离、P2-03 回放续传完整性校验、P2-04 核验确认绑定任务身份，详见 `implementation-design.md`、`issue-150-implementation.md`、`issue-151-implementation.md` 与 `test-results.md`。
 
@@ -39,3 +39,4 @@
    - P1-02：打开任务前清空旧请求/素材/项目/确认/临时 UI；从权威记录恢复上下文；禁止跨任务 `lastRequest` 兜底；已取消任务缺少权威请求拒绝重提；上传完成未创建分析任务强制费用确认。
    - P2-03：分片校验合法文件名/索引、逐 TS 包同步字节、长度+SHA-256 权威清单；缺少证据或校验后变化保守要求重新解析；实际续传前 ViewModel 与协调器双重校验。
    - P2-04：确认令牌绑定 epoch/accountScope/taskId/导航代次/恢复类型；切换任务、切号、退出页面后失效；双击确认仅执行一次。
+   - **最终审核 P1（HLS 分片来源身份）**：证明增加完整 URL 指纹（含查询参数摘要，不落原始 URL）与 HLS media sequence；只有索引、来源身份、media sequence、长度、SHA-256、TS 结构全部一致才复用；缺来源身份的历史 manifest 不信任；单分片身份变化仅重下该片，保留其他验证通过分片；下载残片文件名也绑定来源身份；协调器串行合并并发证明。

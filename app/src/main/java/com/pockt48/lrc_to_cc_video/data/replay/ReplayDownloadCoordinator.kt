@@ -258,11 +258,17 @@ internal class ReplayDownloadCoordinator @Inject constructor(
         publish(id, ReplayDownloadProgress(ReplayDownloadStage.Preparing), onProgress)
         files.ensureMinimumFreeSpace()
         val playlist = loadPlaylist(source)
+        val playlistIndexes = playlist.segments.map { it.index }.toSet()
         journal.read()?.takeIf { it.id == id }?.let { record ->
-            // 权威记录保存本次播放列表分片总数，供后续续传校验索引范围。
+            // 权威记录保存本次播放列表分片总数；播放列表变化时剔除不再存在的分片证明，避免沿用过期身份。
+            val rawProofs = ReplaySegmentManifest.decode(record.segmentManifest)
+            val currentProofs = rawProofs.filterKeys { it in playlistIndexes }
             journal.write(
                 record.copy(
                     segmentCount = playlist.segments.size,
+                    completedSegments = currentProofs.size,
+                    downloadedBytes = currentProofs.values.sumOf { it.bytes },
+                    segmentManifest = ReplaySegmentManifest.encode(currentProofs),
                     status = ReplayDownloadJournal.ACTIVE,
                     message = "",
                 ),
@@ -293,11 +299,10 @@ internal class ReplayDownloadCoordinator @Inject constructor(
                 }
             },
             onSegmentReady = { segment, file ->
-                recordSegmentProof(id, playlist.segments.size, segment.index, file)
+                recordSegmentProof(id, playlist.segments.size, segment, file)
             },
             reusableExisting = { segment, file ->
-                val proof = existingProofs[segment.index]
-                proof != null && ReplaySegmentInspector.matchesProof(file, proof)
+                ReplaySegmentReuse.canReuse(file, segment, existingProofs[segment.index])
             },
         )
         val finalSnapshot = tracker.snapshot()
@@ -384,13 +389,21 @@ internal class ReplayDownloadCoordinator @Inject constructor(
         return HlsMediaPlaylist.parse(text, source.playlistUrl)
     }
 
-    /** 分片原子改名为 .ts 后立即持久化其长度与 SHA-256 完成证据；并发完成时串行写入 journal。 */
-    internal suspend fun recordSegmentProof(id: String, segmentCount: Int, index: Int, file: File) {
-        val proof = ReplaySegmentManifest.proofFor(file, index) ?: return
+    /**
+     * 分片原子改名为 .ts 后立即持久化其来源身份、长度与 SHA-256 完成证据。
+     * 并发分片完成时通过 [proofMutex] 串行读改写 journal，合并保留其他分片证明。
+     */
+    internal suspend fun recordSegmentProof(
+        id: String,
+        segmentCount: Int,
+        segment: com.pockt48.lrc_to_cc_video.domain.model.ReplaySegment,
+        file: File,
+    ) {
+        val proof = ReplaySegmentManifest.proofFor(file, segment) ?: return
         proofMutex.withLock {
             val latest = journal.read()?.takeIf { it.id == id } ?: return@withLock
             val proofs = ReplaySegmentManifest.decode(latest.segmentManifest).toMutableMap()
-            proofs[index] = proof
+            proofs[segment.index] = proof
             journal.write(
                 latest.copy(
                     segmentCount = maxOf(latest.segmentCount, segmentCount),

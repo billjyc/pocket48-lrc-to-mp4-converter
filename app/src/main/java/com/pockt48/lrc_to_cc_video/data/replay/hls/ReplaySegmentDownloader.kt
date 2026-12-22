@@ -28,9 +28,10 @@ import okhttp3.Response
  *
  * 不变量：
  * - 只接受白名单 host 的分片地址，且必须 HTTPS、443、无凭据。
- * - 每个分片先写 `<index>.ts.part`，写完 fsync 并校验长度后原子改名为 `<index>.ts`；
- *   中途退出只留下可续传的 `.part`。
- * - 已存在的 `<index>.ts` 直接跳过并计入进度，因此进程被杀后重跑不会重复下载。
+ * - 每个分片先写带来源身份（URL 指纹 + media sequence）的 `<index>.<fingerprint>.<seq>.ts.part`，
+ *   写完 fsync 并校验长度后原子改名为 `<index>.ts`；身份变化时不会错误续写旧残片。
+ * - 已存在的 `<index>.ts` 仅当来源身份、media sequence、长度、SHA-256 与 TS 结构全部通过
+ *   [reusableExisting] 校验时复用并计入进度；否则仅删除并重新下载该分片，保留其余已验证分片。
  * - 有限并发（[CONCURRENCY]）；失败分片按 [MAX_ATTEMPTS] 重试并线性退避。
  * - 任何一个分片最终失败都会取消其余分片并抛错——不做「缺片也继续拼」的静默降级。
  * - 取消会 `Call.cancel()`，阻塞中的网络读写立即返回，而不是等读超时。
@@ -52,7 +53,21 @@ internal class ReplaySegmentDownloader(
         reusableExisting: (ReplaySegment, File) -> Boolean = { _, file -> file.isFile && file.length() > 0L },
     ): List<File> = coroutineScope {
         ensureDirectory()
-        seedTracker(playlist, tracker)
+        // 仅清理当前任务目录中已不在本次播放列表内的过期分片/残片，不影响其他任务目录。
+        val playlistIndexes = playlist.segments.map { it.index }.toSet()
+        directory.listFiles { file ->
+            file.isFile && (file.name.endsWith(".ts") || file.name.endsWith(".ts.part")) &&
+                file.name.substringBefore('.').toIntOrNull() !in playlistIndexes
+        }?.forEach { it.delete() }
+        // 逐分片做一次复用判定（来源身份 + media sequence + 长度 + SHA-256 + TS 结构），避免重复哈希。
+        val reusable = HashMap<Int, Boolean>()
+        playlist.segments.forEach { segment ->
+            val file = File(directory, "${segment.index}.ts")
+            if (file.isFile && file.length() > 0L && reusableExisting(segment, file)) {
+                reusable[segment.index] = true
+            }
+        }
+        seedTracker(playlist, tracker, reusable)
         onProgress(tracker.snapshot())
         val semaphore = Semaphore(CONCURRENCY)
         // 用 async + awaitAll 而不是 launch + 共享数组：前者结构上就无法在分片写完前返回，
@@ -62,21 +77,31 @@ internal class ReplaySegmentDownloader(
             .map { segment ->
                 async(Dispatchers.IO) {
                     semaphore.withPermit {
-                        fetchSegment(segment, tracker, onProgress, onSegmentReady, reusableExisting)
+                        fetchSegment(
+                            segment = segment,
+                            tracker = tracker,
+                            onProgress = onProgress,
+                            onSegmentReady = onSegmentReady,
+                            reused = reusable[segment.index] == true,
+                        )
                     }
                 }
             }
             .awaitAll()
     }
 
-    /** 已存在的分片计入起始进度，续传时进度不会从 0 重新开始。 */
-    private fun seedTracker(playlist: ReplayPlaylist, tracker: SegmentProgressTracker) {
+    /** 仅已确认可复用的分片计入起始进度，续传时进度准确且不会重复计算待重下分片。 */
+    private fun seedTracker(
+        playlist: ReplayPlaylist,
+        tracker: SegmentProgressTracker,
+        reusable: Map<Int, Boolean>,
+    ) {
         var bytes = 0L
         var durationMs = 0L
         var count = 0
         playlist.segments.forEach { segment ->
-            val file = File(directory, "${segment.index}.ts")
-            if (file.isFile && file.length() > 0L) {
+            if (reusable[segment.index] == true) {
+                val file = File(directory, "${segment.index}.ts")
                 bytes += file.length()
                 durationMs += segment.durationMs
                 count++
@@ -90,15 +115,17 @@ internal class ReplaySegmentDownloader(
         tracker: SegmentProgressTracker,
         onProgress: (SegmentProgressTracker.Snapshot) -> Unit,
         onSegmentReady: suspend (ReplaySegment, File) -> Unit,
-        reusableExisting: (ReplaySegment, File) -> Boolean,
+        reused: Boolean,
     ): File {
         val target = File(directory, "${segment.index}.ts")
-        if (target.isFile && target.length() > 0L) {
-            if (reusableExisting(segment, target)) return target
-            // 无权威完整性证据或摘要不一致的旧分片：保守地仅重新下载当前任务该分片。
-            target.delete()
-        }
-        val partial = File(directory, "${segment.index}.ts.part")
+        if (reused && target.isFile && target.length() > 0L) return target
+        if (target.isFile) target.delete()
+        val partial = partialFile(segment)
+        // 同一 index 下其他来源身份/旧命名方式的残片不得继续续写；只清理当前任务目录内该 index 的残片。
+        directory.listFiles { file ->
+            file.isFile && file != partial && file.name.startsWith("${segment.index}.") &&
+                file.name.endsWith(".ts.part")
+        }?.forEach { it.delete() }
         var lastError: Exception? = null
         for (attempt in 1..MAX_ATTEMPTS) {
             coroutineContext.ensureActive()
@@ -122,6 +149,13 @@ internal class ReplaySegmentDownloader(
             "分片 ${segment.index} 下载失败：${lastError?.message ?: "未知错误"}",
             lastError,
         )
+    }
+
+    /** 残片按来源身份隔离：相同 index 但 URL/media sequence 变化时不会错误续写旧残片。 */
+    private fun partialFile(segment: ReplaySegment): File {
+        val identity = segment.sourceFingerprint.lowercase().ifEmpty { "nofp" }
+        val sequence = segment.mediaSequence?.toString() ?: "na"
+        return File(directory, "${segment.index}.$identity.$sequence.ts.part")
     }
 
     private suspend fun downloadOnce(

@@ -1,5 +1,6 @@
 package com.pockt48.lrc_to_cc_video.data.replay.hls
 
+import com.pockt48.lrc_to_cc_video.data.replay.ReplaySegmentIdentity
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadException
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayPlaylist
 import com.pockt48.lrc_to_cc_video.domain.model.ReplaySegment
@@ -16,6 +17,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
  */
 internal object HlsMediaPlaylist {
     private const val EXTINF = "#EXTINF:"
+    private const val MEDIA_SEQUENCE = "#EXT-X-MEDIA-SEQUENCE:"
     private const val ENDLIST = "#EXT-X-ENDLIST"
     private const val STREAM_INF = "#EXT-X-STREAM-INF"
     private const val KEY = "#EXT-X-KEY"
@@ -47,16 +49,37 @@ internal object HlsMediaPlaylist {
         val segments = mutableListOf<ReplaySegment>()
         var totalDurationMs = 0L
         var pendingDurationMs = -1L
+        var mediaSequence: Long? = null
         for (line in lines) {
             if (line.startsWith(EXTINF)) {
                 pendingDurationMs = parseDurationMs(line)
+                continue
+            }
+            if (line.startsWith(MEDIA_SEQUENCE)) {
+                val raw = line.removePrefix(MEDIA_SEQUENCE).trim()
+                val parsed = raw.toLongOrNull()
+                if (parsed == null || parsed < 0L) {
+                    throw ReplayDownloadException("回放播放列表媒体序号无效：$raw")
+                }
+                if (mediaSequence == null) mediaSequence = parsed
                 continue
             }
             if (line.startsWith("#")) continue
             if (pendingDurationMs < 0L) continue
             val url: HttpUrl = base.resolve(line)
                 ?: throw ReplayDownloadException("回放分片地址无效：$line")
-            segments.add(ReplaySegment(segments.size, url.toString(), pendingDurationMs))
+            val index = segments.size
+            val segmentSequence = (mediaSequence ?: 0L) + index.toLong()
+            val fingerprint = ReplaySegmentIdentity.fingerprint(url)
+            segments.add(
+                ReplaySegment(
+                    index = index,
+                    url = url.toString(),
+                    durationMs = pendingDurationMs,
+                    sourceFingerprint = fingerprint,
+                    mediaSequence = segmentSequence,
+                ),
+            )
             totalDurationMs += pendingDurationMs
             pendingDurationMs = -1L
         }

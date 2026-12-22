@@ -179,7 +179,7 @@
     <string name="d3_replay_resume_unavailable">上次分片不可用或已丢失，无法断点续传，需要重新解析并下载。</string>
     <string name="d3_replay_redownload">重新下载</string>
     <string name="d3_replay_redownload_title">重新解析并下载？</string>
-    <string name="d3_replay_redownload_message">重新下载不会复用上次分片，不会自动替换当前项目已选择的素材，也不会覆盖已有有效成片。是否继续？</string>
+    <string name="d3_replay_redownload_message">将按当前播放列表逐片重新校验：仅重新下载身份或完整性不再匹配的分片，保留其余已确认分片；不会自动替换当前项目已选择的素材，也不会覆盖已有有效成片。是否继续？</string>
     <string name="d3_replay_redownload_confirm">重新下载</string>
     <string name="d3_replay_task_detail">任务详情</string>
     <string name="d3_ai_verify_title">核验原请求</string>

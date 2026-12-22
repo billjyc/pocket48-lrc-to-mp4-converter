@@ -1936,12 +1936,14 @@ internal class EditorViewModel @Inject constructor(
         }
     }
 
-    /** 用户显式重新解析并下载：先丢弃旧分片与 journal，再走解析+确认流程，不自动替换底片或覆盖有效成片。 */
+    /**
+     * 用户显式重新解析并下载：保留 journal 与已确认分片，按当前播放列表逐片复核；
+     * 仅重新下载来源身份/完整性不再匹配的分片，不自动替换底片或覆盖有效成片。
+     */
     private fun startReplayRedownload() {
         val current = state.value
-        val link = current.currentSource as? CommentSource.Link ?: return
+        if (current.currentSource !is CommentSource.Link) return
         if (current.replayResolving || current.replayDownload is ReplayDownloadState.Working) return
-        val oldTaskId = replayDownloads.taskId(link.address)
         replayResumeGeneration++
         state.update {
             it.copy(
@@ -1951,21 +1953,9 @@ internal class EditorViewModel @Inject constructor(
                 replaySource = null,
             )
         }
-        viewModelScope.launch {
-            if (oldTaskId != null) {
-                try {
-                    replayDownloads.discard(oldTaskId)
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (error: Exception) {
-                    Log.w(TAG, "Could not discard old replay segments before redownload", error)
-                }
-            }
-            if (state.value.projectId != current.projectId) return@launch
-            lastReplayDownload = ReplayDownloadState.Idle
-            applyReplayDownload()
-            resolveReplayVideo()
-        }
+        lastReplayDownload = ReplayDownloadState.Idle
+        applyReplayDownload()
+        resolveReplayVideo()
     }
 
     private fun submitReplayDownload(source: ReplayMediaSource) {
@@ -1979,15 +1969,7 @@ internal class EditorViewModel @Inject constructor(
         state.update { it.copy(replaySource = null, replayRedownload = false, replayError = null) }
         viewModelScope.launch {
             if (redownload) {
-                currentReplayTaskId?.let { oldId ->
-                    try {
-                        replayDownloads.discard(oldId)
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (error: Exception) {
-                        Log.w(TAG, "Could not discard old replay task before redownload", error)
-                    }
-                }
+                // 仅重置本地可见状态，不删除旧分片与 journal；由协调器按当前播放列表逐片复核复用/重下。
                 lastReplayDownload = ReplayDownloadState.Idle
                 applyReplayDownload()
             }

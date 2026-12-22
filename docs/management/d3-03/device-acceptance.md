@@ -29,6 +29,7 @@
 - P1-02：打开 A 切换已取消 B 不继承项目/素材/请求；B 缺少权威请求拒绝重提；PendingCreate 费用确认但复用原幂等键（JVM）
 - P2-03：`ReplayResumeDeviceTest` 真机验证合法索引、逐 TS 包同步字节、完整包边界截断、后续包损坏、校验后分片变化、提交前复核不删除分片（真机）
 - P2-04：任务切换/退出页面/登出后旧确认失效、双击确认仅恢复一次（JVM + Compose）
+- 最终 HLS 来源身份修复：`ReplayResumeDeviceTest` 并发分片证明合并（3 项）+ 受影响 UI/AI 回归共 **51 项通过**（日志 `d3-03-hls-identity-device.log`）；真实外网播放列表切换联调仍 NOT TESTED
 
 ### 继续验证（PASS）
 
