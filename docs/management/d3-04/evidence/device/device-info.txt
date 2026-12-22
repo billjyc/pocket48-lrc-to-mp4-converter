@@ -1,0 +1,15 @@
+D3-04 device verification context (sanitized)
+date=2026-12-22 (Asia/Shanghai)
+model=NOH-AN00
+brand=HUAWEI
+android_release=12
+sdk=31
+build=NOH-AN00 4.2.0.196(C00E182R6P6)
+display=1344x2772 @560dpi (~384dp default width)
+font_scale=1.0
+stay_on_while_plugged_in=7 (unchanged before/after)
+screen_off_timeout=2147483647 (unchanged before/after)
+debug_package=com.pockt48.lrc_to_cc_video.debug
+test_package=com.pockt48.lrc_to_cc_video.debug.test
+runner=androidx.test.runner.AndroidJUnitRunner
+notes=设备保持解锁亮屏；仅执行测试夹具创建的数据并清理；未修改用户已有项目/素材/作品。

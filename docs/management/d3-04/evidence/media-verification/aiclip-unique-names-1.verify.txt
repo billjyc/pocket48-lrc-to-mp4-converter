@@ -1,0 +1,61 @@
+=== media-verification: aiclip-unique-names-1 ===
+generatedAt=2026-12-22T05:52:05Z
+file=1.mp4
+bytes=411309
+sha256=15c17c0ae0c5526e374ae801859414fd35abe25432125ebbfa90a0a884259f77
+--- format/streams ---
+index=0
+codec_name=aac
+profile=LC
+codec_type=audio
+sample_rate=44100
+channels=2
+r_frame_rate=0/0
+avg_frame_rate=0/0
+time_base=1/44100
+start_time=0.018594
+duration=1.996916
+bit_rate=2067
+nb_frames=86
+index=1
+codec_name=h264
+profile=High
+codec_type=video
+width=960
+height=540
+sample_aspect_ratio=1:1
+pix_fmt=yuv420p
+r_frame_rate=30/1
+avg_frame_rate=30/1
+time_base=1/90000
+start_time=0.000000
+duration=2.000000
+bit_rate=42964
+nb_frames=60
+format_name=mov,mp4,m4a,3gp,3g2,mj2
+start_time=0.000000
+duration=2.015510
+bit_rate=1632575
+--- full-decode ---
+ffmpeg_decode=OK
+--- video-frames ---
+width=960
+height=540
+r_frame_rate=30/1
+avg_frame_rate=30/1
+duration=2.000000
+nb_frames=60
+nb_read_frames=60
+--- video-pts ---
+video_packets=60 first_pts=0.000000 last_pts=1.966667 backwards=0 duplicates=0 max_gap=0.000000
+--- audio-pts ---
+audio_packets=86 first_pts=0.018594 last_pts=1.992290 backwards=0 max_gap=0.000000
+tail_video_last_pts=1.966667 tail_audio_last_pts=1.992290 tail_video_end=2.000000 tail_audio_end=2.015510 tail_raw_end_offset_ms=15.510 tail_video_span=2.000000 tail_audio_span=1.996916 tail_av_track_duration_diff_ms=-3.084
+--- blackdetect ---
+black_segments_ge_0_1s=0
+--- first-last-frame-luma ---
+first_frame_YAVG=32
+last_frame_YAVG=32.3095
+--- sample-frame-md5 ---
+first_frame_md5=MD5=7e40c1758eebec3031f5c9e9943fdc66
+last_frame_md5=MD5=d23152802ad7f389632bf363f44503e3

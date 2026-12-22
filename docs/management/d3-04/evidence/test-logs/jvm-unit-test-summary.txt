@@ -1,0 +1,24 @@
+D3-04 JVM unit test summary (2026-12-22)
+
+Baseline (main 0d66ab7, clean worktree):
+  command: ./gradlew :app:testDebugUnitTest --rerun-tasks --console=plain
+  result : BUILD SUCCESSFUL
+  suites=145 tests=1100 failures=0 errors=0 skipped=0
+
+Final (branch fix/d3-04-final-acceptance):
+  command: ./gradlew :app:testDebugUnitTest --console=plain
+  result : BUILD SUCCESSFUL in 3m 44s (33 actionable tasks: 3 executed, 30 up-to-date)
+  suites=146 tests=1118 failures=0 errors=0 skipped=0
+
+New tests (+18):
+  ReplayNetworkRecoveryTest                        14
+  EditorViewModelTest                              +3
+  AiAudioUploadCoordinatorTest                     +1
+
+Notes:
+  - A prior --rerun-tasks run failed at compileDebugUnitTestKotlin due to macOS .DS_Store
+    appearing inside app/build output during compilation (no test failures).
+    Removed 29 generated .DS_Store files under app/build and reran successfully.
+  - Targeted run also passed: ReplayNetworkRecoveryTest 13, EditorViewModelTest 112,
+    AiAudioUploadCoordinatorTest 35, 0 failures/errors/skipped (before adding the final
+    30%/70% network-drop case; final ReplayNetworkRecoveryTest = 14).
