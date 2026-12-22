@@ -1,6 +1,7 @@
 package com.pockt48.lrc_to_cc_video.ui.ai
 
 import android.view.TextureView
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,11 +35,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.ai.AiHighlightReviewRules
 import com.pockt48.lrc_to_cc_video.domain.ai.AiHighlightRules
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiClipExportItem
@@ -48,6 +52,9 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportAudioTrack
 import com.pockt48.lrc_to_cc_video.domain.model.ExportStage
 import com.pockt48.lrc_to_cc_video.domain.model.GalleryVideo
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceScaffold
+import com.pockt48.lrc_to_cc_video.ui.editor.ExportCancelDialog
+import com.pockt48.lrc_to_cc_video.ui.editor.ExportForegroundNotice
+import com.pockt48.lrc_to_cc_video.ui.editor.KeepScreenOn
 import com.pockt48.lrc_to_cc_video.ui.editor.PauseVideoOnBackground
 import com.pockt48.lrc_to_cc_video.ui.editor.VideoPlayer
 import com.pockt48.lrc_to_cc_video.ui.editor.VideoPlayerStatus
@@ -406,6 +413,7 @@ private fun AiBatchConfirmScreen(state: AiWorkspaceUiState, onEvent: (AiEvent) -
                     .padding(horizontal = inset, vertical = AiPagePadding),
                 verticalArrangement = Arrangement.spacedBy(AiCardSpacing),
             ) {
+                ExportForegroundNotice()
                 AiCard {
                     Text("${allowed.size} 个独立视频", style = MaterialTheme.typography.titleMedium)
                     Text(
@@ -505,6 +513,17 @@ private fun PreparedClipCard(prepared: AiClipPrepared) {
 private fun AiBatchQueueScreen(state: AiWorkspaceUiState, onEvent: (AiEvent) -> Unit) {
     val export = state.clipExport
     val queue = export.queue?.takeIf { it.jobId == state.job.jobId }
+    val active = queue?.active == true
+    val runningIndex = queue?.items?.indexOfFirst { it.status == AiClipExportStatus.Running } ?: -1
+    val runningItem = queue?.items?.getOrNull(runningIndex)
+    KeepScreenOn(active)
+    var confirmCancel by rememberSaveable(queue?.jobId) { mutableStateOf(false) }
+    var cancelRequested by rememberSaveable(queue?.jobId) { mutableStateOf(false) }
+    LaunchedEffect(active, export.error) {
+        if (!active || export.error != null) cancelRequested = false
+    }
+    // D3-03：运行中拦截系统返回，打开取消确认；禁止直接退出队列页。
+    BackHandler(enabled = active) { confirmCancel = true }
     val hasRetryable = queue?.items?.any {
         it.status == AiClipExportStatus.Failed && it.retryable ||
             it.status == AiClipExportStatus.Pending
@@ -513,18 +532,22 @@ private fun AiBatchQueueScreen(state: AiWorkspaceUiState, onEvent: (AiEvent) -> 
     var openError by remember { mutableStateOf<String?>(null) }
     WorkspaceScaffold(
         title = "导出任务",
-        onBack = { onEvent(AiEvent.Back) },
+        onBack = {
+            if (active) confirmCancel = true else onEvent(AiEvent.Back)
+        },
         actions = { if (state.fakeMode) AiFakeBadge() },
         bottomBar = {
             AiBottomBar {
                 if (queue != null && queue.active) {
                     AiSecondaryButton(
-                        "取消当前及剩余导出",
-                        { onEvent(AiEvent.CancelBatchExport) },
+                        if (cancelRequested) stringResource(R.string.d3_export_cancelling)
+                        else "取消当前及剩余导出",
+                        { confirmCancel = true },
                         Modifier.weight(1f).testTag("ai-batch-cancel"),
+                        enabled = !cancelRequested && !confirmCancel,
                     )
                 }
-                if (queue != null && !queue.running && hasRetryable) {
+                if (queue != null && !queue.active && hasRetryable) {
                     AiPrimaryButton(
                         "继续 / 重试未完成片段",
                         { onEvent(AiEvent.RetryFailedClips) },
@@ -550,6 +573,7 @@ private fun AiBatchQueueScreen(state: AiWorkspaceUiState, onEvent: (AiEvent) -> 
                 export.queueError?.let { AiNotice(it, tone = AiNoticeTone.Error) }
                 export.error?.let { AiNotice(it, tone = AiNoticeTone.Error) }
                 openError?.let { AiNotice(it, tone = AiNoticeTone.Error) }
+                if (queue != null && queue.active) ExportForegroundNotice()
                 if (queue == null) {
                     AiEmptyState(
                         symbol = "⇩",
@@ -571,6 +595,29 @@ private fun AiBatchQueueScreen(state: AiWorkspaceUiState, onEvent: (AiEvent) -> 
                         progress = { queue.overallProgress / 100f },
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     )
+                    if (queue.active && runningItem != null) {
+                        Text(
+                            stringResource(
+                                R.string.d3_batch_current_clip,
+                                runningIndex + 1,
+                                queue.totalCount,
+                                runningItem.clip.title,
+                            ),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 6.dp).testTag("ai-batch-current"),
+                        )
+                        Text(
+                            stringResource(
+                                R.string.d3_ai_queue_spec,
+                                runningItem.clip.style.size.width,
+                                runningItem.clip.style.size.height,
+                                runningItem.clip.frameRateFps,
+                            ),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     if (queue.failedCount > 0 || queue.cancelledCount > 0) {
                         Text(
                             "失败 ${queue.failedCount} 个" +
@@ -583,6 +630,7 @@ private fun AiBatchQueueScreen(state: AiWorkspaceUiState, onEvent: (AiEvent) -> 
                 queue.items.forEach { item ->
                     QueueItemCard(
                         item = item,
+                        enabled = !queue.active,
                         onRetry = { onEvent(AiEvent.RetryClip(item.clip.clipId)) },
                         onOpen = { saved ->
                             if (!openVideo(context, saved, share = false)) {
@@ -596,9 +644,7 @@ private fun AiBatchQueueScreen(state: AiWorkspaceUiState, onEvent: (AiEvent) -> 
                         },
                     )
                 }
-                AiNotice(
-                    "失败片段可单独重试；已完成视频不重复生成，也不会被覆盖。导出快照不受之后的审核或模板编辑影响；后台运行受系统条件限制，重新打开后显示实际状态。",
-                )
+                AiNotice(stringResource(R.string.d3_ai_batch_notice))
                 AiNotice(
                     "导出成功后可在剪映中导入成片继续创作；成片不包含 ASR 语音字幕，本功能不烧录字幕。",
                 )
@@ -610,6 +656,20 @@ private fun AiBatchQueueScreen(state: AiWorkspaceUiState, onEvent: (AiEvent) -> 
                 }
             }
         }
+    }
+    if (active && confirmCancel) {
+        ExportCancelDialog(
+            title = stringResource(R.string.d3_ai_batch_cancel_title),
+            message = stringResource(R.string.d3_ai_batch_cancel_message),
+            confirmEnabled = !cancelRequested,
+            onConfirm = {
+                confirmCancel = false
+                cancelRequested = true
+                onEvent(AiEvent.CancelBatchExport)
+            },
+            onContinue = { confirmCancel = false },
+            tagPrefix = "ai.batch.cancel",
+        )
     }
 }
 
@@ -630,10 +690,12 @@ private fun AiClipExportItem.toGalleryVideo(): GalleryVideo {
 @Composable
 private fun QueueItemCard(
     item: AiClipExportItem,
+    enabled: Boolean,
     onRetry: () -> Unit,
     onOpen: (GalleryVideo) -> Unit,
     onShare: (GalleryVideo) -> Unit,
 ) {
+    // enabled 仅控制会离开应用的打开/分享入口；失败片段重试只把该片段排回队列，不提前启动新导出。
     val clip = item.clip
     AiCard(Modifier.testTag("ai-clip-item-${clip.highlightId}")) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
@@ -697,11 +759,13 @@ private fun QueueItemCard(
                             "打开成片",
                             { onOpen(saved) },
                             Modifier.weight(1f).testTag("ai-clip-open-${clip.highlightId}"),
+                            enabled = enabled,
                         )
                         AiSecondaryButton(
                             "分享 / 导入剪映",
                             { onShare(saved) },
                             Modifier.weight(1f).testTag("ai-clip-share-${clip.highlightId}"),
+                            enabled = enabled,
                         )
                     }
                 }

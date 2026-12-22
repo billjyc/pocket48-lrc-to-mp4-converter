@@ -3032,7 +3032,9 @@ internal class AiWorkspaceViewModel @Inject constructor(
             } catch (error: Exception) {
                 Log.w(TAG, "Could not retry AI clip export", error)
                 if (isCurrent(context)) {
-                    mutableState.update { it.copy(clipExport = it.clipExport.copy(error = "重试导出失败，请稍后再试")) }
+                    val message = error.localizedMessage?.takeIf { it.isNotBlank() }
+                        ?: "重试导出失败，请稍后再试"
+                    mutableState.update { it.copy(clipExport = it.clipExport.copy(error = message)) }
                 }
             }
         }

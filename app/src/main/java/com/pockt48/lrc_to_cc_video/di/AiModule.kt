@@ -207,6 +207,7 @@ internal abstract class AiModule {
             authorizer: AiClipExportAuthorizer,
             store: AiClipQueueStore,
             @Named("aiTaskScope") taskScope: CoroutineScope,
+            foreground: com.pockt48.lrc_to_cc_video.data.export.ExportForegroundSession,
         ): AiClipExports = AiClipExportCoordinator(
             exports = exports,
             assets = assets,
@@ -214,6 +215,7 @@ internal abstract class AiModule {
             authorizer = authorizer,
             store = store,
             taskScope = taskScope,
+            foreground = foreground,
         )
 
         @Provides

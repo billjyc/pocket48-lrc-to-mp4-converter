@@ -287,7 +287,7 @@ internal fun ImportScreen(
             Column(
                 Modifier.navigationBarsPadding().imePadding().verticalScroll(rememberScrollState())
                     .padding(horizontal = WorkspaceSpacing.large)
-                    .padding(bottom = WorkspaceSpacing.large),
+                    .padding(bottom = WorkspaceSpacing.large).testTag("import.sheet"),
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.medium)) {
                     Text(stringResource(R.string.editor_import), style = MaterialTheme.typography.headlineSmall)

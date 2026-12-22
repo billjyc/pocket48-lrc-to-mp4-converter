@@ -417,12 +417,42 @@ internal class FileAiClipQueueStore(
         withContext(ioDispatcher) {
             val bytes = AiClipCodec.encodeQueue(queue).toByteArray(Charsets.UTF_8)
             try {
-                writeAtomic(fileFor(scope, queue.jobId), bytes)
+                val file = fileFor(scope, queue.jobId)
+                file.parentFile?.takeIf { !it.isDirectory }?.mkdirs()
+                writeAtomic(file, bytes)
             } catch (error: IOException) {
                 throw IllegalStateException("无法保存导出队列", error)
             }
         }
     }
+
+    override suspend fun listReadOnly(scope: AiAccountScope): com.pockt48.lrc_to_cc_video.domain.ai.repository.AiClipQueueListResult =
+        withContext(ioDispatcher) {
+            val dir = File(rootDirectory, sha256Hex(scope.key()))
+            if (!dir.exists()) return@withContext com.pockt48.lrc_to_cc_video.domain.ai.repository.AiClipQueueListResult()
+            if (!dir.isDirectory) {
+                return@withContext com.pockt48.lrc_to_cc_video.domain.ai.repository.AiClipQueueListResult(
+                    unreadable = listOf("片段导出目录不可读"),
+                )
+            }
+            val files = dir.listFiles { file -> file.isFile && file.name.endsWith(".json") }
+                ?: return@withContext com.pockt48.lrc_to_cc_video.domain.ai.repository.AiClipQueueListResult(
+                    unreadable = listOf("无法列出片段导出目录"),
+                )
+            val queues = ArrayList<AiClipExportQueue>(files.size)
+            val errors = ArrayList<String>()
+            for (file in files) {
+                try {
+                    val raw = file.readText(Charsets.UTF_8)
+                    val jobId = org.json.JSONObject(raw).optString("job_id").takeIf { it.isNotBlank() }
+                        ?: error("缺少 job_id")
+                    queues += AiClipCodec.decodeQueue(jobId, raw)
+                } catch (_: Exception) {
+                    errors += "片段导出队列损坏"
+                }
+            }
+            com.pockt48.lrc_to_cc_video.domain.ai.repository.AiClipQueueListResult(queues, errors)
+        }
 
     private fun fileFor(scope: AiAccountScope, jobId: String): File =
         File(File(rootDirectory, sha256Hex(scope.key())), "${sha256Hex(jobId)}.json")

@@ -166,6 +166,8 @@ internal fun EditorWorkspaceScreen(
     onAiEvent: ((AiEvent) -> Unit)? = null,
 ) {
     val panel = state.panel
+    val activeBatch = state.projectExport?.takeIf { state.projectExportVisible }
+    val exportLocked = activeBatch?.active == true
     BackHandler(enabled = playback.previewActive) { playback.exitPreview() }
     LaunchedEffect(state.projectId, state.video?.takeIf { it.available }?.id, state.video?.takeIf { it.available }?.fingerprint) {
         val usable = state.video?.takeIf { it.available }
@@ -175,6 +177,12 @@ internal fun EditorWorkspaceScreen(
     var showSolidRegion by rememberSaveable(state.importRevision) { mutableStateOf(false) }
     var showOutputOverlay by rememberSaveable { mutableStateOf(false) }
     var showExportSettings by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(exportLocked) {
+        if (exportLocked) {
+            showOutputOverlay = false
+            showExportSettings = false
+        }
+    }
     var confirmReset by rememberSaveable { mutableStateOf(false) }
     var confirmApplyDefaults by rememberSaveable { mutableStateOf(false) }
     var confirmAiDownload by rememberSaveable { mutableStateOf(false) }
@@ -188,7 +196,8 @@ internal fun EditorWorkspaceScreen(
     LaunchedEffect(picture?.image, style.size) { onOutputRequest(style) }
     BackHandler(enabled = showOutputOverlay) { showOutputOverlay = false }
     BackHandler(enabled = state.projectExportVisible && state.projectExport != null) {
-        onEvent(EditorUiEvent.DismissProjectExport)
+        // 运行中由批量导出面板内部的确认对话框处理，不能直接收起。
+        if (state.projectExport?.active != true) onEvent(EditorUiEvent.DismissProjectExport)
     }
     BackHandler(enabled = showExportSettings && !state.projectExportVisible) {
         showExportSettings = false
@@ -226,7 +235,7 @@ internal fun EditorWorkspaceScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = { if (!exportLocked) onBack() }, enabled = !exportLocked) {
                         Icon(
                             painterResource(R.drawable.ic_workspace_back),
                             contentDescription = stringResource(R.string.workspace_back),
@@ -248,7 +257,8 @@ internal fun EditorWorkspaceScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Surface(
-                                onClick = { showOutputOverlay = !showOutputOverlay },
+                                onClick = { if (!exportLocked) showOutputOverlay = !showOutputOverlay },
+                                enabled = !exportLocked,
                                 shape = MaterialTheme.shapes.large,
                                 color = MaterialTheme.colorScheme.surfaceVariant,
                                 modifier = Modifier.heightIn(min = WorkspaceSpacing.touch)
@@ -284,7 +294,7 @@ internal fun EditorWorkspaceScreen(
                                         onGenerate()
                                     }
                                 },
-                                enabled = state.canExport && state.frameRateAuthorizedForExport,
+                                enabled = state.canExport && state.frameRateAuthorizedForExport && !exportLocked,
                                 modifier = Modifier.heightIn(min = WorkspaceSpacing.touch)
                                     .testTag("workspace.export")
                                     .semantics { contentDescription = startExportLabel },
@@ -308,7 +318,7 @@ internal fun EditorWorkspaceScreen(
             Surface(color = MaterialTheme.colorScheme.surface) {
                 Column(Modifier.navigationBarsPadding().testTag("editor-tool-bar")) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    EditorPanelBar(panel) { target ->
+                    EditorPanelBar(panel, enabled = !exportLocked) { target ->
                         showOutputOverlay = false
                         showExportSettings = false
                         if (height == PanelHeight.Collapsed) height = PanelHeight.Normal
@@ -355,6 +365,17 @@ internal fun EditorWorkspaceScreen(
                 ) {
                     Column(Modifier.fillMaxSize()) {
                         PanelHandle(height) { height = it }
+                        // 导出设置/批量面板关闭后，提交前校验或启动失败的错误仍需在当前工作台可见。
+                        if (activeBatch == null && !showExportSettings) {
+                            state.projectExportError?.let { message ->
+                                WorkspaceMessage(
+                                    message,
+                                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
+                                        .testTag("workspace.export.error"),
+                                    error = true,
+                                )
+                            }
+                        }
                         if (height != PanelHeight.Collapsed) {
                             panelStates.SaveableStateProvider(panel.name) {
                                 val scroll = rememberScrollState()
@@ -511,7 +532,6 @@ internal fun EditorWorkspaceScreen(
                     }
                 }
             }
-            val activeBatch = state.projectExport?.takeIf { state.projectExportVisible }
             if (activeBatch != null) {
                 val scrimInteraction = remember { MutableInteractionSource() }
                 Box(
@@ -521,7 +541,9 @@ internal fun EditorWorkspaceScreen(
                         .clickable(
                             interactionSource = scrimInteraction,
                             indication = null,
-                            onClick = { onEvent(EditorUiEvent.DismissProjectExport) },
+                            onClick = {
+                                if (!activeBatch.active) onEvent(EditorUiEvent.DismissProjectExport)
+                            },
                         ),
                 )
                 Surface(
@@ -544,6 +566,7 @@ internal fun EditorWorkspaceScreen(
                             onRecheck = { itemId -> onEvent(EditorUiEvent.RecheckProjectExportItem(itemId)) },
                             onCancel = { onEvent(EditorUiEvent.CancelProjectExport) },
                             onDismiss = { onEvent(EditorUiEvent.DismissProjectExport) },
+                            outputSpec = "${state.style.size.width}×${state.style.size.height} · ${state.effectiveFrameRateFps} FPS",
                         )
                     }
                 }
@@ -812,17 +835,36 @@ internal fun WorkspaceTransport(playback: EditorPlayback, durationUs: Long, enab
     val length = playback.endUs(durationUs) - playback.startUs
     val end = timestamp(length.coerceAtLeast(0L) / 1_000).substringBefore('.')
     val seekLabel = stringResource(R.string.workspace_seek)
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { playback.toggle(durationUs) }, enabled = enabled) {
-            WorkspaceGlyph(if (playback.playing) Glyph.Pause else Glyph.Play,
-                stringResource(if (playback.playing) R.string.editor_pause else R.string.editor_play), tint = ViewerForeground)
+    val largeFont = LocalDensity.current.fontScale >= 1.5f
+    if (largeFont) {
+        // 大字号下把滑动条放到第二行，时间保持单行不拆字，避免与播放/全屏按钮挤压。
+        Column(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { playback.toggle(durationUs) }, enabled = enabled) {
+                    WorkspaceGlyph(if (playback.playing) Glyph.Pause else Glyph.Play,
+                        stringResource(if (playback.playing) R.string.editor_pause else R.string.editor_play), tint = ViewerForeground)
+                }
+                TransportTimeText(playback, length, Modifier.weight(1f))
+                if (onFullscreen != null) IconButton(onClick = onFullscreen, enabled = enabled) {
+                    WorkspaceGlyph(Glyph.Fullscreen, stringResource(R.string.workbench_fullscreen), tint = ViewerForeground)
+                }
+            }
+            TransportSeekSlider(playback, durationUs, length, enabled, seekLabel,
+                Modifier.fillMaxWidth().padding(horizontal = 10.dp))
         }
-        TransportTimeText(playback, length, Modifier)
-        TransportSeekSlider(playback, durationUs, length, enabled, seekLabel, Modifier.weight(1f).padding(horizontal = 6.dp))
-        Text(end, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelMedium,
-            color = ViewerSecondary)
-        if (onFullscreen != null) IconButton(onClick = onFullscreen, enabled = enabled) {
-            WorkspaceGlyph(Glyph.Fullscreen, stringResource(R.string.workbench_fullscreen), tint = ViewerForeground)
+    } else {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { playback.toggle(durationUs) }, enabled = enabled) {
+                WorkspaceGlyph(if (playback.playing) Glyph.Pause else Glyph.Play,
+                    stringResource(if (playback.playing) R.string.editor_pause else R.string.editor_play), tint = ViewerForeground)
+            }
+            TransportTimeText(playback, length, Modifier)
+            TransportSeekSlider(playback, durationUs, length, enabled, seekLabel, Modifier.weight(1f).padding(horizontal = 6.dp))
+            Text(end, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelMedium,
+                color = ViewerSecondary, maxLines = 1, softWrap = false)
+            if (onFullscreen != null) IconButton(onClick = onFullscreen, enabled = enabled) {
+                WorkspaceGlyph(Glyph.Fullscreen, stringResource(R.string.workbench_fullscreen), tint = ViewerForeground)
+            }
         }
     }
 }
@@ -839,6 +881,7 @@ private fun TransportTimeText(playback: EditorPlayback, length: Long, modifier: 
         style = MaterialTheme.typography.labelMedium,
         color = ViewerForeground,
         maxLines = 1,
+        softWrap = false,
     )
 }
 
@@ -867,7 +910,7 @@ private fun TransportSeekSlider(
 }
 
 @Composable
-private fun EditorPanelBar(selected: Panel, onSelect: (Panel) -> Unit) {
+private fun EditorPanelBar(selected: Panel, enabled: Boolean = true, onSelect: (Panel) -> Unit) {
     val density = LocalDensity.current
     CompositionLocalProvider(
         LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.3f)),
@@ -884,7 +927,7 @@ private fun EditorPanelBar(selected: Panel, onSelect: (Panel) -> Unit) {
                 Column(
                     Modifier.weight(1f).heightIn(min = 60.dp)
                         .testTag("workspace.panel.${panel.semanticKey()}")
-                        .selectable(selected = active, role = Role.Tab, onClick = { onSelect(panel) })
+                        .selectable(selected = active, enabled = enabled, role = Role.Tab, onClick = { onSelect(panel) })
                         .semantics { contentDescription = description }
                         .padding(horizontal = 1.dp, vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,

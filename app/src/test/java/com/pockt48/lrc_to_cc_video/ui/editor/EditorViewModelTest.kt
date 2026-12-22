@@ -2145,6 +2145,33 @@ class EditorViewModelTest {
         }
     }
 
+    @Test
+    fun permissionReturnedAfterAppEnteredBackgroundDoesNotStartExport() {
+        val foreground = com.pockt48.lrc_to_cc_video.data.export.ExportForegroundSession().apply {
+            attachHost()
+            onActivityResumed()
+        }
+        exercise(foreground = foreground) { model, exports ->
+            model.openFileFixture("content://permission-background")
+            advanceUntilIdle()
+            model.onEvent(EditorUiEvent.Generate(ExportPermission.Notifications))
+            advanceUntilIdle()
+            assertTrue(model.takePermissionRequest(ExportPermission.Notifications))
+
+            // 权限对话框返回时应用已进入后台/锁屏：不得提交导出，也不把后台当成用户取消。
+            foreground.onActivityPaused()
+            foreground.onActivityStopped(changingConfigurations = false)
+            model.onEvent(EditorUiEvent.PermissionReturned(ExportPermission.Notifications, true))
+            advanceUntilIdle()
+
+            assertTrue(exports.plans.isEmpty())
+            val state = model.uiState.value
+            assertTrue(state.exportError.orEmpty().contains("前台"))
+            assertFalse(state.submitting)
+            assertFalse(state.awaitingPermission)
+        }
+    }
+
     private fun exerciseWithVideos(
         videos: com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets,
         style: VideoStyle = VideoStyle(),
@@ -2608,6 +2635,72 @@ class EditorViewModelTest {
         }
     }
 
+    @Test
+    fun frameRateAndExportModePersistenceFailureRevertsOptimisticDisplayAndShowsError() = runTest {
+        val drafts = RecordingDrafts(restoredDraft(frameRateFps = 30))
+        exercise(drafts = drafts, videos = AvailableVideos) { model, _ ->
+            model.onEvent(EditorUiEvent.ExportModeChanged(ExportMode.PureDanmu))
+            advanceUntilIdle()
+            assertEquals(ExportMode.PureDanmu, model.uiState.value.exportMode)
+
+            drafts.failUpdateExportMode = true
+            model.onEvent(EditorUiEvent.ExportModeChanged(ExportMode.Composition))
+            advanceUntilIdle()
+            val modeFailed = model.uiState.value
+            assertEquals(ExportMode.PureDanmu, modeFailed.exportMode)
+            assertTrue(modeFailed.settingsError?.contains("导出模式") == true)
+
+            drafts.failUpdateFrameRate = true
+            model.onEvent(EditorUiEvent.FrameRateChanged(60))
+            advanceUntilIdle()
+            val fpsFailed = model.uiState.value
+            assertEquals(30, fpsFailed.frameRateFps)
+            assertEquals(30, fpsFailed.effectiveFrameRateFps)
+            assertTrue(fpsFailed.settingsError?.contains("帧率") == true)
+        }
+    }
+
+    @Test
+    fun persistenceFailureOfPreviousProjectDoesNotLeakErrorIntoNextProject() = runTest {
+        val drafts = RecordingDrafts(restoredDraft(frameRateFps = 30))
+        exercise(drafts = drafts, videos = AvailableVideos) { model, _ ->
+            drafts.failUpdateFrameRate = true
+            model.onEvent(EditorUiEvent.FrameRateChanged(60))
+            advanceUntilIdle()
+            assertTrue(model.uiState.value.settingsError?.contains("帧率") == true)
+
+            drafts.failUpdateFrameRate = false
+            model.openFileFixture("content://second")
+            advanceUntilIdle()
+            val next = model.uiState.value
+            assertNotEquals("restored", next.projectId)
+            assertNull("切换项目后不得继承上一个项目的保存错误", next.settingsError)
+        }
+    }
+
+    @Test
+    fun styleSaveFailureFromPreviousProjectDoesNotMarkCurrentProjectAsFailed() = runTest {
+        val drafts = RecordingDrafts(restoredDraft(frameRateFps = 30))
+        exercise(drafts = drafts, videos = AvailableVideos) { model, _ ->
+            model.onEvent(EditorUiEvent.OffsetChanged("1"))
+            advanceUntilIdle()
+            drafts.failUpdateStyle = true
+            // 触发当前项目样式保存失败。
+            model.onEvent(EditorUiEvent.OffsetChanged("2"))
+            advanceUntilIdle()
+            assertTrue(model.uiState.value.settingsError?.contains("样式") == true)
+
+            // 清除旧项目错误后，旧项目迟到的保存失败不应写入新项目。
+            drafts.failUpdateStyle = false
+            model.onEvent(EditorUiEvent.OffsetChanged("0"))
+            advanceUntilIdle()
+            assertNull(model.uiState.value.settingsError)
+            model.openFileFixture("content://second")
+            advanceUntilIdle()
+            assertNull(model.uiState.value.settingsError)
+        }
+    }
+
     private fun restoredDraft(
         exportMode: ExportMode? = null,
         source: CommentSource? = null,
@@ -2822,6 +2915,8 @@ class EditorViewModelTest {
             tracker = RequestGenerationTracker(),
         ),
         savedState: SavedStateHandle = SavedStateHandle(),
+        foreground: com.pockt48.lrc_to_cc_video.data.export.ExportForegroundSession =
+            com.pockt48.lrc_to_cc_video.data.export.ExportForegroundSession(),
         test: suspend TestScope.(EditorViewModel, FakeExports) -> Unit) = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
@@ -2848,6 +2943,7 @@ class EditorViewModelTest {
             projectExportPlanner = planner,
             projectExports = projectExports,
             savedState = savedState,
+            foreground = foreground,
         )
         try {
             advanceUntilIdle()
@@ -2979,6 +3075,10 @@ class EditorViewModelTest {
         val positions = mutableListOf<Pair<String, Long>>()
         val styleEdits = mutableListOf<Triple<String, VideoStyle, ExportRange?>>()
         val replaced = mutableListOf<com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft>()
+        var failUpdateStyle = false
+        var failUpdateExportMode = false
+        var failUpdateFrameRate = false
+        var failUpdateVideoBinding = false
         override suspend fun restore() = persisted
         override suspend fun open(id: String) =
             replaced.lastOrNull { it.id == id } ?: persisted?.takeIf { it.id == id }
@@ -2988,6 +3088,7 @@ class EditorViewModelTest {
         override suspend fun rename(id: String, name: String) = Unit
         override suspend fun delete(id: String) = Unit
         override suspend fun updateStyle(id: String, style: VideoStyle, range: ExportRange?) {
+            if (failUpdateStyle) throw java.io.IOException("disk full")
             styleEdits += Triple(id, style, range)
             val current = persisted
             if (current?.id == id) {
@@ -3002,6 +3103,7 @@ class EditorViewModelTest {
             videoSourceId: String?,
             selection: com.pockt48.lrc_to_cc_video.domain.model.VideoSelection,
         ) {
+            if (failUpdateVideoBinding) throw java.io.IOException("disk full")
             videoRefs += id to videoSourceId
             videoBindings += Triple(id, videoSourceId, selection)
             persisted?.takeIf { it.id == id }?.let { current ->
@@ -3016,9 +3118,11 @@ class EditorViewModelTest {
             positions += id to positionUs
         }
         override suspend fun updateExportMode(id: String, mode: ExportMode) {
+            if (failUpdateExportMode) throw java.io.IOException("disk full")
             exportModes += mode
         }
         override suspend fun updateFrameRate(id: String, frameRateFps: Int?) {
+            if (failUpdateFrameRate) throw java.io.IOException("disk full")
             frameRates += id to frameRateFps
         }
     }

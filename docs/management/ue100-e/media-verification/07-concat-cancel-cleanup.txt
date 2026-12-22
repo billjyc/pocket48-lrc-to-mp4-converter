@@ -1,0 +1,3 @@
+cancel task=20261221-232534-969-59aac42e-2ff6-4672-a4b2-f4667f0ebd2f tempExistedBeforeCancel=true tempExistsAfter=false
+journalStatus=cancelled journalUri='' bytes=0
+publishedMatches=[]

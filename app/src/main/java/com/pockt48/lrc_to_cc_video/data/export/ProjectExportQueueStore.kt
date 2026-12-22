@@ -13,11 +13,19 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
+internal data class ProjectExportQueueReadResult(
+    val records: List<ProjectExportQueueRecord>,
+    val errors: List<String> = emptyList(),
+)
+
 /** UE-07 批量分别导出队列持久化：按项目保存最近一批，进程重启后可恢复状态与失败重试。 */
 internal interface ProjectExportQueueStore {
     suspend fun load(projectId: String?): ProjectExportQueueRecord?
     suspend fun save(record: ProjectExportQueueRecord)
     suspend fun clear(projectId: String?)
+
+    /** D3-02 只读枚举全部项目最近队列；不调用 restore、不切换当前执行/编辑项目。 */
+    suspend fun readAll(): ProjectExportQueueReadResult = ProjectExportQueueReadResult(emptyList())
 }
 
 internal class FileProjectExportQueueStore(
@@ -76,6 +84,32 @@ internal class FileProjectExportQueueStore(
         }
     }
 
+    override suspend fun readAll(): ProjectExportQueueReadResult = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            if (!rootDirectory.exists()) return@withLock ProjectExportQueueReadResult(emptyList())
+            if (!rootDirectory.isDirectory) {
+                return@withLock ProjectExportQueueReadResult(emptyList(), listOf("队列目录不可读"))
+            }
+            val files = rootDirectory.listFiles { file -> file.isFile && file.name.endsWith(".json") }
+                ?: return@withLock ProjectExportQueueReadResult(emptyList(), listOf("无法列出队列目录"))
+            val records = ArrayList<ProjectExportQueueRecord>(files.size)
+            val errors = ArrayList<String>()
+            for (file in files) {
+                try {
+                    val raw = AtomicFile(file).openRead().bufferedReader(Charsets.UTF_8).use { it.readText() }
+                    val decoded = ProjectExportQueueCodec.decode(raw)
+                    if (decoded == null) errors += "项目队列记录损坏" else records += decoded
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    Log.w(TAG, "Could not read project export queue ${file.name}", error)
+                    errors += "项目队列记录损坏"
+                }
+            }
+            ProjectExportQueueReadResult(records, errors)
+        }
+    }
+
     private fun fileFor(projectId: String?): File {
         val safe = projectId?.takeIf { it.isNotBlank() }?.replace(Regex("[^A-Za-z0-9._-]"), "_") ?: "default"
         return File(rootDirectory, "$safe.json")
@@ -104,5 +138,9 @@ internal class InMemoryProjectExportQueueStore(
 
     override suspend fun clear(projectId: String?) {
         mutex.withLock { records.remove(projectId) }
+    }
+
+    override suspend fun readAll(): ProjectExportQueueReadResult = mutex.withLock {
+        ProjectExportQueueReadResult(records.values.toList())
     }
 }

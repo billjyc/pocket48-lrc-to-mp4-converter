@@ -38,6 +38,7 @@ import androidx.media3.transformer.Transformer
 import com.pockt48.lrc_to_cc_video.data.export.CommentRenderer
 import com.pockt48.lrc_to_cc_video.data.export.ExportEncoderCapture
 import com.pockt48.lrc_to_cc_video.data.export.ExportEncoderControl
+import com.pockt48.lrc_to_cc_video.data.export.ExportForegroundInterruptedException
 import com.pockt48.lrc_to_cc_video.data.export.scanAvcSurfaceEncoders
 import com.pockt48.lrc_to_cc_video.data.image.BackgroundImageFiles
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
@@ -481,6 +482,10 @@ internal class Media3ExportEngine @Inject constructor(
                     val holder = ProgressHolder()
                     var lastPercent = 0
                     while (isActive) {
+                        // P2-01：暂停/撤销期间进度循环同样等待准入；系统撤销立即终止编码，不留残片。
+                        if (!encoderControl.foregroundGate.awaitAdmission()) {
+                            throw ExportForegroundInterruptedException()
+                        }
                         delay(PROGRESS_INTERVAL_MS)
                         val state = withContext(main) { transformer.getProgress(holder) }
                         // 静态图片输入时 Transformer 从第一帧起就返回 100，不能当作进度；
@@ -498,6 +503,9 @@ internal class Media3ExportEngine @Inject constructor(
                     }
                 }
                 try {
+                    if (!encoderControl.foregroundGate.awaitAdmission()) {
+                        throw ExportForegroundInterruptedException()
+                    }
                     withContext(main) { start(transformer) }
                     awaitCompletion(transformer)
                 } finally {

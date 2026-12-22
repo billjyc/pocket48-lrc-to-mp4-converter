@@ -126,6 +126,26 @@ internal object AiJobSnapshotRules {
     fun markResultPending(snapshot: AiJobSnapshot, nowMs: Long): AiJobSnapshot =
         if (snapshot.resultSyncPending) snapshot else snapshot.copy(resultSyncPending = true, updatedAtMs = nowMs)
 
+    /**
+     * D3 Review P1-02 存储层兜底：拒绝旧 revision、旧结果版本或丢失已有结果的快照覆盖新持久化状态。
+     * 正常的同 revision 结果同步（resultSyncPending/resultVersion 前进）仍然允许写入。
+     */
+    fun acceptsSnapshotWrite(existing: AiJobSnapshot?, incoming: AiJobSnapshot): Boolean {
+        if (existing == null) return true
+        if (existing.jobId != incoming.jobId) return false
+        if (incoming.status.revision < existing.status.revision) return false
+        if (incoming.latestResultVersion < existing.latestResultVersion) return false
+        val existingResult = existing.result
+        val incomingResult = incoming.result
+        if (existingResult != null && incomingResult == null &&
+            incoming.resultVersion <= existing.resultVersion &&
+            incoming.status.resultVersion <= existing.status.resultVersion
+        ) {
+            return false
+        }
+        return true
+    }
+
     /** 已取得结果版本与状态声明的 result_version 是否一致；不一致时需重新刷新状态。 */
     fun isResultConsistentWithStatus(snapshot: AiJobSnapshot): Boolean {
         val result = snapshot.result ?: return snapshot.status.resultVersion <= 0

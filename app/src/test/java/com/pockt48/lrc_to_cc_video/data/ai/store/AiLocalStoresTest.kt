@@ -8,12 +8,15 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobSnapshot
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiOperationKind
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiOperationRecord
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiOperationState
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiProjectBinding
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiSourceIdentity
 import com.pockt48.lrc_to_cc_video.domain.ai.model.StoredAiCredentials
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiJournalLoadResult
 import java.io.File
 import java.util.Base64
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -92,6 +95,69 @@ class AiLocalStoresTest {
         val jobFile = root.walkTopDown().first { it.isFile && it.name.endsWith(".json") }
         jobFile.writeText("corrupt")
         assertNull(store.load(demoScope, "job_demo"))
+    }
+
+    @Test
+    fun snapshotAndBindingStoresNotifyAfterPersistAndRejectStaleSnapshotsConsistently() = runTest {
+        val fileSnapshots = FileAiSnapshotStore(tempFolder.newFolder("snap-files"), Dispatchers.Unconfined)
+        val memorySnapshots = InMemoryAiSnapshotStore()
+        val stores = listOf(fileSnapshots, memorySnapshots)
+        val baseStatus = examples.status.copy(revision = 2L, resultVersion = 1L)
+        val base = AiJobSnapshot(
+            jobId = "job_demo",
+            status = baseStatus,
+            source = AiSourceIdentity("local_demo", "demo-fingerprint", 901000L),
+            result = examples.result,
+            resultVersion = 1L,
+            resultSyncPending = false,
+            updatedAtMs = 100L,
+        )
+        val stale = base.copy(status = baseStatus.copy(revision = 1L), updatedAtMs = 50L)
+        val newer = base.copy(status = baseStatus.copy(revision = 3L), updatedAtMs = 200L)
+        stores.forEach { store ->
+            val notifications = java.util.concurrent.atomic.AtomicInteger(0)
+            val job = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                store.changes.collect { notifications.incrementAndGet() }
+            }
+            store.save(demoScope, base)
+            assertEquals(1, notifications.get())
+            assertEquals(base, store.load(demoScope, "job_demo"))
+            // 旧 revision 覆盖被拒绝且不触发变更通知。
+            store.save(demoScope, stale)
+            assertEquals(1, notifications.get())
+            assertEquals(2L, store.load(demoScope, "job_demo")?.status?.revision)
+            store.save(demoScope, newer)
+            assertEquals(2, notifications.get())
+            assertEquals(3L, store.load(demoScope, "job_demo")?.status?.revision)
+            job.cancel()
+        }
+
+        val fileBindings = FileAiProjectBindingStore(tempFolder.newFolder("bindings-files"), Dispatchers.Unconfined)
+        val memoryBindings = InMemoryAiProjectBindingStore()
+        listOf(fileBindings, memoryBindings).forEach { store ->
+            val notifications = java.util.concurrent.atomic.AtomicInteger(0)
+            val job = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                store.changes.collect { notifications.incrementAndGet() }
+            }
+            val binding = AiProjectBinding(
+                operationId = "op-1",
+                projectId = "project-1",
+                assetId = "asset-1",
+                fingerprint = "fp-1",
+                taskId = "task-1",
+                jobId = "job-1",
+                updatedAtMs = 10L,
+            )
+            store.save(demoScope, binding)
+            assertEquals(1, notifications.get())
+            store.updateJob(demoScope, "task-1", "job-2", 20L)
+            assertEquals(2, notifications.get())
+            store.updateResult(demoScope, "job-2", 2L, "job-2", 30L)
+            assertEquals(3, notifications.get())
+            store.deleteByTask(demoScope, "task-1")
+            assertEquals(4, notifications.get())
+            job.cancel()
+        }
     }
 
     @Test

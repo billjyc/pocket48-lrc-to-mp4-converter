@@ -110,6 +110,8 @@ internal class EditorViewModel @Inject constructor(
     private val projectExportPlanner: ProjectExportPlanner,
     private val projectExports: ProjectExportCoordinator,
     private val savedState: SavedStateHandle = SavedStateHandle(),
+    private val foreground: com.pockt48.lrc_to_cc_video.data.export.ExportForegroundSession =
+        com.pockt48.lrc_to_cc_video.data.export.ExportForegroundSession(),
 ) : ViewModel() {
     private val state = MutableStateFlow(EditorUiState())
     val uiState = state.asStateFlow()
@@ -638,9 +640,10 @@ internal class EditorViewModel @Inject constructor(
             is EditorUiEvent.ExportModeChanged -> {
                 val current = state.value
                 if (current.exportMode != event.mode && event.mode.allowedFor(current.video)) {
+                    val previous = manualExportMode
                     manualExportMode = event.mode
                     state.update { it.copy(exportMode = event.mode) }
-                    saveExportMode(event.mode)
+                    saveExportMode(event.mode, previous)
                 }
             }
             is EditorUiEvent.FrameRateChanged -> changeProjectFrameRate(event.frameRateFps)
@@ -1899,7 +1902,7 @@ internal class EditorViewModel @Inject constructor(
     private fun exportModeFor(video: VideoAsset?): ExportMode =
         manualExportMode?.takeIf { it.allowedFor(video) } ?: ExportMode.defaultFor(video)
 
-    private fun saveExportMode(mode: ExportMode) {
+    private fun saveExportMode(mode: ExportMode, previousMode: ExportMode?) {
         val id = draftId ?: return
         viewModelScope.launch {
             try {
@@ -1909,7 +1912,15 @@ internal class EditorViewModel @Inject constructor(
                 throw cancelled
             } catch (error: Exception) {
                 Log.w(TAG, "Could not save the export mode", error)
-                state.update { it.copy(settingsError = "无法保存导出模式") }
+                // 仅对仍属于该项目的界面回滚并提示，避免旧项目的失败信息或状态污染当前项目。
+                if (draftId == id && manualExportMode == mode) {
+                    manualExportMode = previousMode
+                    state.update {
+                        if (it.projectId == id) {
+                            it.copy(exportMode = exportModeFor(it.video), settingsError = "无法保存导出模式")
+                        } else it
+                    }
+                }
             }
         }
     }
@@ -1923,6 +1934,8 @@ internal class EditorViewModel @Inject constructor(
         val current = state.value
         val id = draftId ?: return
         if (!current.ready || current.frameRateFps == frameRateFps) return
+        val previousFrameRateFps = current.frameRateFps
+        val previousInvalidType = current.frameRateInvalidType
         state.update { it.copy(frameRateFps = frameRateFps, frameRateInvalidType = false) }
         viewModelScope.launch {
             try {
@@ -1932,7 +1945,17 @@ internal class EditorViewModel @Inject constructor(
                 throw cancelled
             } catch (error: Exception) {
                 Log.w(TAG, "Could not save the project frame rate", error)
-                state.update { it.copy(settingsError = "无法保存输出帧率") }
+                if (draftId == id) {
+                    state.update {
+                        if (it.projectId == id && it.frameRateFps == frameRateFps) {
+                            it.copy(
+                                frameRateFps = previousFrameRateFps,
+                                frameRateInvalidType = previousInvalidType,
+                                settingsError = "无法保存输出帧率",
+                            )
+                        } else it
+                    }
+                }
             }
         }
     }
@@ -1949,7 +1972,7 @@ internal class EditorViewModel @Inject constructor(
                 throw cancelled
             } catch (error: Exception) {
                 Log.w(TAG, "Could not save the video reference", error)
-                state.update { it.copy(settingsError = "无法保存视频引用") }
+                state.update { if (it.projectId == id) it.copy(settingsError = "无法保存视频引用") else it }
                 return@launch
             }
             state.update { if (it.projectId == id) it.copy(revision = it.revision + 1) else it }
@@ -2174,6 +2197,11 @@ internal class EditorViewModel @Inject constructor(
                 failProjectExport("Android 9 需要存储权限才能保存到相册")
                 return
             }
+            if (!foreground.canRequestStart()) {
+                pendingProjectExport = null
+                failProjectExport("请保持幕刻在前台后再开始导出")
+                return
+            }
             if (state.value.projectExportInput() != pendingNew.input) {
                 failProjectExport("项目或导出设置已变更，请重新导出")
                 return
@@ -2185,6 +2213,12 @@ internal class EditorViewModel @Inject constructor(
         val pending = pendingPermission?.takeIf { it.permission == event.permission } ?: return
         if (event.permission == ExportPermission.Storage && !event.granted) {
             failExport("Android 9 需要存储权限才能保存到相册")
+            return
+        }
+        // 权限对话框返回时应用可能已进入后台：只允许在交互前台实际提交，不把后台/锁屏当成用户取消。
+        if (!foreground.canRequestStart()) {
+            pendingPermission = null
+            failExport("请保持幕刻在前台后再开始导出")
             return
         }
         if (!isSnapshotCurrent(pending.snapshot)) {
@@ -2301,6 +2335,11 @@ internal class EditorViewModel @Inject constructor(
                     linkError = false,
                     importError = null,
                     exportError = null,
+                    settingsError = null,
+                    projectActionError = null,
+                    clipFeedback = null,
+                    clipUndo = null,
+                    clipOperationResult = null,
                     awaitingPermission = false,
                     permissionToLaunch = null,
                     submitting = false,
@@ -2369,7 +2408,7 @@ internal class EditorViewModel @Inject constructor(
         if (!state.value.canImport) return
         state.update {
             it.copy(loading = true, importError = null, linkError = false, exportError = null, projectActionError = null,
-                importProgress = ImportProgress.Reading())
+                settingsError = null, importProgress = ImportProgress.Reading())
         }
         importWork = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
@@ -2500,6 +2539,14 @@ internal class EditorViewModel @Inject constructor(
                             videoNotice = null,
                             videoLoading = if (newProject) false else it.videoLoading,
                             videoProgress = if (newProject) null else it.videoProgress,
+                            settingsError = if (newProject) null else it.settingsError,
+                            videoError = if (newProject) null else it.videoError,
+                            replayError = if (newProject) null else it.replayError,
+                            replaySource = if (newProject) null else it.replaySource,
+                            replayResolving = if (newProject) false else it.replayResolving,
+                            clipFeedback = if (newProject) null else it.clipFeedback,
+                            clipUndo = if (newProject) null else it.clipUndo,
+                            clipOperationResult = if (newProject) null else it.clipOperationResult,
                             panel = targetPanel,
                             pendingPanel = null,
                             frameRateFps = nextFrameRateFps,
@@ -2589,6 +2636,10 @@ internal class EditorViewModel @Inject constructor(
                 relink = if (draft.videoSourceId != null && (asset == null || !asset.available)) {
                     relinkUi(draft, asset)
                 } else null,
+                settingsError = null,
+                clipFeedback = null,
+                clipUndo = null,
+                clipOperationResult = null,
                 videoNotice = null,
                 panel = targetPanel,
                 pendingPanel = null,
@@ -2820,15 +2871,13 @@ internal class EditorViewModel @Inject constructor(
             state.update {
                 if (it.projectId == edit.draftId) {
                     it.copy(settingsError = null, revision = it.revision + 1)
-                } else {
-                    it.copy(settingsError = null)
-                }
+                } else it
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
             Log.w(TAG, "Could not save settings", error)
-            state.update { it.copy(settingsError = "无法保存样式设置") }
+            state.update { if (it.projectId == edit.draftId) it.copy(settingsError = "无法保存样式设置") else it }
             return
         }
         touchRecentProject(edit.draftId, edit.style.size.aspectLabel)

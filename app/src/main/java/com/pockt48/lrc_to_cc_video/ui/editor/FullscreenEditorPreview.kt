@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -40,6 +41,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.VideoFitMode
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceFooter
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceScaffold
+import com.pockt48.lrc_to_cc_video.ui.theme.ViewerAccent
 import com.pockt48.lrc_to_cc_video.ui.theme.ViewerMatte
 import com.pockt48.lrc_to_cc_video.ui.theme.ViewerSecondary
 
@@ -128,27 +130,44 @@ internal fun FullscreenEditorPreview(
                         }, onDeselect = { videoSelected = false })
                     }
                     if (zoomEnabled) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                if (zoom > 1f) "已放大 · 双指缩放或拖动查看局部，不影响导出布局"
-                                else "双指缩放或拖动可查看局部文字；导出布局与字号保持不变",
-                                Modifier.weight(1f),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = ViewerSecondary,
-                            )
-                            TextButton(
-                                onClick = {
-                                    if (zoom > 1f) resetView() else {
-                                        zoom = 2f
-                                        panX = 0f
-                                        panY = 0f
-                                    }
-                                },
-                                modifier = Modifier.testTag("editor-preview-zoom"),
-                            ) { Text(if (zoom > 1f) "恢复适屏" else "放大查看") }
+                        val largeFont = LocalDensity.current.fontScale >= 1.5f
+                        val zoomHint = if (zoom > 1f) "已放大 · 双指缩放或拖动查看局部，不影响导出布局"
+                        else "双指缩放或拖动可查看局部文字；导出布局与字号保持不变"
+                        val zoomAction = {
+                            if (zoom > 1f) resetView() else {
+                                zoom = 2f
+                                panX = 0f
+                                panY = 0f
+                            }
+                        }
+                        if (largeFont) {
+                            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                                Text(
+                                    zoomHint,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = ViewerSecondary,
+                                )
+                                TextButton(
+                                    onClick = zoomAction,
+                                    modifier = Modifier.align(Alignment.End).testTag("editor-preview-zoom"),
+                                ) { Text(if (zoom > 1f) "恢复适屏" else "放大查看", color = ViewerAccent) }
+                            }
+                        } else {
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    zoomHint,
+                                    Modifier.weight(1f),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = ViewerSecondary,
+                                )
+                                TextButton(
+                                    onClick = zoomAction,
+                                    modifier = Modifier.testTag("editor-preview-zoom"),
+                                ) { Text(if (zoom > 1f) "恢复适屏" else "放大查看", color = ViewerAccent) }
+                            }
                         }
                     }
                     PlaybackPreviewBanner(playback, onRetry = { playback.toggle(state.playbackDurationUs) })

@@ -41,7 +41,6 @@ import com.pockt48.lrc_to_cc_video.domain.model.DanmuTextStyle
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.ui.theme.ViewerMatte
-import com.pockt48.lrc_to_cc_video.ui.components.backgroundLabel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.withContext
@@ -157,24 +156,4 @@ internal fun MonitorCanvas(
             }
         }
     }
-}
-
-@Composable
-internal fun DraftMonitor(
-    state: EditorUiState,
-    createPreview: (List<Comment>, VideoStyle) -> PreviewPainter,
-    title: String,
-    modifier: Modifier = Modifier,
-    simulate: Boolean = true,
-    positionMs: () -> Float = { Float.NaN },
-) {
-    val style = state.style
-    val firstVisible = (state.timeline.firstOrNull()?.timeMs ?: 0) + style.animationMs
-    val frame = rememberMonitorFrame(state.timeline, style, createPreview) {
-        (positionMs().takeUnless(Float::isNaN)?.toLong() ?: firstVisible).coerceIn(0, state.durationMs) * 1_000
-    }
-    val actualSimulation = simulate && style.customBackground == null
-    val mode = style.customBackground?.let { it.name ?: stringResource(R.string.template_background) }
-        ?: if (actualSimulation) stringResource(R.string.editor_simulate_key) else backgroundLabel(style.background)
-    StudioMonitor(title, mode, style.size, frame, actualSimulation, 170.dp, modifier)
 }

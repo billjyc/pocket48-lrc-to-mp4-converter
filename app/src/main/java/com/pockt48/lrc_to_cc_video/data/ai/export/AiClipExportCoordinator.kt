@@ -1,6 +1,12 @@
 package com.pockt48.lrc_to_cc_video.data.ai.export
 
+import android.util.Log
 import com.pockt48.lrc_to_cc_video.data.ai.store.key
+import com.pockt48.lrc_to_cc_video.data.ai.store.sha256Hex
+import com.pockt48.lrc_to_cc_video.data.export.ExportForegroundSession
+import com.pockt48.lrc_to_cc_video.data.export.ExportRunKind
+import com.pockt48.lrc_to_cc_video.data.export.ExportRunStart
+import com.pockt48.lrc_to_cc_video.data.export.ExportStopReason
 import com.pockt48.lrc_to_cc_video.domain.ai.AiClipExportRules
 import com.pockt48.lrc_to_cc_video.domain.ai.AiClipPlanFactory
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAccountScope
@@ -49,6 +55,7 @@ internal class AiClipExportCoordinator(
     private val store: AiClipQueueStore,
     private val taskScope: CoroutineScope,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val foreground: ExportForegroundSession = ExportForegroundSession(),
 ) : AiClipExports {
     private val mutex = Mutex()
     private val queues = mutableMapOf<String, AiClipExportQueue>()
@@ -57,6 +64,7 @@ internal class AiClipExportCoordinator(
     override val state: StateFlow<AiClipExportQueue?> = _state.asStateFlow()
     private var worker: Job? = null
     private var workerKey: String? = null
+    private var workerRunId: String? = null
     private var cancelRequested = false
 
     private fun key(scope: AiAccountScope, jobId: String): String = "${scope.key()}\n$jobId"
@@ -157,15 +165,61 @@ internal class AiClipExportCoordinator(
                 items = items,
                 updatedAtMs = now,
             )
+            val runId = when (val start = foreground.beginRun(ExportRunKind.AiClips, ownerId = key)) {
+                is ExportRunStart.Started -> start.runId
+                is ExportRunStart.Denied -> throw IllegalStateException(ExportForegroundSession.denialMessage(start.reason))
+            }
+            try {
+                store.save(scope, queue)
+            } catch (error: Exception) {
+                foreground.finishRun(runId)
+                throw error
+            }
             queues[key] = queue
             scopeByKey[key] = scope
-            store.save(scope, queue)
             activeKey.set(key)
             _state.value = queue
             cancelRequested = false
             workerKey = key
-            worker = taskScope.launch { runQueue(key, scope) }
+            workerRunId = runId
+            worker = try {
+                taskScope.launch { runQueue(key, scope, runId) }
+            } catch (cancelled: CancellationException) {
+                failStartLocked(key, scope, queue, runId)
+                throw cancelled
+            } catch (error: Exception) {
+                failStartLocked(key, scope, queue, runId)
+                throw error
+            }
         }
+    }
+
+    /** P1-04：worker 创建失败时释放运行身份，并把未执行项落为可重试失败（不保留无 worker 的 active 状态）。 */
+    private suspend fun failStartLocked(key: String, scope: AiAccountScope, queue: AiClipExportQueue, runId: String) {
+        val now = clock()
+        val failed = queue.copy(
+            items = queue.items.map { item ->
+                item.copy(
+                    status = AiClipExportStatus.Failed,
+                    stage = null,
+                    message = "无法启动导出任务，请重试",
+                    retryable = true,
+                    progress = 0,
+                    updatedAtMs = now,
+                )
+            },
+            updatedAtMs = now,
+        )
+        queues[key] = failed
+        publish(key)
+        saveQuietly(scope, failed)
+        if (workerKey == key) {
+            worker = null
+            workerKey = null
+            workerRunId = null
+            cancelRequested = false
+        }
+        foreground.finishRun(runId)
     }
 
     override suspend fun cancel() {
@@ -173,6 +227,7 @@ internal class AiClipExportCoordinator(
         val key = activeKey.get() ?: return
         mutex.withLock {
             cancelRequested = true
+            workerRunId?.let { foreground.markUserCancelled(it) }
             val queue = queues[key] ?: return@withLock
             val updated = AiClipExportRules.markPendingCancelled(queue, clock())
             runningId = updated.items.firstOrNull { it.status == AiClipExportStatus.Running }?.exportTaskId
@@ -190,17 +245,64 @@ internal class AiClipExportCoordinator(
         mutex.withLock {
             val queue = queues[key] ?: return@withLock
             val updated = AiClipExportRules.retry(queue, clipId, clock())
-            if (updated != queue) {
+            if (updated == queue) return@withLock
+            val scope = scopeFor(key)
+            if (worker?.isActive == true) {
+                // 运行中的队列只把失败项排回 Pending，由现有 worker 顺序处理；先持久化再公开状态。
+                store.save(scope, updated)
                 queues[key] = updated
-                persist(key, scope = null)
                 publish(key)
+                return@withLock
             }
-            if (worker?.isActive != true && updated.items.any { it.status == AiClipExportStatus.Pending }) {
-                cancelRequested = false
-                workerKey = key
-                worker = taskScope.launch { runQueue(key, scopeFor(key)) }
+            // P1-04：先申请前台运行资格，再持久化/公开 Pending，拒绝时保持原失败状态。
+            val runId = when (val start = foreground.beginRun(ExportRunKind.AiClips, ownerId = key)) {
+                is ExportRunStart.Started -> start.runId
+                is ExportRunStart.Denied ->
+                    throw IllegalStateException(ExportForegroundSession.denialMessage(start.reason))
+            }
+            try {
+                store.save(scope, updated)
+            } catch (cancelled: CancellationException) {
+                foreground.finishRun(runId)
+                throw cancelled
+            } catch (error: Exception) {
+                foreground.finishRun(runId)
+                throw error
+            }
+            queues[key] = updated
+            publish(key)
+            cancelRequested = false
+            workerKey = key
+            workerRunId = runId
+            worker = try {
+                taskScope.launch { runQueue(key, scope, runId) }
+            } catch (cancelled: CancellationException) {
+                rollbackRetryLocked(key, scope, queue, updated, runId)
+                throw cancelled
+            } catch (error: Exception) {
+                rollbackRetryLocked(key, scope, queue, updated, runId)
+                throw error
             }
         }
+    }
+
+    private suspend fun rollbackRetryLocked(
+        key: String,
+        scope: AiAccountScope,
+        previous: AiClipExportQueue,
+        retried: AiClipExportQueue,
+        runId: String,
+    ) {
+        queues[key] = previous
+        publish(key)
+        saveQuietly(scope, previous)
+        if (workerKey == key) {
+            worker = null
+            workerKey = null
+            workerRunId = null
+            cancelRequested = false
+        }
+        foreground.finishRun(runId)
     }
 
     private val scopeByKey = mutableMapOf<String, AiAccountScope>()
@@ -218,6 +320,16 @@ internal class AiClipExportCoordinator(
         store.save(target, queue)
     }
 
+    private suspend fun saveQuietly(scope: AiAccountScope, queue: AiClipExportQueue) {
+        try {
+            store.save(scope, queue)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w(TAG, "Could not persist AI clip export queue", error)
+        }
+    }
+
     private suspend fun updateQueue(
         key: String,
         scope: AiAccountScope,
@@ -228,17 +340,20 @@ internal class AiClipExportCoordinator(
             val queue = queues[key] ?: return@withLock
             val updated = transform(queue)
             if (updated == queue) return@withLock
+            // 先保存再公开状态；终态结果必须保留在内存中，避免已发布片段被回退为可重试重复导出。
+            if (persist) saveQuietly(scope, updated)
             queues[key] = updated
-            if (persist) store.save(scope, updated)
             publish(key)
         }
     }
 
-    private suspend fun runQueue(key: String, scope: AiAccountScope) {
+    private suspend fun runQueue(key: String, scope: AiAccountScope, runId: String) {
         scopeByKey[key] = scope
         try {
             while (true) {
                 if (cancelRequested) break
+                if (foreground.stopReasonFor(runId) != null) break
+                if (!foreground.awaitContinue(runId)) break
                 val item = mutex.withLock {
                     val queue = queues[key] ?: return@withLock null
                     val pending = AiClipExportRules.nextPending(queue) ?: return@withLock null
@@ -251,12 +366,20 @@ internal class AiClipExportCoordinator(
                         updatedAtMs = clock(),
                     )
                     val updated = AiClipExportRules.withItem(queue, running, clock())
+                    // 先持久化 Running 状态再公开；写盘失败时不留下无 worker 的进程内 Running。
+                    try {
+                        store.save(scope, updated)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        Log.e(TAG, "Could not persist running AI clip state", error)
+                        return@withLock null
+                    }
                     queues[key] = updated
-                    store.save(scope, updated)
                     publish(key)
                     running
                 } ?: break
-                val finished = exportOne(key, scope, item)
+                val finished = exportOne(key, scope, item, runId)
                 updateQueue(key, scope, { queue ->
                     AiClipExportRules.withItem(queue, finished, clock())
                 })
@@ -264,25 +387,109 @@ internal class AiClipExportCoordinator(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } finally {
+            val stopReason = foreground.stopReasonFor(runId)
             mutex.withLock {
                 val queue = queues[key]
-                if (queue != null && queue.items.any { it.status == AiClipExportStatus.Pending } && cancelRequested) {
-                    val cleared = AiClipExportRules.markPendingCancelled(queue, clock())
-                    queues[key] = cleared
-                    store.save(scope, cleared)
-                    publish(key)
+                if (queue != null && queue.items.any {
+                        it.status == AiClipExportStatus.Pending || it.status == AiClipExportStatus.Running
+                    }
+                ) {
+                    val now = clock()
+                    val userCancelled = cancelRequested || stopReason == ExportStopReason.UserCancelled
+                    val terminalSnapshot = exports.state.value
+                    var changed = false
+                    val normalized = queue.items.map { item ->
+                        when (item.status) {
+                            AiClipExportStatus.Pending -> {
+                                changed = true
+                                when {
+                                    userCancelled -> item.copy(
+                                        status = AiClipExportStatus.Cancelled,
+                                        stage = null,
+                                        message = null,
+                                        retryable = false,
+                                        updatedAtMs = now,
+                                    )
+                                    stopReason != null -> item.copy(
+                                        status = AiClipExportStatus.Failed,
+                                        stage = null,
+                                        message = "因离开应用或锁屏中断，未执行，可重试",
+                                        retryable = true,
+                                        progress = 0,
+                                        updatedAtMs = now,
+                                    )
+                                    else -> item.copy(
+                                        status = AiClipExportStatus.Failed,
+                                        stage = null,
+                                        message = "导出队列已停止，可重试",
+                                        retryable = true,
+                                        progress = 0,
+                                        updatedAtMs = now,
+                                    )
+                                }
+                            }
+                            AiClipExportStatus.Running -> {
+                                changed = true
+                                val terminal = terminalSnapshot
+                                    .takeIf { it.isTerminal && it.taskIdOrNull() == item.exportTaskId }
+                                    ?.let { AiClipExportRules.terminalItem(item, it) }
+                                when {
+                                    terminal != null -> terminal.copy(updatedAtMs = now)
+                                    userCancelled -> item.copy(
+                                        status = AiClipExportStatus.Cancelled,
+                                        stage = null,
+                                        message = null,
+                                        retryable = false,
+                                        progress = 0,
+                                        updatedAtMs = now,
+                                    )
+                                    stopReason != null -> item.copy(
+                                        status = AiClipExportStatus.Failed,
+                                        stage = null,
+                                        message = "因离开应用或锁屏中断，可重试",
+                                        retryable = true,
+                                        progress = 0,
+                                        updatedAtMs = now,
+                                    )
+                                    else -> item.copy(
+                                        status = AiClipExportStatus.Failed,
+                                        stage = null,
+                                        message = "导出已中止，可重试",
+                                        retryable = true,
+                                        progress = 0,
+                                        updatedAtMs = now,
+                                    )
+                                }
+                            }
+                            else -> item
+                        }
+                    }
+                    if (changed) {
+                        val stopped = queue.copy(items = normalized, updatedAtMs = now)
+                        queues[key] = stopped
+                        saveQuietly(scope, stopped)
+                        publish(key)
+                    }
                 }
                 if (workerKey == key) {
                     worker = null
                     workerKey = null
+                    workerRunId = null
                     cancelRequested = false
                 }
             }
+            foreground.finishRun(runId)
         }
     }
 
-    private suspend fun exportOne(key: String, scope: AiAccountScope, item: AiClipExportItem): AiClipExportItem {
+    private suspend fun exportOne(
+        key: String,
+        scope: AiAccountScope,
+        item: AiClipExportItem,
+        runId: String,
+    ): AiClipExportItem {
         if (isCancelling(key)) return cancelled(item)
+        if (foreground.stopReasonFor(runId) != null) return interrupted(item)
         val asset = verifyAsset(item.clip.assetId)
         AiClipPlanFactory.validate(item.clip, asset)?.let { reason ->
             return failed(item, reason, retryable = false)
@@ -296,7 +503,15 @@ internal class AiClipExportCoordinator(
         val authorizedPlan: ExportPlan = when (val auth = authorizer.authorize(plan, acceptedWarning)) {
             is AiClipAuthorizeResult.Denied -> return failed(item, auth.message, retryable = false)
             is AiClipAuthorizeResult.RequiresWarning -> return failed(item, auth.message, retryable = true)
-            is AiClipAuthorizeResult.Allowed -> plan.copy(warningConfirmationToken = auth.warningToken)
+            is AiClipAuthorizeResult.Allowed -> plan.copy(
+                warningConfirmationToken = auth.warningToken,
+                foregroundRunId = runId,
+                source = com.pockt48.lrc_to_cc_video.domain.model.ExportSource.AiClip(
+                    scopeKeyHash = sha256Hex(scope.key()),
+                    jobId = item.clip.jobId,
+                    clipId = item.clip.clipId,
+                ),
+            )
         }
         // 授权期间用户已取消：不得再提交新导出，当前片段直接映射为已取消。
         if (isCancelling(key)) return cancelled(item)
@@ -322,8 +537,8 @@ internal class AiClipExportCoordinator(
             val queue = queues[key]
             if (queue != null) {
                 val updated = AiClipExportRules.withItem(queue, withTask, clock())
+                saveQuietly(scope, updated)
                 queues[key] = updated
-                store.save(scope, updated)
                 publish(key)
             }
             workerKey == key && cancelRequested
@@ -332,6 +547,15 @@ internal class AiClipExportCoordinator(
         if (cancelStartedTask) exports.cancel(startedId)
         val terminal: ExportState = if (afterSubmit is ExportState.Working) {
             coroutineScope {
+                val stopWatchJob = launch {
+                    foreground.stopReason.collect { stop ->
+                        if (stop?.first == runId && stop.second != ExportStopReason.UserCancelled &&
+                            foreground.stopReasonFor(runId) != null
+                        ) {
+                            exports.cancel(startedId)
+                        }
+                    }
+                }
                 val progressJob = launch {
                     exports.state.collect { state ->
                         if (state is ExportState.Working && state.id == startedId) {
@@ -350,6 +574,7 @@ internal class AiClipExportCoordinator(
                     exports.state.first { it.isTerminal && it.taskIdOrNull() == startedId }
                 } finally {
                     progressJob.cancel()
+                    stopWatchJob.cancel()
                 }
             }
         } else {
@@ -376,6 +601,15 @@ internal class AiClipExportCoordinator(
             retryable = false,
         )
 
+    private fun interrupted(item: AiClipExportItem): AiClipExportItem =
+        item.copy(
+            status = AiClipExportStatus.Failed,
+            stage = null,
+            message = "因离开应用或锁屏中断，可重试",
+            retryable = true,
+            progress = 0,
+        )
+
     private suspend fun isCancelling(key: String): Boolean =
         mutex.withLock { workerKey == key && cancelRequested }
 
@@ -398,4 +632,8 @@ internal class AiClipExportCoordinator(
 
     private val ExportState.isTerminal: Boolean
         get() = this !is ExportState.Working && this !is ExportState.Idle
+
+    private companion object {
+        const val TAG = "AiClipExportCoordinator"
+    }
 }

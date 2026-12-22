@@ -1,9 +1,17 @@
 package com.pockt48.lrc_to_cc_video.domain.ai.repository
 
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAccountScope
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudioUploadRequest
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadTaskRecord
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadTaskStart
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadTaskState
 import kotlinx.coroutines.flow.StateFlow
+
+/** D3-02 只读任务枚举结果：区分可用、空与记录损坏，不触发恢复或提交。 */
+internal data class AiUploadTaskRecordsResult(
+    val records: List<AiUploadTaskRecord> = emptyList(),
+    val unreadable: List<String> = emptyList(),
+)
 
 /**
  * 本地音频提取、OSS 直传、核验与幂等创建任务的共享契约。
@@ -28,4 +36,11 @@ internal interface AiAudioUploads {
     suspend fun resume(taskId: String): Boolean
 
     suspend fun cancel(taskId: String)
+
+    /** 只读枚举当前账号作用域的持久任务记录；不得调用 restore、resume 或 submit。 */
+    suspend fun taskRecords(scope: AiAccountScope): AiUploadTaskRecordsResult =
+        AiUploadTaskRecordsResult()
+
+    /** 仅返回严格属于给定账号作用域的实时任务状态；其他账号/退出后返回空，避免跨账号泄漏。 */
+    fun liveTaskStates(scope: AiAccountScope): Map<String, AiUploadTaskState> = emptyMap()
 }

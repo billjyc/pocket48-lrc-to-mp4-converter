@@ -24,6 +24,10 @@ internal data class ExportPlan(
     val batchId: String? = null,
     val itemId: String? = null,
     val projectId: String? = null,
+    /** D3-01 前台导出运行身份；单次导出自动申请，批量/合并/AI 队列复用整批同一运行。 */
+    val foregroundRunId: String? = null,
+    /** D3 Review P1-01 持久化来源身份；用于 Journal 与任务中心去重/账号隔离，普通导出为 Single。 */
+    val source: ExportSource = ExportSource.Single,
 ) {
     init {
         require(mode.allowedFor(video)) { "缺少可用的视频素材，无法导出完整合成" }

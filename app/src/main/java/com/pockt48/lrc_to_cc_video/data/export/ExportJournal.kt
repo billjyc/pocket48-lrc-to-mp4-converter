@@ -8,6 +8,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportFailureKind
 import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import com.pockt48.lrc_to_cc_video.domain.model.ExportBackground
+import com.pockt48.lrc_to_cc_video.domain.model.ExportSource
 import com.pockt48.lrc_to_cc_video.domain.model.OutputPreferences
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -41,6 +42,8 @@ internal open class ExportJournal @Inject constructor(@ApplicationContext contex
         val batchId: String? = null,
         val itemId: String? = null,
         val projectId: String? = null,
+        /** D3 Review P1-01 显式来源身份；旧记录缺省按 batchId/itemId 兼容规则解码。 */
+        val source: ExportSource = ExportSource.Single,
     ) {
         val filename get() = outputName ?: "直播弹幕-$id.mp4"
 
@@ -98,41 +101,85 @@ internal open class ExportJournal @Inject constructor(@ApplicationContext contex
         writeAtomic(file, encode(record))
     }
 
-    private fun encode(record: Record): JSONObject = JSONObject()
-        .put("id", record.id)
-        .put("status", record.status)
-        .put("uri", record.uri)
-        .put("bytes", record.bytes)
-        .put("message", record.message)
-        .put("outputName", record.outputName)
-        .put("background", record.background?.name)
-        .put("folder", record.folder)
-        .put("engine", record.engine.name)
-        .put("mode", record.mode.name)
-        .put("audio", record.audio.name)
-        .put("failure", record.failure?.name)
-        .put("batchId", record.batchId)
-        .put("itemId", record.itemId)
-        .put("projectId", record.projectId)
+    private fun encode(record: Record): JSONObject {
+        val source = record.source
+        return JSONObject()
+            .put("id", record.id)
+            .put("status", record.status)
+            .put("uri", record.uri)
+            .put("bytes", record.bytes)
+            .put("message", record.message)
+            .put("outputName", record.outputName)
+            .put("background", record.background?.name)
+            .put("folder", record.folder)
+            .put("engine", record.engine.name)
+            .put("mode", record.mode.name)
+            .put("audio", record.audio.name)
+            .put("failure", record.failure?.name)
+            .put("batchId", record.batchId)
+            .put("itemId", record.itemId)
+            .put("projectId", record.projectId)
+            .put("sourceKind", source.wire)
+            .put(
+                "sourceBatchId",
+                (source as? ExportSource.ProjectBatch)?.batchId,
+            )
+            .put(
+                "sourceItemId",
+                (source as? ExportSource.ProjectBatch)?.itemId,
+            )
+            .put(
+                "sourceProjectId",
+                (source as? ExportSource.ProjectBatch)?.projectId,
+            )
+            .put(
+                "sourceScopeKeyHash",
+                (source as? ExportSource.AiClip)?.scopeKeyHash,
+            )
+            .put(
+                "sourceJobId",
+                (source as? ExportSource.AiClip)?.jobId,
+            )
+            .put(
+                "sourceClipId",
+                (source as? ExportSource.AiClip)?.clipId,
+            )
+    }
 
-    private fun decode(data: JSONObject): Record = Record(
-        id = data.getString("id"),
-        status = data.getString("status"),
-        uri = data.optString("uri"),
-        bytes = data.optLong("bytes"),
-        message = data.optString("message"),
-        outputName = data.optString("outputName").takeUnless(String::isEmpty),
-        background = ExportBackground.entries.firstOrNull { it.name == data.optString("background") },
-        folder = data.optString("folder").takeIf { OutputPreferences.isValidFolder(it) }
-            ?: OutputPreferences.DefaultFolder,
-        engine = ExportEngineKind.restore(data.optString("engine")),
-        mode = ExportMode.restore(data.optString("mode")),
-        audio = ExportAudioTrack.restore(data.optString("audio")),
-        failure = ExportFailureKind.entries.firstOrNull { it.name == data.optString("failure") },
-        batchId = data.optString("batchId").takeUnless(String::isEmpty),
-        itemId = data.optString("itemId").takeUnless(String::isEmpty),
-        projectId = data.optString("projectId").takeUnless(String::isEmpty),
-    )
+    private fun decode(data: JSONObject): Record {
+        val batchId = data.optString("batchId").takeUnless(String::isEmpty)
+        val itemId = data.optString("itemId").takeUnless(String::isEmpty)
+        val projectId = data.optString("projectId").takeUnless(String::isEmpty)
+        val kind = data.optString("sourceKind").takeUnless(String::isEmpty)
+        val source = ExportSource.decode(
+            kind = kind,
+            batchId = data.optString("sourceBatchId").takeUnless(String::isEmpty) ?: batchId,
+            itemId = data.optString("sourceItemId").takeUnless(String::isEmpty) ?: itemId,
+            projectId = data.optString("sourceProjectId").takeUnless(String::isEmpty) ?: projectId,
+            scopeKeyHash = data.optString("sourceScopeKeyHash").takeUnless(String::isEmpty),
+            jobId = data.optString("sourceJobId").takeUnless(String::isEmpty),
+            clipId = data.optString("sourceClipId").takeUnless(String::isEmpty),
+        )
+        return Record(
+            id = data.getString("id"),
+            status = data.getString("status"),
+            uri = data.optString("uri"),
+            bytes = data.optLong("bytes"),
+            message = data.optString("message"),
+            outputName = data.optString("outputName").takeUnless(String::isEmpty),
+            background = ExportBackground.entries.firstOrNull { it.name == data.optString("background") },
+            folder = data.optString("folder").takeIf { OutputPreferences.isValidFolder(it) }
+                ?: OutputPreferences.DefaultFolder,
+            engine = ExportEngineKind.restore(data.optString("engine")),
+            mode = ExportMode.restore(data.optString("mode")),
+            audio = ExportAudioTrack.restore(data.optString("audio")),
+            failure = ExportFailureKind.entries.firstOrNull { it.name == data.optString("failure") },
+            batchId = batchId,
+            itemId = itemId,
+            projectId = projectId,
+            source = source,
+        )
+    }
 
     private fun writeAtomic(target: AtomicFile, data: JSONObject) {
         try {
