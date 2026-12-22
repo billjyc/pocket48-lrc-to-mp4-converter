@@ -58,6 +58,12 @@ internal class ReplayDownloadsImpl @Inject constructor(
 
     override suspend fun restore() = coordinator.restore()
 
+    override suspend fun checkResumable(
+        id: String,
+        expectedLiveId: String?,
+    ): com.pockt48.lrc_to_cc_video.domain.model.ReplayResumeCheck =
+        coordinator.checkResumable(id, expectedLiveId)
+
     private fun liveId(address: String): String? {
         val url = address.trim().toHttpUrlOrNull() ?: return null
         return try {

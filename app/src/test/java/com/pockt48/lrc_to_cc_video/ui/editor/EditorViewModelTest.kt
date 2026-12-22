@@ -3324,6 +3324,20 @@ class EditorViewModelTest {
             discarded += id
         }
         override suspend fun restore() = Unit
+
+        override suspend fun checkResumable(
+            id: String,
+            expectedLiveId: String?,
+        ): com.pockt48.lrc_to_cc_video.domain.model.ReplayResumeCheck {
+            val current = state.value as? ReplayDownloadState.Interrupted
+            return com.pockt48.lrc_to_cc_video.domain.model.ReplayResumeCheck(
+                if (current?.id == id && current.resumable) {
+                    com.pockt48.lrc_to_cc_video.domain.model.ReplayResumeStatus.Available
+                } else {
+                    com.pockt48.lrc_to_cc_video.domain.model.ReplayResumeStatus.NeedsReparse
+                },
+            )
+        }
     }
 
     private class FakeExports : ExportRepository {

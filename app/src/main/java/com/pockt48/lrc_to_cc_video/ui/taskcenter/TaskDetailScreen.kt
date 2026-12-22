@@ -62,11 +62,23 @@ import com.pockt48.lrc_to_cc_video.ui.theme.WorkspaceSpacing
 internal fun TaskDetailScreen(
     state: TaskCenterUiState,
     onBack: () -> Unit,
+    onOpenResult: ((TaskRow, TaskResultRef, TaskChild?) -> Boolean)? = null,
+    onAction: ((TaskActionRequest) -> Unit)? = null,
+    actionError: String? = null,
 ) {
     val context = LocalContext.current
     val row = state.selectedTask
     val openFailedMessage = stringResource(R.string.d3_task_open_failed)
     var openError by remember(row?.key) { mutableStateOf<String?>(null) }
+    val openResultAction: (TaskRow, TaskResultRef, TaskChild?) -> Unit = { current, ref, child ->
+        openError = if (onOpenResult?.invoke(current, ref, child) == true) {
+            null
+        } else if (onOpenResult == null && openResult(context, ref, child?.title ?: current.title, child?.updatedAtMs ?: current.updatedAtMs)) {
+            null
+        } else {
+            openFailedMessage
+        }
+    }
     WorkspaceScaffold(
         title = stringResource(R.string.d3_task_center_detail_title),
         onBack = onBack,
@@ -102,19 +114,33 @@ internal fun TaskDetailScreen(
                         item(key = "reason") { DetailReason(row) }
                     }
                     item(key = "next") { DetailNextStep(row) }
+                    if (onAction != null) {
+                        val actions = detailActions(row)
+                        if (actions.isNotEmpty()) {
+                            item(key = "actions") {
+                                DetailActions(row = row, actions = actions, onAction = onAction)
+                            }
+                        }
+                    }
+                    actionError?.takeIf { it.isNotBlank() }?.let { message ->
+                        item(key = "action-error") {
+                            WorkspaceMessage(message, Modifier.testTag("taskcenter.action-error"), error = true)
+                        }
+                    }
                     row.target?.let { target ->
                         item(key = "result") {
                             DetailResult(
                                 title = stringResource(R.string.d3_task_result_title),
                                 target = target,
                                 testTag = "taskcenter.result",
-                                onOpen = {
-                                    openError = if (openResult(context, it, row.title, row.updatedAtMs)) {
-                                        null
-                                    } else {
-                                        openFailedMessage
-                                    }
+                                openLabel = if (target.kind == TaskResultKind.AiResult) {
+                                    R.string.d3_task_action_open_ai_result
+                                } else {
+                                    R.string.d3_task_open_result
                                 },
+                                canOpen = target.kind == TaskResultKind.AiResult ||
+                                    TaskAction.OpenResult in row.actions,
+                                onOpen = { openResultAction(row, it, null) },
                             )
                         }
                     }
@@ -131,13 +157,14 @@ internal fun TaskDetailScreen(
                         items(row.children, key = { it.itemId }) { child ->
                             ChildCard(
                                 child = child,
-                                onOpen = { ref ->
-                                    openError = if (openResult(context, ref, child.title, child.updatedAtMs)) {
-                                        null
-                                    } else {
-                                        openFailedMessage
+                                onOpen = { ref -> openResultAction(row, ref, child) },
+                                onAction = if (onAction != null) {
+                                    { action ->
+                                        onAction(
+                                            TaskActionRequest(row.key, action, row.version, child.target, child.itemId),
+                                        )
                                     }
-                                },
+                                } else null,
                             )
                         }
                     }
@@ -155,6 +182,69 @@ internal fun TaskDetailScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+private fun detailActions(row: TaskRow): List<TaskDetailAction> {
+    val order = listOf(
+        TaskAction.VerifyRequest to TaskDetailAction.VerifyRequest,
+        TaskAction.OpenResult to TaskDetailAction.OpenResult,
+        TaskAction.OpenProject to TaskDetailAction.OpenProject,
+        TaskAction.OpenSource to TaskDetailAction.OpenSource,
+        TaskAction.Resume to TaskDetailAction.ResumeDownload,
+        TaskAction.Recheck to TaskDetailAction.Recheck,
+        TaskAction.Retry to TaskDetailAction.Retry,
+    )
+    return order.mapNotNull { (action, detail) ->
+        if (action in row.actions) detail else null
+    }
+}
+
+private fun detailActionLabel(row: TaskRow, action: TaskDetailAction): Int = when (action) {
+    TaskDetailAction.VerifyRequest -> R.string.d3_task_action_verify
+    TaskDetailAction.OpenResult -> R.string.d3_task_action_open_ai_result
+    TaskDetailAction.OpenProject, TaskDetailAction.Retry, TaskDetailAction.Recheck ->
+        R.string.d3_task_action_open_project
+    TaskDetailAction.OpenSource, TaskDetailAction.ResumeDownload -> when (row.key.kind) {
+        com.pockt48.lrc_to_cc_video.domain.task.TaskKind.ReplayDownload -> R.string.d3_task_action_replay_source
+        com.pockt48.lrc_to_cc_video.domain.task.TaskKind.AiAudioUpload,
+        com.pockt48.lrc_to_cc_video.domain.task.TaskKind.AiCloudAnalysis,
+        com.pockt48.lrc_to_cc_video.domain.task.TaskKind.AiClipExport -> R.string.d3_task_action_ai_source
+        else -> R.string.d3_task_action_open_source
+    }
+}
+
+private fun childActionLabel(action: TaskDetailAction): Int = when (action) {
+    TaskDetailAction.Recheck -> R.string.d3_task_action_recheck
+    TaskDetailAction.Retry -> R.string.d3_task_action_retry
+    else -> R.string.d3_task_action_open_source
+}
+
+@Composable
+private fun DetailActions(
+    row: TaskRow,
+    actions: List<TaskDetailAction>,
+    onAction: (TaskActionRequest) -> Unit,
+) {
+    Column(
+        Modifier.fillMaxWidth().testTag("taskcenter.detail.actions"),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        for (action in actions) {
+            val enabled = when (action) {
+                TaskDetailAction.OpenProject, TaskDetailAction.Retry, TaskDetailAction.Recheck ->
+                    !row.projectId.isNullOrBlank()
+                TaskDetailAction.OpenResult ->
+                    TaskAction.OpenResult in row.actions && row.target?.kind == TaskResultKind.AiResult
+                else -> true
+            }
+            TextButton(
+                onClick = { onAction(TaskActionRequest(row.key, action, row.version, row.target)) },
+                enabled = enabled,
+                modifier = Modifier.fillMaxWidth().heightIn(min = WorkspaceSpacing.touch)
+                    .testTag("taskcenter.action.${action.name}"),
+            ) { Text(stringResource(detailActionLabel(row, action))) }
         }
     }
 }
@@ -313,6 +403,8 @@ private fun DetailResult(
     target: TaskResultRef,
     testTag: String,
     onOpen: (TaskResultRef) -> Unit,
+    openLabel: Int = R.string.d3_task_open_result,
+    canOpen: Boolean = true,
 ) {
     val video = target.kind == TaskResultKind.VideoFile || target.kind == TaskResultKind.ClipFile
     val uri = target.uri
@@ -360,26 +452,34 @@ private fun DetailResult(
                 Modifier.testTag("$testTag.missing"),
                 error = true,
             )
-            target.uri.isNullOrBlank() -> WorkspaceMessage(
+            video && target.uri.isNullOrBlank() -> WorkspaceMessage(
                 stringResource(R.string.d3_task_result_no_uri),
                 Modifier.testTag("$testTag.nouri"),
             )
             else -> {
-                Text(
-                    stringResource(R.string.d3_task_result_ref, target.uri),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontFamily = FontFamily.Monospace,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                target.uri?.takeIf { it.isNotBlank() }?.let { ref ->
+                    Text(
+                        stringResource(R.string.d3_task_result_ref, ref),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontFamily = FontFamily.Monospace,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 if (video) {
                     TextButton(
                         onClick = { opening = true },
-                        enabled = !opening && (target.available == true || access == TaskVideoAccess.Readable),
+                        enabled = canOpen && !opening && (target.available == true || access == TaskVideoAccess.Readable),
                         modifier = Modifier.heightIn(min = WorkspaceSpacing.touch)
                             .testTag("$testTag.open"),
-                    ) { Text(stringResource(R.string.d3_task_open_result)) }
+                    ) { Text(stringResource(openLabel)) }
+                } else if (canOpen) {
+                    TextButton(
+                        onClick = { onOpen(target) },
+                        modifier = Modifier.heightIn(min = WorkspaceSpacing.touch)
+                            .testTag("$testTag.open"),
+                    ) { Text(stringResource(openLabel)) }
                 }
             }
         }
@@ -390,6 +490,7 @@ private fun DetailResult(
 private fun ChildCard(
     child: TaskChild,
     onOpen: (TaskResultRef) -> Unit,
+    onAction: ((TaskDetailAction) -> Unit)? = null,
 ) {
     Surface(
         Modifier.fillMaxWidth().testTag("taskcenter.child.${child.itemId}"),
@@ -432,7 +533,32 @@ private fun ChildCard(
                     target = target,
                     testTag = "taskcenter.child.${child.itemId}.result",
                     onOpen = onOpen,
+                    canOpen = TaskAction.OpenResult in child.actions,
+                    openLabel = if (target.kind == TaskResultKind.AiResult) {
+                        R.string.d3_task_action_open_ai_result
+                    } else {
+                        R.string.d3_task_open_result
+                    },
                 )
+            }
+            if (onAction != null) {
+                val actions = buildList {
+                    if (TaskAction.Recheck in child.actions) add(TaskDetailAction.Recheck)
+                    if (TaskAction.Retry in child.actions && child.reason?.code !in
+                        setOf("export_result_unknown", "create_outcome_unknown")
+                    ) add(TaskDetailAction.Retry)
+                }
+                if (actions.isNotEmpty()) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (action in actions) {
+                            TextButton(
+                                onClick = { onAction(action) },
+                                modifier = Modifier.heightIn(min = WorkspaceSpacing.touch)
+                                    .testTag("taskcenter.child.${child.itemId}.action.${action.name}"),
+                            ) { Text(stringResource(childActionLabel(action))) }
+                        }
+                    }
+                }
             }
         }
     }

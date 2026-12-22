@@ -109,7 +109,10 @@ class TaskCenterScreenTest {
         )
         compose.setContent {
             LrcToCcVideoTheme(darkTheme = true) {
-                TaskDetailScreen(TaskCenterUiState(loading = false, selectedKey = saved.key, selectedTask = saved)) {}
+                TaskDetailScreen(
+                    state = TaskCenterUiState(loading = false, selectedKey = saved.key, selectedTask = saved),
+                    onBack = {},
+                )
             }
         }
         compose.onNodeWithTag("taskcenter.detail").performScrollToNode(hasTestTag("taskcenter.result"))

@@ -95,6 +95,10 @@ internal data class TaskRow(
     val actions: Set<TaskAction> = emptySet(),
     val version: Long = 0L,
     val children: List<TaskChild> = emptyList(),
+    /** 仅用于跨页定位原业务任务；来自真实来源字段，不参与去重键。 */
+    val sourceTaskId: String? = null,
+    /** 云端 AI 分析或片段导出绑定的真实 jobId；无绑定为 null。 */
+    val sourceJobId: String? = null,
 )
 
 internal enum class TaskSourceId { ReplayDownloads, SingleExport, ProjectBatches, AiTasks, AiClipExports }

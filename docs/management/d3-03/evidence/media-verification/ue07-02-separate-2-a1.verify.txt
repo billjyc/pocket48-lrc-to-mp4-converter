@@ -1,0 +1,61 @@
+=== media-verification: ue07-02-separate-2-a1 ===
+generatedAt=2026-12-22T03:49:11Z
+file=02-separate-2-a1.mp4
+bytes=440590
+sha256=f520bdfbb37e846ee7d0ce0c30fc91534e3f4e83cc5093b8555a50c3cfeaa12d
+--- format/streams ---
+index=0
+codec_name=aac
+profile=LC
+codec_type=audio
+sample_rate=44100
+channels=2
+r_frame_rate=0/0
+avg_frame_rate=0/0
+time_base=1/44100
+start_time=0.020204
+duration=1.486077
+bit_rate=14459
+nb_frames=64
+index=1
+codec_name=h264
+profile=High
+codec_type=video
+width=1280
+height=720
+sample_aspect_ratio=1:1
+pix_fmt=yuv420p
+r_frame_rate=30/1
+avg_frame_rate=30/1
+time_base=1/90000
+start_time=0.000000
+duration=1.500000
+bit_rate=201877
+nb_frames=45
+format_name=mov,mp4,m4a,3gp,3g2,mj2
+start_time=0.000000
+duration=1.506281
+bit_rate=2340014
+--- full-decode ---
+ffmpeg_decode=OK
+--- video-frames ---
+width=1280
+height=720
+r_frame_rate=30/1
+avg_frame_rate=30/1
+duration=1.500000
+nb_frames=45
+nb_read_frames=45
+--- video-pts ---
+video_packets=45 first_pts=0.000000 last_pts=1.466667 backwards=0 duplicates=0 max_gap=0.000000
+--- audio-pts ---
+audio_packets=64 first_pts=0.020204 last_pts=1.483061 backwards=0 max_gap=0.000000
+tail_video_last_pts=1.466667 tail_audio_last_pts=1.483061 tail_video_end=1.500000 tail_audio_end=1.506281 tail_raw_end_offset_ms=6.281 tail_video_span=1.500000 tail_audio_span=1.486077 tail_av_track_duration_diff_ms=-13.923
+--- blackdetect ---
+black_segments_ge_0_1s=0
+--- first-last-frame-luma ---
+first_frame_YAVG=32
+last_frame_YAVG=32.5557
+--- sample-frame-md5 ---
+first_frame_md5=MD5=69f8a3892fd3a6a97883a297fb0744ea
+last_frame_md5=MD5=41288f0cb65d7a1f6fb2b789146eaddb

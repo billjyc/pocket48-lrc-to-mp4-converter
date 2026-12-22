@@ -1,0 +1,56 @@
+
+com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterScreenTest:.........
+com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterNavigationStateTest:.....
+com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterBackNavigationTest:.
+com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterNavigationDeviceTest:..
+com.pockt48.lrc_to_cc_video.ui.ai.AiWorkspaceScreenTest:....................
+Error in transferScreenOnlyShowsMeasuredUploadPercentageAndRetryForFailure(com.pockt48.lrc_to_cc_video.ui.ai.AiWorkspaceScreenTest):
+java.lang.AssertionError: Action performScrollTo() failed.
+Reason: Expected exactly '1' node but could not find any node that satisfies: (Text + InputText + EditableText contains '重试恢复' (ignoreCase: false))
+
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode(SemanticsNodeInteraction.kt:84)
+	at androidx.compose.ui.test.ActionsKt.performScrollTo(Actions.kt:81)
+	at com.pockt48.lrc_to_cc_video.ui.ai.AiWorkspaceScreenTest.transferScreenOnlyShowsMeasuredUploadPercentageAndRetryForFailure(AiWorkspaceScreenTest.kt:839)
+......
+com.pockt48.lrc_to_cc_video.ui.editor.AiPanelWorkflowTest:.............
+Error in uploadPreparationShowsProgressCancelAndRecoveryActions(com.pockt48.lrc_to_cc_video.ui.editor.AiPanelWorkflowTest):
+java.lang.AssertionError: Action performScrollTo() failed.
+Reason: Expected exactly '1' node but could not find any node that satisfies: (Text + InputText + EditableText contains '重试恢复' (ignoreCase: false))
+
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode(SemanticsNodeInteraction.kt:84)
+	at androidx.compose.ui.test.ActionsKt.performScrollTo(Actions.kt:81)
+	at com.pockt48.lrc_to_cc_video.ui.editor.AiPanelWorkflowTest.uploadPreparationShowsProgressCancelAndRecoveryActions(AiPanelWorkflowTest.kt:412)
+.
+com.pockt48.lrc_to_cc_video.ui.editor.VideoAssetPanelTest:.........
+com.pockt48.lrc_to_cc_video.ui.editor.ImportScreenTest:...
+com.pockt48.lrc_to_cc_video.data.task.D3TaskFoundationDeviceTest:..
+com.pockt48.lrc_to_cc_video.ui.editor.RenderTaskScreenTest:....
+com.pockt48.lrc_to_cc_video.ui.editor.ProjectExportUiTest:............
+
+Time: 129.782
+There were 2 failures:
+1) transferScreenOnlyShowsMeasuredUploadPercentageAndRetryForFailure(com.pockt48.lrc_to_cc_video.ui.ai.AiWorkspaceScreenTest)
+java.lang.AssertionError: Action performScrollTo() failed.
+Reason: Expected exactly '1' node but could not find any node that satisfies: (Text + InputText + EditableText contains '重试恢复' (ignoreCase: false))
+
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode(SemanticsNodeInteraction.kt:84)
+	at androidx.compose.ui.test.ActionsKt.performScrollTo(Actions.kt:81)
+	at com.pockt48.lrc_to_cc_video.ui.ai.AiWorkspaceScreenTest.transferScreenOnlyShowsMeasuredUploadPercentageAndRetryForFailure(AiWorkspaceScreenTest.kt:839)
+2) uploadPreparationShowsProgressCancelAndRecoveryActions(com.pockt48.lrc_to_cc_video.ui.editor.AiPanelWorkflowTest)
+java.lang.AssertionError: Action performScrollTo() failed.
+Reason: Expected exactly '1' node but could not find any node that satisfies: (Text + InputText + EditableText contains '重试恢复' (ignoreCase: false))
+
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode(SemanticsNodeInteraction.kt:84)
+	at androidx.compose.ui.test.ActionsKt.performScrollTo(Actions.kt:81)
+	at com.pockt48.lrc_to_cc_video.ui.editor.AiPanelWorkflowTest.uploadPreparationShowsProgressCancelAndRecoveryActions(AiPanelWorkflowTest.kt:412)
+
+FAILURES!!!
+Tests run: 89,  Failures: 2

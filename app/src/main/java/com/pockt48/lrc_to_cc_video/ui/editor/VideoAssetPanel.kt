@@ -82,6 +82,7 @@ internal fun VideoAssetPanel(
     onEvent: (EditorUiEvent) -> Unit,
     loadThumbnail: suspend (String, Int) -> ByteArray?,
     onAdjustRange: () -> Unit,
+    onOpenTaskDetail: (() -> Unit)? = null,
 ) {
     val asset = state.video
     val download = state.replayDownload
@@ -120,13 +121,28 @@ internal fun VideoAssetPanel(
                     onRetry = { onEvent(EditorUiEvent.ResolveReplayVideo) },
                     onDismiss = { onEvent(EditorUiEvent.DismissReplayResult) },
                 )
-                is ReplayDownloadState.Interrupted -> ReplayResultCard(
-                    title = stringResource(R.string.video_download_interrupted),
-                    message = stringResource(R.string.video_download_interrupted_hint),
-                    retryLabel = stringResource(R.string.video_download_resume),
-                    onRetry = { onEvent(EditorUiEvent.ResumeReplayDownload) },
-                    onDismiss = { onEvent(EditorUiEvent.DismissReplayResult) },
-                )
+                is ReplayDownloadState.Interrupted -> when (state.replayResume) {
+                    ReplayResumeState.Available -> ReplayResultCard(
+                        title = stringResource(R.string.video_download_interrupted),
+                        message = stringResource(R.string.video_download_interrupted_hint),
+                        retryLabel = stringResource(R.string.video_download_resume),
+                        onRetry = { onEvent(EditorUiEvent.ResumeReplayDownload) },
+                        onDismiss = { onEvent(EditorUiEvent.DismissReplayResult) },
+                    )
+                    is ReplayResumeState.NeedsReparse -> ReplayResultCard(
+                        title = stringResource(R.string.video_download_interrupted),
+                        message = stringResource(R.string.d3_replay_resume_unavailable),
+                        retryLabel = stringResource(R.string.d3_replay_redownload),
+                        onRetry = { onEvent(EditorUiEvent.RedownloadReplay) },
+                        onDismiss = { onEvent(EditorUiEvent.DismissReplayResult) },
+                    )
+                    ReplayResumeState.Checking, ReplayResumeState.None -> ReplayResultCard(
+                        title = stringResource(R.string.video_download_interrupted),
+                        message = stringResource(R.string.d3_replay_resume_checking),
+                        onRetry = null,
+                        onDismiss = { onEvent(EditorUiEvent.DismissReplayResult) },
+                    )
+                }
                 else -> Unit
             }
         }
@@ -169,11 +185,18 @@ internal fun VideoAssetPanel(
             if (asset.available && !asset.metadata.supportedForComposition) VideoFormatBanner()
         }
     }
+    if (onOpenTaskDetail != null && state.replayDownload !is ReplayDownloadState.Idle) {
+        TextButton(
+            onClick = onOpenTaskDetail,
+            modifier = Modifier.testTag("video.replay-task-detail"),
+        ) { Text(stringResource(R.string.d3_replay_task_detail)) }
+    }
     state.videoError?.let { WorkspaceMessage(it, error = true) }
     state.replayError?.let { WorkspaceMessage(it, error = true) }
     state.replaySource?.let { source ->
         ReplayDownloadConfirmDialog(
             title = source.displayName,
+            redownload = state.replayRedownload,
             onConfirm = { onEvent(EditorUiEvent.ConfirmReplayDownload) },
             onDismiss = { onEvent(EditorUiEvent.DismissReplayConfirm) },
         )
@@ -392,7 +415,7 @@ private fun ReplayDownloadCard(working: ReplayDownloadState.Working, onCancel: (
 private fun ReplayResultCard(
     title: String,
     message: String?,
-    onRetry: () -> Unit,
+    onRetry: (() -> Unit)?,
     onDismiss: () -> Unit,
     retryLabel: String? = null,
 ) {
@@ -402,8 +425,10 @@ private fun ReplayResultCard(
             Text(title, style = MaterialTheme.typography.titleMedium, color = scheme.onErrorContainer)
             message?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = scheme.onErrorContainer) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onRetry, modifier = Modifier.weight(1f), shape = MaterialTheme.shapes.medium) {
-                    Text(retryLabel ?: stringResource(R.string.video_download_retry))
+                if (onRetry != null) {
+                    OutlinedButton(onClick = onRetry, modifier = Modifier.weight(1f), shape = MaterialTheme.shapes.medium) {
+                        Text(retryLabel ?: stringResource(R.string.video_download_retry))
+                    }
                 }
                 TextButton(onClick = onDismiss) { Text(stringResource(R.string.video_download_dismiss)) }
             }
@@ -412,22 +437,47 @@ private fun ReplayResultCard(
 }
 
 @Composable
-private fun ReplayDownloadConfirmDialog(title: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+private fun ReplayDownloadConfirmDialog(
+    title: String,
+    redownload: Boolean = false,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.video_download_confirm_title)) },
+        title = {
+            Text(
+                stringResource(
+                    if (redownload) R.string.d3_replay_redownload_title
+                    else R.string.video_download_confirm_title,
+                ),
+            )
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    stringResource(R.string.video_download_confirm_hint),
+                    stringResource(
+                        if (redownload) R.string.d3_replay_redownload_message
+                        else R.string.video_download_confirm_hint,
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         },
         confirmButton = {
-            TextButton(onClick = onConfirm) { Text(stringResource(R.string.video_download_start)) }
+            TextButton(
+                onClick = onConfirm,
+                modifier = Modifier.testTag(if (redownload) "replay.redownload.confirm" else "replay.download.confirm"),
+            ) {
+                Text(
+                    stringResource(
+                        if (redownload) R.string.d3_replay_redownload_confirm
+                        else R.string.video_download_start,
+                    ),
+                )
+            }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }

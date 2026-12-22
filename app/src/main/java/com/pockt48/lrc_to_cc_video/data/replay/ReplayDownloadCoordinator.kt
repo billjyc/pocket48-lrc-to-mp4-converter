@@ -14,6 +14,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.ReplayMediaSource
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayPlaylist
 import com.pockt48.lrc_to_cc_video.domain.repository.ReplayRemuxer
 import com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets
+import java.io.File
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Named
@@ -50,6 +51,7 @@ internal class ReplayDownloadCoordinator @Inject constructor(
     @param:Named("download") private val client: OkHttpClient,
 ) {
     private val mutex = Mutex()
+    private val proofMutex = Mutex()
     private val _state = MutableStateFlow<ReplayDownloadState>(ReplayDownloadState.Idle)
     val state: StateFlow<ReplayDownloadState> = _state.asStateFlow()
 
@@ -139,6 +141,14 @@ internal class ReplayDownloadCoordinator @Inject constructor(
                     }
                     if (leftoverValid) return@withLock null
                 }
+                if (current is ReplayDownloadState.Interrupted && current.id == id) {
+                    // 实际执行续传前再次校验权威记录与分片证据；校验失败时保留原文件，要求重新解析/下载。
+                    val check = checkResumable(id, source.liveId)
+                    if (!check.resumable) {
+                        throw ReplayDownloadException("分片完整性校验未通过，请重新解析并下载")
+                    }
+                }
+                val existingRecord = journal.read()?.takeIf { it.id == id && it.liveId == source.liveId }
                 journal.write(
                     ReplayDownloadJournal.Record(
                         id = id,
@@ -147,6 +157,10 @@ internal class ReplayDownloadCoordinator @Inject constructor(
                         title = source.title,
                         streamerName = source.streamerName,
                         startedAtMs = source.startedAtMs,
+                        downloadedBytes = existingRecord?.downloadedBytes ?: 0L,
+                        segmentCount = existingRecord?.segmentCount ?: 0,
+                        completedSegments = existingRecord?.completedSegments ?: 0,
+                        segmentManifest = existingRecord?.segmentManifest.orEmpty(),
                         status = ReplayDownloadJournal.ACTIVE,
                     ),
                 )
@@ -163,6 +177,39 @@ internal class ReplayDownloadCoordinator @Inject constructor(
     }
 
     fun hasWork(id: String): Boolean = activeId == id
+
+    /**
+     * D3-06 断点续传前置校验：当前状态必须为可续中断、journal 来源与当前回放一致、
+     * 分片目录结构有效且每个分片均有权威长度与 SHA-256 证据匹配。
+     * 仅校验本地权威记录与分片，不触发网络解析或下载。
+     */
+    suspend fun checkResumable(
+        id: String,
+        expectedLiveId: String? = null,
+    ): com.pockt48.lrc_to_cc_video.domain.model.ReplayResumeCheck = withContext(Dispatchers.IO) {
+        val current = _state.value as? ReplayDownloadState.Interrupted
+        val record = journal.read()
+        val proofs = ReplaySegmentManifest.decode(record?.segmentManifest)
+        val inspection = files.inspectSegments(
+            taskId = id,
+            expectedSegmentCount = record?.segmentCount,
+            proofs = proofs,
+        )
+        val evidence = com.pockt48.lrc_to_cc_video.domain.model.ReplayResumeEvidence(
+            interruptedId = current?.id,
+            interruptedResumable = current?.resumable == true,
+            journalId = record?.id,
+            journalLiveId = record?.liveId,
+            journalHasSource = record?.source() != null,
+            expectedLiveId = expectedLiveId,
+            segmentsStructureValid = inspection.structureValid,
+            segmentsIntegrityConfirmed = inspection.integrityConfirmed,
+            segmentCount = inspection.segmentCount,
+            journalSegmentCount = record?.segmentCount ?: 0,
+            segmentFailureReason = inspection.reason,
+        )
+        com.pockt48.lrc_to_cc_video.domain.model.ReplayResumeRules.evaluate(id, evidence)
+    }
 
     /**
      * 由服务在任务协程收尾时调用，用于写入终态（含服务侧的超时改写）。
@@ -211,26 +258,53 @@ internal class ReplayDownloadCoordinator @Inject constructor(
         publish(id, ReplayDownloadProgress(ReplayDownloadStage.Preparing), onProgress)
         files.ensureMinimumFreeSpace()
         val playlist = loadPlaylist(source)
+        val playlistIndexes = playlist.segments.map { it.index }.toSet()
+        journal.read()?.takeIf { it.id == id }?.let { record ->
+            // 权威记录保存本次播放列表分片总数；播放列表变化时剔除不再存在的分片证明，避免沿用过期身份。
+            val rawProofs = ReplaySegmentManifest.decode(record.segmentManifest)
+            val currentProofs = rawProofs.filterKeys { it in playlistIndexes }
+            journal.write(
+                record.copy(
+                    segmentCount = playlist.segments.size,
+                    completedSegments = currentProofs.size,
+                    downloadedBytes = currentProofs.values.sumOf { it.bytes },
+                    segmentManifest = ReplaySegmentManifest.encode(currentProofs),
+                    status = ReplayDownloadJournal.ACTIVE,
+                    message = "",
+                ),
+            )
+        }
         val tracker = SegmentProgressTracker(playlist.totalDurationMs)
         val downloader = ReplaySegmentDownloader(client, files.segmentsDirectory(id))
+        val existingProofs = ReplaySegmentManifest.decode(journal.read()?.segmentManifest)
 
         val throttle = ProgressThrottle()
-        val segments = downloader.download(playlist, tracker) { snapshot ->
-            if (throttle.shouldEmit()) {
-                publish(
-                    id,
-                    ReplayDownloadProgress(
-                        stage = ReplayDownloadStage.Downloading,
-                        downloadedBytes = snapshot.downloadedBytes,
-                        totalBytes = snapshot.totalBytes,
-                        totalBytesEstimated = snapshot.totalBytes != null,
-                        completedSegments = snapshot.completedSegments,
-                        segmentCount = playlist.segments.size,
-                    ),
-                    onProgress,
-                )
-            }
-        }
+        val segments = downloader.download(
+            playlist = playlist,
+            tracker = tracker,
+            onProgress = { snapshot ->
+                if (throttle.shouldEmit()) {
+                    publish(
+                        id,
+                        ReplayDownloadProgress(
+                            stage = ReplayDownloadStage.Downloading,
+                            downloadedBytes = snapshot.downloadedBytes,
+                            totalBytes = snapshot.totalBytes,
+                            totalBytesEstimated = snapshot.totalBytes != null,
+                            completedSegments = snapshot.completedSegments,
+                            segmentCount = playlist.segments.size,
+                        ),
+                        onProgress,
+                    )
+                }
+            },
+            onSegmentReady = { segment, file ->
+                recordSegmentProof(id, playlist.segments.size, segment, file)
+            },
+            reusableExisting = { segment, file ->
+                ReplaySegmentReuse.canReuse(file, segment, existingProofs[segment.index])
+            },
+        )
         val finalSnapshot = tracker.snapshot()
         fun stageProgress(stage: ReplayDownloadStage) = ReplayDownloadProgress(
             stage = stage,
@@ -313,6 +387,33 @@ internal class ReplayDownloadCoordinator @Inject constructor(
             maxBytes = MAX_PLAYLIST_BYTES,
         )
         return HlsMediaPlaylist.parse(text, source.playlistUrl)
+    }
+
+    /**
+     * 分片原子改名为 .ts 后立即持久化其来源身份、长度与 SHA-256 完成证据。
+     * 并发分片完成时通过 [proofMutex] 串行读改写 journal，合并保留其他分片证明。
+     */
+    internal suspend fun recordSegmentProof(
+        id: String,
+        segmentCount: Int,
+        segment: com.pockt48.lrc_to_cc_video.domain.model.ReplaySegment,
+        file: File,
+    ) {
+        val proof = ReplaySegmentManifest.proofFor(file, segment) ?: return
+        proofMutex.withLock {
+            val latest = journal.read()?.takeIf { it.id == id } ?: return@withLock
+            val proofs = ReplaySegmentManifest.decode(latest.segmentManifest).toMutableMap()
+            proofs[segment.index] = proof
+            journal.write(
+                latest.copy(
+                    segmentCount = maxOf(latest.segmentCount, segmentCount),
+                    completedSegments = proofs.size,
+                    downloadedBytes = proofs.values.sumOf { it.bytes },
+                    segmentManifest = ReplaySegmentManifest.encode(proofs),
+                    status = ReplayDownloadJournal.ACTIVE,
+                ),
+            )
+        }
     }
 
     private fun publish(

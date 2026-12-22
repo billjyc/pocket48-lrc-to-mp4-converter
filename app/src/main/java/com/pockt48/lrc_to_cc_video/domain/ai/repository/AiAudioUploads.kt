@@ -41,6 +41,12 @@ internal interface AiAudioUploads {
     suspend fun taskRecords(scope: AiAccountScope): AiUploadTaskRecordsResult =
         AiUploadTaskRecordsResult()
 
+    /** 只读读取指定任务状态供跨页定位；不得调用 restore、resume 或 submit。 */
+    suspend fun taskState(scope: AiAccountScope, taskId: String): AiUploadTaskState? = null
+
+    /** 只读读取指定任务的权威持久记录（含原始请求、素材身份与创建结果状态）；不得触发恢复或提交。 */
+    suspend fun taskRecord(scope: AiAccountScope, taskId: String): AiUploadTaskRecord? = null
+
     /** 仅返回严格属于给定账号作用域的实时任务状态；其他账号/退出后返回空，避免跨账号泄漏。 */
     fun liveTaskStates(scope: AiAccountScope): Map<String, AiUploadTaskState> = emptyMap()
 }

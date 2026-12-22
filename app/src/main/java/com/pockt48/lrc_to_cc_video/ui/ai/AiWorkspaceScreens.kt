@@ -36,6 +36,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.pockt48.lrc_to_cc_video.domain.ai.AiDanmakuRules
+import com.pockt48.lrc_to_cc_video.R
+import androidx.compose.ui.res.stringResource
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmaku
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobState
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiSessionState
@@ -518,6 +520,14 @@ internal fun AiTransferScreen(
 ) {
     val task = state.job.uploadTask
     val working = task as? AiUploadTaskState.Working
+    val decision = com.pockt48.lrc_to_cc_video.domain.ai.AiRecoveryRules.classify(
+        task,
+        state.job.request != null,
+    )
+    val createUnknown = decision.kind == com.pockt48.lrc_to_cc_video.domain.ai.AiRecoveryKind.CreateOutcomeUnknown
+    val pendingCreate = decision.kind == com.pockt48.lrc_to_cc_video.domain.ai.AiRecoveryKind.PendingCreate
+    val needsConfirmation = decision.requiresExplicitConfirmation
+    val verifying = state.job.verifyingOriginal
     val steps = AiSteps.upload(task)
     val progress = working?.let { current ->
         if (current.stage == com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudioUploadStage.Uploading) {
@@ -582,28 +592,76 @@ internal fun AiTransferScreen(
                 }
                 if (task is AiUploadTaskState.Failed) {
                     AiNotice(
-                        title = "无法完成本地处理",
-                        text = task.error.message + if (task.retryable) {
-                            "。已保留原任务，可恢复原任务继续，不会新建付费任务。"
-                        } else {
-                            "。该失败不可重试，请返回重新选择素材发起分析。"
+                        title = when {
+                            createUnknown -> "AI 提交结果未知"
+                            pendingCreate -> stringResource(R.string.d3_ai_pending_create_title)
+                            else -> "无法完成本地处理"
+                        },
+                        text = when {
+                            createUnknown -> stringResource(R.string.d3_ai_verify_unknown_body)
+                            pendingCreate -> stringResource(R.string.d3_ai_pending_create_body)
+                            else -> task.error.message + if (task.retryable) {
+                                "。已保留原任务，可恢复原任务继续，不会新建付费任务。"
+                            } else {
+                                "。该失败不可重试，请返回重新选择素材发起分析。"
+                            }
                         },
                         tone = AiNoticeTone.Error,
-                    ) { if (task.retryable) {
-                        TextButton(onClick = { onEvent(AiEvent.RetryLocalUpload) }) { Text("重试恢复") }
+                    ) { if (decision.hasRecoveryAction) {
+                        TextButton(
+                            onClick = { onEvent(AiEvent.RetryLocalUpload) },
+                            enabled = !verifying,
+                            modifier = Modifier.testTag(
+                                if (pendingCreate) "ai-transfer-pending-create" else "ai-transfer-verify-original",
+                            ),
+                        ) {
+                            Text(
+                                when {
+                                    createUnknown && verifying -> stringResource(R.string.d3_ai_verify_in_progress)
+                                    createUnknown -> stringResource(R.string.d3_ai_verify_action)
+                                    pendingCreate && verifying ->
+                                        stringResource(R.string.d3_ai_pending_create_progress)
+                                    pendingCreate -> stringResource(R.string.d3_ai_pending_create_action)
+                                    else -> "重试恢复"
+                                },
+                            )
+                        }
                     } }
                 }
                 if (task is AiUploadTaskState.Interrupted) {
                     AiNotice(
-                        title = "上传任务已中断",
-                        text = if (task.recoverable) {
-                            "已保留原任务与幂等身份；恢复后将复用原任务继续，不会自动创建新的付费任务。"
-                        } else {
-                            "任务已中断且当前素材不可用，请返回重新选择素材发起分析。"
+                        title = when {
+                            createUnknown -> "AI 提交结果未知"
+                            pendingCreate -> stringResource(R.string.d3_ai_pending_create_title)
+                            else -> "上传任务已中断"
                         },
-                        tone = AiNoticeTone.Warning,
-                    ) { if (task.recoverable) {
-                        TextButton(onClick = { onEvent(AiEvent.RetryLocalUpload) }) { Text("恢复上传") }
+                        text = when {
+                            createUnknown -> stringResource(R.string.d3_ai_verify_unknown_body)
+                            pendingCreate -> stringResource(R.string.d3_ai_pending_create_body)
+                            task.recoverable ->
+                                "已保留原任务与幂等身份；恢复后将复用原任务继续，不会自动创建新的付费任务。"
+                            else -> "任务已中断且当前素材不可用，请返回重新选择素材发起分析。"
+                        },
+                        tone = if (needsConfirmation) AiNoticeTone.Error else AiNoticeTone.Warning,
+                    ) { if (decision.hasRecoveryAction) {
+                        TextButton(
+                            onClick = { onEvent(AiEvent.RetryLocalUpload) },
+                            enabled = !verifying,
+                            modifier = Modifier.testTag(
+                                if (pendingCreate) "ai-transfer-pending-create" else "ai-transfer-verify-original",
+                            ),
+                        ) {
+                            Text(
+                                when {
+                                    createUnknown && verifying -> stringResource(R.string.d3_ai_verify_in_progress)
+                                    createUnknown -> stringResource(R.string.d3_ai_verify_action)
+                                    pendingCreate && verifying ->
+                                        stringResource(R.string.d3_ai_pending_create_progress)
+                                    pendingCreate -> stringResource(R.string.d3_ai_pending_create_action)
+                                    else -> "恢复上传"
+                                },
+                            )
+                        }
                     } }
                 }
                 if (task is AiUploadTaskState.Cancelled) {
@@ -635,6 +693,22 @@ internal fun AiTransferScreen(
             }
         }
     }
+    AiVerifyOriginalDialog(
+        visible = state.job.showVerifyOriginalDialog,
+        verifying = verifying,
+        title = stringResource(
+            if (pendingCreate) R.string.d3_ai_pending_create_title else R.string.d3_ai_verify_title,
+        ),
+        message = stringResource(
+            if (pendingCreate) R.string.d3_ai_pending_create_message else R.string.d3_ai_verify_message,
+        ),
+        confirmLabel = stringResource(
+            if (pendingCreate) R.string.d3_ai_pending_create_confirm else R.string.d3_ai_verify_confirm,
+        ),
+        cancelLabel = stringResource(R.string.d3_ai_verify_cancel),
+        onConfirm = { onEvent(AiEvent.ConfirmVerifyOriginalRequest) },
+        onDismiss = { onEvent(AiEvent.DismissVerifyOriginalDialog) },
+    )
 }
 
 @Composable

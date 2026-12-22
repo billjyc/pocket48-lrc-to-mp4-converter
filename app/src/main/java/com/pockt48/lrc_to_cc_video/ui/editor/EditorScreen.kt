@@ -57,16 +57,29 @@ import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceNavigation
 import com.pockt48.lrc_to_cc_video.ui.gallery.ExportHistoryScreen
 import com.pockt48.lrc_to_cc_video.ui.gallery.ExportResultScreen
 import com.pockt48.lrc_to_cc_video.ui.gallery.GalleryViewModel
+import com.pockt48.lrc_to_cc_video.ui.gallery.ResultOrigin
 import com.pockt48.lrc_to_cc_video.ui.settings.AppSettingsScreen
 import com.pockt48.lrc_to_cc_video.ui.settings.AppSettingsViewModel
 import com.pockt48.lrc_to_cc_video.ui.settings.PreferencesStatus
 import com.pockt48.lrc_to_cc_video.ui.settings.SettingsPage
+import com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskActionRequest
+import com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskActionRules
 import com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterScreen
 import com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterUiEvent
 import com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterUiState
 import com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterViewModel
+import com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskDetailAction
 import com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskDetailScreen
 import com.pockt48.lrc_to_cc_video.ui.taskcenter.shouldLeaveDetail
+import com.pockt48.lrc_to_cc_video.domain.model.OpenTarget
+import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadState
+import com.pockt48.lrc_to_cc_video.domain.model.Panel
+import com.pockt48.lrc_to_cc_video.domain.model.SharedLink
+import com.pockt48.lrc_to_cc_video.domain.task.TaskKind
+import com.pockt48.lrc_to_cc_video.domain.task.TaskOwner
+import com.pockt48.lrc_to_cc_video.domain.task.TaskRow
+import com.pockt48.lrc_to_cc_video.domain.task.TaskResultKind
+import com.pockt48.lrc_to_cc_video.domain.task.TaskResultRef
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -74,7 +87,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 
-private enum class WorkspacePage { Home, Style, Preview, Render, History, HistoryResult, Settings, SettingsSection, Templates, TemplateEditor, Ai, TaskCenter, TaskDetail }
+private enum class WorkspacePage { Home, Style, Preview, Render, History, HistoryResult, TaskResult, Settings, SettingsSection, Templates, TemplateEditor, Ai, TaskCenter, TaskDetail }
 
 @Composable
 internal fun EditorScreen(
@@ -184,15 +197,29 @@ internal fun EditorScreen(
     var page by rememberSaveable { mutableStateOf(WorkspacePage.Home) }
     var pendingTaskDetail by rememberSaveable { mutableStateOf(false) }
     var taskDetailReturn by rememberSaveable { mutableStateOf(WorkspacePage.TaskCenter) }
-    // P2-02：只在任务中心相关页面订阅只读聚合，离开后停止无意义的来源读取与刷新。
-    val observingTaskCenter = page == WorkspacePage.TaskCenter || page == WorkspacePage.TaskDetail || pendingTaskDetail
+    var taskCenterReturn by rememberSaveable { mutableStateOf(WorkspacePage.History) }
+    var taskResultUri by rememberSaveable { mutableStateOf<String?>(null) }
+    // D3-05：首页也需要读取任务中心同一份聚合结果来展示任务动态；离开任务相关页面即停止订阅。
+    val observingTaskCenter = page == WorkspacePage.Home || page == WorkspacePage.TaskCenter ||
+        page == WorkspacePage.TaskDetail || page == WorkspacePage.TaskResult || pendingTaskDetail
     val taskCenterState = if (observingTaskCenter) {
         taskCenter.uiState.collectAsStateWithLifecycle().value
     } else {
         TaskCenterUiState(loading = false)
     }
+    val taskHighlights = remember(taskCenterState.allRows) {
+        TaskActionRules.homeHighlights(taskCenterState.allRows)
+    }
     val exportBusy = state.exportInProgress || aiState.clipExport.queue?.active == true
     val aiClipExportActive = aiState.clipExport.queue?.active == true
+    val replayTaskId: String? = when (val download = state.replayDownload) {
+        ReplayDownloadState.Idle -> null
+        is ReplayDownloadState.Working -> download.id
+        is ReplayDownloadState.Saved -> download.id
+        is ReplayDownloadState.Failed -> download.id
+        is ReplayDownloadState.Cancelled -> download.id
+        is ReplayDownloadState.Interrupted -> download.id
+    }
     val openTaskDetail: (TaskKey) -> Unit = { key ->
         if (page != WorkspacePage.TaskDetail) {
             taskDetailReturn = if (page == WorkspacePage.TaskCenter) WorkspacePage.TaskCenter else page
@@ -206,12 +233,41 @@ internal fun EditorScreen(
                 pendingTaskDetail = false
                 page = WorkspacePage.TaskDetail
             }
-            page == WorkspacePage.TaskDetail && taskCenterState.shouldLeaveDetail -> {
-                // 账号切换或任务选择被清除后，立即离开旧账号详情并清理导航目标。
+            (page == WorkspacePage.TaskDetail || page == WorkspacePage.TaskResult) &&
+                taskCenterState.shouldLeaveDetail -> {
+                // 账号切换或任务选择被清除后，立即离开旧账号详情/结果并清理导航目标。
                 pendingTaskDetail = false
                 taskDetailReturn = WorkspacePage.TaskCenter
+                taskResultUri = null
                 page = WorkspacePage.TaskCenter
             }
+        }
+    }
+    var taskActionError by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingTaskProjectSwitch by remember { mutableStateOf<TaskRow?>(null) }
+    var pendingOpenProjectId by rememberSaveable { mutableStateOf<String?>(null) }
+    val staleTaskMessage = stringResource(R.string.d3_task_action_stale)
+    val missingProjectMessage = stringResource(R.string.d3_task_action_missing_project)
+    val replayNotCurrentMessage = stringResource(R.string.d3_task_action_replay_not_current)
+    val aiScopeChangedMessage = stringResource(R.string.d3_task_action_ai_scope_changed)
+    val projectSwitchMissingMessage = stringResource(R.string.d3_task_project_switch_missing)
+    LaunchedEffect(page, taskCenterState.selectedKey) {
+        if (page != WorkspacePage.TaskDetail) {
+            taskActionError = null
+            pendingTaskProjectSwitch = null
+        }
+    }
+    LaunchedEffect(state.projectId, state.ready, pendingOpenProjectId) {
+        val target = pendingOpenProjectId ?: return@LaunchedEffect
+        if (state.ready && state.projectId == target) {
+            pendingOpenProjectId = null
+            page = WorkspacePage.Style
+        }
+    }
+    LaunchedEffect(state.projectActionError, pendingOpenProjectId) {
+        if (pendingOpenProjectId != null && state.projectActionError != null) {
+            pendingOpenProjectId = null
+            taskActionError = projectSwitchMissingMessage
         }
     }
     var aiReturnToWorkspace by rememberSaveable { mutableStateOf(false) }
@@ -360,6 +416,7 @@ internal fun EditorScreen(
             page = when (page) {
                 WorkspacePage.Preview -> if (state.document != null) WorkspacePage.Style else WorkspacePage.Home
                 WorkspacePage.HistoryResult -> WorkspacePage.History
+                WorkspacePage.TaskResult -> WorkspacePage.TaskDetail
                 WorkspacePage.Render -> renderFrom
                 WorkspacePage.SettingsSection -> settingsFrom
                 WorkspacePage.Templates -> libraryFrom
@@ -372,7 +429,7 @@ internal fun EditorScreen(
                     // 快速返回时取消尚未完成的详情跳转，避免残留 pending 状态在下次进入时抢占页面。
                     pendingTaskDetail = false
                     taskCenter.onEvent(TaskCenterUiEvent.CloseTask)
-                    WorkspacePage.History
+                    taskCenterReturn
                 }
                 else -> WorkspacePage.Home
             }
@@ -416,6 +473,143 @@ internal fun EditorScreen(
             model.onEvent(EditorUiEvent.OpenProjectTarget(target))
         }
         enterAiWorkspace(false)
+    }
+    val openTaskResult: (TaskRow, TaskResultRef, com.pockt48.lrc_to_cc_video.domain.task.TaskChild?) -> Boolean =
+        { row, target, child ->
+            when (target.kind) {
+                TaskResultKind.VideoFile, TaskResultKind.ClipFile -> {
+                    val uri = target.uri
+                    if (uri.isNullOrBlank() || target.available == false) {
+                        false
+                    } else {
+                        taskResultUri = uri
+                        page = WorkspacePage.TaskResult
+                        true
+                    }
+                }
+                TaskResultKind.AiResult -> {
+                    val owner = row.key.owner
+                    if (owner !is TaskOwner.Ai) {
+                        false
+                    } else {
+                        val activeScope = (aiState.session as? com.pockt48.lrc_to_cc_video.domain.ai.model.AiSessionState.Active)?.scope
+                        if (activeScope == null || activeScope != owner.scope) {
+                            taskActionError = aiScopeChangedMessage
+                            false
+                        } else {
+                            aiWorkspace.onEvent(
+                                AiEvent.OpenTaskFromCenter(
+                                    scope = owner.scope,
+                                    taskId = row.sourceTaskId,
+                                    jobId = target.id,
+                                    projectId = row.projectId,
+                                    openClipQueue = false,
+                                ),
+                            )
+                            aiReturnToWorkspace = true
+                            page = WorkspacePage.Ai
+                            true
+                        }
+                    }
+                }
+                TaskResultKind.ReplayAsset -> {
+                    val link = state.currentSource as? CommentSource.Link
+                    val expected = link?.let { SharedLink.liveIdInUrl(it.address)?.let { id -> "replay-$id" } }
+                    if (expected == row.key.sourceId && state.replayDownloadable) {
+                        model.onEvent(EditorUiEvent.PickPanel(Panel.Video))
+                        page = WorkspacePage.Style
+                        true
+                    } else {
+                        taskActionError = replayNotCurrentMessage
+                        false
+                    }
+                }
+            }
+        }
+    val requestTaskProject: (TaskRow) -> Unit = { row ->
+        val projectId = row.projectId?.takeIf { it.isNotBlank() }
+        if (projectId == null) {
+            taskActionError = missingProjectMessage
+        } else if (state.projectId == projectId && state.document != null) {
+            val panel = if (row.key.kind == TaskKind.AiCloudAnalysis || row.key.kind == TaskKind.AiAudioUpload ||
+                row.key.kind == TaskKind.AiClipExport
+            ) Panel.Ai else Panel.Video
+            model.onEvent(EditorUiEvent.PickPanel(panel))
+            page = WorkspacePage.Style
+        } else {
+            pendingTaskProjectSwitch = row
+        }
+    }
+    val handleTaskAction: (TaskActionRequest) -> Unit = { request ->
+        val current = taskCenterState.allRows.firstOrNull { it.key == request.key }
+        if (!TaskActionRules.allows(current, request)) {
+            taskActionError = staleTaskMessage
+        } else if (current != null) {
+            taskActionError = null
+            when (request.action) {
+                TaskDetailAction.OpenResult -> {
+                    val target = request.target ?: current.target
+                    if (target == null) {
+                        taskActionError = missingProjectMessage
+                    } else {
+                        openTaskResult(current, target, null)
+                    }
+                }
+                TaskDetailAction.OpenProject, TaskDetailAction.Retry, TaskDetailAction.Recheck ->
+                    requestTaskProject(current)
+                TaskDetailAction.VerifyRequest -> {
+                    val owner = current.key.owner
+                    val activeScope = (aiState.session as? com.pockt48.lrc_to_cc_video.domain.ai.model.AiSessionState.Active)?.scope
+                    if (owner !is TaskOwner.Ai || activeScope == null || activeScope != owner.scope) {
+                        taskActionError = aiScopeChangedMessage
+                    } else {
+                        aiWorkspace.onEvent(
+                            AiEvent.OpenTaskFromCenter(
+                                scope = owner.scope,
+                                taskId = current.sourceTaskId,
+                                jobId = current.sourceJobId,
+                                projectId = current.projectId,
+                                openClipQueue = false,
+                            ),
+                        )
+                        aiReturnToWorkspace = true
+                        page = WorkspacePage.Ai
+                    }
+                }
+                TaskDetailAction.OpenSource, TaskDetailAction.ResumeDownload -> when (current.key.kind) {
+                    TaskKind.ReplayDownload -> {
+                        val link = state.currentSource as? CommentSource.Link
+                        val expected = link?.let { SharedLink.liveIdInUrl(it.address)?.let { id -> "replay-$id" } }
+                        if (expected == current.key.sourceId && state.replayDownloadable) {
+                            model.onEvent(EditorUiEvent.PickPanel(Panel.Video))
+                            page = WorkspacePage.Style
+                        } else {
+                            taskActionError = replayNotCurrentMessage
+                        }
+                    }
+                    TaskKind.AiAudioUpload, TaskKind.AiCloudAnalysis, TaskKind.AiClipExport -> {
+                        val owner = current.key.owner
+                        val activeScope = (aiState.session as? com.pockt48.lrc_to_cc_video.domain.ai.model.AiSessionState.Active)?.scope
+                        if (owner !is TaskOwner.Ai || activeScope == null || activeScope != owner.scope) {
+                            taskActionError = aiScopeChangedMessage
+                        } else {
+                            aiWorkspace.onEvent(
+                                AiEvent.OpenTaskFromCenter(
+                                    scope = owner.scope,
+                                    taskId = current.sourceTaskId,
+                                    jobId = current.sourceJobId,
+                                    projectId = current.projectId,
+                                    openClipQueue = current.key.kind == TaskKind.AiClipExport,
+                                ),
+                            )
+                            aiReturnToWorkspace = true
+                            page = WorkspacePage.Ai
+                        }
+                    }
+                    else -> requestTaskProject(current)
+                }
+            }
+        }
     }
     val generate = {
         val permission = when {
@@ -597,7 +791,14 @@ internal fun EditorScreen(
                     videoPlayer?.detachSurface()
                     page = WorkspacePage.Preview
                 }, videoPlayer = videoPlayer,
-                aiNeedsReplayDownload = link != null && state.replayDownloadable && video?.available != true)
+                aiNeedsReplayDownload = link != null && state.replayDownloadable && video?.available != true,
+                onOpenReplayTaskDetail = replayTaskId?.let { taskId ->
+                    {
+                        openTaskDetail(
+                            TaskKey(TaskOwner.Device, TaskKind.ReplayDownload, taskId),
+                        )
+                    }
+                })
         }
         if (relinkVisible) {
             state.relink?.let { relink ->
@@ -653,7 +854,25 @@ internal fun EditorScreen(
     } else if (page == WorkspacePage.HistoryResult && historyUri != null) {
         val uri = checkNotNull(historyUri)
         val saved = (state.export as? ExportState.Saved)?.takeIf { it.uri == uri }
-        ExportResultScreen(uri, gallery, back, R.string.workspace_back_history, startPlayback = true, background = saved?.background)
+        ExportResultScreen(
+            uri,
+            gallery,
+            back,
+            R.string.workspace_back_history,
+            startPlayback = true,
+            background = saved?.background,
+            origin = ResultOrigin.Gallery,
+        )
+    } else if (page == WorkspacePage.TaskResult && taskResultUri != null) {
+        ExportResultScreen(
+            uri = checkNotNull(taskResultUri),
+            model = gallery,
+            onBack = {
+                taskResultUri = null
+                page = WorkspacePage.TaskDetail
+            },
+            origin = ResultOrigin.TaskDetail,
+        )
     } else {
         val destination = when (page) {
             WorkspacePage.History, WorkspacePage.TaskCenter, WorkspacePage.TaskDetail -> WorkspaceDestination.History
@@ -674,6 +893,7 @@ internal fun EditorScreen(
             val routeKey = when (page) {
                 WorkspacePage.TaskCenter -> "TaskCenter"
                 WorkspacePage.TaskDetail -> "TaskDetail"
+                WorkspacePage.TaskResult -> "TaskResult"
                 else -> destination.name
             }
             routeState.SaveableStateProvider(routeKey) {
@@ -686,7 +906,13 @@ internal fun EditorScreen(
                         navigation = navigation,
                     )
                 } else if (page == WorkspacePage.TaskDetail) {
-                    TaskDetailScreen(state = taskCenterState, onBack = back)
+                    TaskDetailScreen(
+                        state = taskCenterState,
+                        onBack = back,
+                        onOpenResult = openTaskResult,
+                        onAction = handleTaskAction,
+                        actionError = taskActionError,
+                    )
                 } else if (page == WorkspacePage.History) {
                     ExportHistoryScreen(gallery, onOpen = { video ->
                         historyUri = video.uri
@@ -694,7 +920,10 @@ internal fun EditorScreen(
                     }, navigation = navigation, onStart = { page = WorkspacePage.Home },
                         task = state.export, onTask = showTask,
                         onOpenTaskCenter = {
-                            if (!exportBusy) page = WorkspacePage.TaskCenter
+                            if (!exportBusy) {
+                                taskCenterReturn = WorkspacePage.History
+                                page = WorkspacePage.TaskCenter
+                            }
                         },
                         taskCenterEnabled = !exportBusy)
                 } else if (page == WorkspacePage.Settings) {
@@ -717,10 +946,53 @@ internal fun EditorScreen(
                         onAiEvent = aiWorkspace::onEvent,
                         onOpenAi = openAiFromHome,
                         onPickLocalVideo = { localPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) },
+                        taskHighlights = taskHighlights,
+                        onOpenTaskHighlight = { row -> openTaskDetail(row.key) },
+                        onOpenTaskCenter = {
+                            if (!exportBusy) {
+                                taskCenterReturn = WorkspacePage.Home
+                                taskCenter.onEvent(TaskCenterUiEvent.SelectFilter(com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterFilter.All))
+                                page = WorkspacePage.TaskCenter
+                            }
+                        },
                     )
                 }
             }
         }
+    }
+    pendingTaskProjectSwitch?.let { row ->
+        val projectId = row.projectId
+        AlertDialog(
+            onDismissRequest = { pendingTaskProjectSwitch = null },
+            title = { Text(stringResource(R.string.d3_task_project_switch_title)) },
+            text = { Text(stringResource(R.string.d3_task_project_switch_message)) },
+            confirmButton = {
+                TextButton(
+                    enabled = !projectId.isNullOrBlank(),
+                    onClick = {
+                        pendingTaskProjectSwitch = null
+                        if (!projectId.isNullOrBlank()) {
+                            pendingOpenProjectId = projectId
+                            model.onEvent(
+                                EditorUiEvent.OpenProjectTarget(
+                                    OpenTarget(
+                                        projectId = projectId,
+                                        panel = null,
+                                        requestId = "task:${row.key.kind.name}:${row.key.sourceId}:$projectId",
+                                    ),
+                                ),
+                            )
+                        }
+                    },
+                    modifier = Modifier.testTag("task.project-switch.confirm"),
+                ) { Text(stringResource(R.string.d3_task_project_switch_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingTaskProjectSwitch = null }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            },
+        )
     }
 }
 

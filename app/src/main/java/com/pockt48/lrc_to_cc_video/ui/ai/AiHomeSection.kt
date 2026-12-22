@@ -23,6 +23,7 @@ internal fun AiHomeTasksSection(
     onEvent: (AiEvent) -> Unit,
     modifier: Modifier = Modifier,
     onOpenAiWorkspace: (() -> Unit)? = null,
+    suppressTaskCard: Boolean = false,
 ) {
     val session = state.session
     val summary = AiHomePresentation.taskSummary(state)
@@ -42,6 +43,7 @@ internal fun AiHomeTasksSection(
                     )
                 }
             }
+            session is AiSessionState.Active && summary != null && suppressTaskCard -> Unit
             session is AiSessionState.Active && summary != null -> {
                 AiCard(
                     modifier = Modifier.testTag("ai-home-task"),

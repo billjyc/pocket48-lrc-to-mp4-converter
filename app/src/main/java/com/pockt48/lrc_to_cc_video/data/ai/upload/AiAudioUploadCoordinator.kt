@@ -305,6 +305,32 @@ internal class AiAudioUploadCoordinator(
         restored
     }
 
+    override suspend fun taskState(scope: AiAccountScope, taskId: String): AiUploadTaskState? {
+        if (activeScope() != scope) return null
+        return taskMutex.withLock {
+            if (activeScope() != scope) return@withLock null
+            when (val loaded = taskStore.load(scope, taskId)) {
+                is AiUploadTaskLoadResult.Found -> stateForRecord(scope, loaded.record)
+                AiUploadTaskLoadResult.Missing,
+                is AiUploadTaskLoadResult.Unreadable,
+                -> null
+            }
+        }
+    }
+
+    override suspend fun taskRecord(scope: AiAccountScope, taskId: String): AiUploadTaskRecord? {
+        if (activeScope() != scope) return null
+        return taskMutex.withLock {
+            if (activeScope() != scope) return@withLock null
+            when (val loaded = taskStore.load(scope, taskId)) {
+                is AiUploadTaskLoadResult.Found -> loaded.record
+                AiUploadTaskLoadResult.Missing,
+                is AiUploadTaskLoadResult.Unreadable,
+                -> null
+            }
+        }
+    }
+
     override suspend fun assetIdFor(taskId: String): String? {
         val scope = activeScope() ?: return null
         return taskMutex.withLock {
@@ -380,7 +406,12 @@ internal class AiAudioUploadCoordinator(
             } else if (record.isUnresolvedCreate()) {
                 publish(
                     scope,
-                    AiUploadTaskState.Interrupted(taskId, AiAudioUploadStage.CreatingJob, recoverable = true),
+                    AiUploadTaskState.Interrupted(
+                        taskId,
+                        AiAudioUploadStage.CreatingJob,
+                        recoverable = true,
+                        needsVerification = true,
+                    ),
                 )
                 return@withLock
             } else {
@@ -404,7 +435,12 @@ internal class AiAudioUploadCoordinator(
             if (latest.isUnresolvedCreate()) {
                 publish(
                     scope,
-                    AiUploadTaskState.Interrupted(taskId, AiAudioUploadStage.CreatingJob, recoverable = true),
+                    AiUploadTaskState.Interrupted(
+                        taskId,
+                        AiAudioUploadStage.CreatingJob,
+                        recoverable = true,
+                        needsVerification = true,
+                    ),
                 )
                 return@withLock
             }
@@ -817,7 +853,12 @@ internal class AiAudioUploadCoordinator(
                         awaitCleanupTaskFiles(scope, taskId)
                         publish(
                             scope,
-                            AiUploadTaskState.Interrupted(taskId, AiAudioUploadStage.CreatingJob, recoverable = true),
+                            AiUploadTaskState.Interrupted(
+                                taskId,
+                                AiAudioUploadStage.CreatingJob,
+                                recoverable = true,
+                                needsVerification = true,
+                            ),
                         )
                         return
                     }
@@ -876,7 +917,12 @@ internal class AiAudioUploadCoordinator(
                     }
                     publish(
                         scope,
-                        AiUploadTaskState.Interrupted(taskId, AiAudioUploadStage.CreatingJob, recoverable = true),
+                        AiUploadTaskState.Interrupted(
+                            taskId,
+                            AiAudioUploadStage.CreatingJob,
+                            recoverable = true,
+                            needsVerification = true,
+                        ),
                     )
                 } else {
                     withContext(NonCancellable) {
@@ -1102,7 +1148,16 @@ internal class AiAudioUploadCoordinator(
                 runCatching { files.deleteTaskFiles(scope, taskId) }
             }
         }
-        publish(scope, AiUploadTaskState.Failed(taskId, error, error.retryable, stage))
+        publish(
+            scope,
+            AiUploadTaskState.Failed(
+                taskId,
+                error,
+                error.retryable,
+                stage,
+                needsVerification = updated.createOutcomeUnknown || error.code == "create_pending_verification",
+            ),
+        )
     }
 
     private suspend fun stateForRecord(scope: AiAccountScope, record: AiUploadTaskRecord): AiUploadTaskState {
@@ -1115,6 +1170,7 @@ internal class AiAudioUploadCoordinator(
                 taskId = record.taskId,
                 stage = AiAudioUploadStage.CreatingJob,
                 recoverable = true,
+                needsVerification = true,
             )
             AiUploadTaskPhase.Failed -> AiUploadTaskState.Failed(
                 taskId = record.taskId,
@@ -1126,11 +1182,13 @@ internal class AiAudioUploadCoordinator(
                 ),
                 retryable = record.errorRetryable,
                 stage = stage,
+                needsVerification = record.createOutcomeUnknown,
             )
             else -> AiUploadTaskState.Interrupted(
                 taskId = record.taskId,
                 stage = stage,
                 recoverable = isRecoverable(scope, record),
+                needsVerification = record.isUnresolvedCreate(),
             )
         }
     }
@@ -1164,12 +1222,7 @@ internal class AiAudioUploadCoordinator(
     }
 
     private fun AiUploadTaskRecord.isUnresolvedCreate(): Boolean =
-        jobId == null && (
-            createOutcomeUnknown ||
-                phase == AiUploadTaskPhase.NeedsVerification ||
-                phase == AiUploadTaskPhase.CreatingJob ||
-                (phase == AiUploadTaskPhase.Interrupted && createAttempted)
-            )
+        com.pockt48.lrc_to_cc_video.domain.ai.AiRecoveryRules.isCreateOutcomeUnknown(this)
 
     private fun isCreateOutcomeAmbiguous(failure: AiFailure): Boolean = when (failure) {
         is AiFailure.Network,

@@ -26,6 +26,8 @@ import com.pockt48.lrc_to_cc_video.domain.model.ProjectFrameRate
 import com.pockt48.lrc_to_cc_video.domain.model.RegistryVersion
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadState
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayMediaSource
+import com.pockt48.lrc_to_cc_video.domain.model.ReplayResumeCheck
+import com.pockt48.lrc_to_cc_video.domain.model.ReplayResumeStatus
 import com.pockt48.lrc_to_cc_video.domain.model.SharedLink
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess
@@ -127,6 +129,8 @@ internal class EditorViewModel @Inject constructor(
     private var draftId: String? = null
     private var lastReplayDownload: ReplayDownloadState = ReplayDownloadState.Idle
     private var currentReplayTaskId: String? = null
+    private var replayResumeGeneration = 0L
+    private val replayCancelRequests = HashSet<String>()
     private var savedPositionUs: Long? = null
     private var videoSourceId: String? = null
     /** 当前项目持久的底片绑定来源；区分自动关联、手动选择/替换与主动移除。 */
@@ -763,11 +767,16 @@ internal class EditorViewModel @Inject constructor(
             EditorUiEvent.CancelVideoImport -> videoWork?.cancel()
             EditorUiEvent.ResolveReplayVideo -> resolveReplayVideo()
             EditorUiEvent.ConfirmReplayDownload -> confirmReplayDownload()
-            EditorUiEvent.DismissReplayConfirm -> state.update { it.copy(replaySource = null) }
+            EditorUiEvent.DismissReplayConfirm -> state.update {
+                it.copy(replaySource = null, replayRedownload = false)
+            }
             EditorUiEvent.CancelReplayDownload -> {
-                (state.value.replayDownload as? ReplayDownloadState.Working)?.let { replayDownloads.cancel(it.id) }
+                val working = state.value.replayDownload as? ReplayDownloadState.Working ?: return
+                if (working.cancelling || !replayCancelRequests.add(working.id)) return
+                replayDownloads.cancel(working.id)
             }
             EditorUiEvent.ResumeReplayDownload -> resumeReplayDownload()
+            EditorUiEvent.RedownloadReplay -> startReplayRedownload()
             is EditorUiEvent.SaveClip -> saveClip(event)
             is EditorUiEvent.MoveClip -> moveClip(event)
             is EditorUiEvent.RemoveClip -> removeClip(event)
@@ -786,7 +795,14 @@ internal class EditorViewModel @Inject constructor(
                 it.copy(clipFeedback = null, clipOperationResult = null)
             }
             EditorUiEvent.DismissReplayResult -> {
-                state.update { it.copy(replayError = null, replayDownload = ReplayDownloadState.Idle) }
+                state.update {
+                    it.copy(
+                        replayError = null,
+                        replayDownload = ReplayDownloadState.Idle,
+                        replayResume = ReplayResumeState.None,
+                        replayRedownload = false,
+                    )
+                }
                 currentReplayTaskId?.let { taskId ->
                     viewModelScope.launch {
                         try {
@@ -1658,6 +1674,8 @@ internal class EditorViewModel @Inject constructor(
                 videoNotice = null,
                 replaySource = null,
                 replayDownload = ReplayDownloadState.Idle,
+                replayResume = ReplayResumeState.None,
+                replayRedownload = false,
                 replayError = null,
                 replayResolving = false,
             )
@@ -1719,7 +1737,56 @@ internal class EditorViewModel @Inject constructor(
         val taskId = currentReplayTaskId
         val visible = lastReplayDownload.takeIf { taskId != null && it.taskIdOrNull == taskId }
             ?: ReplayDownloadState.Idle
-        state.update { it.copy(replayDownload = visible) }
+        val previousResume = state.value.replayResume
+        val resumeState = when {
+            visible is ReplayDownloadState.Interrupted ->
+                if (previousResume is ReplayResumeState.Checking ||
+                    previousResume is ReplayResumeState.Available ||
+                    previousResume is ReplayResumeState.NeedsReparse
+                ) {
+                    previousResume
+                } else {
+                    ReplayResumeState.Checking
+                }
+            else -> ReplayResumeState.None
+        }
+        if (visible !is ReplayDownloadState.Interrupted) replayResumeGeneration++
+        if (visible !is ReplayDownloadState.Working) {
+            replayCancelRequests.clear()
+        } else {
+            replayCancelRequests.removeAll { it != visible.id }
+        }
+        state.update { it.copy(replayDownload = visible, replayResume = resumeState) }
+        if (visible is ReplayDownloadState.Interrupted && resumeState == ReplayResumeState.Checking) {
+            checkReplayResumable(visible)
+        }
+    }
+
+    private fun checkReplayResumable(interrupted: ReplayDownloadState.Interrupted) {
+        val generation = ++replayResumeGeneration
+        val current = state.value
+        val expectedLiveId = (current.currentSource as? CommentSource.Link)?.let { SharedLink.liveIdInUrl(it.address) }
+        viewModelScope.launch {
+            val check = try {
+                replayDownloads.checkResumable(interrupted.id, expectedLiveId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not check replay resume state", error)
+                ReplayResumeCheck(ReplayResumeStatus.NeedsReparse, error.localizedMessage)
+            }
+            if (generation != replayResumeGeneration) return@launch
+            if (state.value.replayDownload != interrupted) return@launch
+            state.update {
+                it.copy(
+                    replayResume = if (check.resumable) {
+                        ReplayResumeState.Available
+                    } else {
+                        ReplayResumeState.NeedsReparse(check.reason)
+                    },
+                )
+            }
+        }
     }
 
     /**
@@ -1777,7 +1844,11 @@ internal class EditorViewModel @Inject constructor(
                 Log.w(TAG, "Could not resolve the replay link", error)
                 if (state.value.projectId != current.projectId) return@launch
                 state.update {
-                    it.copy(replayResolving = false, replayError = error.localizedMessage ?: "无法解析该回放链接，请重试")
+                    it.copy(
+                        replayResolving = false,
+                        replayRedownload = false,
+                        replayError = error.localizedMessage ?: "无法解析该回放链接，请重试",
+                    )
                 }
             }
         }
@@ -1812,6 +1883,7 @@ internal class EditorViewModel @Inject constructor(
                 exportMode = exportModeFor(asset),
                 videoRangeConflict = it.videoConflict(it.exportRange, asset),
                 replaySource = null,
+                replayRedownload = false,
                 replayResolving = false,
                 replayError = null,
                 relink = null,
@@ -1826,27 +1898,81 @@ internal class EditorViewModel @Inject constructor(
         submitReplayDownload(media)
     }
 
-    /** 中断后直接续传：优先用已持久化的回放信息，缺失时回退到重新解析。 */
+    /**
+     * 中断后继续下载：点击时再次按权威记录与分片复核；仅确实可续传才提交原任务。
+     * 不可续传时明确切换为“重新解析”，不把重新下载描述为断点续传。
+     */
     private fun resumeReplayDownload() {
         val current = state.value
         val interrupted = current.replayDownload as? ReplayDownloadState.Interrupted ?: return
-        if (!interrupted.resumable) return
+        if (!interrupted.resumable || current.replayResume != ReplayResumeState.Available) {
+            state.update { it.copy(replayResume = ReplayResumeState.NeedsReparse("not_verified")) }
+            return
+        }
         val source = current.replayInfo
         if (source == null) {
             resolveReplayVideo()
             return
         }
-        submitReplayDownload(source)
+        val generation = ++replayResumeGeneration
+        val expectedLiveId = (current.currentSource as? CommentSource.Link)?.let { SharedLink.liveIdInUrl(it.address) }
+        state.update { it.copy(replayResume = ReplayResumeState.Checking) }
+        viewModelScope.launch {
+            val check = try {
+                replayDownloads.checkResumable(interrupted.id, expectedLiveId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not recheck replay resume state", error)
+                ReplayResumeCheck(ReplayResumeStatus.NeedsReparse, error.localizedMessage)
+            }
+            if (generation != replayResumeGeneration || state.value.replayDownload != interrupted) return@launch
+            if (!check.resumable) {
+                state.update { it.copy(replayResume = ReplayResumeState.NeedsReparse(check.reason)) }
+                return@launch
+            }
+            state.update { it.copy(replayResume = ReplayResumeState.Available) }
+            submitReplayDownload(source)
+        }
+    }
+
+    /**
+     * 用户显式重新解析并下载：保留 journal 与已确认分片，按当前播放列表逐片复核；
+     * 仅重新下载来源身份/完整性不再匹配的分片，不自动替换底片或覆盖有效成片。
+     */
+    private fun startReplayRedownload() {
+        val current = state.value
+        if (current.currentSource !is CommentSource.Link) return
+        if (current.replayResolving || current.replayDownload is ReplayDownloadState.Working) return
+        replayResumeGeneration++
+        state.update {
+            it.copy(
+                replayRedownload = true,
+                replayResume = ReplayResumeState.None,
+                replayError = null,
+                replaySource = null,
+            )
+        }
+        lastReplayDownload = ReplayDownloadState.Idle
+        applyReplayDownload()
+        resolveReplayVideo()
     }
 
     private fun submitReplayDownload(source: ReplayMediaSource) {
-        if (state.value.replayDownload is ReplayDownloadState.Working) return
+        val current = state.value
+        if (current.replayDownload is ReplayDownloadState.Working) return
+        val redownload = current.replayRedownload
         // 用户明确重新下载时解除手动保护，允许完成后的回放恢复自动关联。
         if (videoSelection != VideoSelection.Automatic) {
             saveVideoBinding(videoSourceId, VideoSelection.Automatic)
         }
-        state.update { it.copy(replaySource = null, replayError = null) }
+        state.update { it.copy(replaySource = null, replayRedownload = false, replayError = null) }
         viewModelScope.launch {
+            if (redownload) {
+                // 仅重置本地可见状态，不删除旧分片与 journal；由协调器按当前播放列表逐片复核复用/重下。
+                lastReplayDownload = ReplayDownloadState.Idle
+                applyReplayDownload()
+            }
             try {
                 replayDownloads.submit(source)
                 // 提交被合并时状态流不会重复发射，主动同步一次共享结果（含已由另一入口完成的情况）。
@@ -1862,7 +1988,18 @@ internal class EditorViewModel @Inject constructor(
                 throw cancelled
             } catch (error: Exception) {
                 Log.w(TAG, "Could not submit the replay download", error)
-                state.update { it.copy(replayError = error.localizedMessage ?: "无法开始下载，请重试") }
+                state.update {
+                    val stillInterrupted = it.replayDownload is ReplayDownloadState.Interrupted
+                    it.copy(
+                        replayError = error.localizedMessage ?: "无法开始下载，请重试",
+                        // 实际执行续传前校验失败或文件已变化时，回到需要重新解析/下载的状态。
+                        replayResume = if (stillInterrupted) {
+                            ReplayResumeState.NeedsReparse(error.localizedMessage)
+                        } else {
+                            it.replayResume
+                        },
+                    )
+                }
             }
         }
     }
@@ -2367,6 +2504,8 @@ internal class EditorViewModel @Inject constructor(
                     replayResolving = false,
                     replaySource = null,
                     replayDownload = ReplayDownloadState.Idle,
+                    replayResume = ReplayResumeState.None,
+                    replayRedownload = false,
                     replayError = null,
                 )
             }

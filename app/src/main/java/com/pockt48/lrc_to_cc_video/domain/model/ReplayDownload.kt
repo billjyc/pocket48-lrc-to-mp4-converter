@@ -28,6 +28,10 @@ internal data class ReplaySegment(
     val index: Int,
     val url: String,
     val durationMs: Long,
+    /** 当前分片 URL 的稳定指纹（规范化完整 URL 的 SHA-256），不保留原始签名 URL/查询参数。 */
+    val sourceFingerprint: String = "",
+    /** 可用时的 HLS Media Sequence；播放列表未声明时按 RFC 8216 默认 0 + index。 */
+    val mediaSequence: Long? = null,
 )
 
 /** 下载任务的阶段，与 UI 文案一一对应。 */
@@ -99,6 +103,65 @@ internal sealed interface ReplayDownloadState {
      * 进程被杀或服务中断。已下载的分片保留，[resumable] 为 true 时可从断点继续。
      */
     data class Interrupted(val id: String, val resumable: Boolean) : ReplayDownloadState
+}
+
+/** D3-06 续传能力判定：只有权威记录与本地分片都通过校验时才允许“继续下载”。 */
+internal enum class ReplayResumeStatus { Checking, Available, NeedsReparse }
+
+internal data class ReplayResumeCheck(
+    val status: ReplayResumeStatus,
+    val reason: String? = null,
+) {
+    val resumable: Boolean get() = status == ReplayResumeStatus.Available
+}
+
+/** 续传判定所需的只读证据；由 Data 层从权威状态、journal 与分片目录采集。 */
+internal data class ReplayResumeEvidence(
+    val interruptedId: String?,
+    val interruptedResumable: Boolean,
+    val journalId: String?,
+    val journalLiveId: String?,
+    val journalHasSource: Boolean,
+    val expectedLiveId: String?,
+    val segmentsStructureValid: Boolean,
+    val segmentsIntegrityConfirmed: Boolean,
+    val segmentCount: Int,
+    val journalSegmentCount: Int,
+    val segmentFailureReason: String? = null,
+)
+
+internal object ReplayResumeRules {
+    fun evaluate(requestedId: String, evidence: ReplayResumeEvidence): ReplayResumeCheck {
+        if (evidence.interruptedId != requestedId || !evidence.interruptedResumable) {
+            return ReplayResumeCheck(ReplayResumeStatus.NeedsReparse, "not_interrupted")
+        }
+        if (evidence.journalId != requestedId) {
+            return ReplayResumeCheck(ReplayResumeStatus.NeedsReparse, "journal_missing")
+        }
+        if (evidence.journalLiveId.isNullOrBlank() || !evidence.journalHasSource) {
+            return ReplayResumeCheck(ReplayResumeStatus.NeedsReparse, "source_missing")
+        }
+        if (evidence.expectedLiveId != null && evidence.journalLiveId != evidence.expectedLiveId) {
+            return ReplayResumeCheck(ReplayResumeStatus.NeedsReparse, "source_mismatch")
+        }
+        if (!evidence.segmentsStructureValid || evidence.segmentCount <= 0) {
+            return ReplayResumeCheck(
+                ReplayResumeStatus.NeedsReparse,
+                evidence.segmentFailureReason ?: "invalid_segments",
+            )
+        }
+        // 缺少权威完整性证据或校验值不一致时，结构有效也不能开放续传（保守策略）。
+        if (!evidence.segmentsIntegrityConfirmed) {
+            return ReplayResumeCheck(
+                ReplayResumeStatus.NeedsReparse,
+                evidence.segmentFailureReason ?: "integrity_unconfirmed",
+            )
+        }
+        if (evidence.journalSegmentCount > 0 && evidence.segmentCount > evidence.journalSegmentCount) {
+            return ReplayResumeCheck(ReplayResumeStatus.NeedsReparse, "segment_count_mismatch")
+        }
+        return ReplayResumeCheck(ReplayResumeStatus.Available)
+    }
 }
 
 /** 下载失败（播放列表不支持、分片失败、空间不足、封装校验失败等）。 */

@@ -95,7 +95,7 @@ class ExportHistoryScreenTest {
     }
 
     @Test
-    fun activeOrFailedTaskIsVisibleWithActionInsteadOfEmptyState() {
+    fun runningExportIsNotShownInGalleryAndFailedShortcutRemainsAvailable() {
         val model = GalleryViewModel(FakeGallery(emptyList()))
         val task = mutableStateOf<ExportState>(
             ExportState.Working(
@@ -114,17 +114,17 @@ class ExportHistoryScreenTest {
             ExportHistoryScreen(model, onOpen = {}, navigation = {}, onStart = {}, task = task.value, onTask = { taskClicks++ })
         }
         compose.waitUntil(5_000) { !model.history.value.loading }
-        compose.onNodeWithText("进行中的直播").assertExists()
-        compose.onNodeWithText("正在渲染并写入 MP4").assertExists()
-        compose.onNodeWithText("进行中的直播").performClick()
-        assertEquals(1, taskClicks)
+        // 前台导出运行中不在作品页展示进度卡，避免形成后台导出入口。
+        compose.onNodeWithText("进行中的直播").assertDoesNotExist()
+        compose.onNodeWithText("正在渲染并写入 MP4").assertDoesNotExist()
+        assertEquals(0, taskClicks)
 
         compose.runOnIdle { task.value = ExportState.Failed("running", "编码器不可用") }
         compose.waitForIdle()
         compose.onNodeWithText("生成失败").assertExists()
         compose.onNodeWithText("编码器不可用").assertExists()
         compose.onNodeWithText("生成失败").performClick()
-        assertEquals(2, taskClicks)
+        assertEquals(1, taskClicks)
     }
 
     @Test

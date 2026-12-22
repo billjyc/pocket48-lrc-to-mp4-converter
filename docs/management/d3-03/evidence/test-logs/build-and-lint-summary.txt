@@ -1,0 +1,6 @@
+D3-03 构建与 Lint 摘要
+- ./gradlew :app:assembleDebug -> BUILD SUCCESSFUL
+- ./gradlew :app:assembleDebugAndroidTest -> BUILD SUCCESSFUL
+- ./gradlew :app:lintDebug -> 0 errors, 157 warnings, 1 hint（与基线 157 一致，无新增告警）
+- ./gradlew :app:lintRelease -> 0 errors, 155 warnings, 1 hint（与基线 155 一致，无新增告警）
+- git diff --check -> pass

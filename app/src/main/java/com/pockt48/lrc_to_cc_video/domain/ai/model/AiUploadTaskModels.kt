@@ -102,6 +102,8 @@ internal sealed interface AiUploadTaskState {
         val error: AiUploadTaskError,
         val retryable: Boolean,
         val stage: AiAudioUploadStage?,
+        /** 创建结果未知导致的待核验失败；不得按普通失败重试。 */
+        val needsVerification: Boolean = false,
     ) : AiUploadTaskState
 
     data class Cancelled(override val taskId: String) : AiUploadTaskState
@@ -110,6 +112,8 @@ internal sealed interface AiUploadTaskState {
         override val taskId: String,
         val stage: AiAudioUploadStage,
         val recoverable: Boolean,
+        /** 创建分析任务的结果未知，必须复用原幂等键核验原请求，不得当作普通上传中断自动恢复。 */
+        val needsVerification: Boolean = false,
     ) : AiUploadTaskState
 }
 

@@ -64,6 +64,17 @@ internal data class ClipOperationResult(
     val duplicateClipId: String? = null,
 )
 
+/** D3-06 回放下载中断后的续传能力展示状态；仅 Available 时允许“继续下载”。 */
+internal sealed interface ReplayResumeState {
+    data object None : ReplayResumeState
+
+    data object Checking : ReplayResumeState
+
+    data object Available : ReplayResumeState
+
+    data class NeedsReparse(val reason: String? = null) : ReplayResumeState
+}
+
 internal data class EditorUiState(
     val address: String = "",
     val document: LrcDocument? = null,
@@ -90,6 +101,10 @@ internal data class EditorUiState(
     val replaySource: ReplayMediaSource? = null,
     /** 回放下载任务状态。 */
     val replayDownload: ReplayDownloadState = ReplayDownloadState.Idle,
+    /** 中断任务的续传校验结果；未校验或不可续传时不展示“继续下载”。 */
+    val replayResume: ReplayResumeState = ReplayResumeState.None,
+    /** 当前确认弹窗是否为显式“重新解析并下载”，确认后丢弃旧分片而非续传。 */
+    val replayRedownload: Boolean = false,
     /** 解析或提交下载的用户可见错误。 */
     val replayError: String? = null,
     val exportMode: ExportMode = ExportMode.defaultFor(video),
@@ -344,5 +359,6 @@ internal sealed interface EditorUiEvent {
     data object DismissReplayConfirm : EditorUiEvent
     data object CancelReplayDownload : EditorUiEvent
     data object ResumeReplayDownload : EditorUiEvent
+    data object RedownloadReplay : EditorUiEvent
     data object DismissReplayResult : EditorUiEvent
 }

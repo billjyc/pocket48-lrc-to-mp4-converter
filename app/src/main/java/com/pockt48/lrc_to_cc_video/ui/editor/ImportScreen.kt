@@ -73,6 +73,9 @@ import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceWidth
 import com.pockt48.lrc_to_cc_video.ui.ai.AiEvent
 import com.pockt48.lrc_to_cc_video.ui.ai.AiHomeTasksSection
 import com.pockt48.lrc_to_cc_video.ui.ai.AiWorkspaceUiState
+import com.pockt48.lrc_to_cc_video.domain.task.TaskOwner
+import com.pockt48.lrc_to_cc_video.domain.task.TaskRow
+import com.pockt48.lrc_to_cc_video.ui.taskcenter.HomeTaskDynamicsSection
 import com.pockt48.lrc_to_cc_video.ui.theme.WorkspaceSpacing
 import kotlinx.coroutines.launch
 
@@ -95,6 +98,9 @@ internal fun ImportScreen(
     onAiEvent: (AiEvent) -> Unit = {},
     onOpenAi: (() -> Unit)? = null,
     onPickLocalVideo: (() -> Unit)? = null,
+    taskHighlights: List<TaskRow> = emptyList(),
+    onOpenTaskHighlight: ((TaskRow) -> Unit)? = null,
+    onOpenTaskCenter: (() -> Unit)? = null,
 ) {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
@@ -131,11 +137,19 @@ internal fun ImportScreen(
                 verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.medium),
             ) {
                 StartCreationCard(enabled = state.canImport, onClick = { openedRevision = state.importRevision })
+                if (taskHighlights.isNotEmpty() && onOpenTaskHighlight != null) {
+                    HomeTaskDynamicsSection(
+                        rows = taskHighlights,
+                        onOpenTask = onOpenTaskHighlight,
+                        onOpenTaskCenter = onOpenTaskCenter,
+                    )
+                }
                 if (aiState != null) {
                     AiHomeTasksSection(
                         state = aiState,
                         onEvent = onAiEvent,
                         onOpenAiWorkspace = onOpenAi,
+                        suppressTaskCard = taskHighlights.any { it.key.owner is TaskOwner.Ai },
                     )
                 }
                 if (state.loading && !showImport) {
@@ -147,7 +161,6 @@ internal fun ImportScreen(
                 if (!showImport) state.importError?.let { WorkspaceMessage(it, error = true) }
                 state.projectActionError?.let { WorkspaceMessage(it, error = true) }
                 state.settingsError?.let { WorkspaceMessage(it, error = true) }
-                if (state.export !is ExportState.Saved) TaskSummary(state.export, onTask)
                 val recent = state.recentImports.filterNot { hasProject && it.source == state.currentSource }
                 val metaNow = remember(state.recentImports, state.style.size) { System.currentTimeMillis() }
                 val currentEntry = state.recentImports.firstOrNull { it.source == state.currentSource }
