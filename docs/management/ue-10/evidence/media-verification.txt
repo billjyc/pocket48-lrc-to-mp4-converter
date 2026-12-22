@@ -1,0 +1,81 @@
+UE-10 媒体验收记录
+===================
+
+工具：宿主机 ffmpeg / ffprobe（/opt/homebrew/bin）
+方法：设备导出 → adb pull → ffprobe 读取流信息 → ffmpeg -v error -xerror -i <file> -f null - 全量解码
+设备：HUAWEI NOH-AN00 / Android 12 (API 31)
+
+------------------------------------------------------------------
+1) UI 手工导出（完整合成 + 保留原声，30s 项目）
+------------------------------------------------------------------
+源文件：release02_drift_30s.mp4（640×360, 30s, AAC）
+导出路径：设置 完整合成 / 全片 / 1920×1080 · 30 FPS / 保留原声
+相册文件：/sdcard/Movies/直播弹幕/幕刻_20261223_004915_010_0d3ce19b.mp4
+大小：492,667 B
+SHA-256：552190c007ec5874146030035c6e020ade78f4bd0dd891ce4c41b275c4a83104
+
+ffprobe：
+  video: h264  1920x1080  r_frame_rate=30/1  nb_frames=900  duration=30.000000
+  audio: aac   duration=29.977007  nb_frames=1292
+  format: mov,mp4,m4a,3gp,3g2,mj2  duration=30.000000
+ffmpeg -xerror 全量解码：exit=0（无错误输出）
+界面反馈：已保存到相册 / 音轨 · 保留原声 / 保存位置 · Movies/直播弹幕
+作品页：已完成作品 1 项，显示 00:00:30.000 · 1920×1080 · 493 KB
+
+------------------------------------------------------------------
+2) Ue07ProjectExportDeviceTest 产物（生产导出管线）
+------------------------------------------------------------------
+来源目录（设备）：/sdcard/Android/data/com.pockt48.lrc_to_cc_video.debug/files/ue100-b-export-evidence/
+
+=== 01-concat-composition-720p30.mp4
+audio: aac duration=9.460703 nb_frames=409
+video: h264 1280x720 r=30/1 duration=9.500000 nb_frames=285
+format duration=9.500000 ; ffmpeg -xerror decode_exit=0
+
+=== 02-separate-1-m1.mp4
+audio: aac duration=1.509297 nb_frames=65
+video: h264 1280x720 r=30/1 duration=1.500000 nb_frames=45
+format duration=1.514104 ; decode_exit=0
+
+=== 02-separate-2-a1.mp4
+audio: aac duration=1.486077 nb_frames=64
+video: h264 1280x720 r=30/1 duration=1.500000 nb_frames=45
+format duration=1.506281 ; decode_exit=0
+
+=== 03-source-only-1080p30.mp4
+audio: aac duration=1.996916 nb_frames=86
+video: h264 1920x1080 r=30/1 duration=2.000000 nb_frames=60
+format duration=2.004716 ; decode_exit=0
+
+=== 04-pure-danmu-720p30.mp4
+video: h264 1280x720 r=30/1 duration=2.000000 nb_frames=60
+（无音频轨，符合纯弹幕预期）
+format duration=2.000000 ; decode_exit=0
+
+=== 05-long-video-mid-tail-concat-720p30.mp4
+audio: aac duration=3.957596 nb_frames=172
+video: h264 1280x720 r=30/1 duration=4.000000 nb_frames=120
+format duration=4.000000 ; decode_exit=0
+
+=== 06-non-frame-aligned-concat-720p30.mp4
+audio: aac duration=2.982290 nb_frames=130
+video: h264 1280x720 r=30/1 duration=3.033333 nb_frames=91
+format duration=3.033333 ; decode_exit=0
+
+=== 08-concat-retry-after-failure-720p30.mp4
+audio: aac duration=5.977710 nb_frames=259
+video: h264 1280x720 r=30/1 duration=6.000000 nb_frames=180
+format duration=6.000000 ; decode_exit=0
+
+=== 07-concat-cancel-cleanup.txt
+取消后不发布半成品，临时文件清理（测试断言，无媒体产物）
+
+小结：8 个 MP4 分辨率/帧率/帧数与时长自洽，全部全量解码通过；纯弹幕无音轨符合规格。
+
+------------------------------------------------------------------
+3) CompositionMediaRegressionTest 与 PureDanmuWithVideoTest
+------------------------------------------------------------------
+- nonZeroStartKeepsAudioAndAlignsTracks：5s→8s 输出约 3s，保留 AAC，音视频轨时长对齐（容差内）
+- thirtySecondCompositionCompletesWithAudio：30s 全片 + 原声，9.2s 完成，音视频轨时长收敛
+- PureDanmuWithVideoTest 1/1 通过
+（详细断言在设备端执行；此处仅记录主机可见结果与用例状态）

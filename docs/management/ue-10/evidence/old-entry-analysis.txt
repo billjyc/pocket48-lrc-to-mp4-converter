@@ -1,0 +1,50 @@
+UE-10 旧编辑入口清理核查
+=========================
+
+范围：app/src/main/java（315 个 Kotlin 文件），基线 main @ 2417695
+
+1) 入口结构
+   - AndroidManifest：只有一个 Activity（.MainActivity）
+   - 导航：EditorScreen 内 private enum WorkspacePage 状态机，无 Navigation-Compose 路由表
+   - 底部导航：WorkspaceNavigation.Destination = Home(创作) / History(作品) / Settings(设置)
+     ≥600dp 时使用 NavigationRail，语义同 3 入口
+   - 统一工作台：WorkspacePage.Style 内 EditorWorkspaceScreen，5 个面板
+     style / video / canvas / clips / ai（测试标签 workspace.panel.<x>）
+   - 首页入口：开始创作、分析任务、最近项目、我的模板、帮助（无第二套「旧编辑器」入口）
+
+2) 页面可达性（WorkspacePage 引用计数，grep WorkspacePage.<X>）
+   Home 14、TaskCenter 12、TaskDetail 10、Style 10、Ai 8、TemplateEditor 6、Render 6、
+   TaskResult 5、Preview 5、History 5、Templates 4、SettingsSection 4、Settings 4、HistoryResult 2
+   → 14 个页面全部被跳转引用，无不可达页面。
+   跳转来源示例：
+     page = WorkspacePage.Style      ← 导入成功 / 最近项目 / AI 返回 / 任务结果返回
+     page = WorkspacePage.Preview    ← 全屏预览
+     page = WorkspacePage.Render     ← 提交导出
+     page = WorkspacePage.Ai         ← AI 面板入口
+     page = WorkspacePage.TaskCenter/TaskDetail/TaskResult ← 任务中心
+
+3) 死代码扫描（Python 正则解析顶层声明 + 全仓引用计数）
+   结果：
+     public/internal 顶层函数中，未被本文件以外引用的：0 个
+     顶层类型中仅在本文件出现引用的：
+       AiModule / CapabilityModule / EditorModule / ReplayModule / TaskCenterModule（Hilt 模块，注解装配）
+       CommentsApplication（Manifest android:name）
+       ExportEncoderVerification、AiReviewBudgetRules（文件内内部使用）
+       InMemoryAiProjectBindingStore / InMemoryAiReanalysisGuardStore /
+       InMemoryAiUploadTaskStore / InMemoryProjectExportQueueStore（DI 绑定的内存实现）
+     → 均非 UI 页面，无「无调用页面」。
+
+4) 历史遗留符号
+   grep -rn "PreviewScreen|OutputTool" app/src/main/java
+     → 仅命中 AiPreviewScreen（AI 预览，仍在 AiWorkspaceScreen 中使用）
+     → UE100-C 删除的 PreviewScreen / OutputTool 无残留
+
+5) 真机可达性复核（uiautomator 层级）
+   首页：开始创作 / 分析任务（登录后查看本账号任务）/ 最近项目 / 我的模板 / 帮助
+   工作台底部：样式 / 视频 / 画面 / 剪辑 / AI（5 项，均可点击切换）
+   设置页：外观（主题模式）、创作偏好、输出与存储、AI 服务、支持与关于
+     → 无「旧版设置」「高级编辑」等重复入口
+
+结论：当前 main 不存在重复旧编辑入口或无调用页面，本轮无需删除生产代码。
+      历史导航兼容（OpenTarget / 深链 / 任务详情返回）由 EditorScreen 的
+      taskDetailReturn / taskCenterReturn 状态保留，未做破坏性改动。

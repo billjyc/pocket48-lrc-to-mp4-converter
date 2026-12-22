@@ -1,0 +1,143 @@
+UE-10 真机设备测试执行记录
+============================
+
+设备：HUAWEI NOH-AN00 / Android 12 (API 31) / HarmonyOS 4.2.0.196
+包名：com.pockt48.lrc_to_cc_video.debug（versionName 1.0, versionCode 1）
+Runner：com.pockt48.lrc_to_cc_video.debug.test/androidx.test.runner.AndroidJUnitRunner
+被测构建：main @ 2417695（assembleDebug + assembleDebugAndroidTest）
+执行时间：2026-12-23 00:22–00:51 (Asia/Shanghai)
+
+运行模式：
+  fg   = 启动 instrumentation 后拉起 MainActivity（防 HarmonyOS 冻结；仅用于无 UI 的编码用例）
+  ui   = 不拉起 MainActivity（Compose 测试自带 Activity；导出用例依赖 headless 以跳过进度界面门禁）
+
+------------------------------------------------------------------
+批次 1（首个混合批，未加防冻结措施）
+------------------------------------------------------------------
+com.pockt48.lrc_to_cc_video.data.export.Ue07ProjectExportDeviceTest .......
+  → 前 7 个用例通过（7/7）
+com.pockt48.lrc_to_cc_video.data.export.engine.CompositionMediaRegressionTest
+  → thirtySecondCompositionCompletesWithAudio 开始时（00:22:32）系统日志出现
+    "PG_ash ... FREEZE pkg:com.pockt48.lrc_to_cc_video.debug"，进程 CPU 0%、输出文件
+    停在 438,008 B 不再增长；确认失败原因为 HarmonyOS 冻结，非产品缺陷。
+  → 该批由人工 force-stop 中止（后续单测补齐）。
+
+------------------------------------------------------------------
+A-ordinary（fg）19 tests, 0 failed
+------------------------------------------------------------------
+com.pockt48.lrc_to_cc_video.data.export.engine.CompositionMediaRegressionTest ..
+com.pockt48.lrc_to_cc_video.data.export.engine.PureDanmuWithVideoTest .
+com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest .......
+com.pockt48.lrc_to_cc_video.data.export.ExportArtifactVerifierTest .........
+Time: 33.492 s → OK (19 tests)
+
+------------------------------------------------------------------
+B-ai（混合批，fg；用于暴露编排问题）35 tests, 3 failed
+------------------------------------------------------------------
+com.pockt48.lrc_to_cc_video.ui.editor.Ue06EndToEndFlowTest .
+com.pockt48.lrc_to_cc_video.ui.editor.AiPanelWorkflowTest
+  → readyUnavailableAndUnsupportedStatesOnlyActOnExplicitUserAction：ai-panel-unsupported 未显示
+com.pockt48.lrc_to_cc_video.ui.editor.ClipsPanelWorkflowTest .............
+com.pockt48.lrc_to_cc_video.data.ai.export.AiClipExportDeviceTest
+  → IllegalStateException: 导出需要保持幕刻在前台，请返回应用后重试
+com.pockt48.lrc_to_cc_video.ui.ai.Ai03CloseoutDeviceTest
+  → 批量导出队列应启动（超时 30000ms）
+说明：3 个失败均为编排导致（Compose 测试 Activity 占前台 / 强拉 MainActivity 抢焦点），
+      已按正确模式单独复跑通过，见 C / D / F。
+
+------------------------------------------------------------------
+C-aiclip（fg，单独）1 test, 0 failed
+------------------------------------------------------------------
+com.pockt48.lrc_to_cc_video.data.ai.export.AiClipExportDeviceTest .
+Time: 5.982 s → OK (1 test)
+
+------------------------------------------------------------------
+D-aipanel（fg，单独）15 tests, 1 failed（编排问题）
+------------------------------------------------------------------
+com.pockt48.lrc_to_cc_video.ui.editor.AiPanelWorkflowTest
+  → syncPendingAndFailedWithResultOfferRecoveryWithoutCreatingNewTask：ai-panel-sync-pending 未显示
+  （运行期强制拉起 MainActivity，抢走 Compose 测试 Activity 焦点）
+
+------------------------------------------------------------------
+D-aipanel-ui（ui，单独）15 tests, 0 failed
+------------------------------------------------------------------
+com.pockt48.lrc_to_cc_video.ui.editor.AiPanelWorkflowTest ...............
+Time: 15.621 s → OK (15 tests)
+
+------------------------------------------------------------------
+E-ai03（fg）1 test, 1 failed（编排问题）
+------------------------------------------------------------------
+com.pockt48.lrc_to_cc_video.ui.ai.Ai03CloseoutDeviceTest
+  → 批量导出应进入终态（超时 300000ms）
+  原因：拉起 MainActivity 后 ExportForegroundSession 已 attach，编码等待
+        awaitEncodingStart（要求进度界面可见），而测试不渲染进度界面。
+
+------------------------------------------------------------------
+F-ai03（ui，headless）1 test, 0 failed
+------------------------------------------------------------------
+com.pockt48.lrc_to_cc_video.ui.ai.Ai03CloseoutDeviceTest .
+Time: 9.540 s → OK (1 test)
+
+------------------------------------------------------------------
+G-legacy（ui）16 tests, 0 failed
+------------------------------------------------------------------
+com.pockt48.lrc_to_cc_video.data.settings.ProjectDraftStoreRecoveryTest ......
+com.pockt48.lrc_to_cc_video.data.settings.ProjectDraftStoreTest ..
+com.pockt48.lrc_to_cc_video.data.settings.ProjectDraftStoreFrameRateTest .....
+com.pockt48.lrc_to_cc_video.data.settings.AppPreferencesLegacyFrameRateTest ...
+Time: 2.624 s → OK (16 tests)
+
+------------------------------------------------------------------
+H-reuse（ui）2 tests, 0 failed
+------------------------------------------------------------------
+com.pockt48.lrc_to_cc_video.data.video.ReplayAssetReuseTest .
+com.pockt48.lrc_to_cc_video.data.replay.SharedReplayDownloadDeviceTest .
+Time: 0.934 s → OK (2 tests)
+
+------------------------------------------------------------------
+I-ux（ui）13 tests, 0 failed
+------------------------------------------------------------------
+com.pockt48.lrc_to_cc_video.ui.reviewfix.D3ReviewFix390DpUiTest ...........
+com.pockt48.lrc_to_cc_video.ui.reviewfix.D3LandscapeFixturesReviewTest .
+com.pockt48.lrc_to_cc_video.ui.reviewfix.D3OrientationDeviceTest .
+Time: 28.934 s → OK (13 tests)
+
+------------------------------------------------------------------
+J-realhls（ui，真实 HLS 夹具 33.4 MB）13 tests, 0 failed
+------------------------------------------------------------------
+com.pockt48.lrc_to_cc_video.data.replay.RealHlsMediaDeviceTest .............
+Time: 28.022 s → OK (13 tests)
+
+------------------------------------------------------------------
+H10 两阶段（真实 am force-stop）
+------------------------------------------------------------------
+stage1 输出：READY: taskId=replay-d304-real-h10 segments=0.ts,1.ts,2.ts
+之后执行 adb shell am force-stop com.pockt48.lrc_to_cc_video.debug
+stage2：OK (1 test)，Time: 2.014 s
+日志：REAL_HLS_STATS h10 recovered=true reused=3 redownloaded=7 httpRequests=8
+      bytes=4137183 outputBytes=5942592
+
+------------------------------------------------------------------
+K-airecovery（ui）6 tests, 0 failed（其中 2 项按设计 assumption 跳过）
+------------------------------------------------------------------
+com.pockt48.lrc_to_cc_video.data.ai.export.AiClipRecoveryDeviceTest
+  → phase1/phase2 assumption failed（未带阶段参数，按设计跳过）
+com.pockt48.lrc_to_cc_video.ui.ai.D3AiRecoveryUiTest ..
+com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterNavigationDeviceTest ..
+Time: 8.099 s → OK (6 tests)
+
+------------------------------------------------------------------
+AI 片段强杀恢复两阶段
+------------------------------------------------------------------
+phase1：-e ai03RecoveryPhase 1 → 输出 READY 后由测试自身 Process.killProcess 杀死进程
+        （instrumentation 返回 "Process crashed"，属预期）
+phase2：-e ai03RecoveryPhase 2 → OK (1 test)，Time: 6.119 s
+
+------------------------------------------------------------------
+结果汇总（最终有效执行）
+------------------------------------------------------------------
+Ue07 7/7、A 19/19、C 1/1、D(ui) 15/15、F 1/1、G 16/16、H 2/2、I 13/13、
+J 13/13、K 4 通过 + 2 跳过、H10 两阶段 2/2、AI 恢复两阶段 2/2
+合计：设备用例 95 项实际执行通过（按批次计数，未跨类去重），2 项按设计跳过，
+      0 项产品失败。
+B / D(fg) / E 的 3 项失败为编排问题，已在正确模式下复跑通过（不计入失败）。
