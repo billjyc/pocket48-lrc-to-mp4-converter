@@ -4,7 +4,7 @@
 
 | 项 | 状态 | 说明与后续 |
 | --- | --- | --- |
-| GitHub 推送、创建 PR、等待 GitHub Actions CI | BLOCKED（本轮环境） | 环境无法访问 GitHub（代理 `SSL_ERROR_SYSCALL`、直连超时、无 `gh`）；本轮已在本地分支 `fix/d3-04-final-acceptance` 提交。网络恢复后执行 `git push -u origin fix/d3-04-final-acceptance` 并按任务模板创建 PR、跟进 CI |
+| GitHub 推送、创建 PR、等待 GitHub Actions CI | 已执行（PR #158） | 网络恢复后已推送分支并创建 PR [#158](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/pull/158)；CI 最终结论以该 PR checks 为准（初始 fetch 失败记录见 `baseline.md`） |
 | 真实回放供应商外网下载/播放列表切换 | BLOCKED | 无授权真实回放素材且无外网；已完成本地真实 socket HTTP 链路 A01–A28 |
 | 真实付费 ASR/LLM 与真实计费流水 | BLOCKED（按范围禁止） | 零真实付费；全部使用 Fake/Mock 与 JVM 计数，不等价真实供应商计费 |
 | Python 后端隔离端到端/离线测试 | BLOCKED（环境） | 默认 Python 无 pytest；`uv run --offline` 缺 fastapi 等缓存包；本轮仅静态契约核对，未修改后端 |
@@ -39,4 +39,4 @@
 ## 4. 需所有者决策
 
 - 是否在获得授权后补充：真实供应商回放链路、真实付费 ASR/LLM 计费核对、真实系统权限/分屏/横屏/人工 TalkBack 走查、#153 历史保留策略评审。
-- 网络恢复后是否按既定 PR 模板创建 PR 并等待 Codex 独立审核（本轮未推送、未创建 PR、未关闭 Issue）。
+- 已按模板创建 PR #158，保留 GitHub Issue 等待 Codex 独立审核（未合并 main、未关闭 Issue）。

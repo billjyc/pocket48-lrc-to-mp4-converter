@@ -9,13 +9,13 @@
 
 | 项 | 值 |
 | --- | --- |
-| `git fetch origin --prune` | 失败：环境无法连接 GitHub（代理返回 `SSL_ERROR_SYSCALL`；直连超时；`gh` 未安装） |
+| `git fetch origin --prune` | 初始采集时网络失败（代理 `SSL_ERROR_SYSCALL`/直连超时）；随后网络恢复，已成功 fetch 并确认 `origin/main` 仍为 `0d66ab7`，已推送分支并创建 PR #158 |
 | 本地 `main` / `origin/main` | `0d66ab716a0855dd44631d42a73addb08feeb5c9`（与任务给定已知基线 `0d66ab7` 一致） |
 | 已包含 PR | #144 (`1e17a23`)、#154 (`71b782b`)、#155 (`2e120b9`/`204b812` 链)、#156 (`066641c`)、#157 (`0d66ab7`) |
 | 已有 worktree | `main`、`feature/d3-03-cross-page-integration`、`fix/d3-02-export-stability-closeout`（均保留，未修改其他工作区） |
 | 新 worktree | `git worktree add -b fix/d3-04-final-acceptance /Users/xli62/AndroidStudioProjects/Lrctoccvideo-d3-04 main` |
 
-> 网络限制说明：本轮无法 fetch/push 或创建 PR/等待 GitHub Actions；所有工作在本地独立分支完成并保留提交，推送与 PR 将在网络恢复后执行（详见 `remaining-issues.md`）。
+> 网络说明：初始一轮 fetch 失败，随后网络恢复；已推送 `fix/d3-04-final-acceptance` 并创建 PR #158，等待 GitHub Actions CI 与 Codex 独立审核。
 
 ## 基线测试与构建
 

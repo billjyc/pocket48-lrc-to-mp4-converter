@@ -50,4 +50,4 @@
 2. D3-04-D02 对设备存储的影响：失败/取消任务保留分片直到重试或丢弃/重启回收；若用户长期不处理，可能多占一份分片空间（与原“失败保留分片”设计一致；`DismissReplayResult`/删除项目会调用 `discard`）。
 3. `ReplayDownloadFiles` 新增内部测试构造与 `ReplayDownloads.redownload` 默认方法对 Hilt/Fake 的兼容性（已通过全量 JVM 与构建验证）。
 4. NOT TESTED 项（真实权限撤销、横屏、人工 TalkBack、真实供应商链路、真实 OS 强杀回放重启）需在后续授权/UE 验收补充。
-5. 由于网络不可达，PR/CI 独立审核尚未进行；本轮仅本地提交。
+5. 已创建 PR #158 并等待 GitHub Actions CI 与 Codex 独立审核；CI 状态以 PR checks 为准。

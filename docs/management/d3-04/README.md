@@ -7,7 +7,7 @@
 - 对应 Issue：#150 [D3-06]（遗留验收）、#152 [D3-08]（综合验收）、Epic #37 收尾
 - 设备：HUAWEI `NOH-AN00` / Android 12 / API 31 / HarmonyOS 4.2.0.196
 - 范围：仅 #150/#152/#37 验收、必要缺陷修复、自动化与可控真实 HTTP 测试、真实导出媒体验证、验收文档；未实施 #153，未修改 Python 后端、正文签名/applicationId/发布配置，未调用真实付费服务。
-- 推送/PR 状态：**BLOCKED（环境无法访问 GitHub）**，本轮完成本地分支提交；PR 与 CI 待网络恢复后按模板执行（详见 [remaining-issues.md](remaining-issues.md)）。
+- 推送/PR：已推送分支并创建 PR [#158](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/pull/158)（目标 `main`）；GitHub Actions CI 状态见该 PR checks（本轮执行记录与结论见 `test-results.md` / 最终汇报）。
 
 ## 交付物索引
 
