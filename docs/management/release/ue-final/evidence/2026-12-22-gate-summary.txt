@@ -1,0 +1,49 @@
+# 2026-12-22 UE 最终验收与发布准备 · 本地执行证据摘要
+
+时间：2026-12-22（Asia/Shanghai）
+Android main SHA: 4b43a863b6de6403b632e083d8b341cc6fb6ece5
+Backend main SHA: c3fc00cff425fc5e8b0c3595d3876caaf3b83ad6
+
+## 1. GitHub / 本地基线
+
+- PR #158: closed, merged=true, merge_commit_sha=4b43a863b6de6403b632e083d8b341cc6fb6ece5, merged_at=2026-12-22T08:15:28Z
+- OPEN PR count: 0
+- Tags: []；Releases: []
+- Android CI run #233 (id 51008524624): head_sha=4b43a863..., status=completed, conclusion=success, updated_at=2026-12-22T08:21:03Z
+  - job: "Unit tests, Lint and Debug APK" conclusion=success
+- Backend CI run #20: head_sha=c3fc00c..., status=completed, conclusion=success, updated_at=2026-12-20T13:25:13Z
+- 本地分支：main == origin/main（4b43a86）；工作区干净
+- 新登记 Issue：#159（P2 部署文档/工作流旧域名漂移）、#160（P1 生产监控/告警缺失）
+
+## 2. 本地 Gradle 门禁（main 4b43a86）
+
+命令：./gradlew :app:testDebugUnitTest :app:assembleDebug :app:lintDebug --console=plain
+结果：BUILD SUCCESSFUL in 4m 33s
+JVM 测试：147 classes / 1139 tests / 0 failures / 0 errors / 0 skipped
+Debug APK：app/build/outputs/apk/debug/app-debug.apk 已产出
+Lint Debug：app/build/reports/lint-results-debug.txt -> 0 errors, 152 warnings, 1 hint
+
+命令：./gradlew :app:lintRelease --console=plain
+结果：BUILD SUCCESSFUL in 3m 35s
+Lint Release：app/build/reports/lint-results-release.txt -> 0 errors, 153 warnings, 1 hint
+
+命令：./gradlew :app:assembleRelease --console=plain
+结果：FAILURE（预期签名门禁）
+Build file app/build.gradle.kts line 63:
+正式 Release 签名资料缺失，已阻止打包：请提供未入库的 keystore.properties（参考 keystore.properties.example）或完整设置 MUKE_RELEASE_STORE_FILE / MUKE_RELEASE_STORE_PASSWORD / MUKE_RELEASE_KEY_ALIAS / MUKE_RELEASE_KEY_PASSWORD 环境变量。
+BUILD FAILED in 1s
+
+签名/仓库密钥扫描：git grep 高信号模式（LTAI/sk-/PRIVATE KEY/OSSAccessKeyId=/AccessKeySecret）0 命中；无 keystore.properties / *.jks / *.keystore。
+
+## 3. 生产健康检查（只读）
+
+GET https://api.snh48stats.top/healthz -> HTTP 200
+{"status":"ok","release":"c3fc00cff425fc5e8b0c3595d3876caaf3b83ad6","worker_enabled":false,"missing_configuration":[],"emoji_font":"Noto Color Emoji"}
+
+旧域 p48.ruokezhang.com：DNS 47.76.255.186；https://p48.ruokezhang.com/healthz 连接 8s 超时（无法作为当前健康检查地址；见 #159）。
+
+## 4. 设备与模拟器
+
+adb devices: HUAWEI NOH-AN00 / Android 12 / API 31（已连接；型号/API 由 getprop 采集，序列号不记录）
+AVD: ue04（image.sysdir.1=system-images/android-31/google_apis/arm64-v8a）；$ANDROID_HOME/system-images 仅 android-28/android-31；无 API 36 镜像。
+ffmpeg/ffprobe: /opt/homebrew/bin/ffmpeg、/opt/homebrew/bin/ffprobe 可用。
