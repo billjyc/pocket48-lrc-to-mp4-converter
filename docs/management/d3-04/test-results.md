@@ -108,7 +108,7 @@
 
 - 审核基线：`58529cd85ce384e2d2ef8ea2fe5d32e86945e033`；开发分支 `fix/d3-04-final-acceptance`。
 - **JVM**：`./gradlew :app:testDebugUnitTest --rerun-tasks --console=plain` → **147 类 / 1139 tests / 0 failures / 0 errors / 0 skipped**（原 1118 基线 + 新增 21：`ReplayDownloadCoordinatorStartFailureTest` 15、`EditorViewModelTest` 6）。日志 `evidence/review-fix-01/test-logs/jvm-full-tests.log`。
-- **构建与 Lint**：`assembleDebug`、`assembleDebugAndroidTest` 成功；最终 `lintDebug` 0 errors / 155 warnings / 1 hint；`lintRelease` 0 errors / 153 warnings / 1 hint；本轮新增测试的配置宽度 Lint 警告已改用 `LocalWindowInfo` 消除；`ReplayDownloadCoordinator` API 31 类型判断改用类名避免 NewApi；本轮修改/新增文件无新增有效 Lint 警告（剩余为既有 `EditorViewModel:114 VisibleForTests`、Debug 既有 `DebugExportEngineReceiver ExportedReceiver`、`ReplayDownloadFiles:48 UsableSpace`）。日志 `evidence/review-fix-01/test-logs/final-gate.log`（首次 `build-and-lint.log` 因 NewApi 失败已修复并复跑通过）。
+- **构建与 Lint**：`assembleDebug`、`assembleDebugAndroidTest` 成功；最终 `lintDebug` 0 errors / 155 warnings / 1 hint；`lintRelease` 0 errors / 153 warnings / 1 hint；本轮新增测试的配置宽度 Lint 警告已改用 `LocalWindowInfo` 消除；`ReplayDownloadCoordinator` API 31 类型判断改用类名避免 NewApi；本轮修改/新增文件无新增有效 Lint 警告（剩余为既有 `EditorViewModel:114 VisibleForTests`、Debug 既有 `DebugExportEngineReceiver ExportedReceiver`、`ReplayDownloadFiles:48 UsableSpace`）。日志 `evidence/review-fix-01/test-logs/final-gate.log`（首次构建曾因新增 API 31 类型引用触发 NewApi，已改为类名判断并复跑通过；失败日志未入库）。
 - **真实 HLS 设备验收**：
   - `RealHlsMediaDeviceTest` 13/13 OK；
   - `RealHlsProcessDeathDeviceTest` H10 两阶段（stage2 `OK (1 test)`，stage1 由 `adb am force-stop` 真实强杀）；
