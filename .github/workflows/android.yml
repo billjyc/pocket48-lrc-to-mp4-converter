@@ -169,12 +169,14 @@ jobs:
           fi
 
       - name: Build Debug APK and AndroidTest APK
-        if: steps.detect.outputs.docs_only != 'true'
+        # PR 仅做质量验证，不构建 APK；main push / Tag / 手动 dispatch 才构建。
+        if: steps.detect.outputs.docs_only != 'true' && github.event_name != 'pull_request'
         shell: bash
         env:
           TEST_MODE: ${{ steps.detect.outputs.mode }}
         run: |
           set -euo pipefail
+          echo "event=$GITHUB_EVENT_NAME mode=$TEST_MODE"
           if [[ "$TEST_MODE" == "full" ]]; then
             ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace --console=plain
           else
@@ -186,7 +188,7 @@ jobs:
         run: ./gradlew :app:lintDebug --stacktrace --console=plain
 
       - name: Upload Debug APK
-        if: steps.detect.outputs.docs_only != 'true'
+        if: steps.detect.outputs.docs_only != 'true' && github.event_name != 'pull_request'
         uses: actions/upload-artifact@v7
         with:
           name: app-debug-apk
@@ -194,7 +196,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload AndroidTest APK
-        if: steps.detect.outputs.docs_only != 'true' && steps.detect.outputs.mode == 'full'
+        if: steps.detect.outputs.docs_only != 'true' && github.event_name != 'pull_request' && steps.detect.outputs.mode == 'full'
         uses: actions/upload-artifact@v7
         with:
           name: app-debug-androidtest-apk
