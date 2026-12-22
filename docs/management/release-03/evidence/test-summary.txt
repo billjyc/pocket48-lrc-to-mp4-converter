@@ -21,6 +21,15 @@ REVIEW-FIX-02 targeted additions (4 tests):
   (ENOENT from exited process ignored; restore succeeds)
 - Mobile ops tests updated to known production venv `/opt/pocket48-mobile/.venv`; preflight/install templates render @VENV_DIR@.
 
+REVIEW-FIX-02 final targeted boundary fix (`_check_writers_stopped` /proc root enumeration):
+- tests/test_review_fix_restore.py -k proc -> 7 passed
+- tests/test_review_fix_restore.py -> 25 passed
+- py_compile scripts/ops_restore.py -> OK
+- New parametrized test `test_proc_root_iterdir_failure_fails_closed` covers FileNotFoundError and PermissionError on
+  proc_root.iterdir() after proc_root.is_dir() returns True; asserts VerifyError stage=writer_check,
+  outcome=pre_switch_failed, details contain unverifiable, original DB bytes unchanged, no switch/preserve/journal/temp.
+- /proc root enumeration errors are now always unverifiable; only single-PID fd directory/link ENOENT/ESRCH may be ignored.
+
 Previous REVIEW-FIX-01 baseline (retained):
 Full test suite was 847 passed, 3 skipped, 2 warnings in 152.31s (818 prior baseline + 29 REVIEW-FIX-01 tests).
 
