@@ -10,7 +10,8 @@
   - Android：初轮基线 `d83f8054738888d94e13f7ce84e6f8ae49d2deda`；REVIEW-FIX-01 前 HEAD `7949fa0f040186ecc1789b3f4ab816bd2a89ca9d`；已合并同步 `origin/main` `dc5b881...`（RELEASE-04/05）；最终 SHA 见 PR #162 head
   - Backend：初轮基线 `c3fc00cff425fc5e8b0c3595d3876caaf3b83ad6`；REVIEW-FIX-01 前 HEAD `e2831a529917bec002dc49f29ff1861e7ddd4b9a`；已合并同步 `origin/main` `f6ba90f...`（RELEASE-05）；REVIEW-FIX-01 提交 `a8429ec6a066d45fcf948d3fb3161d6c987cc353`
 - 边界：全部实现、测试与演练均在隔离环境完成。未执行任何生产部署、DNS/Nginx/证书变更、真实通知、生产数据访问或付费调用；未启用任何推送即修改生产环境的新流程。
-- **REVIEW-FIX-01 集中修复已在本报告基础上完成**：详见 [REVIEW-FIX-01.md](REVIEW-FIX-01.md) 与更新后的 [operations-runbook.md](operations-runbook.md)；Backend 全量测试更新为 **847 passed / 3 skipped / 0 failed**（净新增 29 项专项测试）。
+- **REVIEW-FIX-01 集中修复已在本报告基础上完成**：详见 [REVIEW-FIX-01.md](REVIEW-FIX-01.md) 与更新后的 [operations-runbook.md](operations-runbook.md)。
+- **REVIEW-FIX-02 定向修复已完成**：外部状态未核实时生产恢复保留持久安全门禁、`/proc` 扫描对 EACCES/EPERM/I/O fail-closed、生产虚拟环境统一使用 `/opt/pocket48-mobile/.venv`；详见 [REVIEW-FIX-02.md](REVIEW-FIX-02.md)。Backend 全量测试更新为 **851 passed / 3 skipped / 0 failed**（较上一轮 +4 项定向测试）。生产验证项仍保持 NOT TESTED/待授权，发布结论仍 **BLOCKED**。
 
 ## 1. 实现摘要
 

@@ -8,9 +8,21 @@ Synced origin/main: f6ba90ff... (RELEASE-05 merged main)
 Review-fix commit: a8429ec6a066d45fcf948d3fb3161d6c987cc353
 (WORKTREES: backend ops worktree merged origin/main before fix; no force push)
 
-Full test suite (isolated, no network/payed calls):
+Full test suite (isolated, no network/payed calls) — REVIEW-FIX-02:
 $ .venv/bin/python -m pytest -q
-847 passed, 3 skipped, 2 warnings in 152.31s
+851 passed, 3 skipped, 2 warnings in 164.59s
+
+REVIEW-FIX-02 targeted additions (4 tests):
+- tests/test_review_fix_restore.py::test_local_no_diff_with_unverified_external_state_keeps_gate
+  (local DB no diff but external provider/OSS/in-flight unverified -> persistent restore-safety-gate reason=external_reconciliation_pending; explicit --confirm-external-reconciliation + reference avoids new gate)
+- tests/test_review_fix_restore.py::test_proc_scan_unverifiable_errors_fail_closed
+  (PermissionError / EIO on /proc readlink -> writer_check proc_unverifiable refusal, target unchanged)
+- tests/test_review_fix_restore.py::test_proc_scan_enoent_process_exit_is_ignored
+  (ENOENT from exited process ignored; restore succeeds)
+- Mobile ops tests updated to known production venv `/opt/pocket48-mobile/.venv`; preflight/install templates render @VENV_DIR@.
+
+Previous REVIEW-FIX-01 baseline (retained):
+Full test suite was 847 passed, 3 skipped, 2 warnings in 152.31s (818 prior baseline + 29 REVIEW-FIX-01 tests).
 
 New/changed tests for REVIEW-FIX-01 (29 net additional tests over 818 baseline):
 - tests/test_review_fix_restore.py (19 tests): target classification/production aliases/custom production-db, API/Worker active/activating/deactivating/reloading/failed/not-found, systemctl query failure/unavailable, process DB holder, lock contention, interrupted journal/ack, WAL/SHM quarantine and old WAL not applied, audit diff categories (settled/calling/unknown calls, authorization transition, cloud tasks/remote_id, uploads deleted state, OSS refs), corrupt current DB unknown, disaster restore gating + persistent restore-safety-gate + API/Worker paid disable + repeated restore idempotence, strict disaster with corrupt forensics, pre-switch fault injection (mkstemp/copy/verify-copy/chown/WAL/switch), post-switch validation failure journal, permissions owner/mode/access + missing service user, process killed during staging detected.

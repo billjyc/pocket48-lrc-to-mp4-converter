@@ -1,7 +1,8 @@
 # RELEASE-03 运行手册（Android 视图 · REVIEW-FIX-01 更新）
 
 - 生效日期：2026-12-22
-- 关联文档：Backend [deploy/OPERATIONS-RUNBOOK.md](https://github.com/billjyc/pocket48-summarizer/blob/release-03/ops-readiness/deploy/OPERATIONS-RUNBOOK.md)（PR #8）；Backend [production-mobile/README.md](https://github.com/billjyc/pocket48-summarizer/blob/release-03/ops-readiness/deploy/production-mobile/README.md)；[REVIEW-FIX-01.md](REVIEW-FIX-01.md)；[acceptance-report.md](acceptance-report.md)
+- 关联文档：Backend [deploy/OPERATIONS-RUNBOOK.md](https://github.com/billjyc/pocket48-summarizer/blob/release-03/ops-readiness/deploy/OPERATIONS-RUNBOOK.md)（PR #8）；Backend [production-mobile/README.md](https://github.com/billjyc/pocket48-summarizer/blob/release-03/ops-readiness/deploy/production-mobile/README.md)；[REVIEW-FIX-01.md](REVIEW-FIX-01.md)；[REVIEW-FIX-02.md](REVIEW-FIX-02.md)；[acceptance-report.md](acceptance-report.md)
+- 生产 Python 环境：使用已知虚拟环境 `/opt/pocket48-mobile/.venv`（不假设 `/opt/pocket48/source/.venv` 存在）；系统运维模板由 `install_mobile_ops.py --venv-dir /opt/pocket48-mobile/.venv` 渲染。
 - 边界：所有生产操作（部署、Nginx/DNS/证书、真实通知、生产数据访问、付费调用）需所有者另行授权；当前仅在隔离环境验证。禁止把旧数据库直接覆盖正在运行的生产库；不将 Caddy 替换为 Nginx，也不将当前生产迁移到历史 Caddy 蓝绿架构。
 
 ## 1. 当前生产架构基线（腾讯云轻量 · Mobile API + Nginx）
@@ -25,7 +26,7 @@
 - 只读预检（不写文件、不打印密钥）：
 
 ```bash
-sudo -u pocket48 /opt/pocket48/source/.venv/bin/python \
+sudo -u pocket48 /opt/pocket48-mobile/.venv/bin/python \
   /opt/pocket48/source/scripts/mobile_prod_preflight.py --json
 ```
 
@@ -34,7 +35,7 @@ sudo -u pocket48 /opt/pocket48/source/.venv/bin/python \
 - 部署后严格检查：
 
 ```bash
-sudo -u pocket48 /opt/pocket48/source/.venv/bin/python \
+sudo -u pocket48 /opt/pocket48-mobile/.venv/bin/python \
   /opt/pocket48/source/scripts/check_mobile_deploy.py \
   --expected-release <SHA> --json
 ```
@@ -60,7 +61,7 @@ sudo -u pocket48 /opt/pocket48/source/.venv/bin/python \
 ```bash
 BACKUP=/var/backups/pocket48-mobile/<filename>
 MIGRATIONS=/opt/pocket48-mobile/releases/<sha>/src/pocket48_summarizer/migrations
-sudo python3 /opt/pocket48/source/scripts/ops_restore.py verify \
+sudo /opt/pocket48-mobile/.venv/bin/python /opt/pocket48/source/scripts/ops_restore.py verify \
   --backup "$BACKUP" --migrations-dir "$MIGRATIONS" --json
 ```
 
@@ -74,7 +75,8 @@ sudo python3 /opt/pocket48/source/scripts/ops_restore.py verify \
 3. 独占维护锁 `<runtime>/ops-operation.lock`；维护标记 `ops-restore-maintenance` + `worker-maintenance`；中断/失败 journal `ops-restore-in-progress.json`（需 `--acknowledge-interrupted` 才能继续）。
 4. 保留现场目录 `pre-restore-<UTC>-<id>/`：当前库快照或损坏库原始主库+`-wal`/`-shm`、`restore-audit.json`、`restore-result.json`。
 5. 差异审计：对比当前库与备份的预算/调用（settled/calling/unknown/金额）、一次性授权转换、任务/阶段/remote_id、结果、对账审计、上传/OSS 引用与删除状态；报告只含计数/状态转换，不泄露 key/对象/请求 ID/用户内容；声明供应商账单/OSS 存在性未本地核验。当前库损坏→UNKNOWN，不视为无差异。
-6. 默认阻止：存在外部副作用差异或当前库不可读时普通生产恢复拒绝；灾难恢复必须 `--disaster-recovery --authorization-reference <审批号> --recovery-plan <说明>`；在目标旁写持久安全门禁 `restore-safety-gate.json`（独立于 DB，历史恢复不能回退）。门禁生效时应用强制关闭付费分析/高光/重分析（`503 restore_safety_gate`），Worker 不 claim/不清理/不调用供应商，重启不自动解除；须人工完成外部对账（供应商账单/OSS 对象/一次性授权/未决任务）并留存证据后**显式删除门禁**。
+6. 默认阻止：存在外部副作用差异或当前库不可读时普通生产恢复拒绝；灾难恢复必须 `--disaster-recovery --authorization-reference <审批号> --recovery-plan <说明>`；在目标旁写持久安全门禁 `restore-safety-gate.json`（独立于 DB，历史恢复不能回退）。**外部状态未核实**（`external_unverified`: 供应商账单/OSS 对象/远端进行中任务、`external_reconciliation_required=true`、`fully_verified=false`）时，本地库无差异也不视为完全通过，生产恢复必须保留持久安全门禁（`reason=external_reconciliation_pending`），付费能力保持关闭；仅显式 `--confirm-external-reconciliation --external-reconciliation-reference <证据号>` 且本地无差异/无灾难时避免新门禁。门禁生效时应用强制关闭付费分析/高光/重分析（`503 restore_safety_gate`），Worker 不 claim/不清理/不调用供应商，重启不自动解除；须人工完成外部对账（供应商账单/OSS 对象/一次性授权/未决任务）并留存证据后**显式删除门禁**。
+6.1 写入方停止检查中的 `/proc/*/fd` 扫描：ENOENT/ESRCH（确认进程已退出）可忽略；EACCES、EPERM、I/O 等无法确认错误按 `proc_unverifiable` 拒绝恢复。
 7. 暂存副本二次校验 → `calling` 预算冻结为 `unknown`（不释放 UNKNOWN、不重复扣费、重复恢复幂等）→ 保留原 UID/GID 与安全权限（0600/0640，不 777）并校验服务账户对父目录执行+目标读写 → 旧 `-wal`/`-shm` 复制现场后移出目标 → 原子替换+fsync → 切换后再次校验完整性/写入方/权限。
 8. 失败区分 `pre_switch_failed`（原库未改）/`switched_post_validation_failed`（已切换但校验失败）/`unknown`；切换后失败不声称原库未改，保留维护标记/门禁、服务停止；禁止自动回退更早备份。
 
@@ -89,13 +91,15 @@ sudo chmod -R 600 /var/backups/pocket48-mobile/env-<ts>
 # 2) 停止写入方
 sudo systemctl stop pocket48-mobile-worker.service pocket48-mobile-api.service \
   pocket48-mobile-backup.timer pocket48-mobile-backup.service
-# 3) 普通恢复（无外部差异、当前库可读）
-sudo python3 /opt/pocket48/source/scripts/ops_restore.py restore \
+# 3) 普通恢复（本地无差异、当前库可读；外部状态未核实时仍保留持久安全门禁）
+sudo /opt/pocket48-mobile/.venv/bin/python /opt/pocket48/source/scripts/ops_restore.py restore \
   --profile mobile --backup "$BACKUP" \
   --target /var/lib/pocket48-mobile/<实际数据库文件名> \
   --migrations-dir "$MIGRATIONS" --replace --confirm-production --json
+# 外部账单/OSS/在途任务已人工对账并留存证据时，可额外传入：
+#   --confirm-external-reconciliation --external-reconciliation-reference "<对账证据号>"
 # 4) 存在差异/当前库损坏时（另需所有者授权）
-sudo python3 /opt/pocket48/source/scripts/ops_restore.py restore \
+sudo /opt/pocket48-mobile/.venv/bin/python /opt/pocket48/source/scripts/ops_restore.py restore \
   --profile mobile --backup "$BACKUP" \
   --target /var/lib/pocket48-mobile/<实际数据库文件名> \
   --migrations-dir "$MIGRATIONS" --replace --confirm-production \
@@ -103,7 +107,7 @@ sudo python3 /opt/pocket48/source/scripts/ops_restore.py restore \
   --recovery-plan "<外部对账与恢复计划>" --json
 # 5) 启动并检查
 sudo systemctl start pocket48-mobile-api.service pocket48-mobile-worker.service
-sudo python3 /opt/pocket48/source/scripts/check_mobile_deploy.py --expected-release <sha> --json
+sudo /opt/pocket48-mobile/.venv/bin/python /opt/pocket48/source/scripts/check_mobile_deploy.py --expected-release <sha> --json
 ```
 
 停止条件：目标无法分类/生产未确认、写入方非确认停止或 systemd 未知、进程占用 DB、迁移不兼容、完整性/预算账本/权限/WAL/切换失败、锁冲突、门禁写入失败。失败处理：非零退出、按阶段保留现场/门禁/维护标记，不反复覆盖；通知所有者。
@@ -113,7 +117,7 @@ sudo python3 /opt/pocket48/source/scripts/check_mobile_deploy.py --expected-rele
 ## 5. 应用 Release 回滚（与数据库恢复分离）
 
 ```bash
-sudo python3 /opt/pocket48/source/scripts/rollback_mobile_release.py \
+sudo /opt/pocket48-mobile/.venv/bin/python /opt/pocket48/source/scripts/rollback_mobile_release.py \
   --target-release /opt/pocket48-mobile/releases/<previous-compatible-sha> \
   --health-url https://api.snh48stats.top/healthz --confirm --json
 ```
@@ -125,13 +129,13 @@ sudo python3 /opt/pocket48/source/scripts/rollback_mobile_release.py \
 ## 6. 运维配置增量安装与撤销
 
 ```bash
-sudo python3 /opt/pocket48/source/scripts/install_mobile_ops.py \
+sudo /opt/pocket48-mobile/.venv/bin/python /opt/pocket48/source/scripts/install_mobile_ops.py \
   --release-dir /opt/pocket48-mobile/releases/<sha> --dry-run
-sudo python3 /opt/pocket48/source/scripts/install_mobile_ops.py \
+sudo /opt/pocket48-mobile/.venv/bin/python /opt/pocket48/source/scripts/install_mobile_ops.py \
   --release-dir /opt/pocket48-mobile/releases/<sha>
-sudo python3 /opt/pocket48/source/scripts/install_mobile_ops.py \
+sudo /opt/pocket48-mobile/.venv/bin/python /opt/pocket48/source/scripts/install_mobile_ops.py \
   --rollback /var/backups/pocket48-mobile/ops-install-<ts>
-sudo python3 /opt/pocket48/source/scripts/install_mobile_ops.py --uninstall
+sudo /opt/pocket48-mobile/.venv/bin/python /opt/pocket48/source/scripts/install_mobile_ops.py --uninstall
 ```
 
 仅写本套运维文件，验证目标 Release SHA 与可执行文件，幂等 `unchanged`，失败自动回滚，不打印密钥，不改 Nginx/其他 systemd 服务；撤销/卸载保留 `ops-monitor.env` 与监控状态供审计。

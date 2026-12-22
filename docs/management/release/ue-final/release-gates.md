@@ -3,7 +3,8 @@
 - 评估日期：2026-12-22（Asia/Shanghai）
 - 评估基线：Android `main` @ `4b43a863b6de6403b632e083d8b341cc6fb6ece5`；Backend `main` @ `c3fc00cff425fc5e8b0c3595d3876caaf3b83ad6`。
 - 判定规则：下表任一必要门禁未通过即不得发布；NOT TESTED 不得以 PASS 记录，不隐藏未验证项。最终发布结论只能是 **READY** / **READY WITH NOTES** / **BLOCKED**。
-- **2026-12-22 RELEASE-03-REVIEW-FIX-01 更新**：Backend PR #8 / Android PR #162 已实现 #159/#160 并适配当前腾讯云 Mobile API + Nginx 架构、恢复安全门禁与 P2 监控，隔离测试/演练 PASS（Backend 847 passed/3 skipped）；生产只读预检、真实通知渠道/负责人/送达、生产恢复/回滚/外部账单与 OSS 对账仍未执行，以下安全/回滚/生产门禁结论仍为 **BLOCKED/NOT TESTED**；详见 [REVIEW-FIX-01.md](../../release-03/REVIEW-FIX-01.md)。
+- **2026-12-22 RELEASE-03-REVIEW-FIX-01 更新**：Backend PR #8 / Android PR #162 已实现 #159/#160 并适配当前腾讯云 Mobile API + Nginx 架构、恢复安全门禁与 P2 监控，隔离测试/演练 PASS；生产只读预检、真实通知渠道/负责人/送达、生产恢复/回滚/外部账单与 OSS 对账仍未执行，以下安全/回滚/生产门禁结论仍为 **BLOCKED/NOT TESTED**；详见 [REVIEW-FIX-01.md](../../release-03/REVIEW-FIX-01.md)。
+- **2026-12-22 RELEASE-03-REVIEW-FIX-02 定向修复更新**：外部状态未核实时生产恢复保留持久安全门禁、`/proc` 扫描无法确认错误 fail-closed、生产虚拟环境统一为 `/opt/pocket48-mobile/.venv`；Backend 全量 **851 passed / 3 skipped / 0 failed**，隔离演练 PASS；生产验证仍未执行，门禁/发布结论保持 **BLOCKED**；详见 [REVIEW-FIX-02.md](../../release-03/REVIEW-FIX-02.md)。
 
 ## 1. 门禁结果
 

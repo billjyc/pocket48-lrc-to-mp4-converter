@@ -3,7 +3,7 @@
   "isolated": true,
   "production_access": false,
   "monitoring": {
-    "duration_ms": 1353.8,
+    "duration_ms": 1339.7,
     "scenarios": {
       "api_unavailable": {
         "first_active": {
@@ -108,11 +108,11 @@
     }
   },
   "backup_restore": {
-    "duration_ms": 289.5,
+    "duration_ms": 267.9,
     "backup_script_ok": true,
-    "backup_duration_ms": 173.3,
-    "verify_duration_ms": 3.9,
-    "restore_duration_ms": 20.1,
+    "backup_duration_ms": 143.9,
+    "verify_duration_ms": 3.7,
+    "restore_duration_ms": 19.3,
     "wal_committed_data_present": true,
     "integrity": "ok",
     "tables": 61,
@@ -126,7 +126,7 @@
     "safety_gate": null
   },
   "rollback": {
-    "duration_ms": 890.0,
+    "duration_ms": 810.6,
     "new_release_startup_ok": true,
     "new_slot_health_ok": false,
     "old_slot_health_ok": true,
@@ -145,7 +145,7 @@
     "schema_migrations": 45
   },
   "review_fix_01": {
-    "duration_ms": 3385.3,
+    "duration_ms": 3480.9,
     "mobile_layout": {
       "monitor_startup_ok": true,
       "database_path_derived": true,
@@ -158,13 +158,13 @@
       "preflight_status": "ok",
       "preflight_errors": [],
       "performance": {
-        "duration_ms": 41.4,
-        "db_query_ms": 2.57,
+        "duration_ms": 45.1,
+        "db_query_ms": 2.96,
         "network_requests": 2,
         "state_bytes": 2542,
         "backup_hash_bytes": 48,
-        "peak_rss_kb": 125599744,
-        "monitor_peak_traced_bytes": 1061699
+        "peak_rss_kb": 129925120,
+        "monitor_peak_traced_bytes": 1061810
       }
     },
     "deadman": {

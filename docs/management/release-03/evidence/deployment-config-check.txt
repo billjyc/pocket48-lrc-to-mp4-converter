@@ -4,6 +4,12 @@ Date: 2026-12-22 (Asia/Shanghai)
 $ python3 scripts/check_deployment_config.py
 OK: deployment domain configuration is consistent: api.snh48stats.top (https://api.snh48stats.top)
 
+REVIEW-FIX-02: production Python venv is /opt/pocket48-mobile/.venv (no assumption of /opt/pocket48/source/.venv);
+preflight/install templates render @VENV_DIR@ and install script validates bin/pocket48-ops-monitor and bin/python.
+External state (provider billing / OSS objects / in-flight remote calls) is always marked external_unverified;
+production restore retains persistent safety gate unless explicitly confirmed with external reconciliation reference.
+/proc scan ignores ENOENT/ESRCH (process exited) and fails closed (proc_unverifiable) on EACCES/EPERM/EIO or unreadable fds.
+
 Current mobile production layout variables validated in isolated drill:
 - OPS_DEPLOY_PROFILE=mobile
 - database path derived from /etc/pocket48-mobile/app.env DATA_DIR + DATABASE_NAME (no guessed filename)
