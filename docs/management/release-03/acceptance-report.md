@@ -7,9 +7,10 @@
   - Android（本仓库）：[billjyc/pocket48-lrc-to-mp4-converter#162](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/pull/162)（文档/验收/证据；仅文档改动）
   - Backend：[billjyc/pocket48-summarizer#8](https://github.com/billjyc/pocket48-summarizer/pull/8)
 - 基线 / 最终 SHA：
-  - Android：基线 `d83f8054738888d94e13f7ce84e6f8ae49d2deda`（`origin/main`）；最终 SHA 见 PR #162 head
-  - Backend：基线 `c3fc00cff425fc5e8b0c3595d3876caaf3b83ad6`；最终 `e2831a529917bec002dc49f29ff1861e7ddd4b9a`
-- 边界：全部实现、测试与演练均在隔离环境完成。未执行任何生产部署、DNS 变更、真实通知、生产数据访问或付费调用；未启用任何推送即修改生产环境的新流程。
+  - Android：初轮基线 `d83f8054738888d94e13f7ce84e6f8ae49d2deda`；REVIEW-FIX-01 前 HEAD `7949fa0f040186ecc1789b3f4ab816bd2a89ca9d`；已合并同步 `origin/main` `dc5b881...`（RELEASE-04/05）；最终 SHA 见 PR #162 head
+  - Backend：初轮基线 `c3fc00cff425fc5e8b0c3595d3876caaf3b83ad6`；REVIEW-FIX-01 前 HEAD `e2831a529917bec002dc49f29ff1861e7ddd4b9a`；已合并同步 `origin/main` `f6ba90f...`（RELEASE-05）；REVIEW-FIX-01 提交 `a8429ec6a066d45fcf948d3fb3161d6c987cc353`
+- 边界：全部实现、测试与演练均在隔离环境完成。未执行任何生产部署、DNS/Nginx/证书变更、真实通知、生产数据访问或付费调用；未启用任何推送即修改生产环境的新流程。
+- **REVIEW-FIX-01 集中修复已在本报告基础上完成**：详见 [REVIEW-FIX-01.md](REVIEW-FIX-01.md) 与更新后的 [operations-runbook.md](operations-runbook.md)；Backend 全量测试更新为 **847 passed / 3 skipped / 0 failed**（净新增 29 项专项测试）。
 
 ## 1. 实现摘要
 
@@ -41,7 +42,7 @@
 
 | 项 | 命令 | 结果 |
 | --- | --- | --- |
-| Backend 全量单测 | `.venv/bin/python -m pytest -q` | **818 passed / 3 skipped / 0 failed**（201.99s） |
+| Backend 全量单测 | `.venv/bin/python -m pytest -q` | **847 passed / 3 skipped / 0 failed**（152.31s；REVIEW-FIX-01 后，原 818 passed + 29 项新增专项） |
 | 域名配置门禁 | `python3 scripts/check_deployment_config.py` | OK：`api.snh48stats.top (https://api.snh48stats.top)` |
 | 脚本静态校验 | `bash -n` 部署/回滚/安装/备份/工作流脚本；`py_compile`/`compileall` | 全部 exit 0 |
 | 隔离演练 | `.venv/bin/python scripts/ops_readiness_drill.py --output /tmp/release-03-drill-final.json` | rc=0；脱敏结果见 [release-03-drill.json](evidence/release-03-drill.json) |
@@ -131,6 +132,18 @@
 - 生产蓝绿 `rollback-release.sh` 实切、Caddy upstream 实切、真实生产备份恢复与 OSS 对象恢复。
 - 生产 Worker 心跳/队列/备份 timer/数据库实时状态；真实付费账本与供应商账单核对（付费能力保持关闭）。
 - 生产数量级下的备份/恢复耗时与 RPO/RTO。
+
+## 5.1 RELEASE-03-REVIEW-FIX-01 更新摘要（2026-12-22）
+
+- 审核 P1/P2 全部按集中修复执行，逐项证据/状态见 [REVIEW-FIX-01.md](REVIEW-FIX-01.md)：
+  - P1-01 当前腾讯云 Mobile API + Nginx + 独立 API/Worker + 版本化 Release 架构适配（mobile/legacy profile 分离、数据库路径从 `app.env` 解析不猜测、Release 从 systemd 解析、Mobile 专用监控/备份/预检/安装/应用回滚模板与脚本）；隔离演练 PASS；生产 NOT TESTED/待授权。
+  - P1-02 恢复目标分类/保护别名/自定义 `--production-db` 不绕过/严格写入方状态与进程占用/独占锁与中断 journal；隔离故障测试 PASS；生产未执行。
+  - P1-03 差异审计（预算/授权/任务/云端调用/结果/OSS 引用）、默认阻止普通生产恢复、灾难恢复授权、持久 `restore-safety-gate.json`（DB 恢复不能回退）使付费能力/Worker 关闭；隔离测试 PASS；生产外部账单/OSS 对账未执行。
+  - P1-04 分阶段恢复、保留 UID/GID 与安全权限/服务账户访问校验、WAL/SHM 现场保护与防旧 WAL 应用、切换/切换后失败语义、临时/持久门禁；故障注入 PASS；真实 root/pocket48 权限实测未执行。
+  - P2-05 内存/OOM/进程 RSS、TLS 证书 30/14/7 分级与域名校验、独立 deadman（本机 timer 停摆；整机失联外部 watchdog 未配置标记待授权）、备份 SHA-256 周期复核、通用 webhook 既有能力保留；隔离验证 PASS；真实接收端/负责人/生产送达/阈值待所有者确认。
+- 新增/更新生产运维交付脚本：`mobile_prod_preflight.py`、`check_mobile_deploy.py`、`install_mobile_ops.py`、`backup_sqlite.py`/`backup-sqlite.sh`、`ops_restore.py`、`rollback_mobile_release.py`、`ops_deadman.py`、`ops_monitor.py`、`ops_profile.py`、`ops_preflight.py`、`mobile/safety_gate.py` 及 `deploy/production-mobile/**` 模板。
+- 两端 PR 已安全合并最新 `origin/main` 解决合并冲突并推送；未自动合并/关闭 Issue；#159/#160 生产验证前保持 OPEN；发布结论继续保持 **BLOCKED**。
+- 现有 Release Gate 更新见 `docs/management/release/ue-final/release-gates.md` 的 RELEASE-03-REVIEW-FIX-01 说明；当前剩余阻塞为生产验证/所有者授权项与 #116/#5 等既有门禁。
 
 ## 6. 下一阶段建议
 

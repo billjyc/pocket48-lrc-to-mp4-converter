@@ -1,18 +1,19 @@
-Baseline/working repo: billjyc/pocket48-summarizer @ c3fc00cff425fc5e8b0c3595d3876caaf3b83ad6
-Branch: release-03/ops-readiness (PR #8, head e2831a529917bec002dc49f29ff1861e7ddd4b9a)
+RELEASE-03-REVIEW-FIX-01 configuration check
 Date: 2026-12-22 (Asia/Shanghai)
 
 $ python3 scripts/check_deployment_config.py
 OK: deployment domain configuration is consistent: api.snh48stats.top (https://api.snh48stats.top)
 
-$ bash -n scripts/deploy-common.sh scripts/deploy-release.sh scripts/rollback-release.sh \
-    scripts/bootstrap-github-actions-deploy.sh scripts/github-actions-deploy-command.sh \
-    scripts/mobile-preflight.sh scripts/backup-sqlite.sh scripts/install-server.sh
-(exit 0)
+Current mobile production layout variables validated in isolated drill:
+- OPS_DEPLOY_PROFILE=mobile
+- database path derived from /etc/pocket48-mobile/app.env DATA_DIR + DATABASE_NAME (no guessed filename)
+- API unit pocket48-mobile-api.service, Worker unit pocket48-mobile-worker.service
+- API service state and Worker service state queried independently
+- API worker_enabled=false + independent Worker active is treated healthy
+- no Caddy or legacy blue/green slot files required for mobile monitor/preflight
+- preflight status=ok on isolated mobile + Nginx layout; paid gate mismatch fails
+- Nginx config/certificate directory and TLS hostname are read-only checks; no Nginx/DNS/cert modification
 
-$ .venv/bin/python -m py_compile scripts/check_deployment_config.py scripts/ops_restore.py scripts/ops_readiness_drill.py
-(exit 0)
-
-Public read-only probes (no production modification):
-- https://api.snh48stats.top/healthz -> HTTP 200, status=ok, release=c3fc00cff425fc5e8b0c3595d3876caaf3b83ad6, missing_configuration=[]
-- https://p48.ruokezhang.com/healthz -> DNS 47.76.255.186, connection timeout (10s); retired host no longer used by current deploy/health checks
+Public read-only probes (unchanged, no modification):
+- https://api.snh48stats.top/healthz -> HTTP 200, status=ok, release=c3fc00c... (historical deployment record only; current running release requires authorized preflight)
+- https://p48.ruokezhang.com/healthz -> retired host, timeout; not used by current deploy/health/monitor

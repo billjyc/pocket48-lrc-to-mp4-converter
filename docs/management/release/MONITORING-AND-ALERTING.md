@@ -3,7 +3,8 @@
 日期：2026-12-20（CST）
 状态：**存量方案文档；2026-12-22 RELEASE-03 已在 Backend PR #8 落地实现并在隔离环境验证，生产接收渠道/负责人/送达验证仍待所有者授权，不能标记为生产已验证**
 证据：[05-monitoring-audit.txt](evidence/production-readiness/05-monitoring-audit.txt)、[01-server-probe.txt](evidence/production-readiness/01-server-probe.txt)
-RELEASE-03 实施与验证：[acceptance-report.md](../release-03/acceptance-report.md)、[operations-runbook.md](../release-03/operations-runbook.md)
+RELEASE-03 实施与验证：[acceptance-report.md](../release-03/acceptance-report.md)、[operations-runbook.md](../release-03/operations-runbook.md)、[REVIEW-FIX-01.md](../release-03/REVIEW-FIX-01.md)
+> **REVIEW-FIX-01 更新**：当前腾讯云 Mobile API + Nginx 架构使用 `pocket48-ops-monitor-mobile.{service,timer}`（Mobile 专用 env 模板、从当前 Release 运行、按 `app.env DATA_DIR+DATABASE_NAME` 解析库、分别采集独立 API/Worker 状态与心跳、`worker_enabled=false` 角色校验，不依赖 Caddy/蓝绿槽位）；补齐内存/OOM/进程 RSS、TLS 证书 30/14/7 分级与域名校验、备份 SHA-256 周期复核、独立 deadman（本机主 timer 停摆；整机失联外部 watchdog 仍待所有者授权配置）。真实接收渠道/负责人/生产送达验证与阈值标定仍未完成，发布阻塞保持。
 
 ## 1. 结论与现状
 

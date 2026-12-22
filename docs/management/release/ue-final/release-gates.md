@@ -3,6 +3,7 @@
 - 评估日期：2026-12-22（Asia/Shanghai）
 - 评估基线：Android `main` @ `4b43a863b6de6403b632e083d8b341cc6fb6ece5`；Backend `main` @ `c3fc00cff425fc5e8b0c3595d3876caaf3b83ad6`。
 - 判定规则：下表任一必要门禁未通过即不得发布；NOT TESTED 不得以 PASS 记录，不隐藏未验证项。最终发布结论只能是 **READY** / **READY WITH NOTES** / **BLOCKED**。
+- **2026-12-22 RELEASE-03-REVIEW-FIX-01 更新**：Backend PR #8 / Android PR #162 已实现 #159/#160 并适配当前腾讯云 Mobile API + Nginx 架构、恢复安全门禁与 P2 监控，隔离测试/演练 PASS（Backend 847 passed/3 skipped）；生产只读预检、真实通知渠道/负责人/送达、生产恢复/回滚/外部账单与 OSS 对账仍未执行，以下安全/回滚/生产门禁结论仍为 **BLOCKED/NOT TESTED**；详见 [REVIEW-FIX-01.md](../../release-03/REVIEW-FIX-01.md)。
 
 ## 1. 门禁结果
 
@@ -19,8 +20,8 @@
 | AI 回归 | 幂等、隔离及费用门禁通过 | **PASS WITH NOTES** | Android D01–D25、账号隔离 D5、手动素材保护 EXTRA-01 通过；隔离后端 pytest 775 passed/3 skipped/0 failed、AI01–AI20 矩阵 21 行 PASS；真实付费 0 元；但真实云端多高光正例 NOT VERIFIED、真实供应商计费流水 BLOCKED、生产实时开关/账本本轮未独立读取；详见 [ai-acceptance.md](ai-acceptance.md) |
 | 数据兼容 | 旧项目迁移通过 | **PASS WITH NOTES** | `ProjectDraftStoreCompatTest`、`ProjectDraftStoreRecoveryTest` 6/6、`ProjectDraftStoreTest` 2/2；edit-list 展示时长兼容 C19（JVM+真机）；旧项目/AI 任务恢复与项目绑定测试；真实旧 APK 覆盖安装探针沿用 UE100-D 历史证据，当前 main 未重新构建旧 APK 复跑 |
 | 签名 | Release 签名有效 | **FAIL / BLOCKED（#116）** | 无 `keystore.properties`/`*.jks`/`*.keystore`/`MUKE_RELEASE_*`；`:app:assembleRelease` 配置阶段被签名门禁拒绝（`BUILD FAILED`）；无法生成正式签名 APK/AAB、证书指纹、无法做正式 RC 安装/升级验证；不得以 Debug/临时签名替代 |
-| 安全 | 无未处理的高危问题 | **FAIL** | P0 #116 签名未解决；P1 #160 监控/告警缺失；P1 生产服务器/env/OSS RAM/日志/备份无独立只读核验（BLOCKED）；P2 #159 部署文档域名漂移；P2 无根 LICENSE/无 SCA 证据（note）。Android 侧无真实密钥泄露、#117 已修复；详见 [security-review.md](security-review.md) |
-| 回滚 | 回滚方案经过验证 | **FAIL（未验证）** | 方案已更新（[rollback-plan.md](rollback-plan.md)）；隔离 SQLite 备份恢复演练为 Phase 10.5 历史 PASS（未含迁移 045 后的生产真实备份）；Backend 蓝绿回滚脚本静态/CI 语法通过但**未在生产/预发演练**；回滚决策人/通知渠道未指定；Android 正式发布尚未发生、降级兼容 NOT TESTED |
+| 安全 | 无未处理的高危问题 | **FAIL（生产阻塞仍在；RELEASE-03-REVIEW-FIX-01 实现/隔离已验证）** | P0 #116 签名未解决；#160 监控/告警与 #159 域名统一已在 Backend PR #8 实现并隔离验证，但真实告警负责人/接收渠道/生产送达、生产只读审计（服务器/env/OSS RAM/日志/备份）、生产 `OPS_METRICS_ENABLED`/ops-monitor 配置仍 **BLOCKED/NOT TESTED**；P2 无根 LICENSE/无 SCA 证据（note）。Android 侧无真实密钥泄露、#117 已修复；详见 [REVIEW-FIX-01.md](../../release-03/REVIEW-FIX-01.md) |
+| 回滚 | 回滚方案经过验证 | **FAIL（生产未验证；隔离演练 PASS）** | 已实现当前 Mobile 架构应用 Release 回滚与数据库灾难恢复分离、恢复目标保护/差异审计/持久安全门禁/失败阶段语义、独立 deadman 与 WAL/SHM/权限故障注入（见 [REVIEW-FIX-01.md](../../release-03/REVIEW-FIX-01.md) 与 `evidence/release-03-drill.json`）；隔离测试/演练 PASS；但**生产真实绿蓝/应用回滚、真实备份恢复、OSS/账单对账、root 下 pocket48 权限实测、回滚决策人/通知渠道仍未执行/未指定**；Android 正式发布尚未发生、降级兼容 NOT TESTED |
 | 文档 | 发布说明及验收报告完整 | **PASS** | 本目录 `README.md`、`FINAL-RELEASE-READINESS.md` 与 `ue-final/` 全部文档已生成；`release-notes.md`（未发布草稿）、`rollback-plan.md`、`remaining-issues.md` 齐全；历史 D3/AI-CLOSEOUT/10.5/UE 文档以引用方式关联，不复制；Issue #159/#160 已登记 |
 
 ## 2. 判定结论

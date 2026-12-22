@@ -2,7 +2,8 @@
 
 日期：2026-12-20（CST）
 状态：**方案待所有者批准；隔离演练已由 RELEASE-03 补齐（见 §9 与 [RELEASE-03 报告](../release-03/acceptance-report.md)），生产回滚仍未演练**
-关联运行手册：[RELEASE-03 运行手册](../release-03/operations-runbook.md)、Backend `deploy/OPERATIONS-RUNBOOK.md`（PR #8）
+关联运行手册：[RELEASE-03 运行手册](../release-03/operations-runbook.md)、[REVIEW-FIX-01](../release-03/REVIEW-FIX-01.md)、Backend `deploy/OPERATIONS-RUNBOOK.md`（PR #8）
+> **REVIEW-FIX-01 更新**：当前腾讯云 Mobile API + Nginx 架构的应用 Release 回滚与数据库恢复必须分离：`scripts/rollback_mobile_release.py` 仅切换 API/Worker systemd drop-in 到兼容 Release（保留数据库/账本/一次性授权/恢复安全门禁，先校验 schema 兼容；失败恢复旧 drop-in）；仅 schema 不兼容或数据库损坏时才进入 `scripts/ops_restore.py` 独立灾难恢复（目标分类 fail-closed、写入方严格停止确认、差异审计、持久 `restore-safety-gate.json` 关闭付费能力、人工外部对账后显式解除）。禁止用历史库恢复替代应用回滚或自动回退更早备份；生产未验证，门禁仍 BLOCKED。
 关联文档：[PRODUCTION-READINESS-REPORT.md](PRODUCTION-READINESS-REPORT.md)、[PRODUCTION-DEPLOYMENT-PLAN.md](PRODUCTION-DEPLOYMENT-PLAN.md)、[BACKUP-RESTORE-REPORT.md](BACKUP-RESTORE-REPORT.md)
 
 ## 1. 回滚原则
