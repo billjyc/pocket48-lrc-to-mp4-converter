@@ -66,12 +66,12 @@ import com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterUiEvent
 import com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterUiState
 import com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterViewModel
 import com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskDetailScreen
+import com.pockt48.lrc_to_cc_video.ui.taskcenter.shouldLeaveDetail
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 private enum class WorkspacePage { Home, Style, Preview, Render, History, HistoryResult, Settings, SettingsSection, Templates, TemplateEditor, Ai, TaskCenter, TaskDetail }
@@ -186,12 +186,11 @@ internal fun EditorScreen(
     var taskDetailReturn by rememberSaveable { mutableStateOf(WorkspacePage.TaskCenter) }
     // P2-02：只在任务中心相关页面订阅只读聚合，离开后停止无意义的来源读取与刷新。
     val observingTaskCenter = page == WorkspacePage.TaskCenter || page == WorkspacePage.TaskDetail || pendingTaskDetail
-    val taskCenterStateFlow = remember(observingTaskCenter) {
-        if (observingTaskCenter) taskCenter.uiState else flowOf(TaskCenterUiState(loading = false))
+    val taskCenterState = if (observingTaskCenter) {
+        taskCenter.uiState.collectAsStateWithLifecycle().value
+    } else {
+        TaskCenterUiState(loading = false)
     }
-    val taskCenterState by taskCenterStateFlow.collectAsStateWithLifecycle(
-        initialValue = TaskCenterUiState(loading = observingTaskCenter),
-    )
     val exportBusy = state.exportInProgress || aiState.clipExport.queue?.active == true
     val aiClipExportActive = aiState.clipExport.queue?.active == true
     val openTaskDetail: (TaskKey) -> Unit = { key ->
@@ -201,13 +200,13 @@ internal fun EditorScreen(
             pendingTaskDetail = true
         }
     }
-    LaunchedEffect(taskCenterState.selectedKey, pendingTaskDetail, page) {
+    LaunchedEffect(taskCenterState.selectedKey, taskCenterState.loading, pendingTaskDetail, page) {
         when {
             pendingTaskDetail && taskCenterState.selectedKey != null -> {
                 pendingTaskDetail = false
                 page = WorkspacePage.TaskDetail
             }
-            page == WorkspacePage.TaskDetail && taskCenterState.selectedKey == null -> {
+            page == WorkspacePage.TaskDetail && taskCenterState.shouldLeaveDetail -> {
                 // 账号切换或任务选择被清除后，立即离开旧账号详情并清理导航目标。
                 pendingTaskDetail = false
                 taskDetailReturn = WorkspacePage.TaskCenter

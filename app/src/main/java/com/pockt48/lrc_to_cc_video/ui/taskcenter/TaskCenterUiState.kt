@@ -79,3 +79,6 @@ internal object TaskCenterRules {
         TaskCenterFilter.Finished -> rows.filter { it.bucket == TaskBucket.Finished }
     }
 }
+
+internal val TaskCenterUiState.shouldLeaveDetail: Boolean
+    get() = !loading && selectedKey == null

@@ -1,5 +1,6 @@
 package com.pockt48.lrc_to_cc_video.data.export
 
+import com.pockt48.lrc_to_cc_video.domain.model.ExportStage
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -330,5 +331,33 @@ class ExportForegroundSessionTest {
         assertTrue(session.canStartEncoding(runId))
         assertTrue(session.canContinueRun(runId))
         assertTrue(session.canRequestStart())
+    }
+
+    @Test
+    fun onlyAnActualAdmissionWaitCanSuspendTheWatchdog() = runTest {
+        val session = foregroundSession()
+        session.attachHost()
+        session.onActivityResumed()
+        val run = session.beginRun(ExportRunKind.Single) as ExportRunStart.Started
+        val gate = ExportAdmissionGate(session, run.runId)
+        session.onWindowFocusChanged(false)
+        assertFalse(gate.waiting)
+        val pending = async { gate.awaitAdmission() }
+        runCurrent()
+        assertTrue(gate.waiting)
+        pending.cancel()
+        pending.join()
+        assertFalse(gate.waiting)
+
+        for (stage in listOf(ExportStage.Encoding, ExportStage.Finalizing, ExportStage.Saving)) {
+            var now = 0L
+            val detector = ExportStallDetector("test", 1000000L, 30, 180000L) { now }
+            detector.onStage(stage)
+            repeat(18) {
+                now += 10000L
+                if (gate.waiting) detector.onActivity()
+                assertEquals(it == 17, detector.heartbeat(0).stalled)
+            }
+        }
     }
 }

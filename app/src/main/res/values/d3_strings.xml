@@ -147,4 +147,6 @@
     <string name="d3_task_invalid_message">任务记录可能已被清理、失效，或所属账号已切换。请返回任务中心查看最新记录。</string>
     <string name="d3_task_back_to_center">返回任务中心</string>
     <string name="d3_task_back_to_works">返回作品页</string>
+    <string name="d3_video_denied">没有读取此视频的权限，请检查相册访问权限。</string>
+    <string name="d3_video_unknown">暂时无法确认视频状态，请稍后重新进入详情。</string>
 </resources>

@@ -75,7 +75,7 @@ internal class ExportCoordinator @Inject constructor(
         val plan: ExportPlan,
         val engine: ExportEngine,
         val lease: VideoLease? = null,
-        val encoderControl: ExportEncoderControl,
+        val gate: ExportAdmissionGate,
         val foregroundRunId: String? = null,
         val ownsForegroundRun: Boolean = false,
     )
@@ -178,19 +178,12 @@ internal class ExportCoordinator @Inject constructor(
                     }
                     journalWritten = true
                     currentCoroutineContext().ensureActive()
-                    val foregroundGate = object : ExportForegroundGate {
-                        override suspend fun awaitAdmission(): Boolean = foreground.awaitAdmission(runId)
-                    }
                     work = Work(
                         id,
                         snapshot,
                         engineFor(kind, plan),
                         lease,
-                        ExportEncoderControl(
-                            taskId = id,
-                            expectedCodecName = null,
-                            foregroundGate = foregroundGate,
-                        ),
+                        ExportAdmissionGate(foreground, runId),
                         foregroundRunId = runId,
                         ownsForegroundRun = ownsRun,
                     )
@@ -285,13 +278,12 @@ internal class ExportCoordinator @Inject constructor(
             clock = { SystemClock.elapsedRealtime() },
         )
         val heartbeatIntervalMs = ExportStallConfig.heartbeatIntervalMs.coerceAtLeast(50L)
-        val runId = active.foregroundRunId
         try {
             return coroutineScope {
                 val watchdog = launch(Dispatchers.IO) {
                     while (isActive) {
                         delay(heartbeatIntervalMs)
-                        if (runId != null && foreground.isTemporarilySuspended(runId)) {
+                        if (active.gate.waiting) {
                             // 临时失焦（取消确认框/权限弹窗/分屏失焦/旋转）期间编码被准入闸门挂起等待，
                             // 等待时间不得计为卡死；系统撤销由停止原因驱动，不属于此分支。
                             detector.onActivity()
@@ -363,7 +355,7 @@ internal class ExportCoordinator @Inject constructor(
                     }
                 }
                 try {
-                    if (runId != null && !foreground.awaitAdmission(runId)) {
+                    if (!active.gate.awaitAdmission()) {
                         throw ExportForegroundInterruptedException()
                     }
                     job.ensureActive()
@@ -371,7 +363,7 @@ internal class ExportCoordinator @Inject constructor(
                         file,
                         active.plan,
                         images,
-                        active.encoderControl,
+                        ExportEncoderControl(id, expectedCodecName = null, foregroundGate = active.gate),
                     ) { progress ->
                         if (encodingLogged.compareAndSet(false, true)) {
                             detector.onStage(ExportStage.Encoding)
@@ -387,7 +379,7 @@ internal class ExportCoordinator @Inject constructor(
             }
             job.ensureActive()
             // 编码完成进入验证/发布前：临时失焦等待恢复；系统撤销立即中断。
-            if (runId != null && !foreground.awaitAdmission(runId)) {
+            if (!active.gate.awaitAdmission()) {
                 throw ExportForegroundInterruptedException()
             }
             detector.onStage(ExportStage.Finalizing)
@@ -423,7 +415,7 @@ internal class ExportCoordinator @Inject constructor(
             job.ensureActive()
             // 发布提交点前再次校验交互前台准入：切后台/锁屏撤销运行后不得继续发布；
             // 若已跨过发布提交点则交由 finishLocked/recover 对账，绝不重复发布。
-            if (runId != null && !foreground.awaitAdmission(runId)) {
+            if (!active.gate.awaitAdmission()) {
                 throw ExportForegroundInterruptedException()
             }
             val record = checkNotNull(journal.read()?.takeIf { it.id == id }).copy(bytes = file.length())

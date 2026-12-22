@@ -167,6 +167,12 @@ class TaskCenterViewModelTest {
     )
 
     @Test
+    fun restoringDetailWaitsForInitialSelection() {
+        org.junit.Assert.assertFalse(TaskCenterUiState(loading = true).shouldLeaveDetail)
+        org.junit.Assert.assertTrue(TaskCenterUiState(loading = false).shouldLeaveDetail)
+    }
+
+    @Test
     fun sortingPrioritizesVerificationThenActiveThenPendingThenFinishedAndKeepsGroupOrderByUpdatedAt() = runTest {
         val verification = row(
             TaskKind.SingleExport, "verify", TaskBucket.Pending,

@@ -1,5 +1,10 @@
 # D3 第二批收尾与 RELEASE-02 导出稳定性联合验收
 
+## 第二轮审核修复
+
+在 `09453ec` 基础上修复准入等待计时、详情恢复及文件可用性检查。全量 JVM 1066 项、华为 NOH-AN00 定向回归 41 项通过。下方原批次统计保留用于对照，新增结果见 [第二轮验证](test-results.md#第二轮验证)。
+
+
 - 仓库：`billjyc/pocket48-lrc-to-mp4-converter`
 - 基线：`origin/main` `71b782b`（已包含 PR #144、#154、#155 / `204b812`）
 - 开发分支：`fix/d3-02-export-stability-closeout`
@@ -35,7 +40,7 @@
 | `./gradlew :app:testDebugUnitTest --rerun-tasks` | 140 类 / **1064 用例** / 0 失败（基线 1055 全通过） |
 | `./gradlew :app:assembleDebug` / `:app:assembleDebugAndroidTest` | 通过 |
 | `./gradlew :app:lintDebug` / `:app:lintRelease` | 0 errors（157 / 155 warnings，1 hint）；变更文件无新增告警 |
-| `git diff --check` | 通过 |
+| `git diff --check origin/main...HEAD` | 通过 |
 | 设备 Compose/导出/任务中心/前台会话/WakeLock 批次 | 89 项通过 |
 | 设备导出引擎/长视频/恢复/媒体校验 | 全部通过（详见 `test-results.md`、`issue-129-acceptance.md`） |
 

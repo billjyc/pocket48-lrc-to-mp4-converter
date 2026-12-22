@@ -144,13 +144,13 @@ class TaskCenterNavigationStateTest {
                 pendingTaskDetail = true
             }
         }
-        LaunchedEffect(state.selectedKey, pendingTaskDetail, page) {
+        LaunchedEffect(state.selectedKey, state.loading, pendingTaskDetail, page) {
             when {
                 pendingTaskDetail && state.selectedKey != null -> {
                     pendingTaskDetail = false
                     page = "detail"
                 }
-                page == "detail" && state.selectedKey == null -> {
+                page == "detail" && state.shouldLeaveDetail -> {
                     pendingTaskDetail = false
                     taskDetailReturn = "taskcenter"
                     page = "taskcenter"

@@ -1,5 +1,7 @@
 package com.pockt48.lrc_to_cc_video.ui.taskcenter
 
+import com.pockt48.lrc_to_cc_video.data.task.TaskVideoAccess
+import com.pockt48.lrc_to_cc_video.data.task.checkTaskVideo
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
@@ -83,6 +85,38 @@ class TaskCenterScreenTest {
                 TaskCenterScreen(state = state, onEvent = onEvent, onBack = {}, onOpenTask = {})
             }
         }
+    }
+
+    @Test
+    fun deletedMediaStoreResultIsDetectedWithoutOpeningAPlayer() = kotlinx.coroutines.runBlocking {
+        val resolver = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+            .targetContext.contentResolver
+        val values = android.content.ContentValues().apply {
+            put(android.provider.MediaStore.Video.Media.DISPLAY_NAME, "probe-${java.util.UUID.randomUUID()}.mp4")
+            put(android.provider.MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+        }
+        val uri = requireNotNull(resolver.insert(android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values))
+        try {
+            requireNotNull(resolver.openOutputStream(uri)).use { it.write(1) }
+            assertEquals(TaskVideoAccess.Readable, checkTaskVideo(resolver, uri.toString()))
+        } finally {
+            resolver.delete(uri, null, null)
+        }
+        assertEquals(TaskVideoAccess.Missing, checkTaskVideo(resolver, uri.toString()))
+        val saved = row(
+            TaskKind.SingleExport, "deleted", TaskBucket.Finished,
+            target = TaskResultRef(TaskResultKind.VideoFile, "deleted", uri = uri.toString()),
+        )
+        compose.setContent {
+            LrcToCcVideoTheme(darkTheme = true) {
+                TaskDetailScreen(TaskCenterUiState(loading = false, selectedKey = saved.key, selectedTask = saved)) {}
+            }
+        }
+        compose.onNodeWithTag("taskcenter.detail").performScrollToNode(hasTestTag("taskcenter.result"))
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("taskcenter.result.missing").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("taskcenter.result.open").assertDoesNotExist()
     }
 
     @Test

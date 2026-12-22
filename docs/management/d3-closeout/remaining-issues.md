@@ -2,7 +2,7 @@
 
 ## 1. 非阻塞已知问题
 
-1. **任务结果文件删除自动探测（既有边界）**：任务模型与 UI 支持 `TaskResultRef.available=false`（展示“结果文件已删除或不可用”），但只读来源当前未主动查询 MediaStore/文件系统判断用户是否删除成片，避免只读枚举产生副作用；真实文件在相册被删除时可能仍展示原结果引用。真实文件删除自动探测标记为 **NOT TESTED**。
+1. **任务结果可用性**：详情按需在 IO 线程只读打开成片，在恢复前台和点击时复核。区分文件缺失、权限不足和暂时无法确认；列表不批量扫描相册。
 2. **批量/AI 进度页“已耗时”**：单次导出展示真实已耗时；`ProjectExportBatch` 与 `AiClipExportQueue` 未持久化批次/队列开始时间，批量/AI 进度页不展示已耗时（不伪造数据）。沿用第二批已知项。
 3. **跨页面任务详情入口与任务操作**：`EditorScreen.openTaskDetail(key)` + 来源返回已就绪并经 Compose 测试验证，但工作台/AI 页面的实际按钮入口、取消/重试/重新核对等跨页面操作属于 #149～#151，本轮未提前开发；任务中心保持只读，仅提供真实“打开成片”与返回。
 4. **FGS `onTimeout` 真机触发**：FGS 系统超时归类修复已由 JVM `ExportServiceTerminalTest` 覆盖（`Cancelled/Interrupted → Failed(Timeout)`），但未在真机上人为触发系统 FGS 超时流程，真机验证标记为 **NOT TESTED**（代码审查 + JVM）。
@@ -28,7 +28,7 @@
 | 真机连续失焦 >180s 不误杀 | NOT TESTED | 会话 `isTemporarilySuspended` + watchdog 刷新逻辑已实现并 JVM 测试标记 |
 | FGS `onTimeout` 真机触发 | NOT TESTED | 归类逻辑 JVM 回归通过 |
 | Project 批量真机进程强杀恢复 | NOT TESTED | AI 批量真机强杀通过；Project 批量恢复由 JVM + 设备正常批次测试覆盖 |
-| 真实 MediaStore 文件删除自动探测 | NOT TESTED | 现有 `available` 展示与测试覆盖，探测未接入只读来源 |
+| 权限撤销、存储提供方临时故障 | NOT TESTED | 已区分提示，未在真机注入这两类故障。MediaStore 真实删除已通过。 |
 | #149～#153 跨页面入口/操作 | OUT OF SCOPE | 按任务范围不开发 |
 | 真实付费 ASR/LLM 调用 | NOT TESTED | 按范围禁止调用 |
 | 其他 OEM 后台限制 | NOT TESTED | 仅 HUAWEI NOH-AN00 真机验证 |

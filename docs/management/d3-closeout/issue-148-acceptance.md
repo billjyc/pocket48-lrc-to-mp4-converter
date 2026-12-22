@@ -8,7 +8,7 @@
 | 验收条件 | 实现情况 | 测试方法 | 实际结果 | 证据路径 | 状态 |
 | --- | --- | --- | --- | --- | --- |
 | 全部、进行中、待处理、已结束筛选可用；导出只展示已停止记录 | `TaskCenterFilter` 四筛选 + `TaskCenterRules.filter`；单次导出忽略 Working、项目批量仅停止批次、AI 片段仅停止队列、AI 上传/分析运行中不暴露为可用导出入口 | JVM：`TaskCenterViewModelTest.filtersUseRealBucketsAndAccountErrorsDoNotBecomeEmptyState`、`TaskCenterDataSourcesTest`/`TaskCenterDataSourcesReviewFixTest`；Compose：`TaskCenterBackNavigationTest` 点击“进行中”恢复列表；设备：`TaskCenterNavigationDeviceTest` 真实 Store 批次行 | 通过；筛选切换与列表过滤正确；运行中/批量/AI 子任务不重复展示 | `evidence/test-logs/d3-ui-final.log`、`jvm-unit-test-summary.txt` | PASS |
-| 覆盖空态、离线、局部失败、失效文件、批次展开和真实进度 | 空态/筛选空态/加载/离线/账号过期/退出/来源失败/部分损坏/失效任务/文件删除 `available=false`/批次子任务逐项/真实阶段进度 | Compose：`TaskCenterScreenTest`（空态与来源失败区分、离线/过期、详情子任务/失效文件/未知、2.0 字体小屏）；`D3UiEvidenceCaptureTest` 10 张真机截图（含异常态、浅色小屏） | 通过；空态不被误报为来源失败；失效文件显示“结果文件已删除或不可用”；批次子项与真实阶段/进度可展开 | `evidence/screenshots/06~10`、`evidence/test-logs/d3-ui-final.log` | PASS（真实文件被删除的自动探测 NOT TESTED，见 `remaining-issues.md`） |
+| 覆盖空态、离线、局部失败、失效文件、批次展开和真实进度 | 空态/筛选空态/加载/离线/账号过期/退出/来源失败/部分损坏/失效任务/文件删除 `available=false`/批次子任务逐项/真实阶段进度 | Compose：`TaskCenterScreenTest`（空态与来源失败区分、离线/过期、详情子任务/失效文件/未知、2.0 字体小屏）；`D3UiEvidenceCaptureTest` 10 张真机截图（含异常态、浅色小屏） | 通过；空态不被误报为来源失败；失效文件显示“结果文件已删除或不可用”；批次子项与真实阶段/进度可展开 | `evidence/screenshots/06~10`、`evidence/test-logs/d3-ui-final.log` | PASS（含真机 MediaStore 删除后详情提示和打开按钮隐藏） |
 | Compose 验证系统返回、筛选锚点、直接进入详情和账号失效，不自动提交或切项目 | `EditorScreen` 支持 `TaskDetailReturn` 来源返回、详情期间账号失效清选择并返回列表；`TaskCenterViewModel` 只读、不调用 submit/retry/restore/sync；本轮修复任务中心快速返回残留 `pendingTaskDetail` 风险 | Compose：`TaskCenterBackNavigationTest`（筛选与滚动锚点恢复）、`TaskCenterNavigationStateTest`（直接进入详情返回来源页、快速进出、退出/过期清空详情并回列表、A→B→A 迟到回调、删除任务失效页、配置重建保持筛选/详情/返回）、`TaskCenterNavigationDeviceTest`（真实 MainActivity 作品→任务中心→详情→返回→作品）、`TaskCenterScreenTest`；JVM：`TaskCenterViewModelTest`、`TaskCenterReadModelTest`、`TaskCenterDataSourcesReviewFixTest` 只读断言 | 全部通过；未自动提交 AI、未自动切项目、未触发重试/付费操作 | `evidence/test-logs/d3-ui-final.log` | PASS |
 | 作品页常驻入口、保持三项底栏、导出中不可进入 | 作品页 actions 常驻“任务中心”（空作品可见）；保持创作/作品/设置三项底栏；`exportBusy` 禁用入口 | Compose：`ExportHistoryScreenTest.taskCenterEntryIsVisibleEvenWhenWorksIsEmptyAndDisabledDuringExport`、`taskCenterRoundTripPreservesSearchFilterAndListAnchor`；设备：`TaskCenterNavigationDeviceTest.worksEntryOpensTaskCenterAndBackReturnsToWorks` | 通过；入口常驻、三底栏不变、导出中禁用 | `evidence/test-logs/d3-ui-final.log` | PASS |
 | 不展示其他账号任务/缓存；不自动提交/切项目/重试/重复付费；只读架构 | 账号作用域净化缓存、generation/owner 过滤迟到切片；详情仅展示“下一步”说明，仅保留真实“打开成片”与返回 | JVM：`TaskCenterViewModelTest` 多组账号切换/重新订阅/退出/过期/旧响应迟到测试；Compose：`TaskCenterNavigationStateTest.logoutAndExpiry...`、`rapidAccountSwitchWithLateCallbacks...`；代码审查 | 通过；旧账号标题/URI 在所有中间状态与最终界面均不出现；设备任务保留 | `evidence/test-logs/d3-ui-final.log`、`integration-review.md` | PASS |
@@ -32,6 +32,6 @@
 
 ## 3. 已知限制
 
-- 真实视频文件被用户在相册删除后的 `available` 自动探测仍未在只读来源中访问 MediaStore（沿用 D3 第一批边界），展示层已支持 `available=false`；见 `remaining-issues.md`。
+- 详情在 IO 线程按需检查视频。真机测试创建独立 MediaStore 记录，验证可读后删除，再核对缺失提示和打开按钮。
 - 批量/AI 进度页未展示“已耗时”（沿用第二批已知问题，不伪造数据）。
 - 工作台/AI 页面的详情直达按钮属于 #149～#151，本轮未新增业务入口，仅验证既有导航接口与路由恢复。

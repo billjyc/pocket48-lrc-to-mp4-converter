@@ -28,13 +28,13 @@
 
 ### 2.1 发现的缺陷与修复（本轮）
 
-1. **P1 合并回归：FGS 系统超时归类错误**  
+1. **P1 合并回归：FGS 系统超时归类错误**
    合并前 RELEASE-02 的 `onTimeout` 通过 `Cancelled → Failed(Timeout)` 转换；合并后 `onTimeout` 先 `markProcessInterrupted`，`ExportService` 分类改为 `Interrupted`，原转换只处理 `Cancelled`，导致 FGS 超时被归为 `Interrupted` 而非可重试 `Timeout`。修复为 `resolveExportServiceTerminal`（`Cancelled`/`Interrupted` 且 `timedOutId==taskId` 均转为 `Failed(Timeout)`），新增 JVM 回归。
-2. **P1 竞态/误判：临时失焦期间卡死检测误杀**  
-   取消确认框、权限弹窗、分屏失焦、旋转重建会按 D3 策略挂起编码准入等待恢复，但 watchdog 仍按无进展计时，超过 180s 会把临时失焦误判为冻结超时。修复：`ExportForegroundSession.isTemporarilySuspended(runId)` 仅对“运行有效、未撤销、宿主已接入但暂不交互前台”返回 true；`ExportCoordinator` watchdog 在该状态下 `detector.onActivity()` 刷新活跃时间。新增会话标记 JVM 测试。
-3. **P2 可用性：权限对话框返回瞬间窗口焦点未恢复被误拒绝**  
+2. **P1 竞态/误判：临时失焦期间卡死检测误杀**
+   取消确认框、权限弹窗、分屏失焦、旋转重建会按 D3 策略挂起编码准入等待恢复，但 watchdog 仍按无进展计时，超过 180s 会把临时失焦误判为冻结超时。修复：仅当本次任务实际阻塞于前台准入时才允许刷新活跃时间。`ExportForegroundSession.isTemporarilySuspended(runId)` 仅对“运行有效、未撤销、宿主已接入但暂不交互前台”返回 true；`ExportCoordinator` watchdog 在该状态下 `detector.onActivity()` 刷新活跃时间。新增会话标记 JVM 测试。
+3. **P2 可用性：权限对话框返回瞬间窗口焦点未恢复被误拒绝**
    `canRequestStart()` 原要求 `interactiveForeground`（含 `windowFocused`）；权限回调瞬间 Activity 可能已 resumed 但窗口焦点尚未恢复，导致误报“请保持幕刻在前台”。修复为与 `beginRun` 一致的检查（attached 时要求 resumed + 屏幕可交互 + 未锁定），编码仍由 `awaitEncodingStart/awaitAdmission` 等待焦点恢复后才开始。新增 `ExportForegroundSessionTest` 与 `EditorViewModelTest` 回归。
-4. **P1 验收冲突：RELEASE-02 设备测试与 D3 前台契约不兼容**  
+4. **P1 验收冲突：RELEASE-02 设备测试与 D3 前台契约不兼容**
    `Release02ExportStabilityDeviceTest` 与 `Release02FreezeRecoveryDeviceTest` 拉起 `MainActivity` 后直接 `exports.submit`，未上报进度页就绪，导致 `awaitEncodingStart` 永久等待；且旧熄屏测试断言 `Failed(Timeout)`，与 D3“熄屏/后台撤销前台资格→Interrupted”语义冲突。处理见 §4 与 `integration-review.md`：测试改为在直接提交后模拟上报进度就绪；熄屏场景断言 `Interrupted` + 清理 + 延迟 301s 后回前台重试成功；另新增真实冻结（SIGSTOP 200s > 180s，无前台撤销）设备测试断言 `Failed(Timeout)`。未删除/弱化断言。
 
 ## 3. 专项 C2 真机场景结果（HUAWEI NOH-AN00 / HarmonyOS 4.2.0.196）

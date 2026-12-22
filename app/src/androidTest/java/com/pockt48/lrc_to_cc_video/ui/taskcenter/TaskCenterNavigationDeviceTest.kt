@@ -85,6 +85,11 @@ class TaskCenterNavigationDeviceTest {
             compose.onNodeWithText("任务详情").assertIsDisplayed()
             compose.onNodeWithText("项目批量导出记录").assertExists()
             compose.onNodeWithText("任务中心联调片段").assertExists()
+            compose.activityRule.scenario.recreate()
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithText("任务中心联调片段").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag("taskcenter.detail").assertIsDisplayed()
             compose.onNodeWithTag("taskcenter.detail")
                 .performScrollToNode(hasTestTag("taskcenter.detail.back"))
             compose.onNodeWithTag("taskcenter.detail.back").performClick()

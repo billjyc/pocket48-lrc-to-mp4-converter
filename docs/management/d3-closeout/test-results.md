@@ -11,7 +11,7 @@
 | 阶段 | 测试类 | 用例 | 失败 | 跳过 |
 | --- | ---: | ---: | ---: | ---: |
 | 基线（71b782b） | 139 | 1055 | 0 | 0 |
-| 最终（本轮） | 140 | **1064** | **0** | **0** |
+| 首轮交付 | 140 | **1064** | **0** | **0** |
 
 新增 9 项回归：
 - `data/export/ExportServiceTerminalTest.kt`（6）：用户取消、系统撤销（优先于卡死竞态）、无撤销真实冻结、前台中断异常、无关取消传播、FGS onTimeout 转可重试 Timeout
@@ -29,7 +29,7 @@
 | `./gradlew :app:lintDebug` | 0 errors，157 warnings，1 hint |
 | `./gradlew :app:lintRelease` | 0 errors，155 warnings，1 hint |
 | 变更文件 Lint 审计 | 变更/新增 Kotlin 文件 0 个新增告警；仅 `EditorScreen.kt` 保留 2 个既有告警（line 93 ModifierParameter、line 163 POST_NOTIFICATIONS InlinedApi） |
-| `git diff --check` | 通过（无空白错误） |
+| `git diff --check origin/main...HEAD` | 通过（无空白错误） |
 
 说明：一次并发运行 lint/long device test 时 Lint 曾因 Kotlin FIR `KaVariableSymbol` 内部异常在 `EditorViewModelTest.kt` 中断分析（lint 自身崩溃）；随后在稳定环境下重跑 `lintDebug`/`lintRelease` 均成功，最终结果以最后一次绿构建为准。摘要：`evidence/test-logs/build-and-lint-summary.txt`。
 
@@ -96,6 +96,14 @@
 
 ## 5. 结论
 
-- JVM 1064 项 0 失败（含原 1055 基线），Lint 0 errors，Debug/AndroidTest 构建通过，`git diff --check` 通过。
+- 首轮 JVM 1064 项 0 失败（含原 1055 基线），Lint 0 errors，Debug/AndroidTest 构建通过，`git diff --check origin/main...HEAD` 通过。
 - 设备 Compose / 导出引擎 / 任务中心 / 前台会话 / WakeLock / 卡死检测 / 恢复测试全部通过；真机长视频与媒体全量校验通过。
 - 唯一需留档的环境异常为 10m profile 测试完成后的系统 UiAutomation teardown 崩溃（非应用/断言失败），以及一次并发 lint 的 Kotlin FIR 崩溃（重跑通过）。
+
+## 第二轮验证
+
+- `:app:testDebugUnitTest` 共 1066 项，失败、错误、跳过均为 0。增加了实际准入等待与失焦卡死区分、详情加载状态判断的 JVM 回归。
+- `:app:assembleDebug`、`:app:assembleDebugAndroidTest`、`:app:lintDebug`、`:app:lintRelease` 均通过。
+- HUAWEI NOH-AN00 使用 AndroidJUnitRunner 定向执行 41 项，全部通过。任务中心导航、状态和页面三类共 16 项，包括 MainActivity 重建后返回原列表、真实 MediaStore 记录删除后提示失效。导出准入 11 项、引擎 14 项。与首轮存在重合，计数分开。
+- 本轮使用模拟时钟覆盖编码、校验及发布阶段失焦时无进展满 180 秒的判定。真机长时间冻结沿用首轮证据。
+- 清理证据文本与验收文档的 12 处空白问题，按整个 PR 范围执行 `git diff --check origin/main...HEAD`。

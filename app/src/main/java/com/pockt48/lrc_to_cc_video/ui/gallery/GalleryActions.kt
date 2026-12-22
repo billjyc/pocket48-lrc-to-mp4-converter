@@ -15,7 +15,7 @@ internal fun openVideo(context: Context, video: GalleryVideo, share: Boolean): B
         type = "video/mp4"
         putExtra(Intent.EXTRA_STREAM, uri)
     } else Intent(Intent.ACTION_VIEW).apply { setDataAndType(uri, "video/mp4") }
-    action.clipData = ClipData.newUri(context.contentResolver, video.name, uri)
+    action.clipData = ClipData.newRawUri(video.name, uri)
     action.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     return try {
         if (share) {

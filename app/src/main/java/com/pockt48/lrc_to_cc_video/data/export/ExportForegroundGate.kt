@@ -11,3 +11,23 @@ internal interface ExportForegroundGate {
         override suspend fun awaitAdmission(): Boolean = true
     }
 }
+
+/** One gate per export. A lost window focus alone does not imply blocked work. */
+internal class ExportAdmissionGate(
+    private val session: ExportForegroundSession,
+    private val runId: String,
+) : ExportForegroundGate {
+    private val callers = java.util.concurrent.atomic.AtomicInteger()
+
+    val waiting: Boolean
+        get() = callers.get() > 0 && session.isTemporarilySuspended(runId)
+
+    override suspend fun awaitAdmission(): Boolean {
+        callers.incrementAndGet()
+        try {
+            return session.awaitAdmission(runId)
+        } finally {
+            callers.decrementAndGet()
+        }
+    }
+}
