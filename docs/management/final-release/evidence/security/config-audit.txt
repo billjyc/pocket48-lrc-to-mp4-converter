@@ -1,0 +1,13 @@
+Android main manifest (app/src/main/AndroidManifest.xml):
+  permissions: INTERNET, FOREGROUND_SERVICE, FOREGROUND_SERVICE_DATA_SYNC, FOREGROUND_SERVICE_MEDIA_PROCESSING, POST_NOTIFICATIONS, WAKE_LOCK, WRITE_EXTERNAL_STORAGE(maxSdkVersion=28)
+  application: usesCleartextTraffic=false, networkSecurityConfig=@xml/network_security_config, allowBackup=false, dataExtractionRules=@xml/data_extraction_rules, fullBackupContent=@xml/backup_rules
+  exported components: MainActivity only (MAIN/LAUNCHER); ExportService exported=false (dataSync|mediaProcessing); ReplayDownloadService exported=false (dataSync)
+Network security config (main): base-config cleartextTrafficPermitted=false
+Backup rules: full-backup-content excludes all domains; data-extraction-rules cloud-backup/device-transfer exclude all domains
+Debug source set only: app/src/debug AndroidManifest sets usesCleartextTraffic=true (tools:replace), adds DebugExportEngineReceiver (debug) and ReviewPermissionProvider (exported=false)
+aiInt source set only: local test certificate raw/ai_int_local_cert.pem (public certificate CN=127.0.0.1, valid 2026-12-18..2027-01-17, no private key found)
+Release config (app/build.gradle.kts): AI_USE_FAKE=false fixed; AI_PRODUCTION_ENABLED defaults false (requires -PaiProductionEnabled=true); AI_ALLOWED_HOST=""; signing only from keystore.properties or MUKE_RELEASE_*; versionCode/versionName validated; R8 optimization enable=true packageScope=androidx.**; release ABI arm64-v8a/armeabi-v7a
+Secret pattern scan (repo excluding .git/build/.gradle): only false-positive fake values in tools/ai-int/test_redact_log.py and docs/management/ai-int/G4-final-acceptance-report.md; tracked sensitive files: only app/src/aiInt/res/raw/ai_int_local_cert.pem (public cert)
+Root LICENSE: absent in Android repo; Backend has LICENSE (MIT)
+Backend logsafe.py: process-wide redaction filter for URLs/query strings/bearer/Authorization/signature/OSSAccessKeyId/token/password/LTAI/sk-; quiets httpx/httpcore/oss2/urllib3 logging.
+No production secrets printed or stored in this audit.

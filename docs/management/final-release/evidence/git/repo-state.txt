@@ -1,0 +1,20 @@
+Audit date: 2026-12-22 (Asia/Shanghai)
+Android repo: https://github.com/billjyc/pocket48-lrc-to-mp4-converter
+  origin/main: 3247cb4c0c11484d4a34b6b514c4d95d85ca2aa1 (Merge PR #165 RELEASE-06)
+  audit branch: docs/final-release-audit, worktree /Users/xli62/AndroidStudioProjects/Lrctoccvideo-final-audit (from origin/main)
+  open PRs: #162 RELEASE-03 (head 4a81d9e, CI success, mergeable clean, unmerged)
+  open issues: #5 #37 #100 #108 #116 #152 #153 #159 #160 (9 total)
+  tags: 0, releases: 0
+  main CI: Android CI run 51055525813 head 3247cb4 success (2026-12-22T12:18:30Z)
+  environments: [], secret names: [], variables: []
+Backend repo: https://github.com/billjyc/pocket48-summarizer
+  origin/main: f6ba90f4c3ecaf67701f3d20675b0b7f644b7304 (Merge PR #9 RELEASE-05)
+  local main branch in primary working copy: c3fc00c (behind origin/main by 2; audit used detached worktree at origin/main)
+  open PRs: #8 RELEASE-03 (head fa1afbb, CI success, mergeable clean, unmerged)
+  open issues: 0 (PR #8 is the only open item)
+  tags: 0, releases: 0
+  main CI: CI run 51046134234 head f6ba90f success (2026-12-22T11:29:40Z)
+  production API health: release c3fc00cff425fc5e8b0c3595d3876caaf3b83ad6; main f6ba90f differs from production only by scripts/mobile_e2e_fake test harness (no runtime source change).
+Signing state (read-only):
+  Android keystore.properties: absent; *.jks/*.keystore in worktree: none; MUKE_RELEASE_* env vars: 0; GitHub environments/secrets/variables: empty.
+  Formal Release build attempt: ./gradlew :app:assembleRelease :app:bundleRelease -> BUILD FAILED, signing gate message; no fallback artifact.

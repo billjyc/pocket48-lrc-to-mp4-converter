@@ -1,0 +1,243 @@
+[
+ {
+  "n": 83,
+  "state": "closed",
+  "title": "[UE-01][P1] 统一创作入口和项目模型，导入后直接进入工作台",
+  "closed_at": "2026-12-20T08:55:30Z",
+  "labels": []
+ },
+ {
+  "n": 97,
+  "state": "closed",
+  "title": "[UE-02][P1] 跨普通编辑和 AI 分析共享素材索引、下载及缓存",
+  "closed_at": "2026-12-20T08:55:29Z",
+  "labels": []
+ },
+ {
+  "n": 107,
+  "state": "closed",
+  "title": "[UE-09][P1] 兼容旧弹幕项目与 AI 任务，支持安全恢复",
+  "closed_at": "2026-12-22T01:20:03Z",
+  "labels": []
+ },
+ {
+  "n": 101,
+  "state": "closed",
+  "title": "[UE-03][P1] 统一编辑工作台，保留画布并切换五个功能面板",
+  "closed_at": "2026-12-22T01:20:01Z",
+  "labels": []
+ },
+ {
+  "n": 102,
+  "state": "closed",
+  "title": "[UE-04][P1] 统一播放器、项目时间轴与高光定位",
+  "closed_at": "2026-12-21T08:08:50Z",
+  "labels": []
+ },
+ {
+  "n": 103,
+  "state": "closed",
+  "title": "[UE-05][P1] 将分析授权、后台进度和结果接入 AI 面板",
+  "closed_at": "2026-12-21T08:08:52Z",
+  "labels": []
+ },
+ {
+  "n": 104,
+  "state": "closed",
+  "title": "[UE-06][P1] 手动剪辑与 AI 高光共用片段列表",
+  "closed_at": "2026-12-21T08:15:09Z",
+  "labels": []
+ },
+ {
+  "n": 105,
+  "state": "closed",
+  "title": "[UE-07][P1] 统一导出设置，覆盖纯弹幕、完整合成、原视频剪辑及批量输出",
+  "closed_at": "2026-12-21T12:59:06Z",
+  "labels": []
+ },
+ {
+  "n": 106,
+  "state": "closed",
+  "title": "[UE-08][P2] 多片段按用户顺序合并导出为一个视频",
+  "closed_at": "2026-12-21T12:59:08Z",
+  "labels": []
+ },
+ {
+  "n": 108,
+  "state": "open",
+  "title": "[UE-10][P1] 统一工作台真机回归与旧编辑入口清理",
+  "closed_at": null,
+  "labels": []
+ },
+ {
+  "n": 100,
+  "state": "open",
+  "title": "[Epic] 统一弹幕与 AI 创作工作台，共用素材、时间轴和导出流程",
+  "closed_at": null,
+  "labels": []
+ },
+ {
+  "n": 37,
+  "state": "open",
+  "title": "[AI][P2] D3 统一任务中心与任务历史规划",
+  "closed_at": null,
+  "labels": [
+   "priority:P2",
+   "task"
+  ]
+ },
+ {
+  "n": 145,
+  "state": "closed",
+  "title": "[D3-01] 前台导出会话与中断对账",
+  "closed_at": "2026-12-22T01:20:04Z",
+  "labels": []
+ },
+ {
+  "n": 146,
+  "state": "closed",
+  "title": "[D3-02] 统一任务只读模型与账号隔离",
+  "closed_at": "2026-12-22T01:20:06Z",
+  "labels": []
+ },
+ {
+  "n": 147,
+  "state": "closed",
+  "title": "[D3-03] 前台导出进度页和取消交互",
+  "closed_at": "2026-12-22T02:45:08Z",
+  "labels": []
+ },
+ {
+  "n": 148,
+  "state": "closed",
+  "title": "[D3-04] 任务中心列表、详情与返回导航",
+  "closed_at": "2026-12-22T02:45:10Z",
+  "labels": []
+ },
+ {
+  "n": 149,
+  "state": "closed",
+  "title": "[D3-05] 创作首页、作品库与成片页适配",
+  "closed_at": "2026-12-22T05:23:31Z",
+  "labels": []
+ },
+ {
+  "n": 150,
+  "state": "closed",
+  "title": "[D3-06] 回放下载与导出异常处理",
+  "closed_at": "2026-12-22T09:22:29Z",
+  "labels": []
+ },
+ {
+  "n": 151,
+  "state": "closed",
+  "title": "[D3-07] AI 面板、上传核验与分析结果联动",
+  "closed_at": "2026-12-22T05:23:33Z",
+  "labels": []
+ },
+ {
+  "n": 152,
+  "state": "open",
+  "title": "[D3-08] 跨页回归、前台真机与防重复计费验收",
+  "closed_at": null,
+  "labels": []
+ },
+ {
+  "n": 153,
+  "state": "open",
+  "title": "[D3-09] 完整历史保留与清理策略评审（可选）",
+  "closed_at": null,
+  "labels": []
+ },
+ {
+  "n": 129,
+  "state": "closed",
+  "title": "[RELEASE-01][P2] HarmonyOS 熄屏/后台时冻结导出进程，长导出可能挂起或失败",
+  "closed_at": "2026-12-22T02:45:12Z",
+  "labels": [
+   "bug"
+  ]
+ },
+ {
+  "n": 117,
+  "state": "closed",
+  "title": "[RELEASE][P1] Release 包允许明文流量且备份规则未排除草稿/偏好",
+  "closed_at": "2026-12-20T03:35:04Z",
+  "labels": [
+   "bug"
+  ]
+ },
+ {
+  "n": 25,
+  "state": "closed",
+  "title": "[AI-01][P1] Android AI 分析接入：登录、音频提取、OSS 直传与任务恢复（11.2）",
+  "closed_at": "2026-12-20T06:51:40Z",
+  "labels": [
+   "priority:P1",
+   "task"
+  ]
+ },
+ {
+  "n": 26,
+  "state": "closed",
+  "title": "[AI-02][P1] AI 工作台：任务、总结、高光和缓存重排（11.5）",
+  "closed_at": "2026-12-20T06:51:41Z",
+  "labels": [
+   "priority:P1",
+   "task"
+  ]
+ },
+ {
+  "n": 27,
+  "state": "closed",
+  "title": "[AI-03][P1] 高光审核、片段编辑及本地批量导出（11.7）",
+  "closed_at": "2026-12-20T06:52:01Z",
+  "labels": [
+   "priority:P1",
+   "task"
+  ]
+ },
+ {
+  "n": 46,
+  "state": "closed",
+  "title": "[AI-INT][P1] AI-01/02 前后端联合验收：真实服务准备、短样本闭环与费用门禁",
+  "closed_at": "2026-12-20T06:34:44Z",
+  "labels": [
+   "priority:P1",
+   "task"
+  ]
+ },
+ {
+  "n": 5,
+  "state": "open",
+  "title": "[QA] 历史回归与发布证据缺口",
+  "closed_at": null,
+  "labels": [
+   "priority:P2",
+   "qa"
+  ]
+ },
+ {
+  "n": 116,
+  "state": "open",
+  "title": "[RELEASE][P0] 正式 Release 签名资料缺失，无法生成可安装/升级的签名 RC（Phase 10.5 验收阻塞）",
+  "closed_at": null,
+  "labels": [
+   "bug"
+  ]
+ },
+ {
+  "n": 159,
+  "state": "open",
+  "title": "[RELEASE][P2] 后端部署文档与生产工作流仍指向旧域名 p48.ruokezhang.com，与实际生产 API api.snh48stats.top 不一致",
+  "closed_at": null,
+  "labels": []
+ },
+ {
+  "n": 160,
+  "state": "open",
+  "title": "[RELEASE][P1] 生产监控与告警未实现且未指定负责人/通知渠道，正式发布可观测性门禁未满足",
+  "closed_at": null,
+  "labels": []
+ }
+]

@@ -1,0 +1,7 @@
+GitHub Actions (read via API, 2026-12-22):
+Android main 3247cb4: Android CI (push) run 51055525813 completed success
+Backend main f6ba90f: CI (push) run 51046134234 completed success
+Android PR #162 head 4a81d9e: Android CI completed success (run 51060709306)
+Backend PR #8 head fa1afbb: CI completed success (run 51060684322)
+Android PR #165 merged (title fix(release): RELEASE-06 ...); main CI verified above.
+No release workflow runs; release-signing environment/secrets not configured.

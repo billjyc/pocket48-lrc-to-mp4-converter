@@ -1,0 +1,16 @@
+TEMP-SIGNED RELEASE ARTIFACT VERIFICATION (NOT FORMAL RC; certificate CN=R06 Temporary Test Signing, O=Not For Release, C=CN)
+This artifact was built in RELEASE-06 with a temporary test key that has been deleted. It is used here only to verify signing/R8/16KB mechanism against current production source (app source identical to main 3247cb4).
+APK: /tmp/release06/artifacts/app-release.apk
+  size 46471874 bytes
+  sha256 48275958f26114c8da33f0cc97ecaa618f0e7b2782446ae34f98c7097d6ba4f9
+AAB: /tmp/release06/artifacts/app-release.aab
+  size 24412831 bytes
+  sha256 5acf45663c2acefebc3d8ebfd88ad245b37d088e98f7b1854211a4a16f474093
+mapping.txt: 43982103 bytes, 347052 lines, sha256 31a32886349d1a64e10f16007a469f6a6d99e88e12c2def327f181d1d0bcfbb1
+apksigner: v2=true; v1=false; v3=false (see temp-signed-apksigner.txt); certificate SHA-256 4508c7638b1a9f5ec2a2732784f7e19805dab4698615ce452e89ecb62066061d (TEMPORARY)
+zipalign -c -P 16 -v 4: exit 0 (see temp-signed-zipalign.txt)
+aapt2 badging: package com.pockt48.lrc_to_cc_video, versionCode 1, versionName 1.0, targetSdk 37, native-code arm64-v8a/armeabi-v7a, no application-debuggable (see temp-signed-aapt2-badging.txt)
+16KB independent check (FINAL audit): 22 .so entries all STORED and ZIP data offset %16384==0; 75 PT_LOAD segments all p_align=0x4000 (16384); issues=0
+FORMAL RC: BLOCKED (#116). assembleRelease/bundleRelease failed at configuration: missing formal signing material (see ../tests/release-signing-gate.log). No formal APK/AAB exists.
+bundletool validate / AAB device-install: NOT TESTED (no standalone bundletool offline)
+apkanalyzer: not installed in local SDK cmdline-tools (NOT TESTED)

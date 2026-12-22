@@ -1,0 +1,142 @@
+[
+ {
+  "number": 5,
+  "title": "[QA] 历史回归与发布证据缺口",
+  "state": "open",
+  "body": "独立跟踪，不默认阻塞 B-02-A：UX-03-02.1 instrumentation 历史失败分类与同基线复验；旧用户默认迁移 V02.1；完整直播下载；30 分钟合成与多轮性能/长回放；横屏宽屏及多设备覆盖；Android org.json 持久化；README 与实际 UX 核对。先定位真实仓库证据，避免重复测试和伪报。Phase 1–11 全量审计尚未完成，历史报告不是发布认证。",
+  "labels": [
+   "priority:P2",
+   "qa"
+  ],
+  "created": "2026-12-15T09:12:11Z",
+  "updated": "2026-12-20T16:44:48Z",
+  "comments": 7,
+  "last_comments": [
+   {
+    "user": "billjyc",
+    "date": "2026-12-19",
+    "body": "## 发布基线复核（2026-12-19）\n\n发布结论仍为 **NO-GO**，此 Issue 保持 OPEN。Android main 已更新至 `65416b157355bfde03c7c294bf053aeb93c237c5`，PR #75 已合并；该 SHA 的 Android CI 已复核为 success。该结果只代表该提交的 CI，不改变正式发布门禁。\n\n最新发布报告仍列明：Release 未签名、正式签名 RC 安装/升级未测、Release 明文流量策略待处理、iQOO/OPPO/Pixel 等设备覆盖不完整、真实强杀/ENOSPC 与剪映手工走查未完成、生产 OSS RAM 最小权限未完成、生产部署/备份恢复/监控告警未执行。\n\nAI-03 当前只完成 NOH-AN00 单片段端到端导出与音轨验证；多片段批量、弹幕同步、相册人工播放、剪映导入、App 单入口流程仍 NOT TESTED（见 #27）。AI-01/02 当前 main 全链路也未完成联合复验（见 #46）。\n\n本轮新建统一研发总账 PR #76： https://github.com/billjyc/pocket48-lrc-to-mp4-converter/pull/76 。合并后可作为研发任务索引；本 Issue 继续作为正式发布门禁权威记录。"
+   },
+   {
+    "user": "billjyc",
+    "date": "2026-12-20",
+    "body": "状态更新（2026-12-20）：本总账中部分历史项已完成并关闭，但正式发布门禁仍未全部满足，保持 OPEN。\n\n**已关闭 / 已补充证据**\n- #1 B-02-A（Registry/缓存装配，验收报告 PASS，含真机 smoke）。\n- #13/#14/#17/#22/#23/#49/#95/#111/#117 已修复关闭；#46 AI-01/02 真实联合验收 PASS WITH NOTES；#25/#26/#27 已完成并关闭；#116 已加入受保护的本地/环境变量正式签名支持，但仍缺正式 keystore（OPEN）。\n- AI-03 多片段批量导出专项验收 PASS WITH NOTES（报告：`docs/management/ai-03/AI-03-batch-export-acceptance-report.md`），App 单入口旧 FAIL 已随 #95/#111 修复并补充真机回归。\n\n**仍属发布门禁（详见 `docs/management/release/RELEASE-ACCEPTANCE-REPORT.md`、`PRODUCTION-READINESS-REPORT.md`）**\n- 正式签名 RC 缺失（#116）；Release RC 安装/升级、设备矩阵（iQOO Neo 10 / OPPO PGFM10 / Pixel API36 / NOH-AN00）、剪映手工走查、真实强杀/ENOSPC 注入未完成。\n- Backend 生产门禁：生产服务器状态不可核验（SSH 凭据缺失/地址差异，BLOCKED）、生产 OSS 专用 RAM 最小权限未落地、监控告警未实现/未验证、生产备份恢复未演练、env 权限差异。\n- 其他历史 QA 缺口：旧用户默认迁移 V02.1、完整直播下载、30 分钟合成与长回放性能、横屏宽屏/多设备覆盖、Android org.json 持久化、README 与实际 UX 核对。\n- 发布决策人/运维/告警/备份责任人未指定；任何生产操作仍需所有者明确授权。"
+   },
+   {
+    "user": "billjyc",
+    "date": "2026-12-20",
+    "body": "RELEASE-01（2026-12-20~21）补充证据：在 HUAWEI NOH-AN00 完成 UX06 走查、Phase 10.5 性能（合成/纯弹幕 720P/1080P 1/5/30 分钟）、兼容性/恢复/AI 非付费/相册与剪映实测，并修复 #124/#125/#126。报告与证据见 PR #127：docs/management/release-01/acceptance-report.md、acceptance-matrix.md、known-issues.md。仍缺口：iQOO Neo 10 / OPPO PGFM10 / Pixel API36 设备矩阵、正式签名 RC（#116）、真实 ENOSPC/权限撤销注入、剪映大文件预览与再导出、真实云端 AI 高光正例。Issue 保持 OPEN。"
+   }
+  ]
+ },
+ {
+  "number": 37,
+  "title": "[AI][P2] D3 统一任务中心与任务历史规划",
+  "state": "open",
+  "body": "2026-12-17 所有者批准（源 #31 D3）：后续结合 AI 建设统一任务中心；不在 UX-05 单独新增失败/取消历史数据库，不阻塞 AI-01/02。AI 基础开发只保留必要任务身份、状态、结果引用、恢复/幂等能力；完整任务中心在 AI 基础能力落地后确定范围、接口及入口。\n本地下载/音频提取/导出由本地机制管理，云端 AI 状态以服务器为准；统一显示而非强制统一状态机。作品是结果资产、任务是过程记录。禁止伪造进度/成功、擅自重试付费任务、跨账号显示数据或复制后端。任务历史存储结构、保留策略和异常恢复另行设计审核；不自动新增底部导航。\n验收计划：真实状态、失败原因、取消/恢复、账号隔离、重启与重复提交、防重复计费；真实运行/发布门禁独立。\n\n## D3 分批实施计划\n\n已确认视频导出必须在前台进行，覆盖单次、合并、批量及 AI 片段。任务中心只展示导出历史、异常和结果。关联 #129、#107、#141。具体中断策略与页面调整按子任务评审。\n\n\n### 第一批 · 执行与数据基础\n\n- [ ] #145 前台导出会话与中断对账\n- [ ] #146 统一任务只读模型与账号隔离\n\n### 第二批 · 进度与中心界面\n\n- [ ] #147 前台导出进度页和取消交互\n- [ ] #148 任务中心列表、详情与返回导航\n\n### 第三批 · 页面联动\n\n- [ ] #149 创作首页、作品库与成片页适配\n- [ ] #150 回放下载与导出异常处理\n- [ ] #151 AI 面板、上传核验与分析结果联动\n\n### 第四批 · 联合验收\n\n- [ ] #152 跨页回归、前台真机与防重复计费验收\n\n### 可选评审 · 不阻塞首版\n\n- #153 完整历史保留与清理策略评审（可选）\n\n首版按前四批验收。完整历史存储另行审批。",
+  "labels": [
+   "priority:P2",
+   "task"
+  ],
+  "created": "2026-12-17T12:35:24Z",
+  "updated": "2026-12-21T16:03:33Z",
+  "comments": 1,
+  "last_comments": [
+   {
+    "user": "billjyc",
+    "date": "2026-12-20",
+    "body": "状态更新（2026-12-20）：AI 基础能力已落地并通过验收（#25/#26/#27 已关闭，#46 真实联合验收 PASS WITH NOTES），D3 统一任务中心的启动前置条件已满足；但本任务仍为规划项，尚无经所有者批准的范围、数据模型、接口与入口设计，未开始实现。\n\n当前任务历史分别由本地下载/导出机制与云端 AI 任务状态按账号与作用域隔离管理，不新增任务中心或重复存储。待所有者确定范围与设计后再拆分实施任务。保留 OPEN。"
+   }
+  ]
+ },
+ {
+  "number": 100,
+  "title": "[Epic] 统一弹幕与 AI 创作工作台，共用素材、时间轴和导出流程",
+  "state": "open",
+  "body": "## 目标路径\n\n开始创作 → 直播链接、ID 或本地视频 → 统一工作台 → 导出。用户无需预先选择模式。工作台提供样式、视频、画面、剪辑和 AI 五个面板。普通编辑无需登录，用户主动发起 AI 后才进入授权。\n\n## 实施顺序\n\n- [ ] #83 统一创作入口和项目模型，导入后直接进入工作台\n- [ ] #97 跨普通编辑和 AI 分析共享素材索引、下载及缓存\n- [ ] #107 兼容旧弹幕项目与 AI 任务，支持安全恢复\n- [ ] #101 统一编辑工作台，保留画布并切换五个功能面板\n- [ ] #102 统一播放器、项目时间轴与高光定位\n- [ ] #103 将分析授权、后台进度和结果接入 AI 面板\n- [ ] #104 手动剪辑与 AI 高光共用片段列表\n- [ ] #105 统一导出设置，覆盖纯弹幕、完整合成、原视频剪辑及批量输出\n- [ ] #108 统一工作台真机回归与旧编辑入口清理\n- [ ] #106 多片段按用户顺序合并导出为一个视频\n\n输入交互沿用 #84。项目模型和素材索引完成后，迁移与工作台可并行推进。#106 为 P2 扩展，单独验收。#37 的全局任务中心另行规划。\n\n## 完成条件\n\n- 从最近项目、AI 历史任务、新建入口均可进入对应项目，旧数据可恢复。\n- 同场回放只下载一次。分析中可继续编辑，推荐片段可在主时间轴调整并导出。\n- 普通、AI、跨路线三组真机证据齐全，模拟数据和真实服务结果分开记录。",
+  "labels": [],
+  "created": "2026-12-19T15:30:40Z",
+  "updated": "2026-12-19T15:32:09Z",
+  "comments": 0,
+  "last_comments": []
+ },
+ {
+  "number": 108,
+  "title": "[UE-10][P1] 统一工作台真机回归与旧编辑入口清理",
+  "state": "open",
+  "body": "所属 Epic #100 · 依赖 #105、#107\n\n## 改动范围\n\n在新路径覆盖旧能力后清理重复入口和无调用页面。保留历史导航兼容。复测 #92、#94、#95、#96、#97、#98、#99。\n\n## 验收条件\n\n- [ ] 普通路线完成无登录纯弹幕和带原声合成，检查相册文件与预览\n- [ ] AI 路线完成授权、重试、审核、调整和实际切片导出，分别记录模拟与获授权的真实服务结果\n- [ ] 跨路线同场素材只下载一次，返回、进程重启及旧项目恢复均通过\n- [ ] 记录小屏、大字体、深浅主题截图、操作次数及文件探测结果，合并导出独立验收",
+  "labels": [],
+  "created": "2026-12-19T15:31:53Z",
+  "updated": "2026-12-19T15:31:53Z",
+  "comments": 0,
+  "last_comments": []
+ },
+ {
+  "number": 116,
+  "title": "[RELEASE][P0] 正式 Release 签名资料缺失，无法生成可安装/升级的签名 RC（Phase 10.5 验收阻塞）",
+  "state": "open",
+  "body": "## 现象（Phase 10.5 验收，2026-12-20，main @ 25845d4）\n\n- `app/build.gradle.kts` 的 `release` buildType 未配置 `signingConfig`。\n- 仓库/工作区未发现 `*.jks`、`*.keystore`、`keystore.properties`；环境中无签名相关变量；`~/.gradle/gradle.properties` 仅含代理。\n- `:app:assembleRelease` / `:app:bundleRelease` 可成功（R8、lintVitalRelease 通过），但产物为未签名：\n  - `app-release-unsigned.apk`（44,453,982 bytes，SHA-256 `32033c5e30d35b2fc54f0d119ede5e1347114474264039ff5208989896637c38`）\n  - `app-release.aab`（23,728,779 bytes，SHA-256 `acdb0ced024a84b9feabb1f280cb7e0865a5fbf466606e5fbc3dcc62e6b50f36`）\n- `apksigner verify` → `DOES NOT VERIFY / Missing META-INF/MANIFEST.MF`；`jarsigner -verify` AAB → 未签名。\n- `adb install app-release-unsigned.apk` → `INSTALL_PARSE_FAILED_NO_CERTIFICATES`。\n\n## 影响\n\n- 无法构建/安装正式签名 RC，无法完成正式 RC 的安装/升级、Release 混淆运行时启动、Release 下媒体导出与 AI 功能入口验收（Phase 10.5 阻塞项 REL-P0-01/02）。\n- 不能用 Debug 或临时签名替代正式签名 RC 验收。\n\n## 需要所有者处理\n\n1. 提供/授权正式 Release keystore、alias 与口令（通过受保护的本地配置/环境变量，不入库、不打印）。\n2. 明确正式 Release 构建参数（是否启用 `-PaiProductionEnabled=true` 及服务地址/证书策略）。\n3. 授权后重新执行 Phase 10.5 正式签名 RC 验收（安装、升级、媒体导出、AI 入口）。\n\n依据：`docs/management/release/PHASE10-5-MEDIA-RELEASE-ACCEPTANCE.md`、`docs/management/release/evidence/phase10-5/release-config-audit.txt`。\n本轮未创建或修改任何签名证书与签名配置。",
+  "labels": [
+   "bug"
+  ],
+  "created": "2026-12-20T01:08:40Z",
+  "updated": "2026-12-20T16:21:19Z",
+  "comments": 2,
+  "last_comments": [
+   {
+    "user": "billjyc",
+    "date": "2026-12-20",
+    "body": "已准备正式签名配置支持（main `506007e`）：release signingConfig 仅从本机未入库的 `keystore.properties` 或环境变量 `MUKE_RELEASE_STORE_FILE` / `MUKE_RELEASE_STORE_PASSWORD` / `MUKE_RELEASE_KEY_ALIAS` / `MUKE_RELEASE_KEY_PASSWORD` 读取；部分配置或 keystore 不可读时构建直接失败；`.gitignore` 已忽略 `keystore.properties` / `*.jks` / `*.keystore`。已用一次性测试密钥在 `/tmp` 验证签名构建与 `apksigner verify`（v2 签名通过），测试密钥与测试签名 APK 已删除，未生成或提交任何正式证书。当前仍缺所有者提供正式 keystore、alias 与口令；提供后即可构建签名 APK/AAB 并继续正式 RC 验收。Issue 保持 OPEN。"
+   },
+   {
+    "user": "billjyc",
+    "date": "2026-12-20",
+    "body": "RELEASE-01 复核：正式 keystore/签名环境变量仍缺失，Release 仅产出未签名 app-release-unsigned.apk（apksigner verify 失败）；未创建替代密钥。当前结论 CONDITIONAL GO：内部测试可用，正式对外发布仍被本 Issue 阻塞。证据：docs/management/release-01/acceptance-report.md、PR #127。待项目负责人提供正式签名资料后构建签名 RC 并复验安装/升级。"
+   }
+  ]
+ },
+ {
+  "number": 152,
+  "title": "[D3-08] 跨页回归、前台真机与防重复计费验收",
+  "state": "open",
+  "body": "#37 · 第 4 批 · 依赖 #149、#150、#151\n\n## 范围\n\n汇总 X1–X8 与 #129 设备证据。记录构建版本、设备、操作、预期与实际。真实付费联调须另有授权，发布门禁独立。\n\n## 验收\n\n- [ ] 运行 JVM、assembleDebug、Lint、设备测试，覆盖 360/390 dp、大字、深浅色及读屏\n- [ ] 真机验证四类导出切应用、锁屏、旋转、发布临界点、进程重启，无后台继续或重复成片\n- [ ] 验证跨账号无泄露，核对请求标识、服务端任务数及扣费证据，未验证项单列\n\n设计参考路径为 Android 工作区 `docs/design/d3-task-center/`（本地设计稿，尚未合入）。视频导出必须在前台执行。",
+  "labels": [],
+  "created": "2026-12-21T16:02:46Z",
+  "updated": "2026-12-21T16:02:46Z",
+  "comments": 0,
+  "last_comments": []
+ },
+ {
+  "number": 153,
+  "title": "[D3-09] 完整历史保留与清理策略评审（可选）",
+  "state": "open",
+  "body": "#37 · 可选评审 · 依赖 #146\n\n## 范围\n\n首版之外的独立决策，仅设计评审，不直接建库。现有来源可能覆盖旧记录。\n\n## 验收\n\n- [ ] 评估是否需要完整终态历史、保留天数与数量上限\n- [ ] 明确分区、退出清理、回填、损坏重建和回滚，不删除作品或未决凭据\n- [ ] 记录所有者结论，批准后另拆实现，不阻塞首版\n\n设计参考路径为 Android 工作区 `docs/design/d3-task-center/`（本地设计稿，尚未合入）。视频导出必须在前台执行。",
+  "labels": [],
+  "created": "2026-12-21T16:02:48Z",
+  "updated": "2026-12-21T16:02:48Z",
+  "comments": 0,
+  "last_comments": []
+ },
+ {
+  "number": 159,
+  "title": "[RELEASE][P2] 后端部署文档与生产工作流仍指向旧域名 p48.ruokezhang.com，与实际生产 API api.snh48stats.top 不一致",
+  "state": "open",
+  "body": "## 发现（2026-12-22 UE 最终验收与发布准备审计）\n\n- 审计基线：Android `main` @ `4b43a86`；Backend `main` @ `c3fc00c`（本地与 `origin/main` 一致，CI run 20 success）。\n- 当前实际生产移动 API 公开健康检查：`GET https://api.snh48stats.top/healthz` → HTTP 200，`{\"status\":\"ok\",\"release\":\"c3fc00cff425fc5e8b0c3595d3876caaf3b83ad6\",\"worker_enabled\":false,\"missing_configuration\":[]}`。\n- 但 Backend 仓库以下文件仍以 `p48.ruokezhang.com` 为生产域名：\n  - `deploy/README.md`\n  - `deploy/Caddyfile`\n  - `deploy/app.env.example`（`TRUSTED_HOSTS`）\n  - `.github/workflows/deploy-production.yml`（environment `url` 与摘要）\n- 同一审计环境访问 `https://p48.ruokezhang.com/healthz` 8 秒超时（DNS 仍解析到 `47.76.255.186`），无法作为当前生产健康检查地址。\n\n## 影响\n\n- 部署/回滚/监控文档与工作流中的健康检查地址、环境 URL、`TRUSTED_HOSTS` 模板可能与实际生产不一致，误导发布核对与故障处置。\n- 不直接影响当前移动端 API 可用性（`api.snh48stats.top` 已健康）。\n\n## 处理建议\n\n1. 由项目所有者确认正式生产域名、服务器与移动 API 部署关系（是否为同一套后端、是否保留旧域名）。\n2. 同步更新生产部署文档、Caddy 配置模板、`TRUSTED_HOSTS` 示例、GitHub `deploy-production.yml` environment URL 以及监控/告警检查地址（或改为仓库变量/环境配置）。\n3. 发布检查清单中将当前生产域名与 `/healthz` 期望版本纳入核验，避免继续引用不可达旧域名。\n\n关联文档：`docs/management/release/PRODUCTION-READINESS-REPORT.md`、`docs/management/release/ue-final/backend-readiness.md`。\n",
+  "labels": [],
+  "created": "2026-12-22T08:22:49Z",
+  "updated": "2026-12-22T08:22:49Z",
+  "comments": 0,
+  "last_comments": []
+ },
+ {
+  "number": 160,
+  "title": "[RELEASE][P1] 生产监控与告警未实现且未指定负责人/通知渠道，正式发布可观测性门禁未满足",
+  "state": "open",
+  "body": "## 发现（2026-12-22 UE 最终验收与发布准备审计）\n\n- `docs/management/release/MONITORING-AND-ALERTING.md`（Phase 10.5）已记录：仓库无 `/metrics`、无指标采集、无告警规则文件、无通知渠道实现、无告警负责人；仅有 `/healthz`、journald、备份定时器。\n- 本轮复核 Android/Backend 仓库与 CI 配置：未发现新增的指标端点、告警规则或通知集成；生产服务器无 SSH/只读访问，无法核验实际监控状态与生产日志。\n- 生产公开健康端点可访问（`https://api.snh48stats.top/healthz` 200，release `c3fc00c`），但 `worker_enabled=false` 为 API 进程设计，不能证明独立 Worker 存活；无 5xx/延迟/队列/磁盘/预算/备份失败告警。\n\n## 影响\n\n- 正式发布缺少可用性、5xx、Worker、队列/UNKNOWN、磁盘/内存、备份失败、证书与费用预算等告警，故障与异常费用难以及时发现；Phase 10.5 与本次发布门禁均将其视为生产就绪未达标项。\n\n## 处理建议\n\n1. 指定告警负责人、通知渠道、值班/升级流程与维护窗口规则。\n2. 至少落地 P0/P1 指标与告警：`/healthz` 可用性、API 5xx 比例、Worker 存活/队列/UNKNOWN、磁盘与内存、备份失败/缺失、预算使用率与异常费用。\n3. 在不输出密钥/签名 URL 的前提下接入通知渠道，并完成一次演练与告警静默规则记录。\n4. 生产配置变更需单独授权，不在本轮自动执行。\n\n关联文档：`docs/management/release/MONITORING-AND-ALERTING.md`、`docs/management/release/ue-final/backend-readiness.md`、`docs/management/release/ue-final/release-gates.md`。\n",
+  "labels": [],
+  "created": "2026-12-22T08:22:51Z",
+  "updated": "2026-12-22T08:22:51Z",
+  "comments": 0,
+  "last_comments": []
+ }
+]

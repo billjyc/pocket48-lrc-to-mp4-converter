@@ -1,0 +1,63 @@
+### RELEASE-06 临时测试签名 Release 导出（当前 main 同源生产代码，非正式签名）
+file: /tmp/release06/media/幕刻_20261222_194831_964_5b33206e.mp4
+size_bytes: 7115641
+sha256: e95779b3cc668dee728e1078f42eded97f98b0525aa0c0a1822ec7d0071ac905
+container_duration_s: 6.000000 bitrate: 9487521
+audio: aac 48000Hz ch=2 duration=5.994708
+video: h264 1920x1080 yuv420p profile=Constrained Baseline fps=30/1 frames=180 duration=6.000000
+full_decode_exit: 0 stderr_len: 0
+pts_v: packets=180 first=0.0 last=5.966667 backwards=0 duplicates=0
+pts_a: packets=282 first=-0.021333 last=5.973333 backwards=0 duplicates=0
+
+### RELEASE-01 Debug 纯弹幕 sample 1080p
+file: docs/management/release-01/evidence/media/export-puredanmu-sample.mp4
+size_bytes: 782062
+sha256: 8f17a1c83687299c1fec57ec6e7f7b86ed1f2d836981d485752e3b398ea8fd06
+container_duration_s: 25.000000 bitrate: 250259
+video: h264 1920x1080 yuv420p profile=High fps=30/1 frames=750 duration=25.000000
+full_decode_exit: 0 stderr_len: 0
+pts_v: packets=750 first=0.0 last=24.966667 backwards=0 duplicates=0
+pts_a: no_stream
+
+### RELEASE-01 Debug 合成 5s
+file: docs/management/release-01/evidence/media/export-composition-5s.mp4
+size_bytes: 4057579
+sha256: 340c93386118df77453947ee09bfec0a663866a619956f599203cba36045e663
+container_duration_s: 5.016190 bitrate: 6471172
+audio: aac 44100Hz ch=2 duration=5.016190
+video: h264 1920x1080 yuv420p profile=High fps=30/1 frames=150 duration=5.000000
+full_decode_exit: 0 stderr_len: 0
+pts_v: packets=150 first=0.0 last=4.966667 backwards=0 duplicates=0
+pts_a: packets=217 first=-0.022494 last=4.993016 backwards=0 duplicates=0
+
+### UE100-B Debug 多片段合并 720p30
+file: docs/management/ue100-b/evidence/media/01-concat-composition-720p30.mp4
+size_bytes: 936953
+sha256: 322c966b7bea2eea8fffada5e9bd374fd8fd9bdcd7c2c466f8540f950987e6ad
+container_duration_s: 9.550499 bitrate: 784841
+audio: aac 44100Hz ch=2 duration=9.550499
+video: h264 1280x720 yuv420p profile=High fps=30/1 frames=285 duration=9.500000
+full_decode_exit: 0 stderr_len: 0
+pts_v: packets=285 first=0.0 last=9.466667 backwards=0 duplicates=0
+pts_a: packets=412 first=-0.036281 last=9.527302 backwards=0 duplicates=0
+
+### UE100-B Debug 纯弹幕 720p30
+file: docs/management/ue100-b/evidence/media/04-pure-danmu-720p30.mp4
+size_bytes: 423547
+sha256: bc9e0112734e2537c68d46c0f15fb6105234a19521c7eaf412201059402d263f
+container_duration_s: 2.000000 bitrate: 1694188
+video: h264 1280x720 yuv420p profile=High fps=30/1 frames=60 duration=2.000000
+full_decode_exit: 0 stderr_len: 0
+pts_v: packets=60 first=0.0 last=1.966667 backwards=0 duplicates=0
+pts_a: no_stream
+
+### AI-03 Debug AI 片段导出 scene-b/1
+file: docs/management/ai-03/evidence/scene-b/1.mp4
+size_bytes: 421783
+sha256: 00bd42e9fd1a1cb538f76cc4de9ed40f79ce49c3b1c9f79411c1ab65b61c1f87
+container_duration_s: 3.004671 bitrate: 1123006
+audio: aac 44100Hz ch=2 duration=2.995374
+video: h264 960x540 yuv420p profile=High fps=30/1 frames=90 duration=3.000000
+full_decode_exit: 0 stderr_len: 0
+pts_v: packets=90 first=0.0 last=2.966667 backwards=0 duplicates=0
+pts_a: packets=129 first=0.009297 last=2.981451 backwards=0 duplicates=0

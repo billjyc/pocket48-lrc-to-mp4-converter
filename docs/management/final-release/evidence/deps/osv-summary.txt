@@ -1,0 +1,10 @@
+OSV API queries (api.osv.dev/v1/query), 2026-12-22; no package contents/credentials sent.
+Android Maven module:version pairs queried: 252; hit records: 2
+  selected Guava: 33.3.1-android (dependency tree: media3-common 1.11.1 -> guava 33.3.1-android; 31.0.1-jre upgraded)
+  guava 33.3.1-android: GHSA-xxph-c9ww-hj94 (CVE-2026-102554, deserialization memory amplification, fixed 33.7.2-android)
+  other Maven hits: none in OSV; ffmpeg-kit-lts-min-16kb 6.1.4 is a community fork not in OSV Maven registry (license LGPL-3.0 min, no GPL encoders)
+Backend PyPI packages queried: 42; hit packages: 3
+  certifi 2026.7.22: GHSA-6q48-6c7w-9gw2 / PYSEC-2026-4320 (CVE-2026-144304, compromised emSign intermediate CA root, fixed 2026.10.18)
+  Pillow 12.3.0: 44 GHSA advisories (+ PYSEC duplicates), all fixed in 13.0.0; image parsing memory/overflow/DoS issues
+  urllib3 2.7.0: 3 GHSA advisories (+ PYSEC duplicates): GHSA-8988-9cw3-xx77 proxy TLS, GHSA-gh4c-6fx4-qh6g chunked deflate infinite loop, GHSA-vxq7-64xx-v4gw unbounded chunk-size line; fixed 2.8.0
+Full machine-readable results: osv-maven.json, osv-pypi.json; resolved Android tree: android-deps-release.txt
