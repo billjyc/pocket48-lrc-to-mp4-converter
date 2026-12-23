@@ -8,5 +8,3 @@ com.pockt48.lrc_to_cc_video.ui.reviewfix.D3OrientationDeviceTest:.
 Time: 40.333
 
 OK (16 tests)
-
-
