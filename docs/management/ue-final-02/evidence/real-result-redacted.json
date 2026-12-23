@@ -1,0 +1,85 @@
+{
+  "execution_date": "2026-12-23 (Asia/Shanghai)",
+  "android_commit": "79c9475 + branch test/ue-final-02-real-ai-acceptance fixes",
+  "backend_release": "2cfe1893fda1c9deb04b30224b99f834b6c92037",
+  "build_type": "aiInt (AI_USE_FAKE=false, AI_PRODUCTION_ENABLED=true, host api.snh48stats.top)",
+  "device_alias": "DEVICE-API31-01 (API 31)",
+  "real_service": true,
+  "job_id_digest": "anon-325101c2e1d78d1e",
+  "source_id_digest": "anon-2ca6e662f45bee44",
+  "source_duration_ms": 964063,
+  "result_version": 2,
+  "modules": {
+    "transcript": "completed",
+    "summary": "completed",
+    "highlights": "completed"
+  },
+  "warnings": [
+    "asr_may_be_inaccurate",
+    "channel_0_only"
+  ],
+  "provenance": {
+    "asr_model": "paraformer-v2",
+    "llm_model": "qwen3.7-plus",
+    "prompt_version": "mobile-summary-v1"
+  },
+  "summary": {
+    "overview": "本次直播中，主播主要分享了挑选和品尝各类美食的过程，包括零食、海带、汤及肉类等，并感谢了观众的礼物。期间，主播与观众闲聊了发型偏好、展示了新剪的刘海，还提及了久坐带来的身体不适。直播最后，主播在拿纸巾擦拭后，与观众道别结束直播。",
+    "chapters": [
+      {
+        "start_ms": 12020,
+        "end_ms": 362958,
+        "title": "挑选零食与分享身体状况"
+      },
+      {
+        "start_ms": 362958,
+        "end_ms": 718820,
+        "title": "品尝美食与展示新发型"
+      },
+      {
+        "start_ms": 728900,
+        "end_ms": 954720,
+        "title": "闲聊发型与直播结束"
+      }
+    ]
+  },
+  "highlights": [
+    {
+      "id_digest": "anon-f4aead3c2ac79f0a",
+      "category": "humor",
+      "title": "突发流鼻涕没带纸的窘况",
+      "score": 76,
+      "start_ms": 787820,
+      "end_ms": 847320,
+      "needs_review": true,
+      "reason": "主播突然流鼻涕却发现没带纸，开玩笑说让鼻涕肆意流淌或用袖子擦，最后决定还是去拿张纸。（关联弹幕 14 条）",
+      "evidence_excerpt_present": true,
+      "evidence_danmaku_count": 14
+    },
+    {
+      "id_digest": "anon-c40c15c166ece8ee",
+      "category": "emotion",
+      "title": "主播表达困意并确认直播时长",
+      "score": 68,
+      "start_ms": 534980,
+      "end_ms": 586340,
+      "needs_review": true,
+      "reason": "主播在吃鸡时感到困倦和腰痛，向观众询问直播剩余时间，并自行计算已经播出的时长，表现出疲惫的情绪。（关联弹幕 6 条）",
+      "evidence_excerpt_present": true,
+      "evidence_danmaku_count": 6
+    },
+    {
+      "id_digest": "anon-c8a6194b9277e67e",
+      "category": "interaction",
+      "title": "主播买关东煮海带纠结分量",
+      "score": 61,
+      "start_ms": 270027,
+      "end_ms": 348609,
+      "needs_review": true,
+      "reason": "主播看到同伴吃关东煮，自己也想吃海带，但觉得只买一个不好意思让店员装，最后发现可以单卖，顺利买到了海带。（关联弹幕 4 条）",
+      "evidence_excerpt_present": true,
+      "evidence_danmaku_count": 4
+    }
+  ],
+  "note": "Transcript raw text not stored; only structured summary/highlight metadata. All identifiers anonymized."
+}

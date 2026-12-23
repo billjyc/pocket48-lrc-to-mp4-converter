@@ -3,7 +3,7 @@
 - 执行日期：2026-12-23（Asia/Shanghai）
 - 生产 API：`https://api.snh48stats.top`
 - Android 基线：`origin/main` @ `79c9475`
-- 后端生产 release：`bb274f4d6ee98e23d73c2fbbcf7ba4fbbf90bae2`
+- 后端生产 release：`bb274f4d6ee98e23d73c2fbbcf7ba4fbbf90bae2`（恢复前）/ `2cfe1893fda1c9deb04b30224b99f834b6c92037`（18:42 服务恢复后）
 - 证据：[evidence/backend-health.txt](evidence/backend-health.txt)、[evidence/backend-login.txt](evidence/backend-login.txt)、[evidence/backend-capabilities-redacted.json](evidence/backend-capabilities-redacted.json)
 
 ## A-01 健康检查
@@ -61,3 +61,10 @@
 - 因此阻塞点分为两层：①生产 env 仍为遗留一次性策略（或新策略未生效）；②授权发放 CLI 指向的数据库缺少 046 迁移/授权表（可能未在正确 Release 虚拟环境与 `--env-file /etc/pocket48-mobile/app.env` 下执行，或部署后迁移未落到该库）。
 
 本轮未修改后端代码、生产配置、数据库或预算账本；需项目所有者在生产主机确认并补发授权批次（详见 `remaining-tasks.md` 与最终报告）。
+
+
+## A-05 服务恢复后复核（18:42 CST）
+
+- `/healthz`：HTTP 200，release `2cfe1893fda1c9deb04b30224b99f834b6c92037`，`status=ok`，`missing_configuration=[]`。
+- 登录 / capabilities：HTTP 200；`upload_enabled=true`、`analysis_enabled=true`、`highlights_enabled=true`、`features=["inline_danmaku","highlights"]`。
+- 授权恢复后客户端“核验原请求”同幂等键重放成功创建唯一真实任务并完成（见 `real-upload.md`、`real-analysis.md`）；早期 409 阻塞已解除。
