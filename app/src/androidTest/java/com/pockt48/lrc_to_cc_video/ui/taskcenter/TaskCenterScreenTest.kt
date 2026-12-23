@@ -37,13 +37,45 @@ import com.pockt48.lrc_to_cc_video.domain.task.TaskSourceFailure
 import com.pockt48.lrc_to_cc_video.domain.task.TaskSourceId
 import com.pockt48.lrc_to_cc_video.domain.task.TaskStage
 import com.pockt48.lrc_to_cc_video.ui.theme.LrcToCcVideoTheme
+import android.Manifest
+import android.os.Build
+import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TestRule
+import org.junit.runner.Description
+import org.junit.runners.model.Statement
 
 class TaskCenterScreenTest {
     @get:Rule
     val compose = createComposeRule()
+
+    /**
+     * API 28 及以下写入 MediaStore 需要 WRITE_EXTERNAL_STORAGE 运行时权限；
+     * 通过 instrumentation 的 UiAutomation 在测试进程（与被测应用同 UID）执行前授予，
+     * 不依赖人工操作或 adb pm grant。API 29+ 走 Scoped Storage，不授予任何存储权限。
+     */
+    @get:Rule
+    val legacyStoragePermission: TestRule = TestRule { base: Statement, _: Description ->
+        object : Statement() {
+            override fun evaluate() {
+                if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
+                    val instrumentation = InstrumentationRegistry.getInstrumentation()
+                    val packageName = instrumentation.targetContext.packageName
+                    instrumentation.uiAutomation.grantRuntimePermission(
+                        packageName,
+                        Manifest.permission.READ_EXTERNAL_STORAGE,
+                    )
+                    instrumentation.uiAutomation.grantRuntimePermission(
+                        packageName,
+                        Manifest.permission.WRITE_EXTERNAL_STORAGE,
+                    )
+                }
+                base.evaluate()
+            }
+        }
+    }
 
     private val scope = AiAccountScope.of(
         requireNotNull(AiServiceAddress.parse("https://api.example.com")),
