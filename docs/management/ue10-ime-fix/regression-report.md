@@ -41,7 +41,7 @@
 - `./gradlew :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest :app:lintDebug`：`BUILD SUCCESSFUL`；单元测试 1139 项全部通过（0 failed / 0 error / 0 skipped）；Lint 0 error（156 warning、1 note，均为既有基线项）。
 - Release Manifest 权限：`app/src/main/AndroidManifest.xml` 未修改；无 `MANAGE_EXTERNAL_STORAGE`；仅 debug Manifest 增加 `READ_EXTERNAL_STORAGE maxSdkVersion=28`。
 - `git diff --check origin/main...HEAD`：PASS。
-- GitHub Actions CI：见 PR #178 检查页。
+- GitHub Actions CI：`Android CI`（Unit tests, Lint and Debug APK）PASS。
 
 ## 5. 已知限制
 
