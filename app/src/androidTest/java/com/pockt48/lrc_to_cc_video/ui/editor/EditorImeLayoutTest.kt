@@ -290,6 +290,29 @@ class EditorImeLayoutTest {
         }
     }
 
+    private fun panelScrollState(): Pair<Float, Float> {
+        val node = compose.onNodeWithTag("editor-parameters").fetchSemanticsNode()
+        val range = node.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)
+            ?: throw AssertionError("editor-parameters 缺少纵向滚动语义")
+        return range.value() to range.maxValue()
+    }
+
+    private fun scrollPanelBy(delta: Float) {
+        val container = compose.onNodeWithTag("editor-parameters")
+        container.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, delta) }
+        compose.waitForIdle()
+    }
+
+    private fun waitForPanelRestored(expectedMax: Float) {
+        compose.waitForIdle()
+        compose.waitUntil(5_000) {
+            val (value, max) = panelScrollState()
+            val panel = compose.onNodeWithTag("editor-parameters").fetchSemanticsNode().boundsInRoot
+            imeBottomPx() == 0 && panel.height > 0f && value <= max + 0.5f
+        }
+        compose.waitForIdle()
+    }
+
     private fun isFocusedWhenPresent(): Boolean =
         compose.onAllNodes(hasTestTag("clip.offset.input") and androidx.compose.ui.test.isFocused())
             .fetchSemanticsNodes(atLeastOneRootRequired = false)
@@ -432,6 +455,127 @@ class EditorImeLayoutTest {
         compose.onNodeWithTag("clip.offset.input").assertIsFocused().assertTextContains("1..")
         assertEquals("1..", state.value.offsetInput)
         assertTrue(state.value.offsetError)
+    }
+
+    @Test
+    fun dismissImePreservesParameterPanelScrollPosition() {
+        runScrollRestorationScenario(fontScale = 1f, widthDp = null)
+    }
+
+    @Test
+    fun dismissImePreservesParameterPanelScrollPositionAtLargeFont() {
+        runScrollRestorationScenario(fontScale = 2.0f, widthDp = 360.dp)
+    }
+
+    private fun runScrollRestorationScenario(fontScale: Float, widthDp: Dp?) {
+        val state = mutableStateOf(initialState())
+        val playback = EditorPlayback(mutableLongStateOf(1_700_000L))
+        showWorkspace(state, playback, darkTheme = false, fontScale = fontScale, widthDp = widthDp)
+        compose.waitForIdle()
+        scrollPanelTo(hasTestTag("editor-secondary-tab-时间同步"))
+        compose.onNodeWithTag("editor-secondary-tab-时间同步").assertIsDisplayed().performClick()
+        compose.waitForIdle()
+        scrollPanelTo(hasTestTag("clip.offset.input"))
+        // 再向下主动滚动，使输入框靠近视口顶部，覆盖非零且远离顶部的初始滚动位置。
+        scrollPanelBy(180f)
+        compose.waitForIdle()
+        val (preValue, preMax) = panelScrollState()
+        assertTrue("IME 弹出前应处于非零滚动位置；value=$preValue max=$preMax", preValue > 0f)
+        compose.onNodeWithTag("clip.offset.input").assertIsDisplayed()
+
+        compose.onNodeWithTag("clip.offset.input").performClick()
+        compose.waitForIdle()
+        waitForImeVisible()
+        assertPanelUsableWhileImeVisible()
+        assertFieldVisibleAboveIme("clip.offset.input")
+        compose.onNodeWithTag("clip.offset.input").performTextReplacement("1..")
+        compose.waitForIdle()
+        assertEquals("1..", state.value.offsetInput)
+        assertTrue(state.value.offsetError)
+        assertFieldVisibleAboveIme("clip.offset.input")
+        assertErrorVisible()
+        // 等待 IME 引起的布局与必要自动滚动稳定后再读取。
+        compose.waitForIdle()
+        val (imeValue, imeMax) = panelScrollState()
+        assertTrue(
+            "IME 弹出后的滚动位置不得被重置或回退：pre=$preValue/$preMax ime=$imeValue/$imeMax",
+            imeValue >= preValue - 0.5f && imeValue > 0f && imeValue <= imeMax + 0.5f,
+        )
+
+        dismissIme()
+        waitForPanelRestored(preMax)
+        val (restoredValue, restoredMax) = panelScrollState()
+        android.util.Log.i(
+            "IME_SCROLL",
+            "api=${android.os.Build.VERSION.SDK_INT} font=$fontScale width=${widthDp ?: "default"} " +
+                "pre=$preValue/$preMax ime=$imeValue/$imeMax restored=$restoredValue/$restoredMax",
+        )
+        // 视口恢复后最大滚动范围不应大于弹出前；错误提示由两行说明变为单行提示时内容高度可合法缩短。
+        assertTrue(
+            "收起键盘后最大滚动范围不应增大：preMax=$preMax restoredMax=$restoredMax value=$restoredValue",
+            restoredMax <= preMax + 2f && restoredMax > 0f,
+        )
+        assertTrue(
+            "收起键盘后不得意外回到顶部：restored=$restoredValue max=$restoredMax",
+            restoredValue > 0f,
+        )
+        // 恢复策略：保留 bringIntoView 为保持当前输入项可见所产生的必要滚动，并在恢复后的范围内合法 clamp；
+        // 收起键盘过程中不得再追加非预期滚动跳跃。
+        assertEquals(
+            "收起键盘不应产生额外滚动跳跃：pre=$preValue/$preMax ime=$imeValue/$imeMax restored=$restoredValue/$restoredMax",
+            imeValue.coerceIn(0f, restoredMax),
+            restoredValue,
+            1f,
+        )
+        assertFieldVisibleAboveIme("clip.offset.input")
+        compose.onNodeWithTag("clip.offset.input")
+            .assertIsFocused()
+            .assertTextContains("1..")
+        assertEquals("1..", state.value.offsetInput)
+        assertTrue(state.value.offsetError)
+
+        // 键盘保持收起时继续编辑：错误解除。
+        compose.onNodeWithTag("clip.offset.input").performTextReplacement("2.5")
+        compose.waitForIdle()
+        assertEquals("2.5", state.value.offsetInput)
+        assertFalse(state.value.offsetError)
+
+        // 连续多次弹出/收起 IME：通过面板切换触发焦点恢复重新拉起键盘，滚动位置不得重置到顶部。
+        var expectedRestoredValue = restoredValue
+        repeat(2) { cycle ->
+            compose.onNodeWithTag("workspace.panel.style").assertIsDisplayed().performClick()
+            compose.waitForIdle()
+            compose.onNodeWithTag("workspace.panel.clips").assertIsDisplayed().performClick()
+            compose.waitForIdle()
+            compose.waitUntil(5_000) { isFocusedWhenPresent() }
+            compose.waitForIdle()
+            waitForImeVisible()
+            assertPanelUsableWhileImeVisible()
+            assertFieldVisibleAboveIme("clip.offset.input")
+            val (cycleImeValue, cycleImeMax) = panelScrollState()
+            assertTrue(
+                "第 ${cycle + 1} 次重复弹出滚动位置异常：value=$cycleImeValue max=$cycleImeMax",
+                cycleImeValue > 0f && cycleImeValue <= cycleImeMax + 0.5f,
+            )
+            dismissIme()
+            waitForPanelRestored(preMax)
+            val (cycleValue, cycleMax) = panelScrollState()
+            assertTrue(
+                "第 ${cycle + 1} 次收起后滚动位置不得重置到顶部：value=$cycleValue max=$cycleMax",
+                cycleValue > 0f,
+            )
+            assertEquals(
+                "第 ${cycle + 1} 次收起后滚动位置不应跳变：expected=${cycleImeValue.coerceIn(0f, cycleMax)} actual=$cycleValue max=$cycleMax",
+                cycleImeValue.coerceIn(0f, cycleMax),
+                cycleValue,
+                1f,
+            )
+            assertFieldVisibleAboveIme("clip.offset.input")
+            compose.onNodeWithTag("clip.offset.input").assertIsFocused().assertTextContains("2.5")
+            assertEquals("2.5", state.value.offsetInput)
+            assertFalse(state.value.offsetError)
+            expectedRestoredValue = cycleValue
+        }
     }
 
     @Test
