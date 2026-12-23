@@ -65,16 +65,51 @@
 
 ## 5. 设备矩阵
 
-| 设备/版本 | 状态 |
+| 设备/版本 | 状态 | 说明 |
+| --- | --- | --- |
+| NOH-AN00 / API 31（真机） | PASS | 主体验收设备 |
+| **API 36 模拟器（Android 16）** | **PASS（编解码、导出、HLS、AI 导出全绿）** | UE10_API36；107 项通过，2 项测试夹具问题（见下） |
+| **API 28 模拟器（Android 9）** | **部分通过 + 编解码 BLOCKED** | UE10_API28；UI/存储/复用/AI-UI 70 项通过；镜像 codec2 不可用，导出类无法执行 |
+| OPPO PGFM10（真机） | **BLOCKED**（未连接） | 仍缺 OPPO 真机 |
+| iQOO Neo 10（真机） | **BLOCKED**（未连接） | 仍缺 iQOO 真机 |
+
+### 5.1 API 36 模拟器（UE10_API36，sdk_gphone64_arm64，1080×2340@420dpi）
+
+启动参数：`-no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 2048 -cores 4 -feature -Vulkan`；区域 zh-CN。
+
+| 批次 | 结果 |
 | --- | --- |
-| NOH-AN00 / API 31 | PASS（本轮） |
-| OPPO PGFM10 / API 36 | **BLOCKED**（未连接） |
-| iQOO Neo 10 | **BLOCKED**（未连接） |
-| API 28 | **NOT TESTED**（无设备） |
-| API 36 模拟器 | **BLOCKED**（无镜像） |
+| 存储/旧项目 | 16/16 |
+| 素材复用 | 2/2 |
+| AI 工作台 UI（模拟数据） | 33/33 |
+| 媒体回归 + 产物校验 | 12/12 |
+| Ue07 导出矩阵 | 7/7；8 个真实 MP4 拉取主机校验全部解码通过 |
+| 真实 HLS 端到端 | 13/13 |
+| AI 切片导出 + 任务中心 | 6/6 |
+| 统一工作台/适配 UI | 18/20（2 项为测试夹具滚动/可见性假设，产品手动复核正常） |
+
+注：首次启用 Vulkan 跑 Ue07 时模拟器进程异常退出（exit 134），关闭 Vulkan 后稳定。
+
+### 5.2 API 28 模拟器（UE10_API28，Android SDK built for arm64，1080×2340@420dpi）
+
+镜像 `system-images;android-28;default;arm64-v8a`；区域 zh-CN。
+
+| 批次 | 结果 |
+| --- | --- |
+| 存储/旧项目 | 16/16 |
+| 素材复用 | 2/2 |
+| AI 工作台 UI（模拟数据） | 33/33 |
+| 统一工作台/适配 UI | 19/20（1 项为测试夹具 scroll 空边界问题，手动复核正常） |
+| 导出/媒体 | **BLOCKED**：`c2.android.avc.encoder/decoder` 初始化失败（`Failed to find matching codec … error 0x80000000`），应用 fail-closed 报「设备无法编码」 |
+
+区域说明：en-US 下 `android.R.string.cancel` 为 "Cancel"，会使 `redownloadConfirmDialogAt390DpAllFontsThemes` 失败；切 zh-CN 后通过（测试的区域假设，非产品缺陷）。
+
+完整记录：[evidence/emulator-execution.txt](evidence/emulator-execution.txt)。测试夹具问题见 GitHub Issue（P3）。
 
 ## 6. 用例统计
 
-Ue07 7/7、Composition/PureDanmu/Workspace/Verifier 19/19、AI 片段导出 1/1、AI03 1/1、AI 面板 15/15、
+真机 NOH-AN00：Ue07 7/7、Composition/PureDanmu/Workspace/Verifier 19/19、AI 片段导出 1/1、AI03 1/1、AI 面板 15/15、
 AI 恢复与任务中心 4/4（+2 跳过）、旧项目 16/16、素材复用 2/2、适配 13/13、真实 HLS 13/13、
 H10 与 AI 强杀两阶段 2/2 + 2/2。逐批命令与结果见 [evidence/device-test-execution.txt](evidence/device-test-execution.txt)。
+
+模拟器：API 36 通过 107 / 夹具失败 2；API 28 通过 70 / 夹具失败 1 / 编解码 BLOCKED。见 [evidence/emulator-execution.txt](evidence/emulator-execution.txt)。
