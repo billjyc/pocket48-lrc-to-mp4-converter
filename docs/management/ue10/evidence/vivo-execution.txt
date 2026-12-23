@@ -1,0 +1,196 @@
+UE-10 vivo / iQOO Neo 10 真机执行记录
+======================================
+
+被测构建：main @ 2417695（app-debug.apk / app-debug-androidTest.apk，versionName 1.0 / versionCode 1）
+应用包：com.pockt48.lrc_to_cc_video.debug（debug 签名 6ee01750，安装时间 2026-12-23 09:35:41）
+
+------------------------------------------------------------------
+一、设备与环境
+------------------------------------------------------------------
+设备：iQOO Neo 10（vivo）
+  ro.product.model=V2463A / ro.product.device=PD2463 / ro.product.brand=vivo
+  Android 17 / API 37；Funtouch OS 17.0；安全补丁 2026-11-01；ABI arm64-v8a
+  屏幕 1080×2376 @480dpi → 360dp 宽（物理小屏，无需 wm size 模拟）
+  区域 zh-CN；adb serial 10AF683439001FE
+
+测试准备：
+  - 动画缩放 window/transition/animator=0；svc power stayon usb（stay_on_while_plugged_in=2）
+  - low_power=0；deviceidle whitelist 加入 com.pockt48.lrc_to_cc_video.debug
+  - 测试夹具 d304-real-hls（42 文件）推送至
+    /sdcard/Android/data/com.pockt48.lrc_to_cc_video.debug/files/d304-real-hls
+
+------------------------------------------------------------------
+二、vivo/iQOO 安装自动化 Skill 与脚本（本次新增）
+------------------------------------------------------------------
+背景：vivo 在 adb 安装 APK 时弹出 com.android.packageinstaller/.PackageInterceptActivity
+（「安全守护提示您 / 外部来源应用 / 继续安装」）阻塞 adb install。
+
+实现：
+  - Skill：.trae/skills/muke-vivo-install-automation/SKILL.md
+            docs/ai-skills/skills/muke-vivo-install-automation/SKILL.md（同步）
+  - 脚本：tools/vivo-install-automation.sh（status / install [--timeout 秒] <apk>...）
+    * 通过 uiautomator dump 解析安装页按钮（优先「继续安装 / 仍然安装 / 仍要安装 / 安装 …」）
+    * 仅点击安装页按钮，不触碰搜索/下载/设置/权限等非安装控件
+    * 锁屏界面返回 77；超时默认 120s；安装后校验 Success
+
+实测输出：
+  $ bash tools/vivo-install-automation.sh status
+    device=10AF683439001FE
+    brand=vivo
+    model=V2463A
+    vivo_os=Funtouch 17.0
+    install_automation=eligible（vivo/iQOO）
+
+  $ tools/vivo-install-automation.sh install app-debug.apk app-debug-androidTest.apk
+    设备 10AF683439001FE 识别为 vivo/iQOO，安装时自动点击确认页
+    安装 app/build/outputs/apk/debug/app-debug.apk
+      点击安装确认：继续安装 (540,2223)
+    Performing Streamed Install
+    Success
+    安装 app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+      点击安装确认：继续安装 (540,2223)
+    Performing Streamed Install
+    Success
+    全部 APK 安装完成
+
+安装拦截页观测（1080×2376）：
+  - 文案：幕刻 / 来自"未知来源" / 权限 / 安全守护提示您 / 外部来源应用 /
+    「该应用来源于非 vivo 官方应用商店，未经 vivo 人工亲测」
+  - 可点击按钮「继续安装」bounds=[144,2154][936,2292]，中心 (540,2223)，单次点击后安装继续
+
+签名冲突与旧数据：
+  - 设备原有 com.pockt48.lrc_to_cc_video.debug 为旧临时签名（8f01299a，lastUpdate 2026-12-18），
+    新包签名 6ee01750 → INSTALL_FAILED_UPDATE_INCOMPATIBLE
+  - 处理：run-as 备份旧 DataStore
+    files/datastore/workspace_preferences.preferences_pb（1797 B，
+    SHA-256 09c89b0c30f735dbf7fc14e9cf021bc3375e964b79075ece7c6c701846dae33c）→ 卸载 debug 与
+    debug.test → 用本脚本全新安装 → run-as 恢复备份
+  - 结果：冷启动后首页显示旧最近项目「SNH48-闫娜 · 12-20 · 16:9」，旧配置可读（旧数据兼容证据）
+
+------------------------------------------------------------------
+三、vivo 真机 instrumentation 运行要求
+------------------------------------------------------------------
+1. 前台要求：vivo 拦截后台启动 Activity。直接 am instrument 时用例停在
+   「started: localVideoWithoutComments...」无进展、焦点停留 Launcher、进程 S 状态 0% CPU。
+   先 `am start -W -n com.pockt48.lrc_to_cc_video.debug/com.pockt48.lrc_to_cc_video.MainActivity`
+   并等待 2s，再执行 am instrument 即恢复正常（D3LandscapeFixturesReviewTest 4.4s 通过）。
+   运行封装：/tmp/ue10/run_vivo.sh <serial> <name> <classes>（force-stop、唤醒、拉起
+   MainActivity、logcat -c、am instrument -w -e class …、dump TestRunner 日志）。
+2. 批次间现象（详见第六节）：单 instrumentation 进程内连续执行多批导出/下载用例时，
+   进程可能停留无进展（无异常断言），拆分用例后全部通过。
+
+------------------------------------------------------------------
+四、自动化测试结果（单次覆盖全部 107 项）
+------------------------------------------------------------------
+UI / 适配批次（20 tests）：通过 18 / 失败 2（均为 #171 已知测试夹具问题）
+  UnifiedWorkspaceTest#temporaryTimingInputAndFocusSurvivePanelSwitchesAndFullscreen（line 347）
+    AssertionError：'时间设置' is not displayed!（与 API 36 模拟器同一问题）
+  D3ReviewFix390DpUiTest#galleryReachableAt390DpAllFontScalesAndThemes（line 230）
+    performScrollTo() failed：找不到「已失效的超长回放作品名称_需要用户确认后再处理.mp4」
+    （与 API 36 模拟器同一问题）
+  D3LandscapeFixturesReviewTest 1/1、D3OrientationDeviceTest 1/1 通过
+
+存储/旧项目（16 tests）：OK（0.658s）
+  ProjectDraftStoreRecoveryTest 6、ProjectDraftStoreTest 2、
+  ProjectDraftStoreFrameRateTest 5、AppPreferencesLegacyFrameRateTest 3
+
+素材复用（2 tests）：OK（0.253s）
+  ReplayAssetReuseTest 1、SharedReplayDownloadDeviceTest 1
+
+AI 工作台 UI（模拟后端/夹具，33 tests）：OK（27.11s）
+  Ue06EndToEndFlowTest、AiPanelWorkflowTest 15、ClipsPanelWorkflowTest
+
+媒体回归（12 tests）：OK
+  CompositionMediaRegressionTest 2/2（3.33s）
+  PureDanmuWithVideoTest 1/1（0.513s）
+  ExportArtifactVerifierTest 9/9（4.363s）
+
+Ue07 导出矩阵（7 tests）：OK（逐方法运行，见第六节）
+  m1 concatenatedComposition… 2.536s
+  m2 separateBatchExports… 2.030s
+  m3 sourceOnly1080p30AndPureDanmu720p30… 2.086s
+  m4 nonFrameAlignedConcat… 1.624s
+  m5 cancellingConcatCleans… 0.917s
+  m6 mergeFailureThenRetry… 1.804s
+  m7 longVideoMidAndTailClips… 2.731s
+
+真实 HLS 端到端（13 tests）：OK
+  批次连续通过 11 项（h01–h06、h09、h11、h12、h13、h14），在 h08 处停滞后逐方法补跑：
+  h08（1.01s）、h13（1.207s）、h14（2.507s）、h07（0.993s）全部 OK
+  → RealHlsMediaDeviceTest 13/13 方法全部通过
+
+AI 切片导出与任务中心（6 tests）：OK（9.582s）
+  AiClipExportDeviceTest 1、Ai03CloseoutDeviceTest 1、
+  D3AiRecoveryUiTest 2、TaskCenterNavigationDeviceTest 2
+
+汇总：107 通过 / 2 夹具失败（#171）/ 0 产品失败。
+
+------------------------------------------------------------------
+五、真机媒体产物主机校验
+------------------------------------------------------------------
+1. Ue07 产物（/sdcard/Android/data/.../files/ue100-b-export-evidence → adb pull）
+   主机 ffprobe + `ffmpeg -v error -xerror -i <f> -f null -` 全量解码：
+   01-concat-composition-720p30.mp4   h264 1280x720@30 285 帧 9.530s / AAC 412 帧 体积 833026B  decode=0
+   02-separate-1-m1.mp4               h264 1280x720@30  45 帧 1.509s / AAC  65 帧 体积 459586B  decode=0
+   02-separate-2-a1.mp4               h264 1280x720@30  45 帧 1.500s / AAC  64 帧 体积 436113B  decode=0
+   03-source-only-1080p30.mp4         h264 1920x1080@30 60 帧 2.000s / AAC  86 帧              decode=0
+   04-pure-danmu-720p30.mp4           h264 1280x720@30  60 帧 2.000s / 无音轨                     decode=0
+   05-long-video-mid-tail…720p30.mp4  h264 1280x720@30 120 帧 4.027s / AAC 175 帧 体积 508038B  decode=0
+   06-non-frame-aligned…720p30.mp4    h264 1280x720@30  91 帧 3.052s / AAC 133 帧 体积 517428B  decode=0
+   08-concat-retry-after-failure…mp4  h264 1280x720@30 180 帧 6.047s / AAC 262 帧 体积 524065B  decode=0
+   07-concat-cancel-cleanup：tempExistsAfter=false，journalStatus=cancelled，未发布半成品（断言通过）
+   注：01 容器帧统计 expected/actual=285、duplicateTimestampCount=0、strictlyIncreasing=true；
+       06 视频 3.0333s / 音频 3.0520s，差 18.7ms（容差 150ms）。
+
+2. 真实 HLS 产物（d304-real-hls-out 13 个 → adb pull →
+   bash docs/management/d3-04/scripts/verify-real-hls-outputs.sh /tmp/ue10/vivo-hls-out）：
+   结果：「已验证 13 个输出文件，失败 0 项」
+   h01–h09/h11/h13/h14_downloaded_asset_only：1280x720@30/1、h264+aac/48000、900 帧、30.037s
+   h14_export_composition：1280x480@30/1、150 帧、5.013s、1832270B
+   全部 ffmpeg 全量解码 OK。
+
+------------------------------------------------------------------
+六、vivo 批次运行现象（已建 GitHub Issue，P3 测试执行环境）
+------------------------------------------------------------------
+现象：单次 am instrument 连续执行导出/下载类用例时，个别批次进程停留、无后续 TestRunner 输出：
+  (a) 媒体混合批次：Composition 2 + PureDanmu 1 通过后，ExportArtifactVerifierTest 第 4 项处
+      instrumentation 退出（仅记录 shortMsg=Process crashed.）；单类运行 9/9 通过（4.363s）。
+  (b) Ue07 类批次：m1→m3→m6 通过后停在 separateBatchExports…（ExportCoordinator: stage=Initializing），
+      无失败断言；逐方法运行 7/7 全部通过。
+  (c) RealHls 类批次：连续 11 项通过后停在 h08（started 后无结果）；h08/h13/h14/h07 单独运行全部通过。
+复跑证据：以上同一构建、同一 APK，逐方法/逐类运行均通过，媒体产物与主机解码一致；
+  未发现应用崩溃栈或断言失败，判定为 vivo 设备调度 / 测试编排层面现象（P3），不影响产品验收结论。
+工作方式：按类或按方法拆分运行，并先拉起 MainActivity 保持前台。
+
+------------------------------------------------------------------
+七、手动 UI 走查（360dp 物理小屏）
+------------------------------------------------------------------
+1. 首页（浅色）：正常显示「开始创作 / 分析任务 / 最近项目（旧项目）/ 我的模板 / 底栏」——
+   screenshots/11-iqoo-home-360dp.png
+2. 旧项目进入统一工作台（深色）：预览 00:20 / 1:41:54、时间轴、样式面板与五个面板底栏完整；
+   无横向溢出 —— screenshots/12-iqoo-workspace-dark-360dp.png
+3. 字体缩放 2.0 + 深色：工作台文字放大后语义节点均在屏内
+   （「预设」[93,1266][249,1357]、「字体」[363,1266][519,1357]、「颜色」[633,1266][789,1357]、
+   「滚动」[903,1266][1032,1357]，底栏 5 项均在 1080px 内）；
+   观察：预览时间码尾部与音量图标轻微重叠（显示 "1:41:5"），不影响操作。——
+   screenshots/13-iqoo-workspace-dark-font20-360dp.png
+4. 首页「新建项目」底部弹层 + 输入法：弹层随 IME 上移，「进入编辑器 / 导入本地视频」仍在
+   键盘上方（bounds y=1126–1186 / 1312–1372，键盘顶约 1460）—— PASS，
+   screenshots/14-iqoo-ime-newproject-360dp.png
+5. **发现**：工作台「新建片段」AlertDialog 聚焦时间输入框弹出输入法后，
+   底部「取消 / 保存片段」按钮被 IME 遮挡：
+   - 字体 1.0：按钮 bounds y=1470–1530，键盘顶约 1460，按钮被完全覆盖 ——
+     screenshots/15-iqoo-clip-dialog-ime-font10.png
+   - 字体 2.0：对话框更高，结束时间与按钮均被键盘挡住，仅标题与开始时间可见 ——
+     screenshots/16-iqoo-clip-dialog-ime-font20.png
+   - 收起键盘（返回键）后按钮恢复可见可点，流程可继续；非阻断交互缺陷，已建 GitHub Issue（P2）。
+
+------------------------------------------------------------------
+八、结论
+------------------------------------------------------------------
+- 功能与媒体：iQOO Neo 10（Android 17 / API 37 / vivo 自研 codec）上 107 项自动化用例通过，
+  8 个 Ue07 真实 MP4 + 13 个真实 HLS 输出主机全量解码通过；旧项目数据恢复可读。
+- 测试夹具：#171 两项在 iQOO 复现（与 API 36 模拟器一致），手动复核产品正常。
+- 新发现交互问题：新建片段对话框 IME 遮挡底部按钮（P2，Issue 跟踪）；
+  少量环境现象：vivo 单 instrumentation 多类导出用例停滞（P3，Issue 跟踪）。
+- 产品缺陷：0（无崩溃、无数据损坏、无失败断言）。

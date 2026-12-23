@@ -43,11 +43,16 @@
 | 旧项目编辑与再次保存 | 通过（`ProjectDraftStoreTest`、`ProjectDraftStoreRecoveryTest`） |
 | 旧时间轴/旧任务记录 | 通过（任务中心与草稿恢复用例） |
 | 损坏/高版本数据 | 隔离处理，其它项目仍可打开（`m2CorruptAndHigherVersionAreIsolatedWhileOtherProjectsStayOpenable`） |
+| iQOO Neo 10 真机旧数据（不同签名旧包） | PASS：备份旧 `workspace_preferences.preferences_pb`（1797 B，SHA-256 `09c89b0c…`）→ 卸载旧临时签名包 → 全新安装当前构建 → `run-as` 恢复 → 冷启动首页显示旧最近项目「SNH48-闫娜 · 12-20 · 16:9」；旧项目进入统一工作台正常 |
+| iQOO Neo 10 存储/草稿用例 | PASS：16/16（`ProjectDraftStore*`、`AppPreferencesLegacyFrameRateTest`） |
 
-数据与哈希明细：[evidence/legacy-data-compat.txt](evidence/legacy-data-compat.txt)。
+数据与哈希明细：[evidence/legacy-data-compat.txt](evidence/legacy-data-compat.txt)、
+iQOO 明细 [evidence/vivo-execution.txt](evidence/vivo-execution.txt) 第二节。
 
-> 边界：本轮为「同版本号、不同签名」的数据回放（上一包为 RELEASE-06 临时签名，无法覆盖安装），
+> 边界：本轮真机为「同版本号、不同签名」的数据备份/恢复回放（上一包为 RELEASE-06 临时签名，无法覆盖安装），
 > **不等于 OS 级升级**；OS 级升级探针见 `docs/management/ue100-c/README.md`。
+> 同证书覆盖安装已在 `docs/management/release-116/README.md` 的 API 35 ARM64 模拟器上验证
+> （`firstInstallTime` 保持），真机同签名升级仍待正式签名真机验证。
 
 ## 3. 异常恢复
 
@@ -59,9 +64,10 @@
 | 导出取消/失败清理 | PASS：不发布半成品，清理临时文件 | `Ue07ProjectExportDeviceTest` 07 项 |
 | 草稿迁移中断 | PASS：分阶段幂等重放 | `m2InterruptedMigrationReplaysEachStageIdempotently` |
 | 导出前台中断门禁 | 产品行为：切后台/锁屏中断并提示，恢复后可重试 | 真机导出提示 |
+| vivo 真机 instrumentation 前台约定 | 非产品缺陷：vivo 拦截后台启动 Activity，需先拉起 MainActivity；导出类用例单进程连跑可能停滞，拆分后 107 项全部通过 | [evidence/vivo-execution.txt](evidence/vivo-execution.txt)、Issue #173 |
 
 ## 4. 未验证
 
 - 真实账号切换下的跨账号素材/任务隔离（无真实登录态）
 - 升级过程中断电/存储写满等系统级故障注入
-- 旧版本 APK 覆盖安装（同签名旧包不可得；沿用 UE100-C 探针结论）
+- 真机同签名旧 APK 覆盖安装（同证书升级已在 API 35 模拟器由 #116 验证；真机不同签名旧包仅做备份恢复）

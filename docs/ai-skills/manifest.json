@@ -21,6 +21,10 @@
     {
       "name": "muke-oppo-install-automation",
       "path": "skills/muke-oppo-install-automation/SKILL.md"
+    },
+    {
+      "name": "muke-vivo-install-automation",
+      "path": "skills/muke-vivo-install-automation/SKILL.md"
     }
   ],
   "format": "Portable SKILL.md with YAML frontmatter; verify TRAE CN import support in the installed version."
