@@ -19,18 +19,20 @@
 ## 2. 修改文件
 
 - `app/src/main/java/com/pockt48/lrc_to_cc_video/ui/editor/EditorWorkspaceScreen.kt`：
-  - 将 `imePadding()` 提升到 `Scaffold` 根布局，底部面板栏与顶栏位于键盘上方；IME 可见时不再重复叠加导航栏 padding；
+  - 将 `imePadding()` 提升到 `Scaffold` 根布局，底部面板栏与顶栏位于键盘上方；底部面板栏始终保留 `navigationBarsPadding()`，避免 IME 收起时视口高度瞬变导致滚动位置被提前 clamp；
   - 基于实际测量高度与 IME inset 计算 `compactEditing` / `compactImeChrome`，按预算压缩预览、隐藏时间轴/播控、保留参数面板最小可编辑高度；
   - 极小高度下临时折叠顶栏、底部面板栏与 `PanelHandle`，把高度让给当前编辑项；
   - 预览始终保留在组合中（高度可降至 0），时间轴通过高度参数保持组合，避免键盘切换导致播放器重建或时间轴状态丢失。
 - `app/src/main/java/com/pockt48/lrc_to_cc_video/ui/editor/WorkspaceTimeline.kt`：新增可选高度参数（默认 70dp），IME 紧凑模式下以 0 高度保留组合状态。
-- `app/src/main/java/com/pockt48/lrc_to_cc_video/ui/editor/ImeFocusSupport.kt`（新增）：`rememberImeAwareBringIntoView`，在输入框聚焦或 IME 可见状态变化后下一帧请求 `BringIntoView`，保持当前输入项与错误提示可见。
+- `app/src/main/java/com/pockt48/lrc_to_cc_video/ui/editor/ImeFocusSupport.kt`（新增）：`rememberImeAwareBringIntoView`，仅在输入框首次/重新聚焦或 IME 刚弹出后的下一帧请求 `BringIntoView`，保持当前输入项与错误提示可见；IME 收起恢复布局时不追加滚动，避免滚动跳跃。
 - `app/src/main/java/com/pockt48/lrc_to_cc_video/ui/editor/CommentTextControls.kt`：`TimingField` 接入焦点感知自动滚动（时间偏移、时长共用）。
 - `app/src/main/java/com/pockt48/lrc_to_cc_video/ui/editor/OutputSpecOverlay.kt`：自定义分辨率输入行接入焦点感知自动滚动。
 - `app/src/main/java/com/pockt48/lrc_to_cc_video/ui/editor/ClipsEditorSection.kt`：片段编辑弹层的标题/开始/结束时间输入接入焦点感知自动滚动。
 - `app/src/main/java/com/pockt48/lrc_to_cc_video/ui/editor/ExportRangeControls.kt`：起止时间 EndpointDialog 输入接入焦点感知自动滚动。
 - `app/src/debug/AndroidManifest.xml`：仅 debug 构建为 Compose 测试宿主 `ComponentActivity` 声明 `adjustResize`，与生产 `MainActivity` 一致，便于 API 28 非 edge-to-edge 验收；不进入 release 包。
-- `app/src/androidTest/java/com/pockt48/lrc_to_cc_video/ui/editor/EditorImeLayoutTest.kt`（新增）：11 个真实软键盘可见期间的自动化测试。
+- `app/src/androidTest/java/com/pockt48/lrc_to_cc_video/ui/editor/EditorImeLayoutTest.kt`（新增）：13 个真实软键盘可见期间的自动化测试（含 2 个滚动位置恢复测试）。
+- `app/src/androidTest/java/com/pockt48/lrc_to_cc_video/ui/taskcenter/TaskCenterScreenTest.kt`：API <=28 测试级存储权限规则（UiAutomation 授予 READ/WRITE，不依赖人工操作）。
+- `app/src/debug/AndroidManifest.xml`（仅 debug）：为 API 28 MediaStore 测试补充 `READ_EXTERNAL_STORAGE maxSdkVersion=28`；不进入 release。
 - `docs/management/ue10-ime-fix/`（新增）：本目录验收资料。
 
 ## 3. 文档索引
@@ -40,9 +42,10 @@
 - [test-matrix.md](test-matrix.md)：API 28 / 31 / 35 / 36、尺寸、方向、主题、字体矩阵
 - [regression-report.md](regression-report.md)：完整回归、构建、单测与 Lint 结果
 - [remaining-issues.md](remaining-issues.md)：剩余限制与未验证项
+- [review-fixes-round2.md](review-fixes-round2.md)：同步 main、滚动位置恢复与 API 28 MediaStore 权限整改记录
 - [screenshots/before/](screenshots/before/)、[screenshots/after/](screenshots/after/)：API 36 修复前后截图
 - [evidence/](evidence/)：布局测量、重复测试与回归日志
 
 ## 4. 结论
 
-API 36 原始缺陷已复现并修复；API 28、API 31 真机、API 35、API 36 的 `EditorImeLayoutTest` 全部通过（API 28/36 11/11；API 31/35 完整 10/10 + 字体 1.3 单项 1/1），API 36 关键输入流程重复 10 次 10/10 通过；9 个关联回归测试类在 API 31 真机 89/89 通过，API 36/28 除依赖 #171（PR #176 未合并）及 API 28 MediaStore 权限的既有失败外均通过（详见 regression-report）。无生产签名/依赖/发布配置变更。建议 Code Review 通过后合并，并关闭 #177；对 #171 无回归影响。
+API 36 原始缺陷已复现并修复；同步最新 main（含 PR #176）后，API 28、API 31 真机、API 35、API 36 的 `EditorImeLayoutTest` 各 13/13 通过，10 类完整回归各 `OK (102 tests)` 通过；滚动恢复专项在 API 28/35/36 均通过，API 36 独立重复 10/10 通过；API 28 全新安装 MediaStore 目标测试 5/5、完整 `TaskCenterScreenTest` 9/9 通过；#176 合并后 API 36 D3 gallery 5/5、API 28 UnifiedWorkspace timing 5/5 通过。无生产签名/依赖/发布配置变更，Release Manifest 权限未新增。建议 Code Review 通过后合并，并关闭 #177。

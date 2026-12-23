@@ -1,0 +1,4 @@
+--------- beginning of main
+--------- beginning of system
+api=28 font=1.0 width=default pre=980.0/1303.0 ime=1122.0/1607.0 restored=1122.0/1261.0
+api=28 font=2.0 width=360.0.dp pre=1572.0/2067.0 ime=1898.0/2451.0 restored=1898.0/1899.0
