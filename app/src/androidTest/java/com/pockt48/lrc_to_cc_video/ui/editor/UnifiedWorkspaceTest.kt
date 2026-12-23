@@ -66,6 +66,7 @@ import com.pockt48.lrc_to_cc_video.ui.dismissSoftKeyboardIfShown
 import com.pockt48.lrc_to_cc_video.ui.scrollContainerToNode
 import com.pockt48.lrc_to_cc_video.ui.theme.LrcToCcVideoTheme
 import com.pockt48.lrc_to_cc_video.ui.waitUntilNodeDisplayed
+import com.pockt48.lrc_to_cc_video.ui.waitUntilNodeFocused
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.junit.Assert.assertEquals
@@ -364,7 +365,8 @@ class UnifiedWorkspaceTest {
         }
         compose.onNodeWithTag("workspace.panel.clips").performClick()
         compose.waitForIdle()
-        // 焦点恢复可能异步拉起 IME；等待并收起后再做可见性与滚动断言。
+        // 焦点恢复可能异步拉起 IME；确认焦点已恢复后再等待并收起 IME，避免与布局中间态竞争。
+        compose.waitUntilNodeFocused(offsetInput)
         compose.dismissSoftKeyboardIfShown(compose.activity)
         compose.waitUntilNodeDisplayed(hasTestTag("editor-parameters"))
         compose.scrollContainerToNode("editor-parameters", hasTestTag("clips-time-settings"))
@@ -383,6 +385,7 @@ class UnifiedWorkspaceTest {
         compose.waitForIdle()
         compose.onNodeWithContentDescription(context.getString(R.string.workspace_back)).performClick()
         compose.waitForIdle()
+        compose.waitUntilNodeFocused(offsetInput)
         compose.dismissSoftKeyboardIfShown(compose.activity)
         compose.waitUntilNodeDisplayed(hasTestTag("editor-parameters"))
         assertEquals(Panel.Clips, state.value.panel)

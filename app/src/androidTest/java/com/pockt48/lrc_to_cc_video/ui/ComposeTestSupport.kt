@@ -7,6 +7,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
@@ -123,13 +124,35 @@ fun ComposeTestRule.waitUntilNodeDisplayed(
     }
 }
 
+/** 在限定时间内等待目标节点获得焦点，用于确认面板切换/全屏返回后的焦点恢复已执行。 */
+fun ComposeTestRule.waitUntilNodeFocused(
+    target: SemanticsMatcher,
+    timeoutMillis: Long = 5_000,
+) {
+    try {
+        waitUntil(timeoutMillis) {
+            onAllNodes(target and isFocused())
+                .fetchSemanticsNodes(atLeastOneRootRequired = false)
+                .isNotEmpty()
+        }
+    } catch (e: ComposeTimeoutException) {
+        val observed = onAllNodes(target).fetchSemanticsNodes(atLeastOneRootRequired = false)
+            .joinToString { "focused=${it.config.getOrNull(SemanticsProperties.Focused)} bounds=${it.boundsInRoot}" }
+            .ifEmpty { "语义树中不存在该节点" }
+        throw AssertionError(
+            "waitUntilNodeFocused: ${timeoutMillis}ms 内节点未获得焦点 $target；observed=$observed",
+            e,
+        )
+    }
+}
+
 /**
  * 等待焦点恢复可能触发的软键盘完成显示后将其收起，避免 IME 动画与 inset 变化导致布局处于中间态。
- * 当前设备或场景不弹出软键盘（如硬件键盘）时直接返回。
+ * 当前设备或场景不弹出软键盘（如硬件键盘）时在等待窗口后直接返回。
  */
 fun ComposeTestRule.dismissSoftKeyboardIfShown(
     activity: Activity,
-    appearTimeoutMillis: Long = 1_500,
+    appearTimeoutMillis: Long = 3_500,
     hideTimeoutMillis: Long = 3_000,
 ) {
     val decorView = activity.window.decorView
