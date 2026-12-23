@@ -2,13 +2,13 @@
 
 ## 1. 设备矩阵
 
-| 环境 | 名称 | 序列号 | 系统 / API | 架构 | 分辨率 | DPI | 可用宽度 | 边到边 | 语言 | 字体比例 | 主题 | 启动/状态 |
+| 环境 | 名称 | 匿名设备标识 | 系统 / API | 架构 | 分辨率 | DPI | 可用宽度 | 边到边 | 语言 | 字体比例 | 主题 | 启动/状态 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| A | `UE10_API28` | `emulator-5554` | Android 9 / API 28 | arm64 | 1080×2340 | 420 | 411dp | 否（root 高 2151px） | zh-CN | 1.0 | 用例夹具覆盖深色；作品库覆盖浅/深色 | headless 模拟器，`-no-window -no-audio -no-boot-anim -no-snapshot-save` |
-| B | `UE10_API36` | `emulator-5556` | Android 16 / API 36 | arm64 | 1080×2340 | 420 | 411dp | 是（root 高 2340px） | zh-CN | 1.0 | 用例夹具覆盖深色；作品库覆盖浅/深色 | headless 模拟器，同上并加 `-feature -Vulkan` |
-| C | NOH-AN00 | `PQY5T20B19007228` | Android 12 / API 31 | arm64 | 1344×2772 | 560 | 384dp | 否 | zh-Hans-US | 1.0 | 用例夹具覆盖深色；作品库覆盖浅/深色 | 真机，未清除用户数据、未卸载正式包 |
+| A | `UE10_API28` | `DEVICE-API28-01` | Android 9 / API 28 | arm64 | 1080×2340 | 420 | 411dp | 否（root 高 2151px） | zh-CN | 1.0 | 用例夹具覆盖深色；作品库覆盖浅/深色 | headless 模拟器，`-no-window -no-audio -no-boot-anim -no-snapshot-save` |
+| B | `UE10_API36` | `DEVICE-API36-01` | Android 16 / API 36 | arm64 | 1080×2340 | 420 | 411dp | 是（root 高 2340px） | zh-CN | 1.0 | 用例夹具覆盖深色；作品库覆盖浅/深色 | headless 模拟器，同上并加 `-feature -Vulkan` |
+| C | NOH-AN00 | `DEVICE-API31-01` | Android 12 / API 31 | arm64 | 1344×2772 | 560 | 384dp | 否 | zh-Hans-US | 1.0 | 用例夹具覆盖深色；作品库覆盖浅/深色 | 真机，未清除用户数据、未卸载正式包 |
 
-与 Issue 指定的环境 A/B/C 一致；未发现额外命名差异（模拟器名称即为 `UE10_API28`、`UE10_API36`）。
+与 Issue 指定的环境 A/B/C 一致；未发现额外命名差异（模拟器名称即为 `UE10_API28`、`UE10_API36`）。提交到仓库的日志、摘要与报告仅记录匿名标识；命令示例中的 `<APIxx_DEVICE_SERIAL>` 为真实 adb 序列号占位，不写入仓库。
 
 ## 2. 专项稳定性矩阵（每个测试方法独立重复）
 

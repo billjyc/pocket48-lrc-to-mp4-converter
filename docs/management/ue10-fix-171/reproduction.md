@@ -11,11 +11,11 @@
 
 | 环境 | 设备 | 系统 / API | 分辨率 | 密度 | 系统语言 | 字体比例 | 备注 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| A | `UE10_API28`（`emulator-5554`） | Android 9 / API 28 | 1080×2340 | 420 dpi | zh-CN | 1.0 | 非 edge-to-edge（root 高度 2151px） |
-| B | `UE10_API36`（`emulator-5556`） | Android 16 / API 36 | 1080×2340 | 420 dpi | zh-CN | 1.0 | edge-to-edge，`-no-window -feature -Vulkan` 启动 |
-| C | NOH-AN00（`PQY5T20B19007228`） | Android 12 / API 31 | 1344×2772 | 560 dpi（约 384dp） | zh-Hans-US | 1.0 | 真机，未清除/卸载用户正式应用 |
+| A | `UE10_API28`（`DEVICE-API28-01`） | Android 9 / API 28 | 1080×2340 | 420 dpi | zh-CN | 1.0 | 非 edge-to-edge（root 高度 2151px） |
+| B | `UE10_API36`（`DEVICE-API36-01`） | Android 16 / API 36 | 1080×2340 | 420 dpi | zh-CN | 1.0 | edge-to-edge，`-no-window -feature -Vulkan` 启动 |
+| C | NOH-AN00（`DEVICE-API31-01`） | Android 12 / API 31 | 1344×2772 | 560 dpi（约 384dp） | zh-Hans-US | 1.0 | 真机，未清除/卸载用户正式应用 |
 
-说明：两个模拟器均使用无窗口 headless 启动（`-no-window -no-audio -no-boot-anim -no-snapshot-save`），仅用于自动化测试，未修改模拟器区域设置（已为 zh-CN）；未修改真机系统语言。
+说明：两个模拟器均使用无窗口 headless 启动（`-no-window -no-audio -no-boot-anim -no-snapshot-save`），仅用于自动化测试，未修改模拟器区域设置（已为 zh-CN）；未修改真机系统语言。仓库中的设备标识均为匿名别名；复现命令里的 `<API28_DEVICE_SERIAL>` 等为真实 adb 序列号占位，不写入仓库。
 
 ## 2. 问题一：API 28 时间同步 Tab 点击失败
 
@@ -24,7 +24,7 @@
 - 复现命令（修复前）：
 
 ```sh
-adb -s emulator-5554 shell am instrument -w \
+adb -s <API28_DEVICE_SERIAL> shell am instrument -w \
   -e class 'com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest#temporaryTimingInputAndFocusSurvivePanelSwitchesAndFullscreen' \
   com.pockt48.lrc_to_cc_video.debug.test/androidx.test.runner.AndroidJUnitRunner
 ```
@@ -63,7 +63,7 @@ tab       = boundsInRoot=Rect(0,0,0,0) positionInRoot=Offset(561, 2000) size=498
 - 复现命令（修复前）：
 
 ```sh
-adb -s emulator-5556 shell am instrument -w \
+adb -s <API36_DEVICE_SERIAL> shell am instrument -w \
   -e class 'com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest#temporaryTimingInputAndFocusSurvivePanelSwitchesAndFullscreen' \
   com.pockt48.lrc_to_cc_video.debug.test/androidx.test.runner.AndroidJUnitRunner
 ```
@@ -111,7 +111,7 @@ title       = 滚动后可完整进入视口；input 可见且保持焦点
 - 复现命令（修复前）：
 
 ```sh
-adb -s emulator-5556 shell am instrument -w \
+adb -s <API36_DEVICE_SERIAL> shell am instrument -w \
   -e class 'com.pockt48.lrc_to_cc_video.ui.reviewfix.D3ReviewFix390DpUiTest#galleryReachableAt390DpAllFontScalesAndThemes' \
   com.pockt48.lrc_to_cc_video.debug.test/androidx.test.runner.AndroidJUnitRunner
 ```
@@ -130,7 +130,7 @@ Reason: Expected exactly '1' node but could not find any node that satisfies:
   - 作品库列表为 `LazyColumn`（`works-list`）。在 390dp、`fontScale=2.0`、浅色主题下，搜索框与筛选、已完成卡片、未完成分组标题已占满视口，失效作品条目尚未进入 `LazyColumn` 的组合范围，因此语义树中不存在该文本节点。
   - `performScrollTo()` 要求目标节点已经存在于语义树中；节点未组合时直接抛出「could not find any node」。
   - 同配置 `1.0`、`1.5`、`2.0` 深色下条目恰好被预取/组合，因此仅在 `2.0 + 浅色` 复现，与视口高度细微差异一致。
-- 对照：同一方法在 API 28 模拟器（`emulator-5554`）修复前通过（`OK (1 test)`）；修复前 API 28 日志见 `baseline-api28-gallery.txt`（未提交，结果已记录于本报告）。
+- 对照：同一方法在 API 28 模拟器（`DEVICE-API28-01`）修复前通过（`OK (1 test)`）；修复前 API 28 日志见 `baseline-api28-gallery.txt`（未提交，结果已记录于本报告）。
 
 ## 5. 复现结论
 

@@ -4,5 +4,3 @@ com.pockt48.lrc_to_cc_video.ui.reviewfix.D3ReviewFix390DpUiTest:.
 Time: 6.14
 
 OK (1 test)
-
-

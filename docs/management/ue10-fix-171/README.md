@@ -40,11 +40,12 @@
 | 问题二（API 36 时间设置滚动与可见性） | PASS |
 | 问题三（API 36 2.0 浅色作品库条目） | PASS |
 | 六组作品库主题与字体配置 | PASS（API 28 / API 36 / API 31 真机） |
-| 重复稳定性（API 28 20 + API 36 20 + API 31 真机 10） | PASS 50/50（100%，无自动重试） |
+| 重复稳定性（API 28 20 + API 36 20 + API 31 真机 10） | PASS 50/50（100%，无自动重试；审核整改后使用修复脚本重跑） |
 | 完整目标测试类（API 28 / API 36 各 25 项；API 31 真机 18 项） | PASS |
 | 标准构建（assembleDebug / assembleDebugAndroidTest / testDebugUnitTest / lintDebug） | PASS（1139 单测通过，Lint 0 error） |
 | `git diff --check` | PASS |
-| GitHub CI | PASS（`Android CI`，run 51237331922，4m 7s） |
+| GitHub CI | 审核整改前 run 51237331922 为 PASS；审核整改后最新提交结果以 PR #176 检查页为准 |
+| 审核整改记录 | 见 [review-fixes.md](review-fixes.md)（零执行误判、脱敏、格式、稳定性重验） |
 | 原始业务断言保留、无弱化 | PASS |
 | 生产代码是否涉及 | 否 |
 | 新发现产品缺陷 | 是：NEW-01（竖屏 IME 弹出导致参数面板塌缩为 0），独立复现证据见 `remaining-issues.md`，未在本 PR 修改 |

@@ -20,12 +20,14 @@ git diff --check
 
 ## 2. 完整测试类回归
 
-### 2.1 API 28（`UE10_API28` / `emulator-5554`）
+说明：命令示例中的 `<APIxx_DEVICE_SERIAL>` 为真实 adb 序列号占位；提交的日志与报告仅记录匿名标识 `DEVICE-APIxx-01`。
+
+### 2.1 API 28（`UE10_API28` / `DEVICE-API28-01`）
 
 命令：
 
 ```sh
-adb -s emulator-5554 shell am instrument -w \
+adb -s <API28_DEVICE_SERIAL> shell am instrument -w \
   -e class 'com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest,com.pockt48.lrc_to_cc_video.ui.reviewfix.D3ReviewFix390DpUiTest,com.pockt48.lrc_to_cc_video.ui.gallery.ExportHistoryScreenTest' \
   com.pockt48.lrc_to_cc_video.debug.test/androidx.test.runner.AndroidJUnitRunner
 ```
@@ -35,21 +37,21 @@ adb -s emulator-5554 shell am instrument -w \
 - `D3ReviewFix390DpUiTest`：11/11 PASS
 - `ExportHistoryScreenTest`：7/7 PASS（静态扫描同类模式对照，未修改且通过）
 
-### 2.2 API 36（`UE10_API36` / `emulator-5556`）
+### 2.2 API 36（`UE10_API36` / `DEVICE-API36-01`）
 
-命令同 API 28（`-s emulator-5556`）。
+命令同 API 28（`-s <API36_DEVICE_SERIAL>`）。
 
 结果：`OK (25 tests)`（日志见 [evidence/regression-api36-target-classes.txt](evidence/regression-api36-target-classes.txt)）
 - `UnifiedWorkspaceTest`：7/7 PASS
 - `D3ReviewFix390DpUiTest`：11/11 PASS
 - `ExportHistoryScreenTest`：7/7 PASS
 
-### 2.3 API 31 真机（NOH-AN00 / `PQY5T20B19007228`）
+### 2.3 API 31 真机（NOH-AN00 / `DEVICE-API31-01`）
 
 命令：
 
 ```sh
-adb -s PQY5T20B19007228 shell am instrument -w \
+adb -s <API31_DEVICE_SERIAL> shell am instrument -w \
   -e class 'com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest,com.pockt48.lrc_to_cc_video.ui.reviewfix.D3ReviewFix390DpUiTest' \
   com.pockt48.lrc_to_cc_video.debug.test/androidx.test.runner.AndroidJUnitRunner
 ```
@@ -96,5 +98,5 @@ adb -s PQY5T20B19007228 shell am instrument -w \
 ## 6. CI 状态
 
 - PR：[#176](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/pull/176)（Draft，目标分支 `main`）
-- GitHub Actions `Android CI`：**PASS**（job `Unit tests, Lint and Debug APK`，run [51237331922](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/actions/runs/51237331922)，耗时 4m 7s；PR 流水线按仓库策略执行 JVM 单测与 Lint）
-- 本地等价检查（JVM 单测、Lint、Debug / AndroidTest APK 构建）全部通过。
+- 审核整改前提交 `8712b8e` 的 GitHub Actions `Android CI`：**PASS**（run [51238196416](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/actions/runs/51238196416)，4m 48s；PR 流水线按仓库策略执行 JVM 单测与 Lint）
+- 审核整改后提交的 CI 结果以 PR #176 最新检查页为准；本地等价检查（JVM 单测、Lint、Debug / AndroidTest APK 构建）已完成并记录于 [review-fixes.md](review-fixes.md)。

@@ -3,8 +3,6 @@ com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest:.......
 com.pockt48.lrc_to_cc_video.ui.reviewfix.D3ReviewFix390DpUiTest:...........
 com.pockt48.lrc_to_cc_video.ui.gallery.ExportHistoryScreenTest:.......
 
-Time: 72.105
+Time: 71.33
 
 OK (25 tests)
-
-
