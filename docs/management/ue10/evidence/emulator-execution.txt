@@ -1,0 +1,143 @@
+UE-10 模拟器执行记录（API 28 / API 36）
+=========================================
+
+被测构建：main @ 2417695（app-debug.apk / app-debug-androidTest.apk，versionName 1.0 / versionCode 1）
+应用包：com.pockt48.lrc_to_cc_video.debug
+运行方式：headless instrumentation（不另起 MainActivity），Compose 用例自带 Activity。
+区域：两台模拟器均设为 zh-CN（en-US 下使用 android.R.string.cancel 的断言会得到 "Cancel" 而非 "取消"）。
+
+------------------------------------------------------------------
+一、AVD 与启动参数
+------------------------------------------------------------------
+API 28：avd UE10_API28（pixel_xl 模板，1080x2340 @420dpi，2GB RAM，4 core，6GB data）
+  镜像：system-images;android-28;default;arm64-v8a（新下载，未预先安装）
+  启动：emulator -avd UE10_API28 -port 5556 -no-window -no-audio -no-boot-anim -no-snapshot
+        -gpu swiftshader_indirect -memory 2048 -cores 4
+  系统：Android 9 / API 28 / Build "Android SDK built for arm64"
+  Set locale：adb root; setprop persist.sys.locale zh-CN; setprop ctl.restart zygote
+
+API 36：avd UE10_API36（pixel_xl 模板，1080x2340 @420dpi，2GB RAM，4 core，6GB data）
+  镜像：system-images;android-36;google_apis;arm64-v8a（新下载；原 android-36 目录为空壳）
+  启动：emulator -avd UE10_API36 -port 5558 -no-window -no-audio -no-boot-anim -no-snapshot
+        -gpu swiftshader_indirect -memory 2048 -cores 4 -feature -Vulkan
+  系统：Android 16 / API 36 / Build sdk_gphone64_arm64 / ABI arm64-v8a
+  Set locale：adb root; setprop persist.sys.locale zh-CN; setprop ctl.restart zygote
+
+------------------------------------------------------------------
+二、API 28（Android 9）结果
+------------------------------------------------------------------
+UI 批次（20 tests）：通过 19 / 失败 1
+  com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest ............
+    failed: temporaryTimingInputAndFocusSurvivePanelSwitchesAndFullscreen
+      Assertion at UnifiedWorkspaceTest.kt:332：clip.offset.input 未出现在语义树
+  com.pockt48.lrc_to_cc_video.ui.reviewfix.D3ReviewFix390DpUiTest ...........（11/11）
+  com.pockt48.lrc_to_cc_video.ui.reviewfix.D3LandscapeFixturesReviewTest .（1/1）
+  com.pockt48.lrc_to_cc_video.ui.reviewfix.D3OrientationDeviceTest .（1/1）
+  首次 en-US 区域运行该批 20 tests 失败 2（多出 redownloadConfirmDialogAt390DpAllFontsThemes，
+  因 android.R.string.cancel 在 en-US 为 "Cancel"）；切 zh-CN 后该用例通过。
+
+存储/旧项目（16 tests）：OK
+  ProjectDraftStoreRecoveryTest 6、ProjectDraftStoreTest 2、
+  ProjectDraftStoreFrameRateTest 5、AppPreferencesLegacyFrameRateTest 3
+
+素材复用（2 tests）：OK
+  ReplayAssetReuseTest 1、SharedReplayDownloadDeviceTest 1
+
+AI 工作台 UI（33 tests）：OK
+  Ue06EndToEndFlowTest、AiPanelWorkflowTest 15、ClipsPanelWorkflowTest
+
+导出/媒体（19 tests）：失败 17 —— 模拟器编解码器不可用（BLOCKED，非产品缺陷）
+  Ue07ProjectExportDeviceTest 7/7 failed
+  CompositionMediaRegressionTest 2/2 failed
+  PureDanmuWithVideoTest 1/1 failed
+  ExportArtifactVerifierTest 7/8 failed（仅 1 项不需要编码的校验通过）
+
+  失败根因（logcat，多份堆栈一致）：
+    MediaCodec-JNI / Mp4Exporter:
+      "Created component [c2.android.avc.encoder]"
+      "Could not start c2.android.avc.encoder"
+      "java.io.IOException: Failed to find matching codec c2.android.avc.encoder, error 0x80000000"
+      "at android.media.MediaCodec.native_setup(Native Method)"
+    Media3 Transformer: ExportException Codec exception（VideoDecoder c2.android.avc.decoder /
+      VideoEncoder c2.android.avc.encoder）
+    ExportArtifactVerifier: "设备无法编码 1280×480 / 30 FPS 的 H.264 视频"、
+      "EGL 提交编码帧 失败（0x300d）"
+    Ue07 首项额外抛出：
+      SecurityException: reading content://media/external/video/media requires
+      android.permission.READ_EXTERNAL_STORAGE（API 28 读 MediaStore 需运行期权限，测试未授予）
+
+  说明：API 28 arm64 模拟器镜像中 codec2 软件编解码器无法初始化，任何真实编码/解码都失败；
+  应用侧在无法编码时给出明确失败（fail-closed），未崩溃。文档中该分支记为 BLOCKED（模拟器能力），
+  H.264 真实编码验收由真机（NOH-AN00）与 API 36 模拟器覆盖。
+  RealHlsMediaDeviceTest / AI 切片导出需要解码/编码，同样受此限制，未在 API 28 复跑。
+
+------------------------------------------------------------------
+三、API 36（Android 16）结果
+------------------------------------------------------------------
+UI 批次（20 tests）：通过 18 / 失败 2
+  com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest 6 通过 1 失败
+    failed: temporaryTimingInputAndFocusSurvivePanelSwitchesAndFullscreen
+      Assertion at UnifiedWorkspaceTest.kt:347：performScrollTo 后 "时间设置" 未 displayed
+   com.pockt48.lrc_to_cc_video.ui.reviewfix.D3ReviewFix390DpUiTest 10 通过 1 失败
+    failed: galleryReachableAt390DpAllFontScalesAndThemes
+      Assertion at D3ReviewFix390DpUiTest.kt:230：fontScale=2.0 时
+      "已失效的超长回放作品名称…" 未出现在语义树（LazyColumn 该条目尚未进入组合）
+  D3LandscapeFixturesReviewTest 1/1、D3OrientationDeviceTest 1/1 通过
+
+  探针测试（临时文件，已从仓库删除）在 API 36 上复现并确认：
+    - 同一 gallery 场景：fontScale=1.0/1.5 与 2.0(dark) 均找到该条目；
+      仅 fontScale=2.0(dark=false) 未找到，此时用
+      onNodeWithTag("works-list").performScrollToNode(hasText(...)) 后条目出现（found=1）。
+    - temporaryTiming 场景：点击 "时间同步" 后 clip.offset.input 正常出现（offset=1）。
+  手动 UI 走查（API 36 模拟器，真实应用）：
+    导入 drift_30s.mp4 → 工作台 → 剪辑面板 → 滑动 → 时间同步：
+    UI 层级出现 "视频时长" / "自定义时长" / "自动时长" / "时间偏移（秒）" 与 EditText。
+  结论：两项失败均为 Compose 测试夹具的滚动/可见性假设在模拟器视口下不成立（P3 测试健壮性问题），
+        产品功能正常。详见 GitHub Issue。
+
+存储/旧项目（16 tests）：OK
+素材复用（2 tests）：OK
+AI 工作台 UI（33 tests）：OK
+
+媒体回归（12 tests）：OK
+  CompositionMediaRegressionTest 2（含 30s 全片 + 原声）、PureDanmuWithVideoTest 1、
+  ExportArtifactVerifierTest 9
+  （模拟器仅在关闭 Vulkan（-feature -Vulkan）时稳定；见下）
+
+Ue07 导出矩阵（7 tests）：OK（55.8s）
+  产物从设备拉取后主机校验（ffprobe + ffmpeg -xerror 全量解码）：
+  01-concat-composition-720p30.mp4      h264 1280x720@30 285 帧 9.550s / AAC 412 帧  decode=0
+  02-separate-1-m1.mp4                  h264 1280x720@30  45 帧 1.514s / AAC  65 帧  decode=0
+  02-separate-2-a1.mp4                  h264 1280x720@30  45 帧 1.506s / AAC  64 帧  decode=0
+  03-source-only-1080p30.mp4            h264 1920x1080@30 60 帧 2.005s / AAC  86 帧  decode=0
+  04-pure-danmu-720p30.mp4              h264 1280x720@30  60 帧 2.000s / 无音轨        decode=0
+  05-long-video-mid-tail-concat-720p30  h264 1280x720@30 120 帧 4.039s / AAC 175 帧  decode=0
+  06-non-frame-aligned-concat-720p30    h264 1280x720@30  91 帧 3.063s / AAC 133 帧  decode=0
+  08-concat-retry-after-failure-720p30  h264 1280x720@30 180 帧 6.050s / AAC 262 帧  decode=0
+
+真实 HLS（13 tests，夹具 33.4MB 推送至设备）：OK（43.4s）
+
+AI 切片导出与任务（6 tests）：OK（28.7s）
+  AiClipExportDeviceTest 1、Ai03CloseoutDeviceTest 1、
+  D3AiRecoveryUiTest 2、TaskCenterNavigationDeviceTest 2
+
+模拟器稳定性说明：
+  首次运行 Ue07（Vulkan 启用）时模拟器进程异常退出（exit 134），日志尾部为 SwiftShader/Vulkan
+  与 host h264 "[h264] no frame!" 输出；以 -feature -Vulkan 重启后，Ue07 / RealHls /
+  AI 导出 / 媒体批次全部稳定通过。
+
+------------------------------------------------------------------
+四、汇总
+------------------------------------------------------------------
+                       API 28 (Android 9)        API 36 (Android 16)
+  UI/适配               19/20（1 夹具）            18/20（2 夹具）
+  存储/旧项目            16/16                     16/16
+  素材复用               2/2                       2/2
+  AI 工作台 UI           33/33                     33/33
+  媒体回归/产物校验      0/12（codec BLOCKED）      12/12
+  Ue07 导出矩阵          0/7（codec BLOCKED）        7/7（主机解码校验 8/8）
+  真实 HLS               未跑（需解码器）            13/13
+  AI 切片/任务中心       未跑（需编码器）             6/6
+
+产品缺陷：0。模拟器环境限制：API 28 镜像 codec2 软件编解码器无法启动（BLOCKED）。
+测试夹具健壮性：API 28 1 项、API 36 2 项（已建 GitHub Issue，未在本轮修改测试）。

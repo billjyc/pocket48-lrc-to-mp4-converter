@@ -2,7 +2,7 @@
 
 版本：1.0｜项目：幕刻（MuKe / Danmu Studio）
 
-## 包含的五个专属 Skills
+## 包含的六个专属 Skills
 
 | Skill | 用途 | 典型任务 |
 |---|---|---|
@@ -11,6 +11,7 @@
 | `muke-android-ui` | Compose 页面、导航、设计系统、交互状态 | 新页面、编辑器、AI 工作台 |
 | `muke-quality-assurance` | 自动化测试、媒体测试、性能基准和 Phase 验收 | 每个 Phase 的测试与交付 |
 | `muke-oppo-install-automation` | OPPO/ColorOS 测试机安装验证自动绕过与确认页处理 | adb 安装 APK、真机 `connectedDebugAndroidTest` |
+| `muke-vivo-install-automation` | vivo/iQOO 测试机安装拦截页自动点击与确认安装 | adb 安装 APK、真机 `connectedDebugAndroidTest` |
 
 另含 TRAE CN 配置说明、Skill 路由表、智能体补充提示词和任务示例。
 

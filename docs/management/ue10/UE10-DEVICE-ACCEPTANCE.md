@@ -2,7 +2,7 @@
 
 - 日期：2026-12-23
 - 基线：`main` @ `2417695`（与上一轮验收基线 `4b43a86` 相比 `app/src/main` 零差异）
-- 结论：普通编辑 / 合成导出 / 跨路线素材 / 旧项目 / 异常恢复 **通过**；目标设备矩阵与真实付费 AI **BLOCKED**
+- 结论：普通编辑 / 合成导出 / 跨路线素材 / 旧项目 / 异常恢复 **通过**；目标设备仅 OPPO PGFM10 与真实付费 AI **BLOCKED**（iQOO Neo 10 真机已验收）
 
 ## 1. 环境
 
@@ -58,23 +58,92 @@
 | 844×390 横屏 | PASS：`D3LandscapeFixturesReviewTest` 1/1 | — |
 | 真机旋转/重建/返回 | PASS：`D3OrientationDeviceTest` 1/1 | — |
 | 360dp + 2.0 字体（真机覆盖） | PASS：文字节点 `滚动` 边界 `[918,1280][1032,1355]`，未越界 | [05-small-360dp-font20.png](screenshots/05-small-360dp-font20.png) |
-| 深色主题 | PASS | [03-workspace-dark.png](screenshots/03-workspace-dark.png)、[04-settings-theme-dark.png](screenshots/04-settings-theme-dark.png) |
-| 软键盘遮挡 | PASS：`mInputShown=true`，主操作仍在键盘上方 | [06-ime-sheet.png](screenshots/06-ime-sheet.png) |
+| 物理 360dp 小屏（iQOO Neo 10，1080×2376@480dpi） | PASS：首页 / 工作台 / 深色 / 2.0 字体布局完整；2.0 字体下预览时间码尾部与音量图标轻微重叠 | [11-iqoo-home-360dp.png](screenshots/11-iqoo-home-360dp.png)、[12-iqoo-workspace-dark-360dp.png](screenshots/12-iqoo-workspace-dark-360dp.png)、[13-iqoo-workspace-dark-font20-360dp.png](screenshots/13-iqoo-workspace-dark-font20-360dp.png) |
+| 深色主题 | PASS | [03-workspace-dark.png](screenshots/03-workspace-dark.png)、[04-settings-theme-dark.png](screenshots/04-settings-theme-dark.png)、iQOO 见上 |
+| 软键盘遮挡 | 新建项目弹层 PASS（`mInputShown=true`，主操作仍在键盘上方）；**新建/编辑片段对话框 P2 遮挡**（360dp 下 1.0 字体按钮被键盘覆盖、2.0 字体内容与按钮均被覆盖，收起键盘后可操作；Issue #172） | [06-ime-sheet.png](screenshots/06-ime-sheet.png)、[14-iqoo-ime-newproject-360dp.png](screenshots/14-iqoo-ime-newproject-360dp.png)、[15-iqoo-clip-dialog-ime-font10.png](screenshots/15-iqoo-clip-dialog-ime-font10.png)、[16-iqoo-clip-dialog-ime-font20.png](screenshots/16-iqoo-clip-dialog-ime-font20.png) |
 | 返回键 | 工作台 → 首页 → 退出应用（两级） | 真机操作记录 |
 | 权限拒绝/重新授权、导出期页面状态 | 复用 D3-04 受控异常注入 | `docs/management/d3-04/` |
 
 ## 5. 设备矩阵
 
-| 设备/版本 | 状态 |
+| 设备/版本 | 状态 | 说明 |
+| --- | --- | --- |
+| NOH-AN00 / API 31（真机） | PASS | 主体验收设备 |
+| **API 36 模拟器（Android 16）** | **PASS（编解码、导出、HLS、AI 导出全绿）** | UE10_API36；107 项通过，2 项测试夹具问题（见下） |
+| **API 28 模拟器（Android 9）** | **部分通过 + 编解码 BLOCKED** | UE10_API28；UI/存储/复用/AI-UI 70 项通过；镜像 codec2 不可用，导出类无法执行 |
+| **iQOO Neo 10 / API 37（真机，vivo）** | **PASS** | V2463A / Android 17 / Funtouch 17.0 / 360dp 物理小屏；107 项通过，2 项 #171 夹具问题 |
+| OPPO PGFM10（真机） | **BLOCKED**（未连接） | 仍缺 OPPO 真机 |
+
+### 5.1 API 36 模拟器（UE10_API36，sdk_gphone64_arm64，1080×2340@420dpi）
+
+启动参数：`-no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 2048 -cores 4 -feature -Vulkan`；区域 zh-CN。
+
+| 批次 | 结果 |
 | --- | --- |
-| NOH-AN00 / API 31 | PASS（本轮） |
-| OPPO PGFM10 / API 36 | **BLOCKED**（未连接） |
-| iQOO Neo 10 | **BLOCKED**（未连接） |
-| API 28 | **NOT TESTED**（无设备） |
-| API 36 模拟器 | **BLOCKED**（无镜像） |
+| 存储/旧项目 | 16/16 |
+| 素材复用 | 2/2 |
+| AI 工作台 UI（模拟数据） | 33/33 |
+| 媒体回归 + 产物校验 | 12/12 |
+| Ue07 导出矩阵 | 7/7；8 个真实 MP4 拉取主机校验全部解码通过 |
+| 真实 HLS 端到端 | 13/13 |
+| AI 切片导出 + 任务中心 | 6/6 |
+| 统一工作台/适配 UI | 18/20（2 项为测试夹具滚动/可见性假设，产品手动复核正常） |
+
+注：首次启用 Vulkan 跑 Ue07 时模拟器进程异常退出（exit 134），关闭 Vulkan 后稳定。
+
+### 5.2 API 28 模拟器（UE10_API28，Android SDK built for arm64，1080×2340@420dpi）
+
+镜像 `system-images;android-28;default;arm64-v8a`；区域 zh-CN。
+
+| 批次 | 结果 |
+| --- | --- |
+| 存储/旧项目 | 16/16 |
+| 素材复用 | 2/2 |
+| AI 工作台 UI（模拟数据） | 33/33 |
+| 统一工作台/适配 UI | 19/20（1 项为测试夹具 scroll 空边界问题，手动复核正常） |
+| 导出/媒体 | **BLOCKED**：`c2.android.avc.encoder/decoder` 初始化失败（`Failed to find matching codec … error 0x80000000`），应用 fail-closed 报「设备无法编码」 |
+
+区域说明：en-US 下 `android.R.string.cancel` 为 "Cancel"，会使 `redownloadConfirmDialogAt390DpAllFontsThemes` 失败；切 zh-CN 后通过（测试的区域假设，非产品缺陷）。
+
+完整记录：[evidence/emulator-execution.txt](evidence/emulator-execution.txt)。测试夹具问题见 GitHub Issue（P3）。
+
+### 5.3 iQOO Neo 10 真机（V2463A，Android 17 / API 37，Funtouch OS 17.0，1080×2376@480dpi = 360dp）
+
+安装与运行：
+- vivo 安装拦截页（`PackageInterceptActivity`，文案「安全守护提示您 / 外部来源应用 / 继续安装」）由新增脚本
+  [tools/vivo-install-automation.sh](../../../tools/vivo-install-automation.sh) 自动点击「继续安装」，
+  debug 与 androidTest APK 均 `Success`；配套 Skill 为 `muke-vivo-install-automation`。
+- 设备原有旧测试包为不同签名（8f01299a）→ `INSTALL_FAILED_UPDATE_INCOMPATIBLE`；先用 `run-as` 备份
+  DataStore（1797 B，SHA-256 `09c89b0c…`），卸载后全新安装并恢复，冷启动后首页显示旧最近项目。
+- vivo 拦截后台启动 Activity：需先 `am start -W MainActivity` 并等待 2s，再执行 `am instrument`；
+  运行脚本为 `/tmp/ue10/run_vivo.sh`（窗口前台约定写入 evidence）。
+
+| 批次 | 结果 |
+| --- | --- |
+| 存储/旧项目 | 16/16 |
+| 素材复用 | 2/2 |
+| AI 工作台 UI（模拟数据） | 33/33 |
+| 媒体回归 + 产物校验 | 12/12（2 + 1 + 9） |
+| Ue07 导出矩阵 | 7/7（逐方法运行）；8 个真实 MP4 拉取主机校验全部解码通过 |
+| 真实 HLS 端到端 | 13/13（批次 11 项 + h08/h13/h14/h07 逐方法）；13 个输出主机校验 0 失败 |
+| AI 切片导出 + 任务中心 | 6/6 |
+| 统一工作台/适配 UI | 18/20（2 项为 #171 夹具问题，与 API 36 模拟器一致） |
+
+现象与缺陷：
+- 单次 instrumentation 连续执行导出/下载用例可能中途停滞，拆分后全部通过 → Issue
+  [#173](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/173)（P3，测试执行环境）。
+- 360dp 下「新建片段」对话框输入法遮挡底部按钮 → Issue
+  [#172](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/172)（P2，非阻断，收起键盘可操作）。
+- 旧夹具问题 #171 在 iQOO 复现（line 347 / line 230），产品经手动复核正常。
+
+完整记录：[evidence/vivo-execution.txt](evidence/vivo-execution.txt)。
 
 ## 6. 用例统计
 
-Ue07 7/7、Composition/PureDanmu/Workspace/Verifier 19/19、AI 片段导出 1/1、AI03 1/1、AI 面板 15/15、
+真机 NOH-AN00：Ue07 7/7、Composition/PureDanmu/Workspace/Verifier 19/19、AI 片段导出 1/1、AI03 1/1、AI 面板 15/15、
 AI 恢复与任务中心 4/4（+2 跳过）、旧项目 16/16、素材复用 2/2、适配 13/13、真实 HLS 13/13、
 H10 与 AI 强杀两阶段 2/2 + 2/2。逐批命令与结果见 [evidence/device-test-execution.txt](evidence/device-test-execution.txt)。
+
+模拟器：API 36 通过 107 / 夹具失败 2；API 28 通过 70 / 夹具失败 1 / 编解码 BLOCKED。见 [evidence/emulator-execution.txt](evidence/emulator-execution.txt)。
+
+真机 iQOO Neo 10：通过 107 / 夹具失败 2（#171）/ 0 产品失败；8 个 Ue07 MP4 与 13 个真实 HLS 输出主机校验通过。见 [evidence/vivo-execution.txt](evidence/vivo-execution.txt)。
