@@ -1,8 +1,8 @@
 # UE10 收尾报告（#108）
 
 - 日期：2026-12-23
-- 基线：`main` @ `2417695`；集中验收 PR #169 已合并；本轮补充（iQOO Neo 10 真机验收 + vivo 安装自动化 Skill）基于最新 `main` 另开 PR，不自动合并、不发布
-- 本轮未修改生产代码；新增内容仅为文档、真机证据与 Skill/安装脚本
+- 基线：`main` @ `2417695`；集中验收 PR #169、iQOO 验收与 vivo Skill PR #174 已合并；#172/#173 修复见 PR #175（不自动合并、不发布）
+- 验收轮未修改生产代码；#172（片段对话框 IME 适配）与 #173（vivo fast_freezer 测试运行工具）已在 PR #175 修复
 
 ## 1. 证据矩阵
 
@@ -68,7 +68,8 @@
 ## 6. 交付物
 
 - 本目录 4 份文档 + `evidence/`（含 `vivo-execution.txt`）+ `screenshots/`（含 iQOO 360dp 截图 11–16）
-- PR [#169](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/pull/169)（已合并）；PR [#174](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/pull/174)（vivo Skill + iQOO 验收证据，不自动合并）
+- PR [#169](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/pull/169)（已合并）；PR [#174](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/pull/174)（vivo Skill + iQOO 验收证据，已合并）；PR [#175](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/pull/175)（#172/#173 修复，不自动合并）
+- 修复工具：[tools/vivo-device-test.sh](../../../tools/vivo-device-test.sh)（vivo/iQOO 按方法隔离运行仪器化用例）
 - vivo 安装自动化：Skill `muke-vivo-install-automation`（`.trae/skills/` 与 `docs/ai-skills/skills/` 同步）+ `tools/vivo-install-automation.sh`
 - Issue [#108 验收留痕](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/108#issuecomment-7959722249)；新 Issue #171 / #172 / #173
 - #100 Epic：保持 OPEN（存在其他依赖与上述阻塞）
