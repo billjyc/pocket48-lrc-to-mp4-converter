@@ -613,6 +613,67 @@ class AiAudioUploadCoordinatorTest {
     }
 
     @Test
+    fun definitiveOneJobGateRejectionOnFirstCreateFailsWithServerMessageInsteadOfUnknown() = runTest {
+        val h = newHarness()
+        login(h)
+        h.api.onCreate = { _, _, _, _ ->
+            AiCallResult.Failure(
+                AiFailure.Api(
+                    409,
+                    AiErrorInfo(
+                        AiErrorCodes.OneJobLimitReached,
+                        "本次授权仅允许一个分析任务",
+                        false,
+                        "req_gate",
+                    ),
+                ),
+            )
+        }
+        val taskId = startAndWait(h)
+        val state = h.coordinator.observe(taskId).value
+        assertTrue("expected Failed but was $state", state is AiUploadTaskState.Failed)
+        state as AiUploadTaskState.Failed
+        assertEquals(AiAudioUploadStage.CreatingJob, state.stage)
+        assertEquals(AiErrorCodes.OneJobLimitReached, state.error.code)
+        assertEquals("本次授权仅允许一个分析任务", state.error.message)
+        assertFalse(state.retryable)
+        assertFalse(state.needsVerification)
+        val record = h.record(demoScope, taskId)!!
+        assertEquals(AiUploadTaskPhase.Failed, record.phase)
+        assertFalse(record.createOutcomeUnknown)
+        assertEquals(AiErrorCodes.OneJobLimitReached, record.errorCode)
+        assertNull(record.jobId)
+        assertEquals(1, h.api.createCalls.size)
+    }
+
+    @Test
+    fun ambiguousConflict409OnFirstCreateStillRequiresVerification() = runTest {
+        val h = newHarness()
+        login(h)
+        h.api.onCreate = { _, _, _, _ ->
+            AiCallResult.Failure(
+                AiFailure.Api(
+                    409,
+                    AiErrorInfo(
+                        AiErrorCodes.IdempotencyConflict,
+                        "请求内容已改变",
+                        false,
+                        "req_conflict",
+                    ),
+                ),
+            )
+        }
+        val taskId = startAndWait(h)
+        val state = h.coordinator.observe(taskId).value
+        assertTrue(state is AiUploadTaskState.Interrupted)
+        assertTrue((state as AiUploadTaskState.Interrupted).needsVerification)
+        val record = h.record(demoScope, taskId)!!
+        assertEquals(AiUploadTaskPhase.NeedsVerification, record.phase)
+        assertTrue(record.createOutcomeUnknown)
+        assertEquals(AiErrorCodes.IdempotencyConflict, record.errorCode)
+    }
+
+    @Test
     fun cancelDuringCreateKeepsInterruptedAndSameKeyOnResume() = runTest {
         val h = newHarness()
         login(h)

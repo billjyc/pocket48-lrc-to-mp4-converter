@@ -68,4 +68,7 @@ internal object AiErrorCodes {
     const val RemoteMayBill = "remote_may_bill"
     const val RateLimited = "rate_limited"
     const val LoginLocked = "login_locked"
+    const val OneJobLimitReached = "one_job_limit_reached"
+    const val AuthorizationExpired = "authorization_expired"
+    const val AuthorizationRevoked = "authorization_revoked"
 }
