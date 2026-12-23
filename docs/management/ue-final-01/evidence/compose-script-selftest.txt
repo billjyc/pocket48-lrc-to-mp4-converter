@@ -1,0 +1,26 @@
+PASS ok_single_method
+PASS ok_full_class_25
+PASS ok_zero_tests
+PASS method_target_but_two_tests
+PASS failures_marker
+PASS instrumentation_failed
+PASS process_crashed
+PASS short_msg_crashed
+PASS class_not_found
+PASS all_tests_skipped
+PASS empty_output
+PASS partial_execution_log
+PASS crlf_ok_single
+PASS mixed_success_and_failure
+PASS runner_missing
+PASS test_not_found_expected_received
+PASS tests_run_zero
+PASS runner_pass_redacts_serial
+PASS runner_alias_in_summary
+PASS runner_adb_nonzero_exit
+PASS runner_timeout
+PASS runner_zero_tests
+PASS runner_failures_marker
+PASS runner_multiple_targets_and_rounds
+
+selftest summary: total=24 passed=24 failed=0

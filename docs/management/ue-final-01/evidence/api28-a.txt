@@ -1,0 +1,10 @@
+
+com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest:.......
+com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterScreenTest:.........
+com.pockt48.lrc_to_cc_video.ui.editor.EditorImeLayoutTest:.............
+
+Time: 173.811
+
+OK (29 tests)
+
+

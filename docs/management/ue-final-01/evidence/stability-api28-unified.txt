@@ -1,0 +1,7 @@
+compose regression start: device=DEVICE-API28-01 repeat=5 timeout=120s
+[DEVICE-API28-01] [com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest#temporaryTimingInputAndFocusSurvivePanelSwitchesAndFullscreen] round 1/5 PASS executed=1 passed=1 failed=0 skipped=0 elapsed=22s exit=0
+[DEVICE-API28-01] [com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest#temporaryTimingInputAndFocusSurvivePanelSwitchesAndFullscreen] round 2/5 PASS executed=1 passed=1 failed=0 skipped=0 elapsed=17s exit=0
+[DEVICE-API28-01] [com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest#temporaryTimingInputAndFocusSurvivePanelSwitchesAndFullscreen] round 3/5 PASS executed=1 passed=1 failed=0 skipped=0 elapsed=18s exit=0
+[DEVICE-API28-01] [com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest#temporaryTimingInputAndFocusSurvivePanelSwitchesAndFullscreen] round 4/5 PASS executed=1 passed=1 failed=0 skipped=0 elapsed=14s exit=0
+[DEVICE-API28-01] [com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest#temporaryTimingInputAndFocusSurvivePanelSwitchesAndFullscreen] round 5/5 PASS executed=1 passed=1 failed=0 skipped=0 elapsed=16s exit=0
+summary: total=5 passed=5 failed=0 pass_rate=100.0% elapsed=87s

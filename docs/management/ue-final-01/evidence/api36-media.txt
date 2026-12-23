@@ -1,0 +1,11 @@
+
+com.pockt48.lrc_to_cc_video.data.export.Ue07ProjectExportDeviceTest:.......
+com.pockt48.lrc_to_cc_video.data.export.engine.CompositionMediaRegressionTest:..
+com.pockt48.lrc_to_cc_video.data.export.engine.PureDanmuWithVideoTest:.
+com.pockt48.lrc_to_cc_video.data.export.ExportArtifactVerifierTest:.........
+
+Time: 152.631
+
+OK (19 tests)
+
+

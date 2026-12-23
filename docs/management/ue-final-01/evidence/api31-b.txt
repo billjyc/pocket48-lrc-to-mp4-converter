@@ -1,0 +1,14 @@
+
+com.pockt48.lrc_to_cc_video.ui.editor.UnifiedPlaybackTimelineTest:......
+com.pockt48.lrc_to_cc_video.ui.editor.ClipsPanelWorkflowTest:..................
+com.pockt48.lrc_to_cc_video.ui.editor.AiPanelWorkflowTest:...............
+com.pockt48.lrc_to_cc_video.ui.gallery.ExportHistoryScreenTest:.......
+com.pockt48.lrc_to_cc_video.ui.reviewfix.D3LandscapeFixturesReviewTest:.
+com.pockt48.lrc_to_cc_video.ui.reviewfix.D3OrientationDeviceTest:.
+com.pockt48.lrc_to_cc_video.ui.editor.FullscreenPreviewZoomTest:..
+
+Time: 68.411
+
+OK (50 tests)
+
+

@@ -1,0 +1,14 @@
+
+com.pockt48.lrc_to_cc_video.ui.editor.AiPanelWorkflowTest:...............
+com.pockt48.lrc_to_cc_video.ui.editor.ClipsPanelWorkflowTest:..................
+com.pockt48.lrc_to_cc_video.ui.editor.Ue06EndToEndFlowTest:.
+com.pockt48.lrc_to_cc_video.ui.ai.AiServiceSettingsScreenTest:..
+com.pockt48.lrc_to_cc_video.data.ai.export.AiClipExportDeviceTest:.
+com.pockt48.lrc_to_cc_video.ui.ai.Ai03CloseoutDeviceTest:.
+com.pockt48.lrc_to_cc_video.data.ai.export.AiClipBatchExportDeviceTest:....
+
+Time: 135.472
+
+OK (42 tests)
+
+
