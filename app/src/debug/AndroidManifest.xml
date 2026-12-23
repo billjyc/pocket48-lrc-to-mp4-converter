@@ -17,5 +17,10 @@
             android:name=".debug.ReviewPermissionProvider"
             android:authorities="${applicationId}.review-permission"
             android:exported="false" />
+        <!-- Compose 测试宿主 Activity：与 MainActivity 一致声明 adjustResize，便于 API 28 等旧版本验证软键盘布局。 -->
+        <activity
+            android:name="androidx.activity.ComponentActivity"
+            android:windowSoftInputMode="adjustResize"
+            tools:node="merge" />
     </application>
 </manifest>
