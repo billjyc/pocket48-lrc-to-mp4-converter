@@ -1,5 +1,6 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -23,7 +24,9 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextContains
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -32,6 +35,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.test.platform.app.InstrumentationRegistry
+import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAccountScope
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilitiesState
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiErrorInfo
@@ -57,10 +62,15 @@ import com.pockt48.lrc_to_cc_video.ui.ai.AiJobUi
 import com.pockt48.lrc_to_cc_video.ui.ai.AiSourceUi
 import com.pockt48.lrc_to_cc_video.ui.ai.AiTestStates
 import com.pockt48.lrc_to_cc_video.ui.ai.AiWorkspaceUiState
+import com.pockt48.lrc_to_cc_video.ui.dismissSoftKeyboardIfShown
+import com.pockt48.lrc_to_cc_video.ui.scrollContainerToNode
 import com.pockt48.lrc_to_cc_video.ui.theme.LrcToCcVideoTheme
+import com.pockt48.lrc_to_cc_video.ui.waitUntilNodeDisplayed
+import com.pockt48.lrc_to_cc_video.ui.waitUntilNodeFocused
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -70,7 +80,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 @RunWith(AndroidJUnit4::class)
 class UnifiedWorkspaceTest {
     @get:Rule
-    val compose = createComposeRule()
+    val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val video = VideoAsset(
         id = "video-1",
@@ -328,14 +338,25 @@ class UnifiedWorkspaceTest {
             }
         }
         compose.waitForIdle()
-        compose.onNodeWithTag("editor-secondary-tab-时间同步").performScrollTo().performClick()
-        compose.onNodeWithTag("clip.offset.input").performScrollTo().performClick()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val timeSyncTab = hasTestTag("editor-secondary-tab-时间同步")
+        val offsetInput = hasTestTag("clip.offset.input")
+        // 二级 Tab 位于参数面板横向滚动容器内，先驱动外层纵向容器确保其真实可见后再点击。
+        compose.scrollContainerToNode("editor-parameters", timeSyncTab)
+        compose.onNode(timeSyncTab).assertIsDisplayed().performClick()
         compose.waitForIdle()
-        compose.onNodeWithTag("clip.offset.input").assertIsFocused()
-        compose.onNodeWithTag("clip.offset.input").performTextReplacement("1..")
+        compose.onNode(offsetInput).assertExists()
+        compose.scrollContainerToNode("editor-parameters", offsetInput)
+        compose.onNode(offsetInput).assertIsDisplayed().performClick()
+        compose.waitForIdle()
+        compose.onNode(offsetInput).assertIsFocused()
+        compose.onNode(offsetInput).performTextReplacement("1..")
         compose.waitForIdle()
         assertEquals("1..", state.value.offsetInput)
         assertTrue(state.value.offsetError)
+        // 收起 IME，避免软键盘 inset 改变面板高度并遮挡底部工具条。
+        compose.dismissSoftKeyboardIfShown(compose.activity)
+        compose.waitUntilNodeDisplayed(hasTestTag("editor-parameters"))
 
         listOf("style", "video", "canvas", "ai").forEach { key ->
             compose.onNodeWithTag("workspace.panel.$key").performClick()
@@ -344,19 +365,47 @@ class UnifiedWorkspaceTest {
         }
         compose.onNodeWithTag("workspace.panel.clips").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("时间设置").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("clip.offset.input").performScrollTo().assertTextContains("1..")
-        compose.onNodeWithTag("clip.offset.input").assertIsFocused()
-
-        compose.onNodeWithContentDescription("全屏预览").performClick()
-        compose.waitForIdle()
-        compose.onNodeWithContentDescription("返回").performClick()
-        compose.waitForIdle()
-        assertEquals(Panel.Clips, state.value.panel)
-        compose.onNodeWithTag("clip.offset.input").performScrollTo().assertTextContains("1..")
-        compose.onNodeWithTag("clip.offset.input").assertIsFocused()
+        // 焦点恢复可能异步拉起 IME；确认焦点已恢复后再等待并收起 IME，避免与布局中间态竞争。
+        compose.waitUntilNodeFocused(offsetInput)
+        compose.dismissSoftKeyboardIfShown(compose.activity)
+        compose.waitUntilNodeDisplayed(hasTestTag("editor-parameters"))
+        compose.scrollContainerToNode("editor-parameters", hasTestTag("clips-time-settings"))
+        compose.onNodeWithTag("clips-time-settings")
+            .assertIsDisplayed()
+            .assertTextEquals(context.getString(R.string.clips_time_settings))
+        compose.scrollContainerToNode("editor-parameters", offsetInput)
+        compose.onNode(offsetInput)
+            .assertIsDisplayed()
+            .assertTextContains("1..")
+            .assertIsFocused()
         assertEquals("1..", state.value.offsetInput)
+        assertTrue(state.value.offsetError)
+
+        compose.onNodeWithContentDescription(context.getString(R.string.workbench_fullscreen)).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription(context.getString(R.string.workspace_back)).performClick()
+        compose.waitForIdle()
+        compose.waitUntilNodeFocused(offsetInput)
+        compose.dismissSoftKeyboardIfShown(compose.activity)
+        compose.waitUntilNodeDisplayed(hasTestTag("editor-parameters"))
+        assertEquals(Panel.Clips, state.value.panel)
+        compose.scrollContainerToNode("editor-parameters", offsetInput)
+        compose.onNode(offsetInput)
+            .assertIsDisplayed()
+            .assertTextContains("1..")
+            .assertIsFocused()
+        assertEquals("1..", state.value.offsetInput)
+        assertTrue(state.value.offsetError)
         assertEquals(1_700_000L, playback.timeUs())
+        // 焦点恢复后输入框仍可继续编辑，且错误态随输入实时更新。
+        compose.onNode(offsetInput).performTextReplacement("2.5")
+        compose.waitForIdle()
+        assertEquals("2.5", state.value.offsetInput)
+        assertFalse(state.value.offsetError)
+        compose.onNode(offsetInput).performTextReplacement("1..")
+        compose.waitForIdle()
+        assertEquals("1..", state.value.offsetInput)
+        assertTrue(state.value.offsetError)
     }
 
     @Test
