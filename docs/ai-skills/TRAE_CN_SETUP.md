@@ -37,7 +37,7 @@
 
 - 已验证：原有四个 Skill 均可被 Skill 工具按名称加载，`SKILL.md` frontmatter（`name` + `description`）解析正常。
 - `muke-oppo-install-automation` 于 2026-12-21 新增到 `.trae/skills/`；需在新会话或重新加载项目 Skills 后验证 Skill 工具发现，当前已按相同格式同步到 `docs/ai-skills/skills/`。
-- `muke-vivo-install-automation` 于 2026-12-23 新增到 `.trae/skills/` 并同步到 `docs/ai-skills/skills/`；配套脚本 `tools/vivo-install-automation.sh` 已在 iQOO Neo 10（V2463A / Android 17 / Funtouch 17.0）实测通过。
+- `muke-vivo-install-automation` 于 2026-12-23 新增到 `.trae/skills/` 并同步到 `docs/ai-skills/skills/`；配套脚本 `tools/vivo-install-automation.sh` 已在 iQOO Neo 10（V2463A / Android 17 / Funtouch 17.0）实测通过；`tools/vivo-device-test.sh` 用于按方法隔离运行 headless 用例以规避 vivo fast_freezer（Issue #173）。
 - 已新增 `.trae/rules/06-skills.md` 承载按需路由规则，使智能体根据任务选择 1～3 个 Skill。
 - `docs/ai-skills/skills/` 保留为源文档包；修改 Skill 内容时需同步 `.trae/skills/`。
 - 若需全局可用，也可复制到用户级 `~/.trae-cn/skills/<name>/`，但本项目不要求。

@@ -801,6 +801,32 @@ class ClipsPanelWorkflowTest {
     }
 
     @Test
+    fun smallScreenFont2xKeepsClipDialogScrollableAndActionsReachable() {
+        val clips = listOf(
+            ProjectClip(
+                "a",
+                "很长的片段标题用于验证小屏大字体下不遮挡关键操作",
+                ExportRange(2_000_000L, 4_000_000L),
+            ),
+        )
+        val editor = mutableStateOf(state(clips = clips))
+        val playback = EditorPlayback(mutableLongStateOf(0L))
+        showWorkspace(editor, playback, editorState = editor, compact = true, fontScale = 2f)
+        compose.onNodeWithTag("clip.a.edit").performScrollTo().assertIsDisplayed().performClick()
+        compose.waitForIdle()
+        // 底部操作固定可见；中间内容区在高度受限时可滚动到末尾字段与时长摘要。
+        compose.onNodeWithTag("clip-edit-save").assertIsDisplayed()
+        compose.onNodeWithTag("clip-edit-cancel").assertIsDisplayed()
+        compose.onNodeWithTag("clip-edit-end-playhead").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("clip-edit-duration").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("clip-edit-save").assertIsDisplayed()
+        compose.onNodeWithTag("clip-edit-title").performTextReplacement("2倍字体改名")
+        compose.onNodeWithTag("clip-edit-save").performClick()
+        compose.waitForIdle()
+        assertEquals("2倍字体改名", editor.value.clips.single().title)
+    }
+
+    @Test
     fun smallScreenLargeFontKeepsClipActionsAndDialogReachable() {
         val clips = listOf(
             ProjectClip("a", "很长的片段标题用于验证小屏大字体下不遮挡关键操作", ExportRange(2_000_000L, 4_000_000L)),

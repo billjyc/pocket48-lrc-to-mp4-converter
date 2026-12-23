@@ -60,7 +60,7 @@
 | 360dp + 2.0 字体（真机覆盖） | PASS：文字节点 `滚动` 边界 `[918,1280][1032,1355]`，未越界 | [05-small-360dp-font20.png](screenshots/05-small-360dp-font20.png) |
 | 物理 360dp 小屏（iQOO Neo 10，1080×2376@480dpi） | PASS：首页 / 工作台 / 深色 / 2.0 字体布局完整；2.0 字体下预览时间码尾部与音量图标轻微重叠 | [11-iqoo-home-360dp.png](screenshots/11-iqoo-home-360dp.png)、[12-iqoo-workspace-dark-360dp.png](screenshots/12-iqoo-workspace-dark-360dp.png)、[13-iqoo-workspace-dark-font20-360dp.png](screenshots/13-iqoo-workspace-dark-font20-360dp.png) |
 | 深色主题 | PASS | [03-workspace-dark.png](screenshots/03-workspace-dark.png)、[04-settings-theme-dark.png](screenshots/04-settings-theme-dark.png)、iQOO 见上 |
-| 软键盘遮挡 | 新建项目弹层 PASS（`mInputShown=true`，主操作仍在键盘上方）；**新建/编辑片段对话框 P2 遮挡**（360dp 下 1.0 字体按钮被键盘覆盖、2.0 字体内容与按钮均被覆盖，收起键盘后可操作；Issue #172） | [06-ime-sheet.png](screenshots/06-ime-sheet.png)、[14-iqoo-ime-newproject-360dp.png](screenshots/14-iqoo-ime-newproject-360dp.png)、[15-iqoo-clip-dialog-ime-font10.png](screenshots/15-iqoo-clip-dialog-ime-font10.png)、[16-iqoo-clip-dialog-ime-font20.png](screenshots/16-iqoo-clip-dialog-ime-font20.png) |
+| 软键盘遮挡 | 新建项目弹层 PASS（`mInputShown=true`，主操作仍在键盘上方）；**新建/编辑片段对话框 PASS（#172 已修复）**：全屏 `Dialog` + `WindowInsets.safeDrawing`，IME 弹出时对话框收缩到键盘上方、内容区滚动、底部按钮固定可见（360dp 下 1.0/2.0 字体 iQOO 真机复验；修复前见 15/16，修复后见 17/18） | [06-ime-sheet.png](screenshots/06-ime-sheet.png)、[14-iqoo-ime-newproject-360dp.png](screenshots/14-iqoo-ime-newproject-360dp.png)、[15-iqoo-clip-dialog-ime-font10.png](screenshots/15-iqoo-clip-dialog-ime-font10.png)、[16-iqoo-clip-dialog-ime-font20.png](screenshots/16-iqoo-clip-dialog-ime-font20.png)、[17-iqoo-clip-ime-fixed-font10.png](screenshots/17-iqoo-clip-ime-fixed-font10.png)、[18-iqoo-clip-ime-fixed-font20.png](screenshots/18-iqoo-clip-ime-fixed-font20.png) |
 | 返回键 | 工作台 → 首页 → 退出应用（两级） | 真机操作记录 |
 | 权限拒绝/重新授权、导出期页面状态 | 复用 D3-04 受控异常注入 | `docs/management/d3-04/` |
 
@@ -130,10 +130,13 @@
 | 统一工作台/适配 UI | 18/20（2 项为 #171 夹具问题，与 API 36 模拟器一致） |
 
 现象与缺陷：
-- 单次 instrumentation 连续执行导出/下载用例可能中途停滞，拆分后全部通过 → Issue
-  [#173](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/173)（P3，测试执行环境）。
-- 360dp 下「新建片段」对话框输入法遮挡底部按钮 → Issue
-  [#172](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/172)（P2，非阻断，收起键盘可操作）。
+- **#173 已定位并修复**（P3）：根因是 vivo `fast_freezer` 冻结无可见 Activity 的后台 instrumentation 进程
+  （`am_app_frozen ... from fast_freezer`，全部线程 `do_freezer_trap`）；新增
+  [tools/vivo-device-test.sh](../../../tools/vivo-device-test.sh) 按方法隔离独立进程运行，
+  复验 `Ue07ProjectExportDeviceTest` 7/7、`RealHlsMediaDeviceTest` 13/13 均通过。
+- **#172 已修复**（P2）：360dp 下「新建/编辑片段」对话框改为全屏 `Dialog` + `safeDrawing` inset，
+  IME 弹出时内容区滚动、操作按钮固定可见；`ClipsPanelWorkflowTest` 18/18（含新增 2.0 字体用例）与
+  iQOO 真机 1.0/2.0 字体复验通过。
 - 旧夹具问题 #171 在 iQOO 复现（line 347 / line 230），产品经手动复核正常。
 
 完整记录：[evidence/vivo-execution.txt](evidence/vivo-execution.txt)。

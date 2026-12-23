@@ -57,8 +57,11 @@ ANDROID_SERIAL=<序列号> bash tools/vivo-install-automation.sh install \
 
 脚本只处理已通过 `ANDROID_SERIAL` 选定的单台设备；不要在其他已连接设备上执行点击。
 
-## 第二步补充：运行仪器化测试的前台要求（vivo 实测）
-vivo/iQOO 默认拦截后台启动 Activity：直接执行 `am instrument` 时，Compose 测试自带的 Activity 无法弹出，测试日志停在 `run started` 后无进展。运行真机 UI 测试前先让应用处于前台：
+## 第二步补充：运行仪器化测试的前台要求与 fast_freezer 规避（vivo 实测）
+vivo/iQOO 有两类会影响仪器化测试的行为，需分别处理：
+
+1. **后台启动 Activity 限制（UI / Compose 用例）**
+   直接执行 `am instrument` 时，Compose 测试自带的 Activity 无法弹出，测试日志停在 `run started` 后进程被冻结。运行 UI 测试前先短暂拉起 MainActivity 再执行 instrument：
 
 ```bash
 export ANDROID_SERIAL=<序列号>
@@ -69,8 +72,26 @@ adb shell am instrument -w -e class <测试类> \
   com.pockt48.lrc_to_cc_video.debug.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-- 已在 iQOO Neo 10（V2463A / Android 17 / Funtouch 17.0）验证：先 `am start` 后 UI 测试正常执行；不先启动则会一直卡在 `run started`。
-- 若测试进程卡住，先 `adb shell am force-stop com.pockt48.lrc_to_cc_video.debug` 再重新按上述顺序执行。
+2. **fast_freezer 冻结后台无界面进程（导出 / 下载 / HLS 等 headless 用例，Issue #173）**
+   `am instrument` 启动时会重启被测进程（事件 `am_kill ... due to start instr`），提前拉起的 MainActivity 不会保持前台；
+   无可见 Activity 的 headless 用例连续运行约 5–11 秒后，系统会执行 `am_app_frozen ... from fast_freezer`，
+   进程内全部线程停在 `do_freezer_trap`，表现为用例中途停滞、无失败断言（`ExportCoordinator` 停在 `Initializing` 等阶段）。
+   **在仪器化运行期间手动拉起 MainActivity 又会让导出用例接入前台门禁，产生 `导出需要保持幕刻在前台` 或等待进度界面而超时。**
+
+   解决方式：用 `tools/vivo-device-test.sh` 把用例按方法拆到独立 instrumentation 进程，每个方法都在冻结窗口内完成：
+
+```bash
+# 查看设备 / 列出类内 @Test 方法
+bash tools/vivo-device-test.sh status
+bash tools/vivo-device-test.sh list Ue07ProjectExportDeviceTest
+# 按方法隔离运行（类内方法自动解析；每个方法新进程，默认 120s 超时）
+bash tools/vivo-device-test.sh run --timeout 60 Ue07ProjectExportDeviceTest
+# 已验证：Ue07ProjectExportDeviceTest 7/7 通过（39s）；RealHlsMediaDeviceTest 13/13 通过
+```
+
+- 已在 iQOO Neo 10（V2463A / Android 17 / Funtouch 17.0）验证：UI 用例先 `am start` 后正常执行；导出/下载类多方法批次被 fast_freezer 冻结，按方法隔离后全部通过。
+- 依赖同进程跨方法状态或需要人工强杀的两阶段用例（如 `RealHlsProcessDeathDeviceTest`）不要按方法拆，按原方式独立批次运行。
+- 若测试进程卡住，先 `adb shell am force-stop com.pockt48.lrc_to_cc_video.debug` 与 `.debug.test` 再重试。
 
 ## 第三步：仍需确认的安装页（脚本未覆盖时的手工兜底）
 1. 轮询前台窗口：
