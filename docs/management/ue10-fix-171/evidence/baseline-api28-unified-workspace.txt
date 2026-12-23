@@ -1,0 +1,27 @@
+
+com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest:
+Error in temporaryTimingInputAndFocusSurvivePanelSwitchesAndFullscreen(com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest):
+java.lang.AssertionError: Action performScrollTo() failed.
+Reason: Expected exactly '1' node but could not find any node that satisfies: (TestTag = 'clip.offset.input')
+
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode(SemanticsNodeInteraction.kt:84)
+	at androidx.compose.ui.test.ActionsKt.performScrollTo(Actions.kt:81)
+	at com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest.temporaryTimingInputAndFocusSurvivePanelSwitchesAndFullscreen(UnifiedWorkspaceTest.kt:332)
+
+
+Time: 2.908
+There was 1 failure:
+1) temporaryTimingInputAndFocusSurvivePanelSwitchesAndFullscreen(com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest)
+java.lang.AssertionError: Action performScrollTo() failed.
+Reason: Expected exactly '1' node but could not find any node that satisfies: (TestTag = 'clip.offset.input')
+
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode(SemanticsNodeInteraction.kt:84)
+	at androidx.compose.ui.test.ActionsKt.performScrollTo(Actions.kt:81)
+	at com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest.temporaryTimingInputAndFocusSurvivePanelSwitchesAndFullscreen(UnifiedWorkspaceTest.kt:332)
+
+FAILURES!!!
+Tests run: 1,  Failures: 1

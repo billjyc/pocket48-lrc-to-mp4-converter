@@ -1,0 +1,22 @@
+compose regression start: device=DEVICE-API36-01 repeat=10 timeout=120s
+[DEVICE-API36-01] [com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest#temporaryTimingInputAndFocusSurvivePanelSwitchesAndFullscreen] round 1/10 PASS executed=1 passed=1 failed=0 skipped=0 elapsed=28s exit=0
+[DEVICE-API36-01] [com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest#temporaryTimingInputAndFocusSurvivePanelSwitchesAndFullscreen] round 2/10 PASS executed=1 passed=1 failed=0 skipped=0 elapsed=32s exit=0
+[DEVICE-API36-01] [com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest#temporaryTimingInputAndFocusSurvivePanelSwitchesAndFullscreen] round 3/10 PASS executed=1 passed=1 failed=0 skipped=0 elapsed=31s exit=0
+[DEVICE-API36-01] [com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest#temporaryTimingInputAndFocusSurvivePanelSwitchesAndFullscreen] round 4/10 PASS executed=1 passed=1 failed=0 skipped=0 elapsed=19s exit=0
+[DEVICE-API36-01] [com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest#temporaryTimingInputAndFocusSurvivePanelSwitchesAndFullscreen] round 5/10 PASS executed=1 passed=1 failed=0 skipped=0 elapsed=18s exit=0
+[DEVICE-API36-01] [com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest#temporaryTimingInputAndFocusSurvivePanelSwitchesAndFullscreen] round 6/10 PASS executed=1 passed=1 failed=0 skipped=0 elapsed=15s exit=0
+[DEVICE-API36-01] [com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest#temporaryTimingInputAndFocusSurvivePanelSwitchesAndFullscreen] round 7/10 PASS executed=1 passed=1 failed=0 skipped=0 elapsed=21s exit=0
+[DEVICE-API36-01] [com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest#temporaryTimingInputAndFocusSurvivePanelSwitchesAndFullscreen] round 8/10 PASS executed=1 passed=1 failed=0 skipped=0 elapsed=16s exit=0
+[DEVICE-API36-01] [com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest#temporaryTimingInputAndFocusSurvivePanelSwitchesAndFullscreen] round 9/10 PASS executed=1 passed=1 failed=0 skipped=0 elapsed=22s exit=0
+[DEVICE-API36-01] [com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest#temporaryTimingInputAndFocusSurvivePanelSwitchesAndFullscreen] round 10/10 PASS executed=1 passed=1 failed=0 skipped=0 elapsed=14s exit=0
+[DEVICE-API36-01] [com.pockt48.lrc_to_cc_video.ui.reviewfix.D3ReviewFix390DpUiTest#galleryReachableAt390DpAllFontScalesAndThemes] round 1/10 PASS executed=1 passed=1 failed=0 skipped=0 elapsed=9s exit=0
+[DEVICE-API36-01] [com.pockt48.lrc_to_cc_video.ui.reviewfix.D3ReviewFix390DpUiTest#galleryReachableAt390DpAllFontScalesAndThemes] round 2/10 PASS executed=1 passed=1 failed=0 skipped=0 elapsed=9s exit=0
+[DEVICE-API36-01] [com.pockt48.lrc_to_cc_video.ui.reviewfix.D3ReviewFix390DpUiTest#galleryReachableAt390DpAllFontScalesAndThemes] round 3/10 PASS executed=1 passed=1 failed=0 skipped=0 elapsed=9s exit=0
+[DEVICE-API36-01] [com.pockt48.lrc_to_cc_video.ui.reviewfix.D3ReviewFix390DpUiTest#galleryReachableAt390DpAllFontScalesAndThemes] round 4/10 PASS executed=1 passed=1 failed=0 skipped=0 elapsed=9s exit=0
+[DEVICE-API36-01] [com.pockt48.lrc_to_cc_video.ui.reviewfix.D3ReviewFix390DpUiTest#galleryReachableAt390DpAllFontScalesAndThemes] round 5/10 PASS executed=1 passed=1 failed=0 skipped=0 elapsed=9s exit=0
+[DEVICE-API36-01] [com.pockt48.lrc_to_cc_video.ui.reviewfix.D3ReviewFix390DpUiTest#galleryReachableAt390DpAllFontScalesAndThemes] round 6/10 PASS executed=1 passed=1 failed=0 skipped=0 elapsed=9s exit=0
+[DEVICE-API36-01] [com.pockt48.lrc_to_cc_video.ui.reviewfix.D3ReviewFix390DpUiTest#galleryReachableAt390DpAllFontScalesAndThemes] round 7/10 PASS executed=1 passed=1 failed=0 skipped=0 elapsed=9s exit=0
+[DEVICE-API36-01] [com.pockt48.lrc_to_cc_video.ui.reviewfix.D3ReviewFix390DpUiTest#galleryReachableAt390DpAllFontScalesAndThemes] round 8/10 PASS executed=1 passed=1 failed=0 skipped=0 elapsed=8s exit=0
+[DEVICE-API36-01] [com.pockt48.lrc_to_cc_video.ui.reviewfix.D3ReviewFix390DpUiTest#galleryReachableAt390DpAllFontScalesAndThemes] round 9/10 PASS executed=1 passed=1 failed=0 skipped=0 elapsed=7s exit=0
+[DEVICE-API36-01] [com.pockt48.lrc_to_cc_video.ui.reviewfix.D3ReviewFix390DpUiTest#galleryReachableAt390DpAllFontScalesAndThemes] round 10/10 PASS executed=1 passed=1 failed=0 skipped=0 elapsed=7s exit=0
+summary: total=20 passed=20 failed=0 pass_rate=100.0% elapsed=303s

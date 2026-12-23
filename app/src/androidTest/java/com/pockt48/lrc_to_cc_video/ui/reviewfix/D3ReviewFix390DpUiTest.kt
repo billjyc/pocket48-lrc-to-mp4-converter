@@ -20,7 +20,12 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -28,10 +33,13 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAccountScope
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudioUploadStage
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiClipExportItem
@@ -88,6 +96,7 @@ import com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterAccountUi
 import com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterScreen
 import com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterUiState
 import com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskDetailScreen
+import com.pockt48.lrc_to_cc_video.ui.scrollLazyListToNode
 import com.pockt48.lrc_to_cc_video.ui.theme.LrcToCcVideoTheme
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.onSubscription
@@ -175,6 +184,8 @@ class D3ReviewFix390DpUiTest {
 
     @Test
     fun galleryReachableAt390DpAllFontScalesAndThemes() {
+        val completedTitle = "非常长的已导出作品文件名_2026年12月22日_直播回放高光合集_最终版.mp4"
+        val incompleteTitle = "已失效的超长回放作品名称_需要用户确认后再处理.mp4"
         val model = GalleryViewModel(
             FakeGallery(
                 listOf(
@@ -187,7 +198,7 @@ class D3ReviewFix390DpUiTest {
                         720,
                         "幕刻",
                         2_000,
-                        displayName = "非常长的已导出作品文件名_2026年12月22日_直播回放高光合集_最终版.mp4",
+                        displayName = completedTitle,
                     ),
                     GalleryVideo(
                         "content://review/missing",
@@ -198,12 +209,14 @@ class D3ReviewFix390DpUiTest {
                         720,
                         "幕刻",
                         1_000,
-                        displayName = "已失效的超长回放作品名称_需要用户确认后再处理.mp4",
+                        displayName = incompleteTitle,
                         available = false,
                     ),
                 ),
             ),
         )
+        val actionsLabel = InstrumentationRegistry.getInstrumentation().targetContext
+            .getString(R.string.phase8_work_actions)
         var config by mutableStateOf(configs.first())
         compose.setContent {
             Scaled390(config) {
@@ -223,11 +236,30 @@ class D3ReviewFix390DpUiTest {
             compose.runOnIdle { config = cfg }
             compose.waitForIdle()
             compose.onNodeWithTag("works-task-center").assertIsDisplayed().assertHasClickAction()
-            compose.onNodeWithTag("works-search").assertExists()
             compose.onNodeWithTag("works-list").assertExists()
-            compose.onNodeWithTag("works-incomplete-section").performScrollTo().assertExists()
-            compose.onNodeWithText("已失效的超长回放作品名称_需要用户确认后再处理.mp4", substring = true)
-                .performScrollTo().assertExists()
+            // 每个配置从列表顶部开始，隔离上一配置遗留的滚动位置。
+            compose.onNodeWithTag("works-list").performScrollToIndex(0)
+            compose.waitForIdle()
+            compose.onNodeWithTag("works-search").assertExists().assertIsDisplayed()
+
+            val completedCard = hasTestTag("works-card") and
+                hasAnyDescendant(hasText(completedTitle, substring = true))
+            compose.scrollLazyListToNode("works-list", completedCard)
+            compose.onNodeWithText(completedTitle, substring = true).assertExists().assertIsDisplayed()
+            compose.onNode(
+                hasContentDescription(actionsLabel) and hasAnyAncestor(completedCard) and hasClickAction(),
+            ).assertIsDisplayed()
+
+            compose.scrollLazyListToNode("works-list", hasTestTag("works-incomplete-section"))
+            compose.onNodeWithTag("works-incomplete-section").assertExists().assertIsDisplayed()
+
+            val incompleteCard = hasTestTag("works-card") and
+                hasAnyDescendant(hasText(incompleteTitle, substring = true))
+            compose.scrollLazyListToNode("works-list", incompleteCard)
+            compose.onNodeWithText(incompleteTitle, substring = true).assertExists().assertIsDisplayed()
+            compose.onNode(
+                hasContentDescription(actionsLabel) and hasAnyAncestor(incompleteCard) and hasClickAction(),
+            ).assertIsDisplayed()
         }
     }
 
@@ -399,6 +431,8 @@ class D3ReviewFix390DpUiTest {
 
     @Test
     fun redownloadConfirmDialogAt390DpAllFontsThemes() {
+        val cancelLabel = InstrumentationRegistry.getInstrumentation().targetContext
+            .getString(android.R.string.cancel)
         var config by mutableStateOf(configs.first())
         compose.setContent {
             Scaled390(config) {
@@ -427,7 +461,7 @@ class D3ReviewFix390DpUiTest {
             compose.onNodeWithText("重新解析并下载？").assertExists()
             compose.onNodeWithText("不会自动替换", substring = true).assertExists()
             compose.onNodeWithTag("replay.redownload.confirm").assertIsDisplayed().assertHasClickAction()
-            compose.onNodeWithText("取消").assertExists().assertHasClickAction()
+            compose.onNodeWithText(cancelLabel).assertExists().assertHasClickAction()
         }
     }
 
