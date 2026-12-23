@@ -1,0 +1,22 @@
+{
+  "device": "HUAWEI NOH-AN00",
+  "sdk": 31,
+  "phase": "phase2",
+  "account": "alice",
+  "liveId": "1341159893559480320",
+  "localDataCleared": true,
+  "bobLookupStatus": "not_found",
+  "bobLeakedJobId": false,
+  "bobSyncRejected": true,
+  "aliceReloginRecovered": true,
+  "jobId": "job_b98191ca0ea09c5c036890b934654d61",
+  "resultVersion": 2,
+  "summaryHashMatched": true,
+  "highlightsHashMatched": true,
+  "localCacheBindingAbsent": true,
+  "localReviewRecovered": false,
+  "expectedEditedStartMs": 1500,
+  "expectedEditedEndMs": 4500,
+  "localReviewLoadType": "Missing",
+  "resultHash": "ba4c0e18c1afa24df2ddb3591f4d26f2a668b9269fcc62bcf7603e6433594fcc"
+}

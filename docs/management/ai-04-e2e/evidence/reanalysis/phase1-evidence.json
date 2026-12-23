@@ -1,0 +1,22 @@
+{
+  "device": "HUAWEI NOH-AN00",
+  "sdk": 31,
+  "phase": "phase1",
+  "account": "alice",
+  "liveId": "1341159893559480320",
+  "jobId": "job_1f5910e02faabaefc6e4dbf6fd1ee415",
+  "resultVersion": 2,
+  "summaryHash": "e6697ac1b78a504bbe48006d9958d886ee95e10de57c6cdd5970b6cfa91fafb9",
+  "highlightsHash": "e7ac70bc1f92614baea8a84bb9ebb32b0b75ce08b1dd3a698f7b8b58c795ab31",
+  "resultHash": "e80260da6a2bed4b7bf14074417c52ecdeb8e0ea308c7d97244586f663e7948d",
+  "highlightId": "h_dcab4aa8d291e8d191676f3e35b64469",
+  "originalStartMs": 1000,
+  "originalEndMs": 5000,
+  "editedStartMs": 1500,
+  "editedEndMs": 4500,
+  "reviewPersistedLocally": true,
+  "uploadId": "up_13140dcc3d1ad034550a86a2ad4ffd20",
+  "summaryOverview": "主播与观众进行了日常互动分享，并回答了观众提问。",
+  "chapters": 2,
+  "highlights": 1
+}

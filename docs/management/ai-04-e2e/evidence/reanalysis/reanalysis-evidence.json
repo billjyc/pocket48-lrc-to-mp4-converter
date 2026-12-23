@@ -1,0 +1,11 @@
+{
+  "device": "HUAWEI NOH-AN00",
+  "sdk": 31,
+  "phase": "reanalysis",
+  "liveId": "1341159893559480320",
+  "jobId": "job_1f5910e02faabaefc6e4dbf6fd1ee415",
+  "baseResultVersion": 2,
+  "newResultVersion": 3,
+  "reanalysisStatus": "queued",
+  "finalStatus": "completed"
+}

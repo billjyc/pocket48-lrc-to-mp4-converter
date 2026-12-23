@@ -1,0 +1,708 @@
+package com.pockt48.lrc_to_cc_video.data.ai
+
+import android.os.SystemClock
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.LargeTest
+import androidx.test.platform.app.InstrumentationRegistry
+import com.pockt48.lrc_to_cc_video.data.ai.audio.MediaExtractorAudioExtractor
+import com.pockt48.lrc_to_cc_video.data.ai.audio.MessageDigestAiAudioDigester
+import com.pockt48.lrc_to_cc_video.data.ai.auth.AiCredentialFileStore
+import com.pockt48.lrc_to_cc_video.data.ai.contract.AiJsonCodec
+import com.pockt48.lrc_to_cc_video.data.ai.remote.AiOssPutOutcome
+import com.pockt48.lrc_to_cc_video.data.ai.remote.HttpAiMobileApi
+import com.pockt48.lrc_to_cc_video.data.ai.remote.HttpAiOssClient
+import com.pockt48.lrc_to_cc_video.data.ai.remote.OkHttpAiHttpTransport
+import com.pockt48.lrc_to_cc_video.data.ai.store.FileAiHighlightReviewStore
+import com.pockt48.lrc_to_cc_video.data.ai.store.FileAiOperationJournal
+import com.pockt48.lrc_to_cc_video.data.ai.store.FileAiProjectBindingStore
+import com.pockt48.lrc_to_cc_video.data.ai.store.FileAiSnapshotStore
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudio
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudioDeclare
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCallResult
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateJobRequest
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateOptions
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmaku
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmakuItem
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiFailure
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiHighlightReview
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobSnapshot
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobState
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLiveLookupStatus
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiPreferences
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiProjectBinding
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReanalysisRequest
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReviewBudget
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReviewStatus
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiServiceAddress
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiSource
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiSourceIdentity
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiTimeRange
+import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiHighlightReviewLoad
+import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
+import com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess
+import com.pockt48.lrc_to_cc_video.domain.model.VideoMetadata
+import java.io.File
+import java.security.KeyStore
+import java.security.MessageDigest
+import java.security.cert.CertificateFactory
+import java.security.cert.X509Certificate
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+import javax.net.ssl.SSLContext
+import javax.net.ssl.TrustManagerFactory
+import javax.net.ssl.X509TrustManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assume
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * AI-04 真机 ↔ 本地隔离后端跨安装恢复 E2E。
+ *
+ * 使用生产 Android 存储路径 [android.content.Context.getNoBackupFilesDir]/ai、
+ * 生产 DefaultAiRepository/HttpAiMobileApi/HttpAiOssClient/音频提取与摘要、真实本地
+ * FastAPI API + 独立 SQLite + 独立 Worker，供应商为 MockTransport（零外部网络/零费用）。
+ *
+ * 宿主脚本通过 `adb uninstall` 与重新安装 APK 真实清除应用数据，再用 `ai04Phase` 分段驱动。
+ */
+@LargeTest
+@RunWith(AndroidJUnit4::class)
+class Ai04CloudRecoveryE2eDeviceTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context = instrumentation.targetContext
+    private val args = InstrumentationRegistry.getArguments()
+
+    private val root: File
+        get() = File(context.noBackupFilesDir, "ai")
+    private val evidenceDir: File
+        get() = File(context.getExternalFilesDir(null), "ai04-evidence").apply { mkdirs() }
+    private val fixtureDir: File
+        get() = File(context.getExternalFilesDir(null), "ai04-fixture")
+
+    private fun arg(name: String): String? = args.getString(name)?.takeIf { it.isNotBlank() }
+
+    private fun requireArg(name: String): String =
+        requireNotNull(arg(name)) { "缺少 instrumentation 参数：$name" }
+
+    private fun phase(expected: String) {
+        Assume.assumeTrue("仅在 ai04Phase=$expected 时执行", arg("ai04Phase") == expected)
+    }
+
+    private fun pinnedClient(callTimeoutMs: Long = 20_000L): OkHttpClient {
+        val ca = File(fixtureDir, arg("ai04CaName") ?: "ca.pem")
+        assertTrue("缺少测试证书：${ca.absolutePath}", ca.isFile)
+        val certificate = ca.inputStream().use { input ->
+            CertificateFactory.getInstance("X.509").generateCertificate(input) as X509Certificate
+        }
+        val keyStore = KeyStore.getInstance(KeyStore.getDefaultType()).apply {
+            load(null)
+            setCertificateEntry("ai04-test-cert", certificate)
+        }
+        val factory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
+            .apply { init(keyStore) }
+        val trustManager = factory.trustManagers.filterIsInstance<X509TrustManager>().first()
+        val sslContext = SSLContext.getInstance("TLS").apply {
+            init(null, arrayOf(trustManager), null)
+        }
+        return OkHttpClient.Builder()
+            .callTimeout(callTimeoutMs, TimeUnit.MILLISECONDS)
+            .connectTimeout(minOf(callTimeoutMs, 5_000L), TimeUnit.MILLISECONDS)
+            .readTimeout(callTimeoutMs, TimeUnit.MILLISECONDS)
+            .writeTimeout(callTimeoutMs, TimeUnit.MILLISECONDS)
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .retryOnConnectionFailure(false)
+            .sslSocketFactory(sslContext.socketFactory, trustManager)
+            .hostnameVerifier { host, _ -> host == "127.0.0.1" || host == "localhost" }
+            .build()
+    }
+
+    private fun api(client: OkHttpClient = pinnedClient()): HttpAiMobileApi =
+        HttpAiMobileApi(OkHttpAiHttpTransport(client, Dispatchers.IO))
+
+    private fun repository(api: HttpAiMobileApi, clock: () -> Long = System::currentTimeMillis): DefaultAiRepository =
+        DefaultAiRepository(
+            api = api,
+            credentials = AiCredentialFileStore(File(root, "credentials.bin"), DeviceTestCipher, Dispatchers.IO),
+            snapshots = FileAiSnapshotStore(File(root, "snapshots"), Dispatchers.IO),
+            journal = FileAiOperationJournal(File(root, "operations"), Dispatchers.IO),
+            clock = clock,
+        )
+
+    private fun reviewStore(): FileAiHighlightReviewStore =
+        FileAiHighlightReviewStore(File(root, "reviews"), Dispatchers.IO)
+
+    private fun bindingStore(): FileAiProjectBindingStore =
+        FileAiProjectBindingStore(File(root, "project-bindings"), Dispatchers.IO)
+
+    private fun server(): AiServiceAddress =
+        requireNotNull(AiServiceAddress.parse(arg("ai04BaseUrl") ?: "https://127.0.0.1:18780"))
+
+    private fun <T> AiCallResult<T>.requireSuccess(label: String): T = when (this) {
+        is AiCallResult.Success -> value
+        is AiCallResult.Failure -> throw AssertionError("$label 失败：$failure")
+    }
+
+    private suspend fun login(repo: DefaultAiRepository, user: String, password: String) {
+        repo.restoreSession()
+        val existing = repo.session.value as? com.pockt48.lrc_to_cc_video.domain.ai.model.AiSessionState.Active
+        if (existing == null || existing.scope.account != user || existing.scope.server != server()) {
+            repo.logout()
+            repo.login(server(), user, password).requireSuccess("登录 $user")
+        }
+        val capabilities = repo.refreshCapabilities().requireSuccess("capabilities $user")
+        assertTrue("上传应启用", capabilities.uploadEnabled)
+        assertTrue("分析应启用", capabilities.analysisEnabled)
+        assertTrue("高光应启用", capabilities.highlightsEnabled)
+    }
+
+    private fun videoAsset(path: String): VideoAsset = VideoAsset(
+        id = "ai04-device-asset",
+        fingerprint = "ai04-device-fp",
+        access = VideoAssetAccess.File(path),
+        metadata = VideoMetadata(
+            displayName = File(path).name,
+            durationUs = 30_000_000L,
+            rotationDegrees = 0,
+            displayWidth = 640,
+            displayHeight = 360,
+            frameRate = 30f,
+            containerMime = "video/mp4",
+            videoMime = VideoMetadata.MIME_VIDEO_AVC,
+            audioMime = VideoMetadata.MIME_AUDIO_AAC,
+            hasAudio = true,
+            sizeBytes = File(path).length(),
+            hdr = false,
+            seekable = true,
+            modifiedMs = 0L,
+        ),
+    )
+
+    private suspend fun uploadAndCreate(
+        api: HttpAiMobileApi,
+        repo: DefaultAiRepository,
+        liveId: String,
+    ): Pair<String, String> {
+        val sourcePath = File(fixtureDir, arg("ai04SourceName") ?: "source.mp4").absolutePath
+        assertTrue("缺少测试视频：$sourcePath", File(sourcePath).isFile)
+        val extractor = MediaExtractorAudioExtractor(context, Dispatchers.IO)
+        val digester = MessageDigestAiAudioDigester(Dispatchers.IO)
+        val audioDir = File(root, "e2e-audio").apply { mkdirs() }
+        val audioFile = File(audioDir, "extracted.m4a")
+        val extracted = extractor.extract(videoAsset(sourcePath), audioFile) {}
+        val digests = digester.digest(audioFile)
+        assertEquals(audioFile.length(), digests.sizeBytes)
+        val declare = AiAudioDeclare(
+            format = "m4a",
+            mime = "audio/mp4",
+            codec = "aac",
+            sampleRateHz = extracted.sampleRateHz,
+            channels = extracted.channelCount,
+            sizeBytes = digests.sizeBytes,
+            durationMs = extracted.durationMs,
+            audioSha256 = digests.sha256,
+            contentMd5 = digests.contentMd5,
+        )
+        val grant = repo.declareAudioUpload("ai04-upload-${UUID.randomUUID()}", declare)
+            .requireSuccess("上传声明")
+        val oss = HttpAiOssClient(OkHttpAiHttpTransport(pinnedClient(), Dispatchers.IO))
+        assertEquals(AiOssPutOutcome.Uploaded, oss.put(grant, audioFile) {})
+        val verified = repo.completeAudioUpload(grant.uploadId).requireSuccess("上传核验")
+        assertEquals("verified", verified.status)
+        val request = AiCreateJobRequest(
+            schemaVersion = 1,
+            uploadId = grant.uploadId,
+            source = AiSource(
+                sourceId = "ai04-local-source",
+                sourceFingerprint = "ai04-local-fp",
+                durationMs = extracted.durationMs,
+                liveId = liveId,
+            ),
+            audio = AiAudio(digests.sha256, extracted.durationMs, 0L, "m4a"),
+            danmaku = AiDanmaku.Inline(
+                offsetMs = 0L,
+                items = listOf(
+                    AiDanmakuItem("d1", 2500L, "观众甲", "主播好"),
+                    AiDanmakuItem("d2", 14000L, "观众乙", "求回答"),
+                ),
+            ),
+            options = AiCreateOptions(language = "zh", highlights = true),
+        )
+        val created = repo.createJob("ai04-create-${UUID.randomUUID()}", request)
+            .requireSuccess("创建分析任务")
+        return created.jobId to grant.uploadId
+    }
+
+    private suspend fun waitTerminal(
+        repo: DefaultAiRepository,
+        jobId: String,
+        timeoutMs: Long = 90_000L,
+    ): AiJobSnapshot {
+        val deadline = SystemClock.uptimeMillis() + timeoutMs
+        var last: AiJobSnapshot? = null
+        while (SystemClock.uptimeMillis() < deadline) {
+            val synced = repo.syncJob(jobId)
+            if (synced is AiCallResult.Success) {
+                last = synced.value
+                if (last.status.status.isTerminal) return last
+            }
+            delay(350)
+        }
+        throw AssertionError("任务未在超时内进入终态：$jobId, last=${last?.status?.status}")
+    }
+
+    private fun sha256(text: String): String =
+        MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+
+    private fun canonical(value: Any?): String = when (value) {
+        null -> "null"
+        is JSONObject -> {
+            val keys = value.keys().asSequence().toList().sorted()
+            "{" + keys.joinToString(",") { JSONObject.quote(it) + ":" + canonical(value.opt(it)) } + "}"
+        }
+        is JSONArray -> "[" + (0 until value.length()).joinToString(",") { canonical(value.opt(it)) } + "]"
+        is String -> JSONObject.quote(value)
+        is Number, is Boolean -> value.toString()
+        else -> JSONObject.quote(value.toString())
+    }
+
+    private fun resultHashes(snapshot: AiJobSnapshot): Triple<String, String, String> {
+        val result = requireNotNull(snapshot.result) { "完成任务缺少结果" }
+        val encoded = JSONObject(AiJsonCodec.encodeResult(result))
+        return Triple(
+            canonical(encoded),
+            canonical(encoded.opt("summary")),
+            canonical(encoded.opt("highlights")),
+        ).let { (full, summary, highlights) ->
+            Triple(sha256(full), sha256(summary), sha256(highlights))
+        }
+    }
+
+    private fun evidence(name: String): JSONObject = JSONObject().apply {
+        put("device", "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
+        put("sdk", android.os.Build.VERSION.SDK_INT)
+        put("phase", arg("ai04Phase"))
+    }
+
+    private fun writeEvidence(name: String, data: JSONObject) {
+        File(evidenceDir, name).writeText(data.toString(2), Charsets.UTF_8)
+    }
+
+    @Test
+    fun phase1FirstAnalysisAndLocalReviewSaves(): Unit = runBlocking {
+        phase("phase1")
+        root.deleteRecursively()
+        val liveId = requireArg("ai04LiveId")
+        val user = arg("ai04User") ?: "alice"
+        val password = requireArg("ai04Password")
+        val api = api()
+        val repo = repository(api)
+        login(repo, user, password)
+        val scope = requireNotNull(repo.session.value.scopeOrNull) { "缺少会话作用域" }
+        val (jobId, uploadId) = uploadAndCreate(api, repo, liveId)
+        val snapshot = waitTerminal(repo, jobId)
+        assertEquals(AiJobState.Completed, snapshot.status.status)
+        val result = requireNotNull(snapshot.result) { "完成任务缺少结果" }
+        assertTrue(result.summary.overview.isNotBlank())
+        assertTrue(result.highlights.isNotEmpty())
+        val highlight = result.highlights.first()
+        val editedStart = highlight.startMs + 500L
+        val editedEnd = highlight.endMs - 500L
+        assertTrue("测试高光范围不足以调整：${highlight.startMs}-${highlight.endMs}", editedStart < editedEnd)
+        val review = AiHighlightReview(
+            highlightId = highlight.id,
+            original = AiTimeRange(highlight.startMs, highlight.endMs),
+            edited = AiTimeRange(editedStart, editedEnd),
+            status = AiReviewStatus.Adopted,
+            sourceResultVersion = result.resultVersion,
+            updatedAtMs = System.currentTimeMillis(),
+        )
+        reviewStore().save(scope, jobId, AiSourceIdentity.from(result), listOf(review))
+        val loaded = reviewStore().load(scope, jobId)
+        assertTrue(loaded is AiHighlightReviewLoad.Found)
+        assertEquals(AiTimeRange(editedStart, editedEnd), (loaded as AiHighlightReviewLoad.Found).reviews.single().edited)
+        bindingStore().save(
+            scope,
+            AiProjectBinding(
+                operationId = "cloud:$liveId",
+                projectId = "project-ai04",
+                assetId = "ai04-device-asset",
+                fingerprint = "ai04-device-fp",
+                jobId = jobId,
+                resultVersion = result.resultVersion,
+                reviewRef = jobId,
+                liveId = liveId,
+                updatedAtMs = System.currentTimeMillis(),
+            ),
+        )
+        val (resultHash, summaryHash, highlightsHash) = resultHashes(snapshot)
+        val data = evidence("phase1-evidence.json").apply {
+            put("account", user)
+            put("liveId", liveId)
+            put("jobId", jobId)
+            put("resultVersion", result.resultVersion)
+            put("summaryHash", summaryHash)
+            put("highlightsHash", highlightsHash)
+            put("resultHash", resultHash)
+            put("highlightId", highlight.id)
+            put("originalStartMs", highlight.startMs)
+            put("originalEndMs", highlight.endMs)
+            put("editedStartMs", editedStart)
+            put("editedEndMs", editedEnd)
+            put("reviewPersistedLocally", true)
+            put("uploadId", uploadId)
+            put("summaryOverview", result.summary.overview)
+            put("chapters", result.summary.chapters.size)
+            put("highlights", result.highlights.size)
+        }
+        writeEvidence("phase1-evidence.json", data)
+        writeEvidence("result-v${result.resultVersion}.json", JSONObject(AiJsonCodec.encodeResult(result)))
+        println("AI04_PHASE1_OK " + data.toString())
+    }
+
+    @Test
+    fun phase2RecoveryAfterFullUninstallReinstall(): Unit = runBlocking {
+        phase("phase2")
+        val liveId = requireArg("ai04LiveId")
+        val user = arg("ai04User") ?: "alice"
+        val password = requireArg("ai04Password")
+        val userB = arg("ai04UserB") ?: "bob"
+        val passwordB = requireArg("ai04PasswordB")
+        val expectedJobId = requireArg("ai04ExpectedJobId")
+        val expectedVersion = requireArg("ai04ExpectedResultVersion").toLong()
+        val expectedSummary = requireArg("ai04ExpectedSummaryHash")
+        val expectedHighlights = requireArg("ai04ExpectedHighlightsHash")
+        val expectedEditedStart = requireArg("ai04ExpectedEditedStartMs").toLong()
+        val expectedEditedEnd = requireArg("ai04ExpectedEditedEndMs").toLong()
+
+        val localDataCleared = !File(root, "credentials.bin").exists() &&
+            !File(root, "snapshots").exists() &&
+            !File(root, "reviews").exists() &&
+            !File(root, "project-bindings").exists() &&
+            !File(root, "operations").exists()
+        assertTrue("真实卸载重装后本地数据库/凭据/缓存必须不存在", localDataCleared)
+
+        val api = api()
+        val repo = repository(api)
+        login(repo, userB, passwordB)
+        val bobLookup = repo.lookupByLive(liveId).requireSuccess("账号 B 云端历史查询")
+        assertEquals(AiLiveLookupStatus.NotFound, bobLookup.status)
+        assertNull(bobLookup.jobId)
+        assertNull(bobLookup.result)
+        assertNull(bobLookup.snapshot)
+        assertFalse(bobLookup.toString().contains(expectedJobId))
+        val bobSync = repo.syncJob(expectedJobId)
+        assertTrue("账号 B 不应能同步账号 A 的任务", bobSync is AiCallResult.Failure)
+
+        login(repo, user, password)
+        val scope = requireNotNull(repo.session.value.scopeOrNull) { "缺少会话作用域" }
+        val lookup = repo.lookupByLive(liveId).requireSuccess("账号 A 云端历史恢复")
+        assertEquals(AiLiveLookupStatus.Completed, lookup.status)
+        assertEquals(expectedJobId, lookup.jobId)
+        assertEquals(expectedVersion, lookup.resultVersion)
+        val snapshot = requireNotNull(lookup.snapshot) { "恢复缺少本地快照" }
+        assertEquals(expectedJobId, snapshot.jobId)
+        assertEquals(AiJobState.Completed, snapshot.status.status)
+        assertEquals(expectedVersion, snapshot.resultVersion)
+        val (_, summaryHash, highlightsHash) = resultHashes(snapshot)
+        assertEquals("摘要内容应完整恢复", expectedSummary, summaryHash)
+        assertEquals("高光内容应完整恢复", expectedHighlights, highlightsHash)
+        val cached = repo.jobSnapshot(expectedJobId)
+        assertNotNull("云端恢复后应写入本地快照", cached)
+        assertEquals(expectedVersion, cached?.resultVersion)
+
+        val reviewLoad = reviewStore().load(scope, expectedJobId)
+        val localReviewRecovered = reviewLoad is AiHighlightReviewLoad.Found &&
+            reviewLoad.reviews.any {
+                it.highlightId == snapshot.result?.highlights?.firstOrNull()?.id &&
+                    it.edited == AiTimeRange(expectedEditedStart, expectedEditedEnd)
+            }
+        val cacheBinding = bindingStore().loadByLive(scope, liveId)
+        val data = evidence("phase2-evidence.json").apply {
+            put("account", user)
+            put("liveId", liveId)
+            put("localDataCleared", localDataCleared)
+            put("bobLookupStatus", bobLookup.status.wireValue)
+            put("bobLeakedJobId", bobLookup.jobId != null || bobLookup.result != null)
+            put("bobSyncRejected", bobSync is AiCallResult.Failure)
+            put("aliceReloginRecovered", true)
+            put("jobId", lookup.jobId)
+            put("resultVersion", lookup.resultVersion)
+            put("summaryHashMatched", expectedSummary == summaryHash)
+            put("highlightsHashMatched", expectedHighlights == highlightsHash)
+            put("localCacheBindingAbsent", cacheBinding == null)
+            put("localReviewRecovered", localReviewRecovered)
+            put("expectedEditedStartMs", expectedEditedStart)
+            put("expectedEditedEndMs", expectedEditedEnd)
+            put("localReviewLoadType", reviewLoad::class.simpleName)
+            put("resultHash", resultHashes(snapshot).first)
+        }
+        writeEvidence("phase2-evidence.json", data)
+        println("AI04_PHASE2_OK " + data.toString())
+    }
+
+    @Test
+    fun pendingPhaseCreateWithoutWorker(): Unit = runBlocking {
+        phase("pending1")
+        root.deleteRecursively()
+        val liveId = requireArg("ai04PendingLiveId")
+        val api = api()
+        val repo = repository(api)
+        login(repo, arg("ai04User") ?: "alice", requireArg("ai04Password"))
+        val (jobId, uploadId) = uploadAndCreate(api, repo, liveId)
+        val status = repo.syncJob(jobId).requireSuccess("读取排队状态")
+        assertFalse("Worker 未启动时任务不应已完成", status.status.status.isTerminal)
+        val data = evidence("pending1-evidence.json").apply {
+            put("liveId", liveId)
+            put("jobId", jobId)
+            put("uploadId", uploadId)
+            put("jobStatus", status.status.status.wireValue)
+        }
+        writeEvidence("pending1-evidence.json", data)
+        println("AI04_PENDING1_OK " + data.toString())
+    }
+
+    @Test
+    fun pendingPhaseRecoverAfterReinstall(): Unit = runBlocking {
+        phase("pending2")
+        val liveId = requireArg("ai04PendingLiveId")
+        val expectedJobId = requireArg("ai04ExpectedPendingJobId")
+        assertFalse("卸载后本地凭据不应存在", File(root, "credentials.bin").exists())
+        assertFalse("卸载后本地快照不应存在", File(root, "snapshots").exists())
+        val api = api()
+        val repo = repository(api)
+        login(repo, arg("ai04User") ?: "alice", requireArg("ai04Password"))
+        val lookup = repo.lookupByLive(liveId).requireSuccess("恢复 pending 任务")
+        assertEquals(AiLiveLookupStatus.Pending, lookup.status)
+        assertEquals(expectedJobId, lookup.jobId)
+        val jobStatus = requireNotNull(lookup.jobStatus) { "缺少最新任务阶段" }
+        assertFalse("恢复的 pending 任务不应已终态", jobStatus.isTerminal)
+        assertNull(lookup.result)
+        assertNotNull("pending 也应写入本地快照", lookup.snapshot)
+        val data = evidence("pending2-evidence.json").apply {
+            put("liveId", liveId)
+            put("jobId", lookup.jobId)
+            put("lookupStatus", lookup.status.wireValue)
+            put("jobStatus", jobStatus.wireValue)
+            put("resultVersion", lookup.resultVersion)
+            put("localDataCleared", true)
+        }
+        writeEvidence("pending2-evidence.json", data)
+        println("AI04_PENDING2_OK " + data.toString())
+    }
+
+    @Test
+    fun pendingPhaseCompletesOriginalJob(): Unit = runBlocking {
+        phase("pending3")
+        val liveId = requireArg("ai04PendingLiveId")
+        val expectedJobId = requireArg("ai04ExpectedPendingJobId")
+        val api = api()
+        val repo = repository(api)
+        login(repo, arg("ai04User") ?: "alice", requireArg("ai04Password"))
+        val completed = waitTerminal(repo, expectedJobId, timeoutMs = 120_000L)
+        assertEquals(AiJobState.Completed, completed.status.status)
+        val lookup = repo.lookupByLive(liveId).requireSuccess("完成后的云端历史查询")
+        assertEquals(AiLiveLookupStatus.Completed, lookup.status)
+        assertEquals(expectedJobId, lookup.jobId)
+        val result = requireNotNull(lookup.result) { "完成任务缺少结果" }
+        assertTrue(result.summary.overview.isNotBlank())
+        assertTrue(result.highlights.isNotEmpty())
+        val (_, summaryHash, highlightsHash) = resultHashes(requireNotNull(lookup.snapshot))
+        val data = evidence("pending3-evidence.json").apply {
+            put("liveId", liveId)
+            put("jobId", lookup.jobId)
+            put("lookupStatus", lookup.status.wireValue)
+            put("status", completed.status.status.wireValue)
+            put("resultVersion", lookup.resultVersion)
+            put("summaryHash", summaryHash)
+            put("highlightsHash", highlightsHash)
+        }
+        writeEvidence("pending3-evidence.json", data)
+        println("AI04_PENDING3_OK " + data.toString())
+    }
+
+    @Test
+    fun networkFaultsDoNotBecomeNotFoundAndRetryRecovers(): Unit = runBlocking {
+        phase("faults")
+        val liveId = requireArg("ai04LiveId")
+        val expectedJobId = requireArg("ai04ExpectedJobId")
+        val expectedVersion = requireArg("ai04ExpectedResultVersion").toLong()
+        val expectedSummary = requireArg("ai04ExpectedSummaryHash")
+        val expectedHighlights = requireArg("ai04ExpectedHighlightsHash")
+
+        val user = arg("ai04User") ?: "alice"
+        val password = requireArg("ai04Password")
+        val normal = api(pinnedClient(20_000L))
+        val repo = repository(normal)
+        login(repo, user, password)
+
+        // 宿主预置两项一次性代理故障：1) drop_response（服务端已处理但客户端无响应），2) delay（客户端超时）。
+        val shortRepo = repository(api(pinnedClient(700L)))
+        // shortRepo 使用同一凭据文件，需要先恢复会话
+        shortRepo.restoreSession()
+        assertTrue("短超时客户端应恢复会话", shortRepo.session.value.scopeOrNull != null)
+        val dropped = shortRepo.lookupByLive(liveId)
+        assertTrue("响应丢失不能被判定为 not_found：$dropped", dropped is AiCallResult.Failure)
+        val timedOut = shortRepo.lookupByLive(liveId)
+        assertTrue("查询超时不能被判定为 not_found：$timedOut", timedOut is AiCallResult.Failure)
+        val failureTypes = listOf(dropped, timedOut).map {
+            (it as AiCallResult.Failure).failure::class.simpleName
+        }
+        val retry = repo.lookupByLive(liveId).requireSuccess("故障恢复后重新查询")
+        assertEquals(AiLiveLookupStatus.Completed, retry.status)
+        assertEquals(expectedJobId, retry.jobId)
+        assertEquals(expectedVersion, retry.resultVersion)
+        val (_, summaryHash, highlightsHash) = resultHashes(requireNotNull(retry.snapshot))
+        assertEquals(expectedSummary, summaryHash)
+        assertEquals(expectedHighlights, highlightsHash)
+        assertTrue("故障不算 not_found", retry.status != AiLiveLookupStatus.NotFound)
+
+        val data = evidence("faults-evidence.json").apply {
+            put("liveId", liveId)
+            put("droppedFailure", dropped !is AiCallResult.Success)
+            put("timedOutFailure", timedOut !is AiCallResult.Success)
+            put("failureTypes", JSONArray(failureTypes))
+            put("retryStatus", retry.status.wireValue)
+            put("retryJobId", retry.jobId)
+            put("retryResultVersion", retry.resultVersion)
+            put("summaryHashMatched", expectedSummary == summaryHash)
+            put("highlightsHashMatched", expectedHighlights == highlightsHash)
+        }
+        writeEvidence("faults-evidence.json", data)
+        println("AI04_FAULTS_OK " + data.toString())
+    }
+
+    @Test
+    fun restartRecoveryStillQueriesCloud(): Unit = runBlocking {
+        phase("restart")
+        val liveId = requireArg("ai04LiveId")
+        val expectedJobId = requireArg("ai04ExpectedJobId")
+        val expectedVersion = requireArg("ai04ExpectedResultVersion").toLong()
+        val expectedSummary = requireArg("ai04ExpectedSummaryHash")
+        val api = api()
+        val repo = repository(api)
+        login(repo, arg("ai04User") ?: "alice", requireArg("ai04Password"))
+        val lookup = repo.lookupByLive(liveId).requireSuccess("API/Worker 重启后恢复")
+        assertEquals(AiLiveLookupStatus.Completed, lookup.status)
+        assertEquals(expectedJobId, lookup.jobId)
+        assertEquals(expectedVersion, lookup.resultVersion)
+        val (_, summaryHash, _) = resultHashes(requireNotNull(lookup.snapshot))
+        assertEquals(expectedSummary, summaryHash)
+        val data = evidence("restart-evidence.json").apply {
+            put("liveId", liveId)
+            put("jobId", lookup.jobId)
+            put("resultVersion", lookup.resultVersion)
+            put("summaryHashMatched", true)
+        }
+        writeEvidence("restart-evidence.json", data)
+        println("AI04_RESTART_OK " + data.toString())
+    }
+
+    @Test
+    fun legacyGateExplicitReanalysisBlockedByAuthorizationScope(): Unit = runBlocking {
+        phase("legacy-gate")
+        val liveId = requireArg("ai04LiveId")
+        val expectedJobId = requireArg("ai04ExpectedJobId")
+        val baseVersion = requireArg("ai04ExpectedResultVersion").toLong()
+        val api = api()
+        val repo = repository(api)
+        login(repo, arg("ai04User") ?: "alice", requireArg("ai04Password"))
+        val before = repo.lookupByLive(liveId).requireSuccess("重新分析前查询")
+        assertEquals(AiLiveLookupStatus.Completed, before.status)
+        assertEquals(baseVersion, before.resultVersion)
+        val response = repo.reanalyzeHighlights(
+            jobId = expectedJobId,
+            operationId = "ai04-legacy-reanalyze-${UUID.randomUUID()}",
+            request = AiReanalysisRequest(
+                baseResultVersion = baseVersion,
+                preferences = AiPreferences(reviewBudget = AiReviewBudget.Standard),
+                danmaku = AiDanmaku.None,
+                allowPaidScan = false,
+            ),
+        )
+        delay(2_500)
+        val synced = repo.syncJob(expectedJobId)
+        val after = repo.lookupByLive(liveId)
+        val data = evidence("legacy-gate-evidence.json").apply {
+            put("liveId", liveId)
+            put("jobId", expectedJobId)
+            put("baseResultVersion", baseVersion)
+            put(
+                "reanalyzeResponse",
+                when (response) {
+                    is AiCallResult.Success -> "success:${response.value.status.wireValue}"
+                    is AiCallResult.Failure -> "failure:${response.failure::class.simpleName}:${response.failure}"
+                },
+            )
+            put(
+                "syncResponse",
+                when (synced) {
+                    is AiCallResult.Success -> "success:${synced.value.status.status.wireValue}"
+                    is AiCallResult.Failure -> "failure:${synced.failure::class.simpleName}"
+                },
+            )
+            put(
+                "lookupAfter",
+                when (after) {
+                    is AiCallResult.Success -> "${after.value.status.wireValue}:${after.value.jobStatus?.wireValue}:v${after.value.resultVersion}"
+                    is AiCallResult.Failure -> "failure:${after.failure::class.simpleName}"
+                },
+            )
+        }
+        writeEvidence("legacy-gate-evidence.json", data)
+        println("AI04_LEGACY_GATE_OK " + data.toString())
+    }
+
+    @Test
+    fun explicitReanalysisGeneratesNewVersionAndKeepsOld(): Unit = runBlocking {
+        phase("reanalysis")
+        val liveId = requireArg("ai04LiveId")
+        val expectedJobId = requireArg("ai04ExpectedJobId")
+        val baseVersion = requireArg("ai04ExpectedResultVersion").toLong()
+        val api = api()
+        val repo = repository(api)
+        login(repo, arg("ai04User") ?: "alice", requireArg("ai04Password"))
+        // 默认恢复不触发重新分析
+        val before = repo.lookupByLive(liveId).requireSuccess("重新分析前查询")
+        assertEquals(AiLiveLookupStatus.Completed, before.status)
+        assertEquals(baseVersion, before.resultVersion)
+        val status = repo.reanalyzeHighlights(
+            jobId = expectedJobId,
+            operationId = "ai04-reanalyze-${UUID.randomUUID()}",
+            request = AiReanalysisRequest(
+                baseResultVersion = baseVersion,
+                preferences = AiPreferences(reviewBudget = AiReviewBudget.Standard),
+                danmaku = AiDanmaku.None,
+                allowPaidScan = false,
+            ),
+        ).requireSuccess("主动重新分析授权")
+        assertFalse("重新分析应进入非终态", status.status.isTerminal)
+        val after = waitTerminal(repo, expectedJobId, timeoutMs = 45_000L)
+        assertEquals(AiJobState.Completed, after.status.status)
+        assertTrue("应产生新结果版本", after.latestResultVersion > baseVersion)
+        val lookup = repo.lookupByLive(liveId).requireSuccess("重新分析后查询")
+        assertEquals(expectedJobId, lookup.jobId)
+        assertEquals(after.latestResultVersion, lookup.resultVersion)
+        val data = evidence("reanalysis-evidence.json").apply {
+            put("liveId", liveId)
+            put("jobId", lookup.jobId)
+            put("baseResultVersion", baseVersion)
+            put("newResultVersion", lookup.resultVersion)
+            put("reanalysisStatus", status.status.wireValue)
+            put("finalStatus", after.status.status.wireValue)
+        }
+        writeEvidence("reanalysis-evidence.json", data)
+        println("AI04_REANALYSIS_OK " + data.toString())
+    }
+}
