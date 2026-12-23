@@ -374,7 +374,7 @@
     <string name="video_download_stage_assembling">正在拼接分片</string>
     <string name="video_download_stage_remuxing">正在封装 MP4</string>
     <string name="video_download_stage_verifying">正在校验视频</string>
-    <string name="video_download_stage_publishing">正在保存素材</string>
+    <string name="video_download_stage_publishing">正在保存到相册</string>
     <string name="video_replay_started">直播时间：%1$s</string>
     <string name="video_replay_pick_local">从相册导入</string>
     <string name="output_spec_resolution_slider">输出分辨率，当前 %1$s</string>

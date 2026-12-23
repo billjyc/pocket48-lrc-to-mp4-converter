@@ -49,6 +49,13 @@ internal interface VideoAssets {
      */
     suspend fun adopt(file: java.io.File, displayName: String, sourceId: String): VideoAsset
 
+    /**
+     * 登记已发布到 MediaStore 公共目录的下载产物：直接以 content URI 引用，不复制回私有目录。
+     * `sourceId` 同样用于版本计数（`replay:<liveId>`）。
+     */
+    suspend fun adoptUri(uri: String, displayName: String, sourceId: String): VideoAsset =
+        error("当前 VideoAssets 实现不支持 URI 登记")
+
     /** 载入有界缩略图 JPEG 字节，最长边不超过 maxSidePx；不存在时返回 null。 */
     suspend fun thumbnail(id: String, maxSidePx: Int): ByteArray?
 

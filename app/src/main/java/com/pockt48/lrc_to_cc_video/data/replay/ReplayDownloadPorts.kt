@@ -1,6 +1,15 @@
 package com.pockt48.lrc_to_cc_video.data.replay
 
+import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
 import java.io.File
+
+/**
+ * 回放下载产物发布边界：转换成 MP4 后移动到「设置 → 存储管理」指定的相册目录并登记素材。
+ * 生产实现为 [PublicStorageReplayPublisher]；测试默认直接登记进私有素材目录。
+ */
+internal fun interface ReplayDownloadPublisher {
+    suspend fun publish(file: File, displayName: String, sourceId: String): VideoAsset
+}
 
 /**
  * 回放下载快照的读写边界。生产实现为 [ReplayDownloadJournal]；

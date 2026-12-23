@@ -219,6 +219,24 @@ internal class VideoAssetStore @Inject constructor(
             }
         }
 
+    override suspend fun adoptUri(uri: String, displayName: String, sourceId: String): VideoAsset =
+        withContext(Dispatchers.IO) {
+            val metadata = reader.read(Uri.parse(uri)).copy(displayName = displayName)
+            val id = UUID.randomUUID().toString()
+            val version = mutex.withLock { read().count { it.sourceId == sourceId } + 1 }
+            val asset = VideoAsset(
+                id = id,
+                fingerprint = fingerprint(metadata),
+                access = VideoAssetAccess.Uri(uri),
+                metadata = metadata,
+                version = version,
+                sourceId = sourceId,
+            )
+            register(asset)
+            writeThumbnail(asset)
+            asset
+        }
+
     override suspend fun remove(id: String) = withContext(Dispatchers.IO) {
         val removed = mutex.withLock {
             drainPendingLocked()

@@ -206,7 +206,7 @@ internal class ReplayDownloadService : Service() {
         ReplayDownloadStage.Assembling -> "正在拼接分片"
         ReplayDownloadStage.Remuxing -> "正在封装 MP4"
         ReplayDownloadStage.Verifying -> "正在校验视频"
-        ReplayDownloadStage.Publishing -> "正在保存素材"
+        ReplayDownloadStage.Publishing -> "正在保存到相册"
     }
 
     companion object {

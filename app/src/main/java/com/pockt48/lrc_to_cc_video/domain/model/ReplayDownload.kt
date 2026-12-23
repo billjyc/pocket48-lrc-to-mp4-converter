@@ -51,7 +51,7 @@ internal enum class ReplayDownloadStage {
     /** 校验输出 MP4 的轨道、帧数与时长。 */
     Verifying,
 
-    /** 登记进素材库。 */
+    /** 移动到设置的相册目录并登记进素材库。 */
     Publishing,
 }
 

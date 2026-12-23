@@ -49,6 +49,10 @@ internal class ReplayDownloadCoordinator @Inject constructor(
     private val remuxer: ReplayRemuxer,
     private val assets: VideoAssets,
     @param:Named("download") private val client: OkHttpClient,
+    /** 默认仅登记私有素材供 JVM/设备夹具使用；生产由 Hilt 绑定 [PublicStorageReplayPublisher]。 */
+    private val publisher: ReplayDownloadPublisher = ReplayDownloadPublisher { file, displayName, sourceId ->
+        assets.adopt(file, displayName, sourceId)
+    },
 ) {
     private val mutex = Mutex()
     private val proofMutex = Mutex()
@@ -445,7 +449,7 @@ internal class ReplayDownloadCoordinator @Inject constructor(
         publish(id, stageProgress(ReplayDownloadStage.Publishing), onProgress)
         // 拼接产物在 remux 校验通过后即无用，提前释放 GB 级空间。
         joined.delete()
-        val asset = assets.adopt(
+        val asset = publisher.publish(
             file = remuxed.output,
             displayName = source.displayName,
             sourceId = "replay:${source.liveId}",

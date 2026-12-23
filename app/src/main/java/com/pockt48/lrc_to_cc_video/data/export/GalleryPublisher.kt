@@ -14,6 +14,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import javax.inject.Inject
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
 internal class GalleryPublisher @Inject constructor(
@@ -75,6 +76,67 @@ internal class GalleryPublisher @Inject constructor(
             throw error
         }
     }
+
+    /**
+     * 将下载并校验完成的 MP4 写入相册 `Movies/<folder>`，成功返回可长期读取的 content URI。
+     * 先写 IS_PENDING 记录，复制完成后再发布；失败或取消时回滚未完成记录。
+     */
+    @Suppress("DEPRECATION")
+    suspend fun publishFile(file: File, filename: String, folder: String): Uri {
+        val values = ContentValues().apply {
+            put(MediaStore.Video.Media.DISPLAY_NAME, filename)
+            put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+            if (Build.VERSION.SDK_INT >= 29) {
+                put(MediaStore.Video.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/$folder")
+                put(MediaStore.Video.Media.IS_PENDING, 1)
+            } else {
+                val output = legacyFile(folder, filename)
+                val parent = checkNotNull(output.parentFile) { "找不到相册目录" }
+                check(parent.isDirectory || parent.mkdirs()) { "无法创建相册目录" }
+                put(MediaStore.Video.Media.DATA, output.absolutePath)
+            }
+        }
+        currentCoroutineContext().ensureActive()
+        val freeBytes = Environment.getExternalStorageDirectory().usableSpace
+        check(freeBytes == 0L || freeBytes >= file.length()) { "相册空间不足，无法保存视频" }
+        val uri = checkNotNull(resolver.insert(collection, values)) { "无法创建相册文件" }
+        try {
+            val output = checkNotNull(resolver.openOutputStream(uri)) { "无法写入相册文件" }
+            output.use { stream ->
+                file.inputStream().use { input ->
+                    val buffer = ByteArray(128 * 1024)
+                    while (true) {
+                        currentCoroutineContext().ensureActive()
+                        val size = input.read(buffer)
+                        if (size < 0) break
+                        stream.write(buffer, 0, size)
+                    }
+                }
+            }
+            currentCoroutineContext().ensureActive()
+            if (Build.VERSION.SDK_INT >= 29) {
+                val published = resolver.update(uri, ContentValues().apply {
+                    put(MediaStore.Video.Media.IS_PENDING, 0)
+                }, null, null)
+                check(published == 1) { "无法发布相册文件" }
+            }
+            return uri
+        } catch (error: Throwable) {
+            runCatching { deleteIncomplete(uri) }
+                .onFailure { cleanup -> error.addSuppressed(cleanup); Log.w(TAG, "Could not roll back gallery file", cleanup) }
+            throw error
+        }
+    }
+
+    /** 素材登记失败时尽量清理刚发布的下载文件，避免留下孤儿记录。 */
+    fun deletePublished(uri: Uri) {
+        runCatching { resolver.delete(uri, null, null) }
+            .onFailure { error -> Log.w(TAG, "Could not delete published download", error) }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun legacyFile(folder: String, filename: String): File =
+        File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "$folder/$filename")
 
     @Suppress("DEPRECATION")
     fun recover(record: ExportJournal.Record): ExportState {
