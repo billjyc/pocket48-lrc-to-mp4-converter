@@ -95,4 +95,6 @@ adb -s PQY5T20B19007228 shell am instrument -w \
 
 ## 6. CI 状态
 
-- 已推送分支并创建 Draft PR，GitHub Actions `Android CI` 结果将在 PR 页面记录；本地等价检查（JVM 单测、Lint、Debug / AndroidTest APK 构建）全部通过。
+- PR：[#176](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/pull/176)（Draft，目标分支 `main`）
+- GitHub Actions `Android CI`：**PASS**（job `Unit tests, Lint and Debug APK`，run [51237331922](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/actions/runs/51237331922)，耗时 4m 7s；PR 流水线按仓库策略执行 JVM 单测与 Lint）
+- 本地等价检查（JVM 单测、Lint、Debug / AndroidTest APK 构建）全部通过。

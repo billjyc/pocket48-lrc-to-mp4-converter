@@ -44,12 +44,12 @@
 | 完整目标测试类（API 28 / API 36 各 25 项；API 31 真机 18 项） | PASS |
 | 标准构建（assembleDebug / assembleDebugAndroidTest / testDebugUnitTest / lintDebug） | PASS（1139 单测通过，Lint 0 error） |
 | `git diff --check` | PASS |
-| GitHub CI | 待 PR 创建后由 Actions 检查 |
+| GitHub CI | PASS（`Android CI`，run 51237331922，4m 7s） |
 | 原始业务断言保留、无弱化 | PASS |
 | 生产代码是否涉及 | 否 |
 | 新发现产品缺陷 | 是：NEW-01（竖屏 IME 弹出导致参数面板塌缩为 0），独立复现证据见 `remaining-issues.md`，未在本 PR 修改 |
 
-**结论**：满足 Issue #171 关闭条件（除 PR CI 需等待远端 Actions 完成外），建议 Code Review 通过并待 CI GREEN 后关闭 #171。OPPO 真机未连接、API 28 编解码器环境限制与 NEW-01 产品缺陷分别记录为 NOT TESTED / BLOCKED / 新 Issue 候选，不影响 #171 的测试夹具问题关闭；#108 仍受 OPPO 真机、真实付费 AI 与 NEW-01 等发布级事项阻塞，#100 保持 OPEN。
+**结论**：满足 Issue #171 关闭条件（本地构建/单测/Lint、50 次重复稳定性、完整回归与 GitHub CI 均通过），建议 Code Review 通过后关闭 #171。OPPO 真机未连接、API 28 编解码器环境限制与 NEW-01 产品缺陷分别记录为 NOT TESTED / BLOCKED / 新 Issue 候选，不影响 #171 的测试夹具问题关闭；#108 仍受 OPPO 真机、真实付费 AI 与 NEW-01 等发布级事项阻塞，#100 保持 OPEN。
 
 ## 5. 复跑方法
 
