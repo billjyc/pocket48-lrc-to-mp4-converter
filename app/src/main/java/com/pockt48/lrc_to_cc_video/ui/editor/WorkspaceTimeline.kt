@@ -49,6 +49,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pockt48.lrc_to_cc_video.R
@@ -81,6 +82,7 @@ internal fun WorkspaceTimeline(
     state: EditorUiState,
     playback: EditorPlayback,
     modifier: Modifier = Modifier,
+    height: Dp = WorkspaceTimelineHeight,
 ) {
     val totalUs = state.playbackDurationUs.coerceAtLeast(1L)
     val outputUs = state.durationUs.coerceAtLeast(1L)
@@ -131,7 +133,7 @@ internal fun WorkspaceTimeline(
     }
 
     Box(
-        modifier.fillMaxWidth().height(WorkspaceTimelineHeight).background(ViewerMatte)
+        modifier.fillMaxWidth().height(height).background(ViewerMatte)
             .testTag("workspace.timeline"),
     ) {
         Canvas(
