@@ -66,8 +66,8 @@ Calculating task graph as no cached configuration is available for tasks: :app:a
 > Task :app:kspDebugKotlin
 
 > Task :app:compileDebugKotlin
-w: file:///Users/jiayicong/StudioProjects/pocket48-ue-final-01/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/editor/AiPanel.kt:373:58 Unnecessary safe call on a non-null receiver of type '(Int, AiSummaryChapter) -> Unit'.
-w: file:///Users/jiayicong/StudioProjects/pocket48-ue-final-01/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/editor/AiPanel.kt:373:58 Unnecessary safe call on a non-null receiver of type '(Int, AiSummaryChapter) -> Unit'.
+w: file://<PROJECT_ROOT>/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/editor/AiPanel.kt:373:58 Unnecessary safe call on a non-null receiver of type '(Int, AiSummaryChapter) -> Unit'.
+w: file://<PROJECT_ROOT>/app/src/main/java/com/pockt48/lrc_to_cc_video/ui/editor/AiPanel.kt:373:58 Unnecessary safe call on a non-null receiver of type '(Int, AiSummaryChapter) -> Unit'.
 
 > Task :app:processDebugJavaRes UP-TO-DATE
 > Task :app:mergeDebugJavaResource UP-TO-DATE
@@ -91,8 +91,8 @@ w: file:///Users/jiayicong/StudioProjects/pocket48-ue-final-01/app/src/main/java
 > Task :app:transformDebugUnitTestClassesWithAsm
 
 > Task :app:compileDebugAndroidTestKotlin
-w: file:///Users/jiayicong/StudioProjects/pocket48-ue-final-01/app/src/androidTest/java/com/pockt48/lrc_to_cc_video/ui/editor/EditorImeLayoutTest.kt:175:81 'static field SOFT_INPUT_ADJUST_RESIZE: Int' is deprecated. Deprecated in Java.
-w: file:///Users/jiayicong/StudioProjects/pocket48-ue-final-01/app/src/androidTest/java/com/pockt48/lrc_to_cc_video/ui/editor/EditorImeLayoutTest.kt:615:81 'static field SOFT_INPUT_ADJUST_RESIZE: Int' is deprecated. Deprecated in Java.
+w: file://<PROJECT_ROOT>/app/src/androidTest/java/com/pockt48/lrc_to_cc_video/ui/editor/EditorImeLayoutTest.kt:175:81 'static field SOFT_INPUT_ADJUST_RESIZE: Int' is deprecated. Deprecated in Java.
+w: file://<PROJECT_ROOT>/app/src/androidTest/java/com/pockt48/lrc_to_cc_video/ui/editor/EditorImeLayoutTest.kt:615:81 'static field SOFT_INPUT_ADJUST_RESIZE: Int' is deprecated. Deprecated in Java.
 
 > Task :app:packageDebug
 > Task :app:assembleDebug

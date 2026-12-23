@@ -14,11 +14,13 @@
 | 播放器与时间轴（B-02） | 11 | 11 | 0 | 0 | 0 | 0 | 0 |
 | AI 工作流（B-03） | 12 | 11 | 1 | 0 | 0 | 0 | 0 |
 | 片段编辑（B-04） | 10 | 10 | 0 | 0 | 0 | 0 | 0 |
-| 统一导出（B-05） | 15 | 15 | 0 | 0 | 0 | 0 | 0 |
+| 统一导出（B-05） | 15 | 14 | 1 | 0 | 0 | 0 | 0 |
 | 导航入口（B-06） | 7 | 7 | 0 | 0 | 0 | 0 | 0 |
-| 合计 | 64 | 63 | 1 | 0 | 0 | 0 | 0 |
+| 合计 | 64 | 62 | 2 | 0 | 0 | 0 | 0 |
 
 > 另有“真实付费 AI 服务（ASR/LLM/OSS/计费）”为独立外部阻塞项，计入 `ai-workflow.md` 的 **BLOCKED**，不对应上表 64 个产品功能项（模拟与真实在 `ai-workflow.md` 分开记录）。
+>
+> 状态严格性说明：标注 PASS 项均有自动化测试或本轮/既有真机媒体证据支持；仅有人工历史证据且当前构建未复跑的人工步骤（如导出结果分享到剪映）降级为 **PARTIAL**，不将组件/自动化测试等同于完整人工端到端验收。真实云端 AI 多高光正例为外部 BLOCKED，未标为通过。
 
 ## 2. B-01 项目模型与素材复用
 
@@ -99,7 +101,7 @@
 | 失败重试 | #105 | `ExportCoordinator.kt` | `Ue07#mergeFailureThenRetry...`、`ProjectExportUiTest#projectExportFailure...` | 本轮 API36（180 帧产物解码 OK） | PASS | — |
 | 相册写入 | #105 | `GalleryPublisher.kt`、`MediaStoreVideos.kt` | `Ue07` / `Ue100dR1`（读取发布 URI 并拉取） | 本轮 API36 + API31 | PASS | — |
 | 导出结果预览 | #105 | `ExportResultScreen.kt`、`GalleryViewModel.kt` | `ExportHistoryScreenTest`、既有 `Ux05WorksEvidenceTest` | 本轮 `ExportHistoryScreenTest` 7/7；既有 UI 截图 | PASS | — |
-| 导出结果分享 | #105 | `GalleryActions.kt` | 既有手动+仪器化证据 | 既有 `AI-CLOSEOUT` 分享到剪映（`1a4c505`）、`UE10` 真机 | PASS | 本轮未人工复跑剪映导入 |
+| 导出结果分享 | #105 | `GalleryActions.kt` | 既有手动+仪器化证据（无当前构建复跑） | 既有 `AI-CLOSEOUT` 分享到剪映（`1a4c505`，2026-12-20）、`UE10` 真机（`2417695`） | PARTIAL | 当前构建未人工复跑分享/剪映导入；组件代码未变 |
 | 文件删除后的异常处理 | #105 | `GalleryViewModel.kt`、`ExportHistoryScreen.kt` | `ExportHistoryScreenTest#missingFilesAreGrouped...`、`TaskCenterScreenTest#deletedMediaStore...` | 本轮 API28/36/31 | PASS | — |
 
 ## 7. B-06 统一入口
@@ -116,6 +118,8 @@
 
 ## 8. 结论
 
-- 64 项功能：**63 PASS / 1 PARTIAL / 0 FAIL / 0 BLOCKED**。
-- 唯一 PARTIAL 为 AI 登录与授权（真实服务受外部阻塞，模拟链路完整通过）；真实付费 AI 的 ASR/LLM/OSS/计费单独记录为 **BLOCKED**，不降低 #108/#100 关闭标准。
+- 64 项功能：**62 PASS / 2 PARTIAL / 0 FAIL / 0 BLOCKED**。
+- 2 项 PARTIAL：AI 登录与授权（真实服务受外部阻塞，模拟链路完整通过）、导出结果分享（仅历史人工证据，当前构建未人工复跑剪映导入）。
+- 真实付费 AI 的 ASR/LLM/OSS/计费单独记录为 **BLOCKED**，不降低 #108/#100 关闭标准。
+- 人工端到端流程与自动化/生产管线测试分别记录：本轮实际执行自动化测试、真实 Media3 导出与主机探测；完整人工 UI 走查、剪映人工验收、相册人工播放在本轮未重新执行（沿用既有证据并标注 commit）。
 - 少量条目依赖既有同源证据（已注明 commit `2417695` / 历史 AI 联调），本轮未重复执行的原因与范围见 [qa-gap-reconciliation.md](qa-gap-reconciliation.md)。

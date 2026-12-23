@@ -42,7 +42,7 @@
 | API 31 真机 | `UnifiedWorkspaceTest`(7) + `D3ReviewFix390DpUiTest`(11) + `EditorImeLayoutTest`(13) + `TaskCenterScreenTest`(9) | `OK (40 tests)` | `evidence/api31-a.txt` |
 | 脚本自测 | `test_compose_regression.sh` | 24/24 PASS | `evidence/compose-script-selftest.txt` |
 
-说明：API 36 首次运行 `EditorImeLayoutTest` 13 项因 AVD `hw.keyboard=yes` 不弹键盘而失败；按既有约定临时 `hw.keyboard=no` 后重跑通过并恢复配置（见 `device-matrix.md` §5）。API 28 编解码器不可用仅影响导出/解码类用例，与本 Issue 无关。
+说明：API 36 首次运行 `EditorImeLayoutTest` 13 项因 AVD `hw.keyboard=yes` 不弹键盘而失败；按既有约定临时 `hw.keyboard=no` 后重跑通过并恢复配置（见 `device-matrix.md` §5）。API 28 编解码器不可用仅影响导出/解码类用例，与本 Issue 无关。稳定性 ×5 为重复执行次数，不另计为独立用例。
 
 ## 4. 剩余限制
 

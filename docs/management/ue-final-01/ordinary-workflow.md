@@ -5,6 +5,14 @@
 - 被测构建：`f3ab729` + `ec35868` + `ddd3033`（Debug / AndroidTest）。
 - 说明：本轮设备可用环境为 API 28 / API 36 模拟器与 API 31 真机（NOH-AN00）。以下区分“本轮当前构建实际执行”与“复用既有同源证据”。
 
+## 0. 验收方式区分（人工端到端 vs 自动化/生产管线）
+
+| 方式 | 本轮是否执行 | 覆盖内容 | 结果口径 |
+| --- | --- | --- | --- |
+| 自动化 UI / 组件测试（仪器化） | **本轮执行**（API28/36/31） | 工作台五面板、样式/偏移输入、片段编辑、播放/时间轴、作品库、恢复、IME 等 | 自动化验证通过，不等同于完整人工流程 |
+| 真实 Media3 生产管线导出 + 主机探测 | **本轮执行**（API36 模拟器 + API31 真机） | 纯弹幕、原声合成、原视频剪辑、多片段独立/合并、取消/重试；17 个 MP4 经 ffprobe + 全量解码 | 导出功能/产物验证通过 |
+| 完整人工端到端 UI 走查（逐步点击 + 截图 + 相册人工播放） | **本轮未执行**（复用既有证据） | 既有 `docs/management/ue10/UE10-DEVICE-ACCEPTANCE.md` §2（`2417695`，2026-12-23）真机 UI 导出 30s 1080p 合成、相册/作品页核验、截图 `01`–`09` | 历史证据有效，但不是本轮重新执行 |
+
 ## D-01 纯弹幕导出
 
 | 步骤 | 本轮验证 | 证据 |
@@ -16,7 +24,7 @@
 | 实际纯弹幕导出 | **通过（本轮）**：`Ue07#03` 纯弹幕 720p30（无音轨）与 `Ue100dR1#pureDanmu720p30WithNegativeOffsetCustomRangeAndNoAudioTrack` | `media-probe-report.md` §1/§3；`evidence/api36-media.txt`、`evidence/api36-d1.txt` |
 | 输出文件存在 / 相册写入 | 通过（`ExportState.Saved` 发布 MediaStore，测试读取发布 URI 并拉取） | 同上 |
 | 应用内预览 / 重启后作品可访问 | 通过（作品库/最近项目读取 `ProjectDraftStore` 与相册记录；重启恢复用例） | `ProjectDraftStoreRecoveryTest`(6)、`D3RecoveryUiTest`(3)、`ProjectDraftStoreTest`(2)（API36/API31） |
-| 真机 UI 全流程 | 复用既有证据 | `docs/management/ue10/UE10-DEVICE-ACCEPTANCE.md` §2（2026-12-23，`2417695`）：NOH-AN00 真实 UI 导出 30s 1080p 合成 + 相册/作品页核验 + ffprobe；本轮已在当前构建以生产管线与真机导出复验（见下） |
+| 真机 UI 全流程 | 复用既有证据（本轮未人工逐步走查） | `docs/management/ue10/UE10-DEVICE-ACCEPTANCE.md` §2（2026-12-23，`2417695`）：NOH-AN00 真实 UI 导出 30s 1080p 合成 + 相册/作品页核验 + ffprobe；本轮仅以当前构建的生产管线导出与自动化 UI 回归复验（非人工 UI 走查） |
 
 ## D-02 带原声完整合成
 
@@ -25,7 +33,7 @@
 | 真实原声合成（生产管线） | PASS：`CompositionMediaRegressionTest` 2/2（30s 全片 + 原声；非零起点保留音频并对齐） | API 36：`evidence/api36-media.txt`；API 31 真机：`evidence/api31-media2.txt` |
 | 自定义规格 + 原声 + 正偏移 + 自定义区间 | PASS：`Ue100dR1#composition1080p30WithPositiveOffsetCustomRangeAndOriginalAudio` | `evidence/api36-d1.txt`；探测 `media-probe-report.md` §3 |
 | 720p@60 原声合成 | PASS（模拟器编码器支持） | `evidence/api36-d1.txt` |
-| 字体/颜色/时间偏移/播放预览 | PASS（工作台 UI 与状态一致性；当前构建） | `UnifiedWorkspaceTest`、`ClipsPanelWorkflowTest`、`EditorImeLayoutTest` |
+| 字体/颜色/时间偏移/播放预览 | PASS（自动化组件测试验证 UI/状态一致性，非人工端到端；当前构建） | `UnifiedWorkspaceTest`、`ClipsPanelWorkflowTest`、`EditorImeLayoutTest` |
 | 音视频同步与弹幕显示 | PASS（设备侧 `ContainerResult` 帧级校验 + 主机 ffprobe 时长/帧数 + 夹具帧标记断言） | `media-probe-report.md` §1–§3 |
 | 作品库记录 | PASS（`ExportHistoryScreenTest` 7/7 当前构建；重启恢复用例） | `evidence/api28-b.txt`、`evidence/api31-b.txt`、`evidence/api36-recovery.txt` |
 
@@ -50,7 +58,7 @@
 
 ## 结论与限制
 
-- **普通路线核心流程 PASS**：未登录可用，纯弹幕、带原声完整合成、原视频单/多片段剪辑与合并导出在当前构建（模拟器 + 真机）均通过真实导出与主机探测。
+- **普通路线核心流程：自动化/生产管线 PASS；人工端到端为历史证据复用（本轮未重新执行）**。未登录可用，纯弹幕、带原声完整合成、原视频单/多片段剪辑与合并导出在当前构建（模拟器 + 真机）均通过真实导出与主机探测。
 - 限制：
   1. 本轮未进行人工 UI 逐步走查（依赖既有 `docs/management/ue10` 真机 UI 走查证据 + 本轮 UI 自动化回归）；剪映导入/相册人工播放未复跑。
   2. API 28 模拟器编解码不可用，媒体类用例在 API 28 BLOCKED（环境限制）。

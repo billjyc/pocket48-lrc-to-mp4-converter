@@ -1,7 +1,7 @@
 # 媒体文件探测报告（D-04）
 
 - 执行日期：2026-12-23
-- 主机工具：`ffprobe` / `ffmpeg`（`/opt/homebrew/bin`），方法：`ffprobe` 读取流信息 + `ffmpeg -v error -xerror -i <f> -f null -` 全量解码（exit=0 表示无解码错误）
+- 主机工具：`ffprobe` / `ffmpeg`（`<HOMEBREW_PREFIX>/bin`），方法：`ffprobe` 读取流信息 + `ffmpeg -v error -xerror -i <f> -f null -` 全量解码（exit=0 表示无解码错误）
 - 被测构建：`f3ab729` + `ec35868` + `ddd3033`（本地 Debug + AndroidTest APK）
 - 素材来源与授权：全部使用仓库 `app/src/androidTest/assets/video/` 下的项目自制合成夹具 `drift_30s.mp4`（640×360 / 30s / H.264+AAC）与 `long_30m.mp4`（项目自生成 30 分钟素材），来源为项目自身测试资产，无第三方版权或用户隐私内容。导出验证后未将大体积视频提交到仓库。
 - 产出路径（设备内，仅用于拉取核验）：`/sdcard/Android/data/com.pockt48.lrc_to_cc_video.debug/files/ue100-b-export-evidence/`、`.../ue100-d-evidence/`

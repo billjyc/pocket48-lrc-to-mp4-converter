@@ -36,8 +36,8 @@ Calculating task graph as no cached configuration is available for tasks: :app:l
 > Task :app:lintAnalyzeDebugUnitTest
 
 > Task :app:lintReportDebug
-Wrote HTML report to file:///Users/jiayicong/StudioProjects/pocket48-ue-final-01/app/build/reports/lint-results-debug.html
-Wrote SARIF report to file:///Users/jiayicong/StudioProjects/pocket48-ue-final-01/app/build/reports/lint-results-debug.sarif
+Wrote HTML report to file://<PROJECT_ROOT>/app/build/reports/lint-results-debug.html
+Wrote SARIF report to file://<PROJECT_ROOT>/app/build/reports/lint-results-debug.sarif
 
 > Task :app:lintDebug
 

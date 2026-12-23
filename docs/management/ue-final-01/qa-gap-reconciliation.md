@@ -12,7 +12,7 @@
 | 5 | 多轮导出性能 | `docs/management/release/evidence/07-long-video-matrix.csv`、`performance-matrix.csv`；`docs/management/release-04/performance-stability.md` | `dabe262`/`d83f805`（2026-12-19/22） | 实时倍率 3.10–3.31×，PSS/温度采样无 OOM/ANR | 否 | 否 | 建立版本发布时抽测一档 3m/10m 作为回归基线 |
 | 6 | 长回放稳定性（60/120 分钟、433s/423s remux、进程中断） | `docs/optimization/phase-10.2/`（FFmpeg stream copy 423s 长回放稳定）；`docs/management/release/remaining-issues` 等记录 60/120 分钟部分历史矩阵 | `ADR-0010` 时期 + `d83f805` | 下载 remux 已切换 FFmpeg stream copy；导出 60/120/180 分钟真机未复测 | 是（60/120/180 分钟当前构建真机编码） | 否（列为发布后/专项风险，需所有者确认） | 单列性能专项任务；不冒充已验收 |
 | 7 | Android org.json 持久化 | `docs/management/release-04/android-json-persistence.md`、`evidence/test-logs/oppo-persistence-device.log`；`docs/management/release-04/README.md`（OPPO 36 项持久化通过） | `d83f805`（2026-12-22） | 已实现并真机验证 | 否（本轮设备 `ProjectDraftStore*` 23 项类再次通过） | 否 | 保持现有持久化契约，不做字段重命名 |
-| 8 | 横屏、宽屏及多设备覆盖 | 本轮 API28/API36/API31 共 397 项（含 `D3LandscapeFixturesReviewTest`、`D3OrientationDeviceTest`、`UnifiedWorkspaceTest` 横屏/宽屏入口）；历史 OPPO/iQOO/API35 证据；`docs/management/release-04/device-compatibility.md` | 本轮 `f3ab729`；`d83f805`；`2417695` | 多设备已验证；OPPO 当前构建未重跑 | 是（OPPO/iQOO 当前构建、大屏真机） | OPPO/iQOO 缺口属 #5 历史证据缺口，需所有者确认是否阻塞首版 | 连接 OPPO/iQOO 后复跑核心 UI + 导出矩阵；本轮 API28/35/36 与华为真机已 GREEN |
+| 8 | 横屏、宽屏及多设备覆盖 | 本轮 API28/API36/API31 共 397 次执行（去重 344 个独立用例；含 `D3LandscapeFixturesReviewTest`、`D3OrientationDeviceTest`、`UnifiedWorkspaceTest` 横屏/宽屏入口）；历史 OPPO/iQOO/API35 证据；`docs/management/release-04/device-compatibility.md` | 本轮 `f3ab729`；`d83f805`；`2417695` | 多设备已验证；OPPO 当前构建未重跑；API 35 本轮未执行（沿用 `2417695` 证据） | 是（OPPO/iQOO 当前构建、大屏真机） | OPPO/iQOO 缺口属 #5 历史证据缺口，需所有者确认是否阻塞首版 | 连接 OPPO/iQOO 后复跑核心 UI + 导出矩阵；本轮 API28/36 与华为真机已 GREEN |
 | 9 | 存储空间不足 | 历史 `docs/management/release/ue-final/device-compatibility.md`、`docs/management/final-release/feature-acceptance.md` 记录受控异常注入/单元测试；`AiAudioTrackCore` 有存储余量检查 | 历史 `4b43a86`/`3247cb4` | 代码有明确失败与清理路径；当前构建真实 ENOSPC 注入未复测 | 是（真实 ENOSPC/低存储真机注入） | 否（建议首发前抽测） | 独立异常注入任务；避免在生产 emulator 写满 |
 | 10 | 权限撤销 | 历史 D3-04 `D3PermissionAccessReviewTest` 3/3（本轮 API31 真机通过）；`docs/management/d3-04/`；历史系统权限弹窗人工缺口 | 本轮 `f3ab729`；历史 `4b43a86` | 受控 Provider 异常与权限拒绝已测；系统设置撤销权限真机人工未复跑 | 是（真机系统设置撤销相册/存储权限人工步骤） | 否 | 人工步骤纳入发布前手工清单 |
 | 11 | 剪映大文件兼容性 | 历史 `docs/management/release-04/third-party-compatibility.md`、`docs/management/ai-int/AI-CLOSEOUT-acceptance-report.md` §15（4s 成片分享进剪映）；本轮未复跑 | 历史 `1a4c505` / `d83f805` | 导出 MP4 H.264+AAC 标准格式；本次 17 个产物主机解码正常 | 是（大文件 + 剪映内二次导出人工） | 否（人工，不阻断代码合并） | 人工验收任务：30m 成片分享至剪映并确认时间线/再导出 |
@@ -20,7 +20,7 @@
 
 ## 汇总
 
-- #5 中与统一工作台直接相关的项（#1、#2、#3、#7、#8）已有当前构建或同源证据覆盖；本轮已补 API28/36/31 397 项与 17 个媒体产物探测。
-- 仍缺且有价值但非本轮范围：60/120/180 分钟当前构建编码、真实 ENOSPC/权限撤销人工步骤、剪映大文件人工再导出、OPPO/iQOO 当前构建复测、外部真实回放供应商、真实 TalkBack。
+- #5 中与统一工作台直接相关的项（#1、#2、#3、#7、#8）已有当前构建或同源证据覆盖；本轮已补 API28/36/31 397 次执行（344 个独立用例）、17 个媒体产物探测。
+- 明确本轮未执行：长视频性能（30m/60m/120m，沿用历史 `dabe262`/`d83f805` 证据）、剪映人工导入/再导出（沿用历史 `1a4c505` 人工证据；本轮未人工复跑）、相册人工播放、60/120/180 分钟当前构建编码、真实 ENOSPC/权限撤销人工步骤、OPPO/iQOO 当前构建复测、外部真实回放供应商、真实 TalkBack。
 - README 仅有 1 处 #116 状态过时，建议所有者确认后修正（属于文档，不影响代码）。
 - 结论：**#5 暂不建议关闭**；建议将上述未覆盖项转为独立后续任务（见 [remaining-tasks.md](remaining-tasks.md)），不阻塞本次清理 PR 合并。
