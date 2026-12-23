@@ -15,6 +15,7 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -40,6 +41,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
 import com.pockt48.lrc_to_cc_video.domain.model.OutputSpec
 import com.pockt48.lrc_to_cc_video.domain.model.NormalizedRect
 import com.pockt48.lrc_to_cc_video.domain.model.Panel
+import com.pockt48.lrc_to_cc_video.domain.model.VideoAspect
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
@@ -205,18 +207,26 @@ class EditorWorkspaceScreenTest {
             assertEquals(before.text.copy(nicknameColor = after.text.nicknameColor, messageColor = after.text.messageColor), after.text)
             assertEquals(range, editor.value.exportRange)
         }
-        // 画面比例：实际切换到 16:9，只改变输出尺寸。
+        // 比例：进入后隐藏一级 Tab，只显示底部标题与确认图标；默认选中 16:9，确认后才提交。
         val afterPreset = editor.value.style
-        compose.onNodeWithTag("workspace.panel.canvas").performClick()
-        compose.onNodeWithText("16:9").performScrollTo().performClick()
+        compose.onNodeWithTag("workspace.panel.ratio").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("editor-tool-bar").assertDoesNotExist()
+        compose.onNodeWithText("比例").assertIsDisplayed()
+        compose.onNodeWithTag("ratio-option-16:9").assertIsSelected()
+        compose.onNodeWithTag("ratio-option-9:16").performClick()
+        compose.runOnIdle { assertEquals(afterPreset.size, editor.value.style.size) }
+        compose.onNodeWithTag("ratio-confirm").performClick()
         compose.runOnIdle {
             val after = editor.value.style
-            assertEquals(com.pockt48.lrc_to_cc_video.domain.model.VideoAspect.Landscape, (after.size as VideoSize).aspect)
+            assertEquals(VideoAspect.Portrait, (after.size as VideoSize).aspect)
             assertNotEquals(afterPreset.size, after.size)
             assertEquals(afterPreset.copy(size = after.size), after)
             assertEquals(1_500, after.offsetMs)
             assertEquals(range, editor.value.exportRange)
+            assertEquals(Panel.Style, editor.value.panel)
         }
+        compose.onNodeWithTag("editor-tool-bar").assertIsDisplayed()
     }
     @Test
     fun fourToolsOwnContentRememberTabsAndPreservePlayback() {
@@ -229,8 +239,8 @@ class EditorWorkspaceScreenTest {
         assertEquals(true, playback.playing)
         val monitorHeight = compose.onNodeWithTag("editor-fixed-monitor").fetchSemanticsNode().boundsInRoot.height
 
-        // 底部固定五个功能入口：样式、视频、画面、剪辑、AI；独立导出 Tab 已移除。
-        val panelTags = listOf("style", "video", "canvas", "clips", "ai")
+        // 底部固定六个功能入口：样式、视频、画面、比例、剪辑、AI；独立导出 Tab 已移除。
+        val panelTags = listOf("style", "video", "canvas", "ratio", "clips", "ai")
         panelTags.forEach {
             compose.onNodeWithTag("workspace.panel.$it").assertExists()
             compose.onNodeWithTag("workspace.panel.$it").assertHeightIsAtLeast(48.dp)
@@ -246,7 +256,7 @@ class EditorWorkspaceScreenTest {
         compose.onNodeWithTag("workspace.export").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
         compose.onNodeWithText("导出").assertIsDisplayed()
         assertEquals(1, compose.onAllNodesWithContentDescription("导出弹幕视频").fetchSemanticsNodes().size)
-        // 底部工具条紧贴面板内容，仅含 divider 与五个一级工具，不再保留 CTA 占位。
+        // 底部工具条紧贴面板内容，仅含 divider 与六个一级工具，不再保留 CTA 占位。
         val rootHeight = compose.onRoot().fetchSemanticsNode().boundsInRoot.height
         val parametersBottom = compose.onNodeWithTag("editor-parameters").fetchSemanticsNode().boundsInRoot.bottom
         val toolBarNode = compose.onNodeWithTag("editor-tool-bar").fetchSemanticsNode().boundsInRoot
@@ -286,9 +296,8 @@ class EditorWorkspaceScreenTest {
         compose.onNodeWithTag("workspace.panel.style").performClick()
         compose.onNodeWithText("最大可见条数").performScrollTo().assertIsDisplayed()
 
-        // 画面：比例、背景、画面适配与弹幕展示区域同面板可达，无重复二级入口。
+        // 画面：背景、画面适配与弹幕展示区域同面板可达，无重复二级入口。
         compose.onNodeWithTag("workspace.panel.canvas").performClick()
-        compose.onNodeWithText("画面比例").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("纯色").performScrollTo().assertExists()
         compose.onNodeWithText("图片").assertExists()
         compose.onNodeWithText("弹幕展示区域").performScrollTo().assertIsDisplayed()
@@ -344,6 +353,19 @@ class EditorWorkspaceScreenTest {
         // 顶栏导出按钮承接原底部导出入口的业务行为。
         compose.onNodeWithTag("workspace.export").performClick()
         compose.runOnIdle { assertEquals(1, starts) }
+
+        // 比例菜单：隐藏一级 Tab，仅保留底部「比例」标题与确认图标；固定五种比例，无 8:3 与自定义宽高。
+        compose.onNodeWithTag("workspace.panel.ratio").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("editor-tool-bar").assertDoesNotExist()
+        compose.onNodeWithText("比例").assertIsDisplayed()
+        compose.onNodeWithTag("ratio-confirm").assertIsDisplayed()
+        compose.onNodeWithText("16:9").assertIsDisplayed()
+        listOf("9:16", "1:1", "4:3", "3:4").forEach {
+            compose.onNodeWithText(it).assertExists()
+        }
+        compose.onNodeWithText("8:3").assertDoesNotExist()
+        compose.onNodeWithText("自定义宽高", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -430,7 +452,7 @@ class EditorWorkspaceScreenTest {
         listOf(360.dp, 390.dp).forEach { target ->
             compose.runOnIdle { width = target }
             compose.waitForIdle()
-            listOf("style", "video", "canvas", "clips", "ai").forEach {
+            listOf("style", "video", "canvas", "ratio", "clips", "ai").forEach {
                 compose.onNodeWithTag("workspace.panel.$it").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
             }
 
@@ -461,9 +483,8 @@ class EditorWorkspaceScreenTest {
             compose.onNodeWithTag("workspace.panel.canvas").performClick()
             compose.waitForIdle()
             assertEquals(Panel.Canvas, editor.value.panel)
-            compose.onAllNodesWithText("分辨率")[0].performScrollTo().assertIsDisplayed()
-            compose.onNodeWithText("画面比例").performScrollTo().assertIsDisplayed()
             compose.onNodeWithText("弹幕展示区域").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("纯色").performScrollTo().assertIsDisplayed()
 
             // 剪辑二级 Tab 全部可触达。
             compose.onNodeWithTag("workspace.panel.clips").performClick()

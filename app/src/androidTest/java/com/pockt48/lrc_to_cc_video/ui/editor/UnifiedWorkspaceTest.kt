@@ -175,7 +175,7 @@ class UnifiedWorkspaceTest {
     }
 
     @Test
-    fun fivePanelsSwitchWithoutResettingPlaybackOrProjectState() {
+    fun sixPanelsSwitchWithoutResettingPlaybackOrProjectState() {
         val state = mutableStateOf(initialState())
         val playback = EditorPlayback(mutableLongStateOf(1_700_000L))
         val aiState = AiTestStates.baseState(loggedIn = false, serviceEnabled = false)
@@ -209,7 +209,7 @@ class UnifiedWorkspaceTest {
         val markers = mapOf(
             "style" to "配色预设",
             "video" to "还没有原片",
-            "canvas" to "画面比例",
+            "canvas" to "弹幕展示区域",
             "clips" to "剪辑片段",
             "ai" to "AI 服务暂未开放",
         )
@@ -227,6 +227,20 @@ class UnifiedWorkspaceTest {
             assertTrue(playback.playing)
             assertEquals(1_700_000L, playback.timeUs())
         }
+        // 比例菜单隐藏一级 Tab，只保留底部标题与确认图标，切换不扰动播放与项目状态。
+        compose.onNodeWithTag("workspace.panel.ratio").assertIsDisplayed().performClick()
+        compose.waitForIdle()
+        assertEquals("ratio", panelKey(state.value.panel))
+        compose.onNodeWithTag("editor-tool-bar").assertDoesNotExist()
+        compose.onNodeWithText("比例").assertIsDisplayed()
+        compose.onNodeWithTag("ratio-confirm").assertIsDisplayed()
+        compose.onNodeWithText("16:9").assertIsDisplayed()
+        val ratioNow = state.value
+        assertEquals(original.projectId, ratioNow.projectId)
+        assertEquals(original.style, ratioNow.style)
+        assertEquals("0.5", ratioNow.offsetInput)
+        assertTrue(playback.playing)
+        assertEquals(1_700_000L, playback.timeUs())
     }
 
     @Test
@@ -261,7 +275,7 @@ class UnifiedWorkspaceTest {
         listOf(
             "style" to "配色预设",
             "video" to "当前素材",
-            "canvas" to "画面比例",
+            "canvas" to "画面适配",
             "clips" to "剪辑片段",
             "ai" to "AI 服务暂未开放",
         ).forEach { (key, marker) ->
@@ -270,6 +284,11 @@ class UnifiedWorkspaceTest {
             compose.onNodeWithText(marker).performScrollTo().assertIsDisplayed()
             assertEquals(1, player.loads)
         }
+        // 比例菜单同样复用单一播放器实例。
+        compose.onNodeWithTag("workspace.panel.ratio").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("16:9").assertIsDisplayed()
+        assertEquals(1, player.loads)
         assertEquals(1_700_000L, playback.timeUs())
     }
 
@@ -296,6 +315,7 @@ class UnifiedWorkspaceTest {
         Panel.Style -> "style"
         Panel.Video -> "video"
         Panel.Canvas -> "canvas"
+        Panel.Ratio -> "ratio"
         Panel.Clips -> "clips"
         Panel.Ai -> "ai"
     }
@@ -682,7 +702,7 @@ class UnifiedWorkspaceTest {
             }
         }
         compose.waitForIdle()
-        listOf("style", "video", "canvas", "clips", "ai").forEach {
+        listOf("style", "video", "canvas", "ratio", "clips", "ai").forEach {
             compose.onNodeWithTag("workspace.panel.$it").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
         }
         compose.onNodeWithTag("workspace.export").assertIsDisplayed()
@@ -694,7 +714,7 @@ class UnifiedWorkspaceTest {
 
         compose.runOnIdle { compact = false; state.value = state.value.copy(panel = Panel.Style) }
         compose.waitForIdle()
-        listOf("style", "video", "canvas", "clips", "ai").forEach {
+        listOf("style", "video", "canvas", "ratio", "clips", "ai").forEach {
             compose.onNodeWithTag("workspace.panel.$it").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
         }
         compose.onNodeWithTag("workspace.preview").assertIsDisplayed()

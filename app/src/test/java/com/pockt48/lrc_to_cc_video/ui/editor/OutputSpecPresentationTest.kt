@@ -11,6 +11,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportPolicyResolution
 import com.pockt48.lrc_to_cc_video.domain.model.OutputPresets
 import com.pockt48.lrc_to_cc_video.domain.model.OutputSpec
 import com.pockt48.lrc_to_cc_video.domain.model.VerifiedMatchResult
+import com.pockt48.lrc_to_cc_video.domain.model.VideoAspect
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
@@ -74,6 +75,38 @@ class OutputSpecPresentationTest {
         assertNull("自定义 1920×1080 不得被误认成标准 1080p", standardResolutionIndex(VideoFrameSize.Custom(1920, 1080)))
         assertEquals("854×480 · 30 fps", outputSpecSummary(VideoFrameSize.Custom(854, 480), 30))
         assertEquals("1600×900 · 50 fps", outputSpecSummary(VideoFrameSize.Custom(1600, 900), 50))
+    }
+
+    @Test
+    fun ratioPanelOffersFiveFixedAspectsWithoutLegacyWideRatio() {
+        assertEquals(
+            listOf("16:9", "9:16", "1:1", "4:3", "3:4"),
+            RATIO_PANEL_ASPECTS.map { it.label },
+        )
+        assertFalse("8:3 历史比例不得出现在比例面板", VideoAspect.WideComments in RATIO_PANEL_ASPECTS)
+    }
+
+    @Test
+    fun ratioTargetSizeKeepsCurrentTierAndPrefersSupportedSize() {
+        // 保持档位：1080p 16:9 切到各比例仍为同档。
+        assertEquals(VideoSize.PORTRAIT_LARGE, ratioTargetSize(VideoSize.LANDSCAPE_LARGE, VideoAspect.Portrait))
+        assertEquals(VideoSize.SQUARE_LARGE, ratioTargetSize(VideoSize.LANDSCAPE_LARGE, VideoAspect.Square))
+        assertEquals(VideoSize.LANDSCAPE_CLASSIC_LARGE, ratioTargetSize(VideoSize.LANDSCAPE_LARGE, VideoAspect.LandscapeClassic))
+        assertEquals(VideoSize.PORTRAIT_CLASSIC_LARGE, ratioTargetSize(VideoSize.LANDSCAPE_LARGE, VideoAspect.PortraitClassic))
+        // 历史 8:3 尺寸切换 16:9 保持同一档位。
+        assertEquals(VideoSize.LANDSCAPE_MEDIUM, ratioTargetSize(VideoSize.MEDIUM, VideoAspect.Landscape))
+        // 自定义尺寸按默认中档映射。
+        assertEquals(VideoSize.LANDSCAPE_MEDIUM, ratioTargetSize(VideoFrameSize.Custom(1600, 900), VideoAspect.Landscape))
+        // 当前档位不受支持时，回退到该比例下已支持的尺寸。
+        assertEquals(
+            VideoSize.LANDSCAPE_SMALL,
+            ratioTargetSize(VideoSize.LANDSCAPE_LARGE, VideoAspect.Landscape, setOf(VideoSize.LANDSCAPE_SMALL)),
+        )
+        // 该比例没有任何已支持尺寸时，保留档位映射结果交导出前门禁校验。
+        assertEquals(
+            VideoSize.LANDSCAPE_LARGE,
+            ratioTargetSize(VideoSize.LANDSCAPE_LARGE, VideoAspect.Landscape, emptySet()),
+        )
     }
 
     @Test

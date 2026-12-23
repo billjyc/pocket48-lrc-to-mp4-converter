@@ -106,7 +106,6 @@ internal fun StylePanelContent(
 @Composable
 internal fun CanvasPanelContent(
     state: EditorUiState,
-    outputChoices: WorkspaceOutput?,
     onEvent: (EditorUiEvent) -> Unit,
     onTemplate: (TemplateEditorAction) -> Unit,
     onLibrary: () -> Unit,
@@ -116,9 +115,7 @@ internal fun CanvasPanelContent(
 ) {
     val style = state.style
     val videoAvailable = state.video?.available == true
-    CanvasRatioControls(state, outputChoices, onEvent)
     if (videoAvailable) {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         SectionTitle(stringResource(R.string.video_fit_title))
         VideoRegionWarning(style) { onRestoreFullFrame(style, onEvent) }
         Choices(

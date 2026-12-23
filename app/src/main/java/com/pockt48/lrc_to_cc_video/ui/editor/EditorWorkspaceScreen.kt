@@ -90,6 +90,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.LocateKind
 import com.pockt48.lrc_to_cc_video.domain.model.NormalizedRect
 import com.pockt48.lrc_to_cc_video.domain.model.Panel
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectExportChoice
+import com.pockt48.lrc_to_cc_video.domain.model.VideoAspect
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFitMode
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
@@ -110,6 +111,8 @@ private enum class PanelHeight(@param:StringRes val label: Int) {
 
 // IME 编辑模式的自适应布局参数：按实际测量高度与预算分配，不绑定具体设备像素。
 private val WorkspaceTransportBarHeight = 48.dp
+/** 比例菜单内容高度（形状+底部文字+内边距），用于比例模式下为预览预留空间。 */
+private val RatioPanelContentHeight = 96.dp
 private val ImePanelMinHeight = 220.dp
 private val ImeTimelineMinHeight = 420.dp
 private val ImeTransportMinHeight = 200.dp
@@ -131,6 +134,7 @@ private fun Panel.titleRes(): Int = when (this) {
     Panel.Style -> R.string.workbench_style
     Panel.Video -> R.string.workbench_video
     Panel.Canvas -> R.string.workbench_canvas
+    Panel.Ratio -> R.string.workbench_ratio
     Panel.Clips -> R.string.workbench_clips
     Panel.Ai -> R.string.workbench_ai
 }
@@ -139,6 +143,7 @@ private fun Panel.panelDescriptionRes(): Int = when (this) {
     Panel.Style -> R.string.workspace_panel_style
     Panel.Video -> R.string.workspace_panel_video
     Panel.Canvas -> R.string.workspace_panel_canvas
+    Panel.Ratio -> R.string.workspace_panel_ratio
     Panel.Clips -> R.string.workspace_panel_clips
     Panel.Ai -> R.string.workspace_panel_ai
 }
@@ -147,6 +152,7 @@ private fun Panel.semanticKey(): String = when (this) {
     Panel.Style -> "style"
     Panel.Video -> "video"
     Panel.Canvas -> "canvas"
+    Panel.Ratio -> "ratio"
     Panel.Clips -> "clips"
     Panel.Ai -> "ai"
 }
@@ -210,6 +216,26 @@ internal fun EditorWorkspaceScreen(
     val clipInvalidDefault = stringResource(R.string.ai_clip_invalid_default)
     val style = state.style
     val picture = style.customBackground
+    val ratioMode = panel == Panel.Ratio && !exportLocked
+    val currentAspect = (style.size as? VideoSize)?.aspect
+    val ratioInitial = currentAspect?.takeIf { it in RATIO_PANEL_ASPECTS } ?: VideoAspect.Landscape
+    // 进入比例菜单时按当前比例重置待确认选择；确认后才提交到项目样式。
+    var ratioSelection by rememberSaveable(state.projectId, currentAspect, ratioMode) {
+        mutableStateOf(ratioInitial)
+    }
+    var lastNonRatioPanel by rememberSaveable { mutableStateOf(Panel.Style) }
+    LaunchedEffect(panel) { if (panel != Panel.Ratio) lastNonRatioPanel = panel }
+    val supportedRatioSizes = outputChoices
+        ?.takeIf { it.selected == style.size && it.image == style.customBackground?.image }
+        ?.takeUnless { it.failed }
+        ?.supported
+    val confirmRatio: () -> Unit = {
+        if (ratioMode) {
+            val target = ratioTargetSize(style.size, ratioSelection, supportedRatioSizes)
+            if (target != style.size) onEvent(EditorUiEvent.StyleChanged(style.copy(size = target)))
+            onEvent(EditorUiEvent.PickPanel(lastNonRatioPanel))
+        }
+    }
     LaunchedEffect(picture?.image, style.size) { onOutputRequest(style) }
     BackHandler(enabled = showOutputOverlay) { showOutputOverlay = false }
     BackHandler(enabled = state.projectExportVisible && state.projectExport != null) {
@@ -218,6 +244,12 @@ internal fun EditorWorkspaceScreen(
     }
     BackHandler(enabled = showExportSettings && !state.projectExportVisible) {
         showExportSettings = false
+    }
+    BackHandler(
+        enabled = ratioMode && !showOutputOverlay && !showExportSettings &&
+            !(state.projectExportVisible && state.projectExport != null),
+    ) {
+        onEvent(EditorUiEvent.PickPanel(lastNonRatioPanel))
     }
 
     if (showSolidRegion) {
@@ -337,14 +369,18 @@ internal fun EditorWorkspaceScreen(
             }
         },
         bottomBar = {
-            if (!compactImeChrome) Surface(color = MaterialTheme.colorScheme.surface) {
-                Column(Modifier.navigationBarsPadding().testTag("editor-tool-bar")) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    EditorPanelBar(panel, enabled = !exportLocked) { target ->
-                        showOutputOverlay = false
-                        showExportSettings = false
-                        if (height == PanelHeight.Collapsed) height = PanelHeight.Normal
-                        onEvent(EditorUiEvent.PickPanel(target))
+            if (!compactImeChrome) {
+                if (ratioMode) {
+                    RatioBottomBar(onConfirm = confirmRatio)
+                } else Surface(color = MaterialTheme.colorScheme.surface) {
+                    Column(Modifier.navigationBarsPadding().testTag("editor-tool-bar")) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        EditorPanelBar(panel, enabled = !exportLocked) { target ->
+                            showOutputOverlay = false
+                            showExportSettings = false
+                            if (height == PanelHeight.Collapsed) height = PanelHeight.Normal
+                            onEvent(EditorUiEvent.PickPanel(target))
+                        }
                     }
                 }
             }
@@ -382,6 +418,7 @@ internal fun EditorWorkspaceScreen(
             val previewLimit = when {
                 compactEditing -> imePreviewLimit
                 wide -> (maxHeight - 170.dp).coerceIn(120.dp, 360.dp)
+                ratioMode -> (maxHeight - chromeHeight - RatioPanelContentHeight - 8.dp).coerceAtLeast(120.dp)
                 height == PanelHeight.Collapsed -> (maxWidth / style.size.ratio).coerceAtMost(320.dp)
                 else -> compactPreviewLimit
             }
@@ -405,13 +442,19 @@ internal fun EditorWorkspaceScreen(
                 // 保留组合以维持时间轴视口状态；IME 紧凑模式下以 0 高度隐藏。
                 WorkspaceTimeline(state, playback, height = timelineHeight)
             }
+            val compactPanel = ratioMode || height == PanelHeight.Collapsed
             val panelSurface: @Composable (Modifier) -> Unit = { modifier ->
                 Surface(
                     modifier,
                     shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                 ) {
-                    Column(Modifier.fillMaxSize()) {
+                    Column(
+                        if (compactPanel) Modifier.fillMaxWidth() else Modifier.fillMaxSize(),
+                    ) {
+                        if (ratioMode) {
+                            RatioPanelContent(selected = ratioSelection, onSelect = { ratioSelection = it })
+                        } else {
                         if (!compactImeChrome) PanelHandle(height) { height = it }
                         // 导出设置/批量面板关闭后，提交前校验或启动失败的错误仍需在当前工作台可见。
                         if (activeBatch == null && !showExportSettings) {
@@ -455,7 +498,6 @@ internal fun EditorWorkspaceScreen(
                                             )
                                             Panel.Canvas -> CanvasPanelContent(
                                                 state = state,
-                                                outputChoices = outputChoices,
                                                 onEvent = onEvent,
                                                 onTemplate = onTemplate,
                                                 onLibrary = onLibrary,
@@ -466,6 +508,10 @@ internal fun EditorWorkspaceScreen(
                                                     else onTemplate(TemplateEditorAction.Region)
                                                 },
                                                 onFullscreen = onFullscreen,
+                                            )
+                                            Panel.Ratio -> RatioPanelContent(
+                                                selected = ratioSelection,
+                                                onSelect = { ratioSelection = it },
                                             )
                                             Panel.Clips -> ClipsPanelContent(
                                                 state = state,
@@ -545,6 +591,7 @@ internal fun EditorWorkspaceScreen(
                                 }
                             }
                         }
+                        }
                     }
                 }
             }
@@ -564,21 +611,22 @@ internal fun EditorWorkspaceScreen(
                     panelSurface(Modifier.width(panelWidth).fillMaxHeight())
                 }
             } else {
+                // 预览与时间轴保持固定组合位置，仅通过权重切换面板高度，避免切换比例菜单时重建播放器。
                 Column(Modifier.fillMaxSize()) {
-                    if (height == PanelHeight.Collapsed) {
-                        Column(Modifier.fillMaxWidth()) {
-                            preview()
-                            transport()
-                            timeline()
-                            Spacer(Modifier.weight(1f))
-                        }
-                        panelSurface(Modifier.fillMaxWidth())
-                    } else {
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .then(if (ratioMode) Modifier.background(ViewerMatte) else Modifier)
+                            .then(if (compactPanel) Modifier.weight(1f) else Modifier),
+                    ) {
                         preview()
                         transport()
                         timeline()
-                        panelSurface(Modifier.fillMaxWidth().weight(1f))
+                        if (compactPanel) Spacer(Modifier.weight(1f))
                     }
+                    panelSurface(
+                        if (compactPanel) Modifier.fillMaxWidth()
+                        else Modifier.fillMaxWidth().weight(1f),
+                    )
                 }
             }
             if (activeBatch != null) {
@@ -959,6 +1007,31 @@ private fun TransportSeekSlider(
     )
 }
 
+/** 比例菜单底栏：仅居中标题与右侧确认图标，替代一级 Tab 栏。 */
+@Composable
+private fun RatioBottomBar(onConfirm: () -> Unit) {
+    Box(
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)
+            .navigationBarsPadding().heightIn(min = 52.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            stringResource(R.string.workbench_ratio),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        IconButton(
+            onClick = onConfirm,
+            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 4.dp).testTag("ratio-confirm"),
+        ) {
+            WorkspaceGlyph(
+                Glyph.Check,
+                stringResource(R.string.workbench_ratio_confirm),
+                Modifier.size(24.dp),
+            )
+        }
+    }
+}
+
 @Composable
 private fun EditorPanelBar(selected: Panel, enabled: Boolean = true, onSelect: (Panel) -> Unit) {
     val density = LocalDensity.current
@@ -1003,6 +1076,7 @@ private fun EditorPanelBar(selected: Panel, enabled: Boolean = true, onSelect: (
                                 when (panel) {
                                     Panel.Video -> Glyph.Video
                                     Panel.Canvas -> Glyph.Layout
+                                    Panel.Ratio -> Glyph.Ratio
                                     Panel.Clips -> Glyph.Clip
                                     Panel.Ai -> Glyph.Ai
                                     Panel.Style -> Glyph.Type

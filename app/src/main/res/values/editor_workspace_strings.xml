@@ -7,6 +7,7 @@
     <string name="workbench_style_font">字体</string>
     <string name="workbench_style_color">颜色</string>
     <string name="workbench_ratio">比例</string>
+    <string name="workbench_ratio_confirm">确认</string>
     <string name="workbench_export_range">导出区间</string>
     <string name="workbench_time_sync">时间同步</string>
     <string name="workbench_export">导出</string>
@@ -66,6 +67,7 @@
     <string name="workbench_project_section">项目与模板</string>
     <string name="workspace_panel_style">样式面板</string>
     <string name="workspace_panel_video">视频面板</string>
+    <string name="workspace_panel_ratio">比例面板</string>
     <string name="workspace_panel_canvas">画面面板</string>
     <string name="workspace_panel_clips">剪辑面板</string>
     <string name="workspace_panel_ai">AI 面板</string>
@@ -270,8 +272,6 @@
     <string name="workbench_offset_help">校正直播回放与留言的时间差。负数让留言提前，正数让留言延后。</string>
     <string name="workbench_sync">从头播放检查同步</string>
     <string name="workbench_other_sizes">其他比例与自定义尺寸</string>
-    <string name="workbench_720">720p · 快速生成</string>
-    <string name="workbench_1080">1080p · 高清画质</string>
     <string name="workbench_frame_rate">帧率</string>
     <string name="workbench_format">格式</string>
     <string name="workbench_audio">音轨</string>
@@ -289,10 +289,7 @@
     <string name="workbench_output_summary">最终输出</string>
     <string name="workbench_start_composition_export">开始合成导出</string>
     <string name="workbench_start_danmu_export">导出弹幕视频</string>
-    <string name="workbench_loading_sizes">正在查询设备支持的输出尺寸…</string>
-    <string name="workbench_sizes_failed">无法查询编码能力。导出时会重新校验所选尺寸。</string>
     <string name="workbench_unsupported_size">当前尺寸不受设备支持，请改选分辨率。</string>
-    <string name="workbench_no_sizes">设备没有报告可用的预设尺寸。</string>
     <string name="capability_status_checking">正在查询设备编码能力…</string>
     <string name="capability_status_environment_error">无法读取设备环境信息，导出前会重新检查。</string>
     <string name="capability_status_verified_available">当前规格已通过设备验证，可导出。</string>

@@ -295,7 +295,7 @@ class Ue100eUiEvidenceTest {
         compose.onNodeWithTag("workspace.preview").assertIsDisplayed()
         compose.onNodeWithTag("workspace.timeline").assertIsDisplayed()
         compose.onNodeWithTag("workspace.export").assertIsDisplayed()
-        listOf("style", "video", "canvas", "clips", "ai").forEach { key ->
+        listOf("style", "video", "canvas", "ratio", "clips", "ai").forEach { key ->
             compose.onNodeWithTag("workspace.panel.$key").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
         }
     }
@@ -332,12 +332,22 @@ class Ue100eUiEvidenceTest {
             )
         }
         assertWorkspaceReachable()
-        for (panel in Panel.entries) {
+        for (panel in Panel.entries.filter { it != Panel.Ratio }) {
             compose.onNodeWithTag("workspace.panel.${panel.name.lowercase()}").performClick()
             compose.waitForIdle()
             assertWorkspaceReachable()
             capture("390x844-light-font1-panel-${panel.name.lowercase()}")
         }
+        // 比例菜单隐藏一级 Tab，仅显示底部标题与确认图标。
+        compose.onNodeWithTag("workspace.panel.ratio").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("workspace.preview").assertIsDisplayed()
+        compose.onNodeWithTag("workspace.timeline").assertIsDisplayed()
+        compose.onNodeWithTag("workspace.export").assertIsDisplayed()
+        compose.onNodeWithTag("editor-tool-bar").assertDoesNotExist()
+        compose.onNodeWithText("比例").assertIsDisplayed()
+        compose.onNodeWithTag("ratio-confirm").assertIsDisplayed()
+        capture("390x844-light-font1-panel-ratio")
     }
 
     @Test

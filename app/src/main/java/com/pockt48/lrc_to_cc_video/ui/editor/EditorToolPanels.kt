@@ -2,19 +2,25 @@ package com.pockt48.lrc_to_cc_video.ui.editor
 
 import android.graphics.Bitmap
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
@@ -32,19 +38,16 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.model.BackgroundImage
-import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
-import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
+import com.pockt48.lrc_to_cc_video.domain.model.VideoAspect
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.ui.components.ChoiceSurface
 import com.pockt48.lrc_to_cc_video.ui.components.Choices
 import com.pockt48.lrc_to_cc_video.ui.components.ColorSample
 import com.pockt48.lrc_to_cc_video.ui.components.NumberSlider
-import com.pockt48.lrc_to_cc_video.ui.components.VideoDimensions
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceColorDialog
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceMessage
 
@@ -230,70 +233,79 @@ internal fun KeepAudioRow(checked: Boolean, enabled: Boolean, onChange: (Boolean
     }
 }
 
+/** 比例菜单：横向滑动的比例选项，比例形状与底部文字对齐；标题与确认由底部栏承载。 */
 @Composable
-internal fun CanvasRatioControls(
-    state: EditorUiState,
-    result: WorkspaceOutput?,
-    onEvent: (EditorUiEvent) -> Unit,
+internal fun RatioPanelContent(
+    selected: VideoAspect,
+    onSelect: (VideoAspect) -> Unit,
 ) {
-    val style = state.style
-    val current = result?.takeIf { it.selected == style.size && it.image == style.customBackground?.image }
-    ResolutionOptions(state, result, onEvent)
-    VideoDimensions(style.size, supported = current?.takeUnless { it.failed }?.supported, showSizeChoices = false) {
-        onEvent(EditorUiEvent.StyleChanged(style.copy(size = it)))
-    }
-}
-
-@Composable
-private fun ResolutionOptions(
-    state: EditorUiState,
-    result: WorkspaceOutput?,
-    onEvent: (EditorUiEvent) -> Unit,
-) {
-    val style = state.style
-    val current = result?.takeIf { it.selected == style.size && it.image == style.customBackground?.image }
-    ToolLabel(R.string.editor_resolution, style.size.toString())
-    if (current == null) {
-        WorkspaceMessage(stringResource(R.string.workbench_loading_sizes))
-    } else if (current.failed) {
-        WorkspaceMessage(stringResource(R.string.workbench_sizes_failed), error = true)
-    } else {
-        val suggested = if (style.customBackground == null) {
-            ((style.size as? VideoSize) ?: VideoSize.MEDIUM).aspect.sizes
-        } else current.recommended
-        val options = suggested.filter { it in current.supported }
-        if (options.isEmpty()) WorkspaceMessage(stringResource(R.string.workbench_no_sizes))
-        options.forEach { size ->
-            val title = when (size) {
-                VideoSize.LANDSCAPE_MEDIUM -> R.string.workbench_720
-                VideoSize.LANDSCAPE_LARGE -> R.string.workbench_1080
-                else -> null
-            }
-            OutputSizeOption(size, title?.let { stringResource(it) }, style.size == size) {
-                onEvent(EditorUiEvent.StyleChanged(style.copy(size = size)))
-            }
-        }
-    }
-}
-
-@Composable
-private fun OutputSizeOption(size: VideoFrameSize, title: String?, selected: Boolean, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    ChoiceSurface(
-        Modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton, onClick = onClick),
-        selected = selected,
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .testTag("ratio-options"),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            // 固定勾选占位，切换选项时文字不左右跳动。
-            Box(Modifier.size(16.dp), contentAlignment = Alignment.Center) {
-                if (selected) ChoiceCheck()
-            }
-            Text(title ?: size.toString(), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
-            if (title != null) Text(size.toString(), style = MaterialTheme.typography.labelMedium,
-                color = LocalContentColor.current.copy(alpha = 0.75f), fontFamily = FontFamily.Monospace)
+        RATIO_PANEL_ASPECTS.forEach { aspect ->
+            RatioOption(aspect, aspect == selected) { onSelect(aspect) }
         }
     }
+}
+
+private val RatioOptionWidth = 50.dp
+private val RatioShapeBoxHeight = 48.dp
+private val RatioShapeMaxSide = 46.dp
+
+@Composable
+private fun RatioOption(aspect: VideoAspect, selected: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        Modifier.width(RatioOptionWidth)
+            .selectable(selected, role = Role.RadioButton, onClick = onClick)
+            .testTag("ratio-option-${aspect.label}")
+            .padding(vertical = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Bottom,
+    ) {
+        Box(Modifier.height(RatioShapeBoxHeight), contentAlignment = Alignment.BottomCenter) {
+            RatioShape(aspect, selected)
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            aspect.label,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (selected) scheme.primary else scheme.onSurfaceVariant,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}
+
+/** 比例形状按实际比例缩放并贴底对齐，标签始终在同一条底部基线。 */
+@Composable
+private fun RatioShape(aspect: VideoAspect, selected: Boolean) {
+    val ratio = aspect.sizes.first().ratio
+    val width = when {
+        ratio == 1f -> 34.dp
+        ratio > 1f -> RatioShapeMaxSide
+        else -> RatioShapeMaxSide * ratio
+    }
+    val height = when {
+        ratio == 1f -> 34.dp
+        ratio > 1f -> RatioShapeMaxSide / ratio
+        else -> RatioShapeMaxSide
+    }
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        Modifier.size(width, height)
+            .background(
+                if (selected) scheme.primaryContainer else scheme.surfaceContainerHigh,
+                MaterialTheme.shapes.small,
+            )
+            .border(
+                1.5.dp,
+                if (selected) scheme.primary else scheme.outlineVariant,
+                MaterialTheme.shapes.small,
+            )
+    )
 }

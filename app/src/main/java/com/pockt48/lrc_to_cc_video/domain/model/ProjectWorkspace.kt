@@ -52,7 +52,7 @@ internal data class EditList(
 )
 
 /** 工作台功能面板：路由目标的一部分。 */
-internal enum class Panel { Style, Video, Canvas, Clips, Ai }
+internal enum class Panel { Style, Video, Canvas, Ratio, Clips, Ai }
 
 /**
  * 项目底片绑定来源：区分自动关联（回放下载/复用）、手动选择、手动替换与主动移除。

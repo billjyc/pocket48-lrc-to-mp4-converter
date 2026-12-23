@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.dp
 
 internal enum class Glyph {
     Type, Layout, Picture, Video, Time, Export, Play, Pause, Fullscreen, More, Add, Check, Chevron, Up, Down,
-    Clip, Ai, Sound, Download,
+    Clip, Ai, Sound, Download, Ratio,
 }
 
 @Composable
@@ -132,6 +132,9 @@ internal fun WorkspaceGlyph(
             Glyph.Download -> {
                 line(12f, 4f, 12f, 15f); line(8f, 11f, 12f, 15f); line(12f, 15f, 16f, 11f)
                 line(4f, 19.5f, 20f, 19.5f)
+            }
+            Glyph.Ratio -> {
+                rectangle(3f, 5f, 18f, 14f); rectangle(8f, 9f, 8f, 6f)
             }
         }
     }

@@ -7,6 +7,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPolicy
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPolicyResolution
 import com.pockt48.lrc_to_cc_video.domain.model.OutputPresets
+import com.pockt48.lrc_to_cc_video.domain.model.VideoAspect
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import kotlin.math.abs
@@ -27,6 +28,30 @@ internal fun standardResolutionIndex(size: VideoFrameSize): Int? =
 
 internal fun standardResolutionSize(index: Int): VideoFrameSize =
     STANDARD_RESOLUTION_SIZES[index]
+
+/** 比例一级面板的固定选项：16:9、9:16、1:1、4:3、3:4；不含历史 8:3 与自定义宽高。 */
+internal val RATIO_PANEL_ASPECTS: List<VideoAspect> = listOf(
+    VideoAspect.Landscape,
+    VideoAspect.Portrait,
+    VideoAspect.Square,
+    VideoAspect.LandscapeClassic,
+    VideoAspect.PortraitClassic,
+)
+
+/**
+ * 切换画面比例时保持当前输出尺寸档位；自定义尺寸按默认中档映射。
+ * 优先落在设备已支持尺寸，找不到时保留档位映射结果，由导出前能力门禁校验。
+ */
+internal fun ratioTargetSize(
+    current: VideoFrameSize,
+    aspect: VideoAspect,
+    supported: Set<VideoFrameSize>? = null,
+): VideoSize {
+    val tier = current as? VideoSize ?: VideoSize.MEDIUM
+    val preferred = tier.withAspect(aspect)
+    if (supported == null || preferred in supported) return preferred
+    return aspect.sizes.firstOrNull { it in supported } ?: preferred
+}
 
 private const val ASPECT_RATIO_TOLERANCE = 0.01
 

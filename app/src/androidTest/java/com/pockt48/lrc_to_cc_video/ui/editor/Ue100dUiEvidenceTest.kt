@@ -227,7 +227,7 @@ class Ue100dUiEvidenceTest {
         compose.onNodeWithTag("workspace.preview").assertIsDisplayed()
         compose.onNodeWithTag("workspace.timeline").assertIsDisplayed()
         compose.onNodeWithTag("workspace.export").assertIsDisplayed()
-        listOf("style", "video", "canvas", "clips", "ai").forEach { key ->
+        listOf("style", "video", "canvas", "ratio", "clips", "ai").forEach { key ->
             compose.onNodeWithTag("workspace.panel.$key").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
         }
         val nodes = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes()
