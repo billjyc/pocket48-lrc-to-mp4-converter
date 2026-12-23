@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialogDefaults
@@ -39,6 +40,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -717,6 +719,12 @@ private fun ClipEditDialog(
     val localError = timeError ?: rangeCheck?.takeIf { !it.valid }?.error?.message
     val error = localError ?: serverError
     val canSave = !saving && rangeCheck?.valid == true && localError == null
+    var titleFocused by remember { mutableStateOf(false) }
+    var startFocused by remember { mutableStateOf(false) }
+    var endFocused by remember { mutableStateOf(false) }
+    val titleBringIntoView = rememberImeAwareBringIntoView(titleFocused)
+    val startBringIntoView = rememberImeAwareBringIntoView(startFocused)
+    val endBringIntoView = rememberImeAwareBringIntoView(endFocused)
     // 全屏 Dialog + safeDrawing inset：IME 弹出时按可用高度收缩，内容区滚动，操作按钮固定在键盘上方。
     Dialog(
         onDismissRequest = { if (!saving) onCancel() },
@@ -763,7 +771,9 @@ private fun ClipEditDialog(
                             label = { Text(stringResource(R.string.clip_edit_title_label)) },
                             singleLine = true,
                             enabled = !saving,
-                            modifier = Modifier.fillMaxWidth().testTag("clip-edit-title"),
+                            modifier = Modifier.fillMaxWidth().testTag("clip-edit-title")
+                                .bringIntoViewRequester(titleBringIntoView)
+                                .onFocusChanged { titleFocused = it.isFocused },
                         )
                         OutlinedTextField(
                             value = startInput,
@@ -771,7 +781,9 @@ private fun ClipEditDialog(
                             label = { Text(stringResource(R.string.clip_edit_start_label)) },
                             singleLine = true,
                             enabled = !saving,
-                            modifier = Modifier.fillMaxWidth().testTag("clip-edit-start"),
+                            modifier = Modifier.fillMaxWidth().testTag("clip-edit-start")
+                                .bringIntoViewRequester(startBringIntoView)
+                                .onFocusChanged { startFocused = it.isFocused },
                         )
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -802,7 +814,9 @@ private fun ClipEditDialog(
                             label = { Text(stringResource(R.string.clip_edit_end_label)) },
                             singleLine = true,
                             enabled = !saving,
-                            modifier = Modifier.fillMaxWidth().testTag("clip-edit-end"),
+                            modifier = Modifier.fillMaxWidth().testTag("clip-edit-end")
+                                .bringIntoViewRequester(endBringIntoView)
+                                .onFocusChanged { endFocused = it.isFocused },
                         )
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(4.dp),

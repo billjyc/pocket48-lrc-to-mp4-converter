@@ -2,6 +2,10 @@
 <!-- 仅 debug 构建使用：提供通过 adb 切换导出引擎的调试入口，不进入 release 包。 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
+    <!-- 仅 Debug：API 28 及以下 MediaStore 测试读取自建媒体记录需要存储读取权限；Release 不增加该权限。 -->
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
     <application
         android:usesCleartextTraffic="true"
         tools:replace="android:usesCleartextTraffic">
@@ -17,5 +21,10 @@
             android:name=".debug.ReviewPermissionProvider"
             android:authorities="${applicationId}.review-permission"
             android:exported="false" />
+        <!-- Compose 测试宿主 Activity：与 MainActivity 一致声明 adjustResize，便于 API 28 等旧版本验证软键盘布局。 -->
+        <activity
+            android:name="androidx.activity.ComponentActivity"
+            android:windowSoftInputMode="adjustResize"
+            tools:node="merge" />
     </application>
 </manifest>

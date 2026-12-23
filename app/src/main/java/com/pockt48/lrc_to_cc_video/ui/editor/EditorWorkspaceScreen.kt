@@ -17,11 +17,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -106,6 +108,17 @@ private enum class PanelHeight(@param:StringRes val label: Int) {
     Collapsed(R.string.workbench_collapsed), Normal(R.string.workbench_regular), Expanded(R.string.workbench_expanded),
 }
 
+// IME 编辑模式的自适应布局参数：按实际测量高度与预算分配，不绑定具体设备像素。
+private val WorkspaceTransportBarHeight = 48.dp
+private val ImePanelMinHeight = 220.dp
+private val ImeTimelineMinHeight = 420.dp
+private val ImeTransportMinHeight = 200.dp
+private val ImePreviewMinHeight = 56.dp
+private val ImeLayoutGap = 8.dp
+private val ImeCompactChromeMaxHeight = 260.dp
+private val ImeCompactHeightThreshold = 460.dp
+private val ImeWideCompactHeightThreshold = 160.dp
+
 /** 顶栏输出规格文案：仅冻结契约标准档使用简称（480p 按 D-003 使用 854×480），其余真实尺寸全部明示。 */
 internal fun outputSpecLabel(size: VideoFrameSize): String = when {
     size == VideoFrameSize.Custom(854, 480) -> "480p"
@@ -167,6 +180,9 @@ internal fun EditorWorkspaceScreen(
     onOpenReplayTaskDetail: (() -> Unit)? = null,
 ) {
     val panel = state.panel
+    val density = LocalDensity.current
+    val imeBottomPx = WindowInsets.ime.getBottom(density)
+    val imeVisible = imeBottomPx > 0
     val activeBatch = state.projectExport?.takeIf { state.projectExportVisible }
     val exportLocked = activeBatch?.active == true
     BackHandler(enabled = playback.previewActive) { playback.exitPreview() }
@@ -226,10 +242,15 @@ internal fun EditorWorkspaceScreen(
     val openAiWorkspace: () -> Unit = { onOpenAiWorkspace?.invoke() }
     val openAiLogin: () -> Unit = { if (onOpenAiLogin != null) onOpenAiLogin() else onOpenAiWorkspace?.invoke() }
 
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val availableHeightDp = maxHeight - with(density) { imeBottomPx.toDp() }
+    // 极小可见高度（典型为横屏大键盘或 adjustResize 剩余高度）下临时折叠顶栏、面板栏与拖动手柄。
+    val compactImeChrome = availableHeightDp < ImeCompactChromeMaxHeight
     Scaffold(
+        modifier = Modifier.fillMaxSize().imePadding(),
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
-            Column(Modifier.background(MaterialTheme.colorScheme.surface)) {
+            if (!compactImeChrome) Column(Modifier.background(MaterialTheme.colorScheme.surface)) {
                 Row(
                     Modifier.fillMaxWidth().statusBarsPadding().height(56.dp)
                         .padding(start = 4.dp, end = 12.dp),
@@ -316,7 +337,7 @@ internal fun EditorWorkspaceScreen(
             }
         },
         bottomBar = {
-            Surface(color = MaterialTheme.colorScheme.surface) {
+            if (!compactImeChrome) Surface(color = MaterialTheme.colorScheme.surface) {
                 Column(Modifier.navigationBarsPadding().testTag("editor-tool-bar")) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     EditorPanelBar(panel, enabled = !exportLocked) { target ->
@@ -329,14 +350,37 @@ internal fun EditorWorkspaceScreen(
             }
         },
     ) { insets ->
-        BoxWithConstraints(Modifier.fillMaxSize().padding(insets).imePadding()) {
+        BoxWithConstraints(Modifier.fillMaxSize().padding(insets)) {
             val wide = maxWidth >= 600.dp
             val fontScale = LocalDensity.current.fontScale
             val compactPreviewLimit = when {
                 maxWidth <= 360.dp || fontScale >= 1.3f -> 152.dp
                 else -> 240.dp
             }
+            // 键盘弹出（edge-to-edge inset）或窗口被键盘压缩导致可用高度不足时，
+            // 按实际测量高度压缩预览/时间轴，并为参数面板保留最小可编辑视口。
+            // 常规高度下保持既有布局尺寸不变。
+            val compactEditing = imeVisible || compactImeChrome || if (wide) {
+                maxHeight < ImeWideCompactHeightThreshold
+            } else {
+                maxHeight < ImeCompactHeightThreshold
+            }
+            val transportVisible = !compactEditing || maxHeight >= ImeTransportMinHeight
+            val timelineVisible = !compactEditing || maxHeight >= ImeTimelineMinHeight
+            val timelineHeight = if (timelineVisible) WorkspaceTimelineHeight else 0.dp
+            val chromeHeight = (if (transportVisible) WorkspaceTransportBarHeight else 0.dp) +
+                (if (timelineVisible) WorkspaceTimelineHeight else 0.dp)
+            val imePreviewBudget = when {
+                wide -> (maxHeight - chromeHeight - ImeLayoutGap).coerceAtLeast(0.dp)
+                else -> (maxHeight - chromeHeight - ImePanelMinHeight).coerceAtLeast(0.dp)
+            }
+            val imePreviewLimit = if (imePreviewBudget >= ImePreviewMinHeight) {
+                imePreviewBudget.coerceAtMost(compactPreviewLimit)
+            } else {
+                0.dp
+            }
             val previewLimit = when {
+                compactEditing -> imePreviewLimit
                 wide -> (maxHeight - 170.dp).coerceIn(120.dp, 360.dp)
                 height == PanelHeight.Collapsed -> (maxWidth / style.size.ratio).coerceAtMost(320.dp)
                 else -> compactPreviewLimit
@@ -353,10 +397,13 @@ internal fun EditorWorkspaceScreen(
                 )
             }
             val transport: @Composable () -> Unit = {
-                WorkspaceTransportBar(state, playback, onFullscreen, onEvent)
+                if (transportVisible) {
+                    WorkspaceTransportBar(state, playback, onFullscreen, onEvent)
+                }
             }
             val timeline: @Composable () -> Unit = {
-                WorkspaceTimeline(state, playback)
+                // 保留组合以维持时间轴视口状态；IME 紧凑模式下以 0 高度隐藏。
+                WorkspaceTimeline(state, playback, height = timelineHeight)
             }
             val panelSurface: @Composable (Modifier) -> Unit = { modifier ->
                 Surface(
@@ -365,7 +412,7 @@ internal fun EditorWorkspaceScreen(
                     color = MaterialTheme.colorScheme.surfaceContainer,
                 ) {
                     Column(Modifier.fillMaxSize()) {
-                        PanelHandle(height) { height = it }
+                        if (!compactImeChrome) PanelHandle(height) { height = it }
                         // 导出设置/批量面板关闭后，提交前校验或启动失败的错误仍需在当前工作台可见。
                         if (activeBatch == null && !showExportSettings) {
                             state.projectExportError?.let { message ->
@@ -643,6 +690,7 @@ internal fun EditorWorkspaceScreen(
             }
         }
     }
+    }
     if (confirmApplyDefaults) AlertDialog(
         onDismissRequest = { confirmApplyDefaults = false },
         title = { Text(stringResource(R.string.style_apply_defaults)) },
@@ -780,7 +828,7 @@ private fun WorkspaceTransportBar(
     val hasAudio = asset?.available == true && asset.metadata.hasAudio
     val audioEnabled = hasAudio && state.style.videoKeepAudio
     Row(
-        Modifier.fillMaxWidth().height(48.dp).background(ViewerMatte)
+        Modifier.fillMaxWidth().height(WorkspaceTransportBarHeight).background(ViewerMatte)
             .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
