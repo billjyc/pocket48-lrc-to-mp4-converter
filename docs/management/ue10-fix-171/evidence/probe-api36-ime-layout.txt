@@ -1,0 +1,68 @@
+PROBE[ime] imeBottomPx=0 density=2.625 fontScale=1.0
+PROBE[initial] root=bounds=Rect.fromLTRB(0.0, 0.0, 1080.0, 2340.0) size=1080 x 2340
+PROBE[initial] preview=bounds=Rect.fromLTRB(0.0, 213.0, 1080.0, 820.0) pos=Offset(0.0, 213.0) size=1080 x 607 placed=true toolbar=bounds=Rect.fromLTRB(0.0, 2116.0, 1080.0, 2277.0) pos=Offset(0.0, 2116.0) size=1080 x 161 placed=true
+PROBE[initial] panel=bounds=Rect.fromLTRB(0.0, 1256.0, 1080.0, 2116.0) pos=Offset(0.0, 1256.0) size=1080 x 860 placed=true
+PROBE[initial] title=bounds=Rect.fromLTRB(42.0, 1965.0, 210.0, 2026.0) pos=Offset(42.0, 1965.0) size=168 x 61 placed=true
+PROBE[initial] tab=bounds=Rect.fromLTRB(561.0, 2058.0, 1038.0, 2116.0) pos=Offset(561.0, 2058.0) size=498 x 126 placed=true
+PROBE[initial] input=
+PROBE[initial] focused=
+PROBE[scrollPanelTo] step=0 target=Rect.fromLTRB(561.0, 2058.0, 1059.0, 2184.0) viewport=Rect.fromLTRB(0.0, 1256.0, 1080.0, 2116.0) dy=68.0 before=0.0 after=68.0
+PROBE[scrollPanelTo] reached after 1 steps target=Rect.fromLTRB(561.0, 1990.0, 1059.0, 2116.0) viewport=Rect.fromLTRB(0.0, 1256.0, 1080.0, 2116.0)
+PROBE[after-scroll-tab] root=bounds=Rect.fromLTRB(0.0, 0.0, 1080.0, 2340.0) size=1080 x 2340
+PROBE[after-scroll-tab] preview=bounds=Rect.fromLTRB(0.0, 213.0, 1080.0, 820.0) pos=Offset(0.0, 213.0) size=1080 x 607 placed=true toolbar=bounds=Rect.fromLTRB(0.0, 2116.0, 1080.0, 2277.0) pos=Offset(0.0, 2116.0) size=1080 x 161 placed=true
+PROBE[after-scroll-tab] panel=bounds=Rect.fromLTRB(0.0, 1256.0, 1080.0, 2116.0) pos=Offset(0.0, 1256.0) size=1080 x 860 placed=true
+PROBE[after-scroll-tab] title=bounds=Rect.fromLTRB(42.0, 1897.0, 210.0, 1958.0) pos=Offset(42.0, 1897.0) size=168 x 61 placed=true
+PROBE[after-scroll-tab] tab=bounds=Rect.fromLTRB(561.0, 1990.0, 1038.0, 2116.0) pos=Offset(561.0, 1990.0) size=498 x 126 placed=true
+PROBE[after-scroll-tab] input=
+PROBE[after-scroll-tab] focused=
+PROBE[assert-tab] bounds=Rect.fromLTRB(561.0, 1990.0, 1038.0, 2116.0)
+PROBE[after-click-tab] root=bounds=Rect.fromLTRB(0.0, 0.0, 1080.0, 2340.0) size=1080 x 2340
+PROBE[after-click-tab] preview=bounds=Rect.fromLTRB(0.0, 213.0, 1080.0, 820.0) pos=Offset(0.0, 213.0) size=1080 x 607 placed=true toolbar=bounds=Rect.fromLTRB(0.0, 2116.0, 1080.0, 2277.0) pos=Offset(0.0, 2116.0) size=1080 x 161 placed=true
+PROBE[after-click-tab] panel=bounds=Rect.fromLTRB(0.0, 1256.0, 1080.0, 2116.0) pos=Offset(0.0, 1256.0) size=1080 x 860 placed=true
+PROBE[after-click-tab] title=bounds=Rect.fromLTRB(42.0, 1897.0, 210.0, 1958.0) pos=Offset(42.0, 1897.0) size=168 x 61 placed=true
+PROBE[after-click-tab] tab=bounds=Rect.fromLTRB(561.0, 1990.0, 1038.0, 2116.0) pos=Offset(561.0, 1990.0) size=498 x 126 placed=true
+PROBE[after-click-tab] input=bounds=Rect.fromLTRB(0.0, 0.0, 0.0, 0.0) pos=Offset(42.0, 2486.0) size=996 x 267 placed=true
+PROBE[after-click-tab] focused=
+PROBE[ime] imeBottomPx=883 density=2.625 fontScale=1.0
+PROBE[after-text] root=bounds=Rect.fromLTRB(0.0, 0.0, 1080.0, 2340.0) size=1080 x 2340
+PROBE[after-text] preview=bounds=Rect.fromLTRB(0.0, 213.0, 1080.0, 820.0) pos=Offset(0.0, 213.0) size=1080 x 607 placed=true toolbar=bounds=Rect.fromLTRB(0.0, 2116.0, 1080.0, 2277.0) pos=Offset(0.0, 2116.0) size=1080 x 161 placed=true
+PROBE[after-text] panel=bounds=Rect.fromLTRB(0.0, 0.0, 0.0, 0.0) pos=Offset(0.0, 1233.0) size=1080 x 0 placed=true
+PROBE[after-text] title=bounds=Rect.fromLTRB(0.0, 0.0, 0.0, 0.0) pos=Offset(42.0, 623.0) size=168 x 61 placed=true
+PROBE[after-text] tab=bounds=Rect.fromLTRB(0.0, 0.0, 0.0, 0.0) pos=Offset(561.0, 716.0) size=498 x 126 placed=true
+PROBE[after-text] input=bounds=Rect.fromLTRB(0.0, 0.0, 0.0, 0.0) pos=Offset(42.0, 1212.0) size=996 x 225 placed=true
+PROBE[after-text] focused=tag=clip.offset.input bounds=Rect.fromLTRB(0.0, 0.0, 0.0, 0.0) pos=Offset(42.0, 1212.0)
+PROBE[ime] imeBottomPx=0 density=2.625 fontScale=1.0
+PROBE[after-close-ime-text] root=bounds=Rect.fromLTRB(0.0, 0.0, 1080.0, 2340.0) size=1080 x 2340
+PROBE[after-close-ime-text] preview=bounds=Rect.fromLTRB(0.0, 213.0, 1080.0, 820.0) pos=Offset(0.0, 213.0) size=1080 x 607 placed=true toolbar=bounds=Rect.fromLTRB(0.0, 2116.0, 1080.0, 2277.0) pos=Offset(0.0, 2116.0) size=1080 x 161 placed=true
+PROBE[after-close-ime-text] panel=bounds=Rect.fromLTRB(0.0, 1256.0, 1080.0, 2116.0) pos=Offset(0.0, 1256.0) size=1080 x 860 placed=true
+PROBE[after-close-ime-text] title=bounds=Rect.fromLTRB(0.0, 0.0, 0.0, 0.0) pos=Offset(42.0, 775.0) size=168 x 61 placed=true
+PROBE[after-close-ime-text] tab=bounds=Rect.fromLTRB(0.0, 0.0, 0.0, 0.0) pos=Offset(561.0, 868.0) size=498 x 126 placed=true
+PROBE[after-close-ime-text] input=bounds=Rect.fromLTRB(42.0, 1364.0, 1038.0, 1589.0) pos=Offset(42.0, 1364.0) size=996 x 225 placed=true
+PROBE[after-close-ime-text] focused=tag=clip.offset.input bounds=Rect.fromLTRB(42.0, 1364.0, 1038.0, 1589.0) pos=Offset(42.0, 1364.0)
+PROBE[after-back-clips] root=bounds=Rect.fromLTRB(0.0, 0.0, 1080.0, 2340.0) size=1080 x 2340
+PROBE[after-back-clips] preview=bounds=Rect.fromLTRB(0.0, 213.0, 1080.0, 820.0) pos=Offset(0.0, 213.0) size=1080 x 607 placed=true toolbar=bounds=Rect.fromLTRB(0.0, 2116.0, 1080.0, 2277.0) pos=Offset(0.0, 2116.0) size=1080 x 161 placed=true
+PROBE[after-back-clips] panel=bounds=Rect.fromLTRB(0.0, 1256.0, 1080.0, 2116.0) pos=Offset(0.0, 1256.0) size=1080 x 860 placed=true
+PROBE[after-back-clips] title=bounds=Rect.fromLTRB(0.0, 0.0, 0.0, 0.0) pos=Offset(42.0, 775.0) size=168 x 61 placed=true
+PROBE[ime] imeBottomPx=883 density=2.625 fontScale=1.0
+PROBE[after-back-clips] tab=bounds=Rect.fromLTRB(0.0, 0.0, 0.0, 0.0) pos=Offset(561.0, 716.0) size=498 x 126 placed=true
+PROBE[after-back-clips] input=bounds=Rect.fromLTRB(0.0, 0.0, 0.0, 0.0) pos=Offset(42.0, 1212.0) size=996 x 225 placed=true
+PROBE[after-back-clips] focused=tag=clip.offset.input bounds=Rect.fromLTRB(42.0, 1364.0, 1038.0, 1589.0) pos=Offset(42.0, 1364.0)
+PROBE[ime] imeBottomPx=0 density=2.625 fontScale=1.0
+PROBE[after-back-clips-close-ime] root=bounds=Rect.fromLTRB(0.0, 0.0, 1080.0, 2340.0) size=1080 x 2340
+PROBE[after-back-clips-close-ime] preview=bounds=Rect.fromLTRB(0.0, 213.0, 1080.0, 820.0) pos=Offset(0.0, 213.0) size=1080 x 607 placed=true toolbar=bounds=Rect.fromLTRB(0.0, 2116.0, 1080.0, 2277.0) pos=Offset(0.0, 2116.0) size=1080 x 161 placed=true
+PROBE[after-back-clips-close-ime] panel=bounds=Rect.fromLTRB(0.0, 1256.0, 1080.0, 2116.0) pos=Offset(0.0, 1256.0) size=1080 x 860 placed=true
+PROBE[after-back-clips-close-ime] title=bounds=Rect.fromLTRB(0.0, 0.0, 0.0, 0.0) pos=Offset(42.0, 775.0) size=168 x 61 placed=true
+PROBE[after-back-clips-close-ime] tab=bounds=Rect.fromLTRB(0.0, 0.0, 0.0, 0.0) pos=Offset(561.0, 868.0) size=498 x 126 placed=true
+PROBE[after-back-clips-close-ime] input=bounds=Rect.fromLTRB(42.0, 1364.0, 1038.0, 1589.0) pos=Offset(42.0, 1364.0) size=996 x 225 placed=true
+PROBE[after-back-clips-close-ime] focused=tag=clip.offset.input bounds=Rect.fromLTRB(42.0, 1364.0, 1038.0, 1589.0) pos=Offset(42.0, 1364.0)
+PROBE[scrollPanelTo] step=0 target=Rect.fromLTRB(42.0, 775.0, 210.0, 836.0) viewport=Rect.fromLTRB(0.0, 1256.0, 1080.0, 2116.0) dy=-481.0 before=1190.0 after=709.0
+PROBE[scrollPanelTo] reached after 1 steps target=Rect.fromLTRB(42.0, 1256.0, 210.0, 1317.0) viewport=Rect.fromLTRB(0.0, 1256.0, 1080.0, 2116.0)
+PROBE[after-scroll-title] root=bounds=Rect.fromLTRB(0.0, 0.0, 1080.0, 2340.0) size=1080 x 2340
+PROBE[after-scroll-title] preview=bounds=Rect.fromLTRB(0.0, 213.0, 1080.0, 820.0) pos=Offset(0.0, 213.0) size=1080 x 607 placed=true toolbar=bounds=Rect.fromLTRB(0.0, 2116.0, 1080.0, 2277.0) pos=Offset(0.0, 2116.0) size=1080 x 161 placed=true
+PROBE[after-scroll-title] panel=bounds=Rect.fromLTRB(0.0, 1256.0, 1080.0, 2116.0) pos=Offset(0.0, 1256.0) size=1080 x 860 placed=true
+PROBE[after-scroll-title] title=bounds=Rect.fromLTRB(42.0, 1256.0, 210.0, 1317.0) pos=Offset(42.0, 1256.0) size=168 x 61 placed=true
+PROBE[after-scroll-title] tab=bounds=Rect.fromLTRB(561.0, 1349.0, 1038.0, 1475.0) pos=Offset(561.0, 1349.0) size=498 x 126 placed=true
+PROBE[after-scroll-title] input=bounds=Rect.fromLTRB(42.0, 1845.0, 1038.0, 2070.0) pos=Offset(42.0, 1845.0) size=996 x 225 placed=true
+PROBE[after-scroll-title] focused=tag=clip.offset.input bounds=Rect.fromLTRB(42.0, 1845.0, 1038.0, 2070.0) pos=Offset(42.0, 1845.0)
+PROBE[assert-title] bounds=Rect.fromLTRB(42.0, 1256.0, 210.0, 1317.0)
+PROBE[assert-input] bounds=Rect.fromLTRB(42.0, 1845.0, 1038.0, 2070.0)

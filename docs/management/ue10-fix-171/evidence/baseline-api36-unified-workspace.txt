@@ -1,0 +1,19 @@
+
+com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest:
+Error in temporaryTimingInputAndFocusSurvivePanelSwitchesAndFullscreen(com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest):
+java.lang.AssertionError: Assert failed: The component with Text + InputText + EditableText contains '时间设置' (ignoreCase: false) is not displayed!
+	at androidx.compose.ui.test.AssertionsKt.assertIsDisplayed(Assertions.kt:34)
+	at com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest.temporaryTimingInputAndFocusSurvivePanelSwitchesAndFullscreen(UnifiedWorkspaceTest.kt:347)
+
+
+Time: 8.772
+There was 1 failure:
+1) temporaryTimingInputAndFocusSurvivePanelSwitchesAndFullscreen(com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest)
+java.lang.AssertionError: Assert failed: The component with Text + InputText + EditableText contains '时间设置' (ignoreCase: false) is not displayed!
+	at androidx.compose.ui.test.AssertionsKt.assertIsDisplayed(Assertions.kt:34)
+	at com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest.temporaryTimingInputAndFocusSurvivePanelSwitchesAndFullscreen(UnifiedWorkspaceTest.kt:347)
+
+FAILURES!!!
+Tests run: 1,  Failures: 1
+
+
