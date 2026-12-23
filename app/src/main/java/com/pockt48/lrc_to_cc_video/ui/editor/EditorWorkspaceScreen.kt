@@ -338,11 +338,7 @@ internal fun EditorWorkspaceScreen(
         },
         bottomBar = {
             if (!compactImeChrome) Surface(color = MaterialTheme.colorScheme.surface) {
-                Column(
-                    Modifier
-                        .then(if (imeVisible) Modifier else Modifier.navigationBarsPadding())
-                        .testTag("editor-tool-bar"),
-                ) {
+                Column(Modifier.navigationBarsPadding().testTag("editor-tool-bar")) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     EditorPanelBar(panel, enabled = !exportLocked) { target ->
                         showOutputOverlay = false

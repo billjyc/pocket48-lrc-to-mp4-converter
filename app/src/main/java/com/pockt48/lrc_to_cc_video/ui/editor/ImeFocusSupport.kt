@@ -5,7 +5,10 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.platform.LocalDensity
 
@@ -20,8 +23,16 @@ import androidx.compose.ui.platform.LocalDensity
 internal fun rememberImeAwareBringIntoView(focused: Boolean): BringIntoViewRequester {
     val requester = remember { BringIntoViewRequester() }
     val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    var wasFocused by remember { mutableStateOf(false) }
+    var wasImeVisible by remember { mutableStateOf(imeVisible) }
     LaunchedEffect(focused, imeVisible) {
-        if (focused) {
+        val newlyFocused = focused && !wasFocused
+        val imeJustShown = imeVisible && !wasImeVisible
+        wasFocused = focused
+        wasImeVisible = imeVisible
+        // 仅在首次/重新聚焦或键盘刚弹出时请求滚动；收起键盘恢复布局时不追加滚动，
+        // 保持用户/必要滚动后的位置由 ScrollState 合法 clamp 恢复。
+        if (focused && (newlyFocused || imeJustShown)) {
             // 等待本轮 IME/尺寸约束引起的布局完成后再请求滚动。
             withFrameNanos { }
             requester.bringIntoView()
