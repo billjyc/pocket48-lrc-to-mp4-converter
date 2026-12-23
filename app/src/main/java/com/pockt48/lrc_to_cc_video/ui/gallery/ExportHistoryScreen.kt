@@ -122,8 +122,6 @@ internal fun ExportHistoryScreen(
     }
     val hasTask = shortcutTask != null
     val hasVideos = state.videos.isNotEmpty()
-    // 首次进入且无记录、无任务、无错误时，隐藏无意义的搜索与筛选，仅展示空态和创作入口。
-    val bareEmpty = !hasVideos && !hasTask && state.error == null
     val showTask = hasTask && filter == WorkFilter.All && search.isBlank()
     val showFilters = hasVideos
     val taskCenterDisabledLabel = stringResource(R.string.d3_task_center_entry_disabled)

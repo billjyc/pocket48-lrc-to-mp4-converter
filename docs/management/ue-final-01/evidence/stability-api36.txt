@@ -1,0 +1,12 @@
+compose regression start: device=DEVICE-API36-01 repeat=5 timeout=120s
+[DEVICE-API36-01] [com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest#temporaryTimingInputAndFocusSurvivePanelSwitchesAndFullscreen] round 1/5 PASS executed=1 passed=1 failed=0 skipped=0 elapsed=12s exit=0
+[DEVICE-API36-01] [com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest#temporaryTimingInputAndFocusSurvivePanelSwitchesAndFullscreen] round 2/5 PASS executed=1 passed=1 failed=0 skipped=0 elapsed=10s exit=0
+[DEVICE-API36-01] [com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest#temporaryTimingInputAndFocusSurvivePanelSwitchesAndFullscreen] round 3/5 PASS executed=1 passed=1 failed=0 skipped=0 elapsed=10s exit=0
+[DEVICE-API36-01] [com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest#temporaryTimingInputAndFocusSurvivePanelSwitchesAndFullscreen] round 4/5 PASS executed=1 passed=1 failed=0 skipped=0 elapsed=10s exit=0
+[DEVICE-API36-01] [com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest#temporaryTimingInputAndFocusSurvivePanelSwitchesAndFullscreen] round 5/5 PASS executed=1 passed=1 failed=0 skipped=0 elapsed=10s exit=0
+[DEVICE-API36-01] [com.pockt48.lrc_to_cc_video.ui.reviewfix.D3ReviewFix390DpUiTest#galleryReachableAt390DpAllFontScalesAndThemes] round 1/5 PASS executed=1 passed=1 failed=0 skipped=0 elapsed=7s exit=0
+[DEVICE-API36-01] [com.pockt48.lrc_to_cc_video.ui.reviewfix.D3ReviewFix390DpUiTest#galleryReachableAt390DpAllFontScalesAndThemes] round 2/5 PASS executed=1 passed=1 failed=0 skipped=0 elapsed=8s exit=0
+[DEVICE-API36-01] [com.pockt48.lrc_to_cc_video.ui.reviewfix.D3ReviewFix390DpUiTest#galleryReachableAt390DpAllFontScalesAndThemes] round 3/5 PASS executed=1 passed=1 failed=0 skipped=0 elapsed=7s exit=0
+[DEVICE-API36-01] [com.pockt48.lrc_to_cc_video.ui.reviewfix.D3ReviewFix390DpUiTest#galleryReachableAt390DpAllFontScalesAndThemes] round 4/5 PASS executed=1 passed=1 failed=0 skipped=0 elapsed=9s exit=0
+[DEVICE-API36-01] [com.pockt48.lrc_to_cc_video.ui.reviewfix.D3ReviewFix390DpUiTest#galleryReachableAt390DpAllFontScalesAndThemes] round 5/5 PASS executed=1 passed=1 failed=0 skipped=0 elapsed=7s exit=0
+summary: total=10 passed=10 failed=0 pass_rate=100.0% elapsed=91s

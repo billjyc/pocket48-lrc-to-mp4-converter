@@ -269,10 +269,6 @@ internal class EditorPlayback(private val position: MutableLongState) {
         locateError = message
     }
 
-    fun clearLocateError() {
-        locateError = null
-    }
-
     fun reportPlaybackError(message: String) {
         playbackError = message
     }

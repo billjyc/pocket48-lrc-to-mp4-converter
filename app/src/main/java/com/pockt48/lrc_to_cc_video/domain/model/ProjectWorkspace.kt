@@ -65,9 +65,6 @@ internal enum class VideoSelection(val wire: String) {
     Removed("removed"),
     ;
 
-    /** 是否属于用户手动决定的绑定（选择或替换），用于保护最新选择不被迟到结果覆盖。 */
-    val isManual: Boolean get() = this == ManualPick || this == ManualReplace
-
     companion object {
         fun fromWire(value: String?): VideoSelection? = entries.firstOrNull { it.wire == value }
     }

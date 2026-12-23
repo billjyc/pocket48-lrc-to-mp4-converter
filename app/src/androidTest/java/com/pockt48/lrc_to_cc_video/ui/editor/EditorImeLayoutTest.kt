@@ -541,7 +541,6 @@ class EditorImeLayoutTest {
         assertFalse(state.value.offsetError)
 
         // 连续多次弹出/收起 IME：通过面板切换触发焦点恢复重新拉起键盘，滚动位置不得重置到顶部。
-        var expectedRestoredValue = restoredValue
         repeat(2) { cycle ->
             compose.onNodeWithTag("workspace.panel.style").assertIsDisplayed().performClick()
             compose.waitForIdle()
@@ -574,7 +573,6 @@ class EditorImeLayoutTest {
             compose.onNodeWithTag("clip.offset.input").assertIsFocused().assertTextContains("2.5")
             assertEquals("2.5", state.value.offsetInput)
             assertFalse(state.value.offsetError)
-            expectedRestoredValue = cycleValue
         }
     }
 

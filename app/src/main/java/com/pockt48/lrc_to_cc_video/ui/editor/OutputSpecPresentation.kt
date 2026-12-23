@@ -97,9 +97,3 @@ internal fun outputCapabilityNoticeOf(state: EditorUiState): CapabilityNotice {
     return capabilityNoticeOf(capability)
         ?: CapabilityNotice(R.string.capability_status_checking, error = false)
 }
-
-internal fun outputCapabilityResolving(state: EditorUiState): Boolean {
-    if (!state.capabilityAppliesToCurrentState || state.capability.loading) return false
-    val policy = state.capability.policy
-    return policy is ExportPolicyResolution.Resolved && policy.policy == ExportPolicy.ResolveThenDecide
-}
