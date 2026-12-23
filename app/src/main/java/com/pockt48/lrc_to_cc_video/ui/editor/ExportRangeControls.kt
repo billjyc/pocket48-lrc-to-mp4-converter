@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -32,6 +33,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
@@ -245,6 +247,8 @@ private fun EndpointDialog(
     onApply: (ExportRange) -> Unit,
 ) {
     var input by rememberSaveable(edge, currentUs) { mutableStateOf(timestamp(currentUs / 1_000)) }
+    var focused by remember { mutableStateOf(false) }
+    val bringIntoView = rememberImeAwareBringIntoView(focused)
     val parsed = parseExportTimeUs(input)
     val candidate = parsed?.let { if (edge == RangeEdge.Start) range.copy(startUs = it) else range.copy(endUs = it) }
     val error = when {
@@ -259,7 +263,11 @@ private fun EndpointDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 WorkspaceMessage(stringResource(R.string.range_project_duration, timestamp(durationUs / 1_000)))
-                OutlinedTextField(input, { input = it }, Modifier.fillMaxWidth(), singleLine = true, isError = error != null,
+                OutlinedTextField(input, { input = it },
+                    Modifier.fillMaxWidth()
+                        .bringIntoViewRequester(bringIntoView)
+                        .onFocusChanged { focused = it.isFocused },
+                    singleLine = true, isError = error != null,
                     label = { Text(stringResource(R.string.range_time_format)) },
                     supportingText = { if (error != null) Text(stringResource(error)) })
                 if (edge == RangeEdge.End) {
