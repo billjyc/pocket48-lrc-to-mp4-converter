@@ -60,7 +60,7 @@
 | 目标设备验收通过 | ⚠️ 部分：API 31 真机 + API 37 iQOO 真机 + API 36 模拟器通过；仅 OPPO 真机 BLOCKED，API 28 模拟器仅非媒体路径通过 |
 | MP4 真实媒体证据完整 | ✅（44 个真机产物 + 8 个 API 36 产物，均主机解码校验） |
 | 旧编辑入口迁移及兼容性确认 | ✅（不删页面，兼容层保留） |
-| GitHub CI 通过 | ✅（PR #169；本轮补充 PR 待 CI） |
+| GitHub CI 通过 | ✅（PR #169；PR #174 见检查页） |
 | 不存在未处理 P0/P1 | ✅（0 产品功能阻断缺陷；P2 非阻断交互问题 #172，P3 夹具/环境 #171、#173） |
 
 **结论：仍不建议关闭 #108。** iQOO Neo 10（Android 17 / API 37）真机已通过 107 项自动化用例与 21 个真实媒体产物校验，API 31 真机与 API 36 模拟器已 GREEN，API 28 非媒体路径通过，设备覆盖显著补强；但 OPPO 真机与真实付费 AI 仍未满足，属发布级阻塞；需在设备与可用账号补齐后复核，再决定关闭。真实服务验收应单独标记 BLOCKED，且**阻止 Issue 关闭**。
@@ -68,7 +68,7 @@
 ## 6. 交付物
 
 - 本目录 4 份文档 + `evidence/`（含 `vivo-execution.txt`）+ `screenshots/`（含 iQOO 360dp 截图 11–16）
-- PR [#169](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/pull/169)（已合并）；本轮补充 PR（vivo Skill + iQOO 验收证据，不自动合并）
+- PR [#169](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/pull/169)（已合并）；PR [#174](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/pull/174)（vivo Skill + iQOO 验收证据，不自动合并）
 - vivo 安装自动化：Skill `muke-vivo-install-automation`（`.trae/skills/` 与 `docs/ai-skills/skills/` 同步）+ `tools/vivo-install-automation.sh`
 - Issue [#108 验收留痕](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/108#issuecomment-7959722249)；新 Issue #171 / #172 / #173
 - #100 Epic：保持 OPEN（存在其他依赖与上述阻塞）
