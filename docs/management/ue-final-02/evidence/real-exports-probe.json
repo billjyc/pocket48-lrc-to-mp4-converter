@@ -1,0 +1,301 @@
+{
+  "execution_date": "2026-12-23 (Asia/Shanghai)",
+  "device_alias": "DEVICE-API31-01",
+  "exports": {
+    "separate_composition_manual": {
+      "file": "看看谁想我了_01_片段 1ManualClip1.mp4",
+      "source": "manual clip 05:59.227-06:09.227",
+      "expected_range_us": [
+        359227690,
+        369227690
+      ],
+      "probe": {
+        "programs": [],
+        "stream_groups": [],
+        "streams": [
+          {
+            "index": 0,
+            "codec_name": "aac",
+            "codec_type": "audio",
+            "sample_rate": "44100",
+            "channels": 2,
+            "r_frame_rate": "0/0",
+            "nb_frames": "431"
+          },
+          {
+            "index": 1,
+            "codec_name": "h264",
+            "codec_type": "video",
+            "width": 1280,
+            "height": 720,
+            "r_frame_rate": "30/1",
+            "nb_frames": "300"
+          }
+        ],
+        "format": {
+          "duration": "10.009569",
+          "size": "5303965",
+          "bit_rate": "4239115"
+        }
+      },
+      "decode": {
+        "exit": 0,
+        "error_text": ""
+      },
+      "sha256": "b484979cce6342f7b8eb76f53533adb62f754efec489d78dcf7f189bb12ef4a9"
+    },
+    "separate_composition_ai_1": {
+      "file": "看看谁想我了_02_片段 1.mp4",
+      "source": "real AI highlight 1 adjusted 13:07.820-13:20.000",
+      "expected_range_us": [
+        787820000,
+        800000000
+      ],
+      "probe": {
+        "programs": [],
+        "stream_groups": [],
+        "streams": [
+          {
+            "index": 0,
+            "codec_name": "aac",
+            "codec_type": "audio",
+            "sample_rate": "44100",
+            "channels": 2,
+            "r_frame_rate": "0/0",
+            "nb_frames": "525"
+          },
+          {
+            "index": 1,
+            "codec_name": "h264",
+            "codec_type": "video",
+            "width": 1280,
+            "height": 720,
+            "r_frame_rate": "30/1",
+            "nb_frames": "366"
+          }
+        ],
+        "format": {
+          "duration": "12.200000",
+          "size": "6495849",
+          "bit_rate": "4259573"
+        }
+      },
+      "decode": {
+        "exit": 0,
+        "error_text": ""
+      },
+      "sha256": "1c16ef748fa8ff70a9005db1f7145ca0467e926d2fbcfb077aa08285d1083539"
+    },
+    "separate_composition_ai_2": {
+      "file": "看看谁想我了_03_AI-H2-Tired.mp4",
+      "source": "real AI highlight 2 adjusted 08:54.980-09:36.340",
+      "expected_range_us": [
+        534980000,
+        576340000
+      ],
+      "probe": {
+        "programs": [],
+        "stream_groups": [],
+        "streams": [
+          {
+            "index": 0,
+            "codec_name": "aac",
+            "codec_type": "audio",
+            "sample_rate": "44100",
+            "channels": 2,
+            "r_frame_rate": "0/0",
+            "nb_frames": "1782"
+          },
+          {
+            "index": 1,
+            "codec_name": "h264",
+            "codec_type": "video",
+            "width": 1280,
+            "height": 720,
+            "r_frame_rate": "30/1",
+            "nb_frames": "1241"
+          }
+        ],
+        "format": {
+          "duration": "41.381360",
+          "size": "20805353",
+          "bit_rate": "4022169"
+        }
+      },
+      "decode": {
+        "exit": 0,
+        "error_text": ""
+      },
+      "sha256": "5b22d974b558f3172026cdb24d4099a8fc592131382cdc9e99bcd6a6215888d9"
+    },
+    "merged_composition": {
+      "file": "看看谁想我了_合并.mp4",
+      "source": "manual + AI1 + AI2 ordered merge",
+      "expected_segment_durations_s": [
+        10.0,
+        12.2,
+        41.36
+      ],
+      "probe": {
+        "programs": [],
+        "stream_groups": [],
+        "streams": [
+          {
+            "index": 0,
+            "codec_name": "aac",
+            "codec_type": "audio",
+            "sample_rate": "44100",
+            "channels": 2,
+            "r_frame_rate": "0/0",
+            "nb_frames": "2738"
+          },
+          {
+            "index": 1,
+            "codec_name": "h264",
+            "codec_type": "video",
+            "width": 1280,
+            "height": 720,
+            "r_frame_rate": "30/1",
+            "nb_frames": "1907"
+          }
+        ],
+        "format": {
+          "duration": "63.566667",
+          "size": "32401307",
+          "bit_rate": "4077773"
+        }
+      },
+      "decode": {
+        "exit": 0,
+        "error_text": ""
+      },
+      "sha256": "b70c687603dda3d2a80d8bf16971eae35a62110dab06028a3655ec0e63426321"
+    },
+    "separate_sourceonly_manual": {
+      "file": "看看谁想我了_01_片段 1ManualClip1_2.mp4",
+      "source": "origin clip manual",
+      "expected_range_us": [
+        359227690,
+        369227690
+      ],
+      "probe": {
+        "programs": [],
+        "stream_groups": [],
+        "streams": [
+          {
+            "index": 0,
+            "codec_name": "aac",
+            "codec_type": "audio",
+            "sample_rate": "44100",
+            "channels": 2,
+            "r_frame_rate": "0/0",
+            "nb_frames": "431"
+          },
+          {
+            "index": 1,
+            "codec_name": "h264",
+            "codec_type": "video",
+            "width": 1280,
+            "height": 720,
+            "r_frame_rate": "30/1",
+            "nb_frames": "300"
+          }
+        ],
+        "format": {
+          "duration": "10.009569",
+          "size": "5256385",
+          "bit_rate": "4201087"
+        }
+      },
+      "decode": {
+        "exit": 0,
+        "error_text": ""
+      },
+      "sha256": "79a8c1b1871085323b82b2a320f361590439f274b596f4c960bf96e8caa69944"
+    },
+    "separate_sourceonly_ai_1": {
+      "file": "看看谁想我了_02_片段 1_2.mp4",
+      "source": "origin clip real AI 1",
+      "expected_range_us": [
+        787820000,
+        800000000
+      ],
+      "probe": {
+        "programs": [],
+        "stream_groups": [],
+        "streams": [
+          {
+            "index": 0,
+            "codec_name": "aac",
+            "codec_type": "audio",
+            "sample_rate": "44100",
+            "channels": 2,
+            "r_frame_rate": "0/0",
+            "nb_frames": "525"
+          },
+          {
+            "index": 1,
+            "codec_name": "h264",
+            "codec_type": "video",
+            "width": 1280,
+            "height": 720,
+            "r_frame_rate": "30/1",
+            "nb_frames": "366"
+          }
+        ],
+        "format": {
+          "duration": "12.200000",
+          "size": "6338776",
+          "bit_rate": "4156574"
+        }
+      },
+      "decode": {
+        "exit": 0,
+        "error_text": ""
+      },
+      "sha256": "303c646812fc2a4aadb73036ac27cd5c9133572133e7eb7b80cdebef31a7a94e"
+    },
+    "separate_sourceonly_ai_2": {
+      "file": "看看谁想我了_03_AI-H2-Tired_2.mp4",
+      "source": "origin clip real AI 2",
+      "expected_range_us": [
+        534980000,
+        576340000
+      ],
+      "probe": {
+        "programs": [],
+        "stream_groups": [],
+        "streams": [
+          {
+            "index": 0,
+            "codec_name": "aac",
+            "codec_type": "audio",
+            "sample_rate": "44100",
+            "channels": 2,
+            "r_frame_rate": "0/0",
+            "nb_frames": "1782"
+          },
+          {
+            "index": 1,
+            "codec_name": "h264",
+            "codec_type": "video",
+            "width": 1280,
+            "height": 720,
+            "r_frame_rate": "30/1",
+            "nb_frames": "1241"
+          }
+        ],
+        "format": {
+          "duration": "41.381360",
+          "size": "20659319",
+          "bit_rate": "3993937"
+        }
+      },
+      "decode": {
+        "exit": 0,
+        "error_text": ""
+      },
+      "sha256": "ce1c4dcf60d74371f9c73b57ae87626f0ff860764f61e85f6ea54ee73f871e5a"
+    }
+  }
+}

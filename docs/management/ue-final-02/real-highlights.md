@@ -1,22 +1,42 @@
 # 真实 AI 高光结果审核（任务 F）
 
-- 执行日期：2026-12-23
-- 结论：**BLOCKED（无本轮真实分析结果；未创建新的付费任务）**
+- 执行日期：2026-12-23（Asia/Shanghai）
+- 结论：**PASS（真实结果 3 条高光；采用/修改/拒绝、定位、预览、持久化全部验证）**
+- 设备：`DEVICE-API31-01`，aiInt 构建
+- 证据：[evidence/real-result-redacted.json](evidence/real-result-redacted.json)、[evidence/screenshots/08-real-result-highlights.png](evidence/screenshots/08-real-result-highlights.png)、[evidence/screenshots/09-real-result-summary.png](evidence/screenshots/09-real-result-summary.png)
 
 ## F-01 结果读取
 
-- 本轮真实分析任务因服务端授权门禁未创建（见 `real-analysis.md`），无本轮真实结果可读取。
-- 历史真实任务只读查询（2026-12-20，同一账号）：`<历史真实任务，匿名提及>`，`completed`，`result_version=2`，`summary` 4 章节，`highlights=[]`（`warnings` 含 `no_candidates`、`below_threshold`）。该历史任务无高光正例，且不属于本轮新执行结果。
-- 未发现客户端解析异常；真实结果解析契约由 JVM/设备测试覆盖（见 `regression-report.md`）。
+- 真实结果版本 2：`modules={transcript:completed,summary:completed,highlights:completed}`；`warnings=["asr_may_be_inaccurate","channel_0_only"]`；`provenance` 为 paraformer-v2 + qwen3.7-plus + mobile-summary-v1。
+- App 结果页（“直播分析”）显示“原片 16:04 · 结果版本 2”“已完成”，高光分布标记“3 个候选”，总结页显示内容概览与 3 个章节（时间与后端一致）。
+- 高光卡片展示：标题、分类、待审核/已采用状态、推荐分、时间区间、推荐理由、ASR 证据摘录、关联弹幕匹配（证据摘录/弹幕可见）。
+- 空结果/部分结果分支本轮无真实触发；由 JVM/设备夹具测试覆盖。
 
-## F-02 / F-03 高光定位与审核
+## F-02 高光定位与预览
 
-- 无本轮真实高光，无法执行真实结果的定位/采用/拒绝/微调；按要求未为了获取高光新建第二个付费任务。
-- 模拟链路（Fake/夹具）高光展示、审核、微调、手动片段共存、边界校验：本轮设备回归 `AiPanelWorkflowTest`(15)、`ClipsPanelWorkflowTest`(18)、`Ai03CloseoutDeviceTest`(1)、`AiClipExportDeviceTest`(1) 通过（严格标注为模拟/夹具，不代表真实云端结果）。
-- 时间单位转换（ms/us/s）由 `AiHighlightReviewRulesTest`、`ClipsPanelWorkflowTest#editDialogPreservesSubMillisecondPrecisionAndValidatesBoundaries` 等覆盖。
+| 验证点 | 实际结果 |
+| --- | --- |
+| 选择推荐片段预览 | 进入“审核高光”页，点击“播放”实际播放该高光片段（按钮变为“暂停”），暂停正常 |
+| 定位起点/终点 | “定位起点 13:07”“定位终点 14:07”可点击定位；结果页与剪辑片段定位使用同一有效范围 |
+| 主时间轴/高光范围显示 | 结果页显示有效区间；修改后显示“13:07–13:20 · 12 秒”“已修改 · 原推荐 13:07–14:07” |
+| 时间单位转换 | 结果区间以 ms 为准，审核页以秒（最多 3 位小数）输入并精确转换（787.820 → 800.000）；夹具边界/毫秒精度由 `AiHighlightReviewRulesTest`、`ClipsPanelWorkflowTest` 覆盖 |
+
+观察项（OBS-05）：编辑器 AI 面板“定位高光”列表仍显示 AI 原始推荐范围（13:07–14:07），而结果页与加入片段使用调整后的有效范围（13:07–13:20）；属于轻微展示不一致（P3，不影响导出/定位正确性），已登记 `defect-register.md`。
+
+## F-03 高光审核操作（真实结果）
+
+| 操作 | 实际结果 |
+| --- | --- |
+| 接受/保留高光 1 并修改结束时间 | 输入结束 800.000s，原推荐 13:07–14:07 保留用于审计；保存后显示“已采用 · 已修改”，有效区间 13:07–13:20（12.180s） |
+| 接受高光 2（不修改） | 显示“已采用”，区间 08:54–09:46；随后在剪辑面板调整结束时间至 09:36.340（41.360s），原推荐保留 |
+| 拒绝高光 3 | 审核页点击“忽略”后显示“互动 · 已拒绝”，不加入片段 |
+| 手动片段共存 | 分析期间创建的“片段 1ManualClip1”（05:59–06:09，10s，来源“手动”）与 2 个 AI 片段共存于剪辑列表 |
+| 修改片段标题/起止时间 | 剪辑面板编辑“AI-H2-Tired”标题与结束时间成功；显示“AI 原始推荐范围 00:08:54.980 – 00:09:46.340” |
+| 删除片段 | 新建临时手动片段后删除成功，列表恢复 3 段 |
+| 修改顺序 | 通过“上移/下移”调整顺序并持久化；最终顺序：手动片段 → AI 高光 1 → AI 高光 2（非时间序，验证用户自定义顺序） |
+| 保存后重新打开项目 | 强杀冷启动并重装新包（保留数据）后，项目片段（标题/范围/来源/顺序）、审核状态（已采用 2 个、已修改/原推荐）全部恢复 |
+| 真实结果与手动片段导出 | 见 `real-export.md`（单/多片段与合并导出均通过） |
 
 ## F-04 无高光结果处理
 
-- 本轮未产生真实高光；高光正例验收标记为 **未完成**。
-- 服务端 capabilities 已启用 `highlights_enabled=true`；历史真实任务返回 0 候选属于模型阈值过滤结果。
-- 未自动创建第二个付费任务；待授权补齐并完成唯一真实任务后，再根据其结果决定正例验收或申请补充授权。
+- 本轮真实任务返回 3 条高光，正例验收 PASS；历史 0 候选场景由既有证据与客户端空结果 UI 测试覆盖。

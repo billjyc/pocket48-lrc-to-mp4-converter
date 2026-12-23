@@ -1,27 +1,30 @@
-Host build & checks (2026-12-23, Asia/Shanghai)
+Host build & checks (2026-12-23, Asia/Shanghai) - FINAL CODE
 Base: origin/main 79c9475, branch test/ue-final-02-real-ai-acceptance
+Includes fixes: DEF-01 (authorization gate 409 classification), DEF-02 (gallery filename filter),
+DEF-03 (concatenated export outputCount).
 Project root redacted as <PROJECT_ROOT>.
 
-Commands (all executed in <PROJECT_ROOT> worktree):
+Command (final):
 ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug :app:assembleAiInt -PaiIntProductionEnabled=true -PaiIntServerHost=api.snh48stats.top
 
-Result: BUILD SUCCESSFUL in 2m 32s (137 actionable tasks)
-Unit tests: 147 classes, 1141 tests, 0 failures, 0 errors, 0 skipped
-  (includes 2 new tests added in this branch:
-   AiAudioUploadCoordinatorTest#definiteOneJobGateRejectionOnFirstCreateFailsWithServerMessageInsteadOfUnknown
-   AiAudioUploadCoordinatorTest#ambiguousConflict409OnFirstCreateStillRequiresVerification)
-Lint (lintDebug): 0 errors; 157 issues (156 Warning + 1 Hint), all warning-level or lower.
-Debug APK: app/build/outputs/apk/debug/app-debug.apk (112,068,604 bytes) - assembled
-AndroidTest APK: app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk (12,072,826 bytes) - assembled
-AiInt APK (final, with fix): app/build/outputs/apk/aiInt/app-aiInt.apk (109,999,268 bytes)
-  sha256 8ed6a46d98da6c601b5ec96b5b4611c6e60d047ff2fb0bdf5e14218d05d8073a
+Result: BUILD SUCCESSFUL in 3m 56s (137 actionable tasks)
+Unit tests: 148 classes, 1144 tests, 0 failures, 0 errors, 0 skipped
+New tests added on this branch (5):
+- AiAudioUploadCoordinatorTest#definiteOneJobGateRejectionOnFirstCreateFailsWithServerMessageInsteadOfUnknown
+- AiAudioUploadCoordinatorTest#ambiguousConflict409OnFirstCreateStillRequiresVerification
+- ManagedExportFileNamesTest#recognizesLegacyAndProjectClipAndMergedExportNames
+- ManagedExportFileNamesTest#rejectsUnrelatedOrSuspiciousNames
+- ProjectExportPlannerTest#concatenatedPreviewReportsSingleOutputFile
+Lint (lintDebug): 0 errors; 157 issues (156 Warning + 1 Hint).
+Debug APK: app/build/outputs/apk/debug/app-debug.apk (113,040,062 bytes)
+AndroidTest APK: app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk - assembled
+AiInt APK (final): app/build/outputs/apk/aiInt/app-aiInt.apk (111,187,292 bytes)
+  sha256 011553d67f182ff80c51588fc36dcf09879b9b6a84164c76242aa935c6411221
 
-Device regression (DEVICE-API31-01, Android 31, HUAWEI NOH-AN00):
+Device regression (DEVICE-API31-01, Android 31, HUAWEI NOH-AN00), final code:
 - core UI batch: OK (62 tests) -> evidence/api31-core-ui.txt
 - recovery/IME/account cache batch: OK (26 tests) -> evidence/api31-recovery-ime.txt
 - AI clip batch export: OK (4 tests) -> evidence/api31-clip-batch-export.txt
-- AI export/UI batch: OK (16 tests) -> evidence/api31-ai-export-ui.txt
-Total: 108 executions, 0 failures, 0 skipped (95 unique test cases across batches;
-EditorImeLayoutTest 13 cases repeated in two batches).
-Device settings used temporarily during tests (animation scales 0, stayon usb, battery ac)
-were restored after tests (scale 1, stayon false, battery reset).
+- AI export/UI/gallery batch: OK (23 tests) -> evidence/api31-ai-export-ui.txt
+Total: 115 executions, 0 failures, 0 skipped (102 unique test cases; EditorImeLayoutTest 13 repeated).
+Device settings temporarily changed during tests were restored after tests.

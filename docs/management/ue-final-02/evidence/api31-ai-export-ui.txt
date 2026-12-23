@@ -4,7 +4,8 @@ com.pockt48.lrc_to_cc_video.ui.ai.Ai03CloseoutDeviceTest:.
 com.pockt48.lrc_to_cc_video.ui.ai.AiServiceSettingsScreenTest:..
 com.pockt48.lrc_to_cc_video.ui.reviewfix.D3ReviewFix390DpUiTest:...........
 com.pockt48.lrc_to_cc_video.ui.reviewfix.D3OrientationDeviceTest:.
+com.pockt48.lrc_to_cc_video.ui.gallery.ExportHistoryScreenTest:.......
 
-Time: 40.333
+Time: 49.221
 
-OK (16 tests)
+OK (23 tests)

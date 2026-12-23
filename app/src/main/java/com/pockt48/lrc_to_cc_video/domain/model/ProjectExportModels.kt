@@ -63,7 +63,12 @@ internal data class ProjectExportPreview(
     val blockedReason: String? = null,
     val outputFileName: String? = null,
 ) {
-    val outputCount: Int get() = items.size
+    val outputCount: Int
+        get() = if (choice.scope == ExportScope.Selected && choice.delivery == Delivery.Concatenate && items.isNotEmpty()) {
+            1
+        } else {
+            items.size
+        }
     val hasInvalidSelected: Boolean get() = invalidIssues.isNotEmpty()
     val canSubmit: Boolean get() = blockedReason == null && items.isNotEmpty() && !hasInvalidSelected
 }

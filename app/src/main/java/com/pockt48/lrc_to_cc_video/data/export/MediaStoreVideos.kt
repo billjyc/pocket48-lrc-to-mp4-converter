@@ -119,7 +119,7 @@ internal class MediaStoreVideos @Inject constructor(
             buildList {
                 while (cursor.moveToNext()) {
                     cursor.video(ContentUris.withAppendedId(collection, cursor.getLong(idColumn)))
-                        .takeIf { filenamePattern.matches(it.name) }?.let(::add)
+                        .takeIf { ManagedExportFileNames.matches(it.name) }?.let(::add)
                 }
             }
         }
@@ -184,7 +184,7 @@ internal class MediaStoreVideos @Inject constructor(
         val (where, arguments) = exportSelection()
         val signature = checkNotNull(resolver.query(item, arrayOf(Media.DISPLAY_NAME), where, arguments, null)) {
             "无法读取待删除的视频"
-        }.use { it.moveToFirst() && filenamePattern.matches(it.getString(0)) }
+        }.use { it.moveToFirst() && ManagedExportFileNames.matches(it.getString(0)) }
         if (!signature || resolver.delete(item, where, arguments) != 1) return@withContext false
         hide(uri)
         true
@@ -287,12 +287,23 @@ internal class MediaStoreVideos @Inject constructor(
     private companion object {
         val catalog = stringPreferencesKey("work_catalog_v1")
         val hiddenVideos = stringSetPreferencesKey("hidden_video_uris")
-        val filenamePattern = Regex(
-            """(?:直播弹幕-\d{8}-\d{6}-\d{3}-[0-9a-fA-F-]{36}|幕刻_\d{8}_\d{6}_\d{3}_[0-9a-f]{8}|""" +
-                """[^/]+_\d{2}h\d{2}m\d{2}s-\d{2}h\d{2}m\d{2}s(?:_\d{1,3})?|""" +
-                """[^/]+_\d{2}h\d{2}m\d{2}s-\d{2}h\d{2}m\d{2}s(?:_\d{1,3})?_\d{13})\.mp4""",
-        )
     }
+}
+
+/** 作品库仅管理幕刻生成的导出文件：兼容历史命名与项目片段/合并的新命名。 */
+internal object ManagedExportFileNames {
+    private val pattern = Regex(
+        "(?:" +
+            "直播弹幕-\\d{8}-\\d{6}-\\d{3}-[0-9a-fA-F-]{36}" +
+            "|幕刻_\\d{8}_\\d{6}_\\d{3}_[0-9a-f]{8}" +
+            "|[^/]+_\\d{2}h\\d{2}m\\d{2}s-\\d{2}h\\d{2}m\\d{2}s(?:_\\d{1,3})?" +
+            "|[^/]+_\\d{2}h\\d{2}m\\d{2}s-\\d{2}h\\d{2}m\\d{2}s(?:_\\d{1,3})?_\\d{13}" +
+            "|[^/]+_\\d{2}_[^/]+?(?:_\\d{1,3}|_\\d{13})?" +
+            "|[^/]+_合并(?:_\\d{1,3}|_\\d{13})?" +
+            ")\\.mp4",
+    )
+
+    fun matches(name: String): Boolean = pattern.matches(name)
 }
 
 internal fun averageVideoFrameRate(frames: Long?, durationUs: Long?): Float? {

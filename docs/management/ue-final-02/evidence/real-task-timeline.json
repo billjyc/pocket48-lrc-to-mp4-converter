@@ -1,0 +1,61 @@
+{
+  "execution_date": "2026-12-23 (Asia/Shanghai)",
+  "backend_release_after_recovery": "2cfe1893fda1c9deb04b30224b99f834b6c92037",
+  "real_task_created": 1,
+  "job_id_digest": "anon-325101c2e1d78d1e",
+  "timeline": [
+    {
+      "time": "17:35:55",
+      "event": "first create attempt rejected HTTP 409 one_job_limit_reached (zero model cost); local task kept with same idempotency key and verified upload"
+    },
+    {
+      "time": "17:39",
+      "event": "explicit verify original request replayed same idempotency key -> still 409; no duplicate upload/create"
+    },
+    {
+      "time": "18:42",
+      "event": "production service recovered; healthz release 2cfe1893... capabilities analysis/highlights enabled"
+    },
+    {
+      "time": "18:43:31",
+      "event": "verify original request confirmed in Android UI; CreateJob succeeded; unique real job created reusing previous upload and idempotency key"
+    },
+    {
+      "time": "18:43:46",
+      "event": "status summarizing rev7; transcript completed, summary running, highlights pending; concurrent editing on device"
+    },
+    {
+      "time": "18:45:14",
+      "event": "status highlighting rev9 result_version=1; summary completed, highlights running; force-stop cold start recovery verified"
+    },
+    {
+      "time": "18:45:30",
+      "event": "status completed rev10 result_version=2; modules all completed; error=null"
+    }
+  ],
+  "client_operation_records": [
+    {
+      "kind": "UploadGrant",
+      "state": "Succeeded",
+      "count": 1
+    },
+    {
+      "kind": "CreateJob",
+      "state": "Succeeded",
+      "count": 1,
+      "job_id_digest": "anon-325101c2e1d78d1e"
+    }
+  ],
+  "local_task_record": {
+    "phase": "completed",
+    "declare_attempt": 1,
+    "upload_attempted": true,
+    "verified": true,
+    "create_attempted": true,
+    "create_outcome_unknown": false,
+    "job_id_digest": "anon-325101c2e1d78d1e"
+  },
+  "duplicate_submission": false,
+  "duplicate_billing_observed": false,
+  "model_fee_note": "1 real job completed within server single-task authorization / CNY 5 hard cap; production ledger/BSS not readable from client, exact billed amount pending owner verification."
+}

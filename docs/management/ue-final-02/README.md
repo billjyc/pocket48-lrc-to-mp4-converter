@@ -3,86 +3,83 @@
 - 执行日期：2026-12-23（Asia/Shanghai）
 - Android 仓库：`billjyc/pocket48-lrc-to-mp4-converter`
 - 分支：`test/ue-final-02-real-ai-acceptance`
-- 基线：`origin/main` @ `79c9475`（已包含 PR #176、#178、#179）
-- 后端生产：`https://api.snh48stats.top`，`/healthz` release `bb274f4d6ee98e23d73c2fbbcf7ba4fbbf90bae2`
+- 基线：`origin/main` @ `79c9475`（包含 PR #176、#178、#179）
+- 后端生产：`https://api.snh48stats.top`；服务恢复后 release `2cfe1893fda1c9deb04b30224b99f834b6c92037`
 - 设备：`DEVICE-API31-01`（HUAWEI NOH-AN00，Android API 31）
 - 关联 Issue：[#100](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/100)、[#108](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/108)、[#5](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/5)
-- 范围：生产能力复核、aiInt 构建、Android 真实登录、真实素材下载/弹幕/音频提取/上传、真实任务创建尝试、并发编辑/高光/导出/跨路线/计费验证、必要最小修复、回归测试与交付文档。**未关闭任何 Issue、未合并 PR、未修改生产配置/后端代码、未创建成功新的付费分析任务、未产生模型费用。**
+- 范围：真实服务全链路联调、必要最小修复、回归测试与交付文档。**未关闭 Issue、未合并 PR、未修改生产配置/后端代码。**
 
-## 1. 结论摘要
+## 1. 最终结论摘要
 
 | 项 | 结论 |
 | --- | --- |
-| 生产健康 / 登录 / capabilities | PASS：`/healthz` 200、登录 200、`upload/analysis/highlights=true`、`features=[inline_danmaku,highlights]`（重新推荐未开放） |
-| aiInt 构建与安装 | PASS：独立 applicationId `.aiint`、Fake 关闭、仅允许 `api.snh48stats.top`、HTTPS 未降级；最终 APK SHA-256 `8ed6a46d...` |
-| Android 真实登录 | PASS：UI 登录成功、能力展示与后端一致、强杀冷启动保持会话 |
-| 真实素材准备 | PASS：16 分钟短回放真实下载（165 分段）、本地播放、346 条弹幕 |
-| 本地音频提取 + 真实上传 | PASS：6,891,211 bytes / 963,932 ms / AAC 44100 2ch / offset 40ms；1 次授权 + 1 次 OSS 直传 + 服务端核验 `verified=true` |
-| 真实分析任务创建 | **BLOCKED**：HTTP 409 `one_job_limit_reached`（“本次授权仅允许一个分析任务”）；所有者补发授权报 `authorization_gate_unavailable: 授权迁移未完成` |
-| 同幂等键核验重放 | PASS（保护生效）：仍 409，无新任务、无重复上传、无费用；本地待核验任务保留原幂等键与 24h 绑定音频 |
-| 真实分析结果 / 高光正例 / 真实 AI 片段导出 | **BLOCKED**（未创建任务，未用 Fake/夹具替代） |
-| 普通路线真实导出 + 跨路线复用 | PASS：真实 16:04 回放 8s 完整合成+原声导出（4,212,152 B / 1280×720 30fps / 8.004s / 解码 exit=0）；单资产复用、无重复下载/媒体文件 |
-| 项目与进程恢复 | PASS：最近项目、任务中心、强杀冷启动恢复；未自动重建任务 |
-| 缺陷 | 新增 P0/P1：无；已修复 P2：DEF-01（确定性授权门禁 409 分类）；外部阻塞：BLOCK-01（生产授权策略/迁移） |
-| 回归 | JVM 1141/1141 PASS；Lint 0 error；API31 真机 108/108 PASS（4 批次） |
-| #108 关闭建议 | **暂不建议关闭**（真实 AI 分析/高光/导出未闭环） |
-| #100 关闭建议 | **暂不建议关闭**（依赖 #108） |
-| 本 PR 合并建议 | 建议 Review 后合并（1 项 P2 修复 + 最小测试 + 文档；真实任务待所有者修复生产授权后补测） |
+| 生产能力 / 登录 / 能力 | PASS：`/healthz` 200、登录 200、upload/analysis/highlights=true（features=[inline_danmaku,highlights]） |
+| aiInt 构建 | PASS：独立 `.aiint`、Fake 关闭、仅允许 `api.snh48stats.top`、HTTPS 未降级；最终 APK SHA-256 `011553d6...` |
+| Android 真实登录 | PASS：UI 登录成功、能力展示一致、强冷启动保持会话 |
+| 真实素材与上传 | PASS：16:04 回放 165 分段、346 条弹幕；音频 6,891,211B/963,932ms；1 次授权+PUT+核验 `verified=true` |
+| 真实分析任务 | PASS：首次 409 门禁零费用阻塞 → 服务恢复后同幂等键“核验原请求”创建唯一任务并完成（result_version 2，18:43:31→18:45:30） |
+| 真实结果 | PASS：3 章节总结 + 3 条真实高光（76/68/61 分，humor/emotion/interaction），时间边界合法 |
+| 真实高光审核 | PASS：采用 2 条（1 条修改 13:07–13:20）+ 拒绝 1 条；改标题/范围/删除/排序/重启恢复 |
+| 分析期间继续编辑 | PASS：真实任务运行中播放/定位/改样式/加手动片段/切面板/全屏往返/返回首页/强杀恢复；结果不覆盖本地编辑 |
+| 真实 AI 结果导出 | PASS：分片段（完整合成+原片剪辑）7 个 MP4、手动+AI 混合合并 1 个 MP4；全部探测/解码/抽帧核对 |
+| 相册与作品库 | PASS（修复 DEF-02 后）：8 个作品识别正确、应用内作品详情预览可用；MediaStore 记录正确 |
+| 跨路线复用/恢复 | PASS：单次下载/单资产/无重复媒体文件；普通↔AI 互转；强杀/重装保留数据恢复；无自动重建任务 |
+| 缺陷 | P0 无；P1 DEF-02 修复；P2 DEF-01 修复；P3 DEF-03 修复；OBS-05（P3 展示）登记 |
+| 回归 | JVM 1144/1144 PASS；Lint 0 error；API31 真机 115/115 PASS |
+| #108 建议 | **建议关闭**（待最终 Review 后由所有者操作） |
+| #100 建议 | **建议关闭**（子任务均已完成，满足完成条件） |
+| PR | Draft PR #180；真实费用/BSS 金额待所有者核对 |
 
 ## 2. 文档索引
 
 | 文档 | 内容 |
 | --- | --- |
-| [environment-check.md](environment-check.md) | 环境、Worktree、设备与安全边界检查 |
-| [backend-capabilities.md](backend-capabilities.md) | 任务 A：生产健康/登录/capabilities 复核与授权阻塞分析 |
-| [aiint-build.md](aiint-build.md) | 任务 B：aiInt 构建配置审计、APK 元数据与安装 |
-| [real-login.md](real-login.md) | 任务 C：Android UI 真实登录、能力展示、持久化与异常 |
-| [real-upload.md](real-upload.md) | 任务 D：真实素材、下载、音频提取、上传与任务创建尝试 |
-| [real-analysis.md](real-analysis.md) | 真实分析任务尝试与生产授权阻塞根因/解除条件 |
-| [real-highlights.md](real-highlights.md) | 任务 F：真实高光审核（BLOCKED）与模拟覆盖 |
-| [real-export.md](real-export.md) | 任务 G：真实 AI 片段导出（BLOCKED）与真实回放本地导出 |
-| [concurrent-editing.md](concurrent-editing.md) | 任务 E：分析期间继续编辑（真实待核验/编辑期间 + 自动化） |
-| [cross-route-recovery.md](cross-route-recovery.md) | 任务 H：跨路线素材复用、普通↔AI 互转与历史恢复 |
-| [billing-safety.md](billing-safety.md) | 任务 I：异常、计费保护与 DEF-01 修复说明 |
-| [media-probe-report.md](media-probe-report.md) | 任务 G-04：主机 ffprobe/ffmpeg 探测与解码/抽帧 |
-| [regression-report.md](regression-report.md) | 构建、1141 单测、Lint、API31 108 项设备回归及失败尝试分类 |
-| [defect-register.md](defect-register.md) | P0/P1/P2/P3 与观察项 |
-| [acceptance-matrix.md](acceptance-matrix.md) | 任务 A–I 与回归验收矩阵 |
-| [issue-108-closure.md](issue-108-closure.md) | #108 逐项结论与关闭建议 |
-| [issue-100-closure.md](issue-100-closure.md) | #100 完成条件评估与关闭建议 |
-| [remaining-tasks.md](remaining-tasks.md) | 剩余任务、生产授权解除步骤与待决策事项 |
-| `evidence/` | 脱敏执行证据（env/backend/build/login/task JSON/媒体探测/设备测试日志/截图） |
+| [environment-check.md](environment-check.md) | 环境、Worktree、设备与安全边界 |
+| [backend-capabilities.md](backend-capabilities.md) | 生产健康/登录/capabilities 及恢复后复核 |
+| [aiint-build.md](aiint-build.md) | aiInt 构建配置、APK 元数据与安装 |
+| [real-login.md](real-login.md) | Android UI 真实登录、能力展示与持久化 |
+| [real-upload.md](real-upload.md) | 真实素材、下载、音频提取、上传与任务创建（含 409→恢复） |
+| [real-analysis.md](real-analysis.md) | 唯一真实任务状态迁移、耗时与结果概览 |
+| [real-highlights.md](real-highlights.md) | 真实高光读取、定位/预览、审核/调整/拒绝与持久化 |
+| [real-export.md](real-export.md) | 真实 AI 片段单/多/合并/原片剪辑导出与缺陷修复 |
+| [concurrent-editing.md](concurrent-editing.md) | 真实分析运行期间继续编辑与强杀恢复 |
+| [cross-route-recovery.md](cross-route-recovery.md) | 跨路线素材复用、双向互转与历史恢复 |
+| [billing-safety.md](billing-safety.md) | 计费/幂等保护、真实 409 场景与代码修复 |
+| [media-probe-report.md](media-probe-report.md) | 7 个真实导出产物探测、完整解码与抽帧顺序/边界核对 |
+| [regression-report.md](regression-report.md) | 最终构建、1144 单测、Lint、115 项设备回归 |
+| [defect-register.md](defect-register.md) | 缺陷与观察项（DEF-01/02/03、OBS-05） |
+| [acceptance-matrix.md](acceptance-matrix.md) | 任务 A–I 最终验收矩阵 |
+| [issue-108-closure.md](issue-108-closure.md) | #108 逐项结论与关闭建议（建议关闭） |
+| [issue-100-closure.md](issue-100-closure.md) | #100 完成条件评估与关闭建议（建议关闭） |
+| [remaining-tasks.md](remaining-tasks.md) | 待所有者核对/决策事项与下一步 |
+| `evidence/` | 脱敏证据（后端/构建/任务/结果/导出探测/设备测试日志/截图） |
 
 ## 3. 真实服务与费用
 
 | 项 | 值 |
 | --- | --- |
-| 真实服务 HTTP 检查 | `/healthz` 200、`auth/login` 200、`/capabilities` 200 |
-| 创建的真实分析任务数量 | **0**（服务端 409 `one_job_limit_reached` 拒绝；核验重放同键仍拒绝） |
-| 真实 ASR/LLM 调用 | **0** |
-| 模型费用 | **CNY 0** |
-| OSS 上传 | 1 次音频上传（6,891,211 bytes，服务端核验通过；未发生重复上传） |
-| 重复计费/重复创建 | 无；原幂等键保留在原待核验任务 |
-| 敏感凭据 | 未写入仓库/日志/证据/截图；截图与文档中的账号已脱敏 |
+| 创建的真实分析任务 | **1 个**（completed，result_version 2，3 条真实高光） |
+| 客户端操作记录 | `UploadGrant` 1 次 Succeeded、`CreateJob` 1 次 Succeeded；无重复上传/创建/自动重试 |
+| 真实 ASR/LLM | 由服务端 Worker 对 1 个任务执行（paraformer-v2 / qwen3.7-plus） |
+| 实际费用 | 服务端一次性授权/5 元硬上限内完成；客户端无生产账本/BSS 读取权限，实际扣费金额待所有者核对 |
+| OSS | 1 次音频上传（6,891,211 B，服务端核验通过，无重复上传） |
+| 敏感凭据 | 未写入仓库/日志/证据/截图；标识已脱敏/匿名摘要 |
 
 ## 4. 代码变更
 
 | 文件 | 变更 |
 | --- | --- |
-| `app/src/main/java/com/pockt48/lrc_to_cc_video/domain/ai/model/AiFailure.kt` | 新增错误码常量：`one_job_limit_reached`、`authorization_expired`、`authorization_revoked` |
-| `app/src/main/java/com/pockt48/lrc_to_cc_video/data/ai/upload/AiAudioUploadCoordinator.kt` | 确定性授权门禁 409 不再按“创建结果未知”保守处理；其余 409/网络/5xx/401 等保护不变 |
-| `app/src/test/java/com/pockt48/lrc_to_cc_video/data/ai/upload/AiAudioUploadCoordinatorTest.kt` | 新增 2 项测试：确定性门禁拒绝显示服务端错误；`idempotency_conflict` 仍待核验 |
-| `docs/management/ue-final-02/**` | 本轮验收文档与脱敏证据 |
+| `AiFailure.kt` / `AiAudioUploadCoordinator.kt` + Test | DEF-01：确定性授权门禁 409 不再误判为未知；保留其他不确定保护（+2 测试） |
+| `MediaStoreVideos.kt`（新增 `ManagedExportFileNames`）+ Test | DEF-02：作品库识别项目片段/合并等新导出命名，修复作品页误报文件不存在与无法预览（+2 测试） |
+| `ProjectExportModels.kt` + `ProjectExportPlannerTest.kt` | DEF-03：合并导出摘要输出数量为 1（+1 测试） |
+| `docs/management/ue-final-02/**` | 最终验收文档与脱敏证据 |
 
 ## 5. 安全与脱敏
 
-- 新增文档与证据不包含：密码、Token、AccessKey、API Key、签名 URL、真实设备序列号、完整账号资料、本机用户名/绝对路径、真实用户媒体文件、APK、大体积日志。
-- 项目路径使用 `<PROJECT_ROOT>`、用户目录使用 `<USER_HOME>`、设备使用 `DEVICE-API31-01`、任务/素材/上传标识使用匿名 SHA-256 摘要。
-- 凭据仅通过会话临时环境变量与设备输入使用，未写入脚本/Kotlin/Python/仓库。
-- 清理与恢复：测试期间临时修改的设备动画/常亮/电池模拟设置已恢复；仅操作 aiInt 隔离测试包，未卸载或清除正式应用数据。
+- 文档与证据不包含密码、Token、AccessKey、API Key、签名 URL、真实设备序列号、完整账号资料、本机绝对路径、APK 或大体积日志；任务/素材/上传标识使用匿名摘要。
+- 仅操作 aiInt 隔离测试包；正式应用数据未清除；测试期间设备临时设置已恢复。
 
-## 6. 关键提醒（进入下一阶段前）
+## 6. 备注
 
-1. 生产一次性授权门禁仍未就绪：`POST /analysis-jobs` 返回 409 `one_job_limit_reached`，所有者在生产主机补发授权返回 `authorization_gate_unavailable: 授权迁移未完成`。
-2. 设备 `DEVICE-API31-01` 的 aiInt 包内保留了待核验任务（原幂等键 + 已上传且服务端核验的音频，24h 绑定窗口）：**请勿卸载 aiInt 或清数据**。生产授权补齐后，在 AI 面板点击“核验原请求”即可复用原请求完成唯一真实任务。
-3. 详细解除步骤见 [remaining-tasks.md](remaining-tasks.md) §2。
+- 其他设备矩阵（OPPO/iQOO/API 35/36 等）沿用 UE-FINAL-01 历史证据并注明 commit，本轮仅 API31 真机在线。
+- 人工逐项 UI 走查/相册人工播放/剪映导入/长视频性能未在本轮完整复跑，沿用历史证据并标注。

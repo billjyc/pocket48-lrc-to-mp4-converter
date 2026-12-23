@@ -28,8 +28,8 @@
 | --- | --- |
 | 构建 | `BUILD SUCCESSFUL`（42 tasks，耗时约 1m09s；代码修复后增量重构建亦成功） |
 | APK | `app/build/outputs/apk/aiInt/app-aiInt.apk` |
-| 大小 | 初始构建 109,689,074 bytes；含 P2 修复的最终构建 109,999,268 bytes |
-| SHA-256 | 初始 `e753336570302e2c6c0c7cd5c87c396e4da480150e4f6f609a32d2c2d04ffd13`；最终 `8ed6a46d98da6c601b5ec96b5b4611c6e60d047ff2fb0bdf5e14218d05d8073a` |
+| 大小 | 初始构建 109,689,074 bytes；含 DEF-01 修复 109,999,268 bytes；最终构建（含 DEF-01/02/03）111,187,292 bytes |
+| SHA-256 | 初始 `e753336570302e2c6c0c7cd5c87c396e4da480150e4f6f609a32d2c2d04ffd13`；最终 `011553d67f182ff80c51588fc36dcf09879b9b6a84164c76242aa935c6411221` |
 | package | `com.pockt48.lrc_to_cc_video.aiint` |
 | versionName / versionCode | `1.0-aiint` / `1` |
 | label | `幕刻 AI联调` |

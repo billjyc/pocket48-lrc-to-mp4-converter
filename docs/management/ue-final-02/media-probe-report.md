@@ -1,49 +1,50 @@
 # 媒体文件探测报告（任务 G-04）
 
 - 执行日期：2026-12-23（Asia/Shanghai）
-- 工具：主机 `ffprobe` / `ffmpeg`
-- 设备：`DEVICE-API31-01`（HUAWEI NOH-AN00，API 31）
-- 证据：[evidence/real-source-probe.json](evidence/real-source-probe.json)、[evidence/ordinary-export-probe.json](evidence/ordinary-export-probe.json)、[evidence/screenshots/05-ordinary-export-frame-4s.png](evidence/screenshots/05-ordinary-export-frame-4s.png)
+- 工具：主机 `ffprobe` / `ffmpeg`；设备 `DEVICE-API31-01`（API 31）
+- 证据：[evidence/real-source-probe.json](evidence/real-source-probe.json)、[evidence/ordinary-export-probe.json](evidence/ordinary-export-probe.json)、[evidence/real-exports-probe.json](evidence/real-exports-probe.json)、[evidence/screenshots/13-merged-vs-source-frames.png](evidence/screenshots/13-merged-vs-source-frames.png)
 
-## 1. 真实回放源文件（本地素材）
-
-从 aiInt 应用私有目录读取的真实 16 分钟测试回放（匿名资产 `anon-2ca6e662f45bee44`）。
+## 1. 真实回放源文件
 
 | 项 | 值 |
 | --- | --- |
 | 文件大小 | 337,432,684 bytes |
 | 容器时长 | 964.063000 s |
 | 容器码率 | 2,800,088 bps |
-| 视频 | H.264（avc），540×960，`r_frame_rate=20/1` |
+| 视频 | H.264，540×960，`r_frame_rate=20/1` |
 | 音频 | AAC，44100 Hz，2 ch |
-| 轨道数 | 2（1 视频 + 1 音频） |
-| 分段信息 | 165/165 分段完成，下载状态 `saved` |
+| 轨道 | 2（视频+音频） |
+| 分段 | 165/165 完成，`status=saved` |
 
-## 2. 真实回放本地导出产物（普通路线完整合成，含原声）
+## 2. 真实 AI 结果导出产物（7 个，均主机探测+完整解码）
 
-导出设置：完整合成、指定区间 `[00:00:00.000, 00:00:08.000)`、1280×720·30 FPS、保留原声；弹幕样式使用修改后的“暖金奶油”预设。
+| 文件 | 内容/来源 | 时长(s) | 帧数 | 分辨率/帧率 | 音频 | 大小(B) | 解码 |
+| --- | --- | ---: | ---: | --- | --- | ---: | --- |
+| 看看谁想我了_01_片段 1ManualClip1.mp4 | 合成 · 手动 05:59–06:09 | 10.009569 | 300 | 1280×720/30 | AAC 44100 2ch | 5,303,965 | exit=0 |
+| 看看谁想我了_02_片段 1.mp4 | 合成 · 真实 AI1 修改后 13:07–13:20 | 12.200000 | 366 | 1280×720/30 | AAC 44100 2ch | 6,495,849 | exit=0 |
+| 看看谁想我了_03_AI-H2-Tired.mp4 | 合成 · 真实 AI2 修改后 08:54–09:36 | 41.381360 | 1241 | 1280×720/30 | AAC 44100 2ch | 20,805,353 | exit=0 |
+| 看看谁想我了_合并.mp4 | 合成 · 手动+AI1+AI2 按用户顺序合并 | 63.566667 | 1907 | 1280×720/30 | AAC 44100 2ch | 32,401,307 | exit=0 |
+| 看看谁想我了_01_片段 1ManualClip1_2.mp4 | 原片剪辑 · 手动 | 10.009569 | 300 | 1280×720/30 | AAC 44100 2ch | 5,256,385 | exit=0 |
+| 看看谁想我了_02_片段 1_2.mp4 | 原片剪辑 · 真实 AI1 | 12.200000 | 366 | 1280×720/30 | AAC 44100 2ch | 6,338,776 | exit=0 |
+| 看看谁想我了_03_AI-H2-Tired_2.mp4 | 原片剪辑 · 真实 AI2 | 41.381360 | 1241 | 1280×720/30 | AAC 44100 2ch | 20,659,319 | exit=0 |
 
-| 项 | 值 |
-| --- | --- |
-| MediaStore 文件 | `幕刻_20261223_174251_882_a19b6b4d.mp4`（`Movies/直播弹幕/`） |
-| 文件大小 | 4,212,152 bytes |
-| 容器时长 | 8.004467 s |
-| 容器码率 | 4,209,801 bps |
-| 视频 | H.264，1280×720，30/1 fps，240 帧 |
-| 音频 | AAC，44100 Hz，2 ch，343 帧 |
-| 轨道数 | 2（1 视频 + 1 音频） |
-| 完整解码 | `ffmpeg -v error -i <file> -f null -` → exit=0，无错误输出（evidence/ordinary-export-decode.txt） |
-| 抽帧 | 0s / 4s / 7.9s 均成功；4s 帧与源视频画面一致，竖屏原视频等比居中于 16:9 背景，无异常裁切 |
-| 时长核对 | 预期区间 8.000 s；容器实际 8.004467 s（30fps 帧边界取整 + 音轨尾部，偏差约 4.5 ms，符合既有导出策略） |
+时长核对：单片段与调整后的半开区间一致（10.000 / 12.180 / 41.360 s；30fps 帧取整后 10.000 / 12.200 / 41.367 s，音频尾差 <30 ms）；合并总时长 63.566667 s = 300+366+1241=1907 帧。
 
-说明：弹幕首条时间戳约 7.809 s，处于 0–8 s 区间尾部；抽帧未捕获到完整弹幕滚动（预览与导出界面截图已显示弹幕叠加正常）。不将抽帧结果误判为弹幕缺失。
+## 3. 合并成片顺序/边界/同步核对
 
-## 3. 真实 AI 高光片段导出
+- 合并确认页顺序：01 手动片段 05:59–06:09（00:10）→ 02 AI1 13:07–13:20（00:12）→ 03 AI2 08:54–09:36（00:41），合并时长 01:03。
+- 主机抽帧对照（`screenshots/13-merged-vs-source-frames.png`，左=合并输出、右=源视频对应时间）：
+  - 输出 1.0s ↔ 源 360.227s（手动片段起点后 1s）画面一致
+  - 输出 11.0s ↔ 源 788.820s（AI1 起点后 1s）画面一致
+  - 输出 24.0s ↔ 源 536.780s（AI2 起点后 1.8s）画面一致
+  - 输出 63.0s ↔ 源 575.000s（AI2 末尾）画面一致
+- 输出画面可见弹幕叠加（完整合成模式）；原片剪辑模式保留原画面/原声；音视频轨道均完整解码无错误。
+- 弹幕时间映射：沿用片段映射/弹幕偏移自动化测试与成片弹幕叠加核对（`AiClipBatchExportDeviceTest`、`AiClipExportDeviceTest` 通过）；未发现 1000 倍偏移或帧边界越界。
 
-- **BLOCKED**：本轮真实分析任务未创建、无真实 AI 推荐片段；未生成真实 AI 高光导出产物，未用夹具产物冒充真实结果。
-- 夹具高光导出由设备测试 `AiClipExportDeviceTest`(1)、`Ai03CloseoutDeviceTest`(1)、`AiClipBatchExportDeviceTest`(4) 验证（见 `regression-report.md`）。
+## 4. 早期普通路线导出（保留证据）
 
-## 4. 结论
+- 完整合成+原声 8s 区间导出：`幕刻_20261223_174251_882_a19b6b4d.mp4`，4,212,152 B，8.004467 s，240 帧，1280×720 30fps，AAC 44100 2ch，完整解码 exit=0。
 
-- 真实回放素材规格与本地导出产物经主机 `ffprobe` + 完整解码 + 抽帧验证正确。
-- 真实 AI 高光片段导出与多片段合并（基于真实 AI 结果）未完成，受服务端授权门禁阻塞。
+## 5. 结论
+
+真实 AI 高光结果与手动片段生成的独立/合并/原片剪辑共 7 个 MP4 全部通过 `ffprobe`、完整解码与抽帧顺序/边界验证；相册与应用内预览（修复 DEF-02 后）通过。

@@ -145,6 +145,24 @@ class ProjectExportPlannerTest {
     }
 
     @Test
+    fun concatenatedPreviewReportsSingleOutputFile() {
+        val input = input(
+            clips = listOf(
+                clip("c1", "第一段", 10_000_000L, 13_000_000L),
+                clip("c3", "第三段", 4_000_000L, 6_000_000L),
+            ),
+        )
+        val preview = ProjectExportRules.preview(
+            input,
+            ProjectExportChoice(ExportContent.Composition, ExportScope.Selected, Delivery.Concatenate),
+        )
+        assertTrue(preview.canSubmit)
+        assertEquals(2, preview.items.size)
+        assertEquals(1, preview.outputCount)
+        assertTrue(preview.outputFileName.orEmpty().endsWith("_合并.mp4"))
+    }
+
+    @Test
     fun invalidSelectedClipBlocksSubmissionWithConcreteReason() {
         val input = input(
             clips = listOf(

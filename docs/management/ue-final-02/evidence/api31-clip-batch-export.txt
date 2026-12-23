@@ -1,6 +1,6 @@
 
 com.pockt48.lrc_to_cc_video.data.ai.export.AiClipBatchExportDeviceTest:....
 
-Time: 25.915
+Time: 26.765
 
 OK (4 tests)

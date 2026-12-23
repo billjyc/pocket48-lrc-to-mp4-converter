@@ -28,7 +28,7 @@
 ## 3. 工具与服务
 
 - 主机：`adb`、`ffprobe`、`ffmpeg`、`gh`（已登录 billjyc）、`python3`。
-- 生产 API：`https://api.snh48stats.top`（历史旧域名未使用）。
+- 生产 API：`https://api.snh48stats.top`（历史旧域名未使用）；服务恢复后 release `2cfe1893...`。
 - 后端源码仅只读审计（`pocket48-summarizer` 本地 `eb43df6`，与生产 release `bb274f4d` 授权模块一致），未修改、未部署。
 
 ## 4. 安全与授权边界
