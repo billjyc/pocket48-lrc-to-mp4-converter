@@ -34,7 +34,7 @@
 | API 31 真机 NOH-AN00 | 173 | 140 | 173 | 0 | 0 | [device-matrix.md](device-matrix.md) |
 | #171 回归脚本自测 | 24 | 24 | 24 | 0 | 0 | [evidence/compose-script-selftest.txt](evidence/compose-script-selftest.txt) |
 
-> 口径说明：设备侧 **397 为执行次数**（96 + 128 + 173），其中包含 53 次重复执行（API 28 稳定性 10 + API 36 稳定性 10 + API 31 批次 B 与 AI 批次重叠的 33 次）；去重后独立用例数为 **344**（86 + 118 + 140）。重复执行不再计为独立用例。API 28/36 稳定性各对 2 个关键方法重复 5 次；API 31 的 `AiPanelWorkflowTest` 与 `ClipsPanelWorkflowTest` 在 UI 批次与 AI 批次各执行一次。
+> 口径说明：设备侧 **397 为执行次数**（96 + 128 + 173），其中包含 53 次重复执行（API 28 稳定性 10 + API 36 稳定性 10 + API 31 批次 B 与 AI 批次重叠的 33 次）。各设备内去重后合计 344 项（86 + 118 + 140）。同一用例在不同设备上分别计数，现有日志无法精确统计跨设备唯一用例数。API 28/36 稳定性各对 2 个关键方法重复 5 次；API 31 的 `AiPanelWorkflowTest` 与 `ClipsPanelWorkflowTest` 在 UI 批次与 AI 批次各执行一次。
 >
 > API 36 首次运行时因 AVD `hw.keyboard=yes` 导致 `EditorImeLayoutTest` 13 项无法弹出系统软键盘而失败（环境配置，非产品缺陷；该次 31 项运行不计入上表）；按既有验收约定临时设置 `hw.keyboard=no` 后重跑通过，验收完成后已恢复原配置。完整说明见 [device-matrix.md](device-matrix.md) §5。
 >
