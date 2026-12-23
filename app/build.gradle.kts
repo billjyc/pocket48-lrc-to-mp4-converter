@@ -124,8 +124,9 @@ android {
         debug {
             // 允许与手机上已安装的正式签名包共存，便于真机仪器化测试。
             applicationIdSuffix = ".debug"
-            // AI-02：仅 Debug 构建允许使用离线 Fake 分析与模拟上传状态。
-            buildConfigField("boolean", "AI_USE_FAKE", "true")
+            // AI-02：Debug 默认使用离线 Fake；显式传入 -PaiProductionEnabled=true 时关闭 Fake，
+            // 并同时开启正式服务门禁，直接连接生产服务（默认构建与自动化测试行为不变）。
+            buildConfigField("boolean", "AI_USE_FAKE", "${!aiProductionEnabled}")
             buildConfigField("boolean", "AI_PRODUCTION_ENABLED", "$aiProductionEnabled")
         }
         release {

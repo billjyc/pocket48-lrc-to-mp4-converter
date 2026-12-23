@@ -26,8 +26,9 @@ class AiBuildGateConfigTest {
         assertTrue(
             releaseBlock.contains("buildConfigField(\"boolean\", \"AI_PRODUCTION_ENABLED\", \"\$aiProductionEnabled\")"),
         )
+        val debugBlock = config.substringAfter("debug {").substringBefore("release {")
         assertTrue(
-            config.contains("buildConfigField(\"boolean\", \"AI_USE_FAKE\", \"true\")"),
+            debugBlock.contains("buildConfigField(\"boolean\", \"AI_USE_FAKE\", \"\${!aiProductionEnabled}\")"),
         )
     }
 
