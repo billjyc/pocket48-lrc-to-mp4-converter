@@ -1,0 +1,45 @@
+UE-10 真实 HLS 与跨路线素材复用证据
+====================================
+
+夹具：ffmpeg 生成（docs/management/d3-04/scripts/generate-real-hls-fixtures.sh）
+  a_720p30_30s       1280x720@30 30s hls_time=3s 10 段 6,194,036 B
+  b_1080p30_60s      1920x1080@30 60s hls_time=4s 15 段 26,165,840 B
+  c_720p30_30s_variant 1280x720@30 30s（H09 契约边界用）
+推送：adb push → /sdcard/Android/data/com.pockt48.lrc_to_cc_video.debug/files/d304-real-hls（33.4 MB）
+
+执行：
+  RealHlsMediaDeviceTest（13 tests）→ OK，Time 28.022 s
+  RealHlsProcessDeathDeviceTest H10 两阶段（stage1 → 真实 am force-stop → stage2）→ OK
+
+H10 设备日志：
+  REAL_HLS_H10 ready marker=.../d304-real-hls-state/h10-ready.txt segments=[0.ts, 1.ts, 2.ts]
+  REAL_HLS_OUTPUT name=h10_process_death_resume.mp4 bytes=5942592
+  REAL_HLS_STATS h10 recovered=true reused=3 redownloaded=7 httpRequests=8 bytes=4137183 outputBytes=5942592
+
+主机校验（verify-real-hls-outputs.sh，ffprobe + ffmpeg -xerror 全量解码）：
+PASS h01_720p30_30s.mp4                    5942592  1280x720@30/1  h264/aac 48000  dur=30.037333s frames=900 decode=OK
+PASS h02_resumed_after_30pct.mp4           5942592  1280x720@30/1  h264/aac 48000  dur=30.037333s frames=900 decode=OK
+PASS h03_resumed_after_70pct.mp4           5942592  1280x720@30/1  h264/aac 48000  dur=30.037333s frames=900 decode=OK
+PASS h04_corrupt_single_segment.mp4        5942592  1280x720@30/1  h264/aac 48000  dur=30.037333s frames=900 decode=OK
+PASS h05_deleted_single_segment.mp4        5942592  1280x720@30/1  h264/aac 48000  dur=30.037333s frames=900 decode=OK
+PASS h06_playlist_403_reparse.mp4          5942592  1280x720@30/1  h264/aac 48000  dur=30.037333s frames=900 decode=OK
+PASS h07_expired_url_reparse.mp4           5942592  1280x720@30/1  h264/aac 48000  dur=30.037333s frames=900 decode=OK
+PASS h08_query_change_single.mp4           5942592  1280x720@30/1  h264/aac 48000  dur=30.037333s frames=900 decode=OK
+PASS h09_same_url_content_change.mp4       5942613  1280x720@30/1  h264/aac 48000  dur=30.037333s frames=900 decode=OK
+PASS h10_process_death_resume.mp4          5942592  1280x720@30/1  h264/aac 48000  dur=30.037333s frames=900 decode=OK
+PASS h11_cancel_resubmit.mp4               5942592  1280x720@30/1  h264/aac 48000  dur=30.037333s frames=900 decode=OK
+PASS h13_editor_preview.mp4                5942592  1280x720@30/1  h264/aac 48000  dur=30.037333s frames=900 decode=OK
+PASS h14_downloaded_asset_only.mp4         5942592  1280x720@30/1  h264/aac 48000  dur=30.037333s frames=900 decode=OK
+PASS h14_export_composition.mp4            2027579  1280x480@30/1  h264/aac 48000  dur=5.013333s  frames=150 decode=OK
+
+已验证 14 个输出文件，失败 0 项
+
+跨路线复用（SharedReplayDownloadDeviceTest 断言，1/1 通过）：
+  - 普通编辑入口与 AI 入口并发提交同一 ReplayMediaSource → 仅启动 1 个下载任务
+  - 完整链路仅登记 1 份 VideoAsset（adoptCalls == 1）
+  - 完成后另一入口再次提交 → 0 次新任务启动、0 次重复登记（复用有效素材）
+  - 素材被删除/失效后 → 才允许重新下载，且仍只登记 1 份新素材
+
+边界：
+  - H09 同 URL 远端内容变化在无可信版本头时不可检测（既有契约边界，非本轮新增）
+  - 未接入真实回放供应商外网源；使用设备本地 HTTP + 真实可解码 HLS

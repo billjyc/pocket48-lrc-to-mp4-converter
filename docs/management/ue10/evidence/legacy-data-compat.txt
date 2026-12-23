@@ -1,0 +1,46 @@
+UE-10 旧项目/历史数据兼容证据
+==============================
+
+场景：当前构建必须能读取既有设备上的真实历史数据（作品目录、项目、样式、帧率偏好），
+      且不得静默丢失、不得误覆盖。
+
+1) 升级前数据采集（旧安装包，RELEASE-06 临时签名构建）
+   路径（应用私有）：files/datastore/workspace_preferences.preferences_pb
+   大小：14,691 B
+   SHA-256：7588db2b42207c92c7feff1424520145e344e78939d74760f111ad4fd6057108
+   内容解析：
+     - default_* 样式键（字号 26px、LANDSCAPE_LARGE、颜色、字体、滚动等）
+     - work_catalog_v1：48 条作品记录（含 name/size/width/height/duration/available/modified）
+     - 最近项目：2 个「直播回放」链接项目
+   备份：# adb exec-out run-as <pkg> cat ... > workspace_preferences.before.pb
+
+2) 安装当前构建
+   因旧包与新 Debug 包签名不一致（INSTALL_FAILED_UPDATE_INCOMPATIBLE），
+   先 adb uninstall 再安装；随后把同一数据文件回放回 files/datastore/。
+   回放后校验 SHA-256 与备份一致（7588db2b…6057108），冷启动应用。
+
+3) 结果（当前构建）
+   - 首页「最近项目」：正常显示 2 个旧项目（直播回放 / 16:9）
+   - 作品页：显示「48 项」；失效媒体记录进入「文件失效」分组，
+     提示「文件已移除或失效的记录单独列出，不会自动删除。可在菜单中移除记录。」
+   - 打开旧「直播回放」链接项目：提示「无法连接到链接，请检查网络后重试」，
+     停留首页，不崩溃、不覆盖项目数据
+   - 应用未因历史数据抛出异常（无 ANR / 无 crash 日志）
+
+4) 本地回归（设备执行，G-legacy 16/16）
+   ProjectDraftStoreRecoveryTest 6/6
+     - m1LegacyProjectsStayIndependentAcrossSwitchingAndProcessRestart
+     - m2SameNameDifferentSourcesLegacyWithoutIdAndIndexBinding
+     - m2CorruptAndHigherVersionAreIsolatedWhileOtherProjectsStayOpenable
+     - m2InterruptedMigrationReplaysEachStageIdempotently
+     - ue06ClipCommitPersistsAiMetadataOrderSelectionAndRestoresAfterRestart
+     - m2TombstonePreventsDeletedProjectResurrectionAndConditionalCommitWorks
+   ProjectDraftStoreTest 2/2
+   ProjectDraftStoreFrameRateTest 5/5
+   AppPreferencesLegacyFrameRateTest 3/3
+
+5) 边界与说明
+   - 本条为「同版本号、不同签名」的数据文件回放，不等同 OS 级覆盖安装升级；
+     OS 级升级探针（旧/新 APK 同签名、firstInstallTime 保持、数据与任务记录保持）
+     见 docs/management/ue100-c/README.md（2026-12-21 记录）。
+   - 未做「升级后进程重启」之外的系统级异常中断（如升级过程中断电）注入。

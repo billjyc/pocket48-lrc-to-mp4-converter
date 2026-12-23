@@ -1,0 +1,56 @@
+UE-10 真机测试编排说明（HarmonyOS 冻结与前台门禁）
+===================================================
+
+设备：HUAWEI NOH-AN00（HarmonyOS 4.2.0.196），Android 12 / API 31
+
+一、HarmonyOS 进程冻结
+----------------------
+现象：无可见前台 Activity 时，系统进程组管理（日志 TAG `PG_ash`）会在约 30–60 秒后冻结应用：
+  I/PG_ash: perform delay action: com.pockt48.lrc_to_cc_video.debug
+  I/PG_ash: F_Z com.pockt48.lrc_to_cc_video.debug OK ! Type: -1
+  I/SWAP_Scene: Entering notifySceneData ... EventType:FREEZE pkg:com.pockt48.lrc_to_cc_video.debug
+冻结后进程 CPU 0%，Media3 编码停滞，输出文件不再增长（本轮实测停在 438,008 B）。
+该现象与 RELEASE-01 记录的「无前台 Activity 被系统冻结导致 Media3 watchdog 失败」一致。
+
+缓解（本轮采用）：
+  adb shell settings put global low_power 0
+  adb shell dumpsys deviceidle whitelist +com.pockt48.lrc_to_cc_video.debug
+  adb shell svc power stayon usb
+  adb shell dumpsys battery set ac 1
+  → 无 UI 的编码/导出用例：instrumentation 启动 3 秒后 adb shell am start MainActivity
+
+二、导出前台门禁（产品行为，不是缺陷）
+--------------------------------------
+ExportForegroundSession.beginRun：
+  host.attached && !host.resumed → Denied(NotForeground)
+  → 异常文案「导出需要保持幕刻在前台，请返回应用后重试」
+ExportForegroundSession.awaitEncodingStart：
+  host.attached 时必须 interactiveForeground && progressUiReady 才放行编码
+  → 若人为拉起 MainActivity 但测试不渲染导出进度界面，编码会一直等待（表现为超时）
+
+由此得到三类用例的运行约定：
+
+  A. 无 UI 的编码/合成用例（如 CompositionMediaRegressionTest）
+     必须拉起 MainActivity 防冻结；不涉及前台导出门禁。
+
+  B. Compose UI 用例（如 AiPanelWorkflowTest / D3ReviewFix390DpUiTest）
+     不要拉起 MainActivity：Compose 测试自带 Activity 在前台，
+     被抢焦点会导致 assertIsDisplayed 偶发失败（本轮各出现过 1 次，复跑通过）。
+
+  C. 依赖导出门禁的 headless 用例（AiClipExportDeviceTest / Ai03CloseoutDeviceTest）
+     不要 attach 宿主（不拉起 MainActivity），门禁直接放行；
+     若同时需要防冻结，应放到独立批次并缩短等待窗口。
+
+三、本轮因此产生的 3 次假失败（已复跑通过，不计产品缺陷）
+----------------------------------------------------------
+1. AiClipExportDeviceTest：批量混跑后报 NotForeground → 单独 ui 模式复跑 1/1 通过
+2. Ai03CloseoutDeviceTest：报「批量导出队列应启动/进入终态超时」
+   - fg 模式（已 attach 宿主）会等待进度界面 → 超时
+   - ui 模式（headless）9.5 秒完成 → 1/1 通过
+3. AiPanelWorkflowTest：某条 TestTag 未显示 → fg 模式抢焦点导致；ui 模式 15/15 通过
+
+四、其它
+--------
+- 首轮测试完成后残留 com.pockt48.lrc_to_cc_video.debug.test 进程（状态 D），
+  会干扰后续 uiautomator/输入；用 adb shell am force-stop <pkg>.debug.test 清理。
+- 淡入/动画在测试前统一关闭（window/transition/animator scale = 0）。

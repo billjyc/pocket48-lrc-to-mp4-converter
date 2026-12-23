@@ -1,0 +1,80 @@
+# UE10 真机验收（#108）
+
+- 日期：2026-12-23
+- 基线：`main` @ `2417695`（与上一轮验收基线 `4b43a86` 相比 `app/src/main` 零差异）
+- 结论：普通编辑 / 合成导出 / 跨路线素材 / 旧项目 / 异常恢复 **通过**；目标设备矩阵与真实付费 AI **BLOCKED**
+
+## 1. 环境
+
+| 项 | 值 |
+| --- | --- |
+| 设备 | HUAWEI NOH-AN00（HarmonyOS 4.2.0.196） |
+| 系统 | Android 12 / API 31 |
+| 屏幕 | 1344×2772 @560dpi（约 384dp）；另用 `wm size 1080x2340` + `wm density 480` 模拟 360dp |
+| 应用 | `com.pockt48.lrc_to_cc_video.debug`，1.0 / versionCode 1，minSdk 28，targetSdk 37 |
+| 构建 | `:app:assembleDebug` + `:app:assembleDebugAndroidTest` BUILD SUCCESSFUL |
+| 测试方式 | instrumentation（95 项通过 + 2 项按设计跳过）+ 真机 UI 手工走查 |
+
+运行约定（HarmonyOS 冻结 / 导出前台门禁）见 [evidence/harness-notes.txt](evidence/harness-notes.txt)。
+
+## 2. 普通编辑路线
+
+全程**未登录**，普通编辑与导出不受影响。
+
+| 检查 | 结果 | 证据 |
+| --- | --- | --- |
+| 导入本地视频并进入统一工作台 | PASS：`release02_drift_30s.mp4`（640×360/30s/AAC） | [02-workspace-light.png](screenshots/02-workspace-light.png) |
+| 五面板（样式/视频/画面/剪辑/AI） | PASS：`UnifiedWorkspaceTest` 7/7（含 360dp/2.0 字体与 844×390） | [03-workspace-dark.png](screenshots/03-workspace-dark.png) |
+| 弹幕样式（预设/字体/颜色/滚动，昵称/正文/字号） | PASS：面板可控且实时预览 | 同上 |
+| 背景、画面比例、分辨率 | PASS：8:3/16:9/9:16/3:4/4:3/1:1 与 960×540/720p/1080p | [02-workspace-light.png](screenshots/02-workspace-light.png) |
+| 导出门禁与设置 | PASS：原片剪辑/完整合成、范围、1080p30、保留原声、输出目录/命名、前台提示 | [07-export-progress.png](screenshots/07-export-progress.png) |
+| 无登录纯弹幕导出 | PASS（生产管线）：`04-pure-danmu-720p30` 1280×720@30、60 帧、**无音轨**、已发布相册 | [UE10-REAL-MEDIA-EVIDENCE.md](UE10-REAL-MEDIA-EVIDENCE.md) |
+| 带原声合成（UI 全流程） | PASS：相册文件 1920×1080@30、900 帧、30.000s、AAC 29.977s，全量解码 OK | [08-export-result.png](screenshots/08-export-result.png) |
+| 30s 全片 + 原声（生产管线） | PASS：`CompositionMediaRegressionTest` 2/2（含非零起点 5s→8s） | [evidence/media-verification.txt](evidence/media-verification.txt) |
+| 多片段合并/分别导出/1080p 原片/长视频中尾段/非帧对齐/失败重试/取消清理 | PASS：`Ue07ProjectExportDeviceTest` 7/7，8 个真实 MP4 全部校验 | 同上 |
+| 作品库落账 | PASS：作品页显示新导出（00:00:30.000 · 1920×1080 · 493 KB） | [09-works-dark.png](screenshots/09-works-dark.png) |
+
+## 3. AI 创作路线
+
+**真实服务与模拟服务严格区分**：本轮 AI 数据来自夹具/脚本化响应，导出链路为真实 Media3 + 相册发布；真实 ASR/LLM/OSS 与计费**未调用**。
+
+| 检查 | 类型 | 结果 |
+| --- | --- | --- |
+| 入口与登录授权门禁 | 真实 UI | PASS：AI 面板提示「登录后使用 AI 分析 / 授权确认；普通编辑和导出无需登录」[10-ai-panel-logged-out.png](screenshots/10-ai-panel-logged-out.png) |
+| 面板状态（未登录/未授权/不可用/无音轨/同步中/失败/就绪） | 模拟状态 | PASS：`AiPanelWorkflowTest` 15/15 |
+| 上传与分析进度、后台运行、前台恢复 | 模拟后端/夹具 | PASS：`Ue06EndToEndFlowTest` 1/1 |
+| 高光推荐与片段审核/起止调整/排序/重开 | 夹具高光 | PASS：`ClipsPanelWorkflowTest` |
+| 单片段真实切片导出 | 夹具 + 真实导出 | PASS：`AiClipExportDeviceTest` 1/1 |
+| 批量导出多片段 | 夹具 + 真实导出 | PASS：`Ai03CloseoutDeviceTest` 1/1（9.5s） |
+| 进程被杀后恢复（仅重试未完成片段） | 真实强杀 | PASS：两阶段（阶段 1 `Process.killProcess`） |
+| 任务中心/账号隔离/迟到回调 | 真实 UI + 组件 | PASS：`TaskCenterNavigationDeviceTest`、`D3AiRecoveryUiTest` |
+| 真实 ASR/LLM/OSS、真实计费、真实网络中断 | 真实服务 | **BLOCKED（未授权）** |
+
+## 4. 小屏 / 大字体 / 主题
+
+| 项 | 结果 | 证据 |
+| --- | --- | --- |
+| 390dp × 字体 1.0/1.5/2.0 × 深浅色 | PASS：`D3ReviewFix390DpUiTest` 11/11 | — |
+| 844×390 横屏 | PASS：`D3LandscapeFixturesReviewTest` 1/1 | — |
+| 真机旋转/重建/返回 | PASS：`D3OrientationDeviceTest` 1/1 | — |
+| 360dp + 2.0 字体（真机覆盖） | PASS：文字节点 `滚动` 边界 `[918,1280][1032,1355]`，未越界 | [05-small-360dp-font20.png](screenshots/05-small-360dp-font20.png) |
+| 深色主题 | PASS | [03-workspace-dark.png](screenshots/03-workspace-dark.png)、[04-settings-theme-dark.png](screenshots/04-settings-theme-dark.png) |
+| 软键盘遮挡 | PASS：`mInputShown=true`，主操作仍在键盘上方 | [06-ime-sheet.png](screenshots/06-ime-sheet.png) |
+| 返回键 | 工作台 → 首页 → 退出应用（两级） | 真机操作记录 |
+| 权限拒绝/重新授权、导出期页面状态 | 复用 D3-04 受控异常注入 | `docs/management/d3-04/` |
+
+## 5. 设备矩阵
+
+| 设备/版本 | 状态 |
+| --- | --- |
+| NOH-AN00 / API 31 | PASS（本轮） |
+| OPPO PGFM10 / API 36 | **BLOCKED**（未连接） |
+| iQOO Neo 10 | **BLOCKED**（未连接） |
+| API 28 | **NOT TESTED**（无设备） |
+| API 36 模拟器 | **BLOCKED**（无镜像） |
+
+## 6. 用例统计
+
+Ue07 7/7、Composition/PureDanmu/Workspace/Verifier 19/19、AI 片段导出 1/1、AI03 1/1、AI 面板 15/15、
+AI 恢复与任务中心 4/4（+2 跳过）、旧项目 16/16、素材复用 2/2、适配 13/13、真实 HLS 13/13、
+H10 与 AI 强杀两阶段 2/2 + 2/2。逐批命令与结果见 [evidence/device-test-execution.txt](evidence/device-test-execution.txt)。
