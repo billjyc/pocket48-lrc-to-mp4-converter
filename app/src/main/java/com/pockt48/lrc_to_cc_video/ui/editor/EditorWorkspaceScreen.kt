@@ -425,6 +425,11 @@ internal fun EditorWorkspaceScreen(
             val preview: @Composable () -> Unit = {
                 WorkspacePreview(
                     state = state,
+                    previewSize = if (ratioMode) {
+                        ratioTargetSize(style.size, ratioSelection, supportedRatioSizes)
+                    } else {
+                        style.size
+                    },
                     createPreview = createPreview,
                     playback = playback,
                     heightLimit = previewLimit,
@@ -786,6 +791,7 @@ internal fun EditorWorkspaceScreen(
 @Composable
 private fun WorkspacePreview(
     state: EditorUiState,
+    previewSize: VideoFrameSize,
     createPreview: (List<Comment>, VideoStyle) -> PreviewPainter,
     playback: EditorPlayback,
     heightLimit: Dp,
@@ -795,11 +801,13 @@ private fun WorkspacePreview(
 ) {
     val asset = state.video?.takeIf { it.available }
     val player = videoPlayer
+    // 比例菜单中未确认的选择只用于预览渲染，不写入项目样式。
+    val previewStyle = if (previewSize == state.style.size) state.style else state.style.copy(size = previewSize)
     RunVideoAsset(
         player = player,
         asset = asset,
         playback = playback,
-        style = state.style,
+        style = previewStyle,
         initialUs = state.restoredPositionUs
             ?: ((state.timeline.firstOrNull()?.timeMs ?: 0L) + state.style.animationMs) * 1_000,
         durationUs = state.playbackDurationUs,
@@ -807,19 +815,19 @@ private fun WorkspacePreview(
     var videoSelected by rememberSaveable(asset?.id) { mutableStateOf(false) }
     var gestureRegion by remember { mutableStateOf<NormalizedRect?>(null) }
     var resumeOnRelease by remember { mutableStateOf(false) }
-    val effectiveRegion = gestureRegion ?: state.style.videoRegion
+    val effectiveRegion = gestureRegion ?: previewStyle.videoRegion
     val video: MonitorVideoLayer? = if (player != null && asset != null) {
-        { _, width -> VideoSurfaceLayer(player, asset, state.style, width, effectiveRegion) }
+        { _, width -> VideoSurfaceLayer(player, asset, previewStyle, width, effectiveRegion) }
     } else null
     val overlay: MonitorVideoLayer? = if (player != null && asset != null) {
         { _, width ->
             VideoRegionEditorOverlay(
                 region = effectiveRegion,
                 metadata = asset.metadata,
-                fitMode = state.style.videoFitMode,
+                fitMode = previewStyle.videoFitMode,
                 selected = videoSelected,
                 canvasWidth = width,
-                outputSize = state.style.size,
+                outputSize = previewStyle.size,
                 onSelectionChange = { videoSelected = it },
                 onRegionPreview = {
                     if (!resumeOnRelease && playback.playing) {
@@ -840,16 +848,17 @@ private fun WorkspacePreview(
             )
         }
     } else null
-    val frame = rememberProjectMonitorFrame(state.timeline, state.style, createPreview, playback)
+    val frame = rememberProjectMonitorFrame(state.timeline, previewStyle, createPreview, playback)
     Box(Modifier.fillMaxWidth().background(ViewerMatte).testTag("workspace.preview")) {
         Column(Modifier.fillMaxWidth().testTag("editor-fixed-monitor")) {
             MonitorCanvas(
-                state.style.size,
-                frame,
-                playback.simulate && state.style.customBackground == null,
-                heightLimit,
+                outputSize = state.style.size,
+                frame = frame,
+                simulate = playback.simulate && previewStyle.customBackground == null,
+                heightLimit = heightLimit,
                 video = video,
                 overlay = overlay,
+                previewSize = previewStyle.size,
             )
             if (videoSelected && asset != null) {
                 VideoSelectionBar(state.style, onEvent, onReset = {

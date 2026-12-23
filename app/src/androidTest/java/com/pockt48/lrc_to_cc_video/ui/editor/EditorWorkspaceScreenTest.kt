@@ -214,7 +214,15 @@ class EditorWorkspaceScreenTest {
         compose.onNodeWithTag("editor-tool-bar").assertDoesNotExist()
         compose.onNodeWithText("比例").assertIsDisplayed()
         compose.onNodeWithTag("ratio-option-16:9").assertIsSelected()
+        val canvasNode = compose.onNodeWithContentDescription("弹幕视频输出区域")
+        val monitorBefore = compose.onNodeWithTag("editor-fixed-monitor").fetchSemanticsNode().boundsInRoot
         compose.onNodeWithTag("ratio-option-9:16").performClick()
+        compose.waitForIdle()
+        // 未确认的选择立即反映在预览内容比例上，但预览画布尺寸与项目输出规格保持不变。
+        val previewRatio = canvasNode.fetchSemanticsNode().boundsInRoot.let { it.width / it.height }
+        assertTrue("选择比例后预览应立即显示新比例：$previewRatio", previewRatio in 0.5f..0.62f)
+        val monitorAfter = compose.onNodeWithTag("editor-fixed-monitor").fetchSemanticsNode().boundsInRoot
+        assertEquals("切换未确认比例时预览区域高度保持不变", monitorBefore.height, monitorAfter.height, 0.5f)
         compose.runOnIdle { assertEquals(afterPreset.size, editor.value.style.size) }
         compose.onNodeWithTag("ratio-confirm").performClick()
         compose.runOnIdle {

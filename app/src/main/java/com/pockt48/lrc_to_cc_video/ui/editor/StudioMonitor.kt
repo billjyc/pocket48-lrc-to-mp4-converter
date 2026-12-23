@@ -119,40 +119,47 @@ internal fun MonitorCanvas(
     matte: Color = ViewerMatte,
     video: MonitorVideoLayer? = null,
     overlay: MonitorVideoLayer? = null,
+    /** 预览内容比例：比例菜单未确认的选择只改变内容，外层画布比例与宽高保持当前输出规格。 */
+    previewSize: VideoFrameSize = outputSize,
 ) {
     BoxWithConstraints(modifier.fillMaxWidth().background(matte), contentAlignment = Alignment.Center) {
-        val width = minOf(maxWidth, heightLimit * outputSize.ratio)
-        val description = stringResource(R.string.workspace_preview_canvas)
-        Box(Modifier.size(width, width / outputSize.ratio).clipToBounds().semantics { contentDescription = description }) {
-            if (video == null) {
-                Canvas(Modifier.matchParentSize()) {
-                    if (size.width > 0 && size.height > 0) {
-                        drawContext.canvas.nativeCanvas.withSave {
-                            scale(this@Canvas.size.width / outputSize.width, this@Canvas.size.height / outputSize.height)
-                            frame.value?.draw(this, simulate)
+        // 外层固定为当前输出规格的画布尺寸，切换未确认比例时不跳动。
+        val frameWidth = minOf(maxWidth, heightLimit * outputSize.ratio)
+        val frameHeight = frameWidth / outputSize.ratio
+        Box(Modifier.size(frameWidth, frameHeight), contentAlignment = Alignment.Center) {
+            val width = minOf(frameWidth, frameHeight * previewSize.ratio)
+            val description = stringResource(R.string.workspace_preview_canvas)
+            Box(Modifier.size(width, width / previewSize.ratio).clipToBounds().semantics { contentDescription = description }) {
+                if (video == null) {
+                    Canvas(Modifier.matchParentSize()) {
+                        if (size.width > 0 && size.height > 0) {
+                            drawContext.canvas.nativeCanvas.withSave {
+                                scale(this@Canvas.size.width / previewSize.width, this@Canvas.size.height / previewSize.height)
+                                frame.value?.draw(this, simulate)
+                            }
                         }
                     }
-                }
-            } else {
-                // 三段合成：背景 → 视频 → 弹幕，视频才能压在背景之上、弹幕之下。
-                Canvas(Modifier.matchParentSize()) {
-                    if (size.width > 0 && size.height > 0) {
-                        drawContext.canvas.nativeCanvas.withSave {
-                            scale(this@Canvas.size.width / outputSize.width, this@Canvas.size.height / outputSize.height)
-                            frame.value?.drawBackground(this, simulate)
+                } else {
+                    // 三段合成：背景 → 视频 → 弹幕，视频才能压在背景之上、弹幕之下。
+                    Canvas(Modifier.matchParentSize()) {
+                        if (size.width > 0 && size.height > 0) {
+                            drawContext.canvas.nativeCanvas.withSave {
+                                scale(this@Canvas.size.width / previewSize.width, this@Canvas.size.height / previewSize.height)
+                                frame.value?.drawBackground(this, simulate)
+                            }
                         }
                     }
-                }
-                video.invoke(this, width)
-                Canvas(Modifier.matchParentSize()) {
-                    if (size.width > 0 && size.height > 0) {
-                        drawContext.canvas.nativeCanvas.withSave {
-                            scale(this@Canvas.size.width / outputSize.width, this@Canvas.size.height / outputSize.height)
-                            frame.value?.drawComments(this)
+                    video.invoke(this, width)
+                    Canvas(Modifier.matchParentSize()) {
+                        if (size.width > 0 && size.height > 0) {
+                            drawContext.canvas.nativeCanvas.withSave {
+                                scale(this@Canvas.size.width / previewSize.width, this@Canvas.size.height / previewSize.height)
+                                frame.value?.drawComments(this)
+                            }
                         }
                     }
+                    overlay?.invoke(this, width)
                 }
-                overlay?.invoke(this, width)
             }
         }
     }

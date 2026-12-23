@@ -7,7 +7,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 构建配置门禁：Release 固定关闭 Fake，正式服务门禁默认关闭且需显式属性开启。 */
+/** 构建配置门禁：Release 固定关闭 Fake 且生产门禁默认关闭；Debug 默认连接生产环境。 */
 class AiBuildGateConfigTest {
     @Test
     fun releaseBuildConfigDisablesFakeAndDefaultsProductionGateOff() {
@@ -26,10 +26,21 @@ class AiBuildGateConfigTest {
         assertTrue(
             releaseBlock.contains("buildConfigField(\"boolean\", \"AI_PRODUCTION_ENABLED\", \"\$aiProductionEnabled\")"),
         )
+        assertEquals(
+            "Debug 的 `aiDebugProduction` 属性默认值必须为 true",
+            "true",
+            Regex("""gradleProperty\("aiDebugProduction"\)\.orNull \?: "([^"]+)"""")
+                .find(config)?.groupValues?.get(1),
+        )
         val debugBlock = config.substringAfter("debug {").substringBefore("release {")
         assertTrue(
-            debugBlock.contains("buildConfigField(\"boolean\", \"AI_USE_FAKE\", \"\${!aiProductionEnabled}\")"),
+            debugBlock.contains("buildConfigField(\"boolean\", \"AI_USE_FAKE\", \"\${!aiDebugProductionEnabled}\")"),
         )
+        assertTrue(
+            debugBlock.contains("buildConfigField(\"boolean\", \"AI_PRODUCTION_ENABLED\", \"\$aiDebugProductionEnabled\")"),
+        )
+        // 默认 Debug / Release 不设置主机锁，也不读取 aiInt 属性。
+        assertFalse(debugBlock.contains("aiInt"))
     }
 
     @Test
@@ -56,9 +67,9 @@ class AiBuildGateConfigTest {
     }
 
     @Test
-    fun debugTestVariantUsesFakeWithProductionGateOffByDefault() {
-        assertTrue(BuildConfig.AI_USE_FAKE)
-        assertFalse(BuildConfig.AI_PRODUCTION_ENABLED)
-        assertEquals(AiBackend.Fake, aiBackendFor(BuildConfig.AI_USE_FAKE, BuildConfig.AI_PRODUCTION_ENABLED))
+    fun debugTestVariantDefaultsToProductionBackend() {
+        assertFalse(BuildConfig.AI_USE_FAKE)
+        assertTrue(BuildConfig.AI_PRODUCTION_ENABLED)
+        assertEquals(AiBackend.Production, aiBackendFor(BuildConfig.AI_USE_FAKE, BuildConfig.AI_PRODUCTION_ENABLED))
     }
 }

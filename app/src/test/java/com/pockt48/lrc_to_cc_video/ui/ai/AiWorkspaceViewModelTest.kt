@@ -225,9 +225,10 @@ class AiWorkspaceViewModelTest {
     }
 
     @Test
-    fun fakeBackendIsDebugOnlyAndReleaseSelectionNeverEnablesFake() {
-        assertTrue(BuildConfig.AI_USE_FAKE)
-        assertFalse(BuildConfig.AI_PRODUCTION_ENABLED)
+    fun debugBuildDefaultsToProductionAndBackendSelectionSeparatesFakeFromRelease() {
+        assertFalse(BuildConfig.AI_USE_FAKE)
+        assertTrue(BuildConfig.AI_PRODUCTION_ENABLED)
+        assertEquals(AiBackend.Production, aiBackendFor(BuildConfig.AI_USE_FAKE, BuildConfig.AI_PRODUCTION_ENABLED))
         assertEquals(AiBackend.Fake, aiBackendFor(useFake = true, productionEnabled = false))
         assertEquals(AiBackend.Fake, aiBackendFor(useFake = true, productionEnabled = true))
         assertEquals(AiBackend.Production, aiBackendFor(useFake = false, productionEnabled = true))

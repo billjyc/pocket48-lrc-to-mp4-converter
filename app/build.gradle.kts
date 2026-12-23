@@ -83,6 +83,9 @@ val appVersionName = providers.gradleProperty("mukeVersionName").orNull?.let { r
 // -PaiProductionEnabled=true 才允许 Release 触发真实 AI 网络/付费操作。
 val aiProductionEnabled = (providers.gradleProperty("aiProductionEnabled").orNull ?: "false")
     .equals("true", ignoreCase = true)
+// Debug 包默认直连生产服务（关闭 Fake）；需要离线样例数据时可显式传入 -PaiDebugProduction=false。
+val aiDebugProductionEnabled = (providers.gradleProperty("aiDebugProduction").orNull ?: "true")
+    .equals("true", ignoreCase = true)
 
 // AI-INT 内部联调构建（aiInt）：独立 applicationId，Fake 关闭，真实服务门禁默认关闭。
 // 仅当显式传入 -PaiIntProductionEnabled=true 且 -PaiIntServerHost=<测试服务主机名> 时才放行真实网络调用，
@@ -124,10 +127,10 @@ android {
         debug {
             // 允许与手机上已安装的正式签名包共存，便于真机仪器化测试。
             applicationIdSuffix = ".debug"
-            // AI-02：Debug 默认使用离线 Fake；显式传入 -PaiProductionEnabled=true 时关闭 Fake，
-            // 并同时开启正式服务门禁，直接连接生产服务（默认构建与自动化测试行为不变）。
-            buildConfigField("boolean", "AI_USE_FAKE", "${!aiProductionEnabled}")
-            buildConfigField("boolean", "AI_PRODUCTION_ENABLED", "$aiProductionEnabled")
+            // AI-02：Debug 默认关闭 Fake 并开启生产门禁，直接连接生产服务；
+            // 显式传入 -PaiDebugProduction=false 时回退离线 Fake，便于无网络调试。
+            buildConfigField("boolean", "AI_USE_FAKE", "${!aiDebugProductionEnabled}")
+            buildConfigField("boolean", "AI_PRODUCTION_ENABLED", "$aiDebugProductionEnabled")
         }
         release {
             if (releaseSigningConfigured) {
