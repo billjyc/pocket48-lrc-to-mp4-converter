@@ -3,7 +3,8 @@
 - 执行日期：2026-12-23（Asia/Shanghai）
 - 基线：`origin/main` @ `f3ab729`（已包含 PR #176、PR #178）
 - 分支：`chore/ue-final-01-workspace-acceptance`
-- 本轮代码提交：`ec35868`（测试清理）、`ddd3033`（旧代码清理）
+- 本轮代码提交：`ec35868`（测试清理）、`ddd3033`（旧代码清理）；文档提交：`d68a3f6`、`609b424`、`bd91df2`
+- PR：[#179](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/pull/179)（Draft）；GitHub CI `Unit tests, Lint and Debug APK` PASS（run [51270052131](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/actions/runs/51270052131)，4m54s）
 - 关联 Issue：[#100](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/100)、[#108](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/108)、[#171](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/171)、[#5](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/5)、[#177](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/177)
 - 范围：验收与证据审计、必要的最小修复、无引用旧代码清理、端到端与跨版本回归、Issue 关闭建议草稿。**未关闭任何 Issue、未合并 PR、未改生产服务器、未调用真实付费 AI。**
 
