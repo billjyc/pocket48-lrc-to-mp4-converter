@@ -33,6 +33,7 @@ import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.ai.AiHighlightRules
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAnalysisResult
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiHighlight
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiHighlightReview
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiSummaryChapter
 import com.pockt48.lrc_to_cc_video.domain.model.SharedLink
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
@@ -295,12 +296,14 @@ internal fun AiPanelLocateSection(
     result: AiAnalysisResult,
     sourceAvailable: Boolean,
     callbacks: AiPanelCallbacks,
+    reviews: Map<String, AiHighlightReview> = emptyMap(),
 ) {
-    val highlights = result.highlights.filter { AiHighlightRules.isPlayable(it, result.durationMs) }
+    val located = resolveAiPanelLocateHighlights(result, reviews)
+    val highlights = located.highlights
     val chapters = result.summary.chapters.mapIndexedNotNull { index, chapter ->
         chapter.takeIf { AiHighlightRules.isPlayable(chapter, result.durationMs) }?.let { index to it }
     }
-    val hasInvalidRange = highlights.size != result.highlights.size ||
+    val hasInvalidRange = located.hasInvalidRange ||
         chapters.size != result.summary.chapters.size
     var addFeedback by remember(result.jobId, result.resultVersion, callbacks.onAddHighlight != null) {
         mutableStateOf<String?>(null)

@@ -31,6 +31,7 @@ import com.pockt48.lrc_to_cc_video.ui.ai.AiSourceLoad
 import com.pockt48.lrc_to_cc_video.ui.ai.AiSourceUi
 import com.pockt48.lrc_to_cc_video.ui.ai.AiWorkspaceUiState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -520,5 +521,29 @@ class AiPanelStateTest {
         val available = video()
         assertTrue(!aiPanelSourceUnavailable(editor(asset = available)))
         assertTrue(aiPanelSourceUnavailable(editor(asset = video(available = false))))
+    }
+
+    @Test
+    fun locateHighlightsUseReviewedEffectiveRangeAndFlagInvalidEdits() {
+        val result = requireNotNull(resultJob().result)
+        val adopted = AiHighlightReview(
+            highlightId = "h1",
+            original = AiTimeRange(11_000L, 41_000L),
+            edited = AiTimeRange(12_500L, 40_000L),
+            status = AiReviewStatus.Adopted,
+            sourceResultVersion = 2L,
+            updatedAtMs = 1L,
+        )
+        val located = resolveAiPanelLocateHighlights(result, mapOf("h1" to adopted))
+        assertFalse(located.hasInvalidRange)
+        val highlight = located.highlights.single()
+        assertEquals(12_500L, highlight.startMs)
+        assertEquals(40_000L, highlight.endMs)
+
+        val outOfBounds = adopted.copy(edited = AiTimeRange(50_000L, 9_999_999L))
+        val fallback = resolveAiPanelLocateHighlights(result, mapOf("h1" to outOfBounds))
+        assertFalse(fallback.hasInvalidRange)
+        assertEquals(11_000L, fallback.highlights.single().startMs)
+        assertEquals(41_000L, fallback.highlights.single().endMs)
     }
 }

@@ -996,6 +996,7 @@ internal fun AiPanelResultContent(
                 result = result,
                 sourceAvailable = sourceAvailable,
                 callbacks = callbacks,
+                reviews = ai.review.reviews,
             )
         }
         if (!sourceAvailable) {

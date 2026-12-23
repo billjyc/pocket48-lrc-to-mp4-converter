@@ -61,10 +61,11 @@
 
 ## 验证记录
 
-完整的分阶段验收证据见 `docs/management/` 下各专项目录；最近一次发布前专项验收见 [RELEASE-04](docs/management/release-04/README.md)。
+完整的分阶段验收证据见 `docs/management/` 下各专项目录；最近一次统一工作台与真实 AI 专项验收见 [UE-FINAL-02](docs/management/ue-final-02/README.md)，发布前专项见 [RELEASE-04](docs/management/release-04/README.md)。
 
+- 2026-12-23 UE-FINAL-02（含 PR #180/#181）：`./gradlew :app:testDebugUnitTest` 148 个测试类 / 1144 项用例全部通过；`lintDebug` 0 error；API31 真机 115 项回归通过；所有者授权范围内真实 AI 全链路（登录→上传→唯一真实任务→3 条真实高光→审核调整→单/多/合并导出→作品库预览）闭环。
 - 2026-12-22 RELEASE-04（基线 `d83f805`）：`./gradlew :app:testDebugUnitTest` 147 个测试类 / 1139 项用例全部通过（0 failures / 0 errors / 0 skipped）；`assembleDebug`、`assembleDebugAndroidTest` 成功；`lintDebug` / `lintRelease` 均 0 errors。
 - OPPO PGFM10（Android 16 / API 36 / ColorOS V16.0.0）真机：Debug 覆盖安装后 `firstInstallTime` 保持不变；导出、任务中心、回放真实 HLS 下载与进程强杀恢复、旧格式与 org.json 持久化、390dp/横屏/大字体/权限/无障碍语义等共 246 项仪器化用例通过（含 30s / 3m 1080p 原声 / 10m / 30m 长视频导出矩阵）；导出文件经宿主机 ffprobe/ffmpeg 全量解码验证，PTS 单调、帧数精确、无黑段。
 - OPPO 真机发现 ColorOS Android 16 的 `MediaMetadataRetriever.getFrameAtTime` 返回帧时间不准确，已把设备端像素校验改为随包 FFmpegKit 按 PTS 精确抽帧，产物本身时间戳已用宿主机 ffmpeg 交叉确认正确。
-- 正式 Release 签名资料仍缺失（#116），正式签名 RC 构建与正式签名覆盖升级验收保持 BLOCKED；真实付费 AI 服务未在发布验收中调用。
+- 正式 Release 签名已完成本地正式签名 APK/AAB、指纹校验与 API35 模拟器安装/同签名覆盖升级/6s 导出验收（#116 已关闭，见 [release-116](docs/management/release-116/README.md)）；Release 默认保持 `AI_PRODUCTION_ENABLED=false` 关闭真实 AI 网络。
 - 历史阶段记录（Phase 1–11、UX、UE 等）保留在 `docs/management/` 与 `docs/archive/`。

@@ -2,6 +2,9 @@ package com.pockt48.lrc_to_cc_video.ui.editor
 
 import com.pockt48.lrc_to_cc_video.domain.ai.AiHighlightReviewRules
 import com.pockt48.lrc_to_cc_video.domain.ai.AiHighlightRules
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAnalysisResult
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiHighlight
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiHighlightReview
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobState
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiModuleState
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReviewStatus
@@ -191,6 +194,34 @@ internal fun resolveAiPanelHighlightCandidates(
             edited = review?.modified == true,
         )
     }
+}
+
+internal data class AiPanelLocateHighlights(
+    val highlights: List<AiHighlight>,
+    val hasInvalidRange: Boolean,
+)
+
+/**
+ * 编辑器 AI 面板的定位/加入列表：显示并定位审核调整后的有效范围，原推荐范围仍保留在结果对象中用于审计。
+ */
+internal fun resolveAiPanelLocateHighlights(
+    result: AiAnalysisResult,
+    reviews: Map<String, AiHighlightReview>,
+): AiPanelLocateHighlights {
+    var hasInvalidRange = false
+    val highlights = result.highlights.mapNotNull { highlight ->
+        val effective = AiHighlightReviewRules.effectiveRange(
+            highlight,
+            reviews[highlight.id],
+            result.durationMs,
+        )
+        if (effective == null || !AiHighlightRules.isValidRange(effective.startMs, effective.endMs, result.durationMs)) {
+            hasInvalidRange = true
+            return@mapNotNull null
+        }
+        highlight.copy(startMs = effective.startMs, endMs = effective.endMs)
+    }
+    return AiPanelLocateHighlights(highlights = highlights, hasInvalidRange = hasInvalidRange)
 }
 
 
