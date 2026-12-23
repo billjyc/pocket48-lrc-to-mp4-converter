@@ -1,18 +1,26 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +48,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.model.ClipEdge
 import com.pockt48.lrc_to_cc_video.domain.model.ClipIssue
@@ -707,134 +717,175 @@ private fun ClipEditDialog(
     val localError = timeError ?: rangeCheck?.takeIf { !it.valid }?.error?.message
     val error = localError ?: serverError
     val canSave = !saving && rangeCheck?.valid == true && localError == null
-    AlertDialog(
+    // 全屏 Dialog + safeDrawing inset：IME 弹出时按可用高度收缩，内容区滚动，操作按钮固定在键盘上方。
+    Dialog(
         onDismissRequest = { if (!saving) onCancel() },
-        modifier = Modifier.testTag("clip-edit-dialog"),
-        title = {
-            Text(
-                stringResource(if (clipId == null) R.string.clip_edit_title_new else R.string.clip_edit_title_edit),
-            )
-        },
-        text = {
-            Column(
-                Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Surface(
+                modifier = Modifier
+                    .widthIn(max = 560.dp)
+                    .fillMaxWidth()
+                    .testTag("clip-edit-dialog"),
+                shape = AlertDialogDefaults.shape,
+                color = AlertDialogDefaults.containerColor,
+                tonalElevation = AlertDialogDefaults.TonalElevation,
             ) {
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = onTitleChange,
-                    label = { Text(stringResource(R.string.clip_edit_title_label)) },
-                    singleLine = true,
-                    enabled = !saving,
-                    modifier = Modifier.fillMaxWidth().testTag("clip-edit-title"),
-                )
-                OutlinedTextField(
-                    value = startInput,
-                    onValueChange = onStartInputChange,
-                    label = { Text(stringResource(R.string.clip_edit_start_label)) },
-                    singleLine = true,
-                    enabled = !saving,
-                    modifier = Modifier.fillMaxWidth().testTag("clip-edit-start"),
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    TextButton(
-                        onClick = { onNudgeEdge(ClipEdge.Start, -1) },
-                        enabled = !saving,
-                        modifier = Modifier.heightIn(min = WorkspaceSpacing.touch).testTag("clip-edit-start-prev"),
-                    ) { Text(stringResource(R.string.clip_edit_prev_frame)) }
-                    TextButton(
-                        onClick = { onNudgeEdge(ClipEdge.Start, 1) },
-                        enabled = !saving,
-                        modifier = Modifier.heightIn(min = WorkspaceSpacing.touch).testTag("clip-edit-start-next"),
-                    ) { Text(stringResource(R.string.clip_edit_next_frame)) }
-                    TextButton(
-                        onClick = onUsePlayheadForStart,
-                        enabled = !saving,
-                        modifier = Modifier.heightIn(min = WorkspaceSpacing.touch).testTag("clip-edit-start-playhead"),
-                    ) { Text(stringResource(R.string.clip_edit_use_playhead)) }
-                }
-                OutlinedTextField(
-                    value = endInput,
-                    onValueChange = onEndInputChange,
-                    label = { Text(stringResource(R.string.clip_edit_end_label)) },
-                    singleLine = true,
-                    enabled = !saving,
-                    modifier = Modifier.fillMaxWidth().testTag("clip-edit-end"),
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    TextButton(
-                        onClick = { onNudgeEdge(ClipEdge.End, -1) },
-                        enabled = !saving,
-                        modifier = Modifier.heightIn(min = WorkspaceSpacing.touch).testTag("clip-edit-end-prev"),
-                    ) { Text(stringResource(R.string.clip_edit_prev_frame)) }
-                    TextButton(
-                        onClick = { onNudgeEdge(ClipEdge.End, 1) },
-                        enabled = !saving,
-                        modifier = Modifier.heightIn(min = WorkspaceSpacing.touch).testTag("clip-edit-end-next"),
-                    ) { Text(stringResource(R.string.clip_edit_next_frame)) }
-                    TextButton(
-                        onClick = onUsePlayheadForEnd,
-                        enabled = !saving,
-                        modifier = Modifier.heightIn(min = WorkspaceSpacing.touch).testTag("clip-edit-end-playhead"),
-                    ) { Text(stringResource(R.string.clip_edit_use_playhead)) }
-                }
-                if (rangeCheck?.valid == true) {
+                Column(Modifier.padding(24.dp)) {
                     Text(
-                        stringResource(R.string.clip_edit_duration, clipTimeInput(rangeCheck.durationUs)),
-                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.testTag("clip-edit-duration"),
-                    )
-                }
-                if (isAi && originalStartUs >= 0L && originalEndUs > originalStartUs) {
-                    Text(
-                        stringResource(
-                            R.string.clip_edit_ai_original,
-                            "${clipTimeInput(originalStartUs)} – ${clipTimeInput(originalEndUs)}",
+                        text = stringResource(
+                            if (clipId == null) R.string.clip_edit_title_new else R.string.clip_edit_title_edit,
                         ),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = AlertDialogDefaults.titleContentColor,
                     )
-                }
-                error?.let {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.testTag("clip-edit-error"),
-                    )
+                    Spacer(Modifier.height(16.dp))
+                    Column(
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .verticalScroll(rememberScrollState())
+                            .padding(bottom = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedTextField(
+                            value = title,
+                            onValueChange = onTitleChange,
+                            label = { Text(stringResource(R.string.clip_edit_title_label)) },
+                            singleLine = true,
+                            enabled = !saving,
+                            modifier = Modifier.fillMaxWidth().testTag("clip-edit-title"),
+                        )
+                        OutlinedTextField(
+                            value = startInput,
+                            onValueChange = onStartInputChange,
+                            label = { Text(stringResource(R.string.clip_edit_start_label)) },
+                            singleLine = true,
+                            enabled = !saving,
+                            modifier = Modifier.fillMaxWidth().testTag("clip-edit-start"),
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            TextButton(
+                                onClick = { onNudgeEdge(ClipEdge.Start, -1) },
+                                enabled = !saving,
+                                modifier = Modifier.heightIn(min = WorkspaceSpacing.touch)
+                                    .testTag("clip-edit-start-prev"),
+                            ) { Text(stringResource(R.string.clip_edit_prev_frame)) }
+                            TextButton(
+                                onClick = { onNudgeEdge(ClipEdge.Start, 1) },
+                                enabled = !saving,
+                                modifier = Modifier.heightIn(min = WorkspaceSpacing.touch)
+                                    .testTag("clip-edit-start-next"),
+                            ) { Text(stringResource(R.string.clip_edit_next_frame)) }
+                            TextButton(
+                                onClick = onUsePlayheadForStart,
+                                enabled = !saving,
+                                modifier = Modifier.heightIn(min = WorkspaceSpacing.touch)
+                                    .testTag("clip-edit-start-playhead"),
+                            ) { Text(stringResource(R.string.clip_edit_use_playhead)) }
+                        }
+                        OutlinedTextField(
+                            value = endInput,
+                            onValueChange = onEndInputChange,
+                            label = { Text(stringResource(R.string.clip_edit_end_label)) },
+                            singleLine = true,
+                            enabled = !saving,
+                            modifier = Modifier.fillMaxWidth().testTag("clip-edit-end"),
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            TextButton(
+                                onClick = { onNudgeEdge(ClipEdge.End, -1) },
+                                enabled = !saving,
+                                modifier = Modifier.heightIn(min = WorkspaceSpacing.touch)
+                                    .testTag("clip-edit-end-prev"),
+                            ) { Text(stringResource(R.string.clip_edit_prev_frame)) }
+                            TextButton(
+                                onClick = { onNudgeEdge(ClipEdge.End, 1) },
+                                enabled = !saving,
+                                modifier = Modifier.heightIn(min = WorkspaceSpacing.touch)
+                                    .testTag("clip-edit-end-next"),
+                            ) { Text(stringResource(R.string.clip_edit_next_frame)) }
+                            TextButton(
+                                onClick = onUsePlayheadForEnd,
+                                enabled = !saving,
+                                modifier = Modifier.heightIn(min = WorkspaceSpacing.touch)
+                                    .testTag("clip-edit-end-playhead"),
+                            ) { Text(stringResource(R.string.clip_edit_use_playhead)) }
+                        }
+                        if (rangeCheck?.valid == true) {
+                            Text(
+                                stringResource(R.string.clip_edit_duration, clipTimeInput(rangeCheck.durationUs)),
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                ),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.testTag("clip-edit-duration"),
+                            )
+                        }
+                        if (isAi && originalStartUs >= 0L && originalEndUs > originalStartUs) {
+                            Text(
+                                stringResource(
+                                    R.string.clip_edit_ai_original,
+                                    "${clipTimeInput(originalStartUs)} – ${clipTimeInput(originalEndUs)}",
+                                ),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        error?.let {
+                            Text(
+                                it,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.testTag("clip-edit-error"),
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TextButton(
+                            onClick = onCancel,
+                            enabled = !saving,
+                            modifier = Modifier.heightIn(min = WorkspaceSpacing.touch)
+                                .testTag("clip-edit-cancel"),
+                        ) { Text(stringResource(R.string.clip_edit_cancel)) }
+                        Button(
+                            onClick = {
+                                val start = if (startDirty) parseExportTimeUs(startInput) else startUs
+                                val end = if (endDirty) parseExportTimeUs(endInput) else endUs
+                                if (start != null && end != null) onSave(start, end, title)
+                            },
+                            enabled = canSave,
+                            modifier = Modifier.heightIn(min = WorkspaceSpacing.touch)
+                                .testTag("clip-edit-save"),
+                        ) {
+                            Text(
+                                stringResource(if (saving) R.string.clip_edit_saving else R.string.clip_edit_save),
+                            )
+                        }
+                    }
                 }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val start = if (startDirty) parseExportTimeUs(startInput) else startUs
-                    val end = if (endDirty) parseExportTimeUs(endInput) else endUs
-                    if (start != null && end != null) onSave(start, end, title)
-                },
-                enabled = canSave,
-                modifier = Modifier.heightIn(min = WorkspaceSpacing.touch).testTag("clip-edit-save"),
-            ) {
-                Text(
-                    stringResource(if (saving) R.string.clip_edit_saving else R.string.clip_edit_save),
-                )
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onCancel,
-                enabled = !saving,
-                modifier = Modifier.heightIn(min = WorkspaceSpacing.touch).testTag("clip-edit-cancel"),
-            ) { Text(stringResource(R.string.clip_edit_cancel)) }
-        },
-    )
+        }
+    }
 }
 
 /** 毫秒精度显示（存储仍为微秒）；仅当用户主动修改文本时才用输入值覆盖精确微秒。 */

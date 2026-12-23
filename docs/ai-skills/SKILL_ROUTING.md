@@ -18,7 +18,7 @@
 | UI 改版 | `muke-android-ui` | `muke-quality-assurance` |
 | Phase 验收和回归 | `muke-quality-assurance` | 对应领域 Skill |
 | OPPO/ColorOS 真机安装 APK、安装弹窗阻塞 | `muke-oppo-install-automation` | `muke-quality-assurance` |
-| vivo/iQOO 真机安装 APK、安全守护安装拦截页 | `muke-vivo-install-automation` | `muke-quality-assurance` |
+| vivo/iQOO 真机安装 APK、安全守护安装拦截页、仪器化用例按方法隔离运行（fast_freezer） | `muke-vivo-install-automation` | `muke-quality-assurance` |
 
 ## Phase 9.1 当前建议
 1. `muke-video-rendering`：审计现有渲染器、Media3 API、PoC 实现。

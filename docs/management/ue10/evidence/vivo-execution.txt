@@ -150,7 +150,7 @@ AI 切片导出与任务中心（6 tests）：OK（9.582s）
    全部 ffmpeg 全量解码 OK。
 
 ------------------------------------------------------------------
-六、vivo 批次运行现象（已建 GitHub Issue，P3 测试执行环境）
+六、vivo fast_freezer 导致用例停滞（Issue #173，已定位并修复）
 ------------------------------------------------------------------
 现象：单次 am instrument 连续执行导出/下载类用例时，个别批次进程停留、无后续 TestRunner 输出：
   (a) 媒体混合批次：Composition 2 + PureDanmu 1 通过后，ExportArtifactVerifierTest 第 4 项处
@@ -158,9 +158,32 @@ AI 切片导出与任务中心（6 tests）：OK（9.582s）
   (b) Ue07 类批次：m1→m3→m6 通过后停在 separateBatchExports…（ExportCoordinator: stage=Initializing），
       无失败断言；逐方法运行 7/7 全部通过。
   (c) RealHls 类批次：连续 11 项通过后停在 h08（started 后无结果）；h08/h13/h14/h07 单独运行全部通过。
-复跑证据：以上同一构建、同一 APK，逐方法/逐类运行均通过，媒体产物与主机解码一致；
-  未发现应用崩溃栈或断言失败，判定为 vivo 设备调度 / 测试编排层面现象（P3），不影响产品验收结论。
-工作方式：按类或按方法拆分运行，并先拉起 MainActivity 保持前台。
+
+根因（2026-12-23 复现确认）：
+  - am instrument 启动时会重启被测进程：events 记录
+    `am_kill ... stop com.pockt48.lrc_to_cc_video.debug due to start instr`，
+    提前拉起 MainActivity 不能保持前台；
+  - headless 导出/下载用例没有可见 Activity，进程运行数秒后被 vivo fast_freezer 冻结：
+    events 记录 `am_app_frozen: [0,10424,com.pockt48.lrc_to_cc_video.debug,from fast_freezer]`（10:13:59.049），
+    此时 /proc/<pid>/task/*/wchan 全部为 `do_freezer_trap`，top 显示进程 67 个线程全部 sleeping、0% CPU；
+    即使 ExportService 处于前台服务状态（isForeground=true）与 instrumentation adj 仍会被冻结；
+  - 同一批次中每次单方法独立进程运行约 2–4s 即完成，早于冻结窗口，因此逐方法运行全部通过；
+    函数内部停滞阶段随执行进度变化（Initializing / Finalizing 之后 / HLS h08 等）；
+  - 仪器化运行期间手动再拉起 MainActivity 会让宿主接入前台导出会话，后续用例报
+    「导出需要保持幕刻在前台，请返回应用后重试」或等待进度界面，不能作为规避方式。
+
+修复：
+  - 新增 tools/vivo-device-test.sh：解析测试类 @Test 方法，逐方法启动独立 instrumentation 进程
+    （每方法前 force-stop、唤醒并短暂拉起 MainActivity；单方法超时可配；输出逐方法 PASS/FAIL/TIMEOUT 与汇总）。
+  - Skill muke-vivo-install-automation 补充 fast_freezer 说明与脚本用法。
+  - 两阶段 / 跨进程恢复用例（如 RealHlsProcessDeathDeviceTest）不按方法拆分，按原方式独立批次运行。
+
+复验（iQOO Neo 10，同一被测构建）：
+  - tools/vivo-device-test.sh run --timeout 60 Ue07ProjectExportDeviceTest
+    → 7 通过 / 0 失败 / 0 超时（39s）
+  - tools/vivo-device-test.sh run --timeout 60 RealHlsMediaDeviceTest
+    → 13 通过 / 0 失败 / 0 超时（63s）
+  - UI 用例按类运行（运行前短暂拉起 MainActivity）仍适用：ClipsPanelWorkflowTest 18/18（19.6s）。
 
 ------------------------------------------------------------------
 七、手动 UI 走查（360dp 物理小屏）
@@ -177,13 +200,18 @@ AI 切片导出与任务中心（6 tests）：OK（9.582s）
 4. 首页「新建项目」底部弹层 + 输入法：弹层随 IME 上移，「进入编辑器 / 导入本地视频」仍在
    键盘上方（bounds y=1126–1186 / 1312–1372，键盘顶约 1460）—— PASS，
    screenshots/14-iqoo-ime-newproject-360dp.png
-5. **发现**：工作台「新建片段」AlertDialog 聚焦时间输入框弹出输入法后，
-   底部「取消 / 保存片段」按钮被 IME 遮挡：
+5. **发现（#172，已修复）**：工作台「新建片段」AlertDialog 聚焦时间输入框弹出输入法后，
+   底部「取消 / 保存片段」按钮被 IME 遮挡（修复前）：
    - 字体 1.0：按钮 bounds y=1470–1530，键盘顶约 1460，按钮被完全覆盖 ——
      screenshots/15-iqoo-clip-dialog-ime-font10.png
    - 字体 2.0：对话框更高，结束时间与按钮均被键盘挡住，仅标题与开始时间可见 ——
      screenshots/16-iqoo-clip-dialog-ime-font20.png
-   - 收起键盘（返回键）后按钮恢复可见可点，流程可继续；非阻断交互缺陷，已建 GitHub Issue（P2）。
+   - 修复后复验（全屏 Dialog + WindowInsets.safeDrawing，内容区滚动、按钮固定在键盘上方）：
+     字体 1.0：标题 y=222–307、按钮 y=1264–1324（键盘顶约 1460）——
+     screenshots/17-iqoo-clip-ime-fixed-font10.png
+     字体 2.0：标题 y=222–348、按钮 y=1230–1342（键盘顶约 1460）——
+     screenshots/18-iqoo-clip-ime-fixed-font20.png
+     自动化：ClipsPanelWorkflowTest 18/18（含新增 2.0 字体 360dp 可滚动/按钮可达用例）。
 
 ------------------------------------------------------------------
 八、结论
@@ -191,6 +219,7 @@ AI 切片导出与任务中心（6 tests）：OK（9.582s）
 - 功能与媒体：iQOO Neo 10（Android 17 / API 37 / vivo 自研 codec）上 107 项自动化用例通过，
   8 个 Ue07 真实 MP4 + 13 个真实 HLS 输出主机全量解码通过；旧项目数据恢复可读。
 - 测试夹具：#171 两项在 iQOO 复现（与 API 36 模拟器一致），手动复核产品正常。
-- 新发现交互问题：新建片段对话框 IME 遮挡底部按钮（P2，Issue 跟踪）；
-  少量环境现象：vivo 单 instrumentation 多类导出用例停滞（P3，Issue 跟踪）。
+- 交互问题：新建片段对话框 IME 遮挡底部按钮（#172，已修复并真机复验）。
+- 测试环境：vivo fast_freezer 冻结 headless instrumentation 进程（#173，已由
+  tools/vivo-device-test.sh 按方法隔离运行解决，Ue07 7/7、RealHls 13/13 复验通过）。
 - 产品缺陷：0（无崩溃、无数据损坏、无失败断言）。

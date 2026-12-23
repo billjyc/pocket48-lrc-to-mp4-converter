@@ -1,8 +1,8 @@
 # UE10 收尾报告（#108）
 
 - 日期：2026-12-23
-- 基线：`main` @ `2417695`；集中验收 PR #169 已合并；本轮补充（iQOO Neo 10 真机验收 + vivo 安装自动化 Skill）基于最新 `main` 另开 PR，不自动合并、不发布
-- 本轮未修改生产代码；新增内容仅为文档、真机证据与 Skill/安装脚本
+- 基线：`main` @ `2417695`；集中验收 PR #169、iQOO 验收与 vivo Skill PR #174 已合并；#172/#173 修复见 PR #175（不自动合并、不发布）
+- 验收轮未修改生产代码；#172（片段对话框 IME 适配）与 #173（vivo fast_freezer 测试运行工具）已在 PR #175 修复
 
 ## 1. 证据矩阵
 
@@ -30,9 +30,9 @@
 
 未发现产品功能阻断缺陷。本轮登记 3 个 Issue：
 
-- [#172](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/172)（**P2，UX**）：小屏 360dp 打开输入法时，统一工作台「新建/编辑片段」`AlertDialog` 底部「取消 / 保存片段」被 IME 遮挡（1.0 字体部分覆盖，2.0 字体内容与按钮均遮挡）；收起键盘后仍可操作，不阻断流程。本轮未改生产代码。
+- [#172](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/172)（**P2，UX**）：小屏 360dp 打开输入法时，统一工作台「新建/编辑片段」`AlertDialog` 底部「取消 / 保存片段」被 IME 遮挡（1.0 字体部分覆盖，2.0 字体内容与按钮均遮挡）；收起键盘后仍可操作，不阻断流程。**已修复**：改为全屏 `Dialog` + `WindowInsets.safeDrawing` + 可滚动内容区，iQOO 360dp 1.0/2.0 字体真机复验通过，并新增 2.0 字体用例（`ClipsPanelWorkflowTest` 18/18）。
 - [#171](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/171)（**P3，测试夹具**）：统一工作台/作品库 Compose 夹具在 API 28、API 36 模拟器与 iQOO 真机上存在滚动与可见性假设问题（`performScrollTo` 空边界 / LazyColumn 条目未组合）。产品功能经手动与探针复核正常，本轮未改测试。
-- [#173](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/173)（**P3，测试执行环境**）：vivo/iQOO 真机单次 instrumentation 连续执行导出/下载用例可能中途停滞，按类/按方法拆分重跑全部通过；无应用崩溃栈或失败断言。
+- [#173](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/173)（**P3，测试执行环境**）：vivo/iQOO 真机单次 instrumentation 连续执行导出/下载用例可能中途停滞，按类/按方法拆分重跑全部通过；无应用崩溃栈或失败断言。**已定位并修复**：根因为 vivo `fast_freezer` 冻结无可见 Activity 的 headless instrumentation 进程（`am_app_frozen ... from fast_freezer`，线程 `do_freezer_trap`）；新增 `tools/vivo-device-test.sh` 按方法隔离独立进程运行，Ue07 7/7、RealHls 13/13 复验通过。
 
 首轮混跑的 3 次失败均为测试编排问题（HarmonyOS 无前台冻结、导出前台门禁、Compose 测试焦点被抢），已按正确模式复跑通过，记录于 [evidence/harness-notes.txt](evidence/harness-notes.txt)，不计缺陷。vivo 需先拉起 MainActivity 保持前台（写入 [evidence/vivo-execution.txt](evidence/vivo-execution.txt)）。
 
@@ -61,14 +61,15 @@
 | MP4 真实媒体证据完整 | ✅（44 个真机产物 + 8 个 API 36 产物，均主机解码校验） |
 | 旧编辑入口迁移及兼容性确认 | ✅（不删页面，兼容层保留） |
 | GitHub CI 通过 | ✅（PR #169；PR #174 见检查页） |
-| 不存在未处理 P0/P1 | ✅（0 产品功能阻断缺陷；P2 非阻断交互问题 #172，P3 夹具/环境 #171、#173） |
+| 不存在未处理 P0/P1 | ✅（0 产品功能阻断缺陷；P2 #172 已修复，P3 #171 夹具未改测试、#173 已由运行工具解决） |
 
 **结论：仍不建议关闭 #108。** iQOO Neo 10（Android 17 / API 37）真机已通过 107 项自动化用例与 21 个真实媒体产物校验，API 31 真机与 API 36 模拟器已 GREEN，API 28 非媒体路径通过，设备覆盖显著补强；但 OPPO 真机与真实付费 AI 仍未满足，属发布级阻塞；需在设备与可用账号补齐后复核，再决定关闭。真实服务验收应单独标记 BLOCKED，且**阻止 Issue 关闭**。
 
 ## 6. 交付物
 
 - 本目录 4 份文档 + `evidence/`（含 `vivo-execution.txt`）+ `screenshots/`（含 iQOO 360dp 截图 11–16）
-- PR [#169](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/pull/169)（已合并）；PR [#174](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/pull/174)（vivo Skill + iQOO 验收证据，不自动合并）
+- PR [#169](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/pull/169)（已合并）；PR [#174](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/pull/174)（vivo Skill + iQOO 验收证据，已合并）；PR [#175](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/pull/175)（#172/#173 修复，不自动合并）
+- 修复工具：[tools/vivo-device-test.sh](../../../tools/vivo-device-test.sh)（vivo/iQOO 按方法隔离运行仪器化用例）
 - vivo 安装自动化：Skill `muke-vivo-install-automation`（`.trae/skills/` 与 `docs/ai-skills/skills/` 同步）+ `tools/vivo-install-automation.sh`
 - Issue [#108 验收留痕](https://github.com/billjyc/pocket48-lrc-to-mp4-converter/issues/108#issuecomment-7959722249)；新 Issue #171 / #172 / #173
 - #100 Epic：保持 OPEN（存在其他依赖与上述阻塞）
@@ -78,5 +79,5 @@
 1. 接入 OPPO PGFM10 真机，复跑 `D3ReviewFix390DpUiTest`、`UnifiedWorkspaceTest`、UI 导出与相册核验（可复用 `tools/oppo-install-bypass.sh`；iQOO 与 API 36 结果可作预检基线，AVD `UE10_API36` 启动需加 `-feature -Vulkan`）。
 2. 授权真实 AI 后补：真实 ASR/LLM 正例、计费流水、网络中断重试、账号切换隔离。
 3. 正式签名真机升级验收（#116 已在 API 35 模拟器验证同证书覆盖安装）。
-4. 处理 #172（片段对话框 IME 适配），补 360dp + 2.0 字体 + IME 测试；后续在 vivo 真机复用 `run_vivo.sh` 前台约定与逐类运行方式（#173）。
+4. 后续修复 #171 Compose 夹具滚动/可见性假设（P3）；vivo 真机导出/下载类用例统一使用 `tools/vivo-device-test.sh` 按方法隔离运行，UI 用例可按类运行前短暂拉起 MainActivity；#172 片段对话框 IME 适配与 #173 fast_freezer 规避已在修复 PR 完成。
 5. 设备就绪后复用本目录脚本化命令，仅补差异化场景。
