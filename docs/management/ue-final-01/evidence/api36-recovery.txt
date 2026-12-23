@@ -11,5 +11,3 @@ com.pockt48.lrc_to_cc_video.ui.ai.D3AiRecoveryUiTest:..
 Time: 10.487
 
 OK (23 tests)
-
-

@@ -5,5 +5,3 @@ com.pockt48.lrc_to_cc_video.data.export.engine.PureDanmuWithVideoTest:.
 Time: 11.95
 
 OK (3 tests)
-
-

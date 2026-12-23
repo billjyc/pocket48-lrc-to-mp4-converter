@@ -10,5 +10,3 @@ com.pockt48.lrc_to_cc_video.ui.editor.FullscreenPreviewZoomTest:..
 Time: 68.411
 
 OK (50 tests)
-
-

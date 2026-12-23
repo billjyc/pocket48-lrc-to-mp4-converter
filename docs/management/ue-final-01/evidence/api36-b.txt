@@ -6,5 +6,3 @@ com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest:.......
 Time: 136.748
 
 OK (31 tests)
-
-

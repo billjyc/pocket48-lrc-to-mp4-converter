@@ -7,5 +7,3 @@ com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterScreenTest:.........
 Time: 82.824
 
 OK (40 tests)
-
-

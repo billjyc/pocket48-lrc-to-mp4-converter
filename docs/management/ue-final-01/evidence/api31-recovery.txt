@@ -13,5 +13,3 @@ com.pockt48.lrc_to_cc_video.ui.reviewfix.D3PermissionAccessReviewTest:...
 Time: 15.294
 
 OK (31 tests)
-
-
