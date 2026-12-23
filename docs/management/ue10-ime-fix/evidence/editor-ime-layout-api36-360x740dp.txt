@@ -1,0 +1,6 @@
+
+com.pockt48.lrc_to_cc_video.ui.editor.EditorImeLayoutTest:....
+
+Time: 17.394
+
+OK (4 tests)

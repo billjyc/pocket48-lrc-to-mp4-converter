@@ -1,0 +1,72 @@
+
+com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest:.
+Error in temporaryTimingInputAndFocusSurvivePanelSwitchesAndFullscreen(com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest):
+java.lang.AssertionError: Action performScrollTo() failed.
+Reason: Expected exactly '1' node but could not find any node that satisfies: (TestTag = 'clip.offset.input')
+
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode(SemanticsNodeInteraction.kt:84)
+	at androidx.compose.ui.test.ActionsKt.performScrollTo(Actions.kt:81)
+	at com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest.temporaryTimingInputAndFocusSurvivePanelSwitchesAndFullscreen(UnifiedWorkspaceTest.kt:332)
+.....
+com.pockt48.lrc_to_cc_video.ui.editor.UnifiedPlaybackTimelineTest:......
+com.pockt48.lrc_to_cc_video.ui.editor.ClipsPanelWorkflowTest:..................
+com.pockt48.lrc_to_cc_video.ui.editor.ProjectExportUiTest:............
+com.pockt48.lrc_to_cc_video.ui.editor.AiPanelWorkflowTest:...............
+com.pockt48.lrc_to_cc_video.ui.reviewfix.D3ReviewFix390DpUiTest:...........
+com.pockt48.lrc_to_cc_video.ui.editor.RenderTaskScreenTest:....
+com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterScreenTest:.......
+Error in deletedMediaStoreResultIsDetectedWithoutOpeningAPlayer(com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterScreenTest):
+java.lang.SecurityException: Permission Denial: writing com.android.providers.media.MediaProvider uri content://media/external/video/media from pid=4305, uid=10073 requires android.permission.WRITE_EXTERNAL_STORAGE, or grantUriPermission()
+	at android.os.Parcel.createException(Parcel.java:1950)
+	at android.os.Parcel.readException(Parcel.java:1918)
+	at android.database.DatabaseUtils.readExceptionFromParcel(DatabaseUtils.java:183)
+	at android.database.DatabaseUtils.readExceptionFromParcel(DatabaseUtils.java:135)
+	at android.content.ContentProviderProxy.insert(ContentProviderNative.java:476)
+	at android.content.ContentResolver.insert(ContentResolver.java:1587)
+	at com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterScreenTest$deletedMediaStoreResultIsDetectedWithoutOpeningAPlayer$1.invokeSuspend(TaskCenterScreenTest.kt:98)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterScreenTest.deletedMediaStoreResultIsDetectedWithoutOpeningAPlayer(TaskCenterScreenTest.kt:91)
+.
+com.pockt48.lrc_to_cc_video.ui.gallery.ExportHistoryScreenTest:.......
+
+Time: 278.402
+There were 2 failures:
+1) temporaryTimingInputAndFocusSurvivePanelSwitchesAndFullscreen(com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest)
+java.lang.AssertionError: Action performScrollTo() failed.
+Reason: Expected exactly '1' node but could not find any node that satisfies: (TestTag = 'clip.offset.input')
+
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode(SemanticsNodeInteraction.kt:84)
+	at androidx.compose.ui.test.ActionsKt.performScrollTo(Actions.kt:81)
+	at com.pockt48.lrc_to_cc_video.ui.editor.UnifiedWorkspaceTest.temporaryTimingInputAndFocusSurvivePanelSwitchesAndFullscreen(UnifiedWorkspaceTest.kt:332)
+2) deletedMediaStoreResultIsDetectedWithoutOpeningAPlayer(com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterScreenTest)
+java.lang.SecurityException: Permission Denial: writing com.android.providers.media.MediaProvider uri content://media/external/video/media from pid=4305, uid=10073 requires android.permission.WRITE_EXTERNAL_STORAGE, or grantUriPermission()
+	at android.os.Parcel.createException(Parcel.java:1950)
+	at android.os.Parcel.readException(Parcel.java:1918)
+	at android.database.DatabaseUtils.readExceptionFromParcel(DatabaseUtils.java:183)
+	at android.database.DatabaseUtils.readExceptionFromParcel(DatabaseUtils.java:135)
+	at android.content.ContentProviderProxy.insert(ContentProviderNative.java:476)
+	at android.content.ContentResolver.insert(ContentResolver.java:1587)
+	at com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterScreenTest$deletedMediaStoreResultIsDetectedWithoutOpeningAPlayer$1.invokeSuspend(TaskCenterScreenTest.kt:98)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:47)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterScreenTest.deletedMediaStoreResultIsDetectedWithoutOpeningAPlayer(TaskCenterScreenTest.kt:91)
+
+FAILURES!!!
+Tests run: 89,  Failures: 2

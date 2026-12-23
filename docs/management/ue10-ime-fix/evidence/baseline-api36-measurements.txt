@@ -1,0 +1,24 @@
+--------- beginning of main
+IME171[initial] imeBottomPx=0 root=bounds=Rect.fromLTRB(0.0, 0.0, 1080.0, 2340.0) size=1080 x 2340
+IME171[initial] preview=bounds=Rect.fromLTRB(0.0, 213.0, 1080.0, 820.0) pos=Offset(0.0, 213.0) size=1080 x 607 monitor=bounds=Rect.fromLTRB(0.0, 213.0, 1080.0, 820.0) pos=Offset(0.0, 213.0) size=1080 x 607
+IME171[initial] timeline=bounds=Rect.fromLTRB(0.0, 946.0, 1080.0, 1130.0) pos=Offset(0.0, 946.0) size=1080 x 184 toolbar=bounds=Rect.fromLTRB(0.0, 2116.0, 1080.0, 2277.0) pos=Offset(0.0, 2116.0) size=1080 x 161
+IME171[initial] panel=bounds=Rect.fromLTRB(0.0, 1256.0, 1080.0, 2116.0) pos=Offset(0.0, 1256.0) size=1080 x 860 title=bounds=Rect.fromLTRB(42.0, 1965.0, 210.0, 2026.0) pos=Offset(42.0, 1965.0) size=168 x 61
+IME171[initial] input= error=
+IME171[ime-visible] imeBottomPx=883 root=bounds=Rect.fromLTRB(0.0, 0.0, 1080.0, 2340.0) size=1080 x 2340
+IME171[ime-visible] preview=bounds=Rect.fromLTRB(0.0, 213.0, 1080.0, 820.0) pos=Offset(0.0, 213.0) size=1080 x 607 monitor=bounds=Rect.fromLTRB(0.0, 213.0, 1080.0, 820.0) pos=Offset(0.0, 213.0) size=1080 x 607
+IME171[ime-visible] timeline=bounds=Rect.fromLTRB(0.0, 946.0, 1080.0, 1130.0) pos=Offset(0.0, 946.0) size=1080 x 184 toolbar=bounds=Rect.fromLTRB(0.0, 2116.0, 1080.0, 2277.0) pos=Offset(0.0, 2116.0) size=1080 x 161
+IME171[ime-visible] panel=bounds=Rect.fromLTRB(0.0, 0.0, 0.0, 0.0) pos=Offset(0.0, 1233.0) size=1080 x 0 title=bounds=Rect.fromLTRB(0.0, 0.0, 0.0, 0.0) pos=Offset(42.0, 623.0) size=168 x 61
+IME171[ime-visible] input=bounds=Rect.fromLTRB(0.0, 0.0, 0.0, 0.0) pos=Offset(42.0, 1212.0) size=996 x 267 error=
+IME171[screenshot] /data/user/0/com.pockt48.lrc_to_cc_video.debug/files/baseline-api36-1080x2340-portrait-1.0-dark-ime-ime-visible.png 1080x2340
+IME171[ime-typed-error] imeBottomPx=883 root=bounds=Rect.fromLTRB(0.0, 0.0, 1080.0, 2340.0) size=1080 x 2340
+IME171[ime-typed-error] preview=bounds=Rect.fromLTRB(0.0, 213.0, 1080.0, 820.0) pos=Offset(0.0, 213.0) size=1080 x 607 monitor=bounds=Rect.fromLTRB(0.0, 213.0, 1080.0, 820.0) pos=Offset(0.0, 213.0) size=1080 x 607
+IME171[ime-typed-error] timeline=bounds=Rect.fromLTRB(0.0, 946.0, 1080.0, 1130.0) pos=Offset(0.0, 946.0) size=1080 x 184 toolbar=bounds=Rect.fromLTRB(0.0, 2116.0, 1080.0, 2277.0) pos=Offset(0.0, 2116.0) size=1080 x 161
+IME171[ime-typed-error] panel=bounds=Rect.fromLTRB(0.0, 0.0, 0.0, 0.0) pos=Offset(0.0, 1233.0) size=1080 x 0 title=bounds=Rect.fromLTRB(0.0, 0.0, 0.0, 0.0) pos=Offset(42.0, 623.0) size=168 x 61
+IME171[ime-typed-error] input=bounds=Rect.fromLTRB(0.0, 0.0, 0.0, 0.0) pos=Offset(42.0, 1212.0) size=996 x 225 error=
+IME171[screenshot] /data/user/0/com.pockt48.lrc_to_cc_video.debug/files/baseline-api36-1080x2340-portrait-1.0-dark-ime-ime-typed-error.png 1080x2340
+IME171[ime-dismissed] imeBottomPx=0 root=bounds=Rect.fromLTRB(0.0, 0.0, 1080.0, 2340.0) size=1080 x 2340
+IME171[ime-dismissed] preview=bounds=Rect.fromLTRB(0.0, 213.0, 1080.0, 820.0) pos=Offset(0.0, 213.0) size=1080 x 607 monitor=bounds=Rect.fromLTRB(0.0, 213.0, 1080.0, 820.0) pos=Offset(0.0, 213.0) size=1080 x 607
+IME171[ime-dismissed] timeline=bounds=Rect.fromLTRB(0.0, 946.0, 1080.0, 1130.0) pos=Offset(0.0, 946.0) size=1080 x 184 toolbar=bounds=Rect.fromLTRB(0.0, 2116.0, 1080.0, 2277.0) pos=Offset(0.0, 2116.0) size=1080 x 161
+IME171[ime-dismissed] panel=bounds=Rect.fromLTRB(0.0, 1256.0, 1080.0, 2116.0) pos=Offset(0.0, 1256.0) size=1080 x 860 title=bounds=Rect.fromLTRB(0.0, 0.0, 0.0, 0.0) pos=Offset(42.0, 775.0) size=168 x 61
+IME171[ime-dismissed] input=bounds=Rect.fromLTRB(42.0, 1364.0, 1038.0, 1589.0) pos=Offset(42.0, 1364.0) size=996 x 225 error=
+IME171[screenshot] /data/user/0/com.pockt48.lrc_to_cc_video.debug/files/baseline-api36-1080x2340-portrait-1.0-dark-ime-ime-dismissed.png 1080x2340
