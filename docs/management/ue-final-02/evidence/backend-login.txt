@@ -1,0 +1,6 @@
+POST https://api.snh48stats.top/api/mobile/v1/auth/login
+Checked at: 2026-12-23 17:29 CST
+HTTP 200, time 0.274s
+token_type=Bearer, access_token present (redacted), expires_at_ms present (valid future timestamp)
+GET /api/mobile/v1/capabilities -> HTTP 200, time 0.130s
+Token and credentials not stored in repository.

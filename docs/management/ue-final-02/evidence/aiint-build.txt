@@ -1,0 +1,11 @@
+Command: ./gradlew :app:assembleAiInt -PaiIntProductionEnabled=true -PaiIntServerHost=api.snh48stats.top
+Result: BUILD SUCCESSFUL (42 tasks)
+APK: app/build/outputs/apk/aiInt/app-aiInt.apk
+SHA-256: e753336570302e2c6c0c7cd5c87c396e4da480150e4f6f609a32d2c2d04ffd13
+Size: 109689074 bytes
+Package: com.pockt48.lrc_to_cc_video.aiint versionCode=1 versionName=1.0-aiint
+Label: 幕刻 AI联调
+BuildConfig host allowlist: api.snh48stats.top (found in dex string)
+AndroidManifest usesCleartextTraffic=false; network_security_config cleartextTrafficPermitted=false
+aiInt build type inherits debug signing (debug cert) and disables Fake AI; production gate enabled via -PaiIntProductionEnabled=true
+Installed with: adb install -r (existing aiInt test package updated; production package untouched)

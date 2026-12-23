@@ -1,0 +1,12 @@
+
+com.pockt48.lrc_to_cc_video.ui.editor.EditorImeLayoutTest:.............
+com.pockt48.lrc_to_cc_video.data.settings.ProjectDraftStoreRecoveryTest:......
+com.pockt48.lrc_to_cc_video.data.replay.SharedReplayDownloadDeviceTest:.
+com.pockt48.lrc_to_cc_video.data.ai.Ai02CacheAndAccountDeviceTest:....
+com.pockt48.lrc_to_cc_video.ui.ai.D3AiRecoveryUiTest:..
+
+Time: 48.592
+
+OK (26 tests)
+
+

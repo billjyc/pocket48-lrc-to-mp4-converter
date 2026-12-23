@@ -1,0 +1,8 @@
+UE-FINAL-02 environment check (redacted)
+Date: 2026-12-23 (Asia/Shanghai)
+Android repo: billjyc/pocket48-lrc-to-mp4-converter
+Worktree base: origin/main @ 79c9475 (includes PR #176, #178, #179)
+Branch: test/ue-final-02-real-ai-acceptance
+Backend production API: https://api.snh48stats.top
+Device alias: DEVICE-API31-01 (HUAWEI NOH-AN00, Android API 31, 1344x2772 @560dpi)
+Build variant: aiInt (applicationId com.pockt48.lrc_to_cc_video.aiint)

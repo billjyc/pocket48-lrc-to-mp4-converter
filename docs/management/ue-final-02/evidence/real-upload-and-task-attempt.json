@@ -1,0 +1,52 @@
+{
+  "execution_date": "2026-12-23 (Asia/Shanghai)",
+  "android_commit": "79c9475 (worktree base)",
+  "backend_release": "bb274f4d6ee98e23d73c2fbbcf7ba4fbbf90bae2",
+  "build_type": "aiInt (com.pockt48.lrc_to_cc_video.aiint), AI_USE_FAKE=false, AI_PRODUCTION_ENABLED=true, AI_ALLOWED_HOST=api.snh48stats.top",
+  "device_alias": "DEVICE-API31-01 (API 31)",
+  "real_service": true,
+  "incurred_cost": false,
+  "material": {
+    "live_id_digest": "anon-c031eb08ca85e701",
+    "asset_id_digest": "anon-2ca6e662f45bee44",
+    "source_duration_ms": 964063,
+    "size_bytes": 337432684,
+    "video": "h264 540x960 20fps",
+    "audio": "aac 44100Hz stereo",
+    "danmaku_items_uploaded": 346,
+    "danmaku_lrc_lines": 346
+  },
+  "upload_task": {
+    "task_id_digest": "anon-1e1e2f82f608f4ad",
+    "phase": "needs_verification",
+    "declare_attempt": 1,
+    "upload_id_digest": "anon-2cd313b6614812c2",
+    "upload_attempted": true,
+    "verified": true,
+    "audio": {
+      "declare": {
+        "format": "m4a",
+        "mime": "audio/mp4",
+        "codec": "aac",
+        "sample_rate_hz": 44100,
+        "channels": 2,
+        "size_bytes": 6891211,
+        "duration_ms": 963932,
+        "audio_sha256": "a0861cafaf0e673184e7a5d57e85717ed39238c0a07ce4841a89a71b59132b2f",
+        "content_md5": "PxIwYvNE56cC22Yp5eh6/g=="
+      },
+      "audio_offset_ms": 40
+    },
+    "create_attempted": true,
+    "create_outcome_unknown": true,
+    "job_id": null,
+    "error_code": "one_job_limit_reached",
+    "error_message": "本次授权仅允许一个分析任务",
+    "error_retryable": true
+  },
+  "notes": [
+    "Audio extracted locally and uploaded once; server verified size/checksum.",
+    "Create analysis job rejected by production single-job authorization gate: HTTP 409 one_job_limit_reached (本次授权仅允许一个分析任务). No job created; no paid model call.",
+    "Local task retained with original idempotency key and frozen request snapshot; recovery replays same key, no new upload."
+  ]
+}

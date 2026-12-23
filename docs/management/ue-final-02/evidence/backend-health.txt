@@ -1,0 +1,6 @@
+GET https://api.snh48stats.top/healthz
+Checked at: 2026-12-23 17:29 CST
+HTTP 200, time 0.298s
+{"status":"ok","release":"bb274f4d6ee98e23d73c2fbbcf7ba4fbbf90bae2","worker_enabled":false,"missing_configuration":[],"emoji_font":"Noto Color Emoji"}
+Note: API process worker_enabled=false; backend docs state mobile worker is a separate
+systemd unit (pocket48-mobile-worker.service).
