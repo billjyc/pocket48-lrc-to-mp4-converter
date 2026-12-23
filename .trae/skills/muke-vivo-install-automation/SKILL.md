@@ -60,8 +60,17 @@ ANDROID_SERIAL=<序列号> bash tools/vivo-install-automation.sh install \
 ## 第二步补充：运行仪器化测试的前台要求与 fast_freezer 规避（vivo 实测）
 vivo/iQOO 有两类会影响仪器化测试的行为，需分别处理：
 
+0. **Gradle `connectedDebugAndroidTest` 已自动处理（推荐）**
+   在 vivo 设备上直接执行 `./gradlew :app:connectedDebugAndroidTest ...` 已无需手工介入：
+   - 构建脚本注册 `startVivoInstallWatch` / `stopVivoInstallWatch`，在测试期间后台调用
+     `tools/vivo-install-automation.sh watch`，自动点击 UTP 重装 APK 时的安装确认页；
+   - `testInstrumentationRunnerArguments["listener"]` 注入
+     `com.pockt48.lrc_to_cc_video.testing.VivoForegroundBootstrapListener`，在每个 Compose /
+     ActivityScenario 用例开始前以 shell 身份拉起 MainActivity 建立应用任务栈；
+     非 vivo 设备与纯 headless 用例自动跳过，避免误触导出前台门禁。
+
 1. **后台启动 Activity 限制（UI / Compose 用例）**
-   直接执行 `am instrument` 时，Compose 测试自带的 Activity 无法弹出，测试日志停在 `run started` 后进程被冻结。运行 UI 测试前先短暂拉起 MainActivity 再执行 instrument：
+   手动直接执行 `am instrument` 时，Compose 测试自带的 Activity 无法弹出，测试日志停在 `run started` 后进程被冻结。方式一：附加 `-e listener com.pockt48.lrc_to_cc_video.testing.VivoForegroundBootstrapListener`；方式二（手工）：运行 UI 测试前先短暂拉起 MainActivity 再执行 instrument：
 
 ```bash
 export ANDROID_SERIAL=<序列号>

@@ -25,6 +25,7 @@ usage() {
 用法:
   vivo-install-automation.sh status
   vivo-install-automation.sh install [--timeout <秒>] <apk>...
+  vivo-install-automation.sh watch --stop-file <路径>
 EOF
 }
 
@@ -221,6 +222,37 @@ install_one() {
   return 0
 }
 
+# 持续轮询前台安装确认页并自动点击，直到 --stop-file 指定的文件出现（用于 Gradle connected 测试期间）。
+watch_install_pages() {
+  local stop_file="${1:-}"
+  if ! is_vivo; then
+    return 0
+  fi
+  local xml focus coords
+  xml="$(mktemp "$TMP_DIR/vivo-install-watch-XXXXXX.xml")"
+  while :; do
+    if [ -n "$stop_file" ] && [ -f "$stop_file" ]; then
+      break
+    fi
+    focus="$(current_focus)"
+    if is_install_page "$focus"; then
+      wake_device
+      "$ADB" shell uiautomator dump /sdcard/vivo-install-ui.xml >/dev/null 2>&1 || true
+      "$ADB" exec-out cat /sdcard/vivo-install-ui.xml >"$xml" 2>/dev/null || true
+      if coords="$(pick_button "$xml")"; then
+        # shellcheck disable=SC2086
+        set -- $coords
+        echo "  点击安装确认：$1 ($2,$3)"
+        "$ADB" shell input tap "$2" "$3" >/dev/null 2>&1 || true
+        sleep 1
+        continue
+      fi
+    fi
+    sleep 0.5
+  done
+  rm -f "$xml"
+}
+
 cmd="${1:-}"
 case "$cmd" in
   status)
@@ -266,6 +298,27 @@ case "$cmd" in
       fi
     done
     echo "全部 APK 安装完成"
+    ;;
+  watch)
+    shift
+    require_adb
+    stop_file=""
+    while [ "$#" -gt 0 ]; do
+      case "$1" in
+        --stop-file)
+          shift
+          stop_file="${1:-}"
+          if [ -z "$stop_file" ]; then
+            echo "--stop-file 需要路径" >&2
+            exit 2
+          fi
+          ;;
+        -h|--help) usage; exit 0 ;;
+        *) echo "未知参数：$1" >&2; usage >&2; exit 2 ;;
+      esac
+      shift
+    done
+    watch_install_pages "$stop_file"
     ;;
   ""|-h|--help)
     usage

@@ -32,6 +32,11 @@ import androidx.compose.ui.test.swipe
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPolicy
@@ -119,6 +124,18 @@ class EditorWorkspaceScreenTest {
                 onOpenAiSettings = onOpenAiSettings,
             )
         }
+    }
+
+    /** 底部工具条带 navigationBarsPadding，不同设备导航栏高度可能为 0 或非 0。 */
+    private fun navigationBarsBottomInsetPx(): Int {
+        var inset = 0
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val activity = ActivityLifecycleMonitorRegistry.getInstance()
+                .getActivitiesInStage(Stage.RESUMED).firstOrNull() ?: return@runOnMainSync
+            inset = ViewCompat.getRootWindowInsets(activity.window.decorView)
+                ?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
+        }
+        return inset
     }
 
     /** 二级 Tab 位于横向滚动容器内，需要驱动外层参数面板滚动才能稳定触达。 */
@@ -269,7 +286,7 @@ class EditorWorkspaceScreenTest {
         val parametersBottom = compose.onNodeWithTag("editor-parameters").fetchSemanticsNode().boundsInRoot.bottom
         val toolBarNode = compose.onNodeWithTag("editor-tool-bar").fetchSemanticsNode().boundsInRoot
         val toolHeight = compose.onNodeWithTag("workspace.panel.style").fetchSemanticsNode().boundsInRoot.height
-        assertEquals(rootHeight, toolBarNode.bottom, 1f)
+        assertEquals(rootHeight, toolBarNode.bottom + navigationBarsBottomInsetPx(), 1f)
         assertEquals(parametersBottom, toolBarNode.top, 2f)
         assertTrue(toolBarNode.height <= toolHeight + 4 * compose.density.density)
 

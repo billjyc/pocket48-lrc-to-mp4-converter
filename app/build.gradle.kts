@@ -108,6 +108,10 @@ android {
         versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // vivo/iQOO 会拦截后台启动 Activity，导致 Compose 仪器化测试卡在 Activity 启动阶段；
+        // 通过 RunListener 在测试开始前以 shell 身份建立应用任务栈（非 vivo 设备自动跳过）。
+        testInstrumentationRunnerArguments["listener"] =
+            "com.pockt48.lrc_to_cc_video.testing.VivoForegroundBootstrapListener"
         // 非空时真实 AI 网络调用仅允许访问该主机；仅 aiInt 构建会设置。
         buildConfigField("String", "AI_ALLOWED_HOST", "\"\"")
     }
@@ -181,6 +185,37 @@ android {
             rootProject.layout.projectDirectory.dir("docs/optimization/phase-10.5/fixtures"),
         )
     }
+}
+
+// vivo/iQOO 测试机：connectedDebugAndroidTest 期间后台自动点击安装确认页，
+// 避免 UTP 重装 APK 时被「安全守护」拦截页阻塞；非 vivo 设备脚本直接退出。
+val vivoInstallWatchScript = rootProject.file("tools/vivo-install-automation.sh").absolutePath
+val vivoInstallWatchStopFile = layout.buildDirectory.file("tmp/vivo-install-watch.stop").get().asFile.absolutePath
+val vivoInstallWatchLogFile = layout.buildDirectory.file("tmp/vivo-install-watch.log").get().asFile.absolutePath
+
+val startVivoInstallWatch = tasks.register<Exec>("startVivoInstallWatch") {
+    val script = vivoInstallWatchScript
+    val stop = vivoInstallWatchStopFile
+    val log = vivoInstallWatchLogFile
+    val dir = File(stop).parentFile?.absolutePath.orEmpty()
+    commandLine(
+        "bash", "-c",
+        "mkdir -p \"$dir\"; : > \"$log\"; rm -f \"$stop\"; " +
+            "nohup bash \"$script\" watch --stop-file \"$stop\" >> \"$log\" 2>&1 < /dev/null &",
+    )
+    outputs.upToDateWhen { false }
+}
+
+val stopVivoInstallWatch = tasks.register<Exec>("stopVivoInstallWatch") {
+    val stop = vivoInstallWatchStopFile
+    val dir = File(stop).parentFile?.absolutePath.orEmpty()
+    commandLine("bash", "-c", "mkdir -p \"$dir\" && : > \"$stop\"")
+    outputs.upToDateWhen { false }
+}
+
+tasks.matching { it.name == "connectedDebugAndroidTest" }.configureEach {
+    dependsOn(startVivoInstallWatch)
+    finalizedBy(stopVivoInstallWatch)
 }
 
 dependencies {
