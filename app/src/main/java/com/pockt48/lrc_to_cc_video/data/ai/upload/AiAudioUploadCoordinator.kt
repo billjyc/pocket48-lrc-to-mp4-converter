@@ -17,6 +17,7 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCallResult
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateJobRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateOptions
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmaku
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiErrorCodes
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiFailure
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiServiceAddress
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiSessionState
@@ -1233,8 +1234,12 @@ internal class AiAudioUploadCoordinator(
         -> true
         is AiFailure.Api -> {
             val status = failure.status
-            status == 401 || status == 408 || status == 409 || status == 429 ||
-                status >= 500 || failure.error.retryable
+            // 授权门禁的明确拒绝不会插入任务；若按未知处理会误导用户以为任务可能已受理。
+            val definitiveGateRejection = status == 409 && failure.error.code in DEFINITIVE_CREATE_REJECTION_CODES
+            !definitiveGateRejection && (
+                status == 401 || status == 408 || status == 409 || status == 429 ||
+                    status >= 500 || failure.error.retryable
+                )
         }
         is AiFailure.InvalidRequest, is AiFailure.CapabilityDisabled -> false
     }
@@ -1417,5 +1422,10 @@ internal class AiAudioUploadCoordinator(
     private companion object {
         const val MAX_SOURCE_DURATION_MS = 18_000_000L
         const val MAX_UPLOAD_PUT_ATTEMPTS = 2
+        val DEFINITIVE_CREATE_REJECTION_CODES = setOf(
+            AiErrorCodes.OneJobLimitReached,
+            AiErrorCodes.AuthorizationExpired,
+            AiErrorCodes.AuthorizationRevoked,
+        )
     }
 }

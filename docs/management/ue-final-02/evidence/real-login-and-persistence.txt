@@ -1,0 +1,17 @@
+Real Android UI login and persistence (DEVICE-API31-01, aiInt build)
+Date: 2026-12-23 17:31-17:34 CST
+1. Cleared only aiInt test package data (pm clear com.pockt48.lrc_to_cc_video.aiint); production package untouched.
+2. Launched aiInt app -> Home shows login entry (分析任务 card: 登录后查看本账号任务 / 登录).
+3. Tapped 登录 -> Login screen fields: 服务器地址 / 用户名 / 密码.
+4. Entered https://api.snh48stats.top, test account, password via adb input (values never written to evidence).
+5. Submitted -> returned to Home; 分析任务 shows 暂无分析任务 (signed-in state).
+6. Settings -> AI 服务地址与账号 shows:
+   - 服务地址: https://api.snh48stats.top
+   - 已登录 state with test account (redacted in committed docs)
+   - 服务能力: 上传、分析、高光可用（重新推荐未开放）
+   (matches GET /capabilities: upload/analysis/highlights true, features=[inline_danmaku,highlights], no highlight_reanalysis)
+7. Session persistence: switched tabs, returned Home, force-stopped process (am force-stop), relaunched -> still signed in
+   (Home shows 暂无分析任务, not login prompt).
+8. After creating a project and pending AI task: switched panels, returned Home, force-stopped and relaunched,
+   reopened Recent Project -> project style/export range/position restored and pending AI task shown in AI panel.
+Credentials/token not stored in repository, not logged, not included in evidence.

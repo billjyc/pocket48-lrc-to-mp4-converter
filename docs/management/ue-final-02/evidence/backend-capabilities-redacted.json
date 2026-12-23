@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "upload_enabled": true,
+  "analysis_enabled": true,
+  "highlights_enabled": true,
+  "profiles": [{"format":"m4a","mime":"audio/mp4","codec":"aac","sample_rates_hz":[44100,48000],"channels":[1,2],"max_bytes":268435456,"max_duration_ms":18000000}],
+  "features": ["inline_danmaku","highlights"],
+  "max_json_bytes": 262144,
+  "max_inline_items": 2000
+}
