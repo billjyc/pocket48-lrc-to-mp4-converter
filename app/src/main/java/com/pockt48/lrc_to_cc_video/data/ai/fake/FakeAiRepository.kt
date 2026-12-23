@@ -24,6 +24,9 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiFailure
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobSnapshot
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobState
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobStatus
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLiveLookup
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLiveLookupRules
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLiveLookupStatus
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLoginRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiOperationKind
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReanalysisRequest
@@ -101,6 +104,11 @@ internal class FakeAiRepository(
     private var sessionEpoch = 0L
     private var authActionSeq = 0L
     private var highlightsRetried = false
+    /** Fake 模式下的账户内直播 ID → jobId 索引，语义与真实后端持久化一致。 */
+    private val liveIndex = HashMap<String, String>()
+
+    private fun liveKey(scope: AiAccountScope, liveId: String): String =
+        "${scope.server.baseUrl}\n${scope.account}\n$liveId"
 
     private data class AuthContext(
         val scope: AiAccountScope,
@@ -336,6 +344,9 @@ internal class FakeAiRepository(
                         if (recordFailure != null) {
                             MutationOutcome(AiCallResult.Failure(recordFailure), recorded = true)
                         } else {
+                            request.source.liveId?.let { liveId ->
+                                liveIndex[liveKey(auth.scope, liveId)] = merged.jobId
+                            }
                             MutationOutcome(
                                 result = AiCallResult.Success(
                                     latestTrustedStatus(auth.scope, merged.jobId, merged.status),
@@ -345,6 +356,45 @@ internal class FakeAiRepository(
                         }
                     }
                 },
+            )
+        }
+    }
+
+    override suspend fun lookupByLive(liveId: String): AiCallResult<AiLiveLookup> {
+        if (!AiLiveLookupRules.isValidLiveId(liveId)) {
+            return AiCallResult.Failure(AiFailure.InvalidRequest("直播 ID 非法"))
+        }
+        return authorizedCall { auth ->
+            val jobId = liveIndex[liveKey(auth.scope, liveId)]
+                ?: return@authorizedCall AiCallResult.Success(
+                    AiLiveLookup(liveId = liveId, status = AiLiveLookupStatus.NotFound),
+                )
+            val snapshot = snapshotStore.load(auth.scope, jobId)
+                ?: return@authorizedCall AiCallResult.Success(
+                    AiLiveLookup(liveId = liveId, status = AiLiveLookupStatus.NotFound),
+                )
+            val status = snapshot.status.status
+            val lookupStatus = when (status) {
+                AiJobState.Completed -> AiLiveLookupStatus.Completed
+                AiJobState.PartialFailed -> AiLiveLookupStatus.PartialFailed
+                AiJobState.Failed -> AiLiveLookupStatus.Failed
+                AiJobState.Cancelled -> AiLiveLookupStatus.Cancelled
+                else -> AiLiveLookupStatus.Pending
+            }
+            AiCallResult.Success(
+                AiLiveLookup(
+                    liveId = liveId,
+                    status = lookupStatus,
+                    jobId = jobId,
+                    jobStatus = status,
+                    revision = snapshot.status.revision,
+                    resultVersion = snapshot.status.resultVersion,
+                    modules = snapshot.status.modules,
+                    warnings = snapshot.status.warnings,
+                    error = snapshot.status.error,
+                    result = snapshot.result,
+                    snapshot = snapshot,
+                ),
             )
         }
     }

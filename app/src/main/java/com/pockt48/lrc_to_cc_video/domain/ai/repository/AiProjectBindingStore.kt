@@ -24,6 +24,9 @@ internal interface AiProjectBindingStore {
     /** 按服务端任务 ID 查询当前账号绑定。 */
     suspend fun loadByJob(scope: AiAccountScope, jobId: String): AiProjectBinding? = null
 
+    /** AI-04：按当前账号 + 直播 ID 查询最近一次云端恢复绑定，作为离线缓存索引。 */
+    suspend fun loadByLive(scope: AiAccountScope, liveId: String): AiProjectBinding? = null
+
     /** 列出当前账号仍待补写任务 ID 的本地提交绑定。 */
     suspend fun listPending(scope: AiAccountScope): List<AiProjectBinding> = emptyList()
 

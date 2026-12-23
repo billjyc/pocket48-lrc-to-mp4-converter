@@ -73,6 +73,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import org.json.JSONObject
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AiAudioUploadCoordinatorTest {
@@ -212,10 +213,12 @@ class AiAudioUploadCoordinatorTest {
     private fun uploadRequest(
         danmaku: AiDanmaku = AiDanmaku.None,
         highlights: Boolean = true,
+        liveId: String? = null,
     ) = AiAudioUploadRequest(
         assetId = "local_demo",
         danmaku = danmaku,
         options = AiCreateOptions("zh", highlights),
+        liveId = liveId,
     )
 
     private suspend fun TestScope.startAndWait(
@@ -302,6 +305,21 @@ class AiAudioUploadCoordinatorTest {
         )
         collector.cancel()
         collectorScope.cancel()
+    }
+
+    @Test
+    fun createJobAndPersistedTaskCarryOptionalLiveId() = runTest {
+        val liveId = "1341159893559480320"
+        val h = newHarness()
+        login(h)
+        val taskId = startAndWait(h, uploadRequest(liveId = liveId))
+        val createCall = h.api.createCalls.single()
+        assertEquals(liveId, createCall.request.source.liveId)
+        assertEquals(liveId, h.record(demoScope, taskId)?.request?.liveId)
+
+        // 未提供直播 ID 时保持旧请求结构，不向旧服务端发送未知字段。
+        val legacy = JSONObject(AiJsonCodec.encodeCreateJob(examples.create))
+        assertFalse(legacy.getJSONObject("source").has("live_id"))
     }
 
     @Test

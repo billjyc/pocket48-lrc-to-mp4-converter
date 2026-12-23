@@ -8,11 +8,21 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiHighlightReview
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobState
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiModuleState
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReviewStatus
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLiveLookupRules
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiSessionState
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadTaskState
+import com.pockt48.lrc_to_cc_video.domain.model.SharedLink
+import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
+import com.pockt48.lrc_to_cc_video.ui.ai.AiCloudRecoveryPhase
 import com.pockt48.lrc_to_cc_video.ui.ai.AiScreen
 import com.pockt48.lrc_to_cc_video.ui.ai.AiWorkspaceUiState
 import com.pockt48.lrc_to_cc_video.ui.ai.hasActiveAiWork
+
+/** 当前编辑项目对应的直播 ID：回放元数据优先，其次链接与回放素材 sourceId。 */
+internal fun EditorUiState.aiProjectLiveId(): String? =
+    replayInfo?.liveId?.takeIf(AiLiveLookupRules::isValidLiveId)
+        ?: (currentSource as? CommentSource.Link)?.let { SharedLink.liveIdInUrl(it.address) }
+        ?: video?.sourceId?.let(AiLiveLookupRules::liveIdFromSourceId)
 
 /**
  * AI 面板的单一展示状态；由 Editor 项目状态与已有 [AiWorkspaceUiState] 派生，不另建任务状态。
@@ -28,6 +38,8 @@ internal enum class AiPanelStage {
     SourceUnavailable,
     SourceUnsupported,
     SourceLoading,
+    CloudChecking,
+    CloudFailed,
     SourceConfirm,
     Consent,
     Uploading,
@@ -59,6 +71,17 @@ internal fun resolveAiPanelStage(editor: EditorUiState, ai: AiWorkspaceUiState?)
         AiSessionState.LoggedOut -> return AiPanelStage.SignedOut
     }
     val activeScope = ai.activeScope
+    val liveId = editor.aiProjectLiveId()
+    val cloudMatches = liveId != null && ai.cloud.liveId == liveId &&
+        (ai.projectId == null || ai.projectId == editor.projectId) &&
+        (ai.projectScope == null || ai.projectScope == activeScope)
+    if (cloudMatches && ai.cloud.checking) return AiPanelStage.CloudChecking
+    if (cloudMatches && ai.cloud.phase == AiCloudRecoveryPhase.Failed &&
+        ai.job.result == null && ai.job.status == null
+    ) {
+        return AiPanelStage.CloudFailed
+    }
+    // 面板发起的回放下载/解析属于当前项目且尚未产出素材：在面板内展示下载状态，而不是误报「未关联」。
     // 面板发起的回放下载/解析属于当前项目且尚未产出素材：在面板内展示下载状态，而不是误报「未关联」。
     if (ai.screen == AiScreen.Source && ai.source.asset == null &&
         ai.projectId != null && ai.projectId == editor.projectId &&

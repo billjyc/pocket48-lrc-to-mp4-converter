@@ -13,6 +13,7 @@ import com.pockt48.lrc_to_cc_video.data.ai.store.InMemoryAiProjectBindingStore
 import com.pockt48.lrc_to_cc_video.di.AiBackend
 import com.pockt48.lrc_to_cc_video.di.aiBackendFor
 import com.pockt48.lrc_to_cc_video.domain.ai.AiEvidenceMode
+import com.pockt48.lrc_to_cc_video.domain.ai.AiHighlightReviewRules
 import com.pockt48.lrc_to_cc_video.domain.ai.AiHighlightSort
 import com.pockt48.lrc_to_cc_video.domain.ai.AiResultRules
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAccountScope
@@ -30,6 +31,9 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiErrorInfo
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiFailure
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiHighlightCategory
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobSnapshot
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLiveLookup
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLiveLookupRules
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLiveLookupStatus
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiModuleState
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiModules
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobState
@@ -72,6 +76,10 @@ import com.pockt48.lrc_to_cc_video.domain.model.ReplayMediaSource
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess
 import com.pockt48.lrc_to_cc_video.domain.model.VideoMetadata
+import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import com.pockt48.lrc_to_cc_video.ui.editor.AiClipImportResolution
+import com.pockt48.lrc_to_cc_video.ui.editor.EditorUiState
+import com.pockt48.lrc_to_cc_video.ui.editor.resolveAiHighlightClip
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportVideoProgress
 import com.pockt48.lrc_to_cc_video.domain.repository.ReplayDownloads
 import com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets
@@ -2850,6 +2858,510 @@ class AiWorkspaceViewModelTest {
         }
     }
 
+    @Test
+    fun cloudRecoveryRestoresCompletedResultWithoutLocalJobOrPaidCalls() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            lateinit var cloud: CloudLookupRepository
+            val h = newHarness(wrapRepository = { base -> CloudLookupRepository(base).also { cloud = it } })
+            settle()
+            login(h.vm, "demo", "example")
+            val asset = h.assets.addReusable("asset-cloud-new", "replay:$liveId")
+            val result = examples.resultV2.copy(
+                jobId = "job_cloud",
+                resultVersion = 2L,
+                sourceId = "old-device-asset",
+                sourceFingerprint = "old-device-fp",
+            )
+            cloud.response = { AiCallResult.Success(cloudLookup(liveId, result = result)) }
+
+            h.vm.onEvent(AiEvent.CheckCloudHistory(liveId, "project-cloud", asset))
+            settle()
+            val state = h.vm.uiState.value
+            assertEquals(AiScreen.Results, state.screen)
+            assertEquals("job_cloud", state.job.jobId)
+            assertEquals(2L, state.job.resultVersion)
+            assertEquals("回应观众", state.job.result?.highlights?.single()?.title)
+            assertEquals(AiCloudRecoveryPhase.Restored, state.cloud.phase)
+            assertEquals(liveId, state.cloud.liveId)
+            assertEquals("project-cloud", state.projectId)
+            assertEquals("project-cloud", state.activeScope?.let { h.projectBindings.loadByLive(it, liveId)?.projectId })
+            assertEquals("job_cloud", state.activeScope?.let { h.projectBindings.loadByLive(it, liveId)?.jobId })
+            // 同直播重新下载的本地素材可在时长一致时绑定云端结果，预览/剪辑使用当前素材指纹。
+            assertEquals("asset-cloud-new", state.job.result?.sourceId)
+            assertEquals("fp-asset-cloud-new", state.job.result?.sourceFingerprint)
+            assertNull(state.job.uploadTask)
+            assertNull(state.job.uploadTaskId)
+            // 云端结果按当前素材身份合并，可直接供项目高光导入，不覆盖已有项目草稿/片段。
+            val editorState = EditorUiState(
+                ready = true,
+                projectId = "project-cloud",
+                video = asset,
+                style = VideoStyle(durationMs = 901_000),
+            )
+            val resolution = editorState.resolveAiHighlightClip(state, "h1")
+            assertTrue(resolution is AiClipImportResolution.Ready)
+            val ready = resolution as AiClipImportResolution.Ready
+            assertEquals("asset-cloud-new", ready.import.assetId)
+            assertEquals("fp-asset-cloud-new", ready.import.fingerprint)
+            assertEquals(1, cloud.lookupCalls)
+            assertEquals(0, cloud.createCalls)
+            assertEquals(0, cloud.declareCalls)
+            assertEquals(0, cloud.completeCalls)
+            assertEquals(0, cloud.syncCalls)
+            assertTrue(h.uploads.states.value.isEmpty())
+            assertTrue(h.uploadStore.createdJobs.isEmpty())
+
+            // 旧版本云端/缓存响应不得回退本地较新结果版本。
+            val older = examples.result.copy(jobId = "job_cloud", resultVersion = 1L)
+            cloud.response = {
+                AiCallResult.Success(
+                    cloudLookup(
+                        liveId,
+                        revision = 8L,
+                        resultVersion = 1L,
+                        result = older,
+                    ),
+                )
+            }
+            h.vm.onEvent(AiEvent.RetryCloudHistory)
+            settle()
+            val afterStale = h.vm.uiState.value
+            assertEquals(2L, afterStale.job.resultVersion)
+            assertEquals("回应观众", afterStale.job.result?.highlights?.single()?.title)
+            assertEquals(2, cloud.lookupCalls)
+            assertEquals(0, cloud.createCalls)
+            assertEquals(0, cloud.declareCalls)
+            assertEquals(0, cloud.completeCalls)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun cloudPendingJobIsRediscoveredAndSyncsWithoutCreatingNewJob() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            lateinit var cloud: CloudLookupRepository
+            val h = newHarness(wrapRepository = { base -> CloudLookupRepository(base).also { cloud = it } })
+            settle()
+            login(h.vm, "demo", "example")
+            val pendingStatus = examples.status.copy(
+                jobId = "job_pending",
+                status = AiJobState.Queued,
+                revision = 3L,
+                resultVersion = 0L,
+                modules = AiModules(AiModuleState.Pending, AiModuleState.Pending, AiModuleState.Pending),
+                warnings = emptyList(),
+                error = null,
+            )
+            val pendingSnapshot = AiJobSnapshot(
+                jobId = "job_pending",
+                status = pendingStatus,
+                source = null,
+                result = null,
+                resultVersion = 0L,
+                resultSyncPending = false,
+                updatedAtMs = 1L,
+            )
+            cloud.response = {
+                AiCallResult.Success(
+                    cloudLookup(
+                        liveId,
+                        status = AiLiveLookupStatus.Pending,
+                        jobId = "job_pending",
+                        jobStatus = AiJobState.Queued,
+                        revision = 3L,
+                        resultVersion = 0L,
+                        result = null,
+                        snapshot = pendingSnapshot,
+                    ),
+                )
+            }
+            h.vm.onEvent(AiEvent.CheckCloudHistory(liveId, "project-pending"))
+            settle()
+            val pending = h.vm.uiState.value
+            assertEquals(AiScreen.Running, pending.screen)
+            assertEquals("job_pending", pending.job.jobId)
+            assertEquals(AiJobState.Queued, pending.job.status?.status)
+            assertNull(pending.job.result)
+            assertEquals(AiCloudRecoveryPhase.Restored, pending.cloud.phase)
+            assertEquals(1, cloud.lookupCalls)
+            assertEquals(0, cloud.createCalls)
+            assertEquals(0, cloud.declareCalls)
+            assertEquals(0, cloud.completeCalls)
+            assertTrue(h.uploads.states.value.isEmpty())
+
+            val doneStatus = examples.statusV2.copy(
+                jobId = "job_pending",
+                status = AiJobState.Completed,
+                revision = 4L,
+                resultVersion = 2L,
+                warnings = emptyList(),
+                error = null,
+            )
+            val doneResult = examples.resultV2.copy(jobId = "job_pending", resultVersion = 2L)
+            val doneSnapshot = AiJobSnapshot(
+                jobId = "job_pending",
+                status = doneStatus,
+                source = AiSourceIdentity.from(doneResult),
+                result = doneResult,
+                resultVersion = 2L,
+                resultSyncPending = false,
+                updatedAtMs = 2L,
+            )
+            cloud.syncResponse = { AiCallResult.Success(doneSnapshot) }
+            h.vm.onEvent(AiEvent.SyncJob)
+            settle()
+            val done = h.vm.uiState.value
+            assertEquals(AiScreen.Results, done.screen)
+            assertEquals(2L, done.job.resultVersion)
+            assertEquals("回应观众", done.job.result?.highlights?.single()?.title)
+            assertEquals(1, cloud.syncCalls)
+            assertEquals(0, cloud.createCalls)
+            assertEquals(0, cloud.declareCalls)
+            assertEquals(0, cloud.completeCalls)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun cloudNetworkFailureDoesNotReportNotFoundOrCreateAndRetryRequeries() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            lateinit var cloud: CloudLookupRepository
+            val h = newHarness(wrapRepository = { base -> CloudLookupRepository(base).also { cloud = it } })
+            settle()
+            login(h.vm, "demo", "example")
+            var attempts = 0
+            cloud.response = {
+                attempts++
+                if (attempts == 1) {
+                    AiCallResult.Failure(AiFailure.Network("模拟网络超时"))
+                } else {
+                    AiCallResult.Success(cloudLookup(liveId))
+                }
+            }
+            h.vm.onEvent(AiEvent.CheckCloudHistory(liveId, "project-network"))
+            settle()
+            val failed = h.vm.uiState.value
+            assertEquals(AiCloudRecoveryPhase.Failed, failed.cloud.phase)
+            assertTrue(failed.cloud.retryable)
+            assertNotNull(failed.cloud.message)
+            assertEquals(AiScreen.Recovering, failed.screen)
+            assertNull(failed.job.jobId)
+            assertNull(failed.job.result)
+            assertEquals(1, cloud.lookupCalls)
+            assertEquals(0, cloud.createCalls)
+            assertEquals(0, cloud.declareCalls)
+            assertEquals(0, cloud.completeCalls)
+            assertTrue(h.uploads.states.value.isEmpty())
+
+            // 查询失败后不得直接创建任务或被误判为 not_found；重新查询成功后再恢复。
+            h.vm.onEvent(AiEvent.RetryCloudHistory)
+            settle()
+            val restored = h.vm.uiState.value
+            assertEquals(AiCloudRecoveryPhase.Restored, restored.cloud.phase)
+            assertEquals(AiScreen.Results, restored.screen)
+            assertEquals("job_cloud", restored.job.jobId)
+            assertEquals(2, cloud.lookupCalls)
+            assertEquals(0, cloud.createCalls)
+            assertEquals(0, cloud.declareCalls)
+            assertEquals(0, cloud.completeCalls)
+            assertTrue(h.uploads.states.value.isEmpty())
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun cloudAccountSwitchAndReloginIsolateRecoveredResults() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            lateinit var cloud: CloudLookupRepository
+            val h = newHarness(wrapRepository = { base -> CloudLookupRepository(base).also { cloud = it } })
+            settle()
+            val asset = h.assets.addReusable("asset-account", "replay:$liveId")
+            login(h.vm, "demo", "example")
+            cloud.response = { AiCallResult.Success(cloudLookup(liveId)) }
+            h.vm.onEvent(AiEvent.CheckCloudHistory(liveId, "project-account", asset))
+            settle()
+            val restoredA = h.vm.uiState.value
+            assertEquals(AiScreen.Results, restoredA.screen)
+            assertEquals("回应观众", restoredA.job.result?.highlights?.single()?.title)
+
+            h.vm.onEvent(AiEvent.Logout)
+            settle()
+            val loggedOut = h.vm.uiState.value
+            assertNull(loggedOut.projectId)
+            assertNull(loggedOut.job.jobId)
+            assertNull(loggedOut.job.result)
+            assertEquals(AiCloudRecoveryPhase.Idle, loggedOut.cloud.phase)
+
+            login(h.vm, "other", "secret")
+            cloud.response = { AiCallResult.Success(AiLiveLookup(liveId, AiLiveLookupStatus.NotFound)) }
+            h.vm.onEvent(AiEvent.CheckCloudHistory(liveId, "project-account", asset))
+            settle()
+            val accountB = h.vm.uiState.value
+            assertEquals(AiCloudRecoveryPhase.NotFound, accountB.cloud.phase)
+            assertNull(accountB.job.jobId)
+            assertNull(accountB.job.result)
+            assertNull(accountB.activeScope?.let { h.projectBindings.loadByLive(it, liveId) })
+
+            h.vm.onEvent(AiEvent.Logout)
+            settle()
+            login(h.vm, "demo", "example")
+            cloud.response = { AiCallResult.Success(cloudLookup(liveId)) }
+            h.vm.onEvent(AiEvent.CheckCloudHistory(liveId, "project-account", asset))
+            settle()
+            val restoredAgain = h.vm.uiState.value
+            assertEquals(AiScreen.Results, restoredAgain.screen)
+            assertEquals("job_cloud", restoredAgain.job.jobId)
+            assertEquals("回应观众", restoredAgain.job.result?.highlights?.single()?.title)
+            assertEquals(0, cloud.createCalls)
+            assertEquals(0, cloud.declareCalls)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun cloudRecoveryRequestedBeforeLoginResumesAfterRelogin() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            lateinit var cloud: CloudLookupRepository
+            val h = newHarness(wrapRepository = { base -> CloudLookupRepository(base).also { cloud = it } })
+            settle()
+            val asset = h.assets.addReusable("asset-prelogin", "replay:$liveId")
+            h.vm.onEvent(AiEvent.CheckCloudHistory(liveId, "project-prelogin", asset))
+            settle()
+            assertEquals(0, cloud.lookupCalls)
+            assertNull(h.vm.uiState.value.job.jobId)
+            assertEquals(AiCloudRecoveryPhase.Idle, h.vm.uiState.value.cloud.phase)
+
+            cloud.response = { AiCallResult.Success(cloudLookup(liveId)) }
+            login(h.vm, "demo", "example")
+            settle()
+            val restored = h.vm.uiState.value
+            assertEquals(AiScreen.Results, restored.screen)
+            assertEquals("job_cloud", restored.job.jobId)
+            assertEquals(1, cloud.lookupCalls)
+            assertEquals(0, cloud.createCalls)
+            assertEquals(0, cloud.declareCalls)
+            assertTrue(h.uploads.states.value.isEmpty())
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun cloudRecoveryPreservesUserReviewStatusAndEditedRange() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            lateinit var cloud: CloudLookupRepository
+            val reviewStore = FakeReviewStore()
+            val h = newHarness(
+                wrapRepository = { base -> CloudLookupRepository(base).also { cloud = it } },
+                reviewStore = reviewStore,
+            )
+            settle()
+            login(h.vm, "demo", "example")
+            val scope = h.vm.uiState.value.activeScope!!
+            val asset = h.assets.addReusable("asset-review", "replay:$liveId")
+            val result = examples.resultV2.copy(
+                jobId = "job_cloud",
+                resultVersion = 2L,
+                sourceId = "old-device-asset",
+                sourceFingerprint = "old-device-fp",
+            )
+            val edited = AiTimeRange(12_000L, 30_000L)
+            reviewStore.seed(
+                scope,
+                "job_cloud",
+                AiSourceIdentity("old-device-asset", "old-device-fp", 901_000L),
+                listOf(
+                    AiHighlightReview(
+                        highlightId = "h1",
+                        original = AiTimeRange(11_000L, 41_000L),
+                        edited = edited,
+                        status = AiReviewStatus.Adopted,
+                        sourceResultVersion = 1L,
+                        updatedAtMs = 5L,
+                    ),
+                ),
+            )
+            cloud.response = { AiCallResult.Success(cloudLookup(liveId, result = result)) }
+            h.vm.onEvent(AiEvent.CheckCloudHistory(liveId, "project-review", asset))
+            settle()
+            val state = h.vm.uiState.value
+            assertEquals(AiScreen.Results, state.screen)
+            val review = requireNotNull(state.review.reviews["h1"])
+            assertEquals(AiReviewStatus.Adopted, review.status)
+            assertEquals(edited, review.edited)
+            // AI 原始推荐区间保持原样，用户调整后的有效区间不被覆盖。
+            val highlight = requireNotNull(state.job.result?.highlights?.single())
+            assertEquals(11_000L, highlight.startMs)
+            assertEquals(41_000L, highlight.endMs)
+            assertEquals(edited, AiHighlightReviewRules.effectiveRange(highlight, review, result.durationMs))
+            assertTrue(
+                "审核记录按当前素材身份保留并重新持久化",
+                reviewStore.saves.any { it.first == "job_cloud" && it.second.first().edited == edited },
+            )
+            assertEquals(0, cloud.createCalls)
+            assertEquals(0, cloud.declareCalls)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun cloudUnsupportedOldServerAllowsNormalAnalysisWithoutLiveIdField() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            lateinit var cloud: CloudLookupRepository
+            val h = newHarness(wrapRepository = { base -> CloudLookupRepository(base).also { cloud = it } })
+            settle()
+            login(h.vm, "demo", "example")
+            val asset = h.assets.addReusable("asset-old-server", "replay:$liveId")
+            cloud.response = {
+                AiCallResult.Failure(AiFailure.InvalidResponse("HTTP 404 错误响应无法解析", 404))
+            }
+            h.vm.onEvent(AiEvent.CheckCloudHistory(liveId, "project-old-server", asset))
+            settle()
+            val unsupported = h.vm.uiState.value
+            assertEquals(AiCloudRecoveryPhase.Unsupported, unsupported.cloud.phase)
+            assertNull(unsupported.screen)
+
+            h.vm.prepareProjectAnalysis(asset, "project-old-server", liveId = liveId)
+            runCurrent()
+            assertEquals(AiScreen.Consent, h.vm.uiState.value.screen)
+            h.vm.onEvent(AiEvent.ToggleAgreement)
+            h.vm.onEvent(AiEvent.ConfirmAnalysis)
+            settle()
+            val scope = h.vm.uiState.value.activeScope!!
+            val stored = h.uploadStore.load(scope).single()
+            assertNull("旧服务端不支持 live_id，创建请求不得携带新字段", stored.request.liveId)
+            assertTrue(h.uploadStore.createdJobs.contains("job_demo"))
+            assertEquals(1, cloud.lookupCalls)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun cloudOfflineCachedResultIsClearlyMarkedAndRetriedOnline() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            lateinit var cloud: CloudLookupRepository
+            val h = newHarness(wrapRepository = { base -> CloudLookupRepository(base).also { cloud = it } })
+            settle()
+            login(h.vm, "demo", "example")
+            val asset = h.assets.addReusable("asset-cache", "replay:$liveId")
+            val snapshot = AiJobSnapshot(
+                jobId = "job_cloud",
+                status = examples.statusV2.copy(
+                    jobId = "job_cloud",
+                    status = AiJobState.Completed,
+                    revision = 12L,
+                    resultVersion = 2L,
+                    warnings = emptyList(),
+                    error = null,
+                ),
+                source = AiSourceIdentity.from(examples.resultV2),
+                result = examples.resultV2.copy(jobId = "job_cloud", resultVersion = 2L),
+                resultVersion = 2L,
+                resultSyncPending = false,
+                updatedAtMs = 1L,
+            )
+            cloud.snapshotForOffline = snapshot
+            cloud.response = { AiCallResult.Success(cloudLookup(liveId, snapshot = snapshot)) }
+            h.vm.onEvent(AiEvent.CheckCloudHistory(liveId, "project-cache", asset))
+            settle()
+            assertEquals(AiScreen.Results, h.vm.uiState.value.screen)
+
+            cloud.response = { AiCallResult.Failure(AiFailure.Network("网络中断")) }
+            h.vm.onEvent(AiEvent.RetryCloudHistory)
+            settle()
+            val offline = h.vm.uiState.value
+            assertTrue(offline.job.offline)
+            assertEquals(AiScreen.Results, offline.screen)
+            assertEquals(AiCloudRecoveryPhase.Failed, offline.cloud.phase)
+            assertTrue(offline.cloud.fromCache)
+            assertTrue(offline.cloud.retryable)
+            assertNotNull(offline.cloud.message)
+            assertEquals("job_cloud", offline.job.jobId)
+            assertEquals(0, cloud.createCalls)
+            assertEquals(0, cloud.declareCalls)
+            assertEquals(0, cloud.completeCalls)
+
+            cloud.response = { AiCallResult.Success(cloudLookup(liveId, snapshot = snapshot)) }
+            h.vm.onEvent(AiEvent.RetryCloudHistory)
+            settle()
+            val online = h.vm.uiState.value
+            assertEquals(AiCloudRecoveryPhase.Restored, online.cloud.phase)
+            assertFalse(online.cloud.fromCache)
+            assertEquals(AiScreen.Results, online.screen)
+            assertEquals(0, cloud.createCalls)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun uninstallReinstallEquivalentClearsLocalDataAndRestoresOnlyByLiveId() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            // 第一次安装：本地完成过一次分析并持有任务/绑定/审核/上传本地数据。
+            val old = newHarness()
+            settle()
+            reachResults(old)
+            assertEquals(AiScreen.Results, old.vm.uiState.value.screen)
+            assertEquals("job_demo", old.vm.uiState.value.job.jobId)
+
+            // 模拟卸载重装：所有本地存储、SavedState、素材与任务记录均为全新空实例，无旧 jobId。
+            lateinit var cloud: CloudLookupRepository
+            val fresh = newHarness(
+                wrapRepository = { base -> CloudLookupRepository(base).also { cloud = it } },
+                savedState = SavedStateHandle(),
+                uploadStore = FakeAiUploadStore(),
+                reviewStore = FakeReviewStore(),
+                clipExports = FakeClipExports(),
+                projectBindings = InMemoryAiProjectBindingStore(),
+                assets = FakeVideoAssets(),
+            )
+            settle()
+            assertNull(fresh.vm.uiState.value.job.jobId)
+            assertNull(fresh.vm.uiState.value.job.result)
+            login(fresh.vm, "demo", "example")
+            val redownloaded = fresh.assets.addReusable("asset-reinstall", "replay:$liveId")
+            val result = examples.resultV2.copy(
+                jobId = "job_cloud_reinstall",
+                resultVersion = 2L,
+                sourceId = "old-device-asset",
+                sourceFingerprint = "old-device-fp",
+            )
+            cloud.response = {
+                AiCallResult.Success(cloudLookup(liveId, jobId = "job_cloud_reinstall", result = result))
+            }
+            fresh.vm.onEvent(AiEvent.CheckCloudHistory(liveId, "project-reinstall", redownloaded))
+            settle()
+            val restored = fresh.vm.uiState.value
+            assertEquals(AiScreen.Results, restored.screen)
+            assertEquals("job_cloud_reinstall", restored.job.jobId)
+            assertEquals(2L, restored.job.resultVersion)
+            assertEquals("回应观众", restored.job.result?.highlights?.single()?.title)
+            assertEquals("fp-asset-reinstall", restored.job.result?.sourceFingerprint)
+            assertEquals(0, cloud.declareCalls)
+            assertEquals(0, cloud.completeCalls)
+            assertEquals(0, cloud.createCalls)
+            assertTrue(fresh.uploads.states.value.isEmpty())
+            assertTrue(fresh.uploadStore.createdJobs.isEmpty())
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     private class RecordingRecoveryUploads(
         private val delegate: AiAudioUploads,
         private val hiddenRecords: Set<String> = emptySet(),
@@ -2885,6 +3397,105 @@ class AiWorkspaceViewModelTest {
         runCurrent()
         advanceTimeBy(120_000L)
         runCurrent()
+    }
+
+    private class CloudLookupRepository(
+        private val delegate: AiRepository,
+    ) : AiRepository by delegate {
+        var response: suspend (String) -> AiCallResult<AiLiveLookup> = { liveId ->
+            AiCallResult.Success(AiLiveLookup(liveId = liveId, status = AiLiveLookupStatus.NotFound))
+        }
+        var syncResponse: (suspend (String) -> AiCallResult<AiJobSnapshot>)? = null
+        var snapshotForOffline: AiJobSnapshot? = null
+        var lookupCalls = 0
+        var createCalls = 0
+        var declareCalls = 0
+        var completeCalls = 0
+        var syncCalls = 0
+        var lastCreateRequest: AiCreateJobRequest? = null
+
+        override suspend fun jobSnapshot(jobId: String): AiJobSnapshot? =
+            snapshotForOffline?.takeIf { it.jobId == jobId } ?: delegate.jobSnapshot(jobId)
+
+        override suspend fun lookupByLive(liveId: String): AiCallResult<AiLiveLookup> {
+            lookupCalls++
+            return response(liveId)
+        }
+
+        override suspend fun declareAudioUpload(
+            operationId: String,
+            declare: AiAudioDeclare,
+        ): AiCallResult<AiUploadGrant> {
+            declareCalls++
+            return delegate.declareAudioUpload(operationId, declare)
+        }
+
+        override suspend fun completeAudioUpload(uploadId: String): AiCallResult<AiVerifiedUpload> {
+            completeCalls++
+            return delegate.completeAudioUpload(uploadId)
+        }
+
+        override suspend fun createJob(
+            operationId: String,
+            request: AiCreateJobRequest,
+        ): AiCallResult<AiJobStatus> {
+            createCalls++
+            lastCreateRequest = request
+            return delegate.createJob(operationId, request)
+        }
+
+        override suspend fun syncJob(jobId: String): AiCallResult<AiJobSnapshot> {
+            syncCalls++
+            syncResponse?.let { return it(jobId) }
+            return delegate.syncJob(jobId)
+        }
+    }
+
+    private fun cloudLookup(
+        liveId: String,
+        status: AiLiveLookupStatus = AiLiveLookupStatus.Completed,
+        jobId: String? = "job_cloud",
+        jobStatus: AiJobState? = AiJobState.Completed,
+        revision: Long? = 12L,
+        resultVersion: Long? = 2L,
+        result: AiAnalysisResult? = examples.resultV2.copy(jobId = jobId ?: "job_cloud", resultVersion = resultVersion ?: 2L),
+        snapshot: AiJobSnapshot? = null,
+    ): AiLiveLookup {
+        val effectiveResult = result
+        val effectiveSnapshot = snapshot ?: jobId?.let { id ->
+            val jobStatusValue = jobStatus ?: AiJobState.Completed
+            val version = resultVersion ?: 0L
+            val job = examples.statusV2.copy(
+                jobId = id,
+                status = jobStatusValue,
+                revision = revision ?: 0L,
+                resultVersion = version,
+                warnings = emptyList(),
+                error = null,
+            )
+            AiJobSnapshot(
+                jobId = id,
+                status = job,
+                source = effectiveResult?.let { AiSourceIdentity.from(it) },
+                result = if (jobStatusValue == AiJobState.Completed || jobStatusValue == AiJobState.PartialFailed) effectiveResult else null,
+                resultVersion = maxOf(version, effectiveResult?.resultVersion ?: 0L),
+                resultSyncPending = false,
+                updatedAtMs = 1L,
+            )
+        }
+        return AiLiveLookup(
+            liveId = liveId,
+            status = status,
+            jobId = jobId,
+            jobStatus = jobStatus,
+            revision = revision,
+            resultVersion = resultVersion,
+            modules = (snapshot?.status ?: examples.statusV2.copy(jobId = jobId ?: "job_cloud")).modules,
+            warnings = emptyList(),
+            error = null,
+            result = effectiveResult,
+            snapshot = effectiveSnapshot,
+        )
     }
 
     private fun exercise(block: suspend TestScope.(Harness) -> Unit) = runTest {

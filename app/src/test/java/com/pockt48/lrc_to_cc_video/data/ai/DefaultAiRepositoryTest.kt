@@ -13,6 +13,9 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiErrorCodes
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiErrorInfo
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiFailure
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobState
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLiveLookup
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLiveLookupRules
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLiveLookupStatus
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiOperationKind
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiOperationState
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiSessionState
@@ -536,6 +539,159 @@ class DefaultAiRepositoryTest {
             AiErrorCodes.VersionConflict,
             (repository.reanalyzeHighlights("job_demo", "re-3", standard).requireFailure() as AiFailure.Api).error.code,
         )
+    }
+
+    @Test
+    fun lookupByLiveRestoresCompletedSnapshotWithoutAnyMutationOrProviderCalls() = runTest {
+        loginDemo()
+        val liveId = "1341159893559480320"
+        val completedStatus = examples.statusV2.copy(
+            jobId = "job_live",
+            status = AiJobState.Completed,
+            revision = 20L,
+            resultVersion = 2L,
+            warnings = emptyList(),
+        )
+        val completedResult = examples.resultV2.copy(
+            jobId = "job_live",
+            resultVersion = 2L,
+        )
+        api.onLookupByLive = { _, _, requested ->
+            assertEquals(liveId, requested)
+            AiCallResult.Success(
+                AiLiveLookup(
+                    liveId = liveId,
+                    status = AiLiveLookupStatus.Completed,
+                    jobId = "job_live",
+                    jobStatus = AiJobState.Completed,
+                    revision = 20L,
+                    resultVersion = 2L,
+                    modules = completedStatus.modules,
+                    warnings = emptyList(),
+                    error = null,
+                    result = completedResult,
+                ),
+            )
+        }
+        val lookup = repository.lookupByLive(liveId).requireSuccess()
+        assertEquals(AiLiveLookupStatus.Completed, lookup.status)
+        assertEquals("job_live", lookup.jobId)
+        val snapshot = requireNotNull(lookup.snapshot)
+        assertEquals("job_live", snapshot.jobId)
+        assertEquals(2L, snapshot.latestResultVersion)
+        assertEquals("回应观众", snapshot.result?.highlights?.single()?.title)
+        assertFalse(snapshot.resultSyncPending)
+        assertEquals(snapshot, repository.jobSnapshot("job_live"))
+        // 只读历史查询不得产生上传授权、创建任务、状态同步或结果拉取。
+        assertEquals(1, api.lookupByLiveCalls.size)
+        assertEquals("token-demo", api.lookupByLiveCalls.single().token)
+        assertTrue(api.declareCalls.isEmpty())
+        assertTrue(api.createCalls.isEmpty())
+        assertTrue(api.statusCalls.isEmpty())
+        assertTrue(api.resultCalls.isEmpty())
+        assertTrue(api.retryCalls.isEmpty())
+        assertTrue(journal.recordsFor(demoScope).isEmpty())
+    }
+
+    @Test
+    fun lookupByLiveNotFoundIsEmptyAndLeavesNoLocalJob() = runTest {
+        loginDemo()
+        val liveId = "1297967327104274432"
+        api.onLookupByLive = { _, _, requested ->
+            AiCallResult.Success(AiLiveLookup(liveId = requested, status = AiLiveLookupStatus.NotFound))
+        }
+        val lookup = repository.lookupByLive(liveId).requireSuccess()
+        assertEquals(AiLiveLookupStatus.NotFound, lookup.status)
+        assertNull(lookup.jobId)
+        assertNull(lookup.snapshot)
+        assertNull(repository.jobSnapshot("job_live"))
+        assertTrue(api.createCalls.isEmpty())
+        assertTrue(api.declareCalls.isEmpty())
+        assertTrue(api.statusCalls.isEmpty())
+        assertTrue(api.resultCalls.isEmpty())
+    }
+
+    @Test
+    fun lookupByLiveRejectsInvalidIdAndClassifiesOldServer404() = runTest {
+        loginDemo()
+        val invalid = repository.lookupByLive("bad.id")
+        assertTrue(invalid.requireFailure() is AiFailure.InvalidRequest)
+        assertTrue(api.lookupByLiveCalls.isEmpty())
+
+        api.onLookupByLive = { _, _, _ ->
+            AiCallResult.Failure(AiFailure.InvalidResponse("HTTP 404 错误响应无法解析", 404))
+        }
+        val oldServer = repository.lookupByLive("1341159893559480320").requireFailure()
+        assertTrue(AiLiveLookupRules.isUnsupportedEndpoint(oldServer))
+        assertTrue(api.createCalls.isEmpty())
+        assertTrue(api.declareCalls.isEmpty())
+    }
+
+    @Test
+    fun lookupByLiveRespectsAccountIsolationAndNeverLetsOlderCacheOverwriteNewer() = runTest {
+        loginDemo()
+        val liveId = "1341159893559480320"
+        val newerStatus = examples.statusV2.copy(
+            jobId = "job_live",
+            status = AiJobState.Completed,
+            revision = 20L,
+            resultVersion = 2L,
+            warnings = emptyList(),
+        )
+        val newerResult = examples.resultV2.copy(jobId = "job_live", resultVersion = 2L)
+        api.onLookupByLive = { _, token, _ ->
+            assertEquals("token-demo", token)
+            AiCallResult.Success(
+                AiLiveLookup(
+                    liveId = liveId,
+                    status = AiLiveLookupStatus.Completed,
+                    jobId = "job_live",
+                    jobStatus = AiJobState.Completed,
+                    revision = 20L,
+                    resultVersion = 2L,
+                    modules = newerStatus.modules,
+                    warnings = emptyList(),
+                    error = null,
+                    result = newerResult,
+                ),
+            )
+        }
+        assertEquals(2L, repository.lookupByLive(liveId).requireSuccess().snapshot?.resultVersion)
+
+        // 旧版本响应不得覆盖较新缓存。
+        val olderStatus = examples.status.copy(jobId = "job_live", status = AiJobState.Completed)
+        api.onLookupByLive = { _, _, _ ->
+            AiCallResult.Success(
+                AiLiveLookup(
+                    liveId = liveId,
+                    status = AiLiveLookupStatus.Completed,
+                    jobId = "job_live",
+                    jobStatus = AiJobState.Completed,
+                    revision = 8L,
+                    resultVersion = 1L,
+                    modules = olderStatus.modules,
+                    warnings = emptyList(),
+                    error = null,
+                    result = examples.result.copy(jobId = "job_live", resultVersion = 1L),
+                ),
+            )
+        }
+        val older = repository.lookupByLive(liveId).requireSuccess()
+        assertEquals(2L, older.snapshot?.resultVersion)
+        assertEquals("回应观众", older.snapshot?.result?.highlights?.single()?.title)
+
+        // 另一账号不可见 demo 的快照，并记录自己的查询结果。
+        repository.login(AiTestFixtures.server, "other", "secret").requireSuccess()
+        assertNull(repository.jobSnapshot("job_live"))
+        api.onLookupByLive = { _, token, requested ->
+            assertEquals("token-other", token)
+            AiCallResult.Success(AiLiveLookup(liveId = requested, status = AiLiveLookupStatus.NotFound))
+        }
+        assertEquals(AiLiveLookupStatus.NotFound, repository.lookupByLive(liveId).requireSuccess().status)
+        repository.login(AiTestFixtures.server, "demo", "example").requireSuccess()
+        assertEquals(2L, repository.jobSnapshot("job_live")?.resultVersion)
+        assertTrue(api.createCalls.isEmpty())
+        assertTrue(api.declareCalls.isEmpty())
     }
 
     private fun <T> AiCallResult<T>.requireSuccess(): T = (this as AiCallResult.Success).value

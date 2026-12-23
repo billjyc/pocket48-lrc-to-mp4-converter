@@ -47,6 +47,30 @@ class HttpAiMobileApiTest {
     }
 
     @Test
+    fun lookupByLiveUsesAuthenticatedGetAndDecodesNotFound() = runTest {
+        val liveId = "1341159893559480320"
+        transport.responder = {
+            AiHttpResponse(200, """{"schema_version":1,"live_id":"$liveId","status":"not_found"}""")
+        }
+        val lookup = api.lookupAnalysisByLive(server, "token-1", liveId).requireSuccess()
+        assertEquals(liveId, lookup.liveId)
+        assertEquals("not_found", lookup.status.wireValue)
+        val request = transport.requests.single()
+        assertEquals("GET", request.method)
+        assertEquals("https://api.example.com/api/mobile/v1/analysis-jobs/by-live/$liveId", request.url.toString())
+        assertEquals("Bearer token-1", request.header("Authorization"))
+        assertNull(request.body)
+
+        val invalid = api.lookupAnalysisByLive(server, "token-1", "bad.live")
+        assertEquals(AiFailure.InvalidRequest("直播 ID 非法"), invalid.requireFailure())
+        assertEquals(1, transport.requests.size)
+
+        transport.responder = { AiHttpResponse(404, """{"detail":"Not Found"}""") }
+        val oldServer = api.lookupAnalysisByLive(server, "token-1", liveId).requireFailure()
+        assertTrue(oldServer is AiFailure.InvalidResponse && oldServer.httpStatus == 404)
+    }
+
+    @Test
     fun capabilitiesUsesBearerAndGetWithoutBody() = runTest {
         transport.responder = { AiHttpResponse(200, rawExamples.getJSONObject("Capabilities").toString()) }
         val caps = api.capabilities(server, "token-1").requireSuccess()

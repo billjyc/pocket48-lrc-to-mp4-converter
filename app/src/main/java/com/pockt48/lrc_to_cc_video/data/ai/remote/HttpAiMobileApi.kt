@@ -10,6 +10,8 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilities
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateJobRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiFailure
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobStatus
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLiveLookup
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLiveLookupRules
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLoginRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReanalysisRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiServiceAddress
@@ -176,6 +178,21 @@ internal class HttpAiMobileApi @Inject constructor(
         return when (val response = execute(httpRequest)) {
             is AiCallResult.Failure -> response
             is AiCallResult.Success -> decodeBody(response.value, EXPECTED_OK, AiJsonCodec::decodeResult)
+        }
+    }
+
+    override suspend fun lookupAnalysisByLive(
+        server: AiServiceAddress,
+        accessToken: String,
+        liveId: String,
+    ): AiCallResult<AiLiveLookup> {
+        if (!AiLiveLookupRules.isValidLiveId(liveId)) {
+            return AiCallResult.Failure(AiFailure.InvalidRequest("直播 ID 非法"))
+        }
+        val httpRequest = authenticated(server, accessToken, "analysis-jobs", "by-live", liveId).get().build()
+        return when (val response = execute(httpRequest)) {
+            is AiCallResult.Failure -> response
+            is AiCallResult.Success -> decodeBody(response.value, EXPECTED_OK, AiJsonCodec::decodeLiveLookup)
         }
     }
 

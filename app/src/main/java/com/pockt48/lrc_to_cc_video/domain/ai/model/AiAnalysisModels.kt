@@ -138,6 +138,8 @@ internal data class AiSource(
     val sourceId: String,
     val sourceFingerprint: String,
     val durationMs: Long,
+    /** AI-04：可选直播 ID；旧服务端不识别时由客户端按兼容策略省略。 */
+    val liveId: String? = null,
 )
 
 internal data class AiAudio(

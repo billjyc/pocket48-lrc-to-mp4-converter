@@ -78,6 +78,51 @@ class AiWorkspaceScreenTest {
     }
 
     @Test
+    fun cloudRecoveryScreenShowsExplicitFailureAndRetryWithoutMisreportingNotFound() {
+        val events = mutableListOf<AiEvent>()
+        val state = mutableStateOf(
+            AiTestStates.baseState(screen = AiScreen.Recovering).copy(
+                cloud = AiCloudRecoveryUi(
+                    liveId = "1341159893559480320",
+                    phase = AiCloudRecoveryPhase.Failed,
+                    message = "暂时无法确认云端状态，请检查网络后重试；不会创建新任务",
+                    retryable = true,
+                ),
+            ),
+        )
+        compose.setContent {
+            LrcToCcVideoTheme(darkTheme = true) {
+                AiWorkspaceScreen(
+                    state = state.value,
+                    onEvent = { event ->
+                        events += event
+                        if (event == AiEvent.RetryCloudHistory) {
+                            state.value = state.value.copy(
+                                cloud = state.value.cloud.copy(
+                                    phase = AiCloudRecoveryPhase.Checking,
+                                    message = "正在按当前账号与直播 ID 查询云端历史分析结果。",
+                                    retryable = false,
+                                ),
+                            )
+                        }
+                    },
+                    onPickVideo = {},
+                    onOpenSettings = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("暂时无法确认云端状态").assertExists()
+        compose.onNodeWithText("不会创建新任务").assertExists()
+        compose.onNodeWithTag("ai-cloud-retry").performClick()
+        assertTrue(events.contains(AiEvent.RetryCloudHistory))
+        compose.waitForIdle()
+        compose.onNodeWithText("正在检查云端历史分析").assertExists()
+        compose.onNodeWithText("正在按当前账号与直播 ID 查询云端历史分析结果。").assertExists()
+        assertTrue(compose.onAllNodesWithText("还没有分析结果").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
     fun loginFormEmitsInputEventsAndCanContinueNormalCreation() {
         val events = mutableListOf<AiEvent>()
         val state = mutableStateOf(AiTestStates.baseState(screen = AiScreen.Login, loggedIn = false))

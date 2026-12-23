@@ -1277,6 +1277,7 @@ internal class AiAudioUploadCoordinator(
                 sourceId = record.sourceId,
                 sourceFingerprint = record.sourceFingerprint,
                 durationMs = record.sourceDurationMs,
+                liveId = record.request.liveId,
             ),
             audio = AiAudio(
                 audioSha256 = declare.audioSha256,

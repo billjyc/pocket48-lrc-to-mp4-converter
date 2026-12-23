@@ -19,6 +19,9 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudioUploadRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiClipDanmaku
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiClipSnapshot
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiHighlight
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLiveLookup
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLiveLookupRules
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLiveLookupStatus
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiHighlightReview
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReviewStatus
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiSourceIdentity
@@ -116,6 +119,14 @@ internal class AiWorkspaceViewModel @Inject constructor(
     private var fakeSimulationJob: Job? = null
     private var pollJob: Job? = null
     private var sourceJob: Job? = null
+    private var cloudJob: Job? = null
+    private var cloudGeneration = 0L
+    private var cloudCheckedKey: String? = null
+    private var cloudContext: CloudContext? = null
+    private var pendingCloudAfterLogin: CloudContext? = null
+    private var currentLiveId: String? = null
+    /** null=未知，true=后端支持 by-live，false=旧后端 404。 */
+    private var liveLookupSupported: Boolean? = null
     private var foreground = false
     private var reanalysisOperationId: String? = null
     private var pendingReanalysisRequest: AiReanalysisRequest? = null
@@ -144,6 +155,13 @@ internal class AiWorkspaceViewModel @Inject constructor(
         val taskId: String,
         val navigation: Long,
         val kind: AiRecoveryKind,
+    )
+
+    private data class CloudContext(
+        val liveId: String,
+        val projectId: String?,
+        val asset: VideoAsset?,
+        val danmakuSnapshot: AiDanmakuSnapshot?,
     )
 
     private sealed interface ClipBuildResult {
@@ -263,7 +281,11 @@ internal class AiWorkspaceViewModel @Inject constructor(
                 val current = mutableState.value
                 if (current.consent.showNewAnalysisDialog && current.consent.agreed) {
                     mutableState.update { it.copy(consent = it.consent.copy(showNewAnalysisDialog = false)) }
-                    submitCurrentRequest(forceNew = false)
+                    if (current.cloud.restored && current.cloud.liveId == currentLiveId) {
+                        openRestoredCloudJobIfNeeded()
+                    } else {
+                        submitCurrentRequest(forceNew = false)
+                    }
                 }
             }
             AiEvent.DismissNewAnalysisDialog -> mutableState.update {
@@ -274,9 +296,22 @@ internal class AiWorkspaceViewModel @Inject constructor(
             AiEvent.ConfirmVerifyOriginalRequest -> confirmVerifyOriginalRequest()
             AiEvent.DismissVerifyOriginalDialog -> dismissPendingRecoveryConfirmation()
             is AiEvent.OpenTaskFromCenter -> openTaskFromCenter(event)
+            is AiEvent.CheckCloudHistory -> requestCloudHistory(
+                liveId = event.liveId,
+                projectId = event.projectId,
+                asset = event.asset,
+                danmakuSnapshot = event.danmakuSnapshot,
+            )
+            AiEvent.RetryCloudHistory -> retryCloudHistory()
             AiEvent.LeaveToHome -> leaveToHome()
             AiEvent.ResumeTask -> resumeTask()
-            AiEvent.SyncJob -> syncCurrentJob()
+            AiEvent.SyncJob -> if (
+                mutableState.value.cloud.phase == AiCloudRecoveryPhase.Failed && cloudContext != null
+            ) {
+                retryCloudHistory()
+            } else {
+                syncCurrentJob()
+            }
             AiEvent.RetryHighlights -> retryHighlights()
             AiEvent.RequestCancelJob -> {
                 val current = mutableState.value
@@ -435,6 +470,12 @@ internal class AiWorkspaceViewModel @Inject constructor(
             return
         }
         val current = mutableState.value
+        if (current.cloud.phase == AiCloudRecoveryPhase.Failed && current.cloud.retryable &&
+            cloudContext != null && current.job.uploadTaskId == null
+        ) {
+            // 网络恢复/回到前台时优先重新查询云端，绝不因查询失败直接创建新任务。
+            retryCloudHistory()
+        }
         val jobId = current.job.jobId ?: return
         // 工作台 AI 面板与全屏 AI 页面共用同一后台任务；只要应用在前台且任务未终态就恢复同步。
         val active = current.job.status?.status?.isTerminal != true &&
@@ -551,6 +592,14 @@ internal class AiWorkspaceViewModel @Inject constructor(
         pollJob?.cancel()
         pollJob = null
         sourceJob?.cancel()
+        cloudJob?.cancel()
+        cloudJob = null
+        cloudGeneration++
+        cloudCheckedKey = null
+        cloudContext = null
+        currentLiveId = null
+        liveLookupSupported = null
+        if (clearSaved) pendingCloudAfterLogin = null
         pendingLinkTaskId = null
         pendingLinkAddress = null
         pendingLinkDanmakuSnapshot = null
@@ -582,6 +631,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
                 consent = AiConsentUi(),
                 review = AiReviewUi(),
                 clipExport = AiClipExportUi(),
+                cloud = AiCloudRecoveryUi(),
             )
         }
     }
@@ -628,6 +678,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
         if (savedMatches) {
             linkedAssetFingerprint = savedState.get(KEY_ASSET_FP)
             resultSourceFingerprint = savedState.get(KEY_RESULT_FP)
+            currentLiveId = savedState.get<String>(KEY_LIVE_ID)?.takeIf(AiLiveLookupRules::isValidLiveId)
             savedState.get<String>(KEY_PROJECT_ID)?.let { projectId ->
                 mutableState.update { it.copy(projectId = projectId, projectScope = context.scope) }
             }
@@ -855,12 +906,13 @@ internal class AiWorkspaceViewModel @Inject constructor(
             else state.copy(
                 screen = when {
                     !savedMatched -> state.screen
-                    terminal -> if (snapshot!!.status.status == AiJobState.Completed) AiScreen.Results else AiScreen.Partial
+                    terminal && snapshot != null ->
+                        if (snapshot.status.status == AiJobState.Completed) AiScreen.Results else AiScreen.Partial
                     state.screen == null -> AiScreen.Running
                     else -> state.screen
                 },
-                results = if (terminal) {
-                    state.results.copy(tab = defaultResultTab(snapshot!!.status, snapshot.result))
+                results = if (terminal && snapshot != null) {
+                    state.results.copy(tab = defaultResultTab(snapshot.status, snapshot.result))
                 } else state.results,
                 job = AiJobUi(
                     uploadTaskId = taskId,
@@ -894,6 +946,493 @@ internal class AiWorkspaceViewModel @Inject constructor(
         syncJobInternal(now, jobId)
     }
 
+    // ---- Cloud history recovery (AI-04) ----
+
+    private fun requestCloudHistory(
+        liveId: String,
+        projectId: String?,
+        asset: VideoAsset?,
+        danmakuSnapshot: AiDanmakuSnapshot?,
+    ) {
+        if (!runtime.serviceEnabled) return
+        val normalized = liveId.trim().takeIf(AiLiveLookupRules::isValidLiveId) ?: return
+        val assetLive = AiLiveLookupRules.liveIdFromSourceId(asset?.sourceId)
+        val effectiveAsset = asset?.takeIf { assetLive == null || assetLive == normalized }
+        val context = CloudContext(normalized, projectId, effectiveAsset, danmakuSnapshot)
+        cloudContext = context
+        currentLiveId = normalized
+        val session = mutableState.value.session
+        if (session !is AiSessionState.Active) {
+            pendingCloudAfterLogin = context
+            mutableState.update { state ->
+                if (state.session != session) state
+                else state.copy(cloud = AiCloudRecoveryUi(liveId = normalized, phase = AiCloudRecoveryPhase.Idle))
+            }
+            return
+        }
+        startCloudLookup(context, session.scope, force = false)
+    }
+
+    private fun retryCloudHistory() {
+        val context = cloudContext ?: return
+        val session = mutableState.value.session as? AiSessionState.Active ?: return
+        startCloudLookup(context, session.scope, force = true)
+    }
+
+    private fun cloudKey(scope: AiAccountScope, context: CloudContext): String =
+        "${scope.server.baseUrl}\n${scope.account}\n${context.projectId.orEmpty()}\n${context.liveId}\n${context.asset?.id.orEmpty()}"
+
+    private fun startCloudLookup(context: CloudContext, scope: AiAccountScope, force: Boolean) {
+        if (!runtime.serviceEnabled) return
+        val key = cloudKey(scope, context)
+        if (!force && cloudCheckedKey == key) return
+        val state = mutableState.value
+        if (state.session !is AiSessionState.Active) return
+        // 本地上传/分析仍在执行时不打断既有任务；终态本地结果允许与云端单调合并。
+        if (state.job.uploadTaskId != null && state.job.jobId == null) return
+        if (state.job.status?.status?.isTerminal == false) return
+        cloudCheckedKey = key
+        currentLiveId = context.liveId
+        cloudJob?.cancel()
+        cloudGeneration++
+        val generation = cloudGeneration
+        val actionContext = ActionContext(scopeEpoch, scope, taskNavEpoch)
+        cloudJob = viewModelScope.launch {
+            if (!isCloudCurrent(generation, actionContext)) return@launch
+            mutableState.update { current ->
+                if (!isCloudCurrent(generation, actionContext)) current
+                else current.copy(
+                    projectId = context.projectId ?: current.projectId,
+                    projectScope = if ((context.projectId ?: current.projectId) != null) scope else current.projectScope,
+                    danmakuSnapshot = context.danmakuSnapshot ?: current.danmakuSnapshot,
+                    source = if (context.asset != null) {
+                        current.source.copy(
+                            asset = context.asset,
+                            fromReplay = true,
+                            loading = null,
+                            error = null,
+                        )
+                    } else current.source,
+                    cloud = AiCloudRecoveryUi(
+                        liveId = context.liveId,
+                        phase = AiCloudRecoveryPhase.Checking,
+                        message = CLOUD_CHECKING_MESSAGE,
+                    ),
+                    screen = if (!current.hasJobState && current.screen != AiScreen.Login &&
+                        current.screen != AiScreen.Blocked
+                    ) {
+                        AiScreen.Recovering
+                    } else {
+                        current.screen
+                    },
+                )
+            }
+            val result = try {
+                repository.lookupByLive(context.liveId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not lookup cloud history by live id", error)
+                AiCallResult.Failure(AiFailure.Network(error.message ?: "云端查询失败"))
+            }
+            if (!isCloudCurrent(generation, actionContext)) return@launch
+            when (result) {
+                is AiCallResult.Failure -> handleCloudLookupFailure(
+                    actionContext,
+                    generation,
+                    scope,
+                    context,
+                    result.failure,
+                )
+                is AiCallResult.Success -> handleCloudLookupSuccess(
+                    actionContext,
+                    generation,
+                    scope,
+                    context,
+                    result.value,
+                )
+            }
+        }
+    }
+
+    private fun isCloudCurrent(generation: Long, context: ActionContext): Boolean =
+        generation == cloudGeneration && isCurrent(context)
+
+    private suspend fun handleCloudLookupSuccess(
+        context: ActionContext,
+        generation: Long,
+        scope: AiAccountScope,
+        cloud: CloudContext,
+        lookup: AiLiveLookup,
+    ) {
+        if (!isCloudCurrent(generation, context)) return
+        liveLookupSupported = true
+        if (lookup.status == AiLiveLookupStatus.NotFound) {
+            mutableState.update { state ->
+                if (!isCloudCurrent(generation, context)) state
+                else state.copy(
+                    projectId = cloud.projectId ?: state.projectId,
+                    projectScope = if ((cloud.projectId ?: state.projectId) != null) scope else state.projectScope,
+                    danmakuSnapshot = cloud.danmakuSnapshot ?: state.danmakuSnapshot,
+                    cloud = AiCloudRecoveryUi(
+                        liveId = cloud.liveId,
+                        phase = AiCloudRecoveryPhase.NotFound,
+                    ),
+                    screen = if (state.screen == AiScreen.Recovering) null else state.screen,
+                )
+            }
+            return
+        }
+        val canonical = lookup.snapshot
+        if (canonical == null) {
+            handleCloudLookupFailure(
+                context,
+                generation,
+                scope,
+                cloud,
+                AiFailure.InvalidResponse("云端历史任务缺少可信快照"),
+            )
+            return
+        }
+        val current = mutableState.value
+        mutableState.update { state ->
+            if (!isCloudCurrent(generation, context)) state
+            else state.copy(
+                cloud = state.cloud.copy(
+                    liveId = cloud.liveId,
+                    phase = AiCloudRecoveryPhase.Restoring,
+                    message = CLOUD_RESTORING_MESSAGE,
+                    retryable = false,
+                    fromCache = false,
+                    jobId = canonical.jobId,
+                ),
+            )
+        }
+        applyCloudSnapshot(
+            actionContext = context,
+            generation = generation,
+            scope = scope,
+            cloud = cloud,
+            canonical = canonical,
+            result = canonical.result ?: lookup.result,
+            offline = false,
+            fromCache = false,
+        )
+    }
+
+    private suspend fun handleCloudLookupFailure(
+        context: ActionContext,
+        generation: Long,
+        scope: AiAccountScope,
+        cloud: CloudContext,
+        failure: AiFailure,
+    ) {
+        if (!isCloudCurrent(generation, context)) return
+        if (AiLiveLookupRules.isUnsupportedEndpoint(failure)) {
+            liveLookupSupported = false
+            mutableState.update { state ->
+                if (!isCloudCurrent(generation, context)) state
+                else state.copy(
+                    cloud = AiCloudRecoveryUi(
+                        liveId = cloud.liveId,
+                        phase = AiCloudRecoveryPhase.Unsupported,
+                        message = CLOUD_UNSUPPORTED_MESSAGE,
+                    ),
+                    screen = if (state.screen == AiScreen.Recovering) null else state.screen,
+                )
+            }
+            return
+        }
+        val cachedBinding = try {
+            projectBindings.loadByLive(scope, cloud.liveId)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w(TAG, "Could not read cached live binding", error)
+            null
+        }
+        val cachedSnapshot = cachedBinding?.jobId?.let { jobId ->
+            try {
+                repository.jobSnapshot(jobId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not read cached live snapshot", error)
+                null
+            }
+        }
+        if (!isCloudCurrent(generation, context)) return
+        if (cachedSnapshot != null &&
+            (cachedSnapshot.result != null || cachedSnapshot.status.status.isTerminal)
+        ) {
+            applyCloudSnapshot(
+                actionContext = context,
+                generation = generation,
+                scope = scope,
+                cloud = cloud,
+                canonical = cachedSnapshot,
+                result = cachedSnapshot.result,
+                offline = true,
+                fromCache = true,
+            )
+            return
+        }
+        mutableState.update { state ->
+            if (!isCloudCurrent(generation, context)) state
+            else state.copy(
+                cloud = AiCloudRecoveryUi(
+                    liveId = cloud.liveId,
+                    phase = AiCloudRecoveryPhase.Failed,
+                    message = CLOUD_FAILED_MESSAGE,
+                    retryable = true,
+                ),
+                screen = if (state.job.jobId == null) AiScreen.Recovering else state.screen,
+            )
+        }
+    }
+
+    private suspend fun applyCloudSnapshot(
+        actionContext: ActionContext,
+        generation: Long,
+        scope: AiAccountScope,
+        cloud: CloudContext,
+        canonical: AiJobSnapshot,
+        result: AiAnalysisResult?,
+        offline: Boolean,
+        fromCache: Boolean,
+    ) {
+        if (!isCloudCurrent(generation, actionContext)) return
+        pollJob?.cancel()
+        pollJob = null
+        fakeSimulationJob?.cancel()
+        fakeSimulationJob = null
+        extrasJob?.cancel()
+        extrasJob = null
+        pendingRecoveryConfirmation = null
+        reanalysisOperationId = null
+        pendingReanalysisRequest = null
+        reanalysisGuard = null
+        reanalysisGuardLoadFailed = false
+        extrasSyncedFor = null
+        queueOwnerJob = null
+        restoredDanmaku = null
+        lastRequest = null
+        lastRequestTaskId = null
+        lastTaskId = null
+        bindingOperationIds.clear()
+        hasFreshSourceSelection = false
+        currentLiveId = cloud.liveId
+        val state = mutableState.value
+        val effectiveAsset = cloud.asset ?: state.source.asset?.takeIf {
+            AiLiveLookupRules.liveIdFromSourceId(it.sourceId) == cloud.liveId
+        }
+        val normalized = bindSnapshotToLocalReplay(canonical, cloud.liveId, effectiveAsset)
+            .let { base ->
+                if (result != null && base.result == null) base.copy(result = result, resultVersion = maxOf(base.resultVersion, result.resultVersion))
+                else base
+            }
+        val sameJob = state.job.jobId == normalized.jobId
+        val keepLocalNewer = sameJob && state.job.result != null &&
+            (
+                state.job.revision > normalized.status.revision ||
+                    state.job.resultVersion > normalized.latestResultVersion
+                )
+        val effectiveSnapshot = if (keepLocalNewer) state.job.snapshot ?: normalized else normalized
+        val effectiveResult = if (keepLocalNewer) state.job.result else effectiveSnapshot.result
+        val effectiveStatus = if (keepLocalNewer) state.job.status ?: normalized.status else normalized.status
+        val statusState = effectiveStatus.status
+        val terminal = statusState.isTerminal
+        val nextScreen = when (statusState) {
+            AiJobState.Completed -> if (offline && effectiveResult == null) AiScreen.Recovering else AiScreen.Results
+            AiJobState.PartialFailed, AiJobState.Failed, AiJobState.Cancelled -> AiScreen.Partial
+            else -> AiScreen.Running
+        }
+        val projectId = cloud.projectId ?: state.projectId
+        linkedAssetFingerprint = effectiveAsset?.fingerprint
+            ?: effectiveSnapshot.source?.sourceFingerprint
+            ?: effectiveResult?.sourceFingerprint
+        resultSourceFingerprint = effectiveResult?.sourceFingerprint ?: effectiveSnapshot.source?.sourceFingerprint
+        val message = when {
+            offline -> CLOUD_CACHE_MESSAGE
+            statusState == AiJobState.Completed -> "已从云端恢复分析结果"
+            statusState == AiJobState.PartialFailed -> "已从云端恢复部分失败结果"
+            statusState == AiJobState.Failed -> "已从云端恢复失败任务状态"
+            statusState == AiJobState.Cancelled -> "已从云端恢复已取消任务"
+            else -> "已发现云端进行中任务，正在恢复进度"
+        }
+        clearSavedJob(disableRestore = false)
+        mutableState.update { current ->
+            if (!isCloudCurrent(generation, actionContext)) current
+            else current.copy(
+                projectId = projectId,
+                projectScope = if (projectId != null) scope else current.projectScope,
+                danmakuSnapshot = cloud.danmakuSnapshot ?: current.danmakuSnapshot,
+                source = AiSourceUi(
+                    asset = effectiveAsset,
+                    fromReplay = cloud.liveId.isNotBlank(),
+                    error = null,
+                ),
+                consent = AiConsentUi(),
+                screen = nextScreen,
+                results = AiResultsUi(
+                    tab = defaultResultTab(effectiveStatus, effectiveResult),
+                ),
+                job = AiJobUi(
+                    request = if (sameJob) current.job.request else null,
+                    uploadTaskId = if (sameJob) current.job.uploadTaskId else null,
+                    uploadTask = if (sameJob) current.job.uploadTask else null,
+                    jobId = normalized.jobId,
+                    status = effectiveStatus,
+                    snapshot = effectiveSnapshot,
+                    result = effectiveResult,
+                    revision = maxOf(
+                        if (sameJob) current.job.revision else 0L,
+                        effectiveStatus.revision,
+                    ),
+                    resultVersion = maxOf(
+                        effectiveResult?.resultVersion ?: 0L,
+                        effectiveSnapshot.latestResultVersion,
+                        if (sameJob) current.job.resultVersion else 0L,
+                    ),
+                    offline = offline,
+                    syncError = if (offline) message else null,
+                    actionMessage = null,
+                    fakeSimulation = null,
+                ),
+                reanalysis = AiReanalysisUi(evidenceMode = defaultEvidenceMode()),
+                preview = AiPreviewUi(),
+                review = if (sameJob) current.review else AiReviewUi(),
+                clipExport = if (sameJob) current.clipExport else AiClipExportUi(),
+                cloud = AiCloudRecoveryUi(
+                    liveId = cloud.liveId,
+                    phase = if (offline) AiCloudRecoveryPhase.Failed else AiCloudRecoveryPhase.Restored,
+                    message = message,
+                    retryable = offline,
+                    fromCache = fromCache,
+                    jobId = normalized.jobId,
+                ),
+            )
+        }
+        persistJobIdentity()
+        saveCloudBinding(actionContext.scope, cloud, effectiveAsset, effectiveSnapshot)
+        if (effectiveResult != null) {
+            ensureJobExtras(actionContext, normalized.jobId, effectiveResult)
+        }
+        loadReanalysisGuardFor(actionContext, normalized.jobId)
+        if (!terminal && !offline && foreground) {
+            schedulePoll(actionContext, normalized.jobId)
+        }
+        if (!isCloudCurrent(generation, actionContext)) return
+        if (offline && effectiveResult == null) {
+            mutableState.update { current ->
+                if (current.job.jobId != normalized.jobId) current
+                else current.copy(screen = AiScreen.Recovering)
+            }
+        }
+    }
+
+    private fun bindSnapshotToLocalReplay(
+        snapshot: AiJobSnapshot,
+        liveId: String?,
+        asset: VideoAsset?,
+    ): AiJobSnapshot {
+        if (liveId == null || asset == null) return snapshot
+        val assetLiveId = AiLiveLookupRules.liveIdFromSourceId(asset.sourceId) ?: return snapshot
+        if (assetLiveId != liveId) return snapshot
+        val result = snapshot.result ?: return snapshot
+        val assetDurationMs = asset.metadata.durationUs.coerceAtLeast(0L) / 1_000L
+        if (assetDurationMs <= 0L || kotlin.math.abs(result.durationMs - assetDurationMs) > 5L) return snapshot
+        if (result.sourceId == asset.id &&
+            result.sourceFingerprint == asset.fingerprint &&
+            snapshot.source == AiSourceIdentity(asset.id, asset.fingerprint, assetDurationMs)
+        ) return snapshot
+        val reboundResult = result.copy(
+            sourceId = asset.id,
+            sourceFingerprint = asset.fingerprint,
+            durationMs = assetDurationMs,
+        )
+        return snapshot.copy(
+            source = AiSourceIdentity(asset.id, asset.fingerprint, assetDurationMs),
+            result = reboundResult,
+            resultVersion = maxOf(snapshot.resultVersion, reboundResult.resultVersion),
+        )
+    }
+
+    private suspend fun saveCloudBinding(
+        scope: AiAccountScope,
+        cloud: CloudContext,
+        asset: VideoAsset?,
+        snapshot: AiJobSnapshot,
+    ) {
+        val existing = try {
+            projectBindings.loadByLive(scope, cloud.liveId)
+                ?: projectBindings.loadByJob(scope, snapshot.jobId)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w(TAG, "Could not read existing AI project binding", error)
+            null
+        }
+        val projectId = cloud.projectId ?: existing?.projectId ?: return
+        val existingVersion = existing?.resultVersion ?: 0L
+        if (existing != null && existingVersion > snapshot.latestResultVersion) return
+        val sameJob = existing?.jobId == snapshot.jobId || existing?.jobId == null
+        val binding = AiProjectBinding(
+            operationId = if (sameJob) existing?.operationId ?: "cloud:${cloud.liveId}" else "cloud:${cloud.liveId}",
+            projectId = projectId,
+            assetId = asset?.id ?: existing?.assetId.orEmpty(),
+            fingerprint = asset?.fingerprint ?: existing?.fingerprint.orEmpty(),
+            taskId = if (sameJob) existing?.taskId else null,
+            jobId = snapshot.jobId,
+            resultVersion = maxOf(existingVersion, snapshot.latestResultVersion),
+            reviewRef = existing?.reviewRef ?: snapshot.jobId,
+            liveId = cloud.liveId,
+            updatedAtMs = System.currentTimeMillis(),
+        )
+        saveProjectBinding(scope, binding)
+    }
+
+    private fun cloudBlocksNewAnalysis(liveId: String?): Boolean {
+        if (liveId == null) return false
+        val state = mutableState.value
+        val cloud = state.cloud
+        if (cloud.liveId != liveId) return false
+        if (cloud.checking) return true
+        if (cloud.phase == AiCloudRecoveryPhase.Failed) return true
+        if (cloud.phase == AiCloudRecoveryPhase.Restored) {
+            val status = state.job.status?.status ?: return true
+            return status != AiJobState.Failed && status != AiJobState.Cancelled
+        }
+        return false
+    }
+
+    private fun cloudNeedsExplicitNewAnalysisConfirmation(liveId: String?): Boolean {
+        if (liveId == null) return false
+        val state = mutableState.value
+        if (!state.cloud.restored || state.cloud.liveId != liveId) return false
+        val status = state.job.status?.status ?: return false
+        return status == AiJobState.Failed || status == AiJobState.Cancelled
+    }
+
+    private fun openRestoredCloudJobIfNeeded() {
+        val current = mutableState.value
+        val jobId = current.job.jobId ?: return
+        val jobStatus = current.job.status ?: return
+        val screen = when (jobStatus.status) {
+            AiJobState.Completed -> AiScreen.Results
+            AiJobState.PartialFailed, AiJobState.Failed, AiJobState.Cancelled -> AiScreen.Partial
+            else -> AiScreen.Running
+        }
+        val tab = defaultResultTab(jobStatus, current.job.result)
+        mutableState.update { state ->
+            if (state.job.jobId != jobId) state
+            else state.copy(
+                screen = screen,
+                results = state.results.copy(tab = tab),
+            )
+        }
+    }
+
     // ---- Source material ----
 
     private fun startLinkDownload(
@@ -904,6 +1443,23 @@ internal class AiWorkspaceViewModel @Inject constructor(
         // 其他项目在途任务仍由当前 VM 跟踪：禁止直接覆盖其状态并另起下载/分析。
         if (mutableState.value.hasActiveAiWork()) return
         val address = SharedLink.urlIn(raw) ?: raw.trim()
+        val linkLiveId = SharedLink.liveIdInUrl(address)
+        if (linkLiveId != null) {
+            val cloud = mutableState.value.cloud
+            if (cloud.liveId == linkLiveId) {
+                when {
+                    cloud.checking -> return
+                    cloud.phase == AiCloudRecoveryPhase.Failed -> {
+                        retryCloudHistory()
+                        return
+                    }
+                    cloudBlocksNewAnalysis(linkLiveId) -> {
+                        openRestoredCloudJobIfNeeded()
+                        return
+                    }
+                }
+            }
+        }
         val snapshot = danmakuSnapshot ?: pendingLinkDanmakuSnapshot ?: runtime.danmakuSnapshot
         pendingLinkDanmakuSnapshot = snapshot
         val switchingProject = projectId != null && projectId != mutableState.value.projectId
@@ -1127,11 +1683,14 @@ internal class AiWorkspaceViewModel @Inject constructor(
             return
         }
         val snapshot = pendingLinkDanmakuSnapshot ?: runtime.danmakuSnapshot
+        val linkLiveId = pendingLinkAddress?.let(SharedLink::liveIdInUrl)
+            ?: AiLiveLookupRules.liveIdFromSourceId(asset.sourceId)
         applySelectedAsset(
             asset = asset,
             fromReplay = true,
             projectId = mutableState.value.projectId,
             danmakuSnapshot = snapshot,
+            liveId = linkLiveId,
         )
         pendingLinkDanmakuSnapshot = null
     }
@@ -1180,9 +1739,12 @@ internal class AiWorkspaceViewModel @Inject constructor(
         }
     }
 
-    fun analyzeVideo(asset: VideoAsset, projectId: String? = null) {
+    fun analyzeVideo(asset: VideoAsset, projectId: String? = null, liveId: String? = null) {
+        val resolvedLiveId = liveId?.takeIf(AiLiveLookupRules::isValidLiveId)
+            ?: AiLiveLookupRules.liveIdFromSourceId(asset.sourceId)
+        if (cloudBlocksNewAnalysis(resolvedLiveId)) return
         if (runtime.serviceEnabled && asset.available) {
-            applySelectedAsset(asset, fromReplay = false, projectId = projectId)
+            applySelectedAsset(asset, fromReplay = false, projectId = projectId, liveId = resolvedLiveId)
         }
     }
 
@@ -1194,15 +1756,20 @@ internal class AiWorkspaceViewModel @Inject constructor(
         asset: VideoAsset,
         projectId: String?,
         danmakuSnapshot: AiDanmakuSnapshot? = runtime.danmakuSnapshot,
+        liveId: String? = null,
     ) {
         if (!runtime.serviceEnabled || !asset.available) return
+        val resolvedLiveId = liveId?.takeIf(AiLiveLookupRules::isValidLiveId)
+            ?: AiLiveLookupRules.liveIdFromSourceId(asset.sourceId)
+        if (cloudBlocksNewAnalysis(resolvedLiveId)) return
         // 保留在途任务跟踪，禁止开始新分析时静默覆盖上传/云端任务。
         if (mutableState.value.hasActiveAiWork()) return
         applySelectedAsset(
             asset = asset,
-            fromReplay = false,
+            fromReplay = resolvedLiveId != null,
             projectId = projectId,
             danmakuSnapshot = danmakuSnapshot,
+            liveId = resolvedLiveId,
         )
         confirmSource()
     }
@@ -1212,7 +1779,18 @@ internal class AiWorkspaceViewModel @Inject constructor(
         fromReplay: Boolean,
         projectId: String? = null,
         danmakuSnapshot: AiDanmakuSnapshot? = runtime.danmakuSnapshot,
+        liveId: String? = null,
     ) {
+        val resolvedLiveId = liveId?.takeIf(AiLiveLookupRules::isValidLiveId)
+            ?: AiLiveLookupRules.liveIdFromSourceId(asset.sourceId)
+        if (resolvedLiveId != currentLiveId) {
+            cloudJob?.cancel()
+            cloudJob = null
+            cloudGeneration++
+            cloudCheckedKey = null
+            cloudContext = cloudContext?.takeIf { it.liveId == resolvedLiveId }
+        }
+        currentLiveId = resolvedLiveId
         // 更换/重新选择素材视为新流程：旧任务结果与授权状态不沿用，避免跨素材串台。
         advanceTaskNavigation()
         pendingRecoveryConfirmation = null
@@ -1246,6 +1824,10 @@ internal class AiWorkspaceViewModel @Inject constructor(
                 results = AiResultsUi(),
                 reanalysis = AiReanalysisUi(evidenceMode = defaultEvidenceMode()),
                 preview = AiPreviewUi(),
+                cloud = it.cloud.takeIf { cloud ->
+                    cloud.liveId == resolvedLiveId && cloud.phase != AiCloudRecoveryPhase.Checking &&
+                        cloud.phase != AiCloudRecoveryPhase.Restoring
+                } ?: AiCloudRecoveryUi(liveId = resolvedLiveId),
             )
         }
         routeAfterMaterialReady()
@@ -1340,7 +1922,12 @@ internal class AiWorkspaceViewModel @Inject constructor(
             AiDanmaku.None
         }
         val options = AiCreateOptions(language = "zh", highlights = state.gate.canRequestHighlights)
-        return AiAudioUploadRequest(assetId = asset.id, danmaku = danmaku, options = options)
+        return AiAudioUploadRequest(
+            assetId = asset.id,
+            danmaku = danmaku,
+            options = options,
+            liveId = currentLiveId?.takeIf { liveLookupSupported != false },
+        )
     }
 
     private fun confirmAnalysis() {
@@ -1364,6 +1951,19 @@ internal class AiWorkspaceViewModel @Inject constructor(
         }
         if (!current.source.readyForConsent) {
             mutableState.update { it.copy(consent = it.consent.copy(error = "素材不可用或没有音轨，请返回重新选择")) }
+            return
+        }
+        if (cloudBlocksNewAnalysis(currentLiveId)) {
+            mutableState.update {
+                it.copy(consent = it.consent.copy(submitting = false, error = CLOUD_EXISTING_JOB_MESSAGE))
+            }
+            openRestoredCloudJobIfNeeded()
+            return
+        }
+        if (cloudNeedsExplicitNewAnalysisConfirmation(currentLiveId)) {
+            mutableState.update {
+                it.copy(consent = it.consent.copy(showNewAnalysisDialog = true, error = null))
+            }
             return
         }
         val request = buildRequest(current) ?: return
@@ -1390,6 +1990,17 @@ internal class AiWorkspaceViewModel @Inject constructor(
             mutableState.update { it.copy(screen = AiScreen.Blocked) }
             return
         }
+        if (cloudBlocksNewAnalysis(currentLiveId) ||
+            (!forceNew && cloudNeedsExplicitNewAnalysisConfirmation(currentLiveId))
+        ) {
+            mutableState.update {
+                it.copy(
+                    consent = it.consent.copy(submitting = false, error = CLOUD_EXISTING_JOB_MESSAGE),
+                    screen = if (it.job.jobId != null) it.screen else AiScreen.Recovering,
+                )
+            }
+            return
+        }
         advanceTaskNavigation()
         pendingRecoveryConfirmation = null
         val context = currentContext()
@@ -1411,6 +2022,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
                         projectId = bindingProjectId,
                         assetId = bindingAsset.id,
                         fingerprint = linkedAssetFingerprint ?: bindingAsset.fingerprint,
+                        liveId = currentLiveId,
                         updatedAtMs = System.currentTimeMillis(),
                     ),
                 )
@@ -1445,6 +2057,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
                                 assetId = bindingAsset.id,
                                 fingerprint = linkedAssetFingerprint ?: bindingAsset.fingerprint,
                                 taskId = start.taskId,
+                                liveId = currentLiveId,
                                 updatedAtMs = System.currentTimeMillis(),
                             ),
                         )
@@ -1821,6 +2434,9 @@ internal class AiWorkspaceViewModel @Inject constructor(
                 lastRequest = contextRequest
                 lastRequestTaskId = contextTaskId
                 lastTaskId = contextTaskId
+                currentLiveId = binding?.liveId
+                    ?: AiLiveLookupRules.liveIdFromSourceId(asset?.sourceId)
+                    ?: contextRequest?.liveId
                 linkedAssetFingerprint = record?.sourceFingerprint ?: asset?.fingerprint
                 resultSourceFingerprint = snapshot?.source?.sourceFingerprint ?: snapshot?.result?.sourceFingerprint
                 restoredDanmaku = (contextRequest?.danmaku as? AiDanmaku.Inline)
@@ -1883,6 +2499,9 @@ internal class AiWorkspaceViewModel @Inject constructor(
                 lastRequest = contextRequest
                 lastRequestTaskId = event.taskId
                 lastTaskId = event.taskId
+                currentLiveId = binding?.liveId
+                    ?: AiLiveLookupRules.liveIdFromSourceId(asset?.sourceId)
+                    ?: contextRequest?.liveId
                 linkedAssetFingerprint = record?.sourceFingerprint ?: asset?.fingerprint
                 resultSourceFingerprint = null
                 restoredDanmaku = (contextRequest?.danmaku as? AiDanmaku.Inline)
@@ -1938,6 +2557,11 @@ internal class AiWorkspaceViewModel @Inject constructor(
         restoredDanmaku = null
         bindingOperationIds.clear()
         pendingRecoveryConfirmation = null
+        cloudJob?.cancel()
+        cloudJob = null
+        cloudGeneration++
+        cloudCheckedKey = null
+        currentLiveId = null
         clearSavedJob()
         mutableState.update { existing ->
             existing.copy(
@@ -1952,6 +2576,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
                 preview = AiPreviewUi(),
                 review = AiReviewUi(),
                 clipExport = AiClipExportUi(),
+                cloud = AiCloudRecoveryUi(),
             )
         }
     }
@@ -2179,10 +2804,11 @@ internal class AiWorkspaceViewModel @Inject constructor(
     }
 
     /** 返回本次快照是否应用并解除了重新推荐保护记录。 */
-    private fun applySnapshot(context: ActionContext, jobId: String, snapshot: AiJobSnapshot): Boolean {
+    private fun applySnapshot(context: ActionContext, jobId: String, incoming: AiJobSnapshot): Boolean {
         if (!isCurrent(context)) return false
         val current = mutableState.value
         if (current.job.jobId != jobId) return false
+        val snapshot = bindSnapshotToLocalReplay(incoming, currentLiveId, current.source.asset)
         if (snapshot.status.jobId != jobId) return false
         val existing = current.job
         // 单调约束：旧响应迟到不得回退状态或结果。
@@ -3086,18 +3712,24 @@ internal class AiWorkspaceViewModel @Inject constructor(
                     it.copy(review = it.review.copy(loadError = REVIEW_LOAD_FAILED))
                 }
                 AiHighlightReviewLoad.Missing -> applyMergedReviews(emptyList(), result, persist = false)
-                is AiHighlightReviewLoad.Found -> if (loaded.source != AiSourceIdentity.from(result)) {
-                    mutableState.update {
-                        it.copy(review = it.review.copy(loadError = "审核记录来源与原片不一致，无法加载"))
+                is AiHighlightReviewLoad.Found -> {
+                    val identity = AiSourceIdentity.from(result)
+                    val rebindable = loaded.source != identity &&
+                        currentLiveId != null &&
+                        loaded.source.durationMs == result.durationMs
+                    if (loaded.source != identity && !rebindable) {
+                        mutableState.update {
+                            it.copy(review = it.review.copy(loadError = "审核记录来源与原片不一致，无法加载"))
+                        }
+                    } else {
+                        if (loaded.danmaku != null) restoredDanmaku = loaded.danmaku
+                        applyMergedReviews(
+                            loaded.reviews,
+                            result,
+                            persist = loaded.reviews.isNotEmpty() || loaded.source != identity,
+                            danmaku = loaded.danmaku,
+                        )
                     }
-                } else {
-                    if (loaded.danmaku != null) restoredDanmaku = loaded.danmaku
-                    applyMergedReviews(
-                        loaded.reviews,
-                        result,
-                        persist = loaded.reviews.isNotEmpty(),
-                        danmaku = loaded.danmaku,
-                    )
                 }
             }
         }
@@ -3602,6 +4234,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
             AiScreen.Batch -> AiScreen.Results
             AiScreen.Blocked -> null
             AiScreen.Expired -> null
+            AiScreen.Recovering -> null
             null -> null
         }
         if (next == null) {
@@ -3707,6 +4340,17 @@ internal class AiWorkspaceViewModel @Inject constructor(
                             if (active != null) restoreAccountState(ActionContext(scopeEpoch, active.scope, taskNavEpoch))
                         }
                         if (mutableState.value.session !is AiSessionState.Active) return@launch
+                        val pendingCloud = pendingCloudAfterLogin
+                        pendingCloudAfterLogin = null
+                        if (pendingCloud != null && !mutableState.value.hasJobState && !hasFreshSourceSelection) {
+                            cloudContext = pendingCloud
+                            startCloudLookup(
+                                pendingCloud,
+                                (mutableState.value.session as AiSessionState.Active).scope,
+                                force = true,
+                            )
+                            return@launch
+                        }
                         routeAfterLogin()
                     }
                 }
@@ -3788,6 +4432,8 @@ internal class AiWorkspaceViewModel @Inject constructor(
     }
 
     private fun logout() {
+        pendingCloudAfterLogin = null
+        cloudContext = null
         viewModelScope.launch {
             try {
                 repository.logout()
@@ -3832,6 +4478,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
         savedState[KEY_ASSET_ID] = current.source.asset?.id
         savedState[KEY_ASSET_FP] = linkedAssetFingerprint
         savedState[KEY_RESULT_FP] = resultSourceFingerprint
+        currentLiveId?.let { savedState[KEY_LIVE_ID] = it } ?: savedState.remove<String>(KEY_LIVE_ID)
         current.projectId?.let { savedState[KEY_PROJECT_ID] = it } ?: savedState.remove<String>(KEY_PROJECT_ID)
     }
 
@@ -3867,6 +4514,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
                             fingerprint = linkedAssetFingerprint ?: asset.fingerprint,
                             taskId = taskId,
                             jobId = jobId,
+                            liveId = currentLiveId,
                             updatedAtMs = System.currentTimeMillis(),
                         ),
                     )
@@ -3918,6 +4566,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
         savedState.remove<String>(KEY_ASSET_ID)
         savedState.remove<String>(KEY_ASSET_FP)
         savedState.remove<String>(KEY_RESULT_FP)
+        savedState.remove<String>(KEY_LIVE_ID)
     }
 
     private fun failureMessage(failure: AiFailure): String = when (failure) {
@@ -3963,9 +4612,16 @@ internal class AiWorkspaceViewModel @Inject constructor(
         private const val KEY_ASSET_ID = "ai_asset_id"
         private const val KEY_ASSET_FP = "ai_asset_fp"
         private const val KEY_RESULT_FP = "ai_result_fp"
+        private const val KEY_LIVE_ID = "ai_live_id"
         private const val KEY_PROJECT_ID = "ai_project_id"
         private const val KEY_RESTORE_DISABLED = "ai_restore_disabled"
         private const val REVIEW_LOAD_FAILED = "无法读取已保存的审核记录，请稍后重试"
         private const val MISSING_ASSET_MESSAGE = "原任务素材不可用或已失效，请重新关联素材后再继续。"
+        private const val CLOUD_CHECKING_MESSAGE = "正在按当前账号与直播 ID 查询云端历史分析结果。"
+        private const val CLOUD_RESTORING_MESSAGE = "正在恢复分析结果"
+        private const val CLOUD_FAILED_MESSAGE = "暂时无法确认云端状态，请检查网络后重试；不会创建新任务"
+        private const val CLOUD_UNSUPPORTED_MESSAGE = "当前服务暂不支持云端历史查询，仍可正常发起分析"
+        private const val CLOUD_CACHE_MESSAGE = "暂时无法确认云端状态，当前显示上次缓存结果；可重试重新查询云端"
+        private const val CLOUD_EXISTING_JOB_MESSAGE = "云端已有该直播的分析任务，已恢复，无需重复上传或创建任务"
     }
 }

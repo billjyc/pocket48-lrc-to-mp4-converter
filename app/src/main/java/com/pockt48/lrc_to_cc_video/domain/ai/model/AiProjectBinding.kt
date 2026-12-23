@@ -17,5 +17,7 @@ internal data class AiProjectBinding(
     val resultVersion: Long? = null,
     /** 账号私有审核记录的引用（如 jobId），用于在丢失本地状态后恢复调整。 */
     val reviewRef: String? = null,
+    /** AI-04：回放直播 ID；仅作为账户内缓存索引，不作跨账号键。 */
+    val liveId: String? = null,
     val updatedAtMs: Long = 0L,
 )

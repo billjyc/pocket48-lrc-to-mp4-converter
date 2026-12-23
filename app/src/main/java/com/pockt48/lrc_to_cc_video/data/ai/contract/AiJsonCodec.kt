@@ -17,6 +17,9 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiHighlightCategory
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobSnapshot
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobState
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobStatus
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLiveLookup
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLiveLookupRules
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLiveLookupStatus
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLoginRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiModuleState
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiModules
@@ -379,13 +382,19 @@ internal object AiJsonCodec {
             .put("source_id", source.sourceId)
             .put("source_fingerprint", source.sourceFingerprint)
             .put("duration_ms", source.durationMs)
+            .apply { source.liveId?.let { put("live_id", it) } }
 
     private fun decodeSource(obj: JSONObject): AiSource {
-        AiJson.checkKeys(obj, setOf("source_id", "source_fingerprint", "duration_ms"))
+        AiJson.checkKeys(
+            obj,
+            required = setOf("source_id", "source_fingerprint", "duration_ms"),
+            optional = setOf("live_id"),
+        )
         return AiSource(
             sourceId = AiJson.string(obj, "source_id"),
             sourceFingerprint = AiJson.string(obj, "source_fingerprint"),
             durationMs = AiJson.long(obj, "duration_ms"),
+            liveId = if (obj.has("live_id") && !obj.isNull("live_id")) AiJson.string(obj, "live_id") else null,
         )
     }
 
@@ -393,6 +402,9 @@ internal object AiJsonCodec {
         AiJson.requireLength(source.sourceId, 1, 128, "source_id")
         AiJson.requireLength(source.sourceFingerprint, 1, 128, "source_fingerprint")
         AiJson.requireRange(source.durationMs, 1, MAX_DURATION_MS, "source.duration_ms")
+        source.liveId?.let {
+            if (!AiLiveLookupRules.isValidLiveId(it)) throw AiContractException("source.live_id 非法")
+        }
     }
 
     private fun encodeAudio(audio: AiAudio): JSONObject =
@@ -601,6 +613,73 @@ internal object AiJsonCodec {
         AiJson.checkKeys(root, setOf("error"))
         AiJson.objectValue(root, "error")
     })
+
+    /** AI-04 `GET /analysis-jobs/by-live/{live_id}` 严格响应解码。 */
+    fun decodeLiveLookup(json: String): AiLiveLookup {
+        val obj = AiJson.parseObject(json)
+        val base = setOf("schema_version", "live_id", "status")
+        val statusWire = AiJson.string(obj, "status")
+        val status = AiLiveLookupStatus.fromWire(statusWire)
+            ?: throw AiContractException("status 非法：$statusWire")
+        requireSchemaVersion(AiJson.int(obj, "schema_version"))
+        val liveId = AiJson.string(obj, "live_id")
+        if (!AiLiveLookupRules.isValidLiveId(liveId)) throw AiContractException("live_id 非法")
+        if (status == AiLiveLookupStatus.NotFound) {
+            AiJson.checkKeys(obj, required = base)
+            return AiLiveLookup(liveId = liveId, status = status)
+        }
+        AiJson.checkKeys(
+            obj,
+            required = base + setOf(
+                "job_id",
+                "job_status",
+                "revision",
+                "result_version",
+                "modules",
+                "warnings",
+            ),
+            optional = setOf("error", "result"),
+        )
+        val jobId = AiJson.string(obj, "job_id")
+        AiJson.requireLength(jobId, 1, 128, "job_id")
+        val jobStatus = decodeJobState(AiJson.string(obj, "job_status"))
+        val revision = AiJson.long(obj, "revision").also { AiJson.requireRange(it, 0, null, "revision") }
+        val resultVersion = AiJson.long(obj, "result_version")
+            .also { AiJson.requireRange(it, 0, null, "result_version") }
+        val modules = decodeModules(AiJson.objectValue(obj, "modules"))
+        val warnings = AiJson.stringList(AiJson.array(obj, "warnings"), "warnings")
+        val error = if (obj.has("error") && !obj.isNull("error")) {
+            decodeError(AiJson.objectValue(obj, "error"))
+        } else {
+            null
+        }
+        val result = if (obj.has("result") && !obj.isNull("result")) {
+            decodeResult(AiJson.objectValue(obj, "result").toString())
+        } else {
+            null
+        }
+        if (result != null) {
+            if (result.jobId != jobId) throw AiContractException("结果与 job_id 不一致")
+            if (result.resultVersion != resultVersion) {
+                throw AiContractException("结果与 result_version 不一致")
+            }
+        }
+        if (status == AiLiveLookupStatus.Completed && result == null) {
+            throw AiContractException("completed 缺少 result")
+        }
+        return AiLiveLookup(
+            liveId = liveId,
+            status = status,
+            jobId = jobId,
+            jobStatus = jobStatus,
+            revision = revision,
+            resultVersion = resultVersion,
+            modules = modules,
+            warnings = warnings,
+            error = error,
+            result = result,
+        )
+    }
 
     fun decodeResult(json: String): AiAnalysisResult {
         val obj = AiJson.parseObject(json)

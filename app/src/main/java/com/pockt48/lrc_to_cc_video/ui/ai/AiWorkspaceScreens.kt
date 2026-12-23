@@ -1030,6 +1030,62 @@ internal fun AiExpiredScreen(
     }
 }
 
+@Composable
+internal fun AiRecoveringScreen(
+    state: AiWorkspaceUiState,
+    onEvent: (AiEvent) -> Unit,
+) {
+    val cloud = state.cloud
+    val failed = cloud.phase == AiCloudRecoveryPhase.Failed
+    WorkspaceScaffold(
+        title = "恢复云端分析",
+        onBack = { onEvent(AiEvent.Back) },
+        actions = { if (state.fakeMode) AiFakeBadge() },
+    ) { padding ->
+        AiPageWidth(Modifier.fillMaxSize().padding(padding)) { inset ->
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                    .padding(horizontal = inset, vertical = AiPagePadding),
+                verticalArrangement = Arrangement.spacedBy(AiCardSpacing),
+            ) {
+                Text(
+                    if (failed) "暂时无法确认云端状态" else "正在检查云端历史分析",
+                    style = MaterialTheme.typography.headlineSmall,
+                )
+                AiCard(Modifier.testTag("ai-recovering-card")) {
+                    if (failed) {
+                        AiNotice(
+                            title = "不会创建新任务",
+                            text = cloud.message
+                                ?: "网络不可用，无法确认是否已有历史分析；不会因此重复上传或创建任务。",
+                            tone = AiNoticeTone.Warning,
+                        )
+                    } else {
+                        Text(
+                            cloud.message ?: "正在按当前账号与直播 ID 查询云端历史分析结果。",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
+                    }
+                }
+                if (failed && cloud.retryable) {
+                    AiPrimaryButton(
+                        "重试云端查询",
+                        { onEvent(AiEvent.RetryCloudHistory) },
+                        Modifier.fillMaxWidth().testTag("ai-cloud-retry"),
+                    )
+                }
+                AiSecondaryButton(
+                    "返回",
+                    { onEvent(AiEvent.Back) },
+                    Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
+}
+
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun AiReanalysisScreen(

@@ -164,6 +164,12 @@
     <string name="ai_panel_need_replay_title">需要先准备原视频</string>
     <string name="ai_panel_need_replay_body">AI 分析需要可用原视频。可下载当前直播回放后再开始，也可以继续手动剪辑和导出。</string>
     <string name="ai_panel_download_and_analyze">下载回放并继续 AI 分析</string>
+    <string name="ai_panel_cloud_checking_title">正在检查云端历史分析</string>
+    <string name="ai_panel_cloud_checking_body">正在按当前账号与直播 ID 查询云端历史结果。</string>
+    <string name="ai_panel_cloud_checking_retry">重新查询</string>
+    <string name="ai_panel_cloud_failed_title">暂时无法确认云端状态</string>
+    <string name="ai_panel_cloud_failed_body">网络不可用，无法确认是否已有历史分析；不会因此创建新任务。</string>
+    <string name="ai_panel_cloud_failed_retry">重试云端查询</string>
     <string name="ai_panel_start_title">AI 分析</string>
     <string name="ai_panel_start_body">可对当前原视频进行语音识别、直播总结与高光推荐；开始前会明确上传音频范围与费用策略。</string>
     <string name="ai_panel_start_with_video">使用当前原视频开始分析</string>

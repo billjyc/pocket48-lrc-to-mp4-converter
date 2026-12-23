@@ -6,6 +6,7 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmaku
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmakuItem
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiHighlightCategory
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobState
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLiveLookupStatus
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLoginRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiModuleState
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiPreferences
@@ -21,6 +22,83 @@ import org.junit.Test
 
 class AiJsonCodecTest {
     private val examples = AiTestFixtures.examples()
+
+    @Test
+    fun createSourceOmitsLiveIdForOldClientsAndSerializesItWhenPresent() {
+        val legacy = AiJsonCodec.encodeCreateJob(examples.create)
+        assertFalse(JSONObject(legacy).getJSONObject("source").has("live_id"))
+        assertEquals(examples.create, AiJsonCodec.decodeCreateJob(legacy))
+
+        val liveId = "1341159893559480320"
+        val request = examples.create.copy(
+            source = examples.create.source.copy(liveId = liveId),
+        )
+        val encoded = JSONObject(AiJsonCodec.encodeCreateJob(request))
+        assertEquals(liveId, encoded.getJSONObject("source").getString("live_id"))
+        assertEquals(request, AiJsonCodec.decodeCreateJob(encoded.toString()))
+        assertThrows(AiContractException::class.java) {
+            AiJsonCodec.encodeCreateJob(
+                examples.create.copy(source = examples.create.source.copy(liveId = "bad.id")),
+            )
+        }
+    }
+
+    @Test
+    fun decodesLiveLookupStatesAndValidatesResultConsistency() {
+        val liveId = "1341159893559480320"
+        val notFound = AiJsonCodec.decodeLiveLookup(
+            """{"schema_version":1,"live_id":"$liveId","status":"not_found"}""",
+        )
+        assertEquals(liveId, notFound.liveId)
+        assertEquals(AiLiveLookupStatus.NotFound, notFound.status)
+        assertNull(notFound.jobId)
+
+        val status = examples.statusV2.copy(
+            jobId = "job_live",
+            status = AiJobState.Completed,
+            revision = 12L,
+            resultVersion = 2L,
+            warnings = emptyList(),
+            error = null,
+        )
+        val result = examples.resultV2.copy(jobId = "job_live", resultVersion = 2L)
+        val completedJson = JSONObject()
+            .put("schema_version", 1)
+            .put("live_id", liveId)
+            .put("status", "completed")
+            .put("job_id", "job_live")
+            .put("job_status", "completed")
+            .put("revision", 12)
+            .put("result_version", 2)
+            .put("modules", JSONObject(AiJsonCodec.encodeStatus(status)).getJSONObject("modules"))
+            .put("warnings", JSONArray())
+            .put("result", JSONObject(AiJsonCodec.encodeResult(result)))
+        val completed = AiJsonCodec.decodeLiveLookup(completedJson.toString())
+        assertEquals(AiLiveLookupStatus.Completed, completed.status)
+        assertEquals(AiJobState.Completed, completed.jobStatus)
+        assertEquals("job_live", completed.jobId)
+        assertEquals(2L, completed.resultVersion)
+        assertEquals("回应观众", completed.result?.highlights?.single()?.title)
+
+        completedJson
+            .put("status", "pending")
+            .put("job_status", "queued")
+            .put("result_version", 0)
+            .remove("result")
+        val pendingLookup = AiJsonCodec.decodeLiveLookup(completedJson.toString())
+        assertEquals(AiLiveLookupStatus.Pending, pendingLookup.status)
+        assertEquals(AiJobState.Queued, pendingLookup.jobStatus)
+        assertNull(pendingLookup.result)
+
+        assertThrows(AiContractException::class.java) {
+            AiJsonCodec.decodeLiveLookup(
+                completedJson.put("status", "completed").put("result_version", 0).toString(),
+            )
+        }
+        assertThrows(AiContractException::class.java) {
+            AiJsonCodec.decodeLiveLookup("""{"schema_version":1,"live_id":"bad.id","status":"not_found"}""")
+        }
+    }
 
     @Test
     fun parsesAllPhase11ExamplesWithExactFields() {

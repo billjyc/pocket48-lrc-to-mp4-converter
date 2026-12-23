@@ -16,7 +16,10 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateJobRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiErrorCodes
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiErrorInfo
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiFailure
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobState
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobStatus
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLiveLookup
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLiveLookupStatus
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLoginRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReanalysisRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiServiceAddress
@@ -59,6 +62,9 @@ internal class DeviceScriptedAiMobileApi(
     var capabilitiesCalls = 0
         private set
     val reanalysisRequests = mutableListOf<AiReanalysisRequest>()
+    val liveJobs: MutableMap<String, String> = mutableMapOf()
+    var lookupByLiveCalls = 0
+        private set
 
     fun resetCounters() {
         statusCalls = 0
@@ -179,6 +185,51 @@ internal class DeviceScriptedAiMobileApi(
         val result = resultByJob[jobId]
             ?: return AiCallResult.Failure(AiFailure.Api(404, error("not_found", "任务不存在", retryable = false)))
         return AiCallResult.Success(result)
+    }
+
+    override suspend fun lookupAnalysisByLive(
+        server: AiServiceAddress,
+        accessToken: String,
+        liveId: String,
+    ): AiCallResult<AiLiveLookup> {
+        lookupByLiveCalls++
+        if (offline) return offlineFailure()
+        val account = accountFor(accessToken)
+            ?: return AiCallResult.Failure(
+                AiFailure.Api(401, error(AiErrorCodes.AuthenticationRequired, "登录已失效", retryable = false)),
+            )
+        val jobId = liveJobs["$account:$liveId"]
+            ?: return AiCallResult.Success(
+                AiLiveLookup(liveId = liveId, status = AiLiveLookupStatus.NotFound),
+            )
+        val owner = jobOwner[jobId]
+        if (owner != null && owner != account) {
+            return AiCallResult.Success(AiLiveLookup(liveId = liveId, status = AiLiveLookupStatus.NotFound))
+        }
+        val status = statusByJob[jobId]
+            ?: return AiCallResult.Success(AiLiveLookup(liveId = liveId, status = AiLiveLookupStatus.NotFound))
+        val result = resultByJob[jobId]
+        val lookupStatus = when (status.status) {
+            AiJobState.Completed -> AiLiveLookupStatus.Completed
+            AiJobState.PartialFailed -> AiLiveLookupStatus.PartialFailed
+            AiJobState.Failed -> AiLiveLookupStatus.Failed
+            AiJobState.Cancelled -> AiLiveLookupStatus.Cancelled
+            else -> AiLiveLookupStatus.Pending
+        }
+        return AiCallResult.Success(
+            AiLiveLookup(
+                liveId = liveId,
+                status = lookupStatus,
+                jobId = jobId,
+                jobStatus = status.status,
+                revision = status.revision,
+                resultVersion = status.resultVersion,
+                modules = status.modules,
+                warnings = status.warnings,
+                error = status.error,
+                result = result,
+            ),
+        )
     }
 
     override suspend fun retryJob(

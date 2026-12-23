@@ -23,6 +23,8 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadTaskState
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess
 import com.pockt48.lrc_to_cc_video.domain.model.VideoMetadata
+import com.pockt48.lrc_to_cc_video.ui.ai.AiCloudRecoveryPhase
+import com.pockt48.lrc_to_cc_video.ui.ai.AiCloudRecoveryUi
 import com.pockt48.lrc_to_cc_video.ui.ai.AiConsentUi
 import com.pockt48.lrc_to_cc_video.ui.ai.AiJobUi
 import com.pockt48.lrc_to_cc_video.ui.ai.AiReviewUi
@@ -344,6 +346,44 @@ class AiPanelStateTest {
                 editor,
                 ai(asset = target, job = AiJobUi(jobId = "job-1", status = status.copy(status = AiJobState.Cancelled))),
             ),
+        )
+    }
+
+    @Test
+    fun cloudRecoveryStagesDoNotMisreportHistoryWhenNoLocalAssetExists() {
+        val liveId = "1341159893559480320"
+        val replay = com.pockt48.lrc_to_cc_video.domain.model.ReplayMediaSource(
+            liveId = liveId,
+            playlistUrl = "https://example.invalid/playlist.m3u8",
+            title = "直播回放",
+            streamerName = "主播",
+            startedAtMs = 1L,
+        )
+        val noMaterial = editor(asset = null).copy(replayInfo = replay)
+        assertEquals(liveId, noMaterial.aiProjectLiveId())
+        val checking = ai(asset = null).copy(
+            cloud = AiCloudRecoveryUi(liveId = liveId, phase = AiCloudRecoveryPhase.Checking),
+        )
+        assertEquals(AiPanelStage.CloudChecking, resolveAiPanelStage(noMaterial, checking))
+        val failed = checking.copy(
+            cloud = AiCloudRecoveryUi(liveId = liveId, phase = AiCloudRecoveryPhase.Failed, retryable = true),
+        )
+        assertEquals(AiPanelStage.CloudFailed, resolveAiPanelStage(noMaterial, failed))
+        val notFound = checking.copy(
+            cloud = AiCloudRecoveryUi(liveId = liveId, phase = AiCloudRecoveryPhase.NotFound),
+        )
+        assertEquals(
+            "没有历史结果时回到正常开始分析入口，不显示虚假恢复状态",
+            AiPanelStage.SourceMissing,
+            resolveAiPanelStage(noMaterial, notFound),
+        )
+
+        val replayAsset = video().copy(sourceId = "replay:$liveId")
+        val withMaterial = editor(asset = replayAsset)
+        assertEquals(liveId, withMaterial.aiProjectLiveId())
+        assertEquals(
+            AiPanelStage.Ready,
+            resolveAiPanelStage(withMaterial, ai(asset = replayAsset).copy(cloud = notFound.cloud)),
         )
     }
 

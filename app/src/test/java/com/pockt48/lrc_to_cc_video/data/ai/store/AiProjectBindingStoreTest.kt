@@ -81,6 +81,48 @@ class AiProjectBindingStoreTest {
         assertNull(store.loadByTask(bob, "task-2"))
     }
 
+    @Test
+    fun liveLookupCacheIndexIsScopedByAccountAndKeepsNewestVersion() = withStore { store, root ->
+        runBlocking {
+            val liveId = "1341159893559480320"
+            store.save(
+                alice,
+                binding(operationId = "cloud:$liveId", jobId = "job-live").copy(
+                    liveId = liveId,
+                    resultVersion = 2L,
+                    updatedAtMs = now + 2,
+                ),
+            )
+            store.save(
+                bob,
+                binding(operationId = "cloud:$liveId", jobId = "job-bob").copy(
+                    liveId = liveId,
+                    resultVersion = 5L,
+                    updatedAtMs = now + 5,
+                ),
+            )
+            assertEquals("job-live", store.loadByLive(alice, liveId)?.jobId)
+            assertEquals(2L, store.loadByLive(alice, liveId)?.resultVersion)
+            assertEquals("job-bob", store.loadByLive(bob, liveId)?.jobId)
+            assertNull(store.loadByLive(aliceOtherServer, liveId))
+
+            val reopened = FileAiProjectBindingStore(root, Dispatchers.IO)
+            assertEquals("job-live", reopened.loadByLive(alice, liveId)?.jobId)
+            reopened.updateResult(alice, "job-live", resultVersion = 4L, reviewRef = null, updatedAtMs = now + 10)
+            assertEquals(4L, reopened.loadByLive(alice, liveId)?.resultVersion)
+            // 旧版本写入不得回退已有结果版本。
+            reopened.updateResult(alice, "job-live", resultVersion = 3L, reviewRef = null, updatedAtMs = now + 20)
+            assertEquals(4L, reopened.loadByLive(alice, liveId)?.resultVersion)
+            assertFalse(
+                "缓存索引不得保存令牌或签名",
+                root.walkTopDown().filter { it.isFile }.any { file ->
+                    val text = file.readText()
+                    text.contains("access_token") || text.contains("signature") || text.contains("secret")
+                },
+            )
+        }
+    }
+
     private fun binding(operationId: String, taskId: String? = null, jobId: String? = null) = AiProjectBinding(
         operationId = operationId,
         projectId = "project-a",

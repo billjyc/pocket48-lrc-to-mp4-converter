@@ -8,6 +8,7 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCallResult
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilities
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateJobRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobStatus
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLiveLookup
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLoginRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReanalysisRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiServiceAddress
@@ -43,6 +44,12 @@ internal data class ReanalyzeCall(
     val request: AiReanalysisRequest,
 )
 
+internal data class LookupByLiveCall(
+    val server: AiServiceAddress,
+    val token: String,
+    val liveId: String,
+)
+
 internal class ScriptedAiMobileApi : AiMobileApi {
     val loginCalls = mutableListOf<Pair<AiServiceAddress, AiLoginRequest>>()
     val logoutCalls = mutableListOf<Pair<AiServiceAddress, String>>()
@@ -53,6 +60,7 @@ internal class ScriptedAiMobileApi : AiMobileApi {
     val createCalls = mutableListOf<CreateCall>()
     val statusCalls = mutableListOf<Pair<AiServiceAddress, String>>()
     val resultCalls = mutableListOf<Pair<AiServiceAddress, String>>()
+    val lookupByLiveCalls = mutableListOf<LookupByLiveCall>()
     val retryCalls = mutableListOf<JobKeyCall>()
     val cancelCalls = mutableListOf<JobKeyCall>()
     val reanalyzeCalls = mutableListOf<ReanalyzeCall>()
@@ -83,6 +91,9 @@ internal class ScriptedAiMobileApi : AiMobileApi {
     }
     var onResult: suspend (AiServiceAddress, String, String) -> AiCallResult<AiAnalysisResult> = { _, _, _ ->
         AiCallResult.Failure(com.pockt48.lrc_to_cc_video.domain.ai.model.AiFailure.InvalidRequest("未配置结果"))
+    }
+    var onLookupByLive: suspend (AiServiceAddress, String, String) -> AiCallResult<AiLiveLookup> = { _, _, _ ->
+        AiCallResult.Failure(com.pockt48.lrc_to_cc_video.domain.ai.model.AiFailure.InvalidRequest("未配置历史查询"))
     }
     var onRetry: suspend (AiServiceAddress, String, String, String) -> AiCallResult<AiJobStatus> = { _, _, _, _ ->
         AiCallResult.Failure(com.pockt48.lrc_to_cc_video.domain.ai.model.AiFailure.InvalidRequest("未配置重试"))
@@ -164,6 +175,15 @@ internal class ScriptedAiMobileApi : AiMobileApi {
     ): AiCallResult<AiAnalysisResult> {
         resultCalls += server to jobId
         return onResult(server, accessToken, jobId)
+    }
+
+    override suspend fun lookupAnalysisByLive(
+        server: AiServiceAddress,
+        accessToken: String,
+        liveId: String,
+    ): AiCallResult<AiLiveLookup> {
+        lookupByLiveCalls += LookupByLiveCall(server, accessToken, liveId)
+        return onLookupByLive(server, accessToken, liveId)
     }
 
     override suspend fun retryJob(

@@ -9,6 +9,7 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilities
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateJobRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiFailure
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobStatus
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLiveLookup
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLoginRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReanalysisRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiServiceAddress
@@ -127,6 +128,11 @@ class GatedAiMobileApiTest {
             accessToken: String,
             jobId: String,
         ): AiCallResult<AiAnalysisResult> = count()
+        override suspend fun lookupAnalysisByLive(
+            server: AiServiceAddress,
+            accessToken: String,
+            liveId: String,
+        ): AiCallResult<AiLiveLookup> = count()
         override suspend fun retryJob(
             server: AiServiceAddress,
             accessToken: String,
