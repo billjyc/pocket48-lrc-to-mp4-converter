@@ -66,15 +66,6 @@ internal object AiLabels {
         AiJobState.Cancelling -> "取消中"
         AiJobState.Cancelled -> "已取消"
     }
-
-    fun moduleState(state: AiModuleState): String = when (state) {
-        AiModuleState.Pending -> "等待处理"
-        AiModuleState.Running -> "处理中"
-        AiModuleState.Completed -> "已完成"
-        AiModuleState.Failed -> "失败"
-        AiModuleState.Skipped -> "已跳过"
-        AiModuleState.Cancelled -> "已取消"
-    }
 }
 
 internal object AiFormat {

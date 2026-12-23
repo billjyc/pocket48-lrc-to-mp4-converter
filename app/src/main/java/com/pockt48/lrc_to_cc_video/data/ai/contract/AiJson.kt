@@ -186,11 +186,4 @@ internal object AiJson {
     fun requireUniqueIds(items: List<String>, name: String) {
         if (items.size != items.toSet().size) throw AiContractException("字段 $name 存在重复 id")
     }
-
-    fun jsonText(value: Any?): String = when (value) {
-        null -> "null"
-        is JSONObject, is JSONArray -> value.toString()
-        is String -> JSONObject.quote(value)
-        else -> value.toString()
-    }
 }

@@ -5,7 +5,6 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiHighlight
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiHighlightReview
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReviewStatus
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiTimeRange
-import kotlin.math.roundToLong
 
 /** 审核与片段时间的纯规则：半开区间校验、新结果合并、输入解析与格式化。 */
 internal object AiHighlightReviewRules {
@@ -65,7 +64,4 @@ internal object AiHighlightReviewRules {
         val clamped = ms.coerceAtLeast(0)
         return "${clamped / 1_000}.${(clamped % 1_000).toString().padStart(3, '0')}"
     }
-
-    /** 把浮点秒转换为毫秒（用于播放位置等来源）。 */
-    fun secondsToMs(seconds: Float): Long = (seconds.toDouble() * 1000.0).roundToLong().coerceAtLeast(0L)
 }

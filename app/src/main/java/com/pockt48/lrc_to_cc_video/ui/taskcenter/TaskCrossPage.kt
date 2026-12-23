@@ -31,17 +31,6 @@ internal data class TaskActionRequest(
 internal object TaskActionRules {
     private val unknownCodes = setOf("export_result_unknown", "create_outcome_unknown")
 
-    fun detailActionOf(action: TaskAction): TaskDetailAction? = when (action) {
-        TaskAction.OpenResult -> TaskDetailAction.OpenResult
-        TaskAction.OpenProject -> TaskDetailAction.OpenProject
-        TaskAction.OpenSource -> TaskDetailAction.OpenSource
-        TaskAction.VerifyRequest -> TaskDetailAction.VerifyRequest
-        TaskAction.Recheck -> TaskDetailAction.Recheck
-        TaskAction.Retry -> TaskDetailAction.Retry
-        TaskAction.Resume -> TaskDetailAction.ResumeDownload
-        TaskAction.Cancel -> null
-    }
-
     private fun taskActionOf(action: TaskDetailAction): TaskAction = when (action) {
         TaskDetailAction.OpenResult -> TaskAction.OpenResult
         TaskDetailAction.OpenProject -> TaskAction.OpenProject

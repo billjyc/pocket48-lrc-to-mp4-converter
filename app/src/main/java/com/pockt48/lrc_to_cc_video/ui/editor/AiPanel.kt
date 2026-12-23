@@ -47,7 +47,6 @@ internal data class AiPanelCallbacks(
     val onOpenVideoPanel: () -> Unit,
     val onContinueEditing: () -> Unit,
     val onStartAnalysis: (() -> Unit)?,
-    val onViewVideoAi: (() -> Unit)? = null,
     val onOpenSettings: (() -> Unit)? = null,
     /** 面板内授权、进度、取消、重试与结果同步事件；全部转发到既有 AI ViewModel，不在此实现业务。 */
     val onAiEvent: ((AiEvent) -> Unit)? = null,
