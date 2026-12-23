@@ -5,6 +5,9 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudioDeclare
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCallResult
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilities
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilitiesState
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudHighlightReview
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewSnapshot
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateJobRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobSnapshot
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobStatus
@@ -87,6 +90,17 @@ internal interface AiRepository {
      * 且按 revision/result_version 单调合并写入本地缓存。
      */
     suspend fun lookupByLive(liveId: String): AiCallResult<AiLiveLookup>
+
+    /** AI-04 Review Fix 01：读取当前认证账号下某任务的云端逐条高光审核记录。 */
+    suspend fun highlightReviews(jobId: String): AiCallResult<AiCloudReviewSnapshot>
+
+    /** AI-04 Review Fix 01：以乐观并发与幂等键更新单条云端审核记录。 */
+    suspend fun updateHighlightReview(
+        jobId: String,
+        highlightId: String,
+        requestId: String,
+        request: AiCloudReviewUpdate,
+    ): AiCallResult<AiCloudHighlightReview>
 }
 
 /** 安全凭据存储：只保存当前登录账号的令牌与到期时间。 */

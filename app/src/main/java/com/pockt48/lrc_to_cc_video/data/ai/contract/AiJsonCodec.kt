@@ -7,6 +7,9 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudio
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudioDeclare
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudioProfile
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilities
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudHighlightReview
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewSnapshot
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateJobRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateOptions
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmaku
@@ -30,6 +33,8 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiPreferences
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiProvenance
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReanalysisRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReviewBudget
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReviewStatus
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiTimeRange
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiServiceAddress
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiSource
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiSourceIdentity
@@ -678,6 +683,103 @@ internal object AiJsonCodec {
             warnings = warnings,
             error = error,
             result = result,
+        )
+    }
+
+    // ---- Cloud highlight reviews (AI-04 Review Fix 01) ----
+
+    fun encodeHighlightReviewUpdate(request: AiCloudReviewUpdate): String {
+        AiJson.requireRange(request.expectedReviewVersion, 0, Long.MAX_VALUE, "expected_review_version")
+        AiJson.requireRange(request.baseResultVersion, 1, Long.MAX_VALUE, "base_result_version")
+        request.edited?.let { range ->
+            AiJson.requireRange(range.startMs, 0, MAX_DURATION_MS, "edited_start_ms")
+            AiJson.requireRange(range.endMs, 1, MAX_DURATION_MS, "edited_end_ms")
+            if (range.endMs <= range.startMs) throw AiContractException("编辑区间非法")
+        }
+        return JSONObject()
+            .put("expected_review_version", request.expectedReviewVersion)
+            .put("base_result_version", request.baseResultVersion)
+            .put("status", request.status.wire)
+            .apply {
+                request.edited?.let { range ->
+                    put("edited_start_ms", range.startMs)
+                    put("edited_end_ms", range.endMs)
+                }
+            }
+            .toString()
+    }
+
+    fun decodeHighlightReview(json: String): AiCloudHighlightReview =
+        decodeCloudReview(AiJson.parseObject(json))
+
+    fun decodeHighlightReviews(json: String): AiCloudReviewSnapshot {
+        val obj = AiJson.parseObject(json)
+        AiJson.checkKeys(obj, setOf("schema_version", "job_id", "result_version", "reviews"))
+        requireSchemaVersion(AiJson.int(obj, "schema_version"))
+        val jobId = AiJson.string(obj, "job_id")
+        AiJson.requireLength(jobId, 1, 128, "job_id")
+        val resultVersion = AiJson.long(obj, "result_version")
+        AiJson.requireRange(resultVersion, 0, null, "result_version")
+        val array = AiJson.array(obj, "reviews")
+        AiJson.requireMaxItems(array.length(), 100, "reviews")
+        val reviews = ArrayList<AiCloudHighlightReview>(array.length())
+        for (index in 0 until array.length()) {
+            val item = array.opt(index)
+            if (item !is JSONObject) throw AiContractException("reviews[$index] 必须为对象")
+            reviews += decodeCloudReview(item)
+        }
+        return AiCloudReviewSnapshot(jobId = jobId, resultVersion = resultVersion, reviews = reviews)
+    }
+
+    private fun decodeCloudReview(obj: JSONObject): AiCloudHighlightReview {
+        AiJson.checkKeys(
+            obj,
+            required = setOf(
+                "highlight_id",
+                "status",
+                "base_result_version",
+                "result_version",
+                "review_version",
+                "updated_at_ms",
+            ),
+            optional = setOf("edited_start_ms", "edited_end_ms", "conflict"),
+        )
+        val highlightId = AiJson.string(obj, "highlight_id")
+        AiJson.requireLength(highlightId, 1, 128, "highlight_id")
+        val statusWire = AiJson.string(obj, "status")
+        val status = AiReviewStatus.fromWire(statusWire)
+            ?: throw AiContractException("status 非法：$statusWire")
+        val hasStart = obj.has("edited_start_ms") && !obj.isNull("edited_start_ms")
+        val hasEnd = obj.has("edited_end_ms") && !obj.isNull("edited_end_ms")
+        if (hasStart != hasEnd) throw AiContractException("编辑区间不完整")
+        val edited = if (hasStart && hasEnd) {
+            val start = AiJson.long(obj, "edited_start_ms")
+            val end = AiJson.long(obj, "edited_end_ms")
+            AiJson.requireRange(start, 0, MAX_DURATION_MS, "edited_start_ms")
+            AiJson.requireRange(end, 1, MAX_DURATION_MS, "edited_end_ms")
+            if (end <= start) throw AiContractException("编辑区间非法")
+            AiTimeRange(start, end)
+        } else {
+            null
+        }
+        val base = AiJson.long(obj, "base_result_version")
+            .also { AiJson.requireRange(it, 1, null, "base_result_version") }
+        val resultVersion = AiJson.long(obj, "result_version")
+            .also { AiJson.requireRange(it, 1, null, "result_version") }
+        val reviewVersion = AiJson.long(obj, "review_version")
+            .also { AiJson.requireRange(it, 1, null, "review_version") }
+        val updatedAt = AiJson.long(obj, "updated_at_ms")
+            .also { AiJson.requireRange(it, 0, null, "updated_at_ms") }
+        val conflict = AiJson.optString(obj, "conflict")
+        return AiCloudHighlightReview(
+            highlightId = highlightId,
+            status = status,
+            edited = edited,
+            baseResultVersion = base,
+            resultVersion = resultVersion,
+            reviewVersion = reviewVersion,
+            updatedAtMs = updatedAt,
+            conflict = conflict,
         )
     }
 

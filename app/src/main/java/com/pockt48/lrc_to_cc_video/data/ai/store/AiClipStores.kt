@@ -60,6 +60,10 @@ internal object AiClipCodec {
                 put("status", review.status.wire)
                 put("source_result_version", review.sourceResultVersion)
                 put("updated_at_ms", review.updatedAtMs)
+                if (review.reviewVersion > 0) put("review_version", review.reviewVersion)
+                if (review.baseResultVersion > 0) put("base_result_version", review.baseResultVersion)
+                if (review.pendingSync) put("pending_sync", true)
+                review.pendingRequestId?.let { put("pending_request_id", it) }
             })
         }
         return JSONObject().apply {
@@ -115,6 +119,11 @@ internal object AiClipCodec {
                 status = AiReviewStatus.fromWire(item.getString("status")) ?: error("未知审核状态"),
                 sourceResultVersion = item.getLong("source_result_version"),
                 updatedAtMs = item.getLong("updated_at_ms"),
+                reviewVersion = item.optLong("review_version", 0L),
+                baseResultVersion = item.optLong("base_result_version", 0L),
+                pendingSync = item.optBoolean("pending_sync", false),
+                pendingRequestId = item.optString("pending_request_id")
+                    .takeIf { item.has("pending_request_id") && it.isNotBlank() },
             )
         }
         val danmaku = root.optJSONObject("danmaku")?.let { inline ->

@@ -21,10 +21,12 @@ internal data class AiTimeRange(
 }
 
 /**
- * 单个高光的本地审核记录：
+ * 单个高光的审核记录：
  * - [original] 保存当前结果版本的 AI 推荐区间（审计信息）；
  * - [edited] 仅保存用户修改后的区间（null 表示沿用推荐区间）；
- * - [sourceResultVersion] 记录该记录对应的分析结果版本。
+ * - [sourceResultVersion] 记录该记录对应的分析结果版本；
+ * - [reviewVersion] 为云端审核记录版本；0 表示尚未同步到云端；
+ * - [pendingSync]/[pendingRequestId] 标记本地离线编辑与稳定幂等键，网络恢复后重试同步。
  */
 internal data class AiHighlightReview(
     val highlightId: String,
@@ -33,7 +35,38 @@ internal data class AiHighlightReview(
     val status: AiReviewStatus = AiReviewStatus.Pending,
     val sourceResultVersion: Long = 0L,
     val updatedAtMs: Long = 0L,
+    val reviewVersion: Long = 0L,
+    val baseResultVersion: Long = 0L,
+    val pendingSync: Boolean = false,
+    val pendingRequestId: String? = null,
 ) {
     val effective: AiTimeRange get() = edited ?: original
     val modified: Boolean get() = edited != null && edited != original
 }
+
+/** 云端逐条高光审核记录（D1）。 */
+internal data class AiCloudHighlightReview(
+    val highlightId: String,
+    val status: AiReviewStatus,
+    val edited: AiTimeRange? = null,
+    val baseResultVersion: Long,
+    val resultVersion: Long,
+    val reviewVersion: Long,
+    val updatedAtMs: Long,
+    val conflict: String? = null,
+)
+
+/** 云端审核列表快照。 */
+internal data class AiCloudReviewSnapshot(
+    val jobId: String,
+    val resultVersion: Long,
+    val reviews: List<AiCloudHighlightReview>,
+)
+
+/** 单条审核记录更新请求。 */
+internal data class AiCloudReviewUpdate(
+    val expectedReviewVersion: Long,
+    val baseResultVersion: Long,
+    val status: AiReviewStatus,
+    val edited: AiTimeRange? = null,
+)

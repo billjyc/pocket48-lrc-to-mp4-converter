@@ -11,6 +11,9 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudioDeclare
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCallResult
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilities
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilitiesState
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudHighlightReview
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewSnapshot
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateJobRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmaku
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiFailure
@@ -532,6 +535,59 @@ internal class DefaultAiRepository(
                         is AiCallResult.Success -> AiCallResult.Success(
                             lookup.copy(snapshot = merged.value),
                         )
+                    }
+                }
+            }
+        }
+    }
+
+    override suspend fun highlightReviews(jobId: String): AiCallResult<AiCloudReviewSnapshot> {
+        if (jobId.isBlank()) return AiCallResult.Failure(AiFailure.InvalidRequest("任务 ID 为空"))
+        return authorizedCall { auth ->
+            when (val result = api.highlightReviews(auth.scope.server, auth.token, jobId)) {
+                is AiCallResult.Failure -> result
+                is AiCallResult.Success -> {
+                    if (result.value.jobId != jobId) {
+                        AiCallResult.Failure(AiFailure.InvalidResponse("任务 ID 不一致"))
+                    } else {
+                        result
+                    }
+                }
+            }
+        }
+    }
+
+    override suspend fun updateHighlightReview(
+        jobId: String,
+        highlightId: String,
+        requestId: String,
+        request: AiCloudReviewUpdate,
+    ): AiCallResult<AiCloudHighlightReview> {
+        if (jobId.isBlank() || highlightId.isBlank()) {
+            return AiCallResult.Failure(AiFailure.InvalidRequest("任务或高光 ID 为空"))
+        }
+        if (!AiJsonCodec.isValidIdempotencyKey(requestId)) {
+            return AiCallResult.Failure(AiFailure.InvalidRequest("Idempotency-Key 非法"))
+        }
+        val encoded = encodeOrFailure { AiJsonCodec.encodeHighlightReviewUpdate(request) }
+        if (encoded is AiCallResult.Failure) return encoded
+        return authorizedCall { auth ->
+            when (
+                val result = api.updateHighlightReview(
+                    server = auth.scope.server,
+                    accessToken = auth.token,
+                    jobId = jobId,
+                    highlightId = highlightId,
+                    idempotencyKey = requestId,
+                    request = request,
+                )
+            ) {
+                is AiCallResult.Failure -> result
+                is AiCallResult.Success -> {
+                    if (result.value.highlightId != highlightId) {
+                        AiCallResult.Failure(AiFailure.InvalidResponse("高光 ID 不一致"))
+                    } else {
+                        result
                     }
                 }
             }

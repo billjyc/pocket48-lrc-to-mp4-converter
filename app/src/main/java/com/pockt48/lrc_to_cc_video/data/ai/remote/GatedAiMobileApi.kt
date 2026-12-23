@@ -6,6 +6,9 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAnalysisResult
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudioDeclare
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCallResult
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilities
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudHighlightReview
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewSnapshot
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateJobRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiFailure
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobStatus
@@ -126,4 +129,25 @@ internal class GatedAiMobileApi(
         request: AiReanalysisRequest,
     ): AiCallResult<AiJobStatus> =
         if (permits(server)) delegate.reanalyzeHighlights(server, accessToken, jobId, idempotencyKey, request) else disabled
+
+    override suspend fun highlightReviews(
+        server: AiServiceAddress,
+        accessToken: String,
+        jobId: String,
+    ): AiCallResult<AiCloudReviewSnapshot> =
+        if (permits(server)) delegate.highlightReviews(server, accessToken, jobId) else disabled
+
+    override suspend fun updateHighlightReview(
+        server: AiServiceAddress,
+        accessToken: String,
+        jobId: String,
+        highlightId: String,
+        idempotencyKey: String,
+        request: AiCloudReviewUpdate,
+    ): AiCallResult<AiCloudHighlightReview> =
+        if (permits(server)) {
+            delegate.updateHighlightReview(server, accessToken, jobId, highlightId, idempotencyKey, request)
+        } else {
+            disabled
+        }
 }

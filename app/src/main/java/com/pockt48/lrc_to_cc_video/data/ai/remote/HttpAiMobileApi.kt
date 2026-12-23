@@ -7,6 +7,9 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAnalysisResult
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudioDeclare
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCallResult
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilities
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudHighlightReview
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewSnapshot
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateJobRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiFailure
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobStatus
@@ -270,6 +273,62 @@ internal class HttpAiMobileApi @Inject constructor(
                     else -> errorResponse(response.value)
                 }
             }
+        }
+    }
+
+    override suspend fun highlightReviews(
+        server: AiServiceAddress,
+        accessToken: String,
+        jobId: String,
+    ): AiCallResult<AiCloudReviewSnapshot> {
+        if (jobId.isBlank()) return AiCallResult.Failure(AiFailure.InvalidRequest("任务 ID 为空"))
+        val httpRequest = authenticated(
+            server,
+            accessToken,
+            "analysis-jobs",
+            jobId,
+            "highlight-reviews",
+        ).get().build()
+        return when (val response = execute(httpRequest)) {
+            is AiCallResult.Failure -> response
+            is AiCallResult.Success -> decodeBody(response.value, EXPECTED_OK, AiJsonCodec::decodeHighlightReviews)
+        }
+    }
+
+    override suspend fun updateHighlightReview(
+        server: AiServiceAddress,
+        accessToken: String,
+        jobId: String,
+        highlightId: String,
+        idempotencyKey: String,
+        request: AiCloudReviewUpdate,
+    ): AiCallResult<AiCloudHighlightReview> {
+        if (jobId.isBlank() || highlightId.isBlank()) {
+            return AiCallResult.Failure(AiFailure.InvalidRequest("任务或高光 ID 为空"))
+        }
+        if (!AiJsonCodec.isValidIdempotencyKey(idempotencyKey)) {
+            return AiCallResult.Failure(AiFailure.InvalidRequest("Idempotency-Key 非法"))
+        }
+        val body = try {
+            AiJsonCodec.encodeHighlightReviewUpdate(request)
+        } catch (error: AiContractException) {
+            return AiCallResult.Failure(AiFailure.InvalidRequest(error.message ?: "审核请求非法"))
+        }
+        val httpRequest = authenticated(
+            server,
+            accessToken,
+            "analysis-jobs",
+            jobId,
+            "highlight-reviews",
+            highlightId,
+        )
+            .header(IDEMPOTENCY_KEY, idempotencyKey)
+            .header("Content-Type", "application/json")
+            .put(jsonBody(body))
+            .build()
+        return when (val response = execute(httpRequest)) {
+            is AiCallResult.Failure -> response
+            is AiCallResult.Success -> decodeBody(response.value, EXPECTED_OK, AiJsonCodec::decodeHighlightReview)
         }
     }
 

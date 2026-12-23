@@ -1,6 +1,8 @@
 package com.pockt48.lrc_to_cc_video.data.ai.contract
 
 import com.pockt48.lrc_to_cc_video.data.ai.AiTestFixtures
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudHighlightReview
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateOptions
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmaku
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmakuItem
@@ -11,6 +13,8 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLoginRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiModuleState
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiPreferences
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReviewBudget
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReviewStatus
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiTimeRange
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -405,6 +409,84 @@ class AiJsonCodecTest {
         }
         assertThrows(AiContractException::class.java) {
             AiJsonCodec.decodeToken("""{"access_token":"t","token_type":"Basic","expires_at_ms":1}""")
+        }
+    }
+
+    @Test
+    fun encodesAndDecodesCloudHighlightReviewContractStrictly() {
+        val update = AiCloudReviewUpdate(
+            expectedReviewVersion = 2,
+            baseResultVersion = 3,
+            status = AiReviewStatus.Adopted,
+            edited = AiTimeRange(12_000, 30_000),
+        )
+        val encoded = JSONObject(AiJsonCodec.encodeHighlightReviewUpdate(update))
+        assertEquals(
+            setOf(
+                "expected_review_version",
+                "base_result_version",
+                "status",
+                "edited_start_ms",
+                "edited_end_ms",
+            ),
+            encoded.keys().asSequence().toSet(),
+        )
+        assertEquals(2L, encoded.getLong("expected_review_version"))
+        assertEquals(3L, encoded.getLong("base_result_version"))
+        assertEquals("adopted", encoded.getString("status"))
+        assertEquals(12_000L, encoded.getLong("edited_start_ms"))
+
+        val cleared = JSONObject(
+            AiJsonCodec.encodeHighlightReviewUpdate(update.copy(edited = null)),
+        )
+        assertEquals(
+            setOf("expected_review_version", "base_result_version", "status"),
+            cleared.keys().asSequence().toSet(),
+        )
+        assertThrows(AiContractException::class.java) {
+            AiJsonCodec.encodeHighlightReviewUpdate(update.copy(edited = AiTimeRange(20, 10)))
+        }
+        assertThrows(AiContractException::class.java) {
+            AiJsonCodec.encodeHighlightReviewUpdate(update.copy(baseResultVersion = 0))
+        }
+
+        val snapshot = AiJsonCodec.decodeHighlightReviews(
+            """{"schema_version":1,"job_id":"job_1","result_version":3,"reviews":[{"highlight_id":"h1","status":"adopted","edited_start_ms":12000,"edited_end_ms":30000,"base_result_version":2,"result_version":3,"review_version":4,"updated_at_ms":99},{"highlight_id":"h2","status":"pending","base_result_version":3,"result_version":3,"review_version":1,"updated_at_ms":98,"conflict":"range_invalid"}]}""",
+        )
+        assertEquals("job_1", snapshot.jobId)
+        assertEquals(3L, snapshot.resultVersion)
+        assertEquals(2, snapshot.reviews.size)
+        assertEquals(
+            AiCloudHighlightReview(
+                highlightId = "h1",
+                status = AiReviewStatus.Adopted,
+                edited = AiTimeRange(12_000, 30_000),
+                baseResultVersion = 2,
+                resultVersion = 3,
+                reviewVersion = 4,
+                updatedAtMs = 99,
+            ),
+            snapshot.reviews[0],
+        )
+        assertEquals("range_invalid", snapshot.reviews[1].conflict)
+        assertNull(snapshot.reviews[1].edited)
+        assertEquals(snapshot.reviews[0], AiJsonCodec.decodeHighlightReview(
+            """{"highlight_id":"h1","status":"adopted","edited_start_ms":12000,"edited_end_ms":30000,"base_result_version":2,"result_version":3,"review_version":4,"updated_at_ms":99}""",
+        ))
+        assertThrows(AiContractException::class.java) {
+            AiJsonCodec.decodeHighlightReviews(
+                """{"schema_version":1,"job_id":"job_1","result_version":3,"reviews":[{"highlight_id":"h1","status":"adopted","edited_start_ms":12000,"base_result_version":2,"result_version":3,"review_version":4,"updated_at_ms":99}]}""",
+            )
+        }
+        assertThrows(AiContractException::class.java) {
+            AiJsonCodec.decodeHighlightReviews(
+                """{"schema_version":1,"job_id":"job_1","result_version":3,"reviews":[],"extra":1}""",
+            )
+        }
+        assertThrows(AiContractException::class.java) {
+            AiJsonCodec.decodeHighlightReview(
+                """{"highlight_id":"h1","status":"unknown","base_result_version":2,"result_version":3,"review_version":4,"updated_at_ms":99}""",
+            )
         }
     }
 

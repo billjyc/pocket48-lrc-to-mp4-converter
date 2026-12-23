@@ -31,6 +31,8 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -132,6 +134,42 @@ class AiClipStoresTest {
         // 记录 job_id 不匹配也视为不可读。
         file.writeText(AiClipCodec.encodeReviews("other-job", source, reviews))
         assertTrue(store.load(scopeA, "job") is AiHighlightReviewLoad.Unreadable)
+    }
+
+    @Test
+    fun reviewStorePersistsCloudMetadataAndDecodesLegacyFiles() = runTest {
+        val store = FileAiHighlightReviewStore(root, StandardTestDispatcher(testScheduler))
+        val source = AiSourceIdentity("local", "fp", 901_000L)
+        val pending = AiHighlightReview(
+            highlightId = "h1",
+            original = AiTimeRange(11_000, 41_000),
+            edited = AiTimeRange(12_000, 30_000),
+            status = AiReviewStatus.Adopted,
+            sourceResultVersion = 3,
+            updatedAtMs = 7,
+            reviewVersion = 2,
+            baseResultVersion = 2,
+            pendingSync = true,
+            pendingRequestId = "op-1",
+        )
+        store.save(scopeA, "job-meta", source, listOf(pending))
+        val loaded = store.load(scopeA, "job-meta")
+        assertTrue(loaded is AiHighlightReviewLoad.Found)
+        assertEquals(listOf(pending), (loaded as AiHighlightReviewLoad.Found).reviews)
+
+        // 旧版本文件缺少同步字段时保持可读并默认未同步版本 0。
+        val legacy = File(File(root, sha256Hex(scopeA.key())), "${sha256Hex("job-legacy")}.json")
+        legacy.parentFile?.mkdirs()
+        legacy.writeText(
+            """{"version":1,"job_id":"job-legacy","source_id":"local","source_fingerprint":"fp","duration_ms":901000,"reviews":[{"highlight_id":"h1","original_start_ms":11000,"original_end_ms":41000,"edited_start_ms":12000,"edited_end_ms":30000,"status":"adopted","source_result_version":2,"updated_at_ms":5}]}""",
+            Charsets.UTF_8,
+        )
+        val old = store.load(scopeA, "job-legacy") as AiHighlightReviewLoad.Found
+        assertEquals(0L, old.reviews.single().reviewVersion)
+        assertEquals(0L, old.reviews.single().baseResultVersion)
+        assertFalse(old.reviews.single().pendingSync)
+        assertNull(old.reviews.single().pendingRequestId)
+        assertEquals(AiTimeRange(12_000, 30_000), old.reviews.single().edited)
     }
 
     @Test

@@ -259,6 +259,15 @@ print(json.dumps(result, ensure_ascii=False))
                     "SELECT grant_id,policy,generation,state,authorized_scope_json,job_id,owner_id,consumed_ms FROM mobile_authorization_grants ORDER BY generation"
                 )]
             ledger_ops = c.execute("SELECT COUNT(*) FROM mobile_operation_ledger").fetchone()[0] if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mobile_operation_ledger'").fetchone() else None
+            reviews = []
+            if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mobile_highlight_reviews'").fetchone():
+                reviews = [dict(r) for r in c.execute(
+                    """SELECT job_id, highlight_id, owner_id, status, edited_start_ms, edited_end_ms,
+                    base_result_version, result_version, review_version, updated_at_ms
+                    FROM mobile_highlight_reviews ORDER BY job_id, highlight_id"""
+                )]
+            highlight_runs = c.execute("SELECT COUNT(*) FROM mobile_highlight_runs").fetchone()[0]
+            highlight_actions = c.execute("SELECT COUNT(*) FROM mobile_highlight_actions").fetchone()[0]
         return {
             "jobs": jobs,
             "jobs_count": len(jobs),
@@ -269,6 +278,9 @@ print(json.dumps(result, ensure_ascii=False))
             "stages": stages,
             "grants": grants,
             "operation_ledger_rows": ledger_ops,
+            "reviews": reviews,
+            "highlight_runs": highlight_runs,
+            "highlight_actions": highlight_actions,
             "results": [
                 {
                     "job_id": r["job_id"],
@@ -407,6 +419,8 @@ def main():
                 "complete_upload": main_sb.proxy_count_prefix("POST", "/api/mobile/v1/uploads/audio/"),
                 "create_job": main_sb.proxy_count("POST", "/analysis-jobs"),
                 "by_live": main_sb.proxy_count_prefix("GET", "/api/mobile/v1/analysis-jobs/by-live/"),
+                "review_get": main_sb.proxy_count("GET", f"/analysis-jobs/{p1['jobId']}/highlight-reviews"),
+                "review_put": main_sb.proxy_count_prefix("PUT", f"/api/mobile/v1/analysis-jobs/{p1['jobId']}/highlight-reviews/"),
                 "mock_oss_put": main_sb.proxy_count_prefix("PUT", "/mock-oss/"),
             },
         }
@@ -414,12 +428,26 @@ def main():
         assert host_p1["proxy"]["upload_grant"] == 1
         assert host_p1["proxy"]["create_job"] == 1
         assert host_p1["proxy"]["by_live"] == 0
+        assert host_p1["proxy"]["review_put"] == 1
+        assert host_p1["proxy"]["review_get"] >= 1
         assert host_p1["db"]["jobs"][0]["live_id"] == LIVE_ID
         assert host_p1["provider_calls"].get("asr_submit") == 1
         assert host_p1["provider_calls"].get("asr_result") == 1
         assert host_p1["provider_calls"].get("llm_summary") == 1
         assert host_p1["provider_calls"].get("llm_highlight") == 1
         assert p1["reviewPersistedLocally"] is True
+        assert p1["cloudReviewPersisted"] is True
+        assert p1["cloudReviewVersion"] == 1
+        assert len(host_p1["db"]["reviews"]) == 1
+        persisted_review = host_p1["db"]["reviews"][0]
+        assert persisted_review["highlight_id"] == p1["highlightId"]
+        assert persisted_review["status"] == "adopted"
+        assert persisted_review["edited_start_ms"] == p1["editedStartMs"]
+        assert persisted_review["edited_end_ms"] == p1["editedEndMs"]
+        assert persisted_review["base_result_version"] == p1["resultVersion"]
+        assert persisted_review["result_version"] == p1["resultVersion"]
+        assert persisted_review["review_version"] == 1
+        assert persisted_review["owner_id"]
         report["main"] = {"phase1": p1, "host_phase1": host_p1}
 
         print("== main: real adb uninstall + reinstall")
@@ -446,19 +474,30 @@ def main():
                 "complete_upload": main_sb.proxy_count_prefix("POST", "/api/mobile/v1/uploads/audio/"),
                 "create_job": main_sb.proxy_count("POST", "/analysis-jobs"),
                 "by_live": main_sb.proxy_count_prefix("GET", "/api/mobile/v1/analysis-jobs/by-live/"),
+                "review_get": main_sb.proxy_count("GET", f"/analysis-jobs/{p1['jobId']}/highlight-reviews"),
+                "review_put": main_sb.proxy_count_prefix("PUT", f"/api/mobile/v1/analysis-jobs/{p1['jobId']}/highlight-reviews/"),
                 "mock_oss_put": main_sb.proxy_count_prefix("PUT", "/mock-oss/"),
             },
         }
         assert p2["localDataCleared"] is True
         assert p2["bobLookupStatus"] == "not_found" and p2["bobLeakedJobId"] is False and p2["bobSyncRejected"] is True
+        assert p2["bobReviewRejected"] is True
         assert p2["aliceReloginRecovered"] is True and p2["summaryHashMatched"] and p2["highlightsHashMatched"]
+        assert p2["cloudReviewRecovered"] is True
+        assert p2["localReviewRecovered"] is True
+        assert p2["reviewMatchesExactly"] is True
+        assert p2["restoredEditedStartMs"] == p1["editedStartMs"]
+        assert p2["restoredEditedEndMs"] == p1["editedEndMs"]
         assert p2["jobId"] == p1["jobId"] and p2["resultVersion"] == p1["resultVersion"]
         assert host_p2["provider_calls"] == {}, host_p2["provider_calls"]
         assert host_p2["proxy"]["upload_grant"] == 0
         assert host_p2["proxy"]["create_job"] == 0
+        assert host_p2["proxy"]["review_put"] == 0
+        assert host_p2["proxy"]["review_get"] >= 2
         assert host_p2["db"]["jobs_count"] == 1
         assert host_p2["db"]["uploads"] == before_phase2["uploads"] == 1
         assert host_p2["db"]["budget"] == before_phase2["budget"], (host_p2["db"]["budget"], before_phase2["budget"])
+        assert host_p2["db"]["reviews"] == before_phase2["reviews"]
         report["main"].update({
             "uninstall": uninstall_info,
             "phase2": p2,
@@ -501,18 +540,28 @@ def main():
                 "upload_grant": main_sb.proxy_count("POST", "/uploads/audio"),
                 "create_job": main_sb.proxy_count("POST", "/analysis-jobs"),
                 "by_live": main_sb.proxy_count_prefix("GET", "/api/mobile/v1/analysis-jobs/by-live/"),
+                "review_get": main_sb.proxy_count("GET", f"/analysis-jobs/{p1['jobId']}/highlight-reviews"),
+                "review_put": main_sb.proxy_count_prefix("PUT", f"/api/mobile/v1/analysis-jobs/{p1['jobId']}/highlight-reviews/"),
             },
             "db": main_sb.db_summary(),
         }
         assert restart["summaryHashMatched"] is True
+        assert restart["cloudReviewRecovered"] is True
+        assert restart["reviewEditedStartMs"] == p1["editedStartMs"]
+        assert restart["reviewEditedEndMs"] == p1["editedEndMs"]
+        assert restart["reviewStatus"] == "adopted"
         assert host_restart["provider_calls"] == {}
         assert host_restart["proxy"]["upload_grant"] == 0 and host_restart["proxy"]["create_job"] == 0
+        assert host_restart["proxy"]["review_get"] >= 1
+        assert host_restart["proxy"]["review_put"] == 0
         assert host_restart["db"]["jobs_count"] == 1
+        assert host_restart["db"]["reviews"] == before_phase2["reviews"]
         report["main"].update({"restart": restart, "host_restart": host_restart})
 
         print("== main legacy-gate reanalysis: authorization scope enforcement check")
-        results_before = {r["result_version"]: r["payload_sha256"] for r in main_sb.db_summary()["results"]}
-        budget_before = main_sb.db_summary()["budget"]
+        before_legacy = main_sb.db_summary()
+        results_before = {r["result_version"]: r["payload_sha256"] for r in before_legacy["results"]}
+        budget_before = before_legacy["budget"]
         main_sb.reset_provider_counts(); main_sb.reset_proxy_log()
         legacy_gate = run_phase(
             main_sb,
@@ -528,26 +577,92 @@ def main():
                 "upload_grant": main_sb.proxy_count("POST", "/uploads/audio"),
                 "create_job": main_sb.proxy_count("POST", "/analysis-jobs"),
                 "reanalyze": main_sb.proxy_count_prefix("POST", "/api/mobile/v1/analysis-jobs/"),
+                "review_put": main_sb.proxy_count_prefix("PUT", f"/api/mobile/v1/analysis-jobs/{p1['jobId']}/highlight-reviews/"),
             },
             "db": main_sb.db_summary(),
             "worker_log_scope_mismatch_count": (main_sb.logs / "worker.log").read_text(encoding="utf-8", errors="ignore").count("authorization_scope_mismatch"),
         }
         results_after = {r["result_version"]: r["payload_sha256"] for r in host_legacy_gate["db"]["results"]}
+        assert legacy_gate["reanalyzeRejected"] is True
+        assert legacy_gate["reanalyzeHttpStatus"] == 403
+        assert legacy_gate["reanalyzeErrorCode"] == "authorization_scope_mismatch"
+        assert legacy_gate["lookupAfterStatus"] == "completed"
+        assert legacy_gate["lookupAfterJobStatus"] == "completed"
+        assert legacy_gate["lookupAfterVersion"] == p1["resultVersion"]
         assert host_legacy_gate["provider_calls"] == {}
         assert host_legacy_gate["proxy"]["upload_grant"] == 0
         assert host_legacy_gate["proxy"]["create_job"] == 0
+        assert host_legacy_gate["proxy"]["reanalyze"] == 1
+        assert host_legacy_gate["proxy"]["review_put"] == 0
+        assert host_legacy_gate["worker_log_scope_mismatch_count"] == 0
         assert host_legacy_gate["db"]["jobs_count"] == 1
+        assert host_legacy_gate["db"]["jobs"][0]["state"] == "completed"
+        assert host_legacy_gate["db"]["jobs"][0]["result_version"] == p1["resultVersion"]
         assert host_legacy_gate["db"]["budget"] == budget_before
         assert results_after == results_before
+        assert host_legacy_gate["db"]["reviews"] == before_legacy["reviews"]
+        assert host_legacy_gate["db"]["highlight_actions"] == before_legacy["highlight_actions"] == 0
+        assert host_legacy_gate["db"]["highlight_runs"] == before_legacy["highlight_runs"]
         report["main"].update({
             "legacy_gate_reanalysis": legacy_gate,
             "host_legacy_gate_reanalysis": host_legacy_gate,
-            "legacy_gate_reanalysis_defect": {
-                "observed": "旧 v1 授权范围不含 highlight_reanalysis；API 接受并入队，但 Worker 拒绝执行 authorization_scope_mismatch，任务停留在 queued",
-                "scopeMismatchLogged": host_legacy_gate["worker_log_scope_mismatch_count"] > 0,
+            "legacy_gate_reanalysis_fix": {
+                "observed": "legacy v1 授权不包含 highlight_reanalysis；API 在入队前直接 403 authorization_scope_mismatch 拒绝，未创建 queued 任务",
+                "reanalyzeRejected": legacy_gate["reanalyzeRejected"],
+                "scopeMismatchLogged": host_legacy_gate["worker_log_scope_mismatch_count"],
                 "providerCalls": host_legacy_gate["provider_calls"],
-                "resultVersionsUnchanged": True,
+                "resultVersionsUnchanged": results_after == results_before,
             },
+        })
+
+        print("== main review conflict: two devices concurrently edit the same review")
+        before_conflict = main_sb.db_summary()
+        results_before_conflict = {r["result_version"]: r["payload_sha256"] for r in before_conflict["results"]}
+        budget_before_conflict = before_conflict["budget"]
+        main_sb.reset_provider_counts(); main_sb.reset_proxy_log()
+        conflict = run_phase(
+            main_sb,
+            "reviewConflictBetweenTwoDevicesKeepsNewerVersion",
+            "review-conflict",
+            extra2,
+            "review-conflict.json",
+        )
+        host_conflict = {
+            "provider_calls": main_sb.provider_counts(),
+            "proxy": {
+                "upload_grant": main_sb.proxy_count("POST", "/uploads/audio"),
+                "create_job": main_sb.proxy_count("POST", "/analysis-jobs"),
+                "review_get": main_sb.proxy_count("GET", f"/analysis-jobs/{p1['jobId']}/highlight-reviews"),
+                "review_put": main_sb.proxy_count_prefix("PUT", f"/api/mobile/v1/analysis-jobs/{p1['jobId']}/highlight-reviews/"),
+            },
+            "db": main_sb.db_summary(),
+        }
+        results_after_conflict = {r["result_version"]: r["payload_sha256"] for r in host_conflict["db"]["results"]}
+        assert conflict["deviceBStaleConflictStatus"] == 409
+        assert conflict["deviceBStaleConflictCode"] == "review_conflict"
+        assert conflict["deviceALateConflictStatus"] == 409
+        assert conflict["deviceALateConflictCode"] == "review_conflict"
+        assert conflict["newerVersionPreserved"] is True
+        assert conflict["finalEditedStartMs"] == 1700 and conflict["finalEditedEndMs"] == 4300
+        assert conflict["finalEditedStartMs"] != p1["editedStartMs"]
+        assert conflict["finalReviewVersion"] == conflict["initialReviewVersion"] + 2
+        assert host_conflict["provider_calls"] == {}
+        assert host_conflict["proxy"]["upload_grant"] == 0 and host_conflict["proxy"]["create_job"] == 0
+        assert host_conflict["proxy"]["review_put"] == 4
+        assert host_conflict["proxy"]["review_get"] >= 3
+        assert host_conflict["db"]["jobs_count"] == 1
+        assert host_conflict["db"]["jobs"][0]["state"] == "completed"
+        assert results_after_conflict == results_before_conflict
+        assert host_conflict["db"]["budget"] == budget_before_conflict
+        conflict_reviews = host_conflict["db"]["reviews"]
+        assert len(conflict_reviews) == 1
+        assert conflict_reviews[0]["edited_start_ms"] == 1700
+        assert conflict_reviews[0]["edited_end_ms"] == 4300
+        assert conflict_reviews[0]["review_version"] == conflict["finalReviewVersion"]
+        assert conflict_reviews[0]["status"] == "adopted"
+        report["main"].update({
+            "review_conflict": conflict,
+            "host_review_conflict": host_conflict,
         })
     finally:
         main_sb.stop("api"); main_sb.stop("worker"); main_sb.stop("proxy")
@@ -689,6 +804,10 @@ def main():
         }
         assert host_rp1["db"]["jobs_count"] == 1
         assert host_rp1["db"]["jobs"][0]["live_id"] == LIVE_ID
+        assert rp1["cloudReviewPersisted"] is True and rp1["cloudReviewVersion"] == 1
+        assert len(host_rp1["db"]["reviews"]) == 1
+        assert host_rp1["db"]["reviews"][0]["edited_start_ms"] == rp1["editedStartMs"]
+        assert host_rp1["db"]["reviews"][0]["edited_end_ms"] == rp1["editedEndMs"]
         print("== reanalysis: uninstall + reinstall recovery, then explicit reanalysis")
         uninstall_verified()
         reinstall_fresh(re_sb, push_source=True)
@@ -708,15 +827,25 @@ def main():
                 "upload_grant": re_sb.proxy_count("POST", "/uploads/audio"),
                 "create_job": re_sb.proxy_count("POST", "/analysis-jobs"),
                 "by_live": re_sb.proxy_count_prefix("GET", "/api/mobile/v1/analysis-jobs/by-live/"),
+                "review_get": re_sb.proxy_count("GET", f"/analysis-jobs/{rp1['jobId']}/highlight-reviews"),
+                "review_put": re_sb.proxy_count_prefix("PUT", f"/api/mobile/v1/analysis-jobs/{rp1['jobId']}/highlight-reviews/"),
             },
             "db": re_sb.db_summary(),
         }
         assert rp2["aliceReloginRecovered"] is True
+        assert rp2["cloudReviewRecovered"] is True and rp2["localReviewRecovered"] is True
+        assert rp2["reviewMatchesExactly"] is True
+        assert rp2["restoredEditedStartMs"] == rp1["editedStartMs"]
+        assert rp2["restoredEditedEndMs"] == rp1["editedEndMs"]
         assert host_rp2["provider_calls"] == {}
         assert host_rp2["proxy"]["upload_grant"] == 0 and host_rp2["proxy"]["create_job"] == 0
+        assert host_rp2["proxy"]["review_put"] == 0
+        assert host_rp2["proxy"]["review_get"] >= 2
 
-        results_before = {r["result_version"]: r["payload_sha256"] for r in re_sb.db_summary()["results"]}
-        budget_before = re_sb.db_summary()["budget"]
+        before_reanalysis = re_sb.db_summary()
+        results_before = {r["result_version"]: r["payload_sha256"] for r in before_reanalysis["results"]}
+        budget_before = before_reanalysis["budget"]
+        reviews_before = before_reanalysis["reviews"]
         re_sb.reset_provider_counts(); re_sb.reset_proxy_log()
         reanalysis = run_phase(re_sb, "explicitReanalysisGeneratesNewVersionAndKeepsOld", "reanalysis", extra_re, "reanalysis.json")
         host_reanalysis = {
@@ -726,6 +855,8 @@ def main():
                 "create_job": re_sb.proxy_count("POST", "/analysis-jobs"),
                 "reanalyze": re_sb.proxy_count_prefix("POST", "/api/mobile/v1/analysis-jobs/"),
                 "by_live": re_sb.proxy_count_prefix("GET", "/api/mobile/v1/analysis-jobs/by-live/"),
+                "review_get": re_sb.proxy_count("GET", f"/analysis-jobs/{rp1['jobId']}/highlight-reviews"),
+                "review_put": re_sb.proxy_count_prefix("PUT", f"/api/mobile/v1/analysis-jobs/{rp1['jobId']}/highlight-reviews/"),
             },
             "db": re_sb.db_summary(),
         }
@@ -733,6 +864,23 @@ def main():
         assert reanalysis["newResultVersion"] > reanalysis["baseResultVersion"]
         for version, digest in results_before.items():
             assert results_after.get(version) == digest, f"old result v{version} changed/removed"
+        assert reanalysis["reviewMigrated"] is True
+        assert reanalysis["reviewEditedStartMs"] == rp1["editedStartMs"]
+        assert reanalysis["reviewEditedEndMs"] == rp1["editedEndMs"]
+        assert reanalysis["reviewResultVersion"] == reanalysis["newResultVersion"]
+        assert reanalysis["reviewBaseVersion"] == reanalysis["baseResultVersion"]
+        assert reanalysis["reviewVersion"] >= 2
+        assert host_reanalysis["proxy"]["review_get"] >= 1
+        assert host_reanalysis["proxy"]["review_put"] == 0
+        migrated_reviews = host_reanalysis["db"]["reviews"]
+        assert len(migrated_reviews) == 1
+        assert migrated_reviews[0]["edited_start_ms"] == rp1["editedStartMs"]
+        assert migrated_reviews[0]["edited_end_ms"] == rp1["editedEndMs"]
+        assert migrated_reviews[0]["status"] == "adopted"
+        assert migrated_reviews[0]["result_version"] == reanalysis["newResultVersion"]
+        assert migrated_reviews[0]["base_result_version"] == reviews_before[0]["base_result_version"]
+        assert migrated_reviews[0]["review_version"] == reviews_before[0]["review_version"] + 1
+        assert host_reanalysis["provider_calls"] == {}
         assert host_reanalysis["proxy"]["create_job"] == 0
         assert host_reanalysis["db"]["jobs_count"] == 1
         assert host_reanalysis["db"]["budget"]["spent_micros"] >= budget_before["spent_micros"]
@@ -762,6 +910,10 @@ def main():
         "main_recovery_create_job": report["main"]["host_phase2_recovery"]["proxy"]["create_job"],
         "bob_isolated": report["main"]["phase2"]["bobLookupStatus"],
         "review_recovered_after_uninstall": report["main"]["phase2"]["localReviewRecovered"],
+        "cloud_review_recovered_after_uninstall": report["main"]["phase2"]["cloudReviewRecovered"],
+        "review_conflict_final": report["main"]["review_conflict"]["finalEditedStartMs"],
+        "legacy_reanalysis_rejected": report["main"]["legacy_gate_reanalysis"]["reanalyzeRejected"],
+        "review_migrated_after_reanalysis": report["reanalysis"]["reanalysis"]["reviewMigrated"],
         "pending_phase": report["pending"]["phase2"]["jobStatus"],
         "pending_provider_calls": report["pending"]["host_worker_complete"]["provider_calls"],
         "reanalysis_versions": report["reanalysis"]["host_reanalysis"]["db"]["results"],

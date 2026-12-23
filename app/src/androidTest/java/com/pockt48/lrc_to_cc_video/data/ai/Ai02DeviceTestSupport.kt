@@ -12,6 +12,9 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAnalysisResult
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudioDeclare
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCallResult
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilities
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudHighlightReview
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewSnapshot
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateJobRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiErrorCodes
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiErrorInfo
@@ -65,6 +68,12 @@ internal class DeviceScriptedAiMobileApi(
     val liveJobs: MutableMap<String, String> = mutableMapOf()
     var lookupByLiveCalls = 0
         private set
+    var highlightReviewsCalls = 0
+        private set
+    var updateHighlightReviewCalls = 0
+        private set
+    private val cloudReviews = mutableMapOf<String, MutableMap<String, AiCloudHighlightReview>>()
+    private val reviewRequestResults = mutableMapOf<String, Pair<AiCloudReviewUpdate, AiCloudHighlightReview>>()
 
     fun resetCounters() {
         statusCalls = 0
@@ -74,6 +83,8 @@ internal class DeviceScriptedAiMobileApi(
         cancelCalls = 0
         reanalyzeCalls = 0
         capabilitiesCalls = 0
+        highlightReviewsCalls = 0
+        updateHighlightReviewCalls = 0
         reanalysisRequests.clear()
     }
 
@@ -268,6 +279,102 @@ internal class DeviceScriptedAiMobileApi(
         if (offline) return offlineFailure()
         return statusByJob[jobId]?.let { AiCallResult.Success(it) }
             ?: AiCallResult.Failure(AiFailure.Api(404, error("not_found", "任务不存在", retryable = false)))
+    }
+
+    override suspend fun highlightReviews(
+        server: AiServiceAddress,
+        accessToken: String,
+        jobId: String,
+    ): AiCallResult<AiCloudReviewSnapshot> {
+        highlightReviewsCalls++
+        if (offline) return offlineFailure()
+        val account = accountFor(accessToken)
+            ?: return AiCallResult.Failure(
+                AiFailure.Api(401, error(AiErrorCodes.AuthenticationRequired, "登录已失效", retryable = false)),
+            )
+        val owner = jobOwner[jobId]
+        if (owner != null && owner != account) {
+            return AiCallResult.Failure(AiFailure.Api(404, error("not_found", "任务不存在", retryable = false)))
+        }
+        val status = statusByJob[jobId]
+            ?: return AiCallResult.Failure(AiFailure.Api(404, error("not_found", "任务不存在", retryable = false)))
+        val reviews = cloudReviews["$account:$jobId"]?.values?.toList().orEmpty()
+        return AiCallResult.Success(
+            AiCloudReviewSnapshot(
+                jobId = jobId,
+                resultVersion = status.resultVersion,
+                reviews = reviews,
+            ),
+        )
+    }
+
+    override suspend fun updateHighlightReview(
+        server: AiServiceAddress,
+        accessToken: String,
+        jobId: String,
+        highlightId: String,
+        idempotencyKey: String,
+        request: AiCloudReviewUpdate,
+    ): AiCallResult<AiCloudHighlightReview> {
+        updateHighlightReviewCalls++
+        if (offline) return offlineFailure()
+        val account = accountFor(accessToken)
+            ?: return AiCallResult.Failure(
+                AiFailure.Api(401, error(AiErrorCodes.AuthenticationRequired, "登录已失效", retryable = false)),
+            )
+        val owner = jobOwner[jobId]
+        if (owner != null && owner != account) {
+            return AiCallResult.Failure(AiFailure.Api(404, error("not_found", "任务不存在", retryable = false)))
+        }
+        val status = statusByJob[jobId]
+            ?: return AiCallResult.Failure(AiFailure.Api(404, error("not_found", "任务不存在", retryable = false)))
+        val result = resultByJob[jobId]
+            ?: return AiCallResult.Failure(AiFailure.Api(409, error("result_not_ready", "结果尚未发布", retryable = false)))
+        val requestKey = "$account:$jobId:$highlightId:$idempotencyKey"
+        reviewRequestResults[requestKey]?.let { (previousRequest, previousResult) ->
+            return if (previousRequest == request) {
+                AiCallResult.Success(previousResult)
+            } else {
+                AiCallResult.Failure(AiFailure.Api(409, error("idempotency_conflict", "请求内容已改变", retryable = false)))
+            }
+        }
+        if (request.baseResultVersion != status.resultVersion) {
+            return AiCallResult.Failure(
+                AiFailure.Api(409, error("result_version_conflict", "分析结果已更新", retryable = false)),
+            )
+        }
+        if (result.highlights.none { it.id == highlightId }) {
+            return AiCallResult.Failure(
+                AiFailure.Api(409, error("highlight_not_found", "当前结果中不存在该高光", retryable = false)),
+            )
+        }
+        request.edited?.let { range ->
+            if (!com.pockt48.lrc_to_cc_video.domain.ai.AiHighlightReviewRules.isValidRange(range, result.durationMs)) {
+                return AiCallResult.Failure(
+                    AiFailure.Api(422, error("invalid_range", "时间范围无效", retryable = false)),
+                )
+            }
+        }
+        val byJob = cloudReviews.getOrPut("$account:$jobId") { mutableMapOf() }
+        val existing = byJob[highlightId]
+        val expected = existing?.reviewVersion ?: 0L
+        if (request.expectedReviewVersion != expected) {
+            return AiCallResult.Failure(
+                AiFailure.Api(409, error("review_conflict", "审核记录已在其他设备更新", retryable = false)),
+            )
+        }
+        val updated = AiCloudHighlightReview(
+            highlightId = highlightId,
+            status = request.status,
+            edited = request.edited,
+            baseResultVersion = request.baseResultVersion,
+            resultVersion = status.resultVersion,
+            reviewVersion = expected + 1,
+            updatedAtMs = now(),
+        )
+        byJob[highlightId] = updated
+        reviewRequestResults[requestKey] = request to updated
+        return AiCallResult.Success(updated)
     }
 }
 

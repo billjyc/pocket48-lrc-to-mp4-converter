@@ -16,9 +16,11 @@ import com.pockt48.lrc_to_cc_video.data.ai.store.FileAiHighlightReviewStore
 import com.pockt48.lrc_to_cc_video.data.ai.store.FileAiOperationJournal
 import com.pockt48.lrc_to_cc_video.data.ai.store.FileAiProjectBindingStore
 import com.pockt48.lrc_to_cc_video.data.ai.store.FileAiSnapshotStore
+import com.pockt48.lrc_to_cc_video.domain.ai.AiHighlightReviewRules
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudio
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudioDeclare
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCallResult
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateJobRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateOptions
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmaku
@@ -130,14 +132,20 @@ class Ai04CloudRecoveryE2eDeviceTest {
     private fun api(client: OkHttpClient = pinnedClient()): HttpAiMobileApi =
         HttpAiMobileApi(OkHttpAiHttpTransport(client, Dispatchers.IO))
 
-    private fun repository(api: HttpAiMobileApi, clock: () -> Long = System::currentTimeMillis): DefaultAiRepository =
-        DefaultAiRepository(
+    private fun repository(
+        api: HttpAiMobileApi,
+        clock: () -> Long = System::currentTimeMillis,
+        dirName: String? = null,
+    ): DefaultAiRepository {
+        val base = dirName?.let { File(root, it) } ?: root
+        return DefaultAiRepository(
             api = api,
-            credentials = AiCredentialFileStore(File(root, "credentials.bin"), DeviceTestCipher, Dispatchers.IO),
-            snapshots = FileAiSnapshotStore(File(root, "snapshots"), Dispatchers.IO),
-            journal = FileAiOperationJournal(File(root, "operations"), Dispatchers.IO),
+            credentials = AiCredentialFileStore(File(base, "credentials.bin"), DeviceTestCipher, Dispatchers.IO),
+            snapshots = FileAiSnapshotStore(File(base, "snapshots"), Dispatchers.IO),
+            journal = FileAiOperationJournal(File(base, "operations"), Dispatchers.IO),
             clock = clock,
         )
+    }
 
     private fun reviewStore(): FileAiHighlightReviewStore =
         FileAiHighlightReviewStore(File(root, "reviews"), Dispatchers.IO)
@@ -332,6 +340,26 @@ class Ai04CloudRecoveryE2eDeviceTest {
         val loaded = reviewStore().load(scope, jobId)
         assertTrue(loaded is AiHighlightReviewLoad.Found)
         assertEquals(AiTimeRange(editedStart, editedEnd), (loaded as AiHighlightReviewLoad.Found).reviews.single().edited)
+
+        val cloudSaved = repo.updateHighlightReview(
+            jobId = jobId,
+            highlightId = highlight.id,
+            requestId = "ai04-review-${UUID.randomUUID()}",
+            request = AiCloudReviewUpdate(
+                expectedReviewVersion = 0,
+                baseResultVersion = result.resultVersion,
+                status = AiReviewStatus.Adopted,
+                edited = AiTimeRange(editedStart, editedEnd),
+            ),
+        ).requireSuccess("保存云端审核")
+        assertEquals(1L, cloudSaved.reviewVersion)
+        assertEquals(AiTimeRange(editedStart, editedEnd), cloudSaved.edited)
+        val cloudLoaded = repo.highlightReviews(jobId).requireSuccess("读取云端审核")
+        assertEquals(result.resultVersion, cloudLoaded.resultVersion)
+        val cloudRecord = cloudLoaded.reviews.firstOrNull { it.highlightId == highlight.id }
+        assertNotNull("云端应持久化逐条审核记录", cloudRecord)
+        assertEquals(AiTimeRange(editedStart, editedEnd), cloudRecord!!.edited)
+        assertEquals(AiReviewStatus.Adopted, cloudRecord.status)
         bindingStore().save(
             scope,
             AiProjectBinding(
@@ -361,6 +389,10 @@ class Ai04CloudRecoveryE2eDeviceTest {
             put("editedStartMs", editedStart)
             put("editedEndMs", editedEnd)
             put("reviewPersistedLocally", true)
+            put("cloudReviewPersisted", true)
+            put("cloudReviewVersion", cloudRecord.reviewVersion)
+            put("cloudReviewBaseVersion", cloudRecord.baseResultVersion)
+            put("cloudReviewResultVersion", cloudLoaded.resultVersion)
             put("uploadId", uploadId)
             put("summaryOverview", result.summary.overview)
             put("chapters", result.summary.chapters.size)
@@ -404,6 +436,8 @@ class Ai04CloudRecoveryE2eDeviceTest {
         assertFalse(bobLookup.toString().contains(expectedJobId))
         val bobSync = repo.syncJob(expectedJobId)
         assertTrue("账号 B 不应能同步账号 A 的任务", bobSync is AiCallResult.Failure)
+        val bobReviews = repo.highlightReviews(expectedJobId)
+        assertTrue("账号 B 不应能读取账号 A 的云端审核", bobReviews is AiCallResult.Failure)
 
         login(repo, user, password)
         val scope = requireNotNull(repo.session.value.scopeOrNull) { "缺少会话作用域" }
@@ -422,12 +456,36 @@ class Ai04CloudRecoveryE2eDeviceTest {
         assertNotNull("云端恢复后应写入本地快照", cached)
         assertEquals(expectedVersion, cached?.resultVersion)
 
+        val cloudReviews = repo.highlightReviews(expectedJobId).requireSuccess("云端审核恢复")
+        assertEquals(expectedVersion, cloudReviews.resultVersion)
+        val resultForReview = requireNotNull(snapshot.result) { "恢复结果缺少高亮" }
+        val restoredHighlight = resultForReview.highlights.first()
+        val cloudRecord = cloudReviews.reviews.firstOrNull { it.highlightId == restoredHighlight.id }
+        assertNotNull("卸载重装后云端应恢复人工审核记录", cloudRecord)
+        assertEquals(
+            "审核时间范围必须与卸载前完全一致",
+            AiTimeRange(expectedEditedStart, expectedEditedEnd),
+            cloudRecord!!.edited,
+        )
+        assertEquals(AiReviewStatus.Adopted, cloudRecord.status)
+        val restoredReviews = AiHighlightReviewRules.mergeCloud(
+            local = emptyList(),
+            cloud = cloudReviews.reviews,
+            result = resultForReview,
+            nowMs = System.currentTimeMillis(),
+        )
+        val restoredReview = restoredReviews.firstOrNull { it.highlightId == restoredHighlight.id }
+        assertEquals(AiTimeRange(expectedEditedStart, expectedEditedEnd), restoredReview?.edited)
+        // 按生产恢复路径将云端权威审核写回本地缓存。
+        reviewStore().save(scope, expectedJobId, AiSourceIdentity.from(resultForReview), restoredReviews)
         val reviewLoad = reviewStore().load(scope, expectedJobId)
         val localReviewRecovered = reviewLoad is AiHighlightReviewLoad.Found &&
             reviewLoad.reviews.any {
-                it.highlightId == snapshot.result?.highlights?.firstOrNull()?.id &&
-                    it.edited == AiTimeRange(expectedEditedStart, expectedEditedEnd)
+                it.highlightId == restoredHighlight.id &&
+                    it.edited == AiTimeRange(expectedEditedStart, expectedEditedEnd) &&
+                    it.status == AiReviewStatus.Adopted
             }
+        assertTrue("卸载重装后应恢复人工审核状态并写回本地缓存", localReviewRecovered)
         val cacheBinding = bindingStore().loadByLive(scope, liveId)
         val data = evidence("phase2-evidence.json").apply {
             put("account", user)
@@ -436,15 +494,22 @@ class Ai04CloudRecoveryE2eDeviceTest {
             put("bobLookupStatus", bobLookup.status.wireValue)
             put("bobLeakedJobId", bobLookup.jobId != null || bobLookup.result != null)
             put("bobSyncRejected", bobSync is AiCallResult.Failure)
+            put("bobReviewRejected", bobReviews is AiCallResult.Failure)
             put("aliceReloginRecovered", true)
             put("jobId", lookup.jobId)
             put("resultVersion", lookup.resultVersion)
             put("summaryHashMatched", expectedSummary == summaryHash)
             put("highlightsHashMatched", expectedHighlights == highlightsHash)
             put("localCacheBindingAbsent", cacheBinding == null)
+            put("cloudReviewRecovered", true)
             put("localReviewRecovered", localReviewRecovered)
             put("expectedEditedStartMs", expectedEditedStart)
             put("expectedEditedEndMs", expectedEditedEnd)
+            put("restoredEditedStartMs", cloudRecord.edited?.startMs)
+            put("restoredEditedEndMs", cloudRecord.edited?.endMs)
+            put("cloudReviewVersion", cloudRecord.reviewVersion)
+            put("cloudReviewStatus", cloudRecord.status.wire)
+            put("reviewMatchesExactly", cloudRecord.edited == AiTimeRange(expectedEditedStart, expectedEditedEnd))
             put("localReviewLoadType", reviewLoad::class.simpleName)
             put("resultHash", resultHashes(snapshot).first)
         }
@@ -590,6 +655,8 @@ class Ai04CloudRecoveryE2eDeviceTest {
         val expectedJobId = requireArg("ai04ExpectedJobId")
         val expectedVersion = requireArg("ai04ExpectedResultVersion").toLong()
         val expectedSummary = requireArg("ai04ExpectedSummaryHash")
+        val expectedEditedStart = requireArg("ai04ExpectedEditedStartMs").toLong()
+        val expectedEditedEnd = requireArg("ai04ExpectedEditedEndMs").toLong()
         val api = api()
         val repo = repository(api)
         login(repo, arg("ai04User") ?: "alice", requireArg("ai04Password"))
@@ -599,11 +666,21 @@ class Ai04CloudRecoveryE2eDeviceTest {
         assertEquals(expectedVersion, lookup.resultVersion)
         val (_, summaryHash, _) = resultHashes(requireNotNull(lookup.snapshot))
         assertEquals(expectedSummary, summaryHash)
+        val cloudReviews = repo.highlightReviews(expectedJobId).requireSuccess("重启后读取云端审核")
+        val restored = cloudReviews.reviews.firstOrNull()
+        assertNotNull("API/Worker 重启后应保留云端审核记录", restored)
+        assertEquals(AiTimeRange(expectedEditedStart, expectedEditedEnd), restored!!.edited)
+        assertEquals(AiReviewStatus.Adopted, restored.status)
         val data = evidence("restart-evidence.json").apply {
             put("liveId", liveId)
             put("jobId", lookup.jobId)
             put("resultVersion", lookup.resultVersion)
             put("summaryHashMatched", true)
+            put("cloudReviewRecovered", true)
+            put("reviewEditedStartMs", restored.edited?.startMs)
+            put("reviewEditedEndMs", restored.edited?.endMs)
+            put("reviewStatus", restored.status.wire)
+            put("reviewVersion", restored.reviewVersion)
         }
         writeEvidence("restart-evidence.json", data)
         println("AI04_RESTART_OK " + data.toString())
@@ -631,34 +708,38 @@ class Ai04CloudRecoveryE2eDeviceTest {
                 allowPaidScan = false,
             ),
         )
-        delay(2_500)
+        val failure = response as? AiCallResult.Failure
+        assertNotNull("legacy v1 重新分析必须在 API 入队前被拒绝", failure)
+        val apiFailure = (failure!!.failure as? AiFailure.Api)
+        assertNotNull("应为明确 API 拒绝而非网络失败：${failure.failure}", apiFailure)
+        assertEquals(403, apiFailure!!.status)
+        assertEquals("authorization_scope_mismatch", apiFailure.error.code)
+        delay(500)
         val synced = repo.syncJob(expectedJobId)
+        assertTrue("重启/同步后任务仍应可读取", synced is AiCallResult.Success)
+        val syncedValue = (synced as AiCallResult.Success).value
+        assertEquals(AiJobState.Completed, syncedValue.status.status)
+        assertEquals(baseVersion, syncedValue.latestResultVersion)
         val after = repo.lookupByLive(liveId)
+        assertTrue("by-live 查询应保持可读取", after is AiCallResult.Success)
+        val afterValue = (after as AiCallResult.Success).value
+        assertEquals(AiLiveLookupStatus.Completed, afterValue.status)
+        assertEquals(AiJobState.Completed, afterValue.jobStatus)
+        assertEquals(baseVersion, afterValue.resultVersion)
+        assertNotNull("原有 completed 结果必须保留", afterValue.result)
         val data = evidence("legacy-gate-evidence.json").apply {
             put("liveId", liveId)
             put("jobId", expectedJobId)
             put("baseResultVersion", baseVersion)
-            put(
-                "reanalyzeResponse",
-                when (response) {
-                    is AiCallResult.Success -> "success:${response.value.status.wireValue}"
-                    is AiCallResult.Failure -> "failure:${response.failure::class.simpleName}:${response.failure}"
-                },
-            )
-            put(
-                "syncResponse",
-                when (synced) {
-                    is AiCallResult.Success -> "success:${synced.value.status.status.wireValue}"
-                    is AiCallResult.Failure -> "failure:${synced.failure::class.simpleName}"
-                },
-            )
-            put(
-                "lookupAfter",
-                when (after) {
-                    is AiCallResult.Success -> "${after.value.status.wireValue}:${after.value.jobStatus?.wireValue}:v${after.value.resultVersion}"
-                    is AiCallResult.Failure -> "failure:${after.failure::class.simpleName}"
-                },
-            )
+            put("reanalyzeRejected", true)
+            put("reanalyzeHttpStatus", apiFailure.status)
+            put("reanalyzeErrorCode", apiFailure.error.code)
+            put("reanalyzeResponse", "failure:${failure.failure::class.simpleName}:${apiFailure.error.code}")
+            put("syncResponse", "success:${syncedValue.status.status.wireValue}")
+            put("lookupAfter", "${afterValue.status.wireValue}:${afterValue.jobStatus?.wireValue}:v${afterValue.resultVersion}")
+            put("lookupAfterStatus", afterValue.status.wireValue)
+            put("lookupAfterJobStatus", afterValue.jobStatus?.wireValue)
+            put("lookupAfterVersion", afterValue.resultVersion)
         }
         writeEvidence("legacy-gate-evidence.json", data)
         println("AI04_LEGACY_GATE_OK " + data.toString())
@@ -670,6 +751,8 @@ class Ai04CloudRecoveryE2eDeviceTest {
         val liveId = requireArg("ai04LiveId")
         val expectedJobId = requireArg("ai04ExpectedJobId")
         val baseVersion = requireArg("ai04ExpectedResultVersion").toLong()
+        val expectedEditedStart = requireArg("ai04ExpectedEditedStartMs").toLong()
+        val expectedEditedEnd = requireArg("ai04ExpectedEditedEndMs").toLong()
         val api = api()
         val repo = repository(api)
         login(repo, arg("ai04User") ?: "alice", requireArg("ai04Password"))
@@ -694,6 +777,19 @@ class Ai04CloudRecoveryE2eDeviceTest {
         val lookup = repo.lookupByLive(liveId).requireSuccess("重新分析后查询")
         assertEquals(expectedJobId, lookup.jobId)
         assertEquals(after.latestResultVersion, lookup.resultVersion)
+        val cloudReviews = repo.highlightReviews(expectedJobId).requireSuccess("重新分析后读取云端审核")
+        assertEquals(after.latestResultVersion, cloudReviews.resultVersion)
+        val migrated = cloudReviews.reviews.firstOrNull()
+        assertNotNull("结果版本变化后人工审核记录应保留", migrated)
+        assertEquals(
+            "结果版本变化后人工修改的时间范围不得丢失",
+            AiTimeRange(expectedEditedStart, expectedEditedEnd),
+            migrated!!.edited,
+        )
+        assertEquals(AiReviewStatus.Adopted, migrated.status)
+        assertEquals(after.latestResultVersion, migrated.resultVersion)
+        assertEquals(baseVersion, migrated.baseResultVersion)
+        assertTrue("审核迁移应推进审核版本", migrated.reviewVersion >= 2L)
         val data = evidence("reanalysis-evidence.json").apply {
             put("liveId", liveId)
             put("jobId", lookup.jobId)
@@ -701,8 +797,130 @@ class Ai04CloudRecoveryE2eDeviceTest {
             put("newResultVersion", lookup.resultVersion)
             put("reanalysisStatus", status.status.wireValue)
             put("finalStatus", after.status.status.wireValue)
+            put("reviewMigrated", true)
+            put("reviewResultVersion", migrated.resultVersion)
+            put("reviewBaseVersion", migrated.baseResultVersion)
+            put("reviewVersion", migrated.reviewVersion)
+            put("reviewEditedStartMs", migrated.edited?.startMs)
+            put("reviewEditedEndMs", migrated.edited?.endMs)
+            put("reviewStatus", migrated.status.wire)
         }
         writeEvidence("reanalysis-evidence.json", data)
         println("AI04_REANALYSIS_OK " + data.toString())
+    }
+
+    @Test
+    fun reviewConflictBetweenTwoDevicesKeepsNewerVersion(): Unit = runBlocking {
+        phase("review-conflict")
+        val liveId = requireArg("ai04LiveId")
+        val expectedJobId = requireArg("ai04ExpectedJobId")
+        val baseVersion = requireArg("ai04ExpectedResultVersion").toLong()
+        val user = arg("ai04User") ?: "alice"
+        val password = requireArg("ai04Password")
+        val repoA = repository(api())
+        login(repoA, user, password)
+        val repoB = repository(api(), dirName = "device-b")
+        login(repoB, user, password)
+
+        val initial = repoA.highlightReviews(expectedJobId).requireSuccess("设备A读取初始云端审核")
+        val current = initial.reviews.firstOrNull()
+        assertNotNull("云端应已有首次人工审核记录", current)
+        val highlightId = current!!.highlightId
+        val rangeA = AiTimeRange(1600L, 4400L)
+        val rangeB = AiTimeRange(1700L, 4300L)
+        val updatedA = repoA.updateHighlightReview(
+            jobId = expectedJobId,
+            highlightId = highlightId,
+            requestId = "ai04-device-a-${UUID.randomUUID()}",
+            request = AiCloudReviewUpdate(
+                expectedReviewVersion = current.reviewVersion,
+                baseResultVersion = baseVersion,
+                status = AiReviewStatus.Adopted,
+                edited = rangeA,
+            ),
+        ).requireSuccess("设备A更新审核")
+        assertEquals(current.reviewVersion + 1, updatedA.reviewVersion)
+        assertEquals(rangeA, updatedA.edited)
+
+        val staleB = repoB.updateHighlightReview(
+            jobId = expectedJobId,
+            highlightId = highlightId,
+            requestId = "ai04-device-b-stale-${UUID.randomUUID()}",
+            request = AiCloudReviewUpdate(
+                expectedReviewVersion = current.reviewVersion,
+                baseResultVersion = baseVersion,
+                status = AiReviewStatus.Adopted,
+                edited = rangeB,
+            ),
+        )
+        val staleFailure = staleB as? AiCallResult.Failure
+        assertNotNull("设备B旧版本写入应被乐观并发拒绝", staleFailure)
+        val staleApi = (staleFailure!!.failure as? AiFailure.Api)
+        assertNotNull(staleFailure.failure.toString(), staleApi)
+        assertEquals(409, staleApi!!.status)
+        assertEquals("review_conflict", staleApi.error.code)
+
+        val refreshedB = repoB.highlightReviews(expectedJobId).requireSuccess("设备B刷新云端审核")
+        val refreshedRecord = refreshedB.reviews.first { it.highlightId == highlightId }
+        assertEquals(rangeA, refreshedRecord.edited)
+        assertEquals(current.reviewVersion + 1, refreshedRecord.reviewVersion)
+
+        val retryB = repoB.updateHighlightReview(
+            jobId = expectedJobId,
+            highlightId = highlightId,
+            requestId = "ai04-device-b-${UUID.randomUUID()}",
+            request = AiCloudReviewUpdate(
+                expectedReviewVersion = refreshedRecord.reviewVersion,
+                baseResultVersion = baseVersion,
+                status = AiReviewStatus.Adopted,
+                edited = rangeB,
+            ),
+        ).requireSuccess("设备B刷新后更新审核")
+        assertEquals(current.reviewVersion + 2, retryB.reviewVersion)
+        assertEquals(rangeB, retryB.edited)
+
+        val lateA = repoA.updateHighlightReview(
+            jobId = expectedJobId,
+            highlightId = highlightId,
+            requestId = "ai04-device-a-late-${UUID.randomUUID()}",
+            request = AiCloudReviewUpdate(
+                expectedReviewVersion = updatedA.reviewVersion,
+                baseResultVersion = baseVersion,
+                status = AiReviewStatus.Adopted,
+                edited = AiTimeRange(1800L, 4200L),
+            ),
+        )
+        val lateFailure = lateA as? AiCallResult.Failure
+        assertNotNull("设备A旧版本回写不得覆盖设备B较新审核", lateFailure)
+        val lateApi = lateFailure!!.failure as? AiFailure.Api
+        assertNotNull(lateFailure.failure.toString(), lateApi)
+        assertEquals(409, lateApi!!.status)
+        assertEquals("review_conflict", lateApi.error.code)
+
+        val final = repoA.highlightReviews(expectedJobId).requireSuccess("读取最终云端审核")
+        val finalRecord = final.reviews.first { it.highlightId == highlightId }
+        assertEquals(rangeB, finalRecord.edited)
+        assertEquals(current.reviewVersion + 2, finalRecord.reviewVersion)
+        assertEquals(AiReviewStatus.Adopted, finalRecord.status)
+
+        val data = evidence("review-conflict-evidence.json").apply {
+            put("liveId", liveId)
+            put("jobId", expectedJobId)
+            put("highlightId", highlightId)
+            put("initialReviewVersion", current.reviewVersion)
+            put("deviceAUpdateVersion", updatedA.reviewVersion)
+            put("deviceBStaleConflictStatus", staleApi.status)
+            put("deviceBStaleConflictCode", staleApi.error.code)
+            put("deviceBRetryVersion", retryB.reviewVersion)
+            put("deviceALateConflictStatus", lateApi.status)
+            put("deviceALateConflictCode", lateApi.error.code)
+            put("finalReviewVersion", finalRecord.reviewVersion)
+            put("finalEditedStartMs", finalRecord.edited?.startMs)
+            put("finalEditedEndMs", finalRecord.edited?.endMs)
+            put("finalStatus", finalRecord.status.wire)
+            put("newerVersionPreserved", finalRecord.edited == rangeB)
+        }
+        writeEvidence("review-conflict-evidence.json", data)
+        println("AI04_REVIEW_CONFLICT_OK " + data.toString())
     }
 }

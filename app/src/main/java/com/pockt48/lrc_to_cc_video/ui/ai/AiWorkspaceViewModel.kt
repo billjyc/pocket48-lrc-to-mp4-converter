@@ -33,6 +33,9 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.OutputPreferences
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectFrameRate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCallResult
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudHighlightReview
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewSnapshot
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateOptions
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmaku
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmakuSnapshot
@@ -134,6 +137,11 @@ internal class AiWorkspaceViewModel @Inject constructor(
     private var reanalysisGuardLoadFailed = false
     /** 当前任务已同步审核记录/导出队列的结果版本，避免轮询重复加载。 */
     private var extrasSyncedFor: Pair<String, Long>? = null
+    /** 云端审核接口支持状态；false 表示旧后端 404/门禁关闭，仅使用本地缓存。 */
+    private var cloudReviewSupportKey: String? = null
+    private var cloudReviewSupported: Boolean? = null
+    private var reviewSyncJob: Job? = null
+    private var reviewSyncRequested = false
     /** 当前界面允许展示的导出队列所属任务（账号切换后清空，避免旧账号队列泄露）。 */
     private var queueOwnerJob: String? = null
     /** 冷启动后从审核记录恢复的提交弹幕快照（任务记录未带 request 时保持弹幕同步）。 */
@@ -476,6 +484,13 @@ internal class AiWorkspaceViewModel @Inject constructor(
             // 网络恢复/回到前台时优先重新查询云端，绝不因查询失败直接创建新任务。
             retryCloudHistory()
         }
+        current.job.jobId?.let { jobId ->
+            current.job.result?.let { result ->
+                currentContext()?.let { context ->
+                    schedulePendingReviewSyncIfNeeded(context, jobId, result)
+                }
+            }
+        }
         val jobId = current.job.jobId ?: return
         // 工作台 AI 面板与全屏 AI 页面共用同一后台任务；只要应用在前台且任务未终态就恢复同步。
         val active = current.job.status?.status?.isTerminal != true &&
@@ -506,6 +521,9 @@ internal class AiWorkspaceViewModel @Inject constructor(
         taskOpenJob = null
         extrasJob?.cancel()
         extrasJob = null
+        reviewSyncJob?.cancel()
+        reviewSyncJob = null
+        reviewSyncRequested = false
     }
 
     private fun clearPendingRecoveryConfirmation() {
@@ -614,6 +632,11 @@ internal class AiWorkspaceViewModel @Inject constructor(
         reanalysisGuard = null
         reanalysisGuardLoadFailed = false
         extrasSyncedFor = null
+        reviewSyncJob?.cancel()
+        reviewSyncJob = null
+        reviewSyncRequested = false
+        cloudReviewSupportKey = null
+        cloudReviewSupported = null
         queueOwnerJob = null
         restoredDanmaku = null
         bindingOperationIds.clear()
@@ -2893,7 +2916,10 @@ internal class AiWorkspaceViewModel @Inject constructor(
             reanalysisGuard = null
             viewModelScope.launch { clearReanalysisGuardPersisted(context.scope, jobId, activeGuard.operationId) }
         }
-        if (result != null) ensureJobExtras(context, jobId, result)
+        if (result != null) {
+            ensureJobExtras(context, jobId, result)
+            schedulePendingReviewSyncIfNeeded(context, jobId, result)
+        }
         recordProjectBindingResult(context, jobId, resultVersion)
         persistJobIdentity()
         return guardResolved
@@ -3707,28 +3733,88 @@ internal class AiWorkspaceViewModel @Inject constructor(
             }
             if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return@launch
             if (mutableState.value.job.result?.resultVersion != result.resultVersion) return@launch
-            when (loaded) {
-                AiHighlightReviewLoad.Unreadable -> mutableState.update {
-                    it.copy(review = it.review.copy(loadError = REVIEW_LOAD_FAILED))
+            if (loaded is AiHighlightReviewLoad.Unreadable) {
+                mutableState.update { it.copy(review = it.review.copy(loadError = REVIEW_LOAD_FAILED)) }
+                return@launch
+            }
+            val identity = AiSourceIdentity.from(result)
+            val found = loaded as? AiHighlightReviewLoad.Found
+            val rebindable = found != null &&
+                found.source != identity &&
+                currentLiveId != null &&
+                found.source.durationMs == result.durationMs
+            if (found != null && found.source != identity && !rebindable) {
+                mutableState.update {
+                    it.copy(review = it.review.copy(loadError = "审核记录来源与原片不一致，无法加载"))
                 }
-                AiHighlightReviewLoad.Missing -> applyMergedReviews(emptyList(), result, persist = false)
-                is AiHighlightReviewLoad.Found -> {
-                    val identity = AiSourceIdentity.from(result)
-                    val rebindable = loaded.source != identity &&
-                        currentLiveId != null &&
-                        loaded.source.durationMs == result.durationMs
-                    if (loaded.source != identity && !rebindable) {
-                        mutableState.update {
-                            it.copy(review = it.review.copy(loadError = "审核记录来源与原片不一致，无法加载"))
+                return@launch
+            }
+            if (found?.danmaku != null) restoredDanmaku = found.danmaku
+            val localReviews = found?.reviews.orEmpty()
+            val danmaku = found?.danmaku
+            val persistLocal = found != null && (localReviews.isNotEmpty() || rebindable)
+            if (!runtime.serviceEnabled) {
+                applyMergedReviews(context, jobId, localReviews, result, persist = persistLocal, danmaku = danmaku)
+                return@launch
+            }
+            val cloudResult = try {
+                repository.highlightReviews(jobId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not load cloud highlight reviews", error)
+                AiCallResult.Failure(AiFailure.LocalStorage("云端审核读取失败"))
+            }
+            if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return@launch
+            if (mutableState.value.job.result?.resultVersion != result.resultVersion) return@launch
+            when (cloudResult) {
+                is AiCallResult.Success -> {
+                    val cloud = cloudResult.value
+                    if (cloud.jobId != jobId) {
+                        noteCloudReviewSupport(context.scope, jobId, false)
+                        applyMergedReviews(context, jobId, localReviews, result, persist = persistLocal, danmaku = danmaku)
+                        return@launch
+                    }
+                    noteCloudReviewSupport(context.scope, jobId, true)
+                    val cloudById = cloud.reviews.associateBy { it.highlightId }
+                    val staleLocalOverwritten = localReviews.any { review ->
+                        review.pendingSync &&
+                            cloudById[review.highlightId]?.let { it.reviewVersion > review.reviewVersion } == true
+                    }
+                    var selected = AiHighlightReviewRules.mergeCloud(
+                        localReviews,
+                        cloud.reviews,
+                        result,
+                        System.currentTimeMillis(),
+                    )
+                    selected = AiHighlightReviewRules.markLegacyPending(selected, cloudById.keys)
+                    selected = selected.map { review ->
+                        if (review.pendingSync && review.pendingRequestId == null) {
+                            review.copy(pendingRequestId = runtime.newOperationId())
+                        } else {
+                            review
                         }
+                    }
+                    val merged = AiHighlightReviewRules.merge(selected, result, System.currentTimeMillis())
+                    val persist = (cloud.reviews.isNotEmpty() || persistLocal) && merged != localReviews
+                    setReviews(context, jobId, result, merged, persist = persist, danmaku = danmaku)
+                    if (staleLocalOverwritten) {
+                        mutableState.update { state ->
+                            if (state.job.jobId != jobId) state
+                            else state.copy(review = state.review.copy(error = REVIEW_CONFLICT_MESSAGE))
+                        }
+                    }
+                    schedulePendingReviewSyncIfNeeded(context, jobId, result)
+                }
+                is AiCallResult.Failure -> {
+                    if (isCloudReviewUnsupported(cloudResult.failure)) {
+                        noteCloudReviewSupport(context.scope, jobId, false)
+                        applyMergedReviews(context, jobId, localReviews, result, persist = persistLocal, danmaku = danmaku)
                     } else {
-                        if (loaded.danmaku != null) restoredDanmaku = loaded.danmaku
-                        applyMergedReviews(
-                            loaded.reviews,
-                            result,
-                            persist = loaded.reviews.isNotEmpty() || loaded.source != identity,
-                            danmaku = loaded.danmaku,
-                        )
+                        applyMergedReviews(context, jobId, localReviews, result, persist = persistLocal, danmaku = danmaku)
+                        if (localReviews.any { it.pendingSync }) {
+                            setReviewSyncFeedback(context, jobId, message = REVIEW_OFFLINE_MESSAGE)
+                        }
                     }
                 }
             }
@@ -3738,41 +3824,255 @@ internal class AiWorkspaceViewModel @Inject constructor(
     private fun currentInlineDanmaku(): AiDanmaku.Inline? =
         (mutableState.value.job.request?.danmaku as? AiDanmaku.Inline) ?: restoredDanmaku
 
-    private fun applyMergedReviews(
+    private fun cloudReviewKey(scope: AiAccountScope, jobId: String): String =
+        "${scope.server.baseUrl}\n${scope.account}\n$jobId"
+
+    private fun noteCloudReviewSupport(scope: AiAccountScope, jobId: String, supported: Boolean) {
+        cloudReviewSupportKey = cloudReviewKey(scope, jobId)
+        cloudReviewSupported = supported
+    }
+
+    private fun cloudReviewSupport(scope: AiAccountScope, jobId: String): Boolean? =
+        if (cloudReviewSupportKey == cloudReviewKey(scope, jobId)) cloudReviewSupported else null
+
+    private fun isCloudReviewUnsupported(failure: AiFailure): Boolean = when (failure) {
+        is AiFailure.CapabilityDisabled, is AiFailure.NotAuthenticated, AiFailure.SessionChanged -> true
+        is AiFailure.InvalidResponse -> failure.httpStatus == 404
+        is AiFailure.Api -> failure.status == 401 || failure.status == 404
+        else -> false
+    }
+
+    private fun isReviewConflict(failure: AiFailure): Boolean =
+        failure is AiFailure.Api && failure.status == 409 && (
+            failure.error.code == AiErrorCodes.ReviewConflict ||
+                failure.error.code == AiErrorCodes.ResultVersionConflict
+            )
+
+    private fun setReviewSyncFeedback(
+        context: ActionContext,
+        jobId: String,
+        message: String? = null,
+        error: String? = null,
+    ) {
+        if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return
+        mutableState.update { state ->
+            if (state.job.jobId != jobId) state
+            else state.copy(
+                review = state.review.copy(
+                    pendingSyncCount = state.review.reviews.values.count { it.pendingSync },
+                    message = message ?: state.review.message,
+                    error = error ?: state.review.error,
+                ),
+            )
+        }
+    }
+
+    private suspend fun setReviews(
+        context: ActionContext,
+        jobId: String,
+        result: AiAnalysisResult,
+        merged: List<AiHighlightReview>,
+        persist: Boolean,
+        danmaku: AiDanmaku.Inline? = null,
+    ) {
+        if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return
+        if (mutableState.value.job.result?.resultVersion != result.resultVersion) return
+        val map = merged.associateBy { it.highlightId }
+        val currentIds = result.highlights.mapTo(HashSet()) { it.id }
+        mutableState.update { state ->
+            if (state.job.jobId != jobId) state
+            else {
+                val selected = state.review.selectedIds.filter { id ->
+                    id in currentIds && map[id]?.status == AiReviewStatus.Adopted
+                }.toSet()
+                state.copy(
+                    review = state.review.copy(
+                        reviews = map,
+                        loadError = null,
+                        selectedIds = selected,
+                        pendingSyncCount = map.values.count { it.pendingSync },
+                    ),
+                )
+            }
+        }
+        if (persist) {
+            val inline = danmaku ?: currentInlineDanmaku()
+            try {
+                reviews.save(context.scope, jobId, AiSourceIdentity.from(result), merged, inline)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not persist merged highlight reviews", error)
+            }
+        }
+    }
+
+    private suspend fun applyMergedReviews(
+        context: ActionContext,
+        jobId: String,
         previous: List<AiHighlightReview>,
         result: AiAnalysisResult,
         persist: Boolean,
         danmaku: AiDanmaku.Inline? = null,
     ) {
         val merged = AiHighlightReviewRules.merge(previous, result, System.currentTimeMillis())
-        val map = merged.associateBy { it.highlightId }
-        val currentIds = result.highlights.mapTo(HashSet()) { it.id }
-        mutableState.update { state ->
-            val selected = state.review.selectedIds.filter { id ->
-                id in currentIds && map[id]?.status == AiReviewStatus.Adopted
-            }.toSet()
-            state.copy(
-                review = state.review.copy(
-                    reviews = map,
-                    loadError = null,
-                    selectedIds = selected,
-                ),
-            )
+        setReviews(
+            context = context,
+            jobId = jobId,
+            result = result,
+            merged = merged,
+            persist = persist && merged != previous,
+            danmaku = danmaku,
+        )
+    }
+
+    private fun schedulePendingReviewSyncIfNeeded(
+        context: ActionContext,
+        jobId: String,
+        result: AiAnalysisResult,
+    ) {
+        if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return
+        if (cloudReviewSupport(context.scope, jobId) == false) return
+        val hasActionable = mutableState.value.review.reviews.values.any { review ->
+            review.pendingSync && result.highlights.any { it.id == review.highlightId }
         }
-        if (persist && merged != previous) {
-            val context = currentContext() ?: return
-            val jobId = mutableState.value.job.jobId ?: return
-            val inline = danmaku ?: currentInlineDanmaku()
-            viewModelScope.launch {
-                try {
-                    reviews.save(context.scope, jobId, AiSourceIdentity.from(result), merged, inline)
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (error: Exception) {
-                    Log.w(TAG, "Could not persist merged highlight reviews", error)
+        if (!hasActionable) return
+        scheduleReviewSync(context, jobId)
+    }
+
+    private fun scheduleReviewSync(context: ActionContext, jobId: String) {
+        if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return
+        if (cloudReviewSupport(context.scope, jobId) == false) return
+        if (reviewSyncJob?.isActive == true) {
+            reviewSyncRequested = true
+            return
+        }
+        reviewSyncJob = viewModelScope.launch {
+            try {
+                syncPendingReviews(context, jobId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not sync highlight reviews", error)
+            } finally {
+                reviewSyncJob = null
+            }
+            val again = reviewSyncRequested
+            reviewSyncRequested = false
+            if (again) {
+                val result = mutableState.value.job.result ?: return@launch
+                schedulePendingReviewSyncIfNeeded(context, jobId, result)
+            }
+        }
+    }
+
+    /**
+     * 顺序同步本地待同步审核记录。网络失败保留 pendingSync 与幂等键等待前台/重试恢复；
+     * 冲突时拉取云端最新记录，较新的云端版本优先，不覆盖云端新版本。
+     */
+    private suspend fun syncPendingReviews(context: ActionContext, jobId: String) {
+        while (true) {
+            if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return
+            val result = mutableState.value.job.result ?: return
+            val all = mutableState.value.review.reviews.values.toList()
+            val next = all
+                .filter { it.pendingSync && result.highlights.any { highlight -> highlight.id == it.highlightId } }
+                .minByOrNull { it.updatedAtMs } ?: return
+            if (next.pendingRequestId == null) {
+                val repaired = next.copy(pendingRequestId = runtime.newOperationId())
+                val repairedList = all.map { if (it.highlightId == next.highlightId) repaired else it }
+                setReviews(
+                    context,
+                    jobId,
+                    result,
+                    AiHighlightReviewRules.merge(repairedList, result, System.currentTimeMillis()),
+                    persist = true,
+                )
+                continue
+            }
+            val request = AiCloudReviewUpdate(
+                expectedReviewVersion = next.reviewVersion,
+                baseResultVersion = result.resultVersion,
+                status = next.status,
+                edited = next.edited,
+            )
+            val outcome = try {
+                repository.updateHighlightReview(jobId, next.highlightId, next.pendingRequestId, request)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not update cloud highlight review", error)
+                AiCallResult.Failure(AiFailure.LocalStorage("云端审核同步失败"))
+            }
+            if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return
+            when (outcome) {
+                is AiCallResult.Success -> {
+                    noteCloudReviewSupport(context.scope, jobId, true)
+                    val highlight = result.highlights.firstOrNull { it.id == next.highlightId } ?: continue
+                    val updated = AiHighlightReviewRules.cloudToLocal(outcome.value, highlight, result)
+                    val latest = mutableState.value.review.reviews.values.map {
+                        if (it.highlightId == updated.highlightId) updated else it
+                    }
+                    setReviews(
+                        context,
+                        jobId,
+                        result,
+                        AiHighlightReviewRules.merge(latest, result, System.currentTimeMillis()),
+                        persist = true,
+                    )
+                }
+                is AiCallResult.Failure -> {
+                    val failure = outcome.failure
+                    when {
+                        isCloudReviewUnsupported(failure) -> {
+                            noteCloudReviewSupport(context.scope, jobId, false)
+                            return
+                        }
+                        isReviewConflict(failure) -> {
+                            handleReviewSyncConflict(context, jobId, result)
+                            return
+                        }
+                        else -> {
+                            setReviewSyncFeedback(context, jobId, message = REVIEW_OFFLINE_MESSAGE)
+                            return
+                        }
+                    }
                 }
             }
         }
+    }
+
+    private suspend fun handleReviewSyncConflict(
+        context: ActionContext,
+        jobId: String,
+        result: AiAnalysisResult,
+    ) {
+        val refreshed = try {
+            repository.highlightReviews(jobId)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w(TAG, "Could not refresh cloud highlight reviews after conflict", error)
+            AiCallResult.Failure(AiFailure.LocalStorage("云端审核读取失败"))
+        }
+        if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return
+        if (refreshed is AiCallResult.Failure) {
+            if (isCloudReviewUnsupported(refreshed.failure)) {
+                noteCloudReviewSupport(context.scope, jobId, false)
+            }
+            setReviewSyncFeedback(context, jobId, error = REVIEW_CONFLICT_MESSAGE)
+            return
+        }
+        noteCloudReviewSupport(context.scope, jobId, true)
+        val cloud = (refreshed as AiCallResult.Success).value
+        val local = mutableState.value.review.reviews.values.toList()
+        val merged = AiHighlightReviewRules.merge(
+            AiHighlightReviewRules.mergeCloud(local, cloud.reviews, result, System.currentTimeMillis()),
+            result,
+            System.currentTimeMillis(),
+        )
+        setReviews(context, jobId, result, merged, persist = true)
+        setReviewSyncFeedback(context, jobId, error = REVIEW_CONFLICT_MESSAGE)
     }
 
     private fun reviewRecord(state: AiWorkspaceUiState, highlight: AiHighlight, result: AiAnalysisResult): AiHighlightReview =
@@ -3874,6 +4174,10 @@ internal class AiWorkspaceViewModel @Inject constructor(
             status = status,
             sourceResultVersion = result.resultVersion,
             updatedAtMs = now,
+            reviewVersion = existing.reviewVersion,
+            baseResultVersion = result.resultVersion,
+            pendingSync = true,
+            pendingRequestId = runtime.newOperationId(),
         )
         val merged = AiHighlightReviewRules.merge(
             current.review.reviews.values.toList().filter { it.highlightId != id } + updated,
@@ -3918,9 +4222,11 @@ internal class AiWorkspaceViewModel @Inject constructor(
                         },
                         error = null,
                         selectedIds = selected,
+                        pendingSyncCount = map.values.count { it.pendingSync },
                     ),
                 )
             }
+            scheduleReviewSync(context, jobId)
         }
     }
 
@@ -4616,6 +4922,8 @@ internal class AiWorkspaceViewModel @Inject constructor(
         private const val KEY_PROJECT_ID = "ai_project_id"
         private const val KEY_RESTORE_DISABLED = "ai_restore_disabled"
         private const val REVIEW_LOAD_FAILED = "无法读取已保存的审核记录，请稍后重试"
+        private const val REVIEW_OFFLINE_MESSAGE = "审核记录已保存在本地，网络恢复后将自动同步到云端"
+        private const val REVIEW_CONFLICT_MESSAGE = "审核记录已在其他设备更新，已采用云端最新版本，请重新确认后再修改"
         private const val MISSING_ASSET_MESSAGE = "原任务素材不可用或已失效，请重新关联素材后再继续。"
         private const val CLOUD_CHECKING_MESSAGE = "正在按当前账号与直播 ID 查询云端历史分析结果。"
         private const val CLOUD_RESTORING_MESSAGE = "正在恢复分析结果"

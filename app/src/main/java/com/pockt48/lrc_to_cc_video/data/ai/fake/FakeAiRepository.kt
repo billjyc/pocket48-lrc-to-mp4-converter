@@ -16,6 +16,9 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudioDeclare
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCallResult
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilities
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilitiesState
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudHighlightReview
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewSnapshot
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateJobRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmaku
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiErrorCodes
@@ -359,6 +362,19 @@ internal class FakeAiRepository(
             )
         }
     }
+
+    private val reviewCloudUnsupported: AiCallResult.Failure
+        get() = AiCallResult.Failure(AiFailure.InvalidResponse("当前演示模式不支持审核云端同步", 404))
+
+    override suspend fun highlightReviews(jobId: String): AiCallResult<AiCloudReviewSnapshot> =
+        reviewCloudUnsupported
+
+    override suspend fun updateHighlightReview(
+        jobId: String,
+        highlightId: String,
+        requestId: String,
+        request: AiCloudReviewUpdate,
+    ): AiCallResult<AiCloudHighlightReview> = reviewCloudUnsupported
 
     override suspend fun lookupByLive(liveId: String): AiCallResult<AiLiveLookup> {
         if (!AiLiveLookupRules.isValidLiveId(liveId)) {

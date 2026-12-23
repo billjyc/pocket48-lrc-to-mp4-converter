@@ -1,6 +1,7 @@
 package com.pockt48.lrc_to_cc_video.domain.ai
 
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAnalysisResult
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudHighlightReview
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiHighlight
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiHighlightReview
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiModules
@@ -84,6 +85,113 @@ class AiHighlightReviewRulesTest {
         assertNull(h2.edited)
         // 已被新结果移除的候选审核记录保留但不参与展示/导出。
         assertTrue(merged.any { it.highlightId == "removed" && it.status == AiReviewStatus.Rejected })
+    }
+
+    @Test
+    fun mergePreservesEditedRangeEvenWhenSourceDurationTemporarilyShrinks() {
+        val previous = listOf(
+            AiHighlightReview(
+                highlightId = "h1",
+                original = AiTimeRange(11_000, 41_000),
+                edited = AiTimeRange(800_000, 900_000),
+                status = AiReviewStatus.Adopted,
+                sourceResultVersion = 1,
+                updatedAtMs = 10,
+            ),
+        )
+        val merged = AiHighlightReviewRules.merge(
+            previous,
+            result(2, listOf(highlight()), durationMs = 850_000),
+            nowMs = 20,
+        )
+        assertEquals(AiTimeRange(800_000, 900_000), merged.single().edited)
+    }
+
+    @Test
+    fun mergeCloudAppliesRecoveryPriorityAndRejectsStaleLocalPendingOverwrite() {
+        val target = result(3, listOf(highlight(startMs = 11_000, endMs = 41_000)))
+        val cloudNewest = AiCloudHighlightReview(
+            highlightId = "h1",
+            status = AiReviewStatus.Adopted,
+            edited = AiTimeRange(12_000, 30_000),
+            baseResultVersion = 2,
+            resultVersion = 3,
+            reviewVersion = 5,
+            updatedAtMs = 50,
+        )
+        val staleLocalPending = AiHighlightReview(
+            highlightId = "h1",
+            original = AiTimeRange(11_000, 41_000),
+            edited = AiTimeRange(15_000, 25_000),
+            status = AiReviewStatus.Rejected,
+            sourceResultVersion = 2,
+            updatedAtMs = 40,
+            reviewVersion = 1,
+            pendingSync = true,
+            pendingRequestId = "op-old",
+        )
+        val cloudWins = AiHighlightReviewRules.mergeCloud(
+            listOf(staleLocalPending),
+            listOf(cloudNewest),
+            target,
+            nowMs = 100,
+        ).single()
+        assertEquals(AiReviewStatus.Adopted, cloudWins.status)
+        assertEquals(AiTimeRange(12_000, 30_000), cloudWins.edited)
+        assertEquals(5L, cloudWins.reviewVersion)
+        assertEquals(2L, cloudWins.baseResultVersion)
+        assertFalse(cloudWins.pendingSync)
+        assertNull(cloudWins.pendingRequestId)
+
+        // 本地 pending 与云端同版本（尚未上传的新编辑）优先保留。
+        val localPending = staleLocalPending.copy(reviewVersion = 5, edited = AiTimeRange(15_000, 25_000))
+        val localWins = AiHighlightReviewRules.mergeCloud(
+            listOf(localPending),
+            listOf(cloudNewest),
+            target,
+            nowMs = 100,
+        ).single()
+        assertEquals(AiTimeRange(15_000, 25_000), localWins.edited)
+        assertTrue(localWins.pendingSync)
+        assertEquals("op-old", localWins.pendingRequestId)
+
+        // 云端尚无记录时保留本地 pending；云端有记录时覆盖旧本地缓存。
+        val noCloud = AiHighlightReviewRules.mergeCloud(
+            listOf(localPending),
+            emptyList(),
+            target,
+            nowMs = 100,
+        ).single()
+        assertEquals(AiTimeRange(15_000, 25_000), noCloud.edited)
+        val localCache = staleLocalPending.copy(pendingSync = false, pendingRequestId = null)
+        val cloudAuthoritative = AiHighlightReviewRules.mergeCloud(
+            listOf(localCache),
+            listOf(cloudNewest),
+            target,
+            nowMs = 100,
+        ).single()
+        assertEquals(AiTimeRange(12_000, 30_000), cloudAuthoritative.edited)
+        assertEquals(5L, cloudAuthoritative.reviewVersion)
+
+        // 缺省高光使用 AI 原始推荐（pending）。保留其它高光。
+        val legacy = AiHighlightReviewRules.markLegacyPending(
+            listOf(
+                AiHighlightReview(
+                    highlightId = "h1",
+                    original = AiTimeRange(11_000, 41_000),
+                    edited = AiTimeRange(12_000, 20_000),
+                    status = AiReviewStatus.Adopted,
+                    sourceResultVersion = 1,
+                ),
+            ),
+            cloudIds = emptySet(),
+        )
+        assertTrue(legacy.single().pendingSync)
+        val alreadySynced = AiHighlightReviewRules.markLegacyPending(
+            listOf(legacy.single().copy(pendingSync = false, reviewVersion = 1)),
+            cloudIds = setOf("h1"),
+        )
+        assertFalse(alreadySynced.single().pendingSync)
     }
 
     @Test

@@ -3,10 +3,13 @@ package com.pockt48.lrc_to_cc_video.data.ai.remote
 import com.pockt48.lrc_to_cc_video.data.ai.AiTestFixtures
 import com.pockt48.lrc_to_cc_video.data.ai.contract.AiJsonCodec
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCallResult
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiErrorCodes
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiFailure
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLoginRequest
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReviewStatus
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiServiceAddress
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiTimeRange
 import java.io.IOException
 import javax.net.ssl.SSLHandshakeException
 import kotlinx.coroutines.test.runTest
@@ -25,6 +28,90 @@ class HttpAiMobileApiTest {
     private val transport = RecordingTransport()
     private val api = HttpAiMobileApi(transport)
     private val server: AiServiceAddress = AiTestFixtures.server
+
+    @Test
+    fun highlightReviewEndpointsUseExactPathsAuthAndIdempotency() = runTest {
+        transport.responder = { request ->
+            if (request.method == "GET") {
+                AiHttpResponse(
+                    200,
+                    """{"schema_version":1,"job_id":"job_demo","result_version":2,"reviews":[{"highlight_id":"h1","status":"adopted","edited_start_ms":12000,"edited_end_ms":30000,"base_result_version":2,"result_version":2,"review_version":1,"updated_at_ms":99}]}""",
+                )
+            } else {
+                AiHttpResponse(
+                    200,
+                    """{"highlight_id":"h1","status":"adopted","edited_start_ms":12000,"edited_end_ms":30000,"base_result_version":2,"result_version":2,"review_version":2,"updated_at_ms":100}""",
+                )
+            }
+        }
+        val snapshot = api.highlightReviews(server, "token-1", "job_demo").requireSuccess()
+        assertEquals("job_demo", snapshot.jobId)
+        assertEquals(2L, snapshot.resultVersion)
+        assertEquals(12_000L, snapshot.reviews.single().edited?.startMs)
+        val getRequest = transport.requests[0]
+        assertEquals("GET", getRequest.method)
+        assertEquals(
+            "https://api.example.com/api/mobile/v1/analysis-jobs/job_demo/highlight-reviews",
+            getRequest.url.toString(),
+        )
+        assertEquals("Bearer token-1", getRequest.header("Authorization"))
+        assertNull(getRequest.body)
+
+        val update = AiCloudReviewUpdate(
+            expectedReviewVersion = 1,
+            baseResultVersion = 2,
+            status = AiReviewStatus.Adopted,
+            edited = AiTimeRange(12_000, 30_000),
+        )
+        val updated = api.updateHighlightReview(
+            server,
+            "token-1",
+            "job_demo",
+            "h1",
+            "review-key-1",
+            update,
+        ).requireSuccess()
+        assertEquals(2L, updated.reviewVersion)
+        assertEquals(30_000L, updated.edited?.endMs)
+        val putRequest = transport.requests[1]
+        assertEquals("PUT", putRequest.method)
+        assertEquals(
+            "https://api.example.com/api/mobile/v1/analysis-jobs/job_demo/highlight-reviews/h1",
+            putRequest.url.toString(),
+        )
+        assertEquals("Bearer token-1", putRequest.header("Authorization"))
+        assertEquals("review-key-1", putRequest.header("Idempotency-Key"))
+        assertTrue(putRequest.header("Content-Type").orEmpty().startsWith("application/json"))
+        assertEquals(AiJsonCodec.encodeHighlightReviewUpdate(update), putRequest.bodyText())
+
+        val invalidKey = api.updateHighlightReview(
+            server,
+            "token-1",
+            "job_demo",
+            "h1",
+            "bad key",
+            update,
+        )
+        assertEquals(AiFailure.InvalidRequest("Idempotency-Key 非法"), invalidKey.requireFailure())
+        assertEquals(2, transport.requests.size)
+
+        transport.responder = {
+            AiHttpResponse(
+                409,
+                """{"error":{"code":"review_conflict","message":"审核记录已在其他设备更新","retryable":false,"request_id":"req_9"}}""",
+            )
+        }
+        val conflict = api.updateHighlightReview(
+            server,
+            "token-1",
+            "job_demo",
+            "h1",
+            "review-key-2",
+            update,
+        ).requireFailure()
+        assertTrue(conflict is AiFailure.Api && conflict.status == 409)
+        assertEquals("review_conflict", (conflict as AiFailure.Api).error.code)
+    }
 
     @Test
     fun buildsLoginRequestWithExactJsonAndNoAuth() = runTest {

@@ -178,6 +178,8 @@ internal data class AiReviewUi(
     val loadError: String? = null,
     /** 已采用且勾选参与批量导出的高光 ID。 */
     val selectedIds: Set<String> = emptySet(),
+    /** 本地已修改但尚未成功同步到云端的审核记录数量。 */
+    val pendingSyncCount: Int = 0,
 )
 
 /** AI-03：批量导出确认与串行队列展示状态。 */
