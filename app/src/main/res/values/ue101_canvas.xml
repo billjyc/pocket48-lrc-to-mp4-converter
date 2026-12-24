@@ -1,0 +1,23 @@
+<resources>
+    <string name="canvas_background">背景</string>
+    <string name="canvas_ratio">比例</string>
+    <string name="canvas_video">视频布局</string>
+    <string name="canvas_comments">弹幕布局</string>
+    <string name="canvas_image">选择图片</string>
+    <string name="canvas_replace">更换图片</string>
+    <string name="canvas_black">黑色</string>
+    <string name="canvas_blue">蓝色</string>
+    <string name="canvas_green">绿色</string>
+    <string name="canvas_choose_video">前往视频页添加或重新关联视频</string>
+    <string name="canvas_fit">适应</string>
+    <string name="canvas_crop">填充</string>
+    <string name="canvas_reset">重置</string>
+    <string name="canvas_center">居中</string>
+    <string name="canvas_top">上半屏</string>
+    <string name="canvas_bottom">下半屏</string>
+    <string name="canvas_apply">应用</string>
+    <string name="canvas_loading">正在准备预览…</string>
+    <string name="canvas_region_help">拖动选框移动，拖动边角缩放</string>
+    <string name="canvas_preview_note">请检查背景和弹幕位置</string>
+    <string name="canvas_switch_warning">更改画面比例可能影响当前布局，请预览后确认</string>
+</resources>

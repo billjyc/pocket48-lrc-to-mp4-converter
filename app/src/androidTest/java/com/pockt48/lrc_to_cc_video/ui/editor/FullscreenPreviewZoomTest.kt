@@ -2,8 +2,6 @@ package com.pockt48.lrc_to_cc_video.ui.editor
 
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -35,7 +33,7 @@ class FullscreenPreviewZoomTest {
         }
     }
 
-    private fun verifyZoomPanAndFitReset(size: VideoFrameSize, label: String) {
+    private fun verifyReadOnlyPreview(size: VideoFrameSize, label: String) {
         val timeline = listOf(Comment(0L, "甲", "示例"))
         val state = EditorUiState(
             ready = true,
@@ -60,14 +58,11 @@ class FullscreenPreviewZoomTest {
         compose.waitForIdle()
         val viewport = compose.onNodeWithTag("editor-preview-viewport")
         viewport.assertIsDisplayed()
-        viewport.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "适屏"))
-        compose.onNodeWithText("放大查看").assertIsDisplayed()
-        compose.onNodeWithContentDescription("弹幕视频输出区域").assertIsDisplayed()
-
-        compose.onNodeWithText("放大查看").performClick()
-        compose.waitForIdle()
-        viewport.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "已放大"))
-        compose.onNodeWithText("恢复适屏").assertIsDisplayed()
+        val canvas = compose.onNodeWithContentDescription("弹幕视频输出区域")
+        val before = canvas.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        compose.onNodeWithTag("editor-preview-zoom").assertDoesNotExist()
+        compose.onNodeWithTag("workspace.timeline").assertDoesNotExist()
+        compose.onNodeWithText("恢复全画面").assertDoesNotExist()
 
         viewport.performTouchInput {
             pinch(
@@ -78,15 +73,14 @@ class FullscreenPreviewZoomTest {
             )
         }
         compose.waitForIdle()
-        viewport.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "已放大"))
-        viewport.performTouchInput { swipe(center, center + Offset(30f, 20f)) }
-        compose.waitForIdle()
-
-        compose.onNodeWithText("恢复适屏").performClick()
-        compose.waitForIdle()
-        viewport.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "适屏"))
-        compose.onNodeWithText("放大查看").assertIsDisplayed()
-        // 缩放、平移与恢复只影响预览视口，不改变播放进度、暂停状态或模拟抠图开关。
+        compose.onNodeWithTag("fullscreen.controls").assertIsDisplayed()
+        viewport.performTouchInput { swipe(center, center + Offset(width * .15f, height * .05f)) }
+        assertEquals(before, canvas.fetchSemanticsNode().boundsInRoot)
+        compose.onNodeWithTag("fullscreen.controls").assertIsDisplayed()
+        viewport.performClick()
+        compose.onNodeWithTag("fullscreen.controls").assertDoesNotExist()
+        viewport.performClick()
+        compose.onNodeWithTag("fullscreen.controls").assertIsDisplayed()
         compose.runOnIdle {
             assertEquals(2_500_000L, playback.timeUs())
             assertFalse(playback.playing)
@@ -98,12 +92,57 @@ class FullscreenPreviewZoomTest {
     }
 
     @Test
-    fun landscapeCanvasZoomsPansAndResetsWithoutChangingPlaybackState() {
-        verifyZoomPanAndFitReset(VideoSize.LANDSCAPE_MEDIUM, "16:9")
+    fun previewUsesPendingAspectAndPlayingControlsHideAfterInactivity() {
+        val timeline = listOf(Comment(0L, "甲", "示例"))
+        val base = VideoStyle(size = VideoSize.PORTRAIT_MEDIUM, durationMs = 10_000)
+        val candidate = base.copy(size = VideoSize.LANDSCAPE_MEDIUM)
+        val state = EditorUiState(
+            ready = true,
+            projectId = "trial",
+            timeline = timeline,
+            document = LrcDocument(timeline, emptyList()),
+            style = base,
+            trial = TemplateTrial(
+                "trial", 1L, "template", 30, com.pockt48.lrc_to_cc_video.domain.model.ExportMode.PureDanmu,
+                base, style = candidate, loading = false,
+            ),
+        )
+        val playback = EditorPlayback(mutableLongStateOf(1_500_000L))
+        playback.toggle(10_000_000L)
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            FullscreenEditorPreview(
+                state = state,
+                createPreview = { _, style ->
+                    assertEquals(candidate, style)
+                    previewPainter()
+                },
+                playback = playback,
+                onBack = {},
+                onEvent = { error("Fullscreen must be read-only") },
+            )
+        }
+        compose.mainClock.advanceTimeBy(100L)
+        val canvas = compose.onNodeWithContentDescription("弹幕视频输出区域").fetchSemanticsNode().boundsInRoot
+        assertEquals(16f / 9f, canvas.width / canvas.height, .02f)
+        compose.onNodeWithTag("fullscreen.controls").assertIsDisplayed()
+        compose.mainClock.advanceTimeBy(3_100L)
+        compose.onNodeWithTag("fullscreen.controls").assertDoesNotExist()
+        compose.onNodeWithTag("editor-preview-viewport").performClick()
+        compose.mainClock.advanceTimeByFrame()
+        compose.onNodeWithTag("fullscreen.controls").assertIsDisplayed()
+        assertTrue(playback.playing)
+        assertEquals(1_500_000L, playback.timeUs())
+        assertEquals(base, state.style)
     }
 
     @Test
-    fun portraitCanvasZoomsPansAndResetsWithoutChangingPlaybackState() {
-        verifyZoomPanAndFitReset(VideoSize.PORTRAIT_MEDIUM, "9:16")
+    fun landscapeCanvasIgnoresLayoutGesturesWithoutChangingPlaybackState() {
+        verifyReadOnlyPreview(VideoSize.LANDSCAPE_MEDIUM, "16:9")
+    }
+
+    @Test
+    fun portraitCanvasIgnoresLayoutGesturesWithoutChangingPlaybackState() {
+        verifyReadOnlyPreview(VideoSize.PORTRAIT_MEDIUM, "9:16")
     }
 }

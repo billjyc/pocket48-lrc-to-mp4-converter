@@ -28,7 +28,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 
 internal enum class Glyph {
-    Type, Layout, Picture, Video, Time, Export, Play, Pause, Fullscreen, More, Add, Check, Chevron, Up, Down,
+    Type, Layout, Template, Picture, Video, Time, Export, Play, Pause, Fullscreen, More, Add, Check, Chevron, Up, Down,
     Clip, Ai, Sound, Download, Ratio,
 }
 
@@ -49,9 +49,19 @@ internal fun WorkspaceGlyph(
         fun rectangle(x: Float, y: Float, w: Float, h: Float) =
             drawRect(tint, point(x, y), Size(w * unit, h * unit), style = Stroke(stroke))
         when (glyph) {
-            Glyph.Type -> Unit
+            Glyph.Type -> {
+                line(4f, 4f, 20f, 4f)
+                line(12f, 4f, 12f, 20f)
+                line(8f, 20f, 16f, 20f)
+            }
             Glyph.Layout -> {
                 rectangle(3f, 4f, 18f, 16f); line(9f, 4f, 9f, 20f); line(9f, 10f, 21f, 10f)
+            }
+            Glyph.Template -> {
+                rectangle(3f, 3f, 7f, 7f)
+                rectangle(14f, 3f, 7f, 7f)
+                rectangle(3f, 14f, 7f, 7f)
+                rectangle(14f, 14f, 7f, 7f)
             }
             Glyph.Picture -> {
                 rectangle(3f, 4f, 18f, 16f); line(6f, 15f, 10f, 10f); line(10f, 10f, 17f, 16f)

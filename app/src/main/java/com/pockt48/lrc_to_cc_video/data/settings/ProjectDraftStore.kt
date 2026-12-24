@@ -360,8 +360,8 @@ internal class ProjectDraftStore(
                 val revision = latest.revision + 1
                 val updated = applyDraft(original, latest, mutated, revision)
                 val styleChanged = mutated.style != latest.style
-                persist(updated, original, mutated.style, activate = targetFor(id) == manifest, styleChanged = styleChanged)
-                val snapshot = mutated.copy(revision = revision)
+                val stored = persist(updated, original, mutated.style, activate = targetFor(id) == manifest, styleChanged = styleChanged)
+                val snapshot = mutated.copy(revision = revision, style = stored)
                 ProjectEditResult.Applied(snapshot)
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -812,7 +812,7 @@ internal class ProjectDraftStore(
         style: VideoStyle,
         activate: Boolean = false,
         styleChanged: Boolean = true,
-    ) {
+    ): VideoStyle {
         val recordId = record.getString("id")
         val target = if (activate || targetFor(recordId) == manifest) manifest else archive(recordId)
         val old = previous?.optJSONObject("style")?.optJSONObject("picture")
@@ -826,9 +826,11 @@ internal class ProjectDraftStore(
             oldImageId != null && old.optString("source") == image.id -> image.copy(id = oldImageId)
             else -> images.copy(image, "project-${UUID.randomUUID()}")
         }
+        val stored = if (!styleChanged) style else style.copy(
+            customBackground = retained?.let { checkNotNull(picture).copy(image = it) },
+        )
         try {
             if (styleChanged) {
-                val stored = style.copy(customBackground = retained?.let { checkNotNull(picture).copy(image = it) })
                 record.put("style", encode(stored, image?.id))
             }
             if (activate) {
@@ -847,6 +849,7 @@ internal class ProjectDraftStore(
             val migrating = previous?.optInt("version", 0) == ProjectDraftRecordRules.LEGACY_VERSION
             if (!migrating) oldImageId?.takeUnless { it == retained?.id }?.let(images::delete)
         }
+        return stored
     }
 
     private suspend fun writeAndActivate(record: JSONObject, previous: JSONObject?) {
@@ -925,6 +928,7 @@ internal class ProjectDraftStore(
                 .put("left", style.videoRegion.left.toDouble()).put("top", style.videoRegion.top.toDouble())
                 .put("right", style.videoRegion.right.toDouble()).put("bottom", style.videoRegion.bottom.toDouble()))
             .put("videoFit", style.videoFitMode.name).put("videoAudio", style.videoKeepAudio)
+            .put("scaleLongEdge", style.textScaleByLongEdge)
         style.customBackground?.let { picture ->
             raw.put("picture", JSONObject().put("image", picture.image.id).put("source", imageSource)
                 .put("width", picture.image.width).put("height", picture.image.height).put("name", picture.name)
@@ -954,6 +958,7 @@ internal class ProjectDraftStore(
         } ?: NormalizedRect.Full,
         videoFitMode = VideoFitMode.entries.firstOrNull { it.name == raw.optString("videoFit") } ?: VideoFitMode.Fit,
         videoKeepAudio = raw.optBoolean("videoAudio", true),
+        textScaleByLongEdge = raw.opt("scaleLongEdge") as? Boolean,
         customBackground = raw.optJSONObject("picture")?.let {
             CustomBackground(
                 BackgroundImage(it.getString("image"), it.getInt("width"), it.getInt("height")),

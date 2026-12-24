@@ -20,9 +20,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.ai.AiDanmakuRules
 import com.pockt48.lrc_to_cc_video.domain.ai.AiHighlightReviewRules
 import com.pockt48.lrc_to_cc_video.domain.ai.AiHighlightRules
@@ -44,6 +46,7 @@ internal fun AiResultsScreen(
     state: AiWorkspaceUiState,
     onEvent: (AiEvent) -> Unit,
     onPickVideo: (AiPickPurpose) -> Unit = {},
+    onAddHighlight: ((String) -> Unit)? = null,
 ) {
     val job = state.job
     val result = job.result
@@ -202,7 +205,7 @@ internal fun AiResultsScreen(
                 state.review.error?.let { AiNotice(it, tone = AiNoticeTone.Error) }
                 state.review.message?.let { AiNotice(it, tone = AiNoticeTone.Neutral) }
                 when (state.results.tab) {
-                    AiResultTab.Highlights -> HighlightsTab(state, result, onEvent)
+                    AiResultTab.Highlights -> HighlightsTab(state, result, onEvent, onAddHighlight)
                     AiResultTab.Summary -> SummaryTab(state, result, onEvent)
                     AiResultTab.Danmu -> DanmuTab(state, result, onEvent)
                 }
@@ -233,6 +236,7 @@ private fun HighlightsTab(
     state: AiWorkspaceUiState,
     result: AiAnalysisResult?,
     onEvent: (AiEvent) -> Unit,
+    onAddHighlight: ((String) -> Unit)?,
 ) {
     val job = state.job
     val status = job.status
@@ -433,7 +437,7 @@ private fun HighlightsTab(
         }
     } else {
         val inlineDanmaku = (job.request?.danmaku as? AiDanmaku.Inline)
-        val sourceAvailable = state.source.asset?.available == true
+        val sourceAvailable = state.canPreviewSource
         for (highlight in filtered) {
             val review = state.review.reviews[highlight.id]
             HighlightCard(
@@ -444,6 +448,7 @@ private fun HighlightsTab(
                 inlineDanmaku = inlineDanmaku,
                 sourceAvailable = sourceAvailable,
                 reviewEditable = state.review.loadError == null,
+                onAdd = onAddHighlight?.let { add -> { add(highlight.id) } },
                 onPreview = { onEvent(AiEvent.PreviewHighlight(highlight.id)) },
                 onReview = { onEvent(AiEvent.OpenReview(highlight.id)) },
                 onToggleSelect = { onEvent(AiEvent.ToggleClipSelection(highlight.id)) },
@@ -495,6 +500,7 @@ private fun HighlightCard(
     inlineDanmaku: AiDanmaku.Inline?,
     sourceAvailable: Boolean,
     reviewEditable: Boolean,
+    onAdd: (() -> Unit)?,
     onPreview: (() -> Unit),
     onReview: (() -> Unit),
     onToggleSelect: (() -> Unit),
@@ -631,6 +637,14 @@ private fun HighlightCard(
                 )
             }
         }
+        if (onAdd != null) {
+            AiSecondaryButton(
+                stringResource(R.string.ai_panel_add_clip),
+                onAdd,
+                Modifier.fillMaxWidth().testTag("ai-add-clip-${highlight.id}"),
+                enabled = canPreview && reviewEditable && review?.status != AiReviewStatus.Rejected,
+            )
+        }
     }
 }
 
@@ -678,7 +692,7 @@ private fun SummaryTab(
             message = "服务端未返回章节结构，不伪造章节内容；仍可查看概览与高光。",
         )
     } else {
-        val sourceAvailable = state.source.asset?.available == true
+        val sourceAvailable = state.canPreviewSource
         chapters.forEachIndexed { index, chapter ->
             val playable = AiHighlightRules.isPlayable(chapter, result.durationMs)
             AiCard(Modifier.testTag("ai-chapter-$index")) {

@@ -2941,6 +2941,152 @@ class AiWorkspaceViewModelTest {
     }
 
     @Test
+    fun failedAndMissingQueriesNeverRebindAnotherProjectsResult() {
+        lateinit var cloud: CloudLookupRepository
+        exerciseCustom(wrapRepository = { base -> CloudLookupRepository(base).also { cloud = it } }) { h ->
+            login(h.vm, "demo", "example")
+            cloud.response = { AiCallResult.Success(cloudLookup(it)) }
+            val original = h.assets.addReusable("existing", "replay:$liveId")
+            h.vm.onEvent(AiEvent.CheckCloudHistory(liveId, "project-a", original))
+            settle()
+            assertEquals("job_cloud", h.vm.uiState.value.job.jobId)
+            val other = "1341159893559480321"
+            cloud.response = { AiCallResult.Failure(AiFailure.Network("offline")) }
+            h.vm.onEvent(AiEvent.CheckCloudHistory(other, "project-b"))
+            settle()
+            val failed = h.vm.uiState.value
+            assertEquals(AiCloudRecoveryPhase.Failed, failed.cloud.phase)
+            assertEquals("project-a", failed.projectId)
+            assertEquals(original, failed.source.asset)
+            cloud.response = { AiCallResult.Success(AiLiveLookup(it, AiLiveLookupStatus.NotFound)) }
+            h.vm.onEvent(AiEvent.RetryCloudHistory)
+            settle()
+            val missing = h.vm.uiState.value
+            assertEquals(AiCloudRecoveryPhase.NotFound, missing.cloud.phase)
+            assertEquals("project-a", missing.projectId)
+            assertEquals(original, missing.source.asset)
+            assertEquals(0, cloud.createCalls)
+            assertEquals(0, cloud.declareCalls)
+        }
+    }
+
+    @Test
+    fun cloudRefreshKeepsSelectedResultTabAndDoesNotRestoreRemovedVideo() {
+        lateinit var cloud: CloudLookupRepository
+        exerciseCustom(wrapRepository = { base -> CloudLookupRepository(base).also { cloud = it } }) { h ->
+            login(h.vm, "demo", "example")
+            cloud.response = { AiCallResult.Success(cloudLookup(it)) }
+            val original = h.assets.addReusable("existing", "replay:$liveId")
+            h.vm.onEvent(AiEvent.CheckCloudHistory(liveId, "project-a", original))
+            settle()
+            h.vm.onEvent(AiEvent.SelectTab(AiResultTab.Summary))
+            assertEquals(AiResultTab.Summary, h.vm.uiState.value.results.tab)
+            h.vm.onEvent(AiEvent.RetryCloudHistory)
+            settle()
+            assertEquals(AiResultTab.Summary, h.vm.uiState.value.results.tab)
+            h.vm.onEvent(AiEvent.CheckCloudHistory(liveId, "project-a", asset = null))
+            settle()
+            assertEquals("job_cloud", h.vm.uiState.value.job.jobId)
+            assertNull(h.vm.uiState.value.source.asset)
+            assertEquals(0, cloud.createCalls)
+            assertEquals(0, cloud.declareCalls)
+        }
+    }
+
+    @Test
+    fun openResultsRequiresExactAccountProjectJobAndVersion() {
+        lateinit var cloud: CloudLookupRepository
+        exerciseCustom(wrapRepository = { base -> CloudLookupRepository(base).also { cloud = it } }) { h ->
+            login(h.vm, "demo", "example")
+            cloud.response = { AiCallResult.Success(cloudLookup(it)) }
+            h.vm.onEvent(AiEvent.CheckCloudHistory(liveId, "project-a"))
+            settle()
+            val key = requireNotNull(h.vm.uiState.value.resultIdentity())
+            h.vm.onEvent(AiEvent.LeaveToHome)
+            for (invalid in listOf(
+                key.copy(projectId = "project-b"),
+                key.copy(jobId = "stale"),
+                key.copy(version = 1L),
+                key.copy(scope = key.scope.copy(account = "other")),
+            )) {
+                h.vm.onEvent(AiEvent.OpenProjectResult(invalid, AiResultTab.Summary))
+                assertNull(h.vm.uiState.value.screen)
+            }
+            h.vm.onEvent(AiEvent.OpenProjectResult(key, AiResultTab.Summary))
+            assertEquals(AiScreen.Results, h.vm.uiState.value.screen)
+            assertEquals(AiResultTab.Summary, h.vm.uiState.value.results.tab)
+            assertEquals(0, cloud.createCalls)
+        }
+    }
+
+    @Test
+    fun resultWithoutOriginalCannotStartPreviewOrCreateAnalysis() {
+        lateinit var cloud: CloudLookupRepository
+        exerciseCustom(wrapRepository = { base -> CloudLookupRepository(base).also { cloud = it } }) { h ->
+            login(h.vm, "demo", "example")
+            cloud.response = { AiCallResult.Success(cloudLookup(it)) }
+            h.vm.onEvent(AiEvent.CheckCloudHistory(liveId, "project-read-only"))
+            settle()
+            val key = requireNotNull(h.vm.uiState.value.resultIdentity())
+            h.vm.onEvent(AiEvent.OpenProjectResult(key, AiResultTab.Highlights))
+            h.vm.onEvent(AiEvent.PreviewHighlight("h1"))
+            h.vm.onEvent(AiEvent.PreviewChapter(0))
+            settle()
+            assertEquals(AiScreen.Results, h.vm.uiState.value.screen)
+            assertNull(h.vm.uiState.value.preview.target)
+            assertEquals(0, cloud.createCalls)
+        }
+    }
+
+    @Test
+    fun cloudResponseFromAnotherAccountIsIgnoredAfterSwitch() {
+        lateinit var cloud: CloudLookupRepository
+        exerciseCustom(wrapRepository = { base -> CloudLookupRepository(base).also { cloud = it } }) { h ->
+            login(h.vm, "demo", "example")
+            val hold = CompletableDeferred<Unit>()
+            cloud.response = { id ->
+                withContext(NonCancellable) { hold.await() }
+                AiCallResult.Success(cloudLookup(id))
+            }
+            h.vm.onEvent(AiEvent.CheckCloudHistory(liveId, "project-a"))
+            runCurrent()
+            assertEquals(1, cloud.lookupCalls)
+            h.vm.onEvent(AiEvent.Logout)
+            settle()
+            login(h.vm, "other", "secret")
+            hold.complete(Unit)
+            settle()
+            assertEquals("other", h.vm.uiState.value.activeScope?.account)
+            assertNull(h.vm.uiState.value.job.result)
+            assertNull(h.vm.uiState.value.projectId)
+            assertEquals(0, cloud.createCalls)
+        }
+    }
+
+    @Test
+    fun lateLookupCannotReplaceCurrentProjectOrCreateTasks() {
+        lateinit var cloud: CloudLookupRepository
+        exerciseCustom(wrapRepository = { base -> CloudLookupRepository(base).also { cloud = it } }) { h ->
+            login(h.vm, "demo", "example")
+            val hold = CompletableDeferred<Unit>()
+            cloud.response = { id ->
+                if (id == liveId) withContext(NonCancellable) { hold.await() }
+                AiCallResult.Success(cloudLookup(id, jobId = "job_$id"))
+            }
+            h.vm.onEvent(AiEvent.CheckCloudHistory(liveId, "project-a"))
+            runCurrent()
+            val other = "1341159893559480321"
+            h.vm.onEvent(AiEvent.CheckCloudHistory(other, "project-b"))
+            runCurrent()
+            hold.complete(Unit)
+            settle()
+            assertEquals("project-b", h.vm.uiState.value.projectId)
+            assertEquals("job_$other", h.vm.uiState.value.job.jobId)
+            assertEquals(0, cloud.createCalls)
+        }
+    }
+
+    @Test
     fun cloudRecoveryRestoresCompletedResultWithoutLocalJobOrPaidCalls() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {

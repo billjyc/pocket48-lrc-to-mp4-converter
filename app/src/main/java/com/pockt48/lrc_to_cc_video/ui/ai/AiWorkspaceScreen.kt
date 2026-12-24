@@ -17,6 +17,7 @@ internal fun AiWorkspaceScreen(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
     videoPlayer: VideoPlayer? = null,
+    onAddHighlight: ((String) -> Unit)? = null,
 ) {
     val screen = state.screen ?: return
     val holder = rememberSaveableStateHolder()
@@ -28,7 +29,7 @@ internal fun AiWorkspaceScreen(
             AiScreen.Transfer -> AiTransferScreen(state, onEvent)
             AiScreen.Running -> AiRunningScreen(state, onEvent)
             AiScreen.Partial -> AiPartialScreen(state, onEvent)
-            AiScreen.Results -> AiResultsScreen(state, onEvent, onPickVideo)
+            AiScreen.Results -> AiResultsScreen(state, onEvent, onPickVideo, onAddHighlight)
             AiScreen.Reanalysis -> AiReanalysisScreen(state, onEvent)
             AiScreen.Preview -> AiPreviewScreen(
                 state = state,

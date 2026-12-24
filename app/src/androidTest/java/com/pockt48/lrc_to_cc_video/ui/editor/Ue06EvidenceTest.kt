@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -159,7 +160,7 @@ class Ue06EvidenceTest {
     @Test
     fun captureEmptyClips() {
         show(emptyList())
-        compose.onNodeWithTag("clips-empty").performScrollTo()
+        compose.onNodeWithTag("clips-empty").assertIsDisplayed()
         compose.waitForIdle()
         capture("01-clips-empty")
     }

@@ -1,0 +1,27 @@
+<resources>
+    <string name="media_clips">片段</string>
+    <string name="media_range">导出范围</string>
+    <string name="media_offset">弹幕偏移 %1$s 秒</string>
+    <string name="media_invalid_time">请输入有效秒数</string>
+    <string name="media_summary">直播总结</string>
+    <string name="media_highlights">推荐高光</string>
+    <string name="media_highlight_count">%1$d 条</string>
+    <string name="media_summary_count">%1$d 章</string>
+    <string name="media_empty_summary">暂无总结</string>
+    <string name="media_review_loading">正在同步审核状态…</string>
+    <string name="media_details">详情</string>
+    <string name="media_retry_link">重新解析</string>
+    <string name="media_manage">管理</string>
+    <string name="media_locate">定位</string>
+    <string name="media_custom_range">自定义</string>
+    <string name="media_new">新建</string>
+    <string name="media_preview">预览</string>
+    <string name="media_edit">编辑</string>
+    <string name="media_manage_title">管理片段</string>
+    <string name="media_back">返回</string>
+    <string name="media_confirm_scope">查看上传范围与费用</string>
+    <string name="media_task_hint">可继续编辑其他面板，任务在后台进行</string>
+    <string name="media_recovery_unavailable">任务已中断，请重新选择素材。</string>
+    <string name="media_upload_cancelled">未修改原视频，可重新提交本次分析。</string>
+    <string name="media_review_progress">正在加载云端审核状态…</string>
+</resources>

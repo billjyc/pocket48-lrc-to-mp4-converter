@@ -9,6 +9,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.repository.CustomTemplates
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -34,7 +35,7 @@ class CustomTemplateViewModelTest {
         assertEquals(listOf<String?>(null), repository.savedIds)
         val original = repository.templates.single { it.id == ORIGINAL_ID }
         assertEquals("原模板", original.name)
-        assertEquals(NormalizedRect.Default, original.background.region)
+        assertEquals(NormalizedRect.Default, original.background?.region)
         val copy = repository.templates.single { it.id != ORIGINAL_ID }
         assertEquals("副本", copy.name)
         assertEquals(copy.id, model.uiState.value.editingId)
@@ -54,12 +55,12 @@ class CustomTemplateViewModelTest {
         advanceUntilIdle()
         val editedRegion = NormalizedRect(0.2f, 0.25f, 0.7f, 0.75f)
         model.onEvent(CustomTemplateEvent.RegionChanged(editedRegion))
-        model.onEvent(CustomTemplateEvent.TimingChanged("1.5", "9"))
+        model.onEvent(CustomTemplateEvent.StyleChanged(model.uiState.value.style.copy(visible = 8)))
         advanceUntilIdle()
         model.onEvent(CustomTemplateEvent.Save("保存后"))
         advanceUntilIdle()
 
-        // 重新打开原模板：保存的选区与时间仍在。
+        // 重新打开原模板：保存的选区与行数仍在。
         model.onEvent(CustomTemplateEvent.Refresh)
         advanceUntilIdle()
         model.onEvent(CustomTemplateEvent.Open(ORIGINAL_ID, use = false))
@@ -67,13 +68,14 @@ class CustomTemplateViewModelTest {
         val reopened = model.uiState.value
         assertEquals("保存后", reopened.background?.name)
         assertEquals(editedRegion, reopened.background?.region)
-        assertEquals(1_500, reopened.style.offsetMs)
-        assertEquals(9_000, reopened.style.durationMs)
+        assertEquals(8, reopened.style.visible)
+        assertEquals(0, reopened.style.offsetMs)
+        assertEquals(0, reopened.style.durationMs)
 
         // 修改后另存为：原模板不变，副本保存新的配置。
         val copyRegion = NormalizedRect(0.05f, 0.05f, 0.45f, 0.45f)
         model.onEvent(CustomTemplateEvent.RegionChanged(copyRegion))
-        model.onEvent(CustomTemplateEvent.TimingChanged("0.5", "12"))
+        model.onEvent(CustomTemplateEvent.StyleChanged(model.uiState.value.style.copy(visible = 7)))
         advanceUntilIdle()
         model.onEvent(CustomTemplateEvent.Save("副本", asNew = true))
         advanceUntilIdle()
@@ -87,39 +89,96 @@ class CustomTemplateViewModelTest {
         val originalReopened = model.uiState.value
         assertEquals("保存后", originalReopened.background?.name)
         assertEquals(editedRegion, originalReopened.background?.region)
-        assertEquals(1_500, originalReopened.style.offsetMs)
-        assertEquals(9_000, originalReopened.style.durationMs)
+        assertEquals(8, originalReopened.style.visible)
+        assertEquals(0, originalReopened.style.offsetMs)
+        assertEquals(0, originalReopened.style.durationMs)
 
         model.onEvent(CustomTemplateEvent.Open(copyId, use = false))
         advanceUntilIdle()
         val copyReopened = model.uiState.value
         assertEquals("副本", copyReopened.background?.name)
         assertEquals(copyRegion, copyReopened.background?.region)
-        assertEquals(500, copyReopened.style.offsetMs)
-        assertEquals(12_000, copyReopened.style.durationMs)
+        assertEquals(7, copyReopened.style.visible)
+        assertEquals(0, copyReopened.style.offsetMs)
+        assertEquals(0, copyReopened.style.durationMs)
     }
 
     @Test
-    fun applyTemplateCarriesExplicitTimingChoiceAndQuickUseKeepsProjectTiming() = exercise { model, _ ->
+    fun openingForManagementNeverAppliesOrImportsLegacyProjectFields() = exercise { model, repository ->
+        val old = repository.templates.single()
+        repository.templates = listOf(old.copy(style = old.style.copy(
+            offsetMs = 1234, durationMs = 6789, videoKeepAudio = false,
+        )))
         model.onEvent(CustomTemplateEvent.Refresh)
         advanceUntilIdle()
         model.onEvent(CustomTemplateEvent.Open(ORIGINAL_ID, use = false))
         advanceUntilIdle()
-
-        model.onEvent(CustomTemplateEvent.Apply(applyTiming = true))
-        advanceUntilIdle()
-        assertNotEquals(null, model.uiState.value.appliedStyle)
-        assertEquals(true, model.uiState.value.appliedTiming)
-
-        model.onEvent(CustomTemplateEvent.ConsumeApplied)
-        assertEquals(null, model.uiState.value.appliedStyle)
-        assertEquals(false, model.uiState.value.appliedTiming)
-
-        // 模板库快速应用（Open use=true）始终保留项目时间。
+        assertEquals(old.style, model.uiState.value.style)
         model.onEvent(CustomTemplateEvent.Open(ORIGINAL_ID, use = true))
         advanceUntilIdle()
-        assertNotEquals(null, model.uiState.value.appliedStyle)
-        assertEquals(false, model.uiState.value.appliedTiming)
+        assertEquals(listOf(false), repository.opens)
+        assertEquals(0, repository.used)
+    }
+
+    @Test
+    fun solidEditingCanSaveAndReceiveExternalTemplateUpdates() = exercise { model, repository ->
+        model.onEvent(CustomTemplateEvent.Begin(VideoStyle(offsetMs = 200, durationMs = 1200), fresh = true))
+        advanceUntilIdle()
+        model.onEvent(CustomTemplateEvent.RegionChanged(NormalizedRect.Default))
+        model.onEvent(CustomTemplateEvent.Save("纯色"))
+        advanceUntilIdle()
+        val solid = repository.templates.single { it.name == "纯色" }
+        assertEquals(VideoStyle(solidRegion = NormalizedRect.Default), solid.style)
+        assertEquals("纯色", model.uiState.value.editingName)
+        repository.templates = listOf(solid)
+        repository.changes.emit(Unit)
+        advanceUntilIdle()
+        assertEquals(listOf(solid), model.uiState.value.templates)
+    }
+
+    @Test
+    fun restoredWorkspaceLoadsCardsAndRefreshingNeverLosesNewTemplateIntent() = exercise { model, repository ->
+        advanceUntilIdle()
+        assertEquals(repository.templates, model.uiState.value.templates)
+        model.onEvent(CustomTemplateEvent.Open(ORIGINAL_ID, use = false))
+        advanceUntilIdle()
+        model.onEvent(CustomTemplateEvent.Refresh)
+        model.onEvent(CustomTemplateEvent.Begin(VideoStyle(background = VideoStyle.BLUE), fresh = true))
+        advanceUntilIdle()
+        assertEquals(null, model.uiState.value.editingId)
+        assertEquals(VideoStyle.BLUE, model.uiState.value.style.background)
+        assertEquals(null, model.uiState.value.style.customBackground)
+    }
+
+    @Test
+    fun missingPictureMustBeRepairedBeforeSaving() = exercise { model, repository ->
+        repository.templates = listOf(repository.templates.single().copy(missingImage = true))
+        model.onEvent(CustomTemplateEvent.Refresh)
+        advanceUntilIdle()
+        model.onEvent(CustomTemplateEvent.Open(ORIGINAL_ID, use = false))
+        advanceUntilIdle()
+        model.onEvent(CustomTemplateEvent.Save("禁止"))
+        advanceUntilIdle()
+        assertEquals(emptyList<String>(), repository.savedIds)
+        model.onEvent(CustomTemplateEvent.SolidColor(VideoStyle.BLUE))
+        advanceUntilIdle()
+        model.onEvent(CustomTemplateEvent.Save("已修复"))
+        advanceUntilIdle()
+        assertEquals(listOf(ORIGINAL_ID), repository.savedIds)
+        assertEquals(null, repository.templates.single().background)
+        assertEquals(VideoStyle.BLUE, repository.templates.single().style.background)
+    }
+
+    @Test
+    fun managementOnlyReleasesItsOwnImportedDraft() = exercise { model, repository ->
+        val borrowed = BackgroundImage("draft-project", 800, 450)
+        model.onEvent(CustomTemplateEvent.Begin(VideoStyle(customBackground = CustomBackground(borrowed)), fresh = false))
+        advanceUntilIdle()
+        model.onEvent(CustomTemplateEvent.PickImage("content://template/new"))
+        advanceUntilIdle()
+        model.onEvent(CustomTemplateEvent.Discard)
+        advanceUntilIdle()
+        assertEquals(listOf("draft-import"), repository.removed)
     }
 
     @Test
@@ -153,11 +212,18 @@ class CustomTemplateViewModelTest {
                 VideoStyle(customBackground = CustomBackground(image, name = "原模板")), 1L, 1L),
         )
         val savedIds = mutableListOf<String?>()
+        override val changes = MutableSharedFlow<Unit>()
+        val opens = mutableListOf<Boolean>()
+        val removed = mutableListOf<String>()
+        var used = 0
         private var next = 0
 
         override suspend fun list() = templates
-        override suspend fun importImage(uri: String) = image
-        override suspend fun open(id: String, use: Boolean) = templates.single { it.id == id }.style
+        override suspend fun importImage(uri: String) = image.copy(id = "draft-import")
+        override suspend fun open(id: String, use: Boolean): VideoStyle {
+            opens += use
+            return templates.single { it.id == id }.style
+        }
         override suspend fun save(id: String?, name: String, style: VideoStyle): CustomVideoTemplate {
             savedIds += id
             val entry = CustomVideoTemplate(id ?: "copy-${next++}", name,
@@ -165,11 +231,11 @@ class CustomTemplateViewModelTest {
             templates = templates.filterNot { it.id == entry.id } + entry
             return entry
         }
-        override suspend fun markUsed(id: String) = Unit
+        override suspend fun markUsed(id: String) { used++ }
         override suspend fun rename(id: String, name: String) = Unit
         override suspend fun duplicate(id: String, name: String) = Unit
         override suspend fun delete(id: String) = Unit
-        override suspend fun discardDraft(image: BackgroundImage) = Unit
+        override suspend fun discardDraft(image: BackgroundImage) { removed += image.id }
         override suspend fun supportsOutput(size: VideoFrameSize) = true
         override suspend fun supportedOutputs(sizes: List<VideoFrameSize>) = sizes.toSet()
         override suspend fun outputSizes(image: BackgroundImage) = emptyList<VideoFrameSize>()

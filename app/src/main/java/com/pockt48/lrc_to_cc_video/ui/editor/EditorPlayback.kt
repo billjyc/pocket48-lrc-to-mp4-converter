@@ -10,14 +10,29 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.retain.retain
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalContext
+import java.util.UUID
 import androidx.compose.runtime.withFrameNanos
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.pockt48.lrc_to_cc_video.domain.model.ExportClip
+import com.pockt48.lrc_to_cc_video.domain.model.LocateResolution
 import com.pockt48.lrc_to_cc_video.domain.model.LocateTarget
 import kotlin.math.roundToLong
+
+/** 会话随项目重置。配置重建保留播放意图和临时片段，进程重启仅恢复已保存的位置。 */
+@Composable
+internal fun rememberEditorPlayback(position: MutableLongState): EditorPlayback {
+    val sessionId = rememberSaveable(position) { UUID.randomUUID().toString() }
+    val playback = retain(sessionId) { EditorPlayback(position) }
+    SideEffect { playback.bindPosition(position) }
+    return playback
+}
 
 /**
  * 工作台、全屏与时间轴共用的唯一播放状态。
@@ -26,7 +41,15 @@ import kotlin.math.roundToLong
  * 首次进入时记录编辑位置、播放意图与选区，连续点击只更新目标，退出时恢复首次锚点。
  */
 @Stable
-internal class EditorPlayback(private val position: MutableLongState) {
+internal class EditorPlayback(position: MutableLongState) {
+    private var position by mutableStateOf(position)
+
+    fun bindPosition(restored: MutableLongState) {
+        if (restored === position) return
+        restored.longValue = position.longValue
+        position = restored
+    }
+
     var playing by mutableStateOf(false)
         private set
     var simulate by mutableStateOf(false)
@@ -51,7 +74,7 @@ internal class EditorPlayback(private val position: MutableLongState) {
         private set
 
     private var previewAnchor: PreviewAnchor? = null
-    private var previewOwner: PreviewOwner? = null
+    private var previewOwner by mutableStateOf<PreviewOwner?>(null)
     private var contextKey: Triple<String?, String?, String?>? = null
 
     private data class PreviewAnchor(
@@ -65,8 +88,10 @@ internal class EditorPlayback(private val position: MutableLongState) {
         val projectId: String?,
         val assetId: String?,
         val fingerprint: String?,
+        val clipId: String? = null,
     )
 
+    val previewingClipId: String? get() = previewOwner?.clipId
     val previewActive: Boolean get() = previewAnchor != null
 
     /** 用户主动改变位置时回调，用于把 seek 透传给视频播放器；播放中的自然推进不触发。 */
@@ -128,7 +153,13 @@ internal class EditorPlayback(private val position: MutableLongState) {
     }
 
     fun seekFraction(fraction: Float, projectDurationUs: Long) {
-        seek(startUs + (fraction.toDouble() * (endUs(projectDurationUs) - startUs)).roundToLong())
+        // 全屏进度条以当前片段为范围，不应像项目时间轴那样退出片段。
+        val span = (endUs(projectDurationUs) - startUs).coerceAtLeast(0L)
+        val target = startUs + (fraction.coerceIn(0f, 1f).toDouble() * span).roundToLong()
+        locateError = null
+        playing = false
+        position.longValue = target
+        onSeek?.invoke(target)
     }
 
     fun startClip(value: ExportClip) {
@@ -144,13 +175,42 @@ internal class EditorPlayback(private val position: MutableLongState) {
     }
 
     /** 定位高光/章节/片段：记录项目与素材归属，跨项目或素材变化时自动丢弃，避免旧目标污染新项目。 */
-    fun previewLocate(target: LocateTarget, value: ExportClip, play: Boolean = true) {
+    fun previewLocate(target: LocateTarget, value: ExportClip, play: Boolean = true, clipId: String? = null) {
         previewRange(
             value = value,
             label = target.title,
             play = play,
-            owner = PreviewOwner(target.projectId, target.assetId, target.assetFingerprint),
+            owner = PreviewOwner(target.projectId, target.assetId, target.assetFingerprint, clipId),
         )
+    }
+
+    fun previewProjectClip(id: String, resolved: LocateResolution) {
+        when (resolved) {
+            is LocateResolution.Valid -> previewLocate(resolved.target, resolved.clip, clipId = id)
+            is LocateResolution.Invalid -> reportLocateError(resolved.reason)
+        }
+    }
+
+    /** 只跟踪实际开始预览的片段。排序、选择和改名都不能重置播放进度。 */
+    fun refreshProjectClip(state: EditorUiState) {
+        val owner = previewOwner ?: return
+        val id = owner.clipId ?: return
+        val current = state.clips.firstOrNull { it.id == id && state.projectId == owner.projectId }
+        if (current == null) {
+            exitPreview()
+            return
+        }
+        when (val resolved = state.resolveClipLocate(current)) {
+            is LocateResolution.Invalid -> {
+                exitPreview()
+                reportLocateError(resolved.reason)
+            }
+            is LocateResolution.Valid -> if (resolved.clip != clip) {
+                previewLocate(resolved.target, resolved.clip, play = playing, clipId = id)
+            } else {
+                previewLabel = resolved.target.title
+            }
+        }
     }
 
     private fun previewRange(value: ExportClip, label: String?, play: Boolean, owner: PreviewOwner?) {
@@ -319,6 +379,17 @@ internal class EditorPlayback(private val position: MutableLongState) {
     }
 }
 
+/** 预览生命周期独立于剪辑面板，覆盖切换二级页和全屏交接。 */
+@Composable
+internal fun ObservePreviewClip(state: EditorUiState, playback: EditorPlayback) {
+    val id = playback.previewingClipId ?: return
+    LaunchedEffect(
+        playback, id, state.projectId, state.clips, state.video, state.playbackDurationUs, state.effectiveFrameRateFps,
+    ) {
+        playback.refreshProjectClip(state)
+    }
+}
+
 /**
  * 纯弹幕/无视频时由单调帧时钟推进播放位置。
  * 退出前台时暂停并停止推进；恢复前台默认保持暂停，不把后台时长计入进度。
@@ -330,9 +401,10 @@ internal fun RunEditorPlayback(playback: EditorPlayback, active: Boolean, initia
     LaunchedEffect(playback, active, initialUs, durationUs, clip) {
         if (active) playback.initialize(initialUs, durationUs)
     }
-    DisposableEffect(lifecycle, playback) {
+    val activity = LocalContext.current.hostActivity()
+    DisposableEffect(lifecycle, playback, activity) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) playback.pause()
+            if (event == Lifecycle.Event.ON_STOP && activity?.isChangingConfigurations != true) playback.pause()
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }

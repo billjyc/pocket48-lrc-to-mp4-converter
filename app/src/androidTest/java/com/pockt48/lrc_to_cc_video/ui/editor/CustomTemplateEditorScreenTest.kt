@@ -13,8 +13,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -79,7 +77,7 @@ class CustomTemplateEditorScreenTest {
         val picture = CustomBackground(BackgroundImage("fixture", 1280, 720))
         val state = mutableStateOf(CustomTemplateUiState(
             style = VideoStyle(size = VideoSize.LANDSCAPE_MEDIUM, customBackground = picture),
-            sizes = listOf(VideoSize.LANDSCAPE_MEDIUM, VideoSize.LANDSCAPE_LARGE),
+
         ))
         val image = Bitmap.createBitmap(1280, 720, Bitmap.Config.ARGB_8888)
         compose.setContent {
@@ -138,7 +136,7 @@ class CustomTemplateEditorScreenTest {
     }
 
     @Test
-    fun switchingTabsKeepsConfiguredRegionSizeAndTiming() {
+    fun switchingTabsKeepsConfiguredRegionAndAspect() {
         val picture = CustomBackground(BackgroundImage("fixture", 1280, 720), name = "夹具模板")
         val state = mutableStateOf(
             CustomTemplateUiState(
@@ -149,9 +147,7 @@ class CustomTemplateEditorScreenTest {
                     durationMs = 8_000,
                 ),
                 editingId = "fixture-template",
-                sizes = listOf(VideoSize.LANDSCAPE_MEDIUM, VideoSize.LANDSCAPE_LARGE),
-                offsetInput = "1.2",
-                durationInput = "8",
+
             ),
         )
         val image = Bitmap.createBitmap(1280, 720, Bitmap.Config.ARGB_8888)
@@ -184,22 +180,22 @@ class CustomTemplateEditorScreenTest {
         val movedRegion = checkNotNull(state.value.background).region
         assertNotEquals(NormalizedRect.Default, movedRegion)
 
-        // 区域 → 规格：切换输出分辨率。
+        // 区域 → 规格：切换模板比例。
         compose.onNodeWithTag("editor-secondary-tab-规格").performClick()
-        compose.onNodeWithText("1920×1080").performScrollTo().performClick()
+        compose.onNodeWithText("9:16").performScrollTo().performClick()
         compose.waitForIdle()
-        assertEquals(VideoSize.LANDSCAPE_LARGE, state.value.style.size)
+        assertEquals("9:16", state.value.style.size.aspectLabel)
 
-        // 规格 → 预览 → 区域：区域、尺寸与时间配置均不丢失。
+        // 规格 → 预览 → 区域：区域、比例与原始项目字段均不丢失。
         compose.onNodeWithTag("editor-secondary-tab-预览").performClick()
         compose.onNodeWithTag("template-sample-preview").assertExists()
         compose.waitForIdle()
         compose.onNodeWithTag("editor-secondary-tab-区域").performClick()
         selection.assertIsDisplayed()
         compose.onNodeWithTag("editor-secondary-tab-规格").performClick()
-        compose.onNodeWithText("1920×1080").performScrollTo().assertExists()
+        compose.onNodeWithText("9:16").performScrollTo().assertExists()
         compose.runOnIdle {
-            assertEquals(VideoSize.LANDSCAPE_LARGE, state.value.style.size)
+            assertEquals("9:16", state.value.style.size.aspectLabel)
             assertEquals(movedRegion, state.value.background?.region)
             assertEquals(1_200, state.value.style.offsetMs)
             assertEquals(8_000, state.value.style.durationMs)
@@ -233,6 +229,8 @@ class CustomTemplateEditorScreenTest {
         )
         compose.onNodeWithText("完成").performClick()
         compose.waitForIdle()
+        assertTrue(events.isEmpty())
+        compose.onNodeWithTag("template-overwrite-confirm").performClick()
         assertEquals(listOf<CustomTemplateEvent>(CustomTemplateEvent.Save("原模板", asNew = false)), events)
 
         events.clear()
@@ -249,45 +247,26 @@ class CustomTemplateEditorScreenTest {
     }
 
     @Test
-    fun applyDialogDefaultsToKeepingProjectTimingAndCancelCommitsNothing() {
-        val picture = CustomBackground(BackgroundImage("fixture", 1280, 720), name = "夹具模板")
-        val state = mutableStateOf(CustomTemplateUiState(style = VideoStyle(customBackground = picture)))
+    fun solidTemplateCanBeSavedWithoutAnImageOrApplyingProjectChanges() {
         val events = mutableListOf<CustomTemplateEvent>()
-        val image = Bitmap.createBitmap(1280, 720, Bitmap.Config.ARGB_8888)
         compose.setContent {
             CustomTemplateEditorScreen(
-                state.value, EditorUiState(),
+                CustomTemplateUiState(style = VideoStyle(background = VideoStyle.BLUE), editingName = "纯色"),
+                EditorUiState(),
                 createPreview = { _, _ -> preview() },
-                loadImage = { _, _ -> image },
+                loadImage = { _, _ -> error("纯色无需图片") },
                 onEvent = { events += it },
                 onPick = {},
                 onClose = {},
             )
         }
-
-        compose.onNodeWithTag("template-apply").performClick()
-        compose.onNodeWithTag("template-apply-timing").assertIsDisplayed().assertIsOff()
-        compose.onNodeWithText("同时应用模板的时间设置").assertIsDisplayed()
-        compose.onNodeWithText("取消").performClick()
-        compose.waitForIdle()
-        assertTrue(events.isEmpty())
+        compose.onNodeWithTag("template-apply").assertDoesNotExist()
         compose.onNodeWithTag("template-apply-timing").assertDoesNotExist()
-
-        // 再次打开默认仍不勾选；直接确认按「保留项目时间」提交。
-        compose.onNodeWithTag("template-apply").performClick()
-        compose.onNodeWithTag("template-apply-timing").assertIsOff()
-        compose.onNodeWithTag("template-apply-confirm").performClick()
-        compose.waitForIdle()
-        assertEquals(listOf<CustomTemplateEvent>(CustomTemplateEvent.Apply(applyTiming = false)), events)
-
-        // 主动勾选后才覆盖项目时间设置。
-        events.clear()
-        compose.onNodeWithTag("template-apply").performClick()
-        compose.onNodeWithTag("template-apply-timing").performClick()
-        compose.onNodeWithTag("template-apply-timing").assertIsOn()
-        compose.onNodeWithTag("template-apply-confirm").performClick()
-        compose.waitForIdle()
-        assertEquals(listOf<CustomTemplateEvent>(CustomTemplateEvent.Apply(applyTiming = true)), events)
+        compose.onNodeWithTag("template-save").assertIsDisplayed().performClick()
+        compose.onNodeWithText("完成").performClick()
+        compose.runOnIdle {
+            assertEquals(listOf<CustomTemplateEvent>(CustomTemplateEvent.Save("纯色")), events)
+        }
     }
 
     @Test
@@ -297,7 +276,7 @@ class CustomTemplateEditorScreenTest {
             CustomTemplateUiState(
                 style = VideoStyle(size = VideoSize.LANDSCAPE_MEDIUM, customBackground = picture),
                 editingId = "fixture-template",
-                sizes = listOf(VideoSize.LANDSCAPE_MEDIUM, VideoSize.LANDSCAPE_LARGE),
+
             ),
         )
         val image = Bitmap.createBitmap(1280, 720, Bitmap.Config.ARGB_8888)
@@ -322,7 +301,7 @@ class CustomTemplateEditorScreenTest {
         compose.onNodeWithTag("editor-secondary-tab-规格").assertIsDisplayed()
         compose.onNodeWithTag("editor-secondary-tab-预览").assertIsDisplayed()
         compose.onNodeWithTag("template-save").assertIsDisplayed()
-        compose.onNodeWithTag("template-apply").assertIsDisplayed()
+        compose.onNodeWithTag("template-apply").assertDoesNotExist()
         compose.waitForIdle()
 
         val bitmap = compose.onNodeWithTag("evidence-root").captureToImage().asAndroidBitmap()

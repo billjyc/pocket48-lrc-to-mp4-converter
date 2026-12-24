@@ -50,6 +50,8 @@ import com.pockt48.lrc_to_cc_video.domain.repository.ImportProgress
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportVideoProgress
 import com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft
 import com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraftMutation
+import com.pockt48.lrc_to_cc_video.domain.repository.CustomTemplates
+import com.pockt48.lrc_to_cc_video.domain.model.withVisuals
 import com.pockt48.lrc_to_cc_video.domain.repository.ProjectDrafts
 import com.pockt48.lrc_to_cc_video.domain.repository.ProjectEditRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.ProjectEditResult
@@ -114,6 +116,7 @@ internal class EditorViewModel @Inject constructor(
     private val savedState: SavedStateHandle = SavedStateHandle(),
     private val foreground: com.pockt48.lrc_to_cc_video.data.export.ExportForegroundSession =
         com.pockt48.lrc_to_cc_video.data.export.ExportForegroundSession(),
+    templates: CustomTemplates? = null,
 ) : ViewModel() {
     private val state = MutableStateFlow(EditorUiState())
     val uiState = state.asStateFlow()
@@ -146,8 +149,10 @@ internal class EditorViewModel @Inject constructor(
     private var activeSource: CommentSource? = null
     private var projectBaseline = VideoStyle()
     private var manualExportMode: ExportMode? = null
-    private var pendingTemplate: VideoStyle? = null
-    private var solidSize: VideoFrameSize = VideoSize.MEDIUM
+    private var preselection: String? = null
+    private val trials = VisualTrialController(
+        viewModelScope, state, templates, declarationQuery, ::commitTrial, ::publishTrial,
+    )
     private val debugBuild = BuildConfig.DEBUG
     private var capabilityJob: Job? = null
     private var capabilityGeneration = 0L
@@ -225,7 +230,6 @@ internal class EditorViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val style = readProjectDefaults() ?: VideoStyle()
-                solidSize = style.size
                 state.update { it.withStyleFields(style) }
                 drafts.restore()?.let { draft ->
                     draftId = draft.id
@@ -248,7 +252,7 @@ internal class EditorViewModel @Inject constructor(
                             revision = draft.revision,
                             clips = draft.clips,
                             activeClipId = draft.activeClipId,
-                            panel = savedPanel(draft.id),
+                            panel = savedPanel(draft.id), canvasTab = savedCanvasTab(draft.id),
                             pendingPanel = null,
                             frameRateFps = frameRateFps,
                             frameRateInvalidType = false,
@@ -550,7 +554,53 @@ internal class EditorViewModel @Inject constructor(
         }
     }
 
+    private suspend fun commitTrial(trial: TemplateTrial, style: VideoStyle): ProjectEditResult =
+        styleSaveMutex.withLock {
+            flushPendingStyleEditsLocked()
+            val current = state.value
+            val repository = projectEdits ?: return@withLock ProjectEditResult.Missing
+            if (current.projectId != trial.project || current.trial?.sequence != trial.sequence ||
+                current.effectiveFrameRateFps != trial.fps || current.effectiveExportMode != trial.mode ||
+                current.style != trial.base || current.settingsError != null
+            ) return@withLock ProjectEditResult.StorageFailure(IllegalStateException("预览已失效"))
+            repository.commit(trial.project, current.revision, ProjectDraftMutation { latest ->
+                latest.copy(style = latest.style.withVisuals(style, style.size))
+            })
+        }
+
+    private fun publishTrial(trial: TemplateTrial, result: ProjectEditResult.Applied) {
+        val stored = result.snapshot
+        state.update {
+            it.copy(
+                style = stored.style, trial = null, revision = stored.revision, settingsError = null, exportError = null,
+            )
+        }
+        persistPanel(trial.project, state.value.panel)
+        viewModelScope.launch { touchRecentProject(trial.project, stored.style.size.aspectLabel) }
+    }
+
+    private fun previewPreselection() {
+        val id = preselection ?: return
+        preselection = null
+        trials.start(id = id, justCreated = true)
+    }
+
     fun onEvent(event: EditorUiEvent) {
+        if (state.value.trial != null) {
+            when (event) {
+                is EditorUiEvent.Generate, is EditorUiEvent.StartProjectExport, is EditorUiEvent.RetryProjectExportItem,
+                is EditorUiEvent.StyleChanged, is EditorUiEvent.TextStyleChanged, EditorUiEvent.ApplyDefaultTextStyle,
+                EditorUiEvent.ResetStyle, is EditorUiEvent.FrameRateChanged, is EditorUiEvent.ExportModeChanged,
+                is EditorUiEvent.OffsetChanged, is EditorUiEvent.DurationChanged, is EditorUiEvent.ExportRangeChanged -> return
+                is EditorUiEvent.OpenProject, is EditorUiEvent.OpenProjectTarget, is EditorUiEvent.ImportRecent,
+                EditorUiEvent.ImportLink, is EditorUiEvent.CreateVideoProject, EditorUiEvent.DeleteCurrentProject,
+                is EditorUiEvent.PickCanvasTab, is EditorUiEvent.PickPanel, EditorUiEvent.OpenClipRange, EditorUiEvent.OpenClipList -> {
+                    if (state.value.trial?.committing == true) return
+                    trials.cancel()
+                }
+                else -> Unit
+            }
+        }
         when (event) {
             is EditorUiEvent.AddressChanged -> state.update { it.copy(address = event.value, linkError = false, importError = if (it.linkError) null else it.importError) }
             EditorUiEvent.ImportLink -> {
@@ -589,10 +639,19 @@ internal class EditorViewModel @Inject constructor(
             }
             is EditorUiEvent.OpenProject -> openProject(event.projectId)
             is EditorUiEvent.OpenProjectTarget -> openTarget(event.target)
+            is EditorUiEvent.PickCanvasTab -> state.update { it.copy(canvasTab = event.tab) }
+            is EditorUiEvent.ConsumeClipTarget -> state.update {
+                if (it.clipRangeRequest == event.request) it.copy(clipRangeRequest = 0L) else it
+            }
+            EditorUiEvent.OpenClipList, EditorUiEvent.OpenClipRange -> {
+                val request = if (event == EditorUiEvent.OpenClipRange) 1L else -1L
+                state.update { it.copy(panel = Panel.Clips, clipRangeRequest = request, pendingPanel = null) }
+                state.value.projectId?.let { persistPanel(it, Panel.Clips) }
+            }
             is EditorUiEvent.PickPanel -> {
                 val current = state.value
-                if (current.panel == event.panel && current.pendingPanel == null) return
-                state.update { it.copy(panel = event.panel, pendingPanel = null) }
+                if (current.panel == event.panel && current.pendingPanel == null && current.clipRangeRequest == 0L) return
+                state.update { it.copy(panel = event.panel, pendingPanel = null, clipRangeRequest = 0L) }
                 current.projectId?.let { persistPanel(it, event.panel) }
                 // 切面板视为一次交互提交点，刷新当前项目的待写样式，避免跨项目覆盖。
                 viewModelScope.launch { flushPendingStyleEdits() }
@@ -601,35 +660,27 @@ internal class EditorViewModel @Inject constructor(
             EditorUiEvent.DeleteCurrentProject -> deleteCurrentProject()
             is EditorUiEvent.DeleteRecentProject -> deleteRecentProject(event.source)
             EditorUiEvent.ResetStyle -> {
-                pendingTemplate = null
                 val projectId = state.value.projectId
                 changeStyle(projectBaseline) { it.withStyleFields(projectBaseline) }
                 clearTransientTimingInputs(projectId)
             }
-            is EditorUiEvent.ApplyTemplate -> {
+            is EditorUiEvent.PreselectTemplate -> {
+                preselection = event.id
+                state.update { it.copy(videoNotice = "已选择模板，新建项目后可预览") }
+            }
+            is EditorUiEvent.PreviewTemplate -> trials.start(id = event.id)
+            is EditorUiEvent.PreviewRatio -> trials.start(ratio = event.aspect.label)
+            is EditorUiEvent.PreviewPicture -> {
                 val current = state.value
-                val projectId = current.projectId
-                if (current.document == null) pendingTemplate = event.style
-                // D2：默认完整应用保留项目时间（导出区间与弹幕偏移）；仅显式勾选才用模板时间覆盖。
-                val applied = if (current.document == null) event.style else event.style.copy(
-                    size = if (event.keepProjectLayout) current.style.size else event.style.size,
-                    offsetMs = if (event.keepProjectTiming) current.style.offsetMs else event.style.offsetMs,
-                    durationMs = if (event.keepProjectTiming) current.style.durationMs else event.style.durationMs,
-                    solidRegion = if (event.keepProjectLayout) current.style.solidRegion else event.style.solidRegion,
-                )
-                val resetRange = current.document != null && !event.keepProjectTiming && !current.exportRange.isFull
-                changeStyle(applied) {
-                    val next = it.withStyleFields(applied)
-                    if (resetRange) next.copy(exportRange = ExportRange()) else next
-                }
-                if (resetRange && applied == current.style) queueStyle(applied)
-                clearTransientTimingInputs(projectId)
+                if (current.projectId == event.projectId && current.panel == Panel.Canvas &&
+                    current.canvasTab == CanvasTab.Background
+                ) trials.start(uri = event.uri)
             }
-            is EditorUiEvent.SolidBackgroundChanged -> {
-                val style = state.value.style
-                val size = if (style.customBackground == null) style.size else solidSize
-                changeStyle(style.copy(size = size, background = event.color, customBackground = null))
-            }
+            is EditorUiEvent.SolidBackgroundChanged -> trials.start(color = event.color)
+            is EditorUiEvent.SelectTrialSize -> trials.select(event.size)
+            EditorUiEvent.ConfirmTrial -> trials.confirm()
+            EditorUiEvent.CancelTrial -> trials.cancel()
+            is EditorUiEvent.SaveVisualTemplate -> trials.save(event.id, event.name)
             is EditorUiEvent.StyleChanged -> changeStyle(event.value)
             is EditorUiEvent.TextStyleChanged -> changeStyle(state.value.style.copy(text = event.value))
             EditorUiEvent.ApplyDefaultTextStyle -> {
@@ -819,10 +870,25 @@ internal class EditorViewModel @Inject constructor(
     }
 
     /** 界面消费一次视频选择请求，避免旋转重建后重复启动系统选择器。 */
-    fun takeVideoPick(expected: VideoPick): Boolean =
-        state.getAndUpdate { current ->
+    fun takeVideoPick(expected: VideoPick): Boolean {
+        val before = state.getAndUpdate { current ->
             if (current.videoPick == expected) current.copy(videoPick = null) else current
-        }.videoPick == expected
+        }
+        if (before.videoPick != expected) return false
+        // 选择器可能跨过配置重建。保留发起时的意图和原片身份，不能按返回时的可用性重新推断。
+        savedState[KEY_VIDEO_PICK] = arrayListOf(
+            expected.name, before.projectId.orEmpty(), videoSourceId.orEmpty(), before.video?.fingerprint.orEmpty(),
+        )
+        return true
+    }
+
+    fun finishVideoPick(uri: String?) {
+        if (uri == null) {
+            savedState.remove<ArrayList<String>>(KEY_VIDEO_PICK)
+        } else if (savedState.contains(KEY_VIDEO_PICK)) {
+            onEvent(EditorUiEvent.VideoPicked(uri))
+        }
+    }
 
     /** 界面消费一次原片关联结果提示。 */
     fun takeVideoNotice(): String? =
@@ -1139,7 +1205,8 @@ internal class EditorViewModel @Inject constructor(
                 }
 
                 override fun canReplayOnConflict(latest: ProjectDraft): Boolean =
-                    latest.clips.none { it.id == clipId }
+                    latest.videoSourceId == video.id && latest.clips.none { it.id == clipId } &&
+                        state.value.video?.fingerprint == video.fingerprint
             }
             val repo = projectEdits ?: run {
                 publishClipFailure(projectId, event.requestId, clipId, "项目存储不可用，无法保存片段")
@@ -1429,8 +1496,10 @@ internal class EditorViewModel @Inject constructor(
     private fun durationKey(id: String) = "editor_duration_input_$id"
 
     private fun savedPanel(id: String): Panel =
-        savedState.get<String>(panelKey(id))?.let { name -> Panel.entries.firstOrNull { it.name == name } }
-            ?: Panel.Style
+        Panel.restore(savedState.get<String>(panelKey(id)))
+
+    private fun savedCanvasTab(id: String?): CanvasTab =
+        if (id != null && savedState.get<String>(panelKey(id)) == "Ratio") CanvasTab.Ratio else CanvasTab.Background
 
     private fun persistPanel(id: String, panel: Panel) {
         savedState[panelKey(id)] = panel.name
@@ -1533,7 +1602,7 @@ internal class EditorViewModel @Inject constructor(
                 val name = asset.metadata.displayName.ifBlank { "本地视频" }
                 val imported = ImportedComments(name, LrcDocument(emptyList(), emptyList()), "")
                 val baseline = readProjectDefaults() ?: VideoStyle()
-                val style = (pendingTemplate ?: baseline).copy(durationMs = 0)
+                val style = baseline.copy(durationMs = 0)
                 val id = UUID.randomUUID().toString()
                 val source = CommentSource.VideoProject(id)
                 ensureActive()
@@ -1551,7 +1620,6 @@ internal class EditorViewModel @Inject constructor(
                     videoBindingGeneration++
                     savedPositionUs = null
                     manualExportMode = null
-                    pendingTemplate = null
                     state.update {
                         EditorUiState(
                             ready = true, projectId = id, video = asset, document = imported.document,
@@ -1562,6 +1630,7 @@ internal class EditorViewModel @Inject constructor(
                             relink = null, videoNotice = null, pendingPanel = null,
                         ).withStyleFields(style)
                     }
+                    previewPreselection()
                     syncReplayTask(null)
                     computeTimeline(imported.document)
                     val entries = recent.remember(RecentImport(name, source, projectId = id), System.currentTimeMillis())
@@ -1583,7 +1652,11 @@ internal class EditorViewModel @Inject constructor(
         val ownerDraft = draftId
         val ownerProject = current.projectId
         val existing = current.video
-        val mode = when {
+        val pending = savedState.remove<ArrayList<String>>(KEY_VIDEO_PICK)
+        if (pending != null && (pending.getOrNull(1) != ownerProject.orEmpty() ||
+                pending.getOrNull(2) != videoSourceId.orEmpty() || pending.getOrNull(3) != existing?.fingerprint.orEmpty())
+        ) return
+        val mode = pending?.firstOrNull()?.let(VideoPick::valueOf) ?: current.videoPick ?: when {
             existing == null -> VideoPick.Import
             existing.access is VideoAssetAccess.Unavailable -> VideoPick.Reauthorize
             current.relink != null -> VideoPick.Reauthorize
@@ -1591,7 +1664,7 @@ internal class EditorViewModel @Inject constructor(
         }
         state.update {
             it.copy(
-                videoLoading = true,
+                videoPick = null, videoLoading = true,
                 videoProgress = ImportVideoProgress.Inspecting,
                 videoError = null,
                 relink = if (mode == VideoPick.Reauthorize) it.relink?.copy(busy = true, error = null) else it.relink,
@@ -1661,7 +1734,7 @@ internal class EditorViewModel @Inject constructor(
     }
 
     private fun removeVideo() {
-        if (state.value.video == null) return
+        if (state.value.video == null || state.value.document?.comments.isNullOrEmpty()) return
         saveVideoBinding(null, VideoSelection.Removed)
         state.update {
             val updated = it.copy(
@@ -2106,9 +2179,10 @@ internal class EditorViewModel @Inject constructor(
     }
 
     private fun saveVideoBinding(videoSourceId: String?, selection: VideoSelection) {
+        videoBindingGeneration++
+        if (this.videoSourceId == videoSourceId && this.videoSelection == selection) return
         this.videoSourceId = videoSourceId
         this.videoSelection = selection
-        videoBindingGeneration++
         val id = draftId ?: return
         viewModelScope.launch {
             try {
@@ -2418,13 +2492,15 @@ internal class EditorViewModel @Inject constructor(
         if (recentSource != null && current.recentImports.none { it.source == recentSource }) return
 
         updateProject("无法保存名称，请重试") {
-            if (recentSource == null && id != null) {
-                drafts.rename(id, name)
-                state.update { if (it.projectId == id) it.copy(sourceName = name, revision = it.revision + 1) else it }
+            val target = if (recentSource == null) id else current.recentImports.firstOrNull {
+                it.source == recentSource
+            }?.projectId
+            if (target != null && (target != current.projectId || current.sourceName != name)) {
+                drafts.rename(target, name)
+                state.update { if (it.projectId == target) it.copy(sourceName = name, revision = it.revision + 1) else it }
             }
             val source = recentSource ?: current.currentSource
             if (source != null && current.recentImports.any { it.source == source }) {
-                if (recentSource != null) current.recentImports.firstOrNull { it.source == source }?.projectId?.let { drafts.rename(it, name) }
                 val entries = recent.rename(source, name)
                 state.update { it.copy(recentImports = entries) }
             }
@@ -2462,9 +2538,7 @@ internal class EditorViewModel @Inject constructor(
             videoBindingGeneration++
             savedPositionUs = null
             manualExportMode = null
-            pendingTemplate = null
             projectBaseline = style
-            solidSize = style.size
             val previousAddress = (source as? CommentSource.Link)?.address
             state.update {
                 it.withStyleFields(style).copy(
@@ -2588,7 +2662,7 @@ internal class EditorViewModel @Inject constructor(
                 }
                 val customName = recentEntry?.customName
                 val defaults = if (newProject && imported.document.comments.isNotEmpty()) readProjectDefaults() else null
-                val projectStyle = if (newProject) pendingTemplate ?: defaults ?: current.style else current.style
+                val projectStyle = if (newProject) defaults ?: VideoStyle() else current.style
                 val projectRange = if (newProject) ExportRange() else current.exportRange
                 ensureActive()
                 // 共享素材索引：同一回放已有有效下载时直接复用，不重复下载整场回放。
@@ -2620,7 +2694,6 @@ internal class EditorViewModel @Inject constructor(
                         val projectFrameRate = if (newProject) ProjectFrameRate.DEFAULT_FPS else {
                             current.frameRateFps?.takeIf(ProjectFrameRate::isValid) ?: ProjectFrameRate.DEFAULT_FPS
                         }
-                        pendingTemplate = null
                         drafts.replace(ProjectDraft(
                             id, imported.copy(name = projectName), projectStyle, source,
                             baseline, exportRange = projectRange, replay = replay,
@@ -2675,7 +2748,7 @@ internal class EditorViewModel @Inject constructor(
                             preparingTimeline = true,
                             committingImport = false,
                             importError = if (imported.document.comments.isEmpty()) "文件里没有可用的留言" else null,
-                            projectId = nextProjectId,
+                            projectId = nextProjectId, trial = null, videoPick = null,
                             revision = nextRevision,
                             clips = if (newProject) emptyList() else it.clips,
                             activeClipId = if (newProject) null else it.activeClipId,
@@ -2695,11 +2768,16 @@ internal class EditorViewModel @Inject constructor(
                             clipUndo = if (newProject) null else it.clipUndo,
                             clipOperationResult = if (newProject) null else it.clipOperationResult,
                             panel = targetPanel,
+                            canvasTab = if (newProject) savedCanvasTab(nextProjectId) else it.canvasTab,
+                            clipRangeRequest = if (newProject) 0L else it.clipRangeRequest,
                             pendingPanel = null,
                             frameRateFps = nextFrameRateFps,
                             frameRateInvalidType = nextFrameRateInvalidType,
                         )
                     }
+                    if (newProject && imported.document.comments.isNotEmpty() && preferredProjectId == null &&
+                        recentEntry?.projectId == null
+                    ) previewPreselection()
                     syncReplayTask(source)
                     maybeAdoptSavedReplay()
                     computeTimeline(imported.document)
@@ -2754,6 +2832,7 @@ internal class EditorViewModel @Inject constructor(
             null
         }
         val targetPanel = state.value.pendingPanel ?: savedPanel(draft.id)
+        trials.cancel()
         clearPendingExport()
         draftId = draft.id
         activeSource = draft.source
@@ -2763,12 +2842,10 @@ internal class EditorViewModel @Inject constructor(
         projectBaseline = draft.baseline
         manualExportMode = draft.exportMode
         savedPositionUs = draft.previewPositionUs
-        pendingTemplate = null
-        solidSize = draft.style.size
         state.update {
             restoreTransientInputs(it.withStyleFields(draft.style), draft.id).copy(
                 document = draft.imported.document, sourceName = draft.imported.name,
-                currentSource = draft.source, projectId = draft.id, video = asset,
+                currentSource = draft.source, projectId = draft.id, video = asset, trial = null, videoPick = null,
                 restoredPositionUs = draft.previewPositionUs, exportRange = draft.exportRange,
                 exportMode = exportModeFor(asset), videoRangeConflict = it.videoConflict(draft.exportRange, asset),
                 replayDownloadable = replayDownloadable(draft.source), replayInfo = draft.replay,
@@ -2788,7 +2865,7 @@ internal class EditorViewModel @Inject constructor(
                 clipUndo = null,
                 clipOperationResult = null,
                 videoNotice = null,
-                panel = targetPanel,
+                panel = targetPanel, canvasTab = savedCanvasTab(draft.id), clipRangeRequest = 0L,
                 pendingPanel = null,
                 frameRateFps = fps, frameRateInvalidType = false,
                 videoLoading = false, videoProgress = null,
@@ -2981,7 +3058,6 @@ internal class EditorViewModel @Inject constructor(
     }
 
     private fun queueStyle(style: VideoStyle) {
-        if (style.customBackground == null) solidSize = style.size
         val id = draftId ?: return
         pendingStyleEdits[id] = StyleEdit(id, style, state.value.exportRange)
         styleSaveJobs.remove(id)?.cancel()
@@ -2992,9 +3068,12 @@ internal class EditorViewModel @Inject constructor(
     }
 
     private suspend fun flushStyleEdit(id: String) {
-        val edit = pendingStyleEdits.remove(id) ?: return
-        styleSaveJobs.remove(id)
-        styleSaveMutex.withLock { save(edit) }
+        // 等锁期间仍让切页或模板提交看见待写内容，防止旧快照在新候选提交后才落盘。
+        styleSaveMutex.withLock {
+            val edit = pendingStyleEdits.remove(id) ?: return
+            styleSaveJobs.remove(id)
+            save(edit)
+        }
     }
 
     /** 切项目、切面板等提交点刷新全部待写样式；按项目保留各自最后一次编辑。 */
@@ -3090,6 +3169,7 @@ internal class EditorViewModel @Inject constructor(
         const val TAG = "EditorViewModel"
         const val MAX_INVALIDATED_COLLECT_ATTEMPTS = 3
         const val MAX_CONSUMED_OPEN_REQUESTS = 32
+        const val KEY_VIDEO_PICK = "editor_video_pick"
         const val KEY_OPEN_REQUEST_ID = "editor_open_request_ids"
         const val STYLE_SAVE_DEBOUNCE_MS = 250L
     }

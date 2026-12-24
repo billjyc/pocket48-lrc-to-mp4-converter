@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -37,7 +38,9 @@ internal fun RunVideoAsset(
         val changed = boundOnce && lastAssetKey != assetKey
         lastAssetKey = assetKey
         boundOnce = true
-        if (changed || asset == null) {
+        // 无视频项目也会在全屏切换时重新进入组合。仅真实移除/切换素材才打断弹幕时钟。
+        val removingVideo = asset == null && player.loadedAssetKey != null
+        if (changed || removingVideo) {
             playback.pause()
             // 旧素材的失败提示不得污染当前素材；新素材加载成功后由播放状态再次确认清除。
             playback.clearPlaybackError()
@@ -90,10 +93,11 @@ internal fun RunVideoPlayback(
             if (playback.releasePlaybackBinding(bindingToken)) player.pause()
         }
     }
-    DisposableEffect(lifecycle, playback, player) {
+    val activity = LocalContext.current.hostActivity()
+    DisposableEffect(lifecycle, playback, player, activity) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) {
-                playback.pause()
+                if (activity?.isChangingConfigurations != true) playback.pause()
                 player.pause()
             }
         }

@@ -50,7 +50,7 @@ import com.pockt48.lrc_to_cc_video.ui.components.Choices
 import com.pockt48.lrc_to_cc_video.ui.components.DanmuStyleEditor
 import com.pockt48.lrc_to_cc_video.ui.components.DanmuStyleSection
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceSecondaryTabs
-import com.pockt48.lrc_to_cc_video.ui.editor.StyleTab
+import com.pockt48.lrc_to_cc_video.ui.editor.DefaultStyleTab as StyleTab
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceMessage
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceScaffold
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceWidth

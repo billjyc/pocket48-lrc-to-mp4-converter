@@ -213,6 +213,7 @@ internal object ProjectExportQueueCodec {
         put("videoRegion", encodeRect(style.videoRegion))
         put("videoFitMode", style.videoFitMode.name)
         put("videoKeepAudio", style.videoKeepAudio)
+        put("scaleLongEdge", style.textScaleByLongEdge)
         style.customBackground?.let { background ->
             put("customBackground", JSONObject().apply {
                 put("imageId", background.image.id)
@@ -259,6 +260,7 @@ internal object ProjectExportQueueCodec {
             videoRegion = decodeRect(raw.optJSONObject("videoRegion"), allowOverflow = true) ?: NormalizedRect.Full,
             videoFitMode = VideoFitMode.entries.firstOrNull { it.name == raw.optString("videoFitMode") } ?: VideoFitMode.Fit,
             videoKeepAudio = raw.optBoolean("videoKeepAudio", true),
+            textScaleByLongEdge = raw.opt("scaleLongEdge") as? Boolean,
         )
     }
 }

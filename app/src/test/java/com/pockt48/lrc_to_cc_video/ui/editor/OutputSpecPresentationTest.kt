@@ -87,26 +87,20 @@ class OutputSpecPresentationTest {
     }
 
     @Test
-    fun ratioTargetSizeKeepsCurrentTierAndPrefersSupportedSize() {
-        // 保持档位：1080p 16:9 切到各比例仍为同档。
+    fun ratioTargetSizeKeepsShortEdgeAndPreservesCustomDimensionsForSameRatio() {
         assertEquals(VideoSize.PORTRAIT_LARGE, ratioTargetSize(VideoSize.LANDSCAPE_LARGE, VideoAspect.Portrait))
-        assertEquals(VideoSize.SQUARE_LARGE, ratioTargetSize(VideoSize.LANDSCAPE_LARGE, VideoAspect.Square))
-        assertEquals(VideoSize.LANDSCAPE_CLASSIC_LARGE, ratioTargetSize(VideoSize.LANDSCAPE_LARGE, VideoAspect.LandscapeClassic))
-        assertEquals(VideoSize.PORTRAIT_CLASSIC_LARGE, ratioTargetSize(VideoSize.LANDSCAPE_LARGE, VideoAspect.PortraitClassic))
-        // 历史 8:3 尺寸切换 16:9 保持同一档位。
-        assertEquals(VideoSize.LANDSCAPE_MEDIUM, ratioTargetSize(VideoSize.MEDIUM, VideoAspect.Landscape))
-        // 自定义尺寸按默认中档映射。
-        assertEquals(VideoSize.LANDSCAPE_MEDIUM, ratioTargetSize(VideoFrameSize.Custom(1600, 900), VideoAspect.Landscape))
-        // 当前档位不受支持时，回退到该比例下已支持的尺寸。
-        assertEquals(
-            VideoSize.LANDSCAPE_SMALL,
-            ratioTargetSize(VideoSize.LANDSCAPE_LARGE, VideoAspect.Landscape, setOf(VideoSize.LANDSCAPE_SMALL)),
-        )
-        // 该比例没有任何已支持尺寸时，保留档位映射结果交导出前门禁校验。
-        assertEquals(
-            VideoSize.LANDSCAPE_LARGE,
-            ratioTargetSize(VideoSize.LANDSCAPE_LARGE, VideoAspect.Landscape, emptySet()),
-        )
+        assertEquals(VideoSize.SQUARE_MEDIUM, ratioTargetSize(VideoSize.LANDSCAPE_LARGE, VideoAspect.Square))
+        assertEquals(VideoFrameSize.Custom(1440, 1080), ratioTargetSize(VideoSize.LANDSCAPE_LARGE, VideoAspect.LandscapeClassic))
+        assertEquals(VideoFrameSize.Custom(1080, 1440), ratioTargetSize(VideoSize.LANDSCAPE_LARGE, VideoAspect.PortraitClassic))
+        val small = VideoFrameSize.Custom(854, 480)
+        assertEquals(VideoFrameSize.Custom(480, 854), ratioTargetSize(small, VideoAspect.Portrait))
+        assertEquals(VideoFrameSize.Custom(640, 480), ratioTargetSize(small, VideoAspect.LandscapeClassic))
+        assertEquals(VideoFrameSize.Custom(480, 480), ratioTargetSize(small, VideoAspect.Square))
+        assertEquals(small, ratioTargetSize(VideoSize.MEDIUM, VideoAspect.Landscape))
+        assertEquals(VideoSize.PORTRAIT_SMALL, ratioTargetSize(VideoSize.LANDSCAPE_SMALL, VideoAspect.Portrait))
+        val custom = VideoFrameSize.Custom(1600, 900)
+        assertEquals(custom, ratioTargetSize(custom, VideoAspect.Landscape))
+        assertFalse(aspectRatioCompatible(VideoFrameSize.Custom(1602, 900), custom))
     }
 
     @Test

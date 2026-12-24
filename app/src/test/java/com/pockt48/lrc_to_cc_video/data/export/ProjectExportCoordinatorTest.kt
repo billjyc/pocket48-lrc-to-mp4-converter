@@ -1078,7 +1078,7 @@ class ProjectExportCoordinatorTest {
     @Test
     fun queueCodecRoundTripKeepsFrozenStyleTimelineAndItemState() {
         val record = ProjectExportQueueRecord(
-            spec = spec(),
+            spec = spec().copy(style = VideoStyle(textScaleByLongEdge = false)),
             batch = ProjectExportBatch(
                 batchId = "batch-1",
                 projectId = "project-1",

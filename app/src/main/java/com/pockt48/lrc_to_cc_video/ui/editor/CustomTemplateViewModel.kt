@@ -5,14 +5,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pockt48.lrc_to_cc_video.domain.model.BackgroundImage
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
-import com.pockt48.lrc_to_cc_video.domain.model.CustomBackground
 import com.pockt48.lrc_to_cc_video.domain.model.CustomVideoTemplate
 import com.pockt48.lrc_to_cc_video.domain.model.NormalizedRect
+import com.pockt48.lrc_to_cc_video.domain.model.PictureBounds
+import com.pockt48.lrc_to_cc_video.domain.model.withBackgroundImage
+import com.pockt48.lrc_to_cc_video.domain.model.withCommentRegion
+import com.pockt48.lrc_to_cc_video.domain.model.withVisuals
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.repository.CustomTemplates
-import com.pockt48.lrc_to_cc_video.domain.usecase.PrepareExportUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import javax.inject.Named
@@ -39,7 +41,7 @@ internal data class CustomTemplateUiState(
     val style: VideoStyle = VideoStyle(),
     val templates: List<CustomVideoTemplate> = emptyList(),
     val editingId: String? = null,
-    val sizes: List<VideoFrameSize> = emptyList(),
+    val editingName: String? = null,
     val working: Boolean = false,
     val previewTimeline: List<Comment> = emptyList(),
     val imageMissing: Boolean = false,
@@ -48,19 +50,11 @@ internal data class CustomTemplateUiState(
     val adjusted: Boolean = false,
     val adjustmentError: String? = null,
     val editReady: Boolean = false,
-    val offsetInput: String = "0",
-    val durationInput: String = "",
-    val offsetError: Boolean = false,
-    val durationError: Boolean = false,
-    val appliedStyle: VideoStyle? = null,
-    /** 完整应用时用户是否勾选「同时应用模板的时间设置」；默认 false（保留项目时间）。 */
-    val appliedTiming: Boolean = false,
     val savedName: String? = null,
     val workspaceOutput: WorkspaceOutput? = null,
 ) {
     val background get() = style.customBackground
-    val timingError get() = offsetError || durationError
-    val canApply get() = !working && !imageMissing && background != null && !timingError
+    val canSave get() = !working && !imageMissing
 }
 
 internal sealed interface CustomTemplateEvent {
@@ -72,14 +66,12 @@ internal sealed interface CustomTemplateEvent {
     data class RegionChanged(val region: NormalizedRect) : CustomTemplateEvent
     data class StyleChanged(val style: VideoStyle) : CustomTemplateEvent
     data class Adjust(val fields: List<String>, val pixels: Boolean) : CustomTemplateEvent
-    data class TimingChanged(val offset: String, val duration: String) : CustomTemplateEvent
+    data class SolidColor(val color: Int) : CustomTemplateEvent
     /** [asNew] 为 true 时另存为新模板，原模板保持不变。 */
     data class Save(val name: String, val asNew: Boolean = false) : CustomTemplateEvent
     data class Rename(val id: String, val name: String) : CustomTemplateEvent
     data class Duplicate(val id: String, val name: String) : CustomTemplateEvent
     data class Delete(val id: String) : CustomTemplateEvent
-    data class Apply(val applyTiming: Boolean = false) : CustomTemplateEvent
-    data object ConsumeApplied : CustomTemplateEvent
     data object Refresh : CustomTemplateEvent
     data object Discard : CustomTemplateEvent
     data object ConsumeEdit : CustomTemplateEvent
@@ -93,91 +85,62 @@ internal class CustomTemplateViewModel @Inject constructor(
 ) : ViewModel() {
     private val state = MutableStateFlow(CustomTemplateUiState())
     val uiState = state.asStateFlow()
-    private var projectImage: BackgroundImage? = null
     private var initialStyle = VideoStyle()
+    // 从项目借用的图片只读，只有管理页自己导入或打开的副本能在退出时释放。
+    private var ownedDraft: BackgroundImage? = null
     private var outputWork: Job? = null
     private var supportedPresets: Set<VideoFrameSize>? = null
     private var recommendedOutput: Pair<BackgroundImage, List<VideoFrameSize>>? = null
     private var previewWork: Job? = null
+    private var listWork: Job? = null
+
+    init {
+        // 恢复到工作台时可能没有经过首页。列表读取与编辑操作互不阻塞。
+        refresh()
+        viewModelScope.launch { repository.changes.collect { refresh() } }
+    }
 
     fun onEvent(event: CustomTemplateEvent) {
         when (event) {
             is CustomTemplateEvent.QueryWorkspaceOutput -> queryWorkspaceOutput(event.style)
             is CustomTemplateEvent.Begin -> runOperation {
-                val style = if (event.fresh) event.style.copy(customBackground = null) else event.style
-                val supported = style.customBackground?.image?.let { repository.outputSizes(it) }.orEmpty()
-                replaceDraft(style, sizes = supported)
+                val style = VideoStyle().withVisuals(event.style, event.style.size)
+                replaceDraft(if (event.fresh) style.copy(customBackground = null) else style)
             }
             is CustomTemplateEvent.PreparePreview -> preparePreview(event.comments)
             is CustomTemplateEvent.PickImage -> runOperation {
-                val current = state.value
                 val image = repository.importImage(event.uri)
-                val supported = try {
-                    repository.outputSizes(image)
-                } catch (error: Throwable) {
-                    withContext(NonCancellable) { repository.discardDraft(image) }
-                    throw error
-                }
-                val size = supported.firstOrNull() ?: current.style.size
-                val picture = CustomBackground(image, name = current.background?.name)
-                val style = current.style.copy(size = size, customBackground = picture)
-                state.update { it.copy(style = style, sizes = supported, imageMissing = false,
-                    dirty = style != initialStyle, savedName = null) }
-                discardIfUnused(current.background?.image)
+                replaceBackground(state.value.style.withBackgroundImage(image))
             }
-            is CustomTemplateEvent.Open -> runOperation {
-                val entry = state.value.templates.firstOrNull { it.id == event.id }
-                val style = repository.open(event.id, event.use)
-                val sizes = style.customBackground?.image?.let { repository.outputSizes(it) }.orEmpty()
-                replaceDraft(style, if (event.use) null else event.id, sizes, entry?.missingImage == true && !event.use)
-                // 模板库/导入页的快速应用保持既有行为：保留项目时间（不覆盖时间设置）。
-                if (event.use) apply(applyTiming = false)
-                else state.update { it.copy(editReady = true) }
+            is CustomTemplateEvent.SolidColor -> runOperation {
+                replaceBackground(state.value.style.withBackgroundImage(null).copy(background = event.color))
             }
-            is CustomTemplateEvent.RegionChanged -> {
-                val style = state.value.style
-                val picture = style.customBackground ?: return
-                updateStyle(style.copy(customBackground = picture.copy(region = event.region)))
+            // 使用模板由宿主按来源转给项目试用或首页预选，管理页不能直接应用。
+            is CustomTemplateEvent.Open -> if (!event.use) runOperation {
+                val entry = repository.list().firstOrNull { it.id == event.id }
+                val style = repository.open(event.id, use = false)
+                replaceDraft(
+                    VideoStyle().withVisuals(style, style.size),
+                    event.id, entry?.name, entry?.missingImage == true,
+                )
+                state.update { it.copy(editReady = true) }
             }
-            is CustomTemplateEvent.StyleChanged -> {
-                val style = event.style
-                if (style.size == state.value.style.size || style.size in state.value.sizes) updateStyle(style)
-                else runOperation {
-                    require(repository.supportsOutput(style.size)) { "设备无法编码 ${style.size} / ${VideoStyle.FPS} FPS 的 H.264 视频" }
-                    replaceStyle(style)
-                }
-            }
+            is CustomTemplateEvent.RegionChanged -> updateStyle(state.value.style.withCommentRegion(event.region))
+            is CustomTemplateEvent.StyleChanged -> updateStyle(event.style)
             is CustomTemplateEvent.Adjust -> adjust(event.fields, event.pixels)
-            is CustomTemplateEvent.TimingChanged -> {
-                val offset = parseSeconds(event.offset, allowNegative = true)
-                val duration = if (event.duration.isBlank()) 0 else parseSeconds(event.duration)?.takeIf {
-                    it in 1..PrepareExportUseCase.MAX_DURATION_MS
-                }
-                state.update {
-                    val style = it.style.copy(offsetMs = offset ?: it.style.offsetMs, durationMs = duration ?: it.style.durationMs)
-                    it.copy(style = style, offsetInput = event.offset, durationInput = event.duration, savedName = null,
-                        dirty = style != initialStyle || offset == null || duration == null,
-                        offsetError = offset == null, durationError = duration == null)
-                }
-            }
             is CustomTemplateEvent.Save -> runOperation {
                 val current = state.value
-                val picture = current.background ?: return@runOperation
-                if (current.imageMissing || current.timingError) return@runOperation
+                if (current.imageMissing) return@runOperation
                 val entry = repository.save(current.editingId.takeUnless { event.asNew }, event.name, current.style)
-                val style = current.style.copy(customBackground = picture.copy(name = entry.name))
+                val style = current.style.copy(customBackground = current.background?.copy(name = entry.name))
                 initialStyle = style
-                state.update { it.copy(style = style, editingId = entry.id, dirty = false, savedName = entry.name) }
+                state.update { it.copy(style = style, editingId = entry.id, editingName = entry.name,
+                    dirty = false, savedName = entry.name) }
             }
             is CustomTemplateEvent.Rename -> runOperation { repository.rename(event.id, event.name); refresh() }
             is CustomTemplateEvent.Duplicate -> runOperation { repository.duplicate(event.id, event.name); refresh() }
             is CustomTemplateEvent.Delete -> runOperation { repository.delete(event.id); refresh() }
-            CustomTemplateEvent.Refresh -> runOperation { refresh() }
-            is CustomTemplateEvent.Apply -> if (state.value.canApply) runOperation {
-                state.value.editingId?.let { repository.markUsed(it) }
-                apply(event.applyTiming)
-            }
-            CustomTemplateEvent.ConsumeApplied -> state.update { it.copy(appliedStyle = null, appliedTiming = false) }
+            CustomTemplateEvent.Refresh -> refresh()
             CustomTemplateEvent.ClearAdjustmentError -> state.update { it.copy(adjustmentError = null, adjusted = false) }
             CustomTemplateEvent.Discard -> runOperation { replaceDraft(VideoStyle()); refresh() }
             CustomTemplateEvent.ConsumeEdit -> state.update { it.copy(editReady = false) }
@@ -219,19 +182,19 @@ internal class CustomTemplateViewModel @Inject constructor(
         }
     }
 
-    private suspend fun apply(applyTiming: Boolean) {
-        val current = state.value
-        val old = projectImage
-        projectImage = current.background?.image
-        state.update { it.copy(appliedStyle = current.style, appliedTiming = applyTiming, dirty = false) }
+    private suspend fun replaceBackground(style: VideoStyle) {
+        val old = ownedDraft
+        ownedDraft = style.customBackground?.image
+        state.update { it.copy(style = style, imageMissing = false, dirty = style != initialStyle, savedName = null) }
         discardIfUnused(old)
     }
 
     private fun adjust(fields: List<String>, pixels: Boolean) {
         val current = state.value
-        val picture = current.background ?: return
         val values = fields.mapNotNull { it.trim().replace(',', '.').toFloatOrNull()?.takeIf(Float::isFinite) }
-        val fit = picture.image.fit(current.style.size)
+        val size = current.style.size
+        val fit = current.background?.image?.fit(size)
+            ?: PictureBounds(0f, 0f, size.width.toFloat(), size.height.toFloat())
         val region = if (values.size == 4) {
             val (x, y, width, height) = values
             if (pixels) NormalizedRect.fromEdges(
@@ -242,7 +205,7 @@ internal class CustomTemplateViewModel @Inject constructor(
         if (region == null) {
             state.update { it.copy(adjustmentError = "请在图片范围内输入 X、Y、宽和高，宽高至少为图片的 2%") }
         } else {
-            updateStyle(current.style.copy(customBackground = picture.copy(region = region)))
+            updateStyle(current.style.withCommentRegion(region))
             state.update { it.copy(adjusted = true) }
         }
     }
@@ -254,41 +217,52 @@ internal class CustomTemplateViewModel @Inject constructor(
     }
 
     private fun updateStyle(style: VideoStyle) {
-        if (!state.value.working) replaceStyle(style)
-    }
-
-    private fun replaceStyle(style: VideoStyle) {
+        if (state.value.working) return
         state.update { it.copy(style = style, dirty = style != initialStyle, adjustmentError = null, savedName = null) }
     }
 
     private suspend fun replaceDraft(
         style: VideoStyle,
         editingId: String? = null,
-        sizes: List<VideoFrameSize> = emptyList(),
+        editingName: String? = null,
         imageMissing: Boolean = false,
     ) {
-        val old = state.value.background?.image
+        val old = ownedDraft
+        ownedDraft = style.customBackground?.image?.takeIf { editingId != null && !imageMissing }
         previewWork?.cancel()
         initialStyle = style
         state.update {
-            it.copy(style = style, editingId = editingId, sizes = sizes, imageMissing = imageMissing, previewTimeline = emptyList(),
-                dirty = false, adjustmentError = null, savedName = null,
-                offsetInput = secondsInput(style.offsetMs),
-                durationInput = if (style.durationMs == 0) "" else secondsInput(style.durationMs),
-                offsetError = false, durationError = false)
+            it.copy(style = style, editingId = editingId, editingName = editingName,
+                imageMissing = imageMissing, previewTimeline = emptyList(), dirty = false,
+                editReady = false, adjusted = false, adjustmentError = null, savedName = null)
         }
         discardIfUnused(old)
     }
 
     private suspend fun discardIfUnused(image: BackgroundImage?) {
-        if (image != null && image != projectImage && image != state.value.background?.image) {
-            repository.discardDraft(image)
+        if (image != null && image != state.value.background?.image) {
+            withContext(NonCancellable) { repository.discardDraft(image) }
         }
     }
 
-    private suspend fun refresh() {
-        val items = repository.list()
-        state.update { it.copy(templates = items) }
+    private fun refresh() {
+        listWork?.cancel()
+        listWork = viewModelScope.launch {
+            try {
+                val items = repository.list()
+                ensureActive()
+                state.update { it.copy(templates = items) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                reportError(error)
+            }
+        }
+    }
+
+    private fun reportError(error: Exception) {
+        Log.w("CustomTemplateViewModel", "Template operation failed", error)
+        state.update { it.copy(error = error.localizedMessage ?: "无法处理模板，请重试") }
     }
 
     private fun runOperation(operation: suspend () -> Unit) {
@@ -300,8 +274,7 @@ internal class CustomTemplateViewModel @Inject constructor(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                Log.w("CustomTemplateViewModel", "Template operation failed", error)
-                state.update { it.copy(error = error.localizedMessage ?: "无法处理背景模板，请重试") }
+                reportError(error)
             } finally {
                 state.update { it.copy(working = false) }
             }

@@ -3,6 +3,9 @@ package com.pockt48.lrc_to_cc_video.ui.components
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import com.pockt48.lrc_to_cc_video.ui.editor.StyleTab
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
@@ -199,6 +203,116 @@ internal fun DanmuStyleEditor(
     }
 }
 
+/** 独立设置页继续使用完整编辑器。工作台各页至多占三行。 */
+@Composable
+internal fun WorkspaceTextStyle(
+    style: DanmuTextStyle,
+    tab: StyleTab,
+    enabled: Boolean,
+    onChange: (DanmuTextStyle) -> Unit,
+    onApplyDefaults: () -> Unit,
+    onSaveDefaults: (() -> Unit)?,
+) {
+    var target by rememberSaveable { mutableStateOf(TextTarget.Nickname) }
+    var recent by rememberSaveable { mutableStateOf(intArrayOf()) }
+    var picking by rememberSaveable { mutableStateOf(false) }
+    if (tab == StyleTab.Presets) {
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            DanmuPalette.entries.forEach { palette ->
+                val selected = DanmuPalette.matching(style) == palette
+                ChoiceSurface(
+                    Modifier.height(48.dp).testTag("editor-preset-" + palette.name)
+                        .selectable(selected, enabled, Role.RadioButton) {
+                            onChange(style.copy(nicknameColor = palette.nickname, messageColor = palette.body))
+                        },
+                    selected, enabled,
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        ColorDot(palette.nickname)
+                        ColorDot(palette.body)
+                        Text(stringResource(palette.title), style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
+        }
+        TextButton(onClick = onApplyDefaults, modifier = Modifier.height(48.dp), enabled = enabled) {
+            Text(stringResource(R.string.style_apply_defaults), style = MaterialTheme.typography.labelLarge)
+        }
+        if (onSaveDefaults != null) {
+            TextButton(onClick = onSaveDefaults, modifier = Modifier.height(48.dp), enabled = enabled) {
+                Text(stringResource(R.string.style_make_default), style = MaterialTheme.typography.labelLarge)
+            }
+        }
+        return
+    }
+    Row(
+        Modifier.fillMaxWidth().selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        TextTarget.entries.forEach { item ->
+            val selected = target == item
+            ChoiceSurface(
+                Modifier.weight(1f).height(48.dp).testTag("editor-target-" + item.name)
+                    .selectable(selected, enabled, Role.RadioButton) { target = item },
+                selected, enabled,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ColorDot(item.color(style))
+                    Text(stringResource(item.label), style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+    }
+    if (tab == StyleTab.Format) {
+        FormatToolbar(target.format(style), enabled, horizontal = true) { format ->
+            onChange(
+                if (target == TextTarget.Nickname) style.copy(nicknameFormat = format)
+                else style.copy(messageFormat = format),
+            )
+        }
+        return
+    }
+    val active = target.color(style)
+    val selectColor: (Int) -> Unit = { color ->
+        onChange(
+            if (target == TextTarget.Nickname) style.copy(nicknameColor = color)
+            else style.copy(messageColor = color),
+        )
+        recent = (listOf(color) + recent.toList()).distinct().take(6).toIntArray()
+    }
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup()) {
+        (standardColors + active).distinct().forEach { color ->
+            WorkspaceSwatch(color, active, enabled, selectColor)
+        }
+    }
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+        TextButton(onClick = { picking = true }, enabled = enabled, modifier = Modifier.height(48.dp)) {
+            Text(stringResource(R.string.style_custom_color), style = MaterialTheme.typography.labelMedium)
+        }
+        Text(formatRgbColor(active), style = MaterialTheme.typography.labelMedium)
+        recent.forEach { color -> WorkspaceSwatch(color, active, enabled, selectColor) }
+    }
+    if (picking) {
+        WorkspaceColorDialog(active, target.pickerLabel, { picking = false }, recent.toList(), selectColor)
+    }
+}
+
+@Composable
+private fun WorkspaceSwatch(color: Int, active: Int, enabled: Boolean, selectColor: (Int) -> Unit) {
+    Box(
+        Modifier.size(48.dp).selectable(color == active, enabled, Role.RadioButton) { selectColor(color) }
+            .semantics { contentDescription = formatRgbColor(color) },
+        contentAlignment = Alignment.Center,
+    ) { ColorDot(color, color == active, 28) }
+}
+
 @Composable
 private fun PalettePicker(style: DanmuTextStyle, enabled: Boolean, onSelect: (DanmuPalette) -> Unit) {
     val selected = DanmuPalette.matching(style)
@@ -287,11 +401,18 @@ private fun ColorDot(color: Int, selected: Boolean = false, sizeDp: Int = 16) {
 }
 
 @Composable
-private fun FormatToolbar(format: TextFormat, enabled: Boolean, onChange: (TextFormat) -> Unit) {
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+private fun FormatToolbar(
+    format: TextFormat,
+    enabled: Boolean,
+    horizontal: Boolean = false,
+    onChange: (TextFormat) -> Unit,
+) {
+    val row = if (horizontal) Modifier.horizontalScroll(rememberScrollState()) else Modifier
+    Row(Modifier.fillMaxWidth().then(row).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         FormatOption.entries.forEach { option ->
             val active = option.isActive(format)
-            ChoiceSurface(Modifier.weight(1f).heightIn(min = 50.dp).fillMaxHeight()
+            val item = if (horizontal) Modifier.widthIn(min = 88.dp) else Modifier.weight(1f)
+            ChoiceSurface(item.heightIn(min = 50.dp).fillMaxHeight()
                 .testTag("editor-format-${option.name}")
                 .toggleable(active, enabled = enabled, role = Role.Checkbox,
                     onValueChange = { onChange(option.toggle(format)) }), active) {

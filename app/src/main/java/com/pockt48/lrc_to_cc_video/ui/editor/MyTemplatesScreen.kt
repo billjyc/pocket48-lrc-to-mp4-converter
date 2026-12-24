@@ -48,7 +48,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,7 +59,7 @@ import androidx.compose.ui.unit.dp
 import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.model.BackgroundImage
 import com.pockt48.lrc_to_cc_video.domain.model.CustomVideoTemplate
-import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
+import com.pockt48.lrc_to_cc_video.domain.model.visualAspect
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceMessage
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceScaffold
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceWidth
@@ -126,11 +129,11 @@ internal fun MyTemplatesScreen(
     state.templates.firstOrNull { it.id == applyId }?.let { template ->
         AlertDialog(onDismissRequest = { applyId = null },
             title = { Text(template.name) },
-            text = { Text(stringResource(R.string.style_template_apply_quick_scope)) },
+            text = { Text(stringResource(R.string.ue101_template_library_hint)) },
             confirmButton = { TextButton(onClick = {
                 applyId = null
                 onEvent(CustomTemplateEvent.Open(template.id, use = true))
-            }) { Text(stringResource(R.string.template_apply)) } },
+            }) { Text(stringResource(R.string.ue101_template_trial)) } },
             dismissButton = { TextButton(onClick = { applyId = null }) { Text(stringResource(android.R.string.cancel)) } },
         )
     }
@@ -168,19 +171,7 @@ private fun TemplateListItem(
     onAction: (LibraryAction) -> Unit,
 ) {
     var menu by rememberSaveable { mutableStateOf(false) }
-    val image = template.background.image
-    val ratio = if (VideoFrameSize.isValid(image.width, image.height)) {
-        VideoFrameSize.Custom(image.width, image.height).aspectLabel
-    } else {
-        var width = image.width
-        var height = image.height
-        while (height != 0) {
-            val remainder = width % height
-            width = height
-            height = remainder
-        }
-        "${image.width / width}:${image.height / width}"
-    }
+    val ratio = template.style.size.visualAspect
     val used = template.lastUsedAt?.let {
         DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it))
     }
@@ -199,7 +190,7 @@ private fun TemplateListItem(
                         style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error)
                 }
             } else {
-                TemplateThumbnail(image, loadImage, Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                TemplateThumbnail(template, loadImage, Modifier.fillMaxWidth().aspectRatio(16f / 9f)
                     .clip(MaterialTheme.shapes.small))
             }
             Text(template.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -227,7 +218,8 @@ private fun TemplateListItem(
                     }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         LibraryAction.entries.forEach {
-                            DropdownMenuItem(text = { Text(stringResource(it.label)) }, enabled = enabled,
+                            DropdownMenuItem(text = { Text(stringResource(it.label)) },
+                                enabled = enabled && (it != LibraryAction.Duplicate || !template.missingImage),
                                 onClick = { menu = false; onAction(it) })
                         }
                     }
@@ -278,6 +270,21 @@ private fun TemplatesEmpty(onNew: () -> Unit) {
 
 private enum class LibraryAction(val label: Int) {
     Rename(R.string.template_rename), Duplicate(R.string.template_duplicate), Delete(R.string.template_delete),
+}
+
+@Composable
+internal fun TemplateThumbnail(
+    template: CustomVideoTemplate,
+    loadImage: suspend (BackgroundImage, Int) -> Bitmap,
+    modifier: Modifier = Modifier,
+) {
+    val image = template.background?.image
+    if (image != null) {
+        TemplateThumbnail(image, loadImage, modifier)
+    } else {
+        val label = stringResource(R.string.ue101_template_solid)
+        Box(modifier.background(Color(template.style.background)).semantics { contentDescription = label })
+    }
 }
 
 @Composable

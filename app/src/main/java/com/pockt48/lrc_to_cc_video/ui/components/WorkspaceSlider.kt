@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
@@ -26,11 +27,15 @@ internal fun WorkspaceSlider(
     activeColor: Color = MaterialTheme.colorScheme.primary,
     disabledColor: Color = MaterialTheme.colorScheme.outline,
     trackColor: Color = MaterialTheme.colorScheme.outlineVariant,
+    thumbHeight: Dp = 16.dp,
 ) {
     val primary = if (enabled) activeColor else disabledColor
     val track = trackColor
     Slider(value = value, onValueChange = onValueChange, valueRange = valueRange, modifier = modifier,
-        enabled = enabled, thumb = { Canvas(Modifier.size(16.dp)) { drawCircle(primary) } },
+        enabled = enabled, thumb = {
+            // Slider 根据滑块与轨道的实际高度测量。保留 16dp 圆点，同时让触控层填满指定行高。
+            Canvas(Modifier.size(width = 16.dp, height = thumbHeight)) { drawCircle(primary) }
+        },
         track = {
             Canvas(Modifier.fillMaxWidth().height(6.dp)) {
                 val from = if (layoutDirection == LayoutDirection.Rtl) size.width else 0f

@@ -1,18 +1,14 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -47,9 +43,10 @@ import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
-import com.pockt48.lrc_to_cc_video.ui.ai.AiConsentUi
+import com.pockt48.lrc_to_cc_video.ui.ai.AiConsentScreen
 import com.pockt48.lrc_to_cc_video.ui.ai.AiEvent
 import com.pockt48.lrc_to_cc_video.ui.ai.AiJobUi
+import com.pockt48.lrc_to_cc_video.ui.ai.AiResultTab
 import com.pockt48.lrc_to_cc_video.ui.ai.AiScreen
 import com.pockt48.lrc_to_cc_video.ui.ai.AiSourceLoad
 import com.pockt48.lrc_to_cc_video.ui.ai.AiSourceUi
@@ -109,8 +106,6 @@ class AiPanelWorkflowTest {
         onContinueEditing: () -> Unit = {},
         onStartAnalysis: (() -> Unit)? = {},
         onOpenSettings: (() -> Unit)? = {},
-        onLocateHighlight: ((com.pockt48.lrc_to_cc_video.domain.ai.model.AiHighlight) -> Unit)? = null,
-        onLocateChapter: ((Int, com.pockt48.lrc_to_cc_video.domain.ai.model.AiSummaryChapter) -> Unit)? = null,
     ) = AiPanelCallbacks(
         onOpenWorkspace = onOpenWorkspace,
         onOpenLogin = onOpenLogin,
@@ -119,8 +114,6 @@ class AiPanelWorkflowTest {
         onStartAnalysis = onStartAnalysis,
         onOpenSettings = onOpenSettings,
         onAiEvent = onAiEvent,
-        onLocateHighlight = onLocateHighlight,
-        onLocateChapter = onLocateChapter,
     )
 
     private fun setPanel(
@@ -134,21 +127,22 @@ class AiPanelWorkflowTest {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
                 LrcToCcVideoTheme(darkTheme = true) {
-                    Box(Modifier.fillMaxSize()) {
-                        Box(
+                    val details = remember { mutableStateOf(false) }
+                    val ai = aiState.value
+                    if (details.value && ai?.screen == AiScreen.Consent) {
+                        AiConsentScreen(ai) { panelCallbacks.onAiEvent?.invoke(it) }
+                    } else {
+                        Column(
                             (if (width != null) Modifier.width(width) else Modifier.fillMaxWidth())
-                                .fillMaxHeight()
-                                .testTag("ai-panel-test-root"),
+                                .height(200.dp).testTag("ai-panel-test-root"),
                         ) {
-                            Column(
-                                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(12.dp),
-                            ) {
-                                AiPanelContent(
-                                    state = editorState.value,
-                                    aiState = aiState.value,
-                                    callbacks = panelCallbacks,
-                                )
-                            }
+                            AiPanelContent(
+                                editorState.value, ai,
+                                panelCallbacks.copy(onOpenWorkspace = {
+                                    details.value = true
+                                    panelCallbacks.onOpenWorkspace()
+                                }),
+                            )
                         }
                     }
                 }
@@ -298,13 +292,15 @@ class AiPanelWorkflowTest {
             ),
         )
         compose.onNodeWithTag("ai-panel-consent").assertIsDisplayed()
+        compose.onNodeWithTag("ai-panel-open-consent").performClick()
+        assertTrue(events.isEmpty())
         compose.onNodeWithText("分析授权").assertIsDisplayed()
         compose.onNodeWithText("音频（分析所需）").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("同时上传已校准弹幕与昵称").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("分析可能产生服务端模型费用", substring = true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("原始视频不会上传").performScrollTo().assertIsDisplayed()
         assertTrue("打开授权面板不得自动触发任何事件", events.isEmpty())
-        compose.onNodeWithTag("ai-panel-confirm-analysis").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText("开始分析").assertIsNotEnabled()
 
         compose.onNodeWithTag("ai-consent-danmaku").performScrollTo().performClick()
         compose.onNodeWithTag("ai-consent-agree").performScrollTo().performClick()
@@ -313,13 +309,13 @@ class AiPanelWorkflowTest {
         assertTrue(ai.value.consent.uploadDanmaku)
         assertTrue(ai.value.consent.agreed)
 
-        compose.onNodeWithTag("ai-panel-confirm-analysis").performScrollTo().assertIsEnabled().performClick()
+        compose.onNodeWithText("开始分析").assertIsEnabled().performClick()
         compose.waitForIdle()
         assertEquals(1, confirmed)
         assertTrue(events.last() == AiEvent.ConfirmAnalysis)
         // 提交中按钮禁用，避免重复点击创建重复付费任务。
-        compose.onNodeWithTag("ai-panel-confirm-analysis").performScrollTo().assertIsNotEnabled()
-        compose.onNodeWithTag("ai-panel-confirm-analysis").performClick()
+        compose.onNodeWithText("开始分析").assertIsNotEnabled()
+        compose.onNodeWithText("开始分析").performClick()
         compose.waitForIdle()
         assertEquals(1, confirmed)
     }
@@ -333,15 +329,16 @@ class AiPanelWorkflowTest {
         )
         val events = mutableListOf<AiEvent>()
         setPanel(editorState, ai, callbacks(onAiEvent = { events += it }))
+        compose.onNodeWithTag("ai-panel-open-consent").performClick()
         compose.onNodeWithText("已有相同分析任务").assertIsDisplayed()
-        compose.onNodeWithTag("ai-panel-new-analysis-reuse").performClick()
+        compose.onNodeWithText("复用已有任务").performClick()
         assertEquals(AiEvent.ReuseExistingAnalysis, events.last())
         events.clear()
         compose.runOnIdle {
             ai.value = base.copy(consent = base.consent.copy(showNewAnalysisDialog = true))
         }
         compose.waitForIdle()
-        compose.onNodeWithTag("ai-panel-new-analysis-confirm").performClick()
+        compose.onNodeWithText("发起新分析").performClick()
         assertEquals(AiEvent.ConfirmNewAnalysis, events.last())
     }
 
@@ -357,7 +354,7 @@ class AiPanelWorkflowTest {
             callbacks(onAiEvent = { events += it }, onOpenWorkspace = { workspaceClicks++ }),
         )
         compose.onNodeWithTag("ai-panel-task").assertIsDisplayed()
-        compose.onNodeWithTag("ai-panel-progress").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("ai-panel-progress").assertIsDisplayed()
         compose.onNodeWithTag("ai-panel-cancel-upload").performScrollTo().performClick()
         assertEquals(listOf<AiEvent>(AiEvent.CancelLocalUpload), events)
         events.clear()
@@ -434,7 +431,7 @@ class AiPanelWorkflowTest {
         val events = mutableListOf<AiEvent>()
         setPanel(editorState, ai, callbacks(onAiEvent = { events += it }))
         compose.onNodeWithTag("ai-panel-task").assertIsDisplayed()
-        compose.onNodeWithTag("ai-panel-progress").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("ai-panel-progress").assertIsDisplayed()
         compose.onNodeWithText("服务端进度 40%").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("可继续编辑其他面板", substring = true).performScrollTo().assertIsDisplayed()
         assertTrue("打开运行中面板不得自动触发取消或同步", events.isEmpty())
@@ -464,7 +461,7 @@ class AiPanelWorkflowTest {
         setPanel(editorState, ai, callbacks(onAiEvent = { events += it }))
         compose.onNodeWithTag("ai-panel-result").assertIsDisplayed()
         compose.onNodeWithTag("ai-panel-partial").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("ai-panel-result-overview").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("ai-panel-result-overview").assertIsDisplayed()
         compose.onNodeWithText("主播与观众互动。").assertExists()
         assertTrue("打开部分失败结果不得自动重试", events.isEmpty())
         compose.onNodeWithTag("ai-panel-retry-highlights").performScrollTo().performClick()
@@ -480,7 +477,7 @@ class AiPanelWorkflowTest {
     }
 
     @Test
-    fun completedResultShowsLocatorsAndEmptyRecommendationStateKeepsSummary() {
+    fun completedResultOpensRequestedTabAndEmptyRecommendationStateKeepsSummary() {
         val editorState = mutableStateOf(editor())
         val full = bound(AiTestStates.resultsState(), editorState.value)
         val ai = mutableStateOf(full)
@@ -492,19 +489,21 @@ class AiPanelWorkflowTest {
             callbacks(
                 onAiEvent = { events += it },
                 onOpenWorkspace = { workspaceClicks++ },
-                onLocateHighlight = {},
-                onLocateChapter = { _, _ -> },
             ),
         )
         compose.onNodeWithTag("ai-panel-result").assertIsDisplayed()
         compose.onNodeWithTag("ai-panel-result-status").assertIsDisplayed()
-        compose.onNodeWithTag("ai-panel-open-result").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("ai-panel-result-overview").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("ai-panel-locate-highlight-h1").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("ai-panel-locate-chapter-0").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("ai-panel-open-summary").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("ai-panel-result-overview").assertIsDisplayed()
+        compose.onNodeWithTag("ai-panel-open-highlights").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("直播总结").performScrollTo().assertIsDisplayed()
         assertTrue("打开结果面板不得自动触发生成/重试/同步", events.isEmpty())
-        compose.onNodeWithTag("ai-panel-open-result").performScrollTo().performClick()
-        assertEquals(1, workspaceClicks)
+        compose.onNodeWithTag("ai-panel-open-summary").performScrollTo().performClick()
+        assertEquals(AiResultTab.Summary, (events.single() as AiEvent.OpenProjectResult).tab)
+        compose.onNodeWithTag("ai-panel-open-highlights").performScrollTo().performClick()
+        assertEquals(AiResultTab.Highlights, (events.last() as AiEvent.OpenProjectResult).tab)
+        assertEquals(2, workspaceClicks)
+        events.clear()
 
         compose.runOnIdle {
             ai.value = bound(AiTestStates.emptyHighlightsState(), editorState.value)
@@ -512,8 +511,8 @@ class AiPanelWorkflowTest {
         compose.waitForIdle()
         compose.onNodeWithTag("ai-panel-result").assertIsDisplayed()
         compose.onNodeWithTag("ai-panel-no-recommendation").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("ai-panel-result-overview").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("ai-panel-locate-chapter-0").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("ai-panel-result-overview").assertIsDisplayed()
+        compose.onNodeWithText("直播总结").performScrollTo().assertIsDisplayed()
         assertTrue(events.isEmpty())
     }
 
@@ -527,19 +526,19 @@ class AiPanelWorkflowTest {
         setPanel(
             editorState,
             ai,
-            callbacks(onLocateHighlight = {}, onLocateChapter = { _, _ -> }),
+            callbacks(),
         )
         compose.onNodeWithTag("ai-panel-result").assertIsDisplayed()
-        compose.onNodeWithTag("ai-panel-review-loading").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("ai-panel-review-loading").assertIsDisplayed()
         compose.onNodeWithText("正在加载云端审核状态…").assertExists()
-        compose.onNodeWithTag("ai-panel-locate-highlight-h1").assertDoesNotExist()
+        compose.onNodeWithTag("ai-panel-open-highlights").assertDoesNotExist()
 
         compose.runOnIdle {
             ai.value = bound(AiTestStates.resultsState(), editorState.value)
         }
         compose.waitForIdle()
         compose.onNodeWithTag("ai-panel-review-loading").assertDoesNotExist()
-        compose.onNodeWithTag("ai-panel-locate-highlight-h1").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("ai-panel-open-highlights").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -686,7 +685,7 @@ class AiPanelWorkflowTest {
             )
         }
         compose.waitForIdle()
-        compose.onNodeWithTag("ai-panel-source-error").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("ai-panel-source-error").assertIsDisplayed()
         compose.onNodeWithTag("ai-panel-source-retry").performScrollTo().performClick()
         assertEquals(listOf<AiEvent>(AiEvent.RetryLinkDownload), events)
         events.clear()
@@ -832,8 +831,10 @@ class AiPanelWorkflowTest {
             width = 360.dp,
         )
         compose.onNodeWithTag("ai-panel-consent").assertIsDisplayed()
-        compose.onNodeWithTag("ai-panel-confirm-analysis").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("ai-panel-confirm-analysis").performScrollTo().performClick()
+        compose.onNodeWithTag("ai-panel-open-consent").performClick()
+        assertTrue(events.isEmpty())
+        compose.onNodeWithText("开始分析").assertIsDisplayed()
+        compose.onNodeWithText("开始分析").performClick()
         assertEquals(listOf<AiEvent>(AiEvent.ConfirmAnalysis), events)
         assertTrue(compose.onAllNodesWithText("分析授权").fetchSemanticsNodes().isNotEmpty())
     }

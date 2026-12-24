@@ -352,6 +352,13 @@ internal class AiWorkspaceViewModel @Inject constructor(
             }
             AiEvent.FakeFinishPartial -> fakeFinishSimulation()
             AiEvent.OpenResultsFromPartial -> openResultsFromPartial()
+            is AiEvent.OpenProjectResult -> mutableState.update { state ->
+                if (state.resultIdentity() != event.identity) state
+                else state.copy(
+                    screen = AiScreen.Results,
+                    results = state.results.copy(tab = event.tab, projectSourceAvailable = event.projectSourceAvailable),
+                )
+            }
             is AiEvent.SelectTab -> {
                 if (mutableState.value.screen == AiScreen.Results) {
                     mutableState.update { it.copy(results = it.results.copy(tab = event.tab)) }
@@ -1002,8 +1009,6 @@ internal class AiWorkspaceViewModel @Inject constructor(
         val assetLive = AiLiveLookupRules.liveIdFromSourceId(asset?.sourceId)
         val effectiveAsset = asset?.takeIf { assetLive == null || assetLive == normalized }
         val context = CloudContext(normalized, projectId, effectiveAsset, danmakuSnapshot)
-        cloudContext = context
-        currentLiveId = normalized
         val session = mutableState.value.session
         if (session !is AiSessionState.Active) {
             pendingCloudAfterLogin = context
@@ -1023,7 +1028,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
     }
 
     private fun cloudKey(scope: AiAccountScope, context: CloudContext): String =
-        "${scope.server.baseUrl}\n${scope.account}\n${context.projectId.orEmpty()}\n${context.liveId}\n${context.asset?.id.orEmpty()}"
+        "${scope.server.baseUrl}\n${scope.account}\n${context.projectId.orEmpty()}\n${context.liveId}\n${context.asset?.id.orEmpty()}\n${context.asset?.fingerprint.orEmpty()}\n${context.asset?.available}"
 
     private fun startCloudLookup(context: CloudContext, scope: AiAccountScope, force: Boolean) {
         if (!runtime.serviceEnabled) return
@@ -1035,7 +1040,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
         if (state.job.uploadTaskId != null && state.job.jobId == null) return
         if (state.job.status?.status?.isTerminal == false) return
         cloudCheckedKey = key
-        currentLiveId = context.liveId
+        cloudContext = context
         cloudJob?.cancel()
         cloudGeneration++
         val generation = cloudGeneration
@@ -1045,18 +1050,9 @@ internal class AiWorkspaceViewModel @Inject constructor(
             mutableState.update { current ->
                 if (!isCloudCurrent(generation, actionContext)) current
                 else current.copy(
-                    projectId = context.projectId ?: current.projectId,
-                    projectScope = if ((context.projectId ?: current.projectId) != null) scope else current.projectScope,
-                    danmakuSnapshot = context.danmakuSnapshot ?: current.danmakuSnapshot,
-                    source = if (context.asset != null) {
-                        current.source.copy(
-                            asset = context.asset,
-                            fromReplay = true,
-                            loading = null,
-                            error = null,
-                        )
-                    } else current.source,
                     cloud = AiCloudRecoveryUi(
+                        projectId = context.projectId,
+                        scope = scope,
                         liveId = context.liveId,
                         phase = AiCloudRecoveryPhase.Checking,
                         message = CLOUD_CHECKING_MESSAGE,
@@ -1109,15 +1105,18 @@ internal class AiWorkspaceViewModel @Inject constructor(
         lookup: AiLiveLookup,
     ) {
         if (!isCloudCurrent(generation, context)) return
+        if (lookup.liveId != cloud.liveId) {
+            handleCloudLookupFailure(context, generation, scope, cloud, AiFailure.InvalidResponse("直播标识不一致"))
+            return
+        }
         liveLookupSupported = true
         if (lookup.status == AiLiveLookupStatus.NotFound) {
             mutableState.update { state ->
                 if (!isCloudCurrent(generation, context)) state
                 else state.copy(
-                    projectId = cloud.projectId ?: state.projectId,
-                    projectScope = if ((cloud.projectId ?: state.projectId) != null) scope else state.projectScope,
-                    danmakuSnapshot = cloud.danmakuSnapshot ?: state.danmakuSnapshot,
                     cloud = AiCloudRecoveryUi(
+                        projectId = cloud.projectId,
+                        scope = scope,
                         liveId = cloud.liveId,
                         phase = AiCloudRecoveryPhase.NotFound,
                     ),
@@ -1127,7 +1126,9 @@ internal class AiWorkspaceViewModel @Inject constructor(
             return
         }
         val canonical = lookup.snapshot
-        if (canonical == null) {
+        if (canonical == null || canonical.jobId != lookup.jobId || canonical.status.jobId != canonical.jobId ||
+            (canonical.result ?: lookup.result)?.let { it.jobId != canonical.jobId } == true
+        ) {
             handleCloudLookupFailure(
                 context,
                 generation,
@@ -1137,7 +1138,6 @@ internal class AiWorkspaceViewModel @Inject constructor(
             )
             return
         }
-        val current = mutableState.value
         mutableState.update { state ->
             if (!isCloudCurrent(generation, context)) state
             else state.copy(
@@ -1177,6 +1177,8 @@ internal class AiWorkspaceViewModel @Inject constructor(
                 if (!isCloudCurrent(generation, context)) state
                 else state.copy(
                     cloud = AiCloudRecoveryUi(
+                        projectId = cloud.projectId,
+                        scope = scope,
                         liveId = cloud.liveId,
                         phase = AiCloudRecoveryPhase.Unsupported,
                         message = CLOUD_UNSUPPORTED_MESSAGE,
@@ -1205,7 +1207,9 @@ internal class AiWorkspaceViewModel @Inject constructor(
             }
         }
         if (!isCloudCurrent(generation, context)) return
-        if (cachedSnapshot != null &&
+        if (cachedSnapshot != null && cachedBinding.jobId == cachedSnapshot.jobId &&
+            cachedSnapshot.status.jobId == cachedSnapshot.jobId &&
+            cachedSnapshot.result?.let { it.jobId != cachedSnapshot.jobId } != true &&
             (cachedSnapshot.result != null || cachedSnapshot.status.status.isTerminal)
         ) {
             applyCloudSnapshot(
@@ -1224,6 +1228,8 @@ internal class AiWorkspaceViewModel @Inject constructor(
             if (!isCloudCurrent(generation, context)) state
             else state.copy(
                 cloud = AiCloudRecoveryUi(
+                    projectId = cloud.projectId,
+                    scope = scope,
                     liveId = cloud.liveId,
                     phase = AiCloudRecoveryPhase.Failed,
                     message = CLOUD_FAILED_MESSAGE,
@@ -1266,15 +1272,14 @@ internal class AiWorkspaceViewModel @Inject constructor(
         hasFreshSourceSelection = false
         currentLiveId = cloud.liveId
         val state = mutableState.value
-        val effectiveAsset = cloud.asset ?: state.source.asset?.takeIf {
-            AiLiveLookupRules.liveIdFromSourceId(it.sourceId) == cloud.liveId
-        }
+        val effectiveAsset = cloud.asset
         val normalized = bindSnapshotToLocalReplay(canonical, cloud.liveId, effectiveAsset)
             .let { base ->
                 if (result != null && base.result == null) base.copy(result = result, resultVersion = maxOf(base.resultVersion, result.resultVersion))
                 else base
             }
-        val sameJob = state.job.jobId == normalized.jobId
+        val sameJob = state.job.jobId == normalized.jobId && state.projectScope == scope &&
+            state.projectId == cloud.projectId
         val keepLocalNewer = sameJob && state.job.result != null &&
             (
                 state.job.revision > normalized.status.revision ||
@@ -1290,7 +1295,12 @@ internal class AiWorkspaceViewModel @Inject constructor(
             AiJobState.PartialFailed, AiJobState.Failed, AiJobState.Cancelled -> AiScreen.Partial
             else -> AiScreen.Running
         }
-        val projectId = cloud.projectId ?: state.projectId
+        val projectId = cloud.projectId
+        val sameResult = sameJob && state.job.result != null &&
+            state.job.result.resultVersion == effectiveResult?.resultVersion
+        val keepScreen = sameResult && state.screen in setOf(
+            AiScreen.Results, AiScreen.Review, AiScreen.Preview, AiScreen.Batch, AiScreen.Reanalysis,
+        ) && state.source.asset == effectiveAsset
         linkedAssetFingerprint = effectiveAsset?.fingerprint
             ?: effectiveSnapshot.source?.sourceFingerprint
             ?: effectiveResult?.sourceFingerprint
@@ -1308,16 +1318,16 @@ internal class AiWorkspaceViewModel @Inject constructor(
             if (!isCloudCurrent(generation, actionContext)) current
             else current.copy(
                 projectId = projectId,
-                projectScope = if (projectId != null) scope else current.projectScope,
-                danmakuSnapshot = cloud.danmakuSnapshot ?: current.danmakuSnapshot,
+                projectScope = if (projectId != null) scope else null,
+                danmakuSnapshot = cloud.danmakuSnapshot,
                 source = AiSourceUi(
                     asset = effectiveAsset,
                     fromReplay = cloud.liveId.isNotBlank(),
                     error = null,
                 ),
                 consent = AiConsentUi(),
-                screen = nextScreen,
-                results = AiResultsUi(
+                screen = if (keepScreen) current.screen else nextScreen,
+                results = if (sameResult) current.results else AiResultsUi(
                     tab = defaultResultTab(effectiveStatus, effectiveResult),
                 ),
                 job = AiJobUi(
@@ -1342,11 +1352,13 @@ internal class AiWorkspaceViewModel @Inject constructor(
                     actionMessage = null,
                     fakeSimulation = null,
                 ),
-                reanalysis = AiReanalysisUi(evidenceMode = defaultEvidenceMode()),
-                preview = AiPreviewUi(),
-                review = if (sameJob) current.review else AiReviewUi(),
-                clipExport = if (sameJob) current.clipExport else AiClipExportUi(),
+                reanalysis = if (keepScreen) current.reanalysis else AiReanalysisUi(evidenceMode = defaultEvidenceMode()),
+                preview = if (keepScreen) current.preview else AiPreviewUi(),
+                review = if (sameResult) current.review else AiReviewUi(),
+                clipExport = if (sameResult) current.clipExport else AiClipExportUi(),
                 cloud = AiCloudRecoveryUi(
+                    projectId = cloud.projectId,
+                    scope = scope,
                     liveId = cloud.liveId,
                     phase = if (offline) AiCloudRecoveryPhase.Failed else AiCloudRecoveryPhase.Restored,
                     message = message,
@@ -2888,7 +2900,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
                     AiJobState.Completed -> {
                         nextScreen = AiScreen.Results
                         results = results.copy(
-                            tab = defaultResultTab(status, result),
+                            tab = if (versionAdvanced || existing.result == null) defaultResultTab(status, result) else results.tab,
                             filterCategory = if (versionAdvanced) null else results.filterCategory,
                         )
                     }
@@ -2896,7 +2908,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
                 }
             } else if (current.screen == null && status.status == AiJobState.Completed) {
                 results = results.copy(
-                    tab = defaultResultTab(status, result),
+                    tab = if (versionAdvanced || existing.result == null) defaultResultTab(status, result) else results.tab,
                     filterCategory = if (versionAdvanced) null else results.filterCategory,
                 )
             }
@@ -3108,7 +3120,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
     }
 
     private fun openPreview(target: AiPreviewTarget) {
-        if (activeScope == null) return
+        if (activeScope == null || !mutableState.value.canPreviewSource) return
         mutableState.update {
             it.copy(
                 screen = AiScreen.Preview,
@@ -3120,6 +3132,10 @@ internal class AiWorkspaceViewModel @Inject constructor(
 
     private fun verifyPreviewSource(target: AiPreviewTarget) {
         val epoch = scopeEpoch
+        if (!mutableState.value.canPreviewSource) {
+            updatePreviewMissing(epoch, target, "未关联原片，仅可查看分析结果")
+            return
+        }
         viewModelScope.launch {
             val asset = mutableState.value.source.asset
             if (asset == null) {
@@ -3218,6 +3234,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
             mutableState.update {
                 it.copy(
                     source = it.source.copy(asset = imported),
+                    results = it.results.copy(projectSourceAvailable = true),
                     preview = it.preview.copy(
                         relinking = false,
                         prepared = true,

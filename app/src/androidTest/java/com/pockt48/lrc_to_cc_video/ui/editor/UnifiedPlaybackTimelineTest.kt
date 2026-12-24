@@ -26,6 +26,7 @@ import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.dp
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
+import com.pockt48.lrc_to_cc_video.domain.model.LocateKind
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
 import com.pockt48.lrc_to_cc_video.domain.model.Panel
@@ -35,6 +36,9 @@ import com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess
 import com.pockt48.lrc_to_cc_video.domain.model.VideoMetadata
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import com.pockt48.lrc_to_cc_video.ui.ai.AiEvent
+import com.pockt48.lrc_to_cc_video.ui.ai.AiResultsScreen
+import com.pockt48.lrc_to_cc_video.ui.ai.AiResultTab
 import com.pockt48.lrc_to_cc_video.ui.ai.AiTestStates
 import com.pockt48.lrc_to_cc_video.ui.ai.AiWorkspaceUiState
 import com.pockt48.lrc_to_cc_video.ui.theme.LrcToCcVideoTheme
@@ -134,6 +138,7 @@ class UnifiedPlaybackTimelineTest {
         editor: androidx.compose.runtime.MutableState<EditorUiState>,
         ai: androidx.compose.runtime.MutableState<AiWorkspaceUiState>? = null,
         playback: EditorPlayback,
+        onAiEvent: (AiEvent) -> Unit = {},
     ) {
         compose.setContent {
             LrcToCcVideoTheme(darkTheme = true) {
@@ -154,6 +159,7 @@ class UnifiedPlaybackTimelineTest {
                     onGenerate = {},
                     onFullscreen = {},
                     aiState = ai?.value,
+                    onAiEvent = onAiEvent,
                 )
             }
         }
@@ -258,11 +264,33 @@ class UnifiedPlaybackTimelineTest {
         val editor = mutableStateOf(fullState(panel = Panel.Ai))
         val ai = mutableStateOf(boundAi(AiTestStates.resultsState(), editor.value))
         val playback = EditorPlayback(mutableLongStateOf(2_345_678L))
-        showWorkspace(editor, ai, playback)
+        val actions = mutableListOf<AiEvent>()
+        showWorkspace(editor, ai, playback) { actions += it }
         compose.waitForIdle()
 
+        fun checkEntryAndPreview(tab: AiResultTab) {
+            val summary = tab == AiResultTab.Summary
+            val entry = if (summary) "ai-panel-open-summary" else "ai-panel-open-highlights"
+            val before = playback.timeUs()
+            compose.onNodeWithTag(entry).performScrollTo().performClick()
+            compose.runOnIdle {
+                assertEquals(tab, (actions.last() as AiEvent.OpenProjectResult).tab)
+                // Opening details leaves the editor untouched. Also exercise the shared locator and anchor policy.
+                assertEquals(before, playback.timeUs())
+                val result = requireNotNull(ai.value.job.result)
+                val highlight = result.highlights.first()
+                val chapter = result.summary.chapters.first()
+                playback.applyLocate(
+                    if (summary) editor.value.resolveAiLocate(
+                        ai.value, chapter.startMs, chapter.endMs, chapter.title, LocateKind.Chapter,
+                    ) else editor.value.resolveAiLocate(
+                        ai.value, highlight.startMs, highlight.endMs, highlight.title, LocateKind.Highlight,
+                    ),
+                )
+            }
+        }
         compose.onNodeWithTag("ai-panel-result").assertIsDisplayed()
-        compose.onNodeWithTag("ai-panel-locate-highlight-h1").performScrollTo().performClick()
+        checkEntryAndPreview(AiResultTab.Highlights)
         compose.waitForIdle()
         compose.runOnIdle {
             assertTrue(playback.previewActive)
@@ -275,7 +303,7 @@ class UnifiedPlaybackTimelineTest {
         compose.onNodeWithTag("playback.previewBanner").assertIsDisplayed()
 
         // 连续点击章节：只更新目标，首次锚点仍是 2_345_678。
-        compose.onNodeWithTag("ai-panel-locate-chapter-0").performScrollTo().performClick()
+        checkEntryAndPreview(AiResultTab.Summary)
         compose.waitForIdle()
         compose.runOnIdle {
             assertEquals(11_000_000L, playback.timeUs())
@@ -293,7 +321,7 @@ class UnifiedPlaybackTimelineTest {
         }
 
         // 再次定位后切换到项目 B：旧项目预览与位置不得污染新项目。
-        compose.onNodeWithTag("ai-panel-locate-highlight-h1").performScrollTo().performClick()
+        checkEntryAndPreview(AiResultTab.Highlights)
         compose.waitForIdle()
         compose.runOnIdle {
             assertTrue(playback.previewActive)
@@ -305,7 +333,7 @@ class UnifiedPlaybackTimelineTest {
         compose.runOnIdle { editor.value = editorB }
         compose.waitForIdle()
         compose.onNodeWithTag("ai-panel-result").assertDoesNotExist()
-        compose.onNodeWithTag("ai-panel-locate").assertDoesNotExist()
+        compose.onNodeWithTag("ai-panel-open-highlights").assertDoesNotExist()
         compose.runOnIdle {
             assertFalse(playback.previewActive)
             assertNull(playback.clip)
@@ -316,7 +344,7 @@ class UnifiedPlaybackTimelineTest {
         // 返回项目 A：只有当前项目/素材绑定的结果可再次定位。
         compose.runOnIdle { editor.value = fullState(panel = Panel.Ai) }
         compose.waitForIdle()
-        compose.onNodeWithTag("ai-panel-locate-highlight-h1").performScrollTo().performClick()
+        checkEntryAndPreview(AiResultTab.Highlights)
         compose.waitForIdle()
         compose.runOnIdle {
             assertEquals(11_000_000L, playback.clip?.startUs)
@@ -329,16 +357,29 @@ class UnifiedPlaybackTimelineTest {
         val editor = mutableStateOf(fullState(panel = Panel.Ai))
         val ai = mutableStateOf(boundAi(AiTestStates.resultsState(), editor.value))
         val playback = EditorPlayback(mutableLongStateOf(1_000_000L))
-        showWorkspace(editor, ai, playback)
-        compose.waitForIdle()
+        val opened = mutableStateOf<AiEvent.OpenProjectResult?>(null)
+        compose.setContent {
+            LrcToCcVideoTheme(darkTheme = true) {
+                val request = opened.value
+                if (request == null) {
+                    AiPanelContent(editor.value, ai.value, AiPanelCallbacks(
+                        onOpenWorkspace = {}, onOpenLogin = {}, onOpenVideoPanel = {},
+                        onContinueEditing = {}, onStartAnalysis = null,
+                        onAiEvent = { if (it is AiEvent.OpenProjectResult) opened.value = it },
+                    ))
+                } else {
+                    val results = ai.value.results.copy(tab = request.tab, projectSourceAvailable = request.projectSourceAvailable)
+                    AiResultsScreen(ai.value.copy(results = results), onEvent = {})
+                }
+            }
+        }
         compose.runOnIdle {
             editor.value = editor.value.copy(video = video.copy(access = VideoAssetAccess.Unavailable))
         }
-        compose.waitForIdle()
-        compose.onNodeWithText("原片不可用，暂时无法定位；高光内容仍可阅读。", substring = true)
-            .performScrollTo()
-            .assertIsDisplayed()
-        compose.onNodeWithTag("ai-panel-locate-highlight-h1").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag("ai-panel-result-relink").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("ai-panel-open-highlights").performScrollTo().performClick()
+        compose.onNodeWithTag("ai-preview-h1").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag("ai-add-clip-h1").assertDoesNotExist()
         compose.runOnIdle {
             assertFalse(playback.previewActive)
             assertEquals(1_000_000L, playback.timeUs())
@@ -444,12 +485,13 @@ class UnifiedPlaybackTimelineTest {
 
         compose.onNodeWithContentDescription("全屏预览").performClick()
         compose.waitForIdle()
-        compose.onNodeWithTag("workspace.timeline").assertIsDisplayed()
+        compose.onNodeWithTag("workspace.timeline").assertDoesNotExist()
+        compose.onNodeWithTag("fullscreen.controls").assertIsDisplayed()
         compose.runOnIdle {
             assertEquals(anchored, playback.timeUs())
             assertTrue("进入全屏应保持同一播放状态", playback.playing)
         }
-        compose.onNodeWithTag("timeline.seek").performTouchInput { click(Offset(width * 0.75f, height * 0.6f)) }
+        compose.onNodeWithContentDescription("预览播放位置").performSemanticsAction(SemanticsActions.SetProgress) { it(.75f) }
         compose.waitForIdle()
         val jumped = playback.timeUs()
         assertTrue("全屏时间轴定位应作用于同一播放状态", abs(jumped - editor.value.playbackDurationUs * 3 / 4) <= 2_000_000L)

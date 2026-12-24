@@ -1,14 +1,18 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess
-import com.pockt48.lrc_to_cc_video.domain.model.VideoFitMode
 import com.pockt48.lrc_to_cc_video.domain.model.VideoMetadata
+import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportVideoProgress
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -49,7 +53,7 @@ class VideoAssetPanelTest {
         onAdjust: () -> Int = { 0 },
     ) {
         compose.setContent {
-            androidx.compose.foundation.layout.Column {
+            androidx.compose.foundation.layout.Column(Modifier.height(200.dp)) {
                 VideoAssetPanel(
                     state = state,
                     onEvent = { events += it },
@@ -70,6 +74,20 @@ class VideoAssetPanelTest {
         compose.onNodeWithText("选择本地视频").performClick()
 
         assertEquals(listOf(EditorUiEvent.PickVideo), events)
+    }
+
+    @Test
+    fun replayResolveFailureOffersRetryAndLocalImportWithoutStartingWork() {
+        val events = mutableListOf<EditorUiEvent>()
+        show(EditorUiState(
+            currentSource = CommentSource.Link("https://h5.48.cn/2019appshare/memberLiveShare/?id=1341159893559480320"),
+            replayError = "解析失败",
+        ), events)
+        compose.onNodeWithText("解析失败").assertIsDisplayed()
+        assertEquals(emptyList<EditorUiEvent>(), events)
+        compose.onNodeWithText("重新解析").performClick()
+        compose.onNodeWithText("选择本地视频").performClick()
+        assertEquals(listOf(EditorUiEvent.ResolveReplayVideo, EditorUiEvent.PickVideo), events)
     }
 
     @Test
@@ -97,10 +115,10 @@ class VideoAssetPanelTest {
 
         compose.onNodeWithText("直播回放 2026-03-12.mp4").assertIsDisplayed()
         compose.onNodeWithText("1920×1080 · 03:25 · 128 MB").assertIsDisplayed()
-        compose.onNodeWithText("音轨 AAC").assertIsDisplayed()
-        compose.onNodeWithText("SDR").assertIsDisplayed()
-        compose.onNodeWithText("30 fps").assertIsDisplayed()
-        compose.onNodeWithText("素材已就绪 · 引用相册文件，未复制").assertIsDisplayed()
+        compose.onNodeWithText("音轨 AAC").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("SDR").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("30 fps").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("素材已就绪 · 引用相册文件，未复制").performScrollTo().assertIsDisplayed()
 
         compose.onNodeWithText("更换视频").performClick()
         compose.onNodeWithText("移除").performClick()
@@ -127,7 +145,7 @@ class VideoAssetPanelTest {
         show(EditorUiState(video = asset(), videoRangeConflict = true), events, onAdjust = { adjusted++ })
 
         compose.onNodeWithText("导出区间超出视频时长").assertIsDisplayed()
-        compose.onNodeWithText("调整时间区间").performClick()
+        compose.onNodeWithText("调整时间区间").performScrollTo().performClick()
 
         assertEquals(1, adjusted)
     }
@@ -137,7 +155,7 @@ class VideoAssetPanelTest {
         val events = mutableListOf<EditorUiEvent>()
         show(EditorUiState(video = asset(metadata = metadata.copy(hdr = true))), events)
 
-        compose.onNodeWithText("HDR").assertIsDisplayed()
+        compose.onNodeWithText("HDR").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("当前格式的合成支持待验证").assertIsDisplayed()
     }
 
@@ -170,7 +188,7 @@ class VideoAssetPanelTest {
         val events = mutableListOf<EditorUiEvent>()
         show(EditorUiState(video = asset(metadata = metadata.copy(hasAudio = false, audioMime = null))), events)
 
-        compose.onNodeWithText("该视频没有音轨，原声不可用。").assertIsDisplayed()
+        compose.onNodeWithText("该视频没有音轨，原声不可用。").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("保留原声").performClick()
 
         assertEquals(emptyList<EditorUiEvent>(), events)

@@ -586,4 +586,25 @@ class AiPanelStateTest {
         assertEquals(11_000L, fallback.highlights.single().startMs)
         assertEquals(41_000L, fallback.highlights.single().endMs)
     }
+
+    @Test
+    fun completedWithoutLocalVideoIsReadableAndZeroHighlightsAreNotInvented() {
+        val live = "1341159893559480320"
+        val project = editor(asset = null).copy(
+            currentSource = com.pockt48.lrc_to_cc_video.domain.repository.CommentSource.Link(
+                "https://h5.48.cn/2019appshare/memberLiveShare/?id=$live",
+            ),
+        )
+        val bound = ai(asset = null, job = resultJob()).copy(
+            cloud = AiCloudRecoveryUi(liveId = live, phase = AiCloudRecoveryPhase.Restored, jobId = "job-1"),
+        )
+        assertEquals(AiPanelStage.Result, resolveAiPanelStage(project, bound))
+        assertEquals(1, readableHighlightCount(bound))
+        assertTrue(resolveAiPanelHighlightCandidates(project, bound).isEmpty())
+        val empty = bound.copy(job = resultJob(jobResult = result.copy(highlights = emptyList())))
+        assertEquals(AiPanelStage.NoRecommendation, resolveAiPanelStage(project, empty))
+        assertEquals(0, readableHighlightCount(empty))
+        val stale = bound.copy(job = bound.job.copy(resultVersion = 3L))
+        assertFalse(resolveAiPanelStage(project, stale) == AiPanelStage.Result)
+    }
 }

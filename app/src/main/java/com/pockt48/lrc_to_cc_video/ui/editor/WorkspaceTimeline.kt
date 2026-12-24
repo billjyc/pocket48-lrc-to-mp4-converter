@@ -22,6 +22,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
@@ -91,9 +93,19 @@ internal fun WorkspaceTimeline(
     val density = state.timelineDensity
     val fps = state.effectiveFrameRateFps
     val frameUs = (1_000_000L / fps).coerceAtLeast(1L)
-    val viewportState = remember(totalUs) { mutableStateOf(TimelineViewport.full(totalUs)) }
+    val viewportState = rememberSaveable(
+        state.projectId, totalUs,
+        stateSaver = Saver<TimelineViewport, LongArray>(
+            save = { longArrayOf(it.visibleStartUs, it.visibleDurationUs) },
+            restore = { TimelineViewport(totalUs, it[0], it[1]).normalized() },
+        ),
+    ) { mutableStateOf(TimelineViewport.full(totalUs)) }
+    var lastReveal by rememberSaveable(state.projectId) { mutableStateOf(0) }
     LaunchedEffect(playback.revealVersion) {
-        viewportState.value = viewportState.value.normalized().reveal(playback.revealTimeUs)
+        if (lastReveal != playback.revealVersion) {
+            viewportState.value = viewportState.value.normalized().reveal(playback.revealTimeUs)
+            lastReveal = playback.revealVersion
+        }
     }
     val scrubTarget = remember(playback) { mutableStateOf<Long?>(null) }
     LaunchedEffect(playback) {
@@ -111,14 +123,8 @@ internal fun WorkspaceTimeline(
     val nextFrameLabel = stringResource(R.string.workspace_timeline_next_frame)
     val previousFrameLabel = stringResource(R.string.workspace_timeline_previous_frame)
     val measure = rememberTextMeasurer()
-    val fontScale = LocalDensity.current.fontScale.coerceAtLeast(0.1f)
-    val tickFontSize = remember(fontScale) {
-        // 刻度字号随系统字体放大但限制到 1.4 倍视觉上限，避免 2.0 字体压到密度柱/选区。
-        (10f * minOf(fontScale, MAX_TICK_FONT_SCALE) / fontScale).sp
-    }
-    val labelStyle = remember(tickFontSize) {
-        TextStyle(color = ViewerSecondary, fontSize = tickFontSize, fontFamily = FontFamily.Monospace)
-    }
+    val labelStyle = TextStyle(color = ViewerSecondary, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+    val labelSize = remember(measure, totalUs) { measure.measure(formatTimelineTime(totalUs), labelStyle).size }
     val tickCache = remember(measure, labelStyle) { TimelineTickCache(measure, labelStyle) }
     val viewport = viewportState.value.normalized()
     val windowDescription = stringResource(
@@ -248,14 +254,16 @@ internal fun WorkspaceTimeline(
             val currentUs = playback.timeUs().coerceIn(0L, totalUs)
             val width = size.width.coerceAtLeast(1f)
             val height = size.height
-            val rulerBottom = 22.dp.toPx()
-            val barTop = 28.dp.toPx()
+            val rulerBottom = maxOf(22.dp.toPx(), labelSize.height + 3.dp.toPx()).coerceAtMost(height * 0.6f)
+            val barTop = rulerBottom + 6.dp.toPx()
             val barBottom = height - 8.dp.toPx()
             val barCenter = (barTop + barBottom) / 2f
             val barArea = (barBottom - barTop).coerceAtLeast(1f)
 
             // 刻度与时间标签：随可见窗口更新，布局按标签缓存复用，播放期间不重复测量文字。
-            val ticks = activeViewport.tickTimes(4)
+            val labelPitch = labelSize.width + 12.dp.toPx()
+            val divisions = ((width - 12.dp.toPx()) / labelPitch).toInt().minus(1).coerceIn(1, 4)
+            val ticks = activeViewport.tickTimes(divisions)
             val tickLayouts = tickCache.layoutsFor(ticks)
             ticks.forEachIndexed { index, timeUs ->
                 val x = activeViewport.xForTime(timeUs, width)
@@ -375,11 +383,12 @@ internal fun PlaybackPreviewBanner(
     playback: EditorPlayback,
     modifier: Modifier = Modifier,
     onRetry: (() -> Unit)? = null,
+    showClipControls: Boolean = true,
 ) {
     val label = playback.previewLabel
-    val error = playback.locateError
+    val error = playback.locateError.takeIf { showClipControls }
     val playbackError = playback.playbackError
-    val clipActive = playback.clip != null
+    val clipActive = showClipControls && playback.clip != null
     if (!clipActive && error == null && playbackError == null) return
     Column(
         modifier.fillMaxWidth().padding(horizontal = 12.dp),
@@ -437,7 +446,6 @@ internal fun PlaybackPreviewBanner(
     }
 }
 
-private const val MAX_TICK_FONT_SCALE = 1.4f
 private const val MAX_CACHED_TICK_LABELS = 64
 
 /** 时间尺刻度文字布局缓存：同一组刻度（播放推进期间不变）直接复用，避免逐帧测量文字。 */

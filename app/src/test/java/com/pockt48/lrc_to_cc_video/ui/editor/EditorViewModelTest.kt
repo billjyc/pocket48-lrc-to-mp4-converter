@@ -28,6 +28,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.ProjectDefaults
 import com.pockt48.lrc_to_cc_video.domain.model.TextFormat
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
+import com.pockt48.lrc_to_cc_video.domain.model.VideoAspect
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.Delivery
 import com.pockt48.lrc_to_cc_video.domain.model.ExportContent
@@ -343,135 +344,210 @@ class EditorViewModelTest {
     }
 
     @Test
-    fun templateAppliesItsTimelineAndReturningToBlueRestoresThePreviousSolidSize() = exercise { model, _ ->
-        model.openFileFixture("content://sample")
-        advanceUntilIdle()
-        model.onEvent(EditorUiEvent.StyleChanged(VideoStyle(size = VideoSize.LARGE)))
-        val background = CustomBackground(BackgroundImage("draft", 1920, 1080))
-        model.onEvent(EditorUiEvent.ApplyTemplate(VideoStyle(
-            size = VideoSize.LANDSCAPE_LARGE, offsetMs = -750, customBackground = background,
-        )))
-        advanceUntilIdle()
-        assertEquals(background, model.uiState.value.style.customBackground)
-        assertEquals(4_250L, model.uiState.value.timeline.single().timeMs)
-        model.onEvent(EditorUiEvent.SolidBackgroundChanged(VideoStyle.BLUE))
-        assertEquals(VideoSize.LARGE, model.uiState.value.style.size)
-        assertEquals(VideoStyle.BLUE, model.uiState.value.style.background)
-        assertEquals(null, model.uiState.value.style.customBackground)
-    }
-
-    @Test
-    fun quickTemplateKeepsProjectSizeOffsetAndDuration() = exercise { model, _ ->
-        model.openFileFixture("content://sample")
-        advanceUntilIdle()
-        model.onEvent(EditorUiEvent.StyleChanged(VideoStyle(size = VideoSize.LARGE)))
-        model.onEvent(EditorUiEvent.OffsetChanged("-1"))
-        model.onEvent(EditorUiEvent.DurationChanged("12"))
-        val picture = CustomBackground(BackgroundImage("draft", 1920, 1080))
-        model.onEvent(EditorUiEvent.ApplyTemplate(
-            VideoStyle(size = VideoSize.LANDSCAPE_LARGE, offsetMs = 300, durationMs = 9_000,
-                customBackground = picture), keepProjectTiming = true,
-        ))
-        advanceUntilIdle()
-        assertEquals(picture, model.uiState.value.style.customBackground)
-        assertEquals(VideoSize.LARGE, model.uiState.value.style.size)
-        assertEquals(4_000L, model.uiState.value.timeline.single().timeMs)
-        assertEquals(12_000L, model.uiState.value.durationMs)
-    }
-
-    @Test
-    fun d2FullTemplateApplyKeepsProjectTimingAndRangeUntilTimingOverrideIsSelected() = exercise { model, _ ->
-        model.openFileFixture("content://sample")
-        advanceUntilIdle()
-        model.onEvent(EditorUiEvent.OffsetChanged("-1"))
-        model.onEvent(EditorUiEvent.DurationChanged("12"))
-        val range = ExportRange(1_500_000, 3_400_000, keepContext = false)
-        model.onEvent(EditorUiEvent.ExportRangeChanged(range))
-        advanceUntilIdle()
-        val picture = CustomBackground(BackgroundImage("draft", 1920, 1080))
-        val template = VideoStyle(
-            size = VideoSize.LANDSCAPE_LARGE, offsetMs = 300, durationMs = 9_000, customBackground = picture,
-        )
-
-        // 默认完整应用（未勾选）：应用模板尺寸/背景，但保留项目导出区间与弹幕偏移。
-        model.onEvent(EditorUiEvent.ApplyTemplate(template, keepProjectTiming = true, keepProjectLayout = false))
-        advanceUntilIdle()
-        val preserved = model.uiState.value
-        assertEquals(picture, preserved.style.customBackground)
-        assertEquals(VideoSize.LANDSCAPE_LARGE, preserved.style.size)
-        assertEquals(-1_000, preserved.style.offsetMs)
-        assertEquals(4_000L, preserved.timeline.single().timeMs)
-        assertEquals(12_000L, preserved.durationMs)
-        assertEquals(range, preserved.exportRange)
-        assertNotNull(preserved.clip)
-
-        // 主动勾选「同时应用模板的时间设置」：用模板时间覆盖并复位非全量导出区间。
-        model.onEvent(EditorUiEvent.ApplyTemplate(template, keepProjectTiming = false, keepProjectLayout = false))
-        advanceUntilIdle()
-        val overridden = model.uiState.value
-        assertEquals(300, overridden.style.offsetMs)
-        assertEquals(5_300L, overridden.timeline.single().timeMs)
-        assertEquals(9_000L, overridden.durationMs)
-        assertEquals(ExportRange(), overridden.exportRange)
-    }
-
-    @Test
-    fun d2RepeatedTemplateApplicationsKeepSingleOffsetWithoutAccumulation() = exercise { model, _ ->
-        model.openFileFixture("content://sample")
-        advanceUntilIdle()
-        model.onEvent(EditorUiEvent.OffsetChanged("-1"))
-        model.onEvent(EditorUiEvent.DurationChanged("12"))
-        val range = ExportRange(1_500_000, 3_400_000, keepContext = false)
-        model.onEvent(EditorUiEvent.ExportRangeChanged(range))
-        advanceUntilIdle()
-        val picture = CustomBackground(BackgroundImage("draft", 1920, 1080))
-        val template = VideoStyle(
-            size = VideoSize.LANDSCAPE_LARGE, offsetMs = 300, durationMs = 9_000, customBackground = picture,
-        )
-
-        repeat(2) {
-            model.onEvent(EditorUiEvent.ApplyTemplate(template, keepProjectTiming = true, keepProjectLayout = false))
-            advanceUntilIdle()
-            assertEquals("保留模式下重复应用不得累计偏移", -1_000, model.uiState.value.style.offsetMs)
-            assertEquals(12_000L, model.uiState.value.durationMs)
-            assertEquals(range, model.uiState.value.exportRange)
+    fun ratioRequiresAnExplicitSupportedChoiceAtTheActualFrameRate() {
+        val draft = restoredDraft(frameRateFps = 60, videoSourceId = null).copy(style = VideoStyle(size = VideoSize.LANDSCAPE_LARGE))
+        val drafts = RecordingDrafts(draft)
+        val query = FakeDeclarationQuery { spec ->
+            if (spec == OutputSpec(720, 1280, 60)) CapabilityQueryResult.Supported(listOf(encoderA))
+            else CapabilityQueryResult.Unsupported
         }
-
-        repeat(2) {
-            model.onEvent(EditorUiEvent.ApplyTemplate(template, keepProjectTiming = false, keepProjectLayout = false))
+        exercise(drafts = drafts, declarationQuery = query) { model, _ ->
+            model.onEvent(EditorUiEvent.PreviewRatio(VideoAspect.Portrait))
             advanceUntilIdle()
-            assertEquals("覆盖模式重复应用应保持模板固定值而非叠加", 300, model.uiState.value.style.offsetMs)
-            assertEquals(9_000L, model.uiState.value.durationMs)
-            assertEquals(ExportRange(), model.uiState.value.exportRange)
+            assertEquals(listOf(VideoSize.PORTRAIT_MEDIUM), model.uiState.value.trial?.options)
+            model.onEvent(EditorUiEvent.ConfirmTrial)
+            advanceUntilIdle()
+            assertEquals(draft.style, drafts.currentDraft?.style)
+            assertTrue(drafts.commitRevisions.isEmpty())
+            model.onEvent(EditorUiEvent.SelectTrialSize(VideoSize.PORTRAIT_MEDIUM))
+            model.onEvent(EditorUiEvent.ConfirmTrial)
+            advanceUntilIdle()
+            assertEquals(VideoSize.PORTRAIT_MEDIUM, drafts.currentDraft?.style?.size)
+            assertEquals(60, drafts.currentDraft?.frameRateFps)
+            assertNull(model.uiState.value.trial)
         }
     }
 
     @Test
-    fun d2DefaultTemplateApplyKeepsExportClipAndOffsetWhenExportedImmediately() = exercise { model, exports ->
-        model.openFileFixture("content://sample")
-        advanceUntilIdle()
-        model.onEvent(EditorUiEvent.OffsetChanged("-2.5"))
-        model.onEvent(EditorUiEvent.DurationChanged("12"))
-        val range = ExportRange(1_500_000, 3_400_000, keepContext = false)
-        model.onEvent(EditorUiEvent.ExportRangeChanged(range))
-        advanceUntilIdle()
-        val picture = CustomBackground(BackgroundImage("draft", 1920, 1080))
-        model.onEvent(EditorUiEvent.ApplyTemplate(
-            VideoStyle(size = VideoSize.LANDSCAPE_LARGE, offsetMs = 300, durationMs = 9_000, customBackground = picture),
-            keepProjectTiming = true, keepProjectLayout = false,
-        ))
-        advanceUntilIdle()
+    fun queuedDebounceCannotOverwriteVisualCommitWhileFirstStyleWriteIsBlocked() {
+        val original = restoredDraft(videoSourceId = null)
+        val gate = CompletableDeferred<Unit>()
+        val drafts = RecordingDrafts(original).apply { styleGate = gate }
+        val templates = TrialTemplates(VideoStyle(background = VideoStyle.BLACK, row = 40))
+        exercise(drafts = drafts, templates = templates) { model, _ ->
+            model.onEvent(EditorUiEvent.StyleChanged(original.style.copy(row = 50)))
+            testScheduler.advanceTimeBy(300)
+            model.onEvent(EditorUiEvent.StyleChanged(original.style.copy(row = 60)))
+            model.onEvent(EditorUiEvent.PickPanel(Panel.Template))
+            model.onEvent(EditorUiEvent.PreviewTemplate("new"))
+            runCurrent()
+            model.onEvent(EditorUiEvent.ConfirmTrial)
+            testScheduler.advanceTimeBy(300)
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(40, model.uiState.value.style.row)
+            assertEquals(model.uiState.value.style, drafts.currentDraft?.style)
+            assertEquals(listOf("new"), templates.used)
+        }
+    }
 
-        model.onEvent(EditorUiEvent.Generate(null))
-        advanceUntilIdle()
-        val plan = exports.plans.single()
-        assertEquals(range.resolve(model.uiState.value.durationUs), plan.clip)
-        assertEquals(1_500_000L, plan.clip.startUs)
-        assertEquals(3_400_000L, plan.clip.endUs)
-        assertEquals(-2_500, plan.style.offsetMs)
-        assertEquals("弹幕偏移仍只应用一次", 2_500L, plan.timeline.single().timeMs)
-        assertEquals(picture, plan.style.customBackground)
-        assertFalse(plan.fullProject)
+    @Test
+    fun staleTemplateCommitCannotReplaceAnExternallyEditedProjectOrMarkUsage() {
+        val original = restoredDraft(videoSourceId = null)
+        val drafts = RecordingDrafts(original)
+        val templates = TrialTemplates(VideoStyle(background = VideoStyle.BLACK))
+        exercise(drafts = drafts, templates = templates) { model, _ ->
+            model.onEvent(EditorUiEvent.PreviewTemplate("existing"))
+            advanceUntilIdle()
+            drafts.simulateExternalEdit { it.copy(revision = it.revision + 1, style = it.style.copy(offsetMs = 343)) }
+            model.onEvent(EditorUiEvent.ConfirmTrial)
+            model.onEvent(EditorUiEvent.ConfirmTrial)
+            advanceUntilIdle()
+            assertNotNull(model.uiState.value.trial?.error)
+            assertEquals(original.style.copy(offsetMs = 343), drafts.currentDraft?.style)
+            assertEquals(1, drafts.commitRevisions.size)
+            assertTrue(templates.used.isEmpty())
+            model.onEvent(EditorUiEvent.CancelTrial)
+            assertEquals(original.style, model.uiState.value.previewStyle)
+        }
+    }
+
+    @Test
+    fun preselectionWaitsForANewProjectAndAlbumOnlyProjectProtectsItsVideo() {
+        val existing = restoredDraft(source = CommentSource.File("content://existing"), videoSourceId = null)
+        val drafts = RecordingDrafts(existing)
+        val templates = TrialTemplates(VideoStyle(background = VideoStyle.BLUE))
+        exercise(drafts = drafts, videos = ImportableVideos(), templates = templates) { model, _ ->
+            model.onEvent(EditorUiEvent.PreselectTemplate("blue"))
+            model.onEvent(EditorUiEvent.OpenProject(existing.id))
+            advanceUntilIdle()
+            assertNull(model.uiState.value.trial)
+            assertEquals(existing.style, model.uiState.value.style)
+            model.onEvent(EditorUiEvent.CreateVideoProject("video-2"))
+            advanceUntilIdle()
+            val ui = model.uiState.value
+            assertEquals(Panel.Template, ui.panel)
+            assertEquals("blue", ui.trial?.id)
+            assertEquals(VideoStyle.BLUE, ui.previewStyle.background)
+            assertEquals(ui.style, drafts.replaced.single().style)
+            assertTrue(templates.used.isEmpty())
+            model.onEvent(EditorUiEvent.CancelTrial)
+            model.onEvent(EditorUiEvent.RemoveVideo)
+            advanceUntilIdle()
+            assertEquals("video-2", model.uiState.value.video?.id)
+            assertTrue(drafts.videoBindings.isEmpty())
+        }
+    }
+
+    @Test
+    fun legacyRatioIsRestoredAsCanvasSubpageAndRangeShortcutIsExplicit() {
+        val draft = restoredDraft(videoSourceId = null)
+        val handle = SavedStateHandle(mapOf("editor_panel_${draft.id}" to "Ratio"))
+        exercise(drafts = RecordingDrafts(draft), savedState = handle) { model, _ ->
+            assertEquals(Panel.Canvas, model.uiState.value.panel)
+            assertEquals(CanvasTab.Ratio, model.uiState.value.canvasTab)
+            model.onEvent(EditorUiEvent.OpenClipRange)
+            assertEquals(Panel.Clips, model.uiState.value.panel)
+            assertEquals(1L, model.uiState.value.clipRangeRequest)
+            model.onEvent(EditorUiEvent.PickPanel(Panel.Clips))
+            assertEquals(0L, model.uiState.value.clipRangeRequest)
+        }
+    }
+
+    @Test
+    fun templateTrialIsReadOnlyAndLastSelectionWinsEvenWhenFirstReturnsLate() {
+        val drafts = RecordingDrafts()
+        val templates = TrialTemplates(VideoStyle(customBackground = CustomBackground(BackgroundImage("draft-slow", 80, 80))))
+        exercise(drafts = drafts, templates = templates) { model, exports ->
+            model.openFileFixture("content://sample")
+            advanceUntilIdle()
+            val original = model.uiState.value.style
+            model.onEvent(EditorUiEvent.PreviewTemplate("slow"))
+            runCurrent()
+            templates.style = VideoStyle(background = VideoStyle.BLUE)
+            model.onEvent(EditorUiEvent.PreviewTemplate("new"))
+            advanceUntilIdle()
+            assertEquals(listOf("draft-slow"), templates.discarded)
+            assertEquals(VideoStyle.BLUE, model.uiState.value.previewStyle.background)
+            assertEquals(original, model.uiState.value.style)
+            assertTrue(drafts.commitRevisions.isEmpty())
+            assertTrue(templates.used.isEmpty())
+            model.onEvent(EditorUiEvent.Generate(null))
+            advanceUntilIdle()
+            assertTrue(exports.plans.isEmpty())
+            model.onEvent(EditorUiEvent.PickPanel(Panel.Style))
+            assertEquals(original, model.uiState.value.previewStyle)
+            assertNull(model.uiState.value.trial)
+            model.onEvent(EditorUiEvent.PreviewTemplate("missing"))
+            advanceUntilIdle()
+            assertNotNull(model.uiState.value.trial?.error)
+            assertEquals(original, model.uiState.value.style)
+        }
+    }
+
+    @Test
+    fun confirmedPictureAndReturningToBlueKeepTheProjectTierAndTimeline() {
+        val picture = CustomBackground(BackgroundImage("draft-test", 1920, 1080))
+        val templates = TrialTemplates(VideoStyle(size = VideoSize.LANDSCAPE_LARGE, offsetMs = -750, customBackground = picture))
+        exercise(drafts = RecordingDrafts().apply { persistNew = true }, templates = templates) { model, _ ->
+            model.openFileFixture("content://sample")
+            advanceUntilIdle()
+            model.onEvent(EditorUiEvent.StyleChanged(VideoStyle(size = VideoSize.LARGE)))
+            model.onEvent(EditorUiEvent.PreviewTemplate("picture"))
+            advanceUntilIdle()
+            model.onEvent(EditorUiEvent.ConfirmTrial)
+            advanceUntilIdle()
+            assertEquals(listOf("picture"), templates.used)
+            assertEquals(picture, model.uiState.value.style.customBackground)
+            assertEquals(5_000L, model.uiState.value.timeline.single().timeMs)
+            model.onEvent(EditorUiEvent.SolidBackgroundChanged(VideoStyle.BLUE))
+            advanceUntilIdle()
+            model.onEvent(EditorUiEvent.ConfirmTrial)
+            advanceUntilIdle()
+            assertEquals(VideoSize.LANDSCAPE_MEDIUM, model.uiState.value.style.size)
+            assertEquals(VideoStyle.BLUE, model.uiState.value.style.background)
+            assertNull(model.uiState.value.style.customBackground)
+        }
+    }
+
+    @Test
+    fun repeatedTemplateTrialsRespectRangeOffsetDurationAndAudioOnImmediateExport() {
+        val picture = CustomBackground(BackgroundImage("draft-picture", 1920, 1080))
+        val template = VideoStyle(size = VideoSize.LANDSCAPE_LARGE, offsetMs = 300, durationMs = 9_000,
+            customBackground = picture, videoKeepAudio = true)
+        val templates = TrialTemplates(template)
+        exercise(drafts = RecordingDrafts().apply { persistNew = true }, templates = templates) { model, exports ->
+            model.openFileFixture("content://sample")
+            advanceUntilIdle()
+            model.onEvent(EditorUiEvent.StyleChanged(VideoStyle(size = VideoSize.LARGE, videoKeepAudio = false)))
+            model.onEvent(EditorUiEvent.OffsetChanged("-2.5"))
+            model.onEvent(EditorUiEvent.DurationChanged("12"))
+            val range = ExportRange(1_500_000, 3_400_000, keepContext = false)
+            model.onEvent(EditorUiEvent.ExportRangeChanged(range))
+            repeat(2) {
+                model.onEvent(EditorUiEvent.PreviewTemplate("template"))
+                advanceUntilIdle()
+                model.onEvent(EditorUiEvent.ConfirmTrial)
+                advanceUntilIdle()
+                val result = model.uiState.value
+                assertEquals(picture, result.style.customBackground)
+                assertEquals(VideoSize.LANDSCAPE_MEDIUM, result.style.size)
+                assertFalse(result.style.videoKeepAudio)
+                assertEquals(-2_500, result.style.offsetMs)
+                assertEquals(12_000L, result.durationMs)
+                assertEquals(range, result.exportRange)
+            }
+            model.onEvent(EditorUiEvent.Generate(null))
+            advanceUntilIdle()
+            val plan = exports.plans.single()
+            assertEquals(range.resolve(model.uiState.value.durationUs), plan.clip)
+            assertEquals(1_500_000L, plan.clip.startUs)
+            assertEquals(3_400_000L, plan.clip.endUs)
+            assertEquals(-2_500, plan.style.offsetMs)
+            assertEquals(2_500L, plan.timeline.single().timeMs)
+            assertEquals(picture, plan.style.customBackground)
+            assertFalse(plan.fullProject)
+        }
     }
 
     @Test
@@ -2023,7 +2099,7 @@ class EditorViewModelTest {
         // 屏幕/进程重建后从 SavedStateHandle 恢复上次面板与临时输入。
         exercise(drafts = firstDrafts, savedState = savedState) { recreated, _ ->
             val state = recreated.uiState.value
-            assertEquals(Panel.Ai, state.panel)
+            assertEquals(Panel.Clips, state.panel)
             assertEquals("project-a", state.projectId)
             assertEquals("1.5", state.offsetInput)
             assertEquals(1_500, state.style.offsetMs)
@@ -2138,11 +2214,12 @@ class EditorViewModelTest {
     }
 
     @Test
-    fun templateApplyClearsCachedTimingInputsForKeptAndOverriddenTimeAndKeepsExportSnapshot() {
+    fun templateConfirmationKeepsInvalidTimingInputsUntilRepairedAndPreservesExportSnapshot() {
         val savedState = SavedStateHandle()
         val draftA = restoredDraft(source = CommentSource.File("content://a"), videoSourceId = null).copy(id = "project-a")
         val drafts = RecordingDrafts(draftA)
-        exercise(drafts = drafts, savedState = savedState) { model, exports ->
+        val templates = TrialTemplates(VideoStyle(size = VideoSize.LANDSCAPE_LARGE, offsetMs = 300, durationMs = 9_000))
+        exercise(drafts = drafts, savedState = savedState, templates = templates) { model, exports ->
             model.onEvent(EditorUiEvent.OffsetChanged("5"))
             model.onEvent(EditorUiEvent.DurationChanged("12"))
             advanceUntilIdle()
@@ -2152,45 +2229,38 @@ class EditorViewModelTest {
             assertTrue(model.uiState.value.offsetError)
             assertTrue(model.uiState.value.durationError)
 
-            val template = VideoStyle(size = VideoSize.LANDSCAPE_LARGE, offsetMs = 300, durationMs = 9_000)
-            model.onEvent(EditorUiEvent.ApplyTemplate(template, keepProjectTiming = true, keepProjectLayout = false))
+            model.onEvent(EditorUiEvent.PreviewTemplate("old"))
+            advanceUntilIdle()
+            model.onEvent(EditorUiEvent.ConfirmTrial)
             advanceUntilIdle()
             val kept = model.uiState.value
             assertEquals(5_000, kept.style.offsetMs)
             assertEquals(12_000, kept.style.durationMs)
-            assertEquals("5", kept.offsetInput)
-            assertEquals("12", kept.durationInput)
-            assertFalse(kept.offsetError)
-            assertFalse(kept.durationError)
-            assertTrue(kept.formValid)
-            assertEquals(6_000L, kept.timeline.single().timeMs)
-
-            model.onEvent(EditorUiEvent.ApplyTemplate(template, keepProjectTiming = false, keepProjectLayout = false))
+            assertEquals("1..", kept.offsetInput)
+            assertEquals("abc", kept.durationInput)
+            assertTrue(kept.offsetError)
+            assertTrue(kept.durationError)
+            assertFalse(kept.formValid)
+            assertFalse(kept.canExport)
+            model.onEvent(EditorUiEvent.OffsetChanged("5"))
+            model.onEvent(EditorUiEvent.DurationChanged("12"))
             advanceUntilIdle()
-            val overridden = model.uiState.value
-            assertEquals(300, overridden.style.offsetMs)
-            assertEquals(9_000, overridden.style.durationMs)
-            assertEquals("0.3", overridden.offsetInput)
-            assertEquals("9", overridden.durationInput)
-            assertFalse(overridden.offsetError)
-            assertFalse(overridden.durationError)
-            assertTrue(overridden.formValid)
-            assertEquals(1_300L, overridden.timeline.single().timeMs)
+            assertEquals(6_000L, kept.timeline.single().timeMs)
 
             model.onEvent(EditorUiEvent.Generate(null))
             advanceUntilIdle()
             val plan = exports.plans.single()
-            assertEquals(300, plan.style.offsetMs)
-            assertEquals(9_000, plan.style.durationMs)
-            assertEquals(1_300L, plan.timeline.single().timeMs)
+            assertEquals(5_000, plan.style.offsetMs)
+            assertEquals(12_000, plan.style.durationMs)
+            assertEquals(6_000L, plan.timeline.single().timeMs)
         }
         exercise(drafts = drafts, savedState = savedState) { recreated, _ ->
             val state = recreated.uiState.value
             assertEquals("project-a", state.projectId)
-            assertEquals(300, state.style.offsetMs)
-            assertEquals(9_000, state.style.durationMs)
-            assertEquals("0.3", state.offsetInput)
-            assertEquals("9", state.durationInput)
+            assertEquals(5_000, state.style.offsetMs)
+            assertEquals(12_000, state.style.durationMs)
+            assertEquals("5", state.offsetInput)
+            assertEquals("12", state.durationInput)
             assertFalse(state.offsetError)
             assertFalse(state.durationError)
             assertTrue(state.formValid)
@@ -2255,6 +2325,35 @@ class EditorViewModelTest {
             advanceUntilIdle()
             assertEquals(2, drafts.styleEdits.size)
             assertEquals(300, drafts.styleEdits.last().second.offsetMs)
+        }
+    }
+
+    @Test
+    fun explicitlyReplacingUnavailableVideoImportsNewAssetWithoutRelinking() = exerciseWithModel { model, _, videos ->
+        advanceUntilIdle()
+        model.onEvent(EditorUiEvent.DismissRelink)
+        model.onEvent(EditorUiEvent.ReplaceVideo)
+        assertTrue(model.takeVideoPick(VideoPick.Replace))
+        model.onEvent(EditorUiEvent.VideoPicked("content://new"))
+        advanceUntilIdle()
+        assertTrue(videos.relinkCalls.isEmpty())
+        assertEquals("video-2", model.uiState.value.video?.id)
+    }
+
+    @Test
+    fun arbitraryHistoricalRatioOffersAnExactSizeWithoutApplyingItImplicitly() {
+        val original = restoredDraft(videoSourceId = null).copy(style = VideoStyle(size = VideoSize.LANDSCAPE_MEDIUM))
+        val source = VideoFrameSize.Custom(1280, 854)
+        val templates = TrialTemplates(VideoStyle(size = source))
+        exercise(drafts = RecordingDrafts(original), templates = templates) { model, _ ->
+            model.onEvent(EditorUiEvent.PreviewTemplate("custom"))
+            advanceUntilIdle()
+            val ui = model.uiState.value
+            assertTrue(source in checkNotNull(ui.trial).options)
+            assertEquals(original.style, ui.previewStyle)
+            model.onEvent(EditorUiEvent.SelectTrialSize(source))
+            assertEquals(source, model.uiState.value.previewStyle.size)
+            assertEquals(original.style, model.uiState.value.style)
         }
     }
 
@@ -2585,7 +2684,7 @@ class EditorViewModelTest {
         override suspend fun import(
             uri: String,
             onProgress: (com.pockt48.lrc_to_cc_video.domain.repository.ImportVideoProgress) -> Unit,
-        ) = error("单元测试未启用视频导入")
+        ) = availableVideo("video-2")
 
         override suspend fun reauthorize(
             id: String,
@@ -3234,6 +3333,7 @@ class EditorViewModelTest {
         savedState: SavedStateHandle = SavedStateHandle(),
         foreground: com.pockt48.lrc_to_cc_video.data.export.ExportForegroundSession =
             com.pockt48.lrc_to_cc_video.data.export.ExportForegroundSession(),
+        templates: TrialTemplates? = null,
         test: suspend TestScope.(EditorViewModel, FakeExports) -> Unit) = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
@@ -3261,6 +3361,7 @@ class EditorViewModelTest {
             projectExports = projectExports,
             savedState = savedState,
             foreground = foreground,
+            templates = templates,
         )
         try {
             advanceUntilIdle()
@@ -3351,6 +3452,7 @@ class EditorViewModelTest {
         draft: com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft? = null,
     ) : com.pockt48.lrc_to_cc_video.domain.repository.ProjectDrafts,
         com.pockt48.lrc_to_cc_video.domain.repository.ProjectEditRepository {
+        var persistNew = false
         private var persisted = draft
         val currentDraft: com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft?
             get() = persisted
@@ -3392,6 +3494,7 @@ class EditorViewModelTest {
         val positions = mutableListOf<Pair<String, Long>>()
         val styleEdits = mutableListOf<Triple<String, VideoStyle, ExportRange?>>()
         val replaced = mutableListOf<com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft>()
+        var styleGate: CompletableDeferred<Unit>? = null
         var failUpdateStyle = false
         var failUpdateExportMode = false
         var failUpdateFrameRate = false
@@ -3401,15 +3504,17 @@ class EditorViewModelTest {
             replaced.lastOrNull { it.id == id } ?: persisted?.takeIf { it.id == id }
         override suspend fun replace(draft: com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft) {
             replaced += draft
+            if (persistNew) persisted = draft
         }
         override suspend fun rename(id: String, name: String) = Unit
         override suspend fun delete(id: String) = Unit
         override suspend fun updateStyle(id: String, style: VideoStyle, range: ExportRange?) {
+            styleGate?.await()
             if (failUpdateStyle) throw java.io.IOException("disk full")
             styleEdits += Triple(id, style, range)
             val current = persisted
             if (current?.id == id) {
-                persisted = current.copy(style = style, exportRange = range ?: current.exportRange)
+                persisted = current.copy(style = style, exportRange = range ?: current.exportRange, revision = current.revision + 1)
             }
         }
         override suspend fun updateVideo(id: String, videoSourceId: String?) {

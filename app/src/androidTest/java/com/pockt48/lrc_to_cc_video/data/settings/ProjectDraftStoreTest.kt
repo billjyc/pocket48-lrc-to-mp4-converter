@@ -17,6 +17,8 @@ import com.pockt48.lrc_to_cc_video.domain.model.VideoSelection
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportedComments
 import com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft
+import com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraftMutation
+import com.pockt48.lrc_to_cc_video.domain.repository.ProjectEditResult
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
@@ -31,6 +33,42 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ProjectDraftStoreTest {
+    @Test
+    fun visualCommitReturnsOwnedImageAndFrozenScaleAfterRestart() = runBlocking {
+        val target = InstrumentationRegistry.getInstrumentation().targetContext
+        val directory = File(target.cacheDir, "draft-store-test-${UUID.randomUUID()}")
+        val context = object : ContextWrapper(target) {
+            override fun getNoBackupFilesDir() = directory
+        }
+        val images = BackgroundImageFiles(context)
+        try {
+            images.prepareDrafts()
+            val image = BackgroundImage("draft-${UUID.randomUUID()}", 100, 80)
+            val photo = File(directory, "background-images/${image.id}")
+            checkNotNull(photo.parentFile).mkdirs()
+            photo.writeBytes(byteArrayOf(1, 2, 3))
+            val raw = "[00:01.250]观众\t你好"
+            val imported = ImportedComments("本地稿", Lrc.parse(raw), raw)
+            val firstId = UUID.randomUUID().toString()
+            val store = ProjectDraftStore(context, images, Dispatchers.Default)
+            store.replace(ProjectDraft(firstId, imported, VideoStyle(offsetMs = 750)))
+            val old = checkNotNull(store.restore())
+            val result = store.commit(firstId, old.revision, ProjectDraftMutation { draft ->
+                draft.copy(style = draft.style.copy(customBackground = CustomBackground(image), textScaleByLongEdge = false))
+            }) as ProjectEditResult.Applied
+            images.delete(image.id)
+            val stored = result.snapshot.style
+            val owned = checkNotNull(stored.customBackground).image
+            assertTrue(owned.id.startsWith("project-"))
+            assertTrue(images.exists(owned))
+            assertEquals(false, stored.textScaleByLongEdge)
+            assertEquals(750, stored.offsetMs)
+            assertEquals(stored, ProjectDraftStore(context, images, Dispatchers.Default).restore()?.style)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
     @Test
     fun restoresAnOwnedBackgroundAndKeepsOlderDraftIndependently() = runBlocking {
         val target = InstrumentationRegistry.getInstrumentation().targetContext

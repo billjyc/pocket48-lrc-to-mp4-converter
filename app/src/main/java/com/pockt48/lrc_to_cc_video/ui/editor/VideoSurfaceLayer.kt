@@ -102,7 +102,7 @@ internal fun VideoSurfaceLayer(
     DisposableEffect(player, attachment) {
         onDispose {
             // 仅解绑本图层持有的输出面，避免旧工作台/全屏销毁时误清理新页面刚绑定的画面。
-            attachment.view?.let(player::detachSurface) ?: player.detachSurface()
+            attachment.view?.let(player::detachSurface)
             attachment.view = null
         }
     }
