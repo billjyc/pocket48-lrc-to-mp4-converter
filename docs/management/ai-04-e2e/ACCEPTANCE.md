@@ -1,4 +1,4 @@
-# AI-04-E2E 联合验收报告（AI-04-FIX-01 / FINAL-FIX 回归）
+# AI-04-E2E 联合验收报告（AI-04-FIX-01 / FINAL-FIX-02 回归）
 
 - 验收日期：2026-12-24（Asia/Shanghai）
 - Android 分支：`feat/ai-04-cloud-analysis-recovery`（追加到原 Android PR #183：Review Fix 01 + FIX-02 + AI-04-FIX-01）
@@ -8,7 +8,7 @@
 - 真实付费供应商调用：**0 次**；真实费用：**0 元**（全部为 Mock/磁盘 Fake，未访问外部网络）
 - 复现脚本：[run_e2e.py](scripts/run_e2e.py)、[runtime_wrapper.py](scripts/runtime_wrapper.py)
 - 设备端 E2E：[Ai04CloudRecoveryE2eDeviceTest.kt](file:///Users/xli62/AndroidStudioProjects/Lrctoccvideo/app/src/androidTest/java/com/pockt48/lrc_to_cc_video/data/ai/Ai04CloudRecoveryE2eDeviceTest.kt)
-- 原始脱敏证据：[e2e-report.json](evidence/e2e-report.json) 及 `evidence/` 目录（本轮实际执行 `startedAt=2026-12-24T11:38:16+0800`，`finishedAt=2026-12-24T11:40:36+0800`）
+- 原始脱敏证据：[e2e-report.json](evidence/e2e-report.json) 及 `evidence/` 目录（本轮实际执行 `startedAt=2026-12-24T12:00:22+0800`，`finishedAt=2026-12-24T12:03:17+0800`）
 - **最终结论：PASS**
   - AI-04-FIX-01 新增验收：接受 1 条高光修改为 `1500–4500ms`、拒绝 1 条高光，真实 `adb uninstall` + 重装 + 重新登录 + 仅凭账号与 `liveId` 完整恢复全部人工审核状态、编辑区间与 `resultVersion`；恢复阶段 UploadGrant / CreateJob / ASR / LLM / 预算增量均为 0。
   - 原 AI-04 核心恢复用例、Review Fix 01 冲突/迁移用例、FIX-02 Legacy/Grant 场景 A/B 全部保持 PASS。
@@ -29,17 +29,17 @@
 
 | 项 | 实测值 |
 |---|---|
-| account_id | `alice`（服务端 user id `16e8b794-cdf8-408c-90b6-16457031ad36`） |
-| job_id | `job_fe83d65f7546579da03d4847e2376cb6` |
+| account_id | `alice`（服务端 user id `5c1bf55a-00e0-493d-a904-9a75a0103b55`） |
+| job_id | `job_a81b5d1f057fff08c920f331f2538d40` |
 | result_version | `2`（保留下方 v1/v2 快照） |
 | summary Hash | `7a3542cbe67e99253cf2bba4d7c52326794c8bcc5e429383a81984a2d4057f59` |
-| highlights Hash | `74c8aa487ac2d0d71c7c758b3acf6bab20f4f9a520c94d4a5d319a4977b01b76` |
+| highlights Hash | `18324b43bdf57f13f46f44d635527ee319246bd8ef171096c4ec945664a63543` |
 | 高光数量 | `2` |
 | 高光 1（接受）原始范围 | `1000–5000 ms` → 用户修改为 `1500–4500 ms`（Adopted） |
 | 高光 2（拒绝）原始范围 | `3500–6500 ms` → 拒绝，无编辑区间（Rejected） |
 | 云端审核版本 | 两条均 `review_version=1, base_result_version=2, result_version=2` |
 | 同步接口 | `PUT /api/mobile/v1/analysis-jobs/{id}/highlight-reviews`（批量，1 次）；单条 PUT = 0 |
-| upload_id | `up_5de3dacc0e8f38368983858d2b3ab1e2` |
+| upload_id | `up_5215ffec8057b80c26c380bc1b6507fb` |
 
 调用与预算（宿主读取）：代理 UploadGrant=1/complete=1/PUT=1/CreateJob=1/by-live=0/review GET=1/review single PUT=0/review batch PUT=1；供应商调用 ASR submit/task/result 各 1、LLM summary/highlight 各 1；预算 `limit=5,000,000, spent=3520 micros, reserved=0, unknown=0, guard_state=ok`；真实付费 0。数据库两条审核行：接受行 `status=adopted, edited_start_ms=1500, edited_end_ms=4500, review_version=1`；拒绝行 `status=rejected, edited_start_ms=NULL, edited_end_ms=NULL, review_version=1`。
 
@@ -47,10 +47,10 @@
 
 真实卸载 `uninstalled=true, packageListed=false, externalDataDir=absent`，phase2 确认 `localDataCleared=true`（本地审核文件、快照、凭据、绑定、操作日志均不存在）。
 
-- 恢复 `job_fe83d65f...76cb6`、`resultVersion=2`、摘要/高光 hash 与首次一致；
+- 恢复 `job_a81b5d1f...2538d40`、`resultVersion=2`、摘要/高光 hash 与首次一致；
 - 云端恢复 2 条审核并写回本地缓存：`cloudReviewCountRestored=2`、`localReviewCountRestored=2`、`localReviewRecovered=true`；
-- 接受行：`h_009b0179...4ceb83`，`status=adopted`，`edited=1500–4500ms`，`reviewMatchesExactly=true`；
-- 拒绝行：`h_62f798db...42ba7d`，`status=rejected`，`edited=null`，`rejectedMatchesExactly=true`；
+- 接受行：`h_3e555e48...9e1613`，`status=adopted`，`edited=1500–4500ms`，`reviewMatchesExactly=true`；
+- 拒绝行：`h_434af5eb...553f03`，`status=rejected`，`edited=null`，`rejectedMatchesExactly=true`；
 - 增量：`UploadGrant=0, complete=0, CreateJob=0, mock_oss_put=0, review single PUT=0, review batch PUT=0, review GET=2`，供应商调用 `{}`，预算 `spent=3520` 不变，`jobs=1, uploads=1`，数据库审核行与卸载前完全一致。
 
 ### E2E-03 账号隔离：PASS
@@ -59,7 +59,7 @@
 
 ### E2E-04 任务进行中恢复（LLM 在途卸载重装）：PASS
 
-`pending` 场景（`job_ccf36e6c3750b8da2221579c692a06c1`）：卸载时 `summarizing`，重装仅凭 liveId 恢复 `pending:summarizing` 且同 jobId；恢复阶段 `UploadGrant=0/CreateJob=0`、供应商调用 delta 0；Worker 完成原任务后 `pending3` 返回 `completed`，累计调用仍各 1 次。
+`pending` 场景（`job_372cc6a4ebd761ca844161e18bdea5bd`）：卸载时 `summarizing`，重装仅凭 liveId 恢复 `pending:summarizing` 且同 jobId；恢复阶段 `UploadGrant=0/CreateJob=0`、供应商调用 delta 0；Worker 完成原任务后 `pending3` 返回 `completed`，累计调用仍各 1 次。
 
 ### E2E-05 网络故障、响应丢失、超时、API/Worker 重启：PASS
 
@@ -67,7 +67,7 @@
 
 ### E2E-06 场景 A：Legacy 授权重新分析：PASS
 
-主沙箱为 Legacy 策略（`g4b-one-job-v1`），任务 `job_fe83d65f...76cb6`：
+主沙箱为 Legacy 策略（`g4b-one-job-v1`），任务 `job_a81b5d1f...2538d40`：
 
 | 检查项 | 实测 |
 |---|---|
@@ -81,11 +81,11 @@
 
 ### E2E-07 场景 B：Grant v2 重新分析 + 重启：PASS
 
-独立沙箱 `g4b-multi-grant-v2`，任务 `job_f3648480...796854`：
+独立沙箱 `g4b-multi-grant-v2`，任务 `job_79a6f01a...6503f3`：
 
 - 授权含 `analysis,highlights,highlight_reanalysis`；能力 `canReanalyzeHighlights=true`；
 - 卸载重装恢复结果与两条审核（`reviewMatchesExactly=true`、`rejectedMatchesExactly=true`，`review PUT=0`）；
-- 主动重新分析：`result_version 2→3`；v1/v2/v3 payload hash `01eb2d42...` / `e4c3a3a9...` / `98e2bf14...` 保留（旧版本 hash 未变化）；
+- 主动重新分析：`result_version 2→3`；v1/v2/v3 payload hash `89f61e76...` / `49d32df0...` / `c9560d43...` 保留（旧版本 hash 未变化）；
 - 审核迁移：两条均 `base_result_version=2, result_version=3, review_version 1→2`；接受行保留 `1500–4500ms`、`adopted`；拒绝行保持 `rejected` 且无编辑区间；
 - 预算/调用：`spent=3520/reserved=0/unknown=0` 不变，供应商 `{}`，`CreateJob=0, UploadGrant=0`，`reanalyze=1`；
 - 重启 API/Worker 后（`reanalysis-restart`）：`completed:v3`、`syncStatus=completed`、两条审核仍迁移至 v3 且区间/状态/版本不回退；重启阶段 `reanalyze=0/by-live=1/review PUT=0`、供应商 `{}`、v1/v2/v3 hash 完整保留。
@@ -127,7 +127,7 @@
 - 宿主汇总：[e2e-report.json](evidence/e2e-report.json)
 - 设备端：`evidence/main/phase1|phase2|faults|restart|legacy-gate|legacy-gate-restart|review-conflict-evidence.json`、`evidence/pending/pending1|2|3-evidence.json`、`evidence/reanalysis/phase1|phase2|reanalysis|reanalysis-restart-evidence.json`
 - 关键字段：`phase1-evidence.json` 含 `highlightId`/`editedStartMs=1500`/`editedEndMs=4500`/`rejectedHighlightId`/`rejectedStatus=rejected`/`cloudReviewsPersisted=2`；`phase2-evidence.json` 含 `cloudReviewCountRestored=2`/`localReviewCountRestored=2`/`reviewMatchesExactly=true`/`rejectedMatchesExactly=true`/`localDataCleared=true`。
-- 审核同步期间连续编辑（AI-04-FINAL-FIX）不在 E2E 外部流程中新增步骤，由 JVM 可控挂起网络回归测试覆盖（`AiWorkspaceViewModelTest` 新增 5 项，全量 1191 passed），本次 E2E 回归同时确认原有断言未降低。
+- 审核同步/本地保存竞态（AI-04-FINAL-FIX / FINAL-FIX-02）不在 E2E 外部流程中新增步骤，由 JVM 可控挂起网络与磁盘保存回归测试覆盖（上一轮 6 项并发回归保留 + 本轮 T01–T07 7 项及 `FileAiHighlightReviewStore` 乱序写入 1 项，全量 **1199 passed**），本次 E2E 回归同时确认原有断言未降低。
 - 推荐面与数据契约：后端 `docs/ai-04/README.md` 第 10 节、`docs/ai-04-review-fix-01/README.md` 第 7 节；Android `docs/management/ai-04/README.md` 第 9 节；OpenAPI `docs/phase-11.1/mobile-v1.openapi.json`、`docs/phase-11.4/mobile-v1.openapi.json`。
 - 已检查证据目录不含 access token、密码或签名地址。
 

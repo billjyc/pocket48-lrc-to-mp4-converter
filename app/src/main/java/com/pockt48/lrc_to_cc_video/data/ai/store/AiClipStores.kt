@@ -31,7 +31,11 @@ import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -374,6 +378,11 @@ internal class FileAiHighlightReviewStore(
     private val rootDirectory: File,
     private val ioDispatcher: CoroutineDispatcher,
 ) : AiHighlightReviewStore {
+    /** 串行化磁盘写入，并按调用序号阻止较早发起的旧快照覆盖较新审核文件。 */
+    private val writeMutex = Mutex()
+    private val writeSequence = AtomicLong(0)
+    private val lastWrittenSequence = ConcurrentHashMap<String, Long>()
+
     override suspend fun load(scope: AiAccountScope, jobId: String): AiHighlightReviewLoad = withContext(ioDispatcher) {
         val file = fileFor(scope, jobId)
         if (!file.exists()) return@withContext AiHighlightReviewLoad.Missing
@@ -393,12 +402,20 @@ internal class FileAiHighlightReviewStore(
         reviews: List<AiHighlightReview>,
         danmaku: AiDanmaku.Inline?,
     ) {
+        val file = fileFor(scope, jobId)
+        val token = writeSequence.incrementAndGet()
         withContext(ioDispatcher) {
-            val bytes = AiClipCodec.encodeReviews(jobId, source, reviews, danmaku).toByteArray(Charsets.UTF_8)
-            try {
-                writeAtomic(fileFor(scope, jobId), bytes)
-            } catch (error: IOException) {
-                throw IllegalStateException("无法保存审核记录", error)
+            writeMutex.withLock {
+                val key = file.absolutePath
+                val previous = lastWrittenSequence[key] ?: 0L
+                if (token < previous) return@withLock
+                val bytes = AiClipCodec.encodeReviews(jobId, source, reviews, danmaku).toByteArray(Charsets.UTF_8)
+                try {
+                    writeAtomic(file, bytes)
+                    lastWrittenSequence[key] = token
+                } catch (error: IOException) {
+                    throw IllegalStateException("无法保存审核记录", error)
+                }
             }
         }
     }

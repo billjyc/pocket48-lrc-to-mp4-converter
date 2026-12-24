@@ -3,10 +3,10 @@
   "sdk": 36,
   "phase": "pending3",
   "liveId": "1341159893559480321",
-  "jobId": "job_ccf36e6c3750b8da2221579c692a06c1",
+  "jobId": "job_372cc6a4ebd761ca844161e18bdea5bd",
   "lookupStatus": "completed",
   "status": "completed",
   "resultVersion": 2,
   "summaryHash": "7a3542cbe67e99253cf2bba4d7c52326794c8bcc5e429383a81984a2d4057f59",
-  "highlightsHash": "b150cf6bff773e667923bdf76769e140afa3a60c2d5048320ebff9c0b96f1501"
+  "highlightsHash": "301bd489b008066957292c1530ec32ae5618a4de827592b6a473e4cefccfa68d"
 }

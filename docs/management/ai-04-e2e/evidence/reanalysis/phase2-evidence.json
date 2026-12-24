@@ -10,7 +10,7 @@
   "bobSyncRejected": true,
   "bobReviewRejected": true,
   "aliceReloginRecovered": true,
-  "jobId": "job_f3648480fa8804d5830469a570796854",
+  "jobId": "job_79a6f01a2fe85971c5ad3c6de06503f3",
   "resultVersion": 2,
   "summaryHashMatched": true,
   "highlightsHashMatched": true,
@@ -19,7 +19,7 @@
   "localReviewRecovered": true,
   "cloudReviewCountRestored": 2,
   "localReviewCountRestored": 2,
-  "highlightId": "h_17a7f73939983abd04292a36331b60cb",
+  "highlightId": "h_c0f26366e0cf62d213511a5c5122809e",
   "expectedEditedStartMs": 1500,
   "expectedEditedEndMs": 4500,
   "restoredEditedStartMs": 1500,
@@ -27,11 +27,11 @@
   "cloudReviewVersion": 1,
   "cloudReviewStatus": "adopted",
   "reviewMatchesExactly": true,
-  "rejectedHighlightId": "h_c4f50dccb91cdf434864ea7eba34c7e5",
+  "rejectedHighlightId": "h_ff20642aadb1f4560209b53cee033fa0",
   "rejectedStatus": "rejected",
   "rejectedEditedAbsent": true,
   "rejectedReviewVersion": 1,
   "rejectedMatchesExactly": true,
   "localReviewLoadType": "Found",
-  "resultHash": "e4c3a3a954b8dd8241bcc6819400b7bd48e2e88383b05bab005281cbb1c86e42"
+  "resultHash": "49d32df02f0c6bf09f4f128238e756249a794461bd6f97cca96eda440888db77"
 }

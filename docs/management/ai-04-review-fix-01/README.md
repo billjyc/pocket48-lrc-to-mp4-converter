@@ -72,7 +72,7 @@
 - `AiReviewUi.loading`：云端审核加载期间工作台展示 `ai-review-loading`、隐藏未经合并的高光卡片；AI 面板展示 `ai-panel-review-loading` 并隐藏定位区；完成后工作台与面板共享合并结果。
 - 云端/本地边界：云端 `mobile_highlight_reviews` 为卸载重装恢复权威来源；本地 `FileAiHighlightReviewStore` 为账号作用域离线缓存并保留 `pendingSync` 标记；旧缓存不覆盖较新云端审核。
 - 实际执行（2026-12-24）：
-  - JVM 单元测试：`./gradlew :app:testDebugUnitTest`：**1191 passed, 0 failed, 0 skipped**（含 AI-04-FINAL-FIX 审核同步期间连续编辑快照保护 5 项回归）。
+  - JVM 单元测试：`./gradlew :app:testDebugUnitTest`：**1199 passed, 0 failed, 0 skipped**（含 AI-04-FINAL-FIX 审核同步期间连续编辑快照保护 6 项回归，以及 FINAL-FIX-02 本地保存/云端合并竞态 T01–T07 与磁盘乱序写入保护）。
   - 构建：`./gradlew :app:assembleDebug :app:assembleDebugAndroidTest`：成功。
   - 真机 Compose：`AiWorkspaceScreenTest` **31 passed**、`AiPanelWorkflowTest` **16 passed**。
   - 真实 E2E：`run_e2e.py` 在 OPPO PGFM10 / Android 16 / API 36 通过（退出码 0）；场景为接受 1 条高光修改为 `1500–4500ms` + 拒绝 1 条高光，真实 `adb uninstall` 重装后两条审核完整恢复；恢复阶段 UploadGrant=0、CreateJob=0、ASR/LLM=0、预算增量 0；详见 [E2E 验收报告](../ai-04-e2e/ACCEPTANCE.md)。

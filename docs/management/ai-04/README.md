@@ -164,7 +164,7 @@
 | 逐条人工审核状态/编辑区间/审核版本 | `mobile_highlight_reviews`（权威） | `FileAiHighlightReviewStore`（离线缓存 + `pendingSync` 待同步） | 本地 `Missing` 时以云端审核恢复并写回本地 |
 | 项目绑定/导出队列 | 无 | 账号作用域本地文件 | 可重建；不依赖旧文件恢复审核 |
 
-- JVM 单元测试：`./gradlew :app:testDebugUnitTest`：**1191 passed, 0 failed, 0 skipped**。新增覆盖批量编解码、批量 HTTP 路径/头/请求体、Repository 批量校验与 409 透传、ViewModel 云端审核加载态、两条待同步审核批量同步与批次幂等键重试，以及审核同步在途期间连续编辑（pendingRequestId 快照校验、超时后冲突重放、批量集合变化、账号切换）回归。
+- JVM 单元测试：`./gradlew :app:testDebugUnitTest`：**1199 passed, 0 failed, 0 skipped**。新增覆盖批量编解码、批量 HTTP 路径/头/请求体、Repository 批量校验与 409 透传、ViewModel 云端审核加载态、两条待同步审核批量同步与批次幂等键重试，审核同步在途期间连续编辑（pendingRequestId 快照校验、超时后冲突重放、批量集合变化、账号切换）回归，以及 FINAL-FIX-02 本地保存/云端合并竞态（T01–T07 + FileAiHighlightReviewStore 乱序写入保护）。
 - 真机 Compose UI 测试：`AiWorkspaceScreenTest` **31 passed**、`AiPanelWorkflowTest` **16 passed**（含 `cloudReviewLoadingHidesUnmergedHighlightsUntilReady`、`cloudReviewLoadingShowsNoticeAndHidesUnmergedLocators`）。
 - 真实卸载重装 E2E：OPPO PGFM10 / Android 16 / API 36，真实 `adb uninstall` 重装后仅凭账号 + liveId 恢复 `jobId=job_8e9d6c7d39c48b68f49d1f3b78171a76`、`resultVersion=2`、接受（`1500–4500ms`）与拒绝两条审核；恢复阶段 UploadGrant/CreateJob/ASR/LLM/预算增量均为 0，证据见 [E2E 验收报告](../ai-04-e2e/ACCEPTANCE.md)。
 - 未验证：真实后端 UI 手工逐屏冒烟、API 28–35 与其他品牌设备矩阵、生产部署。

@@ -77,6 +77,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 @HiltViewModel
 internal class AiWorkspaceViewModel @Inject constructor(
@@ -144,6 +146,10 @@ internal class AiWorkspaceViewModel @Inject constructor(
     private var cloudReviewSupported: Boolean? = null
     private var reviewSyncJob: Job? = null
     private var reviewSyncRequested = false
+    /** 仅串行化本地审核状态更新与磁盘持久化；不跨越网络请求，避免界面阻塞或死锁。 */
+    private val reviewStateMutex = Mutex()
+    /** 最新审核保存意图序号：较旧的本地保存不得清空 saving 或用旧界面状态覆盖新意图。 */
+    private var reviewSaveIntent = 0L
     /** 近期实际发送到云端的审核请求快照：jobId → highlightId → 请求历史（用于识别超时后服务端已成功的旧请求）。 */
     private val reviewSyncAttempts = HashMap<String, MutableMap<String, MutableList<ReviewSyncAttempt>>>()
 
@@ -3960,6 +3966,19 @@ internal class AiWorkspaceViewModel @Inject constructor(
         persist: Boolean,
         danmaku: AiDanmaku.Inline? = null,
     ) {
+        reviewStateMutex.withLock {
+            setReviewsLocked(context, jobId, result, merged, persist, danmaku)
+        }
+    }
+
+    private suspend fun setReviewsLocked(
+        context: ActionContext,
+        jobId: String,
+        result: AiAnalysisResult,
+        merged: List<AiHighlightReview>,
+        persist: Boolean,
+        danmaku: AiDanmaku.Inline? = null,
+    ) {
         if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return
         if (mutableState.value.job.result?.resultVersion != result.resultVersion) return
         val map = merged.associateBy { it.highlightId }
@@ -4078,20 +4097,25 @@ internal class AiWorkspaceViewModel @Inject constructor(
                 .sortedBy { it.highlightId }
             if (pending.isEmpty()) return
             if (pending.any { it.pendingRequestId == null }) {
-                val repairedList = all.map { review ->
-                    if (review.pendingSync && review.pendingRequestId == null) {
-                        review.copy(pendingRequestId = runtime.newOperationId())
-                    } else {
-                        review
+                reviewStateMutex.withLock {
+                    if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return@withLock
+                    if (mutableState.value.job.result?.resultVersion != result.resultVersion) return@withLock
+                    val currentAll = mutableState.value.review.reviews.values.toList()
+                    val repairedList = currentAll.map { review ->
+                        if (review.pendingSync && review.pendingRequestId == null) {
+                            review.copy(pendingRequestId = runtime.newOperationId())
+                        } else {
+                            review
+                        }
                     }
+                    setReviewsLocked(
+                        context,
+                        jobId,
+                        result,
+                        AiHighlightReviewRules.merge(repairedList, result, System.currentTimeMillis()),
+                        persist = true,
+                    )
                 }
-                setReviews(
-                    context,
-                    jobId,
-                    result,
-                    AiHighlightReviewRules.merge(repairedList, result, System.currentTimeMillis()),
-                    persist = true,
-                )
                 continue
             }
             val batchRequest = AiCloudReviewBatchUpdate(
@@ -4152,40 +4176,46 @@ internal class AiWorkspaceViewModel @Inject constructor(
                         setReviewSyncFeedback(context, jobId, error = REVIEW_CONFLICT_MESSAGE)
                         return
                     }
-                    val latest = mutableState.value.review.reviews.values.map { local ->
-                        val cloudReview = cloudById[local.highlightId] ?: return@map local
-                        val highlight = result.highlights.firstOrNull { it.id == local.highlightId }
-                            ?: return@map local
-                        val attempt = attemptById[local.highlightId]
-                        when {
-                            attempt != null && local.pendingSync &&
-                                local.pendingRequestId == attempt.pendingRequestId -> {
-                                // 请求发出后用户未再修改：确认云端结果并清除待同步。
-                                pruneReviewSyncAttempts(attemptMap, local.highlightId, cloudReview.reviewVersion)
-                                AiHighlightReviewRules.cloudToLocal(cloudReview, highlight, result)
+                    val applied = reviewStateMutex.withLock {
+                        if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return@withLock false
+                        if (mutableState.value.job.result?.resultVersion != result.resultVersion) return@withLock false
+                        val latest = mutableState.value.review.reviews.values.map { local ->
+                            val cloudReview = cloudById[local.highlightId] ?: return@map local
+                            val highlight = result.highlights.firstOrNull { it.id == local.highlightId }
+                                ?: return@map local
+                            val attempt = attemptById[local.highlightId]
+                            when {
+                                attempt != null && local.pendingSync &&
+                                    local.pendingRequestId == attempt.pendingRequestId -> {
+                                    // 请求发出后用户未再修改：确认云端结果并清除待同步。
+                                    pruneReviewSyncAttempts(attemptMap, local.highlightId, cloudReview.reviewVersion)
+                                    AiHighlightReviewRules.cloudToLocal(cloudReview, highlight, result)
+                                }
+                                attempt != null && local.pendingSync -> {
+                                    // 请求在途期间用户再次修改：保留最新编辑与幂等键，仅回写已确认的云端版本。
+                                    pruneReviewSyncAttempts(attemptMap, local.highlightId, cloudReview.reviewVersion)
+                                    local.copy(
+                                        reviewVersion = maxOf(local.reviewVersion, cloudReview.reviewVersion),
+                                        pendingSync = true,
+                                        pendingRequestId = local.pendingRequestId,
+                                    )
+                                }
+                                local.pendingSync -> local
+                                cloudReview.reviewVersion >= local.reviewVersion ->
+                                    AiHighlightReviewRules.cloudToLocal(cloudReview, highlight, result)
+                                else -> local
                             }
-                            attempt != null && local.pendingSync -> {
-                                // 请求在途期间用户再次修改：保留最新编辑与幂等键，仅回写已确认的云端版本。
-                                pruneReviewSyncAttempts(attemptMap, local.highlightId, cloudReview.reviewVersion)
-                                local.copy(
-                                    reviewVersion = maxOf(local.reviewVersion, cloudReview.reviewVersion),
-                                    pendingSync = true,
-                                    pendingRequestId = local.pendingRequestId,
-                                )
-                            }
-                            local.pendingSync -> local
-                            cloudReview.reviewVersion >= local.reviewVersion ->
-                                AiHighlightReviewRules.cloudToLocal(cloudReview, highlight, result)
-                            else -> local
                         }
+                        setReviewsLocked(
+                            context,
+                            jobId,
+                            result,
+                            AiHighlightReviewRules.merge(latest, result, System.currentTimeMillis()),
+                            persist = true,
+                        )
+                        true
                     }
-                    setReviews(
-                        context,
-                        jobId,
-                        result,
-                        AiHighlightReviewRules.merge(latest, result, System.currentTimeMillis()),
-                        persist = true,
-                    )
+                    if (!applied) return
                 }
                 is AiCallResult.Failure -> {
                     val failure = outcome.failure
@@ -4268,47 +4298,52 @@ internal class AiWorkspaceViewModel @Inject constructor(
             return false
         }
         val attemptMap = reviewSyncAttempts[jobId]
-        val local = mutableState.value.review.reviews.values.toList()
-        val localById = local.associateBy { it.highlightId }
         val cloudById = cloud.reviews.associateBy { it.highlightId }
-        var externalConflict = false
-        val selected = ArrayList<AiHighlightReview>()
-        for (highlight in result.highlights) {
-            val localReview = localById[highlight.id]
-            val cloudReview = cloudById[highlight.id]
-            val matchedAttempt = attemptMap?.get(highlight.id)
-                ?.firstOrNull { cloudReview != null && reviewAttemptMatches(cloudReview, it) }
-            val ownAttemptConfirmed = localReview?.pendingSync == true && cloudReview != null && matchedAttempt != null
-            val chosen: AiHighlightReview? = when {
-                ownAttemptConfirmed -> {
-                    pruneReviewSyncAttempts(attemptMap, highlight.id, cloudReview.reviewVersion)
-                    if (localReview.pendingRequestId == matchedAttempt.pendingRequestId) {
-                        AiHighlightReviewRules.cloudToLocal(cloudReview, highlight, result)
-                    } else {
-                        // 本机旧请求已落云端，但本地已有更新编辑：保留新编辑并基于已确认版本继续同步。
-                        localReview.copy(
-                            reviewVersion = maxOf(localReview.reviewVersion, cloudReview.reviewVersion),
-                            pendingSync = true,
-                        )
+        val merged = reviewStateMutex.withLock {
+            if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return@withLock null
+            if (mutableState.value.job.result?.resultVersion != result.resultVersion) return@withLock null
+            val local = mutableState.value.review.reviews.values.toList()
+            val localById = local.associateBy { it.highlightId }
+            var externalConflict = false
+            val selected = ArrayList<AiHighlightReview>()
+            for (highlight in result.highlights) {
+                val localReview = localById[highlight.id]
+                val cloudReview = cloudById[highlight.id]
+                val matchedAttempt = attemptMap?.get(highlight.id)
+                    ?.firstOrNull { cloudReview != null && reviewAttemptMatches(cloudReview, it) }
+                val ownAttemptConfirmed = localReview?.pendingSync == true && cloudReview != null && matchedAttempt != null
+                val chosen: AiHighlightReview? = when {
+                    ownAttemptConfirmed -> {
+                        pruneReviewSyncAttempts(attemptMap, highlight.id, cloudReview.reviewVersion)
+                        if (localReview.pendingRequestId == matchedAttempt.pendingRequestId) {
+                            AiHighlightReviewRules.cloudToLocal(cloudReview, highlight, result)
+                        } else {
+                            // 本机旧请求已落云端，但本地已有更新编辑：保留新编辑并基于已确认版本继续同步。
+                            localReview.copy(
+                                reviewVersion = maxOf(localReview.reviewVersion, cloudReview.reviewVersion),
+                                pendingSync = true,
+                            )
+                        }
                     }
+                    localReview?.pendingSync == true && cloudReview != null &&
+                        localReview.reviewVersion < cloudReview.reviewVersion -> {
+                        externalConflict = true
+                        attemptMap?.remove(highlight.id)
+                        AiHighlightReviewRules.cloudToLocal(cloudReview, highlight, result)
+                    }
+                    localReview?.pendingSync == true -> localReview
+                    cloudReview != null -> AiHighlightReviewRules.cloudToLocal(cloudReview, highlight, result)
+                    else -> localReview
                 }
-                localReview?.pendingSync == true && cloudReview != null &&
-                    localReview.reviewVersion < cloudReview.reviewVersion -> {
-                    externalConflict = true
-                    attemptMap?.remove(highlight.id)
-                    AiHighlightReviewRules.cloudToLocal(cloudReview, highlight, result)
-                }
-                localReview?.pendingSync == true -> localReview
-                cloudReview != null -> AiHighlightReviewRules.cloudToLocal(cloudReview, highlight, result)
-                else -> localReview
+                if (chosen != null) selected += chosen
             }
-            if (chosen != null) selected += chosen
-        }
-        val known = result.highlights.mapTo(HashSet()) { it.id }
-        val orphans = local.filter { it.highlightId !in known }
-        val merged = AiHighlightReviewRules.merge(selected + orphans, result, System.currentTimeMillis())
-        setReviews(context, jobId, result, merged, persist = true)
-        if (externalConflict) setReviewSyncFeedback(context, jobId, error = REVIEW_CONFLICT_MESSAGE)
+            val known = result.highlights.mapTo(HashSet()) { it.id }
+            val orphans = local.filter { it.highlightId !in known }
+            val mergedList = AiHighlightReviewRules.merge(selected + orphans, result, System.currentTimeMillis())
+            setReviewsLocked(context, jobId, result, mergedList, persist = true)
+            if (externalConflict) setReviewSyncFeedback(context, jobId, error = REVIEW_CONFLICT_MESSAGE)
+            mergedList
+        } ?: return false
         return merged.any { review ->
             review.pendingSync && result.highlights.any { highlight -> highlight.id == review.highlightId }
         }
@@ -4375,7 +4410,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
 
     private fun saveReview(status: AiReviewStatus) {
         val current = mutableState.value
-        if (current.screen != AiScreen.Review || current.review.saving) return
+        if (current.screen != AiScreen.Review) return
         val id = current.review.detailHighlightId ?: return
         val result = current.job.result ?: return
         val highlight = result.highlights.firstOrNull { it.id == id } ?: return
@@ -4418,54 +4453,80 @@ internal class AiWorkspaceViewModel @Inject constructor(
             pendingSync = true,
             pendingRequestId = runtime.newOperationId(),
         )
-        val merged = AiHighlightReviewRules.merge(
-            current.review.reviews.values.toList().filter { it.highlightId != id } + updated,
-            result,
-            now,
-        )
+        val intent = ++reviewSaveIntent
         mutableState.update { it.copy(review = it.review.copy(saving = true, inputError = null, error = null)) }
         val inline = currentInlineDanmaku()
         viewModelScope.launch {
-            try {
-                reviews.save(context.scope, jobId, AiSourceIdentity.from(result), merged, inline)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                Log.w(TAG, "Could not save highlight review", error)
-                if (isCurrent(context) && mutableState.value.job.jobId == jobId) {
-                    mutableState.update {
-                        it.copy(review = it.review.copy(saving = false, error = "无法保存审核记录，请重试"))
+            val saved = reviewStateMutex.withLock {
+                if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return@withLock false
+                if (mutableState.value.job.result?.resultVersion != result.resultVersion) return@withLock false
+                // 保存期间云端响应可能已推进该高光的 reviewVersion：在锁内基于最新状态重建完整集合，
+                // 仅保留用户最新意图，绝不用保存前的旧集合覆盖其他高光。
+                val currentReview = mutableState.value.review.reviews[id]
+                val latestUpdated = updated.copy(
+                    reviewVersion = maxOf(updated.reviewVersion, currentReview?.reviewVersion ?: 0L),
+                    baseResultVersion = result.resultVersion,
+                    pendingSync = true,
+                    pendingRequestId = updated.pendingRequestId,
+                )
+                val merged = AiHighlightReviewRules.merge(
+                    mutableState.value.review.reviews.values.toList().filter { it.highlightId != id } + latestUpdated,
+                    result,
+                    now,
+                )
+                try {
+                    reviews.save(context.scope, jobId, AiSourceIdentity.from(result), merged, inline)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    Log.w(TAG, "Could not save highlight review", error)
+                    if (intent == reviewSaveIntent && isCurrent(context) && mutableState.value.job.jobId == jobId) {
+                        mutableState.update {
+                            it.copy(review = it.review.copy(saving = false, error = "无法保存审核记录，请重试"))
+                        }
+                    }
+                    return@withLock false
+                }
+                if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return@withLock false
+                if (mutableState.value.job.result?.resultVersion != result.resultVersion) return@withLock false
+                val map = merged.associateBy { it.highlightId }
+                val latestIntent = intent == reviewSaveIntent
+                mutableState.update { state ->
+                    val selected = if (status == AiReviewStatus.Rejected) state.review.selectedIds - id else state.review.selectedIds
+                    if (latestIntent) {
+                        state.copy(
+                            screen = AiScreen.Results,
+                            preview = AiPreviewUi(),
+                            review = state.review.copy(
+                                reviews = map,
+                                detailHighlightId = null,
+                                startInput = "",
+                                endInput = "",
+                                inputError = null,
+                                saving = false,
+                                message = when {
+                                    status == AiReviewStatus.Rejected -> "已忽略该片段"
+                                    updated.modified -> "已保留片段并保存时间调整"
+                                    else -> "已保留片段"
+                                },
+                                error = null,
+                                selectedIds = selected,
+                                pendingSyncCount = map.values.count { it.pendingSync },
+                            ),
+                        )
+                    } else {
+                        state.copy(
+                            review = state.review.copy(
+                                reviews = map,
+                                pendingSyncCount = map.values.count { it.pendingSync },
+                            ),
+                        )
                     }
                 }
-                return@launch
+                true
             }
-            if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return@launch
-            if (mutableState.value.job.result?.resultVersion != result.resultVersion) return@launch
-            val map = merged.associateBy { it.highlightId }
-            mutableState.update { state ->
-                val selected = if (status == AiReviewStatus.Rejected) state.review.selectedIds - id else state.review.selectedIds
-                state.copy(
-                    screen = AiScreen.Results,
-                    preview = AiPreviewUi(),
-                    review = state.review.copy(
-                        reviews = map,
-                        detailHighlightId = null,
-                        startInput = "",
-                        endInput = "",
-                        inputError = null,
-                        saving = false,
-                        message = when {
-                            status == AiReviewStatus.Rejected -> "已忽略该片段"
-                            updated.modified -> "已保留片段并保存时间调整"
-                            else -> "已保留片段"
-                        },
-                        error = null,
-                        selectedIds = selected,
-                        pendingSyncCount = map.values.count { it.pendingSync },
-                    ),
-                )
-            }
-            scheduleReviewSync(context, jobId)
+            if (!saved) return@launch
+            if (intent == reviewSaveIntent) scheduleReviewSync(context, jobId)
         }
     }
 

@@ -26,8 +26,13 @@ import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import java.io.File
 import java.nio.file.Files
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -170,6 +175,59 @@ class AiClipStoresTest {
         assertFalse(old.reviews.single().pendingSync)
         assertNull(old.reviews.single().pendingRequestId)
         assertEquals(AiTimeRange(12_000, 30_000), old.reviews.single().edited)
+    }
+
+    @Test
+    fun reviewStoreStaleEarlierWriteCannotOverwriteNewerFile() = runTest {
+        val dispatcher = QueueDispatcher()
+        val store = FileAiHighlightReviewStore(root, dispatcher)
+        val source = AiSourceIdentity("local", "fp", 901_000L)
+        val oldReviews = listOf(
+            AiHighlightReview(
+                highlightId = "h1",
+                original = AiTimeRange(11_000, 41_000),
+                edited = AiTimeRange(1_500, 4_500),
+                status = AiReviewStatus.Adopted,
+                sourceResultVersion = 2,
+                updatedAtMs = 5,
+            ),
+        )
+        val newReviews = listOf(
+            oldReviews.single().copy(edited = AiTimeRange(1_700, 4_300), updatedAtMs = 9),
+        )
+        // 先发起旧保存（获得更早序号），再发起新保存；让新保存先完成写入。
+        val oldSave = async(start = CoroutineStart.UNDISPATCHED) {
+            store.save(scopeA, "job-race", source, oldReviews, null)
+        }
+        val newSave = async(start = CoroutineStart.UNDISPATCHED) {
+            store.save(scopeA, "job-race", source, newReviews, null)
+        }
+        assertEquals(2, dispatcher.pending)
+        dispatcher.runLatest()
+        dispatcher.runLatest()
+        runCurrent()
+        oldSave.await()
+        newSave.await()
+
+        val loaded = FileAiHighlightReviewStore(root, StandardTestDispatcher(testScheduler))
+            .load(scopeA, "job-race")
+        assertTrue(loaded is AiHighlightReviewLoad.Found)
+        assertEquals(AiTimeRange(1_700, 4_300), (loaded as AiHighlightReviewLoad.Found).reviews.single().edited)
+    }
+
+    private class QueueDispatcher : CoroutineDispatcher() {
+        private val tasks = ArrayDeque<Runnable>()
+
+        val pending: Int
+            get() = tasks.size
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            tasks.addLast(block)
+        }
+
+        fun runLatest() {
+            tasks.removeLast().run()
+        }
     }
 
     @Test
