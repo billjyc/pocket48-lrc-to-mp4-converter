@@ -2,6 +2,8 @@ package com.pockt48.lrc_to_cc_video.data.ai.contract
 
 import com.pockt48.lrc_to_cc_video.data.ai.AiTestFixtures
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudHighlightReview
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewBatchItem
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewBatchUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateOptions
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmaku
@@ -486,6 +488,84 @@ class AiJsonCodecTest {
         assertThrows(AiContractException::class.java) {
             AiJsonCodec.decodeHighlightReview(
                 """{"highlight_id":"h1","status":"unknown","base_result_version":2,"result_version":3,"review_version":4,"updated_at_ms":99}""",
+            )
+        }
+    }
+
+    @Test
+    fun encodesCloudHighlightReviewBatchStrictly() {
+        val request = AiCloudReviewBatchUpdate(
+            baseResultVersion = 2,
+            reviews = listOf(
+                AiCloudReviewBatchItem(
+                    highlightId = "h1",
+                    expectedReviewVersion = 1,
+                    status = AiReviewStatus.Adopted,
+                    edited = AiTimeRange(1_500, 4_500),
+                ),
+                AiCloudReviewBatchItem(
+                    highlightId = "h2",
+                    expectedReviewVersion = 0,
+                    status = AiReviewStatus.Rejected,
+                    edited = null,
+                ),
+            ),
+        )
+        val encoded = JSONObject(AiJsonCodec.encodeHighlightReviewBatchUpdate(request))
+        assertEquals(setOf("base_result_version", "reviews"), encoded.keys().asSequence().toSet())
+        assertEquals(2L, encoded.getLong("base_result_version"))
+        val reviews = encoded.getJSONArray("reviews")
+        assertEquals(2, reviews.length())
+        val adopted = reviews.getJSONObject(0)
+        assertEquals(
+            setOf(
+                "highlight_id",
+                "expected_review_version",
+                "status",
+                "edited_start_ms",
+                "edited_end_ms",
+            ),
+            adopted.keys().asSequence().toSet(),
+        )
+        assertEquals("h1", adopted.getString("highlight_id"))
+        assertEquals(1L, adopted.getLong("expected_review_version"))
+        assertEquals("adopted", adopted.getString("status"))
+        assertEquals(1_500L, adopted.getLong("edited_start_ms"))
+        assertEquals(4_500L, adopted.getLong("edited_end_ms"))
+        val rejected = reviews.getJSONObject(1)
+        assertEquals(
+            setOf("highlight_id", "expected_review_version", "status"),
+            rejected.keys().asSequence().toSet(),
+        )
+        assertEquals("rejected", rejected.getString("status"))
+
+        assertThrows(AiContractException::class.java) {
+            AiJsonCodec.encodeHighlightReviewBatchUpdate(request.copy(reviews = emptyList()))
+        }
+        assertThrows(AiContractException::class.java) {
+            AiJsonCodec.encodeHighlightReviewBatchUpdate(request.copy(baseResultVersion = 0))
+        }
+        assertThrows(AiContractException::class.java) {
+            AiJsonCodec.encodeHighlightReviewBatchUpdate(
+                request.copy(reviews = request.reviews + request.reviews.first()),
+            )
+        }
+        assertThrows(AiContractException::class.java) {
+            AiJsonCodec.encodeHighlightReviewBatchUpdate(
+                request.copy(
+                    reviews = listOf(
+                        request.reviews.first().copy(edited = AiTimeRange(4_500, 1_500)),
+                    ),
+                ),
+            )
+        }
+        assertThrows(AiContractException::class.java) {
+            AiJsonCodec.encodeHighlightReviewBatchUpdate(
+                request.copy(
+                    reviews = listOf(
+                        request.reviews.first().copy(expectedReviewVersion = -1),
+                    ),
+                ),
             )
         }
     }

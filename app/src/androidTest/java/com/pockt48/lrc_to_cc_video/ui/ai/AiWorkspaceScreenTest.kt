@@ -427,6 +427,43 @@ class AiWorkspaceScreenTest {
     }
 
     @Test
+    fun cloudReviewLoadingHidesUnmergedHighlightsUntilReady() {
+        val state = mutableStateOf(
+            AiTestStates.resultsState().copy(review = AiReviewUi(loading = true)),
+        )
+        compose.setContent {
+            LrcToCcVideoTheme(darkTheme = true) {
+                AiWorkspaceScreen(
+                    state = state.value,
+                    onEvent = {},
+                    onPickVideo = {},
+                    onOpenSettings = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithTag("ai-review-loading").assertExists()
+        compose.onNodeWithText("正在加载云端审核状态…").assertExists()
+        compose.onNodeWithText("正在合并账号云端审核与本机缓存；加载完成前不会先展示未经合并的推荐状态。").assertExists()
+        compose.onNodeWithTag("ai-review-h1").assertDoesNotExist()
+        compose.onNodeWithText("00:11–00:41").assertDoesNotExist()
+        compose.onNodeWithText("互动 · 待审核").assertDoesNotExist()
+
+        compose.runOnIdle {
+            state.value = state.value.copy(
+                review = AiReviewUi(
+                    loading = false,
+                    reviews = mapOf(AiTestStates.highlight.id to AiTestStates.adoptedReview),
+                ),
+            )
+        }
+        compose.waitForIdle()
+        compose.onNodeWithTag("ai-review-loading").assertDoesNotExist()
+        compose.onNodeWithTag("ai-review-h1").assertExists()
+        compose.onNodeWithText("互动 · 已采用 · 已修改").assertExists()
+    }
+
+    @Test
     fun reviewScreenMissingSourceOffersRelink() {
         val picks = mutableListOf<AiPickPurpose>()
         show(AiTestStates.reviewScreenState(sourceMissing = true), onPick = { picks += it })

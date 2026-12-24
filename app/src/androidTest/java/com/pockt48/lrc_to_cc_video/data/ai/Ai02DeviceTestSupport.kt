@@ -13,6 +13,7 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudioDeclare
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCallResult
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilities
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudHighlightReview
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewBatchUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewSnapshot
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateJobRequest
@@ -375,6 +376,46 @@ internal class DeviceScriptedAiMobileApi(
         byJob[highlightId] = updated
         reviewRequestResults[requestKey] = request to updated
         return AiCallResult.Success(updated)
+    }
+
+    override suspend fun updateHighlightReviews(
+        server: AiServiceAddress,
+        accessToken: String,
+        jobId: String,
+        idempotencyKey: String,
+        request: AiCloudReviewBatchUpdate,
+    ): AiCallResult<AiCloudReviewSnapshot> {
+        updateHighlightReviewCalls++
+        if (offline) return offlineFailure()
+        val expectedReviews = mutableMapOf<String, AiCloudHighlightReview>()
+        for (item in request.reviews) {
+            val single = updateHighlightReview(
+                server = server,
+                accessToken = accessToken,
+                jobId = jobId,
+                highlightId = item.highlightId,
+                idempotencyKey = "$idempotencyKey:${item.highlightId}",
+                request = AiCloudReviewUpdate(
+                    expectedReviewVersion = item.expectedReviewVersion,
+                    baseResultVersion = request.baseResultVersion,
+                    status = item.status,
+                    edited = item.edited,
+                ),
+            )
+            when (single) {
+                is AiCallResult.Failure -> return single
+                is AiCallResult.Success -> expectedReviews[item.highlightId] = single.value
+            }
+        }
+        val account = accountFor(accessToken).orEmpty()
+        val all = cloudReviews["$account:$jobId"]?.values?.toList().orEmpty()
+        return AiCallResult.Success(
+            AiCloudReviewSnapshot(
+                jobId = jobId,
+                resultVersion = request.baseResultVersion,
+                reviews = all,
+            ),
+        )
     }
 }
 

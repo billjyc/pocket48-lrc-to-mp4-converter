@@ -8,6 +8,7 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudioDeclare
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCallResult
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilities
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudHighlightReview
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewBatchUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewSnapshot
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateJobRequest
@@ -329,6 +330,39 @@ internal class HttpAiMobileApi @Inject constructor(
         return when (val response = execute(httpRequest)) {
             is AiCallResult.Failure -> response
             is AiCallResult.Success -> decodeBody(response.value, EXPECTED_OK, AiJsonCodec::decodeHighlightReview)
+        }
+    }
+
+    override suspend fun updateHighlightReviews(
+        server: AiServiceAddress,
+        accessToken: String,
+        jobId: String,
+        idempotencyKey: String,
+        request: AiCloudReviewBatchUpdate,
+    ): AiCallResult<AiCloudReviewSnapshot> {
+        if (jobId.isBlank()) return AiCallResult.Failure(AiFailure.InvalidRequest("任务 ID 为空"))
+        if (!AiJsonCodec.isValidIdempotencyKey(idempotencyKey)) {
+            return AiCallResult.Failure(AiFailure.InvalidRequest("Idempotency-Key 非法"))
+        }
+        val body = try {
+            AiJsonCodec.encodeHighlightReviewBatchUpdate(request)
+        } catch (error: AiContractException) {
+            return AiCallResult.Failure(AiFailure.InvalidRequest(error.message ?: "批量审核请求非法"))
+        }
+        val httpRequest = authenticated(
+            server,
+            accessToken,
+            "analysis-jobs",
+            jobId,
+            "highlight-reviews",
+        )
+            .header(IDEMPOTENCY_KEY, idempotencyKey)
+            .header("Content-Type", "application/json")
+            .put(jsonBody(body))
+            .build()
+        return when (val response = execute(httpRequest)) {
+            is AiCallResult.Failure -> response
+            is AiCallResult.Success -> decodeBody(response.value, EXPECTED_OK, AiJsonCodec::decodeHighlightReviews)
         }
     }
 

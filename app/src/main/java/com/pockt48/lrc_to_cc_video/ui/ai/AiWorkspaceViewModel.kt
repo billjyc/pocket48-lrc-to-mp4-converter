@@ -34,6 +34,8 @@ import com.pockt48.lrc_to_cc_video.domain.model.OutputPreferences
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectFrameRate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCallResult
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudHighlightReview
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewBatchItem
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewBatchUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewSnapshot
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateOptions
@@ -3766,6 +3768,10 @@ internal class AiWorkspaceViewModel @Inject constructor(
         val token = jobId to result.resultVersion
         if (extrasSyncedFor == token) return
         extrasSyncedFor = token
+        mutableState.update { state ->
+            if (state.job.jobId != jobId) state
+            else state.copy(review = state.review.copy(loading = true, loadError = null, error = null, message = null))
+        }
         extrasJob?.cancel()
         extrasJob = viewModelScope.launch {
             if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return@launch
@@ -3794,7 +3800,9 @@ internal class AiWorkspaceViewModel @Inject constructor(
             if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return@launch
             if (mutableState.value.job.result?.resultVersion != result.resultVersion) return@launch
             if (loaded is AiHighlightReviewLoad.Unreadable) {
-                mutableState.update { it.copy(review = it.review.copy(loadError = REVIEW_LOAD_FAILED)) }
+                mutableState.update {
+                    it.copy(review = it.review.copy(loadError = REVIEW_LOAD_FAILED, loading = false))
+                }
                 return@launch
             }
             val identity = AiSourceIdentity.from(result)
@@ -3805,7 +3813,12 @@ internal class AiWorkspaceViewModel @Inject constructor(
                 found.source.durationMs == result.durationMs
             if (found != null && found.source != identity && !rebindable) {
                 mutableState.update {
-                    it.copy(review = it.review.copy(loadError = "审核记录来源与原片不一致，无法加载"))
+                    it.copy(
+                        review = it.review.copy(
+                            loadError = "审核记录来源与原片不一致，无法加载",
+                            loading = false,
+                        ),
+                    )
                 }
                 return@launch
             }
@@ -3949,6 +3962,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
                     review = state.review.copy(
                         reviews = map,
                         loadError = null,
+                        loading = false,
                         selectedIds = selected,
                         pendingSyncCount = map.values.count { it.pendingSync },
                     ),
@@ -4030,17 +4044,34 @@ internal class AiWorkspaceViewModel @Inject constructor(
      * 顺序同步本地待同步审核记录。网络失败保留 pendingSync 与幂等键等待前台/重试恢复；
      * 冲突时拉取云端最新记录，较新的云端版本优先，不覆盖云端新版本。
      */
+    private fun reviewBatchRequestId(jobId: String, requestIds: List<String>): String {
+        val material = buildString {
+            append(jobId)
+            append('\n')
+            requestIds.sorted().forEach { append(it); append('\n') }
+        }
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(material.toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { "%02x".format(it) }
+    }
+
     private suspend fun syncPendingReviews(context: ActionContext, jobId: String) {
         while (true) {
             if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return
             val result = mutableState.value.job.result ?: return
             val all = mutableState.value.review.reviews.values.toList()
-            val next = all
+            val pending = all
                 .filter { it.pendingSync && result.highlights.any { highlight -> highlight.id == it.highlightId } }
-                .minByOrNull { it.updatedAtMs } ?: return
-            if (next.pendingRequestId == null) {
-                val repaired = next.copy(pendingRequestId = runtime.newOperationId())
-                val repairedList = all.map { if (it.highlightId == next.highlightId) repaired else it }
+                .sortedBy { it.highlightId }
+            if (pending.isEmpty()) return
+            if (pending.any { it.pendingRequestId == null }) {
+                val repairedList = all.map { review ->
+                    if (review.pendingSync && review.pendingRequestId == null) {
+                        review.copy(pendingRequestId = runtime.newOperationId())
+                    } else {
+                        review
+                    }
+                }
                 setReviews(
                     context,
                     jobId,
@@ -4050,28 +4081,55 @@ internal class AiWorkspaceViewModel @Inject constructor(
                 )
                 continue
             }
-            val request = AiCloudReviewUpdate(
-                expectedReviewVersion = next.reviewVersion,
+            val batchRequest = AiCloudReviewBatchUpdate(
                 baseResultVersion = result.resultVersion,
-                status = next.status,
-                edited = next.edited,
+                reviews = pending.map { review ->
+                    AiCloudReviewBatchItem(
+                        highlightId = review.highlightId,
+                        expectedReviewVersion = review.reviewVersion,
+                        status = review.status,
+                        edited = review.edited,
+                    )
+                },
             )
+            // 单条待同步沿用原幂等键，避免与单条 PUT 的超时重试语义分叉；
+            // 多条使用由集合内幂等键派生的稳定批次键，保证重复提交可识别。
+            val batchKey = if (pending.size == 1) {
+                requireNotNull(pending.single().pendingRequestId)
+            } else {
+                reviewBatchRequestId(jobId, pending.mapNotNull { it.pendingRequestId })
+            }
             val outcome = try {
-                repository.updateHighlightReview(jobId, next.highlightId, next.pendingRequestId, request)
+                repository.updateHighlightReviews(jobId, batchKey, batchRequest)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                Log.w(TAG, "Could not update cloud highlight review", error)
+                Log.w(TAG, "Could not update cloud highlight reviews", error)
                 AiCallResult.Failure(AiFailure.LocalStorage("云端审核同步失败"))
             }
             if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return
             when (outcome) {
                 is AiCallResult.Success -> {
                     noteCloudReviewSupport(context.scope, jobId, true)
-                    val highlight = result.highlights.firstOrNull { it.id == next.highlightId } ?: continue
-                    val updated = AiHighlightReviewRules.cloudToLocal(outcome.value, highlight, result)
-                    val latest = mutableState.value.review.reviews.values.map {
-                        if (it.highlightId == updated.highlightId) updated else it
+                    val snapshot = outcome.value
+                    if (snapshot.jobId != jobId) {
+                        setReviewSyncFeedback(context, jobId, error = REVIEW_CONFLICT_MESSAGE)
+                        return
+                    }
+                    val cloudById = snapshot.reviews.associateBy { it.highlightId }
+                    if (pending.any { it.highlightId !in cloudById }) {
+                        setReviewSyncFeedback(context, jobId, error = REVIEW_CONFLICT_MESSAGE)
+                        return
+                    }
+                    val latest = mutableState.value.review.reviews.values.map { local ->
+                        val cloudReview = cloudById[local.highlightId] ?: return@map local
+                        val highlight = result.highlights.firstOrNull { it.id == local.highlightId }
+                            ?: return@map local
+                        if (local.pendingSync || cloudReview.reviewVersion >= local.reviewVersion) {
+                            AiHighlightReviewRules.cloudToLocal(cloudReview, highlight, result)
+                        } else {
+                            local
+                        }
                     }
                     setReviews(
                         context,

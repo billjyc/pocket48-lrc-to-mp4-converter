@@ -248,6 +248,17 @@ private fun HighlightsTab(
         }
         return
     }
+    if (state.review.loading) {
+        AiCard(Modifier.testTag("ai-review-loading")) {
+            Text("正在加载云端审核状态…", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "正在合并账号云端审核与本机缓存；加载完成前不会先展示未经合并的推荐状态。",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        return
+    }
     val highlightsFailed = result.modules.highlights == AiModuleState.Failed ||
         status?.modules?.highlights == AiModuleState.Failed
     val serverRetryable = status?.error?.retryable == true

@@ -6,6 +6,7 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCallResult
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilities
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilitiesState
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudHighlightReview
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewBatchUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewSnapshot
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateJobRequest
@@ -101,6 +102,13 @@ internal interface AiRepository {
         requestId: String,
         request: AiCloudReviewUpdate,
     ): AiCallResult<AiCloudHighlightReview>
+
+    /** AI-04 FIX-01：批量原子提交待同步审核记录，返回服务端确认后的完整审核快照。 */
+    suspend fun updateHighlightReviews(
+        jobId: String,
+        requestId: String,
+        request: AiCloudReviewBatchUpdate,
+    ): AiCallResult<AiCloudReviewSnapshot>
 }
 
 /** 安全凭据存储：只保存当前登录账号的令牌与到期时间。 */

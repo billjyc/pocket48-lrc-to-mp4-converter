@@ -901,6 +901,12 @@ internal fun AiPanelResultContent(
             }
         }
         job.actionMessage?.let { AiNotice(it, tone = AiNoticeTone.Error) }
+        if (ai.review.loading) {
+            AiNotice(
+                "正在加载云端审核状态…",
+                modifier = Modifier.testTag("ai-panel-review-loading"),
+            )
+        }
         // 保持结果主操作在首屏可达；概览与定位区在下方滚动查看。
         AiPrimaryButton(
             label = stringResource(R.string.ai_panel_view_result),
@@ -989,8 +995,10 @@ internal fun AiPanelResultContent(
                 Text(overview, style = MaterialTheme.typography.bodyMedium)
             }
         }
-        if (callbacks.onLocateHighlight != null || callbacks.onLocateChapter != null ||
-            callbacks.onAddHighlight != null
+        if (!ai.review.loading && (
+                callbacks.onLocateHighlight != null || callbacks.onLocateChapter != null ||
+                    callbacks.onAddHighlight != null
+                )
         ) {
             AiPanelLocateSection(
                 result = result,

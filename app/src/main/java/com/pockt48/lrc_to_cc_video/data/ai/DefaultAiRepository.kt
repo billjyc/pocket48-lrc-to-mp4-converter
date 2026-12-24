@@ -12,6 +12,7 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCallResult
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilities
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilitiesState
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudHighlightReview
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewBatchUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewSnapshot
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateJobRequest
@@ -586,6 +587,45 @@ internal class DefaultAiRepository(
                 is AiCallResult.Success -> {
                     if (result.value.highlightId != highlightId) {
                         AiCallResult.Failure(AiFailure.InvalidResponse("高光 ID 不一致"))
+                    } else {
+                        result
+                    }
+                }
+            }
+        }
+    }
+
+    override suspend fun updateHighlightReviews(
+        jobId: String,
+        requestId: String,
+        request: AiCloudReviewBatchUpdate,
+    ): AiCallResult<AiCloudReviewSnapshot> {
+        if (jobId.isBlank()) return AiCallResult.Failure(AiFailure.InvalidRequest("任务 ID 为空"))
+        if (!AiJsonCodec.isValidIdempotencyKey(requestId)) {
+            return AiCallResult.Failure(AiFailure.InvalidRequest("Idempotency-Key 非法"))
+        }
+        if (request.reviews.isEmpty() || request.reviews.size > 100) {
+            return AiCallResult.Failure(AiFailure.InvalidRequest("批量审核条目数量非法"))
+        }
+        if (request.reviews.map { it.highlightId }.toSet().size != request.reviews.size) {
+            return AiCallResult.Failure(AiFailure.InvalidRequest("批量审核 highlight_id 重复"))
+        }
+        val encoded = encodeOrFailure { AiJsonCodec.encodeHighlightReviewBatchUpdate(request) }
+        if (encoded is AiCallResult.Failure) return encoded
+        return authorizedCall { auth ->
+            when (
+                val result = api.updateHighlightReviews(
+                    server = auth.scope.server,
+                    accessToken = auth.token,
+                    jobId = jobId,
+                    idempotencyKey = requestId,
+                    request = request,
+                )
+            ) {
+                is AiCallResult.Failure -> result
+                is AiCallResult.Success -> {
+                    if (result.value.jobId != jobId) {
+                        AiCallResult.Failure(AiFailure.InvalidResponse("任务 ID 不一致"))
                     } else {
                         result
                     }

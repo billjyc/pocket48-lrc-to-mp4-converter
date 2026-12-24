@@ -7,6 +7,7 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudioDeclare
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCallResult
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilities
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudHighlightReview
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewBatchUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewSnapshot
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateJobRequest
@@ -68,6 +69,14 @@ internal data class UpdateHighlightReviewCall(
     val request: AiCloudReviewUpdate,
 )
 
+internal data class UpdateHighlightReviewsCall(
+    val server: AiServiceAddress,
+    val token: String,
+    val jobId: String,
+    val idempotencyKey: String,
+    val request: AiCloudReviewBatchUpdate,
+)
+
 internal class ScriptedAiMobileApi : AiMobileApi {
     val loginCalls = mutableListOf<Pair<AiServiceAddress, AiLoginRequest>>()
     val logoutCalls = mutableListOf<Pair<AiServiceAddress, String>>()
@@ -84,6 +93,7 @@ internal class ScriptedAiMobileApi : AiMobileApi {
     val reanalyzeCalls = mutableListOf<ReanalyzeCall>()
     val highlightReviewsCalls = mutableListOf<HighlightReviewsCall>()
     val updateHighlightReviewCalls = mutableListOf<UpdateHighlightReviewCall>()
+    val updateHighlightReviewsCalls = mutableListOf<UpdateHighlightReviewsCall>()
 
     var onLogin: suspend (AiServiceAddress, AiLoginRequest) -> AiCallResult<AiAccessToken> = { _, _ ->
         AiCallResult.Failure(com.pockt48.lrc_to_cc_video.domain.ai.model.AiFailure.InvalidRequest("未配置登录"))
@@ -138,6 +148,15 @@ internal class ScriptedAiMobileApi : AiMobileApi {
         AiCloudReviewUpdate,
     ) -> AiCallResult<AiCloudHighlightReview> = { _, _, _, _, _, _ ->
         AiCallResult.Failure(com.pockt48.lrc_to_cc_video.domain.ai.model.AiFailure.InvalidRequest("未配置云端审核更新"))
+    }
+    var onUpdateHighlightReviews: suspend (
+        AiServiceAddress,
+        String,
+        String,
+        String,
+        AiCloudReviewBatchUpdate,
+    ) -> AiCallResult<AiCloudReviewSnapshot> = { _, _, _, _, _ ->
+        AiCallResult.Failure(com.pockt48.lrc_to_cc_video.domain.ai.model.AiFailure.InvalidRequest("未配置云端批量审核更新"))
     }
 
     override suspend fun login(server: AiServiceAddress, request: AiLoginRequest): AiCallResult<AiAccessToken> {
@@ -277,5 +296,22 @@ internal class ScriptedAiMobileApi : AiMobileApi {
             request,
         )
         return onUpdateHighlightReview(server, accessToken, jobId, highlightId, idempotencyKey, request)
+    }
+
+    override suspend fun updateHighlightReviews(
+        server: AiServiceAddress,
+        accessToken: String,
+        jobId: String,
+        idempotencyKey: String,
+        request: AiCloudReviewBatchUpdate,
+    ): AiCallResult<AiCloudReviewSnapshot> {
+        updateHighlightReviewsCalls += UpdateHighlightReviewsCall(
+            server,
+            accessToken,
+            jobId,
+            idempotencyKey,
+            request,
+        )
+        return onUpdateHighlightReviews(server, accessToken, jobId, idempotencyKey, request)
     }
 }

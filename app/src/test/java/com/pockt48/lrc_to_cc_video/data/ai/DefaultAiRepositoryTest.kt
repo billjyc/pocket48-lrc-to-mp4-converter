@@ -9,6 +9,8 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAccountScope
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCallResult
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilitiesState
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudHighlightReview
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewBatchItem
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewBatchUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewSnapshot
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateOptions
@@ -771,6 +773,99 @@ class DefaultAiRepositoryTest {
             )
         }
         val conflict = repository.updateHighlightReview("job_live", "h1", "review-op-3", update).requireFailure()
+        assertTrue(conflict is AiFailure.Api && conflict.status == 409)
+        assertEquals("review_conflict", (conflict as AiFailure.Api).error.code)
+    }
+
+    @Test
+    fun batchHighlightReviewCallsValidateLocallyAndCheckResponseIdentity() = runTest {
+        loginDemo()
+        val request = AiCloudReviewBatchUpdate(
+            baseResultVersion = 2,
+            reviews = listOf(
+                AiCloudReviewBatchItem(
+                    highlightId = "h1",
+                    expectedReviewVersion = 1,
+                    status = AiReviewStatus.Adopted,
+                    edited = AiTimeRange(1_500, 4_500),
+                ),
+                AiCloudReviewBatchItem(
+                    highlightId = "h2",
+                    expectedReviewVersion = 0,
+                    status = AiReviewStatus.Rejected,
+                    edited = null,
+                ),
+            ),
+        )
+        val snapshot = AiCloudReviewSnapshot(
+            jobId = "job_live",
+            resultVersion = 2,
+            reviews = listOf(
+                AiCloudHighlightReview(
+                    highlightId = "h1",
+                    status = AiReviewStatus.Adopted,
+                    edited = AiTimeRange(1_500, 4_500),
+                    baseResultVersion = 2,
+                    resultVersion = 2,
+                    reviewVersion = 2,
+                    updatedAtMs = 100,
+                ),
+                AiCloudHighlightReview(
+                    highlightId = "h2",
+                    status = AiReviewStatus.Rejected,
+                    edited = null,
+                    baseResultVersion = 2,
+                    resultVersion = 2,
+                    reviewVersion = 1,
+                    updatedAtMs = 100,
+                ),
+            ),
+        )
+        api.onUpdateHighlightReviews = { _, token, jobId, key, body ->
+            assertEquals("token-demo", token)
+            assertEquals("job_live", jobId)
+            assertEquals("batch-key-1", key)
+            assertEquals(request, body)
+            AiCallResult.Success(snapshot)
+        }
+        val result = repository.updateHighlightReviews("job_live", "batch-key-1", request).requireSuccess()
+        assertEquals(2, result.reviews.size)
+        assertEquals(1, api.updateHighlightReviewsCalls.size)
+
+        // 非法输入在发起网络请求前失败。
+        assertTrue(
+            repository.updateHighlightReviews("job_live", "bad key", request).requireFailure()
+                is AiFailure.InvalidRequest,
+        )
+        assertTrue(
+            repository.updateHighlightReviews(
+                "job_live",
+                "batch-key-2",
+                request.copy(reviews = request.reviews + request.reviews.first()),
+            ).requireFailure() is AiFailure.InvalidRequest,
+        )
+        assertTrue(
+            repository.updateHighlightReviews("job_live", "batch-key-3", request.copy(reviews = emptyList()))
+                .requireFailure() is AiFailure.InvalidRequest,
+        )
+        assertEquals(1, api.updateHighlightReviewsCalls.size)
+
+        api.onUpdateHighlightReviews = { _, _, _, _, _ ->
+            AiCallResult.Success(snapshot.copy(jobId = "other_job"))
+        }
+        assertTrue(
+            repository.updateHighlightReviews("job_live", "batch-key-4", request)
+                .requireFailure() is AiFailure.InvalidResponse,
+        )
+        api.onUpdateHighlightReviews = { _, _, _, _, _ ->
+            AiCallResult.Failure(
+                AiFailure.Api(
+                    409,
+                    AiErrorInfo("review_conflict", "审核记录已在其他设备更新", false, "req_conflict"),
+                ),
+            )
+        }
+        val conflict = repository.updateHighlightReviews("job_live", "batch-key-5", request).requireFailure()
         assertTrue(conflict is AiFailure.Api && conflict.status == 409)
         assertEquals("review_conflict", (conflict as AiFailure.Api).error.code)
     }

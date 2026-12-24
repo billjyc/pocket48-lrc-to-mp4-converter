@@ -17,6 +17,7 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCallResult
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilities
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilitiesState
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudHighlightReview
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewBatchUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewSnapshot
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateJobRequest
@@ -375,6 +376,12 @@ internal class FakeAiRepository(
         requestId: String,
         request: AiCloudReviewUpdate,
     ): AiCallResult<AiCloudHighlightReview> = reviewCloudUnsupported
+
+    override suspend fun updateHighlightReviews(
+        jobId: String,
+        requestId: String,
+        request: AiCloudReviewBatchUpdate,
+    ): AiCallResult<AiCloudReviewSnapshot> = reviewCloudUnsupported
 
     override suspend fun lookupByLive(liveId: String): AiCallResult<AiLiveLookup> {
         if (!AiLiveLookupRules.isValidLiveId(liveId)) {

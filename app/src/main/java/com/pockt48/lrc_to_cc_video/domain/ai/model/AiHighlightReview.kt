@@ -70,3 +70,17 @@ internal data class AiCloudReviewUpdate(
     val status: AiReviewStatus,
     val edited: AiTimeRange? = null,
 )
+
+/** 批量审核更新中的单条增量（base_result_version 位于批次顶层）。 */
+internal data class AiCloudReviewBatchItem(
+    val highlightId: String,
+    val expectedReviewVersion: Long,
+    val status: AiReviewStatus,
+    val edited: AiTimeRange? = null,
+)
+
+/** 批量审核状态提交请求；服务端原子事务处理，任一冲突则整批回滚。 */
+internal data class AiCloudReviewBatchUpdate(
+    val baseResultVersion: Long,
+    val reviews: List<AiCloudReviewBatchItem>,
+)

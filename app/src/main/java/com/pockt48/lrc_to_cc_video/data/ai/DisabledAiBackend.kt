@@ -6,6 +6,7 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCallResult
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilities
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilitiesState
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudHighlightReview
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewBatchUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewSnapshot
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateJobRequest
@@ -93,6 +94,12 @@ internal class DisabledAiRepository : AiRepository {
         requestId: String,
         request: AiCloudReviewUpdate,
     ): AiCallResult<AiCloudHighlightReview> = disabled
+
+    override suspend fun updateHighlightReviews(
+        jobId: String,
+        requestId: String,
+        request: AiCloudReviewBatchUpdate,
+    ): AiCallResult<AiCloudReviewSnapshot> = disabled
 
     companion object {
         const val CAPABILITY = "ai_service_disabled"

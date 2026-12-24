@@ -7,6 +7,7 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudioDeclare
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCallResult
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilities
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudHighlightReview
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewBatchUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewSnapshot
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateJobRequest
@@ -147,6 +148,19 @@ internal class GatedAiMobileApi(
     ): AiCallResult<AiCloudHighlightReview> =
         if (permits(server)) {
             delegate.updateHighlightReview(server, accessToken, jobId, highlightId, idempotencyKey, request)
+        } else {
+            disabled
+        }
+
+    override suspend fun updateHighlightReviews(
+        server: AiServiceAddress,
+        accessToken: String,
+        jobId: String,
+        idempotencyKey: String,
+        request: AiCloudReviewBatchUpdate,
+    ): AiCallResult<AiCloudReviewSnapshot> =
+        if (permits(server)) {
+            delegate.updateHighlightReviews(server, accessToken, jobId, idempotencyKey, request)
         } else {
             disabled
         }

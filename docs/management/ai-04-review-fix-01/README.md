@@ -64,3 +64,15 @@
 2. 本轮仅一台 OPPO Android 16/API 36 设备可用，未覆盖 API 28–35 及其他品牌兼容性矩阵。
 3. 重新分析在本次模拟中复用既有扫描调用，未产生额外 Provider 调用与预算支出（产品与后端对“重新分析是否必须重新调用 LLM”的语义需另行确认）。
 4. 未执行生产数据库迁移、生产部署、真实 OSS/ASR/LLM 调用（按要求禁止）。
+
+## 6. AI-04-FIX-01 增补（批量同步、加载态与双高光卸载重装 E2E）
+
+- 新增批量接口模型/编解码/Repository：`AiCloudReviewBatchItem`、`AiCloudReviewBatchUpdate`、`AiJsonCodec.encodeHighlightReviewBatchUpdate`、`AiRepository.updateHighlightReviews`、`HttpAiMobileApi`/`GatedAiMobileApi`/`DefaultAiRepository` 实现；单条 PUT/GET 保持兼容。
+- `AiWorkspaceViewModel.syncPendingReviews` 批量同步所有待同步审核：单条沿用原 `pendingRequestId`，多条使用 `SHA-256(jobId + 排序后的 pendingRequestId)` 稳定幂等键；超时/离线重试复用同键；成功后校验返回 `job_id` 与高光集合再回写；冲突沿用云端刷新逻辑。
+- `AiReviewUi.loading`：云端审核加载期间工作台展示 `ai-review-loading`、隐藏未经合并的高光卡片；AI 面板展示 `ai-panel-review-loading` 并隐藏定位区；完成后工作台与面板共享合并结果。
+- 云端/本地边界：云端 `mobile_highlight_reviews` 为卸载重装恢复权威来源；本地 `FileAiHighlightReviewStore` 为账号作用域离线缓存并保留 `pendingSync` 标记；旧缓存不覆盖较新云端审核。
+- 实际执行（2026-12-24）：
+  - JVM 单元测试：`./gradlew :app:testDebugUnitTest`：**1185 passed, 0 failed, 0 skipped**。
+  - 构建：`./gradlew :app:assembleDebug :app:assembleDebugAndroidTest`：成功。
+  - 真机 Compose：`AiWorkspaceScreenTest` **31 passed**、`AiPanelWorkflowTest` **16 passed**。
+  - 真实 E2E：`run_e2e.py` 在 OPPO PGFM10 / Android 16 / API 36 通过（退出码 0）；场景为接受 1 条高光修改为 `1500–4500ms` + 拒绝 1 条高光，真实 `adb uninstall` 重装后两条审核完整恢复；恢复阶段 UploadGrant=0、CreateJob=0、ASR/LLM=0、预算增量 0；详见 [E2E 验收报告](../ai-04-e2e/ACCEPTANCE.md)。

@@ -8,6 +8,7 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudioDeclare
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudioProfile
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilities
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudHighlightReview
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewBatchUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewSnapshot
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateJobRequest
@@ -706,6 +707,40 @@ internal object AiJsonCodec {
                     put("edited_end_ms", range.endMs)
                 }
             }
+            .toString()
+    }
+
+    fun encodeHighlightReviewBatchUpdate(request: AiCloudReviewBatchUpdate): String {
+        AiJson.requireRange(request.baseResultVersion, 1, Long.MAX_VALUE, "base_result_version")
+        if (request.reviews.isEmpty()) throw AiContractException("reviews 不能为空")
+        if (request.reviews.size > 100) throw AiContractException("reviews 超过上限")
+        val ids = HashSet<String>()
+        val array = JSONArray()
+        for (item in request.reviews) {
+            AiJson.requireLength(item.highlightId, 1, 128, "highlight_id")
+            if (!ids.add(item.highlightId)) throw AiContractException("highlight_id 重复")
+            AiJson.requireRange(item.expectedReviewVersion, 0, Long.MAX_VALUE, "expected_review_version")
+            item.edited?.let { range ->
+                AiJson.requireRange(range.startMs, 0, MAX_DURATION_MS, "edited_start_ms")
+                AiJson.requireRange(range.endMs, 1, MAX_DURATION_MS, "edited_end_ms")
+                if (range.endMs <= range.startMs) throw AiContractException("编辑区间非法")
+            }
+            array.put(
+                JSONObject()
+                    .put("highlight_id", item.highlightId)
+                    .put("expected_review_version", item.expectedReviewVersion)
+                    .put("status", item.status.wire)
+                    .apply {
+                        item.edited?.let { range ->
+                            put("edited_start_ms", range.startMs)
+                            put("edited_end_ms", range.endMs)
+                        }
+                    },
+            )
+        }
+        return JSONObject()
+            .put("base_result_version", request.baseResultVersion)
+            .put("reviews", array)
             .toString()
     }
 

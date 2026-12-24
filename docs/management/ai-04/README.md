@@ -128,3 +128,43 @@
 - **账号切换是否安全？** 安全；服务端按认证账号隔离，客户端视图重置且所有缓存按账号作用域隔离，B 无法读取 A 的结果，A 重登可恢复自己的结果。
 - **用户审核后的高光是否完整保留？** 已发布到云端的最新结果版本（含后端重分析/预算档位产生的区间）可完整恢复；同一设备/账号下的本地审核状态与调整区间在恢复时保留且不被 AI 原始推荐覆盖。AI-04 Review Fix 01 已补齐逐条人工接受/拒绝/裁剪状态的云端持久化、离线待同步、冲突处理与结果版本迁移，卸载重装后可仅凭直播 ID 恢复审核状态与修改区间（见 `docs/management/ai-04-review-fix-01/README.md`）。
 - **Legacy / Grant 授权下的重新分析限制如何展示？** AI-04-FIX-02 已补齐能力识别与工作台提示：Legacy/旧后端不宣告 `highlight_reanalysis`，Android 结果页/重分析页展示真实授权限制并禁用入口，服务端 403 授权拒绝明确提示并保留原高光与审核数据，不进入排队或无限重试（见 `docs/management/ai-04-fix-02/README.md`）。
+
+## 9. AI-04-FIX-01 补充：云端人工审核恢复、批量同步与加载态
+
+针对 2026-12-24 真实卸载重装 E2E 暴露的“人工审核仅本地保存”问题，在既有 Review Fix 01 基础上补充：
+
+### 9.1 Repository 与 API 扩展
+
+- 新增模型 `AiCloudReviewBatchItem` / `AiCloudReviewBatchUpdate` 与严格编解码 `AiJsonCodec.encodeHighlightReviewBatchUpdate`（校验 `base_result_version >= 1`、1–100 条、`highlight_id` 唯一、`expected_review_version >= 0`、编辑区间合法且可选省略）。
+- `AiMobileApi` / `HttpAiMobileApi` / `GatedAiMobileApi` / `DisabledAiBackend` / `FakeAiRepository` / `AiRepository` / `DefaultAiRepository` 新增 `updateHighlightReviews(jobId, requestId, request)`：
+  - `PUT /api/mobile/v1/analysis-jobs/{job_id}/highlight-reviews`，Bearer + `Idempotency-Key` + 严格 JSON，响应校验 `job_id` 一致；
+  - 请求前本地校验任务 ID、幂等键、条目数量/重复/区间；失败返回明确 `AiFailure`。
+- 单条 `updateHighlightReview` 与 `highlightReviews` 保持不变，兼容旧服务端与其他测试。
+
+### 9.2 同步与恢复逻辑
+
+- `AiWorkspaceViewModel.syncPendingReviews` 改为收集全部 `pendingSync` 审核（仅当前结果中仍存在的高光），一次批量提交：
+  - 单条待同步直接沿用原 `pendingRequestId` 作为幂等键，保持单条 PUT 超时重试语义；
+  - 多条待同步使用由 `jobId + 排序后的 pendingRequestId` 派生的稳定 SHA-256 批次幂等键，网络失败/超时后重试复用同一键；
+  - 成功后校验返回 `job_id` 与全部待同步高光均存在，再以云端版本回写本地并持久化；冲突走既有 `handleReviewSyncConflict` 刷新云端，较新云端不被旧本地覆盖；不支持云端审核的旧服务端保持本地行为。
+- 云端恢复路径保持只读：`ensureJobExtras` 仅调用 `highlightReviews(jobId)` 读取，不触发上传声明/完成、CreateJob、ASR、LLM 或预算调用；冷启动本地缓存缺失时以云端审核为准并写回本地。
+- 合并优先级保持不变：云端最新分析结果 > 较新云端审核 > 本地待同步且版本不低于云端的审核 > AI 原始推荐；旧本地缓存不得覆盖较新云端审核，账号作用域物理隔离。
+
+### 9.3 UI 加载态
+
+- `AiReviewUi` 新增 `loading` 状态；`ensureJobExtras` 开始拉取本地/云端审核时置 `loading=true`，合并/失败分支结束置 `false`。
+- 全屏工作台高光列表在 `loading` 期间展示 `ai-review-loading` 提示并隐藏未经合并的高光卡片；AI 面板展示 `ai-panel-review-loading` 提示并隐藏定位区，避免先展示 AI 原始推荐再被用户审核结果覆盖。
+- 工作台与 AI 面板共享同一份 `review` 状态，恢复完成后统一显示接受/拒绝及修改后的时间范围。
+
+### 9.4 云端/本地数据边界与测试结论
+
+| 数据 | 云端 | 本地缓存 | 卸载重装后 |
+|---|---|---|---|
+| AI 原始分析结果 | `mobile_results` | `AiSnapshotStore` | 按账号 + `liveId` 从云端恢复 |
+| 逐条人工审核状态/编辑区间/审核版本 | `mobile_highlight_reviews`（权威） | `FileAiHighlightReviewStore`（离线缓存 + `pendingSync` 待同步） | 本地 `Missing` 时以云端审核恢复并写回本地 |
+| 项目绑定/导出队列 | 无 | 账号作用域本地文件 | 可重建；不依赖旧文件恢复审核 |
+
+- JVM 单元测试：`./gradlew :app:testDebugUnitTest`：**1185 passed, 0 failed, 0 skipped**。新增覆盖批量编解码、批量 HTTP 路径/头/请求体、Repository 批量校验与 409 透传、ViewModel 云端审核加载态、两条待同步审核批量同步与批次幂等键重试。
+- 真机 Compose UI 测试：`AiWorkspaceScreenTest` **31 passed**、`AiPanelWorkflowTest` **16 passed**（含 `cloudReviewLoadingHidesUnmergedHighlightsUntilReady`、`cloudReviewLoadingShowsNoticeAndHidesUnmergedLocators`）。
+- 真实卸载重装 E2E：OPPO PGFM10 / Android 16 / API 36，真实 `adb uninstall` 重装后仅凭账号 + liveId 恢复 `jobId=job_8e9d6c7d39c48b68f49d1f3b78171a76`、`resultVersion=2`、接受（`1500–4500ms`）与拒绝两条审核；恢复阶段 UploadGrant/CreateJob/ASR/LLM/预算增量均为 0，证据见 [E2E 验收报告](../ai-04-e2e/ACCEPTANCE.md)。
+- 未验证：真实后端 UI 手工逐屏冒烟、API 28–35 与其他品牌设备矩阵、生产部署。

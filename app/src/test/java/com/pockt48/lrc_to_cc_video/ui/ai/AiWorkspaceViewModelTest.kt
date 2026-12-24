@@ -8,6 +8,7 @@ import com.pockt48.lrc_to_cc_video.data.ai.fake.FakeAiAudioUploads
 import com.pockt48.lrc_to_cc_video.data.ai.fake.FakeAiRepository
 import com.pockt48.lrc_to_cc_video.data.ai.fake.FakeAiSourceRegistry
 import com.pockt48.lrc_to_cc_video.data.ai.fake.FakeAiUploadStore
+import com.pockt48.lrc_to_cc_video.data.ai.fake.Phase11Examples
 import com.pockt48.lrc_to_cc_video.data.ai.store.InMemoryAiReanalysisGuardStore
 import com.pockt48.lrc_to_cc_video.data.ai.store.InMemoryAiProjectBindingStore
 import com.pockt48.lrc_to_cc_video.di.AiBackend
@@ -23,6 +24,7 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudioUploadRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCallResult
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilities
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudHighlightReview
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewBatchUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewSnapshot
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateJobRequest
@@ -114,6 +116,21 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class AiWorkspaceViewModelTest {
     private val examples = AiTestFixtures.examples()
+
+    private fun twoHighlightFixture(): Phase11Examples {
+        val extra = examples.resultV2.highlights.first().copy(
+            id = "h2",
+            startMs = 50_000L,
+            endMs = 80_000L,
+            title = "第二段高光",
+            reason = "主播再次回应弹幕",
+        )
+        val highlights = listOf(examples.resultV2.highlights.first(), extra)
+        return examples.copy(
+            resultV2 = examples.resultV2.copy(highlights = highlights),
+            result = examples.result.copy(highlights = highlights),
+        )
+    }
     private val serverInput = "https://api.example.com"
     private val liveId = "1341159893559480320"
     private val replayMedia = ReplayMediaSource(
@@ -169,11 +186,12 @@ class AiWorkspaceViewModelTest {
         fakeMode: Boolean = true,
         productionEnabled: Boolean = false,
         projectBindings: AiProjectBindingStore = InMemoryAiProjectBindingStore(),
+        fixture: Phase11Examples = examples,
     ): Harness {
         val now = longArrayOf(AiTestFixtures.BASE_TIME_MS)
         val fakeSources = existingRepository?.sourceRegistry ?: FakeAiSourceRegistry()
         val baseRepository = existingRepository ?: FakeAiRepository(
-            examples = examples,
+            examples = fixture,
             credentials = mapOf("demo" to "example", "other" to "secret"),
             initialCapabilities = initialCapabilities,
             clock = { now[0] },
@@ -3574,6 +3592,36 @@ class AiWorkspaceViewModelTest {
             if (!updateOnline) return AiCallResult.Failure(AiFailure.Network("offline"))
             return putResponse(call)
         }
+
+        override suspend fun updateHighlightReviews(
+            jobId: String,
+            requestId: String,
+            request: AiCloudReviewBatchUpdate,
+        ): AiCallResult<AiCloudReviewSnapshot> {
+            val results = ArrayList<AiCloudHighlightReview>(request.reviews.size)
+            for (item in request.reviews) {
+                val update = AiCloudReviewUpdate(
+                    expectedReviewVersion = item.expectedReviewVersion,
+                    baseResultVersion = request.baseResultVersion,
+                    status = item.status,
+                    edited = item.edited,
+                )
+                val call = PutCall(jobId, item.highlightId, requestId, update)
+                putCalls += call
+                if (!updateOnline) return AiCallResult.Failure(AiFailure.Network("offline"))
+                when (val result = putResponse(call)) {
+                    is AiCallResult.Failure -> return result
+                    is AiCallResult.Success -> results += result.value
+                }
+            }
+            return AiCallResult.Success(
+                AiCloudReviewSnapshot(
+                    jobId = jobId,
+                    resultVersion = request.baseResultVersion,
+                    reviews = results,
+                ),
+            )
+        }
     }
 
     private class CloudLookupRepository(
@@ -3967,6 +4015,128 @@ class AiWorkspaceViewModelTest {
             assertEquals(AiTimeRange(15_000L, 25_000L), state.review.reviews["h1"]?.edited)
             assertEquals(4L, state.review.reviews["h1"]?.reviewVersion)
             assertFalse(state.review.reviews["h1"]!!.pendingSync)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun cloudReviewLoadingStateStaysVisibleUntilMergedReviewsAreApplied() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            lateinit var cloud: CloudReviewRepository
+            val h = newHarness(
+                wrapRepository = { base -> CloudReviewRepository(base).also { cloud = it } },
+            )
+            settle()
+            val gate = CompletableDeferred<AiCallResult<AiCloudReviewSnapshot>>()
+            cloud.getResponse = { gate.await() }
+            h.assets.nextFingerprint = "demo-fingerprint"
+            reachResults(h)
+            assertTrue(h.vm.uiState.value.review.loading)
+            assertEquals(AiScreen.Results, h.vm.uiState.value.screen)
+            gate.complete(
+                AiCallResult.Success(
+                    AiCloudReviewSnapshot(
+                        jobId = "job_demo",
+                        resultVersion = 2L,
+                        reviews = listOf(
+                            AiCloudHighlightReview(
+                                highlightId = "h1",
+                                status = AiReviewStatus.Adopted,
+                                edited = AiTimeRange(1_500L,4_500L),
+                                baseResultVersion = 2L,
+                                resultVersion = 2L,
+                                reviewVersion = 1L,
+                                updatedAtMs = 90L,
+                            ),
+                        ),
+                    ),
+                ),
+            )
+            settle()
+            val state = h.vm.uiState.value
+            assertFalse(state.review.loading)
+            assertEquals(AiReviewStatus.Adopted, state.review.reviews["h1"]?.status)
+            assertEquals(AiTimeRange(1_500L, 4_500L), state.review.reviews["h1"]?.edited)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun batchPendingReviewsSyncAtomicallyAndRetryWithSameIdempotencyKey() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            lateinit var cloud: CloudReviewRepository
+            val reviewStore = FakeReviewStore()
+            val h = newHarness(
+                wrapRepository = { base -> CloudReviewRepository(base).also { cloud = it } },
+                reviewStore = reviewStore,
+                fixture = twoHighlightFixture(),
+            )
+            settle()
+            val scope = AiAccountScope.of(requireNotNull(AiServiceAddress.parse(serverInput)), "demo")
+            reviewStore.seed(
+                scope,
+                "job_demo",
+                AiSourceIdentity("asset-1", "demo-fingerprint", 901_000L),
+                listOf(
+                    AiHighlightReview(
+                        highlightId = "h1",
+                        original = AiTimeRange(11_000L, 41_000L),
+                        edited = AiTimeRange(1_500L, 4_500L),
+                        status = AiReviewStatus.Adopted,
+                        sourceResultVersion = 2L,
+                        updatedAtMs = 80L,
+                        reviewVersion = 2L,
+                        baseResultVersion = 2L,
+                        pendingSync = true,
+                        pendingRequestId = "op-local-h1",
+                    ),
+                    AiHighlightReview(
+                        highlightId = "h2",
+                        original = AiTimeRange(50_000L, 80_000L),
+                        status = AiReviewStatus.Rejected,
+                        sourceResultVersion = 2L,
+                        updatedAtMs = 81L,
+                        reviewVersion = 3L,
+                        baseResultVersion = 2L,
+                        pendingSync = true,
+                        pendingRequestId = "op-local-h2",
+                    ),
+                ),
+            )
+            cloud.updateOnline = false
+            h.assets.nextFingerprint = "demo-fingerprint"
+            reachResults(h)
+            assertEquals(2, h.vm.uiState.value.review.pendingSyncCount)
+            val attemptsBefore = cloud.putCalls.size
+            assertTrue(attemptsBefore >= 1)
+            val offlineBatchKey = cloud.putCalls.first().requestId
+            assertTrue(cloud.putCalls.take(attemptsBefore).all { it.requestId == offlineBatchKey })
+            assertEquals(64, offlineBatchKey.length)
+            assertTrue(offlineBatchKey != "op-local-h1" && offlineBatchKey != "op-local-h2")
+
+            // 网络恢复后按相同批次幂等键重试，两条一起同步，不丢编辑范围与拒绝状态。
+            cloud.updateOnline = true
+            h.vm.onEvent(AiEvent.SyncJob)
+            settle()
+            assertEquals(attemptsBefore + 2, cloud.putCalls.size)
+            val retried = cloud.putCalls.takeLast(2)
+            assertEquals(setOf("h1", "h2"), retried.map { it.highlightId }.toSet())
+            assertTrue(retried.all { it.requestId == offlineBatchKey })
+            assertTrue(retried.all { it.request.baseResultVersion == 2L })
+            assertEquals(AiTimeRange(1_500L, 4_500L), retried.first { it.highlightId == "h1" }.request.edited)
+            assertEquals(AiReviewStatus.Rejected, retried.first { it.highlightId == "h2" }.request.status)
+            val state = h.vm.uiState.value.review
+            assertEquals(0, state.pendingSyncCount)
+            assertFalse(requireNotNull(state.reviews["h1"]).pendingSync)
+            assertFalse(requireNotNull(state.reviews["h2"]).pendingSync)
+            assertEquals(AiTimeRange(1_500L, 4_500L), state.reviews["h1"]?.edited)
+            assertEquals(AiReviewStatus.Rejected, state.reviews["h2"]?.status)
+            assertEquals(3L, state.reviews["h1"]?.reviewVersion)
+            assertEquals(4L, state.reviews["h2"]?.reviewVersion)
         } finally {
             Dispatchers.resetMain()
         }

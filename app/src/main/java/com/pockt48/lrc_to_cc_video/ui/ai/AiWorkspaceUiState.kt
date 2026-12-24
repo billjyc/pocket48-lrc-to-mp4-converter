@@ -178,6 +178,8 @@ internal data class AiReviewUi(
     val message: String? = null,
     val error: String? = null,
     val loadError: String? = null,
+    /** 正在加载本地/云端审核状态并合并；加载完成前不展示未经合并的推荐状态。 */
+    val loading: Boolean = false,
     /** 已采用且勾选参与批量导出的高光 ID。 */
     val selectedIds: Set<String> = emptySet(),
     /** 本地已修改但尚未成功同步到云端的审核记录数量。 */

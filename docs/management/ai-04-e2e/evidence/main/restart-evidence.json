@@ -3,12 +3,18 @@
   "sdk": 36,
   "phase": "restart",
   "liveId": "1341159893559480320",
-  "jobId": "job_fdcee0d5591f88b5bbd963633ee24999",
+  "jobId": "job_8e9d6c7d39c48b68f49d1f3b78171a76",
   "resultVersion": 2,
   "summaryHashMatched": true,
   "cloudReviewRecovered": true,
+  "cloudReviewCount": 2,
+  "highlightId": "h_708bb94c4d3f65908bb3d1cc5a9914c3",
   "reviewEditedStartMs": 1500,
   "reviewEditedEndMs": 4500,
   "reviewStatus": "adopted",
-  "reviewVersion": 1
+  "reviewVersion": 1,
+  "rejectedHighlightId": "h_3c06a1a399aa1f6c37f292d726bce463",
+  "rejectedStatus": "rejected",
+  "rejectedEditedAbsent": true,
+  "rejectedReviewVersion": 1
 }

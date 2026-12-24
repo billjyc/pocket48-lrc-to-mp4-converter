@@ -3,6 +3,8 @@ package com.pockt48.lrc_to_cc_video.data.ai.remote
 import com.pockt48.lrc_to_cc_video.data.ai.AiTestFixtures
 import com.pockt48.lrc_to_cc_video.data.ai.contract.AiJsonCodec
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCallResult
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewBatchItem
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewBatchUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiErrorCodes
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiFailure
@@ -111,6 +113,65 @@ class HttpAiMobileApiTest {
         ).requireFailure()
         assertTrue(conflict is AiFailure.Api && conflict.status == 409)
         assertEquals("review_conflict", (conflict as AiFailure.Api).error.code)
+    }
+
+    @Test
+    fun batchHighlightReviewEndpointUsesExactPathAuthIdempotencyAndBody() = runTest {
+        val request = AiCloudReviewBatchUpdate(
+            baseResultVersion = 2,
+            reviews = listOf(
+                AiCloudReviewBatchItem(
+                    highlightId = "h1",
+                    expectedReviewVersion = 1,
+                    status = AiReviewStatus.Adopted,
+                    edited = AiTimeRange(1_500, 4_500),
+                ),
+                AiCloudReviewBatchItem(
+                    highlightId = "h2",
+                    expectedReviewVersion = 0,
+                    status = AiReviewStatus.Rejected,
+                    edited = null,
+                ),
+            ),
+        )
+        transport.responder = {
+            AiHttpResponse(
+                200,
+                """{"schema_version":1,"job_id":"job_demo","result_version":2,"reviews":[{"highlight_id":"h1","status":"adopted","edited_start_ms":1500,"edited_end_ms":4500,"base_result_version":2,"result_version":2,"review_version":2,"updated_at_ms":100},{"highlight_id":"h2","status":"rejected","base_result_version":2,"result_version":2,"review_version":1,"updated_at_ms":100}]}""",
+            )
+        }
+        val snapshot = api.updateHighlightReviews(
+            server,
+            "token-1",
+            "job_demo",
+            "batch-key-1",
+            request,
+        ).requireSuccess()
+        assertEquals(2, snapshot.reviews.size)
+        assertEquals(AiTimeRange(1_500, 4_500), snapshot.reviews[0].edited)
+        assertEquals(AiReviewStatus.Rejected, snapshot.reviews[1].status)
+        val putRequest = transport.requests.single()
+        assertEquals("PUT", putRequest.method)
+        assertEquals(
+            "https://api.example.com/api/mobile/v1/analysis-jobs/job_demo/highlight-reviews",
+            putRequest.url.toString(),
+        )
+        assertEquals("Bearer token-1", putRequest.header("Authorization"))
+        assertEquals("batch-key-1", putRequest.header("Idempotency-Key"))
+        assertTrue(putRequest.header("Content-Type").orEmpty().startsWith("application/json"))
+        assertEquals(AiJsonCodec.encodeHighlightReviewBatchUpdate(request), putRequest.bodyText())
+
+        val invalidKey = api.updateHighlightReviews(server, "token-1", "job_demo", "bad key", request)
+        assertEquals(AiFailure.InvalidRequest("Idempotency-Key 非法"), invalidKey.requireFailure())
+        val invalidBody = api.updateHighlightReviews(
+            server,
+            "token-1",
+            "job_demo",
+            "batch-key-2",
+            request.copy(reviews = emptyList()),
+        )
+        assertTrue(invalidBody.requireFailure() is AiFailure.InvalidRequest)
+        assertEquals(1, transport.requests.size)
     }
 
     @Test
