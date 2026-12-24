@@ -31,7 +31,11 @@ import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -60,6 +64,10 @@ internal object AiClipCodec {
                 put("status", review.status.wire)
                 put("source_result_version", review.sourceResultVersion)
                 put("updated_at_ms", review.updatedAtMs)
+                if (review.reviewVersion > 0) put("review_version", review.reviewVersion)
+                if (review.baseResultVersion > 0) put("base_result_version", review.baseResultVersion)
+                if (review.pendingSync) put("pending_sync", true)
+                review.pendingRequestId?.let { put("pending_request_id", it) }
             })
         }
         return JSONObject().apply {
@@ -115,6 +123,11 @@ internal object AiClipCodec {
                 status = AiReviewStatus.fromWire(item.getString("status")) ?: error("未知审核状态"),
                 sourceResultVersion = item.getLong("source_result_version"),
                 updatedAtMs = item.getLong("updated_at_ms"),
+                reviewVersion = item.optLong("review_version", 0L),
+                baseResultVersion = item.optLong("base_result_version", 0L),
+                pendingSync = item.optBoolean("pending_sync", false),
+                pendingRequestId = item.optString("pending_request_id")
+                    .takeIf { item.has("pending_request_id") && it.isNotBlank() },
             )
         }
         val danmaku = root.optJSONObject("danmaku")?.let { inline ->
@@ -365,6 +378,11 @@ internal class FileAiHighlightReviewStore(
     private val rootDirectory: File,
     private val ioDispatcher: CoroutineDispatcher,
 ) : AiHighlightReviewStore {
+    /** 串行化磁盘写入，并按调用序号阻止较早发起的旧快照覆盖较新审核文件。 */
+    private val writeMutex = Mutex()
+    private val writeSequence = AtomicLong(0)
+    private val lastWrittenSequence = ConcurrentHashMap<String, Long>()
+
     override suspend fun load(scope: AiAccountScope, jobId: String): AiHighlightReviewLoad = withContext(ioDispatcher) {
         val file = fileFor(scope, jobId)
         if (!file.exists()) return@withContext AiHighlightReviewLoad.Missing
@@ -384,12 +402,20 @@ internal class FileAiHighlightReviewStore(
         reviews: List<AiHighlightReview>,
         danmaku: AiDanmaku.Inline?,
     ) {
+        val file = fileFor(scope, jobId)
+        val token = writeSequence.incrementAndGet()
         withContext(ioDispatcher) {
-            val bytes = AiClipCodec.encodeReviews(jobId, source, reviews, danmaku).toByteArray(Charsets.UTF_8)
-            try {
-                writeAtomic(fileFor(scope, jobId), bytes)
-            } catch (error: IOException) {
-                throw IllegalStateException("无法保存审核记录", error)
+            writeMutex.withLock {
+                val key = file.absolutePath
+                val previous = lastWrittenSequence[key] ?: 0L
+                if (token < previous) return@withLock
+                val bytes = AiClipCodec.encodeReviews(jobId, source, reviews, danmaku).toByteArray(Charsets.UTF_8)
+                try {
+                    writeAtomic(file, bytes)
+                    lastWrittenSequence[key] = token
+                } catch (error: IOException) {
+                    throw IllegalStateException("无法保存审核记录", error)
+                }
             }
         }
     }

@@ -47,6 +47,7 @@ internal fun AiWorkspaceScreen(
             AiScreen.Batch -> AiBatchExportScreen(state, onEvent)
             AiScreen.Blocked -> AiBlockedScreen(state, onEvent, onOpenSettings)
             AiScreen.Expired -> AiExpiredScreen(state, onEvent)
+            AiScreen.Recovering -> AiRecoveringScreen(state, onEvent)
         }
     }
 }

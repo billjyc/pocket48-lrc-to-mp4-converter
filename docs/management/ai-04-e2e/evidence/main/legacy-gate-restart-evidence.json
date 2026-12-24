@@ -1,0 +1,13 @@
+{
+  "device": "OPPO PGFM10",
+  "sdk": 36,
+  "phase": "legacy-gate-restart",
+  "liveId": "1341159893559480320",
+  "jobId": "job_a81b5d1f057fff08c920f331f2538d40",
+  "resultVersion": 2,
+  "canReanalyzeHighlights": false,
+  "lookupStatus": "completed",
+  "jobStatus": "completed",
+  "syncStatus": "completed",
+  "highlightsPreserved": true
+}

@@ -5,8 +5,13 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAnalysisResult
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudioDeclare
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCallResult
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilities
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudHighlightReview
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewBatchUpdate
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewSnapshot
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateJobRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobStatus
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLiveLookup
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLoginRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReanalysisRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiServiceAddress
@@ -62,6 +67,12 @@ internal interface AiMobileApi {
         jobId: String,
     ): AiCallResult<AiAnalysisResult>
 
+    suspend fun lookupAnalysisByLive(
+        server: AiServiceAddress,
+        accessToken: String,
+        liveId: String,
+    ): AiCallResult<AiLiveLookup>
+
     suspend fun retryJob(
         server: AiServiceAddress,
         accessToken: String,
@@ -83,4 +94,27 @@ internal interface AiMobileApi {
         idempotencyKey: String,
         request: AiReanalysisRequest,
     ): AiCallResult<AiJobStatus>
+
+    suspend fun highlightReviews(
+        server: AiServiceAddress,
+        accessToken: String,
+        jobId: String,
+    ): AiCallResult<AiCloudReviewSnapshot>
+
+    suspend fun updateHighlightReview(
+        server: AiServiceAddress,
+        accessToken: String,
+        jobId: String,
+        highlightId: String,
+        idempotencyKey: String,
+        request: AiCloudReviewUpdate,
+    ): AiCallResult<AiCloudHighlightReview>
+
+    suspend fun updateHighlightReviews(
+        server: AiServiceAddress,
+        accessToken: String,
+        jobId: String,
+        idempotencyKey: String,
+        request: AiCloudReviewBatchUpdate,
+    ): AiCallResult<AiCloudReviewSnapshot>
 }

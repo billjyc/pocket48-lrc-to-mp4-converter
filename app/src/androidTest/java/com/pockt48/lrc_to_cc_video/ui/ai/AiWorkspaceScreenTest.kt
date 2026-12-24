@@ -78,6 +78,51 @@ class AiWorkspaceScreenTest {
     }
 
     @Test
+    fun cloudRecoveryScreenShowsExplicitFailureAndRetryWithoutMisreportingNotFound() {
+        val events = mutableListOf<AiEvent>()
+        val state = mutableStateOf(
+            AiTestStates.baseState(screen = AiScreen.Recovering).copy(
+                cloud = AiCloudRecoveryUi(
+                    liveId = "1341159893559480320",
+                    phase = AiCloudRecoveryPhase.Failed,
+                    message = "暂时无法确认云端状态，请检查网络后重试；不会创建新任务",
+                    retryable = true,
+                ),
+            ),
+        )
+        compose.setContent {
+            LrcToCcVideoTheme(darkTheme = true) {
+                AiWorkspaceScreen(
+                    state = state.value,
+                    onEvent = { event ->
+                        events += event
+                        if (event == AiEvent.RetryCloudHistory) {
+                            state.value = state.value.copy(
+                                cloud = state.value.cloud.copy(
+                                    phase = AiCloudRecoveryPhase.Checking,
+                                    message = "正在按当前账号与直播 ID 查询云端历史分析结果。",
+                                    retryable = false,
+                                ),
+                            )
+                        }
+                    },
+                    onPickVideo = {},
+                    onOpenSettings = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("暂时无法确认云端状态").assertExists()
+        compose.onNodeWithText("不会创建新任务").assertExists()
+        compose.onNodeWithTag("ai-cloud-retry").performClick()
+        assertTrue(events.contains(AiEvent.RetryCloudHistory))
+        compose.waitForIdle()
+        compose.onNodeWithText("正在检查云端历史分析").assertExists()
+        compose.onNodeWithText("正在按当前账号与直播 ID 查询云端历史分析结果。").assertExists()
+        assertTrue(compose.onAllNodesWithText("还没有分析结果").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
     fun loginFormEmitsInputEventsAndCanContinueNormalCreation() {
         val events = mutableListOf<AiEvent>()
         val state = mutableStateOf(AiTestStates.baseState(screen = AiScreen.Login, loggedIn = false))
@@ -379,6 +424,43 @@ class AiWorkspaceScreenTest {
         compose.onNodeWithText("正在准备导出…").assertExists()
         compose.onNodeWithTag("ai-open-batch").assertIsNotEnabled()
         assertFalse(events.contains(AiEvent.OpenBatchExport))
+    }
+
+    @Test
+    fun cloudReviewLoadingHidesUnmergedHighlightsUntilReady() {
+        val state = mutableStateOf(
+            AiTestStates.resultsState().copy(review = AiReviewUi(loading = true)),
+        )
+        compose.setContent {
+            LrcToCcVideoTheme(darkTheme = true) {
+                AiWorkspaceScreen(
+                    state = state.value,
+                    onEvent = {},
+                    onPickVideo = {},
+                    onOpenSettings = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithTag("ai-review-loading").assertExists()
+        compose.onNodeWithText("正在加载云端审核状态…").assertExists()
+        compose.onNodeWithText("正在合并账号云端审核与本机缓存；加载完成前不会先展示未经合并的推荐状态。").assertExists()
+        compose.onNodeWithTag("ai-review-h1").assertDoesNotExist()
+        compose.onNodeWithText("00:11–00:41").assertDoesNotExist()
+        compose.onNodeWithText("互动 · 待审核").assertDoesNotExist()
+
+        compose.runOnIdle {
+            state.value = state.value.copy(
+                review = AiReviewUi(
+                    loading = false,
+                    reviews = mapOf(AiTestStates.highlight.id to AiTestStates.adoptedReview),
+                ),
+            )
+        }
+        compose.waitForIdle()
+        compose.onNodeWithTag("ai-review-loading").assertDoesNotExist()
+        compose.onNodeWithTag("ai-review-h1").assertExists()
+        compose.onNodeWithText("互动 · 已采用 · 已修改").assertExists()
     }
 
     @Test
@@ -811,6 +893,51 @@ class AiWorkspaceScreenTest {
             ),
         )
         compose.onNodeWithText("调整高光偏好").assertDoesNotExist()
+    }
+
+    @Test
+    fun legacyCapabilityShowsReanalysisUnavailableNoticeAndKeepsResults() {
+        show(
+            AiTestStates.resultsState(
+                capabilities = AiCapabilitiesState(
+                    AiTestStates.capabilities.copy(
+                        features = listOf("inline_danmaku", "highlights"),
+                    ),
+                ),
+            ),
+        )
+        compose.onNodeWithText("调整高光偏好").assertDoesNotExist()
+        compose.onNodeWithTag("ai-reanalysis-unavailable").assertExists()
+        compose.onNodeWithText("回应观众").assertExists()
+    }
+
+    @Test
+    fun authorizationRejectedReanalysisDisablesSubmitAndShowsError() {
+        val events = mutableListOf<AiEvent>()
+        val base = AiTestStates.reanalysisState()
+        val state = mutableStateOf(
+            base.copy(
+                reanalysis = base.reanalysis.copy(
+                    authorizationRejected = true,
+                    error = "当前授权策略不支持高光重新推荐，已保留原分析结果与审核",
+                ),
+            ),
+        )
+        compose.setContent {
+            LrcToCcVideoTheme(darkTheme = true) {
+                AiWorkspaceScreen(
+                    state = state.value,
+                    onEvent = { events += it },
+                    onPickVideo = {},
+                    onOpenSettings = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithTag("ai-reanalysis-submit").assertIsNotEnabled()
+        compose.onNodeWithText("当前授权策略不支持高光重新推荐，已保留原分析结果与审核").assertExists()
+        compose.waitForIdle()
+        assertTrue(events.isEmpty())
     }
 
     @Test

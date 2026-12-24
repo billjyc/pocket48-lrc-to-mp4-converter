@@ -5,9 +5,14 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudioDeclare
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCallResult
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilities
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilitiesState
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudHighlightReview
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewBatchUpdate
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewSnapshot
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateJobRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobSnapshot
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobStatus
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLiveLookup
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiOperationRecord
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReanalysisRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiServiceAddress
@@ -79,6 +84,31 @@ internal interface AiRepository {
      * 结果拉取失败时保留旧结果并标记待同步，返回失败供界面展示。
      */
     suspend fun syncJob(jobId: String): AiCallResult<AiJobSnapshot>
+
+    /**
+     * AI-04：按当前认证账号与直播 ID 查询云端历史分析任务。
+     * 只读查询，不创建任务、不上传音频、不触发供应商调用；成功时把任务快照按账户隔离
+     * 且按 revision/result_version 单调合并写入本地缓存。
+     */
+    suspend fun lookupByLive(liveId: String): AiCallResult<AiLiveLookup>
+
+    /** AI-04 Review Fix 01：读取当前认证账号下某任务的云端逐条高光审核记录。 */
+    suspend fun highlightReviews(jobId: String): AiCallResult<AiCloudReviewSnapshot>
+
+    /** AI-04 Review Fix 01：以乐观并发与幂等键更新单条云端审核记录。 */
+    suspend fun updateHighlightReview(
+        jobId: String,
+        highlightId: String,
+        requestId: String,
+        request: AiCloudReviewUpdate,
+    ): AiCallResult<AiCloudHighlightReview>
+
+    /** AI-04 FIX-01：批量原子提交待同步审核记录，返回服务端确认后的完整审核快照。 */
+    suspend fun updateHighlightReviews(
+        jobId: String,
+        requestId: String,
+        request: AiCloudReviewBatchUpdate,
+    ): AiCallResult<AiCloudReviewSnapshot>
 }
 
 /** 安全凭据存储：只保存当前登录账号的令牌与到期时间。 */

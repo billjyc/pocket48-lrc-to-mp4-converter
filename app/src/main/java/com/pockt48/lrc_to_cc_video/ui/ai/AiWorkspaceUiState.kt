@@ -40,6 +40,8 @@ internal enum class AiScreen {
     Batch,
     Blocked,
     Expired,
+    /** AI-04：按直播 ID 检查/恢复云端历史分析结果。 */
+    Recovering,
 }
 
 internal enum class AiResultTab { Highlights, Summary, Danmu }
@@ -141,6 +143,8 @@ internal data class AiReanalysisUi(
     val verifyingOutcome: Boolean = false,
     /** 核验后未发现新版本、等待用户明确确认才可解锁新的付费候选请求。 */
     val proceedConfirmationRequired: Boolean = false,
+    /** 服务端已明确拒绝授权范围/授权状态：禁止继续提交同一重分析请求，保留原结果。 */
+    val authorizationRejected: Boolean = false,
 ) {
     val preferences: AiPreferences
         get() = AiPreferences(reviewBudget = budget, prefer = prefer, avoid = avoid)
@@ -174,11 +178,42 @@ internal data class AiReviewUi(
     val message: String? = null,
     val error: String? = null,
     val loadError: String? = null,
+    /** 正在加载本地/云端审核状态并合并；加载完成前不展示未经合并的推荐状态。 */
+    val loading: Boolean = false,
     /** 已采用且勾选参与批量导出的高光 ID。 */
     val selectedIds: Set<String> = emptySet(),
+    /** 本地已修改但尚未成功同步到云端的审核记录数量。 */
+    val pendingSyncCount: Int = 0,
 )
 
 /** AI-03：批量导出确认与串行队列展示状态。 */
+/** AI-04 云端历史结果恢复阶段；与任务状态分离，避免把“检查云端”误判为新分析。 */
+internal enum class AiCloudRecoveryPhase {
+    Idle,
+    Checking,
+    Restoring,
+    NotFound,
+    Restored,
+    Failed,
+    Unsupported,
+}
+
+internal data class AiCloudRecoveryUi(
+    val liveId: String? = null,
+    val phase: AiCloudRecoveryPhase = AiCloudRecoveryPhase.Idle,
+    val message: String? = null,
+    val retryable: Boolean = false,
+    val fromCache: Boolean = false,
+    val jobId: String? = null,
+) {
+    val checking: Boolean
+        get() = phase == AiCloudRecoveryPhase.Checking || phase == AiCloudRecoveryPhase.Restoring
+
+    /** 云端已恢复出任务；新上传/创建必须走受保护的显式重新分析路径。 */
+    val restored: Boolean
+        get() = phase == AiCloudRecoveryPhase.Restored && jobId != null
+}
+
 internal data class AiClipExportUi(
     /** true 显示批量导出确认页，false 显示导出队列页（screen == Batch 时生效）。 */
     val confirming: Boolean = false,
@@ -216,6 +251,7 @@ internal data class AiWorkspaceUiState(
     val preview: AiPreviewUi = AiPreviewUi(),
     val review: AiReviewUi = AiReviewUi(),
     val clipExport: AiClipExportUi = AiClipExportUi(),
+    val cloud: AiCloudRecoveryUi = AiCloudRecoveryUi(),
 ) {
     val gate get() = capabilities.gate
 
@@ -378,6 +414,17 @@ internal sealed interface AiEvent {
 
     data object Logout : AiEvent
 
+    /** AI-04：打开直播项目 AI 工作台时查询云端历史分析结果。 */
+    data class CheckCloudHistory(
+        val liveId: String,
+        val projectId: String? = null,
+        val asset: VideoAsset? = null,
+        val danmakuSnapshot: AiDanmakuSnapshot? = null,
+    ) : AiEvent
+
+    /** 网络失败或服务暂时不可用时，显式重新查询云端状态；不会创建新任务。 */
+    data object RetryCloudHistory : AiEvent
+
     /** 仅 Debug Fake 链路可用的离线模拟开关，用于验证缓存与无网络展示。 */
     data object ToggleSimulatedOffline : AiEvent
 }
@@ -395,7 +442,7 @@ internal fun AiWorkspaceUiState.hasActiveAiWork(): Boolean {
     if (job.fakeSimulation != null) return true
     val statusState = job.status?.status
     if (statusState != null) return !statusState.isTerminal
-    return screen == AiScreen.Running
+    return screen == AiScreen.Running || screen == AiScreen.Recovering
 }
 
 /** 上传阶段在界面上的稳定顺序（A05）。 */

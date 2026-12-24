@@ -37,7 +37,10 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiHighlightReview
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiSummaryChapter
 import com.pockt48.lrc_to_cc_video.domain.model.SharedLink
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
+import com.pockt48.lrc_to_cc_video.ui.ai.AiCloudRecoveryPhase
 import com.pockt48.lrc_to_cc_video.ui.ai.AiEvent
+import com.pockt48.lrc_to_cc_video.ui.ai.AiNotice
+import com.pockt48.lrc_to_cc_video.ui.ai.AiNoticeTone
 import com.pockt48.lrc_to_cc_video.ui.ai.AiScreen
 import com.pockt48.lrc_to_cc_video.ui.ai.AiWorkspaceUiState
 import com.pockt48.lrc_to_cc_video.ui.theme.WorkspaceSpacing
@@ -81,7 +84,15 @@ internal fun resolveAiPanelTaskScope(editor: EditorUiState, ai: AiWorkspaceUiSta
     val activeScope = ai.activeScope
     if (activeScope == null || bindingScope != activeScope) return AiPanelTaskScope.Other
     if (editor.projectId == null || editor.projectId != projectId) return AiPanelTaskScope.Other
-    val boundAsset = ai.source.asset ?: return AiPanelTaskScope.Unbound
+    val boundAsset = ai.source.asset
+    if (boundAsset == null) {
+        val liveId = editor.aiProjectLiveId()
+        return if (liveId != null && ai.cloud.liveId == liveId) {
+            AiPanelTaskScope.CurrentProject
+        } else {
+            AiPanelTaskScope.Unbound
+        }
+    }
     val currentVideo = editor.video
     if (currentVideo == null) {
         // 可下载回放链接项目仅允许与当前链接 liveId 对应的回放素材任务绑定；
@@ -124,6 +135,21 @@ internal fun AiPanelContent(
             ?: ai.source.error?.takeIf { it.isNotBlank() }
     } else null
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.medium)) {
+        if (bound && aiState != null && aiState.cloud.phase == AiCloudRecoveryPhase.Failed &&
+            aiState.cloud.liveId != null && aiState.job.result != null
+        ) {
+            AiNotice(
+                text = aiState.cloud.message ?: "暂时无法确认云端状态，当前显示上次缓存结果",
+                tone = AiNoticeTone.Warning,
+                modifier = Modifier.testTag("ai-panel-cloud-cache"),
+            ) {
+                TextButton(
+                    onClick = { callbacks.onAiEvent?.invoke(AiEvent.RetryCloudHistory) },
+                    enabled = callbacks.onAiEvent != null,
+                    modifier = Modifier.testTag("ai-panel-cloud-retry"),
+                ) { Text("重新查询云端") }
+            }
+        }
         when (stage) {
             AiPanelStage.Disabled -> AiPanelMessage(
                 tag = "ai-panel-disabled",
@@ -244,6 +270,28 @@ internal fun AiPanelContent(
             AiPanelStage.SourceLoading -> aiState?.let {
                 AiPanelSourceLoadingContent(ai = it, callbacks = callbacks)
             }
+            AiPanelStage.CloudChecking -> AiPanelMessage(
+                tag = "ai-panel-cloud-checking",
+                title = stringResource(R.string.ai_panel_cloud_checking_title),
+                body = aiState?.cloud?.message ?: stringResource(R.string.ai_panel_cloud_checking_body),
+                primary = stringResource(R.string.ai_panel_cloud_checking_retry),
+                onPrimary = if (callbacks.onAiEvent != null) {
+                    { callbacks.onAiEvent.invoke(AiEvent.RetryCloudHistory) }
+                } else null,
+                secondary = stringResource(R.string.ai_panel_back_to_editor),
+                onSecondary = callbacks.onContinueEditing,
+            )
+            AiPanelStage.CloudFailed -> AiPanelMessage(
+                tag = "ai-panel-cloud-failed",
+                title = stringResource(R.string.ai_panel_cloud_failed_title),
+                body = aiState?.cloud?.message ?: stringResource(R.string.ai_panel_cloud_failed_body),
+                primary = stringResource(R.string.ai_panel_cloud_failed_retry),
+                onPrimary = if (callbacks.onAiEvent != null) {
+                    { callbacks.onAiEvent.invoke(AiEvent.RetryCloudHistory) }
+                } else null,
+                secondary = stringResource(R.string.ai_panel_back_to_editor),
+                onSecondary = callbacks.onContinueEditing,
+            )
             AiPanelStage.SourceConfirm -> aiState?.let {
                 AiPanelSourceConfirmContent(state = state, ai = it, callbacks = callbacks)
             }

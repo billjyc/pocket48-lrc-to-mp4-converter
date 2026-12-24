@@ -110,6 +110,7 @@ internal fun EditorScreen(
     val state by model.uiState.collectAsStateWithLifecycle()
     val templateState by templates.uiState.collectAsStateWithLifecycle()
     val aiState by aiWorkspace.uiState.collectAsStateWithLifecycle()
+    val projectLiveId = state.aiProjectLiveId()
     var askedNotifications by rememberSaveable { mutableStateOf(false) }
 
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -298,6 +299,33 @@ internal fun EditorScreen(
                 aiWorkspace.onForeground(false)
             }
         }
+    }
+    LaunchedEffect(
+        page,
+        state.panel,
+        state.ready,
+        state.projectId,
+        projectLiveId,
+        state.video?.id,
+        state.video?.fingerprint,
+        aiState.serviceEnabled,
+        aiState.session,
+    ) {
+        val aiVisible = page == WorkspacePage.Ai || (page == WorkspacePage.Style && state.panel == Panel.Ai)
+        if (!aiVisible || !aiState.serviceEnabled || !state.ready) return@LaunchedEffect
+        val projectId = state.projectId ?: return@LaunchedEffect
+        val liveId = projectLiveId ?: return@LaunchedEffect
+        aiWorkspace.onEvent(
+            AiEvent.CheckCloudHistory(
+                liveId = liveId,
+                projectId = projectId,
+                asset = state.video,
+                danmakuSnapshot = buildProjectDanmakuSnapshot(
+                    state.document?.comments.orEmpty(),
+                    state.style.offsetMs,
+                ),
+            ),
+        )
     }
     var handledImportRevision by rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
     LaunchedEffect(state.importRevision) {
@@ -761,6 +789,7 @@ internal fun EditorScreen(
                                 state.document?.comments.orEmpty(),
                                 state.style.offsetMs,
                             ),
+                            liveId = projectLiveId,
                         )
                     })
                     link != null && state.replayDownloadable -> ({
@@ -775,6 +804,7 @@ internal fun EditorScreen(
                                 ),
                             ),
                         )
+                        // LinkSubmitted 会先检查云端历史；只有确认无历史或旧服务端不支持时才进入下载与分析。
                     })
                     else -> null
                 },

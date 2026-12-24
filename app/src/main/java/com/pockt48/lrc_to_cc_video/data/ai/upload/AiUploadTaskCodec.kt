@@ -133,13 +133,28 @@ internal object AiUploadTaskCodec {
         JSONObject()
             .put("danmaku", encodeDanmaku(request.danmaku))
             .put("options", encodeOptions(request.options))
+            .apply { request.liveId?.let { put("live_id", it) } }
 
     private fun decodeRequest(obj: JSONObject): AiAudioUploadRequest {
-        AiJson.checkKeys(obj, setOf("danmaku", "options"))
+        AiJson.checkKeys(
+            obj,
+            required = setOf("danmaku", "options"),
+            optional = setOf("live_id"),
+        )
+        val liveId = if (obj.has("live_id") && !obj.isNull("live_id")) {
+            AiJson.string(obj, "live_id").also {
+                if (!com.pockt48.lrc_to_cc_video.domain.ai.model.AiLiveLookupRules.isValidLiveId(it)) {
+                    throw AiContractException("live_id 非法")
+                }
+            }
+        } else {
+            null
+        }
         return AiAudioUploadRequest(
             assetId = "",
             danmaku = decodeDanmaku(AiJson.objectValue(obj, "danmaku")),
             options = decodeOptions(AiJson.objectValue(obj, "options")),
+            liveId = liveId,
         )
     }
 

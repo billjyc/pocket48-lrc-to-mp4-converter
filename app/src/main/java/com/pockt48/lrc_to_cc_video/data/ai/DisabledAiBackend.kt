@@ -5,10 +5,15 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudioUploadRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCallResult
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilities
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilitiesState
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudHighlightReview
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewBatchUpdate
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewSnapshot
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateJobRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiFailure
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobSnapshot
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobStatus
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLiveLookup
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReanalysisRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiServiceAddress
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiSessionState
@@ -78,6 +83,23 @@ internal class DisabledAiRepository : AiRepository {
     override suspend fun jobSnapshot(jobId: String): AiJobSnapshot? = null
 
     override suspend fun syncJob(jobId: String): AiCallResult<AiJobSnapshot> = disabled
+
+    override suspend fun lookupByLive(liveId: String): AiCallResult<AiLiveLookup> = disabled
+
+    override suspend fun highlightReviews(jobId: String): AiCallResult<AiCloudReviewSnapshot> = disabled
+
+    override suspend fun updateHighlightReview(
+        jobId: String,
+        highlightId: String,
+        requestId: String,
+        request: AiCloudReviewUpdate,
+    ): AiCallResult<AiCloudHighlightReview> = disabled
+
+    override suspend fun updateHighlightReviews(
+        jobId: String,
+        requestId: String,
+        request: AiCloudReviewBatchUpdate,
+    ): AiCallResult<AiCloudReviewSnapshot> = disabled
 
     companion object {
         const val CAPABILITY = "ai_service_disabled"

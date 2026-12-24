@@ -11,11 +11,18 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudioDeclare
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCallResult
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilities
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilitiesState
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudHighlightReview
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewBatchUpdate
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewSnapshot
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateJobRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmaku
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiFailure
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobSnapshot
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobStatus
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLiveLookup
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLiveLookupRules
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLiveLookupStatus
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLoginRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiOperationKind
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReanalysisRequest
@@ -504,6 +511,193 @@ internal class DefaultAiRepository(
     override suspend fun syncJob(jobId: String): AiCallResult<AiJobSnapshot> {
         if (jobId.isBlank()) return AiCallResult.Failure(AiFailure.InvalidRequest("任务 ID 为空"))
         return authorizedCall { auth -> syncJobForSession(auth, jobId) }
+    }
+
+    override suspend fun lookupByLive(liveId: String): AiCallResult<AiLiveLookup> {
+        if (!AiLiveLookupRules.isValidLiveId(liveId)) {
+            return AiCallResult.Failure(AiFailure.InvalidRequest("直播 ID 非法"))
+        }
+        return authorizedCall { auth ->
+            when (val response = api.lookupAnalysisByLive(auth.scope.server, auth.token, liveId)) {
+                is AiCallResult.Failure -> response
+                is AiCallResult.Success -> {
+                    val lookup = response.value
+                    if (lookup.liveId != liveId) {
+                        return@authorizedCall AiCallResult.Failure(
+                            AiFailure.InvalidResponse("直播 ID 不一致"),
+                        )
+                    }
+                    if (lookup.status == AiLiveLookupStatus.NotFound) {
+                        return@authorizedCall AiCallResult.Success(lookup)
+                    }
+                    val merged = mergeLookupSnapshot(auth.scope, lookup)
+                    when (merged) {
+                        is AiCallResult.Failure -> merged
+                        is AiCallResult.Success -> AiCallResult.Success(
+                            lookup.copy(snapshot = merged.value),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    override suspend fun highlightReviews(jobId: String): AiCallResult<AiCloudReviewSnapshot> {
+        if (jobId.isBlank()) return AiCallResult.Failure(AiFailure.InvalidRequest("任务 ID 为空"))
+        return authorizedCall { auth ->
+            when (val result = api.highlightReviews(auth.scope.server, auth.token, jobId)) {
+                is AiCallResult.Failure -> result
+                is AiCallResult.Success -> {
+                    if (result.value.jobId != jobId) {
+                        AiCallResult.Failure(AiFailure.InvalidResponse("任务 ID 不一致"))
+                    } else {
+                        result
+                    }
+                }
+            }
+        }
+    }
+
+    override suspend fun updateHighlightReview(
+        jobId: String,
+        highlightId: String,
+        requestId: String,
+        request: AiCloudReviewUpdate,
+    ): AiCallResult<AiCloudHighlightReview> {
+        if (jobId.isBlank() || highlightId.isBlank()) {
+            return AiCallResult.Failure(AiFailure.InvalidRequest("任务或高光 ID 为空"))
+        }
+        if (!AiJsonCodec.isValidIdempotencyKey(requestId)) {
+            return AiCallResult.Failure(AiFailure.InvalidRequest("Idempotency-Key 非法"))
+        }
+        val encoded = encodeOrFailure { AiJsonCodec.encodeHighlightReviewUpdate(request) }
+        if (encoded is AiCallResult.Failure) return encoded
+        return authorizedCall { auth ->
+            when (
+                val result = api.updateHighlightReview(
+                    server = auth.scope.server,
+                    accessToken = auth.token,
+                    jobId = jobId,
+                    highlightId = highlightId,
+                    idempotencyKey = requestId,
+                    request = request,
+                )
+            ) {
+                is AiCallResult.Failure -> result
+                is AiCallResult.Success -> {
+                    if (result.value.highlightId != highlightId) {
+                        AiCallResult.Failure(AiFailure.InvalidResponse("高光 ID 不一致"))
+                    } else {
+                        result
+                    }
+                }
+            }
+        }
+    }
+
+    override suspend fun updateHighlightReviews(
+        jobId: String,
+        requestId: String,
+        request: AiCloudReviewBatchUpdate,
+    ): AiCallResult<AiCloudReviewSnapshot> {
+        if (jobId.isBlank()) return AiCallResult.Failure(AiFailure.InvalidRequest("任务 ID 为空"))
+        if (!AiJsonCodec.isValidIdempotencyKey(requestId)) {
+            return AiCallResult.Failure(AiFailure.InvalidRequest("Idempotency-Key 非法"))
+        }
+        if (request.reviews.isEmpty() || request.reviews.size > 100) {
+            return AiCallResult.Failure(AiFailure.InvalidRequest("批量审核条目数量非法"))
+        }
+        if (request.reviews.map { it.highlightId }.toSet().size != request.reviews.size) {
+            return AiCallResult.Failure(AiFailure.InvalidRequest("批量审核 highlight_id 重复"))
+        }
+        val encoded = encodeOrFailure { AiJsonCodec.encodeHighlightReviewBatchUpdate(request) }
+        if (encoded is AiCallResult.Failure) return encoded
+        return authorizedCall { auth ->
+            when (
+                val result = api.updateHighlightReviews(
+                    server = auth.scope.server,
+                    accessToken = auth.token,
+                    jobId = jobId,
+                    idempotencyKey = requestId,
+                    request = request,
+                )
+            ) {
+                is AiCallResult.Failure -> result
+                is AiCallResult.Success -> {
+                    if (result.value.jobId != jobId) {
+                        AiCallResult.Failure(AiFailure.InvalidResponse("任务 ID 不一致"))
+                    } else {
+                        result
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun mergeLookupSnapshot(
+        scope: AiAccountScope,
+        lookup: AiLiveLookup,
+    ): AiCallResult<AiJobSnapshot> {
+        val jobId = lookup.jobId
+            ?: return AiCallResult.Failure(AiFailure.InvalidResponse("缺少任务 ID"))
+        val jobState = lookup.jobStatus
+            ?: return AiCallResult.Failure(AiFailure.InvalidResponse("缺少任务状态"))
+        val revision = lookup.revision
+            ?: return AiCallResult.Failure(AiFailure.InvalidResponse("缺少 revision"))
+        val resultVersion = lookup.resultVersion
+            ?: return AiCallResult.Failure(AiFailure.InvalidResponse("缺少 result_version"))
+        val modules = lookup.modules
+            ?: return AiCallResult.Failure(AiFailure.InvalidResponse("缺少模块状态"))
+        val status = AiJobStatus(
+            schemaVersion = 1,
+            jobId = jobId,
+            status = jobState,
+            revision = revision,
+            resultVersion = resultVersion,
+            progress = null,
+            modules = modules,
+            warnings = lookup.warnings,
+            error = lookup.error,
+        )
+        val outcome = try {
+            snapshotMutex.withLock {
+                val existing = snapshots.load(scope, jobId)
+                val expectedSource = existing?.source ?: lookup.result?.let(AiSourceIdentity::from)
+                val afterStatus = when (
+                    val applied = AiJobSnapshotRules.applyStatus(
+                        existing = existing,
+                        status = status,
+                        expectedSource = expectedSource,
+                        nowMs = clock(),
+                    )
+                ) {
+                    is AiStatusApplyResult.Rejected -> return@withLock LookupMerge.Rejected(applied.reason)
+                    is AiStatusApplyResult.Stale -> applied.snapshot
+                    is AiStatusApplyResult.Accepted -> applied.snapshot
+                }
+                var merged = afterStatus
+                if (lookup.result != null) {
+                    when (val applied = AiJobSnapshotRules.applyResult(merged, lookup.result, clock())) {
+                        is AiResultApplyResult.Rejected -> return@withLock LookupMerge.Rejected(applied.reason)
+                        is AiResultApplyResult.Stale -> merged = applied.snapshot
+                        is AiResultApplyResult.Accepted -> merged = applied.snapshot
+                    }
+                }
+                snapshots.save(scope, merged)
+                LookupMerge.Accepted(merged)
+            }
+        } catch (error: IOException) {
+            return AiCallResult.Failure(AiFailure.LocalStorage("任务快照写入失败"))
+        }
+        return when (outcome) {
+            is LookupMerge.Accepted -> AiCallResult.Success(outcome.snapshot)
+            is LookupMerge.Rejected -> AiCallResult.Failure(AiFailure.InvalidResponse(outcome.reason))
+        }
+    }
+
+    private sealed interface LookupMerge {
+        data class Accepted(val snapshot: AiJobSnapshot) : LookupMerge
+        data class Rejected(val reason: String) : LookupMerge
     }
 
     private suspend fun syncJobForSession(

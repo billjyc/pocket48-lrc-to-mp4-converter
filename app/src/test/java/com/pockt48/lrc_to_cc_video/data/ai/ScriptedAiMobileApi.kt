@@ -6,8 +6,13 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAnalysisResult
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudioDeclare
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCallResult
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCapabilities
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudHighlightReview
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewBatchUpdate
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewSnapshot
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateJobRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobStatus
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLiveLookup
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLoginRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReanalysisRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiServiceAddress
@@ -43,6 +48,35 @@ internal data class ReanalyzeCall(
     val request: AiReanalysisRequest,
 )
 
+internal data class LookupByLiveCall(
+    val server: AiServiceAddress,
+    val token: String,
+    val liveId: String,
+)
+
+internal data class HighlightReviewsCall(
+    val server: AiServiceAddress,
+    val token: String,
+    val jobId: String,
+)
+
+internal data class UpdateHighlightReviewCall(
+    val server: AiServiceAddress,
+    val token: String,
+    val jobId: String,
+    val highlightId: String,
+    val idempotencyKey: String,
+    val request: AiCloudReviewUpdate,
+)
+
+internal data class UpdateHighlightReviewsCall(
+    val server: AiServiceAddress,
+    val token: String,
+    val jobId: String,
+    val idempotencyKey: String,
+    val request: AiCloudReviewBatchUpdate,
+)
+
 internal class ScriptedAiMobileApi : AiMobileApi {
     val loginCalls = mutableListOf<Pair<AiServiceAddress, AiLoginRequest>>()
     val logoutCalls = mutableListOf<Pair<AiServiceAddress, String>>()
@@ -53,9 +87,13 @@ internal class ScriptedAiMobileApi : AiMobileApi {
     val createCalls = mutableListOf<CreateCall>()
     val statusCalls = mutableListOf<Pair<AiServiceAddress, String>>()
     val resultCalls = mutableListOf<Pair<AiServiceAddress, String>>()
+    val lookupByLiveCalls = mutableListOf<LookupByLiveCall>()
     val retryCalls = mutableListOf<JobKeyCall>()
     val cancelCalls = mutableListOf<JobKeyCall>()
     val reanalyzeCalls = mutableListOf<ReanalyzeCall>()
+    val highlightReviewsCalls = mutableListOf<HighlightReviewsCall>()
+    val updateHighlightReviewCalls = mutableListOf<UpdateHighlightReviewCall>()
+    val updateHighlightReviewsCalls = mutableListOf<UpdateHighlightReviewsCall>()
 
     var onLogin: suspend (AiServiceAddress, AiLoginRequest) -> AiCallResult<AiAccessToken> = { _, _ ->
         AiCallResult.Failure(com.pockt48.lrc_to_cc_video.domain.ai.model.AiFailure.InvalidRequest("未配置登录"))
@@ -84,6 +122,9 @@ internal class ScriptedAiMobileApi : AiMobileApi {
     var onResult: suspend (AiServiceAddress, String, String) -> AiCallResult<AiAnalysisResult> = { _, _, _ ->
         AiCallResult.Failure(com.pockt48.lrc_to_cc_video.domain.ai.model.AiFailure.InvalidRequest("未配置结果"))
     }
+    var onLookupByLive: suspend (AiServiceAddress, String, String) -> AiCallResult<AiLiveLookup> = { _, _, _ ->
+        AiCallResult.Failure(com.pockt48.lrc_to_cc_video.domain.ai.model.AiFailure.InvalidRequest("未配置历史查询"))
+    }
     var onRetry: suspend (AiServiceAddress, String, String, String) -> AiCallResult<AiJobStatus> = { _, _, _, _ ->
         AiCallResult.Failure(com.pockt48.lrc_to_cc_video.domain.ai.model.AiFailure.InvalidRequest("未配置重试"))
     }
@@ -94,6 +135,29 @@ internal class ScriptedAiMobileApi : AiMobileApi {
         { _, _, _, _, _ ->
             AiCallResult.Failure(com.pockt48.lrc_to_cc_video.domain.ai.model.AiFailure.InvalidRequest("未配置重分析"))
         }
+    var onHighlightReviews: suspend (AiServiceAddress, String, String) -> AiCallResult<AiCloudReviewSnapshot> =
+        { _, _, _ ->
+            AiCallResult.Failure(com.pockt48.lrc_to_cc_video.domain.ai.model.AiFailure.InvalidRequest("未配置云端审核读取"))
+        }
+    var onUpdateHighlightReview: suspend (
+        AiServiceAddress,
+        String,
+        String,
+        String,
+        String,
+        AiCloudReviewUpdate,
+    ) -> AiCallResult<AiCloudHighlightReview> = { _, _, _, _, _, _ ->
+        AiCallResult.Failure(com.pockt48.lrc_to_cc_video.domain.ai.model.AiFailure.InvalidRequest("未配置云端审核更新"))
+    }
+    var onUpdateHighlightReviews: suspend (
+        AiServiceAddress,
+        String,
+        String,
+        String,
+        AiCloudReviewBatchUpdate,
+    ) -> AiCallResult<AiCloudReviewSnapshot> = { _, _, _, _, _ ->
+        AiCallResult.Failure(com.pockt48.lrc_to_cc_video.domain.ai.model.AiFailure.InvalidRequest("未配置云端批量审核更新"))
+    }
 
     override suspend fun login(server: AiServiceAddress, request: AiLoginRequest): AiCallResult<AiAccessToken> {
         loginCalls += server to request
@@ -166,6 +230,15 @@ internal class ScriptedAiMobileApi : AiMobileApi {
         return onResult(server, accessToken, jobId)
     }
 
+    override suspend fun lookupAnalysisByLive(
+        server: AiServiceAddress,
+        accessToken: String,
+        liveId: String,
+    ): AiCallResult<AiLiveLookup> {
+        lookupByLiveCalls += LookupByLiveCall(server, accessToken, liveId)
+        return onLookupByLive(server, accessToken, liveId)
+    }
+
     override suspend fun retryJob(
         server: AiServiceAddress,
         accessToken: String,
@@ -195,5 +268,50 @@ internal class ScriptedAiMobileApi : AiMobileApi {
     ): AiCallResult<AiJobStatus> {
         reanalyzeCalls += ReanalyzeCall(server, accessToken, jobId, idempotencyKey, request)
         return onReanalyze(server, accessToken, jobId, idempotencyKey, request)
+    }
+
+    override suspend fun highlightReviews(
+        server: AiServiceAddress,
+        accessToken: String,
+        jobId: String,
+    ): AiCallResult<AiCloudReviewSnapshot> {
+        highlightReviewsCalls += HighlightReviewsCall(server, accessToken, jobId)
+        return onHighlightReviews(server, accessToken, jobId)
+    }
+
+    override suspend fun updateHighlightReview(
+        server: AiServiceAddress,
+        accessToken: String,
+        jobId: String,
+        highlightId: String,
+        idempotencyKey: String,
+        request: AiCloudReviewUpdate,
+    ): AiCallResult<AiCloudHighlightReview> {
+        updateHighlightReviewCalls += UpdateHighlightReviewCall(
+            server,
+            accessToken,
+            jobId,
+            highlightId,
+            idempotencyKey,
+            request,
+        )
+        return onUpdateHighlightReview(server, accessToken, jobId, highlightId, idempotencyKey, request)
+    }
+
+    override suspend fun updateHighlightReviews(
+        server: AiServiceAddress,
+        accessToken: String,
+        jobId: String,
+        idempotencyKey: String,
+        request: AiCloudReviewBatchUpdate,
+    ): AiCallResult<AiCloudReviewSnapshot> {
+        updateHighlightReviewsCalls += UpdateHighlightReviewsCall(
+            server,
+            accessToken,
+            jobId,
+            idempotencyKey,
+            request,
+        )
+        return onUpdateHighlightReviews(server, accessToken, jobId, idempotencyKey, request)
     }
 }

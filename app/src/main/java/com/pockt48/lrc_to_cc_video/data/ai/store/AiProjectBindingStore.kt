@@ -76,6 +76,16 @@ internal class FileAiProjectBindingStore(
             }
         }
 
+    override suspend fun loadByLive(scope: AiAccountScope, liveId: String): AiProjectBinding? =
+        withContext(ioDispatcher) {
+            mutex.withLock {
+                readAll(scopeDirectory(scope))
+                    .map { it.binding }
+                    .filter { it.liveId == liveId && it.jobId != null }
+                    .maxByOrNull { it.updatedAtMs }
+            }
+        }
+
     override suspend fun listPending(scope: AiAccountScope): List<AiProjectBinding> =
         withContext(ioDispatcher) {
             mutex.withLock {
@@ -113,7 +123,7 @@ internal class FileAiProjectBindingStore(
             val dir = scopeDirectory(scope)
             val found = readAll(dir).firstOrNull { it.binding.jobId == jobId } ?: return@withLock null
             val updated = found.binding.copy(
-                resultVersion = resultVersion,
+                resultVersion = maxOf(found.binding.resultVersion ?: 0L, resultVersion),
                 reviewRef = reviewRef ?: found.binding.reviewRef,
                 updatedAtMs = updatedAtMs,
             )
@@ -196,6 +206,7 @@ internal class FileAiProjectBindingStore(
         binding.jobId?.let { put("job_id", it) }
         binding.resultVersion?.let { put("result_version", it) }
         binding.reviewRef?.let { put("review_ref", it) }
+        binding.liveId?.let { put("live_id", it) }
         put("updated_at_ms", binding.updatedAtMs)
     }.toString().toByteArray(Charsets.UTF_8)
 
@@ -211,6 +222,7 @@ internal class FileAiProjectBindingStore(
             jobId = json.optString("job_id").takeIf { it.isNotBlank() },
             resultVersion = if (json.has("result_version")) json.getLong("result_version") else null,
             reviewRef = json.optString("review_ref").takeIf { it.isNotBlank() },
+            liveId = json.optString("live_id").takeIf { it.isNotBlank() },
             updatedAtMs = json.optLong("updated_at_ms", 0L),
         )
     }
@@ -251,6 +263,13 @@ internal class InMemoryAiProjectBindingStore : AiProjectBindingStore {
             records.filterKeys { it.first == scope.key() }.values.firstOrNull { it.jobId == jobId }
         }
 
+    override suspend fun loadByLive(scope: AiAccountScope, liveId: String): AiProjectBinding? =
+        mutex.withLock {
+            records.filterKeys { it.first == scope.key() }.values
+                .filter { it.liveId == liveId && it.jobId != null }
+                .maxByOrNull { it.updatedAtMs }
+        }
+
     override suspend fun listPending(scope: AiAccountScope): List<AiProjectBinding> =
         mutex.withLock {
             records.filterKeys { it.first == scope.key() }.values.filter { it.taskId == null }
@@ -276,7 +295,7 @@ internal class InMemoryAiProjectBindingStore : AiProjectBindingStore {
         val entry = records.entries.firstOrNull { it.key.first == scope.key() && it.value.jobId == jobId }
             ?: return@withLock null
         val updated = entry.value.copy(
-            resultVersion = resultVersion,
+            resultVersion = maxOf(entry.value.resultVersion ?: 0L, resultVersion),
             reviewRef = reviewRef ?: entry.value.reviewRef,
             updatedAtMs = updatedAtMs,
         )

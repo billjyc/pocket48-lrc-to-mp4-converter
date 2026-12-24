@@ -18,6 +18,8 @@ internal data class AiAudioUploadRequest(
     val assetId: String,
     val danmaku: AiDanmaku = AiDanmaku.None,
     val options: AiCreateOptions = AiCreateOptions(language = "zh", highlights = true),
+    /** AI-04：回放素材对应的直播 ID，用于创建任务时写入云端历史索引。 */
+    val liveId: String? = null,
 )
 
 internal enum class AiUploadTaskPhase(val wireValue: String) {

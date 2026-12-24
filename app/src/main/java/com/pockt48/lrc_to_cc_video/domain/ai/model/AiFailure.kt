@@ -71,4 +71,12 @@ internal object AiErrorCodes {
     const val OneJobLimitReached = "one_job_limit_reached"
     const val AuthorizationExpired = "authorization_expired"
     const val AuthorizationRevoked = "authorization_revoked"
+    const val AuthorizationScopeMismatch = "authorization_scope_mismatch"
+    const val AuthorizationGateUnavailable = "authorization_gate_unavailable"
+    const val RestoreSafetyGate = "restore_safety_gate"
+    const val UnsupportedFeature = "unsupported_feature"
+    const val ReviewConflict = "review_conflict"
+    const val ResultVersionConflict = "result_version_conflict"
+    const val HighlightNotFound = "highlight_not_found"
+    const val InvalidRange = "invalid_range"
 }

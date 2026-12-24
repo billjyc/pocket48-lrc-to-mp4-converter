@@ -518,6 +518,31 @@ class AiPanelWorkflowTest {
     }
 
     @Test
+    fun cloudReviewLoadingShowsNoticeAndHidesUnmergedLocators() {
+        val editorState = mutableStateOf(editor())
+        val loading = bound(AiTestStates.resultsState(), editorState.value).copy(
+            review = AiTestStates.resultsState().review.copy(loading = true),
+        )
+        val ai = mutableStateOf(loading)
+        setPanel(
+            editorState,
+            ai,
+            callbacks(onLocateHighlight = {}, onLocateChapter = { _, _ -> }),
+        )
+        compose.onNodeWithTag("ai-panel-result").assertIsDisplayed()
+        compose.onNodeWithTag("ai-panel-review-loading").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("正在加载云端审核状态…").assertExists()
+        compose.onNodeWithTag("ai-panel-locate-highlight-h1").assertDoesNotExist()
+
+        compose.runOnIdle {
+            ai.value = bound(AiTestStates.resultsState(), editorState.value)
+        }
+        compose.waitForIdle()
+        compose.onNodeWithTag("ai-panel-review-loading").assertDoesNotExist()
+        compose.onNodeWithTag("ai-panel-locate-highlight-h1").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
     fun offlineCachedResultShowsNoticeAndResyncsWithoutCreatingTask() {
         val editorState = mutableStateOf(editor())
         val offline = bound(

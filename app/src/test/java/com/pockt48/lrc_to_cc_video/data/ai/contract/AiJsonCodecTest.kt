@@ -1,15 +1,22 @@
 package com.pockt48.lrc_to_cc_video.data.ai.contract
 
 import com.pockt48.lrc_to_cc_video.data.ai.AiTestFixtures
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudHighlightReview
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewBatchItem
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewBatchUpdate
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateOptions
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmaku
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmakuItem
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiHighlightCategory
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobState
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLiveLookupStatus
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLoginRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiModuleState
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiPreferences
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReviewBudget
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReviewStatus
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiTimeRange
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -21,6 +28,83 @@ import org.junit.Test
 
 class AiJsonCodecTest {
     private val examples = AiTestFixtures.examples()
+
+    @Test
+    fun createSourceOmitsLiveIdForOldClientsAndSerializesItWhenPresent() {
+        val legacy = AiJsonCodec.encodeCreateJob(examples.create)
+        assertFalse(JSONObject(legacy).getJSONObject("source").has("live_id"))
+        assertEquals(examples.create, AiJsonCodec.decodeCreateJob(legacy))
+
+        val liveId = "1341159893559480320"
+        val request = examples.create.copy(
+            source = examples.create.source.copy(liveId = liveId),
+        )
+        val encoded = JSONObject(AiJsonCodec.encodeCreateJob(request))
+        assertEquals(liveId, encoded.getJSONObject("source").getString("live_id"))
+        assertEquals(request, AiJsonCodec.decodeCreateJob(encoded.toString()))
+        assertThrows(AiContractException::class.java) {
+            AiJsonCodec.encodeCreateJob(
+                examples.create.copy(source = examples.create.source.copy(liveId = "bad.id")),
+            )
+        }
+    }
+
+    @Test
+    fun decodesLiveLookupStatesAndValidatesResultConsistency() {
+        val liveId = "1341159893559480320"
+        val notFound = AiJsonCodec.decodeLiveLookup(
+            """{"schema_version":1,"live_id":"$liveId","status":"not_found"}""",
+        )
+        assertEquals(liveId, notFound.liveId)
+        assertEquals(AiLiveLookupStatus.NotFound, notFound.status)
+        assertNull(notFound.jobId)
+
+        val status = examples.statusV2.copy(
+            jobId = "job_live",
+            status = AiJobState.Completed,
+            revision = 12L,
+            resultVersion = 2L,
+            warnings = emptyList(),
+            error = null,
+        )
+        val result = examples.resultV2.copy(jobId = "job_live", resultVersion = 2L)
+        val completedJson = JSONObject()
+            .put("schema_version", 1)
+            .put("live_id", liveId)
+            .put("status", "completed")
+            .put("job_id", "job_live")
+            .put("job_status", "completed")
+            .put("revision", 12)
+            .put("result_version", 2)
+            .put("modules", JSONObject(AiJsonCodec.encodeStatus(status)).getJSONObject("modules"))
+            .put("warnings", JSONArray())
+            .put("result", JSONObject(AiJsonCodec.encodeResult(result)))
+        val completed = AiJsonCodec.decodeLiveLookup(completedJson.toString())
+        assertEquals(AiLiveLookupStatus.Completed, completed.status)
+        assertEquals(AiJobState.Completed, completed.jobStatus)
+        assertEquals("job_live", completed.jobId)
+        assertEquals(2L, completed.resultVersion)
+        assertEquals("回应观众", completed.result?.highlights?.single()?.title)
+
+        completedJson
+            .put("status", "pending")
+            .put("job_status", "queued")
+            .put("result_version", 0)
+            .remove("result")
+        val pendingLookup = AiJsonCodec.decodeLiveLookup(completedJson.toString())
+        assertEquals(AiLiveLookupStatus.Pending, pendingLookup.status)
+        assertEquals(AiJobState.Queued, pendingLookup.jobStatus)
+        assertNull(pendingLookup.result)
+
+        assertThrows(AiContractException::class.java) {
+            AiJsonCodec.decodeLiveLookup(
+                completedJson.put("status", "completed").put("result_version", 0).toString(),
+            )
+        }
+        assertThrows(AiContractException::class.java) {
+            AiJsonCodec.decodeLiveLookup("""{"schema_version":1,"live_id":"bad.id","status":"not_found"}""")
+        }
+    }
 
     @Test
     fun parsesAllPhase11ExamplesWithExactFields() {
@@ -327,6 +411,162 @@ class AiJsonCodecTest {
         }
         assertThrows(AiContractException::class.java) {
             AiJsonCodec.decodeToken("""{"access_token":"t","token_type":"Basic","expires_at_ms":1}""")
+        }
+    }
+
+    @Test
+    fun encodesAndDecodesCloudHighlightReviewContractStrictly() {
+        val update = AiCloudReviewUpdate(
+            expectedReviewVersion = 2,
+            baseResultVersion = 3,
+            status = AiReviewStatus.Adopted,
+            edited = AiTimeRange(12_000, 30_000),
+        )
+        val encoded = JSONObject(AiJsonCodec.encodeHighlightReviewUpdate(update))
+        assertEquals(
+            setOf(
+                "expected_review_version",
+                "base_result_version",
+                "status",
+                "edited_start_ms",
+                "edited_end_ms",
+            ),
+            encoded.keys().asSequence().toSet(),
+        )
+        assertEquals(2L, encoded.getLong("expected_review_version"))
+        assertEquals(3L, encoded.getLong("base_result_version"))
+        assertEquals("adopted", encoded.getString("status"))
+        assertEquals(12_000L, encoded.getLong("edited_start_ms"))
+
+        val cleared = JSONObject(
+            AiJsonCodec.encodeHighlightReviewUpdate(update.copy(edited = null)),
+        )
+        assertEquals(
+            setOf("expected_review_version", "base_result_version", "status"),
+            cleared.keys().asSequence().toSet(),
+        )
+        assertThrows(AiContractException::class.java) {
+            AiJsonCodec.encodeHighlightReviewUpdate(update.copy(edited = AiTimeRange(20, 10)))
+        }
+        assertThrows(AiContractException::class.java) {
+            AiJsonCodec.encodeHighlightReviewUpdate(update.copy(baseResultVersion = 0))
+        }
+
+        val snapshot = AiJsonCodec.decodeHighlightReviews(
+            """{"schema_version":1,"job_id":"job_1","result_version":3,"reviews":[{"highlight_id":"h1","status":"adopted","edited_start_ms":12000,"edited_end_ms":30000,"base_result_version":2,"result_version":3,"review_version":4,"updated_at_ms":99},{"highlight_id":"h2","status":"pending","base_result_version":3,"result_version":3,"review_version":1,"updated_at_ms":98,"conflict":"range_invalid"}]}""",
+        )
+        assertEquals("job_1", snapshot.jobId)
+        assertEquals(3L, snapshot.resultVersion)
+        assertEquals(2, snapshot.reviews.size)
+        assertEquals(
+            AiCloudHighlightReview(
+                highlightId = "h1",
+                status = AiReviewStatus.Adopted,
+                edited = AiTimeRange(12_000, 30_000),
+                baseResultVersion = 2,
+                resultVersion = 3,
+                reviewVersion = 4,
+                updatedAtMs = 99,
+            ),
+            snapshot.reviews[0],
+        )
+        assertEquals("range_invalid", snapshot.reviews[1].conflict)
+        assertNull(snapshot.reviews[1].edited)
+        assertEquals(snapshot.reviews[0], AiJsonCodec.decodeHighlightReview(
+            """{"highlight_id":"h1","status":"adopted","edited_start_ms":12000,"edited_end_ms":30000,"base_result_version":2,"result_version":3,"review_version":4,"updated_at_ms":99}""",
+        ))
+        assertThrows(AiContractException::class.java) {
+            AiJsonCodec.decodeHighlightReviews(
+                """{"schema_version":1,"job_id":"job_1","result_version":3,"reviews":[{"highlight_id":"h1","status":"adopted","edited_start_ms":12000,"base_result_version":2,"result_version":3,"review_version":4,"updated_at_ms":99}]}""",
+            )
+        }
+        assertThrows(AiContractException::class.java) {
+            AiJsonCodec.decodeHighlightReviews(
+                """{"schema_version":1,"job_id":"job_1","result_version":3,"reviews":[],"extra":1}""",
+            )
+        }
+        assertThrows(AiContractException::class.java) {
+            AiJsonCodec.decodeHighlightReview(
+                """{"highlight_id":"h1","status":"unknown","base_result_version":2,"result_version":3,"review_version":4,"updated_at_ms":99}""",
+            )
+        }
+    }
+
+    @Test
+    fun encodesCloudHighlightReviewBatchStrictly() {
+        val request = AiCloudReviewBatchUpdate(
+            baseResultVersion = 2,
+            reviews = listOf(
+                AiCloudReviewBatchItem(
+                    highlightId = "h1",
+                    expectedReviewVersion = 1,
+                    status = AiReviewStatus.Adopted,
+                    edited = AiTimeRange(1_500, 4_500),
+                ),
+                AiCloudReviewBatchItem(
+                    highlightId = "h2",
+                    expectedReviewVersion = 0,
+                    status = AiReviewStatus.Rejected,
+                    edited = null,
+                ),
+            ),
+        )
+        val encoded = JSONObject(AiJsonCodec.encodeHighlightReviewBatchUpdate(request))
+        assertEquals(setOf("base_result_version", "reviews"), encoded.keys().asSequence().toSet())
+        assertEquals(2L, encoded.getLong("base_result_version"))
+        val reviews = encoded.getJSONArray("reviews")
+        assertEquals(2, reviews.length())
+        val adopted = reviews.getJSONObject(0)
+        assertEquals(
+            setOf(
+                "highlight_id",
+                "expected_review_version",
+                "status",
+                "edited_start_ms",
+                "edited_end_ms",
+            ),
+            adopted.keys().asSequence().toSet(),
+        )
+        assertEquals("h1", adopted.getString("highlight_id"))
+        assertEquals(1L, adopted.getLong("expected_review_version"))
+        assertEquals("adopted", adopted.getString("status"))
+        assertEquals(1_500L, adopted.getLong("edited_start_ms"))
+        assertEquals(4_500L, adopted.getLong("edited_end_ms"))
+        val rejected = reviews.getJSONObject(1)
+        assertEquals(
+            setOf("highlight_id", "expected_review_version", "status"),
+            rejected.keys().asSequence().toSet(),
+        )
+        assertEquals("rejected", rejected.getString("status"))
+
+        assertThrows(AiContractException::class.java) {
+            AiJsonCodec.encodeHighlightReviewBatchUpdate(request.copy(reviews = emptyList()))
+        }
+        assertThrows(AiContractException::class.java) {
+            AiJsonCodec.encodeHighlightReviewBatchUpdate(request.copy(baseResultVersion = 0))
+        }
+        assertThrows(AiContractException::class.java) {
+            AiJsonCodec.encodeHighlightReviewBatchUpdate(
+                request.copy(reviews = request.reviews + request.reviews.first()),
+            )
+        }
+        assertThrows(AiContractException::class.java) {
+            AiJsonCodec.encodeHighlightReviewBatchUpdate(
+                request.copy(
+                    reviews = listOf(
+                        request.reviews.first().copy(edited = AiTimeRange(4_500, 1_500)),
+                    ),
+                ),
+            )
+        }
+        assertThrows(AiContractException::class.java) {
+            AiJsonCodec.encodeHighlightReviewBatchUpdate(
+                request.copy(
+                    reviews = listOf(
+                        request.reviews.first().copy(expectedReviewVersion = -1),
+                    ),
+                ),
+            )
         }
     }
 
