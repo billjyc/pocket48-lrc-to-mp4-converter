@@ -116,8 +116,14 @@ internal fun EditorScreen(
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         uri?.let { templates.onEvent(CustomTemplateEvent.PickImage(it.toString())) }
     }
+    var pictureProject by rememberSaveable { mutableStateOf<String?>(null) }
+    val canvasPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        val owner = pictureProject
+        pictureProject = null
+        if (owner != null && uri != null) model.onEvent(EditorUiEvent.PreviewPicture(uri.toString(), owner))
+    }
     val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        uri?.let { model.onEvent(EditorUiEvent.VideoPicked(it.toString())) }
+        model.finishVideoPick(uri?.toString())
     }
     val localPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         uri?.let { model.onEvent(EditorUiEvent.CreateVideoProject(it.toString())) }
@@ -156,6 +162,7 @@ internal fun EditorScreen(
                                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly),
                             )
                         } catch (error: IllegalStateException) {
+                            model.finishVideoPick(null)
                             Log.w("EditorScreen", "Could not launch the video picker", error)
                         }
                     }
@@ -194,8 +201,11 @@ internal fun EditorScreen(
     val previewPosition = androidx.compose.runtime.key("projectPositionUs") {
         rememberSaveable(state.projectId, state.document) { mutableLongStateOf(-1) }
     }
-    val playback = androidx.compose.runtime.remember(previewPosition) { EditorPlayback(previewPosition) }
+    val playback = rememberEditorPlayback(previewPosition)
     var page by rememberSaveable { mutableStateOf(WorkspacePage.Home) }
+    if (state.document != null && (page == WorkspacePage.Style || page == WorkspacePage.Preview)) {
+        EditorOrientation(state.previewStyle.size, fullscreen = page == WorkspacePage.Preview)
+    }
     var pendingTaskDetail by rememberSaveable { mutableStateOf(false) }
     var taskDetailReturn by rememberSaveable { mutableStateOf(WorkspacePage.TaskCenter) }
     var taskCenterReturn by rememberSaveable { mutableStateOf(WorkspacePage.History) }
@@ -343,9 +353,7 @@ internal fun EditorScreen(
         // 离开工作台/全屏去其他页面时保持编辑位置但默认暂停，避免返回后自动出声。
         if (page != WorkspacePage.Style && page != WorkspacePage.Preview) playback.pause()
     }
-    LaunchedEffect(state.clip, state.preparingTimeline, playback) {
-        if (!state.preparingTimeline) playback.updateClip(state.clip)
-    }
+    ObserveExportClip(state.clip, state.preparingTimeline, playback)
     // 有可用视频时由播放器位置驱动同一时间基准，关闭按帧模拟的时钟，避免两套时钟互相覆盖。
     val videoDrivesPlayback = state.video?.available == true
     RunEditorPlayback(playback, previewActive && !videoDrivesPlayback,
@@ -410,18 +418,13 @@ internal fun EditorScreen(
         templates.onEvent(CustomTemplateEvent.Begin(state.style, fresh))
         page = WorkspacePage.TemplateEditor
     }
-    LaunchedEffect(templateState.appliedStyle, state.ready) {
-        val applied = templateState.appliedStyle
-        if (applied != null && state.ready) {
-            // D2：完整应用默认保留项目时间，只有显式勾选才覆盖；快速应用继续保留项目尺寸与时间。
-            val fullApply = page == WorkspacePage.TemplateEditor
-            model.onEvent(EditorUiEvent.ApplyTemplate(
-                applied,
-                keepProjectTiming = !fullApply || !templateState.appliedTiming,
-                keepProjectLayout = !fullApply,
-            ))
-            templates.onEvent(CustomTemplateEvent.ConsumeApplied)
-            page = if (state.document != null) WorkspacePage.Style else WorkspacePage.Home
+    val chooseTemplate: (String) -> Unit = { id ->
+        if (page == WorkspacePage.Templates && libraryFrom == WorkspacePage.Style && state.document != null) {
+            model.onEvent(EditorUiEvent.PreviewTemplate(id))
+            page = WorkspacePage.Style
+        } else {
+            model.onEvent(EditorUiEvent.PreselectTemplate(id))
+            page = WorkspacePage.Home
         }
     }
     LaunchedEffect(templateState.editReady) {
@@ -436,7 +439,6 @@ internal fun EditorScreen(
         if (page == WorkspacePage.Ai) {
             aiWorkspace.onEvent(AiEvent.Back)
         } else {
-            if (page == WorkspacePage.Preview) videoPlayer?.detachSurface()
             if (page == WorkspacePage.TaskDetail) {
                 pendingTaskDetail = false
                 taskCenter.onEvent(TaskCenterUiEvent.CloseTask)
@@ -491,8 +493,13 @@ internal fun EditorScreen(
     }
     BackHandler(enabled = page != WorkspacePage.Home && page != WorkspacePage.TemplateEditor && !relinkVisible, onBack = back)
     val openAiWorkspace: () -> Unit = {
-        if (aiState.screen == null && aiState.hasJobState) aiWorkspace.onEvent(AiEvent.ResumeTask)
-        if (EditorAiNavigation.canEnterWorkspace(aiState)) enterAiWorkspace(false)
+        val latest = aiWorkspace.uiState.value
+        if (latest.activeScope == aiState.activeScope && latest.projectId == aiState.projectId &&
+            latest.job.jobId == aiState.job.jobId && latest.job.resultVersion == aiState.job.resultVersion
+        ) {
+            if (latest.screen == null && latest.hasJobState) aiWorkspace.onEvent(AiEvent.ResumeTask)
+            if (EditorAiNavigation.canEnterWorkspace(aiWorkspace.uiState.value)) enterAiWorkspace(false)
+        }
     }
     val openAiLogin: () -> Unit = { enterAiWorkspace(true) }
     val openAiFromHome: () -> Unit = {
@@ -655,12 +662,18 @@ internal fun EditorScreen(
     LaunchedEffect(page) {
         if (page != WorkspacePage.Render) exportStarting = false
     }
-    val openExport = {
-        if (!exportStarting && !aiClipExportActive) {
+    // 冲突刷新或时间线重算可能拒绝旧界面的确认，只有已受理的单项任务才进入进度页。
+    fun showAcceptedExport() {
+        if (!exportStarting && model.uiState.value.exportInProgress) {
             exportStarting = true
             playback.pause()
             showTask()
+        }
+    }
+    val openExport = {
+        if (!exportStarting && !model.uiState.value.exportInProgress && !aiClipExportActive) {
             generate()
+            showAcceptedExport()
         }
     }
     var confirmExport by rememberSaveable { mutableStateOf(false) }
@@ -670,7 +683,7 @@ internal fun EditorScreen(
         }
     }
     val onExportRequest: (ProjectExportChoice) -> Unit = { choice ->
-        if (!state.exportInProgress && !aiClipExportActive) {
+        if (!model.uiState.value.exportInProgress && !aiClipExportActive) {
             val preview = ProjectExportRules.preview(state.projectExportInput(), choice)
             val permission = when {
                 Build.VERSION.SDK_INT == 28 && context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED ->
@@ -691,11 +704,7 @@ internal fun EditorScreen(
             if (preview.canSubmit) {
                 val isBatch = preview.choice.scope == ExportScope.Selected &&
                     preview.choice.delivery == Delivery.Separate && preview.outputCount > 1
-                if (!isBatch && !exportStarting) {
-                    exportStarting = true
-                    playback.pause()
-                    showTask()
-                }
+                if (!isBatch) showAcceptedExport()
             }
         }
     }
@@ -767,6 +776,10 @@ internal fun EditorScreen(
             state = aiState,
             onEvent = aiWorkspace::onEvent,
             onPickVideo = launchAiPicker,
+            onAddHighlight = rememberAiClipImporter(state, aiState, { aiWorkspace.uiState.value }, model::onEvent) {
+                aiWorkspace.onEvent(AiEvent.LeaveToHome)
+                model.onEvent(EditorUiEvent.OpenClipList)
+            },
             onOpenSettings = { openSettings(SettingsPage.AiService) },
             modifier = modifier,
             videoPlayer = videoPlayer,
@@ -775,8 +788,27 @@ internal fun EditorScreen(
         routeState.SaveableStateProvider(WorkspacePage.Style.name) {
             val video = state.video
             val link = state.currentSource as? CommentSource.Link
-            EditorWorkspaceScreen(state, createPreview, playback, model::onEvent, back,
-                onTemplate = { openTemplate(false, it) }, onLibrary = openLibrary, loadImage = loadImage,
+            val targetVideo = state.canvasTab == CanvasTab.Video && state.compositionAvailable
+            val metadata = if (targetVideo) video?.metadata else null
+            var drag by remember(state.projectId, state.panel, state.canvasTab, state.style, state.trial, metadata) {
+                mutableStateOf<VideoStyle?>(null)
+            }
+            val projected = if (drag == null) state else state.copy(dragStyle = drag)
+            EditorWorkspaceScreen(projected, createPreview, playback, model::onEvent, back,
+                templatePanel = { TemplatePanelContent(state, templateState.templates, loadImage, model::onEvent, openLibrary) },
+                canvasPanel = {
+                    CanvasPanel(state, pickImage = {
+                        pictureProject = state.projectId
+                        canvasPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    }, event = model::onEvent)
+                },
+                canvasOverlay = if (targetVideo || state.canvasTab == CanvasTab.Danmu) { _, _ ->
+                    CanvasRegionOverlay(
+                        state.style, projected.previewStyle, targetVideo, metadata, onDrag = { drag = it },
+                    ) {
+                        model.onEvent(EditorUiEvent.StyleChanged(it))
+                    }
+                } else null,
                 loadVideoThumbnail = loadVideoThumbnail,
                 onAnalyze = when {
                     !aiState.serviceEnabled -> null
@@ -817,8 +849,6 @@ internal fun EditorScreen(
                 onOutputRequest = { templates.onEvent(CustomTemplateEvent.QueryWorkspaceOutput(it)) },
                 onGenerate = requestExport, onExportRequest = onExportRequest,
                 onSaveDefaults = { confirmDefaults = true }, onFullscreen = {
-                    // 进入全屏先 detachSurface，再让全屏 TextureView 绑定同一播放器实例，保持同一音轨与位置。
-                    videoPlayer?.detachSurface()
                     page = WorkspacePage.Preview
                 }, videoPlayer = videoPlayer,
                 aiNeedsReplayDownload = link != null && state.replayDownloadable && video?.available != true,
@@ -840,7 +870,10 @@ internal fun EditorScreen(
             }
         }
     } else if (page == WorkspacePage.Templates) {
-        MyTemplatesScreen(templateState, loadImage, templates::onEvent, onNew = { openTemplate(true, TemplateEditorAction.Region) }, onBack = back)
+        MyTemplatesScreen(templateState, loadImage, { event ->
+            if (event is CustomTemplateEvent.Open && event.use) chooseTemplate(event.id)
+            else templates.onEvent(event)
+        }, onNew = { openTemplate(true, TemplateEditorAction.Region) }, onBack = back)
     } else if (page == WorkspacePage.TemplateEditor) {
         CustomTemplateEditorScreen(templateState, state, createPreview, loadImage, templates::onEvent,
             onPick = { imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
@@ -867,8 +900,8 @@ internal fun EditorScreen(
                 aiState = aiState, onAiEvent = aiWorkspace::onEvent)
         }
     } else if (page == WorkspacePage.Render) {
-        val task = state.export
-        if (task is ExportState.Saved && !state.submitting && !state.awaitingPermission && state.exportError == null) {
+        val task = state.renderResult
+        if (task != null) {
             ExportResultScreen(task.uri, gallery, back, background = task.background,
                 note = exportAudioNote(task.audio),
                 onContinue = { page = WorkspacePage.Home })
@@ -967,9 +1000,9 @@ internal fun EditorScreen(
                         onTask = showTask,
                         onHelp = { openSettings(SettingsPage.Guide) },
                         onTemplates = openLibrary,
-                        onNewTemplate = { openTemplate(true, TemplateEditorAction.Pick) },
+                        onNewTemplate = { openTemplate(true, TemplateEditorAction.Region) },
                         templates = templateState.templates,
-                        onApplyTemplate = { templates.onEvent(CustomTemplateEvent.Open(it, use = true)) },
+                        onApplyTemplate = chooseTemplate,
                         loadImage = loadImage,
                         navigation = navigation,
                         aiState = aiState,

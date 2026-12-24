@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextContains
@@ -158,6 +159,7 @@ class UnifiedWorkspaceTest {
         val old = state.value
         when (event) {
             is EditorUiEvent.PickPanel -> state.value = old.copy(panel = event.panel)
+            is EditorUiEvent.PickCanvasTab -> state.value = old.copy(canvasTab = event.tab)
             is EditorUiEvent.StyleChanged -> state.value = old.copy(style = event.value)
             is EditorUiEvent.TextStyleChanged -> state.value = old.copy(style = old.style.copy(text = event.value))
             is EditorUiEvent.ExportRangeChanged -> state.value = old.copy(exportRange = event.value)
@@ -196,6 +198,8 @@ class UnifiedWorkspaceTest {
                     onGenerate = {},
                     onFullscreen = {},
                     aiState = aiState,
+                    templatePanel = { TemplatePanel(state.value, emptyList(), { _, _ -> error("empty") }, {}) },
+                    canvasPanel = { CanvasPanel(state.value, pickImage = {}) { statefulEvent(state, it) } },
                 )
             }
         }
@@ -207,17 +211,21 @@ class UnifiedWorkspaceTest {
         compose.onNodeWithTag("workspace.export").assertIsDisplayed()
 
         val markers = mapOf(
-            "style" to "配色预设",
+            "style" to "配色",
             "video" to "还没有原片",
-            "canvas" to "弹幕展示区域",
-            "clips" to "剪辑片段",
+            "canvas" to "选择图片",
+            "clips" to "片段",
             "ai" to "AI 服务暂未开放",
         )
         markers.forEach { (key, marker) ->
             compose.onNodeWithTag("workspace.panel.$key").assertIsDisplayed().assertHeightIsAtLeast(48.dp).performClick()
             compose.waitForIdle()
             assertEquals(key, panelKey(state.value.panel))
-            compose.onNodeWithText(marker).performScrollTo().assertIsDisplayed()
+            if (key == "clips") {
+                compose.onNodeWithTag("editor-secondary-tab-$marker").performScrollTo().assertIsDisplayed()
+            } else {
+                compose.onNodeWithText(marker).assertIsDisplayed()
+            }
             val now = state.value
             assertEquals(original.projectId, now.projectId)
             assertEquals(original.document, now.document)
@@ -227,13 +235,12 @@ class UnifiedWorkspaceTest {
             assertTrue(playback.playing)
             assertEquals(1_700_000L, playback.timeUs())
         }
-        // 比例菜单隐藏一级 Tab，只保留底部标题与确认图标，切换不扰动播放与项目状态。
-        compose.onNodeWithTag("workspace.panel.ratio").assertIsDisplayed().performClick()
-        compose.waitForIdle()
-        assertEquals("ratio", panelKey(state.value.panel))
-        compose.onNodeWithTag("editor-tool-bar").assertDoesNotExist()
-        compose.onNodeWithText("比例").assertIsDisplayed()
-        compose.onNodeWithTag("ratio-confirm").assertIsDisplayed()
+        compose.onNodeWithTag("workspace.panel.template").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("template-panel").assertIsDisplayed()
+        assertEquals("template", panelKey(state.value.panel))
+        compose.onNodeWithTag("workspace.panel.canvas").performClick()
+        compose.onNodeWithText("比例").performClick()
+        compose.onNodeWithTag("editor-tool-bar").assertIsDisplayed()
         compose.onNodeWithText("16:9").assertIsDisplayed()
         val ratioNow = state.value
         assertEquals(original.projectId, ratioNow.projectId)
@@ -267,26 +274,33 @@ class UnifiedWorkspaceTest {
                     onFullscreen = {},
                     videoPlayer = player,
                     aiState = aiState,
+                    templatePanel = { TemplatePanel(state.value, emptyList(), { _, _ -> error("empty") }, {}) },
+                    canvasPanel = { CanvasPanel(state.value, pickImage = {}) { statefulEvent(state, it) } },
                 )
             }
         }
         compose.waitForIdle()
         assertEquals(1, player.loads)
         listOf(
-            "style" to "配色预设",
-            "video" to "当前素材",
-            "canvas" to "画面适配",
-            "clips" to "剪辑片段",
+            "style" to "配色",
+            "video" to "海边日落.mp4",
+            "canvas" to "选择图片",
+            "clips" to "片段",
             "ai" to "AI 服务暂未开放",
         ).forEach { (key, marker) ->
             compose.onNodeWithTag("workspace.panel.$key").performClick()
             compose.waitForIdle()
-            compose.onNodeWithText(marker).performScrollTo().assertIsDisplayed()
+            if (key == "clips") {
+                compose.onNodeWithTag("editor-secondary-tab-$marker").performScrollTo().assertIsDisplayed()
+            } else {
+                compose.onNodeWithText(marker).assertIsDisplayed()
+            }
             assertEquals(1, player.loads)
         }
-        // 比例菜单同样复用单一播放器实例。
-        compose.onNodeWithTag("workspace.panel.ratio").performClick()
-        compose.waitForIdle()
+        compose.onNodeWithTag("workspace.panel.template").performClick()
+        compose.onNodeWithTag("template-panel").assertIsDisplayed()
+        compose.onNodeWithTag("workspace.panel.canvas").performClick()
+        compose.onNodeWithText("比例").performClick()
         compose.onNodeWithText("16:9").assertIsDisplayed()
         assertEquals(1, player.loads)
         assertEquals(1_700_000L, playback.timeUs())
@@ -315,13 +329,13 @@ class UnifiedWorkspaceTest {
         Panel.Style -> "style"
         Panel.Video -> "video"
         Panel.Canvas -> "canvas"
-        Panel.Ratio -> "ratio"
+        Panel.Template -> "template"
         Panel.Clips -> "clips"
         Panel.Ai -> "ai"
     }
 
     @Test
-    fun temporaryTimingInputAndFocusSurvivePanelSwitchesAndFullscreen() {
+    fun timingDraftIsIsolatedAndConfirmedValueSurvivesPanelSwitchesAndFullscreen() {
         val state = mutableStateOf(initialState(panel = Panel.Clips))
         val playback = EditorPlayback(mutableLongStateOf(1_700_000L))
         var fullscreen by mutableStateOf(false)
@@ -359,73 +373,30 @@ class UnifiedWorkspaceTest {
         }
         compose.waitForIdle()
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val timeSyncTab = hasTestTag("editor-secondary-tab-时间同步")
-        val offsetInput = hasTestTag("clip.offset.input")
-        // 二级 Tab 位于参数面板横向滚动容器内，先驱动外层纵向容器确保其真实可见后再点击。
-        compose.scrollContainerToNode("editor-parameters", timeSyncTab)
-        compose.onNode(timeSyncTab).assertIsDisplayed().performClick()
+        val sync = compose.onNodeWithTag("editor-secondary-tab-时间同步")
+        sync.performScrollTo().assertIsDisplayed().performClick()
+        val input = compose.onNodeWithTag("clip.offset.input")
+        compose.onNodeWithTag("clip.offset.open").performClick()
+        input.assertIsDisplayed().performClick().performTextReplacement("1..")
+        input.assertIsFocused().assertTextContains("1..")
+        compose.onNodeWithTag("clip.offset.apply").assertIsNotEnabled()
+        assertEquals("0.5", state.value.offsetInput)
+        input.performTextReplacement("1.25")
+        compose.onNodeWithTag("clip.offset.apply").performClick()
         compose.waitForIdle()
-        compose.onNode(offsetInput).assertExists()
-        compose.scrollContainerToNode("editor-parameters", offsetInput)
-        compose.onNode(offsetInput).assertIsDisplayed().performClick()
-        compose.waitForIdle()
-        compose.onNode(offsetInput).assertIsFocused()
-        compose.onNode(offsetInput).performTextReplacement("1..")
-        compose.waitForIdle()
-        assertEquals("1..", state.value.offsetInput)
-        assertTrue(state.value.offsetError)
-        // 收起 IME，避免软键盘 inset 改变面板高度并遮挡底部工具条。
-        compose.dismissSoftKeyboardIfShown(compose.activity)
-        compose.waitUntilNodeDisplayed(hasTestTag("editor-parameters"))
-
-        listOf("style", "video", "canvas", "ai").forEach { key ->
+        assertEquals(1_250, state.value.style.offsetMs)
+        val before = compose.onNodeWithTag("workspace.preview").fetchSemanticsNode().boundsInRoot
+        listOf("style", "video", "canvas", "ai", "template", "clips").forEach { key ->
             compose.onNodeWithTag("workspace.panel.$key").performClick()
-            compose.waitForIdle()
-            compose.onNodeWithTag("workspace.preview").assertIsDisplayed()
+            assertEquals(before, compose.onNodeWithTag("workspace.preview").fetchSemanticsNode().boundsInRoot)
         }
-        compose.onNodeWithTag("workspace.panel.clips").performClick()
-        compose.waitForIdle()
-        // 焦点恢复可能异步拉起 IME；确认焦点已恢复后再等待并收起 IME，避免与布局中间态竞争。
-        compose.waitUntilNodeFocused(offsetInput)
-        compose.dismissSoftKeyboardIfShown(compose.activity)
-        compose.waitUntilNodeDisplayed(hasTestTag("editor-parameters"))
-        compose.scrollContainerToNode("editor-parameters", hasTestTag("clips-time-settings"))
-        compose.onNodeWithTag("clips-time-settings")
-            .assertIsDisplayed()
-            .assertTextEquals(context.getString(R.string.clips_time_settings))
-        compose.scrollContainerToNode("editor-parameters", offsetInput)
-        compose.onNode(offsetInput)
-            .assertIsDisplayed()
-            .assertTextContains("1..")
-            .assertIsFocused()
-        assertEquals("1..", state.value.offsetInput)
-        assertTrue(state.value.offsetError)
-
+        compose.onNodeWithTag("clip.offset.open").assertIsDisplayed()
         compose.onNodeWithContentDescription(context.getString(R.string.workbench_fullscreen)).performClick()
-        compose.waitForIdle()
         compose.onNodeWithContentDescription(context.getString(R.string.workspace_back)).performClick()
-        compose.waitForIdle()
-        compose.waitUntilNodeFocused(offsetInput)
-        compose.dismissSoftKeyboardIfShown(compose.activity)
-        compose.waitUntilNodeDisplayed(hasTestTag("editor-parameters"))
-        assertEquals(Panel.Clips, state.value.panel)
-        compose.scrollContainerToNode("editor-parameters", offsetInput)
-        compose.onNode(offsetInput)
-            .assertIsDisplayed()
-            .assertTextContains("1..")
-            .assertIsFocused()
-        assertEquals("1..", state.value.offsetInput)
-        assertTrue(state.value.offsetError)
+        compose.onNodeWithTag("clip.offset.open").assertIsDisplayed().performClick()
+        input.assertTextContains("1.25")
+        assertEquals(1_250, state.value.style.offsetMs)
         assertEquals(1_700_000L, playback.timeUs())
-        // 焦点恢复后输入框仍可继续编辑，且错误态随输入实时更新。
-        compose.onNode(offsetInput).performTextReplacement("2.5")
-        compose.waitForIdle()
-        assertEquals("2.5", state.value.offsetInput)
-        assertFalse(state.value.offsetError)
-        compose.onNode(offsetInput).performTextReplacement("1..")
-        compose.waitForIdle()
-        assertEquals("1..", state.value.offsetInput)
-        assertTrue(state.value.offsetError)
     }
 
     @Test
@@ -510,7 +481,7 @@ class UnifiedWorkspaceTest {
         }
         compose.waitForIdle()
         compose.onNodeWithTag("ai-panel-result").assertIsDisplayed()
-        compose.onNodeWithText("查看分析结果").performClick()
+        compose.onNodeWithText("直播总结").performClick()
         assertEquals(2, workspaceClicks)
 
         val failed = running.copy(
@@ -561,7 +532,8 @@ class UnifiedWorkspaceTest {
             }
         }
         compose.waitForIdle()
-        compose.onNodeWithText("当前素材").assertIsDisplayed()
+        compose.onNodeWithTag("video-replace").assertIsDisplayed()
+        compose.onNodeWithTag("video-remove").assertDoesNotExist()
         compose.onNodeWithText("海边日落.mp4").assertIsDisplayed()
         compose.onNodeWithTag("workspace.export").assertIsEnabled()
     }
@@ -571,7 +543,8 @@ class UnifiedWorkspaceTest {
         val editorA = initialState(panel = Panel.Ai, video = video)
         val editor = mutableStateOf(editorA)
         val playback = EditorPlayback(mutableLongStateOf(2_345_678L))
-        val aiA = boundAiState(AiTestStates.resultsState(), editorA)
+        val aiA = boundAiState(AiTestStates.partialState(), editorA)
+        val completed = boundAiState(AiTestStates.resultsState(), editorA)
         val aiState = mutableStateOf(aiA)
         var startClicks = 0
         var workspaceClicks = 0
@@ -610,7 +583,11 @@ class UnifiedWorkspaceTest {
 
         // A 在后台完成新结果时，不得改变 B 的面板、画布与播放位置。
         compose.runOnIdle {
-            aiState.value = aiA.copy(job = aiA.job.copy(revision = 99L, resultVersion = 99L))
+            aiState.value = aiA.copy(job = aiA.job.copy(
+                revision = completed.job.revision,
+                resultVersion = completed.job.resultVersion,
+                status = completed.job.status,
+            ))
         }
         compose.waitForIdle()
         compose.onNodeWithTag("ai-panel-ready").assertIsDisplayed()
@@ -621,16 +598,19 @@ class UnifiedWorkspaceTest {
         assertEquals(1, startClicks)
         assertEquals(0, workspaceClicks)
 
-        // 返回 A：恢复展示 A 自己的任务结果。
+        // 回到 A 后，服务端版本已更新，旧结果必须等到对应正文同步后才能打开。
         compose.runOnIdle { editor.value = editorA }
-        compose.waitForIdle()
+        compose.onNodeWithTag("ai-panel-sync-pending").assertIsDisplayed()
+        compose.onNodeWithTag("ai-panel-result").assertDoesNotExist()
+        assertEquals(0, workspaceClicks)
+        compose.runOnIdle { aiState.value = completed }
         compose.onNodeWithTag("ai-panel-result").assertIsDisplayed()
-        compose.onNodeWithText("查看分析结果").performClick()
+        compose.onNodeWithText("直播总结").performClick()
         assertEquals(1, workspaceClicks)
 
         // 跨账号：任务归属另一账号时不展示为当前项目任务。
         compose.runOnIdle {
-            aiState.value = aiA.copy(
+            aiState.value = completed.copy(
                 session = AiSessionState.Active(AiAccountScope.of(AiTestStates.server, "other"), 1_900_000_000_000L),
             )
         }
@@ -640,7 +620,7 @@ class UnifiedWorkspaceTest {
 
         // 旧任务无项目绑定：不展示其内容，改为引导重新关联。
         compose.runOnIdle {
-            aiState.value = aiA.copy(projectId = null, projectScope = null)
+            aiState.value = completed.copy(projectId = null, projectScope = null)
         }
         compose.waitForIdle()
         compose.onNodeWithTag("ai-panel-result").assertDoesNotExist()
@@ -648,7 +628,7 @@ class UnifiedWorkspaceTest {
     }
 
     @Test
-    fun fiveEntriesStayReachableAtSmallScreenLargeFontAndWideLayout() {
+    fun sixEntriesStayReachableAtSmallScreenLargeFontAndWideLayout() {
         var compact by mutableStateOf(true)
         val state = mutableStateOf(initialState())
         val playback = EditorPlayback(mutableLongStateOf(0L))
@@ -702,7 +682,7 @@ class UnifiedWorkspaceTest {
             }
         }
         compose.waitForIdle()
-        listOf("style", "video", "canvas", "ratio", "clips", "ai").forEach {
+        listOf("video", "ai", "template", "style", "canvas", "clips").forEach {
             compose.onNodeWithTag("workspace.panel.$it").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
         }
         compose.onNodeWithTag("workspace.export").assertIsDisplayed()
@@ -710,15 +690,15 @@ class UnifiedWorkspaceTest {
         compose.onNodeWithTag("workspace.timeline").assertIsDisplayed()
         compose.onNodeWithTag("workspace.panel.clips").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("剪辑片段").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("片段").performScrollTo().assertIsDisplayed()
 
         compose.runOnIdle { compact = false; state.value = state.value.copy(panel = Panel.Style) }
         compose.waitForIdle()
-        listOf("style", "video", "canvas", "ratio", "clips", "ai").forEach {
+        listOf("video", "ai", "template", "style", "canvas", "clips").forEach {
             compose.onNodeWithTag("workspace.panel.$it").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
         }
         compose.onNodeWithTag("workspace.preview").assertIsDisplayed()
         compose.onNodeWithTag("workspace.timeline").assertIsDisplayed()
-        compose.onNodeWithText("配色预设").assertIsDisplayed()
+        compose.onNodeWithText("配色").assertIsDisplayed()
     }
 }

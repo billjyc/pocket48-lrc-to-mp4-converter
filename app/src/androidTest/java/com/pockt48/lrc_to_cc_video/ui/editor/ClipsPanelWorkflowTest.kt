@@ -8,12 +8,15 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -23,11 +26,12 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.pockt48.lrc_to_cc_video.domain.model.AiClipImport
+import androidx.test.platform.app.InstrumentationRegistry
+import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.model.ClipOrigin
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
-import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.ExportClip
+import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.LocateKind
 import com.pockt48.lrc_to_cc_video.domain.model.LocateTarget
@@ -37,9 +41,11 @@ import com.pockt48.lrc_to_cc_video.domain.model.ProjectClip
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectClipRules
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess
-import com.pockt48.lrc_to_cc_video.domain.model.VideoMetadata
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import com.pockt48.lrc_to_cc_video.ui.ai.AiResultTab
+import com.pockt48.lrc_to_cc_video.ui.ai.AiResultsScreen
+import com.pockt48.lrc_to_cc_video.ui.ai.AiScreen
 import com.pockt48.lrc_to_cc_video.ui.ai.AiTestStates
 import com.pockt48.lrc_to_cc_video.ui.ai.AiWorkspaceUiState
 import com.pockt48.lrc_to_cc_video.ui.theme.LrcToCcVideoTheme
@@ -106,11 +112,15 @@ class ClipsPanelWorkflowTest {
         val projectId = current.projectId ?: "project-a"
         when (event) {
             is EditorUiEvent.PickPanel -> editor.value = current.copy(panel = event.panel)
+            is EditorUiEvent.ConsumeClipTarget -> if (event.request == current.clipRangeRequest) {
+                editor.value = current.copy(clipRangeRequest = 0L)
+            }
             is EditorUiEvent.SaveClip -> {
                 val failure = nextSaveFailure
                 if (failure != null) {
                     nextSaveFailure = null
                     editor.value = current.copy(
+                        pendingClipSaveRequestId = null,
                         clipOperationResult = ClipOperationResult(
                             projectId, event.requestId, event.clip.id.takeIf { it.isNotBlank() },
                             success = false, message = failure,
@@ -142,6 +152,7 @@ class ClipsPanelWorkflowTest {
                     clips = updated,
                     activeClipId = id,
                     revision = current.revision + 1,
+                    pendingClipSaveRequestId = null,
                     clipOperationResult = ClipOperationResult(projectId, event.requestId, id, true, "已保存片段"),
                     clipFeedback = ClipFeedback(projectId, notice = "已保存片段「$title」"),
                 )
@@ -235,7 +246,18 @@ class ClipsPanelWorkflowTest {
         compose.setContent {
             LrcToCcVideoTheme(darkTheme = true) {
                 val content: @androidx.compose.runtime.Composable () -> Unit = {
-                    EditorWorkspaceScreen(
+                    val showResults = remember { mutableStateOf(false) }
+                    if (aiState != null && showResults.value && editorState != null) {
+                        AiResultsScreen(
+                            aiState, onEvent = {},
+                            onAddHighlight = rememberAiClipImporter(
+                                editor.value, aiState, { aiState }, { handleEvent(editorState, playback, it) },
+                            ) {
+                                showResults.value = false
+                                handleEvent(editorState, playback, EditorUiEvent.PickPanel(Panel.Clips))
+                            },
+                        )
+                    } else EditorWorkspaceScreen(
                         state = editor.value,
                         createPreview = preview(),
                         playback = playback,
@@ -254,6 +276,8 @@ class ClipsPanelWorkflowTest {
                         onGenerate = {},
                         onFullscreen = {},
                         aiState = aiState,
+                        onOpenAiWorkspace = { showResults.value = true },
+                        onAiEvent = {},
                     )
                 }
                 if (compact) {
@@ -274,7 +298,7 @@ class ClipsPanelWorkflowTest {
         val editor = mutableStateOf(state())
         val playback = EditorPlayback(mutableLongStateOf(1_234_567L))
         showWorkspace(editor, playback, editorState = editor)
-        compose.onNodeWithTag("clips-empty").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("clips-empty").assertIsDisplayed()
         compose.onNodeWithText("还没有片段").assertIsDisplayed()
         compose.onNodeWithTag("clips-new").performScrollTo().assertIsEnabled().performClick()
         compose.waitForIdle()
@@ -462,6 +486,55 @@ class ClipsPanelWorkflowTest {
     }
 
     @Test
+    fun longStripLocatesByIdAndSelectionDoesNotRestartPreview() {
+        val clips = List(20) { index ->
+            val start = index * 1_000_000L
+            ProjectClip("id-$index", "片段名称".repeat(20), ExportRange(start, start + 900_001L))
+        }
+        val editor = mutableStateOf(state(clips = clips))
+        val playback = EditorPlayback(mutableLongStateOf(0L))
+        showWorkspace(editor, playback, editorState = editor)
+        val beforeSeek = compose.runOnIdle { playback.revealVersion }
+        compose.onNodeWithTag("clip.id-19.seek").performScrollTo().performClick()
+        compose.runOnIdle {
+            assertEquals(19_000_000L, playback.timeUs())
+            assertEquals(19_000_000L, playback.revealTimeUs)
+            assertTrue(playback.revealVersion > beforeSeek)
+        }
+        compose.onNodeWithTag("clip.id-19.locate").performScrollTo().performClick()
+        compose.waitForIdle()
+        val before = playback.run
+        compose.onNodeWithTag("clips-manage").performScrollTo().performClick()
+        compose.onNodeWithTag("clip.id-19.select").performScrollTo().performClick()
+        compose.onNodeWithTag("clip.id-19.move-up").performScrollTo().performClick()
+        compose.runOnIdle {
+            assertEquals(before, playback.run)
+            assertEquals("id-19", editor.value.clips[18].id)
+            assertEquals(19_900_001L, playback.clip?.endUs)
+        }
+    }
+
+    @Test
+    fun horizontalClipActionsAnnounceEachTargetByItsFullTitle() {
+        val clips = listOf(
+            ProjectClip("a", "开场问候", ExportRange(2_000_000L, 4_000_000L)),
+            ProjectClip("b", "海边的傍晚与晚霞下的告别", ExportRange(4_000_000L, 7_000_000L)),
+        )
+        val editor = mutableStateOf(state(clips = clips))
+        showWorkspace(editor, EditorPlayback(mutableLongStateOf(0L)), editorState = editor)
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        compose.onNodeWithTag("clips-strip").assertIsDisplayed()
+        for (clip in clips) {
+            compose.onNodeWithTag("clip.${clip.id}.edit").performScrollTo().assertIsDisplayed()
+                .assertContentDescriptionEquals(context.getString(R.string.clips_edit_desc, clip.title))
+            compose.onNodeWithTag("clip.${clip.id}.delete").performScrollTo().assertIsDisplayed()
+                .assertContentDescriptionEquals(context.getString(R.string.clips_delete_desc, clip.title))
+        }
+        compose.onNodeWithTag("clip.b.delete").performClick()
+        compose.runOnIdle { assertEquals(listOf("a"), editor.value.clips.map { it.id }) }
+    }
+
+    @Test
     fun reorderSelectionBatchUndoAndTotalDurationFollowUserOrder() {
         val clips = listOf(
             ProjectClip("a", "A", ExportRange(2_000_000L, 4_000_000L), selected = true),
@@ -473,6 +546,8 @@ class ClipsPanelWorkflowTest {
         showWorkspace(editor, playback, editorState = editor)
         compose.onNodeWithTag("clips-total-duration").performScrollTo().assertTextContains("00:00:05.000", substring = true)
 
+        compose.onNodeWithTag("clips-manage").performScrollTo().performClick()
+        compose.onNodeWithTag("clip-manager").assertIsDisplayed()
         // 上移 B -> B,A,C；边界按钮禁用。
         compose.onNodeWithTag("clip.b.move-up").performScrollTo().performClick()
         compose.waitForIdle()
@@ -496,7 +571,7 @@ class ClipsPanelWorkflowTest {
         compose.onNodeWithTag("clip.b.delete").performScrollTo().performClick()
         compose.waitForIdle()
         assertEquals(listOf("a", "c"), editor.value.clips.map { it.id })
-        compose.onNodeWithTag("clips-undo-row").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("clips-undo-row").assertIsDisplayed()
         compose.onNodeWithTag("clips-undo").performClick()
         compose.waitForIdle()
         assertEquals(listOf("b", "a", "c"), editor.value.clips.map { it.id })
@@ -553,6 +628,9 @@ class ClipsPanelWorkflowTest {
             assertEquals(7_000_000L, playback.clip?.endUs)
         }
 
+        // 子页移出组合后，播放中的片段仍由播放器按 ID 维护。
+        compose.onNodeWithTag("editor-secondary-tab-时间同步").performScrollTo().performClick()
+        compose.onNodeWithTag("editor-secondary-tab-片段").performScrollTo().performClick()
         // 删除当前预览片段：退出预览并恢复首次锚点（仍在 1.7s），不留悬挂状态。
         compose.onNodeWithTag("clip.a.delete").performScrollTo().performClick()
         compose.waitForIdle()
@@ -565,6 +643,23 @@ class ClipsPanelWorkflowTest {
     }
 
     @Test
+    fun explicitClipTargetOverridesRestoredTabAndIsConsumedOnlyOnce() {
+        val editor = mutableStateOf(state())
+        val playback = EditorPlayback(mutableLongStateOf(0L))
+        showWorkspace(editor, playback, editorState = editor)
+        compose.onNodeWithTag("editor-secondary-tab-时间同步").performScrollTo().performClick()
+        compose.onNodeWithTag("workspace.panel.video").performClick()
+        compose.runOnIdle { editor.value = editor.value.copy(panel = Panel.Clips, clipRangeRequest = 1L) }
+        compose.onNodeWithTag("clip.range.start").assertIsDisplayed()
+        compose.runOnIdle {
+            assertEquals(0L, editor.value.clipRangeRequest)
+            editor.value = editor.value.copy(clipRangeRequest = -1L)
+        }
+        compose.onNodeWithTag("clips-empty").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(0L, editor.value.clipRangeRequest) }
+    }
+
+    @Test
     fun switchingPanelsAndProjectsPreservesOrIsolatesClipState() {
         val clipsA = listOf(
             ProjectClip("a", "A", ExportRange(2_000_000L, 4_000_000L), selected = true),
@@ -573,10 +668,13 @@ class ClipsPanelWorkflowTest {
         val editor = mutableStateOf(state(panel = Panel.Clips, clips = clipsA))
         val playback = EditorPlayback(mutableLongStateOf(2_345_678L))
         showWorkspace(editor, playback, editorState = editor)
+        compose.onNodeWithTag("clips-manage").performScrollTo().performClick()
+        compose.onNodeWithTag("clip-manager").assertIsDisplayed()
         compose.onNodeWithTag("clip.b.select").performScrollTo().performClick()
         compose.waitForIdle()
         assertTrue(editor.value.clips.first { it.id == "b" }.selected)
 
+        compose.onNodeWithTag("clip-manager-back").performClick()
         // 切面板再返回：片段列表、选择与播放位置保持。
         compose.onNodeWithTag("workspace.panel.style").performClick()
         compose.waitForIdle()
@@ -619,8 +717,8 @@ class ClipsPanelWorkflowTest {
             source = ai.source.copy(asset = video),
         )
         showWorkspace(editor, playback, aiState = aiState, editorState = editor)
-        compose.onNodeWithTag("ai-panel-locate-highlight-h1").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("ai-panel-add-highlight-h1").performScrollTo().performClick()
+        compose.onNodeWithTag("ai-panel-open-highlights").performScrollTo().performClick()
+        compose.onNodeWithTag("ai-add-clip-h1").performScrollTo().performClick()
         compose.waitForIdle()
         assertEquals(Panel.Clips, editor.value.panel)
         val added = editor.value.clips.single()
@@ -639,12 +737,192 @@ class ClipsPanelWorkflowTest {
         // 回到 AI 面板重复点击：显示重复反馈，不新增片段。
         compose.onNodeWithTag("workspace.panel.ai").performClick()
         compose.waitForIdle()
-        compose.onNodeWithTag("ai-panel-add-highlight-h1").performScrollTo().performClick()
+        compose.onNodeWithTag("ai-panel-open-highlights").performScrollTo().performClick()
+        compose.onNodeWithTag("ai-add-clip-h1").performScrollTo().performClick()
         compose.waitForIdle()
         assertEquals(1, editor.value.clips.size)
         assertEquals(Panel.Ai, editor.value.panel)
-        compose.onNodeWithTag("ai-panel-add-feedback").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("该推荐已在片段列表中", substring = true).assertIsDisplayed()
+        compose.onNodeWithTag("ai-add-clip-h1").assertIsDisplayed()
+        assertTrue(editor.value.resolveAiHighlightClip(aiState, "h1") is AiClipImportResolution.Duplicate)
+    }
+
+    @Test
+    fun delayedAiClipSuccessAcknowledgesSaveWithoutLeavingAnotherReview() {
+        checkDelayedImport(returnToResults = false)
+    }
+
+    @Test
+    fun returningFromReviewDoesNotRestoreOldImportNavigation() {
+        checkDelayedImport(returnToResults = true)
+    }
+
+    @Test
+    fun delayedAiClipSuccessDoesNotCloseSummaryTab() {
+        checkDelayedImport(returnToResults = false, openSummary = true)
+    }
+
+    @Test
+    fun summaryRefreshAcknowledgesOnlyOriginalImportWithoutLeavingNewVersion() {
+        checkImportAcrossResultRefresh(AiResultTab.Summary)
+    }
+
+    @Test
+    fun refreshedHighlightsKeepPendingImportWithoutRestoringNavigation() {
+        checkImportAcrossResultRefresh(AiResultTab.Highlights)
+    }
+
+    private fun checkImportAcrossResultRefresh(tab: AiResultTab) {
+        val editor = mutableStateOf(state(panel = Panel.Ai, video = video, durationMs = 901_000))
+        val projectId = checkNotNull(editor.value.projectId)
+        val playback = EditorPlayback(mutableLongStateOf(0L))
+        val initial = AiTestStates.resultsState()
+        val ai = mutableStateOf(initial.copy(projectId = projectId, projectScope = initial.activeScope))
+        val requests = mutableListOf<EditorUiEvent.AddAiClip>()
+        val acknowledgements = mutableListOf<String>()
+        var add: ((String) -> Unit)? = null
+        var navigations = 0
+        compose.setContent {
+            add = rememberAiClipImporter(editor.value, ai.value, { ai.value }, { event ->
+                if (event is EditorUiEvent.AddAiClip) {
+                    requests += event
+                } else {
+                    if (event is EditorUiEvent.AckClipOperation) acknowledgements += event.requestId
+                    handleEvent(editor, playback, event)
+                }
+            }) { navigations++ }
+        }
+        compose.runOnIdle { checkNotNull(add)("h1") }
+        val request = compose.runOnIdle {
+            assertNull(add)
+            ai.value = ai.value.copy(results = ai.value.results.copy(tab = tab))
+            requests.single()
+        }
+        compose.runOnIdle {
+            val result = AiTestStates.resultV2.copy(
+                resultVersion = 3L,
+                highlights = listOf(AiTestStates.highlight.copy(startMs = 15_000L)),
+            )
+            val status = AiTestStates.statusV2.copy(revision = AiTestStates.statusV2.revision + 1, resultVersion = 3L)
+            val snapshot = AiTestStates.snapshotV2.copy(result = result, status = status, resultVersion = 3L)
+            ai.value = ai.value.copy(job = AiTestStates.resultsState(result, status, snapshot).job)
+        }
+        val otherProject = ClipOperationResult("project-b", request.requestId, "other", true, null)
+        val otherRequest = otherProject.copy(projectId = projectId, requestId = "unrelated")
+        for (unrelated in listOf(otherProject, otherRequest)) {
+            compose.runOnIdle {
+                assertNull(add)
+                editor.value = editor.value.copy(clipOperationResult = unrelated)
+            }
+            compose.runOnIdle {
+                assertEquals(unrelated, editor.value.clipOperationResult)
+                assertTrue(acknowledgements.isEmpty())
+            }
+        }
+        compose.runOnIdle { handleEvent(editor, playback, request) }
+        compose.runOnIdle {
+            assertEquals(listOf(request.requestId), acknowledgements)
+            assertNull(editor.value.clipOperationResult)
+            assertEquals(1, requests.size)
+            val saved = editor.value.clips.single()
+            assertEquals(2L, saved.sourceResultVersion)
+            assertEquals(11_000_000L, saved.range.startUs)
+            assertEquals(3L, ai.value.job.resultVersion)
+            assertEquals(tab, ai.value.results.tab)
+            assertEquals(0, navigations)
+        }
+    }
+
+    private fun checkDelayedImport(returnToResults: Boolean, openSummary: Boolean = false) {
+        val editor = mutableStateOf(state(panel = Panel.Ai, video = video, durationMs = 901_000))
+        val playback = EditorPlayback(mutableLongStateOf(0L))
+        val first = AiTestStates.highlight
+        val result = AiTestStates.resultV2.copy(highlights = listOf(first, first.copy(id = "h2")))
+        val results = AiTestStates.resultsState(result = result)
+        val ai = mutableStateOf(results.copy(projectId = editor.value.projectId, projectScope = results.activeScope))
+        var add: ((String) -> Unit)? = null
+        lateinit var delayed: EditorUiEvent.AddAiClip
+        var navigations = 0
+        compose.setContent {
+            add = rememberAiClipImporter(editor.value, ai.value, { ai.value }, { event ->
+                if (event is EditorUiEvent.AddAiClip) delayed = event else handleEvent(editor, playback, event)
+            }) { navigations++ }
+        }
+        compose.runOnIdle { checkNotNull(add)("h1") }
+        compose.runOnIdle {
+            assertNull(add)
+            ai.value = if (openSummary) {
+                ai.value.copy(results = ai.value.results.copy(tab = AiResultTab.Summary))
+            } else ai.value.copy(
+                screen = AiScreen.Review,
+                review = ai.value.review.copy(detailHighlightId = "h2", startInput = "12.345"),
+            )
+        }
+        if (returnToResults) {
+            compose.runOnIdle { ai.value = ai.value.copy(screen = AiScreen.Results) }
+        }
+        compose.runOnIdle { handleEvent(editor, playback, delayed) }
+        compose.runOnIdle {
+            assertEquals(1, editor.value.clips.size)
+            assertNull(editor.value.clipOperationResult)
+            assertEquals(0, navigations)
+            if (openSummary) assertEquals(AiResultTab.Summary, ai.value.results.tab)
+            else assertEquals("12.345", ai.value.review.startInput)
+        }
+    }
+
+    @Test
+    fun restoringNewClipWhileSavingBlocksResubmitAndConsumesDelayedSuccess() {
+        restoreNewClipWhileSaving(keepPendingRequest = true)
+    }
+
+    @Test
+    fun restoringNewClipWithoutPendingRequestKeepsDraftAndAllowsRetry() {
+        restoreNewClipWhileSaving(keepPendingRequest = false)
+    }
+
+    private fun restoreNewClipWhileSaving(keepPendingRequest: Boolean) {
+        val restoration = StateRestorationTester(compose)
+        val editor = mutableStateOf(state())
+        val playback = EditorPlayback(mutableLongStateOf(0L))
+        val saves = mutableListOf<EditorUiEvent.SaveClip>()
+        restoration.setContent {
+            LrcToCcVideoTheme(darkTheme = true) {
+                ClipsEditorSection(
+                    state = editor.value,
+                    playback = playback,
+                    onEvent = { event ->
+                        if (event is EditorUiEvent.SaveClip) {
+                            saves.add(event)
+                            editor.value = editor.value.copy(pendingClipSaveRequestId = event.requestId)
+                        } else handleEvent(editor, playback, event)
+                    },
+                    onViewAi = {},
+                    onPreviewClip = {},
+                )
+            }
+        }
+        compose.onNodeWithTag("clips-new").performClick()
+        compose.onNodeWithTag("clip-edit-title").performTextReplacement("重建时保存")
+        compose.onNodeWithTag("clip-edit-save").performClick()
+        compose.onNodeWithTag("clip-edit-save").assertIsNotEnabled()
+
+        // 进程重建时，同一项目的新编辑器没有旧请求，也不会再收到它的回执。
+        if (!keepPendingRequest) compose.runOnIdle { editor.value = state() }
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithTag("clip-edit-title").assertTextContains("重建时保存")
+        if (keepPendingRequest) {
+            compose.onNodeWithTag("clip-edit-save").assertIsNotEnabled()
+        } else {
+            compose.onNodeWithTag("clip-edit-save").assertIsEnabled().performClick()
+            compose.runOnIdle { assertTrue(saves.first().requestId != saves.last().requestId) }
+        }
+        compose.runOnIdle { handleEvent(editor, playback, saves.last()) }
+        compose.onNodeWithTag("clip-edit-dialog").assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals(if (keepPendingRequest) 1 else 2, saves.size)
+            assertEquals("重建时保存", editor.value.clips.single().title)
+            assertNull(editor.value.clipOperationResult)
+        }
     }
 
     @Test
@@ -680,8 +958,8 @@ class ClipsPanelWorkflowTest {
         compose.onNodeWithTag("clip.only.delete").performScrollTo().performClick()
         compose.waitForIdle()
         assertTrue(editor.value.clips.isEmpty())
-        compose.onNodeWithTag("clips-empty").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("clips-undo-row").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("clips-empty").assertIsDisplayed()
+        compose.onNodeWithTag("clips-undo-row").assertIsDisplayed()
         compose.onNodeWithTag("clips-undo").performClick()
         compose.waitForIdle()
         assertEquals("only", editor.value.clips.single().id)

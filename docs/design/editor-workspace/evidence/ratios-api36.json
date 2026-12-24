@@ -1,0 +1,177 @@
+[
+  {
+    "file": "08-LANDSCAPE_CLASSIC_SMALL.mp4",
+    "streams": [
+      {
+        "codec_name": "h264",
+        "width": 960,
+        "height": 720,
+        "avg_frame_rate": "30/1",
+        "duration": "1.000000",
+        "nb_frames": "30"
+      }
+    ],
+    "display_px": [
+      960,
+      720
+    ],
+    "expected_fit_ltrb": [
+      120.0,
+      157.5,
+      840.0,
+      562.5
+    ],
+    "centerline_blue_ltrb_half_open": [
+      [
+        120,
+        158,
+        840,
+        563
+      ]
+    ],
+    "decoded_frames": 30,
+    "ffmpeg_decode_exit": 0
+  },
+  {
+    "file": "08-LANDSCAPE_MEDIUM.mp4",
+    "streams": [
+      {
+        "codec_name": "h264",
+        "width": 1280,
+        "height": 720,
+        "avg_frame_rate": "30/1",
+        "duration": "1.000000",
+        "nb_frames": "30"
+      }
+    ],
+    "display_px": [
+      1280,
+      720
+    ],
+    "expected_fit_ltrb": [
+      160.0,
+      90.0,
+      1120.0,
+      630.0
+    ],
+    "centerline_blue_ltrb_half_open": [
+      [
+        160,
+        90,
+        1120,
+        630
+      ]
+    ],
+    "decoded_frames": 30,
+    "ffmpeg_decode_exit": 0
+  },
+  {
+    "file": "08-PORTRAIT_CLASSIC_SMALL.mp4",
+    "streams": [
+      {
+        "codec_name": "h264",
+        "width": 960,
+        "height": 720,
+        "avg_frame_rate": "30/1",
+        "duration": "1.000000",
+        "nb_frames": "30",
+        "side_data_list": [
+          {
+            "rotation": -90
+          }
+        ]
+      }
+    ],
+    "display_px": [
+      720,
+      960
+    ],
+    "expected_fit_ltrb": [
+      90.0,
+      328.125,
+      630.0,
+      631.875
+    ],
+    "centerline_blue_ltrb_half_open": [
+      [
+        90,
+        328,
+        630,
+        632
+      ]
+    ],
+    "decoded_frames": 30,
+    "ffmpeg_decode_exit": 0
+  },
+  {
+    "file": "08-PORTRAIT_MEDIUM.mp4",
+    "streams": [
+      {
+        "codec_name": "h264",
+        "width": 1280,
+        "height": 720,
+        "avg_frame_rate": "30/1",
+        "duration": "1.000000",
+        "nb_frames": "30",
+        "side_data_list": [
+          {
+            "rotation": -90
+          }
+        ]
+      }
+    ],
+    "display_px": [
+      720,
+      1280
+    ],
+    "expected_fit_ltrb": [
+      90.0,
+      488.125,
+      630.0,
+      791.875
+    ],
+    "centerline_blue_ltrb_half_open": [
+      [
+        90,
+        488,
+        630,
+        792
+      ]
+    ],
+    "decoded_frames": 30,
+    "ffmpeg_decode_exit": 0
+  },
+  {
+    "file": "08-SQUARE_SMALL.mp4",
+    "streams": [
+      {
+        "codec_name": "h264",
+        "width": 720,
+        "height": 720,
+        "avg_frame_rate": "30/1",
+        "duration": "1.000000",
+        "nb_frames": "30"
+      }
+    ],
+    "display_px": [
+      720,
+      720
+    ],
+    "expected_fit_ltrb": [
+      90.0,
+      208.125,
+      630.0,
+      511.875
+    ],
+    "centerline_blue_ltrb_half_open": [
+      [
+        90,
+        208,
+        630,
+        512
+      ]
+    ],
+    "decoded_frames": 30,
+    "ffmpeg_decode_exit": 0
+  }
+]

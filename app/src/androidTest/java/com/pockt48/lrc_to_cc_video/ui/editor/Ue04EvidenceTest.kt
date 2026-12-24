@@ -24,6 +24,8 @@ import com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess
 import com.pockt48.lrc_to_cc_video.domain.model.VideoMetadata
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import com.pockt48.lrc_to_cc_video.ui.ai.AiEvent
+import com.pockt48.lrc_to_cc_video.ui.ai.AiResultsScreen
 import com.pockt48.lrc_to_cc_video.ui.ai.AiTestStates
 import com.pockt48.lrc_to_cc_video.ui.ai.AiWorkspaceUiState
 import com.pockt48.lrc_to_cc_video.ui.theme.LrcToCcVideoTheme
@@ -117,10 +119,13 @@ class Ue04EvidenceTest {
     fun captureWorkspaceAiHighlightLocate() {
         val editor = mutableStateOf(state(panel = Panel.Ai))
         val ai = boundAi(editor.value)
+        val details = mutableStateOf(false)
         val playback = EditorPlayback(mutableLongStateOf(2_345_678L))
         compose.setContent {
             LrcToCcVideoTheme(darkTheme = true) {
-                EditorWorkspaceScreen(
+                if (details.value) {
+                    AiResultsScreen(ai, onEvent = { if (it == AiEvent.Back) details.value = false })
+                } else EditorWorkspaceScreen(
                     state = editor.value,
                     createPreview = preview(),
                     playback = playback,
@@ -137,18 +142,19 @@ class Ue04EvidenceTest {
                     onGenerate = {},
                     onFullscreen = {},
                     aiState = ai,
+                    onOpenAiWorkspace = { details.value = true },
                 )
             }
         }
         compose.waitForIdle()
-        compose.onNodeWithTag("ai-panel-locate-highlight-h1").performScrollTo()
+        compose.onNodeWithTag("ai-panel-open-highlights").performScrollTo()
         compose.waitForIdle()
-        capture("01-ai-panel-locators")
-        compose.onNodeWithTag("ai-panel-locate-highlight-h1").performScrollTo().performClick()
+        capture("01-ai-panel-result-entries")
+        compose.onNodeWithTag("ai-panel-open-highlights").performScrollTo().performClick()
         compose.waitForIdle()
-        capture("02-ai-highlight-preview-banner")
-        compose.onNodeWithTag("playback.exitPreview").performClick()
+        compose.onNodeWithTag("ai-preview-h1").performScrollTo()
         compose.waitForIdle()
+        capture("02-ai-highlight-preview-action")
     }
 
     @Test

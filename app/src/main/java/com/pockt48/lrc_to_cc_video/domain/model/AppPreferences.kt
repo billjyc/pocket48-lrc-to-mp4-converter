@@ -6,8 +6,8 @@ internal data class ProjectDefaults(
     val size: VideoFrameSize = VideoSize.LANDSCAPE_LARGE,
     val background: Int = VideoStyle.BLACK,
     val text: DanmuTextStyle = DanmuTextStyle(),
-    val row: Int = 68,
-    val visible: Int = 6,
+    val row: Int = 34,
+    val visible: Int = 4,
     val animationMs: Int = 250,
 ) {
     val nickname get() = text.nicknameColor

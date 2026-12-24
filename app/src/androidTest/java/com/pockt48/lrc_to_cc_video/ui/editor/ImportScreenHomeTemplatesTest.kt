@@ -68,6 +68,32 @@ class ImportScreenHomeTemplatesTest {
     }
 
     @Test
+    fun solidPresetOnlyRequestsItsIdAndMissingPicturesKeepLibraryAccessible() {
+        val templates = mutableStateOf(listOf(template("one", "纯色模版").copy(style = VideoStyle())))
+        val selected = mutableListOf<String>()
+        var visits = 0
+        compose.setContent {
+            LrcToCcVideoTheme {
+                ImportScreen(
+                    state = EditorUiState(ready = true),
+                    onEvent = {}, onEdit = {}, onTask = {}, onHelp = {}, navigation = {},
+                    onTemplates = { visits++ }, onNewTemplate = {}, templates = templates.value,
+                    onApplyTemplate = { selected += it },
+                    loadImage = { _, _ -> error("纯色无需图片") },
+                )
+            }
+        }
+        compose.onNodeWithText("纯色模版").performScrollTo().performClick()
+        compose.onNodeWithText("预选").performClick()
+        compose.runOnIdle {
+            assertEquals(listOf("one"), selected)
+            templates.value = listOf(template("two", "缺图").copy(missingImage = true))
+        }
+        compose.onNodeWithText("查看全部").performScrollTo().performClick()
+        assertEquals(1, visits)
+    }
+
+    @Test
     fun emptyTemplateLibraryHidesViewAllAndOffersOneClickCreation() {
         val templates = mutableStateOf(emptyList<CustomVideoTemplate>())
         var newClicks = 0

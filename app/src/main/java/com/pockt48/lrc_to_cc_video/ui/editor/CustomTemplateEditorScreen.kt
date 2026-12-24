@@ -20,7 +20,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.text.font.FontWeight
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceChoiceChip
-import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceFooter
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceSecondaryTabs
 import com.pockt48.lrc_to_cc_video.ui.theme.WorkspaceSpacing
 import androidx.compose.foundation.layout.imePadding
@@ -28,9 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -48,18 +45,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.model.BackgroundImage
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.NormalizedRect
+import com.pockt48.lrc_to_cc_video.domain.model.VideoAspect
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import com.pockt48.lrc_to_cc_video.domain.model.visualAspect
+import com.pockt48.lrc_to_cc_video.ui.components.BackgroundControl
 import com.pockt48.lrc_to_cc_video.ui.components.Choices
-import com.pockt48.lrc_to_cc_video.ui.components.VideoDimensions
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceMessage
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceScaffold
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceWidth
@@ -87,11 +86,10 @@ internal fun CustomTemplateEditorScreen(
     var saveMenu by rememberSaveable { mutableStateOf(false) }
     var resetZoom by rememberSaveable { mutableIntStateOf(0) }
     var precision by rememberSaveable { mutableStateOf(false) }
-    var otherSizes by rememberSaveable { mutableStateOf(false) }
     var styleExpanded by rememberSaveable { mutableStateOf(false) }
     var nameDialog by rememberSaveable { mutableStateOf(false) }
     var saveAsNew by rememberSaveable { mutableStateOf(false) }
-    var confirmApply by rememberSaveable { mutableStateOf(false) }
+    var overwriteName by rememberSaveable(state.editingId) { mutableStateOf<String?>(null) }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(initialAction, state.working) {
         if (!state.working) when (initialAction) {
@@ -101,7 +99,7 @@ internal fun CustomTemplateEditorScreen(
                 onPick()
             }
             TemplateEditorAction.Save -> {
-                nameDialog = state.canApply
+                nameDialog = state.canSave
                 onActionHandled()
             }
         }
@@ -141,7 +139,7 @@ internal fun CustomTemplateEditorScreen(
         title = stringResource(R.string.template_title),
         onBack = back,
         actions = {
-            TextButton(onClick = { saveAsNew = false; nameDialog = true }, enabled = state.canApply,
+            TextButton(onClick = { saveAsNew = false; nameDialog = true }, enabled = state.canSave,
                 modifier = Modifier.testTag("template-save")) {
                 Text(stringResource(R.string.workspace_save_action), fontWeight = FontWeight.SemiBold)
             }
@@ -150,22 +148,13 @@ internal fun CustomTemplateEditorScreen(
                     WorkspaceGlyph(Glyph.More, stringResource(R.string.workspace_more_actions))
                 }
                 DropdownMenu(saveMenu, onDismissRequest = { saveMenu = false }) {
-                    DropdownMenuItem(text = { Text(stringResource(R.string.template_save)) }, enabled = state.canApply,
+                    DropdownMenuItem(text = { Text(stringResource(R.string.template_save)) }, enabled = state.canSave,
                         onClick = { saveMenu = false; saveAsNew = false; nameDialog = true })
                     if (state.editingId != null) {
                         DropdownMenuItem(text = { Text(stringResource(R.string.ux05_template_save_as)) },
-                            enabled = state.canApply, modifier = Modifier.testTag("template-save-as"),
+                            enabled = state.canSave, modifier = Modifier.testTag("template-save-as"),
                             onClick = { saveMenu = false; saveAsNew = true; nameDialog = true })
                     }
-                }
-            }
-        },
-        bottomBar = {
-            WorkspaceFooter {
-                OutlinedButton(onClick = { confirmApply = true }, enabled = state.canApply,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = WorkspaceSpacing.action).testTag("template-apply"),
-                    shape = MaterialTheme.shapes.medium) {
-                    Text(stringResource(R.string.template_apply_action))
                 }
             }
         },
@@ -173,15 +162,25 @@ internal fun CustomTemplateEditorScreen(
         WorkspaceWidth(Modifier.padding(padding).imePadding()) { inset ->
             BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = inset)) {
                 val wide = maxWidth >= 620.dp
-                val layout = if (wide && background != null && mode != TemplateCanvasMode.Preview) {
+                val layout = if (wide && !state.imageMissing && mode != TemplateCanvasMode.Preview) {
                     TemplateLayout.SideBySide
                 } else TemplateLayout.Stacked
                 val canvas: @Composable (Modifier) -> Unit = { modifier ->
-                    if (background != null && !state.imageMissing) {
+                    if (!state.imageMissing) {
                         if (mode == TemplateCanvasMode.Preview) {
                             val displayTimeline = previewTimeline.ifEmpty { samplePreview }
                             VideoPreview(displayTimeline, state.style, state.style.duration(displayTimeline),
                                 createPreview, position, modifier.fillMaxWidth(), editor.effectiveFrameRateFps)
+                        } else if (background == null) {
+                            Box(modifier.fillMaxWidth().height(if (wide) 410.dp else 300.dp).background(ViewerMatte)) {
+                                RegionCanvas(
+                                    state.style.size.width, state.style.size.height, null,
+                                    Color(state.style.background), state.style.solidRegion,
+                                    stringResource(R.string.ue101_template_canvas),
+                                    { onEvent(CustomTemplateEvent.RegionChanged(it)) },
+                                    Modifier.matchParentSize(), mode == TemplateCanvasMode.Browse, resetZoom,
+                                )
+                            }
                         } else {
                             val loaded by rememberTemplateBitmap(background.image, 1920, loadImage)
                             Box(modifier.fillMaxWidth().height(if (wide) 410.dp else 300.dp)
@@ -200,7 +199,7 @@ internal fun CustomTemplateEditorScreen(
                     }
                 }
                 val tabsRow: @Composable () -> Unit = {
-                    if (background != null && !state.imageMissing && !state.working) {
+                    if (state.canSave) {
                         WorkspaceSecondaryTabs(TemplateEditorTab.entries, tab, { stringResource(it.label) }, {
                             tab = it
                             mode = when {
@@ -217,16 +216,15 @@ internal fun CustomTemplateEditorScreen(
                         state.error?.let { WorkspaceMessage(it, error = true) }
                         state.savedName?.let { WorkspaceMessage(stringResource(R.string.template_saved, it)) }
                         if (state.imageMissing) WorkspaceMessage(stringResource(R.string.template_missing), error = true)
-                        if (background == null) WorkspaceMessage(stringResource(R.string.template_pick_hint))
                         if (mode == TemplateCanvasMode.Preview && previewTimeline.isEmpty()) {
                             WorkspaceMessage(
                                 stringResource(R.string.template_no_lrc),
                                 Modifier.testTag("template-sample-preview"),
                             )
                         }
-                        val editable = background != null && !state.imageMissing && !state.working
+                        val editable = state.canSave
                         if (layout == TemplateLayout.SideBySide) tabsRow()
-                        if (background == null || state.imageMissing || tab == TemplateEditorTab.Region) {
+                        if (state.imageMissing || tab == TemplateEditorTab.Region) {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedButton(onClick = onPick, enabled = !state.working,
                                     modifier = Modifier.heightIn(min = WorkspaceSpacing.touch)) {
@@ -241,35 +239,33 @@ internal fun CustomTemplateEditorScreen(
                                     TextButton(onClick = { onEvent(CustomTemplateEvent.RegionChanged(NormalizedRect.Default)) }) {
                                         Text(stringResource(R.string.template_reset_region))
                                     }
-                                    TextButton(onClick = {
-                                        onEvent(CustomTemplateEvent.ClearAdjustmentError)
-                                        precision = true
-                                    }) { Text(stringResource(R.string.template_precision)) }
+                                    if (background != null) {
+                                        TextButton(onClick = {
+                                            onEvent(CustomTemplateEvent.ClearAdjustmentError)
+                                            precision = true
+                                        }) { Text(stringResource(R.string.template_precision)) }
+                                    }
                                 }
                             }
-                            if (editable) WorkspaceMessage(stringResource(if (mode == TemplateCanvasMode.Browse) R.string.template_pan_hint
-                                else R.string.template_selection_hint))
+                            if (editable) WorkspaceMessage(stringResource(when {
+                                mode == TemplateCanvasMode.Browse -> R.string.template_pan_hint
+                                background == null -> R.string.ue101_template_region_hint
+                                else -> R.string.template_selection_hint
+                            }))
+                            BackgroundControl(state.style.background, enabled = !state.working, customSelected = background != null) {
+                                onEvent(CustomTemplateEvent.SolidColor(it))
+                            }
                         }
                         if (editable && tab == TemplateEditorTab.Spec) {
                             if (showOutputSettings) {
-                                if (state.sizes.isNotEmpty()) {
-                                    Choices(R.string.template_output_size, state.sizes, state.style.size, { it.toString() }) {
-                                        onEvent(CustomTemplateEvent.StyleChanged(state.style.copy(size = it)))
-                                    }
-                                } else {
-                                    WorkspaceMessage(stringResource(R.string.template_no_size))
+                                val aspect = state.style.size.visualAspect
+                                Choices(R.string.studio_aspect, VideoAspect.entries, VideoAspect.entries.find { it.label == aspect },
+                                    { it.label }) {
+                                    onEvent(CustomTemplateEvent.StyleChanged(state.style.copy(size = it.sizes[1])))
                                 }
-                                if (state.sizes.isNotEmpty()) {
-                                    WorkspaceChoiceChip(otherSizes, true, { otherSizes = !otherSizes },
-                                        { Text(stringResource(R.string.template_other_sizes)) })
-                                }
-                                if (otherSizes || state.sizes.isEmpty()) {
-                                    VideoDimensions(state.style.size) {
-                                        onEvent(CustomTemplateEvent.StyleChanged(state.style.copy(size = it)))
-                                    }
-                                }
+                                WorkspaceMessage(stringResource(R.string.ue101_template_aspect_hint))
                             }
-                            WorkspaceMessage(stringResource(R.string.template_fit_hint))
+                            if (background != null) WorkspaceMessage(stringResource(R.string.template_fit_hint))
                             WorkspaceChoiceChip(styleExpanded, true, { styleExpanded = !styleExpanded },
                                 { Text(stringResource(R.string.studio_text_motion)) })
                             if (styleExpanded) TemplateStyleControls(state, onEvent)
@@ -297,46 +293,21 @@ internal fun CustomTemplateEditorScreen(
             onEvent(CustomTemplateEvent.Adjust(values, pixels))
         })
     }
+    val currentName = state.editingName ?: background?.name.orEmpty()
     if (nameDialog) {
-        val initialName = if (saveAsNew) stringResource(R.string.template_copy_name, background?.name.orEmpty())
-            else background?.name.orEmpty()
+        val initialName = if (saveAsNew) stringResource(R.string.template_copy_name, currentName) else currentName
         TemplateNameDialog(if (saveAsNew) R.string.ux05_template_save_as else R.string.template_save, initialName,
             { nameDialog = false }) {
-            onEvent(CustomTemplateEvent.Save(it, asNew = saveAsNew))
             nameDialog = false
+            if (state.editingId != null && !saveAsNew) overwriteName = it
+            else onEvent(CustomTemplateEvent.Save(it, asNew = saveAsNew))
         }
     }
-    if (confirmApply) {
-        // D2：默认每次打开都不勾选；取消不提交任何配置。
-        var applyTiming by rememberSaveable { mutableStateOf(false) }
-        AlertDialog(
-            onDismissRequest = { confirmApply = false },
-            title = { Text(stringResource(R.string.template_apply)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.small)) {
-                    Text(stringResource(R.string.style_template_apply_scope))
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = WorkspaceSpacing.touch)
-                            .toggleable(value = applyTiming, role = Role.Checkbox, onValueChange = { applyTiming = it })
-                            .testTag("template-apply-timing"),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Checkbox(checked = applyTiming, onCheckedChange = null)
-                        Text(
-                            stringResource(R.string.style_template_apply_timing),
-                            Modifier.padding(start = WorkspaceSpacing.small),
-                        )
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = {
-                confirmApply = false
-                onEvent(CustomTemplateEvent.Apply(applyTiming))
-            }, modifier = Modifier.testTag("template-apply-confirm")) {
-                Text(stringResource(R.string.template_apply))
-            } },
-            dismissButton = { TextButton(onClick = { confirmApply = false }) { Text(stringResource(android.R.string.cancel)) } },
-        )
+    overwriteName?.let { name ->
+        TemplateOverwriteDialog(currentName, onClose = { overwriteName = null }) {
+            overwriteName = null
+            onEvent(CustomTemplateEvent.Save(name))
+        }
     }
     if (confirmDiscard) {
         AlertDialog(onDismissRequest = { confirmDiscard = false },
@@ -353,15 +324,8 @@ internal fun CustomTemplateEditorScreen(
 @Composable
 private fun TemplateStyleControls(state: CustomTemplateUiState, onEvent: (CustomTemplateEvent) -> Unit) {
     val style = state.style
-    val region = state.background?.let { it.image.fit(style.size).project(it.region) }
-    CommentTextControls(style, (region?.height ?: 0) < (style.row * style.visible + 18) * style.scale, {
+    CommentTextControls(style, style.commentBounds.height < (style.row * style.visible + 18) * style.scale) {
         onEvent(CustomTemplateEvent.StyleChanged(it))
-    })
-    TimingField(state.offsetInput, R.string.editor_offset, R.string.editor_offset_hint, state.offsetError) {
-        onEvent(CustomTemplateEvent.TimingChanged(it, state.durationInput))
-    }
-    TimingField(state.durationInput, R.string.editor_duration, R.string.editor_duration_hint, state.durationError) {
-        onEvent(CustomTemplateEvent.TimingChanged(state.offsetInput, it))
     }
 }
 

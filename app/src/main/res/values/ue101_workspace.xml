@@ -1,0 +1,14 @@
+<resources>
+    <string name="ue101_workspace_template">模板</string>
+    <string name="ue101_workspace_template_panel">模板面板</string>
+    <string name="ue101_workspace_project_options">项目菜单</string>
+    <string name="ue101_workspace_presets">配色</string>
+    <string name="ue101_workspace_format">格式</string>
+    <string name="ue101_workspace_layout">排版</string>
+    <string name="ue101_workspace_rows">行数</string>
+    <string name="ue101_workspace_rows_value">%1$d 行</string>
+    <string name="ue101_workspace_line_height">行高</string>
+    <string name="ue101_workspace_line_warning">字号较大，实际行高会增加</string>
+    <string name="ue101_workspace_ms">%1$d ms</string>
+    <string name="ue101_workspace_controls">切换播放控制</string>
+</resources>

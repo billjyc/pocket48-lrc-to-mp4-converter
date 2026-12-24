@@ -176,7 +176,7 @@ internal fun ImportScreen(
                         StudioProjectRow(
                             name = state.sourceName,
                             source = state.currentSource,
-                            onOpen = onEdit,
+                            onOpen = onEdit.takeUnless { state.loading || state.updatingProject },
                             actionsEnabled = state.canImport,
                             onRename = { renameCurrent = true },
                             onDelete = { deleteCurrent = true },
@@ -207,15 +207,19 @@ internal fun ImportScreen(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(stringResource(R.string.template_library), style = MaterialTheme.typography.titleMedium)
-                    if (templateList.isNotEmpty()) {
+                    if (templates.isNotEmpty()) {
                         TextButton(onClick = onTemplates, enabled = templateEnabled) {
                             Text(stringResource(R.string.phase8_view_all))
                         }
                     }
                 }
                 if (templateList.isEmpty()) {
-                    WorkspaceMessage(stringResource(R.string.template_empty))
-                    WorkspaceMessage(stringResource(R.string.template_empty_hint))
+                    if (templates.isEmpty()) {
+                        WorkspaceMessage(stringResource(R.string.template_empty))
+                        WorkspaceMessage(stringResource(R.string.template_empty_hint))
+                    } else {
+                        WorkspaceMessage(stringResource(R.string.ue101_template_missing_library), error = true)
+                    }
                     OutlinedButton(
                         onClick = onNewTemplate,
                         enabled = templateEnabled,
@@ -282,13 +286,13 @@ internal fun ImportScreen(
             onEvent(EditorUiEvent.RenameProject(it, entry.source))
         }
     }
-    pendingTemplate?.let { id ->
+    templates.firstOrNull { it.id == pendingTemplate && !it.missingImage }?.let { template ->
         AlertDialog(
             onDismissRequest = { pendingTemplate = null },
-            title = { Text(stringResource(R.string.phase8_apply_template)) },
-            text = { Text(stringResource(R.string.phase8_apply_template_message)) },
-            confirmButton = { TextButton(onClick = { pendingTemplate = null; onApplyTemplate(id) }) {
-                Text(stringResource(R.string.template_use))
+            title = { Text(stringResource(R.string.ue101_template_preselect_title, template.name)) },
+            text = { Text(stringResource(R.string.ue101_template_preselect_hint)) },
+            confirmButton = { TextButton(enabled = templateEnabled, onClick = { pendingTemplate = null; onApplyTemplate(template.id) }) {
+                Text(stringResource(R.string.ue101_template_preselect))
             } },
             dismissButton = { TextButton(onClick = { pendingTemplate = null }) { Text(stringResource(android.R.string.cancel)) } },
         )
@@ -424,7 +428,7 @@ private fun TemplateTile(
     ) {
         Column(Modifier.padding(WorkspaceSpacing.small / 2)) {
             TemplateThumbnail(
-                template.background.image,
+                template,
                 loadImage,
                 Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.small),
             )

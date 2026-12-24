@@ -1,7 +1,11 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import com.pockt48.lrc_to_cc_video.domain.model.ExportClip
+import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
+import com.pockt48.lrc_to_cc_video.domain.model.ProjectClip
+import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -12,6 +16,45 @@ import org.junit.Test
 class EditorPlaybackTest {
     private fun playback(positionUs: Long = 10_000_000L): EditorPlayback =
         EditorPlayback(mutableLongStateOf(positionUs))
+
+    @Test
+    fun projectClipIdentitySurvivesReorderAndExitsOnDeletionEvenWithIdenticalSibling() {
+        val first = ProjectClip("a", "A", ExportRange(3_000_000L, 5_000_000L))
+        val twin = first.copy(id = "b")
+        val initial = EditorUiState(projectId = "p", style = VideoStyle(durationMs = 10_000), clips = listOf(first, twin))
+        val playback = playback(1_000_000L)
+        playback.previewProjectClip(first.id, initial.resolveClipLocate(first))
+        assertEquals("a", playback.previewingClipId)
+        playback.advance(3_250_000L, initial.playbackDurationUs)
+        val run = playback.run
+        playback.refreshProjectClip(initial.copy(clips = listOf(twin, first.copy(title = "new", selected = false))))
+        assertEquals("new", playback.previewLabel)
+        assertEquals(3_250_000L, playback.timeUs())
+        assertEquals(run, playback.run)
+        playback.refreshProjectClip(initial.copy(clips = listOf(twin)))
+        assertNull(playback.previewingClipId)
+        assertNull(playback.clip)
+        assertFalse(playback.playing)
+        assertEquals(1_000_000L, playback.timeUs())
+    }
+
+    @Test
+    fun changingPreviewedRangeRetainsPauseAndSeekForgetsClipId() {
+        val clip = ProjectClip("a", "A", ExportRange(3_000_000L, 5_000_000L))
+        val state = EditorUiState(projectId = "p", style = VideoStyle(durationMs = 10_000), clips = listOf(clip))
+        val playback = playback(1_000_000L)
+        playback.previewProjectClip(clip.id, state.resolveClipLocate(clip))
+        playback.pause()
+        val adjusted = clip.copy(range = ExportRange(4_000_000L, 7_000_000L))
+        playback.refreshProjectClip(state.copy(clips = listOf(adjusted)))
+        assertEquals(4_000_000L, playback.timeUs())
+        assertEquals(7_000_000L, playback.clip?.endUs)
+        assertFalse(playback.playing)
+        playback.seek(2_000_000L)
+        playback.refreshProjectClip(state)
+        assertNull(playback.previewingClipId)
+        assertEquals(2_000_000L, playback.timeUs())
+    }
 
     @Test
     fun previewRangeRecordsAnchorUpdatesTargetAndRestoresOnExit() {
@@ -94,6 +137,51 @@ class EditorPlaybackTest {
         playback.exitPreview()
         assertEquals(3_000_000L, playback.timeUs())
         assertTrue(playback.playing)
+    }
+
+    @Test
+    fun orientationRebindKeepsPositionObserversAndPlaybackIntentAlive() {
+        val playback = playback(1_000_000L)
+        val displayed = derivedStateOf { playback.timeUs() }
+        playback.toggle(10_000_000L)
+        assertEquals(1_000_000L, displayed.value)
+        val replacement = mutableLongStateOf(-1L)
+        playback.bindPosition(replacement)
+        assertEquals(1_000_000L, replacement.longValue)
+        playback.advance(1_500_000L, 10_000_000L)
+        assertTrue(playback.playing)
+        assertEquals(1_500_000L, displayed.value)
+    }
+
+    @Test
+    fun fullscreenEndpointSeeksTheLastIncludedFrameAndRevealsTheLogicalEnd() {
+        val playback = playback(1_000_000L)
+        val clip = ExportClip(9_000_000L, 10_000_000L, keepContext = true)
+        playback.previewRange(clip, "片段")
+        var targetUs = -1L
+        playback.onSeek = { targetUs = it }
+        playback.seekFraction(1f, 30_000_000L)
+        assertEquals(9_966_666L, targetUs)
+        assertEquals(10_000_000L, playback.timeUs())
+        assertEquals(10_000_000L, playback.revealTimeUs)
+        assertEquals(9_966_666L, playback.previewTimeUs())
+        playback.toggle(30_000_000L)
+        assertEquals(9_000_000L, playback.timeUs())
+        assertTrue(playback.playing)
+    }
+
+    @Test
+    fun fullscreenSliderRetainsClipAndOriginalEditAnchor() {
+        val playback = playback(1_000_000L)
+        val clip = ExportClip(4_000_000L, 6_000_000L, keepContext = true)
+        playback.previewRange(clip, "片段")
+        playback.seekFraction(.75f, 20_000_000L)
+        assertEquals(5_500_000L, playback.timeUs())
+        assertFalse(playback.playing)
+        assertEquals(clip, playback.clip)
+        assertTrue(playback.previewActive)
+        playback.exitPreview()
+        assertEquals(1_000_000L, playback.timeUs())
     }
 
     @Test

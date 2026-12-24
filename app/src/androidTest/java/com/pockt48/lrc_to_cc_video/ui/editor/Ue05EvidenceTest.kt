@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
@@ -156,7 +157,7 @@ class Ue05EvidenceTest {
     fun captureConsentPanel() {
         val state = editor()
         show(bound(AiTestStates.consentState(agreed = false), state))
-        compose.onNodeWithTag("ai-panel-consent-fee").performScrollTo()
+        compose.onNodeWithTag("ai-panel-consent-fee").assertIsDisplayed()
         compose.waitForIdle()
         capture("01-ai-consent")
     }
@@ -165,7 +166,7 @@ class Ue05EvidenceTest {
     fun captureUploadProgressPanel() {
         val state = editor()
         show(bound(AiTestStates.transferState(), state))
-        compose.onNodeWithTag("ai-panel-progress").performScrollTo()
+        compose.onNodeWithTag("ai-panel-progress").assertIsDisplayed()
         compose.waitForIdle()
         capture("02-ai-upload-progress")
     }
@@ -192,7 +193,7 @@ class Ue05EvidenceTest {
             state,
         )
         show(ai)
-        compose.onNodeWithTag("ai-panel-progress").performScrollTo()
+        compose.onNodeWithTag("ai-panel-progress").assertIsDisplayed()
         compose.waitForIdle()
         capture("03-ai-running")
     }
@@ -207,12 +208,12 @@ class Ue05EvidenceTest {
     }
 
     @Test
-    fun captureResultAndLocatorsPanel() {
+    fun captureResultEntriesPanel() {
         val state = editor()
         show(bound(AiTestStates.resultsState(), state))
-        compose.onNodeWithTag("ai-panel-locate-highlight-h1").performScrollTo()
+        compose.onNodeWithTag("ai-panel-open-highlights").performScrollTo()
         compose.waitForIdle()
-        capture("05-ai-result-locators")
+        capture("05-ai-result-entries")
     }
 
     @Test
@@ -228,7 +229,7 @@ class Ue05EvidenceTest {
     fun captureCompactLargeFontConsent() {
         val state = editor()
         show(bound(AiTestStates.consentState(agreed = true), state), fontScale = 1.3f, compact = true)
-        compose.onNodeWithTag("ai-panel-confirm-analysis").performScrollTo()
+        compose.onNodeWithTag("ai-panel-open-consent").performScrollTo()
         compose.waitForIdle()
         capture("07-ai-consent-compact")
     }

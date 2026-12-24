@@ -82,7 +82,7 @@ class MyTemplatesScreenTest {
         }
         compose.onNodeWithText("编辑").performClick()
         compose.onNodeWithText("使用").performClick()
-        compose.onNodeWithText("应用").performClick()
+        compose.onNodeWithText("试用").performClick()
         compose.runOnIdle {
             assertEquals(
                 listOf(CustomTemplateEvent.Open(template.id, use = false), CustomTemplateEvent.Open(template.id, use = true)),

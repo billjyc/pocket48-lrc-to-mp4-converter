@@ -24,6 +24,8 @@ import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadState
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayMediaSource
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
+import com.pockt48.lrc_to_cc_video.domain.model.VideoAspect
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportProgress
 import com.pockt48.lrc_to_cc_video.domain.repository.ImportVideoProgress
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
@@ -125,6 +127,8 @@ internal data class EditorUiState(
     val clipFeedback: ClipFeedback? = null,
     /** 最近一次删除的可撤销记录；切换项目后不再显示或生效。 */
     val clipUndo: ClipUndo? = null,
+    /** 只在当前项目的 ViewModel 存活期间跟踪弹窗发起的保存。 */
+    val pendingClipSaveRequestId: String? = null,
     /** 针对带 requestId 的片段操作结果，供编辑弹层决定关闭或保留草稿输入重试。 */
     val clipOperationResult: ClipOperationResult? = null,
     /** 素材权限失效或来源不明时展示「恢复关联」弹层（设计稿 12）。 */
@@ -133,6 +137,11 @@ internal data class EditorUiState(
     val videoNotice: String? = null,
     /** 统一编辑工作台当前功能面板；由项目 ID 隔离并持久化，切换面板保留画布/播放/输入。 */
     val panel: Panel = Panel.Style,
+    val canvasTab: CanvasTab = CanvasTab.Background,
+    val clipRangeRequest: Long = 0L,
+    val trial: TemplateTrial? = null,
+    val savingTemplate: Boolean = false,
+    val dragStyle: VideoStyle? = null,
     /** 最近一次 OpenTarget 指定的面板，消费后清空。 */
     val pendingPanel: Panel? = null,
     /** 项目级帧率（PD-1）；历史迁移与新建项目均显式落盘，null 仅保留为兼容诊断态。 */
@@ -221,6 +230,11 @@ internal data class EditorUiState(
     val formValid get() = !offsetError && !durationError
     val exportInProgress get() = export is ExportState.Working || awaitingPermission || submitting ||
         projectExport?.active == true
+    /** 新请求在生成任务前失败时，底层仍可能保留上一次成功的成片。 */
+    val renderResult get() = (export as? ExportState.Saved)?.takeIf {
+        !submitting && !awaitingPermission && exportError == null && projectExportError == null
+    }
+    val previewStyle get() = trial?.takeIf { it.project == projectId }?.style ?: dragStyle ?: style
     val canImport get() = ready && !loading && !updatingProject && !exportInProgress
 
     /** 素材未失效时才允许选择完整合成。 */
@@ -234,7 +248,7 @@ internal data class EditorUiState(
     /** 素材被移除或失效后不保留已不合法的选择，直接回落纯弹幕。 */
     val effectiveExportMode get() = if (exportMode.allowedFor(video)) exportMode else ExportMode.defaultFor(video)
 
-    val canExport get() = ready && !preparingTimeline && (timeline.isNotEmpty() ||
+    val canExport get() = trial == null && ready && !preparingTimeline && (timeline.isNotEmpty() ||
         (document?.comments?.isEmpty() == true && compositionAvailable && effectiveExportMode == ExportMode.Composition)) &&
         formValid && canImport &&
         clip != null
@@ -289,16 +303,18 @@ internal sealed interface EditorUiEvent {
     data class DeleteRecentProject(val source: CommentSource) : EditorUiEvent
     data object ResetStyle : EditorUiEvent
     data class SolidBackgroundChanged(val color: Int) : EditorUiEvent
-    /**
-     * 应用模板（D2）：默认保留当前项目的导出区间与弹幕偏移（[keepProjectTiming]）；
-     * 只有用户主动勾选「同时应用模板的时间设置」才允许用模板时间覆盖项目时间。
-     * 快速应用同时保留项目尺寸与选区布局（[keepProjectLayout] 默认跟随 [keepProjectTiming]）。
-     */
-    data class ApplyTemplate(
-        val style: VideoStyle,
-        val keepProjectTiming: Boolean = false,
-        val keepProjectLayout: Boolean = keepProjectTiming,
-    ) : EditorUiEvent
+    data class PickCanvasTab(val tab: CanvasTab) : EditorUiEvent
+    data object OpenClipRange : EditorUiEvent
+    data object OpenClipList : EditorUiEvent
+    data class ConsumeClipTarget(val request: Long) : EditorUiEvent
+    data class PreselectTemplate(val id: String) : EditorUiEvent
+    data class PreviewTemplate(val id: String) : EditorUiEvent
+    data class PreviewRatio(val aspect: VideoAspect) : EditorUiEvent
+    data class PreviewPicture(val uri: String, val projectId: String) : EditorUiEvent
+    data class SelectTrialSize(val size: VideoFrameSize) : EditorUiEvent
+    data object ConfirmTrial : EditorUiEvent
+    data object CancelTrial : EditorUiEvent
+    data class SaveVisualTemplate(val id: String?, val name: String) : EditorUiEvent
     data class StyleChanged(val value: VideoStyle) : EditorUiEvent
     data class TextStyleChanged(val value: DanmuTextStyle) : EditorUiEvent
     data object ApplyDefaultTextStyle : EditorUiEvent

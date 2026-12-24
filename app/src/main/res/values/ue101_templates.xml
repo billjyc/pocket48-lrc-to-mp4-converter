@@ -1,0 +1,24 @@
+<resources>
+    <string name="ue101_template_preselect">预选</string>
+    <string name="ue101_template_preselect_title">预选「%1$s」？</string>
+    <string name="ue101_template_preselect_hint">下次新建成功后先试用，确认再应用。已有项目保持不变。</string>
+    <string name="ue101_template_library_hint">在工作台试用后再确认。若从首页选用，将在下次新建成功后试用。</string>
+    <string name="ue101_template_missing_library">背景图片已丢失，请到「查看全部」中修复。</string>
+    <string name="ue101_template_trial">试用</string>
+    <string name="ue101_template_solid">纯色背景</string>
+    <string name="ue101_template_canvas">纯色画布与弹幕选区</string>
+    <string name="ue101_template_region_hint">在画布上拖动选框调整弹幕区域。</string>
+    <string name="ue101_template_new">存为新模板</string>
+    <string name="ue101_template_overwrite">覆盖模板</string>
+    <string name="ue101_template_overwrite_action">确认覆盖</string>
+    <string name="ue101_template_overwrite_name">覆盖「%1$s」？</string>
+    <string name="ue101_template_overwrite_hint">将替换这份模板的视觉设置。已使用它的项目保持不变。</string>
+    <string name="ue101_template_choose_target">请选择要覆盖的模板</string>
+    <string name="ue101_template_missing_short">缺图</string>
+    <string name="ue101_template_empty">将当前画面保存为第一份模板</string>
+    <string name="ue101_template_choose">轻点模板试用，确认后才应用</string>
+    <string name="ue101_template_loading">正在载入模板…</string>
+    <string name="ue101_template_committing">正在应用模板…</string>
+    <string name="ue101_template_saving">正在保存模板…</string>
+    <string name="ue101_template_aspect_hint">模板只保存画面比例，分辨率取决于使用模板的项目。</string>
+</resources>

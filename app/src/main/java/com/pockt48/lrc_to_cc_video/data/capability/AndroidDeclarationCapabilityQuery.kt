@@ -28,6 +28,23 @@ internal class AndroidDeclarationCapabilityQuery @Inject constructor(
     @param:Named("capability") private val dispatcher: CoroutineDispatcher,
 ) : DeclarationCapabilityQuery {
 
+    override suspend fun supportsCanvasSize(spec: OutputSpec): Boolean {
+        if (AndroidApiCompatibility.canDetermineHardwareAcceleration(Build.VERSION.SDK_INT)) {
+            return super.supportsCanvasSize(spec)
+        }
+        // API 28 缺少硬件身份标记，但仍可检查 Surface 的尺寸对齐和帧率声明。
+        return withContext(dispatcher) {
+            scanAvcSurfaceEncoders().encoders.any { encoder ->
+                try {
+                    encoder.supports(spec.width, spec.height, spec.fps)
+                } catch (error: RuntimeException) {
+                    Log.w("CapabilityQuery", "Could not evaluate canvas size for ${encoder.info.name}", error)
+                    false
+                }
+            }
+        }
+    }
+
     override suspend fun query(spec: OutputSpec): CapabilityQueryResult = withContext(dispatcher) {
         if (!AndroidApiCompatibility.canDetermineHardwareAcceleration(Build.VERSION.SDK_INT)) {
             return@withContext CapabilityQueryResult.QueryFailed

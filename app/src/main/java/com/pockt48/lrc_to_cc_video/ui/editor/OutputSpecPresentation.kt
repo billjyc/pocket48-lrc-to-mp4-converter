@@ -10,7 +10,8 @@ import com.pockt48.lrc_to_cc_video.domain.model.OutputPresets
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAspect
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
-import kotlin.math.abs
+import com.pockt48.lrc_to_cc_video.domain.model.visualAspect
+import com.pockt48.lrc_to_cc_video.domain.model.visualSize
 
 /**
  * 输出规格浮层使用的分辨率档位（冻结契约 OutputPresets.RESOLUTIONS）。
@@ -38,26 +39,20 @@ internal val RATIO_PANEL_ASPECTS: List<VideoAspect> = listOf(
     VideoAspect.PortraitClassic,
 )
 
-/**
- * 切换画面比例时保持当前输出尺寸档位；自定义尺寸按默认中档映射。
- * 优先落在设备已支持尺寸，找不到时保留档位映射结果，由导出前能力门禁校验。
- */
-internal fun ratioTargetSize(
-    current: VideoFrameSize,
-    aspect: VideoAspect,
-    supported: Set<VideoFrameSize>? = null,
-): VideoSize {
-    val tier = current as? VideoSize ?: VideoSize.MEDIUM
-    val preferred = tier.withAspect(aspect)
-    if (supported == null || preferred in supported) return preferred
-    return aspect.sizes.firstOrNull { it in supported } ?: preferred
+/** 无法保档时交给用户明确选档。设备能力查询独立于尺寸映射。 */
+internal fun ratioTargetSize(current: VideoFrameSize, aspect: VideoAspect): VideoFrameSize? =
+    ratioTargetSize(current, aspect.label)
+
+internal fun ratioTargetSize(current: VideoFrameSize, aspect: String): VideoFrameSize? {
+    if (current.visualAspect == aspect) return current
+    val edge = minOf(current.width, current.height)
+    if (edge in listOf(480, 720, 1080)) return visualSize(aspect, edge)
+    val target = VideoAspect.entries.firstOrNull { it.label == aspect } ?: return null
+    return (current as? VideoSize)?.withAspect(target)
 }
 
-private const val ASPECT_RATIO_TOLERANCE = 0.01
-
-/** 宽松识别 16:9 档位（854×480 与 1280×720 的浮点比例并不完全相等）。 */
 internal fun aspectRatioCompatible(current: VideoFrameSize, target: VideoFrameSize): Boolean =
-    abs(current.ratio - target.ratio) <= ASPECT_RATIO_TOLERANCE
+    current.visualAspect == target.visualAspect
 
 /** D-025：更改画布比例前必须警示并二次确认；同比例换尺寸不需要确认。 */
 internal fun requiresAspectRatioConfirmation(current: VideoFrameSize, target: VideoFrameSize): Boolean =

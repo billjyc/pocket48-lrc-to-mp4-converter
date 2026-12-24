@@ -1,6 +1,8 @@
 package com.pockt48.lrc_to_cc_video.data.settings
 
 import android.content.ContextWrapper
+import android.graphics.Bitmap
+import android.graphics.Color
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.pockt48.lrc_to_cc_video.data.image.BackgroundImageFiles
@@ -20,6 +22,7 @@ import com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft
 import com.pockt48.lrc_to_cc_video.domain.repository.ProjectEditRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.ProjectEditResult
 import com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraftMutation
+import com.pockt48.lrc_to_cc_video.domain.repository.ProjectStorageException
 import com.pockt48.lrc_to_cc_video.domain.repository.RecentImport
 import com.pockt48.lrc_to_cc_video.domain.repository.RecentImportRules
 import com.pockt48.lrc_to_cc_video.domain.repository.RecentImports
@@ -285,6 +288,353 @@ class ProjectDraftStoreRecoveryTest {
     }
 
     @Test
+    fun mergeGateLegacyCanRetryAfterTornJournal() = runBlocking {
+        for (torn in listOf(false, true)) {
+            val (dir, context, images) = testEnv()
+            try {
+                val id = UUID.randomUUID().toString()
+                val store = ProjectDraftStore(context, images, Dispatchers.Default)
+                store.replace(ProjectDraft(id, rawLrc(), VideoStyle(row = 34)))
+                downgradeToV1(activeManifest(dir))
+                if (torn) {
+                    val file = journalFile(dir, id)
+                    check(file.parentFile!!.mkdirs() || file.parentFile!!.isDirectory)
+                    file.writeText("{")
+                }
+                val attempts = (1..2).map {
+                    val afterRestart = ProjectDraftStore(context, images, Dispatchers.Default)
+                    afterRestart.repairIndex()
+                    val draft = checkNotNull(afterRestart.restore())
+                    val outcome = afterRestart.commit(id, draft.revision) { it.copy(style = it.style.copy(row = 57)) }
+                    val restoredRow = checkNotNull(afterRestart.restore()).style.row
+                    val result = when (outcome) {
+                        is ProjectEditResult.StorageFailure -> outcome.cause.message
+                        is ProjectEditResult.Applied -> "ok"
+                        else -> "unexpected"
+                    }
+                    "$result row=$restoredRow"
+                }
+                assertEquals("torn=$torn", listOf("ok row=57", "ok row=57"), attempts)
+                assertEquals("indexed", readJson(journalFile(dir, id)).getString("stage"))
+                assertEquals(1, readJson(File(projectDir(dir), "backups/$id.v1.json")).getInt("version"))
+                val isolated = File(projectDir(dir), "corrupt").listFiles().orEmpty()
+                assertEquals(if (torn) listOf("{") else emptyList<String>(), isolated.map { it.readText() })
+            } finally {
+                dir.deleteRecursively()
+            }
+        }
+    }
+
+    @Test
+    fun legacySaveQuarantinesIncompleteJournalOrPendingManifest() = runBlocking {
+        val id = UUID.randomUUID().toString()
+        val header = JSONObject().put("version", 1).put("projectId", id).put("target", "manifest")
+        val damaged = listOf(
+            JSONObject(),
+            header,
+            JSONObject(header.toString()).put("stage", "prepared").put("pendingManifest", "{}"),
+        )
+        for (journal in damaged) {
+            val (directory, context, images) = testEnv()
+            try {
+                val store = ProjectDraftStore(context, images, Dispatchers.Default)
+                store.replace(ProjectDraft(id, rawLrc(), VideoStyle(row = 34)))
+                val legacy = downgradeToV1(activeManifest(directory))
+                val file = journalFile(directory, id)
+                writeJson(file, journal)
+                store.repairIndex()
+                assertEquals(34, store.restore()?.style?.row)
+                val result = store.commit(id, 0L) { it.copy(style = it.style.copy(row = 57)) }
+                assertTrue("journal=$journal", result is ProjectEditResult.Applied)
+                val restarted = ProjectDraftStore(context, images, Dispatchers.Default)
+                assertEquals(57, restarted.restore()?.style?.row)
+                assertEquals("indexed", readJson(file).getString("stage"))
+                val isolated = File(projectDir(directory), "corrupt").listFiles().orEmpty().single()
+                assertEquals(journal.toString(), isolated.readText())
+                assertEquals(legacy.toString(), File(projectDir(directory), "backups/$id.v1.json").readText())
+            } finally {
+                directory.deleteRecursively()
+            }
+        }
+    }
+
+    @Test
+    fun legacySaveRejectsUnknownOrMismatchedPendingManifestEvenWithMissingFields() = runBlocking {
+        val (directory, context, images) = testEnv()
+        try {
+            val id = UUID.randomUUID().toString()
+            val store = ProjectDraftStore(context, images, Dispatchers.Default)
+            store.replace(ProjectDraft(id, rawLrc(), VideoStyle(row = 34)))
+            val legacy = downgradeToV1(activeManifest(directory))
+            val file = journalFile(directory, id)
+            for (pending in listOf(
+                JSONObject().put("version", 99),
+                JSONObject().put("version", 0),
+                JSONObject().put("id", UUID.randomUUID().toString()),
+            )) {
+                writeJournal(directory, id, "prepared", "manifest", pending)
+                val before = file.readText()
+                store.repairIndex()
+                val result = store.commit(id, 0L) { it.copy(style = it.style.copy(row = 57)) }
+                assertTrue("pending=$pending", result is ProjectEditResult.StorageFailure)
+                assertEquals(before, file.readText())
+                assertEquals(legacy.toString(), activeManifest(directory).readText())
+                assertTrue(File(projectDir(directory), "corrupt").listFiles().isNullOrEmpty())
+            }
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun legacySaveRebuildsOnlyBrokenBackupAndPreservesOriginalBytes() = runBlocking {
+        for (broken in listOf("", "{", "{}")) {
+            val (directory, context, images) = testEnv()
+            try {
+                val id = UUID.randomUUID().toString()
+                val store = ProjectDraftStore(context, images, Dispatchers.Default)
+                store.replace(ProjectDraft(id, rawLrc(), VideoStyle(row = 34)))
+                val legacy = downgradeToV1(activeManifest(directory))
+                val backup = File(projectDir(directory), "backups/$id.v1.json")
+                check(backup.parentFile!!.mkdirs())
+                backup.writeText(broken)
+                val result = store.commit(id, 0L) { it.copy(style = it.style.copy(row = 57)) }
+                assertTrue(result is ProjectEditResult.Applied)
+                assertEquals(57, store.restore()?.style?.row)
+                assertEquals(legacy.toString(), backup.readText())
+                val isolated = File(projectDir(directory), "corrupt").listFiles().orEmpty().single()
+                assertEquals(broken, isolated.readText())
+            } finally {
+                directory.deleteRecursively()
+            }
+        }
+    }
+
+    @Test
+    fun unreadableSizeInSameProjectBackupOrPreparedJournalDoesNotBlockSaving() = runBlocking {
+        for (inBackup in listOf(true, false)) {
+            val (directory, context, images) = testEnv()
+            try {
+                val id = UUID.randomUUID().toString()
+                val store = ProjectDraftStore(context, images, Dispatchers.Default)
+                store.replace(ProjectDraft(id, rawLrc(), VideoStyle(row = 34)))
+                val legacy = downgradeToV1(activeManifest(directory))
+                val broken = JSONObject(legacy.toString())
+                broken.getJSONObject("style").put("size", "")
+                val backup = File(projectDir(directory), "backups/$id.v1.json")
+                val original = if (inBackup) {
+                    check(backup.parentFile!!.mkdirs())
+                    writeJson(backup, broken)
+                    backup.readText()
+                } else {
+                    writeJournal(directory, id, "prepared", "manifest", ProjectDraftRecordRules.upgradeToV2(broken))
+                    journalFile(directory, id).readText()
+                }
+                store.repairIndex()
+                assertEquals(34, store.restore()?.style?.row)
+                val result = store.commit(id, 0L) { it.copy(style = it.style.copy(row = 57)) }
+                assertTrue(result is ProjectEditResult.Applied)
+                assertEquals(legacy.toString(), backup.readText())
+                assertEquals(original, File(projectDir(directory), "corrupt").listFiles().orEmpty().single().readText())
+                assertEquals(57, ProjectDraftStore(context, images, Dispatchers.Default).restore()?.style?.row)
+            } finally {
+                directory.deleteRecursively()
+            }
+        }
+    }
+
+    @Test
+    fun legacySaveProtectsForeignAndFutureBackupsAndKeepsValidAtomicBackup() = runBlocking {
+        val (directory, context, images) = testEnv()
+        try {
+            val id = UUID.randomUUID().toString()
+            val store = ProjectDraftStore(context, images, Dispatchers.Default)
+            store.replace(ProjectDraft(id, rawLrc(), VideoStyle(row = 34)))
+            val legacy = downgradeToV1(activeManifest(directory))
+            val backup = File(projectDir(directory), "backups/$id.v1.json")
+            for (protectedBackup in listOf(
+                JSONObject().put("version", 99),
+                JSONObject(legacy.toString()).put("id", UUID.randomUUID().toString()),
+            )) {
+                writeJson(backup, protectedBackup)
+                val result = store.commit(id, 0L) { it.copy(style = it.style.copy(row = 57)) }
+                assertTrue(result is ProjectEditResult.StorageFailure)
+                assertEquals(protectedBackup.toString(), backup.readText())
+                assertEquals(legacy.toString(), activeManifest(directory).readText())
+                assertFalse(journalFile(directory, id).exists())
+            }
+            val original = JSONObject(legacy.toString()).put("name", "首次备份")
+            writeJson(File("${backup.path}.bak"), original)
+            backup.writeText("{")
+            val saved = store.commit(id, 0L) { it.copy(style = it.style.copy(row = 57)) }
+            assertTrue(saved is ProjectEditResult.Applied)
+            assertEquals(original.toString(), backup.readText())
+            assertTrue(File(projectDir(directory), "corrupt").listFiles().isNullOrEmpty())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun preparedJournalBackupReplaysWithMissingOrTornBaseFile() = runBlocking {
+        for (tornBase in listOf(false, true)) {
+            val (directory, context, images) = testEnv()
+            try {
+                val id = UUID.randomUUID().toString()
+                val store = ProjectDraftStore(context, images, Dispatchers.Default)
+                store.replace(ProjectDraft(id, rawLrc(), VideoStyle()))
+                val legacy = downgradeToV1(activeManifest(directory))
+                val pending = ProjectDraftRecordRules.upgradeToV2(legacy).put("name", "已恢复")
+                writeJournal(directory, id, "prepared", "manifest", pending)
+                val file = journalFile(directory, id)
+                val backup = File("${file.path}.bak")
+                check(file.renameTo(backup))
+                if (tornBase) file.writeText("{")
+
+                val restarted = ProjectDraftStore(context, images, Dispatchers.Default)
+                assertEquals("已恢复", restarted.restore()?.imported?.name)
+                restarted.repairIndex()
+                assertEquals("已恢复", restarted.restore()?.imported?.name)
+                assertEquals("indexed", readJson(file).getString("stage"))
+                assertFalse(backup.exists())
+                assertTrue(File(projectDir(directory), "corrupt").listFiles().isNullOrEmpty())
+            } finally {
+                directory.deleteRecursively()
+            }
+        }
+    }
+
+    @Test
+    fun legacySavePreservesFutureAndMismatchedJournalsEvenIfOnlyBackupExists() = runBlocking {
+        val (directory, context, images) = testEnv()
+        try {
+            val id = UUID.randomUUID().toString()
+            val store = ProjectDraftStore(context, images, Dispatchers.Default)
+            store.replace(ProjectDraft(id, rawLrc(), VideoStyle(row = 34)))
+            val legacy = downgradeToV1(activeManifest(directory))
+            val file = journalFile(directory, id)
+            val otherId = UUID.randomUUID().toString()
+            for (future in listOf(false, true)) {
+                writeJournal(directory, id, "prepared", "manifest", ProjectDraftRecordRules.upgradeToV2(legacy))
+                val journal = readJson(file)
+                if (future) journal.put("version", 2) else journal.put("projectId", otherId)
+                writeJson(file, journal)
+                check(file.renameTo(File("${file.path}.bak")))
+                val result = store.commit(id, 0L) { it.copy(style = it.style.copy(row = 57)) }
+                assertTrue(result is ProjectEditResult.StorageFailure)
+                store.repairIndex()
+                assertEquals(journal.toString(), file.readText())
+                assertEquals(legacy.toString(), activeManifest(directory).readText())
+                assertEquals(34, store.restore()?.style?.row)
+            }
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun preparedWithoutNameCannotOverwriteReadableLegacyOnReplay() = runBlocking {
+        val (directory, context, images) = testEnv()
+        try {
+            val id = UUID.randomUUID().toString()
+            val store = ProjectDraftStore(context, images, Dispatchers.Default)
+            store.replace(ProjectDraft(id, rawLrc(), VideoStyle(row = 34)))
+            val legacy = downgradeToV1(activeManifest(directory))
+            val pending = ProjectDraftRecordRules.upgradeToV2(legacy).apply { remove("name") }
+            writeJournal(directory, id, "prepared", "manifest", pending)
+            val journal = journalFile(directory, id).readText()
+            val restarted = ProjectDraftStore(context, images, Dispatchers.Default)
+            assertEquals("样例", restarted.restore()?.imported?.name)
+            restarted.repairIndex()
+            assertEquals(legacy.toString(), activeManifest(directory).readText())
+            assertEquals(journal, journalFile(directory, id).readText())
+            val result = restarted.commit(id, 0L) { it.copy(style = it.style.copy(row = 57)) }
+            assertTrue(result is ProjectEditResult.Applied)
+            assertEquals(57, restarted.restore()?.style?.row)
+            val isolated = File(projectDir(directory), "corrupt").listFiles().orEmpty().single()
+            assertEquals(journal, isolated.readText())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun preparedWithMissingFileCannotReplaceReadableLegacyDraft() = runBlocking {
+        for (missingSource in listOf(true, false)) {
+            val (directory, context, images) = testEnv()
+            try {
+                val store = ProjectDraftStore(context, images, Dispatchers.Default)
+                val id = UUID.randomUUID().toString()
+                val style = VideoStyle(customBackground = CustomBackground(createBackground(directory, "draft-a1")))
+                store.replace(ProjectDraft(id, rawLrc(), style))
+                val legacy = downgradeToV1(activeManifest(directory))
+                val original = checkNotNull(store.read(id))
+                val pending = ProjectDraftRecordRules.upgradeToV2(legacy)
+                if (missingSource) pending.put("sourceFile", "${UUID.randomUUID()}.lrc")
+                else pending.getJSONObject("style").getJSONObject("picture").put("image", "project-${UUID.randomUUID()}")
+                writeJournal(directory, id, "prepared", "manifest", pending)
+                repeat(2) {
+                    store.repairIndex()
+                    assertEquals(legacy.toString(), readJson(activeManifest(directory)).toString())
+                    assertEquals(original.style, checkNotNull(store.restore()).style)
+                    assertEquals(original.imported.sourceText, checkNotNull(store.read(id)).imported.sourceText)
+                }
+            } finally {
+                directory.deleteRecursively()
+            }
+        }
+    }
+
+    @Test
+    fun failedConditionalCommitIsNotAppliedByRestart() = runBlocking {
+        val (directory, context, images) = testEnv()
+        try {
+            val store = ProjectDraftStore(context, images, Dispatchers.Default)
+            val id = UUID.randomUUID().toString()
+            store.replace(ProjectDraft(id, rawLrc(), VideoStyle(row = 34)))
+            val manifest = activeManifest(directory)
+            downgradeToV1(manifest)
+            // 阻断 AtomicFile 的新清单写入，仍允许写备份、迁移日志和项目图片。
+            val root = projectDir(directory)
+            val blocker = File(manifest.path + ".new")
+            val legacyAtomicFile = android.os.Build.VERSION.SDK_INT < 30
+            try {
+                if (legacyAtomicFile) {
+                    // 旧系统把原文件改名为 .bak 后直接写原路径。仅对本测试的临时目录禁止改名和覆盖。
+                    for (name in listOf("backups", "migrations")) {
+                        val folder = File(root, name)
+                        check(folder.isDirectory || folder.mkdir())
+                    }
+                    check(manifest.setReadOnly())
+                    check(root.setReadOnly())
+                } else {
+                    check(blocker.mkdir())
+                    File(blocker, "occupied").writeText("test")
+                }
+                val result = store.commit(id, 0L) { it.copy(style = it.style.copy(row = 57)) }
+                assertTrue(result is ProjectEditResult.StorageFailure)
+                assertEquals("prepared", readJson(journalFile(directory, id)).getString("stage"))
+            } finally {
+                if (legacyAtomicFile) {
+                    check(root.setWritable(true))
+                    check(manifest.setWritable(true))
+                } else {
+                    check(blocker.deleteRecursively())
+                }
+            }
+            val reopened = ProjectDraftStore(context, images, Dispatchers.Default)
+            repeat(2) {
+                reopened.repairIndex()
+                val restored = checkNotNull(reopened.restore())
+                assertEquals(34, restored.style.row)
+                assertEquals(0L, restored.revision)
+            }
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
     fun m2InterruptedMigrationReplaysEachStageIdempotently() = runBlocking {
         val (directory, _, images) = testEnv()
         try {
@@ -299,6 +649,8 @@ class ProjectDraftStoreRecoveryTest {
                 put("name", "迁移后")
             }
             writeJournal(directory, id, "prepared", "manifest", pending)
+            // 首次读取也必须看到重放后的内容，不能依赖后台修复先完成。
+            assertEquals("迁移后", checkNotNull(store.restore()).imported.name)
             // 阶段一：已写 prepared，尚未提交清单；重试两次幂等。
             store.repairIndex()
             store.repairIndex()
@@ -337,6 +689,297 @@ class ProjectDraftStoreRecoveryTest {
             assertEquals("indexed", readJson(journalFile(directory, thirdId)).getString("stage"))
             assertEquals(1, brokenRecent.all.count { it.projectId == thirdId })
             assertEquals(200_000L, failingStore.restore()?.previewPositionUs)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun v1BackgroundCommitSurvivesIndexFailureAndReopensAfterRepair() = runBlocking {
+        val (directory, context, images) = testEnv()
+        try {
+            val recent = FakeRecent()
+            val store = ProjectDraftStore(context, images, Dispatchers.Default, recent)
+            val id = UUID.randomUUID().toString()
+            val oldStyle = VideoStyle(customBackground = CustomBackground(createBackground(directory, "draft-a1")))
+            store.replace(ProjectDraft(id, rawLrc(), oldStyle, source = CommentSource.File("content://legacy")))
+            val legacy = downgradeToV1(activeManifest(directory))
+            val oldId = legacy.getJSONObject("style").getJSONObject("picture").getString("image")
+
+            val candidate = BackgroundImage("draft-b2", 4, 4)
+            val bitmap = Bitmap.createBitmap(candidate.width, candidate.height, Bitmap.Config.ARGB_8888)
+            try {
+                bitmap.eraseColor(Color.BLUE)
+                images.path(candidate).outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+            } finally {
+                bitmap.recycle()
+            }
+            // 清单提交前失败仍须报告错误，并允许原候选在相同 revision 上重试。
+            val blocker = File(projectDir(directory), "migrations").apply { writeText("blocked") }
+            val applyCandidate = ProjectDraftMutation { latest ->
+                latest.copy(style = latest.style.copy(customBackground = CustomBackground(candidate)))
+            }
+            val failed = store.commit(id, expectedRevision = 0L, mutation = applyCandidate)
+            assertTrue(failed is ProjectEditResult.StorageFailure)
+            assertEquals(legacy.toString(), readJson(activeManifest(directory)).toString())
+            assertTrue(images.exists(candidate))
+            check(blocker.delete())
+
+            recent.failReconcileTimes = 1
+            val result = store.commit(id, expectedRevision = 0L, mutation = applyCandidate)
+            val committed = (result as ProjectEditResult.Applied).snapshot
+            assertEquals(1L, committed.revision)
+            assertEquals("manifestCommitted", readJson(journalFile(directory, id)).getString("stage"))
+            assertEquals(0, recent.failReconcileTimes)
+            assertTrue(recent.all.isEmpty())
+            assertEquals(committed.style, checkNotNull(store.read(id)).style)
+            assertEquals(committed.revision, readJson(activeManifest(directory)).getLong("revision"))
+
+            // 退出试用后临时图可释放，继续编辑应使用已提交的项目副本和修订号。
+            images.delete(candidate.id)
+            val committedImage = checkNotNull(committed.style.customBackground).image
+            assertTrue(images.exists(committedImage))
+            val next = store.commit(id, committed.revision) { latest ->
+                latest.copy(style = latest.style.copy(offsetMs = 200))
+            }
+            val continued = (next as ProjectEditResult.Applied).snapshot
+            assertEquals(2L, continued.revision)
+            assertEquals(committed.style.copy(offsetMs = 200), continued.style)
+            assertEquals("manifestCommitted", readJson(journalFile(directory, id)).getString("stage"))
+
+            // 进程重启后临时图片会被清理，清单必须引用已提交的项目副本。
+            val restartedImages = BackgroundImageFiles(context).apply { prepareDrafts() }
+            val restarted = ProjectDraftStore(context, restartedImages, Dispatchers.Default, recent)
+            restarted.repairIndex()
+            assertEquals("indexed", readJson(journalFile(directory, id)).getString("stage"))
+            assertEquals(id, recent.all.single().projectId)
+            val reopened = checkNotNull(restarted.open(id))
+            assertEquals(continued.revision, reopened.revision)
+            assertEquals(continued.style, reopened.style)
+            val image = checkNotNull(reopened.style.customBackground).image
+            assertEquals(committedImage, image)
+            assertTrue(image.id.startsWith("project-") && image.id != oldId)
+            assertTrue("v1 备份仍需原图", File(directory, "background-images/$oldId").isFile)
+            val decoded = restartedImages.decode(image, maxSide = 4)
+            try {
+                assertEquals(Color.BLUE, decoded.getPixel(0, 0))
+            } finally {
+                decoded.recycle()
+            }
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun v1ReplaceDiscardsUnpublishedFilesButKeepsNewSourceAfterIndexFailure() = runBlocking {
+        val (directory, context, images) = testEnv()
+        try {
+            val recent = FakeRecent()
+            val store = ProjectDraftStore(context, images, Dispatchers.Default, recent)
+            val id = UUID.randomUUID().toString()
+            val original = ProjectDraft(id, rawLrc(), VideoStyle(), source = CommentSource.File("content://legacy"))
+            store.replace(original)
+            val legacy = downgradeToV1(activeManifest(directory))
+            val oldSource = File(projectDir(directory), legacy.getString("sourceFile"))
+            val candidate = createBackground(directory, "draft-c3")
+            val replacement = original.copy(
+                imported = rawLrc("[00:02.000]观众\t新弹幕"),
+                style = VideoStyle(customBackground = CustomBackground(candidate)),
+            )
+
+            // 在 prepared 写入前中断，此时仅保留原 LRC 和调用方持有的候选图。
+            val blocker = File(projectDir(directory), "migrations").apply { writeText("blocked") }
+            val failure = runCatching { store.replace(replacement) }.exceptionOrNull()
+            assertTrue(failure is ProjectStorageException)
+            assertEquals(listOf(oldSource), projectDir(directory).listFiles()?.filter { it.extension == "lrc" })
+            assertEquals(listOf(images.path(candidate)), File(directory, "background-images").listFiles()?.toList())
+            assertEquals(original.imported.sourceText, store.restore()?.imported?.sourceText)
+
+            check(blocker.delete())
+            recent.failReconcileTimes = 1
+            assertTrue(runCatching { store.replace(replacement) }.isFailure)
+            assertEquals("manifestCommitted", readJson(journalFile(directory, id)).getString("stage"))
+            val restarted = ProjectDraftStore(context, images, Dispatchers.Default, recent)
+            restarted.repairIndex()
+            val reopened = checkNotNull(restarted.open(id))
+            assertEquals(replacement.imported.sourceText, reopened.imported.sourceText)
+            assertTrue(images.exists(checkNotNull(reopened.style.customBackground).image))
+            assertEquals(original.imported.sourceText, oldSource.readText())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun laterReplacementsKeepOnlyFilesStillNeededByV1BackupOrCurrentDraft() = runBlocking {
+        val (directory, context, images) = testEnv()
+        try {
+            val store = ProjectDraftStore(context, images, Dispatchers.Default)
+            val id = UUID.randomUUID().toString()
+            val originalImage = createBackground(directory, "template-a1")
+            val style = VideoStyle(customBackground = CustomBackground(originalImage))
+            val original = ProjectDraft(id, rawLrc(), style, source = CommentSource.File("content://legacy"))
+            store.replace(original)
+            val legacy = downgradeToV1(activeManifest(directory))
+            val backupSource = File(projectDir(directory), legacy.getString("sourceFile"))
+            val backupImage = checkNotNull(store.restore()?.style?.customBackground).image
+            store.updatePosition(id, 100_000L)
+
+            val nextImage = createBackground(directory, "draft-b2")
+            store.replace(original.copy(style = style.copy(customBackground = CustomBackground(nextImage))))
+            val intermediate = readJson(activeManifest(directory))
+            val intermediateSource = File(projectDir(directory), intermediate.getString("sourceFile"))
+            val intermediateImage = checkNotNull(store.restore()?.style?.customBackground).image
+            store.replace(original.copy(style = VideoStyle()))
+
+            assertTrue(images.exists(backupImage))
+            assertEquals(original.imported.sourceText, backupSource.readText())
+            assertFalse(images.exists(intermediateImage))
+            assertFalse(intermediateSource.exists())
+            assertNull(checkNotNull(store.restore()).style.customBackground)
+
+            store.delete(id)
+            assertTrue("模板原图归模板库所有", images.exists(originalImage))
+            assertTrue("候选原图归调用方所有", images.exists(nextImage))
+            assertFalse("删除项目后不应残留 v1 备份的 LRC", backupSource.exists())
+            assertFalse("删除项目后不应残留 v1 备份的项目图", images.exists(backupImage))
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun deletingV1BackupPreservesFilesReferencedByAnotherProject() = runBlocking {
+        val (directory, context, images) = testEnv()
+        try {
+            val store = ProjectDraftStore(context, images, Dispatchers.Default)
+            val id = UUID.randomUUID().toString()
+            val otherId = UUID.randomUUID().toString()
+            val style = VideoStyle(customBackground = CustomBackground(createBackground(directory, "draft-a1")))
+            val original = ProjectDraft(id, rawLrc(), style, source = CommentSource.File("content://legacy"))
+            store.replace(original)
+            val legacy = downgradeToV1(activeManifest(directory))
+            val sharedImage = checkNotNull(store.restore()?.style?.customBackground).image
+            // 历史归档仍指向相同的项目图片和弹幕文件。
+            writeJson(archiveFile(directory, otherId), legacy.put("id", otherId))
+            store.replace(original.copy(style = VideoStyle()))
+            store.delete(id)
+
+            val other = checkNotNull(store.open(otherId))
+            assertEquals(sharedImage, other.style.customBackground?.image)
+            assertEquals(original.imported.sourceText, other.imported.sourceText)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun retryBeforeReplayDiscardsFilesOwnedOnlyBySupersededPreparedJournal() = runBlocking {
+        checkPreparedRetry(shared = false)
+    }
+
+    @Test
+    fun retryBeforeReplayKeepsFilesUsedByAnotherPreparedJournal() = runBlocking {
+        checkPreparedRetry(shared = true)
+    }
+
+    private suspend fun checkPreparedRetry(shared: Boolean) {
+        val (directory, context, images) = testEnv()
+        try {
+            val store = ProjectDraftStore(context, images, Dispatchers.Default)
+            val id = UUID.randomUUID().toString()
+            val style = VideoStyle(customBackground = CustomBackground(createBackground(directory, "draft-a1")))
+            val original = ProjectDraft(id, rawLrc(), style, source = CommentSource.File("content://legacy"))
+            store.replace(original)
+            val legacy = downgradeToV1(activeManifest(directory))
+            val originalImage = checkNotNull(store.read(id)?.style?.customBackground).image
+            val originalSource = File(projectDir(directory), legacy.getString("sourceFile"))
+
+            // 前一次替换已写入 prepared，但清单写入失败，当前仍是 v1。
+            val source = File(projectDir(directory), "${UUID.randomUUID()}.lrc")
+            source.writeText("[00:02.000]观众\t待重放")
+            val image = createBackground(directory, "project-${UUID.randomUUID()}")
+            val pending = ProjectDraftRecordRules.upgradeToV2(legacy).apply {
+                put("sourceFile", source.name)
+                getJSONObject("style").getJSONObject("picture").put("image", image.id)
+            }
+            writeJournal(directory, id, "prepared", "manifest", pending)
+            val otherId = UUID.randomUUID().toString()
+            if (shared) {
+                writeJournal(directory, otherId, "prepared", "archive", pending.put("id", otherId))
+            }
+
+            // 不启动修复，直接在同一实例重试替换。
+            val candidate = createBackground(directory, "draft-b2")
+            val replacement = original.copy(
+                imported = rawLrc("[00:03.000]观众\t新内容"),
+                style = style.copy(customBackground = CustomBackground(candidate)),
+            )
+            store.replace(replacement)
+            assertEquals("indexed", readJson(journalFile(directory, id)).getString("stage"))
+            assertEquals(shared, source.isFile)
+            assertEquals(shared, images.exists(image))
+            assertTrue(images.exists(originalImage))
+            assertEquals(original.imported.sourceText, originalSource.readText())
+            assertTrue(images.exists(candidate))
+            store.repairIndex()
+            val current = checkNotNull(store.restore())
+            assertEquals(id, current.id)
+            assertEquals(replacement.imported.sourceText, current.imported.sourceText)
+            assertTrue(images.exists(checkNotNull(current.style.customBackground).image))
+            if (shared) {
+                val other = checkNotNull(store.read(otherId))
+                assertEquals(source.readText(), other.imported.sourceText)
+                assertEquals(image, other.style.customBackground?.image)
+            }
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun stalePreparedMigrationDoesNotRollBackNewerActiveDraft() = runBlocking {
+        checkStalePreparedMigration(switchProject = false)
+    }
+
+    @Test
+    fun stalePreparedMigrationDoesNotOverwriteAnotherActiveProjectOrNewerArchive() = runBlocking {
+        checkStalePreparedMigration(switchProject = true)
+    }
+
+    private suspend fun checkStalePreparedMigration(switchProject: Boolean) {
+        val (directory, context, images) = testEnv()
+        try {
+            val recent = FakeRecent()
+            val store = ProjectDraftStore(context, images, Dispatchers.Default, recent)
+            val id = UUID.randomUUID().toString()
+            store.replace(ProjectDraft(id, rawLrc(), VideoStyle(), source = CommentSource.File("content://legacy")))
+            downgradeToV1(activeManifest(directory))
+            val imageB = createBackground(directory, "draft-b2")
+            store.updateStyle(id, VideoStyle(customBackground = CustomBackground(imageB)))
+            // B 的清单已写入，进程却在写 manifestCommitted 前中断，日志仍处于 prepared。
+            val pending = readJson(activeManifest(directory))
+            writeJournal(directory, id, "prepared", "manifest", pending)
+            val imageC = createBackground(directory, "draft-c3")
+            store.updateStyle(id, VideoStyle(customBackground = CustomBackground(imageC)))
+            val latest = checkNotNull(store.read(id))
+            assertTrue(latest.revision > pending.getLong("revision"))
+
+            val activeId = if (switchProject) UUID.randomUUID().toString() else id
+            if (switchProject) {
+                store.replace(ProjectDraft(activeId, rawLrc(), VideoStyle(), source = CommentSource.File("content://other")))
+            }
+            val restarted = ProjectDraftStore(context, images, Dispatchers.Default, recent)
+            restarted.repairIndex()
+            restarted.repairIndex()
+            assertEquals(activeId, readJson(activeManifest(directory)).getString("id"))
+            val target = if (switchProject) archiveFile(directory, id) else activeManifest(directory)
+            assertEquals(latest.revision, readJson(target).getLong("revision"))
+            assertEquals(latest.style.customBackground, checkNotNull(restarted.read(id)).style.customBackground)
+            assertEquals(activeId, restarted.restore()?.id)
+            assertEquals("indexed", readJson(journalFile(directory, id)).getString("stage"))
+            assertEquals(1, recent.all.count { it.projectId == id })
         } finally {
             directory.deleteRecursively()
         }

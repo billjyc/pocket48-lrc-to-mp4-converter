@@ -23,5 +23,5 @@ internal data class CustomVideoTemplate(
     val lastUsedAt: Long? = null,
     val missingImage: Boolean = false,
 ) {
-    val background get() = checkNotNull(style.customBackground)
+    val background: CustomBackground? get() = style.customBackground
 }

@@ -1,6 +1,13 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
+import com.pockt48.lrc_to_cc_video.R
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.runtime.Composable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -9,7 +16,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
@@ -17,6 +23,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -70,6 +77,7 @@ class EditorWorkspaceScreenTest {
         editor: androidx.compose.runtime.MutableState<EditorUiState>,
         playback: EditorPlayback,
         onTemplate: (TemplateEditorAction) -> Unit = {},
+        onAction: (EditorUiEvent) -> Unit = {},
         onSaveDefaults: (() -> Unit)? = null,
         outputChoices: WorkspaceOutput = WorkspaceOutput(null, VideoSize.MEDIUM, emptyList(), setOf(VideoSize.MEDIUM)),
         onAnalyze: (() -> Unit)? = null,
@@ -78,51 +86,70 @@ class EditorWorkspaceScreenTest {
         onOpenAiWorkspace: (() -> Unit)? = null,
         onOpenAiLogin: (() -> Unit)? = null,
         onOpenAiSettings: (() -> Unit)? = null,
+        window: @Composable (@Composable () -> Unit) -> Unit = { it() },
         onGenerate: () -> Unit,
     ) {
         compose.setContent {
-            EditorWorkspaceScreen(
-                state = editor.value,
-                createPreview = { _, _ ->
-                    PreviewPainter {
-                        object : PreviewFrame {
-                            override fun draw(canvas: android.graphics.Canvas, mock: Boolean) = Unit
+            val handle: (EditorUiEvent) -> Unit = { event ->
+                onAction(event)
+                val old = editor.value
+                when (event) {
+                    is EditorUiEvent.PickPanel -> editor.value = old.copy(panel = event.panel)
+                    is EditorUiEvent.PickCanvasTab -> editor.value = old.copy(canvasTab = event.tab)
+                    EditorUiEvent.CancelTrial -> editor.value = old.copy(trial = null)
+                    EditorUiEvent.ConfirmTrial -> editor.value = old.copy(style = old.previewStyle, trial = null)
+                    is EditorUiEvent.TextStyleChanged -> editor.value = old.copy(style = old.style.copy(text = event.value))
+                    is EditorUiEvent.StyleChanged -> editor.value = old.copy(style = event.value)
+                    is EditorUiEvent.ExportRangeChanged -> editor.value = old.copy(exportRange = event.value)
+                    is EditorUiEvent.DurationChanged -> editor.value = old.copy(durationInput = event.input)
+                    is EditorUiEvent.OffsetChanged -> editor.value = old.copy(
+                        style = old.style.copy(offsetMs = (event.input.toDoubleOrNull()?.times(1_000) ?: 0.0).toInt()),
+                        offsetInput = event.input,
+                    )
+                    else -> Unit
+                }
+            }
+            window {
+                EditorWorkspaceScreen(
+                    state = editor.value,
+                    createPreview = { _, _ ->
+                        PreviewPainter {
+                            object : PreviewFrame {
+                                override fun draw(canvas: android.graphics.Canvas, mock: Boolean) = Unit
+                            }
                         }
-                    }
-                },
-                playback = playback,
-                onEvent = { event ->
-                    val old = editor.value
-                    when (event) {
-                        is EditorUiEvent.PickPanel -> editor.value = old.copy(panel = event.panel)
-                        is EditorUiEvent.TextStyleChanged -> editor.value = old.copy(style = old.style.copy(text = event.value))
-                        is EditorUiEvent.StyleChanged -> editor.value = old.copy(style = event.value)
-                        is EditorUiEvent.ExportRangeChanged -> editor.value = old.copy(exportRange = event.value)
-                        is EditorUiEvent.DurationChanged -> editor.value = old.copy(durationInput = event.input)
-                        is EditorUiEvent.OffsetChanged -> editor.value = old.copy(
-                            style = old.style.copy(offsetMs = (event.input.toDoubleOrNull()?.times(1_000) ?: 0.0).toInt()),
-                            offsetInput = event.input,
-                        )
-                        else -> Unit
-                    }
-                },
-                onBack = {},
-                onTemplate = onTemplate,
-                onLibrary = {},
-                loadImage = { _, _ -> error("Unexpected image request") },
-                loadVideoThumbnail = { _, _ -> null },
-                outputChoices = outputChoices,
-                onOutputRequest = {},
-                onGenerate = onGenerate,
-                onFullscreen = {},
-                onSaveDefaults = onSaveDefaults,
-                onAnalyze = onAnalyze,
-                aiNeedsReplayDownload = aiNeedsReplayDownload,
-                aiState = aiState,
-                onOpenAiWorkspace = onOpenAiWorkspace,
-                onOpenAiLogin = onOpenAiLogin,
-                onOpenAiSettings = onOpenAiSettings,
-            )
+                    },
+                    playback = playback,
+                    onEvent = handle,
+                    templatePanel = { TemplatePanel(editor.value, emptyList(), { _, _ -> error("empty") }, handle) },
+                    canvasPanel = { CanvasPanel(editor.value, pickImage = {}, event = handle) },
+                    canvasOverlay = if (editor.value.canvasTab == CanvasTab.Danmu) {
+                        { _, _ ->
+                            CanvasRegionOverlay(
+                                editor.value.style, editor.value.previewStyle, false,
+                                onDrag = { editor.value = editor.value.copy(dragStyle = it) },
+                                commit = { handle(EditorUiEvent.StyleChanged(it)) },
+                            )
+                        }
+                    } else null,
+                    onBack = {},
+                    onTemplate = onTemplate,
+                    onLibrary = {},
+                    loadImage = { _, _ -> error("Unexpected image request") },
+                    loadVideoThumbnail = { _, _ -> null },
+                    outputChoices = outputChoices,
+                    onOutputRequest = {},
+                    onGenerate = onGenerate,
+                    onFullscreen = {},
+                    onSaveDefaults = onSaveDefaults,
+                    onAnalyze = onAnalyze,
+                    aiNeedsReplayDownload = aiNeedsReplayDownload,
+                    aiState = aiState,
+                    onOpenAiWorkspace = onOpenAiWorkspace,
+                    onOpenAiLogin = onOpenAiLogin,
+                    onOpenAiSettings = onOpenAiSettings,
+                )
+            }
         }
     }
 
@@ -136,26 +163,6 @@ class EditorWorkspaceScreenTest {
                 ?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
         }
         return inset
-    }
-
-    /** 二级 Tab 位于横向滚动容器内，需要驱动外层参数面板滚动才能稳定触达。 */
-    private fun scrollPanelToTop() {
-        compose.onNodeWithTag("editor-parameters").performSemanticsAction(SemanticsActions.ScrollBy) {
-            it(0f, -100_000f)
-        }
-    }
-
-    private fun scrollToClipsTabs(tabTag: String) {
-        compose.onNodeWithTag("clips-time-settings").performScrollTo()
-        repeat(12) {
-            val bounds = compose.onNodeWithTag(tabTag).fetchSemanticsNode().boundsInRoot
-            val panel = compose.onNodeWithTag("editor-parameters").fetchSemanticsNode().boundsInRoot
-            if (bounds.width > 0f && bounds.height > 0f && bounds.top >= panel.top && bounds.bottom <= panel.bottom) return
-            compose.onNodeWithTag("editor-parameters").performSemanticsAction(SemanticsActions.ScrollBy) {
-                it(0f, panel.height / 3f)
-            }
-            compose.waitForIdle()
-        }
     }
 
     private fun initialState() = listOf(Comment(1_000, "甲", "演示")).let { timeline ->
@@ -179,11 +186,65 @@ class EditorWorkspaceScreenTest {
     }
 
     @Test
+    fun stableMonitorAcrossPanelsAndOutputShapes() {
+        val editor = mutableStateOf(initialState())
+        val playback = EditorPlayback(mutableLongStateOf(1_234_000L))
+        showWorkspace(editor, playback) {}
+        val monitor = compose.onNodeWithTag("workspace.preview")
+        val before = monitor.fetchSemanticsNode().boundsInRoot
+        val controls = compose.onNodeWithTag("editor-parameters")
+        val tools = controls.fetchSemanticsNode().boundsInRoot
+        assertTrue(before.height > 0f)
+        listOf("video", "ai", "template", "style", "canvas", "clips").forEach { key ->
+            compose.onNodeWithTag("workspace.panel.$key").assertIsDisplayed().assertHeightIsAtLeast(48.dp).performClick()
+            compose.mainClock.autoAdvance = false
+            try {
+                repeat(4) {
+                    compose.mainClock.advanceTimeByFrame()
+                    assertEquals(before, monitor.fetchSemanticsNode().boundsInRoot)
+                    assertEquals(tools, controls.fetchSemanticsNode().boundsInRoot)
+                }
+            } finally {
+                compose.mainClock.autoAdvance = true
+            }
+            compose.onNodeWithTag("workspace.timeline").assertIsDisplayed()
+        }
+        listOf(VideoSize.PORTRAIT_MEDIUM, VideoSize.SQUARE_SMALL, VideoSize.LANDSCAPE_LARGE).forEach { size ->
+            compose.runOnIdle { editor.value = editor.value.copy(style = editor.value.style.copy(size = size)) }
+            assertEquals(before, monitor.fetchSemanticsNode().boundsInRoot)
+        }
+        compose.runOnIdle { assertEquals(1_234_000L, playback.timeUs()) }
+    }
+
+    @Test
+    fun sizeOnlyHasSliderAndFormatDoesNotChangeColor() {
+        val editor = mutableStateOf(initialState())
+        showWorkspace(editor, EditorPlayback(mutableLongStateOf(0L))) {}
+        compose.onNodeWithTag("editor-secondary-tab-字号").performClick()
+        compose.onNodeWithTag("style-size-slider").assertIsDisplayed()
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(40f) }
+        compose.onNodeWithText("40 px").assertIsDisplayed()
+        compose.onNodeWithText("字体").assertDoesNotExist()
+        compose.onNodeWithText("标准").assertDoesNotExist()
+        compose.onNodeWithTag("style-line-height-warning").assertIsDisplayed()
+        val before = editor.value.style.text
+        compose.onNodeWithTag("editor-secondary-tab-格式").performScrollTo().performClick()
+        compose.onNodeWithTag("editor-target-Message").performClick()
+        compose.onNodeWithTag("editor-format-Bold").assertIsDisplayed().performClick()
+        compose.runOnIdle {
+            assertEquals(before.copy(messageFormat = before.messageFormat.copy(bold = !before.messageFormat.bold)), editor.value.style.text)
+        }
+        compose.onNodeWithTag("editor-secondary-tab-颜色").performScrollTo().performClick()
+        compose.onNodeWithTag("editor-format-Bold").assertDoesNotExist()
+    }
+
+    @Test
     fun ux04TimePanelSetsRangeFromPlayheadSelectsAllAndResetsOffset() {
         val editor = mutableStateOf(initialState())
         val playback = EditorPlayback(mutableLongStateOf(2_345_678L))
         showWorkspace(editor, playback) {}
         compose.onNodeWithTag("workspace.panel.clips").performClick()
+        compose.onNodeWithTag("editor-secondary-tab-导出范围").performScrollTo().performClick()
         compose.onNodeWithText("将当前位置设为起点").performScrollTo().performClick()
         compose.runOnIdle {
             // 当前位置按毫秒向下取整，终点保持不变。
@@ -194,8 +255,7 @@ class EditorWorkspaceScreenTest {
         compose.runOnIdle { assertEquals(6_789_000L, editor.value.exportRange.endUs) }
         compose.onNodeWithText("选择全部").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(ExportRange(), editor.value.exportRange) }
-        scrollToClipsTabs("editor-secondary-tab-时间同步")
-        compose.onNodeWithTag("editor-secondary-tab-时间同步").performClick()
+        compose.onNodeWithTag("editor-secondary-tab-时间同步").performScrollTo().performClick()
         compose.onNodeWithTag("offset-reset").performScrollTo().assertIsNotEnabled()
         compose.onNodeWithText("+1s").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(1_000, editor.value.style.offsetMs) }
@@ -212,7 +272,8 @@ class EditorWorkspaceScreenTest {
         })
         val playback = EditorPlayback(mutableLongStateOf(0L))
         val supported = VideoSize.entries.toSet()
-        showWorkspace(editor, playback,
+        val events = mutableListOf<EditorUiEvent>()
+        showWorkspace(editor, playback, onAction = { events += it },
             outputChoices = WorkspaceOutput(null, VideoSize.MEDIUM, emptyList(), supported)) {}
         val before = editor.value.style
         val range = editor.value.exportRange
@@ -224,37 +285,44 @@ class EditorWorkspaceScreenTest {
             assertEquals(before.text.copy(nicknameColor = after.text.nicknameColor, messageColor = after.text.messageColor), after.text)
             assertEquals(range, editor.value.exportRange)
         }
-        // 比例：进入后隐藏一级 Tab，只显示底部标题与确认图标；默认选中 16:9，确认后才提交。
         val afterPreset = editor.value.style
-        compose.onNodeWithTag("workspace.panel.ratio").performClick()
-        compose.waitForIdle()
-        compose.onNodeWithTag("editor-tool-bar").assertDoesNotExist()
-        compose.onNodeWithText("比例").assertIsDisplayed()
-        compose.onNodeWithTag("ratio-option-16:9").assertIsSelected()
+        compose.onNodeWithTag("workspace.panel.canvas").performClick()
+        compose.onNodeWithTag("editor-tool-bar").assertIsDisplayed()
+        compose.onNodeWithText("比例").performClick()
+        compose.onNodeWithText("16:9").assertIsDisplayed()
         val canvasNode = compose.onNodeWithContentDescription("弹幕视频输出区域")
         val monitorBefore = compose.onNodeWithTag("editor-fixed-monitor").fetchSemanticsNode().boundsInRoot
-        compose.onNodeWithTag("ratio-option-9:16").performClick()
-        compose.waitForIdle()
+        compose.onNodeWithText("9:16").performClick()
+        compose.runOnIdle {
+            assertEquals(EditorUiEvent.PreviewRatio(VideoAspect.Portrait), events.last())
+            val trial = TemplateTrial(
+                "workspace-test", 1, null, 30, ExportMode.PureDanmu, afterPreset,
+                style = afterPreset.copy(size = VideoFrameSize.Custom(480, 854)), loading = false,
+            )
+            editor.value = editor.value.copy(trial = trial)
+        }
+        compose.onNodeWithTag("workspace.export").assertIsNotEnabled()
         // 未确认的选择立即反映在预览内容比例上，但预览画布尺寸与项目输出规格保持不变。
         val previewRatio = canvasNode.fetchSemanticsNode().boundsInRoot.let { it.width / it.height }
         assertTrue("选择比例后预览应立即显示新比例：$previewRatio", previewRatio in 0.5f..0.62f)
         val monitorAfter = compose.onNodeWithTag("editor-fixed-monitor").fetchSemanticsNode().boundsInRoot
         assertEquals("切换未确认比例时预览区域高度保持不变", monitorBefore.height, monitorAfter.height, 0.5f)
         compose.runOnIdle { assertEquals(afterPreset.size, editor.value.style.size) }
-        compose.onNodeWithTag("ratio-confirm").performClick()
+        compose.onNodeWithText("应用").performClick()
         compose.runOnIdle {
             val after = editor.value.style
-            assertEquals(VideoAspect.Portrait, (after.size as VideoSize).aspect)
+            assertEquals(VideoFrameSize.Custom(480, 854), after.size)
+            assertEquals(EditorUiEvent.ConfirmTrial, events.last())
             assertNotEquals(afterPreset.size, after.size)
             assertEquals(afterPreset.copy(size = after.size), after)
             assertEquals(1_500, after.offsetMs)
             assertEquals(range, editor.value.exportRange)
-            assertEquals(Panel.Style, editor.value.panel)
+            assertEquals(Panel.Canvas, editor.value.panel)
         }
         compose.onNodeWithTag("editor-tool-bar").assertIsDisplayed()
     }
     @Test
-    fun fourToolsOwnContentRememberTabsAndPreservePlayback() {
+    fun sixToolsRememberTabsAndPreservePlayback() {
         val editor = mutableStateOf(initialState())
         val playback = EditorPlayback(mutableLongStateOf(1_700_000L))
         var starts = 0
@@ -264,8 +332,8 @@ class EditorWorkspaceScreenTest {
         assertEquals(true, playback.playing)
         val monitorHeight = compose.onNodeWithTag("editor-fixed-monitor").fetchSemanticsNode().boundsInRoot.height
 
-        // 底部固定六个功能入口：样式、视频、画面、比例、剪辑、AI；独立导出 Tab 已移除。
-        val panelTags = listOf("style", "video", "canvas", "ratio", "clips", "ai")
+        // 底部固定六个功能入口；独立导出 Tab 已移除。
+        val panelTags = listOf("video", "ai", "template", "style", "canvas", "clips")
         panelTags.forEach {
             compose.onNodeWithTag("workspace.panel.$it").assertExists()
             compose.onNodeWithTag("workspace.panel.$it").assertHeightIsAtLeast(48.dp)
@@ -290,15 +358,14 @@ class EditorWorkspaceScreenTest {
         assertEquals(parametersBottom, toolBarNode.top, 2f)
         assertTrue(toolBarNode.height <= toolHeight + 4 * compose.density.density)
 
-        // 样式：预设 → 字体 → 颜色，内容归属清晰。
-        compose.onNodeWithText("配色预设").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("暖金奶油").performScrollTo().performClick()
-        compose.onNodeWithTag("editor-secondary-tab-字体").performClick()
-        compose.onNodeWithText("文字大小与字体").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("配色预设").assertDoesNotExist()
+        compose.onNodeWithText("配色").assertIsDisplayed()
+        compose.onNodeWithText("暖金奶油").performClick()
+        compose.onNodeWithTag("editor-secondary-tab-字号").performClick()
+        compose.onNodeWithTag("style-size-slider").assertIsDisplayed()
+        compose.onNodeWithText("暖金奶油").assertDoesNotExist()
         compose.onNodeWithTag("editor-secondary-tab-颜色").performClick()
-        compose.onNodeWithText("颜色与文字格式").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("文字大小与字体").assertDoesNotExist()
+        compose.onNodeWithTag("editor-target-Nickname").assertIsDisplayed()
+        compose.onNodeWithTag("style-size-slider").assertDoesNotExist()
         compose.runOnIdle {
             assertEquals(0xffffd477.toInt(), editor.value.style.nickname)
             assertEquals(0xfffff3de.toInt(), editor.value.style.bodyColor)
@@ -306,59 +373,36 @@ class EditorWorkspaceScreenTest {
             assertTrue(playback.playing)
             assertEquals(ExportRange(startUs = 1_000_000L, endUs = 8_000_000L), editor.value.exportRange)
         }
-        // 滚动：行高、可见数量与滚动动画归入样式面板。
-        compose.onNodeWithTag("editor-secondary-tab-滚动").performClick()
-        compose.onNodeWithText("最大可见条数").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("行距").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("滚动速度").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("editor-secondary-tab-排版").performScrollTo().performClick()
+        compose.onNodeWithTag("style-rows-slider").assertIsDisplayed()
+        compose.onNodeWithTag("style-row-height-slider").assertIsDisplayed()
+        compose.onNodeWithTag("editor-secondary-tab-滚动").performScrollTo().performClick()
+        compose.onNodeWithText("250 ms").assertIsDisplayed()
+        compose.onNodeWithTag("style-rows-slider").assertDoesNotExist()
 
         // 视频：保持单一内容，不显示二级 Tab。
         compose.onNodeWithTag("workspace.panel.video").performClick()
         compose.onNodeWithTag("editor-secondary-tabs").assertDoesNotExist()
         compose.onNodeWithText("还没有原片").assertIsDisplayed()
 
-        // 切回样式，记忆上次选中的“滚动”Tab。
         compose.onNodeWithTag("workspace.panel.style").performClick()
-        compose.onNodeWithText("最大可见条数").performScrollTo().assertIsDisplayed()
-
-        // 画面：背景、画面适配与弹幕展示区域同面板可达，无重复二级入口。
+        compose.onNodeWithText("250 ms").assertIsDisplayed()
         compose.onNodeWithTag("workspace.panel.canvas").performClick()
-        compose.onNodeWithText("纯色").performScrollTo().assertExists()
-        compose.onNodeWithText("图片").assertExists()
-        compose.onNodeWithText("弹幕展示区域").performScrollTo().assertIsDisplayed()
-
-        compose.runOnIdle {
-            assertEquals(1_700_000L, playback.timeUs())
-            assertTrue(playback.playing)
+        compose.onNodeWithText("绿色").assertIsDisplayed()
+        compose.onNodeWithText("选择图片").assertIsDisplayed()
+        compose.onNodeWithText("弹幕布局").performScrollTo().performClick()
+        compose.onNodeWithText("居中").performClick()
+        val beforeDrag = editor.value.style.solidRegion
+        compose.onNodeWithTag("canvas_region").performTouchInput {
+            swipe(center, center + Offset(width * .08f, 0f))
         }
-
-        compose.onNodeWithText("弹幕展示区域").performScrollTo().performClick()
-        compose.onNodeWithContentDescription("纯色画面与弹幕选区", substring = true).performTouchInput {
-            swipe(center + Offset(-width * .22f, -width * .10f), center + Offset(width * .22f, width * .10f))
-        }
-        compose.onNodeWithText("应用").performClick()
-        compose.runOnIdle {
-            assertNotEquals(NormalizedRect.Full, editor.value.style.solidRegion)
-            // 进入选区编辑按既有行为暂停播放；恢复播放后继续验证 Tab 切换不重置播放状态。
-            playback.toggle(editor.value.durationUs)
-        }
-
-        // 切回样式仍记忆“滚动”，画面同面板内容保持可达。
+        compose.runOnIdle { assertNotEquals(beforeDrag, editor.value.style.solidRegion) }
         compose.onNodeWithTag("workspace.panel.clips").performClick()
-        compose.onNodeWithText("剪辑片段").assertExists()
+        compose.onNodeWithTag("canvas_region").assertDoesNotExist()
         compose.onNodeWithTag("workspace.panel.style").performClick()
-        compose.onNodeWithText("最大可见条数").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("workspace.panel.clips").performClick()
-
-        // 剪辑：片段空态 + 原有导出区间 / 时间同步，区间只保留一套控件。
-        compose.onNodeWithText("还没有片段").assertExists()
-        compose.onNodeWithText("查看 AI 高光").assertExists()
-        assertEquals(2, compose.onAllNodesWithText("导出区间").fetchSemanticsNodes().size)
-        compose.onNodeWithText("起点").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("时间偏移", substring = true).assertDoesNotExist()
-        compose.onNodeWithTag("editor-secondary-tab-时间同步").performClick()
-        compose.onNodeWithText("时间偏移", substring = true).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("起点").assertDoesNotExist()
+        compose.onNodeWithText("250 ms").assertIsDisplayed()
+        compose.onNodeWithTag("workspace.panel.template").performClick()
+        compose.onNodeWithTag("template-panel").assertIsDisplayed()
 
         compose.runOnIdle {
             assertEquals(1_700_000L, playback.timeUs())
@@ -368,23 +412,13 @@ class EditorWorkspaceScreenTest {
         }
         assertEquals(monitorHeight, compose.onNodeWithTag("editor-fixed-monitor").fetchSemanticsNode().boundsInRoot.height, 0.5f)
 
-        // 面板高度调整与折叠手柄保持可用。
-        compose.onNodeWithContentDescription("调整参数面板高度").performClick().performClick()
-        compose.onNodeWithTag("editor-parameters").assertDoesNotExist()
-        compose.onNodeWithTag("editor-fixed-monitor").assertIsDisplayed()
-        compose.onNodeWithTag("workspace.panel.style").performClick()
-        compose.onNodeWithText("最大可见条数").performScrollTo().assertIsDisplayed()
-
-        // 顶栏导出按钮承接原底部导出入口的业务行为。
+        compose.onNodeWithContentDescription("调整参数面板高度").assertDoesNotExist()
+        compose.onNodeWithTag("editor-parameters").assertIsDisplayed()
         compose.onNodeWithTag("workspace.export").performClick()
         compose.runOnIdle { assertEquals(1, starts) }
-
-        // 比例菜单：隐藏一级 Tab，仅保留底部「比例」标题与确认图标；固定五种比例，无 8:3 与自定义宽高。
-        compose.onNodeWithTag("workspace.panel.ratio").performClick()
-        compose.waitForIdle()
-        compose.onNodeWithTag("editor-tool-bar").assertDoesNotExist()
-        compose.onNodeWithText("比例").assertIsDisplayed()
-        compose.onNodeWithTag("ratio-confirm").assertIsDisplayed()
+        compose.onNodeWithTag("workspace.panel.canvas").performClick()
+        compose.onNodeWithText("比例").performScrollTo().performClick()
+        compose.onNodeWithTag("editor-tool-bar").assertIsDisplayed()
         compose.onNodeWithText("16:9").assertIsDisplayed()
         listOf("9:16", "1:1", "4:3", "3:4").forEach {
             compose.onNodeWithText(it).assertExists()
@@ -412,7 +446,6 @@ class EditorWorkspaceScreenTest {
         val after = heights(presetTags)
         presetTags.forEach { assertEquals(before.getValue(it), after.getValue(it), 0.5f) }
 
-        scrollPanelToTop()
         compose.onNodeWithTag("editor-secondary-tab-颜色").performClick()
         val targetTags = listOf("editor-target-Nickname", "editor-target-Message")
         val targetBefore = heights(targetTags)
@@ -425,10 +458,47 @@ class EditorWorkspaceScreenTest {
         targetTags.forEach { assertEquals(targetBefore.getValue(it), targetAfter.getValue(it), 0.5f) }
 
         // 昵称斜体不影响正文格式，两份状态保持独立。
-        compose.onNodeWithTag("editor-format-Italic").performScrollTo().performClick()
+        compose.onNodeWithTag("editor-secondary-tab-格式").performScrollTo().performClick()
+        compose.onNodeWithTag("editor-format-Italic").performClick()
         compose.runOnIdle {
             assertTrue(editor.value.style.text.nicknameFormat.italic)
             assertNotEquals(true, editor.value.style.text.messageFormat.italic)
+        }
+    }
+
+    @Test
+    fun shortWindowRetainsPreviewTransportTimelineAndLayoutSliders() {
+        val editor = mutableStateOf(initialState().let { it.copy(style = it.style.copy(row = 100)) })
+        var size by mutableStateOf(360 to 400)
+        val playback = EditorPlayback(mutableLongStateOf(0L))
+        showWorkspace(editor, playback, window = { content ->
+            BoxWithConstraints(Modifier.fillMaxSize().consumeWindowInsets(WindowInsets.systemBars)) {
+                val (width, height) = size
+                val scale = minOf(maxWidth.value / width, maxHeight.value / height, 1f)
+                val density = LocalDensity.current.density * scale
+                CompositionLocalProvider(LocalDensity provides Density(density, fontScale = 2f)) {
+                    Box(Modifier.requiredSize(width.dp, height.dp)) { content() }
+                }
+            }
+        }) {}
+        compose.onNodeWithTag("editor-secondary-tab-排版").performScrollTo().performClick()
+        for (target in listOf(360 to 400, 500 to 350, 320 to 568)) {
+            compose.runOnIdle { size = target }
+            val bar = compose.onNodeWithTag("editor-tool-bar").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val px = bar.width / target.first
+            fun bounds(tag: String) = compose.onNodeWithTag(tag).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val preview = bounds("workspace.preview")
+            val timeline = bounds("workspace.timeline")
+            val tools = bounds("editor-parameters")
+            assertTrue("$target preview $preview", preview.height >= 48 * px - 1)
+            assertTrue("$target transport", timeline.top - preview.bottom >= 48 * px - 1)
+            assertTrue("$target timeline $timeline", timeline.height >= 70 * px - 1 && timeline.bottom <= bar.top)
+            assertTrue("$target controls overlap", timeline.right <= tools.left || timeline.bottom <= tools.top)
+            for (slider in listOf("style-rows-slider", "style-row-height-slider")) {
+                val control = bounds(slider)
+                assertTrue("$target $slider $control", control.width >= 48 * px - 1 && control.height >= 48 * px - 1)
+            }
+            compose.onNodeWithText("100 px").assertIsDisplayed()
         }
     }
 
@@ -437,47 +507,21 @@ class EditorWorkspaceScreenTest {
         val editor = mutableStateOf(initialState())
         val playback = EditorPlayback(mutableLongStateOf(0L))
         var width by mutableStateOf(360.dp)
-        compose.setContent {
-            val density = LocalDensity.current
-            val screenWidthDp = LocalConfiguration.current.screenWidthDp.toFloat()
-            val widthScale = width.value / screenWidthDp
-            CompositionLocalProvider(
-                LocalDensity provides Density(density.density * widthScale, fontScale = 1.6f),
-            ) {
-                Box(Modifier.fillMaxSize()) {
-                    EditorWorkspaceScreen(
-                        state = editor.value,
-                        createPreview = { _, _ ->
-                            PreviewPainter {
-                                object : PreviewFrame {
-                                    override fun draw(canvas: android.graphics.Canvas, mock: Boolean) = Unit
-                                }
-                            }
-                        },
-                        playback = playback,
-                        onEvent = { event ->
-                            if (event is EditorUiEvent.PickPanel) {
-                                editor.value = editor.value.copy(panel = event.panel)
-                            }
-                        },
-                        onBack = {},
-                        onTemplate = {},
-                        onLibrary = {},
-                        loadImage = { _, _ -> error("Unexpected image request") },
-                        loadVideoThumbnail = { _, _ -> null },
-                        outputChoices = WorkspaceOutput(null, VideoSize.MEDIUM, emptyList(), setOf(VideoSize.MEDIUM)),
-                        onOutputRequest = {},
-                        onGenerate = {},
-                        onFullscreen = {},
-                    )
+        val events = mutableListOf<EditorUiEvent>()
+        showWorkspace(editor, playback, onAction = { events += it }, window = { content ->
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                // 以实际可布局像素计算每 dp 像素数，避免系统栏或设备宽度改变目标窗口。
+                val density = constraints.maxWidth / width.value
+                CompositionLocalProvider(LocalDensity provides Density(density, fontScale = 1.6f)) {
+                    content()
                 }
             }
-        }
+        }) {}
 
         listOf(360.dp, 390.dp).forEach { target ->
             compose.runOnIdle { width = target }
-            compose.waitForIdle()
-            listOf("style", "video", "canvas", "ratio", "clips", "ai").forEach {
+            compose.onNodeWithTag("editor-tool-bar").assertWidthIsEqualTo(target)
+            listOf("video", "ai", "template", "style", "canvas", "clips").forEach {
                 compose.onNodeWithTag("workspace.panel.$it").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
             }
 
@@ -495,28 +539,23 @@ class EditorWorkspaceScreenTest {
             }
             assertTopBarReachable()
 
-            // 样式二级 Tab 与内容均可触达，内容区独立滚动。
             compose.onNodeWithTag("workspace.panel.style").performClick()
-            compose.onNodeWithTag("editor-secondary-tab-预设").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
-            scrollPanelToTop()
-            compose.onNodeWithTag("editor-secondary-tab-颜色").performClick()
-            compose.onNodeWithText("颜色与文字格式").performScrollTo().assertIsDisplayed()
-            compose.onNodeWithText("正在编辑", substring = true).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithTag("editor-secondary-tab-配色").performScrollTo().assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+            compose.onNodeWithTag("editor-secondary-tab-颜色").performScrollTo().performClick()
+            compose.onNodeWithTag("editor-target-Nickname").assertIsDisplayed()
+            compose.onNodeWithTag("editor-target-Message").assertIsDisplayed()
             compose.onNodeWithTag("editor-fixed-monitor").assertIsDisplayed()
-
-            // 画面面板内容可滚动触达，无重复二级入口。
             compose.onNodeWithTag("workspace.panel.canvas").performClick()
-            compose.waitForIdle()
-            assertEquals(Panel.Canvas, editor.value.panel)
-            compose.onNodeWithText("弹幕展示区域").performScrollTo().assertIsDisplayed()
-            compose.onNodeWithText("纯色").performScrollTo().assertIsDisplayed()
-
-            // 剪辑二级 Tab 全部可触达。
+            compose.onNodeWithTag("canvas_panel").assertIsDisplayed()
+            compose.onNodeWithText("比例").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
+            compose.onNodeWithText("16:9").performScrollTo().assertIsDisplayed().performClick()
+            compose.runOnIdle {
+                assertEquals(Panel.Canvas, editor.value.panel)
+                assertEquals(CanvasTab.Ratio, editor.value.canvasTab)
+                assertEquals(EditorUiEvent.PreviewRatio(VideoAspect.Landscape), events.last())
+            }
             compose.onNodeWithTag("workspace.panel.clips").performClick()
-            scrollToClipsTabs("editor-secondary-tab-导出区间")
-            compose.onNodeWithTag("editor-secondary-tab-导出区间").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
-            compose.onNodeWithTag("editor-secondary-tab-时间同步").performClick()
-            compose.onNodeWithText("时间偏移", substring = true).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithTag("editor-secondary-tab-时间同步").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
 
             // 长项目名称与较大的自定义尺寸文案不会挤压顶栏控件。
             compose.runOnIdle {
@@ -586,12 +625,10 @@ class EditorWorkspaceScreenTest {
         compose.waitForIdle()
         compose.onNodeWithTag("editor-output-spec").assertTextEquals("1600×900")
 
-        // 面板折叠时点击输出规格入口仍可打开浮层，且不改变已折叠面板与播放状态。
-        compose.onNodeWithContentDescription("调整参数面板高度").performClick().performClick()
-        compose.onNodeWithTag("editor-parameters").assertDoesNotExist()
+        val before = compose.onNodeWithTag("editor-parameters").fetchSemanticsNode().boundsInRoot
         compose.onNodeWithTag("editor-output-spec").performClick()
         compose.onNodeWithTag("output-spec-overlay").assertExists()
-        compose.onNodeWithTag("editor-parameters").assertDoesNotExist()
+        assertEquals(before, compose.onNodeWithTag("editor-parameters").fetchSemanticsNode().boundsInRoot)
         compose.runOnIdle {
             assertTrue(playback.playing)
             assertEquals(1_700_000L, playback.timeUs())
@@ -599,25 +636,27 @@ class EditorWorkspaceScreenTest {
     }
 
     @Test
-    fun stylePanelKeepsProjectAndTemplateActions() {
+    fun stylePanelOnlyOffersDefaultsAndProjectMenuOwnsReset() {
         val editor = mutableStateOf(initialState())
         val playback = EditorPlayback(mutableLongStateOf(0L))
         var savedDefaults = 0
         showWorkspace(editor, playback, onGenerate = {}, onSaveDefaults = { savedDefaults++ })
 
-        compose.onNodeWithText("项目与模板").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("保存当前配置为模板").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("应用默认样式").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("恢复导入时的项目设置").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("设为默认样式").performScrollTo().performClick()
+        compose.onNodeWithText("项目与模板").assertDoesNotExist()
+        compose.onNodeWithText("保存当前配置为模板").assertDoesNotExist()
+        compose.onNodeWithText("应用默认样式").assertIsDisplayed()
+        compose.onNodeWithText("恢复导入时的项目设置").assertDoesNotExist()
+        compose.onNodeWithText("设为默认样式").assertIsDisplayed().performClick()
         compose.runOnIdle { assertEquals(1, savedDefaults) }
 
         // 恢复项目设置仍走原有确认弹窗，可取消返回。
-        compose.onNodeWithText("恢复导入时的项目设置").performScrollTo().performClick()
+        compose.onNodeWithTag("workspace.project.menu").performClick()
+        compose.onNodeWithText("恢复导入时的项目设置").performClick()
         compose.onNodeWithText(
             "恢复本项目的默认样式、布局、背景、时间和输出尺寸？已导入留言与已保存模板会保留。",
         ).assertIsDisplayed()
-        compose.onNodeWithText("取消").performClick()
+        val cancel = InstrumentationRegistry.getInstrumentation().targetContext.getString(android.R.string.cancel)
+        compose.onNodeWithText(cancel).performClick()
         compose.onNodeWithText("恢复本项目的默认样式、布局、背景、时间和输出尺寸？已导入留言与已保存模板会保留。")
             .assertDoesNotExist()
     }
@@ -677,7 +716,7 @@ class EditorWorkspaceScreenTest {
             onOpenAiSettings = { settingsClicks++ },
         )
         compose.onNodeWithTag("ai-panel-result").assertIsDisplayed()
-        compose.onNodeWithText("查看分析结果").performClick()
+        compose.onNodeWithText("直播总结").performClick()
         assertEquals(1, workspaceClicks)
         assertEquals(0, settingsClicks)
         assertEquals(0, startClicks)
@@ -704,7 +743,8 @@ class EditorWorkspaceScreenTest {
         compose.onNodeWithText("下载回放并继续 AI 分析").performClick()
         compose.runOnIdle { assertEquals(0, analyzes) }
         compose.onNodeWithText("下载回放并开始 AI 分析").assertIsDisplayed()
-        compose.onNodeWithText("取消").performClick()
+        val cancel = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.workspace_ai_download_cancel)
+        compose.onNodeWithText(cancel).performClick()
         compose.runOnIdle { assertEquals(0, analyzes) }
 
         compose.onNodeWithText("下载回放并继续 AI 分析").performClick()

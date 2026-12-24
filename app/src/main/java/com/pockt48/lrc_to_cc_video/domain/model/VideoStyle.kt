@@ -104,8 +104,8 @@ internal data class VideoStyle(
     val size: VideoFrameSize = VideoSize.MEDIUM,
     val background: Int = 0xff00ff00.toInt(),
     val text: DanmuTextStyle = DanmuTextStyle(),
-    val row: Int = 68,
-    val visible: Int = 6,
+    val row: Int = 34,
+    val visible: Int = 4,
     val animationMs: Int = 250,
     val offsetMs: Int = 0,
     val durationMs: Int = 0,
@@ -114,13 +114,15 @@ internal data class VideoStyle(
     val videoRegion: NormalizedRect = NormalizedRect.Full,
     val videoFitMode: VideoFitMode = VideoFitMode.Fit,
     val videoKeepAudio: Boolean = true,
+    /** null 保留旧草稿规则，换图后固定在换图前的缩放基准。 */
+    val textScaleByLongEdge: Boolean? = null,
 ) {
     val nickname get() = text.nicknameColor
     val bodyColor get() = text.messageColor
     val font get() = text.fontSizePx
     val typeface get() = text.family
 
-    val scale get() = if (customBackground == null) size.width / 1280f else maxOf(size.width, size.height) / 1280f
+    val scale get() = if (textScaleByLongEdge ?: (customBackground != null)) maxOf(size.width, size.height) / 1280f else size.width / 1280f
     val commentBounds get() = customBackground?.let { it.image.fit(size).project(it.region) }
         ?: PictureBounds(0f, 0f, size.width.toFloat(), size.height.toFloat()).project(solidRegion)
 

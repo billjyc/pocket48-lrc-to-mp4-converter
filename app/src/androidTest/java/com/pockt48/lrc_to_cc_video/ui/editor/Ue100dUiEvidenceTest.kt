@@ -227,7 +227,7 @@ class Ue100dUiEvidenceTest {
         compose.onNodeWithTag("workspace.preview").assertIsDisplayed()
         compose.onNodeWithTag("workspace.timeline").assertIsDisplayed()
         compose.onNodeWithTag("workspace.export").assertIsDisplayed()
-        listOf("style", "video", "canvas", "ratio", "clips", "ai").forEach { key ->
+        listOf("video", "ai", "template", "style", "canvas", "clips").forEach { key ->
             compose.onNodeWithTag("workspace.panel.$key").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
         }
         val nodes = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes()
@@ -327,7 +327,7 @@ class Ue100dUiEvidenceTest {
         assertWorkspaceCoreReachable()
         compose.onNodeWithTag("ai-panel-consent").assertIsDisplayed()
         capture("390x844-light-font1-ai-consent")
-        compose.onNodeWithTag("ai-panel-confirm-analysis").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("ai-panel-open-consent").performScrollTo().assertIsDisplayed()
     }
 
     @Test

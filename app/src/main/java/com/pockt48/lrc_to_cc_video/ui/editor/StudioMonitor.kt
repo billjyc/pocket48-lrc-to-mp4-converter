@@ -158,8 +158,9 @@ internal fun MonitorCanvas(
                             }
                         }
                     }
-                    overlay?.invoke(this, width)
                 }
+                // 两类布局都以实际输出画布为坐标系。纯弹幕模式也可以编辑弹幕框。
+                overlay?.invoke(this, width)
             }
         }
     }

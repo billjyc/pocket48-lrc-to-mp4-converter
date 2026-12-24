@@ -94,7 +94,7 @@ import org.junit.runner.RunWith
 
 /**
  * UE100-E UI/UX 最终验收证据矩阵（脱敏夹具 / Fake 状态，非真实用户数据）。
- * 覆盖首页、导入弹层、统一工作台五面板、全屏、AI 授权/进度/结果/审核、导出设置/进度/批量结果、
+ * 覆盖首页、导入弹层、统一工作台六面板、全屏、AI 授权/进度/结果/审核、导出设置/进度/批量结果、
  * 历史作品、作品详情、模板管理与设置页面，并断言关键入口可达。
  */
 @RunWith(AndroidJUnit4::class)
@@ -295,15 +295,15 @@ class Ue100eUiEvidenceTest {
         compose.onNodeWithTag("workspace.preview").assertIsDisplayed()
         compose.onNodeWithTag("workspace.timeline").assertIsDisplayed()
         compose.onNodeWithTag("workspace.export").assertIsDisplayed()
-        listOf("style", "video", "canvas", "ratio", "clips", "ai").forEach { key ->
+        listOf("video", "ai", "template", "style", "canvas", "clips").forEach { key ->
             compose.onNodeWithTag("workspace.panel.$key").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
         }
     }
 
-    // ---- 统一工作台五面板与全屏 ----
+    // ---- 统一工作台六面板与全屏 ----
 
     @Test
-    fun light390Font1CapturesAllFivePanels() {
+    fun light390Font1CapturesAllSixPanels() {
         val state = mutableStateOf(editorState(Panel.Style))
         val ai = boundAi(AiTestStates.resultsState(), state.value)
         val playback = EditorPlayback(mutableLongStateOf(2_345_678L))
@@ -329,24 +329,26 @@ class Ue100eUiEvidenceTest {
                 onFullscreen = {},
                 onAnalyze = {},
                 aiState = ai,
+                templatePanel = { TemplatePanel(state.value, emptyList(), { _, _ -> error("empty") }, {}) },
+                canvasPanel = {
+                    CanvasPanel(state.value, pickImage = {}) {
+                        if (it is EditorUiEvent.PickCanvasTab) state.value = state.value.copy(canvasTab = it.tab)
+                    }
+                },
             )
         }
         assertWorkspaceReachable()
-        for (panel in Panel.entries.filter { it != Panel.Ratio }) {
+        for (panel in Panel.entries) {
             compose.onNodeWithTag("workspace.panel.${panel.name.lowercase()}").performClick()
             compose.waitForIdle()
             assertWorkspaceReachable()
             capture("390x844-light-font1-panel-${panel.name.lowercase()}")
         }
-        // 比例菜单隐藏一级 Tab，仅显示底部标题与确认图标。
-        compose.onNodeWithTag("workspace.panel.ratio").performClick()
-        compose.waitForIdle()
-        compose.onNodeWithTag("workspace.preview").assertIsDisplayed()
-        compose.onNodeWithTag("workspace.timeline").assertIsDisplayed()
-        compose.onNodeWithTag("workspace.export").assertIsDisplayed()
-        compose.onNodeWithTag("editor-tool-bar").assertDoesNotExist()
-        compose.onNodeWithText("比例").assertIsDisplayed()
-        compose.onNodeWithTag("ratio-confirm").assertIsDisplayed()
+        compose.onNodeWithTag("workspace.panel.canvas").performClick()
+        compose.onNodeWithText("比例").performClick()
+        assertWorkspaceReachable()
+        compose.onNodeWithTag("editor-tool-bar").assertIsDisplayed()
+        compose.onNodeWithText("16:9").assertIsDisplayed()
         capture("390x844-light-font1-panel-ratio")
     }
 
@@ -376,6 +378,7 @@ class Ue100eUiEvidenceTest {
                 onFullscreen = {},
                 onAnalyze = null,
                 aiState = null,
+                canvasPanel = { CanvasPanel(state.value, {}, {}) },
             )
         }
         for (panel in listOf(Panel.Style, Panel.Video, Panel.Canvas, Panel.Clips)) {
@@ -385,7 +388,7 @@ class Ue100eUiEvidenceTest {
             capture("360x740-dark-font2-panel-${panel.name.lowercase()}")
         }
         // 大字体下片段区间时间必须保持单行，不能被拆成多行数字。
-        val rangeText = "00:11 – 00:41"
+        val rangeText = "00:00:11.000 – 00:00:41.000"
         val rangeLayouts = mutableListOf<TextLayoutResult>()
         compose.onNodeWithText(rangeText, useUnmergedTree = true)
             .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(rangeLayouts) }
@@ -486,7 +489,8 @@ class Ue100eUiEvidenceTest {
             )
         }
         compose.onNodeWithTag("editor-preview-viewport").assertIsDisplayed()
-        compose.onNodeWithTag("workspace.timeline").assertIsDisplayed()
+        compose.onNodeWithTag("workspace.timeline").assertDoesNotExist()
+        compose.onNodeWithTag("fullscreen.controls").assertIsDisplayed()
         val timeLayouts = mutableListOf<TextLayoutResult>()
         compose.onNodeWithText("00:02 / 15:01", useUnmergedTree = true)
             .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(timeLayouts) }

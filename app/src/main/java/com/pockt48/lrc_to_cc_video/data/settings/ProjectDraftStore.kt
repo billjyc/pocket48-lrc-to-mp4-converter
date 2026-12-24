@@ -92,6 +92,8 @@ internal class ProjectDraftStore(
 
     override suspend fun restore(): ProjectDraft? = withContext(Dispatchers.IO) {
         mutex.withLock {
+            // 后台索引修复与启动恢复可能并发，初次展示前先在同一把锁内重放清单。
+            repairMigrationsLocked()
             val record = read(manifest) ?: return@withLock null
             val id = record.getString("id")
             if (isTombstoned(id)) {
@@ -129,7 +131,7 @@ internal class ProjectDraftStore(
         }
     }
 
-    private suspend fun decodeDraft(record: JSONObject?): ProjectDraft? {
+    private suspend fun decodeDraft(record: JSONObject?, quarantineOnCorrupt: Boolean = true): ProjectDraft? {
         val id = record?.getString("id")
         val style = record?.getJSONObject("style")?.let(::decode)
         if (record == null || id == null || style == null) return null
@@ -158,6 +160,7 @@ internal class ProjectDraftStore(
         val clips = try {
             ProjectDraftRecordRules.decodeClips(record.optJSONArray("clips"))
         } catch (error: RuntimeException) {
+            if (!quarantineOnCorrupt) throw error
             val quarantined = quarantine(manifestFileFor(record), record.toString().toByteArray(Charsets.UTF_8))
             throw CorruptProjectException(sourceFor(record), quarantined, error)
         }
@@ -197,6 +200,7 @@ internal class ProjectDraftStore(
             val text = checkNotNull(draft.imported.sourceText) { "无法保存导入素材" }
             check(directory.isDirectory || directory.mkdirs() || directory.isDirectory)
             val target = source(UUID.randomUUID().toString())
+            val pending = PendingWrite()
             try {
                 FileOutputStream(target).use { output ->
                     output.write(text.toByteArray(Charsets.UTF_8))
@@ -227,12 +231,11 @@ internal class ProjectDraftStore(
                     is CommentSource.VideoProject -> record.put("sourceType", "video").put("source", original.projectId)
                     null -> Unit
                 }
-                persist(record, previous, draft.style, activate = true)
+                persist(record, previous, draft.style, activate = true, pending = pending)
             } catch (error: Throwable) {
-                remove(target)
+                if (!pending.referenced) remove(target)
                 throw error
             }
-            if (previous != null) remove(sourceFor(previous))
         }
     }
 
@@ -249,22 +252,16 @@ internal class ProjectDraftStore(
     override suspend fun delete(id: String): Unit = withContext(Dispatchers.IO) {
         mutex.withLock {
             val record = readRecordFile(id)
+            val retired = deletedProjectRecords(id, record)
             // 先写 tombstone，再移除索引与归档，避免重启后复活。
             writeTombstone(id)
             recent?.removeByProjectId(id)
-            if (record != null) {
-                val localSource = sourceFor(record)
-                val imageId = record.optJSONObject("style")?.optJSONObject("picture")?.optString("image")
-                archive(id).delete()
-                if (readManifestId() == id) manifest.delete()
-                remove(localSource)
-                imageId?.takeIf { it.startsWith("project-") }?.let(images::delete)
-            } else {
-                archive(id).delete()
-                if (readManifestId() == id) manifest.delete()
-            }
-            deleteMiscFiles(id)
+            archive(id).delete()
+            if (readManifestId() == id) manifest.delete()
+            journalFile(id).delete()
+            AtomicFile(backupFile(id)).delete()
             check(readRecordFile(id) == null) { "无法删除当前草稿" }
+            discardUnreferencedFiles(retired)
         }
     }
 
@@ -360,8 +357,13 @@ internal class ProjectDraftStore(
                 val revision = latest.revision + 1
                 val updated = applyDraft(original, latest, mutated, revision)
                 val styleChanged = mutated.style != latest.style
-                persist(updated, original, mutated.style, activate = targetFor(id) == manifest, styleChanged = styleChanged)
-                val snapshot = mutated.copy(revision = revision)
+                val stored = persist(
+                    updated, original, mutated.style,
+                    activate = targetFor(id) == manifest,
+                    styleChanged = styleChanged,
+                    pending = PendingWrite(deferIndexFailure = true),
+                )
+                val snapshot = mutated.copy(revision = revision, style = stored)
                 ProjectEditResult.Applied(snapshot)
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -476,6 +478,10 @@ internal class ProjectDraftStore(
         } catch (error: JSONException) {
             throw corrupt(file, raw.toByteArray(Charsets.UTF_8), quarantineOnCorrupt, error)
         }
+        return validateRecord(file, raw, record, quarantineOnCorrupt)
+    }
+
+    private fun validateRecord(file: File, raw: String, record: JSONObject, quarantineOnCorrupt: Boolean): JSONObject {
         val version = try {
             record.getInt("version")
         } catch (error: RuntimeException) {
@@ -532,30 +538,50 @@ internal class ProjectDraftStore(
 
     private fun quarantineOutput(name: String): Boolean = name.endsWith(".json")
 
+    /** 迁移日志或清单一旦引用新文件，后续失败也必须保留它们供重放或重开。 */
+    private class PendingWrite(val deferIndexFailure: Boolean = false) {
+        var referenced = false
+    }
+
     private suspend fun writeRecord(
         id: String,
         updated: JSONObject,
         original: JSONObject?,
         target: AtomicFile,
+        pending: PendingWrite? = null,
     ) {
         val migrating = original != null && original.optInt("version", 0) == ProjectDraftRecordRules.LEGACY_VERSION
         if (migrating) {
             ensureV1Backup(original.getString("id"), original)
-            writeJournal(id = id, stage = MigrationStage.Prepared, target = journalTarget(target), pending = updated.toString())
+            val superseded = previousPreparedManifest(id)
+            writeJournal(
+                id, MigrationStage.Prepared, journalTarget(target), updated.toString(),
+                requireManifest = pending?.deferIndexFailure == true,
+            )
+            pending?.referenced = true
+            // 同进程重试也可能覆盖上一次未提交的 prepared。先让新日志保护所需副本，再核对旧引用。
+            if (superseded != null) discardUnreferencedFiles(listOf(superseded))
             writeAtomic(updated, target)
-            writeJournal(id = id, stage = MigrationStage.ManifestCommitted, target = journalTarget(target))
-            reconcileIndexOrThrow(updated)
-            writeJournal(id = id, stage = MigrationStage.Indexed, target = journalTarget(target))
+            // 条件提交以清单为准。此后即便索引或阶段标记写入失败，也要发布同一修订的快照。
+            // 前一阶段日志仍可重放，repairMigrationsLocked 会读取最新清单，不覆盖后续修改。
+            try {
+                writeJournal(id = id, stage = MigrationStage.ManifestCommitted, target = journalTarget(target))
+                reconcileIndexOrThrow(updated)
+                writeJournal(id = id, stage = MigrationStage.Indexed, target = journalTarget(target))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                if (pending?.deferIndexFailure != true) throw error
+                Log.w(TAG, "Project edit committed, migration index repair pending", error)
+            }
         } else {
             writeAtomic(updated, target)
+            pending?.referenced = true
         }
     }
 
     private fun journalTarget(target: AtomicFile): String =
         if (target.baseFile == manifest.baseFile) "manifest" else "archive"
-
-    private fun targetFile(id: String, marker: String): AtomicFile =
-        if (marker == "manifest") manifest else archive(id)
 
     private suspend fun reconcileIndexOrThrow(record: JSONObject) {
         val recent = recent ?: return
@@ -577,14 +603,23 @@ internal class ProjectDraftStore(
         if (!backupsDirectory.isDirectory && !backupsDirectory.mkdirs() && !backupsDirectory.isDirectory) {
             throw ProjectStorageException("无法创建草稿备份目录")
         }
-        val file = File(backupsDirectory, "$id.v1.json")
-        if (file.exists()) return
-        val bytes = record.toString().toByteArray(Charsets.UTF_8)
-        FileOutputStream(file).use { output ->
-            output.write(bytes)
-            output.fd.sync()
+        val file = backupFile(id)
+        val previous = readAtomicText(file)
+        if (previous != null) {
+            try {
+                // 首次完整备份可能早于当前 v1，不能用后续修改覆盖。
+                migrationRecord(file, previous, id, legacyOnly = true)
+                return
+            } catch (error: JSONException) {
+                if (quarantine(file, file.readBytes()) == null) throw error
+                Log.w(TAG, "Quarantined damaged v1 backup before retry", error)
+            }
         }
+        writeAtomic(record, AtomicFile(file))
+        check(readAtomicText(file) == record.toString()) { "无法核对草稿备份" }
     }
+
+    private fun backupFile(id: String) = File(backupsDirectory, "$id.v1.json")
 
     private enum class MigrationStage(val wire: String) {
         Prepared("prepared"),
@@ -598,13 +633,20 @@ internal class ProjectDraftStore(
 
     private fun journalFile(id: String) = AtomicFile(File(migrationsDirectory, "$id.json"))
 
-    private fun writeJournal(id: String, stage: MigrationStage, target: String, pending: String? = null) {
+    private fun writeJournal(
+        id: String,
+        stage: MigrationStage,
+        target: String,
+        pending: String? = null,
+        requireManifest: Boolean = false,
+    ) {
         if (!migrationsDirectory.isDirectory && !migrationsDirectory.mkdirs() && !migrationsDirectory.isDirectory) {
             throw ProjectStorageException("无法创建迁移日志目录")
         }
         val json = JSONObject().put("version", 1).put("projectId", id)
             .put("stage", stage.wire).put("target", target)
         if (pending != null) json.put("pendingManifest", pending)
+        if (requireManifest) json.put("requireManifest", true)
         val file = journalFile(id)
         val stream = file.startWrite()
         try {
@@ -616,53 +658,136 @@ internal class ProjectDraftStore(
         }
     }
 
-    private fun readJournal(file: File): JSONObject? = try {
-        JSONObject(file.readText(Charsets.UTF_8)).also { check(it.getInt("version") == 1) }
-    } catch (error: Exception) {
-        Log.w(TAG, "Ignoring unreadable migration journal ${file.name}", error)
-        null
+    private data class MigrationJournal(
+        val stage: MigrationStage,
+        val target: String,
+        val pending: JSONObject?,
+        val requireManifest: Boolean,
+    )
+
+    private fun readAtomicText(file: File): String? {
+        // 旧版 AtomicFile 写入中断后可能只剩 .bak，必须先让 openRead 恢复已提交的版本。
+        val backup = File("${file.path}.bak")
+        val raw = try {
+            AtomicFile(file).openRead().bufferedReader().use { it.readText() }
+        } catch (error: FileNotFoundException) {
+            if (file.exists() || backup.exists()) throw error
+            return null
+        }
+        check(!backup.exists()) { "无法恢复原子文件备份" }
+        return raw
+    }
+
+    private fun readJournal(file: File): MigrationJournal? {
+        val raw = readAtomicText(file) ?: return null
+        return try {
+            val journal = JSONObject(raw)
+            // 缺字段可以隔离重试。明确的异项目、未知版本或阶段不得当作损坏覆盖。
+            val version = journal.opt("version")
+            val id = (journal.opt("projectId") as? String).orEmpty()
+            val stage = (journal.opt("stage") as? String).orEmpty()
+            check(journal.isNull("version") || version == 1) { "不支持的迁移日志版本" }
+            check(id.isBlank() || id == file.nameWithoutExtension) { "迁移日志与项目不匹配" }
+            val parsedStage = MigrationStage.fromWire(stage)
+            check(stage.isBlank() || parsedStage != null) { "不支持的迁移阶段" }
+            val pending = if (journal.has("pendingManifest")) {
+                migrationRecord(file, journal.getString("pendingManifest"), file.nameWithoutExtension)
+            } else null
+            if (journal.isNull("version") || id.isBlank() || parsedStage == null) {
+                throw JSONException("迁移日志缺少版本、项目或阶段")
+            }
+            MigrationJournal(parsedStage, journal.optString("target"), pending, journal.optBoolean("requireManifest"))
+        } catch (error: JSONException) {
+            throw CorruptProjectException(file, null, error)
+        }
+    }
+
+    private fun previousPreparedManifest(id: String): JSONObject? {
+        val file = journalFile(id).baseFile
+        return try {
+            val journal = readJournal(file) ?: return null
+            journal.pending.takeIf { journal.stage == MigrationStage.Prepared }
+        } catch (error: CorruptProjectException) {
+            // 仅在已有可读 v1 和备份、即将重写日志时隔离损坏内容。未知引用不能用于清理副本。
+            if (quarantine(file, file.readBytes()) == null) throw error
+            Log.w(TAG, "Quarantined damaged migration journal before retry", error)
+            null
+        }
+    }
+
+    private fun migrationRecord(file: File, raw: String, expectedId: String, legacyOnly: Boolean = false): JSONObject {
+        val record = JSONObject(raw)
+        val id = (record.opt("id") as? String).orEmpty()
+        check(id.isBlank() || id == expectedId) { "迁移清单与项目不匹配" }
+        if (record.isNull("version")) throw JSONException("迁移清单缺少版本")
+        val version = record.opt("version")
+        check(
+            version == ProjectDraftRecordRules.LEGACY_VERSION ||
+                (!legacyOnly && version == ProjectDraftRecordRules.CURRENT_VERSION),
+        ) {
+            "不支持的迁移清单版本"
+        }
+        if (record.opt("name") !is String) throw JSONException("迁移清单缺少名称")
+        check(ProjectDraftRecordRules.resolvedId(record) == expectedId) { "迁移清单与项目不匹配" }
+        decode(record.getJSONObject("style"))
+        record.optJSONObject("baseline")?.let(::decode)
+        record.optJSONObject("replay")?.let(::decodeReplay)
+        return validateRecord(file, raw, record, quarantineOnCorrupt = false)
     }
 
     private suspend fun repairMigrationsLocked() {
-        val files = migrationsDirectory.listFiles { file -> file.isFile && file.name.endsWith(".json") }.orEmpty()
+        val files = migrationsDirectory.listFiles().orEmpty()
+            .filter { it.isFile && (it.name.endsWith(".json") || it.name.endsWith(".json.bak")) }
+            .map { File(migrationsDirectory, it.name.removeSuffix(".bak")) }
+            .distinct()
         for (file in files) {
-            val journal = readJournal(file) ?: continue
-            val id = journal.optString("projectId").takeIf { it.isNotBlank() } ?: file.nameWithoutExtension
-            val stage = MigrationStage.fromWire(journal.optString("stage")) ?: continue
-            if (stage == MigrationStage.Indexed) continue
-            if (isTombstoned(id)) {
-                file.delete()
-                continue
-            }
-            val marker = journal.optString("target").takeIf { it == "manifest" || it == "archive" } ?: "archive"
-            val target = targetFile(id, marker)
+            val id = file.nameWithoutExtension
+            if (!UUID_PATTERN.matches(id)) continue
             try {
+                val journal = readJournal(file) ?: continue
+                val stage = journal.stage
+                if (stage == MigrationStage.Indexed) continue
+                if (isTombstoned(id)) {
+                    journalFile(id).delete()
+                    continue
+                }
+                // 项目可能已切换。先按 ID 定位现有清单，仅在清单缺失且无活跃项目时沿用日志位置。
+                val active = read(manifest, quarantineOnCorrupt = false)
+                val isActive = active?.getString("id") == id
+                val existing = if (isActive) active else read(archive(id), quarantineOnCorrupt = false)
+                check(existing == null || existing.getString("id") == id) { "归档与迁移项目不匹配" }
+                val restoreActive = active == null && existing == null && journal.target == "manifest"
+                val target = if (isActive || restoreActive) manifest else archive(id)
+                val marker = journalTarget(target)
                 if (stage == MigrationStage.Prepared) {
-                    val pendingRaw = journal.optString("pendingManifest").takeIf { it.isNotBlank() }
-                    if (pendingRaw != null) {
-                        val pending = JSONObject(pendingRaw)
-                        val existing = read(target, quarantineOnCorrupt = false)
-                        if (existing != null && existing.optInt("version") == 1) {
-                            ensureV1Backup(id, existing)
+                    val pending = journal.pending
+                    // 已有 v2 表明清单提交已完成，期间可能还有不推进 revision 的位置更新。
+                    val alreadyMigrated = existing?.getInt("version") == ProjectDraftRecordRules.CURRENT_VERSION
+                    if (!alreadyMigrated) {
+                        if (journal.requireManifest) {
+                            // 条件提交的提交点是清单。写入失败或中断后，不能把用户取消的候选重新应用。
+                            if (existing == null) continue
+                            journalFile(id).delete()
+                            if (pending != null) discardUnreferencedFiles(listOf(pending))
+                            continue
                         }
-                        writeAtomic(ProjectDraftRecordRules.upgradeToV2(pending), target)
-                    } else {
-                        val existing = read(target, quarantineOnCorrupt = false)
-                            ?: return
-                        if (existing.optInt("version") == 1) {
-                            ensureV1Backup(id, existing)
-                            writeAtomic(ProjectDraftRecordRules.upgradeToV2(existing), target)
-                        }
+                        val candidate = ProjectDraftRecordRules.upgradeToV2(pending ?: existing ?: continue)
+                        // 重放前完整验证将要写入的内容。候选解码失败时，不能隔离或覆盖原项目。
+                        checkNotNull(decodeDraft(candidate, quarantineOnCorrupt = false))
+                        if (existing != null) ensureV1Backup(id, existing)
+                        writeAtomic(candidate, target)
                     }
                     writeJournal(id, MigrationStage.ManifestCommitted, marker)
+                    if (alreadyMigrated && pending != null) discardUnreferencedFiles(listOf(pending))
                 }
                 val committed = read(target, quarantineOnCorrupt = false) ?: continue
+                check(committed.getString("id") == id) { "已提交清单与迁移项目不匹配" }
                 reconcileIndexOrThrow(committed)
                 writeJournal(id, MigrationStage.Indexed, marker)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                Log.w(TAG, "Could not replay project migration $id at ${stage.wire}", error)
+                Log.w(TAG, "Could not replay project migration $id", error)
             }
         }
     }
@@ -779,9 +904,16 @@ internal class ProjectDraftStore(
         }
     }
 
-    private fun deleteMiscFiles(id: String) {
-        journalFile(id).baseFile.delete()
-        File(backupsDirectory, "$id.v1.json").delete()
+    private fun deletedProjectRecords(id: String, current: JSONObject?): List<JSONObject> = try {
+        val backup = read(AtomicFile(backupFile(id)), quarantineOnCorrupt = false)
+        val file = journalFile(id).baseFile
+        val pending = readJournal(file)?.pending
+        listOfNotNull(current, backup, pending).filter { it.getString("id") == id }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        Log.w(TAG, "Could not identify all files owned by deleted project", error)
+        emptyList()
     }
 
     private fun encodeRange(range: ExportRange) = JSONObject()
@@ -812,7 +944,8 @@ internal class ProjectDraftStore(
         style: VideoStyle,
         activate: Boolean = false,
         styleChanged: Boolean = true,
-    ) {
+        pending: PendingWrite = PendingWrite(),
+    ): VideoStyle {
         val recordId = record.getString("id")
         val target = if (activate || targetFor(recordId) == manifest) manifest else archive(recordId)
         val old = previous?.optJSONObject("style")?.optJSONObject("picture")
@@ -826,55 +959,74 @@ internal class ProjectDraftStore(
             oldImageId != null && old.optString("source") == image.id -> image.copy(id = oldImageId)
             else -> images.copy(image, "project-${UUID.randomUUID()}")
         }
+        val stored = if (!styleChanged) style else style.copy(
+            customBackground = retained?.let { checkNotNull(picture).copy(image = it) },
+        )
         try {
             if (styleChanged) {
-                val stored = style.copy(customBackground = retained?.let { checkNotNull(picture).copy(image = it) })
                 record.put("style", encode(stored, image?.id))
             }
-            if (activate) {
-                writeAndActivate(record, previous)
-            } else {
-                writeRecord(recordId, record, previous, target)
-            }
+            if (activate) archivePreviousActive(recordId)
+            writeRecord(recordId, record, previous, target, pending)
+            if (activate) archive(recordId).delete()
         } catch (error: Throwable) {
-            if (styleChanged) {
+            if (styleChanged && !pending.referenced) {
                 retained?.id?.takeUnless { it == oldImageId }?.let(images::delete)
             }
             throw error
         }
-        if (styleChanged) {
-            // v1 升级备份仍可能引用旧背景资源；保留以便降级回滚，非迁移写入才清理旧图。
-            val migrating = previous?.optInt("version", 0) == ProjectDraftRecordRules.LEGACY_VERSION
-            if (!migrating) oldImageId?.takeUnless { it == retained?.id }?.let(images::delete)
+        if (previous != null && styleChanged && previous.optInt("version") != ProjectDraftRecordRules.LEGACY_VERSION &&
+            (record.optString("sourceFile") != previous.optString("sourceFile") || oldImageId != retained?.id)
+        ) {
+            discardUnreferencedFiles(listOf(previous))
+        }
+        return stored
+    }
+
+    private fun JSONObject.projectImageId(): String? =
+        optJSONObject("style")?.optJSONObject("picture")?.optString("image")?.takeIf { it.startsWith("project-") }
+
+    /** 仅清理本次移除的记录拥有的副本。其他项目、旧备份或待重放的清单仍可能引用它们。 */
+    private fun discardUnreferencedFiles(retired: List<JSONObject>) {
+        if (retired.isEmpty()) return
+        try {
+            val sources = retired.mapTo(mutableSetOf(), ::sourceFor)
+            val imageIds = retired.mapNotNullTo(mutableSetOf()) { it.projectImageId() }
+            for (folder in listOf(directory, backupsDirectory, migrationsDirectory)) {
+                if (!folder.exists()) continue
+                val files = checkNotNull(folder.listFiles()) { "无法核对草稿引用" }
+                for (file in files) {
+                    check(!file.name.endsWith(".json.bak")) { "草稿仍待恢复" }
+                    if (!file.name.endsWith(".json")) continue
+                    val record = if (folder == migrationsDirectory) {
+                        checkNotNull(readJournal(file)).pending ?: continue
+                    } else {
+                        checkNotNull(read(AtomicFile(file), quarantineOnCorrupt = false))
+                    }
+                    sources.remove(sourceFor(record))
+                    record.projectImageId()?.let(imageIds::remove)
+                    if (sources.isEmpty() && imageIds.isEmpty()) return
+                }
+            }
+            sources.forEach(::remove)
+            imageIds.forEach(images::delete)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w(TAG, "Could not safely discard unused project files", error)
         }
     }
 
-    private suspend fun writeAndActivate(record: JSONObject, previous: JSONObject?) {
+    private fun archivePreviousActive(id: String) {
         val previousActive = read(manifest)
-        val id = record.getString("id")
-        val migrating = previous != null && previous.optInt("version", 0) == ProjectDraftRecordRules.LEGACY_VERSION
         if (previousActive != null && previousActive.getString("id") != id) {
             write(previousActive, archive(previousActive.getString("id")))
         }
-        if (migrating) {
-            ensureV1Backup(id, checkNotNull(previous))
-            writeJournal(id, MigrationStage.Prepared, "manifest", pending = record.toString())
-            writeAtomic(record, manifest)
-            writeJournal(id, MigrationStage.ManifestCommitted, "manifest")
-            reconcileIndexOrThrow(record)
-            writeJournal(id, MigrationStage.Indexed, "manifest")
-        } else {
-            writeAtomic(record, manifest)
-        }
-        archive(id).delete()
     }
 
     private fun activate(record: JSONObject) {
-        val previousActive = read(manifest)
         val id = record.getString("id")
-        if (previousActive != null && previousActive.getString("id") != id) {
-            write(previousActive, archive(previousActive.getString("id")))
-        }
+        archivePreviousActive(id)
         write(record, manifest)
         archive(id).delete()
     }
@@ -925,6 +1077,7 @@ internal class ProjectDraftStore(
                 .put("left", style.videoRegion.left.toDouble()).put("top", style.videoRegion.top.toDouble())
                 .put("right", style.videoRegion.right.toDouble()).put("bottom", style.videoRegion.bottom.toDouble()))
             .put("videoFit", style.videoFitMode.name).put("videoAudio", style.videoKeepAudio)
+            .put("scaleLongEdge", style.textScaleByLongEdge)
         style.customBackground?.let { picture ->
             raw.put("picture", JSONObject().put("image", picture.image.id).put("source", imageSource)
                 .put("width", picture.image.width).put("height", picture.image.height).put("name", picture.name)
@@ -935,7 +1088,7 @@ internal class ProjectDraftStore(
     }
 
     private fun decode(raw: JSONObject): VideoStyle = VideoStyle(
-        size = checkNotNull(VideoFrameSize.restore(raw.getString("size"), null)),
+        size = VideoFrameSize.restore(raw.getString("size"), null) ?: throw JSONException("草稿尺寸无效"),
         background = raw.getInt("background"), row = raw.getInt("row"), visible = raw.getInt("visible"),
         text = DanmuTextStyle(
             fontSizePx = raw.getInt("font"), nicknameColor = raw.getInt("nickname"), messageColor = raw.getInt("body"),
@@ -954,6 +1107,7 @@ internal class ProjectDraftStore(
         } ?: NormalizedRect.Full,
         videoFitMode = VideoFitMode.entries.firstOrNull { it.name == raw.optString("videoFit") } ?: VideoFitMode.Fit,
         videoKeepAudio = raw.optBoolean("videoAudio", true),
+        textScaleByLongEdge = raw.opt("scaleLongEdge") as? Boolean,
         customBackground = raw.optJSONObject("picture")?.let {
             CustomBackground(
                 BackgroundImage(it.getString("image"), it.getInt("width"), it.getInt("height")),

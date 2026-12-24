@@ -20,6 +20,7 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobState
 import com.pockt48.lrc_to_cc_video.domain.model.ClipOrigin
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectClip
+import com.pockt48.lrc_to_cc_video.domain.model.ProjectClipRules
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess
 import com.pockt48.lrc_to_cc_video.domain.model.VideoMetadata
@@ -277,5 +278,39 @@ class ClipAiImportTest {
                 "h1",
             ) is AiClipImportResolution.Invalid,
         )
+    }
+
+    @Test
+    fun pendingOrStaleReviewCannotAuthorizeImport() {
+        val current = ai()
+        val stale = AiHighlightReview(
+            highlightId = "h1",
+            original = AiTimeRange(12_000L, 30_000L),
+            edited = AiTimeRange(12_500L, 28_000L),
+            status = AiReviewStatus.Adopted,
+            sourceResultVersion = 1L,
+        )
+        val merging = current.copy(review = current.review.copy(loading = true))
+        val newer = current.copy(job = current.job.copy(resultVersion = 3L))
+        for (input in listOf(merging, newer, ai(reviews = mapOf("h1" to stale)))) {
+            assertTrue(editor().resolveAiHighlightClip(input, "h1") is AiClipImportResolution.Invalid)
+        }
+    }
+
+    @Test
+    fun mixedClipsAfterReorderKeepSourceSelectionAndExactDuration() {
+        val ready = editor().resolveAiHighlightClip(ai(), "h1") as AiClipImportResolution.Ready
+        val manual = ProjectClipRules.manualClip(
+            "manual", "片段 1", ExportRange(200_123L, 1_700_789L), video.id, video.fingerprint,
+        )
+        val adopted = ProjectClipRules.aiClip("ai", "片段 2", ready.import)
+        val original = listOf(manual, adopted)
+        val moved = ProjectClipRules.moveClip(original, "ai", "manual", false)
+        val contract = editor(clips = moved).clipExportContract()
+        assertEquals(listOf("ai", "manual"), contract.orderedSelected.map { it.clip.id })
+        assertEquals(19_500_666L, contract.totalSelectedDurationUs)
+        assertEquals(ready.import.recommendationRef, contract.orderedClips.first().recommendationRef)
+        assertEquals(listOf(ClipOrigin.AiHighlight, ClipOrigin.Manual), moved.map { it.origin })
+        assertEquals(2, contract.selectedCount)
     }
 }

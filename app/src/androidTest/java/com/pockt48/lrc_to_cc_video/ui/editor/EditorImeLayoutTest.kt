@@ -2,7 +2,10 @@ package com.pockt48.lrc_to_cc_video.ui.editor
 
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
+import android.os.Build
+import android.view.View
 import android.view.WindowManager
+import android.view.inspector.WindowInspector
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
@@ -18,31 +21,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
-import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.toSize
 import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -84,7 +80,6 @@ class EditorImeLayoutTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
-    private var normalRootBottom = 0f
 
     private val video = VideoAsset(
         id = "video-1",
@@ -210,29 +205,28 @@ class EditorImeLayoutTest {
             }
         }
         compose.waitForIdle()
-        normalRootBottom = rootBounds().bottom
+    }
+
+    // 独立输入层拥有自己的窗口。键盘状态和可见边界均以实际焦点窗口计算。
+    private fun focusedWindow(): View {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            WindowInspector.getGlobalWindowViews().firstOrNull { it.hasWindowFocus() }?.let { return it }
+        }
+        return compose.activity.window.decorView
     }
 
     private fun imeBottomPx(): Int = compose.runOnUiThread {
-        ViewCompat.getRootWindowInsets(compose.activity.window.decorView)
-            ?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0
+        // 浮动对话框已摆到键盘上方时，自身遮挡可能为零。屏幕键盘高度来自全屏宿主。
+        fun bottom(view: View) = ViewCompat.getRootWindowInsets(view)?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0
+        maxOf(bottom(compose.activity.window.decorView), bottom(focusedWindow()))
     }
 
-    private fun rootBounds(): Rect = compose.onAllNodes(isRoot())
-        .fetchSemanticsNodes(atLeastOneRootRequired = false)
-        .maxByOrNull { it.boundsInRoot.bottom }?.boundsInRoot ?: Rect.Zero
-
-    private fun screenHeightPx(): Int = compose.runOnUiThread {
-        compose.activity.resources.displayMetrics.heightPixels
-    }
-
-    private fun keyboardTop(): Float {
-        val rootBottom = rootBounds().bottom
-        val ime = imeBottomPx().toFloat()
-        if (ime <= 0f) return rootBottom
-        // adjustResize（窗口已收缩到键盘上方）时根布局高度小于无键盘基线，根布局底部即键盘顶部；
-        // edge-to-edge 时根布局保持全屏，键盘顶部 = 根布局底部 - IME inset。
-        return if (normalRootBottom > 0f && rootBottom < normalRootBottom - 2f) rootBottom else rootBottom - ime
+    private fun keyboardTop(): Float = compose.runOnUiThread {
+        val frame = android.graphics.Rect()
+        compose.activity.window.decorView.getWindowVisibleDisplayFrame(frame)
+        val location = IntArray(2)
+        focusedWindow().getLocationOnScreen(location)
+        (frame.bottom - location[1]).toFloat()
     }
 
     private fun waitForImeVisible() {
@@ -249,108 +243,29 @@ class EditorImeLayoutTest {
         compose.waitForIdle()
     }
 
-    private fun dismissIme() {
-        compose.runOnUiThread {
-            WindowCompat.getInsetsController(compose.activity.window, compose.activity.window.decorView)
-                .hide(WindowInsetsCompat.Type.ime())
-        }
-        waitForImeHidden()
+    private fun openInput() {
+        compose.onNodeWithTag("clip.offset.open").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("clip.offset.input").assertIsDisplayed().performClick()
+        waitForImeVisible()
     }
-
-    /** 将纵向参数面板滚动到目标节点完整可见（不依赖固定像素或设备坐标）。 */
-    private fun scrollPanelTo(target: SemanticsMatcher, maxSteps: Int = 8) {
-        val container = compose.onNodeWithTag("editor-parameters")
-        repeat(maxSteps) { step ->
-            compose.waitForIdle()
-            val containerNode = container.fetchSemanticsNode()
-            val viewport = containerNode.boundsInRoot
-            val axis = containerNode.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)
-                ?: throw AssertionError("editor-parameters 缺少纵向滚动语义")
-            val targetNode = compose.onNode(target).fetchSemanticsNode("未找到目标 $target")
-            val rect = Rect(targetNode.positionInRoot, targetNode.size.toSize())
-            val margin = minOf(24f, viewport.height / 8f)
-            val dy = when {
-                rect.top < viewport.top + margin -> rect.top - (viewport.top + margin)
-                rect.bottom > viewport.bottom - margin -> rect.bottom - (viewport.bottom - margin)
-                else -> 0f
-            }
-            if (dy == 0f) {
-                compose.onNode(target).performScrollTo()
-                compose.waitForIdle()
-                return
-            }
-            val before = axis.value()
-            container.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, dy) }
-            compose.waitForIdle()
-            val after = container.fetchSemanticsNode()
-                .config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value?.invoke()
-            if (before == after) {
-                throw AssertionError("参数面板无法滚动到目标 $target（第 ${step + 1} 步，offset=$before）")
-            }
-        }
-    }
-
-    private fun panelScrollState(): Pair<Float, Float> {
-        val node = compose.onNodeWithTag("editor-parameters").fetchSemanticsNode()
-        val range = node.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)
-            ?: throw AssertionError("editor-parameters 缺少纵向滚动语义")
-        return range.value() to range.maxValue()
-    }
-
-    private fun scrollPanelBy(delta: Float) {
-        val container = compose.onNodeWithTag("editor-parameters")
-        container.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, delta) }
-        compose.waitForIdle()
-    }
-
-    private fun waitForPanelRestored(expectedMax: Float) {
-        compose.waitForIdle()
-        compose.waitUntil(5_000) {
-            val (value, max) = panelScrollState()
-            val panel = compose.onNodeWithTag("editor-parameters").fetchSemanticsNode().boundsInRoot
-            imeBottomPx() == 0 && panel.height > 0f && value <= max + 0.5f
-        }
-        compose.waitForIdle()
-    }
-
-    private fun isFocusedWhenPresent(): Boolean =
-        compose.onAllNodes(hasTestTag("clip.offset.input") and androidx.compose.ui.test.isFocused())
-            .fetchSemanticsNodes(atLeastOneRootRequired = false)
-            .isNotEmpty()
 
     private fun focusOffsetAndShowIme() {
-        scrollPanelTo(hasTestTag("editor-secondary-tab-时间同步"))
-        compose.onNodeWithTag("editor-secondary-tab-时间同步").assertIsDisplayed().performClick()
-        compose.waitForIdle()
-        scrollPanelTo(hasTestTag("clip.offset.input"))
-        compose.onNodeWithTag("clip.offset.input").assertIsDisplayed().performClick()
-        compose.waitForIdle()
-        waitForImeVisible()
+        compose.onNodeWithTag("editor-secondary-tab-时间同步").performScrollTo().assertIsDisplayed().performClick()
+        openInput()
     }
 
     private fun assertPanelUsableWhileImeVisible() {
         assertTrue("WindowInsets.ime 必须可见", imeBottomPx() > 0)
-        val panel = compose.onNodeWithTag("editor-parameters").fetchSemanticsNode().boundsInRoot
-        assertTrue(
-            "panel=${panel.height} root=${rootBounds().bottom} normal=$normalRootBottom " +
-                "w=${rootBounds().width} screen=${screenHeightPx()} ime=${imeBottomPx()}",
-            panel.width > 0f && panel.height > 0f,
-        )
-        val toolbars = compose.onAllNodes(hasTestTag("editor-tool-bar"))
-            .fetchSemanticsNodes(atLeastOneRootRequired = false)
-        toolbars.forEach { node ->
-            val toolbar = node.boundsInRoot
-            assertTrue(
-                "底部面板栏不得被键盘遮挡：toolbar=$toolbar keyboardTop=${keyboardTop()} " +
-                    "root=${rootBounds()} screen=${screenHeightPx()} ime=${imeBottomPx()}",
-                toolbar.bottom <= keyboardTop() + 1f,
-            )
-        }
+        val panel = compose.onNodeWithTag("editor-parameters").fetchSemanticsNode()
+        assertTrue(panel.boundsInRoot.width > 0f && panel.boundsInRoot.height > 0f)
+        assertEquals(null, panel.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange))
     }
+
+    private fun bounds(tag: String): Rect = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
 
     private fun assertFieldVisibleAboveIme(tag: String) {
         val node = compose.onNodeWithTag(tag).fetchSemanticsNode()
-        val bounds = node.boundsInRoot
+        val bounds = node.boundsInWindow
         assertTrue("$tag 必须有非零可视区域，实际 bounds=$bounds", bounds.width > 0f && bounds.height > 0f)
         assertTrue(
             "$tag 不得被键盘遮挡：bounds=$bounds keyboardTop=${keyboardTop()}",
@@ -360,11 +275,11 @@ class EditorImeLayoutTest {
 
     private fun assertErrorVisible() {
         val invalid = InstrumentationRegistry.getInstrumentation().targetContext
-            .getString(R.string.workspace_invalid_time)
+            .getString(R.string.media_invalid_time)
         val nodes = compose.onAllNodesWithText(invalid, substring = true)
             .fetchSemanticsNodes(atLeastOneRootRequired = false)
         val visible = nodes.any { node ->
-            val bounds = node.boundsInRoot
+            val bounds = node.boundsInWindow
             bounds.width > 0f && bounds.height > 0f && bounds.bottom <= keyboardTop() + 1f
         }
         assertTrue(
@@ -385,7 +300,7 @@ class EditorImeLayoutTest {
         assertFieldVisibleAboveIme("clip.offset.input")
         compose.onNodeWithTag("clip.offset.input").assertIsFocused()
         val preview = compose.onNodeWithTag("workspace.preview").fetchSemanticsNode().boundsInRoot
-        assertTrue("键盘可见时预览区应收缩但保持可测量，实际=$preview", preview.height >= 0f)
+        assertTrue("键盘可见时仍需显示预览，实际=$preview", preview.height > 0f)
     }
 
     @Test
@@ -397,7 +312,7 @@ class EditorImeLayoutTest {
         focusOffsetAndShowIme()
         compose.onNodeWithTag("clip.offset.input").performTextReplacement("-1.25")
         compose.waitForIdle()
-        assertEquals("-1.25", state.value.offsetInput)
+        assertEquals("0.5", state.value.offsetInput)
         assertFalse(state.value.offsetError)
         assertPanelUsableWhileImeVisible()
         assertFieldVisibleAboveIme("clip.offset.input")
@@ -413,196 +328,80 @@ class EditorImeLayoutTest {
         focusOffsetAndShowIme()
         compose.onNodeWithTag("clip.offset.input").performTextReplacement("1..")
         compose.waitForIdle()
-        assertEquals("1..", state.value.offsetInput)
-        assertTrue(state.value.offsetError)
+        assertEquals("0.5", state.value.offsetInput)
+        assertFalse(state.value.offsetError)
+        compose.onNodeWithTag("clip.offset.apply").assertIsNotEnabled()
         assertPanelUsableWhileImeVisible()
         assertFieldVisibleAboveIme("clip.offset.input")
         assertErrorVisible()
         compose.onNodeWithTag("clip.offset.input").assertIsFocused().assertTextContains("1..")
-        // 键盘保持可见时可修正为合法值并解除错误态。
         compose.onNodeWithTag("clip.offset.input").performTextReplacement("2.5")
-        compose.waitForIdle()
+        assertFieldVisibleAboveIme("clip.offset.input")
+        compose.onNodeWithTag("clip.offset.apply").performClick()
+        waitForImeHidden()
         assertEquals("2.5", state.value.offsetInput)
         assertFalse(state.value.offsetError)
-        assertFieldVisibleAboveIme("clip.offset.input")
     }
 
     @Test
     fun dismissImeRestoresPreviewAndPanelHeight() {
-        val state = mutableStateOf(initialState())
-        val playback = EditorPlayback(mutableLongStateOf(1_700_000L))
-        showWorkspace(state, playback)
-        compose.waitForIdle()
-        val normalPreview = compose.onNodeWithTag("workspace.preview").fetchSemanticsNode().boundsInRoot
-        val normalPanel = compose.onNodeWithTag("editor-parameters").fetchSemanticsNode().boundsInRoot
-        val normalTimeline = compose.onNodeWithTag("workspace.timeline").fetchSemanticsNode().boundsInRoot
-        focusOffsetAndShowIme()
-        compose.onNodeWithTag("clip.offset.input").performTextReplacement("1..")
-        compose.waitForIdle()
-        assertPanelUsableWhileImeVisible()
-        val imePreview = compose.onNodeWithTag("workspace.preview").fetchSemanticsNode().boundsInRoot
-        assertTrue(
-            "键盘可见时预览应压缩：normal=${normalPreview.height} ime=${imePreview.height}",
-            imePreview.height < normalPreview.height,
-        )
-        dismissIme()
-        val restoredPanel = compose.onNodeWithTag("editor-parameters").fetchSemanticsNode().boundsInRoot
-        val restoredPreview = compose.onNodeWithTag("workspace.preview").fetchSemanticsNode().boundsInRoot
-        val restoredTimeline = compose.onNodeWithTag("workspace.timeline").fetchSemanticsNode().boundsInRoot
-        assertEquals(normalPanel.height, restoredPanel.height, 1f)
-        assertEquals(normalPreview.height, restoredPreview.height, 1f)
-        assertEquals(normalTimeline.height, restoredTimeline.height, 1f)
-        compose.onNodeWithTag("clip.offset.input").assertIsFocused().assertTextContains("1..")
-        assertEquals("1..", state.value.offsetInput)
-        assertTrue(state.value.offsetError)
+        runInputRestorationScenario(1f, null)
     }
 
     @Test
-    fun dismissImePreservesParameterPanelScrollPosition() {
-        runScrollRestorationScenario(fontScale = 1f, widthDp = null)
+    fun keyboardErrorKeepsBoundsAtSmallWidth() {
+        runInputRestorationScenario(1.3f, 320.dp)
     }
 
     @Test
-    fun dismissImePreservesParameterPanelScrollPositionAtLargeFont() {
-        runScrollRestorationScenario(fontScale = 2.0f, widthDp = 360.dp)
+    fun keyboardErrorKeepsBoundsAtLargeFont() {
+        runInputRestorationScenario(2f, 360.dp)
     }
 
-    private fun runScrollRestorationScenario(fontScale: Float, widthDp: Dp?) {
+    private fun runInputRestorationScenario(fontScale: Float, widthDp: Dp?) {
         val state = mutableStateOf(initialState())
         val playback = EditorPlayback(mutableLongStateOf(1_700_000L))
         showWorkspace(state, playback, darkTheme = false, fontScale = fontScale, widthDp = widthDp)
-        compose.waitForIdle()
-        scrollPanelTo(hasTestTag("editor-secondary-tab-时间同步"))
-        compose.onNodeWithTag("editor-secondary-tab-时间同步").assertIsDisplayed().performClick()
-        compose.waitForIdle()
-        scrollPanelTo(hasTestTag("clip.offset.input"))
-        // 再向下主动滚动，使输入框靠近视口顶部，覆盖非零且远离顶部的初始滚动位置。
-        scrollPanelBy(180f)
-        compose.waitForIdle()
-        val (preValue, preMax) = panelScrollState()
-        assertTrue("IME 弹出前应处于非零滚动位置；value=$preValue max=$preMax", preValue > 0f)
-        compose.onNodeWithTag("clip.offset.input").assertIsDisplayed()
-
-        compose.onNodeWithTag("clip.offset.input").performClick()
-        compose.waitForIdle()
-        waitForImeVisible()
-        assertPanelUsableWhileImeVisible()
-        assertFieldVisibleAboveIme("clip.offset.input")
+        val tags = listOf("workspace.preview", "workspace.timeline", "editor-parameters", "editor-tool-bar")
+        val original = tags.associateWith(::bounds)
+        focusOffsetAndShowIme()
         compose.onNodeWithTag("clip.offset.input").performTextReplacement("1..")
-        compose.waitForIdle()
-        assertEquals("1..", state.value.offsetInput)
-        assertTrue(state.value.offsetError)
-        assertFieldVisibleAboveIme("clip.offset.input")
+        assertPanelUsableWhileImeVisible()
         assertErrorVisible()
-        // 等待 IME 引起的布局与必要自动滚动稳定后再读取。
-        compose.waitForIdle()
-        val (imeValue, imeMax) = panelScrollState()
-        assertTrue(
-            "IME 弹出后的滚动位置不得被重置或回退：pre=$preValue/$preMax ime=$imeValue/$imeMax",
-            imeValue >= preValue - 0.5f && imeValue > 0f && imeValue <= imeMax + 0.5f,
-        )
-
-        dismissIme()
-        waitForPanelRestored(preMax)
-        val (restoredValue, restoredMax) = panelScrollState()
-        android.util.Log.i(
-            "IME_SCROLL",
-            "api=${android.os.Build.VERSION.SDK_INT} font=$fontScale width=${widthDp ?: "default"} " +
-                "pre=$preValue/$preMax ime=$imeValue/$imeMax restored=$restoredValue/$restoredMax",
-        )
-        // 视口恢复后最大滚动范围不应大于弹出前；错误提示由两行说明变为单行提示时内容高度可合法缩短。
-        assertTrue(
-            "收起键盘后最大滚动范围不应增大：preMax=$preMax restoredMax=$restoredMax value=$restoredValue",
-            restoredMax <= preMax + 2f && restoredMax > 0f,
-        )
-        assertTrue(
-            "收起键盘后不得意外回到顶部：restored=$restoredValue max=$restoredMax",
-            restoredValue > 0f,
-        )
-        // 恢复策略：保留 bringIntoView 为保持当前输入项可见所产生的必要滚动，并在恢复后的范围内合法 clamp；
-        // 收起键盘过程中不得再追加非预期滚动跳跃。
-        assertEquals(
-            "收起键盘不应产生额外滚动跳跃：pre=$preValue/$preMax ime=$imeValue/$imeMax restored=$restoredValue/$restoredMax",
-            imeValue.coerceIn(0f, restoredMax),
-            restoredValue,
-            1f,
-        )
         assertFieldVisibleAboveIme("clip.offset.input")
-        compose.onNodeWithTag("clip.offset.input")
-            .assertIsFocused()
-            .assertTextContains("1..")
-        assertEquals("1..", state.value.offsetInput)
-        assertTrue(state.value.offsetError)
-
-        // 键盘保持收起时继续编辑：错误解除。
-        compose.onNodeWithTag("clip.offset.input").performTextReplacement("2.5")
-        compose.waitForIdle()
-        assertEquals("2.5", state.value.offsetInput)
+        assertEquals(original.getValue("workspace.preview"), bounds("workspace.preview"))
+        compose.onNodeWithText(compose.activity.getString(android.R.string.cancel)).performClick()
+        waitForImeHidden()
+        tags.forEach { tag -> assertEquals(tag, original.getValue(tag), bounds(tag)) }
+        assertEquals("0.5", state.value.offsetInput)
         assertFalse(state.value.offsetError)
-
-        // 连续多次弹出/收起 IME：通过面板切换触发焦点恢复重新拉起键盘，滚动位置不得重置到顶部。
-        repeat(2) { cycle ->
-            compose.onNodeWithTag("workspace.panel.style").assertIsDisplayed().performClick()
-            compose.waitForIdle()
-            compose.onNodeWithTag("workspace.panel.clips").assertIsDisplayed().performClick()
-            compose.waitForIdle()
-            compose.waitUntil(5_000) { isFocusedWhenPresent() }
-            compose.waitForIdle()
-            waitForImeVisible()
-            assertPanelUsableWhileImeVisible()
-            assertFieldVisibleAboveIme("clip.offset.input")
-            val (cycleImeValue, cycleImeMax) = panelScrollState()
-            assertTrue(
-                "第 ${cycle + 1} 次重复弹出滚动位置异常：value=$cycleImeValue max=$cycleImeMax",
-                cycleImeValue > 0f && cycleImeValue <= cycleImeMax + 0.5f,
-            )
-            dismissIme()
-            waitForPanelRestored(preMax)
-            val (cycleValue, cycleMax) = panelScrollState()
-            assertTrue(
-                "第 ${cycle + 1} 次收起后滚动位置不得重置到顶部：value=$cycleValue max=$cycleMax",
-                cycleValue > 0f,
-            )
-            assertEquals(
-                "第 ${cycle + 1} 次收起后滚动位置不应跳变：expected=${cycleImeValue.coerceIn(0f, cycleMax)} actual=$cycleValue max=$cycleMax",
-                cycleImeValue.coerceIn(0f, cycleMax),
-                cycleValue,
-                1f,
-            )
-            assertFieldVisibleAboveIme("clip.offset.input")
-            compose.onNodeWithTag("clip.offset.input").assertIsFocused().assertTextContains("2.5")
-            assertEquals("2.5", state.value.offsetInput)
-            assertFalse(state.value.offsetError)
-        }
+        compose.onNodeWithTag("clip.offset.open").assertIsDisplayed()
+        openInput()
+        compose.onNodeWithTag("clip.offset.input").assertIsFocused().assertTextContains("0.5")
+        compose.onNodeWithTag("clip.offset.input").performTextReplacement("2.5")
+        compose.onNodeWithTag("clip.offset.apply").performClick()
+        waitForImeHidden()
+        assertEquals("2.5", state.value.offsetInput)
+        tags.forEach { tag -> assertEquals(tag, original.getValue(tag), bounds(tag)) }
+        assertEquals(1_700_000L, playback.timeUs())
     }
 
     @Test
-    fun panelSwitchPreservesTimingInputAndFocus() {
+    fun panelSwitchPreservesConfirmedTimingInputAndSubpage() {
         val state = mutableStateOf(initialState())
         val playback = EditorPlayback(mutableLongStateOf(1_700_000L))
         showWorkspace(state, playback)
-        compose.waitForIdle()
         focusOffsetAndShowIme()
-        compose.onNodeWithTag("clip.offset.input").performTextReplacement("1..")
-        compose.waitForIdle()
-        assertPanelUsableWhileImeVisible()
-        // 键盘保持可见时可通过底部面板栏切换面板。
-        compose.onNodeWithTag("workspace.panel.style").assertIsDisplayed().performClick()
-        compose.waitForIdle()
-        assertEquals(Panel.Style, state.value.panel)
-        compose.onNodeWithTag("workspace.panel.clips").assertIsDisplayed().performClick()
-        compose.waitForIdle()
-        assertEquals(Panel.Clips, state.value.panel)
-        compose.waitUntil(5_000) { isFocusedWhenPresent() }
-        compose.waitForIdle()
-        waitForImeVisible()
-        assertPanelUsableWhileImeVisible()
+        compose.onNodeWithTag("clip.offset.input").performTextReplacement("2.5")
         assertFieldVisibleAboveIme("clip.offset.input")
-        compose.onNodeWithTag("clip.offset.input")
-            .assertIsFocused()
-            .assertTextContains("1..")
-        assertEquals("1..", state.value.offsetInput)
-        assertTrue(state.value.offsetError)
+        compose.onNodeWithTag("clip.offset.apply").performClick()
+        waitForImeHidden()
+        compose.onNodeWithTag("workspace.panel.style").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("workspace.panel.clips").assertIsDisplayed().performClick()
+        openInput()
+        compose.onNodeWithTag("clip.offset.input").assertIsFocused().assertTextContains("2.5")
+        assertEquals("2.5", state.value.offsetInput)
+        assertEquals(1_700_000L, playback.timeUs())
     }
 
     @Test
@@ -652,69 +451,46 @@ class EditorImeLayoutTest {
             }
         }
         compose.waitForIdle()
-        normalRootBottom = rootBounds().bottom
         focusOffsetAndShowIme()
-        compose.onNodeWithTag("clip.offset.input").performTextReplacement("1..")
-        compose.waitForIdle()
+        compose.onNodeWithTag("clip.offset.input").performTextReplacement("1.25")
         assertPanelUsableWhileImeVisible()
-        val fullscreenLabel = InstrumentationRegistry.getInstrumentation().targetContext
-            .getString(R.string.workbench_fullscreen)
-        val backLabel = InstrumentationRegistry.getInstrumentation().targetContext
-            .getString(R.string.workspace_back)
-        compose.onNodeWithContentDescription(fullscreenLabel).assertIsDisplayed().performClick()
-        compose.waitForIdle()
-        compose.waitUntil(5_000) {
-            compose.onAllNodesWithTag("editor-preview-zoom")
-                .fetchSemanticsNodes(atLeastOneRootRequired = false)
-                .isNotEmpty()
-        }
+        compose.onNodeWithTag("clip.offset.apply").performClick()
         waitForImeHidden()
-        compose.onNodeWithContentDescription(backLabel).assertIsDisplayed().performClick()
-        compose.waitForIdle()
-        compose.waitUntil(5_000) { isFocusedWhenPresent() }
-        compose.waitForIdle()
-        waitForImeVisible()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        compose.onNodeWithContentDescription(context.getString(R.string.workbench_fullscreen)).performClick()
+        compose.onNodeWithTag("fullscreen.controls").assertIsDisplayed()
+        compose.onNodeWithContentDescription(context.getString(R.string.workspace_back)).performClick()
+        openInput()
         assertPanelUsableWhileImeVisible()
         assertFieldVisibleAboveIme("clip.offset.input")
-        compose.onNodeWithTag("clip.offset.input")
-            .assertIsFocused()
-            .assertTextContains("1..")
-        assertEquals("1..", state.value.offsetInput)
-        assertTrue(state.value.offsetError)
+        compose.onNodeWithTag("clip.offset.input").assertIsFocused().assertTextContains("1.25")
+        assertEquals("1.25", state.value.offsetInput)
+        assertFalse(state.value.offsetError)
         assertEquals(1_700_000L, playback.timeUs())
     }
 
     @Test
     fun largeFontImeKeepsFocusedFieldReachable() {
-        val state = mutableStateOf(initialState())
-        val playback = EditorPlayback(mutableLongStateOf(1_700_000L))
-        showWorkspace(state, playback, darkTheme = false, fontScale = 2.0f, widthDp = 360.dp)
-        compose.waitForIdle()
-        focusOffsetAndShowIme()
-        assertPanelUsableWhileImeVisible()
-        assertFieldVisibleAboveIme("clip.offset.input")
-        compose.onNodeWithTag("clip.offset.input").performTextReplacement("1.25")
-        compose.waitForIdle()
-        assertEquals("1.25", state.value.offsetInput)
-        assertFieldVisibleAboveIme("clip.offset.input")
-        assertPanelUsableWhileImeVisible()
+        verifyInputReachable(2.0f)
     }
 
     @Test
     fun mediumFontImeKeepsFocusedFieldReachable() {
+        verifyInputReachable(1.3f)
+    }
+
+    private fun verifyInputReachable(fontScale: Float) {
         val state = mutableStateOf(initialState())
         val playback = EditorPlayback(mutableLongStateOf(1_700_000L))
-        showWorkspace(state, playback, darkTheme = false, fontScale = 1.3f, widthDp = 390.dp)
-        compose.waitForIdle()
+        showWorkspace(state, playback, darkTheme = false, fontScale = fontScale, widthDp = 360.dp)
         focusOffsetAndShowIme()
-        assertPanelUsableWhileImeVisible()
-        assertFieldVisibleAboveIme("clip.offset.input")
         compose.onNodeWithTag("clip.offset.input").performTextReplacement("1..")
-        compose.waitForIdle()
-        assertTrue(state.value.offsetError)
         assertFieldVisibleAboveIme("clip.offset.input")
-        assertErrorVisible()
         assertPanelUsableWhileImeVisible()
+        assertErrorVisible()
+        compose.onNodeWithTag("clip.offset.apply").assertIsNotEnabled()
+        assertEquals("0.5", state.value.offsetInput)
+        assertEquals(1_700_000L, playback.timeUs())
     }
 
     @Test
@@ -762,27 +538,17 @@ class EditorImeLayoutTest {
         showWorkspace(state, playback, darkTheme = true, videoPlayer = player)
         compose.waitForIdle()
         assertEquals(1, player.loads)
-        scrollPanelTo(hasTestTag("editor-secondary-tab-时间同步"))
-        compose.onNodeWithTag("editor-secondary-tab-时间同步").assertIsDisplayed().performClick()
-        compose.waitForIdle()
-        scrollPanelTo(hasTestTag("clip.offset.input"))
+        compose.onNodeWithTag("editor-secondary-tab-时间同步").performScrollTo().performClick()
         repeat(3) { index ->
-            if (index == 0) {
-                compose.onNodeWithTag("clip.offset.input").assertIsDisplayed().performClick()
-                compose.waitForIdle()
-            } else {
-                // 切到其他面板再返回，通过焦点恢复重新拉起系统键盘，模拟重复 IME 往返。
+            if (index > 0) {
                 compose.onNodeWithTag("workspace.panel.style").assertIsDisplayed().performClick()
-                compose.waitForIdle()
                 compose.onNodeWithTag("workspace.panel.clips").assertIsDisplayed().performClick()
-                compose.waitForIdle()
-                compose.waitUntil(5_000) { isFocusedWhenPresent() }
-                compose.waitForIdle()
             }
-            waitForImeVisible()
+            openInput()
             assertPanelUsableWhileImeVisible()
             assertFieldVisibleAboveIme("clip.offset.input")
-            dismissIme()
+            compose.onNodeWithText(compose.activity.getString(android.R.string.cancel)).performClick()
+            waitForImeHidden()
             assertEquals("第 ${index + 1} 次 IME 往返不得重复加载播放器", 1, player.loads)
             assertEquals(1_700_000L, playback.timeUs())
             compose.waitUntil(5_000) {

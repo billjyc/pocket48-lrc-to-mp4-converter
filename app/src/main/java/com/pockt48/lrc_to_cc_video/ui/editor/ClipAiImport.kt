@@ -5,6 +5,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.AiClipImport
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectClipRules
 import com.pockt48.lrc_to_cc_video.ui.ai.AiWorkspaceUiState
+import com.pockt48.lrc_to_cc_video.ui.ai.resultIdentity
 
 internal sealed interface AiClipImportResolution {
     data class Ready(val import: AiClipImport, val defaultTitle: String) : AiClipImportResolution
@@ -27,20 +28,23 @@ internal fun EditorUiState.resolveAiHighlightClip(
     }
     val result = ai.job.result
         ?: return AiClipImportResolution.Invalid("当前没有可用的分析结果")
-    val jobId = ai.job.jobId
-    if (jobId != null && result.jobId != jobId) {
+    if (ai.review.loading || ai.review.saving || ai.review.loadError != null || ai.resultIdentity() == null) {
         return AiClipImportResolution.Invalid("分析结果与当前任务不一致，无法加入片段")
     }
     val highlight = result.highlights.firstOrNull { it.id == highlightId }
         ?: return AiClipImportResolution.Invalid("当前结果中找不到该高光")
     val review = ai.review.reviews[highlightId]
+    if (review != null && (review.highlightId != highlightId || review.sourceResultVersion != result.resultVersion ||
+            review.original != AiHighlightReviewRules.originalOf(highlight) ||
+            review.edited?.let { !AiHighlightReviewRules.isValidRange(it, result.durationMs) } == true)
+    ) return AiClipImportResolution.Invalid("审核记录已变化，请重新审核高光")
     if (review?.status == com.pockt48.lrc_to_cc_video.domain.ai.model.AiReviewStatus.Rejected) {
         return AiClipImportResolution.Invalid("已忽略的高光不能加入片段")
     }
     val video = video?.takeIf { it.available }
         ?: return AiClipImportResolution.Invalid("原片不可用，无法加入片段")
     val boundAsset = ai.source.asset
-    if (boundAsset == null || boundAsset.id != video.id || boundAsset.fingerprint != video.fingerprint) {
+    if (boundAsset?.available != true || boundAsset.id != video.id || boundAsset.fingerprint != video.fingerprint) {
         return AiClipImportResolution.Invalid("AI 结果与原片不一致，无法加入片段")
     }
     if (result.sourceFingerprint.isNotBlank() && result.sourceFingerprint != video.fingerprint) {
@@ -67,10 +71,9 @@ internal fun EditorUiState.resolveAiHighlightClip(
         return AiClipImportResolution.Invalid("AI 原始推荐区间超出当前素材范围，无法加入片段")
     }
     val scope = ai.activeScope ?: return AiClipImportResolution.Invalid("账号上下文已失效，无法加入片段")
-    val effectiveJobId = jobId ?: result.jobId
     val recommendationRef = ProjectClipRules.recommendationRef(
         scopeKey = "${scope.server.baseUrl}|${scope.account}",
-        jobId = effectiveJobId,
+        jobId = result.jobId,
         resultVersion = result.resultVersion,
         highlightId = highlight.id,
     )

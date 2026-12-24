@@ -14,6 +14,17 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
 class ExportPresentationTest {
+    @Test
+    fun rejectedProjectExportCannotShowThePreviousSavedFile() {
+        val previous = ExportState.Saved("old", "content://fixture/old", "old.mp4")
+        val state = EditorUiState(export = previous)
+        assertEquals(previous, state.renderResult)
+        assertEquals(null, state.copy(submitting = true).renderResult)
+        assertEquals(null, state.copy(awaitingPermission = true).renderResult)
+        assertEquals(null, state.copy(exportError = "导出失败").renderResult)
+        assertEquals(null, state.copy(projectExportError = "未授予写入权限").renderResult)
+    }
+
     private fun video(hasAudio: Boolean) = VideoAsset(
         id = "video-1",
         fingerprint = "fingerprint",

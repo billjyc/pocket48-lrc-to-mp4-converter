@@ -38,6 +38,30 @@ class CommentRendererAuditTest {
     )
 
     @Test
+    fun maximumTextWithMinimumLineHeightKeepsFourRowsSeparateAndMatchesPreparedPreview() {
+        val base = VideoStyle(size = VideoSize.LANDSCAPE_MEDIUM, row = 34, visible = 4)
+        val style = base.copy(text = base.text.copy(fontSizePx = 40))
+        val comments = List(4) { Comment(it * 500L, "观众", "字幕测试 $it") }
+        val renderer = CommentRenderer(comments, style)
+        val rows = renderer.prepare(2_000_000L).sortedBy { it.top }
+        assertEquals(4, rows.size)
+        assertTrue(rows.first().top >= 0 && rows.last().bottom <= style.size.height)
+        assertTrue(rows.all { it.layout.height <= it.bottom - it.top })
+        assertTrue(rows.zipWithNext().all { (a, b) -> a.bottom <= b.top })
+        val preview = Bitmap.createBitmap(style.size.width, style.size.height, Bitmap.Config.ARGB_8888)
+        val direct = Bitmap.createBitmap(style.size.width, style.size.height, Bitmap.Config.ARGB_8888)
+        try {
+            renderer.drawPrepared(Canvas(preview), rows, style.background)
+            renderer.draw(Canvas(direct), 2_000_000L)
+            assertTrue(countNonBackground(preview, style.background) > 0)
+            assertTrue(preview.sameAs(direct))
+        } finally {
+            preview.recycle()
+            direct.recycle()
+        }
+    }
+
+    @Test
     fun blackBackgroundPaintsSolidBlackCorners() {
         val style = VideoStyle(size = VideoSize.LANDSCAPE_MEDIUM, background = VideoStyle.BLACK)
         val bitmap = render(style, 1_000_000L)

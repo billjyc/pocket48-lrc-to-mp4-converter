@@ -6,9 +6,9 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAnalysisResult
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiHighlight
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiHighlightReview
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobState
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLiveLookupRules
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiModuleState
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReviewStatus
-import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLiveLookupRules
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiSessionState
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadTaskState
 import com.pockt48.lrc_to_cc_video.domain.model.SharedLink
@@ -17,6 +17,7 @@ import com.pockt48.lrc_to_cc_video.ui.ai.AiCloudRecoveryPhase
 import com.pockt48.lrc_to_cc_video.ui.ai.AiScreen
 import com.pockt48.lrc_to_cc_video.ui.ai.AiWorkspaceUiState
 import com.pockt48.lrc_to_cc_video.ui.ai.hasActiveAiWork
+import com.pockt48.lrc_to_cc_video.ui.ai.resultIdentity
 
 /** 当前编辑项目对应的直播 ID：回放元数据优先，其次链接与回放素材 sourceId。 */
 internal fun EditorUiState.aiProjectLiveId(): String? =
@@ -73,16 +74,13 @@ internal fun resolveAiPanelStage(editor: EditorUiState, ai: AiWorkspaceUiState?)
     val activeScope = ai.activeScope
     val liveId = editor.aiProjectLiveId()
     val cloudMatches = liveId != null && ai.cloud.liveId == liveId &&
-        (ai.projectId == null || ai.projectId == editor.projectId) &&
-        (ai.projectScope == null || ai.projectScope == activeScope)
+        (ai.cloud.projectId ?: ai.projectId) == editor.projectId &&
+        (ai.cloud.scope ?: ai.projectScope) == activeScope
+    val scope = resolveAiPanelTaskScope(editor, ai)
     if (cloudMatches && ai.cloud.checking) return AiPanelStage.CloudChecking
     if (cloudMatches && ai.cloud.phase == AiCloudRecoveryPhase.Failed &&
-        ai.job.result == null && ai.job.status == null
-    ) {
-        return AiPanelStage.CloudFailed
-    }
-    // 面板发起的回放下载/解析属于当前项目且尚未产出素材：在面板内展示下载状态，而不是误报「未关联」。
-    // 面板发起的回放下载/解析属于当前项目且尚未产出素材：在面板内展示下载状态，而不是误报「未关联」。
+        (scope != AiPanelTaskScope.CurrentProject || ai.job.result == null && ai.job.status == null)
+    ) return AiPanelStage.CloudFailed
     if (ai.screen == AiScreen.Source && ai.source.asset == null &&
         ai.projectId != null && ai.projectId == editor.projectId &&
         ai.projectScope != null && ai.projectScope == activeScope &&
@@ -90,12 +88,12 @@ internal fun resolveAiPanelStage(editor: EditorUiState, ai: AiWorkspaceUiState?)
     ) {
         return AiPanelStage.SourceLoading
     }
-    val scope = resolveAiPanelTaskScope(editor, ai)
     if (scope == AiPanelTaskScope.CurrentProject) {
         val job = ai.job
         val status = job.status
         val result = job.result
         if (result != null) {
+            if (ai.resultIdentity() == null) return AiPanelStage.SyncPending
             if (job.offline) return AiPanelStage.Offline
             if (status?.status == AiJobState.Failed) return AiPanelStage.FailedResult
             if (status?.status == AiJobState.PartialFailed ||
@@ -103,8 +101,7 @@ internal fun resolveAiPanelStage(editor: EditorUiState, ai: AiWorkspaceUiState?)
             ) {
                 return AiPanelStage.Partial
             }
-            val playable = result.highlights.filter { AiHighlightRules.isPlayable(it, result.durationMs) }
-            return if (playable.isEmpty()) AiPanelStage.NoRecommendation else AiPanelStage.Result
+            return if (readableHighlightCount(ai) == 0) AiPanelStage.NoRecommendation else AiPanelStage.Result
         }
         when (val upload = job.uploadTask) {
             is AiUploadTaskState.Failed,
@@ -186,7 +183,8 @@ internal fun resolveAiPanelHighlightCandidates(
     val result = ai.job.result ?: return emptyList()
     val asset = ai.source.asset ?: return emptyList()
     if (!asset.available) return emptyList()
-    editor.video?.let { if (!it.available) return emptyList() }
+    if (editor.video?.available != true || ai.resultIdentity() == null) return emptyList()
+    if (ai.review.loading || ai.review.saving || ai.review.loadError != null) return emptyList()
     val jobId = ai.job.jobId ?: result.jobId
     return result.highlights.mapNotNull { highlight ->
         val review = ai.review.reviews[highlight.id]
@@ -248,3 +246,8 @@ internal fun resolveAiPanelLocateHighlights(
 }
 
 
+
+internal fun readableHighlightCount(ai: AiWorkspaceUiState): Int {
+    val result = ai.job.result ?: return 0
+    return result.highlights.count { AiHighlightRules.isPlayable(it, result.durationMs) }
+}

@@ -1,11 +1,11 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -18,14 +18,13 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -33,6 +32,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,13 +41,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -57,7 +53,6 @@ import com.pockt48.lrc_to_cc_video.domain.model.ClipEdge
 import com.pockt48.lrc_to_cc_video.domain.model.ClipIssue
 import com.pockt48.lrc_to_cc_video.domain.model.ClipRangeCheck
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
-import com.pockt48.lrc_to_cc_video.domain.model.LocateResolution
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectClip
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectClipRules
 import com.pockt48.lrc_to_cc_video.domain.model.parseExportTimeUs
@@ -84,43 +79,7 @@ internal fun ClipsEditorSection(
     val feedback = state.clipFeedback?.takeIf { it.projectId == projectId }
     val undo = state.clipUndo?.takeIf { it.projectId == projectId }
 
-    var previewingClipId by rememberSaveable(projectId) { mutableStateOf<String?>(null) }
-    var appliedPreviewClip by remember(projectId) { mutableStateOf<ProjectClip?>(null) }
-    var previewInitialized by remember(projectId) { mutableStateOf(false) }
-    val previewClip = clips.firstOrNull { it.id == previewingClipId }
-    LaunchedEffect(previewClip, playback.previewActive) {
-        if (previewingClipId == null) {
-            appliedPreviewClip = null
-            previewInitialized = true
-            return@LaunchedEffect
-        }
-        if (!previewInitialized) {
-            // 切面板返回时，只有播放器当前仍在预览同一片段才保持高亮；不得覆盖面板切换期间的新定位目标。
-            previewInitialized = true
-            if (previewClip == null || !playback.previewActive || !clipPreviewMatches(playback, previewClip)) {
-                previewingClipId = null
-                appliedPreviewClip = null
-            } else {
-                appliedPreviewClip = previewClip
-            }
-            return@LaunchedEffect
-        }
-        if (previewClip == null) {
-            if (playback.previewActive) playback.exitPreview()
-            previewingClipId = null
-            appliedPreviewClip = null
-            return@LaunchedEffect
-        }
-        if (!playback.previewActive) {
-            previewingClipId = null
-            appliedPreviewClip = null
-            return@LaunchedEffect
-        }
-        if (appliedPreviewClip != previewClip) {
-            appliedPreviewClip = previewClip
-            onPreviewClip(previewClip)
-        }
-    }
+    val previewingClipId = playback.previewingClipId
 
     // 编辑弹层输入保存在 SaveableStateHolder 中，切面板/旋转后仍保留未提交输入。
     var editOpen by rememberSaveable(projectId) { mutableStateOf(false) }
@@ -132,9 +91,11 @@ internal fun ClipsEditorSection(
     var editEndUs by rememberSaveable(projectId) { mutableLongStateOf(0L) }
     var editStartDirty by rememberSaveable(projectId) { mutableStateOf(false) }
     var editEndDirty by rememberSaveable(projectId) { mutableStateOf(false) }
-    // 在途保存状态不跨进程重建持久化，避免恢复出一个永远不会返回结果的“正在保存…”弹层。
-    var editRequestId by remember(projectId) { mutableStateOf("") }
-    var editSaving by remember(projectId) { mutableStateOf(false) }
+    // 只恢复请求标识。配置重建后等待同一请求，进程重启后没有在途请求，允许重试。
+    var editRequestId by rememberSaveable(projectId) { mutableStateOf("") }
+    var editSaving by remember(projectId) {
+        mutableStateOf(editRequestId.isNotBlank() && state.pendingClipSaveRequestId == editRequestId)
+    }
     var editSaveError by rememberSaveable(projectId) { mutableStateOf<String?>(null) }
     var editOriginalStartUs by rememberSaveable(projectId) { mutableLongStateOf(-1L) }
     var editOriginalEndUs by rememberSaveable(projectId) { mutableLongStateOf(-1L) }
@@ -205,189 +166,100 @@ internal fun ClipsEditorSection(
         }
     }
 
-    Column(Modifier.fillMaxWidth().testTag("clips-list"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                if (clips.isEmpty()) stringResource(R.string.clips_title)
-                else stringResource(R.string.clips_count, clips.size),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f),
-            )
-            if (clips.isNotEmpty()) {
-                Text(
-                    stringResource(R.string.clips_selected_count, clips.count { it.selected }),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+    var managing by rememberSaveable(projectId) { mutableStateOf(false) }
+    fun preview(clip: ProjectClip) {
+        val issue = issueByClip[clip.id]
+        if (issue != null) {
+            playback.reportLocateError(issue.message)
+            return
         }
-        if (clips.isNotEmpty()) {
-            val largeFont = LocalDensity.current.fontScale >= 1.5f
-            val totalDuration: @Composable (Modifier) -> Unit = { modifier ->
-                Text(
-                    stringResource(R.string.clips_total_duration, clipTimeInput(contract.totalSelectedDurationUs)),
-                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = modifier.testTag("clips-total-duration"),
-                )
-            }
-            val selectAll: @Composable () -> Unit = {
-                TextButton(
-                    onClick = { onEvent(EditorUiEvent.SelectAllClips) },
-                    enabled = clips.any { !it.selected },
-                    modifier = Modifier.heightIn(min = WorkspaceSpacing.touch).testTag("clips-select-all"),
-                ) { Text(stringResource(R.string.clips_select_all)) }
-            }
-            val clearSelection: @Composable () -> Unit = {
-                TextButton(
-                    onClick = { onEvent(EditorUiEvent.ClearClipSelection) },
-                    enabled = clips.any { it.selected },
-                    modifier = Modifier.heightIn(min = WorkspaceSpacing.touch).testTag("clips-clear-selection"),
-                ) { Text(stringResource(R.string.clips_clear_selection)) }
-            }
-            // 大字体下总时长单独成行，避免等宽时间被按钮挤压后在数字中间换行。
-            if (largeFont) {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    totalDuration(Modifier.fillMaxWidth())
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        selectAll()
-                        clearSelection()
+        onPreviewClip(clip)
+    }
+    if (managing) {
+        ClipManagerScreen(
+            state, onEvent, onBack = { managing = false },
+            onEdit = ::openEdit,
+            onPreview = { managing = false; preview(it) },
+            previewingClipId = previewingClipId,
+        )
+    } else {
+        Column(Modifier.fillMaxWidth().testTag("clips-list")) {
+            MediaPanelRow {
+                if (undo != null) {
+                    Row(Modifier.testTag("clips-undo-row")) {
+                        MediaAction(stringResource(R.string.clips_undo), "clips-undo", primary = true) {
+                            onEvent(EditorUiEvent.UndoRemoveClip)
+                        }
                     }
                 }
-            } else {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    totalDuration(Modifier.weight(1f))
-                    selectAll()
-                    clearSelection()
-                }
-            }
-            if (contract.invalidSelected.isNotEmpty()) {
-                Text(
-                    stringResource(R.string.clips_selected_invalid, contract.invalidSelected.size),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.testTag("clips-selected-invalid"),
+                MediaAction(
+                    stringResource(if (clips.isEmpty()) R.string.clips_new else R.string.media_new),
+                    "clips-new", canCreateClip, primary = true, onClick = ::openNew,
                 )
-            }
-        }
-        OutlinedButton(
-            onClick = { openNew() },
-            enabled = canCreateClip,
-            modifier = Modifier.fillMaxWidth().heightIn(min = WorkspaceSpacing.touch).testTag("clips-new"),
-            shape = MaterialTheme.shapes.medium,
-        ) { Text(stringResource(R.string.clips_new)) }
-        if (!canCreateClip && state.ready) {
-            Text(
-                stringResource(R.string.clips_new_blocked),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.testTag("clips-new-blocked"),
-            )
-        }
-        feedback?.error?.let { error ->
-            FeedbackRow(
-                text = error,
-                tag = "clips-error",
-                error = true,
-                onDismiss = { onEvent(EditorUiEvent.ClearClipFeedback) },
-            )
-        }
-        feedback?.notice?.let { notice ->
-            FeedbackRow(
-                text = notice,
-                tag = "clips-notice",
-                error = false,
-                onDismiss = { onEvent(EditorUiEvent.ClearClipFeedback) },
-            )
-        }
-        undo?.let { undoState ->
-            Row(
-                Modifier.fillMaxWidth().testTag("clips-undo-row"),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    stringResource(R.string.clips_undo_deleted, undoState.clip.title),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(
-                    onClick = { onEvent(EditorUiEvent.UndoRemoveClip) },
-                    modifier = Modifier.heightIn(min = WorkspaceSpacing.touch).testTag("clips-undo"),
-                ) { Text(stringResource(R.string.clips_undo)) }
-            }
-        }
-        if (clips.isEmpty()) {
-            Surface(
-                Modifier.fillMaxWidth().testTag("clips-empty"),
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.surfaceVariant,
-            ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(stringResource(R.string.clips_empty_title), style = MaterialTheme.typography.bodyLarge)
+                if (clips.isEmpty()) {
+                    MediaAction(stringResource(R.string.clips_view_ai), "clips-ai", onClick = onViewAi)
+                } else {
+                    MediaAction(stringResource(R.string.media_manage), "clips-manage") { managing = true }
+                    MediaLabel(stringResource(R.string.clips_selected_count, contract.selectedCount))
                     Text(
-                        stringResource(R.string.clips_empty_hint),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        stringResource(R.string.clips_total_duration, clipTimeInput(contract.totalSelectedDurationUs)),
+                        Modifier.testTag("clips-total-duration"), style = MaterialTheme.typography.labelMedium,
                     )
+                    if (contract.hasInvalidSelected) {
+                        Text(
+                            stringResource(R.string.clips_selected_invalid, contract.invalidSelected.size),
+                            Modifier.testTag("clips-selected-invalid"), color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+                if (!canCreateClip && state.ready) {
+                    Text(stringResource(R.string.clips_new_blocked), Modifier.testTag("clips-new-blocked"))
                 }
             }
-            OutlinedButton(
-                onClick = onViewAi,
-                modifier = Modifier.fillMaxWidth().heightIn(min = WorkspaceSpacing.touch),
-                shape = MaterialTheme.shapes.medium,
-            ) { Text(stringResource(R.string.clips_view_ai)) }
-        } else {
-            clips.forEachIndexed { index, clip ->
-                ClipRow(
-                    clip = clip,
-                    index = index,
-                    lastIndex = clips.lastIndex,
-                    issue = issueByClip[clip.id],
-                    enabled = state.ready,
-                    isPreviewing = previewingClipId == clip.id && playback.previewActive,
-                    onToggleSelected = { selected ->
-                        onEvent(EditorUiEvent.SetClipSelected(clip.id, selected))
-                    },
-                    onEdit = { openEdit(clip) },
-                    onPreview = {
-                        // 只有校验通过的片段才更新当前预览高亮；失效片段只报错，不覆盖已有有效预览。
-                        val issue = issueByClip[clip.id]
-                        if (issue != null) {
-                            playback.reportLocateError(issue.message)
-                        } else {
-                            if (state.resolveClipLocate(clip) is LocateResolution.Valid) {
-                                previewingClipId = clip.id
-                                appliedPreviewClip = clip
+            if (clips.isEmpty()) {
+                MediaPanelRow(Modifier.testTag("clips-empty")) {
+                    MediaLabel(stringResource(R.string.clips_empty_title), title = true)
+                }
+                MediaPanelRow { MediaLabel(stringResource(R.string.clips_empty_hint)) }
+            } else {
+                Row(
+                    Modifier.fillMaxWidth().height(96.dp).horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 8.dp).testTag("clips-strip"),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    clips.forEach { clip ->
+                        key(clip.id) {
+                            val reveal = remember { BringIntoViewRequester() }
+                            LaunchedEffect(state.activeClipId) {
+                                if (state.activeClipId == clip.id) reveal.bringIntoView()
                             }
-                            onPreviewClip(clip)
-                        }
-                    },
-                    onMoveUp = {
-                        if (index > 0) {
-                            onEvent(
-                                EditorUiEvent.MoveClip(
-                                    clipId = clip.id,
-                                    anchorClipId = clips[index - 1].id,
-                                    placeAfter = false,
-                                ),
+                            val active = previewingClipId == clip.id && playback.previewActive
+                            ClipCard(
+                                clip, issueByClip[clip.id], active, state.ready,
+                                onSeek = {
+                                    val issue = issueByClip[clip.id]
+                                    if (issue != null) playback.reportLocateError(issue.message)
+                                    else {
+                                        playback.seek(clip.range.startUs)
+                                        playback.revealAt(clip.range.startUs)
+                                    }
+                                },
+                                onPreview = { preview(clip) },
+                                onEdit = { openEdit(clip) },
+                                onDelete = { onEvent(EditorUiEvent.RemoveClip(clip.id)) },
+                                onRestore = { onEvent(EditorUiEvent.RestoreRecommendation(clip.id)) },
+                                modifier = Modifier.bringIntoViewRequester(reveal),
                             )
                         }
-                    },
-                    onMoveDown = {
-                        if (index < clips.lastIndex) {
-                            onEvent(
-                                EditorUiEvent.MoveClip(
-                                    clipId = clip.id,
-                                    anchorClipId = clips[index + 1].id,
-                                    placeAfter = true,
-                                ),
-                            )
-                        }
-                    },
-                    onRestoreRecommendation = { onEvent(EditorUiEvent.RestoreRecommendation(clip.id)) },
-                    onDelete = { onEvent(EditorUiEvent.RemoveClip(clip.id)) },
-                )
+                    }
+                }
             }
+        }
+        val context = androidx.compose.ui.platform.LocalContext.current
+        LaunchedEffect(feedback) {
+            val message = feedback?.error ?: feedback?.notice ?: return@LaunchedEffect
+            android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
+            onEvent(EditorUiEvent.ClearClipFeedback)
         }
     }
 
@@ -493,187 +365,61 @@ internal fun ClipsEditorSection(
 }
 
 @Composable
-private fun FeedbackRow(
-    text: String,
-    tag: String,
-    error: Boolean,
-    onDismiss: () -> Unit,
-) {
-    Surface(
-        Modifier.fillMaxWidth().testTag(tag),
-        shape = MaterialTheme.shapes.medium,
-        color = if (error) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceVariant,
-    ) {
-        Row(
-            Modifier.padding(start = 12.dp, end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text,
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (error) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f).padding(vertical = 8.dp),
-            )
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier.heightIn(min = WorkspaceSpacing.touch).testTag("clips-feedback-dismiss"),
-            ) { Text(stringResource(R.string.clips_dismiss)) }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun ClipRow(
+private fun ClipCard(
     clip: ProjectClip,
-    index: Int,
-    lastIndex: Int,
     issue: ClipIssue?,
+    active: Boolean,
     enabled: Boolean,
-    isPreviewing: Boolean,
-    onToggleSelected: (Boolean) -> Unit,
-    onEdit: () -> Unit,
+    onSeek: () -> Unit,
     onPreview: () -> Unit,
-    onMoveUp: () -> Unit,
-    onMoveDown: () -> Unit,
-    onRestoreRecommendation: () -> Unit,
+    onEdit: () -> Unit,
     onDelete: () -> Unit,
+    onRestore: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val locateDescription = stringResource(R.string.clips_locate, clip.title)
-    val selectDescription = stringResource(R.string.clips_select_desc, clip.title)
-    val editDescription = stringResource(R.string.clips_edit_desc, clip.title)
-    val deleteDescription = stringResource(R.string.clips_delete_desc, clip.title)
-    val moveUpDescription = stringResource(R.string.clips_move_up_desc, clip.title)
-    val moveDownDescription = stringResource(R.string.clips_move_down_desc, clip.title)
-    val sourceLabel = stringResource(
-        if (clip.isAiHighlight) R.string.clips_source_ai else R.string.clips_source_manual,
-    )
-    val restoreDescription = stringResource(R.string.clips_restore_desc, clip.title)
-    val canRestore = clip.isAiHighlight && clip.originalRange?.let { original ->
-        original.startUs != clip.range.startUs || original.endUs != clip.range.endUs
-    } == true
+    val tag = "clip.${clip.id}"
     Surface(
-        Modifier.fillMaxWidth().testTag("clip.${clip.id}.row"),
+        modifier.testTag("$tag.row"),
         shape = MaterialTheme.shapes.medium,
-        color = if (isPreviewing) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+        color = if (active) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
     ) {
-        Column(Modifier.padding(horizontal = 8.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column {
             Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Checkbox(
-                    checked = clip.selected,
-                    onCheckedChange = onToggleSelected,
-                    enabled = enabled,
-                    modifier = Modifier.testTag("clip.${clip.id}.select")
-                        .semantics { contentDescription = selectDescription },
-                )
-                TextButton(
-                    onClick = onEdit,
-                    enabled = enabled,
-                    shape = MaterialTheme.shapes.extraSmall,
-                    contentPadding = PaddingValues(horizontal = 2.dp, vertical = 8.dp),
-                    modifier = Modifier.weight(1f).heightIn(min = WorkspaceSpacing.touch)
-                        .testTag("clip.${clip.id}.edit")
-                        .semantics { contentDescription = editDescription },
-                ) {
-                    Column(Modifier.fillMaxWidth()) {
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Text(
-                                "${index + 1}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Text(
-                                clip.title,
-                                modifier = Modifier.weight(1f),
-                                style = MaterialTheme.typography.titleMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        Text(
-                            "${formatTimelineTime(clip.range.startUs)} – ${formatTimelineTime(clip.range.endUs ?: 0L)}",
-                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            softWrap = false,
-                        )
-                    }
-                }
-                TextButton(
-                    onClick = onPreview,
-                    enabled = enabled,
-                    modifier = Modifier.heightIn(min = WorkspaceSpacing.touch)
-                        .testTag("clip.${clip.id}.locate")
-                        .semantics { contentDescription = locateDescription },
-                ) {
-                    WorkspaceGlyph(
-                        Glyph.Play,
-                        null,
-                        Modifier.size(20.dp),
-                        MaterialTheme.colorScheme.primary,
-                    )
-                }
-            }
-            issue?.let { invalid ->
-                Text(
-                    stringResource(R.string.clips_invalid_badge, invalid.message),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.testTag("clip.${clip.id}.invalid"),
-                )
-            }
-            FlowRow(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalArrangement = Arrangement.Center,
+                Modifier.height(48.dp).padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
-                    sourceLabel,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (clip.isAiHighlight) {
-                        MaterialTheme.colorScheme.primary
-                    } else MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.testTag("clip.${clip.id}.source"),
+                    stringResource(if (clip.isAiHighlight) R.string.clips_source_ai else R.string.clips_source_manual),
+                    Modifier.testTag("$tag.source"), style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
                 )
-                if (canRestore) {
-                    TextButton(
-                        onClick = onRestoreRecommendation,
-                        enabled = enabled,
-                        modifier = Modifier.heightIn(min = WorkspaceSpacing.touch)
-                            .testTag("clip.${clip.id}.restore")
-                            .semantics { contentDescription = restoreDescription },
-                    ) { Text(stringResource(R.string.clips_action_restore_ai)) }
+                Text(clip.title, Modifier.widthIn(max = 112.dp), style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (issue != null) {
+                    Text(stringResource(R.string.clips_invalid_badge, issue.message),
+                        Modifier.testTag("$tag.invalid"), color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.labelSmall)
+                } else {
+                    MediaLabel(clipTimeInput(clip.range.startUs) + " – " + clipTimeInput(clip.range.endUs ?: 0L))
                 }
-                TextButton(
-                    onClick = onMoveUp,
-                    enabled = enabled && index > 0,
-                    modifier = Modifier.heightIn(min = WorkspaceSpacing.touch)
-                        .testTag("clip.${clip.id}.move-up")
-                        .semantics { contentDescription = moveUpDescription },
-                ) { Text(stringResource(R.string.clips_action_move_up)) }
-                TextButton(
-                    onClick = onMoveDown,
-                    enabled = enabled && index < lastIndex,
-                    modifier = Modifier.heightIn(min = WorkspaceSpacing.touch)
-                        .testTag("clip.${clip.id}.move-down")
-                        .semantics { contentDescription = moveDownDescription },
-                ) { Text(stringResource(R.string.clips_action_move_down)) }
-                TextButton(
-                    onClick = onDelete,
-                    enabled = enabled,
-                    modifier = Modifier.heightIn(min = WorkspaceSpacing.touch)
-                        .testTag("clip.${clip.id}.delete")
-                        .semantics { contentDescription = deleteDescription },
-                ) { Text(stringResource(R.string.clips_action_delete)) }
+            }
+            Row {
+                MediaAction(stringResource(R.string.media_locate), "$tag.seek", enabled, onClick = onSeek)
+                MediaAction(stringResource(R.string.media_preview), "$tag.locate", enabled, primary = true, onClick = onPreview)
+                MediaAction(
+                    stringResource(R.string.media_edit), "$tag.edit", enabled,
+                    description = stringResource(R.string.clips_edit_desc, clip.title), onClick = onEdit,
+                )
+                MediaAction(
+                    stringResource(R.string.clips_action_delete), "$tag.delete", enabled,
+                    description = stringResource(R.string.clips_delete_desc, clip.title), onClick = onDelete,
+                )
+                if (clip.isAiHighlight && clip.originalRange?.let {
+                        it.startUs != clip.range.startUs || it.endUs != clip.range.endUs
+                    } == true
+                ) {
+                    MediaAction(stringResource(R.string.clips_action_restore_ai), "$tag.restore", enabled, onClick = onRestore)
+                }
             }
         }
     }
@@ -904,9 +650,3 @@ private fun ClipEditDialog(
 
 /** 毫秒精度显示（存储仍为微秒）；仅当用户主动修改文本时才用输入值覆盖精确微秒。 */
 private fun clipTimeInput(timeUs: Long): String = timestamp(timeUs.coerceAtLeast(0L) / 1_000L)
-
-private fun clipPreviewMatches(playback: EditorPlayback, clip: ProjectClip): Boolean =
-    playback.previewActive &&
-        playback.clip?.startUs == clip.range.startUs &&
-        playback.clip?.endUs == clip.range.endUs &&
-        playback.previewLabel == clip.title

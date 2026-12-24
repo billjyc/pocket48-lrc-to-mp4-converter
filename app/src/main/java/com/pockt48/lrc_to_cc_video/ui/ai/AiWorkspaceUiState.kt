@@ -111,6 +111,7 @@ internal data class AiJobUi(
     val offline: Boolean = false,
     val retrying: Boolean = false,
     val cancelling: Boolean = false,
+    val cancelFailure: String? = null,
     val actionMessage: String? = null,
     val showCancelDialog: Boolean = false,
     val fakeSimulation: AiFakeCloudSimulation? = null,
@@ -121,12 +122,14 @@ internal data class AiJobUi(
 ) {
     val statusState: AiJobState? get() = status?.status
     val isTerminal: Boolean get() = statusState?.isTerminal == true
+    val taskFeedback: String? get() = cancelFailure ?: actionMessage?.takeIf { it.isNotBlank() } ?: syncError
 }
 
 internal data class AiResultsUi(
     val tab: AiResultTab = AiResultTab.Highlights,
     val sort: AiHighlightSort = AiHighlightSort.Recommended,
     val filterCategory: String? = null,
+    val projectSourceAvailable: Boolean = true,
 )
 
 internal data class AiReanalysisUi(
@@ -205,6 +208,9 @@ internal data class AiCloudRecoveryUi(
     val retryable: Boolean = false,
     val fromCache: Boolean = false,
     val jobId: String? = null,
+    // A lookup can target another project while the previous job remains bound.
+    val projectId: String? = null,
+    val scope: AiAccountScope? = null,
 ) {
     val checking: Boolean
         get() = phase == AiCloudRecoveryPhase.Checking || phase == AiCloudRecoveryPhase.Restoring
@@ -256,6 +262,9 @@ internal data class AiWorkspaceUiState(
     val gate get() = capabilities.gate
 
     val activeScope get() = (session as? AiSessionState.Active)?.scope
+
+    val canPreviewSource: Boolean
+        get() = source.asset?.available == true && results.projectSourceAvailable
 
     val hasJobState: Boolean
         get() = job.jobId != null || job.uploadTaskId != null || job.result != null
@@ -338,6 +347,12 @@ internal sealed interface AiEvent {
     data object FakeFinishPartial : AiEvent
 
     data object OpenResultsFromPartial : AiEvent
+
+    data class OpenProjectResult(
+        val identity: AiResultIdentity,
+        val tab: AiResultTab,
+        val projectSourceAvailable: Boolean = true,
+    ) : AiEvent
 
     data class SelectTab(val tab: AiResultTab) : AiEvent
 
@@ -454,3 +469,22 @@ internal val AiUploadStageOrder: List<AiAudioUploadStage> = listOf(
     AiAudioUploadStage.Verifying,
     AiAudioUploadStage.CreatingJob,
 )
+
+internal data class AiResultIdentity(
+    val scope: AiAccountScope,
+    val projectId: String,
+    val jobId: String,
+    val version: Long,
+)
+
+internal fun AiWorkspaceUiState.resultIdentity(): AiResultIdentity? {
+    val scope = activeScope ?: return null
+    if (projectScope != scope) return null
+    val project = projectId?.takeIf { it.isNotBlank() } ?: return null
+    val result = job.result ?: return null
+    if (job.jobId != result.jobId || job.resultVersion != result.resultVersion ||
+        job.status?.let { it.jobId != result.jobId || it.resultVersion > result.resultVersion } == true ||
+        job.snapshot?.let { it.jobId != result.jobId || it.latestResultVersion > result.resultVersion } == true
+    ) return null
+    return AiResultIdentity(scope, project, result.jobId, result.resultVersion)
+}

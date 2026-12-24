@@ -22,9 +22,11 @@ import com.pockt48.lrc_to_cc_video.data.video.VideoMetadataReader
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
 import com.pockt48.lrc_to_cc_video.domain.model.NormalizedRect
+import com.pockt48.lrc_to_cc_video.domain.model.Panel
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFitMode
+import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.usecase.PrepareExportUseCase
 import java.io.File
@@ -42,7 +44,7 @@ import org.junit.runner.RunWith
 /**
  * UX-02 应用级走查：把真实的 [ExoVideoPlayer] 与真实素材接进工作台和全屏预览，
  * 验证「组件内可编辑」之外的路径——切换工具页后仍可编辑、拖动期间暂停播放、
- * 全屏内调整后回到工作台保留区域与播放进度、草稿恢复的区域是后续编辑的基准。
+ * 只读全屏返回后保留区域与播放进度、草稿恢复的区域是后续编辑的基准。
  *
  * 画布内的视频画面由 SurfaceView 绘制，Compose 截图拿不到，因此断言只看区域与状态；
  * 画面位置由 `VideoRegionExportTest` 的抽帧对照承担。
@@ -96,6 +98,8 @@ class EditorVideoRegionWalkthroughTest {
             document = LrcDocument(timeline, emptyList()),
             style = VideoStyle(videoRegion = NormalizedRect.Full),
             video = asset,
+            panel = Panel.Canvas,
+            canvasTab = CanvasTab.Video,
         )
     }
 
@@ -106,18 +110,41 @@ class EditorVideoRegionWalkthroughTest {
     }
 
     @Test
+    fun latePortraitVideoOutsideLandscapeCanvasOffersResetWithoutChangingSavedStyle() {
+        val original = editor.style.copy(
+            size = VideoSize.LANDSCAPE_MEDIUM,
+            videoRegion = NormalizedRect(.75f, 0f, 1.75f, 1f),
+            videoFitMode = VideoFitMode.Fit,
+        )
+        editor = editor.copy(style = original, video = null)
+        show()
+        compose.runOnIdle { editor = editor.copy(video = asset) }
+        compose.onNodeWithText("视频在画外，请点重置").assertExists()
+        compose.runOnIdle { assertEquals(original, editor.style) }
+        compose.onNodeWithText("重置").performClick()
+        compose.onNodeWithText("视频在画外，请点重置").assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals(listOf(NormalizedRect.Full), commits)
+            val plan = PrepareExportUseCase().invoke(
+                timeline = editor.timeline, style = editor.style, video = editor.video, mode = editor.effectiveExportMode,
+            )
+            assertEquals(NormalizedRect.Full, plan.style.videoRegion)
+        }
+    }
+
+    @Test
     fun switchingToolsKeepsTheVideoEditableOnTheCanvas() {
         show()
 
         val canvas = compose.onNodeWithContentDescription(canvasLabel)
-        canvas.performClick()
-        compose.onNodeWithText("恢复全画面").assertExists()
-
-        // 切到「画面」面板：画布选中条保持可用，适配与裁剪入口归入画面面板。
+        compose.onNodeWithTag("canvas_region").assertExists()
+        compose.onNodeWithTag("workspace.panel.style").performClick()
+        compose.onNodeWithTag("canvas_region").assertDoesNotExist()
         compose.onNodeWithTag("workspace.panel.canvas").performClick()
-        compose.onNodeWithText("画面适配").assertExists()
-        compose.onNodeWithText("裁剪填满").assertExists()
-        compose.onNodeWithText("恢复全画面").assertExists()
+        compose.onNodeWithTag("canvas_region").assertExists()
+        compose.onNodeWithText("适应").assertExists()
+        compose.onNodeWithText("填充").assertExists()
+        compose.onNodeWithText("重置").assertExists()
 
         canvas.performTouchInput {
             val start = center
@@ -148,48 +175,36 @@ class EditorVideoRegionWalkthroughTest {
             down(start)
             moveTo(start + Offset(width * .1f, 0f))
         }
+        compose.mainClock.advanceTimeByFrame()
         compose.runOnIdle { assertFalse("拖动期间预览必须暂停", playback.playing) }
 
         canvas.performTouchInput { up() }
+        compose.mainClock.advanceTimeByFrame()
         compose.runOnIdle { assertTrue("松手后必须恢复播放", playback.playing) }
         compose.runOnIdle { playback.pause() }
         compose.mainClock.autoAdvance = true
     }
 
     @Test
-    fun fullscreenEditingKeepsRegionAndPlaybackPositionOnReturn() {
+    fun fullscreenGesturesNeverWriteRegionAndPreservePlaybackPositionOnReturn() {
+        val original = NormalizedRect(.1f, .2f, .9f, .95f)
+        editor = editor.copy(style = editor.style.copy(videoRegion = original))
         show()
         compose.runOnIdle { playback.seek(700_000L) }
-
         compose.onNodeWithContentDescription("全屏预览").performClick()
-        val canvas = compose.onNodeWithContentDescription(canvasLabel)
-        canvas.performClick()
-        compose.onNodeWithText("恢复全画面").assertExists()
-        canvas.performTouchInput {
-            val start = center
-            down(start)
-            moveTo(start + Offset(width * .12f, height * .06f))
+        compose.onNodeWithTag("canvas_region").assertDoesNotExist()
+        compose.onNodeWithText("恢复全画面").assertDoesNotExist()
+        compose.onNodeWithContentDescription(canvasLabel).performTouchInput {
+            down(center)
+            moveTo(center + Offset(width * .12f, height * .06f))
             up()
         }
-        val edited = compose.runOnIdle { commits.last() }
-        capture("fullscreen-video-adjusted")
-
+        capture("fullscreen-read-only")
         compose.onNodeWithContentDescription("返回").performClick()
         compose.runOnIdle {
-            assertEquals("退出全屏后区域必须保留", edited, editor.style.videoRegion)
-            assertEquals("退出全屏后播放进度必须保留", 700_000L, playback.timeUs())
-        }
-
-        // 回到工作台后画布沿用同一区域：全屏平移后视频选框中心已右移到约 62%，从选框内继续拖动。
-        compose.onNodeWithContentDescription(canvasLabel).performTouchInput {
-            val start = Offset(width * .62f, height * .5f)
-            down(start)
-            moveTo(start + Offset(-width * .1f, 0f))
-            up()
-        }
-        compose.runOnIdle {
-            assertTrue("工作台没有沿用全屏调整后的区域：${commits.last()}", commits.last() != edited)
-            assertTrue("区域应继续以全屏结果为基准平移：${commits.last()}", commits.last().left < edited.left)
+            assertTrue("全屏拖动不应写入项目", commits.isEmpty())
+            assertEquals(original, editor.style.videoRegion)
+            assertEquals(700_000L, playback.timeUs())
         }
     }
 
@@ -200,9 +215,8 @@ class EditorVideoRegionWalkthroughTest {
         show()
 
         val canvas = compose.onNodeWithContentDescription(canvasLabel)
-        canvas.performClick()
         compose.onNodeWithTag("workspace.panel.canvas").performClick()
-        compose.onNodeWithText("裁剪填满").assertExists()
+        compose.onNodeWithText("填充").assertExists()
         capture("draft-restored-video-region")
 
         canvas.performTouchInput {
@@ -225,9 +239,8 @@ class EditorVideoRegionWalkthroughTest {
         show()
 
         val canvas = compose.onNodeWithContentDescription(canvasLabel)
-        canvas.performClick()
         compose.onNodeWithTag("workspace.panel.canvas").performClick()
-        compose.onNodeWithText("画面适配").assertExists()
+        compose.onNodeWithText("适应").assertExists()
 
         // 快速连续两次拖动：松手即提交一次，第二次以第一次结果为基准继续，无异步回写窗口。
         canvas.performTouchInput {
@@ -247,7 +260,7 @@ class EditorVideoRegionWalkthroughTest {
         }
 
         // 切换 Fit/Crop：配置快照立即写回状态，导出读取同一快照且不改动区域。
-        compose.onNodeWithText("裁剪填满").performScrollTo().performClick()
+        compose.onNodeWithText("填充").performScrollTo().performClick()
         compose.runOnIdle {
             assertEquals(VideoFitMode.Crop, editor.style.videoFitMode)
             assertEquals("Fit/Crop 切换不应改动区域", commits.last(), editor.style.videoRegion)
@@ -259,7 +272,6 @@ class EditorVideoRegionWalkthroughTest {
         show()
 
         val canvas = compose.onNodeWithContentDescription(canvasLabel)
-        canvas.performClick()
         canvas.performTouchInput {
             down(center)
             moveTo(center + Offset(width * .12f, 0f))
@@ -312,6 +324,14 @@ class EditorVideoRegionWalkthroughTest {
                     onOutputRequest = {},
                     onGenerate = {},
                     onFullscreen = { fullscreen = true },
+                    canvasPanel = { CanvasPanel(editor, pickImage = {}, event = ::onEvent) },
+                    canvasOverlay = { _, _ ->
+                        CanvasRegionOverlay(
+                            editor.style, editor.previewStyle, video = true,
+                            onDrag = { editor = editor.copy(dragStyle = it) },
+                            commit = { onEvent(EditorUiEvent.StyleChanged(it)) },
+                        )
+                    },
                     videoPlayer = player,
                 )
             }

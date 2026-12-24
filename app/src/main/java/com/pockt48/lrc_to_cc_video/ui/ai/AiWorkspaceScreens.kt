@@ -788,13 +788,8 @@ internal fun AiRunningScreen(
                         ) { Text("模拟服务端返回部分失败") }
                     }
                 }
-                job.actionMessage?.let { message ->
+                job.taskFeedback?.let { message ->
                     AiNotice(message, tone = AiNoticeTone.Error) {
-                        TextButton(onClick = { onEvent(AiEvent.SyncJob) }) { Text("重试同步") }
-                    }
-                }
-                if (job.syncError != null && job.actionMessage == null) {
-                    AiNotice(job.syncError, tone = AiNoticeTone.Error) {
                         TextButton(onClick = { onEvent(AiEvent.SyncJob) }) { Text("重试同步") }
                     }
                 }

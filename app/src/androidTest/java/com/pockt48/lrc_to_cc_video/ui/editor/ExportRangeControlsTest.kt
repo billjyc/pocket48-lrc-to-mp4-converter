@@ -1,9 +1,8 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -34,7 +33,7 @@ class ExportRangeControlsTest {
         val state = mutableStateOf(EditorUiState(ready = true, timeline = timeline))
         val playback = EditorPlayback(mutableLongStateOf(1_001_000L))
         compose.setContent {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+            Column(Modifier.height(144.dp)) {
                 ExportRangeControls(state.value, playback) { state.value = state.value.copy(exportRange = it) }
             }
         }
@@ -56,19 +55,37 @@ class ExportRangeControlsTest {
     }
 
     @Test
-    fun narrowPanelStacksEndpointsAtLargeFontScale() {
+    fun rangePreviewCanExitAndRestoreTheOriginalPositionWithoutAnotherEdit() {
+        val state = EditorUiState(
+            ready = true, timeline = listOf(Comment(200, "甲", "示例")),
+            exportRange = ExportRange(1_000_000L, 2_000_000L),
+        )
+        val playback = EditorPlayback(mutableLongStateOf(300_000L))
+        compose.setContent { Column { ExportRangeControls(state, playback) {} } }
+        compose.onNodeWithText("预览所选片段").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(1_000_000L, playback.timeUs()) }
+        compose.onNodeWithText("返回项目预览").performScrollTo().performClick()
+        compose.runOnIdle {
+            assertEquals(300_000L, playback.timeUs())
+            assertEquals(false, playback.previewActive)
+        }
+    }
+
+    @Test
+    fun narrowPanelKeepsEndpointsWithinFixedHeightAtLargeFontScale() {
         val state = EditorUiState(ready = true, timeline = listOf(Comment(200, "甲", "一个示例")))
         val playback = EditorPlayback(mutableLongStateOf(0))
         compose.setContent {
             val density = LocalDensity.current.density
             CompositionLocalProvider(LocalDensity provides Density(density, fontScale = 2f)) {
-                Column(Modifier.width(320.dp).verticalScroll(rememberScrollState())) {
+                Column(Modifier.width(320.dp).height(144.dp)) {
                     ExportRangeControls(state, playback) {}
                 }
             }
         }
-        val start = compose.onNodeWithText("起点").fetchSemanticsNode().boundsInRoot
-        val end = compose.onNodeWithText("终点").fetchSemanticsNode().boundsInRoot
-        assertTrue(end.top >= start.bottom)
+        val start = compose.onNodeWithText("起点").performScrollTo().fetchSemanticsNode().boundsInRoot
+        val end = compose.onNodeWithText("终点").performScrollTo().fetchSemanticsNode().boundsInRoot
+        assertTrue(start.height >= with(compose.density) { 48.dp.toPx() })
+        assertTrue(end.height >= with(compose.density) { 48.dp.toPx() })
     }
 }

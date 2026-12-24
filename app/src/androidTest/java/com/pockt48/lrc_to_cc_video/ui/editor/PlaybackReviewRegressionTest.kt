@@ -469,6 +469,17 @@ class PlaybackReviewRegressionTest {
     }
 
     @Test
+    fun attachingFullscreenWithoutVideoKeepsDanmuClockRunning() {
+        val player = FakeVideoPlayer()
+        val playback = EditorPlayback(mutableLongStateOf(7_500_000L))
+        playback.toggle(10_000_000L)
+        setRunVideoAsset(player, mutableStateOf(null), playback)
+        assertTrue(playback.playing)
+        assertEquals(7_500_000L, playback.timeUs())
+        assertEquals(0, player.playCalls)
+    }
+
+    @Test
     fun unavailableAssetUnloadsPlayerAndReauthorizedAssetReloads() {
         val player = FakeVideoPlayer()
         val playback = EditorPlayback(mutableLongStateOf(0L))
