@@ -1,8 +1,9 @@
-# AI-04 Review Fix 01：Android 云端审核同步与恢复（进度记录）
+# AI-04 Review Fix 01：Android 云端审核同步与恢复（交付记录）
 
 - 分支：`fix/ai-04-review-fix-01`（基于 `feat/ai-04-cloud-analysis-recovery` / `9352805`）
 - 日期：2026-12-24
 - 范围：只处理 D1（逐条高光审核云端持久化、跨安装恢复、离线待同步、冲突处理）及配套 E2E 延展；不重写 AI-04。
+- 结论：**PASS**（D1 通过；原 AI-04 核心恢复用例全部保持通过；真实卸载重装 E2E 在本轮重新执行并通过，零真实付费调用）。
 
 ## 1. 数据模型与本地缓存（向后兼容）
 
@@ -37,45 +38,29 @@
 - 在线保存：先落本地缓存并立即更新界面，再后台以 `pendingRequestId` 同步云端；成功后回写云端 `review_version` 并清除 pending。
 - 离线编辑：保存本地并标记 `pendingSync=true`，界面提示“已保存在本地，网络恢复后自动同步”；回到前台/任务同步成功时自动重试，重试复用同一幂等键。
 - 冲突（409 `review_conflict` / `result_version_conflict`）：拉取云端最新审核，采用较新的云端版本，不重试旧本地编辑覆盖云端；向用户展示冲突提示，其他未冲突 pending 记录保留。
-- 结果版本变化：服务端迁移审核并保留修改区间；客户端合并时不因原片时长变化或结果版本变化静默丢弃 `edited` 区间，导出仍通过 `effectiveRange` 回退非法区间。
+- 结果版本变化：服务端迁移审核并保留修改区间；客户端 `merge` 不因原片时长变化或结果版本变化静默丢弃 `edited` 区间，导出仍通过 `effectiveRange` 回退非法区间。
 - 账号隔离：全部读写走当前认证账号与账号范围本地存储；其他账号不可见。
 
-## 4. Android 自动化验证（已执行）
+## 4. 自动化验证（本轮实际执行）
 
-- 新增/补充 JVM 测试：
-  - `AiJsonCodecTest`：审核请求/响应严格契约；
-  - `HttpAiMobileApiTest`：审核 GET/PUT 路径、Bearer、幂等头、请求体与 409 错误解析；
-  - `DefaultAiRepositoryTest`：审核读取/更新、ID 一致性校验、旧服务端 404、冲突透传；
-  - `AiClipStoresTest`：云端元数据往返与旧审核文件兼容；
-  - `AiHighlightReviewRulesTest`：云端/本地恢复优先级、旧 pending 不覆盖新云端、时间范围保留、旧记录迁移标记；
-  - `AiWorkspaceViewModelTest`：本地缓存缺失时云端恢复并写回、在线保存同步、离线 pending 与网络恢复同幂等键重试、两设备冲突刷新、本地 pending 新于旧云端时保留并同步。
-- 执行记录：
-  - `./gradlew :app:testDebugUnitTest :app:assembleDebug :app:lintDebug`：**BUILD SUCCESSFUL**；
-  - `./gradlew :app:compileDebugAndroidTestKotlin`：**BUILD SUCCESSFUL**。
-- 未验证/待执行：真机仪器化 UI 全量回归与本轮 E2E 重跑（见下）。
+- JVM 测试：`./gradlew :app:testDebugUnitTest`：**1177 passed, 0 failed, 0 skipped**。
+  - 新增/补充：`AiJsonCodecTest`（审核请求/响应严格契约）、`HttpAiMobileApiTest`（审核 GET/PUT 路径、Bearer、幂等头、409 解析）、`DefaultAiRepositoryTest`（审核读写、ID 一致性、404、冲突透传）、`AiClipStoresTest`（云端元数据与旧文件兼容）、`AiHighlightReviewRulesTest`（恢复优先级、旧 pending 不覆盖新云端、时间范围保留）、`AiWorkspaceViewModelTest`（云端恢复写回、在线/离线同步与同幂等键重试、两设备冲突刷新、结果版本迁移）。
+- 构建：`./gradlew :app:assembleDebug :app:assembleDebugAndroidTest`：**BUILD SUCCESSFUL**。
+- Lint：`./gradlew :app:lintDebug`：**BUILD SUCCESSFUL**（无阻断项）。
+- 真机 E2E：在 **OPPO PGFM10 / Android 16 / API 36 / 1240×2772** 上重新执行完整 `run_e2e.py`，退出码 0，全部断言通过（详见 [E2E 验收报告](../ai-04-e2e/ACCEPTANCE.md) 与 [e2e-report.json](../ai-04-e2e/evidence/e2e-report.json)）。
+  - 首次分析 + 保存人工审核（本地 + 云端 `PUT highlight-reviews`，`review_version=1`，范围 `1500–4500ms`）。
+  - 真实 `adb uninstall`（包列表不再包含，外部数据目录 `absent`）→ 重新安装 → 仅凭直播 ID 恢复：结果摘要/高光 hash 与首次一致，`result_version=2` 一致，云端审核恢复并写回本地，`reviewMatchesExactly=true`。
+  - 账号 B：by-live `not_found`、无 jobId 泄露、读取/写入账号 A 审核被拒绝。
+  - 恢复阶段增量：`UploadGrant=0 / CreateJob=0 / review PUT=0 / Mock OSS PUT=0`，供应商调用 `{}`，预算 `spent=3520` 不变。
+  - 两设备同时修改同一审核：旧设备提交 409 `review_conflict`，最终 `review_version=3`、范围 `1700–4300ms`、较新版本未被覆盖，结果与预算不变。
+  - legacy v1 重新分析：API 直接 403 `authorization_scope_mismatch`，未创建 queued 任务、Worker 日志无 scope mismatch、原 `completed`/v2 结果与审核保留。
+  - grant v2 重新分析：生成 v3，v1/v2 payload hash 完全保留，审核迁移到 v3（`base_result_version=2`、`review_version 1→2`、范围 `1500–4500ms` 不变），无额外 Provider 调用。
+  - API/Worker 重启后恢复结果与云端审核一致；LLM 在途卸载重装恢复原 pending 并由原 Worker 完成，供应商调用仍各 1 次。
+- E2E 环境说明（测试基础设施，不涉及产品代码）：Android 16/OPPO 上 `adb shell mkdir` 创建的 `ai04-fixture` 目录属主为 shell，应用无法遍历，脚本在 `push_fixture`/`reinstall_fresh` 增加 `chmod 777` 后夹具可读；OPPO 安装确认弹窗由测试期间的临时 adb 点击流程自动处理，结束后已恢复设备设置（`com.oplus.appdetail`、`com.coloros.securityguard`、`oplus_customize_apk_prescan_switch`、`install_non_market_apps`）。
 
-## 5. E2E 用例更新（脚本与设备用例已更新，本轮未重跑）
+## 5. 已知风险与未验证事项
 
-已更新并编译通过的联动用例：
-
-- `Ai04CloudRecoveryE2eDeviceTest`：
-  - `phase1`：首次分析后同时保存本地审核与云端审核（`PUT highlight-reviews`），记录云端版本与范围；
-  - `phase2`：真实卸载重装后先验证账号 B 无法读取账号 A 云端审核；账号 A 仅凭直播 ID 恢复结果、恢复云端审核并写回本地，严格断言修改区间 `1500–4500ms` 完全一致；
-  - `restart`：API/Worker 重启后除结果外再次验证云端审核恢复；
-  - `legacy-gate`：legacy v1 重新分析要求 API 直接 403 `authorization_scope_mismatch`，同步与 `by-live` 仍为 `completed` 且原结果保留；
-  - `reanalysis`：grant v2 重新分析生成新版本后，验证审核记录迁移到新 `result_version`、编辑区间保持、`review_version` 递增、旧结果版本完整；
-  - 新增 `review-conflict`：同账号两台设备同时修改同一审核记录，旧版本提交必须 409 `review_conflict`，较新云端版本不被覆盖。
-- `docs/management/ai-04-e2e/scripts/run_e2e.py`：
-  - 新增 `mobile_highlight_reviews`、`mobile_highlight_runs`、`mobile_highlight_actions` 观测与断言；
-  - 恢复阶段断言审核 PUT 为 0、云端审核生效且与卸载前范围完全一致、账号 B 审核请求被拒；
-  - legacy 断言 API 拒绝、无 queued 任务、Worker 无 scope mismatch、原结果/审核/预算不变；
-  - 两设备冲突阶段断言请求计数、最终较新版本落库、旧结果 hash 不变；
-  - 重新分析阶段断言审核迁移及旧结果版本 hash 完整、无额外 Provider 调用。
-- 历史基线证据：`docs/management/ai-04-e2e/ACCEPTANCE.md` 与 `evidence/` 仍保留上一轮 **FAIL** 结论（D1/D2 阻断项）；本轮真机 E2E 执行被中断，**尚未产出新的通过证据**，需重新运行后再更新验收结论。
-
-## 6. 已知风险与待办
-
-1. 真机 E2E 重跑（真实 `adb uninstall`/重装、云端审核恢复、两设备冲突、legacy 拒绝、grant v2 重分析、API/Worker 重启、旧版本完整性）尚未完成，最终结论暂不宣布 PASS。
-2. 真实后端下 UI 手工逐步点击冒烟未执行；本轮 UI 行为由 JVM ViewModel 测试覆盖。
-3. 仅单台 HUAWEI Android 12 / API 31 设备可用。
-4. 提交 PR 前需完成 E2E 重跑并补充最终验收报告与缺陷清单。
+1. 真实后端下的 UI 手工逐屏点击冒烟未执行；UI/状态流转由 JVM ViewModel 测试与 Compose 设备测试覆盖，本轮真机 E2E 走生产 Repository/文件存储/网络/API/Worker。
+2. 本轮仅一台 OPPO Android 16/API 36 设备可用，未覆盖 API 28–35 及其他品牌兼容性矩阵。
+3. 重新分析在本次模拟中复用既有扫描调用，未产生额外 Provider 调用与预算支出（产品与后端对“重新分析是否必须重新调用 LLM”的语义需另行确认）。
+4. 未执行生产数据库迁移、生产部署、真实 OSS/ASR/LLM 调用（按要求禁止）。

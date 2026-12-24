@@ -1,9 +1,14 @@
 {
-  "device": "HUAWEI NOH-AN00",
-  "sdk": 31,
+  "device": "OPPO PGFM10",
+  "sdk": 36,
   "phase": "restart",
   "liveId": "1341159893559480320",
-  "jobId": "job_b98191ca0ea09c5c036890b934654d61",
+  "jobId": "job_87b97daa47ae797b4d0c2c23f96021c9",
   "resultVersion": 2,
-  "summaryHashMatched": true
+  "summaryHashMatched": true,
+  "cloudReviewRecovered": true,
+  "reviewEditedStartMs": 1500,
+  "reviewEditedEndMs": 4500,
+  "reviewStatus": "adopted",
+  "reviewVersion": 1
 }

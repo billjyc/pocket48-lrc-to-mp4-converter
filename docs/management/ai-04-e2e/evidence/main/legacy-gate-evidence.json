@@ -1,11 +1,17 @@
 {
-  "device": "HUAWEI NOH-AN00",
-  "sdk": 31,
+  "device": "OPPO PGFM10",
+  "sdk": 36,
   "phase": "legacy-gate",
   "liveId": "1341159893559480320",
-  "jobId": "job_b98191ca0ea09c5c036890b934654d61",
+  "jobId": "job_87b97daa47ae797b4d0c2c23f96021c9",
   "baseResultVersion": 2,
-  "reanalyzeResponse": "success:queued",
-  "syncResponse": "success:queued",
-  "lookupAfter": "pending:queued:v2"
+  "reanalyzeRejected": true,
+  "reanalyzeHttpStatus": 403,
+  "reanalyzeErrorCode": "authorization_scope_mismatch",
+  "reanalyzeResponse": "failure:Api:authorization_scope_mismatch",
+  "syncResponse": "success:completed",
+  "lookupAfter": "completed:completed:v2",
+  "lookupAfterStatus": "completed",
+  "lookupAfterJobStatus": "completed",
+  "lookupAfterVersion": 2
 }

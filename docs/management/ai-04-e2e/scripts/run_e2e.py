@@ -308,6 +308,8 @@ print(json.dumps(result, ensure_ascii=False))
 def push_fixture(sandbox: Sandbox):
     device_dir = f"/sdcard/Android/data/{PKG}/files/ai04-fixture"
     adb("shell", "mkdir", "-p", device_dir)
+    # Android 16 上 shell 创建的目录属主为 shell，应用无法遍历；显式放开权限再推送夹具。
+    adb("shell", "chmod", "777", device_dir)
     adb("push", sandbox.cert, f"{device_dir}/ca.pem")
     adb("push", ROOT / "app/src/androidTest/assets/video/drift_30s.mp4", f"{device_dir}/source.mp4")
 
@@ -324,8 +326,10 @@ def reinstall_fresh(sandbox: Sandbox, *, push_source: bool = True):
     if push_source:
         push_fixture(sandbox)
     else:
-        adb("shell", "mkdir", "-p", f"/sdcard/Android/data/{PKG}/files/ai04-fixture")
-        adb("push", sandbox.cert, f"/sdcard/Android/data/{PKG}/files/ai04-fixture/ca.pem")
+        device_dir = f"/sdcard/Android/data/{PKG}/files/ai04-fixture"
+        adb("shell", "mkdir", "-p", device_dir)
+        adb("shell", "chmod", "777", device_dir)
+        adb("push", sandbox.cert, f"{device_dir}/ca.pem")
 
 
 def uninstall_verified():

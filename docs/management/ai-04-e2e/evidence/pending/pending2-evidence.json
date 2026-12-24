@@ -1,9 +1,9 @@
 {
-  "device": "HUAWEI NOH-AN00",
-  "sdk": 31,
+  "device": "OPPO PGFM10",
+  "sdk": 36,
   "phase": "pending2",
   "liveId": "1341159893559480321",
-  "jobId": "job_f41067ddcb9277b246aa906ddf42b5d8",
+  "jobId": "job_7bd317aa1c4afc84a4eda935ee99f731",
   "lookupStatus": "pending",
   "jobStatus": "summarizing",
   "resultVersion": 0,

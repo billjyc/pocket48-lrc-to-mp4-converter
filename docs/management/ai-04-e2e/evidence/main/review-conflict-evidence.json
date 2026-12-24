@@ -1,0 +1,20 @@
+{
+  "device": "OPPO PGFM10",
+  "sdk": 36,
+  "phase": "review-conflict",
+  "liveId": "1341159893559480320",
+  "jobId": "job_87b97daa47ae797b4d0c2c23f96021c9",
+  "highlightId": "h_066cf6286709eb86c02d521a606ecc3f",
+  "initialReviewVersion": 1,
+  "deviceAUpdateVersion": 2,
+  "deviceBStaleConflictStatus": 409,
+  "deviceBStaleConflictCode": "review_conflict",
+  "deviceBRetryVersion": 3,
+  "deviceALateConflictStatus": 409,
+  "deviceALateConflictCode": "review_conflict",
+  "finalReviewVersion": 3,
+  "finalEditedStartMs": 1700,
+  "finalEditedEndMs": 4300,
+  "finalStatus": "adopted",
+  "newerVersionPreserved": true
+}
