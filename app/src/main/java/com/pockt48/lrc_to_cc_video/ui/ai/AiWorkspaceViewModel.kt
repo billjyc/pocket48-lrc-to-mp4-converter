@@ -3298,7 +3298,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
         val current = mutableState.value
         if (current.screen != AiScreen.Reanalysis || current.reanalysis.submitting) return
         if (current.reanalysis.outcomeProtected || current.reanalysis.proceedConfirmationRequired ||
-            current.reanalysis.verifyingOutcome
+            current.reanalysis.verifyingOutcome || current.reanalysis.authorizationRejected
         ) return
         if (reanalysisGuardLoadFailed) return
         val jobId = current.job.jobId ?: return
@@ -3431,9 +3431,21 @@ internal class AiWorkspaceViewModel @Inject constructor(
         is AiFailure.Api -> {
             val status = failure.status
             val code = failure.error.code
-            code == AiErrorCodes.HighlightOutcomeUnknown ||
-                code == AiErrorCodes.RemoteMayBill ||
-                status == 408 || status == 429 || status >= 500
+            if (
+                code == AiErrorCodes.AuthorizationScopeMismatch ||
+                code == AiErrorCodes.AuthorizationExpired ||
+                code == AiErrorCodes.AuthorizationRevoked ||
+                code == AiErrorCodes.AuthorizationGateUnavailable ||
+                code == AiErrorCodes.RestoreSafetyGate ||
+                code == AiErrorCodes.OneJobLimitReached ||
+                code == AiErrorCodes.UnsupportedFeature
+            ) {
+                false
+            } else {
+                code == AiErrorCodes.HighlightOutcomeUnknown ||
+                    code == AiErrorCodes.RemoteMayBill ||
+                    status == 408 || status == 429 || status >= 500
+            }
         }
         else -> false
     }
@@ -3492,6 +3504,54 @@ internal class AiWorkspaceViewModel @Inject constructor(
         clearReanalysisGuardPersisted(context.scope, jobId, failedOperation)
         val code = (failure as? AiFailure.Api)?.error?.code
         when {
+            code == AiErrorCodes.AuthorizationScopeMismatch ||
+                code == AiErrorCodes.AuthorizationExpired ||
+                code == AiErrorCodes.AuthorizationRevoked ||
+                code == AiErrorCodes.OneJobLimitReached -> {
+                reanalysisOperationId = null
+                mutableState.update {
+                    it.copy(
+                        reanalysis = it.reanalysis.copy(
+                            submitting = false,
+                            authorizationRejected = true,
+                            paidConfirmationVisible = false,
+                            message = null,
+                            error = "当前授权策略不支持高光重新推荐，已保留原分析结果与审核",
+                        ),
+                    )
+                }
+            }
+            code == AiErrorCodes.AuthorizationGateUnavailable -> {
+                mutableState.update {
+                    it.copy(
+                        reanalysis = it.reanalysis.copy(
+                            submitting = false,
+                            error = "授权状态暂时不可用，已保留原分析结果与审核，请稍后重试或检查授权配置",
+                        ),
+                    )
+                }
+            }
+            code == AiErrorCodes.RestoreSafetyGate -> {
+                mutableState.update {
+                    it.copy(
+                        reanalysis = it.reanalysis.copy(
+                            submitting = false,
+                            error = "服务已暂停付费分析，已保留原分析结果与审核，请稍后重试",
+                        ),
+                    )
+                }
+            }
+            code == AiErrorCodes.UnsupportedFeature -> {
+                mutableState.update {
+                    it.copy(
+                        reanalysis = it.reanalysis.copy(
+                            submitting = false,
+                            authorizationRejected = true,
+                            error = "当前服务未开放高光重新推荐，已保留原分析结果与审核",
+                        ),
+                    )
+                }
+            }
             ApiFailureCode.matches(failure, AiResultRules.PAID_SCAN_REQUIRED) -> {
                 // 未付费确认前绝不自动重发；保留旧结果并要求单独付费确认。
                 mutableState.update {
@@ -4889,6 +4949,13 @@ internal class AiWorkspaceViewModel @Inject constructor(
             AiErrorCodes.NotRetryable -> "当前操作不可重试"
             AiErrorCodes.TerminalState -> "任务已结束，无法执行该操作"
             AiErrorCodes.LoginLocked -> "登录尝试过多，请稍后再试"
+            AiErrorCodes.AuthorizationScopeMismatch -> "当前授权策略不支持该操作，已保留原分析结果"
+            AiErrorCodes.AuthorizationExpired -> "授权已过期，已保留原分析结果"
+            AiErrorCodes.AuthorizationRevoked -> "授权已撤销，已保留原分析结果"
+            AiErrorCodes.OneJobLimitReached -> "当前授权仅允许一个分析任务"
+            AiErrorCodes.AuthorizationGateUnavailable -> "授权状态暂时不可用，请稍后重试"
+            AiErrorCodes.RestoreSafetyGate -> "服务已暂停付费分析，请稍后重试"
+            AiErrorCodes.UnsupportedFeature -> "当前服务未开放该能力"
             else -> failure.error.message.ifBlank { "服务返回错误（${failure.status}）" }
         }
         is AiFailure.Network -> failure.message.ifBlank { "网络异常，请检查连接后重试" }

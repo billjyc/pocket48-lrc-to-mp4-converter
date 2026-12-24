@@ -303,6 +303,8 @@ private fun HighlightsTab(
                     { onEvent(AiEvent.OpenReanalysis) },
                     Modifier.fillMaxWidth(),
                 )
+            } else {
+                ReanalysisUnavailableNotice(state)
             }
         }
         AiWarningText.summary(result.warnings)?.let { AiNotice("服务提示：$it") }
@@ -449,7 +451,19 @@ private fun HighlightsTab(
             { onEvent(AiEvent.OpenReanalysis) },
             Modifier.fillMaxWidth(),
         )
+    } else {
+        ReanalysisUnavailableNotice(state)
     }
+}
+
+@Composable
+private fun ReanalysisUnavailableNotice(state: AiWorkspaceUiState) {
+    if (!state.gate.canRequestHighlights) return
+    AiNotice(
+        "当前服务或授权策略未开放高光重新推荐；仍可查看、审核并使用现有高光结果。",
+        modifier = Modifier.testTag("ai-reanalysis-unavailable"),
+        tone = AiNoticeTone.Neutral,
+    )
 }
 
 internal fun aiReviewStatusLabel(review: AiHighlightReview?, needsReview: Boolean): String = when {

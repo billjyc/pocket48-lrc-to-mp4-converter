@@ -859,6 +859,51 @@ class AiWorkspaceScreenTest {
     }
 
     @Test
+    fun legacyCapabilityShowsReanalysisUnavailableNoticeAndKeepsResults() {
+        show(
+            AiTestStates.resultsState(
+                capabilities = AiCapabilitiesState(
+                    AiTestStates.capabilities.copy(
+                        features = listOf("inline_danmaku", "highlights"),
+                    ),
+                ),
+            ),
+        )
+        compose.onNodeWithText("调整高光偏好").assertDoesNotExist()
+        compose.onNodeWithTag("ai-reanalysis-unavailable").assertExists()
+        compose.onNodeWithText("回应观众").assertExists()
+    }
+
+    @Test
+    fun authorizationRejectedReanalysisDisablesSubmitAndShowsError() {
+        val events = mutableListOf<AiEvent>()
+        val base = AiTestStates.reanalysisState()
+        val state = mutableStateOf(
+            base.copy(
+                reanalysis = base.reanalysis.copy(
+                    authorizationRejected = true,
+                    error = "当前授权策略不支持高光重新推荐，已保留原分析结果与审核",
+                ),
+            ),
+        )
+        compose.setContent {
+            LrcToCcVideoTheme(darkTheme = true) {
+                AiWorkspaceScreen(
+                    state = state.value,
+                    onEvent = { events += it },
+                    onPickVideo = {},
+                    onOpenSettings = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithTag("ai-reanalysis-submit").assertIsNotEnabled()
+        compose.onNodeWithText("当前授权策略不支持高光重新推荐，已保留原分析结果与审核").assertExists()
+        compose.waitForIdle()
+        assertTrue(events.isEmpty())
+    }
+
+    @Test
     fun transferScreenOnlyShowsMeasuredUploadPercentageAndRetryForFailure() {
         val events = mutableListOf<AiEvent>()
         val state = mutableStateOf(AiTestStates.transferState())

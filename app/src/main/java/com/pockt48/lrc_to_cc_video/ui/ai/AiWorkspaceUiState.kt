@@ -143,6 +143,8 @@ internal data class AiReanalysisUi(
     val verifyingOutcome: Boolean = false,
     /** 核验后未发现新版本、等待用户明确确认才可解锁新的付费候选请求。 */
     val proceedConfirmationRequired: Boolean = false,
+    /** 服务端已明确拒绝授权范围/授权状态：禁止继续提交同一重分析请求，保留原结果。 */
+    val authorizationRejected: Boolean = false,
 ) {
     val preferences: AiPreferences
         get() = AiPreferences(reviewBudget = budget, prefer = prefer, avoid = avoid)

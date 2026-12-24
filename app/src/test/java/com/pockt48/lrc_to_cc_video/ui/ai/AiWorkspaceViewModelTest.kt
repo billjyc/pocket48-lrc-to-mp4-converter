@@ -733,6 +733,68 @@ class AiWorkspaceViewModelTest {
     }
 
     @Test
+    fun legacyCapabilitiesDisableReanalysisSafelyAndKeepResults() = exerciseCustom(
+        initialCapabilities = examples.capabilities.copy(
+            features = listOf("inline_danmaku", "highlights"),
+        ),
+        wrapRepository = { delegate -> paidRepo.attach(delegate) },
+    ) { h ->
+        val paid = paidRepo
+        reachResults(h, withDanmaku = true)
+        val state = h.vm.uiState.value
+        assertTrue(state.gate.canRequestHighlights)
+        assertFalse(state.gate.canReanalyzeHighlights)
+        assertEquals(2L, state.job.resultVersion)
+        assertNotNull(state.job.result?.highlights?.firstOrNull())
+        // Legacy/旧后端未宣告重分析能力：不进入重分析页、不发送请求、不清除原结果。
+        h.vm.onEvent(AiEvent.OpenReanalysis)
+        settle()
+        assertEquals(AiScreen.Results, h.vm.uiState.value.screen)
+        h.vm.onEvent(AiEvent.SubmitReanalysis)
+        settle()
+        assertTrue(paid.calls.isEmpty())
+        assertEquals(2L, h.vm.uiState.value.job.resultVersion)
+        assertNotNull(h.vm.uiState.value.job.result)
+    }
+
+    @Test
+    fun reanalysisAuthorizationScopeRejectionKeepsResultsAndStopsSubmitting() = exerciseCustom(
+        wrapRepository = { delegate -> paidRepo.attach(delegate) },
+    ) { h ->
+        val paid = paidRepo
+        reachResults(h, withDanmaku = true)
+        h.vm.onEvent(AiEvent.OpenReanalysis)
+        settle()
+        assertEquals(AiScreen.Reanalysis, h.vm.uiState.value.screen)
+        paid.failNext = AiFailure.Api(
+            403,
+            AiErrorInfo(
+                AiErrorCodes.AuthorizationScopeMismatch,
+                "当前授权范围不包含请求能力",
+                retryable = false,
+                requestId = "req_auth",
+            ),
+        )
+        h.vm.onEvent(AiEvent.SubmitReanalysis)
+        settle()
+        val failed = h.vm.uiState.value
+        assertEquals(AiScreen.Reanalysis, failed.screen)
+        assertFalse(failed.reanalysis.submitting)
+        assertTrue(failed.reanalysis.authorizationRejected)
+        assertFalse(failed.reanalysis.outcomeProtected)
+        assertFalse(failed.reanalysis.verifyingOutcome)
+        assertTrue(failed.reanalysis.error?.contains("当前授权策略不支持高光重新推荐") == true)
+        assertEquals(2L, failed.job.resultVersion)
+        assertNotNull(failed.job.result?.highlights?.firstOrNull())
+        assertEquals(1, paid.calls.size)
+        // 明确的永久授权拒绝不会自动或手动继续提交。
+        h.vm.onEvent(AiEvent.SubmitReanalysis)
+        settle()
+        assertEquals(1, paid.calls.size)
+        assertNotNull(h.vm.uiState.value.job.result)
+    }
+
+    @Test
     fun selectVideoWithNoAudioStaysOnSourceWithBlockingMessage() = exercise { h ->
         h.vm.onEvent(AiEvent.VideoPicked("content://video/silent", AiPickPurpose.Source))
         settle()
@@ -2933,6 +2995,70 @@ class AiWorkspaceViewModelTest {
             assertEquals(2L, afterStale.job.resultVersion)
             assertEquals("回应观众", afterStale.job.result?.highlights?.single()?.title)
             assertEquals(2, cloud.lookupCalls)
+            assertEquals(0, cloud.createCalls)
+            assertEquals(0, cloud.declareCalls)
+            assertEquals(0, cloud.completeCalls)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun cloudFailedJobShowsFailureAndKeepsPublishedResult() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            lateinit var cloud: CloudLookupRepository
+            val h = newHarness(wrapRepository = { base -> CloudLookupRepository(base).also { cloud = it } })
+            settle()
+            login(h.vm, "demo", "example")
+            val failedStatus = examples.statusV2.copy(
+                jobId = "job_failed",
+                status = AiJobState.Failed,
+                revision = 13L,
+                resultVersion = 2L,
+                error = AiErrorInfo(
+                    AiErrorCodes.AuthorizationScopeMismatch,
+                    "当前授权范围不包含请求能力",
+                    retryable = false,
+                    requestId = "req_auth",
+                ),
+            )
+            val failedResult = examples.resultV2.copy(jobId = "job_failed", resultVersion = 2L)
+            val failedSnapshot = AiJobSnapshot(
+                jobId = "job_failed",
+                status = failedStatus,
+                source = AiSourceIdentity.from(failedResult),
+                result = failedResult,
+                resultVersion = 2L,
+                resultSyncPending = false,
+                updatedAtMs = 1L,
+            )
+            cloud.response = {
+                AiCallResult.Success(
+                    cloudLookup(
+                        liveId,
+                        status = AiLiveLookupStatus.Failed,
+                        jobId = "job_failed",
+                        jobStatus = AiJobState.Failed,
+                        revision = 13L,
+                        resultVersion = 2L,
+                        result = failedResult,
+                        snapshot = failedSnapshot,
+                    ),
+                )
+            }
+            h.vm.onEvent(AiEvent.CheckCloudHistory(liveId, "project-failed"))
+            settle()
+            val failed = h.vm.uiState.value
+            assertEquals(AiScreen.Partial, failed.screen)
+            assertEquals("job_failed", failed.job.jobId)
+            assertEquals(AiJobState.Failed, failed.job.status?.status)
+            assertEquals(AiErrorCodes.AuthorizationScopeMismatch, failed.job.status?.error?.code)
+            assertEquals(2L, failed.job.resultVersion)
+            assertNotNull("失败状态仍应保留已发布结果", failed.job.result)
+            assertEquals(AiCloudRecoveryPhase.Restored, failed.cloud.phase)
+            assertEquals("已从云端恢复失败任务状态", failed.cloud.message)
+            assertEquals(1, cloud.lookupCalls)
             assertEquals(0, cloud.createCalls)
             assertEquals(0, cloud.declareCalls)
             assertEquals(0, cloud.completeCalls)

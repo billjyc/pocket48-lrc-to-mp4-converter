@@ -587,6 +587,8 @@ def main():
             "worker_log_scope_mismatch_count": (main_sb.logs / "worker.log").read_text(encoding="utf-8", errors="ignore").count("authorization_scope_mismatch"),
         }
         results_after = {r["result_version"]: r["payload_sha256"] for r in host_legacy_gate["db"]["results"]}
+        assert legacy_gate["canReanalyzeHighlights"] is False
+        assert legacy_gate["repositoryRejected"] is True
         assert legacy_gate["reanalyzeRejected"] is True
         assert legacy_gate["reanalyzeHttpStatus"] == 403
         assert legacy_gate["reanalyzeErrorCode"] == "authorization_scope_mismatch"
@@ -611,12 +613,63 @@ def main():
             "legacy_gate_reanalysis": legacy_gate,
             "host_legacy_gate_reanalysis": host_legacy_gate,
             "legacy_gate_reanalysis_fix": {
-                "observed": "legacy v1 授权不包含 highlight_reanalysis；API 在入队前直接 403 authorization_scope_mismatch 拒绝，未创建 queued 任务",
+                "observed": "legacy v1 授权不包含 highlight_reanalysis；能力未宣告且 API 在入队前直接 403 authorization_scope_mismatch 拒绝，未创建 queued 任务",
+                "canReanalyzeHighlights": legacy_gate["canReanalyzeHighlights"],
+                "repositoryRejected": legacy_gate["repositoryRejected"],
                 "reanalyzeRejected": legacy_gate["reanalyzeRejected"],
                 "scopeMismatchLogged": host_legacy_gate["worker_log_scope_mismatch_count"],
                 "providerCalls": host_legacy_gate["provider_calls"],
                 "resultVersionsUnchanged": results_after == results_before,
             },
+        })
+
+        print("== main legacy-gate restart: restart API + Worker and re-query completed result")
+        main_sb.stop("api"); main_sb.stop("worker")
+        time.sleep(0.4)
+        main_sb.start_api(); main_sb.start_worker()
+        main_sb.reset_provider_counts(); main_sb.reset_proxy_log()
+        legacy_restart = run_phase(
+            main_sb,
+            "legacyGateAfterRestartStillCompleted",
+            "legacy-gate-restart",
+            extra2,
+            "legacy-gate-restart.json",
+        )
+        host_legacy_restart = {
+            "provider_calls": main_sb.provider_counts(),
+            "proxy": {
+                "upload_grant": main_sb.proxy_count("POST", "/uploads/audio"),
+                "create_job": main_sb.proxy_count("POST", "/analysis-jobs"),
+                "reanalyze": main_sb.proxy_count_prefix("POST", "/api/mobile/v1/analysis-jobs/"),
+                "by_live": main_sb.proxy_count_prefix("GET", "/api/mobile/v1/analysis-jobs/by-live/"),
+                "review_get": main_sb.proxy_count("GET", f"/analysis-jobs/{p1['jobId']}/highlight-reviews"),
+                "review_put": main_sb.proxy_count_prefix("PUT", f"/api/mobile/v1/analysis-jobs/{p1['jobId']}/highlight-reviews/"),
+            },
+            "db": main_sb.db_summary(),
+        }
+        legacy_restart_results = {
+            r["result_version"]: r["payload_sha256"]
+            for r in host_legacy_restart["db"]["results"]
+        }
+        assert legacy_restart["canReanalyzeHighlights"] is False
+        assert legacy_restart["lookupStatus"] == "completed"
+        assert legacy_restart["jobStatus"] == "completed"
+        assert legacy_restart["resultVersion"] == p1["resultVersion"]
+        assert legacy_restart["highlightsPreserved"] is True
+        assert host_legacy_restart["provider_calls"] == {}
+        assert host_legacy_restart["proxy"]["upload_grant"] == 0
+        assert host_legacy_restart["proxy"]["create_job"] == 0
+        assert host_legacy_restart["proxy"]["reanalyze"] == 0
+        assert host_legacy_restart["proxy"]["by_live"] >= 1
+        assert host_legacy_restart["proxy"]["review_put"] == 0
+        assert host_legacy_restart["db"]["jobs_count"] == 1
+        assert host_legacy_restart["db"]["jobs"][0]["state"] == "completed"
+        assert host_legacy_restart["db"]["jobs"][0]["result_version"] == p1["resultVersion"]
+        assert legacy_restart_results == results_before
+        assert host_legacy_restart["db"]["reviews"] == before_legacy["reviews"]
+        report["main"].update({
+            "legacy_gate_restart": legacy_restart,
+            "host_legacy_gate_restart": host_legacy_restart,
         })
 
         print("== main review conflict: two devices concurrently edit the same review")
@@ -865,6 +918,7 @@ def main():
             "db": re_sb.db_summary(),
         }
         results_after = {r["result_version"]: r["payload_sha256"] for r in host_reanalysis["db"]["results"]}
+        assert reanalysis["canReanalyzeHighlights"] is True
         assert reanalysis["newResultVersion"] > reanalysis["baseResultVersion"]
         for version, digest in results_before.items():
             assert results_after.get(version) == digest, f"old result v{version} changed/removed"
@@ -899,6 +953,69 @@ def main():
             "results_before": results_before,
             "results_after": results_after,
         }
+
+        print("== reanalysis: restart API/Worker and re-verify final v3 state")
+        re_sb.stop("api"); re_sb.stop("worker")
+        time.sleep(0.4)
+        re_sb.start_api(); re_sb.start_worker()
+        re_sb.reset_provider_counts(); re_sb.reset_proxy_log()
+        extra_re_restart = {
+            **extra_re,
+            "ai04ExpectedBaseResultVersion": str(rp1["resultVersion"]),
+            "ai04ExpectedNewResultVersion": str(reanalysis["newResultVersion"]),
+        }
+        re_restart = run_phase(
+            re_sb,
+            "reanalysisAfterRestartKeepsNewVersionAndHistory",
+            "reanalysis-restart",
+            extra_re_restart,
+            "reanalysis-restart.json",
+        )
+        host_re_restart = {
+            "provider_calls": re_sb.provider_counts(),
+            "proxy": {
+                "upload_grant": re_sb.proxy_count("POST", "/uploads/audio"),
+                "create_job": re_sb.proxy_count("POST", "/analysis-jobs"),
+                "reanalyze": re_sb.proxy_count_prefix("POST", "/api/mobile/v1/analysis-jobs/"),
+                "by_live": re_sb.proxy_count_prefix("GET", "/api/mobile/v1/analysis-jobs/by-live/"),
+                "review_get": re_sb.proxy_count("GET", f"/analysis-jobs/{rp1['jobId']}/highlight-reviews"),
+                "review_put": re_sb.proxy_count_prefix("PUT", f"/api/mobile/v1/analysis-jobs/{rp1['jobId']}/highlight-reviews/"),
+            },
+            "db": re_sb.db_summary(),
+        }
+        restart_results = {
+            r["result_version"]: r["payload_sha256"]
+            for r in host_re_restart["db"]["results"]
+        }
+        assert re_restart["canReanalyzeHighlights"] is True
+        assert re_restart["lookupStatus"] == "completed"
+        assert re_restart["jobStatus"] == "completed"
+        assert re_restart["jobId"] == rp1["jobId"]
+        assert re_restart["resultVersion"] == reanalysis["newResultVersion"]
+        assert re_restart["syncStatus"] == "completed"
+        assert re_restart["reviewResultVersion"] == reanalysis["newResultVersion"]
+        assert re_restart["reviewBaseVersion"] == rp1["resultVersion"]
+        assert re_restart["reviewEditedStartMs"] == rp1["editedStartMs"]
+        assert re_restart["reviewEditedEndMs"] == rp1["editedEndMs"]
+        assert re_restart["reviewStatus"] == "adopted"
+        assert host_re_restart["provider_calls"] == {}
+        assert host_re_restart["proxy"]["upload_grant"] == 0
+        assert host_re_restart["proxy"]["create_job"] == 0
+        assert host_re_restart["proxy"]["reanalyze"] == 0
+        assert host_re_restart["proxy"]["by_live"] >= 1
+        assert host_re_restart["proxy"]["review_get"] >= 1
+        assert host_re_restart["proxy"]["review_put"] == 0
+        assert restart_results == results_after
+        assert host_re_restart["db"]["jobs_count"] == 1
+        assert host_re_restart["db"]["jobs"][0]["state"] == "completed"
+        assert host_re_restart["db"]["jobs"][0]["result_version"] == reanalysis["newResultVersion"]
+        for key in ("spent_micros", "reserved_micros", "unknown_micros"):
+            assert host_re_restart["db"]["budget"][key] == host_reanalysis["db"]["budget"][key]
+        assert host_re_restart["db"]["reviews"] == migrated_reviews
+        report["reanalysis"].update({
+            "restart": re_restart,
+            "host_restart": host_re_restart,
+        })
     finally:
         re_sb.stop("api"); re_sb.stop("worker"); re_sb.stop("proxy")
         time.sleep(0.5)
@@ -916,7 +1033,10 @@ def main():
         "review_recovered_after_uninstall": report["main"]["phase2"]["localReviewRecovered"],
         "cloud_review_recovered_after_uninstall": report["main"]["phase2"]["cloudReviewRecovered"],
         "review_conflict_final": report["main"]["review_conflict"]["finalEditedStartMs"],
+        "legacy_capability_reanalysis_enabled": report["main"]["legacy_gate_reanalysis"]["canReanalyzeHighlights"],
         "legacy_reanalysis_rejected": report["main"]["legacy_gate_reanalysis"]["reanalyzeRejected"],
+        "legacy_restart_completed": report["main"]["legacy_gate_restart"]["lookupStatus"],
+        "grant_restart_version": report["reanalysis"]["restart"]["resultVersion"],
         "review_migrated_after_reanalysis": report["reanalysis"]["reanalysis"]["reviewMigrated"],
         "pending_phase": report["pending"]["phase2"]["jobStatus"],
         "pending_provider_calls": report["pending"]["host_worker_complete"]["provider_calls"],

@@ -1099,7 +1099,7 @@ internal fun AiReanalysisScreen(
         !outcomeLocked && !reanalysis.verifyingOutcome
     val canReuse = canReuseDanmakuOnReanalysis(state)
     val submitEnabled = result != null && !reanalysis.submitting && state.gate.canReanalyzeHighlights &&
-        !outcomeLocked && !reanalysis.verifyingOutcome
+        !outcomeLocked && !reanalysis.verifyingOutcome && !reanalysis.authorizationRejected
     WorkspaceScaffold(
         title = "调整高光偏好",
         onBack = { onEvent(AiEvent.Back) },
@@ -1152,6 +1152,14 @@ internal fun AiReanalysisScreen(
                     AiNotice(
                         title = "保留当前结果",
                         text = "基于版本 ${result?.resultVersion ?: 0} 修改推荐偏好，不会自动重新分析；新结果成功前旧结果始终保留。",
+                    )
+                }
+                if (!state.gate.canReanalyzeHighlights) {
+                    AiNotice(
+                        title = "当前授权不支持重新推荐",
+                        text = "当前服务或授权策略未开放高光重新推荐，已保留现有分析与审核结果。",
+                        tone = AiNoticeTone.Warning,
+                        modifier = Modifier.testTag("ai-reanalysis-authorization-unavailable"),
                     )
                 }
                 AiCard {

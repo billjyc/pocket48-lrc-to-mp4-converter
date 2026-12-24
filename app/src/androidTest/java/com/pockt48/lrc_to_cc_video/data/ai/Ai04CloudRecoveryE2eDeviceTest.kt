@@ -30,6 +30,7 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiHighlightReview
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobSnapshot
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobState
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLiveLookupStatus
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLoginRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiPreferences
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiProjectBinding
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReanalysisRequest
@@ -692,15 +693,46 @@ class Ai04CloudRecoveryE2eDeviceTest {
         val liveId = requireArg("ai04LiveId")
         val expectedJobId = requireArg("ai04ExpectedJobId")
         val baseVersion = requireArg("ai04ExpectedResultVersion").toLong()
+        val expectedEditedStart = arg("ai04ExpectedEditedStartMs")?.toLong()
+        val expectedEditedEnd = arg("ai04ExpectedEditedEndMs")?.toLong()
+        val user = arg("ai04User") ?: "alice"
+        val password = requireArg("ai04Password")
         val api = api()
         val repo = repository(api)
-        login(repo, arg("ai04User") ?: "alice", requireArg("ai04Password"))
+        login(repo, user, password)
+        val capabilities = repo.refreshCapabilities().requireSuccess("刷新能力")
+        val capabilityReanalysis = repo.capabilities.value.gate.canReanalyzeHighlights
+        assertFalse("Legacy 策略不得宣告 highlight_reanalysis 能力", capabilityReanalysis)
+        assertTrue("Legacy 策略仍应保留高光能力", capabilities.features.contains("highlights"))
         val before = repo.lookupByLive(liveId).requireSuccess("重新分析前查询")
         assertEquals(AiLiveLookupStatus.Completed, before.status)
         assertEquals(baseVersion, before.resultVersion)
-        val response = repo.reanalyzeHighlights(
+        // Android 门禁必须本地拒绝，不发送请求、不进入等待或排队。
+        val repoResponse = repo.reanalyzeHighlights(
             jobId = expectedJobId,
-            operationId = "ai04-legacy-reanalyze-${UUID.randomUUID()}",
+            operationId = "ai04-legacy-repo-${UUID.randomUUID()}",
+            request = AiReanalysisRequest(
+                baseResultVersion = baseVersion,
+                preferences = AiPreferences(reviewBudget = AiReviewBudget.Standard),
+                danmaku = AiDanmaku.None,
+                allowPaidScan = false,
+            ),
+        )
+        val repoFailure = repoResponse as? AiCallResult.Failure
+        assertNotNull("Legacy 能力缺失时 Android 应本地拒绝", repoFailure)
+        assertTrue(
+            "应为能力门禁拒绝：${repoFailure!!.failure}",
+            repoFailure.failure is AiFailure.CapabilityDisabled,
+        )
+        // 直接调用 API 验证后端入队前同样返回稳定的 403 业务错误。
+        val rawApi = api()
+        val token = rawApi.login(server(), AiLoginRequest(user, password))
+            .requireSuccess("原始登录").accessToken
+        val response = rawApi.reanalyzeHighlights(
+            server = server(),
+            accessToken = token,
+            jobId = expectedJobId,
+            idempotencyKey = "ai04-legacy-raw-${UUID.randomUUID()}",
             request = AiReanalysisRequest(
                 baseResultVersion = baseVersion,
                 preferences = AiPreferences(reviewBudget = AiReviewBudget.Standard),
@@ -727,10 +759,19 @@ class Ai04CloudRecoveryE2eDeviceTest {
         assertEquals(AiJobState.Completed, afterValue.jobStatus)
         assertEquals(baseVersion, afterValue.resultVersion)
         assertNotNull("原有 completed 结果必须保留", afterValue.result)
+        if (expectedEditedStart != null && expectedEditedEnd != null) {
+            val reviews = repo.highlightReviews(expectedJobId).requireSuccess("Legacy 拒绝后读取审核")
+            val restored = reviews.reviews.firstOrNull()
+            assertEquals(AiTimeRange(expectedEditedStart, expectedEditedEnd), restored?.edited)
+            assertEquals(AiReviewStatus.Adopted, restored?.status)
+        }
         val data = evidence("legacy-gate-evidence.json").apply {
             put("liveId", liveId)
             put("jobId", expectedJobId)
             put("baseResultVersion", baseVersion)
+            put("canReanalyzeHighlights", capabilityReanalysis)
+            put("repositoryRejected", true)
+            put("repositoryRejectedCode", "CapabilityDisabled")
             put("reanalyzeRejected", true)
             put("reanalyzeHttpStatus", apiFailure.status)
             put("reanalyzeErrorCode", apiFailure.error.code)
@@ -746,6 +787,56 @@ class Ai04CloudRecoveryE2eDeviceTest {
     }
 
     @Test
+    fun legacyGateAfterRestartStillCompleted(): Unit = runBlocking {
+        phase("legacy-gate-restart")
+        val liveId = requireArg("ai04LiveId")
+        val expectedJobId = requireArg("ai04ExpectedJobId")
+        val expectedVersion = requireArg("ai04ExpectedResultVersion").toLong()
+        val expectedSummary = arg("ai04ExpectedSummaryHash")
+        val expectedEditedStart = arg("ai04ExpectedEditedStartMs")?.toLong()
+        val expectedEditedEnd = arg("ai04ExpectedEditedEndMs")?.toLong()
+        val api = api()
+        val repo = repository(api)
+        login(repo, arg("ai04User") ?: "alice", requireArg("ai04Password"))
+        repo.refreshCapabilities().requireSuccess("重启后刷新能力")
+        val capabilityReanalysis = repo.capabilities.value.gate.canReanalyzeHighlights
+        assertFalse("Legacy 重启后仍不得宣告重分析能力", capabilityReanalysis)
+        val lookup = repo.lookupByLive(liveId).requireSuccess("Legacy 重启后按直播 ID 查询")
+        assertEquals(AiLiveLookupStatus.Completed, lookup.status)
+        assertEquals(expectedJobId, lookup.jobId)
+        assertEquals(expectedVersion, lookup.resultVersion)
+        val snapshot = requireNotNull(lookup.snapshot) { "重启后缺少快照" }
+        assertEquals(AiJobState.Completed, snapshot.status.status)
+        assertTrue("原有高光结果必须保留", (lookup.result?.highlights ?: emptyList()).isNotEmpty())
+        if (expectedSummary != null) {
+            val (_, summaryHash, _) = resultHashes(snapshot)
+            assertEquals(expectedSummary, summaryHash)
+        }
+        val synced = repo.syncJob(expectedJobId).requireSuccess("Legacy 重启后同步任务")
+        assertEquals(AiJobState.Completed, synced.status.status)
+        assertEquals(expectedVersion, synced.latestResultVersion)
+        if (expectedEditedStart != null && expectedEditedEnd != null) {
+            val reviews = repo.highlightReviews(expectedJobId).requireSuccess("Legacy 重启后读取审核")
+            val restored = reviews.reviews.firstOrNull()
+            assertNotNull("原有审核记录必须保留", restored)
+            assertEquals(AiTimeRange(expectedEditedStart, expectedEditedEnd), restored!!.edited)
+            assertEquals(AiReviewStatus.Adopted, restored.status)
+        }
+        val data = evidence("legacy-gate-restart-evidence.json").apply {
+            put("liveId", liveId)
+            put("jobId", lookup.jobId)
+            put("resultVersion", lookup.resultVersion)
+            put("canReanalyzeHighlights", capabilityReanalysis)
+            put("lookupStatus", lookup.status.wireValue)
+            put("jobStatus", lookup.jobStatus?.wireValue)
+            put("syncStatus", synced.status.status.wireValue)
+            put("highlightsPreserved", true)
+        }
+        writeEvidence("legacy-gate-restart-evidence.json", data)
+        println("AI04_LEGACY_GATE_RESTART_OK " + data.toString())
+    }
+
+    @Test
     fun explicitReanalysisGeneratesNewVersionAndKeepsOld(): Unit = runBlocking {
         phase("reanalysis")
         val liveId = requireArg("ai04LiveId")
@@ -756,6 +847,9 @@ class Ai04CloudRecoveryE2eDeviceTest {
         val api = api()
         val repo = repository(api)
         login(repo, arg("ai04User") ?: "alice", requireArg("ai04Password"))
+        repo.refreshCapabilities().requireSuccess("刷新 Grant 能力")
+        val capabilityReanalysis = repo.capabilities.value.gate.canReanalyzeHighlights
+        assertTrue("Grant 策略应开放 highlight_reanalysis 能力", capabilityReanalysis)
         // 默认恢复不触发重新分析
         val before = repo.lookupByLive(liveId).requireSuccess("重新分析前查询")
         assertEquals(AiLiveLookupStatus.Completed, before.status)
@@ -795,6 +889,7 @@ class Ai04CloudRecoveryE2eDeviceTest {
             put("jobId", lookup.jobId)
             put("baseResultVersion", baseVersion)
             put("newResultVersion", lookup.resultVersion)
+            put("canReanalyzeHighlights", capabilityReanalysis)
             put("reanalysisStatus", status.status.wireValue)
             put("finalStatus", after.status.status.wireValue)
             put("reviewMigrated", true)
@@ -807,6 +902,61 @@ class Ai04CloudRecoveryE2eDeviceTest {
         }
         writeEvidence("reanalysis-evidence.json", data)
         println("AI04_REANALYSIS_OK " + data.toString())
+    }
+
+    @Test
+    fun reanalysisAfterRestartKeepsNewVersionAndHistory(): Unit = runBlocking {
+        phase("reanalysis-restart")
+        val liveId = requireArg("ai04LiveId")
+        val expectedJobId = requireArg("ai04ExpectedJobId")
+        val baseVersion = requireArg("ai04ExpectedBaseResultVersion").toLong()
+        val expectedNewVersion = requireArg("ai04ExpectedNewResultVersion").toLong()
+        val expectedEditedStart = requireArg("ai04ExpectedEditedStartMs").toLong()
+        val expectedEditedEnd = requireArg("ai04ExpectedEditedEndMs").toLong()
+        val api = api()
+        val repo = repository(api)
+        login(repo, arg("ai04User") ?: "alice", requireArg("ai04Password"))
+        repo.refreshCapabilities().requireSuccess("重启后刷新 Grant 能力")
+        val capabilityReanalysis = repo.capabilities.value.gate.canReanalyzeHighlights
+        assertTrue("Grant 策略重启后仍应开放重分析能力", capabilityReanalysis)
+        val lookup = repo.lookupByLive(liveId).requireSuccess("Grant 重启后按直播 ID 查询")
+        assertEquals(AiLiveLookupStatus.Completed, lookup.status)
+        assertEquals(expectedJobId, lookup.jobId)
+        assertEquals(expectedNewVersion, lookup.resultVersion)
+        val snapshot = requireNotNull(lookup.snapshot) { "重启后缺少快照" }
+        assertEquals(AiJobState.Completed, snapshot.status.status)
+        assertEquals(expectedNewVersion, snapshot.status.resultVersion)
+        assertTrue("新版本高光结果必须存在", (lookup.result?.highlights ?: emptyList()).isNotEmpty())
+        val cloudReviews = repo.highlightReviews(expectedJobId).requireSuccess("Grant 重启后读取云端审核")
+        assertEquals(expectedNewVersion, cloudReviews.resultVersion)
+        val migrated = cloudReviews.reviews.firstOrNull()
+        assertNotNull("重启后迁移后的审核记录必须保留", migrated)
+        assertEquals(AiTimeRange(expectedEditedStart, expectedEditedEnd), migrated!!.edited)
+        assertEquals(AiReviewStatus.Adopted, migrated.status)
+        assertEquals(expectedNewVersion, migrated.resultVersion)
+        assertEquals(baseVersion, migrated.baseResultVersion)
+        assertTrue("重启后审核版本不得回退", migrated.reviewVersion >= 2L)
+        val synced = repo.syncJob(expectedJobId).requireSuccess("Grant 重启后同步任务")
+        assertEquals(AiJobState.Completed, synced.status.status)
+        assertEquals(expectedNewVersion, synced.latestResultVersion)
+        val data = evidence("reanalysis-restart-evidence.json").apply {
+            put("liveId", liveId)
+            put("jobId", lookup.jobId)
+            put("baseResultVersion", baseVersion)
+            put("resultVersion", lookup.resultVersion)
+            put("canReanalyzeHighlights", capabilityReanalysis)
+            put("lookupStatus", lookup.status.wireValue)
+            put("jobStatus", lookup.jobStatus?.wireValue)
+            put("syncStatus", synced.status.status.wireValue)
+            put("reviewResultVersion", migrated.resultVersion)
+            put("reviewBaseVersion", migrated.baseResultVersion)
+            put("reviewVersion", migrated.reviewVersion)
+            put("reviewEditedStartMs", migrated.edited?.startMs)
+            put("reviewEditedEndMs", migrated.edited?.endMs)
+            put("reviewStatus", migrated.status.wire)
+        }
+        writeEvidence("reanalysis-restart-evidence.json", data)
+        println("AI04_REANALYSIS_RESTART_OK " + data.toString())
     }
 
     @Test

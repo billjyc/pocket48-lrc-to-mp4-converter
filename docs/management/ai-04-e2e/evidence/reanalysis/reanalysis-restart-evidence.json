@@ -1,0 +1,19 @@
+{
+  "device": "OPPO PGFM10",
+  "sdk": 36,
+  "phase": "reanalysis-restart",
+  "liveId": "1341159893559480320",
+  "jobId": "job_5d93cbc934e772ad9a243f5ef5754e99",
+  "baseResultVersion": 2,
+  "resultVersion": 3,
+  "canReanalyzeHighlights": true,
+  "lookupStatus": "completed",
+  "jobStatus": "completed",
+  "syncStatus": "completed",
+  "reviewResultVersion": 3,
+  "reviewBaseVersion": 2,
+  "reviewVersion": 2,
+  "reviewEditedStartMs": 1500,
+  "reviewEditedEndMs": 4500,
+  "reviewStatus": "adopted"
+}
