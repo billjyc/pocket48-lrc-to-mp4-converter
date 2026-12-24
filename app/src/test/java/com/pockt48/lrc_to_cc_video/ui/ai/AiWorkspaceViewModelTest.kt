@@ -128,7 +128,6 @@ class AiWorkspaceViewModelTest {
         val highlights = listOf(examples.resultV2.highlights.first(), extra)
         return examples.copy(
             resultV2 = examples.resultV2.copy(highlights = highlights),
-            result = examples.result.copy(highlights = highlights),
         )
     }
     private val serverInput = "https://api.example.com"
@@ -3546,6 +3545,14 @@ class AiWorkspaceViewModelTest {
         runCurrent()
     }
 
+    private fun TestScope.runUntil(message: String, condition: () -> Boolean) {
+        repeat(200) {
+            if (condition()) return
+            runCurrent()
+        }
+        assertTrue(message, condition())
+    }
+
     private class CloudReviewRepository(
         private val delegate: AiRepository,
     ) : AiRepository by delegate {
@@ -3556,8 +3563,16 @@ class AiWorkspaceViewModelTest {
             val request: AiCloudReviewUpdate,
         )
 
+        data class BatchCall(
+            val jobId: String,
+            val requestId: String,
+            val request: AiCloudReviewBatchUpdate,
+        )
+
         val getCalls = mutableListOf<String>()
         val putCalls = mutableListOf<PutCall>()
+        val batchCalls = mutableListOf<BatchCall>()
+        var batchResponder: (suspend (BatchCall) -> AiCallResult<AiCloudReviewSnapshot>)? = null
         var updateOnline = true
         var getResponse: suspend (String) -> AiCallResult<AiCloudReviewSnapshot> = { jobId ->
             AiCallResult.Success(AiCloudReviewSnapshot(jobId = jobId, resultVersion = 2L, reviews = emptyList()))
@@ -3598,6 +3613,9 @@ class AiWorkspaceViewModelTest {
             requestId: String,
             request: AiCloudReviewBatchUpdate,
         ): AiCallResult<AiCloudReviewSnapshot> {
+            val batchCall = BatchCall(jobId, requestId, request)
+            batchCalls += batchCall
+            batchResponder?.let { return it(batchCall) }
             val results = ArrayList<AiCloudHighlightReview>(request.reviews.size)
             for (item in request.reviews) {
                 val update = AiCloudReviewUpdate(
@@ -3622,6 +3640,60 @@ class AiWorkspaceViewModelTest {
                 ),
             )
         }
+    }
+
+    private class ReviewServer(
+        val jobId: String = "job_demo",
+        var resultVersion: Long = 2L,
+    ) {
+        val reviews = LinkedHashMap<String, AiCloudHighlightReview>()
+        private val idempotency = HashMap<String, AiCloudReviewBatchUpdate>()
+
+        fun snapshot(): AiCloudReviewSnapshot =
+            AiCloudReviewSnapshot(jobId, resultVersion, reviews.values.toList())
+
+        fun apply(call: CloudReviewRepository.BatchCall): AiCallResult<AiCloudReviewSnapshot> {
+            if (call.jobId != jobId) {
+                return AiCallResult.Failure(AiFailure.InvalidResponse("任务 ID 不一致"))
+            }
+            val replay = idempotency[call.requestId]
+            if (replay != null) {
+                return if (replay == call.request) {
+                    AiCallResult.Success(snapshot())
+                } else {
+                    conflict(AiErrorCodes.IdempotencyConflict)
+                }
+            }
+            if (call.request.baseResultVersion != resultVersion) {
+                return conflict(AiErrorCodes.ResultVersionConflict)
+            }
+            for (item in call.request.reviews) {
+                val expected = reviews[item.highlightId]?.reviewVersion ?: 0L
+                if (item.expectedReviewVersion != expected) {
+                    return conflict(AiErrorCodes.ReviewConflict)
+                }
+            }
+            val now = 100L + reviews.size
+            for (item in call.request.reviews) {
+                val existing = reviews[item.highlightId]
+                reviews[item.highlightId] = AiCloudHighlightReview(
+                    highlightId = item.highlightId,
+                    status = item.status,
+                    edited = item.edited,
+                    baseResultVersion = call.request.baseResultVersion,
+                    resultVersion = resultVersion,
+                    reviewVersion = (existing?.reviewVersion ?: 0L) + 1L,
+                    updatedAtMs = now,
+                )
+            }
+            idempotency[call.requestId] = call.request
+            return AiCallResult.Success(snapshot())
+        }
+
+        private fun conflict(code: String): AiCallResult<AiCloudReviewSnapshot> =
+            AiCallResult.Failure(
+                AiFailure.Api(409, AiErrorInfo(code, "冲突", false, "req_conflict")),
+            )
     }
 
     private class CloudLookupRepository(
@@ -4137,6 +4209,511 @@ class AiWorkspaceViewModelTest {
             assertEquals(AiReviewStatus.Rejected, state.reviews["h2"]?.status)
             assertEquals(3L, state.reviews["h1"]?.reviewVersion)
             assertEquals(4L, state.reviews["h2"]?.reviewVersion)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun inFlightReviewSyncSuccessPreservesNewerLocalEditAndContinuesUpload() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            lateinit var cloud: CloudReviewRepository
+            val server = ReviewServer()
+            val h = newHarness(
+                wrapRepository = { base -> CloudReviewRepository(base).also { cloud = it } },
+            )
+            settle()
+            cloud.getResponse = { AiCallResult.Success(server.snapshot()) }
+            val firstEntered = CompletableDeferred<Unit>()
+            val releaseFirst = CompletableDeferred<Unit>()
+            val secondEntered = CompletableDeferred<Unit>()
+            val releaseSecond = CompletableDeferred<Unit>()
+            var callIndex = 0
+            cloud.batchResponder = { call ->
+                when (callIndex++) {
+                    0 -> {
+                        firstEntered.complete(Unit)
+                        releaseFirst.await()
+                    }
+                    1 -> {
+                        secondEntered.complete(Unit)
+                        releaseSecond.await()
+                    }
+                }
+                server.apply(call)
+            }
+            h.assets.nextFingerprint = "demo-fingerprint"
+            reachResults(h)
+            val highlight = h.vm.uiState.value.job.result!!.highlights.first()
+
+            h.vm.onEvent(AiEvent.OpenReview(highlight.id))
+            settle()
+            h.vm.onEvent(AiEvent.ReviewStartChanged("1.500"))
+            h.vm.onEvent(AiEvent.ReviewEndChanged("4.500"))
+            h.vm.onEvent(AiEvent.SaveReviewAdopt)
+            runUntil("第一次审核应发出同步请求") { firstEntered.isCompleted }
+            val firstPendingId = requireNotNull(h.vm.uiState.value.review.reviews[highlight.id]?.pendingRequestId)
+            assertEquals(
+                AiTimeRange(1_500L, 4_500L),
+                h.vm.uiState.value.review.reviews[highlight.id]?.edited,
+            )
+            assertEquals(1, cloud.batchCalls.size)
+            val firstCall = cloud.batchCalls.single()
+
+            // 第一次响应尚未返回时，用户再次修改为 1700–4300ms。
+            h.vm.onEvent(AiEvent.OpenReview(highlight.id))
+            settle()
+            h.vm.onEvent(AiEvent.ReviewStartChanged("1.700"))
+            h.vm.onEvent(AiEvent.ReviewEndChanged("4.300"))
+            h.vm.onEvent(AiEvent.SaveReviewAdopt)
+            runUntil("第二次本地审核应保存完成") {
+                val review = h.vm.uiState.value.review.reviews[highlight.id]
+                review?.edited == AiTimeRange(1_700L, 4_300L) &&
+                    review.pendingSync &&
+                    !h.vm.uiState.value.review.saving
+            }
+            val secondPendingId = requireNotNull(h.vm.uiState.value.review.reviews[highlight.id]?.pendingRequestId)
+            assertTrue("新的编辑应生成新的幂等键", secondPendingId != firstPendingId)
+            assertEquals("在途期间不应发出第二次请求", 1, cloud.batchCalls.size)
+
+            // 返回第一次同步成功响应：不得覆盖最新本地编辑，且应继续同步最新修改。
+            releaseFirst.complete(Unit)
+            runUntil("第一次响应后应继续同步最新修改") { secondEntered.isCompleted }
+            val afterFirst = requireNotNull(h.vm.uiState.value.review.reviews[highlight.id])
+            assertEquals(AiTimeRange(1_700L, 4_300L), afterFirst.edited)
+            assertEquals(AiReviewStatus.Adopted, afterFirst.status)
+            assertTrue(afterFirst.pendingSync)
+            assertEquals(1L, afterFirst.reviewVersion)
+            assertEquals(secondPendingId, afterFirst.pendingRequestId)
+            assertEquals(2, cloud.batchCalls.size)
+            val secondCall = cloud.batchCalls[1]
+            assertTrue("第二次请求应使用新的幂等键", secondCall.requestId != firstCall.requestId)
+            val secondItem = secondCall.request.reviews.single()
+            assertEquals(highlight.id, secondItem.highlightId)
+            assertEquals(1L, secondItem.expectedReviewVersion)
+            assertEquals(AiTimeRange(1_700L, 4_300L), secondItem.edited)
+            assertEquals(AiReviewStatus.Adopted, secondItem.status)
+
+            releaseSecond.complete(Unit)
+            settle()
+            val finalState = h.vm.uiState.value.review
+            val finalReview = requireNotNull(finalState.reviews[highlight.id])
+            assertEquals(AiTimeRange(1_700L, 4_300L), finalReview.edited)
+            assertEquals(AiReviewStatus.Adopted, finalReview.status)
+            assertEquals(2L, finalReview.reviewVersion)
+            assertFalse(finalReview.pendingSync)
+            assertNull(finalReview.pendingRequestId)
+            assertEquals(0, finalState.pendingSyncCount)
+            val cloudReview = requireNotNull(server.reviews[highlight.id])
+            assertEquals(AiTimeRange(1_700L, 4_300L), cloudReview.edited)
+            assertEquals(AiReviewStatus.Adopted, cloudReview.status)
+            assertEquals(2L, cloudReview.reviewVersion)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun inFlightBatchSyncPreservesEditedHighlightAndConfirmsUntouchedRejectedHighlight() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            lateinit var cloud: CloudReviewRepository
+            val reviewStore = FakeReviewStore()
+            val server = ReviewServer()
+            val firstEntered = CompletableDeferred<Unit>()
+            val releaseFirst = CompletableDeferred<Unit>()
+            val h = newHarness(
+                wrapRepository = { base -> CloudReviewRepository(base).also { cloud = it } },
+                reviewStore = reviewStore,
+                fixture = twoHighlightFixture(),
+            )
+            settle()
+            cloud.getResponse = { AiCallResult.Success(server.snapshot()) }
+            var first = true
+            cloud.batchResponder = { call ->
+                if (first) {
+                    first = false
+                    firstEntered.complete(Unit)
+                    releaseFirst.await()
+                }
+                server.apply(call)
+            }
+            val scope = AiAccountScope.of(requireNotNull(AiServiceAddress.parse(serverInput)), "demo")
+            reviewStore.seed(
+                scope,
+                "job_demo",
+                AiSourceIdentity("asset-1", "demo-fingerprint", 901_000L),
+                listOf(
+                    AiHighlightReview(
+                        highlightId = "h1",
+                        original = AiTimeRange(11_000L, 41_000L),
+                        edited = AiTimeRange(1_500L, 4_500L),
+                        status = AiReviewStatus.Adopted,
+                        sourceResultVersion = 2L,
+                        updatedAtMs = 80L,
+                        reviewVersion = 0L,
+                        baseResultVersion = 2L,
+                        pendingSync = true,
+                        pendingRequestId = "op-batch-h1",
+                    ),
+                    AiHighlightReview(
+                        highlightId = "h2",
+                        original = AiTimeRange(50_000L, 80_000L),
+                        status = AiReviewStatus.Rejected,
+                        sourceResultVersion = 2L,
+                        updatedAtMs = 81L,
+                        reviewVersion = 0L,
+                        baseResultVersion = 2L,
+                        pendingSync = true,
+                        pendingRequestId = "op-batch-h2",
+                    ),
+                ),
+            )
+            h.assets.nextFingerprint = "demo-fingerprint"
+            reachResults(h)
+            runUntil("首批次同步应发出") { firstEntered.isCompleted }
+            val firstCall = cloud.batchCalls.single()
+            assertEquals(setOf("h1", "h2"), firstCall.request.reviews.map { it.highlightId }.toSet())
+
+            // 批次在途期间把 h1 修改为 1700–4300ms。
+            h.vm.onEvent(AiEvent.OpenReview("h1"))
+            settle()
+            h.vm.onEvent(AiEvent.ReviewStartChanged("1.700"))
+            h.vm.onEvent(AiEvent.ReviewEndChanged("4.300"))
+            h.vm.onEvent(AiEvent.SaveReviewAdopt)
+            runUntil("h1 的第二次本地编辑应保存") {
+                val review = h.vm.uiState.value.review.reviews["h1"]
+                review?.edited == AiTimeRange(1_700L, 4_300L) &&
+                    review.pendingSync &&
+                    !h.vm.uiState.value.review.saving
+            }
+            val newH1RequestId = requireNotNull(h.vm.uiState.value.review.reviews["h1"]?.pendingRequestId)
+            assertTrue(newH1RequestId != "op-batch-h1")
+
+            releaseFirst.complete(Unit)
+            settle()
+            assertEquals(2, cloud.batchCalls.size)
+            val secondItem = cloud.batchCalls[1].request.reviews.singleOrNull()
+                ?: throw AssertionError("第二次请求应仅包含 h1：${cloud.batchCalls[1].request.reviews.map { it.highlightId }}")
+            assertEquals("h1", secondItem.highlightId)
+            assertEquals(1L, secondItem.expectedReviewVersion)
+            assertEquals(AiTimeRange(1_700L, 4_300L), secondItem.edited)
+            val state = h.vm.uiState.value.review
+            assertEquals(0, state.pendingSyncCount)
+            val h1 = requireNotNull(state.reviews["h1"])
+            assertEquals(AiTimeRange(1_700L, 4_300L), h1.edited)
+            assertEquals(2L, h1.reviewVersion)
+            assertFalse(h1.pendingSync)
+            val h2 = requireNotNull(state.reviews["h2"])
+            assertEquals(AiReviewStatus.Rejected, h2.status)
+            assertNull(h2.edited)
+            assertEquals(1L, h2.reviewVersion)
+            assertFalse(h2.pendingSync)
+            assertEquals(AiTimeRange(1_700L, 4_300L), server.reviews["h1"]?.edited)
+            assertEquals(2L, server.reviews["h1"]?.reviewVersion)
+            assertEquals(AiReviewStatus.Rejected, server.reviews["h2"]?.status)
+            assertEquals(1L, server.reviews["h2"]?.reviewVersion)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun inFlightReviewSyncPreservesStatusChangeFromAdoptToReject() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            lateinit var cloud: CloudReviewRepository
+            val server = ReviewServer()
+            val h = newHarness(
+                wrapRepository = { base -> CloudReviewRepository(base).also { cloud = it } },
+            )
+            settle()
+            cloud.getResponse = { AiCallResult.Success(server.snapshot()) }
+            val firstEntered = CompletableDeferred<Unit>()
+            val releaseFirst = CompletableDeferred<Unit>()
+            var first = true
+            cloud.batchResponder = { call ->
+                if (first) {
+                    first = false
+                    firstEntered.complete(Unit)
+                    releaseFirst.await()
+                }
+                server.apply(call)
+            }
+            h.assets.nextFingerprint = "demo-fingerprint"
+            reachResults(h)
+            val highlight = h.vm.uiState.value.job.result!!.highlights.first()
+            h.vm.onEvent(AiEvent.OpenReview(highlight.id))
+            settle()
+            h.vm.onEvent(AiEvent.ReviewStartChanged("1.500"))
+            h.vm.onEvent(AiEvent.ReviewEndChanged("4.500"))
+            h.vm.onEvent(AiEvent.SaveReviewAdopt)
+            runUntil("接受请求应发出") { firstEntered.isCompleted }
+
+            // 第一次请求返回前，用户把该高光改为拒绝。
+            h.vm.onEvent(AiEvent.OpenReview(highlight.id))
+            settle()
+            h.vm.onEvent(AiEvent.SaveReviewReject)
+            runUntil("拒绝状态应保存到本地") {
+                val review = h.vm.uiState.value.review.reviews[highlight.id]
+                review?.status == AiReviewStatus.Rejected &&
+                    review.pendingSync &&
+                    !h.vm.uiState.value.review.saving
+            }
+            val rejectedEdited = h.vm.uiState.value.review.reviews[highlight.id]?.edited
+            releaseFirst.complete(Unit)
+            settle()
+            val state = h.vm.uiState.value.review
+            assertEquals(0, state.pendingSyncCount)
+            val local = requireNotNull(state.reviews[highlight.id])
+            assertEquals(AiReviewStatus.Rejected, local.status)
+            assertEquals(rejectedEdited, local.edited)
+            assertEquals(2L, local.reviewVersion)
+            assertFalse(local.pendingSync)
+            assertEquals(2, cloud.batchCalls.size)
+            assertEquals(AiReviewStatus.Adopted, cloud.batchCalls[0].request.reviews.single().status)
+            assertEquals(AiReviewStatus.Rejected, cloud.batchCalls[1].request.reviews.single().status)
+            assertEquals(1L, cloud.batchCalls[1].request.reviews.single().expectedReviewVersion)
+            val cloudReview = requireNotNull(server.reviews[highlight.id])
+            assertEquals(AiReviewStatus.Rejected, cloudReview.status)
+            assertEquals(rejectedEdited, cloudReview.edited)
+            assertEquals(2L, cloudReview.reviewVersion)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun accountSwitchDuringReviewSyncDiscardsLateResponseAndClearsAttempts() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            lateinit var cloud: CloudReviewRepository
+            val server = ReviewServer()
+            val h = newHarness(
+                wrapRepository = { base -> CloudReviewRepository(base).also { cloud = it } },
+            )
+            settle()
+            cloud.getResponse = { AiCallResult.Success(server.snapshot()) }
+            val firstEntered = CompletableDeferred<Unit>()
+            val releaseFirst = CompletableDeferred<Unit>()
+            var first = true
+            cloud.batchResponder = { call ->
+                if (first) {
+                    first = false
+                    firstEntered.complete(Unit)
+                    releaseFirst.await()
+                }
+                server.apply(call)
+            }
+            h.assets.nextFingerprint = "demo-fingerprint"
+            reachResults(h)
+            val highlight = h.vm.uiState.value.job.result!!.highlights.first()
+            h.vm.onEvent(AiEvent.OpenReview(highlight.id))
+            settle()
+            h.vm.onEvent(AiEvent.ReviewStartChanged("1.500"))
+            h.vm.onEvent(AiEvent.ReviewEndChanged("4.500"))
+            h.vm.onEvent(AiEvent.SaveReviewAdopt)
+            runUntil("同步请求应发出") { firstEntered.isCompleted }
+
+            h.vm.onEvent(AiEvent.Logout)
+            settle()
+            h.vm.onEvent(AiEvent.OpenLogin)
+            h.vm.onEvent(AiEvent.UsernameChanged("other"))
+            h.vm.onEvent(AiEvent.PasswordChanged("secret"))
+            h.vm.onEvent(AiEvent.StartLogin)
+            settle()
+            assertEquals("other", h.vm.uiState.value.activeScope?.account)
+            assertNull(h.vm.uiState.value.job.jobId)
+
+            releaseFirst.complete(Unit)
+            settle()
+            val after = h.vm.uiState.value
+            assertEquals("other", after.activeScope?.account)
+            assertNull(after.job.jobId)
+            assertNull(after.job.result)
+            assertTrue(after.review.reviews.isEmpty())
+            assertEquals(0, after.review.pendingSyncCount)
+            assertEquals(1, cloud.batchCalls.size)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun timeoutAfterServerWriteThenNewEditRebasesAndSyncsLatestRange() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            lateinit var cloud: CloudReviewRepository
+            val server = ReviewServer()
+            val h = newHarness(
+                wrapRepository = { base -> CloudReviewRepository(base).also { cloud = it } },
+            )
+            settle()
+            cloud.getResponse = { AiCallResult.Success(server.snapshot()) }
+            val firstApplied = CompletableDeferred<Unit>()
+            var first = true
+            cloud.batchResponder = { call ->
+                val result = server.apply(call)
+                if (first) {
+                    first = false
+                    firstApplied.complete(Unit)
+                    AiCallResult.Failure(AiFailure.Network("timeout"))
+                } else {
+                    result
+                }
+            }
+            h.assets.nextFingerprint = "demo-fingerprint"
+            reachResults(h)
+            val highlight = h.vm.uiState.value.job.result!!.highlights.first()
+            h.vm.onEvent(AiEvent.OpenReview(highlight.id))
+            settle()
+            h.vm.onEvent(AiEvent.ReviewStartChanged("1.500"))
+            h.vm.onEvent(AiEvent.ReviewEndChanged("4.500"))
+            h.vm.onEvent(AiEvent.SaveReviewAdopt)
+            runUntil("超时请求应已写入服务端并返回失败") {
+                firstApplied.isCompleted &&
+                    h.vm.uiState.value.review.reviews[highlight.id]?.pendingSync == true &&
+                    !h.vm.uiState.value.review.saving
+            }
+            repeat(5) { runCurrent() }
+            val afterTimeout = requireNotNull(h.vm.uiState.value.review.reviews[highlight.id])
+            assertTrue(afterTimeout.pendingSync)
+            assertEquals(AiTimeRange(1_500L, 4_500L), afterTimeout.edited)
+            assertEquals(0L, afterTimeout.reviewVersion)
+            assertEquals(1L, server.reviews[highlight.id]?.reviewVersion)
+
+            // 超时后用户继续编辑为 1700–4300ms：不能因冲突刷新被旧云端值覆盖。
+            h.vm.onEvent(AiEvent.OpenReview(highlight.id))
+            settle()
+            h.vm.onEvent(AiEvent.ReviewStartChanged("1.700"))
+            h.vm.onEvent(AiEvent.ReviewEndChanged("4.300"))
+            h.vm.onEvent(AiEvent.SaveReviewAdopt)
+            settle()
+            assertEquals(3, cloud.batchCalls.size)
+            assertEquals(1_700L, cloud.batchCalls[1].request.reviews.single().edited?.startMs)
+            assertEquals(0L, cloud.batchCalls[1].request.reviews.single().expectedReviewVersion)
+            assertEquals(1_700L, cloud.batchCalls[2].request.reviews.single().edited?.startMs)
+            assertEquals(4_300L, cloud.batchCalls[2].request.reviews.single().edited?.endMs)
+            assertEquals(1L, cloud.batchCalls[2].request.reviews.single().expectedReviewVersion)
+            val state = h.vm.uiState.value.review
+            val local = requireNotNull(state.reviews[highlight.id])
+            assertEquals(AiTimeRange(1_700L, 4_300L), local.edited)
+            assertEquals(AiReviewStatus.Adopted, local.status)
+            assertEquals(2L, local.reviewVersion)
+            assertFalse(local.pendingSync)
+            assertEquals(0, state.pendingSyncCount)
+            assertNull(state.error)
+            val cloudReview = requireNotNull(server.reviews[highlight.id])
+            assertEquals(AiTimeRange(1_700L, 4_300L), cloudReview.edited)
+            assertEquals(2L, cloudReview.reviewVersion)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun lostBatchResponseWithChangedPendingSetRecoversWithoutLosingEditsOrReject() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            lateinit var cloud: CloudReviewRepository
+            val reviewStore = FakeReviewStore()
+            val server = ReviewServer()
+            val h = newHarness(
+                wrapRepository = { base -> CloudReviewRepository(base).also { cloud = it } },
+                reviewStore = reviewStore,
+                fixture = twoHighlightFixture(),
+            )
+            settle()
+            cloud.getResponse = { AiCallResult.Success(server.snapshot()) }
+            var loseResponse = true
+            cloud.batchResponder = { call ->
+                val result = server.apply(call)
+                if (loseResponse) {
+                    AiCallResult.Failure(AiFailure.Network("response lost"))
+                } else {
+                    result
+                }
+            }
+            val scope = AiAccountScope.of(requireNotNull(AiServiceAddress.parse(serverInput)), "demo")
+            reviewStore.seed(
+                scope,
+                "job_demo",
+                AiSourceIdentity("asset-1", "demo-fingerprint", 901_000L),
+                listOf(
+                    AiHighlightReview(
+                        highlightId = "h1",
+                        original = AiTimeRange(11_000L, 41_000L),
+                        edited = AiTimeRange(1_500L, 4_500L),
+                        status = AiReviewStatus.Adopted,
+                        sourceResultVersion = 2L,
+                        updatedAtMs = 80L,
+                        reviewVersion = 0L,
+                        baseResultVersion = 2L,
+                        pendingSync = true,
+                        pendingRequestId = "op-lost-h1",
+                    ),
+                    AiHighlightReview(
+                        highlightId = "h2",
+                        original = AiTimeRange(50_000L, 80_000L),
+                        status = AiReviewStatus.Rejected,
+                        sourceResultVersion = 2L,
+                        updatedAtMs = 81L,
+                        reviewVersion = 0L,
+                        baseResultVersion = 2L,
+                        pendingSync = true,
+                        pendingRequestId = "op-lost-h2",
+                    ),
+                ),
+            )
+            h.assets.nextFingerprint = "demo-fingerprint"
+            reachResults(h)
+            runUntil("响应丢失后服务端应已写入两条审核") {
+                server.reviews.size == 2 &&
+                    h.vm.uiState.value.review.pendingSyncCount == 2
+            }
+            repeat(5) { runCurrent() }
+            assertEquals(2, h.vm.uiState.value.review.pendingSyncCount)
+            assertTrue("响应丢失后不应清除本地待同步", cloud.batchCalls.isNotEmpty())
+            assertEquals(1L, server.reviews["h1"]?.reviewVersion)
+            assertEquals(1L, server.reviews["h2"]?.reviewVersion)
+            val callsBeforeEdit = cloud.batchCalls.size
+            val firstBatch = cloud.batchCalls.first()
+
+            // 响应丢失后待同步集合变化：h1 再次修改，生成新的批次键。
+            loseResponse = false
+            h.vm.onEvent(AiEvent.OpenReview("h1"))
+            settle()
+            h.vm.onEvent(AiEvent.ReviewStartChanged("1.700"))
+            h.vm.onEvent(AiEvent.ReviewEndChanged("4.300"))
+            h.vm.onEvent(AiEvent.SaveReviewAdopt)
+            settle()
+            val newCalls = cloud.batchCalls.drop(callsBeforeEdit)
+            assertEquals(2, newCalls.size)
+            val changedBatch = newCalls[0]
+            val finalCall = newCalls[1]
+            assertTrue("待同步集合变化应生成不同批次键", changedBatch.requestId != firstBatch.requestId)
+            assertEquals(2, changedBatch.request.reviews.size)
+            assertEquals(AiReviewStatus.Adopted, changedBatch.request.reviews.first { it.highlightId == "h1" }.status)
+            assertEquals("h1", finalCall.request.reviews.single().highlightId)
+            assertEquals(1L, finalCall.request.reviews.single().expectedReviewVersion)
+            assertEquals(AiTimeRange(1_700L, 4_300L), finalCall.request.reviews.single().edited)
+            val state = h.vm.uiState.value.review
+            assertEquals(0, state.pendingSyncCount)
+            val h1 = requireNotNull(state.reviews["h1"])
+            assertEquals(AiTimeRange(1_700L, 4_300L), h1.edited)
+            assertEquals(AiReviewStatus.Adopted, h1.status)
+            assertEquals(2L, h1.reviewVersion)
+            assertFalse(h1.pendingSync)
+            val h2 = requireNotNull(state.reviews["h2"])
+            assertEquals(AiReviewStatus.Rejected, h2.status)
+            assertNull(h2.edited)
+            assertEquals(1L, h2.reviewVersion)
+            assertFalse(h2.pendingSync)
+            assertEquals(AiTimeRange(1_700L, 4_300L), server.reviews["h1"]?.edited)
+            assertEquals(2L, server.reviews["h1"]?.reviewVersion)
+            assertEquals(AiReviewStatus.Rejected, server.reviews["h2"]?.status)
+            assertEquals(1L, server.reviews["h2"]?.reviewVersion)
         } finally {
             Dispatchers.resetMain()
         }

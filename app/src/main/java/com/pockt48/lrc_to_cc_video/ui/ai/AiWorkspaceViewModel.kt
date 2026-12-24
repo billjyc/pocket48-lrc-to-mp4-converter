@@ -144,6 +144,17 @@ internal class AiWorkspaceViewModel @Inject constructor(
     private var cloudReviewSupported: Boolean? = null
     private var reviewSyncJob: Job? = null
     private var reviewSyncRequested = false
+    /** 近期实际发送到云端的审核请求快照：jobId → highlightId → 请求历史（用于识别超时后服务端已成功的旧请求）。 */
+    private val reviewSyncAttempts = HashMap<String, MutableMap<String, MutableList<ReviewSyncAttempt>>>()
+
+    private data class ReviewSyncAttempt(
+        val highlightId: String,
+        val pendingRequestId: String,
+        val expectedReviewVersion: Long,
+        val baseResultVersion: Long,
+        val status: AiReviewStatus,
+        val edited: AiTimeRange?,
+    )
     /** 当前界面允许展示的导出队列所属任务（账号切换后清空，避免旧账号队列泄露）。 */
     private var queueOwnerJob: String? = null
     /** 冷启动后从审核记录恢复的提交弹幕快照（任务记录未带 request 时保持弹幕同步）。 */
@@ -637,6 +648,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
         reviewSyncJob?.cancel()
         reviewSyncJob = null
         reviewSyncRequested = false
+        reviewSyncAttempts.clear()
         cloudReviewSupportKey = null
         cloudReviewSupported = null
         queueOwnerJob = null
@@ -4056,6 +4068,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
     }
 
     private suspend fun syncPendingReviews(context: ActionContext, jobId: String) {
+        var conflictAttempts = 0
         while (true) {
             if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return
             val result = mutableState.value.job.result ?: return
@@ -4099,6 +4112,22 @@ internal class AiWorkspaceViewModel @Inject constructor(
             } else {
                 reviewBatchRequestId(jobId, pending.mapNotNull { it.pendingRequestId })
             }
+            val attemptMap = reviewSyncAttempts.getOrPut(jobId) { HashMap() }
+            val attemptById = pending.associate { review ->
+                val pendingRequestId = requireNotNull(review.pendingRequestId)
+                val attempt = ReviewSyncAttempt(
+                    highlightId = review.highlightId,
+                    pendingRequestId = pendingRequestId,
+                    expectedReviewVersion = review.reviewVersion,
+                    baseResultVersion = result.resultVersion,
+                    status = review.status,
+                    edited = review.edited,
+                )
+                val history = attemptMap.getOrPut(review.highlightId) { ArrayList() }
+                history += attempt
+                while (history.size > 8) history.removeAt(0)
+                review.highlightId to attempt
+            }
             val outcome = try {
                 repository.updateHighlightReviews(jobId, batchKey, batchRequest)
             } catch (cancelled: CancellationException) {
@@ -4108,8 +4137,10 @@ internal class AiWorkspaceViewModel @Inject constructor(
                 AiCallResult.Failure(AiFailure.LocalStorage("云端审核同步失败"))
             }
             if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return
+            if (mutableState.value.job.result?.resultVersion != result.resultVersion) return
             when (outcome) {
                 is AiCallResult.Success -> {
+                    conflictAttempts = 0
                     noteCloudReviewSupport(context.scope, jobId, true)
                     val snapshot = outcome.value
                     if (snapshot.jobId != jobId) {
@@ -4125,10 +4156,27 @@ internal class AiWorkspaceViewModel @Inject constructor(
                         val cloudReview = cloudById[local.highlightId] ?: return@map local
                         val highlight = result.highlights.firstOrNull { it.id == local.highlightId }
                             ?: return@map local
-                        if (local.pendingSync || cloudReview.reviewVersion >= local.reviewVersion) {
-                            AiHighlightReviewRules.cloudToLocal(cloudReview, highlight, result)
-                        } else {
-                            local
+                        val attempt = attemptById[local.highlightId]
+                        when {
+                            attempt != null && local.pendingSync &&
+                                local.pendingRequestId == attempt.pendingRequestId -> {
+                                // 请求发出后用户未再修改：确认云端结果并清除待同步。
+                                pruneReviewSyncAttempts(attemptMap, local.highlightId, cloudReview.reviewVersion)
+                                AiHighlightReviewRules.cloudToLocal(cloudReview, highlight, result)
+                            }
+                            attempt != null && local.pendingSync -> {
+                                // 请求在途期间用户再次修改：保留最新编辑与幂等键，仅回写已确认的云端版本。
+                                pruneReviewSyncAttempts(attemptMap, local.highlightId, cloudReview.reviewVersion)
+                                local.copy(
+                                    reviewVersion = maxOf(local.reviewVersion, cloudReview.reviewVersion),
+                                    pendingSync = true,
+                                    pendingRequestId = local.pendingRequestId,
+                                )
+                            }
+                            local.pendingSync -> local
+                            cloudReview.reviewVersion >= local.reviewVersion ->
+                                AiHighlightReviewRules.cloudToLocal(cloudReview, highlight, result)
+                            else -> local
                         }
                     }
                     setReviews(
@@ -4147,8 +4195,12 @@ internal class AiWorkspaceViewModel @Inject constructor(
                             return
                         }
                         isReviewConflict(failure) -> {
-                            handleReviewSyncConflict(context, jobId, result)
-                            return
+                            conflictAttempts += 1
+                            if (conflictAttempts > 3) {
+                                setReviewSyncFeedback(context, jobId, error = REVIEW_CONFLICT_MESSAGE)
+                                return
+                            }
+                            if (!handleReviewSyncConflict(context, jobId, result)) return
                         }
                         else -> {
                             setReviewSyncFeedback(context, jobId, message = REVIEW_OFFLINE_MESSAGE)
@@ -4160,11 +4212,33 @@ internal class AiWorkspaceViewModel @Inject constructor(
         }
     }
 
+    private fun reviewAttemptMatches(cloud: AiCloudHighlightReview, attempt: ReviewSyncAttempt): Boolean =
+        cloud.reviewVersion == attempt.expectedReviewVersion + 1 &&
+            cloud.baseResultVersion == attempt.baseResultVersion &&
+            cloud.resultVersion == attempt.baseResultVersion &&
+            cloud.status == attempt.status &&
+            cloud.edited == attempt.edited
+
+    private fun pruneReviewSyncAttempts(
+        attemptMap: MutableMap<String, MutableList<ReviewSyncAttempt>>?,
+        highlightId: String,
+        confirmedVersion: Long,
+    ) {
+        val history = attemptMap?.get(highlightId) ?: return
+        history.removeAll { it.expectedReviewVersion < confirmedVersion }
+        if (history.isEmpty()) attemptMap.remove(highlightId)
+    }
+
+    /**
+     * 冲突刷新：若刷新到的云端记录正是本机此前在途请求（例如超时但服务端已成功写入），
+     * 则保留其后产生的本地新编辑并推进已确认版本；其他设备的较新版本仍优先。
+     * 返回是否仍有待同步记录需要继续上传。
+     */
     private suspend fun handleReviewSyncConflict(
         context: ActionContext,
         jobId: String,
         result: AiAnalysisResult,
-    ) {
+    ): Boolean {
         val refreshed = try {
             repository.highlightReviews(jobId)
         } catch (cancelled: CancellationException) {
@@ -4173,24 +4247,71 @@ internal class AiWorkspaceViewModel @Inject constructor(
             Log.w(TAG, "Could not refresh cloud highlight reviews after conflict", error)
             AiCallResult.Failure(AiFailure.LocalStorage("云端审核读取失败"))
         }
-        if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return
+        if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return false
+        if (mutableState.value.job.result?.resultVersion != result.resultVersion) return false
         if (refreshed is AiCallResult.Failure) {
             if (isCloudReviewUnsupported(refreshed.failure)) {
                 noteCloudReviewSupport(context.scope, jobId, false)
             }
             setReviewSyncFeedback(context, jobId, error = REVIEW_CONFLICT_MESSAGE)
-            return
+            return false
         }
         noteCloudReviewSupport(context.scope, jobId, true)
         val cloud = (refreshed as AiCallResult.Success).value
+        if (cloud.jobId != jobId) {
+            setReviewSyncFeedback(context, jobId, error = REVIEW_CONFLICT_MESSAGE)
+            return false
+        }
+        if (cloud.resultVersion != result.resultVersion) {
+            // 服务端结果版本已前进：保留本地待同步记录，等待工作台同步到最新结果后再继续上传。
+            setReviewSyncFeedback(context, jobId, error = REVIEW_CONFLICT_MESSAGE)
+            return false
+        }
+        val attemptMap = reviewSyncAttempts[jobId]
         val local = mutableState.value.review.reviews.values.toList()
-        val merged = AiHighlightReviewRules.merge(
-            AiHighlightReviewRules.mergeCloud(local, cloud.reviews, result, System.currentTimeMillis()),
-            result,
-            System.currentTimeMillis(),
-        )
+        val localById = local.associateBy { it.highlightId }
+        val cloudById = cloud.reviews.associateBy { it.highlightId }
+        var externalConflict = false
+        val selected = ArrayList<AiHighlightReview>()
+        for (highlight in result.highlights) {
+            val localReview = localById[highlight.id]
+            val cloudReview = cloudById[highlight.id]
+            val matchedAttempt = attemptMap?.get(highlight.id)
+                ?.firstOrNull { cloudReview != null && reviewAttemptMatches(cloudReview, it) }
+            val ownAttemptConfirmed = localReview?.pendingSync == true && cloudReview != null && matchedAttempt != null
+            val chosen: AiHighlightReview? = when {
+                ownAttemptConfirmed -> {
+                    pruneReviewSyncAttempts(attemptMap, highlight.id, cloudReview.reviewVersion)
+                    if (localReview.pendingRequestId == matchedAttempt.pendingRequestId) {
+                        AiHighlightReviewRules.cloudToLocal(cloudReview, highlight, result)
+                    } else {
+                        // 本机旧请求已落云端，但本地已有更新编辑：保留新编辑并基于已确认版本继续同步。
+                        localReview.copy(
+                            reviewVersion = maxOf(localReview.reviewVersion, cloudReview.reviewVersion),
+                            pendingSync = true,
+                        )
+                    }
+                }
+                localReview?.pendingSync == true && cloudReview != null &&
+                    localReview.reviewVersion < cloudReview.reviewVersion -> {
+                    externalConflict = true
+                    attemptMap?.remove(highlight.id)
+                    AiHighlightReviewRules.cloudToLocal(cloudReview, highlight, result)
+                }
+                localReview?.pendingSync == true -> localReview
+                cloudReview != null -> AiHighlightReviewRules.cloudToLocal(cloudReview, highlight, result)
+                else -> localReview
+            }
+            if (chosen != null) selected += chosen
+        }
+        val known = result.highlights.mapTo(HashSet()) { it.id }
+        val orphans = local.filter { it.highlightId !in known }
+        val merged = AiHighlightReviewRules.merge(selected + orphans, result, System.currentTimeMillis())
         setReviews(context, jobId, result, merged, persist = true)
-        setReviewSyncFeedback(context, jobId, error = REVIEW_CONFLICT_MESSAGE)
+        if (externalConflict) setReviewSyncFeedback(context, jobId, error = REVIEW_CONFLICT_MESSAGE)
+        return merged.any { review ->
+            review.pendingSync && result.highlights.any { highlight -> highlight.id == review.highlightId }
+        }
     }
 
     private fun reviewRecord(state: AiWorkspaceUiState, highlight: AiHighlight, result: AiAnalysisResult): AiHighlightReview =
