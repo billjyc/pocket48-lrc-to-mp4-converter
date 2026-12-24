@@ -127,6 +127,8 @@ internal data class EditorUiState(
     val clipFeedback: ClipFeedback? = null,
     /** 最近一次删除的可撤销记录；切换项目后不再显示或生效。 */
     val clipUndo: ClipUndo? = null,
+    /** 只在当前项目的 ViewModel 存活期间跟踪弹窗发起的保存。 */
+    val pendingClipSaveRequestId: String? = null,
     /** 针对带 requestId 的片段操作结果，供编辑弹层决定关闭或保留草稿输入重试。 */
     val clipOperationResult: ClipOperationResult? = null,
     /** 素材权限失效或来源不明时展示「恢复关联」弹层（设计稿 12）。 */
@@ -228,6 +230,10 @@ internal data class EditorUiState(
     val formValid get() = !offsetError && !durationError
     val exportInProgress get() = export is ExportState.Working || awaitingPermission || submitting ||
         projectExport?.active == true
+    /** 新请求在生成任务前失败时，底层仍可能保留上一次成功的成片。 */
+    val renderResult get() = (export as? ExportState.Saved)?.takeIf {
+        !submitting && !awaitingPermission && exportError == null && projectExportError == null
+    }
     val previewStyle get() = trial?.takeIf { it.project == projectId }?.style ?: dragStyle ?: style
     val canImport get() = ready && !loading && !updatingProject && !exportInProgress
 

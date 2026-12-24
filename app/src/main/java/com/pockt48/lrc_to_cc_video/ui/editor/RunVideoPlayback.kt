@@ -151,10 +151,13 @@ internal fun RunVideoPlayback(
             player.pause()
             return@LaunchedEffect
         }
-        val targetUs = playback.timeUs(initialUs).coerceIn(0L, durationUs)
+        val logicalUs = playback.timeUs(initialUs).coerceIn(0L, durationUs)
+        val targetUs = playback.videoPositionUs(logicalUs)
         if (!playing) {
             player.pause()
-            if (abs(player.currentPositionUs() - targetUs) > POSITION_TOLERANCE_US) player.seekTo(targetUs)
+            val currentUs = player.currentPositionUs()
+            val outsideClip = playback.clip?.let { currentUs >= it.endUs } == true
+            if (outsideClip || abs(currentUs - targetUs) > POSITION_TOLERANCE_US) player.seekTo(targetUs)
             return@LaunchedEffect
         }
         val seekOnStart = abs(player.currentPositionUs() - targetUs) > POSITION_TOLERANCE_US

@@ -450,6 +450,18 @@ class AiPanelWorkflowTest {
         compose.waitForIdle()
         compose.onNodeWithTag("ai-panel-confirm-cancel").performClick()
         assertEquals(listOf<AiEvent>(AiEvent.ConfirmCancelJob), events)
+        events.clear()
+
+        compose.runOnIdle {
+            ai.value = ai.value.copy(job = ai.value.job.copy(
+                showCancelDialog = false,
+                actionMessage = "取消失败，请检查网络",
+            ))
+        }
+        compose.onNodeWithText("取消失败，请检查网络").performScrollTo().assertIsDisplayed()
+        assertTrue(events.isEmpty())
+        compose.onNodeWithTag("ai-panel-sync-retry").performScrollTo().performClick()
+        assertEquals(listOf<AiEvent>(AiEvent.SyncJob), events)
     }
 
     @Test

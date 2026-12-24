@@ -37,7 +37,11 @@ import com.pockt48.lrc_to_cc_video.domain.model.Panel
 import com.pockt48.lrc_to_cc_video.domain.model.PictureBounds
 import com.pockt48.lrc_to_cc_video.domain.model.RegionHandle
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFitMode
+import com.pockt48.lrc_to_cc_video.domain.model.VideoMetadata
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import com.pockt48.lrc_to_cc_video.domain.model.applySelectionChange
+import com.pockt48.lrc_to_cc_video.domain.model.videoSelectionBounds
+import com.pockt48.lrc_to_cc_video.domain.model.keepVideoVisible
 import com.pockt48.lrc_to_cc_video.domain.model.visualAspect
 import com.pockt48.lrc_to_cc_video.domain.model.withCommentRegion
 import com.pockt48.lrc_to_cc_video.ui.components.CustomColorButton
@@ -154,7 +158,8 @@ internal fun CanvasPanel(state: EditorUiState, pickImage: () -> Unit, event: (Ed
                             VideoFitMode.entries.forEach { mode ->
                                 CanvasChoice(stringResource(if (mode == VideoFitMode.Fit) R.string.canvas_fit
                                     else R.string.canvas_crop), mode == style.videoFitMode) {
-                                    event(EditorUiEvent.StyleChanged(style.copy(videoFitMode = mode)))
+                                    val updated = style.copy(videoFitMode = mode).keepVideoVisible(state.video?.metadata)
+                                    event(EditorUiEvent.StyleChanged(updated))
                                 }
                             }
                         }
@@ -171,9 +176,16 @@ internal fun CanvasPanel(state: EditorUiState, pickImage: () -> Unit, event: (Ed
                             }
                         }
                         CanvasRow {
-                            val warning = video && style.videoRegion.videoRegionLooksDegenerate
+                            // 素材可能在应用模板之后才到达。Fit 留白与画布相交不代表视频本身可见。
+                            val message = when {
+                                !video -> R.string.canvas_region_help
+                                style.keepVideoVisible(state.video?.metadata) != style -> R.string.canvas_video_outside
+                                style.videoRegion.videoRegionLooksDegenerate -> R.string.video_region_degenerate_warning
+                                else -> R.string.canvas_region_help
+                            }
+                            val warning = message != R.string.canvas_region_help
                             Text(
-                                stringResource(if (warning) R.string.video_region_degenerate_warning else R.string.canvas_region_help),
+                                stringResource(message),
                                 maxLines = 1,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (warning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -189,6 +201,9 @@ internal fun CanvasPanel(state: EditorUiState, pickImage: () -> Unit, event: (Ed
 private fun VideoStyle.updateRegion(video: Boolean, value: NormalizedRect) =
     if (video) copy(videoRegion = value) else withCommentRegion(value)
 
+private fun VideoStyle.selectionBounds(video: Boolean, metadata: VideoMetadata?) =
+    if (video) videoSelectionBounds(videoRegion, size, metadata, videoFitMode) else commentRegion
+
 private fun VideoStyle.regionBounds(video: Boolean, width: Float, height: Float): PictureBounds {
     val image = customBackground?.image
     return if (video || image == null) PictureBounds(0f, 0f, width, height)
@@ -199,6 +214,7 @@ private val corners = listOf(RegionHandle.TopLeft, RegionHandle.TopRight, Region
 
 internal fun moveCanvasRegion(
     region: NormalizedRect, dx: Float, dy: Float, video: Boolean, handle: RegionHandle?,
+    uniformScale: Boolean = false,
 ): NormalizedRect {
     if (handle != null) {
         val left = handle.x == 0
@@ -206,6 +222,7 @@ internal fun moveCanvasRegion(
         val x = (if (left) region.left else region.right) + dx
         val y = (if (top) region.top else region.bottom) + dy
         if (!video) return region.resize(handle, x, y)
+        if (uniformScale) return region.scaleFromCorner(handle, x, y)
         return NormalizedRect.fromEdges(
             if (left) x else region.left, if (top) y else region.top,
             if (left) region.right else x, if (top) region.bottom else y, allowOverflow = true,
@@ -226,6 +243,7 @@ internal fun CanvasRegionOverlay(
     base: VideoStyle,
     preview: VideoStyle,
     video: Boolean,
+    metadata: VideoMetadata? = null,
     onDrag: (VideoStyle?) -> Unit,
     commit: (VideoStyle) -> Unit,
 ) {
@@ -233,9 +251,9 @@ internal fun CanvasRegionOverlay(
     val latestDrag = rememberUpdatedState(onDrag)
     val latestCommit = rememberUpdatedState(commit)
     Canvas(Modifier.fillMaxSize().testTag("canvas_region").semantics { contentDescription = name }
-        .pointerInput(base, video) {
+        .pointerInput(base, video, metadata) {
             var box = base.regionBounds(video, size.width.toFloat(), size.height.toFloat())
-            val initial = if (video) base.videoRegion else base.commentRegion
+            val initial = base.selectionBounds(video, metadata)
             var handle: RegionHandle? = null
             var active = false
             var delta = Offset.Zero
@@ -261,7 +279,16 @@ internal fun CanvasRegionOverlay(
                     if (active) {
                         change.consume()
                         delta += movement
-                        val rect = moveCanvasRegion(initial, delta.x / box.width, delta.y / box.height, video, handle)
+                        val moved = moveCanvasRegion(
+                            initial, delta.x / box.width, delta.y / box.height, video, handle,
+                            uniformScale = metadata != null && base.videoFitMode == VideoFitMode.Fit,
+                        )
+                        // 手势作用于可见画面，写回仍保留切换到 Crop 所需的完整布局。
+                        val rect = when {
+                            !video || initial == base.videoRegion -> moved
+                            handle == null -> base.videoRegion.pan(moved.left - initial.left, moved.top - initial.top)
+                            else -> base.videoRegion.applySelectionChange(initial, moved)
+                        }
                         result = base.updateRegion(video, rect)
                         latestDrag.value(result)
                     }
@@ -274,7 +301,7 @@ internal fun CanvasRegionOverlay(
             )
         }) {
         val box = base.regionBounds(video, size.width, size.height)
-        val rect = if (video) preview.videoRegion else preview.commentRegion
+        val rect = preview.selectionBounds(video, metadata)
         val first = Offset(box.x(rect.left), box.y(rect.top))
         val bounds = Size(box.width * rect.width, box.height * rect.height)
         val accent = Color(0xff69E4CE)

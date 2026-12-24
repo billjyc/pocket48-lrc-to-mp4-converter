@@ -5,6 +5,27 @@ import org.junit.Test
 
 class VideoLayerTest {
     @Test
+    fun switchingFromCropToFitRecentersOnlyAnInvisibleAxis() {
+        val video = VideoMetadata(
+            displayName = "portrait", durationUs = 1_000_000, rotationDegrees = 90,
+            displayWidth = 540, displayHeight = 960, frameRate = 30f,
+            containerMime = null, videoMime = null, audioMime = null, hasAudio = false,
+            sizeBytes = 1000, hdr = false, seekable = true, modifiedMs = 0L,
+        )
+        val crop = VideoStyle(
+            size = VideoSize.LANDSCAPE_MEDIUM,
+            videoRegion = NormalizedRect(.75f, .25f, 1.75f, 1.25f),
+            videoFitMode = VideoFitMode.Crop,
+        )
+        assertEquals(crop, crop.keepVideoVisible(video))
+        val fit = crop.copy(videoFitMode = VideoFitMode.Fit)
+        val visible = fit.keepVideoVisible(video)
+        assertEquals(NormalizedRect(0f, .25f, 1f, 1.25f), visible.videoRegion)
+        assertEquals(visible, visible.keepVideoVisible(video))
+        assertEquals(fit, fit.keepVideoVisible(null))
+    }
+
+    @Test
     fun portraitSelectionTracksFitGesturesWithoutChangingTheCropWindowAspect() {
         val video = VideoMetadata(
             displayName = "portrait", durationUs = 1_000_000, rotationDegrees = 90,

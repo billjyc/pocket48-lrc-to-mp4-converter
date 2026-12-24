@@ -1,12 +1,12 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
 import com.pockt48.lrc_to_cc_video.domain.model.BackgroundImage
-import com.pockt48.lrc_to_cc_video.domain.model.CapabilityQueryResult
 import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.OutputSpec
 import com.pockt48.lrc_to_cc_video.domain.model.Panel
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import com.pockt48.lrc_to_cc_video.domain.model.keepVideoVisible
 import com.pockt48.lrc_to_cc_video.domain.model.visualAspect
 import com.pockt48.lrc_to_cc_video.domain.model.visualSize
 import com.pockt48.lrc_to_cc_video.domain.model.withBackgroundImage
@@ -19,6 +19,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -101,26 +102,33 @@ internal class VisualTrialController(
                 if (!current(next)) return@launch
                 val aspect = ratio ?: source.size.visualAspect
                 val target = ratioTargetSize(now.style.size, aspect)
-                val loaded = next.copy(source = source, ownedImage = owned, loading = false)
-                val result = when {
-                    target == now.style.size -> loaded.select(target)
-                    target != null && supported(next, target) -> loaded.select(target)
-                    else -> {
-                        val choices = visualSizeChoices(aspect, source.size)
-                            .filter { it != target && current(next) && supported(next, it) }
-                        if (choices.isEmpty()) loaded.copy(error = "没有可用的 $aspect 输出规格，请取消并保留当前设置")
-                        else loaded.copy(options = choices, description = "无法保留原档位，请选择 $aspect 输出尺寸")
+                val selected = target?.takeIf { it == now.style.size || supported(next, it) }
+                val choices = if (selected == null) {
+                    visualSizeChoices(aspect, source.size)
+                        .filter { it != target && current(next) && supported(next, it) }
+                } else emptyList()
+                // 读图或探测尺寸时原片可能刚刚就绪。模式和画面必须来自同一份最新状态。
+                val updated = state.updateAndGet { latest ->
+                    val active = latest.trial ?: return@updateAndGet latest
+                    if (latest.projectId != project || active.sequence != next.sequence) return@updateAndGet latest
+                    val loaded = active.copy(
+                        source = source, ownedImage = owned, loading = false, mode = latest.effectiveExportMode,
+                    )
+                    val result = when {
+                        selected != null -> loaded.select(selected, latest)
+                        choices.isEmpty() -> loaded.copy(error = "没有可用的 $aspect 输出规格，请取消并保留当前设置")
+                        else -> loaded.copy(options = choices, description = "无法保留原档位，请选择 $aspect 输出尺寸")
                     }
+                    latest.copy(trial = result)
                 }
-                if (current(next)) {
-                    state.update { it.copy(trial = result) }
-                    owned = null
-                }
+                if (updated.projectId == project && updated.trial?.sequence == next.sequence) owned = null
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                if (current(next)) state.update {
-                    it.copy(trial = next.copy(loading = false, error = "无法载入预览，请检查图片和输出规格"))
+                state.update {
+                    val active = it.trial ?: return@update it
+                    if (it.projectId != project || active.sequence != next.sequence) return@update it
+                    it.copy(trial = active.copy(loading = false, error = "无法载入预览，请检查图片和输出规格"))
                 }
             } finally {
                 release(owned)
@@ -129,23 +137,37 @@ internal class VisualTrialController(
     }
 
     private suspend fun supported(trial: TemplateTrial, size: VideoFrameSize): Boolean =
-        query.query(OutputSpec(size.width, size.height, trial.fps)) is CapabilityQueryResult.Supported
+        query.supportsCanvasSize(OutputSpec(size.width, size.height, trial.fps))
 
-    private fun TemplateTrial.select(size: VideoFrameSize): TemplateTrial {
+    private fun TemplateTrial.select(size: VideoFrameSize, current: EditorUiState): TemplateTrial {
         val change = if (size.visualAspect != base.size.visualAspect) {
             "${base.size.visualAspect} → ${size.visualAspect}，布局将随比例变化"
         } else "预览"
+        val requested = base.withVisuals(checkNotNull(source), size)
+        val preview = requested.keepVideoVisible(current.video?.metadata)
+        val moved = if (preview != requested) " · 视频已移回画布" else ""
         return copy(
-            style = base.withVisuals(checkNotNull(source), size),
-            description = "$change · $size · $fps fps",
+            style = preview,
+            description = "$change · $size · $fps fps$moved",
             error = null,
         )
     }
 
     fun select(size: VideoFrameSize) {
-        val trial = state.value.trial ?: return
-        if (!current(trial) || trial.committing || size !in trial.options) return
-        state.update { it.copy(trial = trial.select(size)) }
+        state.update {
+            val trial = it.trial ?: return@update it
+            if (it.projectId != trial.project || trial.committing || size !in trial.options) return@update it
+            it.copy(trial = trial.select(size, it))
+        }
+    }
+
+    /** 素材异步恢复期间启动的试用必须按实际原片重新投影，让用户先看到修正。 */
+    fun refreshVideoPreview(current: EditorUiState): EditorUiState {
+        val trial = current.trial ?: return current
+        if (current.projectId != trial.project || trial.committing || trial.error != null) return current
+        val refreshed = trial.copy(mode = current.effectiveExportMode)
+        val preview = trial.style?.let { refreshed.select(it.size, current) } ?: refreshed
+        return current.copy(trial = preview)
     }
 
     fun confirm() {

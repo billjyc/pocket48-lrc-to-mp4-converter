@@ -1,0 +1,620 @@
+{
+  "passed": true,
+  "limits": {
+    "pulse_duration_tolerance_ms": 1,
+    "pulse_energy_ratio": [
+      0.5,
+      2
+    ],
+    "excess_energy_ratio_after_1ms_guard_below": 0.01,
+    "av_target_ms": 50,
+    "av_max_ms": 100
+  },
+  "outputs": [
+    {
+      "file": "01-concat-composition-720p30.mp4",
+      "frames": 285,
+      "frame_interval_us": [
+        33333,
+        33334
+      ],
+      "video_s": {
+        "start_time": "0.000000",
+        "duration": "9.500000"
+      },
+      "audio_s": {
+        "start_time": "0.000000",
+        "duration": "9.520204"
+      },
+      "red_frames_inclusive": [
+        [
+          30,
+          32
+        ],
+        [
+          120,
+          122
+        ],
+        [
+          270,
+          272
+        ]
+      ],
+      "red_start_ms": [
+        1000.0,
+        4000.0,
+        9000.0
+      ],
+      "pulse_ms_half_open": [
+        [
+          1000.0,
+          1100.0
+        ],
+        [
+          4000.0,
+          4100.0
+        ],
+        [
+          9000.0,
+          9100.0
+        ]
+      ],
+      "logical_duration_ms": 9500,
+      "markers": [
+        {
+          "expected_ms": [
+            1000,
+            1100
+          ],
+          "observed_ms": [
+            1000.0,
+            1100.0
+          ],
+          "duration_ms": 100,
+          "delay_ms": 0.0,
+          "energy_ratio": 0.997798,
+          "red_ms": 1000.0,
+          "audio_minus_red_ms": 0.0
+        },
+        {
+          "expected_ms": [
+            4000,
+            4100
+          ],
+          "observed_ms": [
+            4000.0,
+            4100.0
+          ],
+          "duration_ms": 100,
+          "delay_ms": 0.0,
+          "energy_ratio": 0.998835,
+          "red_ms": 4000.0,
+          "audio_minus_red_ms": 0.0
+        },
+        {
+          "expected_ms": [
+            9000,
+            9100
+          ],
+          "observed_ms": [
+            9000.0,
+            9100.0
+          ],
+          "duration_ms": 100,
+          "delay_ms": 0.0,
+          "energy_ratio": 1.002746,
+          "red_ms": 9000.0,
+          "audio_minus_red_ms": 0.0
+        }
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "file": "02-separate-1-m1.mp4",
+      "frames": 45,
+      "frame_interval_us": [
+        33333,
+        33334
+      ],
+      "video_s": {
+        "start_time": "0.000000",
+        "duration": "1.500000"
+      },
+      "audio_s": {
+        "start_time": "0.004807",
+        "duration": "1.509297"
+      },
+      "red_frames_inclusive": [
+        [
+          15,
+          17
+        ]
+      ],
+      "red_start_ms": [
+        500.0
+      ],
+      "pulse_ms_half_open": [
+        [
+          523.807,
+          622.807
+        ]
+      ],
+      "logical_duration_ms": 1500,
+      "markers": [
+        {
+          "expected_ms": [
+            500,
+            600
+          ],
+          "observed_ms": [
+            523.807,
+            622.807
+          ],
+          "duration_ms": 99,
+          "delay_ms": 23.807,
+          "energy_ratio": 0.999984,
+          "red_ms": 500.0,
+          "audio_minus_red_ms": 23.807
+        }
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "file": "02-separate-2-a1.mp4",
+      "frames": 45,
+      "frame_interval_us": [
+        33333,
+        33334
+      ],
+      "video_s": {
+        "start_time": "0.000000",
+        "duration": "1.500000"
+      },
+      "audio_s": {
+        "start_time": "0.020204",
+        "duration": "1.486077"
+      },
+      "red_frames_inclusive": [
+        [
+          15,
+          17
+        ]
+      ],
+      "red_start_ms": [
+        500.0
+      ],
+      "pulse_ms_half_open": [
+        [
+          523.204,
+          623.204
+        ]
+      ],
+      "logical_duration_ms": 1500,
+      "markers": [
+        {
+          "expected_ms": [
+            500,
+            600
+          ],
+          "observed_ms": [
+            523.204,
+            623.204
+          ],
+          "duration_ms": 100,
+          "delay_ms": 23.204,
+          "energy_ratio": 1.0,
+          "red_ms": 500.0,
+          "audio_minus_red_ms": 23.204
+        }
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "file": "06-non-frame-aligned-concat-720p30.mp4",
+      "frames": 91,
+      "frame_interval_us": [
+        33333,
+        33334
+      ],
+      "video_s": {
+        "start_time": "0.000000",
+        "duration": "3.033333"
+      },
+      "audio_s": {
+        "start_time": "0.000000",
+        "duration": "3.041791"
+      },
+      "red_frames_inclusive": [
+        [
+          31,
+          33
+        ],
+        [
+          90,
+          90
+        ]
+      ],
+      "red_start_ms": [
+        1033.333,
+        3000.0
+      ],
+      "pulse_ms_half_open": [
+        [
+          1015.0,
+          1115.0
+        ],
+        [
+          3005.0,
+          3020.0
+        ]
+      ],
+      "ignoring_edit_list": {
+        "pulse_ms": [
+          [
+            1062,
+            1161
+          ],
+          [
+            3052,
+            3067
+          ]
+        ],
+        "retained_energy_ratio": 0.998157,
+        "omitted_ms": 85,
+        "excess_energy_ratio_after_1ms_guard": 1e-08
+      },
+      "logical_duration_ms": 3020,
+      "markers": [
+        {
+          "expected_ms": [
+            1015,
+            1115
+          ],
+          "observed_ms": [
+            1015.0,
+            1115.0
+          ],
+          "duration_ms": 100,
+          "delay_ms": 0.0,
+          "energy_ratio": 0.998906,
+          "red_ms": 1033.333,
+          "audio_minus_red_ms": -18.333
+        },
+        {
+          "expected_ms": [
+            3005,
+            3020
+          ],
+          "observed_ms": [
+            3005.0,
+            3020.0
+          ],
+          "duration_ms": 15,
+          "delay_ms": 0.0,
+          "energy_ratio": 0.998286,
+          "red_ms": 3000.0,
+          "audio_minus_red_ms": 5.0,
+          "tail": {
+            "retained_energy_ratio": 0.998286,
+            "omitted_ms": 85,
+            "excess_energy_ratio_after_1ms_guard": 2e-08
+          }
+        }
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "file": "07-long-tail-concat-720p30.mp4",
+      "frames": 97,
+      "frame_interval_us": [
+        33333,
+        33334
+      ],
+      "video_s": {
+        "start_time": "0.000000",
+        "duration": "3.233333"
+      },
+      "audio_s": {
+        "start_time": "0.000000",
+        "duration": "3.227596"
+      },
+      "red_frames_inclusive": [
+        [
+          31,
+          33
+        ],
+        [
+          90,
+          92
+        ]
+      ],
+      "red_start_ms": [
+        1033.333,
+        3000.0
+      ],
+      "pulse_ms_half_open": [
+        [
+          1015.0,
+          1115.0
+        ],
+        [
+          3005.0,
+          3105.0
+        ]
+      ],
+      "logical_duration_ms": 3220,
+      "markers": [
+        {
+          "expected_ms": [
+            1015,
+            1115
+          ],
+          "observed_ms": [
+            1015.0,
+            1115.0
+          ],
+          "duration_ms": 100,
+          "delay_ms": 0.0,
+          "energy_ratio": 0.998906,
+          "red_ms": 1033.333,
+          "audio_minus_red_ms": -18.333
+        },
+        {
+          "expected_ms": [
+            3005,
+            3105
+          ],
+          "observed_ms": [
+            3005.0,
+            3105.0
+          ],
+          "duration_ms": 100,
+          "delay_ms": 0.0,
+          "energy_ratio": 0.992652,
+          "red_ms": 3000.0,
+          "audio_minus_red_ms": 5.0
+        }
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "file": "08-before-pulse-concat-720p30.mp4",
+      "frames": 90,
+      "frame_interval_us": [
+        33333,
+        33334
+      ],
+      "video_s": {
+        "start_time": "0.000000",
+        "duration": "3.000000"
+      },
+      "audio_s": {
+        "start_time": "0.000000",
+        "duration": "3.018594"
+      },
+      "red_frames_inclusive": [
+        [
+          31,
+          33
+        ]
+      ],
+      "red_start_ms": [
+        1033.333
+      ],
+      "pulse_ms_half_open": [
+        [
+          1015.0,
+          1115.0
+        ]
+      ],
+      "unexpected_tail_energy_ratio": 0.0,
+      "ignoring_edit_list": {
+        "pulse_ms": [
+          [
+            1062,
+            1161
+          ]
+        ],
+        "unexpected_tail_energy_ratio": 0.0
+      },
+      "logical_duration_ms": 3000,
+      "markers": [
+        {
+          "expected_ms": [
+            1015,
+            1115
+          ],
+          "observed_ms": [
+            1015.0,
+            1115.0
+          ],
+          "duration_ms": 100,
+          "delay_ms": 0.0,
+          "energy_ratio": 0.998906,
+          "red_ms": 1033.333,
+          "audio_minus_red_ms": -18.333
+        }
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "file": "10-two-audio-tracks.mp4",
+      "frames": 90,
+      "frame_interval_us": [
+        33333,
+        33334
+      ],
+      "video_s": {
+        "start_time": "0.000000",
+        "duration": "3.000000"
+      },
+      "audio_s": {
+        "start_time": "0.000000",
+        "duration": "3.018594"
+      },
+      "red_frames_inclusive": [
+        [
+          31,
+          33
+        ]
+      ],
+      "red_start_ms": [
+        1033.333
+      ],
+      "pulse_ms_half_open": [
+        [
+          1015.0,
+          1115.0
+        ]
+      ],
+      "unexpected_tail_energy_ratio": 0.0,
+      "ignoring_edit_list": {
+        "pulse_ms": [
+          [
+            1062,
+            1161
+          ]
+        ],
+        "unexpected_tail_energy_ratio": 0.0
+      },
+      "logical_duration_ms": 3000,
+      "markers": [
+        {
+          "expected_ms": [
+            1015,
+            1115
+          ],
+          "observed_ms": [
+            1015.0,
+            1115.0
+          ],
+          "duration_ms": 100,
+          "delay_ms": 0.0,
+          "energy_ratio": 0.998906,
+          "red_ms": 1033.333,
+          "audio_minus_red_ms": -18.333
+        }
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "file": "09-trimmed-audio.mp4",
+      "failures": [],
+      "playable": {
+        "start_sample": 17,
+        "before_power": 7900026,
+        "after_power": 8129782,
+        "gap_power": 5278,
+        "gap_ratio": 0.00066804
+      },
+      "ignoring_edit_list": {
+        "start_sample": 2247,
+        "before_power": 7908575,
+        "after_power": 8128805,
+        "gap_power": 5274,
+        "gap_ratio": 0.00066686
+      }
+    },
+    {
+      "file": "11-empty-edit.mp4",
+      "failures": [],
+      "playable": {
+        "start_sample": 9,
+        "before_power": 8467971,
+        "after_power": 10275193,
+        "gap_power": 1782,
+        "gap_ratio": 0.00021049
+      },
+      "ignoring_edit_list": {
+        "start_sample": 2239,
+        "before_power": 8478246,
+        "after_power": 10274819,
+        "gap_power": 1783,
+        "gap_ratio": 0.00021026
+      }
+    },
+    {
+      "file": "12-long-trim.mp4",
+      "failures": [],
+      "playable": {
+        "start_sample": 17,
+        "before_power": 8408838,
+        "after_power": 8128899,
+        "gap_power": 4337,
+        "gap_ratio": 0.00053349
+      },
+      "ignoring_edit_list": {
+        "start_sample": 2247,
+        "before_power": 8419519,
+        "after_power": 8127976,
+        "gap_power": 4339,
+        "gap_ratio": 0.00053386
+      }
+    }
+  ],
+  "source": {
+    "file": "drift_30s.mp4",
+    "frames": 900,
+    "frame_interval_us": [
+      33333,
+      33334
+    ],
+    "video_s": {
+      "start_time": "0.000000",
+      "duration": "30.000000"
+    },
+    "audio_s": {
+      "start_time": "0.000000",
+      "duration": "30.000000"
+    },
+    "red_frames_inclusive": [
+      [
+        0,
+        2
+      ],
+      [
+        300,
+        302
+      ],
+      [
+        600,
+        602
+      ],
+      [
+        885,
+        887
+      ]
+    ],
+    "red_start_ms": [
+      0.0,
+      10000.0,
+      20000.0,
+      29500.0
+    ],
+    "pulse_ms_half_open": [
+      [
+        0.0,
+        100.0
+      ],
+      [
+        10000.0,
+        10100.0
+      ],
+      [
+        20000.0,
+        20100.0
+      ],
+      [
+        29500.0,
+        29600.0
+      ]
+    ]
+  }
+}

@@ -265,6 +265,7 @@ internal fun WorkspaceTimeline(
             val divisions = ((width - 12.dp.toPx()) / labelPitch).toInt().minus(1).coerceIn(1, 4)
             val ticks = activeViewport.tickTimes(divisions)
             val tickLayouts = tickCache.layoutsFor(ticks)
+            var lastLabelRight = Float.NEGATIVE_INFINITY
             ticks.forEachIndexed { index, timeUs ->
                 val x = activeViewport.xForTime(timeUs, width)
                 if (x in -1f..(width + 1f)) {
@@ -279,7 +280,11 @@ internal fun WorkspaceTimeline(
                     else -> (x - layout.size.width / 2f)
                         .coerceIn(0f, (width - layout.size.width).coerceAtLeast(0f))
                 }
-                drawText(layout, topLeft = Offset(labelX, 2.dp.toPx()))
+                // 窄分屏仍绘制两端刻度并保留完整窗口语义，仅省去与前一标签重叠的文字。
+                if (labelX >= lastLabelRight + 4.dp.toPx()) {
+                    drawText(layout, topLeft = Offset(labelX, 2.dp.toPx()))
+                    lastLabelRight = labelX + layout.size.width
+                }
             }
 
             // 留言密度（没有数据时保持空白，不绘制虚构波形），按项目时间映射到可见窗口。

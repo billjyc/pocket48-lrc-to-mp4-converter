@@ -407,8 +407,8 @@ internal class Media3ExportEngine @Inject constructor(
             )
             val keepAudio = plan.audio == com.pockt48.lrc_to_cc_video.domain.model.ExportAudioTrack.Original
             if (keepAudio) {
-                val audioItems = concatenated.segments.map { segment ->
-                    EditedMediaItem.Builder(clipped(segment.startUs, segment.endUs))
+                val audioItems = concatenated.segments.audioRuns().map { segment ->
+                    EditedMediaItem.Builder(clipped(segment.startUs, segment.endUs).buildUpon().setTag(segment).build())
                         .setRemoveVideo(true)
                         .build()
                 }
@@ -474,7 +474,11 @@ internal class Media3ExportEngine @Inject constructor(
             null
         }
         val transformer = withContext(main) {
-            transformer(composition, encoderControl, eligibleEncoderNames, videoCaptured, audioCaptured)
+            transformer(
+                composition, encoderControl, eligibleEncoderNames, videoCaptured, audioCaptured,
+                concatenateAudio = plan.concatenation != null &&
+                    plan.audio == com.pockt48.lrc_to_cc_video.domain.model.ExportAudioTrack.Original,
+            )
         }
         try {
             coroutineScope {
@@ -542,20 +546,19 @@ internal class Media3ExportEngine @Inject constructor(
         eligibleEncoderNames: List<String>?,
         videoCaptured: AtomicReference<String?>,
         audioCaptured: AtomicReference<String?>,
+        concatenateAudio: Boolean,
     ): Transformer {
         val builder = Transformer.Builder(context).setVideoMimeType(MimeTypes.VIDEO_H264)
         val factoryBuilder = DefaultEncoderFactory.Builder(context)
         if (composition) {
             builder.setAudioMimeType(MimeTypes.AUDIO_AAC)
             factoryBuilder.setEnableFallback(false).setEnableFormatFallback(false)
-            if (Build.VERSION.SDK_INT >= 31) {
+            if (Build.VERSION.SDK_INT >= 31 || concatenateAudio) {
+                val decoder = DefaultDecoderFactory.Builder(context).build()
+                val videoDecoder = if (Build.VERSION.SDK_INT >= 31) SinglePendingDecoderFactory(decoder) else decoder
+                val standard = DefaultAssetLoaderFactory(context, videoDecoder, Clock.DEFAULT, null)
                 builder.setAssetLoaderFactory(
-                    DefaultAssetLoaderFactory(
-                        context,
-                        SinglePendingDecoderFactory(DefaultDecoderFactory.Builder(context).build()),
-                        Clock.DEFAULT,
-                        null,
-                    ),
+                    if (concatenateAudio) ConcatenatedAudioLoader(context, standard, decoder) else standard,
                 )
             }
         }
@@ -573,7 +576,7 @@ internal class Media3ExportEngine @Inject constructor(
         }
         val delegate = factoryBuilder.build()
         builder.setEncoderFactory(
-            EncoderCaptureFactory.capturing(delegate, encoderControl.taskId, videoCaptured, audioCaptured),
+            EncoderCaptureFactory.capturing(delegate, encoderControl.taskId, videoCaptured, audioCaptured, concatenateAudio),
         )
         return builder.build()
     }

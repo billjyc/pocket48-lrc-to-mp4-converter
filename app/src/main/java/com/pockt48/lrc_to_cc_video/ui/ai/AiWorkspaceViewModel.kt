@@ -74,6 +74,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -125,6 +126,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
     private val resumingTaskIds = HashSet<String>()
     private var fakeSimulationJob: Job? = null
     private var pollJob: Job? = null
+    private var cancelRequestId = 0L
     private var sourceJob: Job? = null
     private var cloudJob: Job? = null
     private var cloudGeneration = 0L
@@ -150,6 +152,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
     private val reviewStateMutex = Mutex()
     /** 最新审核保存意图序号：较旧的本地保存不得清空 saving 或用旧界面状态覆盖新意图。 */
     private var reviewSaveIntent = 0L
+    private var reviewSaveJob: Job? = null
     /** 近期实际发送到云端的审核请求快照：jobId → highlightId → 请求历史（用于识别超时后服务端已成功的旧请求）。 */
     private val reviewSyncAttempts = HashMap<String, MutableMap<String, MutableList<ReviewSyncAttempt>>>()
 
@@ -244,6 +247,11 @@ internal class AiWorkspaceViewModel @Inject constructor(
             // 正式服务门禁关闭：入口事件与所有可能触发 AI 操作的事件一律降级到说明页。
             mutableState.update { it.copy(screen = AiScreen.Blocked) }
             return
+        }
+        // 保存成功会自动返回结果，失败则保留表单重试。持久化前不得返回并导入旧记录。
+        if (event == AiEvent.Back || event == AiEvent.LeaveToHome) {
+            val current = mutableState.value
+            if (current.screen == AiScreen.Review && current.review.saving) return
         }
         when (event) {
             AiEvent.Back -> handleBack()
@@ -352,13 +360,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
             }
             AiEvent.FakeFinishPartial -> fakeFinishSimulation()
             AiEvent.OpenResultsFromPartial -> openResultsFromPartial()
-            is AiEvent.OpenProjectResult -> mutableState.update { state ->
-                if (state.resultIdentity() != event.identity) state
-                else state.copy(
-                    screen = AiScreen.Results,
-                    results = state.results.copy(tab = event.tab, projectSourceAvailable = event.projectSourceAvailable),
-                )
-            }
+            is AiEvent.OpenProjectResult -> openProjectResult(event)
             is AiEvent.SelectTab -> {
                 if (mutableState.value.screen == AiScreen.Results) {
                     mutableState.update { it.copy(results = it.results.copy(tab = event.tab)) }
@@ -573,6 +575,23 @@ internal class AiWorkspaceViewModel @Inject constructor(
         fakeSimulationJob?.cancel()
         fakeSimulationJob = null
         clearPendingRecoveryConfirmation()
+        val state = mutableState.value
+        val context = currentContext() ?: return
+        val job = state.job
+        val jobId = job.jobId
+        // 返回编辑器不会切换前后台。用新的导航上下文继续跟踪原任务，绝不重新提交。
+        if (jobId != null && !job.isTerminal) {
+            if (job.fakeSimulation != null) {
+                startFakeCloudSimulation(context, jobId, job.fakeSimulation.currentIndex)
+            } else if (!job.simulatedOffline) {
+                schedulePoll(context, jobId)
+            }
+        }
+        // 旧页面的审核读取已取消。用当前导航上下文继续合并，完成前仍禁止导入。
+        if (!state.review.loading || state.resultIdentity() == null) return
+        val result = job.result ?: return
+        extrasSyncedFor = null
+        ensureJobExtras(context, result.jobId, result)
     }
 
     private fun leaveToHome() {
@@ -626,6 +645,14 @@ internal class AiWorkspaceViewModel @Inject constructor(
                     submitting = if (newSession is AiSessionState.Active) false else current.login.submitting,
                 ),
             )
+        }
+        // 旧会话的写入可以完成，但回执不能再更新界面。同账号恢复时即使版本未变也要重读审核。
+        val state = mutableState.value
+        if (keepState && newSession is AiSessionState.Active && (state.review.saving || state.review.loading)) {
+            val context = currentContext() ?: return
+            val result = state.job.result ?: return
+            extrasSyncedFor = null
+            ensureJobExtras(context, result.jobId, result)
         }
     }
 
@@ -1250,6 +1277,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
         offline: Boolean,
         fromCache: Boolean,
     ) {
+        awaitReviewSave()
         if (!isCloudCurrent(generation, actionContext)) return
         pollJob?.cancel()
         pollJob = null
@@ -1334,6 +1362,8 @@ internal class AiWorkspaceViewModel @Inject constructor(
                     request = if (sameJob) current.job.request else null,
                     uploadTaskId = if (sameJob) current.job.uploadTaskId else null,
                     uploadTask = if (sameJob) current.job.uploadTask else null,
+                    cancelling = sameJob && !terminal && current.job.cancelling,
+                    cancelFailure = current.job.cancelFailure.takeIf { sameJob && !terminal },
                     jobId = normalized.jobId,
                     status = effectiveStatus,
                     snapshot = effectiveSnapshot,
@@ -1354,7 +1384,8 @@ internal class AiWorkspaceViewModel @Inject constructor(
                 ),
                 reanalysis = if (keepScreen) current.reanalysis else AiReanalysisUi(evidenceMode = defaultEvidenceMode()),
                 preview = if (keepScreen) current.preview else AiPreviewUi(),
-                review = if (sameResult) current.review else AiReviewUi(),
+                // 保存项目绑定会挂起。发布结果时就关闭导入，直到本地和云端审核合并完成。
+                review = (if (sameResult) current.review else AiReviewUi()).copy(loading = effectiveResult != null),
                 clipExport = if (sameResult) current.clipExport else AiClipExportUi(),
                 cloud = AiCloudRecoveryUi(
                     projectId = cloud.projectId,
@@ -1842,8 +1873,9 @@ internal class AiWorkspaceViewModel @Inject constructor(
             cloudJob?.cancel()
             cloudJob = null
             cloudGeneration++
-            cloudCheckedKey = null
-            cloudContext = cloudContext?.takeIf { it.liveId == resolvedLiveId }
+            // 首次进入授权页前可能已查询过该项目。保留查询键，账号或素材变化仍由 cloudKey 区分。
+            cloudContext = cloudContext?.takeIf { it.liveId == resolvedLiveId && it.projectId == projectId }
+            if (cloudContext == null) cloudCheckedKey = null
         }
         currentLiveId = resolvedLiveId
         // 更换/重新选择素材视为新流程：旧任务结果与授权状态不沿用，避免跨素材串台。
@@ -2785,7 +2817,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
         }
     }
 
-    private fun startFakeCloudSimulation(context: ActionContext, jobId: String) {
+    private fun startFakeCloudSimulation(context: ActionContext, jobId: String, startIndex: Int = 0) {
         fakeSimulationJob?.cancel()
         val phases = listOf(
             AiCloudPhase.Transcribing,
@@ -2795,10 +2827,10 @@ internal class AiWorkspaceViewModel @Inject constructor(
         )
         mutableState.update { state ->
             if (state.job.jobId != jobId) state
-            else state.copy(job = state.job.copy(fakeSimulation = AiFakeCloudSimulation(phases, 0)))
+            else state.copy(job = state.job.copy(fakeSimulation = AiFakeCloudSimulation(phases, startIndex)))
         }
         fakeSimulationJob = viewModelScope.launch {
-            for (index in phases.indices) {
+            for (index in startIndex..phases.lastIndex) {
                 delay(runtime.fakeCloudStageDelayMs)
                 if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return@launch
                 if (index < phases.size - 1) {
@@ -2824,15 +2856,38 @@ internal class AiWorkspaceViewModel @Inject constructor(
 
     // ---- Job sync / results ----
 
+    private fun openProjectResult(event: AiEvent.OpenProjectResult) {
+        val previous = mutableState.getAndUpdate { state ->
+            if (state.resultIdentity() != event.identity) state
+            else state.copy(
+                screen = AiScreen.Results,
+                results = state.results.copy(tab = event.tab, projectSourceAvailable = event.projectSourceAvailable),
+            )
+        }
+        // 编辑器看到已进入详情就不会再发 ResumeTask。仅从隐藏状态重开终态结果时补一次只读同步。
+        if (previous.screen != null || !previous.job.isTerminal || previous.resultIdentity() != event.identity) return
+        val context = currentContext() ?: return
+        viewModelScope.launch { syncJobInternal(context, event.identity.jobId, reopenedResult = event.identity) }
+    }
+
+    // 显式重开的只读刷新不能更换用户已经开始审核的结果版本。
+    private fun AiWorkspaceUiState.acceptsRefresh(identity: AiResultIdentity?): Boolean =
+        identity == null || (screen == AiScreen.Results && resultIdentity() == identity)
+
     private fun syncCurrentJob() {
         val context = currentContext() ?: return
         val jobId = mutableState.value.job.jobId ?: return
         viewModelScope.launch { syncJobInternal(context, jobId) }
     }
 
-    private suspend fun syncJobInternal(context: ActionContext, jobId: String): Boolean {
+    private suspend fun syncJobInternal(
+        context: ActionContext,
+        jobId: String,
+        reopenedResult: AiResultIdentity? = null,
+    ): Boolean {
         if (!runtime.serviceEnabled) return false
         if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return false
+        if (!mutableState.value.acceptsRefresh(reopenedResult)) return false
         if (mutableState.value.job.simulatedOffline) {
             handleSyncFailure(context, jobId, AiFailure.Network("当前处于模拟离线状态"))
             return false
@@ -2846,9 +2901,10 @@ internal class AiWorkspaceViewModel @Inject constructor(
             AiCallResult.Failure(AiFailure.Network(error.message ?: "同步失败"))
         }
         if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return false
+        if (!mutableState.value.acceptsRefresh(reopenedResult)) return false
         return when (result) {
             is AiCallResult.Success -> {
-                applySnapshot(context, jobId, result.value)
+                applySnapshot(context, jobId, result.value, reopenedResult)
                 true
             }
             is AiCallResult.Failure -> {
@@ -2858,11 +2914,26 @@ internal class AiWorkspaceViewModel @Inject constructor(
         }
     }
 
+    // 新版本的审核合并必须读到刚完成的本地保存。仅等待本地写入，不等待云端同步。
+    private suspend fun awaitReviewSave() {
+        while (mutableState.value.review.saving) {
+            val pending = reviewSaveJob?.takeUnless { it.isCompleted } ?: return
+            pending.join()
+        }
+    }
+
     /** 返回本次快照是否应用并解除了重新推荐保护记录。 */
-    private fun applySnapshot(context: ActionContext, jobId: String, incoming: AiJobSnapshot): Boolean {
+    private suspend fun applySnapshot(
+        context: ActionContext,
+        jobId: String,
+        incoming: AiJobSnapshot,
+        reopenedResult: AiResultIdentity? = null,
+    ): Boolean {
+        awaitReviewSave()
         if (!isCurrent(context)) return false
         val current = mutableState.value
         if (current.job.jobId != jobId) return false
+        if (!current.acceptsRefresh(reopenedResult)) return false
         val snapshot = bindSnapshotToLocalReplay(incoming, currentLiveId, current.source.asset)
         if (snapshot.status.jobId != jobId) return false
         val existing = current.job
@@ -2900,7 +2971,9 @@ internal class AiWorkspaceViewModel @Inject constructor(
                     AiJobState.Completed -> {
                         nextScreen = AiScreen.Results
                         results = results.copy(
-                            tab = if (versionAdvanced || existing.result == null) defaultResultTab(status, result) else results.tab,
+                            tab = if (reopenedResult == null && (versionAdvanced || existing.result == null)) {
+                                defaultResultTab(status, result)
+                            } else results.tab,
                             filterCategory = if (versionAdvanced) null else results.filterCategory,
                         )
                     }
@@ -2914,7 +2987,10 @@ internal class AiWorkspaceViewModel @Inject constructor(
             }
         } else {
             if (current.screen == AiScreen.Transfer) nextScreen = AiScreen.Running
-            if (nextScreen == AiScreen.Running) schedulePoll(context, jobId)
+            // 上传期间返回后，首个云端快照也可能直接送达编辑器面板。
+            if (reopenedResult == null && (nextScreen == AiScreen.Running || nextScreen == null && pollJob?.isActive != true)) {
+                schedulePoll(context, jobId)
+            }
         }
         mutableState.update { state ->
             if (state.job.jobId != jobId) state
@@ -2940,6 +3016,9 @@ internal class AiWorkspaceViewModel @Inject constructor(
                     syncError = null,
                     offline = false,
                     actionMessage = null,
+                    cancelling = !terminal && state.job.cancelling,
+                    cancelFailure = state.job.cancelFailure.takeUnless { terminal },
+                    showCancelDialog = !terminal && state.job.showCancelDialog,
                     fakeSimulation = if (terminal) null else state.job.fakeSimulation,
                 ),
             )
@@ -2949,8 +3028,8 @@ internal class AiWorkspaceViewModel @Inject constructor(
             viewModelScope.launch { clearReanalysisGuardPersisted(context.scope, jobId, activeGuard.operationId) }
         }
         if (result != null) {
-            ensureJobExtras(context, jobId, result)
-            schedulePendingReviewSyncIfNeeded(context, jobId, result)
+            ensureJobExtras(context, jobId, result, syncPendingReviews = reopenedResult == null)
+            if (reopenedResult == null) schedulePendingReviewSyncIfNeeded(context, jobId, result)
         }
         recordProjectBindingResult(context, jobId, resultVersion)
         persistJobIdentity()
@@ -3043,11 +3122,12 @@ internal class AiWorkspaceViewModel @Inject constructor(
     private fun confirmCancelJob() {
         if (!runtime.serviceEnabled) return
         val current = mutableState.value
-        if (current.job.cancelling) return
+        if (current.job.cancelling || current.job.isTerminal) return
         val jobId = current.job.jobId ?: return
         val context = currentContext() ?: return
+        val requestId = ++cancelRequestId
         mutableState.update {
-            it.copy(job = it.job.copy(showCancelDialog = false, cancelling = true, actionMessage = null))
+            it.copy(job = it.job.copy(showCancelDialog = false, cancelling = true, cancelFailure = null, actionMessage = null))
         }
         viewModelScope.launch {
             val result = try {
@@ -3057,11 +3137,16 @@ internal class AiWorkspaceViewModel @Inject constructor(
             } catch (error: Exception) {
                 AiCallResult.Failure(AiFailure.Network(error.message ?: "取消失败"))
             }
-            if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return@launch
+            // 取消属于账号下的任务，返回编辑器不应丢弃回执。换账号、换任务或已终态则丢弃。
+            val latest = currentContext() ?: return@launch
+            val job = mutableState.value.job
+            if (latest.epoch != context.epoch || latest.scope != context.scope || requestId != cancelRequestId ||
+                job.jobId != jobId || !job.cancelling || job.isTerminal
+            ) return@launch
             when (result) {
                 is AiCallResult.Success -> {
                     mutableState.update { it.copy(job = it.job.copy(cancelling = false)) }
-                    syncJobInternal(context, jobId)
+                    syncJobInternal(latest, jobId)
                 }
                 is AiCallResult.Failure -> {
                     if (result.failure is AiFailure.NotAuthenticated ||
@@ -3071,7 +3156,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
                         applySession(repository.session.value)
                     } else {
                         mutableState.update {
-                            it.copy(job = it.job.copy(cancelling = false, actionMessage = failureMessage(result.failure)))
+                            it.copy(job = it.job.copy(cancelling = false, cancelFailure = failureMessage(result.failure)))
                         }
                     }
                 }
@@ -3798,7 +3883,12 @@ internal class AiWorkspaceViewModel @Inject constructor(
 
     // ---- Review & clip export (AI-03) ----
 
-    private fun ensureJobExtras(context: ActionContext, jobId: String, result: AiAnalysisResult) {
+    private fun ensureJobExtras(
+        context: ActionContext,
+        jobId: String,
+        result: AiAnalysisResult,
+        syncPendingReviews: Boolean = true,
+    ) {
         if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return
         val token = jobId to result.resultVersion
         if (extrasSyncedFor == token) return
@@ -3809,7 +3899,13 @@ internal class AiWorkspaceViewModel @Inject constructor(
         }
         extrasJob?.cancel()
         extrasJob = viewModelScope.launch {
+            awaitReviewSave()
             if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return@launch
+            if (mutableState.value.job.result?.resultVersion != result.resultVersion) return@launch
+            // 本地保存已结束，旧会话的 saving 不再有效。审核重读期间仍由 loading 阻止操作。
+            if (mutableState.value.review.saving) {
+                mutableState.update { it.copy(review = it.review.copy(saving = false)) }
+            }
             try {
                 clipExports.restore(context.scope, jobId)
             } catch (cancelled: CancellationException) {
@@ -3912,7 +4008,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
                             else state.copy(review = state.review.copy(error = REVIEW_CONFLICT_MESSAGE))
                         }
                     }
-                    schedulePendingReviewSyncIfNeeded(context, jobId, result)
+                    if (syncPendingReviews) schedulePendingReviewSyncIfNeeded(context, jobId, result)
                 }
                 is AiCallResult.Failure -> {
                     if (isCloudReviewUnsupported(cloudResult.failure)) {
@@ -4376,6 +4472,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
 
     private fun openReview(id: String) {
         val current = mutableState.value
+        if (current.review.saving || current.review.loading) return
         val result = current.job.result ?: return
         val highlight = result.highlights.firstOrNull { it.id == id } ?: return
         val review = reviewRecord(current, highlight, result)
@@ -4396,7 +4493,6 @@ internal class AiWorkspaceViewModel @Inject constructor(
                     startInput = AiHighlightReviewRules.formatSecondsInput(effective.startMs),
                     endInput = AiHighlightReviewRules.formatSecondsInput(effective.endMs),
                     inputError = null,
-                    saving = false,
                     message = null,
                     error = null,
                 ),
@@ -4427,7 +4523,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
 
     private fun saveReview(status: AiReviewStatus) {
         val current = mutableState.value
-        if (current.screen != AiScreen.Review) return
+        if (current.screen != AiScreen.Review || current.review.loading) return
         val id = current.review.detailHighlightId ?: return
         val result = current.job.result ?: return
         val highlight = result.highlights.firstOrNull { it.id == id } ?: return
@@ -4473,7 +4569,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
         val intent = ++reviewSaveIntent
         mutableState.update { it.copy(review = it.review.copy(saving = true, inputError = null, error = null)) }
         val inline = currentInlineDanmaku()
-        viewModelScope.launch {
+        reviewSaveJob = viewModelScope.launch {
             val saved = reviewStateMutex.withLock {
                 if (!isCurrent(context) || mutableState.value.job.jobId != jobId) return@withLock false
                 if (mutableState.value.job.result?.resultVersion != result.resultVersion) return@withLock false
@@ -4876,7 +4972,6 @@ internal class AiWorkspaceViewModel @Inject constructor(
                         startInput = "",
                         endInput = "",
                         inputError = null,
-                        saving = false,
                         error = null,
                     )
                 } else it.review,
@@ -5012,7 +5107,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
         val current = mutableState.value
         val jobId = current.job.jobId ?: return
         val context = currentContext() ?: return
-        mutableState.update { it.copy(screen = AiScreen.Running) }
+        mutableState.update { it.copy(screen = AiHomePresentation.resumeScreen(it)) }
         viewModelScope.launch {
             val cached = try {
                 repository.jobSnapshot(jobId)

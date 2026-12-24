@@ -23,6 +23,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
 import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
 import com.pockt48.lrc_to_cc_video.domain.model.ExportScope
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
+import com.pockt48.lrc_to_cc_video.domain.model.NormalizedRect
 import com.pockt48.lrc_to_cc_video.domain.model.OutputPreferences
 import com.pockt48.lrc_to_cc_video.domain.model.OutputSpec
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectClip
@@ -30,6 +31,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.ProjectExportChoice
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import com.pockt48.lrc_to_cc_video.domain.model.videoSelectionBounds
 import com.pockt48.lrc_to_cc_video.domain.repository.ExportRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets
 import com.pockt48.lrc_to_cc_video.domain.usecase.PrepareExportUseCase
@@ -37,6 +39,9 @@ import com.pockt48.lrc_to_cc_video.domain.usecase.ProjectExportInput
 import com.pockt48.lrc_to_cc_video.domain.usecase.ProjectExportPlanner
 import dagger.hilt.android.EntryPointAccessors
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.ShortBuffer
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -471,17 +476,180 @@ class Ue07ProjectExportDeviceTest {
         }
     }
 
+    @Test
+    fun fiveCanvasRatiosExportTheFittedVideoInsideThePreviewSelection() = runBlocking {
+        val exports = entry.exportRepository()
+        val assets = entry.videoAssets()
+        val temp = copyAsset("drift_30s.mp4")
+        val asset = adopt(assets, temp, "ue101-canvas-${UUID.randomUUID()}.mp4")
+        val published = mutableListOf<String>()
+        try {
+            for (size in listOf(
+                VideoSize.LANDSCAPE_MEDIUM, VideoSize.PORTRAIT_MEDIUM, VideoSize.SQUARE_SMALL,
+                VideoSize.LANDSCAPE_CLASSIC_SMALL, VideoSize.PORTRAIT_CLASSIC_SMALL,
+            )) {
+                val style = VideoStyle(
+                    size = size, background = VideoStyle.GREEN, videoKeepAudio = false,
+                    videoRegion = NormalizedRect(.125f, .125f, .875f, .875f),
+                )
+                val range = input(asset, style, emptyList(), emptyList(), name = "画布比例验收.mp4")
+                    .copy(exportRange = ExportRange(2_000_000L, 3_000_000L, true))
+                val plan = planner.buildSinglePlan(
+                    range, ProjectExportChoice(ExportContent.Composition, ExportScope.Range, Delivery.Separate),
+                )
+                val saved = awaitSaved(exports, plan)
+                published += saved.uri
+                val file = copyPublished(saved.uri, File(evidence, "08-${size.name}.mp4"))
+                val bounds = videoSelectionBounds(style.videoRegion, size, asset.metadata, style.videoFitMode)
+                withRetriever(file) { retriever ->
+                    val frame = requireNotNull(retriever.getFrameAtTime(500_000, MediaMetadataRetriever.OPTION_CLOSEST))
+                    try {
+                        assertEquals(size.width, frame.width)
+                        assertEquals(size.height, frame.height)
+                        // 取蓝色素材与绿色背景的四个交界，避开色度子采样产生的混色像素。
+                        fun edge(x: Float, y: Float, dx: Int, dy: Int) {
+                            val px = (x * frame.width).toInt()
+                            val py = (y * frame.height).toInt()
+                            val inside = frame.getPixel(px + dx, py + dy)
+                            val outside = frame.getPixel(px - dx, py - dy)
+                            assertTrue("$size 选框内应为蓝色素材 ($px, $py)", Color.blue(inside) > 150 && Color.green(inside) < 90)
+                            assertTrue("$size 选框外应为绿色背景 ($px, $py)", Color.green(outside) > 150 && Color.blue(outside) < 90)
+                        }
+                        edge(bounds.left, .5f, 4, 0)
+                        edge(bounds.right, .5f, -4, 0)
+                        edge(.5f, bounds.top, 0, 4)
+                        edge(.5f, bounds.bottom, 0, -4)
+                    } finally {
+                        frame.recycle()
+                    }
+                }
+            }
+        } finally {
+            published.forEach { uri -> runCatching { context.contentResolver.delete(Uri.parse(uri), null, null) } }
+            runCatching { assets.remove(asset.id) }
+            temp.delete()
+        }
+    }
+
     /**
      * UE100-B 审核补充：非整帧对齐起止点的多片段合并（累计取整 91 帧）+ 弹幕映射 + 轨道时长差记录。
      * 边界/红闪/音频/弹幕逐帧由宿主机 ffmpeg 复核 `06-non-frame-aligned-concat-720p30.mp4`。
      */
     @Test
-    fun nonFrameAlignedConcatUsesCumulativeFramesAndRecordsTrackDurations() = runBlocking {
+    fun nonFrameAlignedConcatUsesCumulativeFramesAndRecordsTrackDurations() =
+        verifyNonFrameConcat(20_015_000L, 3_020_000L, 91L, 3_033_333L, "06-non-frame-aligned-concat-720p30", tailMs = 15)
+
+    /** 仅延长最后一段 200ms，让 20s 处的 100ms 同步脉冲完整落在区间内，供宿主解码对照。 */
+    @Test
+    fun nonFrameAlignedConcatWithLongerAudioTail() =
+        verifyNonFrameConcat(20_215_000L, 3_220_000L, 97L, 3_233_333L, "07-long-tail-concat-720p30", tailMs = 100)
+
+    /** 提前 5ms 截断，避免延长解码区间时把 20s 后的脉冲混进成片。 */
+    @Test
+    fun nonFrameAlignedConcatStopsBeforeNextAudioPulse() =
+        verifyNonFrameConcat(19_995_000L, 3_000_000L, 90L, 3_000_000L, "08-before-pulse-concat-720p30", tailMs = 0)
+
+    /** 后置轨延迟若误用于主轨，第二个脉冲会提前约 69.64ms，泄入 19.995s 截止的选区。 */
+    @Test
+    fun concatUsesSelectedAudioTrackDelay() =
+        verifyNonFrameConcat(
+            19_995_000L, 3_000_000L, 90L, 3_000_000L, "10-two-audio-tracks", tailMs = 0,
+            secondAudioTrack = true,
+        )
+
+    @Test
+    fun concatSilencesSamplesBeyondSourceEdit() =
+        checkSourceEdit("09-trimmed-audio", 950_000L, AudioEditFixtures::trimmedAudio)
+
+    @Test
+    fun concatSilencesEmptyEditAfterPartialAacPacket() =
+        checkSourceEdit("11-empty-edit", 0L, AudioEditFixtures::emptySecondEdit)
+
+    @Test
+    fun concatPreservesFirstPacketOfLongTrim() =
+        checkSourceEdit("12-long-trim", 0L, AudioEditFixtures::longTrim)
+
+    private fun checkSourceEdit(
+        label: String,
+        startUs: Long,
+        fixture: (ByteArray) -> ByteArray,
+    ) = runBlocking {
+        grantNotificationPermission()
+        val assets = entry.videoAssets()
+        val temp = copyAsset("region_marks.mp4")
+        val published = mutableListOf<String>()
+        var adoptedId: String? = null
+        val report = StringBuilder()
+        try {
+            temp.writeBytes(fixture(temp.readBytes()))
+            val asset = adopt(assets, temp, "ue101-trimmed-audio.mp4")
+            adoptedId = asset.id
+            // 首段最后 25ms 已越过有效音轨末尾。把它放在两段有声内容之间，不能靠提前结束文件通过。
+            val ranges = listOf(
+                ExportRange(startUs, startUs + 1_025_000L, false),
+                ExportRange(0L, 1_000_000L, false),
+            )
+            val clips = ranges.mapIndexed { index, range ->
+                ProjectClip("trim-$index", "音轨末尾-$index", range, true, asset.id, asset.fingerprint)
+            }
+            val style = VideoStyle(size = VideoSize.LANDSCAPE_MEDIUM, videoKeepAudio = true)
+            val plan = planner.buildSinglePlan(
+                input(asset, style, emptyList(), clips, name = "源音轨末尾裁切.mp4"),
+                ProjectExportChoice(ExportContent.Composition, ExportScope.Selected, Delivery.Concatenate),
+            )
+            assertEquals(2_025_000L, plan.concatenation!!.totalDurationUs)
+            val saved = awaitSaved(entry.exportRepository(), plan)
+            published += saved.uri
+            val local = copyPublished(saved.uri, File(evidence, "$label.mp4"))
+            val ffmpeg = FfmpegEngine()
+            for (ignoreEdits in listOf(false, true)) {
+                val samples = decodeAudioSamples(ffmpeg, local, ignoreEdits)
+                // 用首个明显有声采样对齐 AAC 前导，避免忽略 MP4 编辑列表时误把编码延迟算入接缝。
+                val start = (0 until samples.limit()).first { kotlin.math.abs(samples[it].toInt()) > 2_000 }
+                assertTrue("成片前导过长或缺少后段", start < 4_800 && samples.limit() - start >= 1_950 * 48)
+                fun power(fromMs: Int, untilMs: Int): Double {
+                    val range = (start + fromMs * 48) until (start + untilMs * 48)
+                    return range.sumOf { samples[it].toDouble() * samples[it] } / range.count()
+                }
+                if (!ignoreEdits) assertTrue("首个有效采样延后超过 5ms：$start", start < 5 * 48)
+                val before = power(975, 997)
+                val gap = power(1_005, 1_020)
+                val after = power(1_028, 1_050)
+                val note = "ignoreEdits=$ignoreEdits start=$start before=$before gap=$gap after=$after"
+                report.appendLine(note)
+                assertTrue("接缝两侧均须保留原声 $note", minOf(before, after) > 1_000_000.0)
+                assertTrue("源音轨有效终点之后仍有声音 $note", gap < minOf(before, after) * 0.01)
+            }
+        } finally {
+            published.forEach { uri -> runCatching { context.contentResolver.delete(Uri.parse(uri), null, null) } }
+            adoptedId?.let { id -> runCatching { assets.remove(id) } }
+            temp.delete()
+            File(evidence, "$label.txt").writeText(report.toString())
+        }
+    }
+
+    private fun verifyNonFrameConcat(
+        endUs: Long,
+        durationUs: Long,
+        frames: Long,
+        presentationEndUs: Long,
+        evidenceName: String,
+        tailMs: Int,
+        secondAudioTrack: Boolean = false,
+    ) = runBlocking {
         grantNotificationPermission()
         val exports = entry.exportRepository()
         val assets = entry.videoAssets()
         val temp = copyAsset("drift_30s.mp4")
-        val asset = adopt(assets, temp, "ue100b-nonframe-${UUID.randomUUID().toString().take(6)}.mp4")
+        val asset = try {
+            if (secondAudioTrack) {
+                temp.writeBytes(AudioEditFixtures.secondAudioTrack(temp.readBytes()))
+                assertEquals("双轨对照必须包含两条音轨", 2, tracks(temp).count { it.startsWith("audio/") })
+            }
+            adopt(assets, temp, "ue100b-nonframe-${UUID.randomUUID().toString().take(6)}.mp4")
+        } finally {
+            temp.delete()
+        }
         val published = mutableListOf<String>()
         try {
             val style = VideoStyle(
@@ -496,26 +664,27 @@ class Ue07ProjectExportDeviceTest {
                 Comment(19_500L, "观众丙", "非整帧第三段弹幕映射验证"),
             )
             val timeline = style.timeline(rawComments)
-            // 每段长度分别为 1_005_000 / 1_010_000 / 1_005_000µs，合计 3_020_000µs。
+            // 短尾用例每段长度分别为 1_005_000 / 1_010_000 / 1_005_000µs，合计 3_020_000µs。
             // 30fps 累计 ceil(3_020_000×30/1e6)=91 帧（逐段向上取整会得到 31+31+31=93 帧）。
             val clips = listOf(
                 ProjectClip("f1", "非整帧-蓝底", ExportRange(2_010_000L, 3_015_000L, false), true, asset.id, asset.fingerprint),
                 ProjectClip("f2", "非整帧-红闪", ExportRange(9_990_000L, 11_000_000L, false), true, asset.id, asset.fingerprint),
-                ProjectClip("f3", "非整帧-尾部红闪", ExportRange(19_010_000L, 20_015_000L, false), true, asset.id, asset.fingerprint),
+                ProjectClip("f3", "非整帧-尾部红闪", ExportRange(19_010_000L, endUs, false), true, asset.id, asset.fingerprint),
             )
             val input = input(asset, style, timeline, clips, name = "非整帧合并验收.mp4")
             val plan = planner.buildSinglePlan(
                 input,
                 ProjectExportChoice(ExportContent.Composition, ExportScope.Selected, Delivery.Concatenate),
             )
-            assertEquals(3_020_000L, plan.concatenation!!.totalDurationUs)
-            assertEquals(91L, plan.frameCount)
-            assertEquals(3_033_333L, plan.presentationEndUs)
+            assertEquals(durationUs, plan.concatenation!!.totalDurationUs)
+            assertEquals(frames, plan.frameCount)
+            assertEquals(presentationEndUs, plan.presentationEndUs)
 
             val saved = awaitSaved(exports, plan)
             published += saved.uri
-            val local = copyPublished(saved.uri, File(evidence, "06-non-frame-aligned-concat-720p30.mp4"))
-            val container = ExportArtifactVerifier(FfmpegEngine()).inspectContainer(
+            val local = copyPublished(saved.uri, File(evidence, "$evidenceName.mp4"))
+            val ffmpeg = FfmpegEngine()
+            val container = ExportArtifactVerifier(ffmpeg).inspectContainer(
                 local, plan, OutputSpec(1280, 720, 30),
             )
             assertTrue("非整帧合并容器/帧数检查失败：${container.failures}", container.passed)
@@ -541,7 +710,11 @@ class Ue07ProjectExportDeviceTest {
             withRetriever(local) { retriever ->
                 report.appendLine(videoStats(retriever))
                 val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong()
-                assertTrue("非整帧合并时长应约 3033ms：$duration", duration in 2_900L..3_150L)
+                val expectedMs = presentationEndUs / 1_000L
+                assertTrue(
+                    "非整帧合并时长应约 ${expectedMs}ms：$duration",
+                    duration in (expectedMs - 133L)..(expectedMs + 117L),
+                )
                 assertEquals("1280", retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH))
                 assertEquals("720", retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT))
                 assertEquals("yes", retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO))
@@ -552,12 +725,94 @@ class Ue07ProjectExportDeviceTest {
                     diffUs <= 150_000L,
                 )
             }
-            File(evidence, "06-non-frame-aligned-concat-720p30.txt").writeText(report.toString())
+            try {
+                verifyAudioMarkers(ffmpeg, local, tailMs, presentationEndUs, ignoreEdits = false, report = report)
+                // 忽略 MP4 编辑列表，防止区间外的原片声音仅被隐藏、仍可从压缩包中提取。
+                verifyAudioMarkers(ffmpeg, local, tailMs, presentationEndUs, ignoreEdits = true, report = report)
+            } finally {
+                File(evidence, "$evidenceName.txt").writeText(report.toString())
+            }
             println("UE100B_NONFRAME_OK ${report.toString().replace('\n', ' ')}")
         } finally {
             published.forEach { uri -> runCatching { context.contentResolver.delete(Uri.parse(uri), null, null) } }
             runCatching { assets.remove(asset.id) }
             temp.delete()
+        }
+    }
+
+    private suspend fun decodeAudioSamples(ffmpeg: FfmpegEngine, file: File, ignoreEdits: Boolean): ShortBuffer {
+        val pcm = File.createTempFile("ue101-tail-", ".pcm", context.cacheDir)
+        return try {
+            val outcome = ffmpeg.execute(
+                listOf(
+                    "-y", "-v", "error", "-xerror", "-ignore_editlist", if (ignoreEdits) "1" else "0",
+                    "-i", file.absolutePath, "-map", "0:a:0", "-af", "aresample=48000:first_pts=0",
+                    "-ac", "1", "-ar", "48000", "-c:a", "pcm_s16le", "-f", "s16le", pcm.absolutePath,
+                ),
+            )
+            assertTrue(
+                "同步标记解码失败，返回码 ${outcome.returnCodeValue}",
+                outcome.succeeded && outcome.tailLogs.none { it.isNotBlank() },
+            )
+            // 各份用例均小于 4 秒。限制读取大小，解码异常时也须回收临时文件。
+            assertTrue("PCM 长度异常", pcm.length() in 1L..384_000L && pcm.length() % 2L == 0L)
+            ByteBuffer.wrap(pcm.readBytes()).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+        } finally {
+            check(!pcm.exists() || pcm.delete()) { "无法清理同步标记临时文件" }
+        }
+    }
+
+    private suspend fun verifyAudioMarkers(
+        ffmpeg: FfmpegEngine,
+        file: File,
+        tailMs: Int,
+        presentationEndUs: Long,
+        ignoreEdits: Boolean,
+        report: StringBuilder,
+    ) {
+        val samples = decodeAudioSamples(ffmpeg, file, ignoreEdits)
+
+        // 与 probe_markers.py 相同的 1ms 窗口、16 位幅度门限。保留每窗能量以识别弱泄漏。
+        val energy = LongArray((samples.remaining() + 47) / 48)
+        val pulses = mutableListOf<IntRange>()
+        var start = -1
+        for (ms in energy.indices) {
+            var peak = 0
+            repeat(minOf(48, samples.remaining())) {
+                val sample = samples.get().toInt()
+                peak = maxOf(peak, kotlin.math.abs(sample))
+                energy[ms] += sample.toLong() * sample
+            }
+            if (peak > 3000 && start < 0) start = ms
+            if (peak <= 3000 && start >= 0) {
+                pulses += start until ms
+                start = -1
+            }
+        }
+        if (start >= 0) pulses += start until energy.size
+        val note = "ignoreEdits=$ignoreEdits expectedTailMs=$tailMs activeMsInclusive=$pulses"
+        report.appendLine(note)
+        assertEquals(note, if (tailMs == 0) 1 else 2, pulses.size)
+        val first = pulses.first()
+        assertTrue(note, first.count() in 99..101)
+        if (!ignoreEdits) assertTrue(note, kotlin.math.abs(first.first - 1015) <= 100)
+        val reference = first.sumOf { energy[it] }.toDouble() / first.count()
+        val last = pulses.last()
+        if (tailMs > 0) {
+            assertTrue(note, kotlin.math.abs(last.count() - tailMs) <= 1)
+            val relativePower = last.sumOf { energy[it] } / last.count() / reference
+            assertTrue("尾音相对功率=$relativePower $note", relativePower in 0.5..2.0)
+            if (!ignoreEdits) {
+                assertTrue(note, kotlin.math.abs(last.first - 3005) <= 100)
+                assertTrue(note, (last.last + 1L) * 1000 <= presentationEndUs + 1000L)
+            }
+        }
+        // 零尾音用例在第二段标记后应全静音。短尾允许 1ms 窗口误差，其后不应再有源脉冲。
+        if (tailMs < 100) {
+            val fromMs = if (tailMs == 0) 2000 else last.first + tailMs + 1
+            val excess = (fromMs until energy.size).sumOf { energy[it] } / (reference * (100 - tailMs))
+            report.appendLine("outOfRangeEnergyRatio=$excess")
+            assertTrue("越界脉冲能量比=$excess $note", excess < 0.01)
         }
     }
 

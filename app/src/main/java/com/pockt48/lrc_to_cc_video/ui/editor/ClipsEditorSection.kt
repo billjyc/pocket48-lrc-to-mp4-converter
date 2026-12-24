@@ -91,9 +91,11 @@ internal fun ClipsEditorSection(
     var editEndUs by rememberSaveable(projectId) { mutableLongStateOf(0L) }
     var editStartDirty by rememberSaveable(projectId) { mutableStateOf(false) }
     var editEndDirty by rememberSaveable(projectId) { mutableStateOf(false) }
-    // 在途保存状态不跨进程重建持久化，避免恢复出一个永远不会返回结果的“正在保存…”弹层。
-    var editRequestId by remember(projectId) { mutableStateOf("") }
-    var editSaving by remember(projectId) { mutableStateOf(false) }
+    // 只恢复请求标识。配置重建后等待同一请求，进程重启后没有在途请求，允许重试。
+    var editRequestId by rememberSaveable(projectId) { mutableStateOf("") }
+    var editSaving by remember(projectId) {
+        mutableStateOf(editRequestId.isNotBlank() && state.pendingClipSaveRequestId == editRequestId)
+    }
     var editSaveError by rememberSaveable(projectId) { mutableStateOf<String?>(null) }
     var editOriginalStartUs by rememberSaveable(projectId) { mutableLongStateOf(-1L) }
     var editOriginalEndUs by rememberSaveable(projectId) { mutableLongStateOf(-1L) }
@@ -237,7 +239,10 @@ internal fun ClipsEditorSection(
                                 onSeek = {
                                     val issue = issueByClip[clip.id]
                                     if (issue != null) playback.reportLocateError(issue.message)
-                                    else playback.seek(clip.range.startUs)
+                                    else {
+                                        playback.seek(clip.range.startUs)
+                                        playback.revealAt(clip.range.startUs)
+                                    }
                                 },
                                 onPreview = { preview(clip) },
                                 onEdit = { openEdit(clip) },
@@ -401,8 +406,14 @@ private fun ClipCard(
             Row {
                 MediaAction(stringResource(R.string.media_locate), "$tag.seek", enabled, onClick = onSeek)
                 MediaAction(stringResource(R.string.media_preview), "$tag.locate", enabled, primary = true, onClick = onPreview)
-                MediaAction(stringResource(R.string.media_edit), "$tag.edit", enabled, onClick = onEdit)
-                MediaAction(stringResource(R.string.clips_action_delete), "$tag.delete", enabled, onClick = onDelete)
+                MediaAction(
+                    stringResource(R.string.media_edit), "$tag.edit", enabled,
+                    description = stringResource(R.string.clips_edit_desc, clip.title), onClick = onEdit,
+                )
+                MediaAction(
+                    stringResource(R.string.clips_action_delete), "$tag.delete", enabled,
+                    description = stringResource(R.string.clips_delete_desc, clip.title), onClick = onDelete,
+                )
                 if (clip.isAiHighlight && clip.originalRange?.let {
                         it.startUs != clip.range.startUs || it.endUs != clip.range.endUs
                     } == true

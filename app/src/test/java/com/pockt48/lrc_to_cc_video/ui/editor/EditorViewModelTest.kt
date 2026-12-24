@@ -1,5 +1,7 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
+import com.pockt48.lrc_to_cc_video.domain.model.videoContentBounds
+import com.pockt48.lrc_to_cc_video.domain.model.videoRegionBounds
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.pockt48.lrc_to_cc_video.data.settings.ProjectDraftRecordRules
@@ -8,6 +10,7 @@ import com.pockt48.lrc_to_cc_video.domain.cache.InMemoryDeclarationCache
 import com.pockt48.lrc_to_cc_video.domain.cache.InMemoryVerificationCache
 import com.pockt48.lrc_to_cc_video.domain.cache.RegistryVersionSource
 import com.pockt48.lrc_to_cc_video.domain.cache.RequestGenerationTracker
+import com.pockt48.lrc_to_cc_video.domain.model.AiClipImport
 import com.pockt48.lrc_to_cc_video.domain.model.AppPreferences
 import com.pockt48.lrc_to_cc_video.domain.model.CapabilityQueryResult
 import com.pockt48.lrc_to_cc_video.domain.model.DeviceEnvironmentCollection
@@ -87,6 +90,388 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class EditorViewModelTest {
+
+    @Test
+    fun reviewProbeFitAfterRatioChange() {
+        val base = VideoStyle(size = VideoSize.LANDSCAPE_MEDIUM,
+            videoFitMode = com.pockt48.lrc_to_cc_video.domain.model.VideoFitMode.Fit,
+            videoRegion = com.pockt48.lrc_to_cc_video.domain.model.NormalizedRect(0f, .75f, 1f, 1.75f))
+        val drafts = RecordingDrafts(restoredDraft(videoSourceId = "video-1").copy(style = base))
+        exercise(drafts = drafts, videos = AvailableVideos) { model, _ ->
+            fun top(s: VideoStyle): Float = videoContentBounds(
+                videoRegionBounds(s.videoRegion, s.size.width, s.size.height), 1280, 720, s.videoFitMode,
+            ).top
+            assertTrue(top(base) < base.size.height)
+            model.onEvent(EditorUiEvent.PreviewRatio(VideoAspect.Portrait))
+            advanceUntilIdle()
+            model.onEvent(EditorUiEvent.ConfirmTrial)
+            advanceUntilIdle()
+            val changed = checkNotNull(drafts.currentDraft).style
+            assertEquals(VideoSize.PORTRAIT_MEDIUM, changed.size)
+            assertTrue("top=${top(changed)} height=${changed.size.height}", top(changed) < changed.size.height)
+        }
+    }
+
+    @Test
+    fun mergeGateSlowTemplateDuringVideoVerification() {
+        val gate = CompletableDeferred<Unit>()
+        val videos = object : com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets by AvailableVideos {
+            override suspend fun verify(id: String): VideoAsset {
+                gate.await()
+                return AvailableVideos.verify(id)
+            }
+        }
+        val templates = TrialTemplates(VideoStyle(row = 57))
+        val drafts = RecordingDrafts(restoredDraft(videoSourceId = "video-1", frameRateFps = 30))
+        exercise(drafts = drafts, videos = videos, templates = templates) { model, _ ->
+            model.onEvent(EditorUiEvent.PreviewTemplate("slow"))
+            runCurrent()
+            assertTrue(checkNotNull(model.uiState.value.trial).loading)
+            gate.complete(Unit)
+            advanceUntilIdle()
+            val preview = model.uiState.value
+            assertNotNull(preview.video)
+            assertEquals(57, preview.previewStyle.row)
+            model.onEvent(EditorUiEvent.ConfirmTrial)
+            advanceUntilIdle()
+            val error = model.uiState.value.trial?.error
+            assertEquals("trial=${preview.trial?.mode} actual=${preview.effectiveExportMode} error=$error",
+                57, drafts.currentDraft?.style?.row)
+            assertEquals(ExportMode.Composition, preview.trial?.mode)
+            assertNull(model.uiState.value.trial)
+        }
+    }
+
+    @Test
+    fun replayAttachedDuringSizeQueryUsesLatestModeAndVideoForPreview() =
+        verifyReplayAttachment(waitForSize = true)
+
+    @Test
+    fun replayAttachedAfterPreviewRefreshesFitBeforeConfirmation() =
+        verifyReplayAttachment(waitForSize = false)
+
+    private fun verifyReplayAttachment(waitForSize: Boolean) {
+        val sizeGate = CompletableDeferred<Unit>()
+        val query = object : DeclarationCapabilityQuery by FakeDeclarationQuery() {
+            override suspend fun supportsCanvasSize(spec: OutputSpec): Boolean {
+                sizeGate.await()
+                return true
+            }
+        }
+        val original = restoredDraft(source = CommentSource.Link(replayLink), videoSourceId = null)
+            .copy(style = VideoStyle(size = VideoSize.LANDSCAPE_MEDIUM))
+        val drafts = RecordingDrafts(original)
+        val downloads = FakeReplayDownloads(downloadables = setOf(replayLink))
+        val template = VideoStyle(
+            size = VideoSize.PORTRAIT_MEDIUM,
+            videoFitMode = com.pockt48.lrc_to_cc_video.domain.model.VideoFitMode.Fit,
+            videoRegion = com.pockt48.lrc_to_cc_video.domain.model.NormalizedRect(0f, .75f, 1f, 1.75f),
+        )
+        exercise(
+            drafts = drafts, videos = AvailableVideos, replayDownloads = downloads,
+            declarationQuery = query, templates = TrialTemplates(template),
+        ) { model, _ ->
+            if (!waitForSize) sizeGate.complete(Unit)
+            model.onEvent(EditorUiEvent.PreviewTemplate("portrait"))
+            runCurrent()
+            val initial = checkNotNull(model.uiState.value.trial)
+            assertEquals(ExportMode.PureDanmu, initial.mode)
+            assertEquals(waitForSize, initial.loading)
+            if (!waitForSize) assertEquals(template.videoRegion, initial.style?.videoRegion)
+
+            downloads.state.value = ReplayDownloadState.Saved("replay-123456", "video-1", "A.mp4", 1_024L)
+            runCurrent()
+            assertEquals(ExportMode.Composition, model.uiState.value.effectiveExportMode)
+            if (waitForSize) sizeGate.complete(Unit)
+            advanceUntilIdle()
+            val trial = checkNotNull(model.uiState.value.trial)
+            val preview = checkNotNull(trial.style)
+            assertEquals(ExportMode.Composition, trial.mode)
+            assertEquals(VideoSize.PORTRAIT_MEDIUM, preview.size)
+            assertEquals(0f, preview.videoRegion.top, .001f)
+            assertEquals(original.style, drafts.currentDraft?.style)
+            model.onEvent(EditorUiEvent.ConfirmTrial)
+            advanceUntilIdle()
+            assertNull(model.uiState.value.trial)
+            assertEquals("video-1", drafts.currentDraft?.videoSourceId)
+            assertEquals(preview, drafts.currentDraft?.style)
+        }
+    }
+
+    @Test
+    fun fitTrialWaitsForVideoAndRefreshesBeforeConfirmation() {
+        val gate = CompletableDeferred<Unit>()
+        val videos = object : com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets by AvailableVideos {
+            override suspend fun verify(id: String): VideoAsset {
+                gate.await()
+                return AvailableVideos.verify(id)
+            }
+        }
+        val original = VideoStyle(
+            size = VideoSize.LANDSCAPE_MEDIUM,
+            videoFitMode = com.pockt48.lrc_to_cc_video.domain.model.VideoFitMode.Fit,
+            videoRegion = com.pockt48.lrc_to_cc_video.domain.model.NormalizedRect(0f, .75f, 1f, 1.75f),
+        )
+        val drafts = RecordingDrafts(restoredDraft(videoSourceId = "video-1").copy(style = original))
+        exercise(drafts = drafts, videos = videos) { model, _ ->
+            model.onEvent(EditorUiEvent.PreviewRatio(VideoAspect.Portrait))
+            advanceUntilIdle()
+            model.onEvent(EditorUiEvent.ConfirmTrial)
+            advanceUntilIdle()
+            assertEquals(original, drafts.currentDraft?.style)
+            gate.complete(Unit)
+            advanceUntilIdle()
+            val preview = checkNotNull(model.uiState.value.trial?.style)
+            assertEquals(VideoSize.PORTRAIT_MEDIUM, preview.size)
+            assertEquals(0f, preview.videoRegion.top, .001f)
+            assertEquals(original, drafts.currentDraft?.style)
+            model.onEvent(EditorUiEvent.ConfirmTrial)
+            advanceUntilIdle()
+            assertEquals(preview, drafts.currentDraft?.style)
+        }
+    }
+
+    private fun aiClipImport() = AiClipImport(
+        recommendationRef = ProjectClipRules.recommendationRef("s|demo", "job-1", 2L, "h1"),
+        effectiveRange = ExportRange(1_500_000L, 3_500_000L, keepContext = true),
+        originalRange = ExportRange(1_000_000L, 4_000_000L, keepContext = true),
+        sourceResultVersion = 2L,
+        assetId = "video-1",
+        fingerprint = "fp-1",
+    )
+
+    @Test
+    fun `原片更换后连续重试不会把旧高光写入新草稿`() = verifyStaleHighlightRejected("video-2", 1L)
+
+    @Test
+    fun `原片被移除且修订号相同时也不能追加旧高光`() = verifyStaleHighlightRejected(null, 0L)
+
+    private fun verifyStaleHighlightRejected(newVideoId: String?, revision: Long) {
+        val drafts = RecordingDrafts(restoredDraft(videoSourceId = "video-1", frameRateFps = 30))
+        val videos = object : com.pockt48.lrc_to_cc_video.domain.repository.VideoAssets by AvailableVideos {
+            override suspend fun verify(id: String) = AvailableVideos.verify(id).copy(
+                id = id, fingerprint = if (id == "video-1") "fp-1" else "fp-2",
+            )
+        }
+        exercise(drafts = drafts, videos = videos) { model, _ ->
+            val import = aiClipImport()
+            assertEquals(import.assetId, model.uiState.value.video?.id)
+            drafts.simulateExternalEdit { it.copy(revision = revision, videoSourceId = newVideoId) }
+            val external = checkNotNull(drafts.currentDraft)
+            repeat(3) { attempt ->
+                val requestId = "attempt-$attempt"
+                model.onEvent(EditorUiEvent.AddAiClip(import, requestId))
+                advanceUntilIdle()
+                val state = model.uiState.value
+                assertEquals("旧高光不得改变草稿或修订号", external, drafts.currentDraft)
+                assertEquals("冲突后应同步当前原片", newVideoId, state.video?.id)
+                assertEquals(requestId, state.clipOperationResult?.requestId)
+                assertEquals(false, state.clipOperationResult?.success)
+            }
+            assertEquals("刷新后应在提交前拒绝失效请求", listOf(0L), drafts.commitRevisions)
+        }
+    }
+
+    @Test
+    fun manualClipRejectsReplacedSourceAndCanRetryAgainstTheNewVideo() {
+        val drafts = RecordingDrafts(restoredDraft(videoSourceId = "video-1", frameRateFps = 30))
+        exercise(drafts = drafts, videos = ImportableVideos()) { model, _ ->
+            val clip = ProjectClip("", "手动", ExportRange(1_000_000L, 2_000_000L))
+            drafts.simulateExternalEdit { it.copy(videoSourceId = "video-2", revision = 1L) }
+            val external = drafts.currentDraft
+            model.onEvent(EditorUiEvent.SaveClip(clip, "stale"))
+            advanceUntilIdle()
+            assertEquals(external, drafts.currentDraft)
+            assertEquals(false, model.uiState.value.clipOperationResult?.success)
+            assertEquals("video-2", model.uiState.value.video?.id)
+            model.onEvent(EditorUiEvent.SaveClip(clip, "retry"))
+            advanceUntilIdle()
+            assertEquals(true, model.uiState.value.clipOperationResult?.success)
+            val saved = checkNotNull(drafts.currentDraft).clips.single()
+            assertEquals("video-2", saved.assetId)
+            assertEquals(model.uiState.value.video?.fingerprint, saved.fingerprint)
+        }
+    }
+
+    @Test
+    fun manualClipRejectsSameRevisionRemovalButAllowsAnExplicitDanmuOnlyRetry() {
+        val drafts = RecordingDrafts(restoredDraft(videoSourceId = "video-1", frameRateFps = 30))
+        exercise(drafts = drafts, videos = AvailableVideos) { model, _ ->
+            val clip = ProjectClip("", "手动", ExportRange(0L, 500_000L))
+            drafts.simulateExternalEdit { it.copy(videoSourceId = null) }
+            val external = drafts.currentDraft
+            model.onEvent(EditorUiEvent.SaveClip(clip, "removed"))
+            advanceUntilIdle()
+            assertEquals(external, drafts.currentDraft)
+            assertEquals(false, model.uiState.value.clipOperationResult?.success)
+            assertNull(model.uiState.value.video)
+            model.onEvent(EditorUiEvent.SaveClip(clip, "danmu"))
+            advanceUntilIdle()
+            assertEquals(true, model.uiState.value.clipOperationResult?.success)
+            val saved = checkNotNull(drafts.currentDraft).clips.single()
+            assertNull(saved.assetId)
+            assertNull(saved.fingerprint)
+        }
+    }
+
+    @Test
+    fun `取消冲突试用后须重新确认最新预览才能覆盖模板`() {
+        val original = restoredDraft(videoSourceId = null)
+        val drafts = RecordingDrafts(original)
+        val templates = TrialTemplates(VideoStyle(background = VideoStyle.BLACK))
+        exercise(drafts = drafts, templates = templates) { model, _ ->
+            model.onEvent(EditorUiEvent.PickPanel(Panel.Template))
+            model.onEvent(EditorUiEvent.PreviewTemplate("existing"))
+            advanceUntilIdle()
+            val latestStyle = original.style.copy(row = 57)
+            drafts.simulateExternalEdit { it.copy(revision = it.revision + 1, style = latestStyle) }
+            model.onEvent(EditorUiEvent.ConfirmTrial)
+            advanceUntilIdle()
+            assertNotNull(model.uiState.value.trial?.error)
+            model.onEvent(EditorUiEvent.CancelTrial)
+            assertEquals(original.style, model.uiState.value.previewStyle)
+
+            val save = EditorUiEvent.SaveVisualTemplate("existing", "示例")
+            model.onEvent(save)
+            advanceUntilIdle()
+            assertTrue("刷新后第一次确认不得触碰模板库", templates.saved.isEmpty())
+            assertEquals(latestStyle, model.uiState.value.previewStyle)
+            assertTrue(model.uiState.value.videoNotice?.contains("重新保存") == true)
+
+            model.onEvent(save)
+            advanceUntilIdle()
+            val saved = templates.saved.single()
+            assertEquals("existing", saved.id)
+            assertEquals("示例", saved.name)
+            assertEquals(latestStyle, saved.style)
+        }
+    }
+
+    @Test
+    fun `帧率写入失败后重试成功可以确认模板`() {
+        val drafts = RecordingDrafts(restoredDraft(frameRateFps = 30))
+        val templates = TrialTemplates(VideoStyle(row = 45))
+        exercise(drafts = drafts, videos = AvailableVideos, templates = templates) { model, _ ->
+            drafts.failUpdateFrameRate = true
+            model.onEvent(EditorUiEvent.FrameRateChanged(60))
+            advanceUntilIdle()
+            assertTrue(model.uiState.value.settingsError?.contains("帧率") == true)
+            assertEquals(30, model.uiState.value.effectiveFrameRateFps)
+            drafts.failUpdateFrameRate = false
+            model.onEvent(EditorUiEvent.FrameRateChanged(60))
+            advanceUntilIdle()
+            assertNull("重试成功后应清除旧帧率错误", model.uiState.value.settingsError)
+            assertEquals(60, model.uiState.value.effectiveFrameRateFps)
+            assertEquals(60, drafts.frameRates.last().second)
+            model.onEvent(EditorUiEvent.PickPanel(Panel.Template))
+            model.onEvent(EditorUiEvent.PreviewTemplate("new"))
+            advanceUntilIdle()
+            assertNotNull(model.uiState.value.trial?.style)
+            model.onEvent(EditorUiEvent.ConfirmTrial)
+            advanceUntilIdle()
+            assertEquals(listOf(1L), drafts.commitRevisions)
+            assertNull(model.uiState.value.trial)
+            assertEquals(45, drafts.currentDraft?.style?.row)
+            assertEquals(60, drafts.currentDraft?.frameRateFps)
+            assertEquals(listOf("new"), templates.used)
+        }
+    }
+
+    @Test
+    fun consecutiveFrameRateFailuresRestoreTheLastPersistedValue() {
+        val drafts = RecordingDrafts(restoredDraft(frameRateFps = 30))
+        exercise(drafts = drafts) { model, _ ->
+            drafts.failUpdateFrameRate = true
+            model.onEvent(EditorUiEvent.FrameRateChanged(60))
+            model.onEvent(EditorUiEvent.FrameRateChanged(50))
+            assertEquals(50, model.uiState.value.effectiveFrameRateFps)
+            advanceUntilIdle()
+            assertEquals(30, model.uiState.value.effectiveFrameRateFps)
+            assertEquals(drafts.currentDraft?.frameRateFps, model.uiState.value.frameRateFps)
+            assertEquals(drafts.currentDraft?.revision, model.uiState.value.revision)
+            assertTrue(model.uiState.value.settingsError?.contains("帧率") == true)
+        }
+    }
+
+    @Test
+    fun lastFrameRateFailureRestoresAnEarlierWriteThatWasStillInFlight() {
+        val gate = CompletableDeferred<Unit>()
+        val drafts = RecordingDrafts(restoredDraft(frameRateFps = 30)).apply { frameRateGate = gate }
+        exercise(drafts = drafts) { model, _ ->
+            model.onEvent(EditorUiEvent.FrameRateChanged(60))
+            runCurrent()
+            assertEquals(30, drafts.currentDraft?.frameRateFps)
+            drafts.failUpdateFrameRate = true
+            model.onEvent(EditorUiEvent.FrameRateChanged(50))
+            runCurrent()
+            assertEquals(50, model.uiState.value.effectiveFrameRateFps)
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(60, drafts.currentDraft?.frameRateFps)
+            assertEquals(60, model.uiState.value.effectiveFrameRateFps)
+            assertEquals(1L, model.uiState.value.revision)
+            assertTrue(model.uiState.value.settingsError?.contains("帧率") == true)
+        }
+    }
+
+    @Test
+    fun successfulFrameRateRetryKeepsPendingStyleErrorUntilBothWritesSucceed() {
+        val drafts = RecordingDrafts(restoredDraft(frameRateFps = 30))
+        exercise(drafts = drafts) { model, _ ->
+            drafts.failUpdateStyle = true
+            drafts.failUpdateFrameRate = true
+            model.onEvent(EditorUiEvent.OffsetChanged("2"))
+            advanceUntilIdle()
+            model.onEvent(EditorUiEvent.FrameRateChanged(60))
+            advanceUntilIdle()
+            val errors = model.uiState.value.settingsError.orEmpty()
+            assertTrue(errors.contains("帧率") && errors.contains("样式"))
+            drafts.failUpdateFrameRate = false
+            model.onEvent(EditorUiEvent.FrameRateChanged(60))
+            advanceUntilIdle()
+            assertEquals("无法保存样式设置", model.uiState.value.settingsError)
+            drafts.failUpdateStyle = false
+            model.onEvent(EditorUiEvent.OffsetChanged("3"))
+            advanceUntilIdle()
+            assertNull(model.uiState.value.settingsError)
+        }
+    }
+
+    @Test
+    fun savingStyleAfterFrameRateFailureRetainsFrameRateError() {
+        val drafts = RecordingDrafts(restoredDraft(frameRateFps = 30))
+        exercise(drafts = drafts) { model, _ ->
+            drafts.failUpdateFrameRate = true
+            model.onEvent(EditorUiEvent.FrameRateChanged(60))
+            advanceUntilIdle()
+            model.onEvent(EditorUiEvent.OffsetChanged("2"))
+            advanceUntilIdle()
+            assertTrue(model.uiState.value.settingsError?.contains("帧率") == true)
+            assertEquals(2_000, drafts.currentDraft?.style?.offsetMs)
+        }
+    }
+
+    @Test
+    fun `帧率写入成功不得掩盖尚未保存的样式`() {
+        val drafts = RecordingDrafts(restoredDraft(frameRateFps = 30))
+        val templates = TrialTemplates(VideoStyle(row = 45))
+        exercise(drafts = drafts, videos = AvailableVideos, templates = templates) { model, _ ->
+            drafts.failUpdateStyle = true
+            model.onEvent(EditorUiEvent.OffsetChanged("2"))
+            advanceUntilIdle()
+            model.onEvent(EditorUiEvent.FrameRateChanged(60))
+            advanceUntilIdle()
+            assertTrue(model.uiState.value.settingsError?.contains("样式") == true)
+            model.onEvent(EditorUiEvent.PreviewTemplate("new"))
+            advanceUntilIdle()
+            model.onEvent(EditorUiEvent.ConfirmTrial)
+            advanceUntilIdle()
+            assertNotNull(model.uiState.value.trial?.error)
+            assertTrue(drafts.commitRevisions.isEmpty())
+            assertTrue(templates.used.isEmpty())
+        }
+    }
+
     @Test
     fun deletingTheCurrentProjectClearsTheDraftAndKeepsOtherRecentProjects() = exercise { model, _ ->
         val first = CommentSource.File("content://first")
@@ -392,6 +777,59 @@ class EditorViewModelTest {
     }
 
     @Test
+    fun immediateTemplateConfirmationWaitsForReplayBindingRevision() =
+        confirmWhileVideoBindingReturns(externalEdit = false)
+
+    @Test
+    fun externalEditWhileReplayBindingReturnsStillConflictsWithTemplateConfirmation() =
+        confirmWhileVideoBindingReturns(externalEdit = true)
+
+    private fun confirmWhileVideoBindingReturns(externalEdit: Boolean) {
+        val original = restoredDraft(
+            source = CommentSource.Link(replayLink), videoSourceId = null, frameRateFps = 30,
+        )
+        val gate = CompletableDeferred<Unit>()
+        val drafts = RecordingDrafts(original).apply { videoBindingReturnGate = gate }
+        val downloads = FakeReplayDownloads(downloadables = setOf(replayLink))
+        val templates = TrialTemplates(VideoStyle(row = 57))
+        exercise(
+            drafts = drafts, videos = AvailableVideos, replayDownloads = downloads, templates = templates,
+        ) { model, _ ->
+            model.onEvent(EditorUiEvent.PreviewTemplate("existing"))
+            runCurrent()
+            downloads.state.value = ReplayDownloadState.Saved("replay-123456", "video-1", "A.mp4", 1_024L)
+            runCurrent()
+            val preview = model.uiState.value
+            assertEquals(ExportMode.Composition, preview.trial?.mode)
+            assertEquals(57, preview.previewStyle.row)
+            assertEquals(0L, preview.revision)
+            assertEquals(1L, drafts.currentDraft?.revision)
+            model.onEvent(EditorUiEvent.ConfirmTrial)
+            runCurrent()
+            assertTrue(drafts.commitRevisions.isEmpty())
+            assertTrue(checkNotNull(model.uiState.value.trial).committing)
+            if (externalEdit) {
+                drafts.simulateExternalEdit { it.copy(revision = it.revision + 1, style = it.style.copy(row = 46)) }
+            }
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(listOf(1L), drafts.commitRevisions)
+            assertEquals("video-1", drafts.currentDraft?.videoSourceId)
+            assertEquals(2L, drafts.currentDraft?.revision)
+            if (externalEdit) {
+                assertNotNull(model.uiState.value.trial?.error)
+                assertEquals(original.style.copy(row = 46), drafts.currentDraft?.style)
+                assertTrue(templates.used.isEmpty())
+            } else {
+                assertNull(model.uiState.value.trial)
+                assertEquals(preview.previewStyle, drafts.currentDraft?.style)
+                assertEquals(2L, model.uiState.value.revision)
+                assertEquals(listOf("existing"), templates.used)
+            }
+        }
+    }
+
+    @Test
     fun staleTemplateCommitCannotReplaceAnExternallyEditedProjectOrMarkUsage() {
         val original = restoredDraft(videoSourceId = null)
         val drafts = RecordingDrafts(original)
@@ -409,6 +847,211 @@ class EditorViewModelTest {
             assertTrue(templates.used.isEmpty())
             model.onEvent(EditorUiEvent.CancelTrial)
             assertEquals(original.style, model.uiState.value.previewStyle)
+        }
+    }
+
+    @Test
+    fun reselectingAfterTemplateConflictUsesTheLatestDraftAndRequiresNewConfirmation() {
+        val original = restoredDraft(videoSourceId = null, frameRateFps = 30)
+        val drafts = RecordingDrafts(original)
+        val templates = TrialTemplates(VideoStyle(background = VideoStyle.BLACK))
+        val range = ExportRange(500_000, 2_500_000, keepContext = false)
+        val clip = ProjectClip("outside", "外部片段", range)
+        val external = original.copy(
+            style = original.style.copy(offsetMs = 343, durationMs = 9_000, videoKeepAudio = false),
+            revision = 1L, exportRange = range, frameRateFps = 25, clips = listOf(clip), activeClipId = clip.id,
+        )
+        exercise(drafts = drafts, templates = templates) { model, _ ->
+            model.onEvent(EditorUiEvent.PreviewTemplate("existing"))
+            advanceUntilIdle()
+            drafts.simulateExternalEdit { external }
+            model.onEvent(EditorUiEvent.ConfirmTrial)
+            advanceUntilIdle()
+            assertNotNull(model.uiState.value.trial?.error)
+            model.onEvent(EditorUiEvent.CancelTrial)
+            model.onEvent(EditorUiEvent.PreviewTemplate("existing"))
+            advanceUntilIdle()
+            assertEquals(external, drafts.currentDraft)
+            assertTrue(templates.used.isEmpty())
+            val preview = model.uiState.value
+            assertEquals(external.style, preview.trial?.base)
+            assertEquals(25, preview.trial?.fps)
+            assertEquals(343, preview.previewStyle.offsetMs)
+            assertEquals(1_343L, preview.timeline.single().timeMs)
+            assertEquals("0.343", preview.offsetInput)
+            assertEquals("9", preview.durationInput)
+            assertEquals(range, preview.exportRange)
+            assertEquals(listOf(clip), preview.clips)
+            assertEquals(clip.id, preview.activeClipId)
+            model.onEvent(EditorUiEvent.ConfirmTrial)
+            advanceUntilIdle()
+            assertNull(model.uiState.value.trial)
+            assertEquals(listOf(0L, 1L), drafts.commitRevisions)
+            assertEquals(listOf("existing"), templates.used)
+            val applied = external.copy(style = external.style.copy(background = VideoStyle.BLACK), revision = 2L)
+            assertEquals(applied, drafts.currentDraft)
+            assertEquals(applied.style, model.uiState.value.style)
+            assertEquals(applied.revision, model.uiState.value.revision)
+        }
+    }
+
+    private fun afterCancelledTemplateConflict(
+        verify: suspend TestScope.(EditorViewModel, FakeExports) -> Unit,
+    ) {
+        val drafts = RecordingDrafts(restoredDraft(videoSourceId = null, frameRateFps = 30))
+        val templates = TrialTemplates(VideoStyle(background = VideoStyle.BLACK))
+        exercise(drafts = drafts, templates = templates) { model, exports ->
+            model.onEvent(EditorUiEvent.PreviewTemplate("existing"))
+            advanceUntilIdle()
+            drafts.simulateExternalEdit { it.copy(revision = it.revision + 1, style = it.style.copy(offsetMs = 343)) }
+            model.onEvent(EditorUiEvent.ConfirmTrial)
+            advanceUntilIdle()
+            assertNotNull(model.uiState.value.trial?.error)
+            model.onEvent(EditorUiEvent.CancelTrial)
+            assertEquals(1_000L, model.uiState.value.timeline.single().timeMs)
+            verify(model, exports)
+        }
+    }
+
+    @Test
+    fun directExportAfterConflictRequiresConfirmationWithTheRebuiltTimeline() = afterCancelledTemplateConflict { model, exports ->
+        val request = EditorUiEvent.StartProjectExport(ExportContent.PureDanmu, ExportScope.Full, Delivery.Separate)
+        model.onEvent(request)
+        advanceUntilIdle()
+        assertTrue("不能用新偏移和旧时间线导出", exports.plans.isEmpty())
+        assertFalse(model.uiState.value.exportInProgress)
+        assertNotNull(model.uiState.value.projectExportError)
+        assertEquals(1_343L, model.uiState.value.timeline.single().timeMs)
+
+        model.onEvent(request)
+        assertTrue(model.uiState.value.exportInProgress)
+        model.onEvent(request)
+        advanceUntilIdle()
+        val plan = exports.plans.single()
+        assertEquals(343, plan.style.offsetMs)
+        assertEquals(1_343L, plan.timeline.single().timeMs)
+        assertNull(model.uiState.value.projectExportError)
+    }
+
+    @Test
+    fun legacyExportAndPermissionRequestsWaitForTheConflictRefresh() = afterCancelledTemplateConflict { model, exports ->
+        model.onEvent(EditorUiEvent.Generate(ExportPermission.Notifications))
+        assertNotNull(model.uiState.value.exportError)
+        assertTrue(model.uiState.value.preparingTimeline)
+        model.onEvent(EditorUiEvent.StartProjectExport(
+            ExportContent.PureDanmu, ExportScope.Full, Delivery.Separate, ExportPermission.Notifications,
+        ))
+        advanceUntilIdle()
+        assertFalse(model.uiState.value.exportInProgress)
+        assertNull(model.uiState.value.permissionToLaunch)
+        assertTrue(exports.plans.isEmpty())
+        assertNotNull(model.uiState.value.projectExportError)
+        model.onEvent(EditorUiEvent.Generate(null))
+        advanceUntilIdle()
+        assertEquals(1_343L, exports.plans.single().timeline.single().timeMs)
+        assertNull(model.uiState.value.projectExportError)
+        assertNull(model.uiState.value.exportError)
+    }
+
+    @Test
+    fun retryAfterTemplateConflictDoesNotReopenTheOldBatch() = afterCancelledTemplateConflict { model, exports ->
+        model.onEvent(EditorUiEvent.RetryProjectExportItem("old"))
+        advanceUntilIdle()
+        assertFalse(model.uiState.value.projectExportVisible)
+        assertNotNull(model.uiState.value.projectExportError)
+        assertTrue(exports.plans.isEmpty())
+    }
+
+    @Test
+    fun switchingCandidatesAfterConflictChecksTheStoredRevisionAgainBeforeSaving() {
+        val original = restoredDraft(videoSourceId = null, revision = 5L)
+        val drafts = RecordingDrafts(original)
+        val templates = TrialTemplates(VideoStyle(background = VideoStyle.BLACK))
+        exercise(drafts = drafts, templates = templates) { model, _ ->
+            model.onEvent(EditorUiEvent.PreviewTemplate("first"))
+            advanceUntilIdle()
+            val restored = original.copy(revision = 2L, style = original.style.copy(offsetMs = 250))
+            drafts.simulateExternalEdit { restored }
+            model.onEvent(EditorUiEvent.ConfirmTrial)
+            advanceUntilIdle()
+            assertNotNull(model.uiState.value.trial?.error)
+
+            model.onEvent(EditorUiEvent.PreviewTemplate("second"))
+            advanceUntilIdle()
+            assertEquals(restored.style, model.uiState.value.trial?.base)
+            val newer = restored.copy(revision = 3L, style = restored.style.copy(offsetMs = 500))
+            drafts.simulateExternalEdit { newer }
+            model.onEvent(EditorUiEvent.ConfirmTrial)
+            advanceUntilIdle()
+            assertNotNull(model.uiState.value.trial?.error)
+            assertEquals(newer, drafts.currentDraft)
+            assertTrue(templates.used.isEmpty())
+
+            model.onEvent(EditorUiEvent.PreviewTemplate("third"))
+            advanceUntilIdle()
+            model.onEvent(EditorUiEvent.ConfirmTrial)
+            advanceUntilIdle()
+            assertNull(model.uiState.value.trial)
+            assertEquals(listOf(5L, 2L, 3L), drafts.commitRevisions)
+            assertEquals(500, drafts.currentDraft?.style?.offsetMs)
+            assertEquals(listOf("third"), templates.used)
+        }
+    }
+
+    @Test
+    fun staleStyleEventImmediatelyAfterConflictCannotReplaceExternalEdits() {
+        val original = restoredDraft(videoSourceId = null)
+        val drafts = RecordingDrafts(original)
+        val templates = TrialTemplates(VideoStyle(background = VideoStyle.BLACK))
+        val external = original.copy(revision = 1L, style = original.style.copy(offsetMs = 343, row = 60))
+        exercise(drafts = drafts, templates = templates) { model, _ ->
+            model.onEvent(EditorUiEvent.PreviewTemplate("existing"))
+            advanceUntilIdle()
+            drafts.simulateExternalEdit { external }
+            model.onEvent(EditorUiEvent.ConfirmTrial)
+            advanceUntilIdle()
+            model.onEvent(EditorUiEvent.CancelTrial)
+            val stale = model.uiState.value.style
+            model.onEvent(EditorUiEvent.StyleChanged(stale.copy(videoKeepAudio = !stale.videoKeepAudio)))
+            advanceUntilIdle()
+            assertEquals(343, drafts.currentDraft?.style?.offsetMs)
+            assertEquals(60, drafts.currentDraft?.style?.row)
+            assertEquals(drafts.currentDraft?.style, model.uiState.value.style)
+            assertNotNull(model.uiState.value.videoNotice)
+            val refreshed = model.uiState.value.style
+            val edited = refreshed.copy(videoKeepAudio = !refreshed.videoKeepAudio)
+            model.onEvent(EditorUiEvent.StyleChanged(edited))
+            advanceUntilIdle()
+            assertEquals(edited, drafts.currentDraft?.style)
+        }
+    }
+
+    @Test
+    fun editingTextAfterTemplateConflictKeepsExternalStyleAndRange() {
+        val original = restoredDraft(videoSourceId = null)
+        val drafts = RecordingDrafts(original)
+        val templates = TrialTemplates(VideoStyle(background = VideoStyle.BLACK))
+        val external = original.copy(
+            revision = 1L, style = original.style.copy(offsetMs = 343, row = 60),
+            exportRange = ExportRange(500_000, 2_500_000),
+        )
+        exercise(drafts = drafts, templates = templates) { model, _ ->
+            model.onEvent(EditorUiEvent.PreviewTemplate("existing"))
+            advanceUntilIdle()
+            drafts.simulateExternalEdit { external }
+            model.onEvent(EditorUiEvent.ConfirmTrial)
+            advanceUntilIdle()
+            assertNotNull(model.uiState.value.trial?.error)
+            model.onEvent(EditorUiEvent.CancelTrial)
+            model.onEvent(EditorUiEvent.PickPanel(Panel.Style))
+            advanceUntilIdle()
+            val text = model.uiState.value.style.text.copy(fontSizePx = 32)
+            model.onEvent(EditorUiEvent.TextStyleChanged(text))
+            advanceUntilIdle()
+            assertEquals(external.style.copy(text = text), drafts.currentDraft?.style)
+            assertEquals(external.exportRange, drafts.currentDraft?.exportRange)
+            assertEquals(drafts.currentDraft?.revision, model.uiState.value.revision)
+            assertTrue(templates.used.isEmpty())
         }
     }
 
@@ -750,6 +1393,73 @@ class EditorViewModelTest {
             assertEquals(60, model.uiState.value.frameRateFps)
             assertEquals(60, model.uiState.value.effectiveFrameRateFps)
             assertTrue(drafts.frameRates.isEmpty())
+        }
+    }
+
+    @Test
+    fun lateDefaultTextCannotOverwriteANewerTextEdit() {
+        val prefs = FakePreferences()
+        val drafts = RecordingDrafts(restoredDraft(videoSourceId = null))
+        exercise(prefs, drafts = drafts) { model, _ ->
+            val gate = CompletableDeferred<Unit>()
+            prefs.defaultsGate = gate
+            model.onEvent(EditorUiEvent.ApplyDefaultTextStyle)
+            runCurrent()
+            val edited = model.uiState.value.style.text.copy(fontSizePx = 32)
+            model.onEvent(EditorUiEvent.TextStyleChanged(edited))
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(edited, model.uiState.value.style.text)
+            assertEquals(edited, drafts.currentDraft?.style?.text)
+        }
+    }
+
+    @Test
+    fun lateDefaultTextCannotOverwriteAConfirmedTemplate() {
+        val prefs = FakePreferences()
+        val original = restoredDraft(videoSourceId = null)
+        val drafts = RecordingDrafts(original)
+        val template = original.style.copy(text = original.style.text.copy(fontSizePx = 32))
+        exercise(prefs, drafts = drafts, templates = TrialTemplates(template)) { model, _ ->
+            val gate = CompletableDeferred<Unit>()
+            prefs.defaultsGate = gate
+            model.onEvent(EditorUiEvent.ApplyDefaultTextStyle)
+            runCurrent()
+            model.onEvent(EditorUiEvent.PreviewTemplate("large"))
+            runCurrent()
+            model.onEvent(EditorUiEvent.ConfirmTrial)
+            advanceUntilIdle()
+            assertEquals(template.text, drafts.currentDraft?.style?.text)
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(template.text, model.uiState.value.style.text)
+            assertEquals(template.text, drafts.currentDraft?.style?.text)
+            assertTrue(drafts.styleEdits.isEmpty())
+        }
+    }
+
+    @Test
+    fun defaultTextReturningDuringTrialCannotChangeItsBaseOrSaveTheDraft() {
+        val prefs = FakePreferences()
+        val original = restoredDraft(videoSourceId = null)
+        val drafts = RecordingDrafts(original)
+        exercise(prefs, drafts = drafts, templates = TrialTemplates(VideoStyle(background = VideoStyle.BLUE))) { model, _ ->
+            prefs.updateDefaults { it.copy(text = it.text.copy(fontSizePx = 32)) }
+            val gate = CompletableDeferred<Unit>()
+            prefs.defaultsGate = gate
+            model.onEvent(EditorUiEvent.ApplyDefaultTextStyle)
+            runCurrent()
+            model.onEvent(EditorUiEvent.PreviewTemplate("blue"))
+            runCurrent()
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(VideoStyle.BLUE, model.uiState.value.previewStyle.background)
+            assertEquals(original.style, model.uiState.value.style)
+            assertEquals(original, drafts.currentDraft)
+            model.onEvent(EditorUiEvent.ConfirmTrial)
+            advanceUntilIdle()
+            assertNull(model.uiState.value.trial)
+            assertEquals(VideoStyle.BLUE, drafts.currentDraft?.style?.background)
         }
     }
 
@@ -2452,6 +3162,47 @@ class EditorViewModelTest {
     }
 
     @Test
+    fun galleryImportFinishingDuringTemplateTrialRefreshesPreviewBeforeConfirmation() {
+        val original = restoredDraft(videoSourceId = null, frameRateFps = 30)
+            .copy(style = VideoStyle(size = VideoSize.LANDSCAPE_MEDIUM))
+        val drafts = RecordingDrafts(original)
+        val videos = GatedImportVideos()
+        val template = VideoStyle(
+            size = VideoSize.PORTRAIT_MEDIUM,
+            videoFitMode = com.pockt48.lrc_to_cc_video.domain.model.VideoFitMode.Fit,
+            videoRegion = com.pockt48.lrc_to_cc_video.domain.model.NormalizedRect(0f, .75f, 1f, 1.75f),
+        )
+        exercise(drafts = drafts, videos = videos, templates = TrialTemplates(template)) { model, _ ->
+            model.onEvent(EditorUiEvent.VideoPicked("content://slow"))
+            videos.started.await()
+            model.onEvent(EditorUiEvent.PickPanel(Panel.Template))
+            model.onEvent(EditorUiEvent.PreviewTemplate("portrait"))
+            advanceUntilIdle()
+            val initial = model.uiState.value
+            assertTrue(initial.videoLoading)
+            assertEquals(ExportMode.PureDanmu, initial.trial?.mode)
+            assertEquals(template.videoRegion, initial.previewStyle.videoRegion)
+
+            videos.gate.complete(Unit)
+            advanceUntilIdle()
+            val refreshed = model.uiState.value
+            assertFalse(refreshed.videoLoading)
+            assertEquals("slow-video", refreshed.video?.id)
+            assertEquals(ExportMode.Composition, refreshed.effectiveExportMode)
+            assertEquals(refreshed.effectiveExportMode, refreshed.trial?.mode)
+            assertEquals(VideoSize.PORTRAIT_MEDIUM, refreshed.previewStyle.size)
+            assertEquals(0f, refreshed.previewStyle.videoRegion.top, .001f)
+            assertEquals(original.style, drafts.currentDraft?.style)
+            model.onEvent(EditorUiEvent.ConfirmTrial)
+            advanceUntilIdle()
+            assertNull(model.uiState.value.trial)
+            assertEquals(refreshed.previewStyle, drafts.currentDraft?.style)
+            assertEquals("slow-video", drafts.currentDraft?.videoSourceId)
+            assertEquals(VideoSelection.ManualPick, drafts.currentDraft?.videoSelection)
+        }
+    }
+
+    @Test
     fun projectSwitchDuringVideoImportDoesNotWriteResultIntoNewProject() {
         val drafts = RecordingDrafts(restoredDraft(videoSourceId = null))
         val videos = GatedImportVideos()
@@ -2723,8 +3474,10 @@ class EditorViewModelTest {
                     requestId = "req-save-1",
                 ),
             )
+            assertEquals("req-save-1", model.uiState.value.pendingClipSaveRequestId)
             advanceUntilIdle()
             val afterFirst = model.uiState.value
+            assertNull(afterFirst.pendingClipSaveRequestId)
             assertEquals(1, afterFirst.clips.size)
             val first = afterFirst.clips.single()
             assertTrue(first.id.isNotBlank())
@@ -2861,14 +3614,7 @@ class EditorViewModelTest {
     fun aiHighlightClipsDedupePreserveOriginalRangeAndSupportRestore() = runTest {
         val drafts = RecordingDrafts(restoredDraft(videoSourceId = "video-1"))
         exercise(drafts = drafts, videos = AvailableVideos) { model, _ ->
-            val import = com.pockt48.lrc_to_cc_video.domain.model.AiClipImport(
-                recommendationRef = ProjectClipRules.recommendationRef("s|demo", "job-1", 2L, "h1"),
-                effectiveRange = ExportRange(1_500_000L, 3_500_000L, keepContext = true),
-                originalRange = ExportRange(1_000_000L, 4_000_000L, keepContext = true),
-                sourceResultVersion = 2L,
-                assetId = "video-1",
-                fingerprint = "fp-1",
-            )
+            val import = aiClipImport()
             model.onEvent(EditorUiEvent.AddAiClip(import, requestId = "add-1"))
             advanceUntilIdle()
             val added = model.uiState.value
@@ -3027,8 +3773,10 @@ class EditorViewModelTest {
                     requestId = "retry-save",
                 ),
             )
+            assertEquals("retry-save", model.uiState.value.pendingClipSaveRequestId)
             advanceUntilIdle()
             val failed = model.uiState.value
+            assertNull(failed.pendingClipSaveRequestId)
             assertTrue(failed.clips.isEmpty())
             assertEquals(before.revision, failed.revision)
             assertEquals("retry-save", failed.clipOperationResult?.requestId)
@@ -3495,6 +4243,8 @@ class EditorViewModelTest {
         val styleEdits = mutableListOf<Triple<String, VideoStyle, ExportRange?>>()
         val replaced = mutableListOf<com.pockt48.lrc_to_cc_video.domain.repository.ProjectDraft>()
         var styleGate: CompletableDeferred<Unit>? = null
+        var frameRateGate: CompletableDeferred<Unit>? = null
+        var videoBindingReturnGate: CompletableDeferred<Unit>? = null
         var failUpdateStyle = false
         var failUpdateExportMode = false
         var failUpdateFrameRate = false
@@ -3535,6 +4285,8 @@ class EditorViewModelTest {
                     revision = current.revision + 1,
                 )
             }
+            // 模拟存储已写入，调用方仍在等待 IO 调度器返回的窗口。
+            videoBindingReturnGate?.await()
         }
         override suspend fun updatePosition(id: String, positionUs: Long) {
             positions += id to positionUs
@@ -3545,7 +4297,11 @@ class EditorViewModelTest {
         }
         override suspend fun updateFrameRate(id: String, frameRateFps: Int?) {
             if (failUpdateFrameRate) throw java.io.IOException("disk full")
+            frameRateGate?.await()
             frameRates += id to frameRateFps
+            persisted?.takeIf { it.id == id && it.frameRateFps != null }?.let { current ->
+                persisted = current.copy(frameRateFps = frameRateFps, revision = current.revision + 1)
+            }
         }
     }
 
@@ -3664,6 +4420,7 @@ class EditorViewModelTest {
 
     private class FakePreferences : AppPreferencesRepository {
         override val preferences = MutableStateFlow(AppPreferences())
+        var defaultsGate: CompletableDeferred<Unit>? = null
         private var legacyFrameRate: Int? = null
         fun setLegacyFrameRate(fps: Int?) {
             legacyFrameRate = fps
@@ -3674,7 +4431,10 @@ class EditorViewModelTest {
         override suspend fun saveExportFolder(folder: String) {
             preferences.value = preferences.value.copy(output = preferences.value.output.copy(folder = folder))
         }
-        override suspend fun loadDefaults() = preferences.value.projectDefaults ?: ProjectDefaults()
+        override suspend fun loadDefaults(): ProjectDefaults {
+            defaultsGate?.await()
+            return preferences.value.projectDefaults ?: ProjectDefaults()
+        }
         override suspend fun updateDefaults(update: (ProjectDefaults) -> ProjectDefaults): ProjectDefaults {
             val updated = update(loadDefaults())
             preferences.value = preferences.value.copy(projectDefaults = updated)

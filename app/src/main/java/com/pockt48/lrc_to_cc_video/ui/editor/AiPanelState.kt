@@ -183,7 +183,8 @@ internal fun resolveAiPanelHighlightCandidates(
     val result = ai.job.result ?: return emptyList()
     val asset = ai.source.asset ?: return emptyList()
     if (!asset.available) return emptyList()
-    if (editor.video?.available != true || ai.resultIdentity() == null || ai.review.loading) return emptyList()
+    if (editor.video?.available != true || ai.resultIdentity() == null) return emptyList()
+    if (ai.review.loading || ai.review.saving || ai.review.loadError != null) return emptyList()
     val jobId = ai.job.jobId ?: result.jobId
     return result.highlights.mapNotNull { highlight ->
         val review = ai.review.reviews[highlight.id]

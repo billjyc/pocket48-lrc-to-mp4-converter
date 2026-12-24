@@ -1,0 +1,11 @@
+platform	test	failure
+JVM	mergeGateReopenResultsObservesUpdatedVersion	java.lang.AssertionError: screen=Results syncCalls=0 create=0 expected:<3> but was:<2>
+JVM	mergeGateSessionExpiresWhileSaving	java.lang.AssertionError: saving=true loading=false status=Pending expected:<Review> but was:<Results>
+JVM	mergeGateSlowTemplateDuringVideoVerification	java.lang.AssertionError: trial=PureDanmu actual=Composition error=无法保存项目，请取消后重试 expected:<57> but was:<34>
+avd28	mergeGateLegacyCanRetryAfterTornJournal	java.lang.AssertionError: torn=true expected:<[ok row=57, ok row=57]> but was:<[无法核对已有迁移日志 row=34, 无法核对已有迁移日志 row=34]>
+avd28	delayedAiClipSuccessAcknowledgesSaveWithoutLeavingAnotherReview	java.lang.AssertionError: expected:<0> but was:<1>
+avd28	legacySaveQuarantinesIncompleteJournalOrPendingManifest	java.lang.AssertionError: journal={}
+avd28	preparedWithoutNameCannotOverwriteReadableLegacyOnReplay	org.json.JSONException: No value for name
+avd28	reviewCannotBeSubmittedWhileSavedDecisionsAreLoading	java.lang.AssertionError: Failed to assert the following: (is not enabled)
+avd28	returningFromReviewDoesNotRestoreOldImportNavigation	java.lang.AssertionError: expected:<0> but was:<1>
+JVM	delayedReopenRefreshDoesNotReplaceResultUnderReview	审核时结果身份中的版本应保留 v2，实际被刷新为 v3

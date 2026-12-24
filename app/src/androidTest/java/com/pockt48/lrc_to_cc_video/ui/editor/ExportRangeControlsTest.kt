@@ -55,6 +55,23 @@ class ExportRangeControlsTest {
     }
 
     @Test
+    fun rangePreviewCanExitAndRestoreTheOriginalPositionWithoutAnotherEdit() {
+        val state = EditorUiState(
+            ready = true, timeline = listOf(Comment(200, "甲", "示例")),
+            exportRange = ExportRange(1_000_000L, 2_000_000L),
+        )
+        val playback = EditorPlayback(mutableLongStateOf(300_000L))
+        compose.setContent { Column { ExportRangeControls(state, playback) {} } }
+        compose.onNodeWithText("预览所选片段").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(1_000_000L, playback.timeUs()) }
+        compose.onNodeWithText("返回项目预览").performScrollTo().performClick()
+        compose.runOnIdle {
+            assertEquals(300_000L, playback.timeUs())
+            assertEquals(false, playback.previewActive)
+        }
+    }
+
+    @Test
     fun narrowPanelKeepsEndpointsWithinFixedHeightAtLargeFontScale() {
         val state = EditorUiState(ready = true, timeline = listOf(Comment(200, "甲", "一个示例")))
         val playback = EditorPlayback(mutableLongStateOf(0))

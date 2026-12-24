@@ -24,6 +24,15 @@ import org.junit.Test
 /** B-03 输出规格展示：只翻译真实领域状态，不维护第二套能力/策略判定。 */
 class OutputSpecPresentationTest {
 
+    @Test
+    fun customAspectDoesNotResolveToTheReserved480pSize() {
+        val base = VideoFrameSize.Custom(1280, 480)
+        for (source in listOf(VideoFrameSize.Custom(1708, 960), VideoFrameSize.Custom(960, 1708))) {
+            assertNull(ratioTargetSize(base, source.aspectLabel))
+            assertTrue(source in visualSizeChoices(source.aspectLabel, source))
+        }
+    }
+
     private val fingerprint = DeviceEnvironmentFingerprint("fp", emptyList(), "1.11.1", 1)
 
     private fun capability(

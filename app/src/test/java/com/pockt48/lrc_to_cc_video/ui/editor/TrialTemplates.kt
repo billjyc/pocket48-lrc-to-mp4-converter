@@ -21,7 +21,10 @@ internal class TrialTemplates(var style: VideoStyle) : CustomTemplates {
     }
     override suspend fun discardDraft(image: BackgroundImage) { discarded += image.id }
     override suspend fun markUsed(id: String) { used += id }
-    override suspend fun save(id: String?, name: String, style: VideoStyle) = error("unexpected save")
+    val saved = mutableListOf<CustomVideoTemplate>()
+    override suspend fun save(id: String?, name: String, style: VideoStyle): CustomVideoTemplate {
+        return CustomVideoTemplate(id ?: "new", name, style, 1L, 1L).also { saved += it }
+    }
     override suspend fun rename(id: String, name: String) = error("unexpected rename")
     override suspend fun duplicate(id: String, name: String) = error("unexpected duplicate")
     override suspend fun delete(id: String) = error("unexpected delete")

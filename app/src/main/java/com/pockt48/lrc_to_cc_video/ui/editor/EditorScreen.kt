@@ -353,9 +353,7 @@ internal fun EditorScreen(
         // 离开工作台/全屏去其他页面时保持编辑位置但默认暂停，避免返回后自动出声。
         if (page != WorkspacePage.Style && page != WorkspacePage.Preview) playback.pause()
     }
-    LaunchedEffect(state.clip, state.preparingTimeline, playback) {
-        if (!state.preparingTimeline) playback.updateClip(state.clip)
-    }
+    ObserveExportClip(state.clip, state.preparingTimeline, playback)
     // 有可用视频时由播放器位置驱动同一时间基准，关闭按帧模拟的时钟，避免两套时钟互相覆盖。
     val videoDrivesPlayback = state.video?.available == true
     RunEditorPlayback(playback, previewActive && !videoDrivesPlayback,
@@ -664,12 +662,18 @@ internal fun EditorScreen(
     LaunchedEffect(page) {
         if (page != WorkspacePage.Render) exportStarting = false
     }
-    val openExport = {
-        if (!exportStarting && !aiClipExportActive) {
+    // 冲突刷新或时间线重算可能拒绝旧界面的确认，只有已受理的单项任务才进入进度页。
+    fun showAcceptedExport() {
+        if (!exportStarting && model.uiState.value.exportInProgress) {
             exportStarting = true
             playback.pause()
             showTask()
+        }
+    }
+    val openExport = {
+        if (!exportStarting && !model.uiState.value.exportInProgress && !aiClipExportActive) {
             generate()
+            showAcceptedExport()
         }
     }
     var confirmExport by rememberSaveable { mutableStateOf(false) }
@@ -679,7 +683,7 @@ internal fun EditorScreen(
         }
     }
     val onExportRequest: (ProjectExportChoice) -> Unit = { choice ->
-        if (!state.exportInProgress && !aiClipExportActive) {
+        if (!model.uiState.value.exportInProgress && !aiClipExportActive) {
             val preview = ProjectExportRules.preview(state.projectExportInput(), choice)
             val permission = when {
                 Build.VERSION.SDK_INT == 28 && context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED ->
@@ -700,11 +704,7 @@ internal fun EditorScreen(
             if (preview.canSubmit) {
                 val isBatch = preview.choice.scope == ExportScope.Selected &&
                     preview.choice.delivery == Delivery.Separate && preview.outputCount > 1
-                if (!isBatch && !exportStarting) {
-                    exportStarting = true
-                    playback.pause()
-                    showTask()
-                }
+                if (!isBatch) showAcceptedExport()
             }
         }
     }
@@ -788,11 +788,12 @@ internal fun EditorScreen(
         routeState.SaveableStateProvider(WorkspacePage.Style.name) {
             val video = state.video
             val link = state.currentSource as? CommentSource.Link
-            var drag by remember(state.projectId, state.panel, state.canvasTab, state.style, state.trial) {
+            val targetVideo = state.canvasTab == CanvasTab.Video && state.compositionAvailable
+            val metadata = if (targetVideo) video?.metadata else null
+            var drag by remember(state.projectId, state.panel, state.canvasTab, state.style, state.trial, metadata) {
                 mutableStateOf<VideoStyle?>(null)
             }
             val projected = if (drag == null) state else state.copy(dragStyle = drag)
-            val targetVideo = state.canvasTab == CanvasTab.Video && state.compositionAvailable
             EditorWorkspaceScreen(projected, createPreview, playback, model::onEvent, back,
                 templatePanel = { TemplatePanelContent(state, templateState.templates, loadImage, model::onEvent, openLibrary) },
                 canvasPanel = {
@@ -802,7 +803,9 @@ internal fun EditorScreen(
                     }, event = model::onEvent)
                 },
                 canvasOverlay = if (targetVideo || state.canvasTab == CanvasTab.Danmu) { _, _ ->
-                    CanvasRegionOverlay(state.style, projected.previewStyle, targetVideo, { drag = it }) {
+                    CanvasRegionOverlay(
+                        state.style, projected.previewStyle, targetVideo, metadata, onDrag = { drag = it },
+                    ) {
                         model.onEvent(EditorUiEvent.StyleChanged(it))
                     }
                 } else null,
@@ -897,8 +900,8 @@ internal fun EditorScreen(
                 aiState = aiState, onAiEvent = aiWorkspace::onEvent)
         }
     } else if (page == WorkspacePage.Render) {
-        val task = state.export
-        if (task is ExportState.Saved && !state.submitting && !state.awaitingPermission && state.exportError == null) {
+        val task = state.renderResult
+        if (task != null) {
             ExportResultScreen(task.uri, gallery, back, background = task.background,
                 note = exportAudioNote(task.audio),
                 onContinue = { page = WorkspacePage.Home })

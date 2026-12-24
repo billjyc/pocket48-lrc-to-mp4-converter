@@ -16,7 +16,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
@@ -24,6 +23,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -507,46 +507,20 @@ class EditorWorkspaceScreenTest {
         val editor = mutableStateOf(initialState())
         val playback = EditorPlayback(mutableLongStateOf(0L))
         var width by mutableStateOf(360.dp)
-        compose.setContent {
-            val density = LocalDensity.current
-            val screenWidthDp = LocalConfiguration.current.screenWidthDp.toFloat()
-            val widthScale = width.value / screenWidthDp
-            CompositionLocalProvider(
-                LocalDensity provides Density(density.density * widthScale, fontScale = 1.6f),
-            ) {
-                Box(Modifier.fillMaxSize()) {
-                    EditorWorkspaceScreen(
-                        state = editor.value,
-                        createPreview = { _, _ ->
-                            PreviewPainter {
-                                object : PreviewFrame {
-                                    override fun draw(canvas: android.graphics.Canvas, mock: Boolean) = Unit
-                                }
-                            }
-                        },
-                        playback = playback,
-                        onEvent = { event ->
-                            if (event is EditorUiEvent.PickPanel) {
-                                editor.value = editor.value.copy(panel = event.panel)
-                            }
-                        },
-                        onBack = {},
-                        onTemplate = {},
-                        onLibrary = {},
-                        loadImage = { _, _ -> error("Unexpected image request") },
-                        loadVideoThumbnail = { _, _ -> null },
-                        outputChoices = WorkspaceOutput(null, VideoSize.MEDIUM, emptyList(), setOf(VideoSize.MEDIUM)),
-                        onOutputRequest = {},
-                        onGenerate = {},
-                        onFullscreen = {},
-                    )
+        val events = mutableListOf<EditorUiEvent>()
+        showWorkspace(editor, playback, onAction = { events += it }, window = { content ->
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                // 以实际可布局像素计算每 dp 像素数，避免系统栏或设备宽度改变目标窗口。
+                val density = constraints.maxWidth / width.value
+                CompositionLocalProvider(LocalDensity provides Density(density, fontScale = 1.6f)) {
+                    content()
                 }
             }
-        }
+        }) {}
 
         listOf(360.dp, 390.dp).forEach { target ->
             compose.runOnIdle { width = target }
-            compose.waitForIdle()
+            compose.onNodeWithTag("editor-tool-bar").assertWidthIsEqualTo(target)
             listOf("video", "ai", "template", "style", "canvas", "clips").forEach {
                 compose.onNodeWithTag("workspace.panel.$it").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
             }
@@ -572,7 +546,14 @@ class EditorWorkspaceScreenTest {
             compose.onNodeWithTag("editor-target-Message").assertIsDisplayed()
             compose.onNodeWithTag("editor-fixed-monitor").assertIsDisplayed()
             compose.onNodeWithTag("workspace.panel.canvas").performClick()
-            assertEquals(Panel.Canvas, editor.value.panel)
+            compose.onNodeWithTag("canvas_panel").assertIsDisplayed()
+            compose.onNodeWithText("比例").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
+            compose.onNodeWithText("16:9").performScrollTo().assertIsDisplayed().performClick()
+            compose.runOnIdle {
+                assertEquals(Panel.Canvas, editor.value.panel)
+                assertEquals(CanvasTab.Ratio, editor.value.canvasTab)
+                assertEquals(EditorUiEvent.PreviewRatio(VideoAspect.Landscape), events.last())
+            }
             compose.onNodeWithTag("workspace.panel.clips").performClick()
             compose.onNodeWithTag("editor-secondary-tab-时间同步").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
 

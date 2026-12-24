@@ -12,9 +12,26 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.runEmptyComposeUiTest
 import androidx.compose.ui.unit.dp
 import androidx.core.view.descendants
 import androidx.lifecycle.Lifecycle
@@ -23,12 +40,25 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.pockt48.lrc_to_cc_video.data.video.ExoVideoPlayer
 import com.pockt48.lrc_to_cc_video.data.video.VideoMetadataReader
+import com.pockt48.lrc_to_cc_video.domain.model.CapabilityQueryResult
+import com.pockt48.lrc_to_cc_video.domain.model.Comment
+import com.pockt48.lrc_to_cc_video.domain.model.ExportClip
+import com.pockt48.lrc_to_cc_video.domain.model.ExportRange
+import com.pockt48.lrc_to_cc_video.domain.model.LocateKind
+import com.pockt48.lrc_to_cc_video.domain.model.LocateTarget
+import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
+import com.pockt48.lrc_to_cc_video.domain.model.OutputSpec
+import com.pockt48.lrc_to_cc_video.domain.model.Panel
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import com.pockt48.lrc_to_cc_video.domain.repository.DeclarationCapabilityQuery
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -63,7 +93,10 @@ class Ue101OrientationTest {
         withHost(app, content = { activity ->
             val position = rememberSaveable { mutableLongStateOf(2_500_000L) }
             val session = rememberEditorPlayback(position)
-            RunEditorPlayback(session, active = false, initialUs = 0, durationUs = 60_000_000)
+            val invalid = ExportRange(2_000_000L, 8_000_000L).resolve(5_000_000L, 30)
+            check(invalid == null)
+            ObserveExportClip(invalid, false, session)
+            RunEditorPlayback(session, active = false, initialUs = 0, durationUs = 5_000_000)
             EditorOrientation(size.value, fullscreen.value)
             SideEffect {
                 current = session
@@ -96,6 +129,138 @@ class Ue101OrientationTest {
             instrumentation.waitForIdleSync()
             it.onActivity { host ->
                 assertEquals(Configuration.ORIENTATION_PORTRAIT, host.resources.configuration.orientation)
+                original.previewLocate(
+                    LocateTarget("project", null, null, 1_000_000L, 3_000_000L, "片段", LocateKind.Clip),
+                    ExportClip(1_000_000L, 3_000_000L, keepContext = true),
+                    clipId = "clip",
+                )
+                size.value = VideoSize.LANDSCAPE_MEDIUM
+            }
+            awaitOrientation(Configuration.ORIENTATION_LANDSCAPE)
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                assertEquals("clip", original.previewingClipId)
+                assertTrue(original.playing)
+                assertEquals(1_000_000L, original.timeUs())
+                original.exitPreview()
+                size.value = VideoSize.SQUARE_MEDIUM
+            }
+            awaitOrientation(Configuration.ORIENTATION_PORTRAIT)
+            instrumentation.runOnMainSync {
+                assertSame(original, current)
+                assertFalse(original.playing)
+                assertEquals(3_700_000L, original.timeUs())
+            }
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun unconfirmedLandscapeTrialSurvivesFullscreenRoundTrip() = runEmptyComposeUiTest {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as Application
+        assumeTrue(app.resources.configuration.smallestScreenWidthDp < 600)
+        val base = VideoStyle(size = VideoSize.PORTRAIT_MEDIUM, durationMs = 10_000)
+        val timeline = listOf(Comment(1_000, "甲", "演示"))
+        val orientation = AtomicInteger(Configuration.ORIENTATION_UNDEFINED)
+        lateinit var observed: EditorUiState
+        val preview: (List<Comment>, VideoStyle) -> PreviewPainter = { _, _ ->
+            PreviewPainter {
+                object : PreviewFrame {
+                    override fun draw(canvas: android.graphics.Canvas, mock: Boolean) = Unit
+                }
+            }
+        }
+        withHost(app, content = {
+            // 仅替代项目来源和能力查询。试用、预览布局、全屏控制和方向请求均走生产组件。
+            val editor = retain {
+                MutableStateFlow(
+                    EditorUiState(
+                        ready = true, projectId = "rotation", style = base,
+                        timeline = timeline, document = LrcDocument(timeline, emptyList()),
+                    ),
+                )
+            }
+            val state by editor.collectAsState()
+            val scope = rememberCoroutineScope()
+            val trials = remember(editor, scope) {
+                VisualTrialController(
+                    scope, editor, library = null,
+                    query = object : DeclarationCapabilityQuery {
+                        override suspend fun query(spec: OutputSpec): CapabilityQueryResult = error("无需导出")
+                        override suspend fun supportsCanvasSize(spec: OutputSpec) = true
+                    },
+                    commit = { _, _ -> error("未确认的试用不得写盘") },
+                    publish = { _, _ -> error("未确认的试用不得发布") },
+                )
+            }
+            val handle: (EditorUiEvent) -> Unit = { event ->
+                when (event) {
+                    is EditorUiEvent.PickPanel -> editor.update { it.copy(panel = event.panel) }
+                    is EditorUiEvent.PickCanvasTab -> editor.update { it.copy(canvasTab = event.tab) }
+                    is EditorUiEvent.PreviewRatio -> trials.start(ratio = event.aspect.label)
+                    EditorUiEvent.CancelTrial -> trials.cancel()
+                    EditorUiEvent.ConfirmTrial -> trials.confirm()
+                    else -> Unit
+                }
+            }
+            val fullscreen = rememberSaveable { mutableStateOf(false) }
+            val playback = rememberEditorPlayback(rememberSaveable { mutableLongStateOf(2_500_000L) })
+            EditorOrientation(state.previewStyle.size, fullscreen.value)
+            if (fullscreen.value) {
+                FullscreenEditorPreview(state, preview, playback, onBack = { fullscreen.value = false }, onEvent = handle)
+            } else {
+                EditorWorkspaceScreen(
+                    state, preview, playback, handle, onBack = {},
+                    loadVideoThumbnail = { _, _ -> null }, outputChoices = null, onOutputRequest = {},
+                    onFullscreen = { fullscreen.value = true },
+                    canvasPanel = { CanvasPanel(state, pickImage = {}, event = handle) },
+                )
+            }
+            val direction = LocalConfiguration.current.orientation
+            SideEffect {
+                observed = state
+                orientation.set(direction)
+            }
+        }) {
+            fun awaitDirection(target: Int) {
+                waitUntil(timeoutMillis = 12_000) { orientation.get() == target }
+                waitForIdle()
+            }
+            fun assertLandscapePreview() {
+                val bounds = onNodeWithContentDescription("弹幕视频输出区域", useUnmergedTree = true)
+                    .assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+                assertEquals(16f / 9f, bounds.width / bounds.height, 0.02f)
+            }
+
+            awaitDirection(Configuration.ORIENTATION_PORTRAIT)
+            onNodeWithTag("workspace.panel.canvas").performClick()
+            onNodeWithText("比例").performScrollTo().performClick()
+            onNodeWithText("16:9").performScrollTo().performClick()
+            onNodeWithText("应用").assertIsEnabled()
+            val pending = runOnIdle { checkNotNull(observed.trial) }
+            assertEquals(VideoSize.LANDSCAPE_MEDIUM, pending.style?.size)
+            assertLandscapePreview()
+            onNodeWithContentDescription("全屏预览").performClick()
+            awaitDirection(Configuration.ORIENTATION_LANDSCAPE)
+            onNodeWithTag("editor-preview-viewport").assertIsDisplayed()
+            assertLandscapePreview()
+            onNodeWithContentDescription("返回").performClick()
+            awaitDirection(Configuration.ORIENTATION_PORTRAIT)
+            onNodeWithTag("workspace.panel.canvas").assertIsSelected()
+            onNodeWithTag("workspace.export").assertIsNotEnabled()
+            onNodeWithText("应用").assertIsDisplayed().assertIsEnabled()
+            assertLandscapePreview()
+            runOnIdle {
+                assertEquals(Panel.Canvas, observed.panel)
+                assertEquals(CanvasTab.Ratio, observed.canvasTab)
+                assertEquals(pending, observed.trial)
+                assertEquals(base, observed.style)
+            }
+            onNodeWithText(app.getString(android.R.string.cancel)).performClick()
+            onNodeWithText("16:9").assertIsDisplayed()
+            runOnIdle {
+                assertEquals(null, observed.trial)
+                assertEquals(base, observed.previewStyle)
             }
         }
     }
@@ -159,7 +324,7 @@ class Ue101OrientationTest {
                 }
                 error("$label 超时，播放器状态 ${player.status.value}")
             }
-            fun decoded(direction: Int): Boolean {
+            fun decoded(direction: Int, red: Boolean = false): Boolean {
                 val activity = host ?: return false
                 if (activity.resources.configuration.orientation != direction) return false
                 val root = activity.window.decorView as ViewGroup
@@ -167,7 +332,8 @@ class Ue101OrientationTest {
                 if (!surface.isAvailable) return false
                 val sample = surface.getBitmap(8, 8) ?: return false
                 return try {
-                    Color.blue(sample.getPixel(4, 4)) > 140
+                    val pixel = sample.getPixel(4, 4)
+                    if (red) Color.red(pixel) > 140 else Color.blue(pixel) > 140
                 } finally {
                     sample.recycle()
                 }
@@ -211,6 +377,20 @@ class Ue101OrientationTest {
                     assertFalse(original.playing)
                     assertFalse(player.status.value.playWhenReady)
                     assertTrue(abs(player.currentPositionUs() - original.timeUs()) <= 100_000L)
+                    // 10s 恰好是红闪的第一帧，不能出现在 [9s,10s) 片段的暂停预览中。
+                    original.seek(10_000_000L)
+                }
+                await("校准区间外第一帧为红色") {
+                    decoded(Configuration.ORIENTATION_PORTRAIT, red = true)
+                }
+                instrumentation.runOnMainSync {
+                    original.previewRange(ExportClip(9_000_000L, 10_000_000L, true), "片段", play = false)
+                    original.seekFraction(1f, metadata.durationUs)
+                }
+                await("拖至片段末尾显示最后一帧蓝色画面") {
+                    original.timeUs() == 10_000_000L &&
+                        player.currentPositionUs() in 9_965_000L..9_967_000L &&
+                        decoded(Configuration.ORIENTATION_PORTRAIT)
                 }
             }
         } finally {

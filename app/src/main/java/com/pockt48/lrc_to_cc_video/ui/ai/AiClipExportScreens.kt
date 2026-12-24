@@ -119,13 +119,13 @@ internal fun AiReviewScreen(
                     "忽略",
                     { onEvent(AiEvent.SaveReviewReject) },
                     Modifier.weight(1f).testTag("ai-review-reject"),
-                    enabled = !state.review.saving && highlight != null,
+                    enabled = !state.review.loading && !state.review.saving && highlight != null,
                 )
                 AiPrimaryButton(
                     "保留片段",
                     { onEvent(AiEvent.SaveReviewAdopt) },
                     Modifier.weight(1f).testTag("ai-review-adopt"),
-                    enabled = !state.review.saving && highlight != null,
+                    enabled = !state.review.loading && !state.review.saving && highlight != null,
                     loading = state.review.saving,
                 )
             }

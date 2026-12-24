@@ -1,5 +1,6 @@
 package com.pockt48.lrc_to_cc_video.domain.model
 
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 
@@ -74,14 +75,15 @@ internal fun videoSelectionBounds(
         videoRegionBounds(region, output.width, output.height),
         metadata.displayWidth, metadata.displayHeight, mode,
     )
-    // 极窄或已移出画布的旧项目仍需可操作，以便用户移回或重置。
-    return NormalizedRect.fromEdges(
-        content.left / output.width,
-        content.top / output.height,
-        (content.left + content.width) / output.width,
-        (content.top + content.height) / output.height,
+    // 区域向外取整后，极限位置的可见边缘可能比 MIN_VISIBLE 少一个像素以内。
+    // 只校正选框的取整误差。极窄或已移出画布的旧项目仍回退到原布局，以便移回或重置。
+    val selection = NormalizedRect.fromEdges(
+        0f, 0f, content.width / output.width, content.height / output.height,
         allowOverflow = true,
-    ) ?: region
+    )?.pan(content.left / output.width, content.top / output.height) ?: return region
+    return if (abs(selection.left * output.width - content.left) <= 1f &&
+        abs(selection.top * output.height - content.top) <= 1f
+    ) selection else region
 }
 
 /** 将选框的平移、等比缩放同步给原布局区域，始终以手势开始时的快照为基准。 */
@@ -96,4 +98,21 @@ internal fun NormalizedRect.applySelectionChange(
         updated.left + (left - initial.left) * scale - scaled.left,
         updated.top + (top - initial.top) * scale - scaled.top,
     )
+}
+
+/** 画幅或适配方式变化时，Fit 留白可能占满交集。仅在完全不可见的轴上居中。 */
+internal fun VideoStyle.keepVideoVisible(metadata: VideoMetadata?): VideoStyle {
+    if (videoFitMode != VideoFitMode.Fit || metadata == null ||
+        metadata.displayWidth <= 0 || metadata.displayHeight <= 0
+    ) return this
+    val content = videoContentBounds(
+        videoRegionBounds(videoRegion, size.width, size.height),
+        metadata.displayWidth, metadata.displayHeight, videoFitMode,
+    )
+    val outsideX = content.left >= size.width || content.left + content.width <= 0
+    val outsideY = content.top >= size.height || content.top + content.height <= 0
+    if (!outsideX && !outsideY) return this
+    val dx = if (outsideX) (1f - videoRegion.width) / 2 - videoRegion.left else 0f
+    val dy = if (outsideY) (1f - videoRegion.height) / 2 - videoRegion.top else 0f
+    return copy(videoRegion = videoRegion.pan(dx, dy))
 }

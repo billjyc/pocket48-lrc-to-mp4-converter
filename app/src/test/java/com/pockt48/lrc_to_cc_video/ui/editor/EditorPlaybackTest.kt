@@ -154,6 +154,23 @@ class EditorPlaybackTest {
     }
 
     @Test
+    fun fullscreenEndpointSeeksTheLastIncludedFrameAndRevealsTheLogicalEnd() {
+        val playback = playback(1_000_000L)
+        val clip = ExportClip(9_000_000L, 10_000_000L, keepContext = true)
+        playback.previewRange(clip, "片段")
+        var targetUs = -1L
+        playback.onSeek = { targetUs = it }
+        playback.seekFraction(1f, 30_000_000L)
+        assertEquals(9_966_666L, targetUs)
+        assertEquals(10_000_000L, playback.timeUs())
+        assertEquals(10_000_000L, playback.revealTimeUs)
+        assertEquals(9_966_666L, playback.previewTimeUs())
+        playback.toggle(30_000_000L)
+        assertEquals(9_000_000L, playback.timeUs())
+        assertTrue(playback.playing)
+    }
+
+    @Test
     fun fullscreenSliderRetainsClipAndOriginalEditAnchor() {
         val playback = playback(1_000_000L)
         val clip = ExportClip(4_000_000L, 6_000_000L, keepContext = true)

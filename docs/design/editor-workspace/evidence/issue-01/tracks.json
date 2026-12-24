@@ -1,0 +1,137 @@
+{
+  "source": "drift_30s.mp4",
+  "rate": 44100,
+  "encoding": "s16le",
+  "channels": 2,
+  "tracks": {
+    "phone31-before": {
+      "06": {
+        "aac_packets": 130,
+        "ffprobe_audio_s": "2.982290",
+        "media_extractor_audio_us": 3018594,
+        "media_extractor_video_us": 3033333
+      },
+      "07": {
+        "aac_packets": 139,
+        "ffprobe_audio_s": "3.191293",
+        "media_extractor_audio_us": 3227573,
+        "media_extractor_video_us": 3233333
+      }
+    },
+    "phone31-after": {
+      "06": {
+        "aac_packets": 133,
+        "ffprobe_audio_s": "3.041791",
+        "media_extractor_audio_us": 3088253,
+        "media_extractor_video_us": 3033333
+      },
+      "07": {
+        "aac_packets": 141,
+        "ffprobe_audio_s": "3.227596",
+        "media_extractor_audio_us": 3274013,
+        "media_extractor_video_us": 3233333
+      },
+      "08": {
+        "aac_packets": 132,
+        "ffprobe_audio_s": "3.018594",
+        "media_extractor_audio_us": 3065034,
+        "media_extractor_video_us": 3000000
+      }
+    },
+    "avd36-before": {
+      "06": {
+        "aac_packets": 133,
+        "ffprobe_audio_s": "3.063492",
+        "media_extractor_audio_us": 3063500,
+        "media_extractor_video_us": 3033300
+      },
+      "07": {
+        "aac_packets": 142,
+        "ffprobe_audio_s": "3.266009",
+        "media_extractor_audio_us": 3266000,
+        "media_extractor_video_us": 3233300
+      }
+    },
+    "avd36-after": {
+      "06": {
+        "aac_packets": 133,
+        "ffprobe_audio_s": "3.041791",
+        "media_extractor_audio_us": 3041800,
+        "media_extractor_video_us": 3033300
+      },
+      "07": {
+        "aac_packets": 141,
+        "ffprobe_audio_s": "3.227596",
+        "media_extractor_audio_us": 3227600,
+        "media_extractor_video_us": 3233300
+      },
+      "08": {
+        "aac_packets": 132,
+        "ffprobe_audio_s": "3.018594",
+        "media_extractor_audio_us": 3018600,
+        "media_extractor_video_us": 3000000
+      }
+    }
+  },
+  "phone31_repeatability": {
+    "06": {
+      "frames": 134144,
+      "raw_frames": 136192,
+      "three_runs_identical_in_both_modes": true,
+      "channels": [
+        {
+          "window_start_frame": 132520,
+          "frames": 661,
+          "correlation": 0.999998905,
+          "energy_ratio": 0.99828568,
+          "peak_after_logical_end": 99,
+          "peak_after_logical_end_plus_1ms": 49
+        },
+        {
+          "window_start_frame": 132520,
+          "frames": 661,
+          "correlation": 0.999998905,
+          "energy_ratio": 0.99828568,
+          "peak_after_logical_end": 99,
+          "peak_after_logical_end_plus_1ms": 49
+        }
+      ]
+    },
+    "07": {
+      "frames": 142336,
+      "raw_frames": 144384,
+      "three_runs_identical_in_both_modes": true,
+      "channels": [
+        {
+          "window_start_frame": 132520,
+          "frames": 4410,
+          "correlation": 0.999726589,
+          "energy_ratio": 0.99265177,
+          "peak_after_logical_end": 0,
+          "peak_after_logical_end_plus_1ms": 0
+        },
+        {
+          "window_start_frame": 132520,
+          "frames": 4410,
+          "correlation": 0.999726589,
+          "energy_ratio": 0.99265177,
+          "peak_after_logical_end": 0,
+          "peak_after_logical_end_plus_1ms": 0
+        }
+      ]
+    },
+    "08": {
+      "frames": 133120,
+      "raw_frames": 135168,
+      "three_runs_identical_in_both_modes": true,
+      "channels": [
+        {
+          "peak_after_2s": 0
+        },
+        {
+          "peak_after_2s": 0
+        }
+      ]
+    }
+  }
+}

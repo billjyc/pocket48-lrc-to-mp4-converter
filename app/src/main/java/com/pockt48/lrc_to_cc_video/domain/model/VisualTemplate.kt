@@ -58,6 +58,8 @@ internal fun visualSize(aspect: String, shortEdge: Int): VideoFrameSize? {
     val width = if (aligned && w > h) 854 else w * shortEdge / unit
     val height = if (aligned && h > w) 854 else h * shortEdge / unit
     if (!VideoFrameSize.isValid(width, height)) return null
-    return VideoSize.entries.firstOrNull { it.width == width && it.height == height }
+    val size = VideoSize.entries.firstOrNull { it.width == width && it.height == height }
         ?: VideoFrameSize.Custom(width, height)
+    // 854×480 及其转置已保留给标准 480p，不能把 427:240 自定义模板静默转为 16:9。
+    return size.takeIf { it.visualAspect == aspect }
 }

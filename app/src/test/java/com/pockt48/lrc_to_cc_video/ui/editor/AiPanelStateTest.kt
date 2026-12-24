@@ -38,6 +38,50 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AiPanelStateTest {
+
+    @Test
+    fun relinkedPreviewKeepsOnlyMatchingCloudResultReadableWithoutEnablingImport() {
+        val live = "1341159893559480320"
+        val project = editor(asset = null).copy(
+            currentSource = com.pockt48.lrc_to_cc_video.domain.repository.CommentSource.Link(
+                "https://h5.48.cn/2019appshare/memberLiveShare/?id=$live",
+            ),
+        )
+        val bound = ai(asset = null, job = resultJob()).copy(
+            cloud = AiCloudRecoveryUi(liveId = live, phase = AiCloudRecoveryPhase.Restored, jobId = "job-1"),
+        )
+        assertEquals(AiPanelStage.Result, resolveAiPanelStage(project, bound))
+        val preview = video(id = "relinked-id", fingerprint = result.sourceFingerprint)
+        val linked = bound.copy(source = bound.source.copy(asset = preview))
+        assertEquals(AiPanelStage.Result, resolveAiPanelStage(project, linked))
+        assertTrue(resolveAiPanelHighlightCandidates(project, linked).isEmpty())
+        assertTrue(project.resolveAiHighlightClip(linked, highlight.id) is AiClipImportResolution.Invalid)
+        val inaccessible = project.copy(
+            video = video(id = "old-id", fingerprint = preview.fingerprint, available = false),
+        )
+        assertEquals(AiPanelStage.Result, resolveAiPanelStage(inaccessible, linked))
+        assertTrue(resolveAiPanelHighlightCandidates(inaccessible, linked).isEmpty())
+        assertTrue(inaccessible.resolveAiHighlightClip(linked, highlight.id) is AiClipImportResolution.Invalid)
+        assertEquals(
+            AiPanelTaskScope.Other,
+            resolveAiPanelTaskScope(project.copy(video = video(id = "old-id", available = false)), linked),
+        )
+        assertEquals(
+            AiPanelTaskScope.Other,
+            resolveAiPanelTaskScope(project.copy(video = video(id = "old-id", fingerprint = preview.fingerprint)), linked),
+        )
+        listOf(
+            linked.cloud.copy(scope = scopeB),
+            linked.cloud.copy(projectId = "project-b"),
+            linked.cloud.copy(liveId = "1341159893559480321"),
+            linked.cloud.copy(jobId = "job-2"),
+        ).forEach { other ->
+            assertEquals(AiPanelTaskScope.Other, resolveAiPanelTaskScope(project, linked.copy(cloud = other)))
+            assertEquals(AiPanelTaskScope.Other, resolveAiPanelTaskScope(inaccessible, linked.copy(cloud = other)))
+        }
+        assertEquals(AiPanelTaskScope.Other, resolveAiPanelTaskScope(project.copy(video = video()), linked))
+    }
+
     private val server = requireNotNull(AiServiceAddress.parse("https://api.example.com"))
     private val scopeA = AiAccountScope.of(server, "demo")
     private val scopeB = AiAccountScope.of(server, "other")
@@ -488,6 +532,10 @@ class AiPanelStateTest {
         assertEquals(41_000L, first.endMs)
         assertEquals("video-a", first.assetId)
         assertEquals("fp-video-a", first.assetFingerprint)
+        val saving = bound.copy(review = AiReviewUi(saving = true))
+        assertTrue(resolveAiPanelHighlightCandidates(editor, saving).isEmpty())
+        val unreadable = bound.copy(review = AiReviewUi(loadError = "审核读取失败"))
+        assertTrue(resolveAiPanelHighlightCandidates(editor, unreadable).isEmpty())
 
         val edited = bound.copy(
             review = AiReviewUi(

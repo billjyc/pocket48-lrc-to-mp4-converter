@@ -101,7 +101,7 @@ internal fun AiResultsScreen(
                                         TextButton(
                                             onClick = { onEvent(AiEvent.OpenReview(reviewTargetId)) },
                                             modifier = Modifier.testTag("ai-batch-review"),
-                                            enabled = !state.preview.relinking,
+                                            enabled = !state.preview.relinking && !state.review.loading && !state.review.saving,
                                         ) { Text("返回审核") }
                                     }
                                 }
@@ -447,7 +447,7 @@ private fun HighlightsTab(
                 sourceDurationMs = result.durationMs,
                 inlineDanmaku = inlineDanmaku,
                 sourceAvailable = sourceAvailable,
-                reviewEditable = state.review.loadError == null,
+                reviewEditable = !state.review.saving && state.review.loadError == null,
                 onAdd = onAddHighlight?.let { add -> { add(highlight.id) } },
                 onPreview = { onEvent(AiEvent.PreviewHighlight(highlight.id)) },
                 onReview = { onEvent(AiEvent.OpenReview(highlight.id)) },

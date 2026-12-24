@@ -17,6 +17,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -38,9 +40,12 @@ internal fun MediaAction(
     tag: String,
     enabled: Boolean = true,
     primary: Boolean = false,
+    description: String? = null,
     onClick: () -> Unit,
 ) {
-    val modifier = Modifier.height(48.dp).testTag(tag)
+    val modifier = Modifier.height(48.dp).testTag(tag).let {
+        if (description == null) it else it.semantics { contentDescription = description }
+    }
     val padding = PaddingValues(horizontal = 10.dp)
     val content: @Composable RowScope.() -> Unit = { Text(label, maxLines = 1, softWrap = false) }
     if (primary) {

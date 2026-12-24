@@ -111,6 +111,7 @@ internal data class AiJobUi(
     val offline: Boolean = false,
     val retrying: Boolean = false,
     val cancelling: Boolean = false,
+    val cancelFailure: String? = null,
     val actionMessage: String? = null,
     val showCancelDialog: Boolean = false,
     val fakeSimulation: AiFakeCloudSimulation? = null,
@@ -121,6 +122,7 @@ internal data class AiJobUi(
 ) {
     val statusState: AiJobState? get() = status?.status
     val isTerminal: Boolean get() = statusState?.isTerminal == true
+    val taskFeedback: String? get() = cancelFailure ?: actionMessage?.takeIf { it.isNotBlank() } ?: syncError
 }
 
 internal data class AiResultsUi(

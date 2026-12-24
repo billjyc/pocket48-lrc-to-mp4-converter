@@ -12,6 +12,7 @@ import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
 import com.pockt48.lrc_to_cc_video.ui.ai.AiEvent
 import com.pockt48.lrc_to_cc_video.ui.ai.AiScreen
 import com.pockt48.lrc_to_cc_video.ui.ai.AiWorkspaceUiState
+import com.pockt48.lrc_to_cc_video.ui.ai.resultIdentity
 
 internal data class AiPanelCallbacks(
     val onOpenWorkspace: () -> Unit,
@@ -46,18 +47,21 @@ internal fun resolveAiPanelTaskScope(editor: EditorUiState, ai: AiWorkspaceUiSta
     if (activeScope == null || bindingScope != activeScope) return AiPanelTaskScope.Other
     if (editor.projectId == null || editor.projectId != projectId) return AiPanelTaskScope.Other
     val boundAsset = ai.source.asset
-    if (boundAsset == null) {
+    val currentVideo = editor.video
+    // 不可读的旧素材仍有 ID。重关联会创建新的预览 ID，只允许同指纹的预览延续只读访问。
+    val relinkedPreview = currentVideo != null && !currentVideo.available &&
+        boundAsset?.available == true && currentVideo.fingerprint.isNotBlank() &&
+        currentVideo.fingerprint == boundAsset.fingerprint
+    if (boundAsset == null || currentVideo == null || relinkedPreview) {
         val liveId = editor.aiProjectLiveId()
-        return if (liveId != null && ai.cloud.liveId == liveId &&
-            ai.cloud.jobId == ai.job.jobId && ai.job.jobId != null &&
-            (ai.cloud.projectId ?: ai.projectId) == projectId && (ai.cloud.scope ?: bindingScope) == activeScope
-        ) {
-            AiPanelTaskScope.CurrentProject
-        } else {
-            AiPanelTaskScope.Unbound
+        val matchingCloudJob = liveId != null && ai.cloud.liveId == liveId &&
+            ai.cloud.jobId == ai.job.jobId && !ai.job.jobId.isNullOrBlank() &&
+            (ai.cloud.projectId ?: projectId) == projectId && (ai.cloud.scope ?: bindingScope) == activeScope
+        if (matchingCloudJob && (boundAsset == null || ai.resultIdentity() != null)) {
+            return AiPanelTaskScope.CurrentProject
         }
     }
-    val currentVideo = editor.video
+    if (boundAsset == null) return AiPanelTaskScope.Unbound
     if (currentVideo == null) {
         // 可下载回放链接项目仅允许与当前链接 liveId 对应的回放素材任务绑定；
         // 普通项目缺失原片或不匹配当前链接的旧素材任务仍按 Other 隔离。

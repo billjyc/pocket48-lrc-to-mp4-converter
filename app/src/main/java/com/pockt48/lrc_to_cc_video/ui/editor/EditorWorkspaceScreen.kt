@@ -85,7 +85,6 @@ import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.ui.ai.AiWorkspaceUiState
-import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceMessage
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceSlider
 import com.pockt48.lrc_to_cc_video.ui.theme.ViewerAccent
 import com.pockt48.lrc_to_cc_video.ui.theme.ViewerForeground
@@ -358,6 +357,15 @@ internal fun EditorWorkspaceScreen(
         ) { insets ->
             BoxWithConstraints(Modifier.fillMaxSize().padding(insets)) {
                 val narrowMonitor = maxWidth - layout.toolsWidthDp.dp < 280.dp
+                val previewError = when {
+                    activeBatch != null || showExportSettings -> null
+                    else -> state.projectExportError ?: state.settingsError ?: when {
+                        panel == Panel.Clips -> null
+                        state.clip == null && !state.preparingTimeline -> stringResource(R.string.range_needs_repair)
+                        !state.formValid -> stringResource(R.string.editor_invalid_fields)
+                        else -> null
+                    }
+                }
                 val monitor: @Composable (Modifier) -> Unit = { modifier ->
                     Column(modifier) {
                         WorkspacePreview(
@@ -365,6 +373,7 @@ internal fun EditorWorkspaceScreen(
                             createPreview = createPreview,
                             playback = playback,
                             videoPlayer = videoPlayer,
+                            error = previewError,
                             overlay = canvasOverlay.takeIf { panel == Panel.Canvas && editsEnabled },
                             modifier = Modifier.fillMaxWidth().weight(1f),
                         )
@@ -441,24 +450,6 @@ internal fun EditorWorkspaceScreen(
                 }
                 monitor(monitorBounds)
                 tools(toolsBounds.height(toolsHeight))
-                if (activeBatch == null && !showExportSettings) {
-                    val message = state.projectExportError ?: state.settingsError ?: when {
-                        panel == Panel.Clips -> null
-                        state.clip == null && !state.preparingTimeline -> stringResource(R.string.range_needs_repair)
-                        !state.formValid -> stringResource(R.string.editor_invalid_fields)
-                        else -> null
-                    }
-                    var dismissed by rememberSaveable(message, state.projectId) { mutableStateOf(false) }
-                    if (message != null && !dismissed) {
-                        Surface(
-                            onClick = { dismissed = true },
-                            modifier = Modifier.align(Alignment.TopCenter).testTag("workspace.export.error"),
-                            color = MaterialTheme.colorScheme.errorContainer,
-                        ) {
-                            WorkspaceMessage(message, Modifier.padding(horizontal = 12.dp, vertical = 8.dp), error = true)
-                        }
-                    }
-                }
                 if (activeBatch != null) {
                     val scrimInteraction = remember { MutableInteractionSource() }
                     Box(
@@ -560,6 +551,7 @@ internal fun EditorWorkspaceScreen(
                             state = state,
                             onEvent = onEvent,
                             modifier = Modifier.align(Alignment.TopCenter)
+                                .imePadding()
                                 .padding(horizontal = 12.dp, vertical = 8.dp)
                                 .fillMaxWidth()
                                 .heightIn(max = (maxHeight - 16.dp).coerceAtLeast(120.dp)),
@@ -610,6 +602,7 @@ private fun WorkspacePreview(
     playback: EditorPlayback,
     videoPlayer: VideoPlayer?,
     overlay: MonitorVideoLayer?,
+    error: String?,
     modifier: Modifier,
 ) {
     val asset = state.video?.takeIf { it.available }
@@ -649,6 +642,26 @@ private fun WorkspacePreview(
             video = video,
             overlay = overlay,
         )
+        // 错误提示只占预览内部一行，窄窗口横向查看全文，不能遮住播控或右侧工具。
+        var dismissed by rememberSaveable(error, state.projectId) { mutableStateOf(false) }
+        if (error != null && !dismissed) {
+            Surface(
+                onClick = { dismissed = true },
+                modifier = Modifier.align(Alignment.TopCenter).testTag("workspace.export.error"),
+                color = MaterialTheme.colorScheme.errorContainer,
+            ) {
+                key(error) {
+                    Text(
+                        error,
+                        modifier = Modifier.horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                        maxLines = 1,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                    )
+                }
+            }
+        }
         PlaybackPreviewBanner(
             playback,
             Modifier.align(Alignment.BottomCenter).background(ViewerMatte.copy(alpha = 0.84f)),

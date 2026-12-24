@@ -26,6 +26,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.Panel
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFitMode
+import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.usecase.PrepareExportUseCase
 import java.io.File
@@ -106,6 +107,29 @@ class EditorVideoRegionWalkthroughTest {
     fun tearDown() {
         compose.runOnUiThread { player.release() }
         directory.deleteRecursively()
+    }
+
+    @Test
+    fun latePortraitVideoOutsideLandscapeCanvasOffersResetWithoutChangingSavedStyle() {
+        val original = editor.style.copy(
+            size = VideoSize.LANDSCAPE_MEDIUM,
+            videoRegion = NormalizedRect(.75f, 0f, 1.75f, 1f),
+            videoFitMode = VideoFitMode.Fit,
+        )
+        editor = editor.copy(style = original, video = null)
+        show()
+        compose.runOnIdle { editor = editor.copy(video = asset) }
+        compose.onNodeWithText("视频在画外，请点重置").assertExists()
+        compose.runOnIdle { assertEquals(original, editor.style) }
+        compose.onNodeWithText("重置").performClick()
+        compose.onNodeWithText("视频在画外，请点重置").assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals(listOf(NormalizedRect.Full), commits)
+            val plan = PrepareExportUseCase().invoke(
+                timeline = editor.timeline, style = editor.style, video = editor.video, mode = editor.effectiveExportMode,
+            )
+            assertEquals(NormalizedRect.Full, plan.style.videoRegion)
+        }
     }
 
     @Test

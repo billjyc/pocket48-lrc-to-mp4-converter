@@ -3,16 +3,21 @@ package com.pockt48.lrc_to_cc_video.ui.editor
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -24,6 +29,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.swipe
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.LocateKind
@@ -95,6 +101,28 @@ class UnifiedPlaybackTimelineTest {
             document = LrcDocument(timeline, emptyList()),
             style = VideoStyle(durationMs = durationMs, size = VideoSize.LANDSCAPE_MEDIUM),
         )
+    }
+
+    @Test
+    fun narrowTimelineKeepsTheFirstTimeLabelClearOfTheHourLabel() {
+        val state = timelineState(7_200_000)
+        val playback = EditorPlayback(mutableLongStateOf(0L))
+        var width by mutableStateOf(220.dp)
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(2f, fontScale = 2f)) {
+                WorkspaceTimeline(state, playback, Modifier.width(width))
+            }
+        }
+        // 同一设备、字号及起点。缩至分屏宽度时第二个标签不能叠入 00:00 及其右侧间隙。
+        fun firstLabel() = compose.onNodeWithTag("timeline.seek").captureToImage().toPixelMap().let { pixels ->
+            (0 until 44).flatMap { y -> (0 until 140).map { x -> pixels[x, y] } }
+        }
+        val wide = firstLabel()
+        assertTrue(wide.distinct().size > 1)
+        compose.runOnIdle { width = 152.dp }
+        val narrow = firstLabel()
+        assertEquals("相邻刻度遮挡了起始时间", 0, wide.indices.count { wide[it] != narrow[it] })
+        assertTrue(windowDescription().contains("2:00:00"))
     }
 
     private fun fullState(

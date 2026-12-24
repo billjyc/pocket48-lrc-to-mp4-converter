@@ -33,6 +33,7 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmaku
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiDanmakuItem
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiHighlightCategory
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReviewBudget
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReviewStatus
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadProgress
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadStage
 import com.pockt48.lrc_to_cc_video.ui.theme.LrcToCcVideoTheme
@@ -156,11 +157,15 @@ class AiWorkspaceScreenTest {
         compose.onNodeWithTag("ai-login-server").performTextReplacement("https://analysis.example.com")
         compose.onNodeWithTag("ai-login-username").performTextReplacement("viewer")
         compose.onNodeWithTag("ai-login-password").performTextReplacement("example")
-        compose.onNodeWithText("登录").performClick()
-        assertTrue(events.contains(AiEvent.ServerAddressChanged("https://analysis.example.com")))
-        assertTrue(events.contains(AiEvent.UsernameChanged("viewer")))
-        assertTrue(events.contains(AiEvent.PasswordChanged("example")))
-        assertTrue(events.contains(AiEvent.StartLogin))
+        // 登录是独立的可滚动页面。密码输入后，键盘和 Fake 提示可能把按钮挤出可见区。
+        compose.onNodeWithText("登录").performScrollTo().assertIsDisplayed().assertIsEnabled().performClick()
+        compose.runOnIdle {
+            assertTrue(events.contains(AiEvent.ServerAddressChanged("https://analysis.example.com")))
+            assertTrue(events.contains(AiEvent.UsernameChanged("viewer")))
+            assertTrue(events.contains(AiEvent.PasswordChanged("example")))
+            assertTrue(events.contains(AiEvent.StartLogin))
+            assertEquals(1, events.count { it == AiEvent.StartLogin })
+        }
     }
 
     @Test
@@ -305,6 +310,21 @@ class AiWorkspaceScreenTest {
     }
 
     @Test
+    fun previewDisablesReviewWhileDecisionsAreLoading() {
+        val state = AiTestStates.previewState()
+        show(state.copy(review = state.review.copy(loading = true)))
+        compose.onNodeWithTag("ai-preview-adjust").performScrollTo().assertIsNotEnabled()
+    }
+
+    @Test
+    fun reviewCannotBeSubmittedWhileSavedDecisionsAreLoading() {
+        val state = AiTestStates.reviewScreenState()
+        show(state.copy(review = state.review.copy(loading = true)))
+        compose.onNodeWithTag("ai-review-reject").assertIsNotEnabled()
+        compose.onNodeWithTag("ai-review-adopt").assertIsNotEnabled()
+    }
+
+    @Test
     fun reviewScreenEditsRangeEmitsDecisionsAndShowsValidationError() {
         val events = mutableListOf<AiEvent>()
         val state = mutableStateOf(AiTestStates.reviewScreenState(inputError = "片段需满足 0 ≤ 开始 < 结束 ≤ 原片时长"))
@@ -424,6 +444,31 @@ class AiWorkspaceScreenTest {
         compose.onNodeWithText("正在准备导出…").assertExists()
         compose.onNodeWithTag("ai-open-batch").assertIsNotEnabled()
         assertFalse(events.contains(AiEvent.OpenBatchExport))
+    }
+
+    @Test
+    fun resultImportStaysDisabledDuringReviewSaveAndAfterRejection() {
+        val adopted = AiTestStates.adoptedReview
+        val review = AiReviewUi(reviews = mapOf(adopted.highlightId to adopted))
+        val state = mutableStateOf(AiTestStates.resultsState().copy(review = review.copy(saving = true)))
+        val imported = mutableListOf<String>()
+        compose.setContent {
+            LrcToCcVideoTheme(darkTheme = true) {
+                AiResultsScreen(state.value, onEvent = {}, onAddHighlight = { imported += it })
+            }
+        }
+        val add = compose.onNodeWithTag("ai-add-clip-h1")
+        add.performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag("ai-review-h1").assertIsNotEnabled()
+        compose.runOnIdle {
+            val rejected = adopted.copy(status = AiReviewStatus.Rejected)
+            state.value = state.value.copy(review = AiReviewUi(reviews = mapOf(rejected.highlightId to rejected)))
+        }
+        add.performScrollTo().assertIsNotEnabled()
+        assertTrue(imported.isEmpty())
+        compose.runOnIdle { state.value = state.value.copy(review = review) }
+        add.performScrollTo().assertIsEnabled().performClick()
+        assertEquals(listOf(adopted.highlightId), imported)
     }
 
     @Test

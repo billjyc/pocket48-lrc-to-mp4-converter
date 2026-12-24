@@ -102,7 +102,8 @@ internal fun AiPanelTaskContent(state: EditorUiState, ai: AiWorkspaceUiState, ca
                 else -> stringResource(R.string.ai_panel_progress_waiting)
             })
         }
-        MediaPanelRow { MediaLabel(job.syncError ?: stringResource(R.string.media_task_hint)) }
+        val feedback = job.taskFeedback
+        MediaPanelRow { MediaLabel(feedback ?: stringResource(R.string.media_task_hint)) }
         MediaPanelRow {
             TaskDetails(callbacks)
             if (working != null || cloud && status?.status?.isTerminal != true) {
@@ -117,7 +118,7 @@ internal fun AiPanelTaskContent(state: EditorUiState, ai: AiWorkspaceUiState, ca
                     !cancelling && callbacks.onAiEvent != null,
                 ) { callbacks.emit(if (cloud) AiEvent.RequestCancelJob else AiEvent.CancelLocalUpload) }
             }
-            if (job.syncError != null) SyncAction(callbacks)
+            if (feedback != null) SyncAction(callbacks)
         }
     }
     if (job.showCancelDialog) {

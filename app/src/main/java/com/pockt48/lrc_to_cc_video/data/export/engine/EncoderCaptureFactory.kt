@@ -29,7 +29,8 @@ internal object EncoderCaptureFactory {
         taskId: String,
         videoCaptured: AtomicReference<String?>,
         audioCaptured: AtomicReference<String?>,
-    ): Codec.EncoderFactory = CapturingEncoderFactory(delegate, taskId, videoCaptured, audioCaptured)
+        concatenateAudio: Boolean,
+    ): Codec.EncoderFactory = CapturingEncoderFactory(delegate, taskId, videoCaptured, audioCaptured, concatenateAudio)
 
     /** 仅返回目标编码器，不依赖系统枚举顺序，也不自动回退。 */
     fun requestedVideoEncoderSelector(codecName: String): EncoderSelector =
@@ -48,6 +49,7 @@ internal object EncoderCaptureFactory {
         private val taskId: String,
         private val videoCaptured: AtomicReference<String?>,
         private val audioCaptured: AtomicReference<String?>,
+        private val concatenateAudio: Boolean,
     ) : Codec.EncoderFactory {
         override fun createForVideoEncoding(format: Format, logSessionId: LogSessionId?): Codec {
             val codec = delegate.createForVideoEncoding(format, logSessionId)
@@ -62,7 +64,11 @@ internal object EncoderCaptureFactory {
             val name = codec.getName()
             audioCaptured.set(name)
             Log.i(TAG, "taskId=$taskId capturedAudioEncoder=$name")
-            return codec
+            return if (concatenateAudio && name == "c2.android.aac.encoder") {
+                ConcatenatedAacEncoder(codec, format)
+            } else {
+                codec
+            }
         }
 
         override fun isVideoFormatSupported(format: Format): Boolean = delegate.isVideoFormatSupported(format)

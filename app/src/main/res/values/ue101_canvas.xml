@@ -20,4 +20,5 @@
     <string name="canvas_region_help">拖动选框移动，拖动边角缩放</string>
     <string name="canvas_preview_note">请检查背景和弹幕位置</string>
     <string name="canvas_switch_warning">更改画面比例可能影响当前布局，请预览后确认</string>
+    <string name="canvas_video_outside">视频在画外，请点重置</string>
 </resources>

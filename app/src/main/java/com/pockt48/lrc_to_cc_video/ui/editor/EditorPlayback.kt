@@ -73,7 +73,7 @@ internal class EditorPlayback(position: MutableLongState) {
     var revealTimeUs by mutableLongStateOf(0L)
         private set
 
-    private var previewAnchor: PreviewAnchor? = null
+    private var previewAnchor by mutableStateOf<PreviewAnchor?>(null)
     private var previewOwner by mutableStateOf<PreviewOwner?>(null)
     private var contextKey: Triple<String?, String?, String?>? = null
 
@@ -125,6 +125,12 @@ internal class EditorPlayback(position: MutableLongState) {
     fun timeUs(initialUs: Long = 0L) = position.longValue.takeIf { it >= 0 } ?: initialUs
     fun previewTimeUs() = clip?.previewTimeUs(timeUs()) ?: timeUs()
 
+    /** 时间轴可停在结束点，视频必须停在半开区间内最后一帧。区间内部保留连续播放时间。 */
+    fun videoPositionUs(logicalUs: Long): Long {
+        val range = clip ?: return logicalUs
+        return if (logicalUs >= range.endUs) range.previewTimeUs(range.endUs) else logicalUs
+    }
+
     /** 需要持久化的编辑位置：临时预览中保存首次锚点，避免进程重建后恢复到片段内部。 */
     fun savedPositionUs(): Long = previewAnchor?.positionUs ?: timeUs().coerceAtLeast(0L)
 
@@ -136,7 +142,7 @@ internal class EditorPlayback(position: MutableLongState) {
             else target.coerceIn(0L, durationUs.coerceAtLeast(0L))
         if (current < 0 || clamped != current) {
             position.longValue = clamped
-            onSeek?.invoke(clamped)
+            onSeek?.invoke(videoPositionUs(clamped))
         }
     }
 
@@ -159,7 +165,8 @@ internal class EditorPlayback(position: MutableLongState) {
         locateError = null
         playing = false
         position.longValue = target
-        onSeek?.invoke(target)
+        revealAt(target)
+        onSeek?.invoke(videoPositionUs(target))
     }
 
     fun startClip(value: ExportClip) {
@@ -250,7 +257,7 @@ internal class EditorPlayback(position: MutableLongState) {
         playing = anchor.playing
         run++
         revealAt(position.longValue)
-        onSeek?.invoke(position.longValue)
+        onSeek?.invoke(videoPositionUs(position.longValue))
     }
 
     /** 播放到末尾或被用户切换后取消临时预览，不恢复旧锚点。 */
@@ -294,6 +301,12 @@ internal class EditorPlayback(position: MutableLongState) {
         run++
     }
 
+    /** 重建宿主时无效的导出范围只应结束该范围的预览，保留普通播放或独立片段。 */
+    fun syncExportClip(value: ExportClip?) {
+        if (previewOwner != null || previewAnchor == null) return
+        updateClip(value)
+    }
+
     fun updateClip(value: ExportClip?) {
         if (value == null) {
             if (previewAnchor != null) exitPreview() else pause()
@@ -310,7 +323,7 @@ internal class EditorPlayback(position: MutableLongState) {
             if (clamped != now) {
                 playing = false
                 position.longValue = clamped
-                onSeek?.invoke(clamped)
+                onSeek?.invoke(videoPositionUs(clamped))
             }
             return
         }
@@ -321,7 +334,7 @@ internal class EditorPlayback(position: MutableLongState) {
         if (clamped != now) {
             playing = false
             position.longValue = clamped
-            onSeek?.invoke(clamped)
+            onSeek?.invoke(videoPositionUs(clamped))
         }
     }
 
@@ -376,6 +389,13 @@ internal class EditorPlayback(position: MutableLongState) {
     fun revealAt(timeUs: Long) {
         revealTimeUs = timeUs.coerceAtLeast(0L)
         revealVersion++
+    }
+}
+
+@Composable
+internal fun ObserveExportClip(clip: ExportClip?, preparingTimeline: Boolean, playback: EditorPlayback) {
+    LaunchedEffect(clip, preparingTimeline, playback) {
+        if (!preparingTimeline) playback.syncExportClip(clip)
     }
 }
 

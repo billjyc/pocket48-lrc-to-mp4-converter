@@ -378,6 +378,7 @@ class Ue100eUiEvidenceTest {
                 onFullscreen = {},
                 onAnalyze = null,
                 aiState = null,
+                canvasPanel = { CanvasPanel(state.value, {}, {}) },
             )
         }
         for (panel in listOf(Panel.Style, Panel.Video, Panel.Canvas, Panel.Clips)) {
@@ -387,7 +388,7 @@ class Ue100eUiEvidenceTest {
             capture("360x740-dark-font2-panel-${panel.name.lowercase()}")
         }
         // 大字体下片段区间时间必须保持单行，不能被拆成多行数字。
-        val rangeText = "00:11 – 00:41"
+        val rangeText = "00:00:11.000 – 00:00:41.000"
         val rangeLayouts = mutableListOf<TextLayoutResult>()
         compose.onNodeWithText(rangeText, useUnmergedTree = true)
             .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(rangeLayouts) }

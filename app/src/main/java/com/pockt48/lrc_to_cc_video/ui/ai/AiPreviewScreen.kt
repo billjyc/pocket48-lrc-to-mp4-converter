@@ -293,6 +293,7 @@ internal fun AiPreviewScreen(
                                 "审核 / 调整片段",
                                 { onEvent(AiEvent.OpenReview(target.highlightId)) },
                                 Modifier.fillMaxWidth().padding(top = 8.dp).testTag("ai-preview-adjust"),
+                                enabled = !state.review.loading && !state.review.saving,
                             )
                         }
                     }

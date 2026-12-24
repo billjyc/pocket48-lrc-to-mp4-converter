@@ -1,0 +1,8 @@
+class	test	assertion
+AiPanelStateTest	reviewProbeRelinkKeepsCloudResults	java.lang.AssertionError: expected:<Result> but was:<SourceMissing>
+AiWorkspaceViewModelTest	reviewProbeBackDuringReject	java.lang.AssertionError: screen=Results saving=false decision=Ready
+ConcatenatedAudioWindowTest	reviewProbeAdjacentCuts	java.lang.AssertionError: adjacent cuts must preserve source continuity expected:<444449> but was:<444450>
+EditorViewModelTest	reviewProbeAiClipAfterRetry	java.lang.AssertionError: Draft video=video-2 saved clip videos=[video-1]
+EditorViewModelTest	reviewProbeFitAfterRatioChange	java.lang.AssertionError: top=1397.5 height=1280
+EditorViewModelTest	reviewProbeFpsRetryThenApply	java.lang.AssertionError: settings=无法保存输出帧率 trial=无法保存项目，请取消后重试 attempts=[]
+EditorViewModelTest	reviewProbeSaveOverwritesUnseenStyle	java.lang.AssertionError: User saw row=34, storage called with row=57
