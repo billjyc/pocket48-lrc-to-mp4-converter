@@ -1,5 +1,7 @@
 # ISSUE-01 · 非整帧合并尾音丢失
 
+PR #185 已创建。[后续 OBS-02 对照与影响范围](OBS-02.md)单列，以下保留提交前的验收记录。
+
 [四项 P1 修复、二次评审与新隔离包复验](REVIEW-REGRESSION.md) · 本页保留上一轮验收口径。
 
 2026-12-24 · [设备记录](DEVICE-ACCEPTANCE.md) · [缺陷表](DEFECTS.md) · [发布评审](FINAL-REVIEW.md)

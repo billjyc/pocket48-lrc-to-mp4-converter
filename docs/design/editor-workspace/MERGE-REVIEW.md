@@ -1,5 +1,7 @@
 # UE-101 合并前修复与复验
 
+PR #185 已创建。[后续 OBS-02 对照与影响范围](OBS-02.md)单列，以下保留提交前的验收记录。
+
 2026-12-24 · Android 仓库 `billjyc/pocket48-lrc-to-mp4-converter` · 分支 `codex/ue-101-editor-workspace`
 
 交接提交和本地 HEAD 为 `78c303ab7b5765d39f366e82df53c68f9f90dfbf`。本轮保留交接之后未提交的源码、用例和取证材料。此前四项 P1 的修复记录见[前一轮复验](REVIEW-REGRESSION.md)。本页单独记录此后一次合并评审发现的 1 项 P1、4 项 P2 及复核扩展。
