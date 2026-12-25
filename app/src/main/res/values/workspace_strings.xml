@@ -108,16 +108,15 @@
     <string name="workspace_dark">深色</string>
     <string name="workspace_new_defaults">新项目默认样式</string>
     <string name="workspace_defaults_hint">保存后用于下次导入新素材，当前草稿和正在生成的视频保留自己的样式。</string>
-    <string name="workspace_save_defaults">保存新项目默认样式</string>
     <string name="workspace_preferences_saved">设置已保存。</string>
     <string name="workspace_preferences_read_failed">无法读取偏好设置。</string>
     <string name="workspace_preferences_save_failed">无法保存设置，请重试。</string>
-    <string name="workspace_storage">输出与存储</string>
+    <string name="workspace_storage">存储</string>
     <string name="workspace_default_folder">保存位置</string>
-    <string name="workspace_folder_value">相册 · Movies/%1$s</string>
-    <string name="workspace_folder_hint">新导出的视频将保存到此文件夹。</string>
-    <string name="workspace_save_export_folder">保存文件夹</string>
-    <string name="workspace_folder_error">请输入 1–40 个字符的文件夹名称，避免斜杠或系统保留符号。</string>
+    <string name="workspace_folder_value">相册 · %1$s</string>
+    <string name="workspace_folder_hint">导出视频和下载回放会保存到这里。支持内部存储的 Movies、DCIM 及其子文件夹。</string>
+    <string name="workspace_save_export_folder">选择文件夹</string>
+    <string name="workspace_folder_error">请在内部存储的 Movies 或 DCIM 中选择文件夹。原保存位置未变。</string>
     <string name="workspace_about">关于</string>
     <string name="workspace_app_version">版本 %1$s</string>
 </resources>

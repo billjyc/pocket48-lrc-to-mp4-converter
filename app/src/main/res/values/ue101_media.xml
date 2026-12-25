@@ -24,4 +24,6 @@
     <string name="media_recovery_unavailable">任务已中断，请重新选择素材。</string>
     <string name="media_upload_cancelled">未修改原视频，可重新提交本次分析。</string>
     <string name="media_review_progress">正在加载云端审核状态…</string>
+    <string name="media_view_summary">查看完整总结</string>
+    <string name="media_view_highlights">查看高光片段</string>
 </resources>

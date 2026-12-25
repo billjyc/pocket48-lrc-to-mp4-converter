@@ -7,11 +7,17 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Surface
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
@@ -68,23 +74,23 @@ internal fun VideoAssetPanel(
     val pane = videoPane(state)
     val download = state.replayDownload
     val error = state.videoError ?: state.replayError
-    Column(Modifier.fillMaxWidth()) {
+    MediaPanelBody(pane) {
         when (pane) {
             VideoPane.Importing -> {
                 val copy = state.videoProgress as? ImportVideoProgress.Copying
                 val fraction = copy?.totalBytes?.takeIf { it > 0 }?.let {
                     (copy.copiedBytes.toFloat() / it).coerceIn(0f, 1f)
                 }
-                MediaPanelRow {
+                MediaInfoRow {
                     MediaLabel(stringResource(if (copy == null) R.string.video_inspecting else R.string.video_copying_title), true)
                     if (fraction != null) MediaLabel("${(fraction * 100).toInt()}%")
                 }
                 MediaProgress(fraction)
-                MediaPanelRow {
+                MediaInfoRow {
                     if (copy == null) MediaLabel(stringResource(R.string.video_inspecting_hint))
                     else MediaLabel(formatByteSize(copy.copiedBytes) + " / " + formatByteSize(copy.totalBytes))
                 }
-                MediaPanelRow {
+                MediaInfoRow {
                     MediaAction(stringResource(if (copy != null) R.string.video_copy_cancel else android.R.string.cancel),
                         "video-import-cancel") { onEvent(EditorUiEvent.CancelVideoImport) }
                 }
@@ -99,13 +105,13 @@ internal fun VideoAssetPanel(
                     }
                     else -> null
                 }
-                MediaPanelRow {
+                MediaInfoRow {
                     MediaLabel(replayStageLabel(progress), true)
                     if (fraction != null) MediaLabel("${(fraction * 100).toInt()}%")
                 }
                 MediaProgress(fraction)
-                MediaPanelRow { MediaLabel(replayProgressDetail(progress)) }
-                MediaPanelRow {
+                MediaInfoRow { MediaLabel(replayProgressDetail(progress)) }
+                MediaInfoRow {
                     val label = if (working.cancelling) R.string.video_download_cancelling else R.string.video_download_cancel
                     MediaAction(stringResource(label), "video-download-cancel", !working.cancelling) {
                         onEvent(EditorUiEvent.CancelReplayDownload)
@@ -114,7 +120,7 @@ internal fun VideoAssetPanel(
                 }
             }
             VideoPane.Resolving -> {
-                MediaPanelRow { MediaLabel(stringResource(R.string.video_resolving_replay), true) }
+                MediaInfoRow { MediaLabel(stringResource(R.string.video_resolving_replay), true) }
                 MediaProgress(null)
             }
             VideoPane.Interrupted, VideoPane.DownloadError -> {
@@ -131,9 +137,9 @@ internal fun VideoAssetPanel(
                         else -> R.string.d3_replay_resume_checking
                     })
                 } else (download as? ReplayDownloadState.Failed)?.message
-                MediaPanelRow { MediaLabel(stringResource(title), true) }
-                (error ?: hint)?.let { MediaPanelRow { MediaLabel(it, error = error != null) } }
-                MediaPanelRow {
+                MediaInfoRow { MediaLabel(stringResource(title), true) }
+                (error ?: hint)?.let { MediaInfoRow { MediaLabel(it, error = error != null) } }
+                MediaInfoRow {
                     when {
                         !interrupted -> MediaAction(stringResource(R.string.video_download_retry), "video-retry", primary = true) {
                             onEvent(EditorUiEvent.ResolveReplayVideo)
@@ -152,23 +158,23 @@ internal fun VideoAssetPanel(
                         onEvent(EditorUiEvent.DismissReplayResult)
                     }
                 }
-                if (state.video == null) MediaPanelRow { PickLocalVideo(onEvent) }
+                if (state.video == null) MediaInfoRow { PickLocalVideo(onEvent) }
             }
             VideoPane.Asset -> VideoSummary(state, requireNotNull(state.video), loadThumbnail, onEvent, onAdjustRange)
-            VideoPane.Replay, VideoPane.Pick -> Column(Modifier.testTag("video-empty-state")) {
+            VideoPane.Replay, VideoPane.Pick -> Column(Modifier.testTag("video-empty-state"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val info = state.replayInfo
-                MediaPanelRow {
+                MediaInfoRow {
                     MediaLabel(info?.displayName ?: stringResource(R.string.video_empty_title), title = true)
                     if (info != null && info.startedAtMs > 0L) {
                         val time = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(Date(info.startedAtMs))
                         MediaLabel(stringResource(R.string.video_replay_started, time))
                     }
                 }
-                MediaPanelRow {
+                MediaInfoRow {
                     MediaLabel(error ?: stringResource(R.string.video_import_privacy), error = error != null)
                 }
                 if (pane == VideoPane.Replay) {
-                    MediaPanelRow {
+                    MediaInfoRow {
                         val label = when {
                             state.replayError != null -> R.string.media_retry_link
                             info == null -> R.string.video_download_replay_action
@@ -179,7 +185,7 @@ internal fun VideoAssetPanel(
                         }
                     }
                 }
-                MediaPanelRow { PickLocalVideo(onEvent, primary = pane == VideoPane.Pick) }
+                MediaInfoRow { PickLocalVideo(onEvent, primary = pane == VideoPane.Pick) }
             }
         }
     }
@@ -223,31 +229,42 @@ private fun VideoSummary(
 ) {
     val metadata = asset.metadata
     val error = state.videoError ?: state.replayError
-    MediaPanelRow {
-        VideoThumbnail(asset.id, metadata.displayName, asset.available, loadThumbnail)
-        MediaLabel(metadata.displayName.ifBlank { stringResource(R.string.video_import_title) }, true)
-        if (!asset.available) MediaLabel(stringResource(R.string.video_unavailable), error = true)
-    }
-    MediaPanelRow {
-        MediaLabel("${metadata.displayWidth}×${metadata.displayHeight} · ${durationText(metadata.durationUs)} · " +
-            formatByteSize(metadata.sizeBytes))
-        MediaLabel(stringResource(if (metadata.hasAudio) R.string.video_chip_audio else R.string.video_chip_no_audio))
-        MediaLabel(stringResource(if (metadata.hdr) R.string.video_chip_hdr else R.string.video_chip_sdr))
-        metadata.frameRate?.let { MediaLabel(stringResource(R.string.video_chip_fps, it.toInt())) }
-    }
-    MediaPanelRow {
-        when {
-            error != null -> MediaLabel(error, error = true)
-            !asset.available -> MediaLabel(stringResource(R.string.video_unavailable_reason), error = true)
-            state.videoRangeConflict -> MediaLabel(stringResource(R.string.video_range_conflict_title), error = true)
-            !metadata.supportedForComposition -> MediaLabel(stringResource(R.string.video_format_pending_title), error = true)
-            !metadata.hasAudio -> MediaLabel(stringResource(R.string.video_audio_missing))
-            else -> MediaLabel(stringResource(
-                if (asset.access is VideoAssetAccess.File) R.string.video_ready_file else R.string.video_ready_uri,
-            ))
+    Surface(
+        modifier = Modifier.fillMaxWidth().testTag("video-asset-card"),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                VideoThumbnail(asset.id, metadata.displayName, asset.available, loadThumbnail)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        metadata.displayName.ifBlank { stringResource(R.string.video_import_title) },
+                        style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    )
+                    MediaLabel("${metadata.displayWidth}×${metadata.displayHeight} · ${durationText(metadata.durationUs)} · " +
+                        formatByteSize(metadata.sizeBytes))
+                }
+            }
+            MediaInfoRow {
+                if (!asset.available) MediaLabel(stringResource(R.string.video_unavailable), error = true)
+                VideoAttribute(stringResource(if (metadata.hasAudio) R.string.video_chip_audio else R.string.video_chip_no_audio))
+                VideoAttribute(stringResource(if (metadata.hdr) R.string.video_chip_hdr else R.string.video_chip_sdr))
+                metadata.frameRate?.let { VideoAttribute(stringResource(R.string.video_chip_fps, it.toInt())) }
+            }
+            when {
+                error != null -> MediaLabel(error, error = true)
+                !asset.available -> MediaLabel(stringResource(R.string.video_unavailable_reason), error = true)
+                state.videoRangeConflict -> MediaLabel(stringResource(R.string.video_range_conflict_title), error = true)
+                !metadata.supportedForComposition -> MediaLabel(stringResource(R.string.video_format_pending_title), error = true)
+                !metadata.hasAudio -> MediaLabel(stringResource(R.string.video_audio_missing))
+                else -> MediaLabel(stringResource(
+                    if (asset.access is VideoAssetAccess.File) R.string.video_ready_file else R.string.video_ready_uri,
+                ))
+            }
         }
     }
-    MediaPanelRow {
+    if (!asset.available || state.videoRangeConflict) MediaInfoRow {
         if (!asset.available) {
             MediaAction(stringResource(R.string.video_reauthorize), "video-reauthorize", primary = true) {
                 onEvent(EditorUiEvent.ReauthorizeVideo)
@@ -256,9 +273,27 @@ private fun VideoSummary(
         if (state.videoRangeConflict) {
             MediaAction(stringResource(R.string.video_range_adjust), "video-adjust-range", primary = true, onClick = onAdjustRange)
         }
-        MediaAction(stringResource(R.string.video_replace), "video-replace") { onEvent(EditorUiEvent.ReplaceVideo) }
-        if (state.document?.comments?.isEmpty() != true) {
-            MediaAction(stringResource(R.string.video_remove), "video-remove") { onEvent(EditorUiEvent.RemoveVideo) }
+    }
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            FilledTonalButton(
+                onClick = { onEvent(EditorUiEvent.ReplaceVideo) },
+                modifier = Modifier.testTag("video-replace"),
+                shape = MaterialTheme.shapes.medium,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            ) { Text(stringResource(R.string.video_replace)) }
+            if (state.document?.comments?.isEmpty() != true) {
+                MediaAction(stringResource(R.string.video_remove), "video-remove") { onEvent(EditorUiEvent.RemoveVideo) }
+            }
         }
         if (asset.available) {
             val keep = metadata.hasAudio && state.style.videoKeepAudio
@@ -273,6 +308,17 @@ private fun VideoSummary(
             }
         }
     }
+}
+
+@Composable
+private fun VideoAttribute(label: String) {
+    Text(
+        label,
+        Modifier.background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.small)
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 @Composable
@@ -381,7 +427,7 @@ private fun VideoThumbnail(
     Box(
         Modifier.width(80.dp).height(45.dp)
             .clip(MaterialTheme.shapes.small)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            .background(MaterialTheme.colorScheme.surface),
         contentAlignment = Alignment.Center,
     ) {
         val image = bitmap

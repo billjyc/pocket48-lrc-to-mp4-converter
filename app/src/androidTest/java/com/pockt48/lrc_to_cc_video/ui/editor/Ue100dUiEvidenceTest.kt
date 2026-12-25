@@ -305,7 +305,8 @@ class Ue100dUiEvidenceTest {
     fun normal390LightExportSettings() {
         show(390, 844, 1f, false, editorState(Panel.Clips), onExportRequest = {})
         assertWorkspaceCoreReachable()
-        compose.onNodeWithTag("workspace.export").performClick()
+        compose.onNodeWithTag("editor-output-spec").performClick()
+        compose.onNodeWithTag("export.range.options").performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("export.sheet.surface").assertIsDisplayed()
         capture("390x844-light-font1-export-settings")
@@ -327,7 +328,9 @@ class Ue100dUiEvidenceTest {
         assertWorkspaceCoreReachable()
         compose.onNodeWithTag("ai-panel-consent").assertIsDisplayed()
         capture("390x844-light-font1-ai-consent")
-        compose.onNodeWithTag("ai-panel-open-consent").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("ai-panel-open-consent").assertIsDisplayed()
+        compose.onNodeWithTag("ai-panel-consent-fee").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("ai-panel-open-consent").assertIsDisplayed()
     }
 
     @Test

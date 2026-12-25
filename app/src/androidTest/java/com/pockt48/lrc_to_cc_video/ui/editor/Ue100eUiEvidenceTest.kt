@@ -2,10 +2,10 @@ package com.pockt48.lrc_to_cc_video.ui.editor
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -20,7 +20,6 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -57,14 +56,13 @@ import com.pockt48.lrc_to_cc_video.domain.model.ProjectExportItem
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectExportItemStatus
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadProgress
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadStage
-import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
-import com.pockt48.lrc_to_cc_video.domain.model.VideoMetadata
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.repository.AppPreferencesRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
 import com.pockt48.lrc_to_cc_video.domain.repository.GalleryVideos
 import com.pockt48.lrc_to_cc_video.domain.repository.RecentImport
+import com.pockt48.lrc_to_cc_video.ui.ai.AiJobUi
 import com.pockt48.lrc_to_cc_video.ui.ai.AiScreen
 import com.pockt48.lrc_to_cc_video.ui.ai.AiSourceLoad
 import com.pockt48.lrc_to_cc_video.ui.ai.AiSourceUi
@@ -79,11 +77,9 @@ import com.pockt48.lrc_to_cc_video.ui.settings.AppSettingsViewModel
 import com.pockt48.lrc_to_cc_video.ui.settings.PreferencesStatus
 import com.pockt48.lrc_to_cc_video.ui.settings.SettingsPage
 import com.pockt48.lrc_to_cc_video.ui.theme.LrcToCcVideoTheme
-import java.io.File
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.onSubscription
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -91,6 +87,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 
 /**
  * UE100-E UI/UX 最终验收证据矩阵（脱敏夹具 / Fake 状态，非真实用户数据）。
@@ -303,6 +300,54 @@ class Ue100eUiEvidenceTest {
     // ---- 统一工作台六面板与全屏 ----
 
     @Test
+    fun compactDarkEditorPanels() {
+        val state = editorState(Panel.Ai)
+        val ai = boundAi(AiTestStates.baseState(loggedIn = true).copy(
+            screen = null, job = AiJobUi(),
+        ), state)
+        showWorkspace(360, 760, 1f, true, state, ai)
+        compose.onNodeWithTag("ai-panel-primary").assertIsDisplayed()
+        capture("360-dark-ready", "editor-parameters")
+        showWorkspace(360, 760, 1f, true, state, boundAi(AiTestStates.resultsState(), state))
+        compose.onNodeWithTag("ai-panel-open-summary").assertIsDisplayed()
+        capture("360-dark-summary", "editor-parameters")
+        compose.onNodeWithTag("editor-secondary-tab-推荐高光").performClick()
+        compose.onNodeWithTag("ai-panel-open-highlights").assertIsDisplayed()
+        capture("360-dark-highlights", "editor-parameters")
+        showWorkspace(360, 760, 1f, true, state.copy(panel = Panel.Clips))
+        capture("360-dark-clips", "editor-parameters")
+        compose.onNodeWithTag("editor-secondary-tab-导出范围").performClick()
+        capture("360-dark-range", "editor-parameters")
+        compose.onNodeWithTag("editor-secondary-tab-时间同步").performClick()
+        capture("360-dark-sync", "editor-parameters")
+        showWorkspace(360, 760, 1f, true, state.copy(panel = Panel.Video))
+        compose.onNodeWithTag("video-replace").assertIsDisplayed()
+        capture("360-dark-asset", "editor-parameters")
+        showWorkspace(360, 760, 1f, true, state.copy(panel = Panel.Style))
+        compose.onNodeWithText("应用默认样式").assertDoesNotExist()
+        compose.onNodeWithText("设为默认样式").assertDoesNotExist()
+        compose.onNodeWithText("森林直播", useUnmergedTree = true).assertIsDisplayed()
+        capture("360-dark-palettes", "editor-parameters")
+        compose.onNodeWithTag("editor-secondary-tab-颜色").performClick()
+        compose.onNodeWithTag("style-custom-color").assertIsDisplayed()
+        capture("360-dark-colors", "editor-parameters")
+        compose.onNodeWithTag("style-custom-color").performClick()
+        compose.onNodeWithTag("color-picker-hex").performScrollTo().assertIsDisplayed()
+        androidx.test.espresso.Espresso.pressBack()
+        compose.onNodeWithTag("editor-secondary-tab-格式").performClick()
+        compose.onNodeWithTag("editor-format-Underline").assertIsDisplayed()
+        capture("360-dark-format", "editor-parameters")
+        for (tab in CanvasTab.entries) {
+            scaledContent(360, 224, 1f, true) {
+                Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+                    CanvasPanel(state.copy(panel = Panel.Canvas, canvasTab = tab), {}, {})
+                }
+            }
+            capture("360-dark-${tab.name.lowercase()}", "canvas_panel")
+        }
+    }
+
+    @Test
     fun light390Font1CapturesAllSixPanels() {
         val state = mutableStateOf(editorState(Panel.Style))
         val ai = boundAi(AiTestStates.resultsState(), state.value)
@@ -431,7 +476,8 @@ class Ue100eUiEvidenceTest {
         }
         assertWorkspaceReachable()
         capture("360x740-light-font13-panel-clips")
-        compose.onNodeWithTag("workspace.export").performClick()
+        compose.onNodeWithTag("editor-output-spec").performClick()
+        compose.onNodeWithTag("export.range.options").performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("export.sheet.surface").assertIsDisplayed()
         compose.onNodeWithTag("export.start").performScrollTo().assertIsDisplayed()
@@ -780,7 +826,7 @@ class Ue100eUiEvidenceTest {
         compose.waitUntil(5_000) { model.uiState.value.status == PreferencesStatus.Ready }
         compose.waitForIdle()
         compose.onNodeWithText("默认画面").assertIsDisplayed()
-        compose.onNodeWithText("默认导出设置").assertIsDisplayed()
+        compose.onNodeWithText("默认导出设置").assertDoesNotExist()
         capture("360x740-dark-font13-settings-home")
 
         scaledContent(360, 740, 2f, false) {

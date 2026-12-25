@@ -15,7 +15,7 @@
     <string name="phase8_confirm_export">核对导出配置</string>
     <string name="phase8_confirm_export_message">%1$s
 %2$s · %3$s
-%4$s · H.264 MP4 · %5$d FPS\nMovies/%6$s</string>
+%4$s · H.264 MP4 · %5$d FPS\n%6$s</string>
     <string name="phase8_start_export">开始生成</string>
     <string name="phase8_all_works">全部</string>
     <string name="phase8_completed_works">已完成</string>
@@ -31,7 +31,6 @@
     <string name="phase8_help">帮助</string>
     <string name="phase8_default_style">默认弹幕样式</string>
     <string name="phase8_default_picture">默认画面</string>
-    <string name="phase8_default_export">默认导出设置</string>
     <string name="phase8_creation_preferences">创作偏好</string>
     <string name="phase8_storage_management">存储管理</string>
     <string name="phase8_guide">使用教程</string>
@@ -39,20 +38,10 @@
     <string name="phase8_support">支持与关于</string>
     <string name="phase8_fixed_format">MP4 · H.264</string>
     <string name="phase8_fixed_export_summary">%1$s</string>
-    <string name="phase8_export_info_summary">MP4 · H.264 · 无音频</string>
-    <string name="phase8_export_defaults_hint">默认画面规格与背景在「默认画面」中统一设置，仅影响之后新建的项目；每个项目的帧率仍在工作台顶栏的输出规格浮层中设置。</string>
-    <string name="phase8_export_picture_summary">当前默认画面</string>
     <string name="phase8_picture_export_info">导出规格（只读）</string>
-    <string name="phase8_project_frame_rate">项目帧率</string>
     <string name="phase8_project_frame_rate_value">%1$d FPS（新项目默认；可在工作台顶栏按项目调整）</string>
-    <string name="phase8_open_default_picture">前往默认画面设置</string>
-    <string name="phase8_custom_size_value">自定义尺寸</string>
     <string name="phase8_picture_current_size">当前生效尺寸：%1$s</string>
     <string name="phase8_default_style_summary">%1$d px · %2$s</string>
-    <string name="phase8_settings_unchanged">调整后即可保存默认值。</string>
-    <string name="phase8_format">格式</string>
-    <string name="phase8_audio">音轨</string>
-    <string name="phase8_no_audio">无音频</string>
     <string name="phase8_cache_info">只清理可重新生成的封面缓存。作品、模板、草稿和运行任务仍保留。</string>
     <string name="phase8_clear_covers">清理封面缓存</string>
     <string name="phase8_covers_cleared">封面缓存已清理。</string>
@@ -61,7 +50,6 @@
     <string name="phase8_discard">放弃修改</string>
     <string name="phase8_save_project_defaults">将当前样式设为默认</string>
     <string name="phase8_save_project_defaults_message">保存字号、配色、字体、行距、可见条数和滚动速度，仅影响之后新建的项目。默认画面可单独设置。</string>
-    <string name="phase8_save_defaults_action">保存为默认</string>
     <string name="phase8_solid">纯色</string>
     <string name="phase8_guide_green">将弹幕视频作为画中画加入剪映，选择绿色做色度抠图，再调整位置并对齐直播时间轴。</string>
     <string name="phase8_guide_blue">将弹幕视频作为画中画加入剪映，选择蓝色做色度抠图，再对齐时间轴。</string>

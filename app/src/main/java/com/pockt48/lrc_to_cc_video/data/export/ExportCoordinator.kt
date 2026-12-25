@@ -166,7 +166,8 @@ internal class ExportCoordinator @Inject constructor(
                         projectId = plan.projectId,
                         source = plan.source,
                     )
-                    imageId = "task-$id"
+                    // 批量任务 ID 可含业务前缀。背景快照文件只接受 UUID 字符，独立于任务日志命名。
+                    imageId = "task-$token"
                     val baseSnapshot = if (picture == null) plan else {
                         val image = images.copy(picture.image, imageId)
                         plan.copy(style = plan.style.copy(customBackground = picture.copy(image = image)))

@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -21,6 +22,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -204,6 +207,25 @@ class AiPanelWorkflowTest {
         compose.onNodeWithText("重新登录").performClick()
         assertEquals(2, loginClicks)
         assertTrue(events.isEmpty())
+    }
+
+    @Test
+    fun longAnalysisTextWrapsInsideCompactPanel() {
+        val state = editor(video = editorVideo.copy(metadata = editorVideo.metadata.copy(
+            displayName = "超长视频名称".repeat(12) + ".mp4",
+        )))
+        val ai = bound(AiTestStates.baseState(loggedIn = true).copy(screen = null, job = AiJobUi()), state)
+        setPanel(mutableStateOf(state), mutableStateOf(ai), callbacks(), width = 320.dp)
+        val panel = compose.onNodeWithTag("ai-panel-test-root").fetchSemanticsNode().size
+        for (phrase in listOf("语音识别", "超长视频名称", "普通编辑与导出")) {
+            val layouts = mutableListOf<TextLayoutResult>()
+            compose.onNodeWithText(phrase, substring = true).performScrollTo().assertIsDisplayed()
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            val text = layouts.single()
+            assertTrue(text.lineCount > 1)
+            assertTrue(text.size.width <= panel.width && !text.hasVisualOverflow)
+        }
+        compose.onNodeWithTag("ai-panel-primary").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -507,11 +529,15 @@ class AiPanelWorkflowTest {
         compose.onNodeWithTag("ai-panel-result-status").assertIsDisplayed()
         compose.onNodeWithTag("ai-panel-open-summary").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("ai-panel-result-overview").assertIsDisplayed()
+        compose.onNodeWithTag("editor-secondary-tab-推荐高光").performClick()
         compose.onNodeWithTag("ai-panel-open-highlights").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("直播总结").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("ai-panel-result-overview").assertDoesNotExist()
+        compose.onNodeWithText("直播总结").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithTag("ai-panel-open-highlights").assertDoesNotExist()
         assertTrue("打开结果面板不得自动触发生成/重试/同步", events.isEmpty())
         compose.onNodeWithTag("ai-panel-open-summary").performScrollTo().performClick()
         assertEquals(AiResultTab.Summary, (events.single() as AiEvent.OpenProjectResult).tab)
+        compose.onNodeWithTag("editor-secondary-tab-推荐高光").performClick()
         compose.onNodeWithTag("ai-panel-open-highlights").performScrollTo().performClick()
         assertEquals(AiResultTab.Highlights, (events.last() as AiEvent.OpenProjectResult).tab)
         assertEquals(2, workspaceClicks)
@@ -522,9 +548,12 @@ class AiPanelWorkflowTest {
         }
         compose.waitForIdle()
         compose.onNodeWithTag("ai-panel-result").assertIsDisplayed()
+        compose.onNodeWithTag("editor-secondary-tab-推荐高光").performClick()
         compose.onNodeWithTag("ai-panel-no-recommendation").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("ai-panel-result-overview").assertDoesNotExist()
+        compose.onNodeWithText("直播总结").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithTag("ai-panel-open-highlights").assertDoesNotExist()
         compose.onNodeWithTag("ai-panel-result-overview").assertIsDisplayed()
-        compose.onNodeWithText("直播总结").performScrollTo().assertIsDisplayed()
         assertTrue(events.isEmpty())
     }
 
@@ -541,6 +570,7 @@ class AiPanelWorkflowTest {
             callbacks(),
         )
         compose.onNodeWithTag("ai-panel-result").assertIsDisplayed()
+        compose.onNodeWithTag("editor-secondary-tab-推荐高光").performClick()
         compose.onNodeWithTag("ai-panel-review-loading").assertIsDisplayed()
         compose.onNodeWithText("正在加载云端审核状态…").assertExists()
         compose.onNodeWithTag("ai-panel-open-highlights").assertDoesNotExist()
@@ -550,6 +580,7 @@ class AiPanelWorkflowTest {
         }
         compose.waitForIdle()
         compose.onNodeWithTag("ai-panel-review-loading").assertDoesNotExist()
+        compose.onNodeWithTag("editor-secondary-tab-推荐高光").performClick()
         compose.onNodeWithTag("ai-panel-open-highlights").performScrollTo().assertIsDisplayed()
     }
 

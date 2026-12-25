@@ -3579,6 +3579,37 @@ class AiWorkspaceViewModelTest {
     }
 
     @Test
+    fun pickerReplayRequiresOriginalFingerprintBeforeRestoringHighlightAccess() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            lateinit var cloud: CloudLookupRepository
+            val h = newHarness(wrapRepository = { base -> CloudLookupRepository(base).also { cloud = it } })
+            settle()
+            login(h.vm, "demo", "example")
+            val result = examples.resultV2.copy(jobId = "job_cloud", resultVersion = 2L, sourceFingerprint = "published")
+            cloud.response = { AiCallResult.Success(cloudLookup(liveId, result = result)) }
+            val picker = h.assets.addReusable("picker", "replay:$liveId").copy(sourceId = null)
+            val check = AiEvent.CheckCloudHistory(liveId, "project", picker, replayDisplayName = "直播回放")
+            h.assets.publishedFingerprint = "unrelated"
+            h.vm.onEvent(check)
+            settle()
+            val editor = EditorUiState(ready = true, projectId = "project", video = picker)
+            assertTrue(editor.resolveAiHighlightClip(h.vm.uiState.value, "h1") is AiClipImportResolution.Invalid)
+            val reselected = picker.copy(id = "reselected")
+            h.assets.publishedFingerprint = "published"
+            h.vm.onEvent(check.copy(asset = reselected))
+            settle()
+            val restored = h.vm.uiState.value
+            assertEquals(reselected.id, restored.job.result?.sourceId)
+            assertEquals(reselected.fingerprint, restored.job.result?.sourceFingerprint)
+            assertTrue(editor.copy(video = reselected).resolveAiHighlightClip(restored, "h1") is AiClipImportResolution.Ready)
+            assertEquals(0, cloud.createCalls)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun cloudRecoveryRestoresCompletedResultWithoutLocalJobOrPaidCalls() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {
@@ -3610,6 +3641,15 @@ class AiWorkspaceViewModelTest {
             // 同直播重新下载的本地素材可在时长一致时绑定云端结果，预览/剪辑使用当前素材指纹。
             assertEquals("asset-cloud-new", state.job.result?.sourceId)
             assertEquals("fp-asset-cloud-new", state.job.result?.sourceFingerprint)
+            val identity = requireNotNull(state.resultIdentity())
+            h.vm.onEvent(AiEvent.OpenProjectResult(identity, AiResultTab.Highlights, false))
+            h.vm.restoreProjectVideo(identity, asset.copy(fingerprint = "different"))
+            assertFalse(h.vm.uiState.value.canPreviewSource)
+            val relinked = asset.copy(id = "relinked")
+            h.vm.restoreProjectVideo(identity, relinked)
+            assertTrue(h.vm.uiState.value.canPreviewSource)
+            assertEquals(relinked, h.vm.uiState.value.source.asset)
+            h.vm.restoreProjectVideo(identity, asset)
             assertNull(state.job.uploadTask)
             assertNull(state.job.uploadTaskId)
             // 云端结果按当前素材身份合并，可直接供项目高光导入，不覆盖已有项目草稿/片段。
@@ -6189,6 +6229,10 @@ class AiWorkspaceViewModelTest {
     }
 
     private class FakeVideoAssets : VideoAssets {
+        var publishedFingerprint: String? = null
+        override suspend fun replayFingerprint(asset: VideoAsset, displayName: String) =
+            publishedFingerprint.takeIf { displayName == "直播回放" }
+
         private val store = LinkedHashMap<String, VideoAsset>()
         private var counter = 0
         val unavailable = mutableSetOf<String>()

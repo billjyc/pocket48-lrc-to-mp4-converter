@@ -300,6 +300,8 @@ class UnifiedPlaybackTimelineTest {
             val summary = tab == AiResultTab.Summary
             val entry = if (summary) "ai-panel-open-summary" else "ai-panel-open-highlights"
             val before = playback.timeUs()
+            compose.onNodeWithTag(if (summary) "editor-secondary-tab-直播总结" else "editor-secondary-tab-推荐高光")
+                .performClick()
             compose.onNodeWithTag(entry).performScrollTo().performClick()
             compose.runOnIdle {
                 assertEquals(tab, (actions.last() as AiEvent.OpenProjectResult).tab)
@@ -405,6 +407,7 @@ class UnifiedPlaybackTimelineTest {
             editor.value = editor.value.copy(video = video.copy(access = VideoAssetAccess.Unavailable))
         }
         compose.onNodeWithTag("ai-panel-result-relink").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("editor-secondary-tab-推荐高光").performClick()
         compose.onNodeWithTag("ai-panel-open-highlights").performScrollTo().performClick()
         compose.onNodeWithTag("ai-preview-h1").performScrollTo().assertIsNotEnabled()
         compose.onNodeWithTag("ai-add-clip-h1").assertDoesNotExist()

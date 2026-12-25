@@ -39,6 +39,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.model.ClipIssue
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectClip
+import com.pockt48.lrc_to_cc_video.domain.model.ProjectExportChoice
 import com.pockt48.lrc_to_cc_video.ui.theme.WorkspaceSpacing
 
 @Composable
@@ -49,6 +50,7 @@ internal fun ClipManagerScreen(
     onEdit: (ProjectClip) -> Unit,
     onPreview: (ProjectClip) -> Unit,
     previewingClipId: String?,
+    onExportRequest: ((ProjectExportChoice) -> Unit)? = null,
 ) {
     val clips = state.clips
     val contract = remember(clips, state.video, state.playbackDurationUs, state.effectiveFrameRateFps) {
@@ -58,60 +60,82 @@ internal fun ClipManagerScreen(
     Dialog(onDismissRequest = onBack, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize().testTag("clip-manager")) {
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                MediaPanelRow {
-                    MediaAction(stringResource(R.string.media_back), "clip-manager-back", onClick = onBack)
-                    MediaLabel(stringResource(R.string.media_manage_title), title = true)
-                    MediaLabel(stringResource(R.string.clips_selected_count, contract.selectedCount))
-                }
-                MediaPanelRow {
-                    MediaAction(stringResource(R.string.clips_select_all), "clips-select-all", clips.any { !it.selected }) {
-                        onEvent(EditorUiEvent.SelectAllClips)
-                    }
-                    MediaAction(stringResource(R.string.clips_clear_selection), "clips-clear-selection", clips.any { it.selected }) {
-                        onEvent(EditorUiEvent.ClearClipSelection)
-                    }
-                    Text(
-                        stringResource(R.string.clips_total_duration, timestamp(contract.totalSelectedDurationUs / 1_000)),
-                        Modifier.testTag("clips-total-duration"), style = MaterialTheme.typography.labelMedium,
-                    )
-                }
-                state.clipUndo?.takeIf { it.projectId == state.projectId }?.let { undo ->
-                    MediaPanelRow(Modifier.testTag("clips-undo-row")) {
-                        MediaAction(stringResource(R.string.clips_undo), "clips-undo", primary = true) {
-                            onEvent(EditorUiEvent.UndoRemoveClip)
-                        }
-                        MediaLabel(stringResource(R.string.clips_undo_deleted, undo.clip.title))
-                    }
-                }
-                state.clipFeedback?.takeIf { it.projectId == state.projectId }?.error?.let {
-                    MediaPanelRow { MediaLabel(it, error = true) }
-                }
                 Column(
-                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(8.dp),
+                    Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    clips.forEachIndexed { index, clip ->
-                        key(clip.id) {
-                            ClipRow(
-                                clip, index, clips.lastIndex, issues[clip.id], state.ready, clip.id == previewingClipId,
-                                onToggleSelected = { onEvent(EditorUiEvent.SetClipSelected(clip.id, it)) },
-                                onEdit = { onEdit(clip) },
-                                onPreview = { onPreview(clip) },
-                                onMoveUp = {
-                                    clips.getOrNull(index - 1)?.let { onEvent(EditorUiEvent.MoveClip(clip.id, it.id, false)) }
-                                },
-                                onMoveDown = {
-                                    clips.getOrNull(index + 1)?.let { onEvent(EditorUiEvent.MoveClip(clip.id, it.id, true)) }
-                                },
-                                onRestoreRecommendation = { onEvent(EditorUiEvent.RestoreRecommendation(clip.id)) },
-                                onDelete = { onEvent(EditorUiEvent.RemoveClip(clip.id)) },
-                            )
+                    MediaInfoRow {
+                        MediaAction(stringResource(R.string.media_back), "clip-manager-back", onClick = onBack)
+                        MediaLabel(stringResource(R.string.media_manage_title), title = true)
+                        MediaLabel(stringResource(R.string.clips_selected_count, contract.selectedCount))
+                    }
+                    MediaInfoRow {
+                        MediaAction(stringResource(R.string.clips_select_all), "clips-select-all", clips.any { !it.selected }) {
+                            onEvent(EditorUiEvent.SelectAllClips)
+                        }
+                        MediaAction(stringResource(R.string.clips_clear_selection), "clips-clear-selection", clips.any { it.selected }) {
+                            onEvent(EditorUiEvent.ClearClipSelection)
+                        }
+                        Text(
+                            stringResource(R.string.clips_total_duration, timestamp(contract.totalSelectedDurationUs / 1_000)),
+                            Modifier.testTag("clips-total-duration"), style = MaterialTheme.typography.labelMedium,
+                        )
+                    }
+                    state.clipUndo?.takeIf { it.projectId == state.projectId }?.let { undo ->
+                        MediaInfoRow(Modifier.testTag("clips-undo-row")) {
+                            MediaAction(stringResource(R.string.clips_undo), "clips-undo", primary = true) {
+                                onEvent(EditorUiEvent.UndoRemoveClip)
+                            }
+                            MediaLabel(stringResource(R.string.clips_undo_deleted, undo.clip.title))
                         }
                     }
+                    state.clipFeedback?.takeIf { it.projectId == state.projectId }?.error?.let {
+                        MediaInfoRow { MediaLabel(it, error = true) }
+                    }
+                    Column(
+                        Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        clips.forEachIndexed { index, clip ->
+                            key(clip.id) {
+                                ClipRow(
+                                    clip, index, clips.lastIndex, issues[clip.id], state.ready, clip.id == previewingClipId,
+                                    onToggleSelected = { onEvent(EditorUiEvent.SetClipSelected(clip.id, it)) },
+                                    onEdit = { onEdit(clip) },
+                                    onPreview = { onPreview(clip) },
+                                    onMoveUp = {
+                                        clips.getOrNull(index - 1)?.let { onEvent(EditorUiEvent.MoveClip(clip.id, it.id, false)) }
+                                    },
+                                    onMoveDown = {
+                                        clips.getOrNull(index + 1)?.let { onEvent(EditorUiEvent.MoveClip(clip.id, it.id, true)) }
+                                    },
+                                    onRestoreRecommendation = { onEvent(EditorUiEvent.RestoreRecommendation(clip.id)) },
+                                    onDelete = { onEvent(EditorUiEvent.RemoveClip(clip.id)) },
+                                )
+                            }
+                        }
+                    }
+                }
+                if (onExportRequest != null && clips.isNotEmpty()) {
+                    SelectedClipsExportButton(
+                        state, contract, onExportRequest,
+                        Modifier.fillMaxWidth().padding(12.dp),
+                    )
                 }
             }
         }
     }
+}
+
+@Composable
+internal fun ClipSelectionCheckbox(clip: ProjectClip, enabled: Boolean, onToggle: (Boolean) -> Unit) {
+    val label = stringResource(R.string.clips_select_desc, clip.title)
+    Checkbox(
+        checked = clip.selected,
+        onCheckedChange = onToggle,
+        enabled = enabled,
+        modifier = Modifier.testTag("clip.${clip.id}.select").semantics { contentDescription = label },
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -132,7 +156,6 @@ private fun ClipRow(
     onDelete: () -> Unit,
 ) {
     val locateDescription = stringResource(R.string.clips_locate, clip.title)
-    val selectDescription = stringResource(R.string.clips_select_desc, clip.title)
     val editDescription = stringResource(R.string.clips_edit_desc, clip.title)
     val deleteDescription = stringResource(R.string.clips_delete_desc, clip.title)
     val moveUpDescription = stringResource(R.string.clips_move_up_desc, clip.title)
@@ -155,13 +178,7 @@ private fun ClipRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Checkbox(
-                    checked = clip.selected,
-                    onCheckedChange = onToggleSelected,
-                    enabled = enabled,
-                    modifier = Modifier.testTag("clip.${clip.id}.select")
-                        .semantics { contentDescription = selectDescription },
-                )
+                ClipSelectionCheckbox(clip, enabled, onToggleSelected)
                 TextButton(
                     onClick = onEdit,
                     enabled = enabled,

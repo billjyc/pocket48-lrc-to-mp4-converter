@@ -1,5 +1,6 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
+import androidx.compose.foundation.layout.padding
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -82,7 +83,7 @@ internal fun RegionCanvas(
     val imageBitmap = remember(bitmap) { bitmap?.asImageBitmap() }
     val sizeText = stringResource(R.string.template_region_size,
         (region.width * 100).roundToInt().toString(), (region.height * 100).roundToInt().toString())
-    Canvas(modifier.clipToBounds().semantics { contentDescription = "$description，$sizeText" }
+    Canvas(modifier.clipToBounds().padding(8.dp).semantics { contentDescription = "$description，$sizeText" }
         .pointerInput(bitmap, sourceWidth, sourceHeight, browse, resetZoom) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)

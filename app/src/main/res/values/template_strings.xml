@@ -3,8 +3,6 @@
     <string name="template_background">自定义背景</string>
     <string name="template_library">我的模板</string>
     <string name="template_new">新建模板</string>
-    <string name="template_choose_image">选择背景图片</string>
-    <string name="template_replace_image">更换图片</string>
     <string name="template_edit_region">编辑弹幕区域</string>
     <string name="template_edit">编辑</string>
     <string name="template_save">保存模板</string>

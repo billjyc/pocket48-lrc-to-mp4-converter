@@ -481,7 +481,7 @@ class UnifiedWorkspaceTest {
         }
         compose.waitForIdle()
         compose.onNodeWithTag("ai-panel-result").assertIsDisplayed()
-        compose.onNodeWithText("直播总结").performClick()
+        compose.onNodeWithTag("ai-panel-open-summary").performScrollTo().performClick()
         assertEquals(2, workspaceClicks)
 
         val failed = running.copy(
@@ -605,7 +605,7 @@ class UnifiedWorkspaceTest {
         assertEquals(0, workspaceClicks)
         compose.runOnIdle { aiState.value = completed }
         compose.onNodeWithTag("ai-panel-result").assertIsDisplayed()
-        compose.onNodeWithText("直播总结").performClick()
+        compose.onNodeWithTag("ai-panel-open-summary").performScrollTo().performClick()
         assertEquals(1, workspaceClicks)
 
         // 跨账号：任务归属另一账号时不展示为当前项目任务。

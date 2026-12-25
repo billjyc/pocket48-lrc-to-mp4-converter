@@ -192,6 +192,8 @@ internal class AiWorkspaceViewModel @Inject constructor(
         val projectId: String?,
         val asset: VideoAsset?,
         val danmakuSnapshot: AiDanmakuSnapshot?,
+        val replayDisplayName: String?,
+        val replayFingerprint: String? = null,
     )
 
     private sealed interface ClipBuildResult {
@@ -332,6 +334,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
             AiEvent.DismissVerifyOriginalDialog -> dismissPendingRecoveryConfirmation()
             is AiEvent.OpenTaskFromCenter -> openTaskFromCenter(event)
             is AiEvent.CheckCloudHistory -> requestCloudHistory(
+                replayDisplayName = event.replayDisplayName,
                 liveId = event.liveId,
                 projectId = event.projectId,
                 asset = event.asset,
@@ -1026,6 +1029,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
     // ---- Cloud history recovery (AI-04) ----
 
     private fun requestCloudHistory(
+        replayDisplayName: String?,
         liveId: String,
         projectId: String?,
         asset: VideoAsset?,
@@ -1035,7 +1039,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
         val normalized = liveId.trim().takeIf(AiLiveLookupRules::isValidLiveId) ?: return
         val assetLive = AiLiveLookupRules.liveIdFromSourceId(asset?.sourceId)
         val effectiveAsset = asset?.takeIf { assetLive == null || assetLive == normalized }
-        val context = CloudContext(normalized, projectId, effectiveAsset, danmakuSnapshot)
+        val context = CloudContext(normalized, projectId, effectiveAsset, danmakuSnapshot, replayDisplayName)
         val session = mutableState.value.session
         if (session !is AiSessionState.Active) {
             pendingCloudAfterLogin = context
@@ -1055,7 +1059,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
     }
 
     private fun cloudKey(scope: AiAccountScope, context: CloudContext): String =
-        "${scope.server.baseUrl}\n${scope.account}\n${context.projectId.orEmpty()}\n${context.liveId}\n${context.asset?.id.orEmpty()}\n${context.asset?.fingerprint.orEmpty()}\n${context.asset?.available}"
+        "${scope.server.baseUrl}\n${scope.account}\n${context.projectId.orEmpty()}\n${context.liveId}\n${context.asset?.id.orEmpty()}\n${context.asset?.fingerprint.orEmpty()}\n${context.asset?.available}\n${context.replayDisplayName.orEmpty()}"
 
     private fun startCloudLookup(context: CloudContext, scope: AiAccountScope, force: Boolean) {
         if (!runtime.serviceEnabled) return
@@ -1092,6 +1096,13 @@ internal class AiWorkspaceViewModel @Inject constructor(
                         current.screen
                     },
                 )
+            }
+            val asset = context.asset
+            val name = context.replayDisplayName
+            if (asset?.available == true && asset.sourceId == null && !name.isNullOrBlank()) {
+                val fingerprint = assets.replayFingerprint(asset, name)
+                if (!isCloudCurrent(generation, actionContext)) return@launch
+                cloudContext = context.copy(replayFingerprint = fingerprint)
             }
             val result = try {
                 repository.lookupByLive(context.liveId)
@@ -1301,11 +1312,10 @@ internal class AiWorkspaceViewModel @Inject constructor(
         currentLiveId = cloud.liveId
         val state = mutableState.value
         val effectiveAsset = cloud.asset
-        val normalized = bindSnapshotToLocalReplay(canonical, cloud.liveId, effectiveAsset)
-            .let { base ->
-                if (result != null && base.result == null) base.copy(result = result, resultVersion = maxOf(base.resultVersion, result.resultVersion))
-                else base
-            }
+        val complete = if (result != null && canonical.result == null) {
+            canonical.copy(result = result, resultVersion = maxOf(canonical.resultVersion, result.resultVersion))
+        } else canonical
+        val normalized = bindSnapshotToLocalReplay(complete, cloud.liveId, effectiveAsset)
         val sameJob = state.job.jobId == normalized.jobId && state.projectScope == scope &&
             state.projectId == cloud.projectId
         val keepLocalNewer = sameJob && state.job.result != null &&
@@ -1423,9 +1433,14 @@ internal class AiWorkspaceViewModel @Inject constructor(
         asset: VideoAsset?,
     ): AiJobSnapshot {
         if (liveId == null || asset == null) return snapshot
-        val assetLiveId = AiLiveLookupRules.liveIdFromSourceId(asset.sourceId) ?: return snapshot
-        if (assetLiveId != liveId) return snapshot
         val result = snapshot.result ?: return snapshot
+        val assetLiveId = AiLiveLookupRules.liveIdFromSourceId(asset.sourceId)
+        if (assetLiveId != liveId) {
+            val binding = cloudContext ?: return snapshot
+            if (binding.liveId != liveId || binding.asset != asset ||
+                binding.replayFingerprint != result.sourceFingerprint
+            ) return snapshot
+        }
         val assetDurationMs = asset.metadata.durationUs.coerceAtLeast(0L) / 1_000L
         if (assetDurationMs <= 0L || kotlin.math.abs(result.durationMs - assetDurationMs) > 5L) return snapshot
         if (result.sourceId == asset.id &&
@@ -2856,6 +2871,27 @@ internal class AiWorkspaceViewModel @Inject constructor(
 
     // ---- Job sync / results ----
 
+    // 编辑器重新授权可能只改变可读性，也可能给同一原片分配新的素材 ID。
+    internal fun restoreProjectVideo(identity: AiResultIdentity, video: VideoAsset) {
+        val state = mutableState.value
+        if (!video.available || video.fingerprint.isBlank() || state.resultIdentity() != identity) return
+        if (state.job.result?.sourceFingerprint != video.fingerprint || state.preview.relinking) return
+        if (state.source.asset == video && state.canPreviewSource && !state.preview.sourceMissing) return
+        linkedAssetFingerprint = video.fingerprint
+        mutableState.update {
+            if (it.resultIdentity() != identity) it else it.copy(
+                source = it.source.copy(asset = video),
+                results = it.results.copy(projectSourceAvailable = true),
+                preview = it.preview.copy(
+                    prepared = false, sourceMissing = false, missingReason = null, relinkError = null,
+                ),
+                clipExport = if (it.clipExport.relinkRequired) {
+                    it.clipExport.copy(error = null, relinkRequired = false)
+                } else it.clipExport,
+            )
+        }
+    }
+
     private fun openProjectResult(event: AiEvent.OpenProjectResult) {
         val previous = mutableState.getAndUpdate { state ->
             if (state.resultIdentity() != event.identity) state
@@ -3237,7 +3273,7 @@ internal class AiWorkspaceViewModel @Inject constructor(
             }
             if (epoch != scopeEpoch) return@launch
             val current = mutableState.value
-            if (current.preview.target != target) return@launch
+            if (current.preview.target != target || current.source.asset != asset) return@launch
             when {
                 verified == null || !verified.available ->
                     updatePreviewMissing(epoch, target, "原片暂时不可用，仍可阅读已缓存结果；重新关联后才能定位")

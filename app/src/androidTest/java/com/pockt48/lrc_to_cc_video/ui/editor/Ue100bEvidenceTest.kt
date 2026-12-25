@@ -160,7 +160,8 @@ class Ue100bEvidenceTest {
     @Test
     fun captureExportSettings() {
         show(state())
-        compose.onNodeWithTag("workspace.export").performClick()
+        compose.onNodeWithTag("editor-output-spec").performClick()
+        compose.onNodeWithTag("export.range.options").performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("export.start").performScrollTo()
         capture("01-export-settings")
@@ -169,7 +170,8 @@ class Ue100bEvidenceTest {
     @Test
     fun captureMergeConfirm() {
         show(state())
-        compose.onNodeWithTag("workspace.export").performClick()
+        compose.onNodeWithTag("editor-output-spec").performClick()
+        compose.onNodeWithTag("export.range.options").performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithText("所选片段").performScrollTo().performClick()
         compose.waitForIdle()
@@ -202,7 +204,8 @@ class Ue100bEvidenceTest {
     @Test
     fun captureCompactLightLargeFont() {
         show(state(), darkTheme = false, fontScale = 1.3f, compact = true)
-        compose.onNodeWithTag("workspace.export").performClick()
+        compose.onNodeWithTag("editor-output-spec").performClick()
+        compose.onNodeWithTag("export.range.options").performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("export.start").performScrollTo()
         capture("04-export-settings-compact-light")

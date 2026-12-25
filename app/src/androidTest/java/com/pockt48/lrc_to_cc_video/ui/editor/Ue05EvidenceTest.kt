@@ -1,5 +1,6 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
+import androidx.compose.ui.test.performClick
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -38,6 +39,7 @@ import com.pockt48.lrc_to_cc_video.ui.ai.AiTestStates
 import com.pockt48.lrc_to_cc_video.ui.ai.AiWorkspaceUiState
 import com.pockt48.lrc_to_cc_video.ui.theme.LrcToCcVideoTheme
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -211,6 +213,7 @@ class Ue05EvidenceTest {
     fun captureResultEntriesPanel() {
         val state = editor()
         show(bound(AiTestStates.resultsState(), state))
+        compose.onNodeWithTag("editor-secondary-tab-推荐高光").performClick()
         compose.onNodeWithTag("ai-panel-open-highlights").performScrollTo()
         compose.waitForIdle()
         capture("05-ai-result-entries")
@@ -220,6 +223,7 @@ class Ue05EvidenceTest {
     fun captureNoRecommendationAndCompactConsent() {
         val state = editor()
         show(bound(AiTestStates.emptyHighlightsState(), state))
+        compose.onNodeWithTag("editor-secondary-tab-推荐高光").performClick()
         compose.onNodeWithTag("ai-panel-no-recommendation").performScrollTo()
         compose.waitForIdle()
         capture("06-ai-no-recommendation")
@@ -229,7 +233,10 @@ class Ue05EvidenceTest {
     fun captureCompactLargeFontConsent() {
         val state = editor()
         show(bound(AiTestStates.consentState(agreed = true), state), fontScale = 1.3f, compact = true)
-        compose.onNodeWithTag("ai-panel-open-consent").performScrollTo()
+        val action = compose.onNodeWithTag("ai-panel-open-consent").assertIsDisplayed()
+        val initialBounds = action.fetchSemanticsNode().boundsInRoot
+        compose.onNodeWithTag("ai-panel-consent-fee").performScrollTo().assertIsDisplayed()
+        assertEquals(initialBounds, action.assertIsDisplayed().fetchSemanticsNode().boundsInRoot)
         compose.waitForIdle()
         capture("07-ai-consent-compact")
     }

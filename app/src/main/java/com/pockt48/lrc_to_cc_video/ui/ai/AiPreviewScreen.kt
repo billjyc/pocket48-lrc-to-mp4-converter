@@ -58,11 +58,11 @@ internal fun AiPreviewScreen(
     val playerStatus by (videoPlayer?.status ?: emptyStatus).collectAsStateWithLifecycle()
     val durationMs = state.job.result?.durationMs ?: (asset?.metadata?.durationUs?.div(1_000) ?: 0L)
     val positionMs = remember { mutableLongStateOf(0L) }
-    var seeked by remember(asset?.id, target?.startMs) { mutableStateOf(false) }
+    var seeked by remember(videoPlayer, asset?.playbackKey, target?.startMs, canPlay) { mutableStateOf(false) }
     val surfaceView = remember { mutableStateOf<TextureView?>(null) }
     PauseVideoOnBackground(videoPlayer)
 
-    LaunchedEffect(videoPlayer, asset?.id, canPlay) {
+    LaunchedEffect(videoPlayer, asset?.playbackKey, canPlay) {
         if (videoPlayer == null) return@LaunchedEffect
         if (canPlay && asset != null) {
             videoPlayer.setMuted(false)
@@ -71,7 +71,8 @@ internal fun AiPreviewScreen(
             videoPlayer.pause()
         }
     }
-    LaunchedEffect(videoPlayer, playerStatus.canPlay, asset?.id, target?.startMs) {
+    // 编辑器复用的播放器可能早已就绪，原片校验完成时也必须触发首次定位。
+    LaunchedEffect(videoPlayer, playerStatus.canPlay, canPlay, asset?.playbackKey, target?.startMs) {
         if (videoPlayer != null && playerStatus.canPlay && target != null && !seeked && canPlay) {
             // 仅强制原片绝对毫秒 → 微秒的一次转换，不叠加音频偏移、弹幕偏移或草稿偏移。
             videoPlayer.seekTo(AiHighlightRules.seekPositionUs(target.startMs))
@@ -80,7 +81,7 @@ internal fun AiPreviewScreen(
             positionMs.longValue = target.startMs
         }
     }
-    LaunchedEffect(videoPlayer, asset?.id, canPlay) {
+    LaunchedEffect(videoPlayer, asset?.playbackKey, canPlay) {
         if (videoPlayer == null || !canPlay) return@LaunchedEffect
         while (true) {
             positionMs.longValue = (videoPlayer.currentPositionUs() / 1_000L).coerceAtLeast(0L)

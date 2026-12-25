@@ -435,6 +435,7 @@ internal sealed interface AiEvent {
         val projectId: String? = null,
         val asset: VideoAsset? = null,
         val danmakuSnapshot: AiDanmakuSnapshot? = null,
+        val replayDisplayName: String? = null,
     ) : AiEvent
 
     /** 网络失败或服务暂时不可用时，显式重新查询云端状态；不会创建新任务。 */
