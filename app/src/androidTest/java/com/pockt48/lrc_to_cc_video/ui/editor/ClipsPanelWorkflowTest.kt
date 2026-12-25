@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -515,7 +516,7 @@ class ClipsPanelWorkflowTest {
     }
 
     @Test
-    fun horizontalClipActionsAnnounceEachTargetByItsFullTitle() {
+    fun verticalClipCardsKeepActionsWithinWidthAndAnnounceFullTitle() {
         val clips = listOf(
             ProjectClip("a", "开场问候", ExportRange(2_000_000L, 4_000_000L)),
             ProjectClip("b", "海边的傍晚与晚霞下的告别", ExportRange(4_000_000L, 7_000_000L)),
@@ -523,7 +524,11 @@ class ClipsPanelWorkflowTest {
         val editor = mutableStateOf(state(clips = clips))
         showWorkspace(editor, EditorPlayback(mutableLongStateOf(0L)), editorState = editor)
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        compose.onNodeWithTag("clips-strip").assertIsDisplayed()
+        val strip = compose.onNodeWithTag("clips-strip").assertIsDisplayed().fetchSemanticsNode()
+        assertTrue(strip.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.HorizontalScrollAxisRange) == null)
+        val first = compose.onNodeWithTag("clip.a.row").fetchSemanticsNode()
+        val second = compose.onNodeWithTag("clip.b.row").fetchSemanticsNode()
+        assertTrue(first.positionInRoot.y + first.size.height <= second.positionInRoot.y)
         for (clip in clips) {
             compose.onNodeWithTag("clip.${clip.id}.edit").performScrollTo().assertIsDisplayed()
                 .assertContentDescriptionEquals(context.getString(R.string.clips_edit_desc, clip.title))
@@ -717,6 +722,7 @@ class ClipsPanelWorkflowTest {
             source = ai.source.copy(asset = video),
         )
         showWorkspace(editor, playback, aiState = aiState, editorState = editor)
+        compose.onNodeWithTag("editor-secondary-tab-推荐高光").performClick()
         compose.onNodeWithTag("ai-panel-open-highlights").performScrollTo().performClick()
         compose.onNodeWithTag("ai-add-clip-h1").performScrollTo().performClick()
         compose.waitForIdle()
@@ -737,6 +743,7 @@ class ClipsPanelWorkflowTest {
         // 回到 AI 面板重复点击：显示重复反馈，不新增片段。
         compose.onNodeWithTag("workspace.panel.ai").performClick()
         compose.waitForIdle()
+        compose.onNodeWithTag("editor-secondary-tab-推荐高光").performClick()
         compose.onNodeWithTag("ai-panel-open-highlights").performScrollTo().performClick()
         compose.onNodeWithTag("ai-add-clip-h1").performScrollTo().performClick()
         compose.waitForIdle()

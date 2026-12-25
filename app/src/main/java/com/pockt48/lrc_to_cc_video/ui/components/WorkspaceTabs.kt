@@ -18,10 +18,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -43,18 +45,18 @@ internal fun <T> WorkspaceSecondaryTabs(
     label: @Composable (T) -> String,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val scheme = MaterialTheme.colorScheme
     val indicatorShape = RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        val tabMinWidth = if (tabs.isEmpty()) 0.dp else maxWidth / tabs.size
+        val tabMinWidth = if (tabs.isEmpty()) 0.dp else (maxWidth / tabs.size).coerceAtLeast(WorkspaceSpacing.touch)
         Column {
             Row(
                 Modifier.fillMaxWidth()
                     .testTag("editor-secondary-tabs")
                     .horizontalScroll(rememberScrollState())
                     .selectableGroup(),
-                horizontalArrangement = Arrangement.spacedBy(WorkspaceSpacing.small),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 tabs.forEach { tab ->
@@ -65,8 +67,8 @@ internal fun <T> WorkspaceSecondaryTabs(
                         Modifier.widthIn(min = tabMinWidth)
                             .heightIn(min = WorkspaceSpacing.touch)
                             .testTag("editor-secondary-tab-$text")
-                            .selectable(selected = active, role = Role.Tab, onClick = { onSelect(tab) })
-                            .padding(horizontal = 12.dp),
+                            .selectable(selected = active, enabled = enabled, role = Role.Tab, onClick = { onSelect(tab) })
+                            .padding(horizontal = 6.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -90,4 +92,18 @@ internal fun <T> WorkspaceSecondaryTabs(
             HorizontalDivider(color = scheme.outlineVariant)
         }
     }
+}
+
+/** 页签保持固定，只有配置区在小窗口或放大字体时纵向滚动。 */
+@Composable
+internal fun WorkspaceTabBody(
+    modifier: Modifier = Modifier,
+    scrollKey: Any? = null,
+    content: @Composable () -> Unit,
+) {
+    val scroll = key(scrollKey) { rememberScrollState() }
+    Column(
+        modifier.fillMaxWidth().verticalScroll(scroll).padding(vertical = WorkspaceSpacing.small),
+        verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.small),
+    ) { content() }
 }

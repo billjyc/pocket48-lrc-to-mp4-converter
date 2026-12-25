@@ -168,7 +168,7 @@ internal open class ExportJournal @Inject constructor(@ApplicationContext contex
             message = data.optString("message"),
             outputName = data.optString("outputName").takeUnless(String::isEmpty),
             background = ExportBackground.entries.firstOrNull { it.name == data.optString("background") },
-            folder = data.optString("folder").takeIf { OutputPreferences.isValidFolder(it) }
+            folder = data.optString("folder").takeIf { OutputPreferences.isValidDestination(it) }
                 ?: OutputPreferences.DefaultFolder,
             engine = ExportEngineKind.restore(data.optString("engine")),
             mode = ExportMode.restore(data.optString("mode")),

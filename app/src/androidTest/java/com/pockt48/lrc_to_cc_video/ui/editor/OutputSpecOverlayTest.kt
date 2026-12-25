@@ -22,7 +22,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.Density
@@ -132,6 +131,13 @@ class OutputSpecOverlayTest {
         }
     }
 
+    private fun assertSelection(resolution: String, fps: Int) {
+        compose.onNodeWithTag("editor-output-spec").assertTextEquals(resolution)
+        compose.onNodeWithTag("output-fps-$fps").assertIsSelected()
+        compose.onNodeWithTag("output-spec-summary").assertDoesNotExist()
+        compose.onNodeWithTag("output-spec-summary-value").assertDoesNotExist()
+    }
+
     private fun openOverlay() {
         compose.onNodeWithTag("editor-output-spec").performClick()
         compose.onNodeWithTag("output-spec-overlay").assertExists()
@@ -152,7 +158,7 @@ class OutputSpecOverlayTest {
         assertTrue(playback.playing)
 
         openOverlay()
-        compose.onNodeWithTag("output-spec-summary-value").assertTextEquals("1280×720 · 30 fps")
+        assertSelection("720p", 30)
         compose.runOnIdle {
             assertTrue(playback.playing)
             assertEquals(1_700_000L, playback.timeUs())
@@ -199,7 +205,7 @@ class OutputSpecOverlayTest {
         val editor = mutableStateOf(initial)
         showWorkspace(editor)
         openOverlay()
-        compose.onNodeWithTag("output-spec-summary-value").assertTextEquals("1280×480 · 30 fps")
+        assertSelection("1280×480", 30)
 
         // 8:3 → 16:9 需要警示与二次确认，确认前不产生事件或配置变化。
         compose.onNodeWithTag("output-resolution-720p").performScrollTo().performClick()
@@ -215,7 +221,7 @@ class OutputSpecOverlayTest {
         compose.onNodeWithTag("output-aspect-cancel").performClick()
         compose.onNodeWithTag("output-aspect-dialog").assertDoesNotExist()
         compose.onNodeWithTag("output-spec-overlay").assertExists()
-        compose.onNodeWithTag("output-spec-summary-value").assertTextEquals("1280×480 · 30 fps")
+        assertSelection("1280×480", 30)
         compose.runOnIdle {
             assertTrue(events.isEmpty())
             assertEquals(initial.style, editor.value.style)
@@ -225,7 +231,7 @@ class OutputSpecOverlayTest {
         compose.onNodeWithTag("output-resolution-720p").performClick()
         compose.onNodeWithTag("output-aspect-confirm").performClick()
         compose.waitForIdle()
-        compose.onNodeWithTag("output-spec-summary-value").assertTextEquals("1280×720 · 30 fps")
+        assertSelection("720p", 30)
         compose.runOnIdle {
             assertEquals(1, events.size)
             val change = events.single() as EditorUiEvent.StyleChanged
@@ -236,10 +242,10 @@ class OutputSpecOverlayTest {
         // 同为 16:9 的 1080p / 480p 不触发二次确认，并精确映射到 1920×1080 与 Custom(854,480)。
         compose.onNodeWithTag("output-resolution-1080p").performClick()
         compose.waitForIdle()
-        compose.onNodeWithTag("output-spec-summary-value").assertTextEquals("1920×1080 · 30 fps")
+        assertSelection("1080p", 30)
         compose.onNodeWithTag("output-resolution-480p").performClick()
         compose.waitForIdle()
-        compose.onNodeWithTag("output-spec-summary-value").assertTextEquals("854×480 · 30 fps")
+        assertSelection("480p", 30)
         compose.runOnIdle {
             assertEquals(3, events.size)
             assertEquals(
@@ -254,7 +260,7 @@ class OutputSpecOverlayTest {
     }
 
     @Test
-    fun exportModeAndKeepAudioRemainAvailableInOverlay() {
+    fun exportModeChangesPreserveAudioWithoutShowingItsControl() {
         val initial = OutputSpecOverlayFixtures.state(
             size = VideoSize.LANDSCAPE_MEDIUM,
             frameRateFps = 30,
@@ -267,7 +273,7 @@ class OutputSpecOverlayTest {
 
         compose.onNodeWithText("完整合成").assertExists()
         compose.onNodeWithText("纯弹幕").assertExists()
-        compose.onNodeWithText("保留原声").assertExists()
+        compose.onNodeWithText("保留原声").assertDoesNotExist()
 
         compose.onNodeWithText("纯弹幕").performClick()
         compose.waitForIdle()
@@ -281,12 +287,12 @@ class OutputSpecOverlayTest {
         }
         compose.onNodeWithText("完整合成").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("保留原声").performClick()
-        compose.waitForIdle()
+        compose.onNodeWithText("保留原声").assertDoesNotExist()
         compose.runOnIdle {
             assertEquals(ExportMode.Composition, editor.value.effectiveExportMode)
-            assertTrue((events.last() as EditorUiEvent.StyleChanged).value.videoKeepAudio.not())
-            assertEquals(false, editor.value.style.videoKeepAudio)
+            assertEquals(2, events.size)
+            assertTrue(events.all { it is EditorUiEvent.ExportModeChanged })
+            assertEquals(initial.style.videoKeepAudio, editor.value.style.videoKeepAudio)
         }
     }
 
@@ -307,7 +313,7 @@ class OutputSpecOverlayTest {
 
         compose.onNodeWithTag("output-fps-50").performClick()
         compose.waitForIdle()
-        compose.onNodeWithTag("output-spec-summary-value").assertTextEquals("1280×720 · 50 fps")
+        assertSelection("720p", 50)
         compose.runOnIdle {
             assertEquals(1, events.size)
             val change = events.single() as EditorUiEvent.FrameRateChanged
@@ -330,10 +336,9 @@ class OutputSpecOverlayTest {
         val editor = mutableStateOf(first)
         showWorkspace(editor)
         openOverlay()
-        compose.onNodeWithText("高级设置").performClick()
-        compose.onNodeWithTag("output-custom-width").assertExists()
-
-        // 模拟项目切换：浮层临时展开态与输入必须重置，并读取新项目实际 FPS。
+        compose.onNodeWithText("高级设置").assertDoesNotExist()
+        compose.onNodeWithTag("output-custom-width").assertDoesNotExist()
+        assertSelection("720p", 30)
         compose.runOnIdle {
             editor.value = OutputSpecOverlayFixtures.state(
                 size = VideoSize.LANDSCAPE_MEDIUM,
@@ -343,7 +348,7 @@ class OutputSpecOverlayTest {
         compose.waitForIdle()
 
         compose.onNodeWithTag("output-custom-width").assertDoesNotExist()
-        compose.onNodeWithTag("output-spec-summary-value").assertTextEquals("1280×720 · 60 fps")
+        assertSelection("720p", 60)
         compose.onNodeWithTag("output-fps-60").assertIsEnabled().assertIsSelected()
         compose.onNodeWithTag("output-fps-30").assertIsNotSelected()
     }
@@ -368,7 +373,7 @@ class OutputSpecOverlayTest {
 
         compose.onNodeWithTag("output-capability-state").assertDoesNotExist()
         compose.onNodeWithTag("output-capability-notice").assertDoesNotExist()
-        compose.onNodeWithTag("output-spec-summary-value").assertTextEquals("1280×720 · 24 fps")
+        assertSelection("720p", 24)
         compose.onNodeWithTag("output-fps-24").assertIsEnabled().assertIsSelected()
         compose.onNodeWithTag("output-fps-25").assertIsEnabled()
         compose.onNodeWithTag("workspace.export").assertIsEnabled()
@@ -491,17 +496,19 @@ class OutputSpecOverlayTest {
     @Test
     fun customDimensionsRequireAspectConfirmationAndCancelHasNoSideEffects() {
         val initial = OutputSpecOverlayFixtures.state(
-            size = VideoSize.LANDSCAPE_MEDIUM,
+            size = VideoFrameSize.Custom(1600, 1200),
             frameRateFps = 30,
         )
         val editor = mutableStateOf(initial)
         showWorkspace(editor)
         openOverlay()
 
-        compose.onNodeWithText("高级设置").performScrollTo().performClick()
-        compose.onNodeWithTag("output-custom-width").performScrollTo().performTextReplacement("1600")
-        compose.onNodeWithTag("output-custom-height").performScrollTo().performTextReplacement("1200")
-        compose.onNodeWithTag("output-custom-apply").performScrollTo().performClick()
+        compose.onNodeWithText("高级设置").assertDoesNotExist()
+        compose.onNodeWithTag("output-custom-width").assertDoesNotExist()
+        compose.onNodeWithTag("output-custom-height").assertDoesNotExist()
+        compose.onNodeWithTag("output-custom-apply").assertDoesNotExist()
+        assertSelection("1600×1200", 30)
+        compose.onNodeWithTag("output-resolution-720p").performScrollTo().performClick()
         compose.onNodeWithTag("output-aspect-dialog").assertExists()
         compose.runOnIdle {
             assertTrue(events.isEmpty())
@@ -514,17 +521,17 @@ class OutputSpecOverlayTest {
             assertEquals(initial.style, editor.value.style)
         }
 
-        compose.onNodeWithTag("output-custom-apply").performScrollTo().performClick()
+        compose.onNodeWithTag("output-resolution-720p").performScrollTo().performClick()
         compose.onNodeWithTag("output-aspect-confirm").performClick()
         compose.waitForIdle()
-        compose.onNodeWithTag("output-spec-summary-value").assertTextEquals("1600×1200 · 30 fps")
+        assertSelection("720p", 30)
         compose.runOnIdle {
             assertEquals(1, events.size)
             assertEquals(
-                VideoFrameSize.Custom(1600, 1200),
+                VideoSize.LANDSCAPE_MEDIUM,
                 (events.single() as EditorUiEvent.StyleChanged).value.size,
             )
-            assertEquals(VideoFrameSize.Custom(1600, 1200), editor.value.style.size)
+            assertEquals(VideoSize.LANDSCAPE_MEDIUM, editor.value.style.size)
         }
     }
 
@@ -671,8 +678,7 @@ class OutputSpecOverlayTest {
 
         compose.onNodeWithTag("output-resolution-720p").performScrollTo().assertExists()
         compose.onNodeWithTag("output-fps-30").performScrollTo().assertExists()
-        compose.onNodeWithTag("output-spec-summary-value").performScrollTo()
-            .assertTextEquals("1280×720 · 30 fps")
+        assertSelection("720p", 30)
         compose.onNodeWithText("能力状态：未验证").assertDoesNotExist()
         compose.onNodeWithTag("output-resolution-1080p").performScrollTo().performClick()
         compose.waitForIdle()

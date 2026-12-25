@@ -6,6 +6,9 @@ import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
 internal class VideoRelinkMismatchException(message: String) : IllegalStateException(message)
 
 internal interface VideoAssets {
+    /** 用回放发布时的名称和原文件时间计算兼容指纹，不修改素材登记。 */
+    suspend fun replayFingerprint(asset: VideoAsset, displayName: String): String? = null
+
     /** 导入并登记相册视频。uri 为 Photo Picker/SAF 返回的字符串。 */
     suspend fun import(uri: String, onProgress: (ImportVideoProgress) -> Unit = {}): VideoAsset
 

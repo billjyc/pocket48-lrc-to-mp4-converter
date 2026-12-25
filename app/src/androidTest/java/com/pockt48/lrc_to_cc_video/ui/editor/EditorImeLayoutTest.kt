@@ -1,5 +1,6 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
+import com.pockt48.lrc_to_cc_video.ui.components.CustomSizeDialog
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.os.Build
@@ -561,25 +562,23 @@ class EditorImeLayoutTest {
 
     @Test
     fun customResolutionFieldRemainsVisibleWhileTyping() {
-        val state = mutableStateOf(initialState())
-        val playback = EditorPlayback(mutableLongStateOf(1_700_000L))
-        showWorkspace(state, playback)
-        compose.waitForIdle()
-        compose.onNodeWithTag("editor-output-spec").assertIsDisplayed().performClick()
-        compose.waitForIdle()
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        compose.onNodeWithText(context.getString(R.string.output_spec_advanced))
-            .performScrollTo().assertIsDisplayed().performClick()
-        compose.waitForIdle()
-        compose.onNodeWithTag("output-custom-width").performScrollTo().assertIsDisplayed().performClick()
-        compose.waitForIdle()
+        // 自定义宽高现在只在默认画面中提供。
+        compose.runOnUiThread {
+            compose.activity.enableEdgeToEdge()
+            compose.activity.window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        }
+        compose.setContent {
+            LrcToCcVideoTheme(darkTheme = true) {
+                CustomSizeDialog(VideoSize.LANDSCAPE_MEDIUM, {}, {})
+            }
+        }
+        compose.onNodeWithTag("custom-size-width").performScrollTo().assertIsDisplayed().performClick()
         waitForImeVisible()
-        assertPanelUsableWhileImeVisible()
-        assertFieldVisibleAboveIme("output-custom-width")
-        compose.onNodeWithTag("output-custom-width").performTextReplacement("960")
+        assertFieldVisibleAboveIme("custom-size-width")
+        compose.onNodeWithTag("custom-size-width").performTextReplacement("960")
         compose.waitForIdle()
-        compose.onNodeWithTag("output-custom-width").assertIsFocused().assertTextContains("960")
-        assertFieldVisibleAboveIme("output-custom-width")
+        compose.onNodeWithTag("custom-size-width").assertIsFocused().assertTextContains("960")
+        assertFieldVisibleAboveIme("custom-size-width")
     }
 
     private class CountingVideoPlayer : VideoPlayer {

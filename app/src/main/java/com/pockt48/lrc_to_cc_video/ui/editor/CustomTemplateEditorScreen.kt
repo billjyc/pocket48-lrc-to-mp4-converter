@@ -9,35 +9,32 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.text.font.FontWeight
-import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceChoiceChip
-import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceSecondaryTabs
-import com.pockt48.lrc_to_cc_video.ui.theme.WorkspaceSpacing
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -45,26 +42,28 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.model.BackgroundImage
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.NormalizedRect
-import com.pockt48.lrc_to_cc_video.domain.model.VideoAspect
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.model.visualAspect
-import com.pockt48.lrc_to_cc_video.ui.components.BackgroundControl
 import com.pockt48.lrc_to_cc_video.ui.components.Choices
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceMessage
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceScaffold
+import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceSecondaryTabs
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceWidth
 import com.pockt48.lrc_to_cc_video.ui.theme.ViewerMatte
-import java.util.Locale
 import kotlinx.coroutines.CancellationException
+import java.util.Locale
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -108,7 +107,9 @@ internal fun CustomTemplateEditorScreen(
         rememberSaveable(background?.image?.id) { mutableLongStateOf(-1) }
     }
     val back = {
-        if (mode == TemplateCanvasMode.Preview) {
+        if (styleExpanded) {
+            styleExpanded = false
+        } else if (mode == TemplateCanvasMode.Preview) {
             mode = TemplateCanvasMode.Region
             tab = TemplateEditorTab.Region
         } else if (!state.working) {
@@ -160,19 +161,24 @@ internal fun CustomTemplateEditorScreen(
         },
     ) { padding ->
         WorkspaceWidth(Modifier.padding(padding).imePadding()) { inset ->
-            BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = inset)) {
+            BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = minOf(inset, 12.dp), vertical = 8.dp)) {
                 val wide = maxWidth >= 620.dp
                 val layout = if (wide && !state.imageMissing && mode != TemplateCanvasMode.Preview) {
                     TemplateLayout.SideBySide
                 } else TemplateLayout.Stacked
+                val canvasHeight = if (layout == TemplateLayout.SideBySide) minOf(maxHeight, 460.dp)
+                    else (maxHeight * .42f).coerceIn(90.dp, 340.dp).coerceAtMost((maxHeight - 160.dp).coerceAtLeast(60.dp))
                 val canvas: @Composable (Modifier) -> Unit = { modifier ->
                     if (!state.imageMissing) {
-                        if (mode == TemplateCanvasMode.Preview) {
+                        if (styleExpanded) {
+                            val frame = rememberMonitorFrame(samplePreview, state.style, createPreview) { 2_400_000L }
+                            MonitorCanvas(state.style.size, frame, false, canvasHeight, modifier.fillMaxWidth().height(canvasHeight))
+                        } else if (mode == TemplateCanvasMode.Preview) {
                             val displayTimeline = previewTimeline.ifEmpty { samplePreview }
                             VideoPreview(displayTimeline, state.style, state.style.duration(displayTimeline),
                                 createPreview, position, modifier.fillMaxWidth(), editor.effectiveFrameRateFps)
                         } else if (background == null) {
-                            Box(modifier.fillMaxWidth().height(if (wide) 410.dp else 300.dp).background(ViewerMatte)) {
+                            Box(modifier.fillMaxWidth().height(canvasHeight).background(ViewerMatte)) {
                                 RegionCanvas(
                                     state.style.size.width, state.style.size.height, null,
                                     Color(state.style.background), state.style.solidRegion,
@@ -183,7 +189,7 @@ internal fun CustomTemplateEditorScreen(
                             }
                         } else {
                             val loaded by rememberTemplateBitmap(background.image, 1920, loadImage)
-                            Box(modifier.fillMaxWidth().height(if (wide) 410.dp else 300.dp)
+                            Box(modifier.fillMaxWidth().height(canvasHeight)
                                 .background(ViewerMatte), contentAlignment = Alignment.Center) {
                                 loaded?.getOrNull()?.let {
                                     TemplateRegionCanvas(background.image, it, background.region,
@@ -199,7 +205,7 @@ internal fun CustomTemplateEditorScreen(
                     }
                 }
                 val tabsRow: @Composable () -> Unit = {
-                    if (state.canSave) {
+                    if (!state.imageMissing) {
                         WorkspaceSecondaryTabs(TemplateEditorTab.entries, tab, { stringResource(it.label) }, {
                             tab = it
                             mode = when {
@@ -207,82 +213,131 @@ internal fun CustomTemplateEditorScreen(
                                 mode == TemplateCanvasMode.Preview -> TemplateCanvasMode.Region
                                 else -> mode
                             }
-                        })
+                        }, enabled = !state.working)
                     }
                 }
                 val controls: @Composable (Modifier) -> Unit = { modifier ->
-                    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (state.working) WorkspaceMessage(stringResource(R.string.template_working))
-                        state.error?.let { WorkspaceMessage(it, error = true) }
-                        state.savedName?.let { WorkspaceMessage(stringResource(R.string.template_saved, it)) }
-                        if (state.imageMissing) WorkspaceMessage(stringResource(R.string.template_missing), error = true)
-                        if (mode == TemplateCanvasMode.Preview && previewTimeline.isEmpty()) {
-                            WorkspaceMessage(
-                                stringResource(R.string.template_no_lrc),
-                                Modifier.testTag("template-sample-preview"),
-                            )
-                        }
-                        val editable = state.canSave
-                        if (layout == TemplateLayout.SideBySide) tabsRow()
-                        if (state.imageMissing || tab == TemplateEditorTab.Region) {
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = onPick, enabled = !state.working,
-                                    modifier = Modifier.heightIn(min = WorkspaceSpacing.touch)) {
-                                    Text(stringResource(if (background == null) R.string.template_choose_image else R.string.template_replace_image))
-                                }
-                                if (editable) {
-                                    WorkspaceChoiceChip(mode == TemplateCanvasMode.Region, true,
-                                        { mode = TemplateCanvasMode.Region }, { Text(stringResource(R.string.template_region_mode)) })
-                                    WorkspaceChoiceChip(mode == TemplateCanvasMode.Browse, true,
-                                        { mode = TemplateCanvasMode.Browse }, { Text(stringResource(R.string.template_pan)) })
-                                    TextButton(onClick = { resetZoom++ }) { Text(stringResource(R.string.template_reset_zoom)) }
-                                    TextButton(onClick = { onEvent(CustomTemplateEvent.RegionChanged(NormalizedRect.Default)) }) {
-                                        Text(stringResource(R.string.template_reset_region))
-                                    }
-                                    if (background != null) {
-                                        TextButton(onClick = {
-                                            onEvent(CustomTemplateEvent.ClearAdjustmentError)
-                                            precision = true
-                                        }) { Text(stringResource(R.string.template_precision)) }
+                    Surface(modifier, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
+                        Column {
+                            if (styleExpanded) {
+                                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    Text(stringResource(R.string.studio_text_motion), Modifier.weight(1f),
+                                        style = MaterialTheme.typography.titleSmall)
+                                    TextButton(onClick = { styleExpanded = false }) {
+                                        Text(stringResource(R.string.template_style_done))
                                     }
                                 }
-                            }
-                            if (editable) WorkspaceMessage(stringResource(when {
-                                mode == TemplateCanvasMode.Browse -> R.string.template_pan_hint
-                                background == null -> R.string.ue101_template_region_hint
-                                else -> R.string.template_selection_hint
-                            }))
-                            BackgroundControl(state.style.background, enabled = !state.working, customSelected = background != null) {
-                                onEvent(CustomTemplateEvent.SolidColor(it))
-                            }
-                        }
-                        if (editable && tab == TemplateEditorTab.Spec) {
-                            if (showOutputSettings) {
-                                val aspect = state.style.size.visualAspect
-                                Choices(R.string.studio_aspect, VideoAspect.entries, VideoAspect.entries.find { it.label == aspect },
-                                    { it.label }) {
-                                    onEvent(CustomTemplateEvent.StyleChanged(state.style.copy(size = it.sizes[1])))
+                                StyleControls(state.style, state.canSave, showRegionHints = true) {
+                                    onEvent(CustomTemplateEvent.StyleChanged(it))
                                 }
-                                WorkspaceMessage(stringResource(R.string.ue101_template_aspect_hint))
+                            } else {
+                                tabsRow()
+                                val scroll = key(tab) { rememberScrollState() }
+                                Column(
+                                    Modifier.fillMaxWidth().verticalScroll(scroll).padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    if (state.working) WorkspaceMessage(stringResource(R.string.template_working))
+                                    state.error?.let { WorkspaceMessage(it, error = true) }
+                                    state.savedName?.let { WorkspaceMessage(stringResource(R.string.template_saved, it)) }
+                                    if (state.imageMissing) WorkspaceMessage(stringResource(R.string.template_missing), error = true)
+                                    when (if (state.imageMissing) TemplateEditorTab.Background else tab) {
+                                        TemplateEditorTab.Region -> {
+                                            val region = state.style.commentRegion
+                                            Choices(
+                                                R.string.template_tab_region,
+                                                listOf(TemplateCanvasMode.Region, TemplateCanvasMode.Browse), mode,
+                                                { stringResource(if (it == TemplateCanvasMode.Region) R.string.template_region_mode
+                                                    else R.string.template_pan) },
+                                                enabled = state.canSave, showLabel = false,
+                                            ) { mode = it }
+                                            WorkspaceMessage(stringResource(when {
+                                                mode == TemplateCanvasMode.Browse -> R.string.template_pan_hint
+                                                background == null -> R.string.ue101_template_region_hint
+                                                else -> R.string.template_selection_hint
+                                            }))
+                                            Text(
+                                                stringResource(R.string.template_region_percent, (region.width * 100).roundToInt(),
+                                                    (region.height * 100).roundToInt()),
+                                                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+                                            )
+                                            MediaInfoRow {
+                                                if (background != null) {
+                                                    CanvasChoice(stringResource(R.string.template_precision), enabled = state.canSave) {
+                                                        onEvent(CustomTemplateEvent.ClearAdjustmentError)
+                                                        precision = true
+                                                    }
+                                                }
+                                                CanvasChoice(stringResource(R.string.template_reset_region), enabled = state.canSave) {
+                                                    onEvent(CustomTemplateEvent.RegionChanged(NormalizedRect.Default))
+                                                }
+                                                CanvasChoice(stringResource(R.string.template_reset_zoom), enabled = state.canSave) {
+                                                    resetZoom++
+                                                }
+                                            }
+                                        }
+                                        TemplateEditorTab.Background -> {
+                                            BackgroundOptions(state.style, onPick, !state.working) {
+                                                onEvent(CustomTemplateEvent.SolidColor(it))
+                                            }
+                                            if (background != null) WorkspaceMessage(stringResource(R.string.template_fit_hint))
+                                        }
+                                        TemplateEditorTab.Spec -> {
+                                            if (showOutputSettings) {
+                                                Text(stringResource(R.string.studio_aspect), style = MaterialTheme.typography.titleSmall)
+                                                AspectChoices(state.style.size.visualAspect, enabled = state.canSave) {
+                                                    onEvent(CustomTemplateEvent.StyleChanged(state.style.copy(size = it.sizes[1])))
+                                                }
+                                                WorkspaceMessage(stringResource(R.string.ue101_template_aspect_hint))
+                                            }
+                                            Surface(
+                                                onClick = { styleExpanded = true }, enabled = state.canSave,
+                                                shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                            ) {
+                                                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                                    WorkspaceGlyph(Glyph.Type, null, tint = MaterialTheme.colorScheme.primary)
+                                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                        Text(stringResource(R.string.studio_text_motion), style = MaterialTheme.typography.titleSmall)
+                                                        Text(stringResource(R.string.template_style_summary, state.style.font,
+                                                            state.style.visible, state.style.animationMs),
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    }
+                                                    WorkspaceGlyph(Glyph.Chevron, null)
+                                                }
+                                            }
+                                        }
+                                        TemplateEditorTab.Preview -> Unit
+                                    }
+                                }
                             }
-                            if (background != null) WorkspaceMessage(stringResource(R.string.template_fit_hint))
-                            WorkspaceChoiceChip(styleExpanded, true, { styleExpanded = !styleExpanded },
-                                { Text(stringResource(R.string.studio_text_motion)) })
-                            if (styleExpanded) TemplateStyleControls(state, onEvent)
                         }
                     }
                 }
+                val frame = Modifier.clip(MaterialTheme.shapes.large)
                 if (layout == TemplateLayout.SideBySide) {
-                    Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                        canvas(Modifier.weight(1f))
-                        controls(Modifier.weight(1f).verticalScroll(rememberScrollState()))
+                    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        canvas(Modifier.weight(1f).then(frame))
+                        controls(Modifier.weight(1f).fillMaxHeight())
+                    }
+                } else if (mode == TemplateCanvasMode.Preview) {
+                    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        tabsRow()
+                        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            canvas(frame)
+                            if (previewTimeline.isEmpty()) {
+                                WorkspaceMessage(stringResource(R.string.template_no_lrc), Modifier.testTag("template-sample-preview"))
+                            }
+                            state.error?.let { WorkspaceMessage(it, error = true) }
+                        }
                     }
                 } else {
-                    Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        tabsRow()
-                        canvas(Modifier)
-                        controls(Modifier)
+                    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        canvas(frame)
+                        controls(Modifier.fillMaxWidth().weight(1f, fill = false))
                     }
                 }
             }
@@ -321,20 +376,13 @@ internal fun CustomTemplateEditorScreen(
     }
 }
 
-@Composable
-private fun TemplateStyleControls(state: CustomTemplateUiState, onEvent: (CustomTemplateEvent) -> Unit) {
-    val style = state.style
-    CommentTextControls(style, style.commentBounds.height < (style.row * style.visible + 18) * style.scale) {
-        onEvent(CustomTemplateEvent.StyleChanged(it))
-    }
-}
-
 internal enum class TemplateEditorAction { Region, Pick, Save }
 
 private enum class TemplateCanvasMode { Region, Browse, Preview }
 
 private enum class TemplateEditorTab(@param:androidx.annotation.StringRes val label: Int) {
-    Region(R.string.template_tab_region), Spec(R.string.template_tab_spec), Preview(R.string.template_tab_preview),
+    Region(R.string.template_tab_region), Background(R.string.canvas_background),
+    Spec(R.string.template_tab_spec), Preview(R.string.template_tab_preview),
 }
 private enum class TemplateLayout { SideBySide, Stacked }
 

@@ -31,7 +31,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -182,39 +182,50 @@ private fun TemplateListItem(
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Column(Modifier.padding(WorkspaceSpacing.medium), verticalArrangement = Arrangement.spacedBy(WorkspaceSpacing.small)) {
-            if (template.missingImage) {
-                Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.small)
-                    .background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-                    Text(stringResource(R.string.template_missing), Modifier.padding(WorkspaceSpacing.small),
-                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error)
+        Column(Modifier.padding(horizontal = 4.dp, vertical = WorkspaceSpacing.small)) {
+            Column(Modifier.padding(horizontal = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (template.missingImage) {
+                    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.small)
+                        .background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+                        Text(stringResource(R.string.template_missing), Modifier.padding(WorkspaceSpacing.small),
+                            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error)
+                    }
+                } else {
+                    TemplateThumbnail(template, loadImage, Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                        .clip(MaterialTheme.shapes.small))
                 }
-            } else {
-                TemplateThumbnail(template, loadImage, Modifier.fillMaxWidth().aspectRatio(16f / 9f)
-                    .clip(MaterialTheme.shapes.small))
+                Text(template.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    ratio + " · " + if (used != null) stringResource(R.string.template_last_used, used)
+                    else stringResource(R.string.template_not_used),
+                    style = MaterialTheme.typography.bodyMedium, color = metadataColor,
+                )
             }
-            Text(template.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(
-                ratio + " · " + if (used != null) stringResource(R.string.template_last_used, used)
-                else stringResource(R.string.template_not_used),
-                style = MaterialTheme.typography.bodyMedium, color = metadataColor,
-            )
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(WorkspaceSpacing.small),
+            Row(
+                Modifier.fillMaxWidth().padding(top = WorkspaceSpacing.small),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                FilledTonalButton(onClick = onUse, enabled = enabled && !template.missingImage,
-                    modifier = Modifier.heightIn(min = WorkspaceSpacing.touch),
-                    contentPadding = PaddingValues(horizontal = 14.dp)) {
-                    Text(stringResource(R.string.template_use), maxLines = 1, softWrap = false)
+                FilledTonalButton(
+                    onClick = onUse, enabled = enabled && !template.missingImage,
+                    modifier = Modifier.weight(1f).heightIn(min = WorkspaceSpacing.touch),
+                    contentPadding = PaddingValues(0.dp),
+                ) {
+                    Text(stringResource(R.string.template_use), maxLines = 1)
                 }
-                TextButton(onClick = onEdit, enabled = enabled, modifier = Modifier.heightIn(min = WorkspaceSpacing.touch)) {
-                    Text(stringResource(R.string.template_edit), maxLines = 1, softWrap = false)
+                TextButton(
+                    onClick = onEdit, enabled = enabled,
+                    modifier = Modifier.weight(1f).heightIn(min = WorkspaceSpacing.touch),
+                    contentPadding = PaddingValues(0.dp),
+                ) {
+                    Text(stringResource(R.string.template_edit), maxLines = 1)
                 }
                 Box {
-                    TextButton(onClick = { menu = true }, enabled = enabled,
-                        modifier = Modifier.heightIn(min = WorkspaceSpacing.touch)) {
-                        Text(stringResource(R.string.template_more), maxLines = 1, softWrap = false)
+                    Box(
+                        Modifier.size(WorkspaceSpacing.touch).clip(MaterialTheme.shapes.medium)
+                            .clickable(enabled = enabled, role = Role.Button) { menu = true },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        WorkspaceGlyph(Glyph.More, stringResource(R.string.template_more))
                     }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         LibraryAction.entries.forEach {

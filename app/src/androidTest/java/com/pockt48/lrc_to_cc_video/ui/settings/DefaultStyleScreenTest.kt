@@ -10,13 +10,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -82,9 +86,18 @@ class DefaultStyleScreenTest {
         }
     }
 
+    private fun assertSizeControls() {
+        compose.onNodeWithTag("style-size-slider").performScrollTo().assertIsDisplayed()
+        listOf("小", "标准", "大", "无衬线", "衬线", "等宽").forEach { label ->
+            compose.onNodeWithText(label).assertDoesNotExist()
+        }
+    }
+
     @Test
     fun tabsKeepPresetFontAndColorChangesConsistentUntilExplicitSave() {
-        val repository = FakePreferencesRepository()
+        val repository = FakePreferencesRepository().apply {
+            saved = saved.copy(text = saved.text.copy(family = CommentFont.Serif))
+        }
         val model = AppSettingsViewModel(repository, FakeGallery())
         show(model)
         compose.waitUntil(5_000) { model.uiState.value.status == PreferencesStatus.Ready }
@@ -96,10 +109,13 @@ class DefaultStyleScreenTest {
         assertEquals(0xFFFFB78A.toInt(), model.uiState.value.defaults.text.nicknameColor)
         assertEquals(0xFFFFF5E6.toInt(), model.uiState.value.defaults.text.messageColor)
 
-        // 字体 Tab：选择大字号与衬线字体。
-        compose.onNodeWithTag("editor-secondary-tab-字体").performClick()
-        compose.onNodeWithText("大").performScrollTo().performClick()
-        compose.onNodeWithText("衬线").performScrollTo().performClick()
+        // 调整字号并精确输入，保留旧版设置中保存的字体。
+        compose.onNodeWithTag("editor-secondary-tab-字号").performClick()
+        assertSizeControls()
+        compose.onNodeWithTag("style-size-slider").performSemanticsAction(SemanticsActions.SetProgress) { it(30f) }
+        compose.onNodeWithText("30 px").performClick()
+        compose.onNode(hasSetTextAction()).performTextReplacement("34")
+        compose.onNodeWithText("应用").performClick()
         compose.waitForIdle()
         assertEquals(34, model.uiState.value.defaults.text.fontSizePx)
         assertEquals(CommentFont.Serif, model.uiState.value.defaults.text.family)
@@ -107,7 +123,7 @@ class DefaultStyleScreenTest {
         // 颜色 Tab：只修改正文颜色，昵称保持预设色。
         compose.onNodeWithTag("editor-secondary-tab-颜色").performClick()
         compose.onNodeWithTag("editor-target-Message").performScrollTo().performClick()
-        compose.onNodeWithText("自定义").performScrollTo().performClick()
+        compose.onNodeWithTag("style-custom-color").performScrollTo().performClick()
         compose.onNodeWithTag("color-picker-hex").performTextReplacement("#00C8FF")
         compose.onNodeWithText("应用").performClick()
         compose.waitForIdle()
@@ -118,11 +134,12 @@ class DefaultStyleScreenTest {
         assertEquals(CommentFont.Serif, edited.family)
 
         // 切回字体与预设 Tab 后配置仍在，且尚未触发保存。
-        compose.onNodeWithTag("editor-secondary-tab-字体").performClick()
-        compose.onNodeWithText("大").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("editor-secondary-tab-预设").performClick()
+        compose.onNodeWithTag("editor-secondary-tab-字号").performClick()
+        assertSizeControls()
+        compose.onNodeWithText("34 px").assertIsDisplayed()
+        compose.onNodeWithTag("editor-secondary-tab-配色").performClick()
         compose.onNodeWithTag("editor-secondary-tab-颜色").performClick()
-        compose.onNodeWithText("正在编辑正文", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("editor-target-Message").performScrollTo().assertIsDisplayed().assertIsSelected()
         compose.waitForIdle()
         assertEquals(edited, model.uiState.value.defaults.text)
         assertEquals(0, repository.updateCount)
@@ -146,10 +163,15 @@ class DefaultStyleScreenTest {
         compose.waitUntil(5_000) { model.uiState.value.status == PreferencesStatus.Ready }
         compose.waitForIdle()
 
-        compose.onNodeWithTag("editor-secondary-tab-预设").assertIsDisplayed()
-        compose.onNodeWithTag("editor-secondary-tab-字体").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("editor-secondary-tab-配色").assertIsDisplayed()
+        compose.onNodeWithTag("editor-secondary-tab-字号").assertIsDisplayed().performClick()
+        assertSizeControls()
+        val sizePanel = compose.onNodeWithTag("evidence-root").captureToImage().asAndroidBitmap()
+        Ux05EvidenceFiles.write(context, "default-size-360dp-light.png", sizePanel)
         compose.onNodeWithTag("editor-secondary-tab-颜色").performClick()
-        compose.onNodeWithText("颜色与文字格式").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("style-custom-color").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("editor-secondary-tab-格式").performScrollTo().performClick()
+        compose.onNodeWithTag("editor-format-Bold").performScrollTo().assertIsDisplayed()
         compose.waitForIdle()
 
         val bitmap = compose.onNodeWithTag("evidence-root").captureToImage().asAndroidBitmap()

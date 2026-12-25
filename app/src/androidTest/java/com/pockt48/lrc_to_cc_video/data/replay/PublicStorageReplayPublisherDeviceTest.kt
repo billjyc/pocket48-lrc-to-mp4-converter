@@ -1,5 +1,10 @@
 package com.pockt48.lrc_to_cc_video.data.replay
 
+import com.pockt48.lrc_to_cc_video.data.export.ExportJournal
+import com.pockt48.lrc_to_cc_video.data.export.MediaStoreVideos
+import kotlinx.coroutines.Job
+import java.util.UUID
+import com.pockt48.lrc_to_cc_video.domain.model.ExportState
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
@@ -13,6 +18,35 @@ import org.junit.Test
 
 /** 验证回放下载产物发布到 MediaStore 公共相册目录（Movies/<folder>）并可被后续读取。 */
 class PublicStorageReplayPublisherDeviceTest {
+    @Test
+    fun nestedAlbumSupportsExportRecoveryAndGalleryLookup() = runBlocking {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val gallery = GalleryPublisher(context)
+        val works = MediaStoreVideos(context)
+        val file = File.createTempFile("album", ".mp4", context.cacheDir)
+        try {
+            instrumentation.context.assets.open("video/sample_h264_aac.mp4").use { input ->
+                file.outputStream().use { output -> input.copyTo(output) }
+            }
+            for (folder in listOf("DCIM/幕刻测试/剪辑", "Movies/幕刻测试/合成")) {
+                val record = ExportJournal.Record("20261225-103000-111-${UUID.randomUUID()}", bytes = file.length(), folder = folder)
+                val saved = gallery.publish(file, record, Job()) {}
+                try {
+                    assertTrue(gallery.recover(record.copy(uri = saved.uri)) is ExportState.Saved)
+                    assertTrue(gallery.checkPublished(record.copy(uri = saved.uri)) is ExportState.Saved)
+                    assertTrue(works.find(saved.uri)?.folder?.endsWith(folder) == true)
+                    assertTrue(works.list().any { it.uri == saved.uri && it.available })
+                    assertTrue(gallery.resolveUniqueName(record.filename, folder) != record.filename)
+                } finally {
+                    gallery.deletePublished(android.net.Uri.parse(saved.uri))
+                }
+            }
+        } finally {
+            file.delete()
+        }
+    }
+
     @Test
     fun publishFileWritesVideoIntoConfiguredMoviesFolderAndReturnsReadableUri() = runBlocking {
         val instrumentation = InstrumentationRegistry.getInstrumentation()

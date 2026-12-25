@@ -16,7 +16,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * 回放下载产物发布：移动到「设置 → 存储管理」配置的 `Movies/<folder>` 公共相册目录，
+ * 回放下载产物发布：移动到「设置 → 存储管理」配置的 公共相册目录，
  * 素材登记直接引用 MediaStore content URI，不再在私有目录保留第二份 GB 级副本。
  * Android 9 无存储写权限时退回原有私有素材登记，避免下载链路因权限未授权而失败。
  */

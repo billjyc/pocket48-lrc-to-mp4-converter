@@ -11,7 +11,9 @@ import com.pockt48.lrc_to_cc_video.data.export.engine.Media3ExportEngine
 import com.pockt48.lrc_to_cc_video.data.image.BackgroundImageFiles
 import com.pockt48.lrc_to_cc_video.data.replay.ffmpeg.FfmpegEngine
 import com.pockt48.lrc_to_cc_video.data.settings.ExportEngineSwitch
+import com.pockt48.lrc_to_cc_video.domain.model.BackgroundImage
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
+import com.pockt48.lrc_to_cc_video.domain.model.CustomBackground
 import com.pockt48.lrc_to_cc_video.domain.model.ExportClip
 import com.pockt48.lrc_to_cc_video.domain.model.ExportEngineKind
 import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
@@ -104,6 +106,31 @@ class ExportCoordinatorGateTest {
             block(f)
         } finally {
             f.directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun batchRequestKeepsTaskIdAndCleansUpItsOwnBackgroundSnapshot() = withFixture { f ->
+        val images = BackgroundImageFiles(f.context)
+        val original = BackgroundImage("project-${UUID.randomUUID()}", 16, 16)
+        val file = images.path(original)
+        file.parentFile!!.mkdirs()
+        file.writeBytes(byteArrayOf(1, 2, 3))
+        val taskId = "ue100b-${UUID.randomUUID()}"
+        val base = plan()
+        val request = base.copy(
+            requestId = taskId,
+            style = base.style.copy(customBackground = CustomBackground(original)),
+        )
+        runBlocking {
+            f.coordinator.submit(request) { f.startedService = it }
+            assertEquals(taskId, f.startedService)
+            assertEquals(taskId, f.journal.read()?.id)
+            val snapshot = file.parentFile!!.listFiles()!!.single { it.name.startsWith("task-") }
+            assertTrue(file.readBytes().contentEquals(snapshot.readBytes()))
+            f.coordinator.complete(taskId, ExportState.Cancelled(taskId))
+            assertFalse(snapshot.exists())
+            assertTrue(file.exists())
         }
     }
 

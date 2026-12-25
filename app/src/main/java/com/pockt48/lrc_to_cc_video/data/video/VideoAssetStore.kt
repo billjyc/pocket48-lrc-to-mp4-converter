@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
+import android.provider.MediaStore
 import android.util.AtomicFile
 import android.util.Log
 import android.util.Size
@@ -53,6 +54,35 @@ internal class VideoAssetStore @Inject constructor(
     init {
         registry.baseFile.parentFile?.mkdirs()
         pendingDeletes.baseFile.parentFile?.mkdirs()
+    }
+
+    override suspend fun replayFingerprint(asset: VideoAsset, displayName: String): String? =
+        withContext(Dispatchers.IO) {
+            val uri = (asset.access as? VideoAssetAccess.Uri)?.uri?.toUri() ?: return@withContext null
+            val metadata = asset.metadata
+            if (metadata.sizeBytes <= 0 || displayName.isBlank()) return@withContext null
+            // Picker 隐藏 DATE_MODIFIED，且代理文件的 mtime 可能是缓存创建时间。
+            // 无拍摄时间的下载回放会由相册将原修改时间映射到 DATE_TAKEN。
+            val time = metadata.modifiedMs.takeIf { it > 0 } ?: pickerTimestamp(uri)
+                ?: return@withContext null
+            fingerprint(metadata.copy(displayName = displayName, modifiedMs = time))
+        }
+
+    private fun pickerTimestamp(uri: Uri): Long? {
+        if (uri.pathSegments.firstOrNull() != "picker") return null
+        val column = MediaStore.Video.Media.DATE_TAKEN
+        return try {
+            context.contentResolver.query(uri, arrayOf(column), null, null, null)?.use { cursor ->
+                val index = cursor.getColumnIndex(column)
+                if (index < 0 || !cursor.moveToFirst()) null else cursor.getLong(index).takeIf { it > 0 }
+            }
+        } catch (_: SecurityException) {
+            null
+        } catch (_: IllegalArgumentException) {
+            null
+        } catch (_: android.database.SQLException) {
+            null
+        }
     }
 
     override suspend fun import(uri: String, onProgress: (ImportVideoProgress) -> Unit): VideoAsset =

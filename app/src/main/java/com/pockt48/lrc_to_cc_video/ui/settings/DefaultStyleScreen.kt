@@ -3,20 +3,22 @@ package com.pockt48.lrc_to_cc_video.ui.settings
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -25,6 +27,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,26 +41,26 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
-import com.pockt48.lrc_to_cc_video.domain.model.DanmuTextStyle
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
+import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
-import com.pockt48.lrc_to_cc_video.ui.components.Choices
-import com.pockt48.lrc_to_cc_video.ui.components.DanmuStyleEditor
-import com.pockt48.lrc_to_cc_video.ui.components.DanmuStyleSection
-import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceSecondaryTabs
-import com.pockt48.lrc_to_cc_video.ui.editor.DefaultStyleTab as StyleTab
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceMessage
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceScaffold
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceWidth
 import com.pockt48.lrc_to_cc_video.ui.editor.Glyph
 import com.pockt48.lrc_to_cc_video.ui.editor.MonitorCanvas
-import com.pockt48.lrc_to_cc_video.ui.editor.WorkspaceGlyph
 import com.pockt48.lrc_to_cc_video.ui.editor.PreviewPainter
+import com.pockt48.lrc_to_cc_video.ui.editor.StyleControls
+import com.pockt48.lrc_to_cc_video.ui.editor.WorkspaceGlyph
 import com.pockt48.lrc_to_cc_video.ui.editor.rememberMonitorFrame
 
 internal val STYLE_SAMPLE_SIZE = VideoFrameSize.Custom(680, 216)
@@ -84,8 +87,7 @@ internal fun DefaultStyleScreen(
     var leaveAfterSave by rememberSaveable { mutableStateOf(false) }
     var saveRequested by rememberSaveable { mutableStateOf(false) }
     var showActions by rememberSaveable { mutableStateOf(false) }
-    var styleTab by rememberSaveable { mutableStateOf(StyleTab.Presets) }
-    val restore = { model.changeText(DanmuTextStyle()) }
+    val restore = model::restoreStyle
     val save = {
         saveRequested = true
         model.saveDefaults(DefaultsScope.Text)
@@ -141,15 +143,17 @@ internal fun DefaultStyleScreen(
         bottomBar = { SnackbarHost(snackbar, Modifier.navigationBarsPadding()) },
     ) { padding ->
         WorkspaceWidth(Modifier.padding(padding).imePadding()) { inset ->
-            BoxWithConstraints(Modifier.fillMaxWidth().fillMaxHeight().padding(horizontal = inset)) {
-                val compact = maxHeight < 590.dp
+            BoxWithConstraints(Modifier.fillMaxWidth().fillMaxHeight().padding(horizontal = minOf(inset, 12.dp))) {
+                val height = maxHeight
+                val compact = height < 500.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
                 var showSample by rememberSaveable(compact) { mutableStateOf(!compact) }
                 Column(
                     modifier = Modifier.fillMaxWidth().fillMaxHeight().padding(vertical = 6.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    WorkspaceMessage(stringResource(R.string.workspace_defaults_hint))
-                    StyleSample(state.defaults.text, createStyleSample, showSample) { showSample = !showSample }
+                    if (height >= 380.dp) {
+                        StyleSample(state.defaults.newStyle(), createStyleSample, showSample) { showSample = !showSample }
+                    }
                     if (state.status == PreferencesStatus.Loading || saving) {
                         LinearProgressIndicator(Modifier.fillMaxWidth())
                     }
@@ -160,19 +164,16 @@ internal fun DefaultStyleScreen(
                     if (state.status == PreferencesStatus.SaveFailed) {
                         WorkspaceMessage(stringResource(R.string.workspace_preferences_save_failed), error = true)
                     }
-                    val styleTabs = listOf(StyleTab.Presets, StyleTab.Font, StyleTab.Color)
-                    val activeTab = styleTab.takeIf { it in styleTabs } ?: StyleTab.Presets
-                    WorkspaceSecondaryTabs(styleTabs, activeTab, { stringResource(it.label) }, { styleTab = it })
-                    DanmuStyleEditor(
-                        state.defaults.text, model::changeText,
-                        Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), enabled,
-                        section = when (activeTab) {
-                            StyleTab.Presets -> DanmuStyleSection.Presets
-                            StyleTab.Font -> DanmuStyleSection.Font
-                            StyleTab.Color -> DanmuStyleSection.Color
-                            StyleTab.Scroll -> DanmuStyleSection.Font
-                        },
-                    )
+                    Surface(
+                        modifier = Modifier.weight(1f, fill = false).fillMaxWidth(),
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                    ) {
+                        Column {
+                            StyleControls(state.defaults.newStyle(), enabled, onChange = model::changeStyle)
+                        }
+                    }
+                    if (height >= 420.dp) WorkspaceMessage(stringResource(R.string.defaults_scope))
                 }
             }
         }
@@ -199,7 +200,7 @@ internal fun DefaultStyleScreen(
 
 @Composable
 private fun StyleSample(
-    text: DanmuTextStyle,
+    style: VideoStyle,
     createStyleSample: (List<Comment>, VideoStyle) -> PreviewPainter,
     expanded: Boolean,
     toggle: () -> Unit,
@@ -221,14 +222,29 @@ private fun StyleSample(
             val comments = remember(first, second, third) {
                 listOf(Comment(0, "云野z", first), Comment(180, "DELULU", second), Comment(360, "七露", third))
             }
-            val style = remember(text) { VideoStyle(text = text, row = 44, visible = 3) }
-            val frame = rememberMonitorFrame(comments, style, createStyleSample) { 900_000L }
+
+            // 固定示例的字号基准，避免默认画面从横屏切到竖屏时改变示例的文字缩放比例。
+            val sample = style.copy(size = VideoSize.MEDIUM)
+            val frame = rememberMonitorFrame(comments, sample, createStyleSample) { 900_000L }
             MonitorCanvas(STYLE_SAMPLE_SIZE, frame, false, 112.dp, Modifier.clip(MaterialTheme.shapes.small),
                 matte = Color(background.color))
-            Choices(R.string.style_preview_hint, SampleBackground.entries, background,
-                { stringResource(it.title) }, showLabel = false) { background = it }
-            Text(stringResource(R.string.style_preview_hint), Modifier.padding(bottom = 6.dp),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.style_preview_hint), Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                SampleBackground.entries.forEach { item ->
+                    val title = stringResource(item.title)
+                    val selected = item == background
+                    Box(
+                        Modifier.size(48.dp).semantics { contentDescription = title }
+                            .selectable(selected, role = Role.RadioButton) { background = item },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(Modifier.size(30.dp).border(if (selected) 2.dp else 1.dp,
+                            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                            CircleShape).padding(4.dp).background(Color(item.color), CircleShape))
+                    }
+                }
+            }
         }
     }
 }

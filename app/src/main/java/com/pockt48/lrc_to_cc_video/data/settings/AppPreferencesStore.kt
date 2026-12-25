@@ -35,7 +35,7 @@ internal class AppPreferencesStore @Inject constructor(
         val output = OutputPreferences(
             frameRateFps = legacyFrameRateOf(prefs)?.takeIf { it in OutputPreferences.FrameRates }
                 ?: OutputPreferences().frameRateFps,
-            folder = prefs[folderKey]?.takeIf { OutputPreferences.isValidFolder(it) } ?: OutputPreferences.DefaultFolder,
+            folder = prefs[folderKey]?.takeIf { OutputPreferences.isValidDestination(it) } ?: OutputPreferences.DefaultFolder,
         )
         AppPreferences(appearance, readDefaults(prefs), output)
     }.distinctUntilChanged()
@@ -69,7 +69,7 @@ internal class AppPreferencesStore @Inject constructor(
     }
 
     override suspend fun saveExportFolder(folder: String) {
-        require(OutputPreferences.isValidFolder(folder))
+        require(OutputPreferences.isValidDestination(folder))
         store.edit { it[folderKey] = folder }
     }
 

@@ -3,9 +3,7 @@ package com.pockt48.lrc_to_cc_video.ui.components
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
-import com.pockt48.lrc_to_cc_video.ui.editor.StyleTab
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -19,7 +17,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
@@ -39,8 +36,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -60,6 +59,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.DanmuTextStyle
 import com.pockt48.lrc_to_cc_video.domain.model.TextFormat
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.ui.editor.ChoiceCheck
+import com.pockt48.lrc_to_cc_video.ui.editor.StyleTab
 import kotlin.math.roundToInt
 
 internal enum class DanmuPalette(@param:StringRes val title: Int, val nickname: Int, val body: Int) {
@@ -115,6 +115,7 @@ internal fun DanmuStyleEditor(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     section: DanmuStyleSection? = null,
+    showFontOptions: Boolean = true,
 ) {
     var target by rememberSaveable { mutableStateOf(TextTarget.Nickname) }
     var colorPicker by rememberSaveable { mutableStateOf<TextTarget?>(null) }
@@ -131,15 +132,17 @@ internal fun DanmuStyleEditor(
             PalettePicker(style, enabled) { onStyleChange(style.copy(nicknameColor = it.nickname, messageColor = it.body)) }
         }
         if (section == null || section == DanmuStyleSection.Font) {
-            GroupTitle(R.string.style_size_and_font, separate = section == null)
-            val sizes = listOf(22, 26, 34)
-            Choices(R.string.editor_font, sizes, style.fontSizePx, {
-                stringResource(when (it) {
-                    22 -> R.string.workbench_small
-                    26 -> R.string.workbench_standard
-                    else -> R.string.workbench_large
-                })
-            }, enabled = enabled, showLabel = false) { onStyleChange(style.copy(fontSizePx = it)) }
+            GroupTitle(if (showFontOptions) R.string.style_size_and_font else R.string.editor_font, separate = section == null)
+            if (showFontOptions) {
+                val sizes = listOf(22, 26, 34)
+                Choices(R.string.editor_font, sizes, style.fontSizePx, {
+                    stringResource(when (it) {
+                        22 -> R.string.workbench_small
+                        26 -> R.string.workbench_standard
+                        else -> R.string.workbench_large
+                    })
+                }, enabled = enabled, showLabel = false) { onStyleChange(style.copy(fontSizePx = it)) }
+            }
             val sizeLabel = stringResource(R.string.editor_font)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 WorkspaceSlider(style.fontSizePx.toFloat(), {
@@ -150,13 +153,15 @@ internal fun DanmuStyleEditor(
                     Text(stringResource(R.string.editor_value_px, style.fontSizePx))
                 }
             }
-            Choices(R.string.template_font_family, CommentFont.entries, style.family, {
-                stringResource(when (it) {
-                    CommentFont.SansSerif -> R.string.template_font_sans
-                    CommentFont.Serif -> R.string.template_font_serif
-                    CommentFont.Monospace -> R.string.template_font_mono
-                })
-            }, enabled = enabled) { onStyleChange(style.copy(family = it)) }
+            if (showFontOptions) {
+                Choices(R.string.template_font_family, CommentFont.entries, style.family, {
+                    stringResource(when (it) {
+                        CommentFont.SansSerif -> R.string.template_font_sans
+                        CommentFont.Serif -> R.string.template_font_serif
+                        CommentFont.Monospace -> R.string.template_font_mono
+                    })
+                }, enabled = enabled) { onStyleChange(style.copy(family = it)) }
+            }
         }
 
         if (section == null || section == DanmuStyleSection.Color) {
@@ -203,75 +208,49 @@ internal fun DanmuStyleEditor(
     }
 }
 
-/** 独立设置页继续使用完整编辑器。工作台各页至多占三行。 */
+/** 工作台与模板共用相同的配色预览卡。 */
 @Composable
 internal fun WorkspaceTextStyle(
     style: DanmuTextStyle,
     tab: StyleTab,
     enabled: Boolean,
     onChange: (DanmuTextStyle) -> Unit,
-    onApplyDefaults: () -> Unit,
-    onSaveDefaults: (() -> Unit)?,
 ) {
     var target by rememberSaveable { mutableStateOf(TextTarget.Nickname) }
     var recent by rememberSaveable { mutableStateOf(intArrayOf()) }
     var picking by rememberSaveable { mutableStateOf(false) }
     if (tab == StyleTab.Presets) {
+        PalettePicker(style, enabled, showTitle = false) {
+            onChange(style.copy(nicknameColor = it.nickname, messageColor = it.body))
+        }
+        return
+    }
+    val active = target.color(style)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
+            Modifier.weight(1f).selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            DanmuPalette.entries.forEach { palette ->
-                val selected = DanmuPalette.matching(style) == palette
+            TextTarget.entries.forEach { item ->
+                val selected = target == item
                 ChoiceSurface(
-                    Modifier.height(48.dp).testTag("editor-preset-" + palette.name)
-                        .selectable(selected, enabled, Role.RadioButton) {
-                            onChange(style.copy(nicknameColor = palette.nickname, messageColor = palette.body))
-                        },
+                    Modifier.weight(1f).heightIn(min = 48.dp).testTag("editor-target-" + item.name)
+                        .selectable(selected, enabled, Role.RadioButton) { target = item },
                     selected, enabled,
                 ) {
-                    Row(
-                        Modifier.padding(horizontal = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        ColorDot(palette.nickname)
-                        ColorDot(palette.body)
-                        Text(stringResource(palette.title), style = MaterialTheme.typography.labelMedium)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        ColorDot(item.color(style))
+                        Text(stringResource(item.label), style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
         }
-        TextButton(onClick = onApplyDefaults, modifier = Modifier.height(48.dp), enabled = enabled) {
-            Text(stringResource(R.string.style_apply_defaults), style = MaterialTheme.typography.labelLarge)
-        }
-        if (onSaveDefaults != null) {
-            TextButton(onClick = onSaveDefaults, modifier = Modifier.height(48.dp), enabled = enabled) {
-                Text(stringResource(R.string.style_make_default), style = MaterialTheme.typography.labelLarge)
-            }
-        }
-        return
-    }
-    Row(
-        Modifier.fillMaxWidth().selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        TextTarget.entries.forEach { item ->
-            val selected = target == item
-            ChoiceSurface(
-                Modifier.weight(1f).height(48.dp).testTag("editor-target-" + item.name)
-                    .selectable(selected, enabled, Role.RadioButton) { target = item },
-                selected, enabled,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    ColorDot(item.color(style))
-                    Text(stringResource(item.label), style = MaterialTheme.typography.labelLarge)
-                }
-            }
+        if (tab == StyleTab.Color) {
+            CustomColorChoice(active, enabled, Modifier.weight(.52f)) { picking = true }
         }
     }
     if (tab == StyleTab.Format) {
-        FormatToolbar(target.format(style), enabled, horizontal = true) { format ->
+        FormatToolbar(target.format(style), enabled) { format ->
             onChange(
                 if (target == TextTarget.Nickname) style.copy(nicknameFormat = format)
                 else style.copy(messageFormat = format),
@@ -279,7 +258,6 @@ internal fun WorkspaceTextStyle(
         }
         return
     }
-    val active = target.color(style)
     val selectColor: (Int) -> Unit = { color ->
         onChange(
             if (target == TextTarget.Nickname) style.copy(nicknameColor = color)
@@ -287,50 +265,75 @@ internal fun WorkspaceTextStyle(
         )
         recent = (listOf(color) + recent.toList()).distinct().take(6).toIntArray()
     }
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup()) {
-        (standardColors + active).distinct().forEach { color ->
-            WorkspaceSwatch(color, active, enabled, selectColor)
-        }
-    }
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = { picking = true }, enabled = enabled, modifier = Modifier.height(48.dp)) {
-            Text(stringResource(R.string.style_custom_color), style = MaterialTheme.typography.labelMedium)
-        }
-        Text(formatRgbColor(active), style = MaterialTheme.typography.labelMedium)
-        recent.forEach { color -> WorkspaceSwatch(color, active, enabled, selectColor) }
-    }
+    StyleSwatches((standardColors + active + recent.toList()).distinct(), active, enabled, selectColor)
     if (picking) {
         WorkspaceColorDialog(active, target.pickerLabel, { picking = false }, recent.toList(), selectColor)
     }
 }
 
 @Composable
-private fun WorkspaceSwatch(color: Int, active: Int, enabled: Boolean, selectColor: (Int) -> Unit) {
-    Box(
-        Modifier.size(48.dp).selectable(color == active, enabled, Role.RadioButton) { selectColor(color) }
-            .semantics { contentDescription = formatRgbColor(color) },
-        contentAlignment = Alignment.Center,
-    ) { ColorDot(color, color == active, 28) }
+private fun CustomColorChoice(color: Int, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val label = stringResource(R.string.style_custom_color)
+    val hex = formatRgbColor(color)
+    ChoiceSurface(
+        modifier.testTag("style-custom-color").clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        enabled = enabled,
+    ) {
+        BoxWithConstraints(contentAlignment = Alignment.Center) {
+            if (maxWidth >= 92.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ColorWheel(color)
+                    Column {
+                        Text(label, style = MaterialTheme.typography.labelMedium)
+                        Text(hex, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            } else {
+                Box(Modifier.semantics { contentDescription = "$label $hex" }) { ColorWheel(color) }
+            }
+        }
+    }
 }
 
 @Composable
-private fun PalettePicker(style: DanmuTextStyle, enabled: Boolean, onSelect: (DanmuPalette) -> Unit) {
+internal fun ColorWheel(color: Int) {
+    val spectrum = Brush.sweepGradient(
+        listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red),
+    )
+    Box(
+        Modifier.size(24.dp).background(spectrum, CircleShape).padding(4.dp)
+            .background(Color(color), CircleShape).border(1.dp, MaterialTheme.colorScheme.surface, CircleShape),
+    )
+}
+
+@Composable
+private fun PalettePicker(
+    style: DanmuTextStyle,
+    enabled: Boolean,
+    showTitle: Boolean = true,
+    onSelect: (DanmuPalette) -> Unit,
+) {
     val selected = DanmuPalette.matching(style)
-    GroupTitle(R.string.workbench_palettes)
-    Text(stringResource(selected?.title ?: R.string.workbench_custom_palette), style = MaterialTheme.typography.labelMedium)
+    if (showTitle) {
+        GroupTitle(R.string.workbench_palettes)
+        Text(stringResource(selected?.title ?: R.string.workbench_custom_palette), style = MaterialTheme.typography.labelMedium)
+    }
     BoxWithConstraints(Modifier.fillMaxWidth().selectableGroup()) {
         val exampleName = stringResource(R.string.workbench_palette_example_name)
         val exampleBody = stringResource(R.string.workbench_palette_example_body)
-        val count = if (maxWidth >= 345.dp && androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.3f) 3 else 2
+        val count = if (maxWidth >= 324.dp && LocalDensity.current.fontScale <= 1.3f) 3 else 2
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             DanmuPalette.entries.chunked(count).forEach { group ->
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     group.forEach { palette ->
                         val active = selected == palette
-                        ChoiceSurface(Modifier.weight(1f).heightIn(min = 94.dp).fillMaxHeight()
+                        ChoiceSurface(Modifier.weight(1f).heightIn(min = if (showTitle) 94.dp else 76.dp).fillMaxHeight()
                             .testTag("editor-preset-${palette.name}")
                             .selectable(active, enabled = enabled, role = Role.RadioButton, onClick = { onSelect(palette) }), active) {
-                            Column(Modifier.fillMaxWidth().padding(7.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Column(
+                                Modifier.fillMaxWidth().padding(if (showTitle) 7.dp else 5.dp),
+                                verticalArrangement = Arrangement.spacedBy(if (showTitle) 6.dp else 4.dp),
+                            ) {
                                 Text(buildAnnotatedString {
                                     withStyle(SpanStyle(color = Color(palette.nickname), fontWeight = FontWeight.Bold)) {
                                         append(exampleName.trimEnd())
@@ -338,7 +341,7 @@ private fun PalettePicker(style: DanmuTextStyle, enabled: Boolean, onSelect: (Da
                                     append('\n')
                                     withStyle(SpanStyle(color = Color(palette.body))) { append(exampleBody.trim()) }
                                 }, Modifier.fillMaxWidth().background(Color(0xFF302922), MaterialTheme.shapes.small)
-                                    .padding(horizontal = 5.dp, vertical = 7.dp),
+                                    .padding(horizontal = 5.dp, vertical = if (showTitle) 7.dp else 4.dp),
                                     style = MaterialTheme.typography.labelMedium)
                                 Text(stringResource(palette.title), Modifier.fillMaxWidth().padding(end = 18.dp),
                                     style = MaterialTheme.typography.labelMedium)
@@ -404,15 +407,12 @@ private fun ColorDot(color: Int, selected: Boolean = false, sizeDp: Int = 16) {
 private fun FormatToolbar(
     format: TextFormat,
     enabled: Boolean,
-    horizontal: Boolean = false,
     onChange: (TextFormat) -> Unit,
 ) {
-    val row = if (horizontal) Modifier.horizontalScroll(rememberScrollState()) else Modifier
-    Row(Modifier.fillMaxWidth().then(row).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FormatOption.entries.forEach { option ->
             val active = option.isActive(format)
-            val item = if (horizontal) Modifier.widthIn(min = 88.dp) else Modifier.weight(1f)
-            ChoiceSurface(item.heightIn(min = 50.dp).fillMaxHeight()
+            ChoiceSurface(Modifier.weight(1f).heightIn(min = 50.dp).fillMaxHeight()
                 .testTag("editor-format-${option.name}")
                 .toggleable(active, enabled = enabled, role = Role.Checkbox,
                     onValueChange = { onChange(option.toggle(format)) }), active) {
@@ -428,7 +428,7 @@ private fun FormatToolbar(
 }
 
 @Composable
-private fun FontSizeDialog(current: Int, onDismiss: () -> Unit, onApply: (Int) -> Unit) {
+internal fun FontSizeDialog(current: Int, onDismiss: () -> Unit, onApply: (Int) -> Unit) {
     var input by rememberSaveable { mutableStateOf(current.toString()) }
     val valid = input.toIntOrNull()?.takeIf { it in DanmuTextStyle.FontSizeRange }
     AlertDialog(onDismissRequest = onDismiss, title = { Text(stringResource(R.string.workbench_exact_font)) },

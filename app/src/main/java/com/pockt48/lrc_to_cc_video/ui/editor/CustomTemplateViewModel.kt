@@ -14,6 +14,8 @@ import com.pockt48.lrc_to_cc_video.domain.model.withVisuals
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
+import com.pockt48.lrc_to_cc_video.domain.model.VideoAspect
+import com.pockt48.lrc_to_cc_video.domain.model.visualAspect
 import com.pockt48.lrc_to_cc_video.domain.repository.CustomTemplates
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -104,8 +106,19 @@ internal class CustomTemplateViewModel @Inject constructor(
         when (event) {
             is CustomTemplateEvent.QueryWorkspaceOutput -> queryWorkspaceOutput(event.style)
             is CustomTemplateEvent.Begin -> runOperation {
-                val style = VideoStyle().withVisuals(event.style, event.style.size)
-                replaceDraft(if (event.fresh) style.copy(customBackground = null) else style)
+                val defaults = VideoStyle()
+                val style = defaults.withVisuals(event.style, event.style.size)
+                val draft = if (event.fresh) {
+                    style.copy(
+                        size = if (style.size.visualAspect == VideoAspect.WideComments.label) {
+                            VideoSize.LANDSCAPE_MEDIUM
+                        } else style.size,
+                        customBackground = null,
+                        visible = defaults.visible,
+                        row = defaults.row,
+                    )
+                } else style
+                replaceDraft(draft)
             }
             is CustomTemplateEvent.PreparePreview -> preparePreview(event.comments)
             is CustomTemplateEvent.PickImage -> runOperation {

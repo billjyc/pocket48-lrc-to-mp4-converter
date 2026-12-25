@@ -12,8 +12,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -71,7 +73,7 @@ class MyTemplatesScreenTest {
             }
         }
 
-        for (label in listOf("使用", "编辑", "模板操作")) {
+        for (label in listOf("使用", "编辑")) {
             val layouts = mutableListOf<TextLayoutResult>()
             compose.onNodeWithText(label, useUnmergedTree = true).assertIsDisplayed()
                 .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
@@ -90,7 +92,7 @@ class MyTemplatesScreenTest {
             )
         }
 
-        compose.onNodeWithText("模板操作").performClick()
+        compose.onNodeWithContentDescription("模板操作").assertIsDisplayed().performClick()
         compose.onNodeWithText("重命名").assertIsDisplayed()
     }
 
@@ -116,7 +118,12 @@ class MyTemplatesScreenTest {
         }
         compose.onNodeWithTag("template-card").assertIsDisplayed()
         compose.onNodeWithTag("templates-new-top").assertIsDisplayed()
-        compose.onNodeWithText("使用").assertIsDisplayed()
+        val use = compose.onNodeWithText("使用").assertIsDisplayed().assertWidthIsAtLeast(48.dp)
+        val edit = compose.onNodeWithText("编辑").assertIsDisplayed().assertWidthIsAtLeast(48.dp)
+        val more = compose.onNodeWithContentDescription("模板操作").assertIsDisplayed().assertWidthIsAtLeast(48.dp)
+        val y = use.fetchSemanticsNode().boundsInRoot.center.y
+        assertEquals(y, edit.fetchSemanticsNode().boundsInRoot.center.y, 1f)
+        assertEquals(y, more.fetchSemanticsNode().boundsInRoot.center.y, 1f)
         compose.waitForIdle()
 
         val bitmap = compose.onNodeWithTag("evidence-root").captureToImage().asAndroidBitmap()

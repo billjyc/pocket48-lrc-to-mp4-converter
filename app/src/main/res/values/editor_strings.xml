@@ -17,12 +17,7 @@
     <string name="editor_blue">蓝幕</string>
     <string name="editor_green_hint">黄绿色昵称可能被剪映的绿幕抠图去掉。可调整昵称颜色，或使用蓝幕。</string>
     <string name="editor_resolution">分辨率</string>
-    <string name="editor_animation">滚动时长</string>
-    <string name="editor_seconds">%1$s 秒</string>
-    <string name="editor_visible">显示条数</string>
     <string name="editor_font">字号</string>
-    <string name="editor_row">最小行高</string>
-    <string name="editor_value_rows">%1$d 条</string>
     <string name="editor_value_px">%1$d px</string>
     <string name="editor_wrap_hint">长留言会自动换行；超出单条可用高度时以省略号结束。</string>
     <string name="editor_crop_hint">留言区高度有限，超出画布的旧留言会从顶部裁剪。</string>

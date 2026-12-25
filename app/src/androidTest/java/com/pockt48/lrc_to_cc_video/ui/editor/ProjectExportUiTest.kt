@@ -11,6 +11,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -31,6 +32,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportScope
 import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
 import com.pockt48.lrc_to_cc_video.domain.model.Panel
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectClip
+import com.pockt48.lrc_to_cc_video.domain.model.ProjectClipRules
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectExportBatch
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectExportChoice
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectExportItem
@@ -40,6 +42,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess
 import com.pockt48.lrc_to_cc_video.domain.model.VideoMetadata
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import com.pockt48.lrc_to_cc_video.domain.usecase.ProjectExportRules
 import com.pockt48.lrc_to_cc_video.ui.theme.LrcToCcVideoTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -113,6 +116,7 @@ class ProjectExportUiTest {
         onEvent: (EditorUiEvent) -> Unit = {},
         onExportRequest: (ProjectExportChoice) -> Unit = {},
         narrowLargeFont: Boolean = false,
+        currentState: () -> EditorUiState = { state },
     ) {
         compose.setContent {
             val density = LocalDensity.current
@@ -123,7 +127,7 @@ class ProjectExportUiTest {
                     val playback = androidx.compose.runtime.remember { EditorPlayback(mutableLongStateOf(0L)) }
                     Box(Modifier.fillMaxSize()) {
                         EditorWorkspaceScreen(
-                            state = state,
+                            state = currentState(),
                             createPreview = { _, _ ->
                                 PreviewPainter {
                                     object : PreviewFrame {
@@ -151,12 +155,105 @@ class ProjectExportUiTest {
         compose.waitForIdle()
     }
 
+    private fun clipsState(): EditorUiState = state(
+        clips = listOf(
+            ProjectClip("late", "晚霞", ExportRange(5_000_000L, 8_000_000L), true, video.id, video.fingerprint),
+            ProjectClip("skip", "未选", ExportRange(3_000_000L, 4_000_000L), false, video.id, video.fingerprint),
+            ProjectClip("early", "开场", ExportRange(0, 2_000_000L), true, video.id, video.fingerprint),
+        ),
+    ).copy(panel = Panel.Clips)
+
     @Test
-    fun topExportOpensUnifiedSettingsAndEmitsValidatedChoice() {
+    fun selectedExportOffersSeparateWithoutExportingRangeOrUncheckedClips() {
+        val state = clipsState()
+        val requests = mutableListOf<ProjectExportChoice>()
+        showWorkspace(state, onExportRequest = { requests += it })
+        compose.onNodeWithTag("clips-export-selected").assertIsDisplayed()
+            .assertTextEquals("导出已选片段（2）").performClick()
+        compose.onNodeWithText("每段保存为一个视频，共 2 个").assertIsDisplayed()
+        compose.onNodeWithTag("clips-export-separate").performClick()
+        compose.onNodeWithTag("export.settings").assertDoesNotExist()
+        val request = requests.single()
+        assertEquals(ProjectExportChoice(ExportContent.Composition, ExportScope.Selected, Delivery.Separate), request)
+        val preview = ProjectExportRules.preview(state.projectExportInput(), request)
+        assertEquals(listOf("late", "early"), preview.items.map { it.clipId })
+        assertEquals(2, preview.outputCount)
+    }
+
+    @Test
+    fun managerCanCancelThenMergeSelectedInListOrderAtLargeFont() {
+        val state = clipsState().copy(exportMode = ExportMode.PureDanmu)
+        val requests = mutableListOf<ProjectExportChoice>()
+        showWorkspace(state, onExportRequest = { requests += it }, narrowLargeFont = true)
+        compose.onNodeWithTag("clips-manage").performScrollTo().performClick()
+        compose.onNodeWithTag("clips-export-selected").assertIsDisplayed().performClick()
+        compose.onNodeWithText("取消").performClick()
+        compose.onNodeWithTag("clip-manager").assertIsDisplayed()
+        assertTrue(requests.isEmpty())
+        compose.onNodeWithTag("clips-export-selected").performClick()
+        compose.onNodeWithTag("clips-export-merge").performScrollTo().performClick()
+        compose.onNodeWithTag("clip-manager").assertDoesNotExist()
+        val request = requests.single()
+        assertEquals(ProjectExportChoice(ExportContent.PureDanmu, ExportScope.Selected, Delivery.Concatenate), request)
+        val preview = ProjectExportRules.preview(state.projectExportInput(), request)
+        assertEquals(listOf("late", "early"), preview.items.map { it.clipId })
+        assertEquals(1, preview.outputCount)
+        assertEquals(5_000_000L, preview.totalDurationUs)
+    }
+
+    @Test
+    fun panelCheckBoxesUpdateCountDisableEmptyAndExportOneDirectly() {
+        val editor = mutableStateOf(clipsState())
+        val requests = mutableListOf<ProjectExportChoice>()
+        showWorkspace(
+            editor.value,
+            currentState = { editor.value },
+            onEvent = { event ->
+                if (event is EditorUiEvent.SetClipSelected) {
+                    val state = editor.value
+                    editor.value = state.copy(
+                        clips = ProjectClipRules.withSelection(state.clips, event.clipId, event.selected),
+                    )
+                }
+            },
+            onExportRequest = { requests += it },
+        )
+        compose.onNodeWithTag("clip.late.select").performScrollTo().performClick()
+        compose.onNodeWithTag("clip.early.select").performScrollTo().performClick()
+        compose.onNodeWithTag("clips-export-selected").assertIsDisplayed()
+            .assertTextEquals("导出已选片段（0）").assertIsNotEnabled()
+        compose.onNodeWithTag("clip.skip.select").performScrollTo().performClick()
+        compose.onNodeWithTag("clips-export-selected").assertIsDisplayed()
+            .assertTextEquals("导出已选片段（1）").assertIsEnabled().performClick()
+        compose.onNodeWithTag("clips-export-merge").assertDoesNotExist()
+        assertEquals(ProjectExportChoice(ExportContent.Composition, ExportScope.Selected, Delivery.Separate), requests.single())
+    }
+
+    @Test
+    fun invalidSelectionBlocksShortcutUntilFixed() {
+        val state = clipsState()
+        val invalid = state.clips.first().copy(range = ExportRange(0, 15_000_000L))
+        showWorkspace(state.copy(clips = listOf(invalid, state.clips.last())))
+        compose.onNodeWithTag("clips-export-selected").assertIsDisplayed().assertIsNotEnabled()
+        compose.onNodeWithTag("clips-selected-invalid").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun topExportStartsImmediately() {
+        val requests = mutableListOf<ProjectExportChoice>()
+        showWorkspace(state(), onExportRequest = { requests.add(it) })
+        compose.onNodeWithTag("workspace.export").performClick()
+        compose.onNodeWithTag("export.settings").assertDoesNotExist()
+        assertEquals(listOf(state().quickExportChoice()), requests)
+    }
+
+    @Test
+    fun rangeOptionsOpenUnifiedSettingsAndEmitValidatedChoice() {
         var started: ProjectExportChoice? = null
         showWorkspace(state(), onExportRequest = { started = it })
 
-        compose.onNodeWithTag("workspace.export").performClick()
+        compose.onNodeWithTag("editor-output-spec").performClick()
+        compose.onNodeWithTag("export.range.options").performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("export.settings").assertIsDisplayed()
         compose.onNodeWithText("导出内容").assertIsDisplayed()
@@ -178,7 +275,8 @@ class ProjectExportUiTest {
     @Test
     fun availableContentOptionsFollowProjectCapabilities() {
         showWorkspace(state(withVideo = true, withComments = false))
-        compose.onNodeWithTag("workspace.export").performClick()
+        compose.onNodeWithTag("editor-output-spec").performClick()
+        compose.onNodeWithTag("export.range.options").performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithText("完整合成").assertIsDisplayed()
         compose.onNodeWithText("原片剪辑").assertIsDisplayed()
@@ -188,7 +286,8 @@ class ProjectExportUiTest {
     @Test
     fun danmuOnlyProjectShowsPureDanmuOnlyAndNoDeliveryControls() {
         showWorkspace(state(withVideo = false, withComments = true))
-        compose.onNodeWithTag("workspace.export").performClick()
+        compose.onNodeWithTag("editor-output-spec").performClick()
+        compose.onNodeWithTag("export.range.options").performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithText("纯弹幕").assertIsDisplayed()
         compose.onNodeWithText("完整合成").assertDoesNotExist()
@@ -204,7 +303,8 @@ class ProjectExportUiTest {
             ProjectClip("bad", "越界片段", ExportRange(0L, 90_000_000L, true), true, video.id, video.fingerprint),
         )
         showWorkspace(state(clips = clips), onExportRequest = { started = it })
-        compose.onNodeWithTag("workspace.export").performClick()
+        compose.onNodeWithTag("editor-output-spec").performClick()
+        compose.onNodeWithTag("export.range.options").performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithText("所选片段").performScrollTo().performClick()
         compose.waitForIdle()
@@ -224,7 +324,8 @@ class ProjectExportUiTest {
             ProjectClip("c3", "晚风里的合唱", ExportRange(7_000_000L, 9_000_000L, true), true, video.id, video.fingerprint),
         )
         showWorkspace(state(clips = clips), onExportRequest = { started = it })
-        compose.onNodeWithTag("workspace.export").performClick()
+        compose.onNodeWithTag("editor-output-spec").performClick()
+        compose.onNodeWithTag("export.range.options").performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithText("所选片段").performScrollTo().performClick()
         compose.waitForIdle()
@@ -303,7 +404,8 @@ class ProjectExportUiTest {
             ),
         )
         showWorkspace(state(projectExport = batch, projectExportVisible = false), onExportRequest = { started = it })
-        compose.onNodeWithTag("workspace.export").performClick()
+        compose.onNodeWithTag("editor-output-spec").performClick()
+        compose.onNodeWithTag("export.range.options").performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("export.unknown-block").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("上次导出结果未知", substring = true).assertExists()
@@ -411,7 +513,8 @@ class ProjectExportUiTest {
     @Test
     fun outputSpecAdjustReusesExistingOverlayWithoutDuplicateControls() {
         showWorkspace(state())
-        compose.onNodeWithTag("workspace.export").performClick()
+        compose.onNodeWithTag("editor-output-spec").performClick()
+        compose.onNodeWithTag("export.range.options").performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("export.adjust-spec").performScrollTo().performClick()
         compose.waitForIdle()
@@ -428,7 +531,8 @@ class ProjectExportUiTest {
             ProjectClip("c2", "晚风里的合唱", ExportRange(7_000_000L, 9_000_000L, true), true, video.id, video.fingerprint),
         )
         showWorkspace(state(clips = clips), narrowLargeFont = true)
-        compose.onNodeWithTag("workspace.export").performClick()
+        compose.onNodeWithTag("editor-output-spec").performClick()
+        compose.onNodeWithTag("export.range.options").performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("export.settings").assertIsDisplayed()
         compose.onNodeWithTag("export.start").performScrollTo().assertIsDisplayed()

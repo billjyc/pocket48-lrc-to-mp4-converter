@@ -1,14 +1,20 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadTaskState
 import com.pockt48.lrc_to_cc_video.ui.ai.AiEvent
@@ -31,18 +37,18 @@ private fun AiPanelCallbacks.emit(event: AiEvent) {
 internal fun AiPanelSourceLoadingContent(ai: AiWorkspaceUiState, callbacks: AiPanelCallbacks) {
     val source = ai.source
     val loading = source.loading
-    Column(Modifier.testTag("ai-panel-source-loading")) {
-        MediaPanelRow {
+    Column(Modifier.testTag("ai-panel-source-loading"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        MediaInfoRow {
             MediaLabel(loading?.let(::sourceLoadingTitle) ?: stringResource(R.string.ai_panel_need_replay_title), true)
         }
         if (loading != null) {
             MediaProgress(sourceLoadingProgress(loading))
-            sourceLoadingDetail(loading)?.let { detail -> MediaPanelRow { MediaLabel(detail) } }
+            sourceLoadingDetail(loading)?.let { detail -> MediaInfoRow { MediaLabel(detail) } }
         }
         source.error?.let { message ->
-            MediaPanelRow(Modifier.testTag("ai-panel-source-error")) { MediaLabel(message, error = true) }
+            MediaInfoRow(Modifier.testTag("ai-panel-source-error")) { MediaLabel(message, error = true) }
         }
-        MediaPanelRow {
+        MediaInfoRow {
             if (source.canRetryLink) {
                 MediaAction(stringResource(R.string.ai_panel_source_retry), "ai-panel-source-retry", callbacks.onAiEvent != null) {
                     callbacks.emit(AiEvent.RetryLinkDownload)
@@ -84,8 +90,8 @@ internal fun AiPanelTaskContent(state: EditorUiState, ai: AiWorkspaceUiState, ca
     val cloud = job.jobId != null
     val progress = if (cloud) status?.progress?.coerceIn(0, 100)?.div(100f)
     else working?.totalBytes?.takeIf { it > 0 }?.let { (working.processedBytes.toFloat() / it).coerceIn(0f, 1f) }
-    Column(Modifier.testTag("ai-panel-task")) {
-        MediaPanelRow {
+    Column(Modifier.testTag("ai-panel-task"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        MediaInfoRow {
             val title = when {
                 status != null -> AiLabels.jobState(status.status)
                 working != null -> AiLabels.uploadStage(working.stage)
@@ -95,7 +101,7 @@ internal fun AiPanelTaskContent(state: EditorUiState, ai: AiWorkspaceUiState, ca
             MediaLabel(ai.source.asset?.metadata?.displayName ?: state.sourceName)
         }
         MediaProgress(progress)
-        MediaPanelRow(Modifier.testTag("ai-panel-progress")) {
+        MediaInfoRow(Modifier.testTag("ai-panel-progress")) {
             MediaLabel(when {
                 cloud && status?.progress != null -> stringResource(R.string.ai_panel_progress_percent, status.progress)
                 progress != null -> stringResource(R.string.ai_panel_upload_progress, "${(progress * 100).toInt()}%")
@@ -103,8 +109,8 @@ internal fun AiPanelTaskContent(state: EditorUiState, ai: AiWorkspaceUiState, ca
             })
         }
         val feedback = job.taskFeedback
-        MediaPanelRow { MediaLabel(feedback ?: stringResource(R.string.media_task_hint)) }
-        MediaPanelRow {
+        MediaInfoRow { MediaLabel(feedback ?: stringResource(R.string.media_task_hint)) }
+        MediaInfoRow {
             TaskDetails(callbacks)
             if (working != null || cloud && status?.status?.isTerminal != true) {
                 val cancelling = job.cancelling || working?.cancelling == true
@@ -202,12 +208,12 @@ internal fun AiPanelUploadRecoveryContent(
     }
     val retryable = decision.hasRecoveryAction
     val eventEnabled = callbacks.onAiEvent != null && !job.verifyingOriginal
-    Column(Modifier.testTag("ai-panel-upload-recovery")) {
-        MediaPanelRow { MediaLabel(title, true) }
-        MediaPanelRow(Modifier.testTag("ai-panel-upload-error")) {
+    Column(Modifier.testTag("ai-panel-upload-recovery"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        MediaInfoRow { MediaLabel(title, true) }
+        MediaInfoRow(Modifier.testTag("ai-panel-upload-error")) {
             MediaLabel(job.actionMessage ?: message ?: stringResource(R.string.ai_panel_error_body), error = true)
         }
-        MediaPanelRow {
+        MediaInfoRow {
             if (retryable) {
                 MediaAction(
                     retryLabel,
@@ -262,13 +268,13 @@ internal fun AiPanelRecoveryContent(
         AiPanelStage.SyncPending -> "ai-panel-sync-pending" to R.string.ai_panel_sync_pending_title
         else -> "ai-panel-error" to R.string.ai_panel_failed_title
     }
-    Column(Modifier.testTag(tag)) {
-        MediaPanelRow { MediaLabel(stringResource(title), true) }
+    Column(Modifier.testTag(tag), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        MediaInfoRow { MediaLabel(stringResource(title), true) }
         val message = ai.job.actionMessage ?: errorMessage
         if (message != null) {
-            MediaPanelRow(Modifier.testTag("ai-panel-error-message")) { MediaLabel(message, error = true) }
+            MediaInfoRow(Modifier.testTag("ai-panel-error-message")) { MediaLabel(message, error = true) }
         }
-        MediaPanelRow {
+        MediaInfoRow {
             if (stage == AiPanelStage.Failed) RetryFailedModules(ai, callbacks)
             if (stage == AiPanelStage.SyncPending || ai.job.syncError != null || ai.job.actionMessage != null) {
                 SyncAction(callbacks, now = stage == AiPanelStage.SyncPending)
@@ -281,6 +287,7 @@ internal fun AiPanelRecoveryContent(
 @Composable
 internal fun AiPanelResultContent(
     state: EditorUiState,
+    tab: AiResultTab,
     ai: AiWorkspaceUiState,
     callbacks: AiPanelCallbacks,
 ) {
@@ -301,40 +308,51 @@ internal fun AiPanelResultContent(
         callbacks.emit(AiEvent.OpenProjectResult(identity, tab, previewAllowed))
         callbacks.onOpenWorkspace()
     }
-    Column(Modifier.testTag("ai-panel-result")) {
-        MediaPanelRow(Modifier.testTag("ai-panel-result-status")) {
+    Column(Modifier.testTag("ai-panel-result"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        MediaInfoRow(Modifier.testTag("ai-panel-result-status")) {
             Text(stringResource(label), Modifier.testTag(tag), style = MaterialTheme.typography.titleSmall)
             val problem = ai.job.actionMessage ?: ai.job.syncError ?: ai.job.status?.error?.message
             MediaLabel(problem ?: stringResource(R.string.ai_panel_result_source_line, AiFormat.time(result.durationMs), identity.version))
         }
-        MediaPanelRow(Modifier.testTag("ai-panel-result-overview")) {
-            MediaAction(stringResource(R.string.media_summary), "ai-panel-open-summary", primary = true) {
-                open(AiResultTab.Summary)
+        if (tab == AiResultTab.Summary) {
+            ResultPreview("ai-panel-result-overview") {
+                val summary = result.summary
+                Text(
+                    summary.overview.ifBlank { summary.chapters.firstOrNull()?.title ?: stringResource(R.string.media_empty_summary) },
+                    style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                )
+                MediaInfoRow {
+                    MediaAction(stringResource(R.string.media_view_summary), "ai-panel-open-summary", primary = true) {
+                        open(AiResultTab.Summary)
+                    }
+                    if (summary.chapters.isNotEmpty()) {
+                        MediaLabel(stringResource(R.string.media_summary_count, summary.chapters.size))
+                    }
+                }
             }
-            if (result.summary.chapters.isNotEmpty()) {
-                MediaLabel(stringResource(R.string.media_summary_count, result.summary.chapters.size))
-            }
-            MediaLabel(result.summary.overview.ifBlank {
-                if (result.summary.chapters.isEmpty()) stringResource(R.string.media_empty_summary) else ""
-            })
-        }
-        if (ai.review.loading) {
-            MediaPanelRow(Modifier.testTag("ai-panel-review-loading")) {
+        } else if (ai.review.loading) {
+            MediaInfoRow(Modifier.testTag("ai-panel-review-loading")) {
                 MediaLabel(stringResource(R.string.media_review_progress))
             }
         } else {
-            MediaPanelRow {
-                MediaAction(stringResource(R.string.media_highlights), "ai-panel-open-highlights", primary = true) {
-                    open(AiResultTab.Highlights)
-                }
-                MediaLabel(stringResource(R.string.media_highlight_count, count))
+            ResultPreview("ai-panel-highlight-preview") {
+                val first = resolveAiPanelHighlightCandidates(state, ai).firstOrNull()
                 if (count == 0) {
                     Text(stringResource(R.string.ai_panel_no_recommendation_title),
                         Modifier.testTag("ai-panel-no-recommendation"), style = MaterialTheme.typography.bodySmall)
+                } else if (first != null) {
+                    Text("${AiFormat.time(first.startMs)}  ·  ${first.title}",
+                        style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                MediaInfoRow {
+                    MediaAction(stringResource(R.string.media_view_highlights), "ai-panel-open-highlights", primary = true) {
+                        open(AiResultTab.Highlights)
+                    }
+                    MediaLabel(stringResource(R.string.media_highlight_count, count))
                 }
             }
         }
-        MediaPanelRow {
+        MediaInfoRow {
             if (stage == AiPanelStage.Partial || stage == AiPanelStage.FailedResult) RetryFailedModules(ai, callbacks)
             if (ai.job.offline || ai.job.syncError != null) SyncAction(callbacks)
             if (!previewAllowed) {
@@ -342,5 +360,16 @@ internal fun AiPanelResultContent(
                     onClick = callbacks.onOpenVideoPanel)
             }
         }
+    }
+}
+
+@Composable
+private fun ResultPreview(tag: String, content: @Composable () -> Unit) {
+    Surface(
+        Modifier.fillMaxWidth().testTag(tag),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
     }
 }
