@@ -5,6 +5,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pockt48.lrc_to_cc_video.BuildConfig
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCallResult
+import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiRepository
 import com.pockt48.lrc_to_cc_video.domain.cache.CapabilityQueryCoordinator
 import com.pockt48.lrc_to_cc_video.domain.cache.CapabilityResolution
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
@@ -117,6 +119,7 @@ internal class EditorViewModel @Inject constructor(
     private val foreground: com.pockt48.lrc_to_cc_video.data.export.ExportForegroundSession =
         com.pockt48.lrc_to_cc_video.data.export.ExportForegroundSession(),
     templates: CustomTemplates? = null,
+    private val aiRepository: AiRepository? = null,
 ) : ViewModel() {
     private val state = MutableStateFlow(EditorUiState())
     val uiState = state.asStateFlow()
@@ -631,6 +634,25 @@ internal class EditorViewModel @Inject constructor(
         trials.start(id = id, justCreated = true)
     }
 
+    private var captionWork: Job? = null
+
+    private fun setCaptions(binding: CaptionBinding?) {
+        if (binding != null && !binding.matches(state.value)) return
+        captionWork?.cancel()
+        state.update { it.copy(captions = binding?.let { key -> EditorCaptions(key) }) }
+        if (binding == null) return
+        captionWork = viewModelScope.launch {
+            val result = withContext(cpuDispatcher) {
+                aiRepository?.captions(binding.result.scope, binding.result.jobId)
+            }
+            val track = (result as? AiCallResult.Success)?.value
+            state.update {
+                if (it.captions?.binding != binding || !binding.matches(it)) it
+                else it.copy(captions = EditorCaptions(binding, track, failed = track == null))
+            }
+        }
+    }
+
     fun onEvent(event: EditorUiEvent) {
         val exportRequest = event is EditorUiEvent.Generate || event is EditorUiEvent.StartProjectExport ||
             event is EditorUiEvent.RetryProjectExportItem
@@ -924,6 +946,7 @@ internal class EditorViewModel @Inject constructor(
             EditorUiEvent.SelectAllClips -> selectAllClips()
             EditorUiEvent.ClearClipSelection -> clearClipSelection()
             is EditorUiEvent.RestoreRecommendation -> restoreRecommendation(event)
+            is EditorUiEvent.SetCaptions -> setCaptions(event.binding)
             is EditorUiEvent.AddAiClip -> addAiClip(event)
             is EditorUiEvent.AckClipOperation -> state.update { current ->
                 if (current.clipOperationResult?.requestId == event.requestId) {
@@ -2357,7 +2380,7 @@ internal class EditorViewModel @Inject constructor(
         projectId = state.projectId,
         spec = state.outputSpec,
         mode = state.effectiveExportMode,
-        style = state.style,
+        style = state.style.copy(speech = state.speechTrack.takeIf { state.effectiveExportMode == ExportMode.Composition }),
         exportRange = state.exportRange,
         output = state.output,
         timeline = state.timeline,
@@ -2373,7 +2396,7 @@ internal class EditorViewModel @Inject constructor(
             current.outputSpec == snapshot.spec &&
             current.effectiveFrameRateFps == snapshot.spec.fps &&
             current.effectiveExportMode == snapshot.mode &&
-            current.style == snapshot.style &&
+            exportSnapshotOf(current).style == snapshot.style &&
             current.exportRange == snapshot.exportRange &&
             current.output == snapshot.output &&
             current.timeline == snapshot.timeline &&
@@ -2432,6 +2455,10 @@ internal class EditorViewModel @Inject constructor(
         }
         if (!current.frameRateAuthorizedForExport) {
             failProjectExport("项目保存的输出帧率无效，请重新选择帧率后再导出")
+            return
+        }
+        if (event.content == ExportContent.Composition && current.captions?.loading == true) {
+            failProjectExport("中文字幕仍在加载，请稍后再导出")
             return
         }
         val input = current.projectExportInput()

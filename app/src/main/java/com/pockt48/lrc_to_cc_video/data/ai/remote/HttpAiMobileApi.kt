@@ -2,6 +2,7 @@ package com.pockt48.lrc_to_cc_video.data.ai.remote
 
 import com.pockt48.lrc_to_cc_video.data.ai.contract.AiContractException
 import com.pockt48.lrc_to_cc_video.data.ai.contract.AiJsonCodec
+import com.pockt48.lrc_to_cc_video.data.ai.contract.decodeCaptionPage
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAccessToken
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAnalysisResult
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiAudioDeclare
@@ -21,6 +22,8 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReanalysisRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiServiceAddress
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadGrant
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiVerifiedUpload
+import com.pockt48.lrc_to_cc_video.domain.model.SpeechCue
+import com.pockt48.lrc_to_cc_video.domain.model.SpeechTrack
 import java.io.IOException
 import javax.net.ssl.SSLException
 import kotlinx.coroutines.CancellationException
@@ -275,6 +278,44 @@ internal class HttpAiMobileApi @Inject constructor(
                 }
             }
         }
+    }
+
+    override suspend fun captions(
+        server: AiServiceAddress,
+        accessToken: String,
+        jobId: String,
+    ): AiCallResult<SpeechTrack> {
+        if (jobId.isBlank()) return AiCallResult.Failure(AiFailure.InvalidRequest("任务 ID 为空"))
+        val endpoint = authenticated(server, accessToken, "analysis-jobs", jobId, "captions").get().build()
+        val cues = mutableListOf<SpeechCue>()
+        var after = -1
+        var version: Int? = null
+        // Server pages by source ordinal. Publish the track only after the final page.
+        repeat(782) {
+            val url = endpoint.url.newBuilder().addQueryParameter("after", after.toString()).build()
+            val response = when (val result = execute(endpoint.newBuilder().url(url).build())) {
+                is AiCallResult.Failure -> return result
+                is AiCallResult.Success -> result.value
+            }
+            val decoded = decodeBody(response, EXPECTED_OK) { decodeCaptionPage(it, jobId, after) }
+            val page = when (decoded) {
+                is AiCallResult.Failure -> return decoded
+                is AiCallResult.Success -> decoded.value
+            }
+            if (version != null && version != page.version) {
+                return AiCallResult.Failure(AiFailure.InvalidResponse("字幕版本已更新，请重新加载"))
+            }
+            version = page.version
+            for (cue in page.cues) {
+                if (cue.startMs < (cues.lastOrNull()?.endMs ?: 0L) || cues.size >= 100_000) {
+                    return AiCallResult.Failure(AiFailure.InvalidResponse("字幕时间重叠或条数超限"))
+                }
+                cues.add(cue)
+            }
+            after = page.nextAfter
+            if (after == -1) return AiCallResult.Success(SpeechTrack(cues))
+        }
+        return AiCallResult.Failure(AiFailure.InvalidResponse("字幕页数超限"))
     }
 
     override suspend fun highlightReviews(

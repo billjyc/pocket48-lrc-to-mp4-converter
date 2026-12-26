@@ -38,6 +38,7 @@ import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiCredentialStore
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiOperationJournal
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiRepository
 import com.pockt48.lrc_to_cc_video.domain.ai.repository.AiSnapshotStore
+import com.pockt48.lrc_to_cc_video.domain.model.SpeechTrack
 import java.io.IOException
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -541,6 +542,12 @@ internal class DefaultAiRepository(
             }
         }
     }
+
+    override suspend fun captions(scope: AiAccountScope, jobId: String): AiCallResult<SpeechTrack> =
+        authorizedCall { auth ->
+            if (auth.scope != scope) AiCallResult.Failure(AiFailure.SessionChanged)
+            else api.captions(auth.scope.server, auth.token, jobId)
+        }
 
     override suspend fun highlightReviews(jobId: String): AiCallResult<AiCloudReviewSnapshot> {
         if (jobId.isBlank()) return AiCallResult.Failure(AiFailure.InvalidRequest("任务 ID 为空"))

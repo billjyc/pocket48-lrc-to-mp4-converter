@@ -180,6 +180,14 @@ internal fun ProjectExportSettingsContent(
         state.projectExportError?.let { WorkspaceMessage(it, Modifier.testTag("export.error"), error = true) }
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        val waitingForCaptions = choice.content == ExportContent.Composition && state.captions?.loading == true
+        if (waitingForCaptions) {
+            Text(stringResource(R.string.caption_loading))
+        } else if (choice.content == ExportContent.Composition) {
+            state.speechTrack?.let {
+                Text(stringResource(R.string.caption_export, it.cues.size), style = MaterialTheme.typography.bodySmall)
+            }
+        }
         ExportSummaryPanel(state, choice, preview, onAdjustSpec)
         if (choice.content == ExportContent.SourceOnly) {
             WorkspaceMessage(
@@ -201,7 +209,7 @@ internal fun ProjectExportSettingsContent(
             onClick = {
                 if (choice.delivery == Delivery.Concatenate) mergeConfirm = true else onStart(choice)
             },
-            enabled = preview.canSubmit && !state.exportInProgress && !state.submitting && unknownCount == 0,
+            enabled = preview.canSubmit && !waitingForCaptions && !state.exportInProgress && !state.submitting && unknownCount == 0,
             modifier = Modifier.fillMaxWidth().heightIn(min = WorkspaceSpacing.action).testTag("export.start"),
             shape = MaterialTheme.shapes.medium,
         ) {

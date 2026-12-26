@@ -115,7 +115,7 @@ internal fun EditorUiState.clipExportContract() = ProjectClipRules.buildContract
 internal fun EditorUiState.projectExportInput() = com.pockt48.lrc_to_cc_video.domain.usecase.ProjectExportInput(
     projectId = projectId,
     projectName = sourceName.ifBlank { "幕刻" },
-    style = style,
+    style = style.copy(speech = speechTrack),
     exportRange = exportRange,
     timeline = timeline,
     video = video,

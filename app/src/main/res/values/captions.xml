@@ -1,0 +1,9 @@
+<resources>
+    <string name="caption_enable">开启中文字幕</string>
+    <string name="caption_disable">关闭中文字幕</string>
+    <string name="caption_retry">重试加载字幕</string>
+    <string name="caption_loading">正在加载字幕…</string>
+    <string name="caption_scope">用于本次工作台预览和完整合成，不影响原片和纯弹幕。</string>
+    <string name="caption_error">未加载字幕，请检查网络、服务版本或转写记录是否仍可用。</string>
+    <string name="caption_export">将烧录中文字幕（%1$d 条为全片字幕数）</string>
+</resources>

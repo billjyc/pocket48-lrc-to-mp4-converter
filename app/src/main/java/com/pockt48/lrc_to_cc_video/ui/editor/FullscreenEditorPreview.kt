@@ -92,7 +92,7 @@ internal fun FullscreenEditorPreview(
     onEvent: (EditorUiEvent) -> Unit = {},
 ) {
     ObservePreviewClip(state, playback)
-    val style = state.previewStyle
+    val style = state.monitorStyle
     val asset = state.video?.takeIf { it.available }
     RunVideoAsset(
         player = videoPlayer,

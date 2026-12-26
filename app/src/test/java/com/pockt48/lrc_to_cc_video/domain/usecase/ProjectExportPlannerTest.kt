@@ -1,5 +1,7 @@
 package com.pockt48.lrc_to_cc_video.domain.usecase
 
+import com.pockt48.lrc_to_cc_video.data.export.ProjectExportQueueCodec
+import com.pockt48.lrc_to_cc_video.data.export.ProjectExportQueueRecord
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.ConcatenatedPlan
 import com.pockt48.lrc_to_cc_video.domain.model.Delivery
@@ -11,8 +13,11 @@ import com.pockt48.lrc_to_cc_video.domain.model.ExportScope
 import com.pockt48.lrc_to_cc_video.domain.model.OutputPreferences
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectClip
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectClipRules
+import com.pockt48.lrc_to_cc_video.domain.model.ProjectExportBatch
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectExportChoice
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectExportPreviewItem
+import com.pockt48.lrc_to_cc_video.domain.model.SpeechCue
+import com.pockt48.lrc_to_cc_video.domain.model.SpeechTrack
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess
 import com.pockt48.lrc_to_cc_video.domain.model.VideoMetadata
@@ -88,6 +93,31 @@ class ProjectExportPlannerTest {
         frameRateAuthorized = frameRateAuthorized,
         accessibleDurationUs = 60_000_000L,
     )
+
+    @Test
+    fun speechOnlyBurnsInCompositionAndFollowsSourceTimeAcrossCuts() {
+        val track = SpeechTrack(listOf(SpeechCue(2000, 3000, "早"), SpeechCue(10000, 12000, "晚")))
+        val editor = input(
+            style = VideoStyle(speech = track, offsetMs = 2000),
+            clips = listOf(clip("b", "晚", 10_000_000, 13_000_000), clip("a", "早", 2_000_000, 5_000_000)),
+        )
+        for (content in listOf(ExportContent.SourceOnly, ExportContent.PureDanmu)) {
+            val choice = ProjectExportChoice(content, ExportScope.Full, Delivery.Separate)
+            assertNull(planner.buildSinglePlan(editor, choice).style.speech)
+        }
+        val choice = ProjectExportChoice(ExportContent.Composition, ExportScope.Selected, Delivery.Concatenate)
+        val merged = planner.buildSinglePlan(editor, choice)
+        val timeline = requireNotNull(merged.concatenation)
+        val speech = requireNotNull(merged.style.speech)
+        assertEquals("晚", speech.at(requireNotNull(timeline.sourceTimeUs(0)))?.text)
+        assertNull(speech.at(requireNotNull(timeline.sourceTimeUs(2_500_000))))
+        assertEquals("早", speech.at(requireNotNull(timeline.sourceTimeUs(3_000_000)))?.text)
+        val spec = planner.buildBatchSpec(editor, choice.copy(delivery = Delivery.Separate), "batch", 1L)
+        val batch = ProjectExportBatch("batch", editor.projectId, ExportContent.Composition, Delivery.Separate)
+        val json = ProjectExportQueueCodec.encode(ProjectExportQueueRecord(spec, batch))
+        val saved = requireNotNull(ProjectExportQueueCodec.decode(json)).spec
+        assertEquals(track, planner.buildPlanForSpec(saved, saved.items.first(), video).style.speech)
+    }
 
     @Test
     fun availableContentsAndScopesFollowProjectCapabilities() {

@@ -39,6 +39,7 @@ import com.pockt48.lrc_to_cc_video.data.export.CommentRenderer
 import com.pockt48.lrc_to_cc_video.data.export.ExportEncoderCapture
 import com.pockt48.lrc_to_cc_video.data.export.ExportEncoderControl
 import com.pockt48.lrc_to_cc_video.data.export.ExportForegroundInterruptedException
+import com.pockt48.lrc_to_cc_video.data.export.SpeechRenderer
 import com.pockt48.lrc_to_cc_video.data.export.scanAvcSurfaceEncoders
 import com.pockt48.lrc_to_cc_video.data.image.BackgroundImageFiles
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
@@ -126,7 +127,7 @@ internal class Media3ExportEngine @Inject constructor(
             }
         }
         try {
-            val region = style.commentBounds
+            val region = style.renderCommentBounds
             val renderer = CommentRenderer(plan.timeline, style, region.width, region.height)
             val overlay = DanmuOverlay(renderer, region, plan.clip.startUs)
                 .apply { setCanvasSize(style.size.width, style.size.height) }
@@ -228,9 +229,11 @@ internal class Media3ExportEngine @Inject constructor(
                     videoStartUs = prerollStartUs(video.uri, plan.clip.startUs),
                 )
             }
-            val region = style.commentBounds
+            val region = style.renderCommentBounds
             val renderer = CommentRenderer(plan.timeline, style, region.width, region.height)
-            val overlay = DanmuOverlay(renderer, region, plan.clip.startUs)
+            val overlay = DanmuOverlay(
+                renderer, region, plan.clip.startUs, style.speech?.let { SpeechRenderer(style) },
+            )
                 .apply { setCanvasSize(style.size.width, style.size.height) }
             val composition = composition(
                 plan = compositionPlan,
@@ -283,7 +286,7 @@ internal class Media3ExportEngine @Inject constructor(
             }
         }
         try {
-            val region = style.commentBounds
+            val region = style.renderCommentBounds
             val renderers = concatenated.segments.map { segment ->
                 val clip = com.pockt48.lrc_to_cc_video.domain.model.ExportClip(
                     startUs = segment.startUs,
@@ -293,7 +296,9 @@ internal class Media3ExportEngine @Inject constructor(
                 )
                 segment to CommentRenderer(clip.comments(plan.timeline), style, region.width, region.height)
             }
-            val overlay = ConcatenatedDanmuOverlay(renderers, region, concatenated)
+            val overlay = ConcatenatedDanmuOverlay(
+                renderers, region, concatenated, style.speech?.let { SpeechRenderer(style) },
+            )
                 .apply { setCanvasSize(style.size.width, style.size.height) }
             if (video == null) {
                 // 纯弹幕合并：单张背景图片作为时钟，由弹幕层按全局 PTS 映射各段弹幕。
@@ -809,6 +814,7 @@ internal class Media3ExportEngine @Inject constructor(
         private val renderer: CommentRenderer,
         private val region: PixelBounds,
         private val exportStartUs: Long,
+        private val speech: SpeechRenderer? = null,
     ) : CanvasOverlay(false), ProgressOverlay {
         @Volatile override var renderedUs: Long = -1L
             private set
@@ -819,6 +825,7 @@ internal class Media3ExportEngine @Inject constructor(
             canvas.translate(region.left.toFloat(), region.top.toFloat())
             renderer.draw(canvas, exportStartUs + presentationTimeUs, CommentRenderer.TRANSPARENT)
             canvas.restore()
+            speech?.prepare(exportStartUs + presentationTimeUs)?.draw(canvas)
             renderedUs = presentationTimeUs
         }
     }
@@ -827,6 +834,7 @@ internal class Media3ExportEngine @Inject constructor(
         private val renderers: List<Pair<com.pockt48.lrc_to_cc_video.domain.model.ConcatenatedSegment, CommentRenderer>>,
         private val region: PixelBounds,
         private val plan: com.pockt48.lrc_to_cc_video.domain.model.ConcatenatedPlan,
+        private val speech: SpeechRenderer?,
     ) : CanvasOverlay(false), ProgressOverlay {
         @Volatile override var renderedUs: Long = -1L
             private set
@@ -843,6 +851,7 @@ internal class Media3ExportEngine @Inject constructor(
                     renderer.draw(canvas, sourceTimeUs, CommentRenderer.TRANSPARENT)
                     canvas.restore()
                 }
+                speech?.prepare(sourceTimeUs)?.draw(canvas)
             }
             renderedUs = presentationTimeUs
         }

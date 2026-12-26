@@ -16,6 +16,8 @@ import com.pockt48.lrc_to_cc_video.domain.model.ProjectExportBatchSpec
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectExportItem
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectExportItemSpec
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectExportItemStatus
+import com.pockt48.lrc_to_cc_video.domain.model.SpeechCue
+import com.pockt48.lrc_to_cc_video.domain.model.SpeechTrack
 import com.pockt48.lrc_to_cc_video.domain.model.TextFormat
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFitMode
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
@@ -214,6 +216,11 @@ internal object ProjectExportQueueCodec {
         put("videoFitMode", style.videoFitMode.name)
         put("videoKeepAudio", style.videoKeepAudio)
         put("scaleLongEdge", style.textScaleByLongEdge)
+        style.speech?.let { track ->
+            put("speech", JSONArray().apply {
+                for (cue in track.cues) put(JSONArray().put(cue.startMs).put(cue.endMs).put(cue.text))
+            })
+        }
         style.customBackground?.let { background ->
             put("customBackground", JSONObject().apply {
                 put("imageId", background.image.id)
@@ -241,6 +248,12 @@ internal object ProjectExportQueueCodec {
         }
         return VideoStyle(
             size = size,
+            speech = if (raw.has("speech")) raw.getJSONArray("speech").let { list ->
+                SpeechTrack(List(list.length()) { index ->
+                    val cue = list.getJSONArray(index)
+                    SpeechCue(cue.getLong(0), cue.getLong(1), cue.getString(2))
+                })
+            } else null,
             background = raw.optInt("background", VideoStyle.GREEN),
             text = DanmuTextStyle(
                 fontSizePx = raw.optInt("fontSize", 26),

@@ -1,14 +1,20 @@
 package com.pockt48.lrc_to_cc_video.data.export.engine
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import androidx.media3.common.util.UnstableApi
 import androidx.test.platform.app.InstrumentationRegistry
+import com.pockt48.lrc_to_cc_video.data.export.SpeechRenderer
 import com.pockt48.lrc_to_cc_video.domain.model.ExportClip
 import com.pockt48.lrc_to_cc_video.domain.model.ExportPlan
 import com.pockt48.lrc_to_cc_video.domain.model.NormalizedRect
 import com.pockt48.lrc_to_cc_video.domain.model.PictureBounds
 import com.pockt48.lrc_to_cc_video.domain.model.PixelBounds
+import com.pockt48.lrc_to_cc_video.domain.model.SpeechCue
+import com.pockt48.lrc_to_cc_video.domain.model.SpeechTrack
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFitMode
 import com.pockt48.lrc_to_cc_video.domain.model.VideoMetadata
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
@@ -139,6 +145,53 @@ class VideoRegionExportTest {
         mode = VideoFitMode.Fit,
         source = landscapeMetadata,
     )
+
+    @Test
+    fun speechPreviewAndClippedMp4ShareTimeAndPosition() {
+        dir.mkdirs()
+        val input = File(dir, metadata.displayName)
+        instrumentation.context.assets.open("video/${metadata.displayName}").use { stream ->
+            input.outputStream().use { stream.copyTo(it) }
+        }
+        val output = File(dir, "captions.mp4")
+        val style = VideoStyle(
+            size = VideoSize.LANDSCAPE_MEDIUM, background = VideoStyle.BLUE, videoKeepAudio = false,
+            speech = SpeechTrack(listOf(SpeechCue(600, 1250, "同步中文字幕"))),
+        )
+        val plan = ExportPlan(emptyList(), style, ExportClip(500_000, 2_000_000, keepContext = false))
+        runBlocking {
+            Media3ExportEngine(context).encodeComposition(
+                file = output, plan = plan, video = CompositionVideo(Uri.fromFile(input), metadata), images = null,
+            ) {}
+        }
+        val preview = SpeechRenderer(style)
+        val retriever = MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(output.path)
+            assertEquals("1280", retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH))
+            assertEquals("720", retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT))
+            val reference = Bitmap.createBitmap(1280, 720, Bitmap.Config.ARGB_8888)
+            requireNotNull(preview.prepare(800_000)).draw(Canvas(reference))
+            assertTrue(preview.prepare(1_500_000) == null)
+            val pixels = mutableListOf<Pair<Int, Int>>()
+            for (y in 500 until 720) for (x in 380 until 900) {
+                if (reference.getPixel(x, y) == Color.WHITE) pixels.add(x to y)
+            }
+            assertTrue(pixels.size > 100)
+            fun matching(timeUs: Long): Int {
+                val frame = requireNotNull(retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST))
+                return pixels.count { (x, y) ->
+                    val px = frame.getPixel(x, y)
+                    minOf(Color.red(px), Color.green(px), Color.blue(px)) > 165
+                }.also { frame.recycle() }
+            }
+            assertTrue("字幕应随裁剪起点前移", matching(300_000) > pixels.size / 2)
+            assertTrue("字幕结束后不应残留", matching(1_000_000) < pixels.size / 10)
+            reference.recycle()
+        } finally {
+            retriever.release()
+        }
+    }
 
     private fun export(
         name: String,

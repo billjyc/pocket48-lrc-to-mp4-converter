@@ -55,7 +55,7 @@ internal fun rememberMonitorFrame(
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val geometry = remember(style) { style.copy(text = DanmuTextStyle()) }
     val renderer = remember(timeline, geometry, createPreview) { createPreview(timeline, style) }
-    val frame = remember(createPreview, style.size, style.customBackground?.image) { mutableStateOf<PreviewFrame?>(null) }
+    val frame = remember(createPreview, style.size, style.customBackground?.image, style.speech) { mutableStateOf<PreviewFrame?>(null) }
     val readTime = androidx.compose.runtime.rememberUpdatedState(timeUs)
     val readText = androidx.compose.runtime.rememberUpdatedState(style.text)
     LaunchedEffect(lifecycle, renderer) {

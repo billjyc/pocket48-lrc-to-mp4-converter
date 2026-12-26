@@ -428,6 +428,7 @@ internal fun EditorWorkspaceScreen(
                                             onStartAnalysis = if (aiState?.serviceEnabled == true) requestAnalyze else null,
                                             onOpenSettings = onOpenAiSettings,
                                             onAiEvent = onAiEvent,
+                                            onCaptions = { onEvent(EditorUiEvent.SetCaptions(it)) },
                                         ),
                                     )
                                 }
@@ -607,7 +608,7 @@ private fun WorkspacePreview(
 ) {
     val asset = state.video?.takeIf { it.available }
     val player = videoPlayer
-    val previewStyle = state.previewStyle
+    val previewStyle = state.monitorStyle
     val dragging = state.dragStyle != null
     var resumeAfterDrag by remember(state.projectId, asset?.id) { mutableStateOf(false) }
     LaunchedEffect(dragging) {

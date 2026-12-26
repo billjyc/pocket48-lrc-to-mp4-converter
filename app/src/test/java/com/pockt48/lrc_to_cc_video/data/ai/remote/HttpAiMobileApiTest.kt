@@ -32,6 +32,43 @@ class HttpAiMobileApiTest {
     private val server: AiServiceAddress = AiTestFixtures.server
 
     @Test
+    fun captionsUseAuthenticatedCursorAndHalfOpenSourceTime() = runTest {
+        transport.responder = { request ->
+            assertEquals("GET", request.method)
+            assertEquals("Bearer token", request.header("Authorization"))
+            assertEquals("/api/mobile/v1/analysis-jobs/demo/captions", request.url.encodedPath)
+            val first = request.url.queryParameter("after") == "-1"
+            val start = if (first) 100 else 1100
+            AiHttpResponse(
+                200,
+                """{"job_id":"demo","version":3,"next_after":${if (first) 127 else -1},"cues":[{"start_ms":$start,"end_ms":${start+1000},"text":"文字$start"}]}""",
+            )
+        }
+        val track = api.captions(server, "token", "demo").requireSuccess()
+        assertEquals(listOf("-1", "127"), transport.requests.map { it.url.queryParameter("after") })
+        assertNull(track.at(99_999))
+        assertEquals("文字100", track.at(100_000)?.text)
+        assertEquals("文字100", track.at(1_099_999)?.text)
+        assertEquals("文字1100", track.at(1_100_000)?.text)
+        assertNull(track.at(2_100_000))
+    }
+
+    @Test
+    fun captionsRejectOtherJobAndChangingVersions() = runTest {
+        val cue = """{"start_ms":0,"end_ms":1000,"text":"你好"}"""
+        transport.responder = {
+            AiHttpResponse(200, """{"job_id":"other","version":1,"next_after":-1,"cues":[$cue]}""")
+        }
+        assertTrue(api.captions(server, "t", "demo").requireFailure() is AiFailure.InvalidResponse)
+        transport.responder = { req ->
+            val first = req.url.queryParameter("after") == "-1"
+            val secondCue = """{"start_ms":1000,"end_ms":2000,"text":"再见"}"""
+            AiHttpResponse(200, """{"job_id":"demo","version":${if (first) 1 else 2},"next_after":${if (first) 127 else -1},"cues":[${if (first) cue else secondCue}]}""")
+        }
+        assertTrue(api.captions(server, "t", "demo").requireFailure() is AiFailure.InvalidResponse)
+    }
+
+    @Test
     fun highlightReviewEndpointsUseExactPathsAuthAndIdempotency() = runTest {
         transport.responder = { request ->
             if (request.method == "GET") {

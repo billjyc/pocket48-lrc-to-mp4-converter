@@ -182,7 +182,7 @@ internal object ProjectExportRules {
 
     /** 统一的有效样式：原片剪辑关闭背景/弹幕装饰并按整画布等比适应；片段导出不锁定项目显式短时长。 */
     fun effectiveStyle(input: ProjectExportInput, choice: ProjectExportChoice): VideoStyle {
-        var style = input.style
+        var style = if (choice.content == ExportContent.Composition) input.style else input.style.copy(speech = null)
         if (choice.content == ExportContent.SourceOnly) {
             style = style.copy(
                 customBackground = null,

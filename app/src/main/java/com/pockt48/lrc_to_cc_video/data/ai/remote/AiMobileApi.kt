@@ -10,6 +10,7 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewBatchUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewSnapshot
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateJobRequest
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiFailure
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobStatus
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLiveLookup
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLoginRequest
@@ -17,6 +18,7 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReanalysisRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiServiceAddress
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadGrant
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiVerifiedUpload
+import com.pockt48.lrc_to_cc_video.domain.model.SpeechTrack
 
 /**
  * 移动业务 API 契约（`/api/mobile/v1`）。业务令牌只在本接口实现中作为 Bearer 使用，
@@ -94,6 +96,12 @@ internal interface AiMobileApi {
         idempotencyKey: String,
         request: AiReanalysisRequest,
     ): AiCallResult<AiJobStatus>
+
+    suspend fun captions(
+        server: AiServiceAddress,
+        accessToken: String,
+        jobId: String,
+    ): AiCallResult<SpeechTrack> = AiCallResult.Failure(AiFailure.CapabilityDisabled("captions"))
 
     suspend fun highlightReviews(
         server: AiServiceAddress,

@@ -110,6 +110,12 @@ internal fun EditorScreen(
     val state by model.uiState.collectAsStateWithLifecycle()
     val templateState by templates.uiState.collectAsStateWithLifecycle()
     val aiState by aiWorkspace.uiState.collectAsStateWithLifecycle()
+    val captionKey = state.captionBinding(aiState)
+    LaunchedEffect(captionKey, state.captions?.binding) {
+        if (state.captions != null && state.captions?.binding != captionKey) {
+            model.onEvent(EditorUiEvent.SetCaptions(null))
+        }
+    }
     val projectLiveId = state.aiProjectLiveId()
     var askedNotifications by rememberSaveable { mutableStateOf(false) }
 

@@ -116,6 +116,8 @@ internal data class VideoStyle(
     val videoKeepAudio: Boolean = true,
     /** null 保留旧草稿规则，换图后固定在换图前的缩放基准。 */
     val textScaleByLongEdge: Boolean? = null,
+    /** Only attached to monitor and export snapshots, never a template/default. */
+    val speech: SpeechTrack? = null,
 ) {
     val nickname get() = text.nicknameColor
     val bodyColor get() = text.messageColor
@@ -125,6 +127,15 @@ internal data class VideoStyle(
     val scale get() = if (textScaleByLongEdge ?: (customBackground != null)) maxOf(size.width, size.height) / 1280f else size.width / 1280f
     val commentBounds get() = customBackground?.let { it.image.fit(size).project(it.region) }
         ?: PictureBounds(0f, 0f, size.width.toFloat(), size.height.toFloat()).project(solidRegion)
+
+    /** Keep the default bottom-up comment stack clear of the speech band.
+     * Explicit editor regions are user-positioned and retain their geometry. */
+    val renderCommentBounds: PixelBounds
+        get() {
+            val region = commentBounds
+            if (speech == null || limitsRowsToRegion || videoRegion != NormalizedRect.Full) return region
+            return region.copy(bottom = (size.height * 0.76f).toInt())
+        }
 
     /** 弹幕区域的归一化边界，用于区域编辑页画参考框。 */
     val commentRegion get() = customBackground?.region ?: solidRegion

@@ -307,6 +307,24 @@ internal fun AiPanelResultContent(
             val problem = ai.job.actionMessage ?: ai.job.syncError ?: ai.job.status?.error?.message
             MediaLabel(problem ?: stringResource(R.string.ai_panel_result_source_line, AiFormat.time(result.durationMs), identity.version))
         }
+        val binding = state.captionBinding(ai)
+        if (binding != null && callbacks.onCaptions != null) {
+            val captions = state.captions?.takeIf { it.binding == binding }
+            val active = captions?.track != null
+            MediaPanelRow(Modifier.testTag("ai-panel-captions")) {
+                val labelId = when {
+                    captions?.loading == true -> R.string.caption_loading
+                    active -> R.string.caption_disable
+                    captions?.failed == true -> R.string.caption_retry
+                    else -> R.string.caption_enable
+                }
+                MediaAction(
+                    stringResource(labelId), "ai-panel-toggle-captions",
+                    enabled = captions?.loading != true && !state.exportInProgress,
+                ) { callbacks.onCaptions(if (active) null else binding) }
+                MediaLabel(stringResource(if (captions?.failed == true) R.string.caption_error else R.string.caption_scope))
+            }
+        }
         MediaPanelRow(Modifier.testTag("ai-panel-result-overview")) {
             MediaAction(stringResource(R.string.media_summary), "ai-panel-open-summary", primary = true) {
                 open(AiResultTab.Summary)

@@ -23,7 +23,7 @@ internal data class AiPanelCallbacks(
     val onOpenSettings: (() -> Unit)? = null,
     /** 面板内授权、进度、取消、重试与结果同步事件；全部转发到既有 AI ViewModel，不在此实现业务。 */
     val onAiEvent: ((AiEvent) -> Unit)? = null,
-
+    val onCaptions: ((CaptionBinding?) -> Unit)? = null,
 )
 
 /** AI 面板任务归属：只有账号、项目与素材绑定均匹配时才展示任务、结果和错误。 */

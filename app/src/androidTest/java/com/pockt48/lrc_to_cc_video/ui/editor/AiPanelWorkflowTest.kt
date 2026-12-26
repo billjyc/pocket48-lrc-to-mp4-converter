@@ -39,6 +39,8 @@ import com.pockt48.lrc_to_cc_video.domain.model.LrcDocument
 import com.pockt48.lrc_to_cc_video.domain.model.Panel
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadProgress
 import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadStage
+import com.pockt48.lrc_to_cc_video.domain.model.SpeechCue
+import com.pockt48.lrc_to_cc_video.domain.model.SpeechTrack
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAsset
 import com.pockt48.lrc_to_cc_video.domain.model.VideoAssetAccess
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
@@ -486,6 +488,35 @@ class AiPanelWorkflowTest {
         compose.onNodeWithTag("ai-panel-retry-highlights").performClick()
         compose.waitForIdle()
         assertTrue("重试进行中不得重复提交", events.isEmpty())
+    }
+
+    @Test
+    fun captionsRequireMatchingVideoAndOnlyLoadOnRequest() {
+        val editorState = mutableStateOf(editor())
+        val ai = mutableStateOf(bound(AiTestStates.resultsState(), editorState.value))
+        val binding = requireNotNull(editorState.value.captionBinding(ai.value))
+        val requests = mutableListOf<CaptionBinding?>()
+        setPanel(editorState, ai, callbacks().copy(onCaptions = { requests += it }))
+        val toggle = compose.onNodeWithTag("ai-panel-toggle-captions")
+        toggle.performScrollTo().assertIsEnabled()
+        assertTrue(requests.isEmpty())
+        toggle.performClick()
+        assertEquals(listOf(binding), requests)
+        compose.runOnIdle {
+            editorState.value = editor().copy(captions = EditorCaptions(binding))
+        }
+        toggle.assertIsNotEnabled()
+        val track = SpeechTrack(listOf(SpeechCue(0, 1000, "字幕")))
+        compose.runOnIdle {
+            editorState.value = editor().copy(captions = EditorCaptions(binding, track))
+        }
+        toggle.performScrollTo().assertIsEnabled().performClick()
+        assertEquals(listOf(binding, null), requests)
+        compose.runOnIdle {
+            editorState.value = editorState.value.copy(video = editorVideo.copy(fingerprint = "different"))
+            assertEquals(null, editorState.value.monitorStyle.speech)
+        }
+        toggle.assertDoesNotExist()
     }
 
     @Test

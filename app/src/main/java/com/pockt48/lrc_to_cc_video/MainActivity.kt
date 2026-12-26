@@ -10,6 +10,7 @@ import android.os.PowerManager
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.withSave
 import com.pockt48.lrc_to_cc_video.data.export.BackgroundComposition
+import com.pockt48.lrc_to_cc_video.data.export.SpeechRenderer
 import com.pockt48.lrc_to_cc_video.data.image.BackgroundImageFiles
 import com.pockt48.lrc_to_cc_video.ui.editor.CustomTemplateViewModel
 import javax.inject.Inject
@@ -171,9 +172,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun createPreview(timeline: List<Comment>, style: VideoStyle): PreviewPainter {
+        val speech = style.speech?.let { SpeechRenderer(style) }
         val picture = style.customBackground
         val composition = picture?.let { BackgroundComposition(it, style.size) }
-        val region = style.commentBounds
+        val region = style.renderCommentBounds
         val renderer = if (region.width > 0 && region.height > 0) CommentRenderer(timeline, style, region.width, region.height)
             else null
         var image: android.graphics.Bitmap? = null
@@ -197,9 +199,13 @@ class MainActivity : ComponentActivity() {
                 }
                 val backgroundImage = image
                 val lastPreview = cached
-                val frame = if (!textChanged && lastPreview != null && renderer?.needsRedraw(previousUs, timeUs) != true) {
+                val frame = if (!textChanged && lastPreview != null &&
+                    style.speech?.at(previousUs) === style.speech?.at(timeUs) &&
+                    renderer?.needsRedraw(previousUs, timeUs) != true
+                ) {
                     lastPreview
                 } else {
+                    val caption = speech?.prepare(timeUs)
                     val rows = renderer?.prepare(timeUs).orEmpty()
                     object : PreviewFrame {
                         override fun draw(canvas: android.graphics.Canvas, mock: Boolean) {
@@ -222,6 +228,7 @@ class MainActivity : ComponentActivity() {
                                 translate(region.left.toFloat(), region.top.toFloat())
                                 renderer?.drawPrepared(this, rows, CommentRenderer.TRANSPARENT)
                             }
+                            caption?.draw(canvas)
                         }
                     }.also { cached = it }
                 }

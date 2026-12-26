@@ -162,6 +162,7 @@ internal data class EditorUiState(
     val exportError: String? = null,
     val ready: Boolean = false,
     val style: VideoStyle = VideoStyle(),
+    val captions: EditorCaptions? = null,
     val offsetInput: String = "0",
     val durationInput: String = "",
     val offsetError: Boolean = false,
@@ -234,6 +235,8 @@ internal data class EditorUiState(
     val renderResult get() = (export as? ExportState.Saved)?.takeIf {
         !submitting && !awaitingPermission && exportError == null && projectExportError == null
     }
+    val speechTrack get() = captions?.takeIf { it.binding.matches(this) }?.track
+    val monitorStyle get() = previewStyle.copy(speech = speechTrack)
     val previewStyle get() = trial?.takeIf { it.project == projectId }?.style ?: dragStyle ?: style
     val canImport get() = ready && !loading && !updatingProject && !exportInProgress
 
@@ -301,6 +304,7 @@ internal sealed interface EditorUiEvent {
     data class RenameProject(val name: String, val recentSource: CommentSource? = null) : EditorUiEvent
     data object DeleteCurrentProject : EditorUiEvent
     data class DeleteRecentProject(val source: CommentSource) : EditorUiEvent
+    data class SetCaptions(val binding: CaptionBinding?) : EditorUiEvent
     data object ResetStyle : EditorUiEvent
     data class SolidBackgroundChanged(val color: Int) : EditorUiEvent
     data class PickCanvasTab(val tab: CanvasTab) : EditorUiEvent

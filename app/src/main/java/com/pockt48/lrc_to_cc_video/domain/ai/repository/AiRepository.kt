@@ -10,6 +10,7 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewBatchUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewSnapshot
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCloudReviewUpdate
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiCreateJobRequest
+import com.pockt48.lrc_to_cc_video.domain.ai.model.AiFailure
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobSnapshot
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiJobStatus
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiLiveLookup
@@ -20,6 +21,7 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiSessionState
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadGrant
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiVerifiedUpload
 import com.pockt48.lrc_to_cc_video.domain.ai.model.StoredAiCredentials
+import com.pockt48.lrc_to_cc_video.domain.model.SpeechTrack
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -74,6 +76,10 @@ internal interface AiRepository {
         operationId: String,
         request: AiReanalysisRequest,
     ): AiCallResult<AiJobStatus>
+
+    /** 只读获取已发布字幕，不创建付费任务。 */
+    suspend fun captions(scope: AiAccountScope, jobId: String): AiCallResult<SpeechTrack> =
+        AiCallResult.Failure(AiFailure.CapabilityDisabled("captions"))
 
     /** 读取当前账号范围下的本地快照；离线可用，未登录或跨账号返回 null。 */
     suspend fun jobSnapshot(jobId: String): AiJobSnapshot?

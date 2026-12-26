@@ -19,6 +19,7 @@ import com.pockt48.lrc_to_cc_video.domain.ai.model.AiReanalysisRequest
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiServiceAddress
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiUploadGrant
 import com.pockt48.lrc_to_cc_video.domain.ai.model.AiVerifiedUpload
+import com.pockt48.lrc_to_cc_video.domain.model.SpeechTrack
 
 /**
  * 真实网络调用边界门禁。
@@ -130,6 +131,13 @@ internal class GatedAiMobileApi(
         request: AiReanalysisRequest,
     ): AiCallResult<AiJobStatus> =
         if (permits(server)) delegate.reanalyzeHighlights(server, accessToken, jobId, idempotencyKey, request) else disabled
+
+    override suspend fun captions(
+        server: AiServiceAddress,
+        accessToken: String,
+        jobId: String,
+    ): AiCallResult<SpeechTrack> =
+        if (permits(server)) delegate.captions(server, accessToken, jobId) else disabled
 
     override suspend fun highlightReviews(
         server: AiServiceAddress,
