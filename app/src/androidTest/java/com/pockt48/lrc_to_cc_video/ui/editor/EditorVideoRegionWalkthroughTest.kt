@@ -29,8 +29,6 @@ import com.pockt48.lrc_to_cc_video.domain.model.VideoFitMode
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.usecase.PrepareExportUseCase
-import java.io.File
-import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -40,6 +38,8 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
+import java.util.UUID
 
 /**
  * UX-02 应用级走查：把真实的 [ExoVideoPlayer] 与真实素材接进工作台和全屏预览，
@@ -129,6 +129,21 @@ class EditorVideoRegionWalkthroughTest {
                 timeline = editor.timeline, style = editor.style, video = editor.video, mode = editor.effectiveExportMode,
             )
             assertEquals(NormalizedRect.Full, plan.style.videoRegion)
+        }
+    }
+
+    @Test
+    fun linkedVideoPansDirectlyWithoutOpeningLayout() {
+        editor = editor.copy(panel = Panel.Video, canvasTab = CanvasTab.Background)
+        show()
+        compose.onNodeWithTag("video-pan").performTouchInput {
+            down(center)
+            moveTo(center + Offset(width * .15f, 0f))
+            up()
+        }
+        compose.runOnIdle {
+            assertTrue(commits.single().left > .1f)
+            assertEquals(NormalizedRect.Full.width, editor.style.videoRegion.width, .001f)
         }
     }
 
@@ -325,13 +340,6 @@ class EditorVideoRegionWalkthroughTest {
                     onGenerate = {},
                     onFullscreen = { fullscreen = true },
                     canvasPanel = { CanvasPanel(editor, pickImage = {}, event = ::onEvent) },
-                    canvasOverlay = { _, _ ->
-                        CanvasRegionOverlay(
-                            editor.style, editor.previewStyle, video = true,
-                            onDrag = { editor = editor.copy(dragStyle = it) },
-                            commit = { onEvent(EditorUiEvent.StyleChanged(it)) },
-                        )
-                    },
                     videoPlayer = player,
                 )
             }

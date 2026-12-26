@@ -5,22 +5,26 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pockt48.lrc_to_cc_video.domain.model.Appearance
 import com.pockt48.lrc_to_cc_video.domain.model.DanmuTextStyle
-import com.pockt48.lrc_to_cc_video.domain.model.ProjectDefaults
 import com.pockt48.lrc_to_cc_video.domain.model.OutputPreferences
+import com.pockt48.lrc_to_cc_video.domain.model.ProjectDefaults
+import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.repository.AppPreferencesRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.GalleryVideos
 import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 internal enum class PreferencesStatus { Ready, Loading, Saving, Saved, ReadFailed, SaveFailed }
 
 internal enum class DefaultsScope { Text, Picture }
+
+private fun ProjectDefaults.withStyleOf(other: ProjectDefaults) =
+    copy(text = other.text, visible = other.visible, row = other.row, animationMs = other.animationMs)
 
 internal data class AppSettingsUiState(
     val appearance: Appearance = Appearance.Dark,
@@ -35,7 +39,7 @@ internal data class AppSettingsUiState(
     fun isDirty(scope: DefaultsScope): Boolean {
         val saved = savedDefaults ?: return false
         return when (scope) {
-            DefaultsScope.Text -> defaults.text != saved.text
+            DefaultsScope.Text -> saved.withStyleOf(defaults) != saved
             DefaultsScope.Picture -> defaults.background != saved.background || defaults.size != saved.size
         }
     }
@@ -76,7 +80,9 @@ internal class AppSettingsViewModel @Inject constructor(
         }
     }
 
-    fun changeText(text: DanmuTextStyle) = changeDefaults { it.copy(text = text) }
+    fun changeStyle(style: VideoStyle) = changeDefaults { it.withStyleOf(ProjectDefaults.fromLegacy(style)) }
+
+    fun restoreStyle() = changeDefaults { it.withStyleOf(ProjectDefaults()) }
 
     fun changeDefaults(change: (ProjectDefaults) -> ProjectDefaults) {
         state.update {
@@ -93,7 +99,7 @@ internal class AppSettingsViewModel @Inject constructor(
 
     fun changeExportFolder(input: String) {
         val folder = input.trim()
-        if (!OutputPreferences.isValidFolder(folder) || folder == state.value.output.folder) return
+        if (!OutputPreferences.isValidDestination(folder) || folder == state.value.output.folder) return
         save {
             repository.saveExportFolder(folder)
             state.update { it.copy(output = it.output.copy(folder = folder)) }
@@ -111,7 +117,7 @@ internal class AppSettingsViewModel @Inject constructor(
         save {
             saveFields { saved ->
                 when (scope) {
-                    DefaultsScope.Text -> saved.copy(text = current.defaults.text)
+                    DefaultsScope.Text -> saved.withStyleOf(current.defaults)
                     DefaultsScope.Picture -> saved.copy(background = current.defaults.background, size = current.defaults.size)
                 }
             }

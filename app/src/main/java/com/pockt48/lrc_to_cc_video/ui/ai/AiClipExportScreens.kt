@@ -80,12 +80,12 @@ internal fun AiReviewScreen(
     val canPlay = videoPlayer != null && asset != null && state.preview.prepared && !state.preview.sourceMissing
     val emptyStatus = remember { MutableStateFlow(VideoPlayerStatus()) }
     val playerStatus by (videoPlayer?.status ?: emptyStatus).collectAsStateWithLifecycle()
-    var seeked by remember(asset?.id, target?.startMs) { mutableStateOf(false) }
+    var seeked by remember(videoPlayer, asset?.playbackKey, target?.startMs, canPlay) { mutableStateOf(false) }
     val selectedRange = target?.let { it.startMs to it.endMs }
     val surfaceView = remember { mutableStateOf<TextureView?>(null) }
     PauseVideoOnBackground(videoPlayer)
 
-    LaunchedEffect(videoPlayer, asset?.id, canPlay) {
+    LaunchedEffect(videoPlayer, asset?.playbackKey, canPlay) {
         if (videoPlayer == null) return@LaunchedEffect
         if (canPlay && asset != null) {
             videoPlayer.setMuted(false)
@@ -94,7 +94,8 @@ internal fun AiReviewScreen(
             videoPlayer.pause()
         }
     }
-    LaunchedEffect(videoPlayer, playerStatus.canPlay, asset?.id, selectedRange) {
+    // 编辑器复用的播放器可能早已就绪，原片校验完成时也必须触发首次定位。
+    LaunchedEffect(videoPlayer, playerStatus.canPlay, canPlay, asset?.playbackKey, selectedRange) {
         if (videoPlayer != null && playerStatus.canPlay && !seeked && canPlay && selectedRange != null) {
             videoPlayer.seekTo(AiHighlightRules.seekPositionUs(selectedRange.first))
             videoPlayer.pause()

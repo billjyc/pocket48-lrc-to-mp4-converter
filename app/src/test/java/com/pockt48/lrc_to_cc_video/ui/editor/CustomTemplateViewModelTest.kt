@@ -5,6 +5,7 @@ import com.pockt48.lrc_to_cc_video.domain.model.CustomBackground
 import com.pockt48.lrc_to_cc_video.domain.model.CustomVideoTemplate
 import com.pockt48.lrc_to_cc_video.domain.model.NormalizedRect
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
+import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.domain.repository.CustomTemplates
 import kotlinx.coroutines.Dispatchers
@@ -122,13 +123,15 @@ class CustomTemplateViewModelTest {
 
     @Test
     fun solidEditingCanSaveAndReceiveExternalTemplateUpdates() = exercise { model, repository ->
-        model.onEvent(CustomTemplateEvent.Begin(VideoStyle(offsetMs = 200, durationMs = 1200), fresh = true))
+        model.onEvent(CustomTemplateEvent.Begin(VideoStyle(visible = 7, row = 82, offsetMs = 200, durationMs = 1200), fresh = true))
         advanceUntilIdle()
         model.onEvent(CustomTemplateEvent.RegionChanged(NormalizedRect.Default))
         model.onEvent(CustomTemplateEvent.Save("纯色"))
         advanceUntilIdle()
         val solid = repository.templates.single { it.name == "纯色" }
-        assertEquals(VideoStyle(solidRegion = NormalizedRect.Default), solid.style)
+        assertEquals(VideoStyle(size = VideoSize.LANDSCAPE_MEDIUM, solidRegion = NormalizedRect.Default), solid.style)
+        assertEquals(4, solid.style.visible)
+        assertEquals(34, solid.style.row)
         assertEquals("纯色", model.uiState.value.editingName)
         repository.templates = listOf(solid)
         repository.changes.emit(Unit)

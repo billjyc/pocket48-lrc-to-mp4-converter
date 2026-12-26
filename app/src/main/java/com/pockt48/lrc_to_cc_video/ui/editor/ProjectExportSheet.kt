@@ -1,12 +1,18 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
@@ -17,11 +23,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -33,8 +37,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.pockt48.lrc_to_cc_video.R
+import com.pockt48.lrc_to_cc_video.domain.model.ClipExportContract
 import com.pockt48.lrc_to_cc_video.domain.model.Delivery
-import com.pockt48.lrc_to_cc_video.domain.model.ExportAudioTrack
 import com.pockt48.lrc_to_cc_video.domain.model.ExportContent
 import com.pockt48.lrc_to_cc_video.domain.model.ExportScope
 import com.pockt48.lrc_to_cc_video.domain.model.ExportStage
@@ -50,6 +54,95 @@ import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceMessage
 import com.pockt48.lrc_to_cc_video.ui.gallery.openVideo
 import com.pockt48.lrc_to_cc_video.ui.theme.WorkspaceSpacing
 
+internal fun EditorUiState.quickExportChoice(): ProjectExportChoice {
+    val preferred = when (effectiveExportMode) {
+        com.pockt48.lrc_to_cc_video.domain.model.ExportMode.Composition -> ExportContent.Composition
+        com.pockt48.lrc_to_cc_video.domain.model.ExportMode.PureDanmu -> ExportContent.PureDanmu
+    }
+    return ProjectExportRules.defaultChoice(projectExportInput(), preferred)
+}
+
+@Composable
+internal fun SelectedClipsExportButton(
+    state: EditorUiState,
+    contract: ClipExportContract,
+    onExport: (ProjectExportChoice) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var choosing by rememberSaveable(state.projectId, contract.selectedClips) { mutableStateOf(false) }
+    val enabled = contract.hasSelected && !contract.hasInvalidSelected && state.canImport &&
+        state.trial == null && state.formValid && !state.preparingTimeline && !state.videoLoading &&
+        state.frameRateAuthorizedForExport
+    fun start(delivery: Delivery) {
+        choosing = false
+        onExport(state.quickExportChoice().copy(scope = ExportScope.Selected, delivery = delivery))
+    }
+    Button(
+        onClick = {
+            if (contract.selectedCount == 1) start(Delivery.Separate) else choosing = true
+        },
+        enabled = enabled,
+        modifier = modifier.heightIn(min = WorkspaceSpacing.touch).testTag("clips-export-selected"),
+        shape = MaterialTheme.shapes.medium,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+    ) {
+        Text(stringResource(R.string.clips_export_selected, contract.selectedCount))
+    }
+    if (!choosing || !enabled) return
+    AlertDialog(
+        onDismissRequest = { choosing = false },
+        title = { Text(stringResource(R.string.clips_export_choose)) },
+        text = {
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    stringResource(
+                        R.string.clips_export_summary, contract.selectedCount,
+                        formatExportClock(contract.totalSelectedDurationUs), contentLabel(state.quickExportChoice().content),
+                    ),
+                )
+                ClipDeliveryOption(
+                    title = deliveryLabel(Delivery.Separate),
+                    detail = stringResource(R.string.clips_export_separate_hint, contract.selectedCount),
+                    tag = "clips-export-separate",
+                ) { start(Delivery.Separate) }
+                ClipDeliveryOption(
+                    title = stringResource(R.string.clips_export_merge),
+                    detail = stringResource(R.string.clips_export_merge_hint),
+                    tag = "clips-export-merge",
+                ) { start(Delivery.Concatenate) }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { choosing = false }) { Text(stringResource(android.R.string.cancel)) }
+        },
+    )
+}
+
+@Composable
+private fun ClipDeliveryOption(title: String, detail: String, tag: String, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().testTag(tag),
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        shape = MaterialTheme.shapes.medium,
+    ) {
+        Row(
+            Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            WorkspaceGlyph(Glyph.Chevron, null, tint = MaterialTheme.colorScheme.primary)
+        }
+    }
+}
+
 /** 统一导出设置：内容/范围/交付方式 + 现有输出规格摘要；不重复维护片段选择状态。 */
 @Composable
 internal fun ProjectExportSettingsContent(
@@ -61,13 +154,7 @@ internal fun ProjectExportSettingsContent(
     modifier: Modifier = Modifier,
 ) {
     val input = state.projectExportInput()
-    val preferred = when (state.effectiveExportMode) {
-        com.pockt48.lrc_to_cc_video.domain.model.ExportMode.Composition -> ExportContent.Composition
-        com.pockt48.lrc_to_cc_video.domain.model.ExportMode.PureDanmu -> ExportContent.PureDanmu
-    }
-    val default = remember(input.projectId, input.clips, input.exportRange, input.video, input.timeline.isNotEmpty()) {
-        ProjectExportRules.defaultChoice(input, preferred)
-    }
+    val default = state.quickExportChoice()
     var contentName by rememberSaveable(state.projectId) { mutableStateOf(default.content.name) }
     var scopeName by rememberSaveable(state.projectId) { mutableStateOf(default.scope.name) }
     var deliveryName by rememberSaveable(state.projectId) { mutableStateOf(Delivery.Separate.name) }
@@ -255,7 +342,7 @@ private fun ExportSummaryPanel(
             stringResource(R.string.project_export_sound),
             stringResource(audioStateOf(choice.content.mode, state.video, state.style.videoKeepAudio).label),
         )
-        SummaryRow(stringResource(R.string.project_export_folder), state.output.folder)
+        SummaryRow(stringResource(R.string.project_export_folder), state.output.galleryPath)
         SummaryRow(
             stringResource(R.string.project_export_output_name),
             when {

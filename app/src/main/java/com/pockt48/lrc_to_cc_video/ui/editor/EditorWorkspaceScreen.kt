@@ -4,9 +4,9 @@ import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -33,9 +32,9 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -46,15 +45,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import com.pockt48.lrc_to_cc_video.ui.ai.AiEvent
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -72,7 +70,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.pockt48.lrc_to_cc_video.R
@@ -81,9 +78,12 @@ import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.ExportMode
 import com.pockt48.lrc_to_cc_video.domain.model.Panel
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectExportChoice
+import com.pockt48.lrc_to_cc_video.domain.model.VideoAspect
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
-import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
+import com.pockt48.lrc_to_cc_video.domain.model.visualAspect
+import com.pockt48.lrc_to_cc_video.domain.model.visualSize
+import com.pockt48.lrc_to_cc_video.ui.ai.AiEvent
 import com.pockt48.lrc_to_cc_video.ui.ai.AiWorkspaceUiState
 import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceSlider
 import com.pockt48.lrc_to_cc_video.ui.theme.ViewerAccent
@@ -126,12 +126,14 @@ internal fun workspaceLayout(widthDp: Int, heightDp: Int, fontScale: Float): Wor
     )
 }
 
-/** 顶栏输出规格文案：仅冻结契约标准档使用简称（480p 按 D-003 使用 854×480），其余真实尺寸全部明示。 */
-internal fun outputSpecLabel(size: VideoFrameSize): String = when {
-    size == VideoFrameSize.Custom(854, 480) -> "480p"
-    size == VideoSize.LANDSCAPE_MEDIUM -> "720p"
-    size == VideoSize.LANDSCAPE_LARGE -> "1080p"
-    else -> "${size.width}×${size.height}"
+/** 顶栏呈现输出档位，画面比例的试用和切换不改变同档位的名称。 */
+internal fun outputSpecLabel(size: VideoFrameSize): String {
+    val edge = minOf(size.width, size.height)
+    val standard = standardResolutionIndex(size) != null ||
+        (size.visualAspect != VideoAspect.Landscape.label &&
+            RATIO_PANEL_ASPECTS.any { it.label == size.visualAspect } &&
+            edge in listOf(480, 720, 1080) && visualSize(size.visualAspect, edge) == size)
+    return if (standard) "${edge}p" else "${size.width}×${size.height}"
 }
 
 private fun Panel.titleRes(): Int = when (this) {
@@ -169,7 +171,6 @@ internal fun EditorWorkspaceScreen(
     /** UE-07 统一导出设置入口；提供时顶栏导出按钮打开统一设置面板。 */
     onExportRequest: ((ProjectExportChoice) -> Unit)? = null,
     onFullscreen: () -> Unit,
-    onSaveDefaults: (() -> Unit)? = null,
     videoPlayer: VideoPlayer? = null,
     onAnalyze: (() -> Unit)? = null,
     aiNeedsReplayDownload: Boolean = false,
@@ -181,7 +182,6 @@ internal fun EditorWorkspaceScreen(
     onOpenReplayTaskDetail: (() -> Unit)? = null,
     templatePanel: @Composable () -> Unit = {},
     canvasPanel: @Composable () -> Unit = {},
-    canvasOverlay: MonitorVideoLayer? = null,
 ) {
     ObservePreviewClip(state, playback)
     val panel = state.panel
@@ -212,7 +212,6 @@ internal fun EditorWorkspaceScreen(
         }
     }
     var confirmReset by rememberSaveable { mutableStateOf(false) }
-    var confirmApplyDefaults by rememberSaveable { mutableStateOf(false) }
     var confirmAiDownload by rememberSaveable { mutableStateOf(false) }
     val panelStates = rememberSaveableStateHolder()
     val style = state.style
@@ -229,7 +228,7 @@ internal fun EditorWorkspaceScreen(
         if (state.effectiveExportMode == ExportMode.Composition) R.string.workbench_start_composition_export
         else R.string.workbench_start_danmu_export,
     )
-    val outputSpec = outputSpecLabel(state.previewStyle.size)
+    val outputSpec = outputSpecLabel(state.style.size)
     val outputSpecDescription = stringResource(R.string.workbench_output_spec_entry, outputSpec)
     val requestAnalyze: (() -> Unit)? = onAnalyze?.let { analyze ->
         {
@@ -318,7 +317,7 @@ internal fun EditorWorkspaceScreen(
                             onClick = {
                                 showOutputOverlay = false
                                 if (onExportRequest != null) {
-                                    showExportSettings = true
+                                    onExportRequest(state.quickExportChoice())
                                 } else {
                                     onGenerate()
                                 }
@@ -374,7 +373,8 @@ internal fun EditorWorkspaceScreen(
                             playback = playback,
                             videoPlayer = videoPlayer,
                             error = previewError,
-                            overlay = canvasOverlay.takeIf { panel == Panel.Canvas && editsEnabled },
+                            editable = editsEnabled && state.ready && !state.exportInProgress && !state.videoLoading,
+                            onCommit = { onEvent(EditorUiEvent.StyleChanged(it)) },
                             modifier = Modifier.fillMaxWidth().weight(1f),
                         )
                         WorkspaceTransportBar(
@@ -396,8 +396,6 @@ internal fun EditorWorkspaceScreen(
                                     Panel.Style -> StylePanelContent(
                                         state = state,
                                         onEvent = onEvent,
-                                        onApplyDefaults = { confirmApplyDefaults = true },
-                                        onSaveDefaults = onSaveDefaults,
                                     )
                                     Panel.Template -> templatePanel()
                                     Panel.Video -> VideoAssetPanel(
@@ -409,6 +407,7 @@ internal fun EditorWorkspaceScreen(
                                     )
                                     Panel.Canvas -> canvasPanel()
                                     Panel.Clips -> ClipsPanelContent(
+                                        onExportRequest = onExportRequest?.takeUnless { aiState?.clipExport?.queue?.active == true },
                                         state = state,
                                         playback = playback,
                                         onEvent = onEvent,
@@ -549,6 +548,10 @@ internal fun EditorWorkspaceScreen(
                     )
                     key(state.projectId) {
                         OutputSpecOverlay(
+                            onChooseRange = if (onExportRequest == null || showExportSettings) null else ({
+                                showOutputOverlay = false
+                                showExportSettings = true
+                            }),
                             state = state,
                             onEvent = onEvent,
                             modifier = Modifier.align(Alignment.TopCenter)
@@ -562,16 +565,6 @@ internal fun EditorWorkspaceScreen(
             }
         }
     }
-    if (confirmApplyDefaults) AlertDialog(
-        onDismissRequest = { confirmApplyDefaults = false },
-        title = { Text(stringResource(R.string.style_apply_defaults)) },
-        text = { Text(stringResource(R.string.style_apply_defaults_confirmation)) },
-        confirmButton = { TextButton(onClick = {
-            confirmApplyDefaults = false
-            onEvent(EditorUiEvent.ApplyDefaultTextStyle)
-        }) { Text(stringResource(R.string.studio_apply)) } },
-        dismissButton = { TextButton(onClick = { confirmApplyDefaults = false }) { Text(stringResource(android.R.string.cancel)) } },
-    )
     if (confirmReset) AlertDialog(
         onDismissRequest = { confirmReset = false },
         title = { Text(stringResource(R.string.style_restore_project)) },
@@ -602,14 +595,30 @@ private fun WorkspacePreview(
     createPreview: (List<Comment>, VideoStyle) -> PreviewPainter,
     playback: EditorPlayback,
     videoPlayer: VideoPlayer?,
-    overlay: MonitorVideoLayer?,
+    editable: Boolean,
+    onCommit: (VideoStyle) -> Unit,
     error: String?,
     modifier: Modifier,
 ) {
     val asset = state.video?.takeIf { it.available }
     val player = videoPlayer
-    val previewStyle = state.monitorStyle
-    val dragging = state.dragStyle != null
+    val layout = state.canvasTab.takeIf { state.panel == Panel.Canvas }
+    val comments = layout == CanvasTab.Danmu
+    val handles = comments || layout == CanvasTab.Video
+    var drag by remember(state.projectId, state.panel, layout, state.style, asset, editable) {
+        mutableStateOf<VideoStyle?>(null)
+    }
+    val previewStyle = drag ?: state.previewStyle
+    val dragging = drag != null
+    val overlay: MonitorVideoLayer? = if (editable && (comments || asset != null)) {
+        { _, _ ->
+            CanvasRegionOverlay(
+                base = state.style, preview = previewStyle, video = !comments,
+                metadata = if (comments) null else asset?.metadata,
+                showHandles = handles, onDrag = { drag = it }, commit = onCommit,
+            )
+        }
+    } else null
     var resumeAfterDrag by remember(state.projectId, asset?.id) { mutableStateOf(false) }
     LaunchedEffect(dragging) {
         if (dragging) {
@@ -632,7 +641,9 @@ private fun WorkspacePreview(
     val video: MonitorVideoLayer? = if (player != null && asset != null) {
         { _, width -> VideoSurfaceLayer(player, asset, previewStyle, width) }
     } else null
-    val frame = rememberProjectMonitorFrame(state.timeline, previewStyle, createPreview, playback)
+    val frame = rememberProjectMonitorFrame(
+        state.timeline, previewStyle.copy(speech = state.speechTrack), createPreview, playback,
+    )
     BoxWithConstraints(modifier.background(ViewerMatte).testTag("workspace.preview")) {
         MonitorCanvas(
             outputSize = previewStyle.size,

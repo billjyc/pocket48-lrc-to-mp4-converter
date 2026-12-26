@@ -3,6 +3,7 @@ package com.pockt48.lrc_to_cc_video.ui.settings
 import com.pockt48.lrc_to_cc_video.domain.model.AppPreferences
 import com.pockt48.lrc_to_cc_video.domain.model.Appearance
 import com.pockt48.lrc_to_cc_video.domain.model.GalleryVideo
+import com.pockt48.lrc_to_cc_video.domain.model.OutputPreferences
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectDefaults
 import com.pockt48.lrc_to_cc_video.domain.model.VideoFrameSize
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
@@ -125,6 +126,49 @@ class AppSettingsViewModelTest {
             assertEquals(text, repo.saved.text)
         } finally {
             Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun styleLayoutAndScrollAreDraftsUntilSavedAndFolderChangesSurviveReload() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val repo = FakePreferencesRepository()
+            val model = AppSettingsViewModel(repo, FakeGallery())
+            advanceUntilIdle()
+            model.changeStyle(VideoStyle(row = 48, visible = 6, animationMs = 500))
+            assertTrue(model.uiState.value.isDirty(DefaultsScope.Text))
+            assertFalse(model.uiState.value.isDirty(DefaultsScope.Picture))
+            assertEquals(0, repo.updateCount)
+            model.saveDefaults(DefaultsScope.Text)
+            advanceUntilIdle()
+            assertEquals(ProjectDefaults(row = 48, visible = 6, animationMs = 500), repo.saved)
+            model.restoreStyle()
+            assertEquals(ProjectDefaults(), model.uiState.value.defaults)
+            model.discardDefaults()
+            assertEquals(repo.saved, model.uiState.value.defaults)
+            model.changeExportFolder("DCIM/直播/高光")
+            advanceUntilIdle()
+            model.changeExportFolder("Movies/../../bad")
+            val second = AppSettingsViewModel(repo, FakeGallery())
+            advanceUntilIdle()
+            assertEquals("DCIM/直播/高光", second.uiState.value.output.galleryPath)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun gallerySelectionPreservesLegacyFoldersAndRejectsUnsupportedPaths() {
+        assertEquals("Movies/直播弹幕", OutputPreferences().galleryPath)
+        assertEquals("Movies/DCIM", OutputPreferences.galleryPath("DCIM"))
+        assertEquals("DCIM", OutputPreferences.galleryPath("DCIM/"))
+        for (id in listOf("primary:Movies/回放/合集", "primary:DCIM/直播", "primary:Movies", "primary:DCIM")) {
+            assertEquals(id.substringAfter(':'), OutputPreferences.galleryPath(requireNotNull(OutputPreferences.selectedFolder(id))))
+        }
+        for (id in listOf("primary:Download", "sdcard:Movies/A", "primary:Movies/../a", "primary:Movies/.hidden",
+            "primary:DCIM//a", "primary:MoviesOther/a", "primary:DCIM/.", "primary:Movies/..", "primary:/Movies")) {
+            assertNull(id, OutputPreferences.selectedFolder(id))
         }
     }
 

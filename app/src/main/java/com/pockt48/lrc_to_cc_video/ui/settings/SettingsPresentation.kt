@@ -3,7 +3,7 @@ package com.pockt48.lrc_to_cc_video.ui.settings
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectDefaults
 import com.pockt48.lrc_to_cc_video.domain.model.VideoSize
 
-/** UX-06：默认导出设置页只读展示的默认画面规格摘要（唯一来源 ProjectDefaults.size）。 */
+/** 设置首页与画面预览共用的规格摘要。 */
 internal data class DefaultPictureSummary(
     val aspectLabel: String,
     val resolutionLabel: String,

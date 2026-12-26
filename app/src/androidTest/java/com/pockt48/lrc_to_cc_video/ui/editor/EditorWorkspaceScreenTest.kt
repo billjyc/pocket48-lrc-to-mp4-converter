@@ -78,7 +78,6 @@ class EditorWorkspaceScreenTest {
         playback: EditorPlayback,
         onTemplate: (TemplateEditorAction) -> Unit = {},
         onAction: (EditorUiEvent) -> Unit = {},
-        onSaveDefaults: (() -> Unit)? = null,
         outputChoices: WorkspaceOutput = WorkspaceOutput(null, VideoSize.MEDIUM, emptyList(), setOf(VideoSize.MEDIUM)),
         onAnalyze: (() -> Unit)? = null,
         aiNeedsReplayDownload: Boolean = false,
@@ -123,15 +122,6 @@ class EditorWorkspaceScreenTest {
                     onEvent = handle,
                     templatePanel = { TemplatePanel(editor.value, emptyList(), { _, _ -> error("empty") }, handle) },
                     canvasPanel = { CanvasPanel(editor.value, pickImage = {}, event = handle) },
-                    canvasOverlay = if (editor.value.canvasTab == CanvasTab.Danmu) {
-                        { _, _ ->
-                            CanvasRegionOverlay(
-                                editor.value.style, editor.value.previewStyle, false,
-                                onDrag = { editor.value = editor.value.copy(dragStyle = it) },
-                                commit = { handle(EditorUiEvent.StyleChanged(it)) },
-                            )
-                        }
-                    } else null,
                     onBack = {},
                     onTemplate = onTemplate,
                     onLibrary = {},
@@ -141,7 +131,6 @@ class EditorWorkspaceScreenTest {
                     onOutputRequest = {},
                     onGenerate = onGenerate,
                     onFullscreen = {},
-                    onSaveDefaults = onSaveDefaults,
                     onAnalyze = onAnalyze,
                     aiNeedsReplayDownload = aiNeedsReplayDownload,
                     aiState = aiState,
@@ -459,6 +448,10 @@ class EditorWorkspaceScreenTest {
 
         // 昵称斜体不影响正文格式，两份状态保持独立。
         compose.onNodeWithTag("editor-secondary-tab-格式").performScrollTo().performClick()
+        val tabs = compose.onNodeWithTag("editor-secondary-tabs").fetchSemanticsNode().boundsInRoot
+        val target = compose.onNodeWithTag("editor-target-Nickname").fetchSemanticsNode().boundsInRoot
+        val format = compose.onNodeWithTag("editor-format-Italic").fetchSemanticsNode().boundsInRoot
+        assertTrue(tabs.bottom < target.top && target.bottom < format.top)
         compose.onNodeWithTag("editor-format-Italic").performClick()
         compose.runOnIdle {
             assertTrue(editor.value.style.text.nicknameFormat.italic)
@@ -593,7 +586,9 @@ class EditorWorkspaceScreenTest {
         // 点击顶栏输出规格入口打开覆盖式浮层，不挤压预览、不修改项目配置。
         compose.onNodeWithTag("editor-output-spec").performClick()
         compose.onNodeWithTag("output-spec-overlay").assertExists()
-        compose.onNodeWithTag("output-spec-summary-value").assertTextEquals("1280×480 · 30 fps")
+        compose.onNodeWithTag("output-spec-summary").assertDoesNotExist()
+        compose.onNodeWithTag("editor-output-spec").assertTextEquals("1280×480")
+        compose.onNodeWithTag("output-fps-30").assertIsSelected()
         compose.onNodeWithText("画面比例").assertDoesNotExist()
         compose.runOnIdle {
             assertTrue(playback.playing)
@@ -614,6 +609,10 @@ class EditorWorkspaceScreenTest {
             editor.value = editor.value.copy(style = editor.value.style.copy(size = VideoSize.LANDSCAPE_LARGE))
         }
         compose.waitForIdle()
+        compose.onNodeWithTag("editor-output-spec").assertTextEquals("1080p")
+        compose.runOnIdle {
+            editor.value = editor.value.copy(style = editor.value.style.copy(size = VideoSize.PORTRAIT_LARGE))
+        }
         compose.onNodeWithTag("editor-output-spec").assertTextEquals("1080p")
 
         // 自定义尺寸按真实宽高显示，不得误标为标准 1080p。
@@ -636,18 +635,17 @@ class EditorWorkspaceScreenTest {
     }
 
     @Test
-    fun stylePanelOnlyOffersDefaultsAndProjectMenuOwnsReset() {
+    fun stylePanelOffersPalettesAndProjectMenuOwnsReset() {
         val editor = mutableStateOf(initialState())
         val playback = EditorPlayback(mutableLongStateOf(0L))
-        var savedDefaults = 0
-        showWorkspace(editor, playback, onGenerate = {}, onSaveDefaults = { savedDefaults++ })
+        showWorkspace(editor, playback) {}
 
         compose.onNodeWithText("项目与模板").assertDoesNotExist()
         compose.onNodeWithText("保存当前配置为模板").assertDoesNotExist()
-        compose.onNodeWithText("应用默认样式").assertIsDisplayed()
+        compose.onNodeWithText("应用默认样式").assertDoesNotExist()
         compose.onNodeWithText("恢复导入时的项目设置").assertDoesNotExist()
-        compose.onNodeWithText("设为默认样式").assertIsDisplayed().performClick()
-        compose.runOnIdle { assertEquals(1, savedDefaults) }
+        compose.onNodeWithText("设为默认样式").assertDoesNotExist()
+        compose.onNodeWithTag("editor-preset-Gold").assertIsDisplayed()
 
         // 恢复项目设置仍走原有确认弹窗，可取消返回。
         compose.onNodeWithTag("workspace.project.menu").performClick()
@@ -716,7 +714,7 @@ class EditorWorkspaceScreenTest {
             onOpenAiSettings = { settingsClicks++ },
         )
         compose.onNodeWithTag("ai-panel-result").assertIsDisplayed()
-        compose.onNodeWithText("直播总结").performClick()
+        compose.onNodeWithTag("ai-panel-open-summary").performScrollTo().performClick()
         assertEquals(1, workspaceClicks)
         assertEquals(0, settingsClicks)
         assertEquals(0, startClicks)

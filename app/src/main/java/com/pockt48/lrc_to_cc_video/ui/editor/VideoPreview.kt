@@ -104,7 +104,7 @@ internal fun PreviewContent(
             video = videoLayer,
         )
         PreviewPosition(playback, duration)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { playback.toggle(duration) }) {
                 Text(stringResource(if (playback.playing) R.string.editor_pause else R.string.editor_play))
             }

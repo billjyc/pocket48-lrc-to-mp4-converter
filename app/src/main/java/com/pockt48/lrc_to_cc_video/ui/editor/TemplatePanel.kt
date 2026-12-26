@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -35,7 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
@@ -73,6 +74,7 @@ internal fun TemplatePanelContent(
     Column(
         Modifier.fillMaxSize().padding(horizontal = 8.dp).testTag("template-panel"),
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         val description = when {
             trial?.error != null -> trial.error
@@ -84,16 +86,13 @@ internal fun TemplatePanelContent(
             templates.isEmpty() -> stringResource(R.string.ue101_template_empty)
             else -> stringResource(R.string.ue101_template_choose)
         }
-        Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-            val largeText = LocalDensity.current.fontScale > 1.3f
+        Row(Modifier.fillMaxWidth().heightIn(min = 40.dp, max = 64.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 description,
-                Modifier.weight(1f).testTag("template-status").then(
-                    if (largeText) Modifier.horizontalScroll(rememberScrollState()) else Modifier,
-                ),
+                Modifier.weight(1f).testTag("template-status").verticalScroll(rememberScrollState()),
                 style = MaterialTheme.typography.bodySmall,
                 color = if (trial?.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = if (largeText) 1 else 2,
             )
             if (onLibrary != null && trial == null && !overwrite) {
                 TextButton(onClick = onLibrary, enabled = enabled, modifier = Modifier.testTag("template-library")) {
@@ -151,7 +150,7 @@ internal fun TemplatePanelContent(
         }
         Row(
             Modifier.fillMaxWidth().height(48.dp).horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.End,
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (trial != null) {
@@ -237,8 +236,7 @@ internal fun TemplateOverwriteDialog(name: String, onClose: () -> Unit, onConfir
     AlertDialog(
         onDismissRequest = onClose,
         title = {
-            Text(stringResource(R.string.ue101_template_overwrite_name, name),
-                Modifier.horizontalScroll(rememberScrollState()), maxLines = 1)
+            Text(stringResource(R.string.ue101_template_overwrite_name, name))
         },
         text = { Text(stringResource(R.string.ue101_template_overwrite_hint)) },
         confirmButton = {

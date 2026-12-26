@@ -10,12 +10,13 @@ import android.provider.MediaStore
 import android.util.Log
 import androidx.core.net.toUri
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
+import com.pockt48.lrc_to_cc_video.domain.model.OutputPreferences.Companion.galleryPath
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.io.File
-import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import java.io.File
+import javax.inject.Inject
 
 internal class GalleryPublisher @Inject constructor(
     @param:ApplicationContext private val context: Context,
@@ -29,7 +30,7 @@ internal class GalleryPublisher @Inject constructor(
             put(MediaStore.Video.Media.DISPLAY_NAME, record.filename)
             put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
             if (Build.VERSION.SDK_INT >= 29) {
-                put(MediaStore.Video.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/${record.folder}")
+                put(MediaStore.Video.Media.RELATIVE_PATH, galleryPath(record.folder))
                 put(MediaStore.Video.Media.IS_PENDING, 1)
             } else {
                 val output = legacyOutput(record)
@@ -78,7 +79,7 @@ internal class GalleryPublisher @Inject constructor(
     }
 
     /**
-     * 将下载并校验完成的 MP4 写入相册 `Movies/<folder>`，成功返回可长期读取的 content URI。
+     * 将下载并校验完成的 MP4 写入所选相册目录，成功返回可长期读取的 content URI。
      * 先写 IS_PENDING 记录，复制完成后再发布；失败或取消时回滚未完成记录。
      */
     @Suppress("DEPRECATION")
@@ -87,7 +88,7 @@ internal class GalleryPublisher @Inject constructor(
             put(MediaStore.Video.Media.DISPLAY_NAME, filename)
             put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
             if (Build.VERSION.SDK_INT >= 29) {
-                put(MediaStore.Video.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/$folder")
+                put(MediaStore.Video.Media.RELATIVE_PATH, galleryPath(folder))
                 put(MediaStore.Video.Media.IS_PENDING, 1)
             } else {
                 val output = legacyFile(folder, filename)
@@ -136,7 +137,7 @@ internal class GalleryPublisher @Inject constructor(
 
     @Suppress("DEPRECATION")
     private fun legacyFile(folder: String, filename: String): File =
-        File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "$folder/$filename")
+        File(Environment.getExternalStorageDirectory(), "${galleryPath(folder)}/$filename")
 
     @Suppress("DEPRECATION")
     fun recover(record: ExportJournal.Record): ExportState {
@@ -222,14 +223,11 @@ internal class GalleryPublisher @Inject constructor(
                 source,
                 arrayOf(MediaStore.Video.Media._ID),
                 "${MediaStore.Video.Media.DISPLAY_NAME} = ? AND ${MediaStore.Video.Media.RELATIVE_PATH} = ? AND ${MediaStore.Video.Media.OWNER_PACKAGE_NAME} = ?",
-                arrayOf(filename, "${Environment.DIRECTORY_MOVIES}/${folder}/", context.packageName),
+                arrayOf(filename, "${galleryPath(folder)}/", context.packageName),
                 null,
             )?.use { it.moveToFirst() } ?: false
         } else {
-            val legacy = File(
-                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES),
-                "$folder/$filename",
-            )
+            val legacy = legacyFile(folder, filename)
             resolver.query(
                 collection,
                 arrayOf(MediaStore.Video.Media._ID),
@@ -254,7 +252,7 @@ internal class GalleryPublisher @Inject constructor(
                 "${MediaStore.Video.Media.DISPLAY_NAME} = ? AND ${MediaStore.Video.Media.RELATIVE_PATH} = ? AND ${MediaStore.Video.Media.OWNER_PACKAGE_NAME} = ?"
             else "${MediaStore.Video.Media.DATA} = ?",
             if (Build.VERSION.SDK_INT >= 29)
-                arrayOf(record.filename, "${Environment.DIRECTORY_MOVIES}/${record.folder}/", context.packageName)
+                arrayOf(record.filename, "${galleryPath(record.folder)}/", context.packageName)
             else arrayOf(legacyOutput(record).absolutePath),
             null,
         )?.use { if (it.moveToFirst()) ContentUris.withAppendedId(collection, it.getLong(0)) else null }
@@ -262,7 +260,7 @@ internal class GalleryPublisher @Inject constructor(
 
     @Suppress("DEPRECATION")
     private fun legacyOutput(record: ExportJournal.Record): File =
-        File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "${record.folder}/${record.filename}")
+        legacyFile(record.folder, record.filename)
 
     private companion object {
         const val TAG = "GalleryPublisher"

@@ -76,7 +76,7 @@ internal fun VideoDimensions(
 }
 
 @Composable
-private fun CustomSizeDialog(size: VideoFrameSize, onDismiss: () -> Unit, onSelect: (VideoFrameSize) -> Unit) {
+internal fun CustomSizeDialog(size: VideoFrameSize, onDismiss: () -> Unit, onSelect: (VideoFrameSize) -> Unit) {
     var width by rememberSaveable { mutableStateOf(size.width.toString()) }
     var height by rememberSaveable { mutableStateOf(size.height.toString()) }
     val selection = VideoFrameSize.parseCustom(width, height)
@@ -85,7 +85,7 @@ private fun CustomSizeDialog(size: VideoFrameSize, onDismiss: () -> Unit, onSele
         title = { Text(stringResource(R.string.studio_custom_size_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(width, { width = it }, Modifier.fillMaxWidth(), singleLine = true,
+                OutlinedTextField(width, { width = it }, Modifier.fillMaxWidth().testTag("custom-size-width"), singleLine = true,
                     label = { Text(stringResource(R.string.studio_output_width)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                 OutlinedTextField(height, { height = it }, Modifier.fillMaxWidth(), singleLine = true,
@@ -203,6 +203,7 @@ internal fun WorkspaceColorDialog(
 internal fun backgroundLabel(color: Int): String = when (color) {
     VideoStyle.GREEN -> stringResource(R.string.editor_green)
     VideoStyle.BLUE -> stringResource(R.string.editor_blue)
+    VideoStyle.BLACK -> stringResource(R.string.canvas_black)
     else -> stringResource(R.string.studio_custom_color)
 }
 

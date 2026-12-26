@@ -1,0 +1,33 @@
+<resources>
+    <string name="defaults_scope">仅用于新建项目</string>
+    <string name="settings_danmu_audio">纯弹幕无音频</string>
+    <string name="settings_reset_folder">恢复默认位置</string>
+    <string name="settings_covers">封面缓存</string>
+    <string name="settings_no_picker">无法打开系统文件选择器，请检查系统文件管理应用是否可用。</string>
+    <string name="help_start">快速上手</string>
+    <string name="help_compose">剪映合成</string>
+    <string name="help_faq">常见问题</string>
+    <string name="help_step_import">导入直播或本地视频</string>
+    <string name="help_import_detail">在创作页点“开始创作”，粘贴直播分享链接或直播 ID 读取弹幕。已有录像时，也可以直接导入本地视频。</string>
+    <string name="help_step_layout">安排视频和弹幕的位置</string>
+    <string name="help_layout_detail">关联原片后，直接拖动预览里的视频。在“画面”中切换视频布局或弹幕布局，拖动选框四角调整大小。</string>
+    <string name="help_step_style">设置文字和时间</string>
+    <string name="help_style_detail">在“样式”里分别调整昵称和正文。弹幕出现太早时，到“剪辑”的“时间同步”增加偏移。出现太晚时则减小偏移。</string>
+    <string name="help_step_export">预览并导出</string>
+    <string name="help_export_detail">点右上角的分辨率选择输出规格，再点“导出”。导出期间请保持应用在前台。完成后可在“作品”查看视频。</string>
+    <string name="help_background_title">选择导出视频的背景</string>
+    <string name="help_key_tip">如果昵称也被抠掉，换用与文字颜色差异更大的背景，再导出纯弹幕视频。</string>
+    <string name="help_where">导出的视频存在哪里？</string>
+    <string name="help_where_detail">打开“设置”中的“存储管理”查看保存位置。点“选择文件夹”更改之后的保存目录，已有视频会留在原处。</string>
+    <string name="help_sound">视频为什么没有声音？</string>
+    <string name="help_sound_detail">纯弹幕视频没有音轨。想保留原声，请关联带声音的视频，打开“保留原声”，再导出合成视频。</string>
+    <string name="help_missing">找不到原视频怎么办？</string>
+    <string name="help_missing_detail">在“视频”页重新关联原文件。如果它被移动或删除，先在相册中找到或恢复对应的录像。</string>
+    <string name="help_default">修改默认值后，旧项目为什么没变？</string>
+    <string name="help_default_detail">默认画面和弹幕样式只用于新建项目。要修改已有项目，请打开项目，在“画面”和“样式”中直接调整。</string>
+    <string name="help_ai">如何把 AI 高光加入剪辑？</string>
+    <string name="help_ai_detail">分析完成后切到“推荐高光”，点“查看高光片段”。预览并确认时间范围后加入剪辑，再到“剪辑”里查看或修改。</string>
+    <string name="template_style_summary">%1$d px · %2$d 条 · %3$d ms</string>
+    <string name="template_style_done">完成</string>
+    <string name="template_region_percent">宽 %1$d%%　高 %2$d%%</string>
+</resources>

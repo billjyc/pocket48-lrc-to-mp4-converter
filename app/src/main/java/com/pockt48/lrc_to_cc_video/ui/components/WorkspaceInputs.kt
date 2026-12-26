@@ -184,7 +184,7 @@ internal fun <T> Choices(
                 }
             }
         } else {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (value in choices) {
                     WorkspaceChoiceChip(
                         enabled = enabled,

@@ -33,7 +33,6 @@ import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
-import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import com.pockt48.lrc_to_cc_video.data.export.CommentRenderer
 import com.pockt48.lrc_to_cc_video.data.export.ExportEncoderCapture
@@ -488,7 +487,6 @@ internal class Media3ExportEngine @Inject constructor(
         try {
             coroutineScope {
                 val progress = launch {
-                    val holder = ProgressHolder()
                     var lastPercent = 0
                     while (isActive) {
                         // P2-01：暂停/撤销期间进度循环同样等待准入；系统撤销立即终止编码，不留残片。
@@ -496,17 +494,9 @@ internal class Media3ExportEngine @Inject constructor(
                             throw ExportForegroundInterruptedException()
                         }
                         delay(PROGRESS_INTERVAL_MS)
-                        val state = withContext(main) { transformer.getProgress(holder) }
-                        // 静态图片输入时 Transformer 从第一帧起就返回 100，不能当作进度；
-                        // 此时改用弹幕层已渲染到的输出时间轴位置，反映真实处理进度且不伪造百分比。
-                        val sample = if (state == Transformer.PROGRESS_STATE_AVAILABLE && holder.progress in 1..99) {
-                            holder.progress
-                        } else {
-                            val renderedUs = overlay.renderedUs
-                            if (renderedUs <= 0L) 0 else ((renderedUs * 100) / totalUs).toInt().coerceIn(0, 99)
-                        }
-                        // getProgress 的估算值会抖动（合成路径实测 99 之后回落 98），对外进度必须
-                        // 单调，因此只允许持平或上升；是否完成由 Transformer 的 onCompleted 决定。
+                        // 多轨合成中静态背景可能立即完成。只按最终合成帧的输出时间计量。
+                        val renderedUs = overlay.renderedUs
+                        val sample = if (renderedUs <= 0L) 0 else ((renderedUs * 100) / totalUs).toInt().coerceIn(0, 99)
                         lastPercent = sample.coerceAtLeast(lastPercent)
                         onProgress(lastPercent)
                     }

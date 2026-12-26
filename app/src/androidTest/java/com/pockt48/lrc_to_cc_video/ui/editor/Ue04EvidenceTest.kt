@@ -147,9 +147,11 @@ class Ue04EvidenceTest {
             }
         }
         compose.waitForIdle()
+        compose.onNodeWithTag("editor-secondary-tab-推荐高光").performClick()
         compose.onNodeWithTag("ai-panel-open-highlights").performScrollTo()
         compose.waitForIdle()
         capture("01-ai-panel-result-entries")
+        compose.onNodeWithTag("editor-secondary-tab-推荐高光").performClick()
         compose.onNodeWithTag("ai-panel-open-highlights").performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("ai-preview-h1").performScrollTo()

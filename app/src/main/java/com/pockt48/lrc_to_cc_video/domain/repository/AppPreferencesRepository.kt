@@ -11,7 +11,7 @@ internal interface AppPreferencesRepository {
     suspend fun saveAppearance(appearance: Appearance)
     suspend fun saveExportFolder(folder: String)
 
-    /** 当前「设置 → 存储管理」配置的相册目录名（Movies/<folder>）。 */
+    /** 当前「设置 → 存储管理」配置的相册保存目录。 */
     suspend fun exportFolder(): String = preferences.first().output.folder
     suspend fun loadDefaults(): ProjectDefaults
     suspend fun updateDefaults(update: (ProjectDefaults) -> ProjectDefaults): ProjectDefaults

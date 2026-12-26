@@ -1,7 +1,6 @@
 package com.pockt48.lrc_to_cc_video.ui.settings
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,55 +11,45 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.model.Appearance
-import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
-import com.pockt48.lrc_to_cc_video.domain.model.OutputPreferences
-import com.pockt48.lrc_to_cc_video.domain.model.ProjectFrameRate
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
-import com.pockt48.lrc_to_cc_video.ui.components.BackgroundControl
-import com.pockt48.lrc_to_cc_video.ui.components.Choices
-import com.pockt48.lrc_to_cc_video.ui.components.GroupTitle
-import com.pockt48.lrc_to_cc_video.ui.components.VideoDimensions
-import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceBrandIdentity
-import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceFooter
-import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceMessage
-import com.pockt48.lrc_to_cc_video.ui.components.WorkspacePrimaryButton
-import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceScaffold
-import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceWidth
-import com.pockt48.lrc_to_cc_video.ui.components.backgroundLabel
-import com.pockt48.lrc_to_cc_video.ui.components.DanmuPalette
+import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
 import com.pockt48.lrc_to_cc_video.ui.ai.AiEvent
 import com.pockt48.lrc_to_cc_video.ui.ai.AiServiceSettingsSection
 import com.pockt48.lrc_to_cc_video.ui.ai.AiWorkspaceUiState
+import com.pockt48.lrc_to_cc_video.ui.components.Choices
+import com.pockt48.lrc_to_cc_video.ui.components.DanmuPalette
+import com.pockt48.lrc_to_cc_video.ui.components.GroupTitle
+import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceBrandIdentity
+import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceMessage
+import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceScaffold
+import com.pockt48.lrc_to_cc_video.ui.components.WorkspaceWidth
+import com.pockt48.lrc_to_cc_video.ui.editor.Glyph
 import com.pockt48.lrc_to_cc_video.ui.editor.PreviewPainter
+import com.pockt48.lrc_to_cc_video.ui.editor.WorkspaceGlyph
 import com.pockt48.lrc_to_cc_video.ui.theme.WorkspaceSpacing
 
 internal enum class SettingsPage(val label: Int) {
     Theme(R.string.workspace_theme),
     TextStyle(R.string.phase8_default_style),
     Picture(R.string.phase8_default_picture),
-    Export(R.string.phase8_default_export),
     Storage(R.string.phase8_storage_management),
     AiService(R.string.ai_service_address),
     Guide(R.string.phase8_guide),
@@ -93,7 +82,6 @@ internal fun AppSettingsScreen(
     }
     var confirmDiscard by rememberSaveable(section) { mutableStateOf(false) }
     var confirmClear by rememberSaveable { mutableStateOf(false) }
-    var folderName by rememberSaveable(state.output.folder, section) { mutableStateOf(state.output.folder) }
     val configurable = section == SettingsPage.Picture
     val requestBack = {
         if (!configurable || state.status != PreferencesStatus.Saving) {
@@ -104,24 +92,20 @@ internal fun AppSettingsScreen(
     WorkspaceScaffold(
         title = stringResource(section?.label ?: R.string.workspace_nav_settings),
         onBack = requestBack.takeIf { section != null },
-        bottomBar = {
-            if (section == null) navigation()
-            if (configurable) WorkspaceFooter {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = requestBack, enabled = state.status != PreferencesStatus.Saving) {
-                        Text(stringResource(android.R.string.cancel))
-                    }
-                    WorkspacePrimaryButton(stringResource(R.string.workspace_save_defaults), { model.saveDefaults(DefaultsScope.Picture) },
-                        Modifier.weight(1f), state.canEdit && state.isDirty(DefaultsScope.Picture))
-                }
+        actions = {
+            if (configurable) {
+                TextButton(
+                    onClick = { model.saveDefaults(DefaultsScope.Picture) },
+                    enabled = state.canEdit && state.isDirty(DefaultsScope.Picture),
+                ) { Text(stringResource(R.string.workspace_save_action)) }
             }
         },
+        bottomBar = { if (section == null) navigation() },
     ) { padding ->
         WorkspaceWidth(Modifier.padding(padding).imePadding()) { inset ->
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = inset)
+            val scroll = key(section) { rememberScrollState() }
+            Column(Modifier.verticalScroll(scroll).padding(horizontal = minOf(inset, 16.dp))
                 .padding(vertical = WorkspaceSpacing.medium), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (configurable) WorkspaceMessage(stringResource(R.string.workspace_defaults_hint))
                 val defaults = state.defaults
                 when (section) {
                     null -> {
@@ -132,15 +116,12 @@ internal fun AppSettingsScreen(
                         val palette = DanmuPalette.matching(saved.text)
                         SettingsRow(R.string.phase8_default_style, stringResource(R.string.phase8_default_style_summary,
                             saved.font, stringResource(palette?.title ?: R.string.workbench_custom_palette))) { onSection(SettingsPage.TextStyle) }
-                        SettingsRow(R.string.phase8_default_picture, "${backgroundLabel(saved.background)} · ${saved.size}") {
+                        SettingsRow(R.string.phase8_default_picture, pictureDescription(saved)) {
                             onSection(SettingsPage.Picture)
                         }
                         GroupTitle(R.string.workspace_storage, separate = true)
-                        SettingsRow(R.string.phase8_default_export, stringResource(R.string.phase8_export_info_summary)) {
-                            onSection(SettingsPage.Export)
-                        }
                         SettingsRow(R.string.phase8_storage_management, stringResource(R.string.workspace_folder_value,
-                            state.output.folder)) { onSection(SettingsPage.Storage) }
+                            state.output.galleryPath)) { onSection(SettingsPage.Storage) }
                         GroupTitle(R.string.ai_service_title, separate = true)
                         SettingsRow(
                             R.string.ai_service_address,
@@ -153,70 +134,12 @@ internal fun AppSettingsScreen(
                     SettingsPage.Theme -> Choices(R.string.workspace_theme, Appearance.entries, state.appearance,
                         { stringResource(appearanceLabel(it)) }, state.canEdit, onSelect = model::changeAppearance)
                     SettingsPage.TextStyle -> Unit
-                    SettingsPage.Picture -> {
-                        BackgroundControl(defaults.background, state.canEdit) { model.changeDefaults { current -> current.copy(background = it) } }
-                        VideoDimensions(defaults.size, state.canEdit) { model.changeDefaults { current -> current.copy(size = it) } }
-                        WorkspaceMessage(
-                            stringResource(R.string.phase8_picture_current_size, defaults.size.toString()),
-                            Modifier.testTag("settings-current-picture-size"),
-                        )
-                        GroupTitle(R.string.phase8_picture_export_info, separate = true)
-                        PreferenceValue(R.string.phase8_format, stringResource(R.string.phase8_fixed_format))
-                        PreferenceValue(R.string.phase8_audio, stringResource(R.string.phase8_no_audio))
-                        PreferenceValue(
-                            R.string.phase8_project_frame_rate,
-                            stringResource(R.string.phase8_project_frame_rate_value, ProjectFrameRate.DEFAULT_FPS),
-                        )
-                        WorkspaceMessage(stringResource(R.string.phase8_export_defaults_hint))
-                        if (!state.isDirty(DefaultsScope.Picture) && state.status == PreferencesStatus.Ready)
-                            WorkspaceMessage(stringResource(R.string.phase8_settings_unchanged))
-                    }
-                    SettingsPage.Export -> {
-                        // UX-06：默认导出设置只读展示默认画面规格，唯一编辑入口为「默认画面」。
-                        val saved = state.savedDefaults ?: defaults
-                        val summary = defaultPictureSummary(saved)
-                        GroupTitle(R.string.phase8_export_picture_summary)
-                        PreferenceValue(R.string.studio_aspect, summary.aspectLabel)
-                        PreferenceValue(R.string.editor_resolution, summary.resolutionLabel)
-                        summary.customSizeLabel?.let { PreferenceValue(R.string.phase8_custom_size_value, it) }
-                        PreferenceValue(R.string.editor_background, backgroundLabel(saved.background))
-                        WorkspacePrimaryButton(
-                            stringResource(R.string.phase8_open_default_picture),
-                            { onSection(SettingsPage.Picture) },
-                            Modifier.fillMaxWidth().testTag("settings-open-default-picture"),
-                            enabled = state.canEdit,
-                        )
-                        WorkspaceMessage(stringResource(R.string.phase8_export_defaults_hint))
-                        PreferenceValue(R.string.phase8_format, stringResource(R.string.phase8_fixed_format))
-                        PreferenceValue(R.string.phase8_audio, stringResource(R.string.phase8_no_audio))
-                        PreferenceValue(
-                            R.string.phase8_project_frame_rate,
-                            stringResource(R.string.phase8_project_frame_rate_value, ProjectFrameRate.DEFAULT_FPS),
-                        )
-                    }
-                    SettingsPage.Storage -> {
-                        val validName = OutputPreferences.isValidFolder(folderName.trim())
-                        OutlinedTextField(
-                            value = folderName,
-                            onValueChange = { folderName = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            enabled = state.canEdit,
-                            singleLine = true,
-                            isError = !validName,
-                            label = { Text(stringResource(R.string.workspace_default_folder)) },
-                            prefix = { Text("Movies/") },
-                            supportingText = {
-                                Text(stringResource(if (validName) R.string.workspace_folder_hint else R.string.workspace_folder_error))
-                            },
-                        )
-                        WorkspacePrimaryButton(
-                            stringResource(R.string.workspace_save_export_folder),
-                            { model.changeExportFolder(folderName) },
-                            enabled = state.canEdit && validName && folderName.trim() != state.output.folder,
-                        )
-                        WorkspaceMessage(stringResource(R.string.phase8_cache_info))
-                        TextButton(onClick = { confirmClear = true }, enabled = state.canEdit) { Text(stringResource(R.string.phase8_clear_covers)) }
-                    }
+                    SettingsPage.Picture -> DefaultPictureControls(
+                        defaults, state.canEdit && state.savedDefaults != null, model::changeDefaults,
+                    )
+                    SettingsPage.Storage -> StorageControls(
+                        state.output, state.canEdit, model::changeExportFolder, onClear = { confirmClear = true },
+                    )
                     SettingsPage.AiService -> {
                         if (aiState != null) {
                             AiServiceSettingsSection(aiState, onAiEvent)
@@ -224,7 +147,7 @@ internal fun AppSettingsScreen(
                             WorkspaceMessage(stringResource(R.string.ai_service_address))
                         }
                     }
-                    SettingsPage.Guide -> BackgroundGuide()
+                    SettingsPage.Guide -> HelpContent()
                     SettingsPage.About -> {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             WorkspaceBrandIdentity(stringResource(R.string.app_name), Modifier.weight(1f))
@@ -236,7 +159,7 @@ internal fun AppSettingsScreen(
                 }
                 when (state.status) {
                     PreferencesStatus.Loading, PreferencesStatus.Saving -> LinearProgressIndicator(Modifier.fillMaxWidth())
-                    PreferencesStatus.Saved -> if (configurable || section in setOf(SettingsPage.Theme, SettingsPage.Storage, SettingsPage.Export)) {
+                    PreferencesStatus.Saved -> if (configurable || section in setOf(SettingsPage.Theme, SettingsPage.Storage)) {
                         WorkspaceMessage(stringResource(if (section == SettingsPage.Storage && state.coversCleared) R.string.phase8_covers_cleared
                             else R.string.workspace_preferences_saved))
                     }
@@ -270,21 +193,28 @@ internal fun AppSettingsScreen(
 @Composable
 internal fun BackgroundGuide(initial: GuideMode? = null) {
     var choice by rememberSaveable(initial) { mutableStateOf(initial) }
-    Choices(R.string.phase8_guide, GuideMode.entries, choice, { stringResource(it.label) }, onSelect = { choice = it })
+    Choices(R.string.phase8_guide, GuideMode.entries, choice, { stringResource(it.label) },
+        showLabel = initial == null, onSelect = { choice = it })
     WorkspaceMessage(stringResource(choice?.instructions ?: R.string.phase8_guide_unknown))
 }
 
 @Composable
 private fun SettingsRow(label: Int, detail: String?, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(onClick = onClick).padding(horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(label), style = MaterialTheme.typography.titleSmall)
-            detail?.let { WorkspaceMessage(it) }
+    Surface(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+        onClick = onClick, color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.medium,
+    ) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(label), style = MaterialTheme.typography.titleSmall)
+                detail?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            WorkspaceGlyph(Glyph.Chevron, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Icon(painterResource(R.drawable.ic_workspace_back), null, Modifier.scale(scaleX = -1f, scaleY = 1f))
     }
-    HorizontalDivider()
 }
 
 private fun appearanceLabel(value: Appearance) = when (value) {
@@ -297,10 +227,4 @@ private fun aiStatusSummary(state: AiWorkspaceUiState?): String? = when (val ses
     is com.pockt48.lrc_to_cc_video.domain.ai.model.AiSessionState.Active -> "已登录 · ${session.scope.account}"
     is com.pockt48.lrc_to_cc_video.domain.ai.model.AiSessionState.Expired -> "登录已过期"
     com.pockt48.lrc_to_cc_video.domain.ai.model.AiSessionState.LoggedOut, null -> "未登录"
-}
-
-@Composable
-private fun PreferenceValue(label: Int, value: String) {
-    Text(stringResource(label), style = MaterialTheme.typography.labelLarge)
-    WorkspaceMessage(value)
 }

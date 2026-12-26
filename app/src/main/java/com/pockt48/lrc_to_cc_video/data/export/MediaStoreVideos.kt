@@ -272,16 +272,16 @@ internal class MediaStoreVideos @Inject constructor(
 
     @Suppress("DEPRECATION")
     private fun exportSelection(): Pair<String, Array<String>> = if (Build.VERSION.SDK_INT >= 29) {
-        "${Media.RELATIVE_PATH} LIKE ? AND ${Media.OWNER_PACKAGE_NAME} = ? AND ${Media.IS_PENDING} = 0 AND ${Media.SIZE} > 0" to
-            arrayOf("${Environment.DIRECTORY_MOVIES}/%/", context.packageName)
+        "(${Media.RELATIVE_PATH} LIKE ? OR ${Media.RELATIVE_PATH} LIKE ?) AND " +
+            "${Media.OWNER_PACKAGE_NAME} = ? AND ${Media.IS_PENDING} = 0 AND ${Media.SIZE} > 0" to
+            arrayOf("Movies/%", "DCIM/%", context.packageName)
     } else {
-        val folder = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES)
-        "(${Media.DATA} LIKE ? OR ${Media.DATA} LIKE ? OR ${Media.DATA} LIKE ?) AND ${Media.SIZE} > 0" to
-            arrayOf(
-                "${folder.absolutePath}/%/直播弹幕-%.mp4",
-                "${folder.absolutePath}/%/幕刻_%.mp4",
-                "${folder.absolutePath}/%/%_??h??m??s-??h??m??s.mp4",
-            )
+        val arguments = listOf(Environment.DIRECTORY_MOVIES, Environment.DIRECTORY_DCIM).flatMap { root ->
+            val path = Environment.getExternalStoragePublicDirectory(root).absolutePath
+            listOf("$path/%直播弹幕-%.mp4", "$path/%幕刻_%.mp4", "$path/%___h__m__s-__h__m__s.mp4")
+        }
+        val matches = arguments.joinToString(" OR ") { "${Media.DATA} LIKE ?" }
+        "($matches) AND ${Media.SIZE} > 0" to arguments.toTypedArray()
     }
 
     private companion object {

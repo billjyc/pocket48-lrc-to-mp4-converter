@@ -3,8 +3,6 @@
     <string name="workbench_canvas">画面</string>
     <string name="workbench_comment_layout">弹幕布局</string>
     <string name="workbench_background">背景</string>
-    <string name="workbench_style_presets">预设</string>
-    <string name="workbench_style_font">字体</string>
     <string name="workbench_style_color">颜色</string>
     <string name="workbench_ratio">比例</string>
     <string name="workbench_ratio_confirm">确认</string>
@@ -137,6 +135,12 @@
     <string name="clips_empty_title">还没有片段</string>
     <string name="clips_empty_hint">在播放头新建片段，或从 AI 高光加入；片段可编辑、排序与选择导出。</string>
     <string name="clips_view_ai">查看 AI 高光</string>
+    <string name="clips_export_selected">导出已选片段（%1$d）</string>
+    <string name="clips_export_choose">选择导出方式</string>
+    <string name="clips_export_summary">已选 %1$d 段 · %2$s · %3$s</string>
+    <string name="clips_export_separate_hint">每段保存为一个视频，共 %1$d 个</string>
+    <string name="clips_export_merge">合并为一个视频</string>
+    <string name="clips_export_merge_hint">按片段列表顺序拼接</string>
     <string name="clips_selected_count">已选 %1$d 段</string>
     <string name="clips_time_settings">时间设置</string>
     <string name="video_current_material">当前素材</string>
@@ -386,10 +390,7 @@
     <string name="output_spec_resolution_slider">输出分辨率，当前 %1$s</string>
     <string name="output_spec_fps_slider">输出帧率，当前 %1$d FPS</string>
     <string name="output_spec_custom_active">当前使用非标准档位尺寸 %1$s，可继续拖动分辨率滑条改用标准档位。</string>
-    <string name="output_spec_advanced">高级设置</string>
     <string name="output_spec_summary_label">输出规格</string>
-    <string name="output_spec_custom_apply">应用自定义尺寸</string>
-    <string name="output_spec_custom_invalid">请输入有效的自定义宽高</string>
     <string name="output_capability_state_available">已验证</string>
     <string name="output_capability_state_unverified">未验证</string>
     <string name="output_capability_state_unsupported">设备不支持</string>
@@ -446,4 +447,5 @@
     <string name="project_export_batch_recheck_item">重新核对状态</string>
     <string name="project_export_open_saved">打开成片</string>
     <string name="project_export_source_only_hint">原片按画面等比适应输出尺寸，比例不一致时留黑边；仅保留原片与所选原声。</string>
+    <string name="editor_export_range_options">选择导出范围与合并方式</string>
 </resources>

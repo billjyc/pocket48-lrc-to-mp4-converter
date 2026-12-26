@@ -141,7 +141,6 @@ internal data class EditorUiState(
     val clipRangeRequest: Long = 0L,
     val trial: TemplateTrial? = null,
     val savingTemplate: Boolean = false,
-    val dragStyle: VideoStyle? = null,
     /** 最近一次 OpenTarget 指定的面板，消费后清空。 */
     val pendingPanel: Panel? = null,
     /** 项目级帧率（PD-1）；历史迁移与新建项目均显式落盘，null 仅保留为兼容诊断态。 */
@@ -237,7 +236,7 @@ internal data class EditorUiState(
     }
     val speechTrack get() = captions?.takeIf { it.binding.matches(this) }?.track
     val monitorStyle get() = previewStyle.copy(speech = speechTrack)
-    val previewStyle get() = trial?.takeIf { it.project == projectId }?.style ?: dragStyle ?: style
+    val previewStyle get() = trial?.takeIf { it.project == projectId }?.style ?: style
     val canImport get() = ready && !loading && !updatingProject && !exportInProgress
 
     /** 素材未失效时才允许选择完整合成。 */

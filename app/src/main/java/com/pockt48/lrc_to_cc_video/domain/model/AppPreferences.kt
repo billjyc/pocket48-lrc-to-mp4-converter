@@ -40,15 +40,40 @@ internal data class OutputPreferences(
 ) {
     init {
         require(frameRateFps in FrameRates)
-        require(isValidFolder(folder))
+        require(isValidDestination(folder))
     }
+
+    val galleryPath get() = galleryPath(folder)
 
     companion object {
         val FrameRates = listOf(24, 25, VideoStyle.FPS)
         const val DefaultFolder = "直播弹幕"
 
-        fun isValidFolder(name: String): Boolean =
-            name.length in 1..40 && name == name.trim() && !name.startsWith('.') && !name.endsWith('.') &&
+        // 旧版本持久化单个 Movies 子目录名。选择根目录时用末尾斜线与同名旧子目录区分。
+        fun galleryPath(folder: String): String {
+            require(isValidDestination(folder))
+            return if ('/' in folder) folder.removeSuffix("/") else "Movies/$folder"
+        }
+
+        fun selectedFolder(documentId: String): String? {
+            if (!documentId.startsWith("primary:")) return null
+            val path = documentId.removePrefix("primary:").removeSuffix("/")
+            if (path.endsWith('/')) return null
+            val value = if ('/' in path) path else "$path/"
+            return value.takeIf(::isValidDestination)
+        }
+
+        fun isValidDestination(value: String): Boolean {
+            if ('/' !in value) return isValidFolder(value)
+            if (!value.startsWith("Movies/") && !value.startsWith("DCIM/")) return false
+            val path = value.substringAfter('/')
+            return path.isEmpty() || path.split('/').all { it.toByteArray().size <= 255 && validSegment(it) }
+        }
+
+        fun isValidFolder(name: String) = name.length <= 40 && validSegment(name)
+
+        private fun validSegment(name: String): Boolean =
+            name.isNotEmpty() && name == name.trim() && !name.startsWith('.') && !name.endsWith('.') &&
                 name.none { it.isISOControl() || it in "/\\:*?\"<>|" }
     }
 }

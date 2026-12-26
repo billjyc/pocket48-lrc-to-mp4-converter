@@ -182,6 +182,7 @@ class CustomTemplateEditorScreenTest {
 
         // 区域 → 规格：切换模板比例。
         compose.onNodeWithTag("editor-secondary-tab-规格").performClick()
+        compose.onNodeWithText("8:3").assertDoesNotExist()
         compose.onNodeWithText("9:16").performScrollTo().performClick()
         compose.waitForIdle()
         assertEquals("9:16", state.value.style.size.aspectLabel)
@@ -194,6 +195,15 @@ class CustomTemplateEditorScreenTest {
         selection.assertIsDisplayed()
         compose.onNodeWithTag("editor-secondary-tab-规格").performClick()
         compose.onNodeWithText("9:16").performScrollTo().assertExists()
+        compose.onNodeWithText("文字与滚动").performScrollTo().performClick()
+        compose.onNodeWithTag("editor-secondary-tab-字号").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithTag("style-size-slider").performScrollTo().assertIsDisplayed()
+        listOf("小", "标准", "大", "无衬线", "衬线", "等宽").forEach {
+            compose.onNodeWithText(it).assertDoesNotExist()
+        }
+        compose.onNodeWithTag("editor-secondary-tab-排版").performScrollTo().performClick()
+        compose.onNodeWithText("4 行").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("34 px").performScrollTo().assertIsDisplayed()
         compose.runOnIdle {
             assertEquals("9:16", state.value.style.size.aspectLabel)
             assertEquals(movedRegion, state.value.background?.region)

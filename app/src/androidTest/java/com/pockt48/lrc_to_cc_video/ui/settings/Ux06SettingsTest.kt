@@ -4,17 +4,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -23,11 +23,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.test.platform.app.InstrumentationRegistry
 import com.pockt48.lrc_to_cc_video.domain.model.AppPreferences
 import com.pockt48.lrc_to_cc_video.domain.model.Appearance
 import com.pockt48.lrc_to_cc_video.domain.model.GalleryVideo
@@ -39,13 +38,11 @@ import com.pockt48.lrc_to_cc_video.domain.repository.AppPreferencesRepository
 import com.pockt48.lrc_to_cc_video.domain.repository.GalleryVideos
 import com.pockt48.lrc_to_cc_video.ui.Ux05EvidenceFiles
 import com.pockt48.lrc_to_cc_video.ui.theme.LrcToCcVideoTheme
-import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -55,7 +52,7 @@ class Ux06SettingsTest {
 
     private fun show(
         model: AppSettingsViewModel,
-        initial: SettingsPage? = SettingsPage.Export,
+        initial: SettingsPage? = null,
         darkTheme: Boolean = true,
         width: Dp? = null,
         fontScale: Float = 1f,
@@ -80,25 +77,14 @@ class Ux06SettingsTest {
 
     @Composable
     private fun SettingsHost(model: AppSettingsViewModel, initial: SettingsPage?) {
-        val state by model.uiState.collectAsState()
         var section by rememberSaveable { mutableStateOf(initial) }
-        var parent by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
         AppSettingsScreen(
             model = model,
             versionName = "1.0",
             navigation = {},
-            onSection = { target ->
-                parent = section
-                section = target
-            },
+            onSection = { section = it },
             section = section,
-            onBack = {
-                val previous = parent
-                if (previous != null) {
-                    section = previous
-                    parent = null
-                }
-            },
+            onBack = { section = null },
         )
     }
 
@@ -124,13 +110,13 @@ class Ux06SettingsTest {
         awaitReady(model)
 
         compose.onNodeWithText("默认画面").assertIsDisplayed()
-        compose.onNodeWithText("默认导出设置").assertIsDisplayed()
+        compose.onNodeWithText("默认导出设置").assertDoesNotExist()
         assertEquals(
             "设置首页只保留一个分辨率规格摘要",
             1,
             compose.onAllNodesWithText("1920×1080", substring = true).fetchSemanticsNodes().size,
         )
-        compose.onNodeWithText("MP4 · H.264 · 无音频").assertExists()
+        compose.onNodeWithText("MP4 · H.264 · 无音频").assertDoesNotExist()
 
         compose.onNodeWithText("默认画面").performClick()
         compose.waitForIdle()
@@ -138,34 +124,30 @@ class Ux06SettingsTest {
         compose.onNodeWithText("当前生效尺寸：1920×1080").assertExists()
         compose.onNodeWithText("导出规格（只读）").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("MP4 · H.264").assertExists()
-        compose.onNodeWithText("无音频").assertExists()
-        compose.onNodeWithText("项目帧率").assertExists()
+        compose.onNodeWithText("纯弹幕无音频").assertExists()
         compose.onNodeWithText("30 FPS（新项目默认；可在工作台顶栏按项目调整）").assertExists()
     }
 
     @Test
-    fun exportSettingsShowsReadOnlySummaryAndNavigatesToDefaultPicture() {
-        val repo = FakePreferencesRepository(
-            ProjectDefaults(size = VideoSize.LANDSCAPE_LARGE, background = VideoStyle.GREEN),
-        )
+    fun pictureSummaryOpensDirectlyAndChangesBackgroundIndependently() {
+        val repo = FakePreferencesRepository(ProjectDefaults(size = VideoSize.LANDSCAPE_LARGE, background = VideoStyle.GREEN))
         val model = AppSettingsViewModel(repo, FakeGallery())
         show(model)
         awaitReady(model)
-
-        compose.onNodeWithText("默认导出设置").assertIsDisplayed()
-        compose.onNodeWithText("当前默认画面").assertIsDisplayed()
-        compose.onNodeWithText("16:9").assertIsDisplayed()
-        compose.onNodeWithText("1920×1080").assertIsDisplayed()
-        compose.onNodeWithText("绿幕").assertExists()
+        compose.onNodeWithText("默认导出设置").assertDoesNotExist()
+        compose.onNodeWithText("绿幕 · 16:9 · 1920×1080").assertIsDisplayed()
         compose.onNodeWithText("8:3").assertDoesNotExist()
-        compose.onNodeWithTag("settings-open-default-picture").performScrollTo().assertIsDisplayed()
-
-        compose.onNodeWithTag("settings-open-default-picture").performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText("默认画面").assertIsDisplayed()
+        select("默认画面")
         compose.onNodeWithText("当前生效尺寸：1920×1080").assertExists()
-        // 画面比例/分辨率仅在默认画面页面可编辑。
         compose.onNodeWithText("8:3").assertExists()
+        select("背景")
+        select("蓝色")
+        assertEquals(VideoStyle.BLUE, model.uiState.value.defaults.background)
+        assertEquals(VideoStyle.GREEN, repo.saved.background)
+        compose.onNodeWithText("保存").performClick()
+        compose.waitUntil(5_000) { model.uiState.value.status == PreferencesStatus.Saved }
+        assertEquals(VideoStyle.BLUE, repo.saved.background)
+        assertEquals(VideoSize.LANDSCAPE_LARGE, repo.saved.size)
     }
 
     @Test
@@ -175,7 +157,7 @@ class Ux06SettingsTest {
         show(model)
         awaitReady(model)
 
-        compose.onNodeWithTag("settings-open-default-picture").performScrollTo().performClick()
+        select("默认画面")
         compose.waitForIdle()
         select("9:16")
         select("720×1280")
@@ -192,10 +174,9 @@ class Ux06SettingsTest {
 
         assertEquals(0, repo.updateCount)
         assertEquals(VideoSize.LANDSCAPE_LARGE, model.uiState.value.defaults.size)
-        // 回到默认导出设置，摘要保持原值。
-        compose.onNodeWithText("默认导出设置").assertIsDisplayed()
-        compose.onNodeWithText("16:9").assertIsDisplayed()
-        compose.onNodeWithText("1920×1080").assertIsDisplayed()
+        // 返回设置首页，摘要保持原值。
+        compose.onNodeWithText("默认导出设置").assertDoesNotExist()
+        compose.onNodeWithText("16:9 · 1920×1080", substring = true).assertIsDisplayed()
     }
 
     @Test
@@ -205,7 +186,7 @@ class Ux06SettingsTest {
         show(model)
         awaitReady(model)
 
-        compose.onNodeWithTag("settings-open-default-picture").performScrollTo().performClick()
+        select("默认画面")
         compose.waitForIdle()
         select("9:16")
         select("720×1280")
@@ -221,7 +202,7 @@ class Ux06SettingsTest {
         compose.onNodeWithText("当前生效尺寸：1000×500").performScrollTo().assertExists()
         assertEquals(0, repo.updateCount)
 
-        compose.onNodeWithText("保存新项目默认样式").performClick()
+        compose.onNodeWithText("保存").performClick()
         compose.waitUntil(5_000) { repo.updateCount == 1 && model.uiState.value.status == PreferencesStatus.Saved }
         compose.runOnIdle {
             assertEquals(VideoFrameSize.Custom(1000, 500), repo.saved.size)
@@ -229,13 +210,11 @@ class Ux06SettingsTest {
             assertFalse(model.uiState.value.isDirty(DefaultsScope.Picture))
         }
 
-        // 保存后返回默认导出设置，摘要立即同步为新规格。
+        // 保存后返回设置首页，摘要立即同步为新规格。
         compose.onNodeWithContentDescription("返回").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("默认导出设置").assertIsDisplayed()
-        compose.onNodeWithText("2:1").assertExists()
-        compose.onNodeWithText("自定义").assertExists()
-        compose.onNodeWithText("1000×500").assertExists()
+        compose.onNodeWithText("默认导出设置").assertDoesNotExist()
+        compose.onNodeWithText("2:1 · 自定义 · 1000×500", substring = true).assertExists()
         compose.onNodeWithText("9:16").assertDoesNotExist()
 
         // 模拟重新进入页面/App 重启后读取同一保存值。
@@ -254,9 +233,9 @@ class Ux06SettingsTest {
         compose.waitForIdle()
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         compose.onNodeWithTag("ux06-root").captureToImage().asAndroidBitmap().let { bitmap ->
-            Ux05EvidenceFiles.write(context, "ux06-default-export-360dp-light.png", bitmap)
+            Ux05EvidenceFiles.write(context, "ux06-settings-360dp-light.png", bitmap)
         }
-        compose.onNodeWithTag("settings-open-default-picture").performScrollTo().performClick()
+        select("默认画面")
         compose.waitForIdle()
         compose.onNodeWithTag("ux06-root").captureToImage().asAndroidBitmap().let { bitmap ->
             Ux05EvidenceFiles.write(context, "ux06-default-picture-360dp-light.png", bitmap)
@@ -269,12 +248,28 @@ class Ux06SettingsTest {
         val model = AppSettingsViewModel(repo, FakeGallery())
         show(model, darkTheme = false, width = 360.dp, fontScale = 1.3f)
         awaitReady(model)
-        compose.onNodeWithText("当前默认画面").assertExists()
-        compose.onNodeWithTag("settings-open-default-picture").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("settings-open-default-picture").performClick()
+        compose.onNodeWithText("9:16 · 720×1280", substring = true).assertExists()
+        compose.onNodeWithText("默认画面").performScrollTo().assertIsDisplayed().performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("settings-current-picture-size").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("保存新项目默认样式").assertExists()
+        compose.onNodeWithText("保存").assertExists()
+    }
+
+    @Test
+    fun helpHasStepByStepInstructionsBackgroundChoicesAndExpandableAnswers() {
+        val model = AppSettingsViewModel(FakePreferencesRepository(), FakeGallery())
+        show(model, initial = SettingsPage.Guide, width = 360.dp, fontScale = 1.3f)
+        awaitReady(model)
+        compose.onNodeWithText("导入直播或本地视频").assertIsDisplayed()
+        compose.onNodeWithText("预览并导出").performScrollTo().assertIsDisplayed()
+        select("剪映合成")
+        select("蓝幕")
+        compose.onNodeWithText("选择蓝色做色度抠图", substring = true).performScrollTo().assertIsDisplayed()
+        select("常见问题")
+        select("导出的视频存在哪里？")
+        compose.onNodeWithText("已有视频会留在原处", substring = true).assertIsDisplayed()
+        select("导出的视频存在哪里？")
+        compose.onNodeWithText("已有视频会留在原处", substring = true).assertDoesNotExist()
     }
 
     private class FakePreferencesRepository(

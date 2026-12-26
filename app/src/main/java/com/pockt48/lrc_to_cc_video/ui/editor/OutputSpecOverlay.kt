@@ -13,31 +13,24 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
@@ -49,9 +42,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import com.pockt48.lrc_to_cc_video.R
@@ -71,23 +62,12 @@ internal fun OutputSpecOverlay(
     state: EditorUiState,
     onEvent: (EditorUiEvent) -> Unit,
     modifier: Modifier = Modifier,
+    onChooseRange: (() -> Unit)? = null,
 ) {
-    val style = state.style
-    val currentSize = style.size
+    val currentSize = state.style.size
     val currentFps = state.effectiveFrameRateFps
     val editable = state.ready && !state.exportInProgress
-    var advanced by rememberSaveable { mutableStateOf(false) }
     var pendingSize by remember { mutableStateOf<VideoFrameSize?>(null) }
-    var widthInput by rememberSaveable { mutableStateOf(currentSize.width.toString()) }
-    var heightInput by rememberSaveable { mutableStateOf(currentSize.height.toString()) }
-    var widthFocused by remember { mutableStateOf(false) }
-    var heightFocused by remember { mutableStateOf(false) }
-    val customFieldsBringIntoView = rememberImeAwareBringIntoView(widthFocused || heightFocused)
-    LaunchedEffect(currentSize) {
-        widthInput = currentSize.width.toString()
-        heightInput = currentSize.height.toString()
-    }
-
     val requestSize: (VideoFrameSize) -> Unit = { target ->
         if (editable && target != state.style.size) {
             if (requiresAspectRatioConfirmation(state.style.size, target)) {
@@ -157,79 +137,10 @@ internal fun OutputSpecOverlay(
                 showLabel = false,
             ) { onEvent(EditorUiEvent.ExportModeChanged(it)) }
             WorkspaceMessage(stringResource(exportModeHelpOf(modes, mode)))
-            if (mode == ExportMode.Composition) {
-                KeepAudioRow(
-                    checked = style.videoKeepAudio && state.video?.metadata?.hasAudio == true,
-                    enabled = editable && state.video?.metadata?.hasAudio == true,
-                ) { onEvent(EditorUiEvent.StyleChanged(style.copy(videoKeepAudio = it))) }
-            }
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            ToolRow(
-                stringResource(R.string.output_spec_advanced),
-                expanded = advanced,
-                onClick = { advanced = !advanced },
-            )
-            if (advanced) {
-                Row(
-                    Modifier.bringIntoViewRequester(customFieldsBringIntoView),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    OutlinedTextField(
-                        value = widthInput,
-                        onValueChange = { widthInput = it.filter(Char::isDigit) },
-                        modifier = Modifier.weight(1f).testTag("output-custom-width")
-                            .onFocusChanged { widthFocused = it.isFocused },
-                        singleLine = true,
-                        enabled = editable,
-                        label = { Text(stringResource(R.string.studio_output_width)) },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    )
-                    OutlinedTextField(
-                        value = heightInput,
-                        onValueChange = { heightInput = it.filter(Char::isDigit) },
-                        modifier = Modifier.weight(1f).testTag("output-custom-height")
-                            .onFocusChanged { heightFocused = it.isFocused },
-                        singleLine = true,
-                        enabled = editable,
-                        label = { Text(stringResource(R.string.studio_output_height)) },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    )
+            if (onChooseRange != null) {
+                TextButton(onClick = onChooseRange, enabled = editable, modifier = Modifier.testTag("export.range.options")) {
+                    Text(stringResource(R.string.editor_export_range_options))
                 }
-                val parsed = VideoFrameSize.parseCustom(widthInput, heightInput)
-                val invalid = parsed == null && (widthInput.isNotBlank() || heightInput.isNotBlank())
-                Text(
-                    if (invalid) stringResource(R.string.output_spec_custom_invalid) else stringResource(
-                        R.string.studio_size_limits,
-                        VideoFrameSize.MIN_SIDE,
-                        VideoFrameSize.MAX_SIDE,
-                        VideoFrameSize.MAX_PIXELS,
-                    ),
-                    modifier = Modifier.testTag("output-custom-size-hint"),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (invalid) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Button(
-                    onClick = { parsed?.let(requestSize) },
-                    enabled = editable && parsed != null && parsed != currentSize,
-                    modifier = Modifier.heightIn(min = 48.dp).testTag("output-custom-apply"),
-                ) { Text(stringResource(R.string.output_spec_custom_apply)) }
-            }
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Row(Modifier.fillMaxWidth().testTag("output-spec-summary"), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(R.string.output_spec_summary_label),
-                    Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    outputSpecSummary(currentSize, currentFps),
-                    modifier = Modifier.testTag("output-spec-summary-value"),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontFamily = FontFamily.Monospace,
-                )
             }
         }
     }

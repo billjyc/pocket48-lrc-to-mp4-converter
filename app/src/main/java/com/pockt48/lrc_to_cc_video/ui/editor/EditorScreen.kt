@@ -1,53 +1,60 @@
 package com.pockt48.lrc_to_cc_video.ui.editor
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import com.pockt48.lrc_to_cc_video.ui.ai.resultIdentity
 import android.Manifest
-import android.graphics.Bitmap
-import androidx.activity.result.PickVisualMediaRequest
-import com.pockt48.lrc_to_cc_video.domain.model.BackgroundImage
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.os.Build
 import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
-import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.lifecycle.LifecycleEventObserver
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.ai.buildProjectDanmakuSnapshot
+import com.pockt48.lrc_to_cc_video.domain.model.BackgroundImage
 import com.pockt48.lrc_to_cc_video.domain.model.Comment
 import com.pockt48.lrc_to_cc_video.domain.model.Delivery
 import com.pockt48.lrc_to_cc_video.domain.model.ExportAudioTrack
 import com.pockt48.lrc_to_cc_video.domain.model.ExportScope
 import com.pockt48.lrc_to_cc_video.domain.model.ExportState
+import com.pockt48.lrc_to_cc_video.domain.model.OpenTarget
+import com.pockt48.lrc_to_cc_video.domain.model.Panel
 import com.pockt48.lrc_to_cc_video.domain.model.ProjectExportChoice
-import com.pockt48.lrc_to_cc_video.domain.usecase.ProjectExportRules
+import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadState
+import com.pockt48.lrc_to_cc_video.domain.model.SharedLink
 import com.pockt48.lrc_to_cc_video.domain.model.VideoStyle
-import com.pockt48.lrc_to_cc_video.domain.task.TaskKey
-import com.pockt48.lrc_to_cc_video.R
 import com.pockt48.lrc_to_cc_video.domain.repository.CommentSource
+import com.pockt48.lrc_to_cc_video.domain.task.TaskKey
+import com.pockt48.lrc_to_cc_video.domain.task.TaskKind
+import com.pockt48.lrc_to_cc_video.domain.task.TaskOwner
+import com.pockt48.lrc_to_cc_video.domain.task.TaskResultKind
+import com.pockt48.lrc_to_cc_video.domain.task.TaskResultRef
+import com.pockt48.lrc_to_cc_video.domain.task.TaskRow
+import com.pockt48.lrc_to_cc_video.domain.usecase.ProjectExportRules
 import com.pockt48.lrc_to_cc_video.ui.ai.AiEvent
 import com.pockt48.lrc_to_cc_video.ui.ai.AiPickPurpose
 import com.pockt48.lrc_to_cc_video.ui.ai.AiWorkspaceScreen
@@ -60,7 +67,6 @@ import com.pockt48.lrc_to_cc_video.ui.gallery.GalleryViewModel
 import com.pockt48.lrc_to_cc_video.ui.gallery.ResultOrigin
 import com.pockt48.lrc_to_cc_video.ui.settings.AppSettingsScreen
 import com.pockt48.lrc_to_cc_video.ui.settings.AppSettingsViewModel
-import com.pockt48.lrc_to_cc_video.ui.settings.PreferencesStatus
 import com.pockt48.lrc_to_cc_video.ui.settings.SettingsPage
 import com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskActionRequest
 import com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskActionRules
@@ -71,15 +77,6 @@ import com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskCenterViewModel
 import com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskDetailAction
 import com.pockt48.lrc_to_cc_video.ui.taskcenter.TaskDetailScreen
 import com.pockt48.lrc_to_cc_video.ui.taskcenter.shouldLeaveDetail
-import com.pockt48.lrc_to_cc_video.domain.model.OpenTarget
-import com.pockt48.lrc_to_cc_video.domain.model.ReplayDownloadState
-import com.pockt48.lrc_to_cc_video.domain.model.Panel
-import com.pockt48.lrc_to_cc_video.domain.model.SharedLink
-import com.pockt48.lrc_to_cc_video.domain.task.TaskKind
-import com.pockt48.lrc_to_cc_video.domain.task.TaskOwner
-import com.pockt48.lrc_to_cc_video.domain.task.TaskRow
-import com.pockt48.lrc_to_cc_video.domain.task.TaskResultKind
-import com.pockt48.lrc_to_cc_video.domain.task.TaskResultRef
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -117,6 +114,13 @@ internal fun EditorScreen(
         }
     }
     val projectLiveId = state.aiProjectLiveId()
+    val resultKey = aiState.resultIdentity()
+    LaunchedEffect(state.ready, state.projectId, state.video, resultKey, aiState.source.asset, aiState.results.projectSourceAvailable) {
+        val video = state.video ?: return@LaunchedEffect
+        if (state.ready && resultKey != null && resultKey.projectId == state.projectId) {
+            aiWorkspace.restoreProjectVideo(resultKey, video)
+        }
+    }
     var askedNotifications by rememberSaveable { mutableStateOf(false) }
 
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -322,8 +326,10 @@ internal fun EditorScreen(
         state.ready,
         state.projectId,
         projectLiveId,
+        state.replayInfo?.displayName,
         state.video?.id,
         state.video?.fingerprint,
+        state.video?.available,
         aiState.serviceEnabled,
         aiState.session,
     ) {
@@ -333,6 +339,7 @@ internal fun EditorScreen(
         val liveId = projectLiveId ?: return@LaunchedEffect
         aiWorkspace.onEvent(
             AiEvent.CheckCloudHistory(
+                replayDisplayName = state.replayInfo?.displayName,
                 liveId = liveId,
                 projectId = projectId,
                 asset = state.video,
@@ -396,15 +403,8 @@ internal fun EditorScreen(
     }
     var settingsSection by rememberSaveable { mutableStateOf(SettingsPage.Theme) }
     var settingsFrom by rememberSaveable { mutableStateOf(WorkspacePage.Settings) }
-    // 设置内部子页面来源（例如 默认导出设置 → 默认画面），返回时回到来源子页面。
-    var settingsParent by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
     val openSettings: (SettingsPage) -> Unit = { target ->
-        if (page == WorkspacePage.SettingsSection) {
-            settingsParent = settingsSection
-        } else {
-            settingsFrom = page
-            settingsParent = null
-        }
+        settingsFrom = page
         settingsSection = target
         page = WorkspacePage.SettingsSection
     }
@@ -682,12 +682,6 @@ internal fun EditorScreen(
             showAcceptedExport()
         }
     }
-    var confirmExport by rememberSaveable { mutableStateOf(false) }
-    val requestExport = {
-        if (!exportStarting && !state.exportInProgress && !aiClipExportActive) {
-            if (state.exportRange.isFull) openExport() else if (!confirmExport) confirmExport = true
-        }
-    }
     val onExportRequest: (ProjectExportChoice) -> Unit = { choice ->
         if (!model.uiState.value.exportInProgress && !aiClipExportActive) {
             val preview = ProjectExportRules.preview(state.projectExportInput(), choice)
@@ -714,69 +708,6 @@ internal fun EditorScreen(
             }
         }
     }
-    val settingsStatus by appSettings.uiState.collectAsStateWithLifecycle()
-    var confirmDefaults by rememberSaveable { mutableStateOf(false) }
-    var awaitingDefaultSave by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(settingsStatus.status, awaitingDefaultSave) {
-        if (awaitingDefaultSave) when (settingsStatus.status) {
-            PreferencesStatus.Saved -> {
-                awaitingDefaultSave = false
-                android.widget.Toast.makeText(context, R.string.workspace_preferences_saved, android.widget.Toast.LENGTH_SHORT).show()
-            }
-            PreferencesStatus.SaveFailed -> {
-                awaitingDefaultSave = false
-                android.widget.Toast.makeText(context, R.string.workspace_preferences_save_failed, android.widget.Toast.LENGTH_SHORT).show()
-            }
-            else -> Unit
-        }
-    }
-    if (confirmDefaults) {
-        AlertDialog(
-            onDismissRequest = { confirmDefaults = false },
-            title = { Text(stringResource(R.string.style_make_default)) },
-            text = { Text(stringResource(R.string.style_make_default_confirmation)) },
-            confirmButton = {
-                TextButton(enabled = settingsStatus.canEdit, onClick = {
-                    confirmDefaults = false
-                    awaitingDefaultSave = true
-                    appSettings.saveProjectStyle(state.style.text)
-                }) { Text(stringResource(R.string.phase8_save_defaults_action)) }
-            },
-            dismissButton = { TextButton(onClick = { confirmDefaults = false }) { Text(stringResource(android.R.string.cancel)) } },
-        )
-    }
-    if (confirmExport) {
-        val output = state.style
-        val background = output.customBackground?.name
-            ?: if (output.customBackground != null) stringResource(R.string.template_background)
-            else com.pockt48.lrc_to_cc_video.ui.components.backgroundLabel(output.background)
-        AlertDialog(
-            onDismissRequest = { confirmExport = false },
-            title = { Text(stringResource(R.string.phase8_confirm_export)) },
-            text = {
-                val clip = state.clip
-                val durationMs = clip?.durationUs?.div(1_000) ?: state.durationMs
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        stringResource(R.string.d3_export_foreground_notice),
-                        modifier = Modifier.testTag("export.confirm.foreground"),
-                    )
-                    Text(stringResource(R.string.phase8_confirm_export_message, state.sourceName,
-                        output.size.toString(), timestamp(durationMs), background, state.effectiveFrameRateFps, state.output.folder))
-                    if (!state.exportRange.isFull && clip != null) {
-                        Text(stringResource(R.string.range_summary, timestamp(clip.startUs / 1_000),
-                            timestamp(clip.endUs / 1_000)))
-                        Text(stringResource(if (clip.keepContext) R.string.range_context_on else R.string.range_context_off))
-                        if (clip.comments(state.timeline).isEmpty()) Text(stringResource(R.string.range_no_comments))
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { confirmExport = false; openExport() }, enabled = state.canExport && !aiClipExportActive) {
-                Text(stringResource(R.string.phase8_start_export))
-            } },
-            dismissButton = { TextButton(onClick = { confirmExport = false }) { Text(stringResource(android.R.string.cancel)) } },
-        )
-    }
     if (page == WorkspacePage.Ai) {
         AiWorkspaceScreen(
             state = aiState,
@@ -794,13 +725,7 @@ internal fun EditorScreen(
         routeState.SaveableStateProvider(WorkspacePage.Style.name) {
             val video = state.video
             val link = state.currentSource as? CommentSource.Link
-            val targetVideo = state.canvasTab == CanvasTab.Video && state.compositionAvailable
-            val metadata = if (targetVideo) video?.metadata else null
-            var drag by remember(state.projectId, state.panel, state.canvasTab, state.style, state.trial, metadata) {
-                mutableStateOf<VideoStyle?>(null)
-            }
-            val projected = if (drag == null) state else state.copy(dragStyle = drag)
-            EditorWorkspaceScreen(projected, createPreview, playback, model::onEvent, back,
+            EditorWorkspaceScreen(state, createPreview, playback, model::onEvent, back,
                 templatePanel = { TemplatePanelContent(state, templateState.templates, loadImage, model::onEvent, openLibrary) },
                 canvasPanel = {
                     CanvasPanel(state, pickImage = {
@@ -808,13 +733,6 @@ internal fun EditorScreen(
                         canvasPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                     }, event = model::onEvent)
                 },
-                canvasOverlay = if (targetVideo || state.canvasTab == CanvasTab.Danmu) { _, _ ->
-                    CanvasRegionOverlay(
-                        state.style, projected.previewStyle, targetVideo, metadata, onDrag = { drag = it },
-                    ) {
-                        model.onEvent(EditorUiEvent.StyleChanged(it))
-                    }
-                } else null,
                 loadVideoThumbnail = loadVideoThumbnail,
                 onAnalyze = when {
                     !aiState.serviceEnabled -> null
@@ -853,8 +771,8 @@ internal fun EditorScreen(
                 onAiEvent = aiWorkspace::onEvent,
                 outputChoices = templateState.workspaceOutput,
                 onOutputRequest = { templates.onEvent(CustomTemplateEvent.QueryWorkspaceOutput(it)) },
-                onGenerate = requestExport, onExportRequest = onExportRequest,
-                onSaveDefaults = { confirmDefaults = true }, onFullscreen = {
+                onGenerate = openExport, onExportRequest = onExportRequest,
+                onFullscreen = {
                     page = WorkspacePage.Preview
                 }, videoPlayer = videoPlayer,
                 aiNeedsReplayDownload = link != null && state.replayDownloadable && video?.available != true,
@@ -892,16 +810,7 @@ internal fun EditorScreen(
         routeState.SaveableStateProvider("settings-${settingsSection.name}") {
             AppSettingsScreen(appSettings, versionName, navigation = {}, onSection = openSettings,
                 section = settingsSection,
-                onBack = {
-                    val parent = settingsParent
-                    if (parent != null) {
-                        settingsSection = parent
-                        settingsParent = null
-                    } else {
-                        settingsParent = null
-                        back()
-                    }
-                },
+                onBack = { back() },
                 createStyleSample = createStyleSample,
                 aiState = aiState, onAiEvent = aiWorkspace::onEvent)
         }
@@ -916,7 +825,7 @@ internal fun EditorScreen(
                 state = state,
                 onBack = back,
                 onHome = { page = WorkspacePage.Home },
-                onRetry = { exportStarting = false; confirmExport = true },
+                onRetry = { exportStarting = false; openExport() },
                 onCancel = { model.onEvent(EditorUiEvent.CancelExport(it)) },
             )
         }
